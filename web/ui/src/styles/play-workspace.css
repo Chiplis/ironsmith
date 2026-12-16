@@ -2,19 +2,17 @@
 .table-shell .home-navigation { display: flex; align-items: center; gap: 7px; }
 .table-shell .home-navigation .home-action, .learn-placeholder .home-action {
   display: inline-flex; align-items: center; justify-content: center; gap: 7px;
-  height: 34px; padding: 0 15px; border: 1px solid #9a83c566;
-  background: #131221df; color: #e4ddf5; border-radius: 3px;
-  font: 700 12px/1 var(--ironsmith-ui-font); text-transform: uppercase;
-  letter-spacing: .12em; cursor: pointer; transition: filter 140ms, border-color 140ms;
+  height: 34px; padding: 0 15px; border: 1px solid #46494f;
+  background: #181a1e; color: #f4f4f5; border-radius: 6px;
+  font: 600 15px/1 var(--ironsmith-ui-font);
+  cursor: pointer; transition: filter 140ms, border-color 140ms;
 }
 .table-shell .home-navigation .home-action-play, .learn-placeholder .home-action-play {
-  height: 42px; min-width: 108px; font-size: 16px; border-color: #c3a1ff;
-  background: linear-gradient(120deg, #7150ab, #39245f); border-radius: 3px 13px 3px 3px;
-  box-shadow: inset 3px 0 #c9acff, 0 3px 16px #0006;
+  height: 42px; min-width: 108px; font-size: 16px; font-weight: 700; border-color: transparent;
+  background: #f5d586; color: #1c180f;
 }
-.table-shell .home-navigation .home-action-build { border-radius: 3px; border-bottom: 2px solid #a986dd; }
-.home-navigation .home-action:hover:not(:disabled) { filter: brightness(1.25); }
-.home-navigation .home-action:focus-visible { outline: 2px solid #bce5ff; outline-offset: 3px; }
+.home-navigation .home-action:hover:not(:disabled) { filter: brightness(1.1); }
+.home-navigation .home-action:focus-visible { outline: 2px solid #f5d586; outline-offset: 3px; }
 .home-navigation .home-action:disabled { opacity: .45; cursor: not-allowed; }
 .learn-placeholder { display: grid; gap: 24px; padding: 32px; }
 
@@ -29,13 +27,14 @@
   overflow: hidden !important; gap: 12px !important;
 }
 .play-workspace .lobby-sheet-body { padding: 12px 20px 18px !important; }
-.play-workspace .fantasy-sheet-header { padding: 16px 144px 12px 20px !important; flex: none; }
+.lobby-links { margin-left: auto; flex: none; }
 .play-workspace .lobby-sheet-setup > .flex:not(.deck-loading-screen) { flex: none; }
 .play-workspace .play-setup-grid {
   display: grid; grid-template-columns: minmax(210px, .75fr) minmax(420px, 2.2fr) minmax(260px, 1fr);
   flex: 1; gap: 18px; min-height: 0; overflow: hidden;
 }
 .play-session-controls, .play-deck-sidebar, .play-deck-discovery { min-width: 0; min-height: 0; }
+.play-session-controls, .play-deck-sidebar { overflow-y: auto; }
 .play-session-controls { display: flex; flex-direction: column; gap: 14px; }
 .play-workspace .lobby-sheet-setup-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px !important; }
 .play-workspace .lobby-sheet-setup-fields > label:first-child { grid-column: 1 / -1; }
@@ -51,7 +50,7 @@
 [data-deck-catalog] > :not([data-deck-catalog-list]) { flex-shrink: 0; }
 [data-featured-decks] { flex-shrink: 0; }
 [data-featured-deck] { min-height: 0; }
-.play-deck-sidebar { display: flex; flex-direction: column; gap: 12px; padding: 14px; background: #14141b; border-top: 2px solid #9e7fd1; }
+.play-deck-sidebar { display: flex; flex-direction: column; gap: 12px; padding: 14px; background: var(--flat-panel); border-left: var(--workspace-line); }
 .play-workspace .play-deck-sidebar > label:first-child {
   display: flex; flex-direction: column; flex: 1; min-height: 0; gap: 8px !important;
 }
@@ -69,8 +68,6 @@
 .play-workspace .play-setup-grid.is-join { grid-template-columns: minmax(260px, 1.6fr) minmax(240px, 1fr); }
 .play-workspace .lobby-sheet-format-first { flex: 1; align-content: center; justify-items: center; text-align: center; }
 @media (max-height: 800px) {
-  .play-workspace .fantasy-sheet-header { padding-block: 8px !important; }
-  .play-workspace .fantasy-sheet-header [data-slot="sheet-description"] { display: none; }
   .play-workspace .lobby-sheet-body { gap: 6px !important; padding: 8px 12px !important; }
   .play-workspace .play-session-controls { gap: 8px; }
   .play-workspace .lobby-sheet-connection-panel { gap: 6px !important; }
@@ -82,11 +79,20 @@
   .play-workspace [data-deck-catalog-list] { grid-template-columns: 1fr; }
   .play-workspace [data-featured-deck] [data-deck-art] { height: 55px; }
 }
-/* Small windows keep the full workspace accessible instead of clipping controls. */
-@media (max-width: 760px), (max-height: 560px) {
-  .play-workspace .play-setup-grid { overflow: auto; grid-template-columns: 190px minmax(340px, 1fr) 230px; min-height: 480px; }
+/* Stack setup, catalog and deck on phones. Let the body own the scrolling. */
+@media (max-width: 780px), (max-height: 560px) {
   .play-workspace .lobby-sheet-body { overflow: auto !important; }
-  .play-workspace .lobby-sheet-setup { overflow: visible !important; }
+  .play-workspace .lobby-sheet-setup { flex: none; overflow: visible !important; }
+  .play-workspace .play-setup-grid { min-height: 480px; overflow: visible; }
+}
+@media (max-width: 780px) {
+  .play-workspace .play-setup-grid, .play-workspace .play-setup-grid.is-join {
+    grid-template-columns: minmax(0, 1fr); flex: none; min-height: auto;
+  }
+  .play-workspace .play-session-controls, .play-workspace .play-deck-sidebar { overflow: visible; }
+  .play-workspace .play-deck-discovery { height: max(420px, 60dvh); }
+  .play-workspace .play-deck-sidebar > label:first-child textarea { min-height: 150px !important; }
+  .play-workspace .play-deck-sidebar { border: 0; }
 }
 .play-workspace .play-session-controls > .grid { grid-template-columns: 1fr; }
 .play-workspace .play-session-controls > section { padding: 12px !important; gap: 8px !important; }
@@ -242,10 +248,6 @@
       height: 40px !important; min-height: 40px !important; max-height: 40px !important;
       flex: 0 0 40px !important; align-self: flex-end !important;
     }
-    .table-shell[data-focused-hud="true"] .action-strip-pregame-button {
-      background: linear-gradient(180deg, #397dc4, #164a82) !important;
-      border-color: #85c8ff !important; color: #f1f8ff !important;
-    }
   }
 }
 
@@ -311,22 +313,6 @@
       line-height: 1.4;
     }
   }
-}
-
-.build-card-search { display: grid; gap: 10px; padding: 16px 24px; border-bottom: 1px solid #bfa36a30; flex: 0 0 auto; }
-.build-card-search-results { display: flex; flex-wrap: wrap; gap: 6px; max-height: 160px; overflow-y: auto; }
-
-.build-card-search-toolbar { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; }
-.build-card-search-toolbar > .card-forge-field { flex: 1 1 260px; min-width: 0; }
-.build-card-search-options { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; }
-.build-card-toolbar-status { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-width: 0; }
-.build-card-toolbar-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin-left: auto; }
-.build-card-toolbar-actions > button { min-height: 38px; }
-.build-card-toolbar-actions .card-forge-field { width: 140px; }
-.build-card-toolbar-actions select { min-height: 38px; padding-block: 6px; }
-@media (max-width: 600px) {
-  .build-card-toolbar-actions { width: 100%; margin-left: 0; }
-  .build-card-toolbar-actions .card-forge-field { flex: 1 1 120px; width: auto; }
 }
 
 /* Casting changes the options above the controls, never the action footprint. */
@@ -496,26 +482,6 @@
 [data-hand-dock-lane] > .hand-reveal-shell {
   left: calc(50% + var(--hand-center-shift, 0px));
 }
-
-/* A narrow Build form stacks each stat's label over its field, so names like
-   Toughness stay readable in a quarter of the row. */
-@container (max-width: 560px) {
-  .card-forge-inline-stats .card-forge-stat-field {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto;
-    gap: 3px;
-  }
-  .card-forge-inline-stats .card-forge-stat-field span {
-    font-size: 10px;
-    letter-spacing: 0.06em;
-  }
-}
-.build-card-fidelity { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.build-card-fidelity-slider { width: 120px; flex: 0 1 120px; }
-.build-card-fidelity-value { min-width: 3ch; color: var(--muted-foreground); }
-.build-card-fidelity-help { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: var(--muted-foreground); cursor: pointer; }
-.build-card-fidelity-help:hover, .build-card-fidelity-help:focus-visible { color: var(--foreground); }
-.build-card-fidelity-help-content { max-width: 300px; }
 
 /* The focused HUD dock pins its submit row to one 40px line with important
    rules in this layer; the two-row layout has to out-rank them here. */

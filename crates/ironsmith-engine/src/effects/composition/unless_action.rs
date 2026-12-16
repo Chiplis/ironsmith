@@ -3,7 +3,7 @@
 use super::prepared_branch::SelectedProgramTransaction;
 use super::prepared_unless::UnlessBranch;
 use crate::decision::FallbackStrategy;
-use crate::decisions::make_boolean_decision;
+use crate::decisions::{make_decision_with_fallback, specs::MaySpec};
 use crate::effect::{Effect, EffectOutcome};
 use crate::effects::helpers::resolve_player_filter;
 use crate::effects::{CostExecutableEffect, CostValidationError, EffectExecutor};
@@ -395,6 +395,32 @@ impl EffectExecutor for UnlessActionEffect {
 }
 
 impl UnlessActionEffect {
+    // The compiler's revealed-top split stores the group and the subset
+    // separately. The main branch puts the subset into hand. Restrict the
+    // preview to that public operation, never to arbitrary tagged cards.
+    fn revealed_piles(&self, ctx: &ExecutionContext) -> Option<[Vec<ObjectId>; 2]> {
+        let pool = ctx.get_tagged_all("divvy_source")?;
+        let mut first = self.effects.first()?;
+        while let Some(child) = first.0.transparent_child_effect() {
+            first = child;
+        }
+        let movement = first.downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+        if movement.zone != crate::zone::Zone::Hand
+            || !matches!(movement.target.base(), crate::target::ChooseSpec::Tagged(tag) if tag.as_str() == "divvy_pile")
+        {
+            return None;
+        }
+        let chosen = ctx.get_tagged_all("divvy_pile");
+        let mut piles = [Vec::new(), Vec::new()];
+        for card in pool {
+            let selected = chosen.is_some_and(|cards| {
+                cards.iter().any(|c| c.stable_id == card.stable_id)
+            });
+            piles[usize::from(!selected)].push(card.object_id);
+        }
+        Some(piles)
+    }
+
     fn choose_alternative(
         &self,
         game: &GameState,
@@ -409,15 +435,19 @@ impl UnlessActionEffect {
         let infeasible = payment.run_value(ctx, |ctx| {
             self.alternative_is_infeasible(game, ctx, deciding_player)
         });
-        !infeasible
-            && make_boolean_decision(
-                game,
-                &mut ctx.decision_maker,
-                deciding_player,
-                ctx.source,
-                "Perform alternative action to prevent effect?".to_string(),
-                FallbackStrategy::Accept,
-            )
+        if infeasible {
+            return false;
+        }
+        let mut spec = MaySpec::new(ctx.source, "Perform alternative action to prevent effect?");
+        spec.revealed_piles = self.revealed_piles(ctx);
+        make_decision_with_fallback(
+            game,
+            &mut ctx.decision_maker,
+            deciding_player,
+            Some(ctx.source),
+            spec,
+            FallbackStrategy::Accept,
+        )
     }
 
     fn select_branch_plan(

@@ -29,7 +29,7 @@ test('looking, combat, and effect ordering keep the primary action in the priori
       await open('combatCycle');
       assert.match(await button.textContent(), /no attackers/i);
       const attacking = await button.boundingBox();
-      const hint = await page.locator('.combat-floating-hint').boundingBox();
+      const hint = await page.locator('.table-phase-divider .phase-combat-hint').boundingBox();
       assert.ok(hint.y + hint.height < attacking.y);
       for (let step = 1; step <= 3; step++) {
         await page.getByRole('button', { name: 'Next decision', exact: true }).click();

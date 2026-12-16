@@ -36,6 +36,7 @@ test('Build previews finish, print effects and printing styles with card-glint',
     assert.equal(await stage.getAttribute('data-card-glint-live'),'live','WebGL renderer paints the preview');
     const pressed=async(group,name)=>String(await page.getByRole('combobox',{name:group,exact:true}).locator('option:checked').textContent() === name);
     assert.equal(await pressed('Finish','Shiny'),'true','Shiny is the default finish');
+    await page.getByText('Printing & credits', {exact:true}).click();
     assert.equal(await pressed('Printing style','Current printing'),'true','the current printing is the default style');
     assert.equal(await page.getByRole('combobox',{name:'Print effects',exact:true}).inputValue(),'on','print effects default on');
 
@@ -90,6 +91,8 @@ test('Build previews finish, print effects and printing styles with card-glint',
     assert.deepEqual(errors,[]);
 
     // In game, only the copy added from Build uses the live renderer and its choices.
+    // Table finishes have their own opt-in, independent of Build's preview.
+    await page.evaluate(()=>localStorage.setItem('ironsmith.battlefieldAppearance',JSON.stringify({cardFinishEffects:true})));
     await page.goto(`${url}?view=table`,{waitUntil:'domcontentloaded',timeout:200000});
     const chosen=page.locator('[data-table-card="501"]'), plain=page.locator('[data-table-card="502"]');
     await chosen.locator('[data-card-glint-finish="prismatic"]').waitFor({timeout:150000});

@@ -3047,7 +3047,7 @@ impl GameState {
                         )
                     })
                     .collect();
-                let context = crate::decisions::context::SelectOptionsContext::new(
+                let mut context = crate::decisions::context::SelectOptionsContext::new(
                     prospective_controller,
                     Some(old_id),
                     "Choose a player to protect this battle",
@@ -3055,6 +3055,7 @@ impl GameState {
                     1,
                     1,
                 );
+                context.player_choices.clone_from(&legal);
                 let selected = decision_maker
                     .decide_options(self, &context)
                     .into_iter()
@@ -3268,20 +3269,9 @@ impl GameState {
                     let mut remaining = options.clone();
                     let mut picked = Vec::new();
                     while picked.len() < spec.count as usize && !remaining.is_empty() {
-                        let display_options = remaining
-                            .iter()
-                            .enumerate()
-                            .filter_map(|(idx, player_id)| {
-                                self.player(*player_id).map(|player| {
-                                    crate::decisions::spec::DisplayOption::new(
-                                        idx,
-                                        player.name.to_string(),
-                                    )
-                                })
-                            })
-                            .collect::<Vec<_>>();
-                        let choice_spec =
-                            crate::decisions::specs::ChoiceSpec::single(old_id, display_options);
+                        let choice_spec = crate::decisions::specs::ChoiceSpec::player(
+                            old_id, self, &remaining,
+                        );
                         let mut chosen = crate::decisions::make_decision(
                             self,
                             decision_maker,
@@ -3300,20 +3290,9 @@ impl GameState {
                     }
                     choices.chosen_player_set = Some(picked);
                 } else if !options.is_empty() {
-                    let display_options = options
-                        .iter()
-                        .enumerate()
-                        .filter_map(|(idx, player_id)| {
-                            self.player(*player_id).map(|player| {
-                                crate::decisions::spec::DisplayOption::new(
-                                    idx,
-                                    player.name.to_string(),
-                                )
-                            })
-                        })
-                        .collect::<Vec<_>>();
-                    let choice_spec =
-                        crate::decisions::specs::ChoiceSpec::single(old_id, display_options);
+                    let choice_spec = crate::decisions::specs::ChoiceSpec::player(
+                        old_id, self, &options,
+                    );
                     let mut chosen = crate::decisions::make_decision(
                         self,
                         decision_maker,

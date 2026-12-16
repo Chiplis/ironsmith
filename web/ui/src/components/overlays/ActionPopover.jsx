@@ -26,6 +26,18 @@ function dispatchHandActionHover(objectId = null, action = null) {
   return detail.claimed === true;
 }
 
+const palette = {
+  panel: "var(--flat-well)",
+  titleText: "var(--flat-ink)",
+  subtitleText: "var(--flat-ink-mute)",
+  rowText: "var(--flat-ink)",
+  rowDivider: "var(--flat-rule)",
+  rowHoverBg: "var(--flat-control-hover)",
+  rowHoverText: "var(--flat-ink-bright)",
+  tail: "var(--flat-well)",
+  tailHover: "var(--flat-control-hover)",
+};
+
 export default function ActionPopover({
   anchorRect,
   actions,
@@ -34,7 +46,6 @@ export default function ActionPopover({
   title = null,
   subtitle = null,
   variant = "light",
-  tone = "default",
   collapseEquivalentActions = true,
   previewCards = true,
   highlightObjects = false,
@@ -145,42 +156,9 @@ export default function ActionPopover({
     return () => document.removeEventListener("keydown", onKeyDown, true);
   }, [numberHotkeys]);
 
-  const palette = useMemo(
-    () => (
-      variant === "game"
-        ? {
-          panel: "var(--ui-surface-raised, #211f1c)",
-          titleText: "var(--ui-text-primary, #f3ead8)",
-          subtitleText: "var(--ui-text-secondary, #c4b79f)",
-          rowText: "var(--ui-text-primary, #f3ead8)",
-          rowDivider: "rgba(205, 180, 132, 0.14)",
-          rowHoverBg: "#383021",
-          rowHoverText: "#ffe3a3",
-          tail: "var(--ui-surface-raised, #211f1c)",
-          tailHover: "#383021",
-          ...(tone === "flat" ? {
-            panel: "#0e1013", titleText: "#e1e2e5", subtitleText: "#94979e",
-            rowText: "#c2c5cc", rowDivider: "#292c31", rowHoverBg: "#24272e",
-            rowHoverText: "#fff", tail: "#0e1013", tailHover: "#24272e",
-          } : {}),
-        }
-        : {
-          panel: "#f0f0f0",
-          titleText: "#1a1a1a",
-          subtitleText: "#444",
-          rowText: "#1a1a1a",
-          rowDivider: "#d8d8d8",
-          rowHoverBg: "#1a1a1a",
-          rowHoverText: "#ffffff",
-          tail: "#f0f0f0",
-          tailHover: "#1a1a1a",
-        }
-    ),
-    [variant, tone]
-  );
   const dropdown = placement === "dropdown";
   const popoverWidth = Math.min(dropdown ? Math.max(anchorRect.width, 220) : variant === "game" ? 292 : 260, window.innerWidth - 24);
-  const rowHeight = 34;
+  const rowHeight = 36;
   const headerHeight = (title || subtitle) ? (subtitle ? 58 : 40) : 0;
   const actionGroups = useMemo(
     () => (
@@ -195,15 +173,17 @@ export default function ActionPopover({
     ),
     [actions, collapseEquivalentActions]
   );
-  chooseRef.current = (index) => {
-    const action = actionGroups[index]?.firstAction;
-    if (!action || disabled || action.disabled === true) return false;
-    if ((Date.now() - openedAtRef.current) < 160) return true;
-    dispatchHandActionHover(null);
-    clearHover();
-    onAction(action);
-    return true;
-  };
+  useLayoutEffect(() => {
+    chooseRef.current = (index) => {
+      const action = actionGroups[index]?.firstAction;
+      if (!action || disabled || action.disabled === true) return false;
+      if ((Date.now() - openedAtRef.current) < 160) return true;
+      dispatchHandActionHover(null);
+      clearHover();
+      onAction(action);
+      return true;
+    };
+  }, [actionGroups, disabled, clearHover, onAction]);
   const estimatedHeight = (actionGroups.length * rowHeight) + headerHeight + 16;
   const popoverHeight = fitViewport
     ? Math.min(measuredHeight ?? estimatedHeight, window.innerHeight - 16)
@@ -251,7 +231,6 @@ export default function ActionPopover({
       onClick={event => event.stopPropagation()}
       data-action-count={actionGroups.length}
       style={{
-        fontFamily: variant === "game" ? "var(--ironsmith-ui-font, 'Rajdhani'), system-ui, sans-serif" : undefined,
         left: `${left}px`,
         top: `${top}px`,
         filter: "drop-shadow(0 4px 12px rgba(0,0,0,0.4))",
@@ -266,14 +245,14 @@ export default function ActionPopover({
       }}
     >
       <div
-        className="min-w-[200px] rounded-none overflow-hidden"
+        className="min-w-[200px] rounded-lg overflow-hidden"
         style={{
           width: `${popoverWidth}px`,
           maxHeight: fitViewport ? "calc(100dvh - 16px)" : undefined,
           overflowY: fitViewport ? "auto" : undefined,
           overscrollBehavior: fitViewport ? "contain" : undefined,
           background: palette.panel,
-          border: tone === "flat" ? "1px solid #2c2e33" : variant === "game" ? "1px solid var(--ui-border-strong, rgba(218, 188, 126, 0.42))" : "none",
+          border: "1px solid var(--workspace-border)",
         }}
       >
         {(title || subtitle) && (
@@ -281,16 +260,16 @@ export default function ActionPopover({
             className="px-3 py-2"
             style={{
               borderBottom: `1px solid ${palette.rowDivider}`,
-              background: variant === "game" ? "var(--ui-surface-control, #2b2823)" : "rgba(255,255,255,0.82)",
+              background: "var(--flat-panel)",
             }}
           >
             {title && (
-              <div className="text-[13px] font-bold leading-tight" style={{ color: palette.titleText }}>
+              <div className="text-[15px] font-bold leading-tight" style={{ color: palette.titleText }}>
                 {ui(title)}
               </div>
             )}
             {subtitle && (
-              <div className="mt-0.5 text-[12px] leading-snug" style={{ color: palette.subtitleText }}>
+              <div className="mt-0.5 text-[14px] leading-snug" style={{ color: palette.subtitleText }}>
                 {ui(subtitle)}
               </div>
             )}
@@ -310,9 +289,9 @@ export default function ActionPopover({
               data-action-row=""
               className="px-3 py-2 cursor-pointer select-none transition-colors duration-150"
               style={{
-                fontSize: variant === "game" ? "12px" : "14px",
+                fontSize: "14px",
                 minHeight: fitViewport ? "44px" : undefined,
-                fontWeight: variant === "game" ? 600 : 700,
+                fontWeight: 600,
                 opacity: rowDisabled ? 0.5 : 1,
                 lineHeight: 1.4,
                 color: palette.rowText,
@@ -382,7 +361,7 @@ export default function ActionPopover({
                 }}
               >
                 <span className="flex items-center gap-2">{numberHotkeys && i < 9 && (
-                  <span className="action-row-number flex h-5 min-w-5 shrink-0 items-center justify-center rounded-md border border-amber-200 bg-slate-950 px-1 text-xs font-bold text-amber-100" aria-hidden="true">{i + 1}</span>
+                  <span className="action-row-number flex h-5 min-w-5 shrink-0 items-center justify-center rounded border border-[var(--workspace-border)] bg-[var(--flat-panel)] px-1 text-xs font-bold text-[var(--flat-ink-bright)]" aria-hidden="true">{i + 1}</span>
                 )}<span className="min-w-0 flex-1"><SymbolText text={stripActionPrefix(group.label || action.label)} /></span>{action.selected && <Check size={15} aria-hidden="true" className="shrink-0" />}</span>
               </div>
             </div>

@@ -41,7 +41,7 @@ test('iPhone keeps both hands and analyzes subsequent turns without a second eng
       battlefield: ['Mountain', 'Forest', 'Forest'], hand: ['Lightning Bolt', 'Grizzly Bears'],
       library: Array(10).fill('Mountain'),
     } })) };
-    await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}/?puzzle=${Buffer.from(JSON.stringify(puzzle)).toString('base64url')}`);
+    await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}/?mobile=true&puzzle=${Buffer.from(JSON.stringify(puzzle)).toString('base64url')}`);
     const keep = page.getByRole('button', { name: 'Keep hand', exact: true });
     await keep.waitFor({ timeout: 90000 });
     await keep.tap();

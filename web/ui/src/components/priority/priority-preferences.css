@@ -4,13 +4,6 @@
   gap: 0;
   padding: 0;
 }
-.priority-preferences-eyebrow {
-  color: var(--ui-action);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: .16em;
-  text-transform: uppercase;
-}
 .priority-preferences .priority-preferences-close {
   position: absolute;
   top: 12px;
@@ -23,7 +16,7 @@
   padding: 18px 24px;
   scrollbar-width: thin;
   scrollbar-color: var(--ui-border-strong) transparent;
-  font-size: 13px;
+  font-size: var(--flat-type-body);
   line-height: 1.5;
 }
 .priority-current {
@@ -47,8 +40,8 @@
 .priority-options small {
   grid-column: 1 / -1;
   color: var(--ui-text-muted);
-  font-size: 12px;
-  font-weight: 400;
+  font-size: var(--flat-type-support);
+  font-weight: 500;
 }
 .priority-preferences .priority-shortcut-hint {
   margin: 0;
@@ -59,7 +52,7 @@
   background: var(--ui-surface-canvas);
 }
 .priority-check { display: flex; gap: 10px; align-items: center; margin: 14px 0; cursor: pointer; }
-.priority-help { color: var(--ui-text-secondary); font-size: 12px; line-height: 1.6; margin: 12px 0; }
+.priority-help { color: var(--ui-text-secondary); font-size: var(--flat-type-support); line-height: 1.6; margin: 12px 0; }
 .priority-preferences select { min-width: 0; flex: 1; padding: 6px 10px; }
 .priority-preferences details { border-block: 1px solid var(--ui-border-subtle); padding: 12px 0; }
 .priority-preferences summary { cursor: pointer; color: var(--ui-text-primary); font-weight: 600; }
@@ -71,7 +64,7 @@
   gap: 8px;
   align-items: center;
   margin: 6px 0;
-  font-size: 12px;
+  font-size: var(--flat-type-support);
 }
 .priority-stop-list > div > span { overflow-wrap: anywhere; }
 .priority-preferences .priority-stop-list button { height: auto; padding: 6px 8px; white-space: normal; }
@@ -80,7 +73,7 @@
   padding: 14px 24px 18px;
   border-top: 1px solid var(--ui-border-subtle);
 }
-.priority-preferences-footer > span { color: var(--ui-text-muted); font-size: 11px; }
+.priority-preferences-footer > span { color: var(--ui-text-muted); font-size: var(--flat-type-support); }
 .priority-preferences .priority-clear { height: auto; padding: 10px 12px; justify-content: space-between; white-space: normal; text-align: left; }
 .priority-control-status { max-width: 180px; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; font-size: 11px; color: var(--ui-text-secondary); }
 .stack-automation-button {

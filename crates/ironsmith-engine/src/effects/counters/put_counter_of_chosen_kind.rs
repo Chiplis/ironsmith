@@ -100,7 +100,12 @@ impl EffectExecutor for PutCounterOfRandomKindEffect {
                     (*kind, format!("Choose {} counter", super::kind_selection::counter_label(*kind))))
                     .collect::<Vec<_>>();
                 let Some(kind) = super::kind_selection::choose_binding_for_player(
-                    game, ctx, chooser, "Choose a counter kind", &options, false) else {
+                    game, ctx, chooser, "Choose a counter kind", &options, false,
+                    Some(crate::decisions::context::CounterChoice::Put {
+                        target: crate::game_state::Target::Object(recipient),
+                        kinds: candidates,
+                    }),
+                ) else {
                     return Ok(crate::effects::CompletedEffectOutputs::aggregate_only(EffectOutcome::count(0).with_execution_fact(crate::effect::ExecutionFact::ChoiceAvailability { available: true })));
                 };
                 kind

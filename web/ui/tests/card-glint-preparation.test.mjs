@@ -5,9 +5,57 @@ import {CardGlintImageCache} from '../src/lib/card-glint/image-cache.mjs';
 import {CardGlintPreparer,cardGlintZoneCards,cardGlintPreparationCards,prepareCardGlintFace} from '../src/lib/card-glint/preparation.mjs';
 import {cardGlintFace} from '../src/lib/card-glint/card.mjs';
 import {cardFrameSnapshot} from '../src/lib/card-frame-snapshot.mjs';
+import {handFrameFace} from '../src/lib/card-glint/hand.mjs';
+import {peekLocalizedHandFrame,warmLocalizedHandFrame} from '../src/i18n/handFrameTranslations.js';
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 const card=name=>({name,type_line:'Creature',oracle_text:'Draw a card.'});
 const raster=()=>({canvas:{width:10,height:10}});
+
+test('a deck and duplicate hand cards share one paint, while a changed cost or printing repaints',async()=>{
+  const source={name:'Test',oracle_text:'Flying',card_types:['creature'],mana_cost:'{1}{U}',power_toughness:'2/1'};
+  const live={...source,oracle_text:'Compiled wording',color_identity:['U'],id:1,stable_id:10};
+  const face=(card,set='abc')=>handFrameFace(card,{source,imageUrl:'test.jpg',printing:{type_line:'Creature — Bird',set,colors:['U']}});
+  let paints=0;
+  const queue=new CardGlintRenderQueue(async()=>{paints++;return raster();});
+  const deck=queue.render(face(source),{background:true,speculative:true});
+  assert.equal(queue.render(face(live)),deck);
+  assert.equal(queue.render(face({...live,id:2,stable_id:11})),deck);
+  await deck;
+  assert.equal(queue.peek(face(live)),await deck);
+  assert.equal(paints,1);
+  await queue.render(face({...live,display_mana_cost:'{U}'}));
+  await queue.render(face(live,'xyz'));
+  assert.equal(paints,3);
+});
+
+test('a long deck cannot evict visible canvases or keep painting beyond the frame budget',async()=>{
+  const painted=[];
+  const queue=new CardGlintRenderQueue(async face=>{painted.push(face.name);return raster();},{maxBytes:800});
+  const prepaint=name=>queue.render(card(name),{background:true,speculative:true});
+  await prepaint('dealt');
+  const dealt=queue.peek(card('dealt'));
+  await prepaint('later');
+  await prepaint('beyond budget');
+  assert.deepEqual(painted,['dealt','later']);
+  await queue.render(card('new draw'));
+  assert.equal(queue.peek(card('dealt')),dealt);
+  assert.equal(queue.has(card('later')),false);
+  assert.equal(queue.bytes,800);
+});
+
+test('a warmed translation changes only printed fields on the dealt hand card',async t=>{
+  const original=globalThis.fetch;
+  t.after(()=>{globalThis.fetch=original;});
+  globalThis.fetch=async()=>Response.json({
+    'test-bird':{name:'Ave',typeLine:'Criatura — Ave',oracleText:'Vuela.'},
+  });
+  const source={name:'Test Bird',oracle_text:'Flying',mana_cost:'{1}{U}'};
+  const prepared=await warmLocalizedHandFrame(source,'es');
+  assert.equal(prepared.name,'Ave');
+  const live={...source,id:47,display_mana_cost:'{U}'};
+  assert.deepEqual(peekLocalizedHandFrame(live,'es'),{...prepared,id:47,display_mana_cost:'{U}'});
+  assert.equal(peekLocalizedHandFrame(live,'en'),live);
+});
 
 test('initial and updated board preparations include our hand first, every battlefield, and no hidden identities',()=>{
   const state={perspective:1,players:[{id:0,hand_cards:[card('Opponent secret')],battlefield:[card('Enemy field'),{...card('Face down'),face_down:true}]},

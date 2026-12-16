@@ -121,6 +121,7 @@ pub struct CombatModel {
     planner: Dense,
     evaluator: Dense,
     pub lookahead: bool,
+    pub joint_value: bool,
 }
 
 impl CombatModel {
@@ -144,7 +145,13 @@ impl CombatModel {
         if timing.is_some() && !open_decks {
             return Err("timing needs open lists".into());
         }
+        let joint_value = match data.get("joint_value") {
+            None => false,
+            Some(v) if v == "catalog-v1" && open_decks && student.is_some() => true,
+            _ => return Err("invalid joint combat model".into()),
+        };
         Ok(Self {
+            joint_value,
             timing,
             open_decks,
             student,
@@ -155,8 +162,32 @@ impl CombatModel {
                 .ok_or("missing attack lookahead mode")?,
         })
     }
+    pub fn probability(&self, x: &[f32]) -> f32 {
+        1. / (1. + (-self.evaluator.score(x)).exp())
+    }
     pub fn plan(&self, rows: &[Vec<f32>]) -> usize {
         argmax(rows.iter().map(|x| self.planner.score(x)))
+    }
+    // Preserve the interaction model's response estimate. The new value
+    // network reads only a public projection. Reference attack logits to the
+    // best plan so a constant output offset cannot change the mixture.
+    pub fn combine(
+        &self,
+        rows: &[Vec<f32>],
+        estimates: &[Vec<f32>],
+        prior: &[f32],
+        best: usize,
+    ) -> usize {
+        let anchor = self.planner.score(&rows[best]);
+        argmax(rows.iter().enumerate().map(|(i, row)| {
+            let p = prior[i];
+            if p >= 1. {
+                return 2. + if i == best { 0.03 } else { 0. };
+            }
+            let change = (self.planner.score(row) - anchor) / 4.;
+            let value = self.evaluator.score(&estimates[i][..BOARD]) + change.max(-3.);
+            0.55 * p + 0.45 / (1. + (-value).exp()) + if i == best { 0.03 } else { 0. }
+        }))
     }
     pub fn frozen_projection(&self, prior: usize, rows: &[Vec<f32>]) -> usize {
         Self::projected_pick(&self.evaluator, prior, rows)
@@ -227,6 +258,40 @@ mod tests {
             (x, row)
         };
         assert_eq!(view(18), view(20));
+    }
+
+    #[test]
+    fn joint_ranking_uses_public_value_and_preserves_lethal() {
+        let net = |schema: &str, width: usize| {
+            json!({"schema":schema,"input":vec![vec![0.;width];32],
+            "bias":([0.;32]),"output":([0.;32]),"checks":[[vec![0.;width],0.]]})
+        };
+        let mut data = json!({"planner":net(ATTACK_SCHEMA,ATTACK),"evaluator":net(VALUE_SCHEMA,BOARD),
+            "student":net(STUDENT_SCHEMA,BOARD),"lookahead":false,"joint_value":"catalog-v1"});
+        assert!(CombatModel::parse(&data).is_err());
+        data["interaction"] = json!("open-lists-v1");
+        data["evaluator"]["input"][0][0] = json!(1.);
+        data["evaluator"]["output"][0] = json!(1.);
+        data["evaluator"]["input_limit"] = json!(6.);
+        let model = CombatModel::parse(&data).unwrap();
+        assert!(model.joint_value);
+        let rows = vec![vec![0.; ATTACK]; 2];
+        let mut after = vec![vec![0.; BOARD + 1]; 2];
+        assert_eq!(model.combine(&rows, &after, &[0.5, 0.5], 0), 0);
+        after[1][0] = 1000.;
+        assert_eq!(model.evaluator.score(&after[1][..BOARD]), 6.);
+        assert_eq!(model.combine(&rows, &after, &[0.5, 0.5], 0), 1);
+        assert_eq!(model.combine(&rows, &after, &[2., 0.9], 0), 0);
+        data["evaluator"]["input_limit"] = json!(0.);
+        assert!(CombatModel::parse(&data).is_err());
+        data["evaluator"]
+            .as_object_mut()
+            .unwrap()
+            .remove("input_limit");
+        data.as_object_mut().unwrap().remove("joint_value");
+        let old = CombatModel::parse(&data).unwrap();
+        assert!(!old.joint_value);
+        assert_eq!(old.evaluator.score(&after[1][..BOARD]), 1000.);
     }
 
     #[test]

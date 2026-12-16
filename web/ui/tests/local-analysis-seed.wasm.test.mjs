@@ -17,6 +17,10 @@ const snapshots = createExactBuildSnapshotRuntime({ exports, layout: exactSnapsh
 function advance(game, steps) {
   for (let index = 0; index < steps; index++) {
     const state = game.uiState();
+    if (['attackers', 'blockers'].includes(state.decision?.kind)) {
+      game.dispatch({ type: `declare_${state.decision.kind}`, declarations: [] });
+      continue;
+    }
     const action = state.decision?.actions?.find(action => ['keep_opening_hand', 'continue_pregame', 'begin_game', 'pass_priority'].includes(action.action_ref?.kind));
     assert.ok(action, `cannot advance from ${state.decision?.kind}`);
     game.dispatch({ type: 'priority_action', action_ref: action.action_ref });

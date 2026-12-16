@@ -9,7 +9,7 @@ const game = {
   autocompleteCardNames: async query => ['Forest', 'Lightning Bolt'].filter(name => name.toLowerCase().includes(query.toLowerCase())),
   addCardToZone: async (...args) => window.additions.push({ kind: 'supported', args }),
   createCustomCard: async args => window.additions.push({ kind: 'custom', args }),
-  previewCustomCard: async () => ({ faces: [], canCreate: false }),
+  previewCustomCard: async draft => ({ faces: draft.faces, canCreate: true }),
 };
 createRoot(document.getElementById('root')).render(<I18nProvider><GameContext.Provider value={{
   game, state: { perspective: 0, players: [{ id: 0, name: 'Alice' }, { id: 1, name: 'Bob' }] },

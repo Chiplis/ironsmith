@@ -1740,7 +1740,7 @@ impl WasmGame {
             })
             .collect();
         let command = UiCommand::ManaPayment {
-            response: manabrew_replan_command(preferences),
+            response: mana_payment_replan_command(preferences),
         };
         serde_wasm_bindgen::to_value(&command)
             .map_err(|error| JsValue::from_str(&error.to_string()))

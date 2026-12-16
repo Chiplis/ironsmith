@@ -1,132 +1,90 @@
 //! Small, deterministic training environment for an IronSmith DecisionMaker.
 //! See README.md for the deliberately restricted decks and training commands.
-mod advanced;
-mod agent;
-mod cards;
+include!("shared.rs");
+mod academy_lab;
+mod belief;
 mod catalog;
-mod curriculum;
-mod duel;
-mod fallback;
-mod interaction;
-mod joint;
-mod mechanics;
-mod menus;
-mod plans;
-mod policy;
-mod projection;
-mod prompts;
-mod reply;
-mod reserve;
-
-use agent::{Agent, Seat};
+mod defense_lab;
+mod horizon_lab;
+mod unified_lab;
 use duel::play;
-use ironsmith::cards::{CardDefinition, builders::CardDefinitionBuilder};
-use ironsmith::engine::prelude::{GameState, PlayerId, TriggerQueue, Zone};
-use ironsmith::mana::{ManaCost, ManaSymbol};
-use ironsmith::{CardId, CardType, PowerToughness, Subtype};
-use ironsmith::{effect::Effect, target::ChooseSpec};
-use policy::{Model, SCHEMA, SPELL_SCHEMA};
+use policy::{SCHEMA, SPELL_SCHEMA};
 use serde_json::json;
 use std::io::{self, Write};
 
-struct Rng(u64);
-
-impl Rng {
-    fn next(&mut self) -> u64 {
-        self.0 = self.0.wrapping_add(0x9e3779b97f4a7c15);
-        let z = (self.0 ^ (self.0 >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);
-        let z = (z ^ (z >> 27)).wrapping_mul(0x94d049bb133111eb);
-        z ^ (z >> 31)
-    }
-}
-
-// Anonymous vanilla fixtures keep the observation contract auditable. There
-// are no hidden combat tricks, alternate costs or abilities to encode.
-fn deck(fast: bool) -> Vec<CardDefinition> {
-    let forest = CardDefinitionBuilder::new(CardId::new(), "Forest")
-        .card_types(vec![CardType::Land])
-        .subtypes(vec![Subtype::Forest])
-        .build();
-    let mut cards = vec![forest; 17];
-    let curve = if fast {
-        [
-            (4, 1, 2, 1),
-            (4, 2, 2, 2),
-            (4, 2, 3, 1),
-            (4, 3, 3, 3),
-            (4, 3, 4, 2),
-            (3, 4, 4, 4),
-        ]
-    } else {
-        [
-            (4, 1, 1, 2),
-            (4, 2, 2, 2),
-            (4, 3, 2, 4),
-            (4, 3, 3, 3),
-            (4, 4, 4, 4),
-            (3, 5, 6, 5),
-        ]
-    };
-    for (count, cost, power, toughness) in curve {
-        let price = ManaCost::from_symbols(vec![ManaSymbol::Green]).add_generic(cost - 1);
-        let name = format!("Duel {cost} {power}/{toughness}");
-        let card = CardDefinitionBuilder::new(CardId::new(), &name)
-            .card_types(vec![CardType::Creature])
-            .power_toughness(PowerToughness::fixed(power, toughness))
-            .mana_cost(price)
-            .build();
-        cards.extend(std::iter::repeat_n(card, count));
-    }
-    cards
-}
-
-// Only sorceries, so hypothetical combat cannot reveal hidden responses.
-// Each curve trades four creatures for two copies of each burn spell.
-fn spell_deck(fast: bool) -> Vec<CardDefinition> {
-    let mut cards = deck(fast);
-    for (slot, amount) in [(21, 2), (29, 3)] {
-        let name = format!("Duel Spark {amount}");
-        let spell = CardDefinitionBuilder::new(CardId::new(), &name)
-            .card_types(vec![CardType::Sorcery])
-            .mana_cost(
-                ManaCost::from_symbols(vec![ManaSymbol::Green]).add_generic(amount as u32 - 2),
-            )
-            .oracle_text(&format!("{name} deals {amount} damage to any target."))
-            .with_spell_effect(vec![Effect::deal_damage(amount, ChooseSpec::AnyTarget)])
-            .build();
-        cards[slot..slot + 2].fill(spell);
-    }
-    cards
-}
-
-fn deal(seed: u64, decks: &[Vec<CardDefinition>; 2]) -> (GameState, interaction::Lists) {
-    let first = (seed & 1) as usize;
-    let lists = interaction::Lists::new([&decks[first], &decks[first ^ 1]]);
-    let mut game = GameState::new(vec!["A".into(), "B".into()], 20);
-    let mut rng = Rng(seed);
-    for seat in 0..2 {
-        let deck = &decks[seat ^ (seed & 1) as usize];
-        let mut order: Vec<_> = (0..deck.len()).collect();
-        for i in (1..order.len()).rev() {
-            order.swap(i, (rng.next() % (i + 1) as u64) as usize);
-        }
-        let player = PlayerId::from_index(seat as u8);
-        for i in order {
-            game.create_object_from_definition(&deck[i], player, Zone::Library);
-        }
-        game.draw_cards(player, 7);
-    }
-    (game, lists)
-}
-
 fn run() -> Result<(), String> {
-    const HELP: &str = "usage: ai_duel catalog DECKS.json LEFT_IDX RIGHT_IDX V13.json CANDIDATE.json | ai_duel encode | ai_duel --interactive describe | ai_duel curriculum [--air] COUNT FIRST_SEED [WEIGHTS.json] | ai_duel [--spells|--mechanics|--advanced|--extended|--interactive] (practice GAMES FIRST_SEED V10.json | audit GAMES FIRST_SEED STUDENT.json | observe GAMES FIRST_SEED POLICY.json | learn GAMES FIRST_SEED POLICY.json | record GAMES FIRST_SEED | selfplay GAMES FIRST_SEED MODEL.json | expert GAMES FIRST_SEED BUNDLE.json | menus GAMES FIRST_SEED POLICY.json | plan-expert GAMES FIRST_SEED BUNDLE.json | arena PAIRS FIRST_SEED MODEL.json [teacher|random|MODEL.json])";
+    const HELP: &str = "usage: ai_duel (catalog|strategy|coach|search-arena|search-deep) DECKS.json LEFT_IDX RIGHT_IDX BASELINE.json CANDIDATE.json | ai_duel encode | ai_duel --interactive describe | ai_duel curriculum [--air] COUNT FIRST_SEED [WEIGHTS.json] | ai_duel [--spells|--mechanics|--advanced|--extended|--interactive] (practice GAMES FIRST_SEED V10.json | audit GAMES FIRST_SEED STUDENT.json | observe GAMES FIRST_SEED POLICY.json | learn GAMES FIRST_SEED POLICY.json | record GAMES FIRST_SEED | selfplay GAMES FIRST_SEED MODEL.json | expert GAMES FIRST_SEED BUNDLE.json | menus GAMES FIRST_SEED POLICY.json | plan-expert GAMES FIRST_SEED BUNDLE.json | arena PAIRS FIRST_SEED MODEL.json [teacher|forge|random|MODEL.json])";
     let args: Vec<_> = std::env::args().skip(1).collect();
-    if args.first().is_some_and(|s| s == "catalog") {
-        return catalog::run(&args[1..]);
+    if args.first().is_some_and(|v| v == "defense") {
+        return defense_lab::run(&args[1..]);
+    }
+    if args.first().is_some_and(|v| v == "unified") {
+        return unified_lab::run(&args[1..]);
+    }
+    if args.first().is_some_and(|v| v == "horizon") {
+        return horizon_lab::run(&args[1..]);
+    }
+    if args.first().is_some_and(|v| v == "academy") {
+        return academy_lab::run(&args[1..]);
+    }
+    if matches!(
+        args.first().map(String::as_str),
+        Some(
+            "positions"
+                | "burn-probe"
+                | "impact"
+                | "belief"
+                | "positions-alt"
+                | "spell-worlds"
+                | "tournament"
+                | "defense-data"
+                | "unified-data"
+                | "opening-features"
+                | "opening-fit"
+                | "contrast"
+                | "catalog"
+                | "strategy"
+                | "coach"
+                | "search-arena"
+                | "search-deep"
+        )
+    ) {
+        return catalog::run(&args[1..], &args[0]);
+    }
+    if let [cmd, file, policy] = args.as_slice()
+        && cmd == "human-openers"
+    {
+        let input = serde_json::from_slice(&std::fs::read(file).map_err(|e| e.to_string())?)
+            .map_err(|e| e.to_string())?;
+        let model = Model::load(policy)?;
+        return opening::human_probe(
+            &input,
+            &model,
+            io::BufWriter::new(io::stdout().lock()),
+            |name, text| {
+                let def =
+                    ironsmith_compiler_runtime::compile_to_runtime_definition(name, text, false)
+                        .map_err(|e| e.to_string())?;
+                if ironsmith::cards::generated_definition_has_unimplemented_content(&def) {
+                    return Err(format!("incomplete {name}"));
+                }
+                Ok(def)
+            },
+        );
+    }
+    if args.first().is_some_and(|arg| arg == "openings") {
+        return catalog::opening_sample(&args[1..]);
+    }
+    if args.first().is_some_and(|s| s == "probe-openers") {
+        return catalog::probe_openers(&args[1..]);
+    }
+    if let [cmd, file] = args.as_slice()
+        && cmd == "land-rows"
+    {
+        return catalog::land_rows(file);
     }
     if args == ["encode"] {
-        return cards::encode();
+        return catalog::encode();
     }
     if args.first().is_some_and(|a| a == "curriculum") {
         return curriculum::run(&args[1..]);
@@ -284,6 +242,10 @@ fn run() -> Result<(), String> {
         let other;
         let rival = match opponent {
             "teacher" => Seat::Teacher,
+            "forge-simulation" => Seat::Forge(forge::Profile::Default),
+            name if forge::Profile::parse(name).is_some() => {
+                Seat::Forge(forge::Profile::parse(name).unwrap())
+            }
             "random" => Seat::Random,
             _ => {
                 other = load(opponent)?;
@@ -310,6 +272,14 @@ fn run() -> Result<(), String> {
                 let mut seats = [rival; 2];
                 seats[seat] = Seat::Network(&model);
                 let mut agent = Agent::new(seats, seed, false);
+                if matches!(rival, Seat::Forge(_)) {
+                    let rival_seat = 1 - seat;
+                    let deck = &decks[(seed & 1) as usize ^ rival_seat];
+                    agent.forge[rival_seat].register_deck(deck);
+                    if opponent == "forge-simulation" {
+                        agent.forge[rival_seat].set_simulation(deck);
+                    }
+                }
                 match play(deal(seed, &decks), &mut agent)
                     .map_err(|e| format!("seed {seed}, seat {seat}: {e}"))?
                 {

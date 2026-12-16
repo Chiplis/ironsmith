@@ -1,5 +1,5 @@
 import { loadCatalogIndex, loadCatalogDeckDetail } from './catalog-client.js';
-import { loadRandomGameIndex, resolveNamedCards } from './random-game-catalog.js';
+import { loadRandomCardPool, loadRandomGameIndex, resolveNamedCards } from './random-game-catalog.js';
 import { PUZZLE_VERSION } from './puzzles.js';
 import { validateDeckCatalogEntry } from './deck-catalog-import.js';
 
@@ -59,12 +59,17 @@ export async function buildCatalogRandomGame({
   playerNames = ['Alice', 'Bob'], startingLife = 20, minScore = 0.96,
   format = 'modern', seatCount = 2, asMatch = false,
   rng = Math.random, fetchImpl = globalThis.fetch,
-  signal, onProgress, excludedCards = new Set(),
+  signal, onProgress, excludedCards = new Set(), prefetch = false,
 } = {}) {
   const target = Math.max(1, Math.floor(seatCount) || 2);
-  const [catalog, index] = await Promise.all([
-    loadCatalogIndex({ format, fetchImpl }), loadRandomGameIndex({ fetchImpl }),
+  // A startup preview can run entirely from the build-time classification.
+  // Waiting for the embedded index here would serialize it behind WASM.
+  const [catalog, source] = await Promise.all([
+    loadCatalogIndex({ format, fetchImpl }),
+    prefetch ? loadRandomCardPool({ fetchImpl }) : loadRandomGameIndex({ fetchImpl }),
   ]);
+  const pool = prefetch && source;
+  const index = source || await loadRandomGameIndex({ fetchImpl });
   const supported = new Map(index.map(card => [key(card.name), card]));
   const selected = [];
   const entries = shuffled(catalog.decks || [], rng);
@@ -82,7 +87,8 @@ export async function buildCatalogRandomGame({
         const record = supported.get(key(card.name));
         return record && (minScore <= 0 || record.score >= minScore);
       })) continue;
-      const cards = await resolveNamedCards(inventory.map(card => card.name), { fetchImpl });
+      const cards = pool ? inventory.map(card => supported.get(key(card.name)))
+        : await resolveNamedCards(inventory.map(card => card.name), { fetchImpl });
       if (!inventory.every(card => cards.some(candidate => key(candidate.name) === key(card.name)))) continue;
       selected.push({ deck, cards });
       if (selected.length === target) break;

@@ -105,6 +105,7 @@ impl DecisionSpec for SacrificeSpec {
 /// Specification for choosing one or more objects from a list of candidates.
 #[derive(Debug, Clone)]
 pub struct ChooseObjectsSpec {
+    pub ballot: Option<crate::decisions::context::Ballot<ObjectId>>,
     /// The hidden cards inspected in a search, including cards the filter rejects.
     pub search_pool: Option<Vec<ObjectId>>,
     pub alternatives: Vec<crate::decisions::context::ObjectSelectionAlternative>,
@@ -150,6 +151,7 @@ impl ChooseObjectsSpec {
         max: Option<usize>,
     ) -> Self {
         Self {
+            ballot: None,
             source,
             cost_payment: None,
             alternatives: Vec::new(),
@@ -257,6 +259,7 @@ impl DecisionSpec for ChooseObjectsSpec {
             self.min,
             self.max,
         );
+        ctx.ballot = self.ballot.clone();
         ctx.cost_payment = self.cost_payment;
         ctx.alternatives = self.alternatives.clone();
         let ctx = if let Some(constraint) = self.aggregate_constraint.clone() {

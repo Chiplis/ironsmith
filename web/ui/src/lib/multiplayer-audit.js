@@ -1,4 +1,5 @@
 import { assertZiffleEpochHistory, assertZiffleEpochVerification, ziffleInputDeckFields } from "./ziffle-private-epochs.js";
+import { isOwnPassCancellation } from "./sync-commands.js";
 import { sha256Bytes } from "./sha256.js";
 import { genesisAuditKeyLookup, verifyZiffleCeremonyStepSignatures } from "./ziffle-step-signatures.js";
 import { normalizeZiffleKeyShareDeals, verifyZiffleKeyShareDeals } from "./ziffle-key-shares.js";
@@ -20,12 +21,12 @@ export const DISCONNECT_FORFEIT_REASON = "disconnect_timeout_policy";
 export const DISCONNECT_AUTO_FORFEIT_MS = 60 * 1000;
 export const PROTOCOL_RESPONSE_TIMEOUT_REASON = "protocol_response_timeout_policy";
 export const PROTOCOL_RESPONSE_TIMEOUT_MS = 120 * 1000;
-// Shared pass intentions require audit32 and typed public digest12.
+// Shared priority grants require protocol 35 and public checkpoint 13.
 // Genesis has no signed engine hash. Numeric protocol admission is a release
 // gate, not exact-build authentication; historical signatures keep their bytes.
-export const CURRENT_AUDIT_PROTOCOL_VERSION = 34;
-export const CURRENT_PUBLIC_AUDIT_CHECKPOINT_VERSION = 12;
-const SUPPORTED_AUDIT_PROTOCOL_VERSIONS = new Set([14, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 33, CURRENT_AUDIT_PROTOCOL_VERSION]);
+export const CURRENT_AUDIT_PROTOCOL_VERSION = 35;
+export const CURRENT_PUBLIC_AUDIT_CHECKPOINT_VERSION = 13;
+const SUPPORTED_AUDIT_PROTOCOL_VERSIONS = new Set([14, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 33, 34, CURRENT_AUDIT_PROTOCOL_VERSION]);
 
 // The current rules engine must never reinterpret a historical signed record.
 // Signature-only verification keeps the original version and canonical payload.
@@ -4206,6 +4207,9 @@ export async function verifyLiveAuditTranscript(
     );
     if (!sequencedValid) {
       throw new Error(`Sequenced audit signature is invalid at sequence ${expectedSeq}`);
+    }
+    if (audit.command?.type === "set_priority_policy" && !isOwnPassCancellation(audit.command, signer)) {
+      throw new Error(`Invalid signed priority policy at sequence ${expectedSeq}`);
     }
     const forfeitTarget = audit.command?.type === "forfeit_player"
       ? Number(audit.command.player)

@@ -1,6 +1,7 @@
 import { handManaCostPresentation } from "@/lib/hand-mana-cost";
 import { customCardAssets, customCardImageUrl } from "@/lib/custom-card-assets";
 import { withOfficialOracleText } from "@/lib/hand-oracle-text";
+import { loadHandSource, peekHandSource } from "@/lib/card-glint/hand.mjs";
 import useBattlefieldAppearance from '@/hooks/useBattlefieldAppearance';
 import { cardArtCropUrl } from '@/lib/card-image-variants';
 import { arenaFrameColor, arenaPermanentKind } from '@/lib/mobile-arena';
@@ -49,7 +50,6 @@ import {
 } from "./counter-badges";
 
 const semanticScoreCache = new Map();
-const officialOracleSources = new Map();
 
 function clamp(value, min, max) {
   return Math.min(Math.max(value, min), max);
@@ -699,6 +699,7 @@ export default function GameCard({
   onPointerMove,
   onPointerUp,
   onPointerCancel,
+  onPointerEnter,
   onPointerLeave,
   onMouseEnter,
   onMouseLeave,
@@ -807,19 +808,18 @@ export default function GameCard({
   const customPrint = isCompiledCardName(name) ? customCardAssets(name) : null;
   const useHandFrame = variant === "hand";
   const frameArtUrl = customPrint?.art ? customCardImageUrl(name, "art_crop") : artUrl;
-  const [officialSource, setOfficialSource] = useState(() => officialOracleSources.get(name) || null);
+  const [loadedSource, setLoadedSource] = useState(null);
+  const officialSource = useHandFrame && !customPrint
+    ? peekHandSource(name) ?? (loadedSource?.name === name ? loadedSource.source : undefined)
+    : null;
   useEffect(() => {
-    if (!useHandFrame || !name || customPrint) return undefined;
-    const cached = officialOracleSources.get(name);
-    if (cached) { setOfficialSource(cached); return undefined; }
+    if (!name || officialSource !== undefined) return undefined;
     let cancelled = false;
-    fetchCardFaceSource(name).then(source => {
-      if (!source) return;
-      officialOracleSources.set(name, source);
-      if (!cancelled) setOfficialSource(source);
-    }).catch(() => {});
+    loadHandSource(name).catch(() => null).then(source => {
+      if (!cancelled) setLoadedSource({ name, source: source ?? null });
+    });
     return () => { cancelled = true; };
-  }, [useHandFrame, name, customPrint]);
+  }, [name, officialSource]);
   const handOracleSource = customPrint
     ? (presentationCard.card_faces?.length
       ? {card_faces: presentationCard.card_faces.map(face => ({name: face.name, oracle_text: customCardAssets(face.name)?.displayOracleText}))}
@@ -831,7 +831,9 @@ export default function GameCard({
   const displayedFace = presentationCard.card_faces?.[faceIndex] ?? presentationCard;
   const displayedHandManaCost = displayedFace.display_mana_cost ?? presentationCard.display_mana_cost
     ?? displayedFace.mana_cost ?? presentationCard.mana_cost;
-  const frame = { card: frameCard, imageUrl: frameArtUrl, pending: !frameArtUrl && !artResolved, faceIndex };
+  // The engine's temporary compiled wording is not the printed hand face.
+  // Wait for the shared official source before requesting the first texture.
+  const frame = { card: frameCard, imageUrl: frameArtUrl, pending: (!frameArtUrl && !artResolved) || (Boolean(name) && officialSource === undefined), faceIndex };
   useDragFrameSource(isDragging && !faceDownPermanent && (useHandFrame || usePortraitBattlefield) ? card.id : null, frame);
   const imageLoading = variant === "hand" ? "eager" : "lazy";
   const imageFetchPriority = variant === "hand" ? "high" : "auto";
@@ -1616,6 +1618,7 @@ export default function GameCard({
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerCancel}
+      onPointerEnter={onPointerEnter}
       onPointerLeave={onPointerLeave}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
@@ -1691,7 +1694,8 @@ export default function GameCard({
           </span>
         )}
         {(usePortraitBattlefield || useHandFrame) && (
-          <MiniatureCardFrame {...frame} keywordHelpers={useHandFrame && isHovered && !isDragging} />
+          <MiniatureCardFrame {...frame} keywordHelpers={useHandFrame && isHovered && !isDragging}
+            dealing={useHandFrame && !customPrint && !isHovered && !isInspected && !isDragging} />
         )}
         {(showActionBorder || isLegalTarget) && !useTokenBattlefield && (
           <span className="card-action-border" aria-hidden="true" />

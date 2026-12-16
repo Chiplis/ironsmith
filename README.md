@@ -131,6 +131,18 @@ Use **Auto-pass** at the table, or **Auto-pass priority** under **Menu →
 Turn controls**, to automatically pass your priority while the stack is not
 empty. It pauses for your targeting, payment, and resolution choices.
 
+In multiplayer, your opening decisions carry permission to pass at windows
+where you have no stop. Each peer can then advance through those passes
+locally. A conditional **If I can act** stop returns priority to your client
+for the private playability check. **Hold** and **Countdown** also stay local.
+**Resolve all** covers only the current stack. New stack entries, required
+choices, and hidden-card reveals can interrupt a batch.
+
+Changes to your stops take effect in the agreed action order. While someone
+else is deciding, changing a previously granted permission sends a seat update.
+On your own decision the change travels with your next action. Turning off
+auto-pass revokes your permission. It cannot undo passes already processed.
+
 In local games, the other seats automatically answer their own required
 decisions: object and target selections, modes and ordering, counter
 allocations, numbers, names, mana payments, and combat declarations. The
@@ -637,8 +649,11 @@ Animations follow your operating system's *reduce motion* setting.
 
 ## Mobile
 
-Ironsmith works on phones **in landscape**. In portrait, it asks you to rotate
-the phone. For a full-screen experience, add the page to your home screen.
+The mobile version is still in development. We recommend playing on a desktop
+or laptop. On a phone, tap **Try the mobile preview** to open the same page with
+`?mobile=true` (or `&mobile=true` if the link already has query parameters).
+The preview requires **landscape** and asks you to rotate the phone in portrait.
+For a full-screen experience, add the preview page to your home screen.
 
 The mobile layout has:
 
@@ -903,6 +918,27 @@ node web/ui/scripts/verify-deployment.mjs /path/to/site/ironsmith
 
 Copy the entire `dist/`, including `card-glint/`, `card-frames/`, `card-i18n/`,
 and `cards/`; these runtime assets are not contained in the JavaScript bundle.
+
+### CardGlint assets and printing metadata
+
+`pnpm dev`, `pnpm build` and `./deploy-site.sh` fetch the latest commit on CardGlint's
+`main` branch every time. A matching renderer build is reused. If the fetch or
+build fails, deployment stops before syncing the home repository.
+
+The deploy script prepares the frame assets and printing metadata from the
+selected renderer and root `cards.json` snapshot, then syncs them for Netlify.
+To run the same refresh without publishing, run `pnpm assets:card-glint` from
+`web/ui`.
+
+The first run downloads the pinned components, fonts and set symbols. Further
+runs check the Git blob hashes and reuse matching files in `public/card-glint/shared/`.
+The browser requests only the components it needs. A local catalog supplies
+printing details and set icon references by exact printing ID. Illustrations,
+searches for alternate printings and missing metadata still use Scryfall.
+The set list refreshes daily and can use its cached copy during an outage.
+
+The renderer's `MAGIC-NOTICE.md` lists the sources and terms for these third-party
+assets. Review those terms before publishing a mirror.
 
 ### npm package
 

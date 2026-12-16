@@ -10,7 +10,7 @@ import {rulesSourceCard,rulesSourceFrame} from '@/lib/rules-source-frame';
 // The inspector's rules are interactive within either rendered card surface.
 // `inspector` marks the single inspected card, which may use the WebGL renderer.
 export default function CardFramePresentation({card,imageUrl,stackKey,faceIndex=0,rulesView,onActivate,highlighted,
-  counters,badges,onReadyChange,inspector=false,pending=false,deferUpgrade=false,keywordHelpers=false}) {
+  counters,badges,onReadyChange,inspector=false,pending=false,deferUpgrade=false,keywordHelpers=false,dealing=false}) {
   const ui=useUiText();
   const allowScroll=Boolean(rulesView && card.has_granted_abilities);
   const snapshot=cardFrameSnapshot(card);
@@ -24,7 +24,7 @@ export default function CardFramePresentation({card,imageUrl,stackKey,faceIndex=
     {rulesSourceFrame(printable) ? <SimpleCardFrame allowScroll={allowScroll} card={rulesSourceCard(printable)}
       rulesContent={rulesView&&<CardFrameRules name={card.name} rulesView={rulesView} onActivate={onActivate} highlighted={highlighted}/>}/>
     : <CardGlintFrame allowScroll={allowScroll} stackKey={stackKey} snapshot={snapshot} imageUrl={imageUrl} faceIndex={faceIndex} inspector={inspector} deferUpgrade={deferUpgrade} keywordHelpers={keywordHelpers}
-      pending={pending} rulesView={rulesView} onActivate={onActivate} highlighted={highlighted}
+      pending={pending} dealing={dealing} rulesView={rulesView} onActivate={onActivate} highlighted={highlighted}
       details={[counters,...(badges||[])].filter(Boolean).join(' · ')}
       fallback={glintFace=><SimpleCardFrame baked allowScroll={allowScroll} glintFace={glintFace} card={fallbackCard} imageUrl={imageUrl} faceIndex={faceIndex}
         details={[counters,...(badges||[])].filter(Boolean).join(' · ')}

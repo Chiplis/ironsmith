@@ -5561,14 +5561,38 @@ pub fn run_priority_loop_with<D: DecisionMaker>(
     trigger_queue: &mut TriggerQueue,
     decision_maker: &mut D,
 ) -> Result<ExecutionProgress<()>, GameLoopError> {
+    run_priority_part(game, trigger_queue, decision_maker, &mut None, false)
+}
+
+/// Run until a completed stack resolution or the end of this priority window.
+/// Start with `None`. After a complete segment, a nonempty cursor means that
+/// the caller must resume with the same game, trigger queue and decision maker
+/// before advancing the turn runner. A pending decision rolls back the segment.
+pub fn run_priority_segment_with<D: DecisionMaker>(
+    game: &mut GameState,
+    trigger_queue: &mut TriggerQueue,
+    decision_maker: &mut D,
+    cursor: &mut Option<Box<PriorityLoopState>>,
+) -> Result<ExecutionProgress<()>, GameLoopError> {
+    run_priority_part(game, trigger_queue, decision_maker, cursor, true)
+}
+
+fn run_priority_part<D: DecisionMaker>(
+    game: &mut GameState,
+    trigger_queue: &mut TriggerQueue,
+    decision_maker: &mut D,
+    cursor: &mut Option<Box<PriorityLoopState>>,
+    segment: bool,
+) -> Result<ExecutionProgress<()>, GameLoopError> {
     let mut capture = DecisionCapture::new(decision_maker);
     if let Some(prompt) = capture.suspension() {
         return Ok(ExecutionProgress::Pending(prompt));
     }
-    // The local priority tracker is discarded on return. A resumed driver
-    // replays from the same world and queue with the accepted answer prefix.
+    // A suspended driver replays from this world, queue and priority
+    // tracker with its accepted answer prefix.
     let before = (game.clone(), trigger_queue.clone());
-    let progress = run_priority_window(game, trigger_queue, &mut capture);
+    let mut next = cursor.clone();
+    let progress = run_priority_window(game, trigger_queue, &mut capture, &mut next, segment);
     if let Some(prompt) = capture.suspension() {
         game.restore_execution_checkpoint(before.0, true);
         *trigger_queue = before.1;
@@ -5577,6 +5601,9 @@ pub fn run_priority_loop_with<D: DecisionMaker>(
         }
         return Ok(ExecutionProgress::Pending(prompt));
     }
+    if matches!(progress, Ok(ExecutionProgress::Complete(()))) {
+        *cursor = next;
+    }
     progress
 }
 
@@ -5584,8 +5611,13 @@ fn run_priority_window(
     game: &mut GameState,
     trigger_queue: &mut TriggerQueue,
     decision_maker: &mut DecisionCapture<'_>,
+    cursor: &mut Option<Box<PriorityLoopState>>,
+    segment: bool,
 ) -> Result<ExecutionProgress<()>, GameLoopError> {
-    let mut state = PriorityLoopState::new(game.players_in_game());
+    let mut state = match cursor.take() {
+        Some(state) => *state,
+        None => PriorityLoopState::new(game.players_in_game()),
+    };
 
     loop {
         // Use decision maker for triggered ability target selection
@@ -5602,6 +5634,11 @@ fn run_priority_window(
                     let auto_passed = should_auto_pass_ctx(&current_ctx);
                     let result = if auto_passed {
                         use super::loop_shortcut::{CallSpec, RecordingDm, begin, finish};
+                        // Match decide_priority's view. The last pass can
+                        // resolve the stack before apply returns.
+                        if let Some(player) = get_priority_player_from_ctx(&current_ctx) {
+                            decision_maker.on_auto_pass(game, player);
+                        }
                         let pass = PriorityResponse::PriorityAction(LegalAction::PassPriority);
                         let scope =
                             begin(game, state.has_pending_action(), CallSpec::Response(&pass));
@@ -5627,12 +5664,6 @@ fn run_priority_window(
 
                     if decision_maker.awaiting_choice() {
                         return result.map(|_| ExecutionProgress::Pending(PendingDecision::External));
-                    }
-
-                    // Notify decision maker about auto-pass
-                    if auto_passed && let Some(player) = get_priority_player_from_ctx(&current_ctx)
-                    {
-                        decision_maker.on_auto_pass(game, player);
                     }
 
                     // Handle errors with checkpoint rollback
@@ -5683,6 +5714,12 @@ fn run_priority_window(
                             current_ctx = next_ctx; // Continue the context loop
                         }
                         GameProgress::StackResolved => {
+                            // Pause before generating any new player menu. Never
+                            // split an outstanding cost or cancellation transaction.
+                            if segment && !state.has_pending_action() && state.checkpoint.is_none() {
+                                *cursor = Some(Box::new(state));
+                                return Ok(ExecutionProgress::Complete(()));
+                            }
                             // Stack resolved, break from inner loop to re-run advance_priority_with_dm
                             // in the outer loop with the proper decision maker for trigger targeting
                             break;

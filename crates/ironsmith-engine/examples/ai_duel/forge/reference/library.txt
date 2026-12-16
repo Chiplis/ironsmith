@@ -1,0 +1,3888 @@
+explore Default 0 0 0 true
+surveil Default 0 0 0 4 false
+surveil Default 0 0 0 5 false
+surveil Default 0 0 0 6 false
+surveil Default 0 0 0 8 false
+surveil Default 0 0 0 9 false
+surveil Default 0 0 0 10 false
+surveil Default 0 0 0 11 true
+surveil Default 0 0 0 16 true
+explore Default 0 0 1 true
+surveil Default 0 0 1 4 false
+surveil Default 0 0 1 5 false
+surveil Default 0 0 1 6 false
+surveil Default 0 0 1 8 false
+surveil Default 0 0 1 9 false
+surveil Default 0 0 1 10 false
+surveil Default 0 0 1 11 true
+surveil Default 0 0 1 16 true
+explore Default 0 0 2 true
+surveil Default 0 0 2 4 false
+surveil Default 0 0 2 5 false
+surveil Default 0 0 2 6 false
+surveil Default 0 0 2 8 false
+surveil Default 0 0 2 9 false
+surveil Default 0 0 2 10 false
+surveil Default 0 0 2 11 true
+surveil Default 0 0 2 16 true
+explore Default 0 0 3 true
+surveil Default 0 0 3 4 false
+surveil Default 0 0 3 5 false
+surveil Default 0 0 3 6 false
+surveil Default 0 0 3 8 false
+surveil Default 0 0 3 9 false
+surveil Default 0 0 3 10 false
+surveil Default 0 0 3 11 true
+surveil Default 0 0 3 16 true
+explore Default 0 0 4 true
+surveil Default 0 0 4 4 false
+surveil Default 0 0 4 5 false
+surveil Default 0 0 4 6 false
+surveil Default 0 0 4 8 false
+surveil Default 0 0 4 9 false
+surveil Default 0 0 4 10 false
+surveil Default 0 0 4 11 true
+surveil Default 0 0 4 16 true
+explore Default 0 0 5 true
+surveil Default 0 0 5 4 false
+surveil Default 0 0 5 5 false
+surveil Default 0 0 5 6 false
+surveil Default 0 0 5 8 false
+surveil Default 0 0 5 9 false
+surveil Default 0 0 5 10 false
+surveil Default 0 0 5 11 true
+surveil Default 0 0 5 16 true
+explore Default 0 0 6 true
+surveil Default 0 0 6 4 false
+surveil Default 0 0 6 5 false
+surveil Default 0 0 6 6 false
+surveil Default 0 0 6 8 false
+surveil Default 0 0 6 9 false
+surveil Default 0 0 6 10 false
+surveil Default 0 0 6 11 true
+surveil Default 0 0 6 16 true
+explore Default 0 0 7 true
+surveil Default 0 0 7 4 false
+surveil Default 0 0 7 5 false
+surveil Default 0 0 7 6 false
+surveil Default 0 0 7 8 false
+surveil Default 0 0 7 9 false
+surveil Default 0 0 7 10 false
+surveil Default 0 0 7 11 true
+surveil Default 0 0 7 16 true
+explore Default 0 0 8 true
+surveil Default 0 0 8 4 false
+surveil Default 0 0 8 5 false
+surveil Default 0 0 8 6 false
+surveil Default 0 0 8 8 false
+surveil Default 0 0 8 9 false
+surveil Default 0 0 8 10 false
+surveil Default 0 0 8 11 true
+surveil Default 0 0 8 16 true
+explore Default 0 1 0 false
+surveil Default 0 1 0 4 false
+surveil Default 0 1 0 5 false
+surveil Default 0 1 0 6 false
+surveil Default 0 1 0 8 false
+surveil Default 0 1 0 9 false
+surveil Default 0 1 0 10 false
+surveil Default 0 1 0 11 false
+surveil Default 0 1 0 16 false
+explore Default 0 1 1 false
+surveil Default 0 1 1 4 false
+surveil Default 0 1 1 5 false
+surveil Default 0 1 1 6 false
+surveil Default 0 1 1 8 false
+surveil Default 0 1 1 9 false
+surveil Default 0 1 1 10 false
+surveil Default 0 1 1 11 false
+surveil Default 0 1 1 16 false
+explore Default 0 1 2 false
+surveil Default 0 1 2 4 false
+surveil Default 0 1 2 5 false
+surveil Default 0 1 2 6 false
+surveil Default 0 1 2 8 false
+surveil Default 0 1 2 9 false
+surveil Default 0 1 2 10 false
+surveil Default 0 1 2 11 true
+surveil Default 0 1 2 16 true
+explore Default 0 1 3 true
+surveil Default 0 1 3 4 false
+surveil Default 0 1 3 5 false
+surveil Default 0 1 3 6 false
+surveil Default 0 1 3 8 false
+surveil Default 0 1 3 9 false
+surveil Default 0 1 3 10 false
+surveil Default 0 1 3 11 true
+surveil Default 0 1 3 16 true
+explore Default 0 1 4 true
+surveil Default 0 1 4 4 false
+surveil Default 0 1 4 5 false
+surveil Default 0 1 4 6 false
+surveil Default 0 1 4 8 false
+surveil Default 0 1 4 9 false
+surveil Default 0 1 4 10 false
+surveil Default 0 1 4 11 true
+surveil Default 0 1 4 16 true
+explore Default 0 1 5 true
+surveil Default 0 1 5 4 false
+surveil Default 0 1 5 5 false
+surveil Default 0 1 5 6 false
+surveil Default 0 1 5 8 false
+surveil Default 0 1 5 9 false
+surveil Default 0 1 5 10 false
+surveil Default 0 1 5 11 true
+surveil Default 0 1 5 16 true
+explore Default 0 1 6 true
+surveil Default 0 1 6 4 false
+surveil Default 0 1 6 5 false
+surveil Default 0 1 6 6 false
+surveil Default 0 1 6 8 false
+surveil Default 0 1 6 9 false
+surveil Default 0 1 6 10 false
+surveil Default 0 1 6 11 true
+surveil Default 0 1 6 16 true
+explore Default 0 1 7 true
+surveil Default 0 1 7 4 false
+surveil Default 0 1 7 5 false
+surveil Default 0 1 7 6 false
+surveil Default 0 1 7 8 false
+surveil Default 0 1 7 9 false
+surveil Default 0 1 7 10 false
+surveil Default 0 1 7 11 true
+surveil Default 0 1 7 16 true
+explore Default 0 1 8 true
+surveil Default 0 1 8 4 false
+surveil Default 0 1 8 5 false
+surveil Default 0 1 8 6 false
+surveil Default 0 1 8 8 false
+surveil Default 0 1 8 9 false
+surveil Default 0 1 8 10 false
+surveil Default 0 1 8 11 true
+surveil Default 0 1 8 16 true
+explore Default 1 0 0 true
+surveil Default 1 0 0 4 false
+surveil Default 1 0 0 5 false
+surveil Default 1 0 0 6 false
+surveil Default 1 0 0 8 false
+surveil Default 1 0 0 9 false
+surveil Default 1 0 0 10 false
+surveil Default 1 0 0 11 true
+surveil Default 1 0 0 16 true
+explore Default 1 0 1 true
+surveil Default 1 0 1 4 false
+surveil Default 1 0 1 5 false
+surveil Default 1 0 1 6 false
+surveil Default 1 0 1 8 false
+surveil Default 1 0 1 9 false
+surveil Default 1 0 1 10 false
+surveil Default 1 0 1 11 true
+surveil Default 1 0 1 16 true
+explore Default 1 0 2 true
+surveil Default 1 0 2 4 false
+surveil Default 1 0 2 5 false
+surveil Default 1 0 2 6 false
+surveil Default 1 0 2 8 false
+surveil Default 1 0 2 9 false
+surveil Default 1 0 2 10 false
+surveil Default 1 0 2 11 true
+surveil Default 1 0 2 16 true
+explore Default 1 0 3 true
+surveil Default 1 0 3 4 false
+surveil Default 1 0 3 5 false
+surveil Default 1 0 3 6 false
+surveil Default 1 0 3 8 false
+surveil Default 1 0 3 9 false
+surveil Default 1 0 3 10 false
+surveil Default 1 0 3 11 true
+surveil Default 1 0 3 16 true
+explore Default 1 0 4 true
+surveil Default 1 0 4 4 false
+surveil Default 1 0 4 5 false
+surveil Default 1 0 4 6 false
+surveil Default 1 0 4 8 false
+surveil Default 1 0 4 9 false
+surveil Default 1 0 4 10 false
+surveil Default 1 0 4 11 true
+surveil Default 1 0 4 16 true
+explore Default 1 0 5 true
+surveil Default 1 0 5 4 false
+surveil Default 1 0 5 5 false
+surveil Default 1 0 5 6 false
+surveil Default 1 0 5 8 false
+surveil Default 1 0 5 9 false
+surveil Default 1 0 5 10 false
+surveil Default 1 0 5 11 true
+surveil Default 1 0 5 16 true
+explore Default 1 0 6 true
+surveil Default 1 0 6 4 false
+surveil Default 1 0 6 5 false
+surveil Default 1 0 6 6 false
+surveil Default 1 0 6 8 false
+surveil Default 1 0 6 9 false
+surveil Default 1 0 6 10 false
+surveil Default 1 0 6 11 true
+surveil Default 1 0 6 16 true
+explore Default 1 0 7 true
+surveil Default 1 0 7 4 false
+surveil Default 1 0 7 5 false
+surveil Default 1 0 7 6 false
+surveil Default 1 0 7 8 false
+surveil Default 1 0 7 9 false
+surveil Default 1 0 7 10 false
+surveil Default 1 0 7 11 true
+surveil Default 1 0 7 16 true
+explore Default 1 0 8 true
+surveil Default 1 0 8 4 false
+surveil Default 1 0 8 5 false
+surveil Default 1 0 8 6 false
+surveil Default 1 0 8 8 false
+surveil Default 1 0 8 9 false
+surveil Default 1 0 8 10 false
+surveil Default 1 0 8 11 true
+surveil Default 1 0 8 16 true
+explore Default 1 1 0 false
+surveil Default 1 1 0 4 false
+surveil Default 1 1 0 5 false
+surveil Default 1 1 0 6 false
+surveil Default 1 1 0 8 false
+surveil Default 1 1 0 9 false
+surveil Default 1 1 0 10 false
+surveil Default 1 1 0 11 false
+surveil Default 1 1 0 16 false
+explore Default 1 1 1 false
+surveil Default 1 1 1 4 false
+surveil Default 1 1 1 5 false
+surveil Default 1 1 1 6 false
+surveil Default 1 1 1 8 false
+surveil Default 1 1 1 9 false
+surveil Default 1 1 1 10 false
+surveil Default 1 1 1 11 false
+surveil Default 1 1 1 16 false
+explore Default 1 1 2 false
+surveil Default 1 1 2 4 false
+surveil Default 1 1 2 5 false
+surveil Default 1 1 2 6 false
+surveil Default 1 1 2 8 false
+surveil Default 1 1 2 9 false
+surveil Default 1 1 2 10 false
+surveil Default 1 1 2 11 false
+surveil Default 1 1 2 16 false
+explore Default 1 1 3 false
+surveil Default 1 1 3 4 false
+surveil Default 1 1 3 5 false
+surveil Default 1 1 3 6 false
+surveil Default 1 1 3 8 false
+surveil Default 1 1 3 9 false
+surveil Default 1 1 3 10 false
+surveil Default 1 1 3 11 true
+surveil Default 1 1 3 16 true
+explore Default 1 1 4 true
+surveil Default 1 1 4 4 false
+surveil Default 1 1 4 5 false
+surveil Default 1 1 4 6 false
+surveil Default 1 1 4 8 false
+surveil Default 1 1 4 9 false
+surveil Default 1 1 4 10 false
+surveil Default 1 1 4 11 true
+surveil Default 1 1 4 16 true
+explore Default 1 1 5 true
+surveil Default 1 1 5 4 false
+surveil Default 1 1 5 5 false
+surveil Default 1 1 5 6 false
+surveil Default 1 1 5 8 false
+surveil Default 1 1 5 9 false
+surveil Default 1 1 5 10 false
+surveil Default 1 1 5 11 true
+surveil Default 1 1 5 16 true
+explore Default 1 1 6 true
+surveil Default 1 1 6 4 false
+surveil Default 1 1 6 5 false
+surveil Default 1 1 6 6 false
+surveil Default 1 1 6 8 false
+surveil Default 1 1 6 9 false
+surveil Default 1 1 6 10 false
+surveil Default 1 1 6 11 true
+surveil Default 1 1 6 16 true
+explore Default 1 1 7 true
+surveil Default 1 1 7 4 false
+surveil Default 1 1 7 5 false
+surveil Default 1 1 7 6 false
+surveil Default 1 1 7 8 false
+surveil Default 1 1 7 9 false
+surveil Default 1 1 7 10 false
+surveil Default 1 1 7 11 true
+surveil Default 1 1 7 16 true
+explore Default 1 1 8 true
+surveil Default 1 1 8 4 false
+surveil Default 1 1 8 5 false
+surveil Default 1 1 8 6 false
+surveil Default 1 1 8 8 false
+surveil Default 1 1 8 9 false
+surveil Default 1 1 8 10 false
+surveil Default 1 1 8 11 true
+surveil Default 1 1 8 16 true
+explore Default 2 0 0 true
+surveil Default 2 0 0 4 false
+surveil Default 2 0 0 5 false
+surveil Default 2 0 0 6 false
+surveil Default 2 0 0 8 false
+surveil Default 2 0 0 9 false
+surveil Default 2 0 0 10 false
+surveil Default 2 0 0 11 true
+surveil Default 2 0 0 16 true
+explore Default 2 0 1 true
+surveil Default 2 0 1 4 false
+surveil Default 2 0 1 5 false
+surveil Default 2 0 1 6 false
+surveil Default 2 0 1 8 false
+surveil Default 2 0 1 9 false
+surveil Default 2 0 1 10 false
+surveil Default 2 0 1 11 true
+surveil Default 2 0 1 16 true
+explore Default 2 0 2 true
+surveil Default 2 0 2 4 false
+surveil Default 2 0 2 5 false
+surveil Default 2 0 2 6 false
+surveil Default 2 0 2 8 false
+surveil Default 2 0 2 9 false
+surveil Default 2 0 2 10 false
+surveil Default 2 0 2 11 true
+surveil Default 2 0 2 16 true
+explore Default 2 0 3 true
+surveil Default 2 0 3 4 false
+surveil Default 2 0 3 5 false
+surveil Default 2 0 3 6 false
+surveil Default 2 0 3 8 false
+surveil Default 2 0 3 9 false
+surveil Default 2 0 3 10 false
+surveil Default 2 0 3 11 true
+surveil Default 2 0 3 16 true
+explore Default 2 0 4 true
+surveil Default 2 0 4 4 false
+surveil Default 2 0 4 5 false
+surveil Default 2 0 4 6 false
+surveil Default 2 0 4 8 false
+surveil Default 2 0 4 9 false
+surveil Default 2 0 4 10 false
+surveil Default 2 0 4 11 true
+surveil Default 2 0 4 16 true
+explore Default 2 0 5 true
+surveil Default 2 0 5 4 false
+surveil Default 2 0 5 5 false
+surveil Default 2 0 5 6 false
+surveil Default 2 0 5 8 false
+surveil Default 2 0 5 9 false
+surveil Default 2 0 5 10 false
+surveil Default 2 0 5 11 true
+surveil Default 2 0 5 16 true
+explore Default 2 0 6 true
+surveil Default 2 0 6 4 false
+surveil Default 2 0 6 5 false
+surveil Default 2 0 6 6 false
+surveil Default 2 0 6 8 false
+surveil Default 2 0 6 9 false
+surveil Default 2 0 6 10 false
+surveil Default 2 0 6 11 true
+surveil Default 2 0 6 16 true
+explore Default 2 0 7 true
+surveil Default 2 0 7 4 false
+surveil Default 2 0 7 5 false
+surveil Default 2 0 7 6 false
+surveil Default 2 0 7 8 false
+surveil Default 2 0 7 9 false
+surveil Default 2 0 7 10 false
+surveil Default 2 0 7 11 true
+surveil Default 2 0 7 16 true
+explore Default 2 0 8 true
+surveil Default 2 0 8 4 false
+surveil Default 2 0 8 5 false
+surveil Default 2 0 8 6 false
+surveil Default 2 0 8 8 false
+surveil Default 2 0 8 9 false
+surveil Default 2 0 8 10 false
+surveil Default 2 0 8 11 true
+surveil Default 2 0 8 16 true
+explore Default 2 1 0 false
+surveil Default 2 1 0 4 false
+surveil Default 2 1 0 5 false
+surveil Default 2 1 0 6 false
+surveil Default 2 1 0 8 false
+surveil Default 2 1 0 9 false
+surveil Default 2 1 0 10 false
+surveil Default 2 1 0 11 false
+surveil Default 2 1 0 16 false
+explore Default 2 1 1 false
+surveil Default 2 1 1 4 false
+surveil Default 2 1 1 5 false
+surveil Default 2 1 1 6 false
+surveil Default 2 1 1 8 false
+surveil Default 2 1 1 9 false
+surveil Default 2 1 1 10 false
+surveil Default 2 1 1 11 false
+surveil Default 2 1 1 16 false
+explore Default 2 1 2 false
+surveil Default 2 1 2 4 false
+surveil Default 2 1 2 5 false
+surveil Default 2 1 2 6 false
+surveil Default 2 1 2 8 false
+surveil Default 2 1 2 9 false
+surveil Default 2 1 2 10 false
+surveil Default 2 1 2 11 false
+surveil Default 2 1 2 16 false
+explore Default 2 1 3 false
+surveil Default 2 1 3 4 false
+surveil Default 2 1 3 5 false
+surveil Default 2 1 3 6 false
+surveil Default 2 1 3 8 false
+surveil Default 2 1 3 9 false
+surveil Default 2 1 3 10 false
+surveil Default 2 1 3 11 false
+surveil Default 2 1 3 16 false
+explore Default 2 1 4 false
+surveil Default 2 1 4 4 false
+surveil Default 2 1 4 5 false
+surveil Default 2 1 4 6 false
+surveil Default 2 1 4 8 false
+surveil Default 2 1 4 9 false
+surveil Default 2 1 4 10 false
+surveil Default 2 1 4 11 true
+surveil Default 2 1 4 16 true
+explore Default 2 1 5 true
+surveil Default 2 1 5 4 false
+surveil Default 2 1 5 5 false
+surveil Default 2 1 5 6 false
+surveil Default 2 1 5 8 false
+surveil Default 2 1 5 9 false
+surveil Default 2 1 5 10 false
+surveil Default 2 1 5 11 true
+surveil Default 2 1 5 16 true
+explore Default 2 1 6 true
+surveil Default 2 1 6 4 false
+surveil Default 2 1 6 5 false
+surveil Default 2 1 6 6 false
+surveil Default 2 1 6 8 false
+surveil Default 2 1 6 9 false
+surveil Default 2 1 6 10 false
+surveil Default 2 1 6 11 true
+surveil Default 2 1 6 16 true
+explore Default 2 1 7 true
+surveil Default 2 1 7 4 false
+surveil Default 2 1 7 5 false
+surveil Default 2 1 7 6 false
+surveil Default 2 1 7 8 false
+surveil Default 2 1 7 9 false
+surveil Default 2 1 7 10 false
+surveil Default 2 1 7 11 true
+surveil Default 2 1 7 16 true
+explore Default 2 1 8 true
+surveil Default 2 1 8 4 false
+surveil Default 2 1 8 5 false
+surveil Default 2 1 8 6 false
+surveil Default 2 1 8 8 false
+surveil Default 2 1 8 9 false
+surveil Default 2 1 8 10 false
+surveil Default 2 1 8 11 true
+surveil Default 2 1 8 16 true
+explore Default 3 0 0 false
+surveil Default 3 0 0 4 false
+surveil Default 3 0 0 5 false
+surveil Default 3 0 0 6 false
+surveil Default 3 0 0 8 false
+surveil Default 3 0 0 9 false
+surveil Default 3 0 0 10 false
+surveil Default 3 0 0 11 true
+surveil Default 3 0 0 16 true
+explore Default 3 0 1 false
+surveil Default 3 0 1 4 false
+surveil Default 3 0 1 5 false
+surveil Default 3 0 1 6 false
+surveil Default 3 0 1 8 false
+surveil Default 3 0 1 9 false
+surveil Default 3 0 1 10 false
+surveil Default 3 0 1 11 true
+surveil Default 3 0 1 16 true
+explore Default 3 0 2 false
+surveil Default 3 0 2 4 false
+surveil Default 3 0 2 5 false
+surveil Default 3 0 2 6 false
+surveil Default 3 0 2 8 false
+surveil Default 3 0 2 9 false
+surveil Default 3 0 2 10 false
+surveil Default 3 0 2 11 true
+surveil Default 3 0 2 16 true
+explore Default 3 0 3 false
+surveil Default 3 0 3 4 false
+surveil Default 3 0 3 5 false
+surveil Default 3 0 3 6 false
+surveil Default 3 0 3 8 false
+surveil Default 3 0 3 9 false
+surveil Default 3 0 3 10 false
+surveil Default 3 0 3 11 true
+surveil Default 3 0 3 16 true
+explore Default 3 0 4 false
+surveil Default 3 0 4 4 false
+surveil Default 3 0 4 5 false
+surveil Default 3 0 4 6 false
+surveil Default 3 0 4 8 false
+surveil Default 3 0 4 9 false
+surveil Default 3 0 4 10 false
+surveil Default 3 0 4 11 true
+surveil Default 3 0 4 16 true
+explore Default 3 0 5 true
+surveil Default 3 0 5 4 false
+surveil Default 3 0 5 5 false
+surveil Default 3 0 5 6 false
+surveil Default 3 0 5 8 false
+surveil Default 3 0 5 9 false
+surveil Default 3 0 5 10 false
+surveil Default 3 0 5 11 true
+surveil Default 3 0 5 16 true
+explore Default 3 0 6 true
+surveil Default 3 0 6 4 false
+surveil Default 3 0 6 5 false
+surveil Default 3 0 6 6 false
+surveil Default 3 0 6 8 false
+surveil Default 3 0 6 9 false
+surveil Default 3 0 6 10 false
+surveil Default 3 0 6 11 true
+surveil Default 3 0 6 16 true
+explore Default 3 0 7 true
+surveil Default 3 0 7 4 false
+surveil Default 3 0 7 5 false
+surveil Default 3 0 7 6 false
+surveil Default 3 0 7 8 false
+surveil Default 3 0 7 9 false
+surveil Default 3 0 7 10 false
+surveil Default 3 0 7 11 true
+surveil Default 3 0 7 16 true
+explore Default 3 0 8 true
+surveil Default 3 0 8 4 false
+surveil Default 3 0 8 5 false
+surveil Default 3 0 8 6 false
+surveil Default 3 0 8 8 false
+surveil Default 3 0 8 9 false
+surveil Default 3 0 8 10 false
+surveil Default 3 0 8 11 true
+surveil Default 3 0 8 16 true
+explore Default 3 1 0 false
+surveil Default 3 1 0 4 false
+surveil Default 3 1 0 5 false
+surveil Default 3 1 0 6 false
+surveil Default 3 1 0 8 false
+surveil Default 3 1 0 9 false
+surveil Default 3 1 0 10 false
+surveil Default 3 1 0 11 false
+surveil Default 3 1 0 16 false
+explore Default 3 1 1 false
+surveil Default 3 1 1 4 false
+surveil Default 3 1 1 5 false
+surveil Default 3 1 1 6 false
+surveil Default 3 1 1 8 false
+surveil Default 3 1 1 9 false
+surveil Default 3 1 1 10 false
+surveil Default 3 1 1 11 false
+surveil Default 3 1 1 16 false
+explore Default 3 1 2 false
+surveil Default 3 1 2 4 false
+surveil Default 3 1 2 5 false
+surveil Default 3 1 2 6 false
+surveil Default 3 1 2 8 false
+surveil Default 3 1 2 9 false
+surveil Default 3 1 2 10 false
+surveil Default 3 1 2 11 false
+surveil Default 3 1 2 16 false
+explore Default 3 1 3 false
+surveil Default 3 1 3 4 false
+surveil Default 3 1 3 5 false
+surveil Default 3 1 3 6 false
+surveil Default 3 1 3 8 false
+surveil Default 3 1 3 9 false
+surveil Default 3 1 3 10 false
+surveil Default 3 1 3 11 false
+surveil Default 3 1 3 16 false
+explore Default 3 1 4 false
+surveil Default 3 1 4 4 false
+surveil Default 3 1 4 5 false
+surveil Default 3 1 4 6 false
+surveil Default 3 1 4 8 false
+surveil Default 3 1 4 9 false
+surveil Default 3 1 4 10 false
+surveil Default 3 1 4 11 false
+surveil Default 3 1 4 16 false
+explore Default 3 1 5 false
+surveil Default 3 1 5 4 false
+surveil Default 3 1 5 5 false
+surveil Default 3 1 5 6 false
+surveil Default 3 1 5 8 false
+surveil Default 3 1 5 9 false
+surveil Default 3 1 5 10 false
+surveil Default 3 1 5 11 true
+surveil Default 3 1 5 16 true
+explore Default 3 1 6 true
+surveil Default 3 1 6 4 false
+surveil Default 3 1 6 5 false
+surveil Default 3 1 6 6 false
+surveil Default 3 1 6 8 false
+surveil Default 3 1 6 9 false
+surveil Default 3 1 6 10 false
+surveil Default 3 1 6 11 true
+surveil Default 3 1 6 16 true
+explore Default 3 1 7 true
+surveil Default 3 1 7 4 false
+surveil Default 3 1 7 5 false
+surveil Default 3 1 7 6 false
+surveil Default 3 1 7 8 false
+surveil Default 3 1 7 9 false
+surveil Default 3 1 7 10 false
+surveil Default 3 1 7 11 true
+surveil Default 3 1 7 16 true
+explore Default 3 1 8 true
+surveil Default 3 1 8 4 false
+surveil Default 3 1 8 5 false
+surveil Default 3 1 8 6 false
+surveil Default 3 1 8 8 false
+surveil Default 3 1 8 9 false
+surveil Default 3 1 8 10 false
+surveil Default 3 1 8 11 true
+surveil Default 3 1 8 16 true
+explore Default 4 0 0 false
+surveil Default 4 0 0 4 false
+surveil Default 4 0 0 5 false
+surveil Default 4 0 0 6 false
+surveil Default 4 0 0 8 false
+surveil Default 4 0 0 9 false
+surveil Default 4 0 0 10 false
+surveil Default 4 0 0 11 false
+surveil Default 4 0 0 16 false
+explore Default 4 0 1 false
+surveil Default 4 0 1 4 false
+surveil Default 4 0 1 5 false
+surveil Default 4 0 1 6 false
+surveil Default 4 0 1 8 false
+surveil Default 4 0 1 9 false
+surveil Default 4 0 1 10 false
+surveil Default 4 0 1 11 false
+surveil Default 4 0 1 16 false
+explore Default 4 0 2 false
+surveil Default 4 0 2 4 false
+surveil Default 4 0 2 5 false
+surveil Default 4 0 2 6 false
+surveil Default 4 0 2 8 false
+surveil Default 4 0 2 9 false
+surveil Default 4 0 2 10 false
+surveil Default 4 0 2 11 false
+surveil Default 4 0 2 16 false
+explore Default 4 0 3 false
+surveil Default 4 0 3 4 false
+surveil Default 4 0 3 5 false
+surveil Default 4 0 3 6 false
+surveil Default 4 0 3 8 false
+surveil Default 4 0 3 9 false
+surveil Default 4 0 3 10 false
+surveil Default 4 0 3 11 false
+surveil Default 4 0 3 16 false
+explore Default 4 0 4 false
+surveil Default 4 0 4 4 false
+surveil Default 4 0 4 5 false
+surveil Default 4 0 4 6 false
+surveil Default 4 0 4 8 false
+surveil Default 4 0 4 9 false
+surveil Default 4 0 4 10 false
+surveil Default 4 0 4 11 false
+surveil Default 4 0 4 16 false
+explore Default 4 0 5 false
+surveil Default 4 0 5 4 false
+surveil Default 4 0 5 5 false
+surveil Default 4 0 5 6 false
+surveil Default 4 0 5 8 false
+surveil Default 4 0 5 9 false
+surveil Default 4 0 5 10 false
+surveil Default 4 0 5 11 true
+surveil Default 4 0 5 16 true
+explore Default 4 0 6 true
+surveil Default 4 0 6 4 false
+surveil Default 4 0 6 5 false
+surveil Default 4 0 6 6 false
+surveil Default 4 0 6 8 false
+surveil Default 4 0 6 9 false
+surveil Default 4 0 6 10 false
+surveil Default 4 0 6 11 true
+surveil Default 4 0 6 16 true
+explore Default 4 0 7 true
+surveil Default 4 0 7 4 false
+surveil Default 4 0 7 5 false
+surveil Default 4 0 7 6 false
+surveil Default 4 0 7 8 false
+surveil Default 4 0 7 9 false
+surveil Default 4 0 7 10 false
+surveil Default 4 0 7 11 true
+surveil Default 4 0 7 16 true
+explore Default 4 0 8 true
+surveil Default 4 0 8 4 false
+surveil Default 4 0 8 5 false
+surveil Default 4 0 8 6 false
+surveil Default 4 0 8 8 false
+surveil Default 4 0 8 9 false
+surveil Default 4 0 8 10 false
+surveil Default 4 0 8 11 true
+surveil Default 4 0 8 16 true
+explore Default 4 1 0 false
+surveil Default 4 1 0 4 false
+surveil Default 4 1 0 5 false
+surveil Default 4 1 0 6 false
+surveil Default 4 1 0 8 false
+surveil Default 4 1 0 9 false
+surveil Default 4 1 0 10 false
+surveil Default 4 1 0 11 false
+surveil Default 4 1 0 16 false
+explore Default 4 1 1 false
+surveil Default 4 1 1 4 false
+surveil Default 4 1 1 5 false
+surveil Default 4 1 1 6 false
+surveil Default 4 1 1 8 false
+surveil Default 4 1 1 9 false
+surveil Default 4 1 1 10 false
+surveil Default 4 1 1 11 false
+surveil Default 4 1 1 16 false
+explore Default 4 1 2 false
+surveil Default 4 1 2 4 false
+surveil Default 4 1 2 5 false
+surveil Default 4 1 2 6 false
+surveil Default 4 1 2 8 false
+surveil Default 4 1 2 9 false
+surveil Default 4 1 2 10 false
+surveil Default 4 1 2 11 false
+surveil Default 4 1 2 16 false
+explore Default 4 1 3 false
+surveil Default 4 1 3 4 false
+surveil Default 4 1 3 5 false
+surveil Default 4 1 3 6 false
+surveil Default 4 1 3 8 false
+surveil Default 4 1 3 9 false
+surveil Default 4 1 3 10 false
+surveil Default 4 1 3 11 false
+surveil Default 4 1 3 16 false
+explore Default 4 1 4 false
+surveil Default 4 1 4 4 false
+surveil Default 4 1 4 5 false
+surveil Default 4 1 4 6 false
+surveil Default 4 1 4 8 false
+surveil Default 4 1 4 9 false
+surveil Default 4 1 4 10 false
+surveil Default 4 1 4 11 false
+surveil Default 4 1 4 16 false
+explore Default 4 1 5 false
+surveil Default 4 1 5 4 false
+surveil Default 4 1 5 5 false
+surveil Default 4 1 5 6 false
+surveil Default 4 1 5 8 false
+surveil Default 4 1 5 9 false
+surveil Default 4 1 5 10 false
+surveil Default 4 1 5 11 false
+surveil Default 4 1 5 16 false
+explore Default 4 1 6 false
+surveil Default 4 1 6 4 false
+surveil Default 4 1 6 5 false
+surveil Default 4 1 6 6 false
+surveil Default 4 1 6 8 false
+surveil Default 4 1 6 9 false
+surveil Default 4 1 6 10 false
+surveil Default 4 1 6 11 true
+surveil Default 4 1 6 16 true
+explore Default 4 1 7 true
+surveil Default 4 1 7 4 false
+surveil Default 4 1 7 5 false
+surveil Default 4 1 7 6 false
+surveil Default 4 1 7 8 false
+surveil Default 4 1 7 9 false
+surveil Default 4 1 7 10 false
+surveil Default 4 1 7 11 true
+surveil Default 4 1 7 16 true
+explore Default 4 1 8 true
+surveil Default 4 1 8 4 false
+surveil Default 4 1 8 5 false
+surveil Default 4 1 8 6 false
+surveil Default 4 1 8 8 false
+surveil Default 4 1 8 9 false
+surveil Default 4 1 8 10 false
+surveil Default 4 1 8 11 true
+surveil Default 4 1 8 16 true
+explore Default 6 0 0 false
+surveil Default 6 0 0 4 false
+surveil Default 6 0 0 5 false
+surveil Default 6 0 0 6 false
+surveil Default 6 0 0 8 false
+surveil Default 6 0 0 9 false
+surveil Default 6 0 0 10 false
+surveil Default 6 0 0 11 false
+surveil Default 6 0 0 16 false
+explore Default 6 0 1 false
+surveil Default 6 0 1 4 false
+surveil Default 6 0 1 5 false
+surveil Default 6 0 1 6 false
+surveil Default 6 0 1 8 false
+surveil Default 6 0 1 9 false
+surveil Default 6 0 1 10 false
+surveil Default 6 0 1 11 false
+surveil Default 6 0 1 16 false
+explore Default 6 0 2 false
+surveil Default 6 0 2 4 false
+surveil Default 6 0 2 5 false
+surveil Default 6 0 2 6 false
+surveil Default 6 0 2 8 false
+surveil Default 6 0 2 9 false
+surveil Default 6 0 2 10 false
+surveil Default 6 0 2 11 false
+surveil Default 6 0 2 16 false
+explore Default 6 0 3 false
+surveil Default 6 0 3 4 false
+surveil Default 6 0 3 5 false
+surveil Default 6 0 3 6 false
+surveil Default 6 0 3 8 false
+surveil Default 6 0 3 9 false
+surveil Default 6 0 3 10 false
+surveil Default 6 0 3 11 false
+surveil Default 6 0 3 16 false
+explore Default 6 0 4 false
+surveil Default 6 0 4 4 false
+surveil Default 6 0 4 5 false
+surveil Default 6 0 4 6 false
+surveil Default 6 0 4 8 false
+surveil Default 6 0 4 9 false
+surveil Default 6 0 4 10 false
+surveil Default 6 0 4 11 false
+surveil Default 6 0 4 16 false
+explore Default 6 0 5 false
+surveil Default 6 0 5 4 false
+surveil Default 6 0 5 5 false
+surveil Default 6 0 5 6 false
+surveil Default 6 0 5 8 false
+surveil Default 6 0 5 9 false
+surveil Default 6 0 5 10 false
+surveil Default 6 0 5 11 false
+surveil Default 6 0 5 16 false
+explore Default 6 0 6 false
+surveil Default 6 0 6 4 false
+surveil Default 6 0 6 5 false
+surveil Default 6 0 6 6 false
+surveil Default 6 0 6 8 false
+surveil Default 6 0 6 9 false
+surveil Default 6 0 6 10 false
+surveil Default 6 0 6 11 false
+surveil Default 6 0 6 16 false
+explore Default 6 0 7 false
+surveil Default 6 0 7 4 false
+surveil Default 6 0 7 5 false
+surveil Default 6 0 7 6 false
+surveil Default 6 0 7 8 false
+surveil Default 6 0 7 9 false
+surveil Default 6 0 7 10 false
+surveil Default 6 0 7 11 true
+surveil Default 6 0 7 16 true
+explore Default 6 0 8 true
+surveil Default 6 0 8 4 false
+surveil Default 6 0 8 5 false
+surveil Default 6 0 8 6 false
+surveil Default 6 0 8 8 false
+surveil Default 6 0 8 9 false
+surveil Default 6 0 8 10 false
+surveil Default 6 0 8 11 true
+surveil Default 6 0 8 16 true
+explore Default 6 1 0 false
+surveil Default 6 1 0 4 false
+surveil Default 6 1 0 5 false
+surveil Default 6 1 0 6 false
+surveil Default 6 1 0 8 false
+surveil Default 6 1 0 9 false
+surveil Default 6 1 0 10 false
+surveil Default 6 1 0 11 false
+surveil Default 6 1 0 16 false
+explore Default 6 1 1 false
+surveil Default 6 1 1 4 false
+surveil Default 6 1 1 5 false
+surveil Default 6 1 1 6 false
+surveil Default 6 1 1 8 false
+surveil Default 6 1 1 9 false
+surveil Default 6 1 1 10 false
+surveil Default 6 1 1 11 false
+surveil Default 6 1 1 16 false
+explore Default 6 1 2 false
+surveil Default 6 1 2 4 false
+surveil Default 6 1 2 5 false
+surveil Default 6 1 2 6 false
+surveil Default 6 1 2 8 false
+surveil Default 6 1 2 9 false
+surveil Default 6 1 2 10 false
+surveil Default 6 1 2 11 false
+surveil Default 6 1 2 16 false
+explore Default 6 1 3 false
+surveil Default 6 1 3 4 false
+surveil Default 6 1 3 5 false
+surveil Default 6 1 3 6 false
+surveil Default 6 1 3 8 false
+surveil Default 6 1 3 9 false
+surveil Default 6 1 3 10 false
+surveil Default 6 1 3 11 false
+surveil Default 6 1 3 16 false
+explore Default 6 1 4 false
+surveil Default 6 1 4 4 false
+surveil Default 6 1 4 5 false
+surveil Default 6 1 4 6 false
+surveil Default 6 1 4 8 false
+surveil Default 6 1 4 9 false
+surveil Default 6 1 4 10 false
+surveil Default 6 1 4 11 false
+surveil Default 6 1 4 16 false
+explore Default 6 1 5 false
+surveil Default 6 1 5 4 false
+surveil Default 6 1 5 5 false
+surveil Default 6 1 5 6 false
+surveil Default 6 1 5 8 false
+surveil Default 6 1 5 9 false
+surveil Default 6 1 5 10 false
+surveil Default 6 1 5 11 false
+surveil Default 6 1 5 16 false
+explore Default 6 1 6 false
+surveil Default 6 1 6 4 false
+surveil Default 6 1 6 5 false
+surveil Default 6 1 6 6 false
+surveil Default 6 1 6 8 false
+surveil Default 6 1 6 9 false
+surveil Default 6 1 6 10 false
+surveil Default 6 1 6 11 false
+surveil Default 6 1 6 16 false
+explore Default 6 1 7 false
+surveil Default 6 1 7 4 false
+surveil Default 6 1 7 5 false
+surveil Default 6 1 7 6 false
+surveil Default 6 1 7 8 false
+surveil Default 6 1 7 9 false
+surveil Default 6 1 7 10 false
+surveil Default 6 1 7 11 false
+surveil Default 6 1 7 16 false
+explore Default 6 1 8 false
+surveil Default 6 1 8 4 false
+surveil Default 6 1 8 5 false
+surveil Default 6 1 8 6 false
+surveil Default 6 1 8 8 false
+surveil Default 6 1 8 9 false
+surveil Default 6 1 8 10 false
+surveil Default 6 1 8 11 true
+surveil Default 6 1 8 16 true
+explore Cautious 0 0 0 true
+surveil Cautious 0 0 0 4 false
+surveil Cautious 0 0 0 5 false
+surveil Cautious 0 0 0 6 false
+surveil Cautious 0 0 0 8 false
+surveil Cautious 0 0 0 9 false
+surveil Cautious 0 0 0 10 false
+surveil Cautious 0 0 0 11 true
+surveil Cautious 0 0 0 16 true
+explore Cautious 0 0 1 true
+surveil Cautious 0 0 1 4 false
+surveil Cautious 0 0 1 5 false
+surveil Cautious 0 0 1 6 false
+surveil Cautious 0 0 1 8 false
+surveil Cautious 0 0 1 9 false
+surveil Cautious 0 0 1 10 false
+surveil Cautious 0 0 1 11 true
+surveil Cautious 0 0 1 16 true
+explore Cautious 0 0 2 true
+surveil Cautious 0 0 2 4 false
+surveil Cautious 0 0 2 5 false
+surveil Cautious 0 0 2 6 false
+surveil Cautious 0 0 2 8 false
+surveil Cautious 0 0 2 9 false
+surveil Cautious 0 0 2 10 false
+surveil Cautious 0 0 2 11 true
+surveil Cautious 0 0 2 16 true
+explore Cautious 0 0 3 true
+surveil Cautious 0 0 3 4 false
+surveil Cautious 0 0 3 5 false
+surveil Cautious 0 0 3 6 false
+surveil Cautious 0 0 3 8 false
+surveil Cautious 0 0 3 9 false
+surveil Cautious 0 0 3 10 false
+surveil Cautious 0 0 3 11 true
+surveil Cautious 0 0 3 16 true
+explore Cautious 0 0 4 true
+surveil Cautious 0 0 4 4 false
+surveil Cautious 0 0 4 5 false
+surveil Cautious 0 0 4 6 false
+surveil Cautious 0 0 4 8 false
+surveil Cautious 0 0 4 9 false
+surveil Cautious 0 0 4 10 false
+surveil Cautious 0 0 4 11 true
+surveil Cautious 0 0 4 16 true
+explore Cautious 0 0 5 true
+surveil Cautious 0 0 5 4 false
+surveil Cautious 0 0 5 5 false
+surveil Cautious 0 0 5 6 false
+surveil Cautious 0 0 5 8 false
+surveil Cautious 0 0 5 9 false
+surveil Cautious 0 0 5 10 false
+surveil Cautious 0 0 5 11 true
+surveil Cautious 0 0 5 16 true
+explore Cautious 0 0 6 true
+surveil Cautious 0 0 6 4 false
+surveil Cautious 0 0 6 5 false
+surveil Cautious 0 0 6 6 false
+surveil Cautious 0 0 6 8 false
+surveil Cautious 0 0 6 9 false
+surveil Cautious 0 0 6 10 false
+surveil Cautious 0 0 6 11 true
+surveil Cautious 0 0 6 16 true
+explore Cautious 0 0 7 true
+surveil Cautious 0 0 7 4 false
+surveil Cautious 0 0 7 5 false
+surveil Cautious 0 0 7 6 false
+surveil Cautious 0 0 7 8 false
+surveil Cautious 0 0 7 9 false
+surveil Cautious 0 0 7 10 false
+surveil Cautious 0 0 7 11 true
+surveil Cautious 0 0 7 16 true
+explore Cautious 0 0 8 true
+surveil Cautious 0 0 8 4 false
+surveil Cautious 0 0 8 5 false
+surveil Cautious 0 0 8 6 false
+surveil Cautious 0 0 8 8 false
+surveil Cautious 0 0 8 9 false
+surveil Cautious 0 0 8 10 false
+surveil Cautious 0 0 8 11 true
+surveil Cautious 0 0 8 16 true
+explore Cautious 0 1 0 false
+surveil Cautious 0 1 0 4 false
+surveil Cautious 0 1 0 5 false
+surveil Cautious 0 1 0 6 false
+surveil Cautious 0 1 0 8 false
+surveil Cautious 0 1 0 9 false
+surveil Cautious 0 1 0 10 false
+surveil Cautious 0 1 0 11 false
+surveil Cautious 0 1 0 16 false
+explore Cautious 0 1 1 false
+surveil Cautious 0 1 1 4 false
+surveil Cautious 0 1 1 5 false
+surveil Cautious 0 1 1 6 false
+surveil Cautious 0 1 1 8 false
+surveil Cautious 0 1 1 9 false
+surveil Cautious 0 1 1 10 false
+surveil Cautious 0 1 1 11 false
+surveil Cautious 0 1 1 16 false
+explore Cautious 0 1 2 false
+surveil Cautious 0 1 2 4 false
+surveil Cautious 0 1 2 5 false
+surveil Cautious 0 1 2 6 false
+surveil Cautious 0 1 2 8 false
+surveil Cautious 0 1 2 9 false
+surveil Cautious 0 1 2 10 false
+surveil Cautious 0 1 2 11 false
+surveil Cautious 0 1 2 16 false
+explore Cautious 0 1 3 true
+surveil Cautious 0 1 3 4 false
+surveil Cautious 0 1 3 5 false
+surveil Cautious 0 1 3 6 false
+surveil Cautious 0 1 3 8 false
+surveil Cautious 0 1 3 9 false
+surveil Cautious 0 1 3 10 false
+surveil Cautious 0 1 3 11 false
+surveil Cautious 0 1 3 16 false
+explore Cautious 0 1 4 true
+surveil Cautious 0 1 4 4 false
+surveil Cautious 0 1 4 5 false
+surveil Cautious 0 1 4 6 false
+surveil Cautious 0 1 4 8 false
+surveil Cautious 0 1 4 9 false
+surveil Cautious 0 1 4 10 false
+surveil Cautious 0 1 4 11 true
+surveil Cautious 0 1 4 16 true
+explore Cautious 0 1 5 true
+surveil Cautious 0 1 5 4 false
+surveil Cautious 0 1 5 5 false
+surveil Cautious 0 1 5 6 false
+surveil Cautious 0 1 5 8 false
+surveil Cautious 0 1 5 9 false
+surveil Cautious 0 1 5 10 false
+surveil Cautious 0 1 5 11 true
+surveil Cautious 0 1 5 16 true
+explore Cautious 0 1 6 true
+surveil Cautious 0 1 6 4 false
+surveil Cautious 0 1 6 5 false
+surveil Cautious 0 1 6 6 false
+surveil Cautious 0 1 6 8 false
+surveil Cautious 0 1 6 9 false
+surveil Cautious 0 1 6 10 false
+surveil Cautious 0 1 6 11 true
+surveil Cautious 0 1 6 16 true
+explore Cautious 0 1 7 true
+surveil Cautious 0 1 7 4 false
+surveil Cautious 0 1 7 5 false
+surveil Cautious 0 1 7 6 false
+surveil Cautious 0 1 7 8 false
+surveil Cautious 0 1 7 9 false
+surveil Cautious 0 1 7 10 false
+surveil Cautious 0 1 7 11 true
+surveil Cautious 0 1 7 16 true
+explore Cautious 0 1 8 true
+surveil Cautious 0 1 8 4 false
+surveil Cautious 0 1 8 5 false
+surveil Cautious 0 1 8 6 false
+surveil Cautious 0 1 8 8 false
+surveil Cautious 0 1 8 9 false
+surveil Cautious 0 1 8 10 false
+surveil Cautious 0 1 8 11 true
+surveil Cautious 0 1 8 16 true
+explore Cautious 1 0 0 true
+surveil Cautious 1 0 0 4 false
+surveil Cautious 1 0 0 5 false
+surveil Cautious 1 0 0 6 false
+surveil Cautious 1 0 0 8 false
+surveil Cautious 1 0 0 9 false
+surveil Cautious 1 0 0 10 false
+surveil Cautious 1 0 0 11 true
+surveil Cautious 1 0 0 16 true
+explore Cautious 1 0 1 true
+surveil Cautious 1 0 1 4 false
+surveil Cautious 1 0 1 5 false
+surveil Cautious 1 0 1 6 false
+surveil Cautious 1 0 1 8 false
+surveil Cautious 1 0 1 9 false
+surveil Cautious 1 0 1 10 false
+surveil Cautious 1 0 1 11 true
+surveil Cautious 1 0 1 16 true
+explore Cautious 1 0 2 true
+surveil Cautious 1 0 2 4 false
+surveil Cautious 1 0 2 5 false
+surveil Cautious 1 0 2 6 false
+surveil Cautious 1 0 2 8 false
+surveil Cautious 1 0 2 9 false
+surveil Cautious 1 0 2 10 false
+surveil Cautious 1 0 2 11 true
+surveil Cautious 1 0 2 16 true
+explore Cautious 1 0 3 true
+surveil Cautious 1 0 3 4 false
+surveil Cautious 1 0 3 5 false
+surveil Cautious 1 0 3 6 false
+surveil Cautious 1 0 3 8 false
+surveil Cautious 1 0 3 9 false
+surveil Cautious 1 0 3 10 false
+surveil Cautious 1 0 3 11 true
+surveil Cautious 1 0 3 16 true
+explore Cautious 1 0 4 true
+surveil Cautious 1 0 4 4 false
+surveil Cautious 1 0 4 5 false
+surveil Cautious 1 0 4 6 false
+surveil Cautious 1 0 4 8 false
+surveil Cautious 1 0 4 9 false
+surveil Cautious 1 0 4 10 false
+surveil Cautious 1 0 4 11 true
+surveil Cautious 1 0 4 16 true
+explore Cautious 1 0 5 true
+surveil Cautious 1 0 5 4 false
+surveil Cautious 1 0 5 5 false
+surveil Cautious 1 0 5 6 false
+surveil Cautious 1 0 5 8 false
+surveil Cautious 1 0 5 9 false
+surveil Cautious 1 0 5 10 false
+surveil Cautious 1 0 5 11 true
+surveil Cautious 1 0 5 16 true
+explore Cautious 1 0 6 true
+surveil Cautious 1 0 6 4 false
+surveil Cautious 1 0 6 5 false
+surveil Cautious 1 0 6 6 false
+surveil Cautious 1 0 6 8 false
+surveil Cautious 1 0 6 9 false
+surveil Cautious 1 0 6 10 false
+surveil Cautious 1 0 6 11 true
+surveil Cautious 1 0 6 16 true
+explore Cautious 1 0 7 true
+surveil Cautious 1 0 7 4 false
+surveil Cautious 1 0 7 5 false
+surveil Cautious 1 0 7 6 false
+surveil Cautious 1 0 7 8 false
+surveil Cautious 1 0 7 9 false
+surveil Cautious 1 0 7 10 false
+surveil Cautious 1 0 7 11 true
+surveil Cautious 1 0 7 16 true
+explore Cautious 1 0 8 true
+surveil Cautious 1 0 8 4 false
+surveil Cautious 1 0 8 5 false
+surveil Cautious 1 0 8 6 false
+surveil Cautious 1 0 8 8 false
+surveil Cautious 1 0 8 9 false
+surveil Cautious 1 0 8 10 false
+surveil Cautious 1 0 8 11 true
+surveil Cautious 1 0 8 16 true
+explore Cautious 1 1 0 false
+surveil Cautious 1 1 0 4 false
+surveil Cautious 1 1 0 5 false
+surveil Cautious 1 1 0 6 false
+surveil Cautious 1 1 0 8 false
+surveil Cautious 1 1 0 9 false
+surveil Cautious 1 1 0 10 false
+surveil Cautious 1 1 0 11 false
+surveil Cautious 1 1 0 16 false
+explore Cautious 1 1 1 false
+surveil Cautious 1 1 1 4 false
+surveil Cautious 1 1 1 5 false
+surveil Cautious 1 1 1 6 false
+surveil Cautious 1 1 1 8 false
+surveil Cautious 1 1 1 9 false
+surveil Cautious 1 1 1 10 false
+surveil Cautious 1 1 1 11 false
+surveil Cautious 1 1 1 16 false
+explore Cautious 1 1 2 false
+surveil Cautious 1 1 2 4 false
+surveil Cautious 1 1 2 5 false
+surveil Cautious 1 1 2 6 false
+surveil Cautious 1 1 2 8 false
+surveil Cautious 1 1 2 9 false
+surveil Cautious 1 1 2 10 false
+surveil Cautious 1 1 2 11 false
+surveil Cautious 1 1 2 16 false
+explore Cautious 1 1 3 false
+surveil Cautious 1 1 3 4 false
+surveil Cautious 1 1 3 5 false
+surveil Cautious 1 1 3 6 false
+surveil Cautious 1 1 3 8 false
+surveil Cautious 1 1 3 9 false
+surveil Cautious 1 1 3 10 false
+surveil Cautious 1 1 3 11 false
+surveil Cautious 1 1 3 16 false
+explore Cautious 1 1 4 true
+surveil Cautious 1 1 4 4 false
+surveil Cautious 1 1 4 5 false
+surveil Cautious 1 1 4 6 false
+surveil Cautious 1 1 4 8 false
+surveil Cautious 1 1 4 9 false
+surveil Cautious 1 1 4 10 false
+surveil Cautious 1 1 4 11 false
+surveil Cautious 1 1 4 16 false
+explore Cautious 1 1 5 true
+surveil Cautious 1 1 5 4 false
+surveil Cautious 1 1 5 5 false
+surveil Cautious 1 1 5 6 false
+surveil Cautious 1 1 5 8 false
+surveil Cautious 1 1 5 9 false
+surveil Cautious 1 1 5 10 false
+surveil Cautious 1 1 5 11 true
+surveil Cautious 1 1 5 16 true
+explore Cautious 1 1 6 true
+surveil Cautious 1 1 6 4 false
+surveil Cautious 1 1 6 5 false
+surveil Cautious 1 1 6 6 false
+surveil Cautious 1 1 6 8 false
+surveil Cautious 1 1 6 9 false
+surveil Cautious 1 1 6 10 false
+surveil Cautious 1 1 6 11 true
+surveil Cautious 1 1 6 16 true
+explore Cautious 1 1 7 true
+surveil Cautious 1 1 7 4 false
+surveil Cautious 1 1 7 5 false
+surveil Cautious 1 1 7 6 false
+surveil Cautious 1 1 7 8 false
+surveil Cautious 1 1 7 9 false
+surveil Cautious 1 1 7 10 false
+surveil Cautious 1 1 7 11 true
+surveil Cautious 1 1 7 16 true
+explore Cautious 1 1 8 true
+surveil Cautious 1 1 8 4 false
+surveil Cautious 1 1 8 5 false
+surveil Cautious 1 1 8 6 false
+surveil Cautious 1 1 8 8 false
+surveil Cautious 1 1 8 9 false
+surveil Cautious 1 1 8 10 false
+surveil Cautious 1 1 8 11 true
+surveil Cautious 1 1 8 16 true
+explore Cautious 2 0 0 true
+surveil Cautious 2 0 0 4 false
+surveil Cautious 2 0 0 5 false
+surveil Cautious 2 0 0 6 false
+surveil Cautious 2 0 0 8 false
+surveil Cautious 2 0 0 9 false
+surveil Cautious 2 0 0 10 false
+surveil Cautious 2 0 0 11 true
+surveil Cautious 2 0 0 16 true
+explore Cautious 2 0 1 true
+surveil Cautious 2 0 1 4 false
+surveil Cautious 2 0 1 5 false
+surveil Cautious 2 0 1 6 false
+surveil Cautious 2 0 1 8 false
+surveil Cautious 2 0 1 9 false
+surveil Cautious 2 0 1 10 false
+surveil Cautious 2 0 1 11 true
+surveil Cautious 2 0 1 16 true
+explore Cautious 2 0 2 true
+surveil Cautious 2 0 2 4 false
+surveil Cautious 2 0 2 5 false
+surveil Cautious 2 0 2 6 false
+surveil Cautious 2 0 2 8 false
+surveil Cautious 2 0 2 9 false
+surveil Cautious 2 0 2 10 false
+surveil Cautious 2 0 2 11 true
+surveil Cautious 2 0 2 16 true
+explore Cautious 2 0 3 true
+surveil Cautious 2 0 3 4 false
+surveil Cautious 2 0 3 5 false
+surveil Cautious 2 0 3 6 false
+surveil Cautious 2 0 3 8 false
+surveil Cautious 2 0 3 9 false
+surveil Cautious 2 0 3 10 false
+surveil Cautious 2 0 3 11 true
+surveil Cautious 2 0 3 16 true
+explore Cautious 2 0 4 true
+surveil Cautious 2 0 4 4 false
+surveil Cautious 2 0 4 5 false
+surveil Cautious 2 0 4 6 false
+surveil Cautious 2 0 4 8 false
+surveil Cautious 2 0 4 9 false
+surveil Cautious 2 0 4 10 false
+surveil Cautious 2 0 4 11 true
+surveil Cautious 2 0 4 16 true
+explore Cautious 2 0 5 true
+surveil Cautious 2 0 5 4 false
+surveil Cautious 2 0 5 5 false
+surveil Cautious 2 0 5 6 false
+surveil Cautious 2 0 5 8 false
+surveil Cautious 2 0 5 9 false
+surveil Cautious 2 0 5 10 false
+surveil Cautious 2 0 5 11 true
+surveil Cautious 2 0 5 16 true
+explore Cautious 2 0 6 true
+surveil Cautious 2 0 6 4 false
+surveil Cautious 2 0 6 5 false
+surveil Cautious 2 0 6 6 false
+surveil Cautious 2 0 6 8 false
+surveil Cautious 2 0 6 9 false
+surveil Cautious 2 0 6 10 false
+surveil Cautious 2 0 6 11 true
+surveil Cautious 2 0 6 16 true
+explore Cautious 2 0 7 true
+surveil Cautious 2 0 7 4 false
+surveil Cautious 2 0 7 5 false
+surveil Cautious 2 0 7 6 false
+surveil Cautious 2 0 7 8 false
+surveil Cautious 2 0 7 9 false
+surveil Cautious 2 0 7 10 false
+surveil Cautious 2 0 7 11 true
+surveil Cautious 2 0 7 16 true
+explore Cautious 2 0 8 true
+surveil Cautious 2 0 8 4 false
+surveil Cautious 2 0 8 5 false
+surveil Cautious 2 0 8 6 false
+surveil Cautious 2 0 8 8 false
+surveil Cautious 2 0 8 9 false
+surveil Cautious 2 0 8 10 false
+surveil Cautious 2 0 8 11 true
+surveil Cautious 2 0 8 16 true
+explore Cautious 2 1 0 false
+surveil Cautious 2 1 0 4 false
+surveil Cautious 2 1 0 5 false
+surveil Cautious 2 1 0 6 false
+surveil Cautious 2 1 0 8 false
+surveil Cautious 2 1 0 9 false
+surveil Cautious 2 1 0 10 false
+surveil Cautious 2 1 0 11 false
+surveil Cautious 2 1 0 16 false
+explore Cautious 2 1 1 false
+surveil Cautious 2 1 1 4 false
+surveil Cautious 2 1 1 5 false
+surveil Cautious 2 1 1 6 false
+surveil Cautious 2 1 1 8 false
+surveil Cautious 2 1 1 9 false
+surveil Cautious 2 1 1 10 false
+surveil Cautious 2 1 1 11 false
+surveil Cautious 2 1 1 16 false
+explore Cautious 2 1 2 false
+surveil Cautious 2 1 2 4 false
+surveil Cautious 2 1 2 5 false
+surveil Cautious 2 1 2 6 false
+surveil Cautious 2 1 2 8 false
+surveil Cautious 2 1 2 9 false
+surveil Cautious 2 1 2 10 false
+surveil Cautious 2 1 2 11 false
+surveil Cautious 2 1 2 16 false
+explore Cautious 2 1 3 false
+surveil Cautious 2 1 3 4 false
+surveil Cautious 2 1 3 5 false
+surveil Cautious 2 1 3 6 false
+surveil Cautious 2 1 3 8 false
+surveil Cautious 2 1 3 9 false
+surveil Cautious 2 1 3 10 false
+surveil Cautious 2 1 3 11 false
+surveil Cautious 2 1 3 16 false
+explore Cautious 2 1 4 false
+surveil Cautious 2 1 4 4 false
+surveil Cautious 2 1 4 5 false
+surveil Cautious 2 1 4 6 false
+surveil Cautious 2 1 4 8 false
+surveil Cautious 2 1 4 9 false
+surveil Cautious 2 1 4 10 false
+surveil Cautious 2 1 4 11 false
+surveil Cautious 2 1 4 16 false
+explore Cautious 2 1 5 true
+surveil Cautious 2 1 5 4 false
+surveil Cautious 2 1 5 5 false
+surveil Cautious 2 1 5 6 false
+surveil Cautious 2 1 5 8 false
+surveil Cautious 2 1 5 9 false
+surveil Cautious 2 1 5 10 false
+surveil Cautious 2 1 5 11 false
+surveil Cautious 2 1 5 16 false
+explore Cautious 2 1 6 true
+surveil Cautious 2 1 6 4 false
+surveil Cautious 2 1 6 5 false
+surveil Cautious 2 1 6 6 false
+surveil Cautious 2 1 6 8 false
+surveil Cautious 2 1 6 9 false
+surveil Cautious 2 1 6 10 false
+surveil Cautious 2 1 6 11 true
+surveil Cautious 2 1 6 16 true
+explore Cautious 2 1 7 true
+surveil Cautious 2 1 7 4 false
+surveil Cautious 2 1 7 5 false
+surveil Cautious 2 1 7 6 false
+surveil Cautious 2 1 7 8 false
+surveil Cautious 2 1 7 9 false
+surveil Cautious 2 1 7 10 false
+surveil Cautious 2 1 7 11 true
+surveil Cautious 2 1 7 16 true
+explore Cautious 2 1 8 true
+surveil Cautious 2 1 8 4 false
+surveil Cautious 2 1 8 5 false
+surveil Cautious 2 1 8 6 false
+surveil Cautious 2 1 8 8 false
+surveil Cautious 2 1 8 9 false
+surveil Cautious 2 1 8 10 false
+surveil Cautious 2 1 8 11 true
+surveil Cautious 2 1 8 16 true
+explore Cautious 3 0 0 false
+surveil Cautious 3 0 0 4 false
+surveil Cautious 3 0 0 5 false
+surveil Cautious 3 0 0 6 false
+surveil Cautious 3 0 0 8 false
+surveil Cautious 3 0 0 9 false
+surveil Cautious 3 0 0 10 false
+surveil Cautious 3 0 0 11 true
+surveil Cautious 3 0 0 16 true
+explore Cautious 3 0 1 false
+surveil Cautious 3 0 1 4 false
+surveil Cautious 3 0 1 5 false
+surveil Cautious 3 0 1 6 false
+surveil Cautious 3 0 1 8 false
+surveil Cautious 3 0 1 9 false
+surveil Cautious 3 0 1 10 false
+surveil Cautious 3 0 1 11 true
+surveil Cautious 3 0 1 16 true
+explore Cautious 3 0 2 false
+surveil Cautious 3 0 2 4 false
+surveil Cautious 3 0 2 5 false
+surveil Cautious 3 0 2 6 false
+surveil Cautious 3 0 2 8 false
+surveil Cautious 3 0 2 9 false
+surveil Cautious 3 0 2 10 false
+surveil Cautious 3 0 2 11 true
+surveil Cautious 3 0 2 16 true
+explore Cautious 3 0 3 false
+surveil Cautious 3 0 3 4 false
+surveil Cautious 3 0 3 5 false
+surveil Cautious 3 0 3 6 false
+surveil Cautious 3 0 3 8 false
+surveil Cautious 3 0 3 9 false
+surveil Cautious 3 0 3 10 false
+surveil Cautious 3 0 3 11 true
+surveil Cautious 3 0 3 16 true
+explore Cautious 3 0 4 false
+surveil Cautious 3 0 4 4 false
+surveil Cautious 3 0 4 5 false
+surveil Cautious 3 0 4 6 false
+surveil Cautious 3 0 4 8 false
+surveil Cautious 3 0 4 9 false
+surveil Cautious 3 0 4 10 false
+surveil Cautious 3 0 4 11 true
+surveil Cautious 3 0 4 16 true
+explore Cautious 3 0 5 true
+surveil Cautious 3 0 5 4 false
+surveil Cautious 3 0 5 5 false
+surveil Cautious 3 0 5 6 false
+surveil Cautious 3 0 5 8 false
+surveil Cautious 3 0 5 9 false
+surveil Cautious 3 0 5 10 false
+surveil Cautious 3 0 5 11 true
+surveil Cautious 3 0 5 16 true
+explore Cautious 3 0 6 true
+surveil Cautious 3 0 6 4 false
+surveil Cautious 3 0 6 5 false
+surveil Cautious 3 0 6 6 false
+surveil Cautious 3 0 6 8 false
+surveil Cautious 3 0 6 9 false
+surveil Cautious 3 0 6 10 false
+surveil Cautious 3 0 6 11 true
+surveil Cautious 3 0 6 16 true
+explore Cautious 3 0 7 true
+surveil Cautious 3 0 7 4 false
+surveil Cautious 3 0 7 5 false
+surveil Cautious 3 0 7 6 false
+surveil Cautious 3 0 7 8 false
+surveil Cautious 3 0 7 9 false
+surveil Cautious 3 0 7 10 false
+surveil Cautious 3 0 7 11 true
+surveil Cautious 3 0 7 16 true
+explore Cautious 3 0 8 true
+surveil Cautious 3 0 8 4 false
+surveil Cautious 3 0 8 5 false
+surveil Cautious 3 0 8 6 false
+surveil Cautious 3 0 8 8 false
+surveil Cautious 3 0 8 9 false
+surveil Cautious 3 0 8 10 false
+surveil Cautious 3 0 8 11 true
+surveil Cautious 3 0 8 16 true
+explore Cautious 3 1 0 false
+surveil Cautious 3 1 0 4 false
+surveil Cautious 3 1 0 5 false
+surveil Cautious 3 1 0 6 false
+surveil Cautious 3 1 0 8 false
+surveil Cautious 3 1 0 9 false
+surveil Cautious 3 1 0 10 false
+surveil Cautious 3 1 0 11 false
+surveil Cautious 3 1 0 16 false
+explore Cautious 3 1 1 false
+surveil Cautious 3 1 1 4 false
+surveil Cautious 3 1 1 5 false
+surveil Cautious 3 1 1 6 false
+surveil Cautious 3 1 1 8 false
+surveil Cautious 3 1 1 9 false
+surveil Cautious 3 1 1 10 false
+surveil Cautious 3 1 1 11 false
+surveil Cautious 3 1 1 16 false
+explore Cautious 3 1 2 false
+surveil Cautious 3 1 2 4 false
+surveil Cautious 3 1 2 5 false
+surveil Cautious 3 1 2 6 false
+surveil Cautious 3 1 2 8 false
+surveil Cautious 3 1 2 9 false
+surveil Cautious 3 1 2 10 false
+surveil Cautious 3 1 2 11 false
+surveil Cautious 3 1 2 16 false
+explore Cautious 3 1 3 false
+surveil Cautious 3 1 3 4 false
+surveil Cautious 3 1 3 5 false
+surveil Cautious 3 1 3 6 false
+surveil Cautious 3 1 3 8 false
+surveil Cautious 3 1 3 9 false
+surveil Cautious 3 1 3 10 false
+surveil Cautious 3 1 3 11 false
+surveil Cautious 3 1 3 16 false
+explore Cautious 3 1 4 false
+surveil Cautious 3 1 4 4 false
+surveil Cautious 3 1 4 5 false
+surveil Cautious 3 1 4 6 false
+surveil Cautious 3 1 4 8 false
+surveil Cautious 3 1 4 9 false
+surveil Cautious 3 1 4 10 false
+surveil Cautious 3 1 4 11 false
+surveil Cautious 3 1 4 16 false
+explore Cautious 3 1 5 false
+surveil Cautious 3 1 5 4 false
+surveil Cautious 3 1 5 5 false
+surveil Cautious 3 1 5 6 false
+surveil Cautious 3 1 5 8 false
+surveil Cautious 3 1 5 9 false
+surveil Cautious 3 1 5 10 false
+surveil Cautious 3 1 5 11 false
+surveil Cautious 3 1 5 16 false
+explore Cautious 3 1 6 true
+surveil Cautious 3 1 6 4 false
+surveil Cautious 3 1 6 5 false
+surveil Cautious 3 1 6 6 false
+surveil Cautious 3 1 6 8 false
+surveil Cautious 3 1 6 9 false
+surveil Cautious 3 1 6 10 false
+surveil Cautious 3 1 6 11 false
+surveil Cautious 3 1 6 16 false
+explore Cautious 3 1 7 true
+surveil Cautious 3 1 7 4 false
+surveil Cautious 3 1 7 5 false
+surveil Cautious 3 1 7 6 false
+surveil Cautious 3 1 7 8 false
+surveil Cautious 3 1 7 9 false
+surveil Cautious 3 1 7 10 false
+surveil Cautious 3 1 7 11 true
+surveil Cautious 3 1 7 16 true
+explore Cautious 3 1 8 true
+surveil Cautious 3 1 8 4 false
+surveil Cautious 3 1 8 5 false
+surveil Cautious 3 1 8 6 false
+surveil Cautious 3 1 8 8 false
+surveil Cautious 3 1 8 9 false
+surveil Cautious 3 1 8 10 false
+surveil Cautious 3 1 8 11 true
+surveil Cautious 3 1 8 16 true
+explore Cautious 4 0 0 false
+surveil Cautious 4 0 0 4 false
+surveil Cautious 4 0 0 5 false
+surveil Cautious 4 0 0 6 false
+surveil Cautious 4 0 0 8 false
+surveil Cautious 4 0 0 9 false
+surveil Cautious 4 0 0 10 false
+surveil Cautious 4 0 0 11 false
+surveil Cautious 4 0 0 16 false
+explore Cautious 4 0 1 false
+surveil Cautious 4 0 1 4 false
+surveil Cautious 4 0 1 5 false
+surveil Cautious 4 0 1 6 false
+surveil Cautious 4 0 1 8 false
+surveil Cautious 4 0 1 9 false
+surveil Cautious 4 0 1 10 false
+surveil Cautious 4 0 1 11 false
+surveil Cautious 4 0 1 16 false
+explore Cautious 4 0 2 false
+surveil Cautious 4 0 2 4 false
+surveil Cautious 4 0 2 5 false
+surveil Cautious 4 0 2 6 false
+surveil Cautious 4 0 2 8 false
+surveil Cautious 4 0 2 9 false
+surveil Cautious 4 0 2 10 false
+surveil Cautious 4 0 2 11 false
+surveil Cautious 4 0 2 16 false
+explore Cautious 4 0 3 false
+surveil Cautious 4 0 3 4 false
+surveil Cautious 4 0 3 5 false
+surveil Cautious 4 0 3 6 false
+surveil Cautious 4 0 3 8 false
+surveil Cautious 4 0 3 9 false
+surveil Cautious 4 0 3 10 false
+surveil Cautious 4 0 3 11 false
+surveil Cautious 4 0 3 16 false
+explore Cautious 4 0 4 false
+surveil Cautious 4 0 4 4 false
+surveil Cautious 4 0 4 5 false
+surveil Cautious 4 0 4 6 false
+surveil Cautious 4 0 4 8 false
+surveil Cautious 4 0 4 9 false
+surveil Cautious 4 0 4 10 false
+surveil Cautious 4 0 4 11 false
+surveil Cautious 4 0 4 16 false
+explore Cautious 4 0 5 false
+surveil Cautious 4 0 5 4 false
+surveil Cautious 4 0 5 5 false
+surveil Cautious 4 0 5 6 false
+surveil Cautious 4 0 5 8 false
+surveil Cautious 4 0 5 9 false
+surveil Cautious 4 0 5 10 false
+surveil Cautious 4 0 5 11 false
+surveil Cautious 4 0 5 16 false
+explore Cautious 4 0 6 true
+surveil Cautious 4 0 6 4 false
+surveil Cautious 4 0 6 5 false
+surveil Cautious 4 0 6 6 false
+surveil Cautious 4 0 6 8 false
+surveil Cautious 4 0 6 9 false
+surveil Cautious 4 0 6 10 false
+surveil Cautious 4 0 6 11 false
+surveil Cautious 4 0 6 16 false
+explore Cautious 4 0 7 true
+surveil Cautious 4 0 7 4 false
+surveil Cautious 4 0 7 5 false
+surveil Cautious 4 0 7 6 false
+surveil Cautious 4 0 7 8 false
+surveil Cautious 4 0 7 9 false
+surveil Cautious 4 0 7 10 false
+surveil Cautious 4 0 7 11 true
+surveil Cautious 4 0 7 16 true
+explore Cautious 4 0 8 true
+surveil Cautious 4 0 8 4 false
+surveil Cautious 4 0 8 5 false
+surveil Cautious 4 0 8 6 false
+surveil Cautious 4 0 8 8 false
+surveil Cautious 4 0 8 9 false
+surveil Cautious 4 0 8 10 false
+surveil Cautious 4 0 8 11 true
+surveil Cautious 4 0 8 16 true
+explore Cautious 4 1 0 false
+surveil Cautious 4 1 0 4 false
+surveil Cautious 4 1 0 5 false
+surveil Cautious 4 1 0 6 false
+surveil Cautious 4 1 0 8 false
+surveil Cautious 4 1 0 9 false
+surveil Cautious 4 1 0 10 false
+surveil Cautious 4 1 0 11 false
+surveil Cautious 4 1 0 16 false
+explore Cautious 4 1 1 false
+surveil Cautious 4 1 1 4 false
+surveil Cautious 4 1 1 5 false
+surveil Cautious 4 1 1 6 false
+surveil Cautious 4 1 1 8 false
+surveil Cautious 4 1 1 9 false
+surveil Cautious 4 1 1 10 false
+surveil Cautious 4 1 1 11 false
+surveil Cautious 4 1 1 16 false
+explore Cautious 4 1 2 false
+surveil Cautious 4 1 2 4 false
+surveil Cautious 4 1 2 5 false
+surveil Cautious 4 1 2 6 false
+surveil Cautious 4 1 2 8 false
+surveil Cautious 4 1 2 9 false
+surveil Cautious 4 1 2 10 false
+surveil Cautious 4 1 2 11 false
+surveil Cautious 4 1 2 16 false
+explore Cautious 4 1 3 false
+surveil Cautious 4 1 3 4 false
+surveil Cautious 4 1 3 5 false
+surveil Cautious 4 1 3 6 false
+surveil Cautious 4 1 3 8 false
+surveil Cautious 4 1 3 9 false
+surveil Cautious 4 1 3 10 false
+surveil Cautious 4 1 3 11 false
+surveil Cautious 4 1 3 16 false
+explore Cautious 4 1 4 false
+surveil Cautious 4 1 4 4 false
+surveil Cautious 4 1 4 5 false
+surveil Cautious 4 1 4 6 false
+surveil Cautious 4 1 4 8 false
+surveil Cautious 4 1 4 9 false
+surveil Cautious 4 1 4 10 false
+surveil Cautious 4 1 4 11 false
+surveil Cautious 4 1 4 16 false
+explore Cautious 4 1 5 false
+surveil Cautious 4 1 5 4 false
+surveil Cautious 4 1 5 5 false
+surveil Cautious 4 1 5 6 false
+surveil Cautious 4 1 5 8 false
+surveil Cautious 4 1 5 9 false
+surveil Cautious 4 1 5 10 false
+surveil Cautious 4 1 5 11 false
+surveil Cautious 4 1 5 16 false
+explore Cautious 4 1 6 false
+surveil Cautious 4 1 6 4 false
+surveil Cautious 4 1 6 5 false
+surveil Cautious 4 1 6 6 false
+surveil Cautious 4 1 6 8 false
+surveil Cautious 4 1 6 9 false
+surveil Cautious 4 1 6 10 false
+surveil Cautious 4 1 6 11 false
+surveil Cautious 4 1 6 16 false
+explore Cautious 4 1 7 true
+surveil Cautious 4 1 7 4 false
+surveil Cautious 4 1 7 5 false
+surveil Cautious 4 1 7 6 false
+surveil Cautious 4 1 7 8 false
+surveil Cautious 4 1 7 9 false
+surveil Cautious 4 1 7 10 false
+surveil Cautious 4 1 7 11 false
+surveil Cautious 4 1 7 16 false
+explore Cautious 4 1 8 true
+surveil Cautious 4 1 8 4 false
+surveil Cautious 4 1 8 5 false
+surveil Cautious 4 1 8 6 false
+surveil Cautious 4 1 8 8 false
+surveil Cautious 4 1 8 9 false
+surveil Cautious 4 1 8 10 false
+surveil Cautious 4 1 8 11 true
+surveil Cautious 4 1 8 16 true
+explore Cautious 6 0 0 false
+surveil Cautious 6 0 0 4 false
+surveil Cautious 6 0 0 5 false
+surveil Cautious 6 0 0 6 false
+surveil Cautious 6 0 0 8 false
+surveil Cautious 6 0 0 9 false
+surveil Cautious 6 0 0 10 false
+surveil Cautious 6 0 0 11 false
+surveil Cautious 6 0 0 16 false
+explore Cautious 6 0 1 false
+surveil Cautious 6 0 1 4 false
+surveil Cautious 6 0 1 5 false
+surveil Cautious 6 0 1 6 false
+surveil Cautious 6 0 1 8 false
+surveil Cautious 6 0 1 9 false
+surveil Cautious 6 0 1 10 false
+surveil Cautious 6 0 1 11 false
+surveil Cautious 6 0 1 16 false
+explore Cautious 6 0 2 false
+surveil Cautious 6 0 2 4 false
+surveil Cautious 6 0 2 5 false
+surveil Cautious 6 0 2 6 false
+surveil Cautious 6 0 2 8 false
+surveil Cautious 6 0 2 9 false
+surveil Cautious 6 0 2 10 false
+surveil Cautious 6 0 2 11 false
+surveil Cautious 6 0 2 16 false
+explore Cautious 6 0 3 false
+surveil Cautious 6 0 3 4 false
+surveil Cautious 6 0 3 5 false
+surveil Cautious 6 0 3 6 false
+surveil Cautious 6 0 3 8 false
+surveil Cautious 6 0 3 9 false
+surveil Cautious 6 0 3 10 false
+surveil Cautious 6 0 3 11 false
+surveil Cautious 6 0 3 16 false
+explore Cautious 6 0 4 false
+surveil Cautious 6 0 4 4 false
+surveil Cautious 6 0 4 5 false
+surveil Cautious 6 0 4 6 false
+surveil Cautious 6 0 4 8 false
+surveil Cautious 6 0 4 9 false
+surveil Cautious 6 0 4 10 false
+surveil Cautious 6 0 4 11 false
+surveil Cautious 6 0 4 16 false
+explore Cautious 6 0 5 false
+surveil Cautious 6 0 5 4 false
+surveil Cautious 6 0 5 5 false
+surveil Cautious 6 0 5 6 false
+surveil Cautious 6 0 5 8 false
+surveil Cautious 6 0 5 9 false
+surveil Cautious 6 0 5 10 false
+surveil Cautious 6 0 5 11 false
+surveil Cautious 6 0 5 16 false
+explore Cautious 6 0 6 false
+surveil Cautious 6 0 6 4 false
+surveil Cautious 6 0 6 5 false
+surveil Cautious 6 0 6 6 false
+surveil Cautious 6 0 6 8 false
+surveil Cautious 6 0 6 9 false
+surveil Cautious 6 0 6 10 false
+surveil Cautious 6 0 6 11 false
+surveil Cautious 6 0 6 16 false
+explore Cautious 6 0 7 false
+surveil Cautious 6 0 7 4 false
+surveil Cautious 6 0 7 5 false
+surveil Cautious 6 0 7 6 false
+surveil Cautious 6 0 7 8 false
+surveil Cautious 6 0 7 9 false
+surveil Cautious 6 0 7 10 false
+surveil Cautious 6 0 7 11 false
+surveil Cautious 6 0 7 16 false
+explore Cautious 6 0 8 true
+surveil Cautious 6 0 8 4 false
+surveil Cautious 6 0 8 5 false
+surveil Cautious 6 0 8 6 false
+surveil Cautious 6 0 8 8 false
+surveil Cautious 6 0 8 9 false
+surveil Cautious 6 0 8 10 false
+surveil Cautious 6 0 8 11 false
+surveil Cautious 6 0 8 16 false
+explore Cautious 6 1 0 false
+surveil Cautious 6 1 0 4 false
+surveil Cautious 6 1 0 5 false
+surveil Cautious 6 1 0 6 false
+surveil Cautious 6 1 0 8 false
+surveil Cautious 6 1 0 9 false
+surveil Cautious 6 1 0 10 false
+surveil Cautious 6 1 0 11 false
+surveil Cautious 6 1 0 16 false
+explore Cautious 6 1 1 false
+surveil Cautious 6 1 1 4 false
+surveil Cautious 6 1 1 5 false
+surveil Cautious 6 1 1 6 false
+surveil Cautious 6 1 1 8 false
+surveil Cautious 6 1 1 9 false
+surveil Cautious 6 1 1 10 false
+surveil Cautious 6 1 1 11 false
+surveil Cautious 6 1 1 16 false
+explore Cautious 6 1 2 false
+surveil Cautious 6 1 2 4 false
+surveil Cautious 6 1 2 5 false
+surveil Cautious 6 1 2 6 false
+surveil Cautious 6 1 2 8 false
+surveil Cautious 6 1 2 9 false
+surveil Cautious 6 1 2 10 false
+surveil Cautious 6 1 2 11 false
+surveil Cautious 6 1 2 16 false
+explore Cautious 6 1 3 false
+surveil Cautious 6 1 3 4 false
+surveil Cautious 6 1 3 5 false
+surveil Cautious 6 1 3 6 false
+surveil Cautious 6 1 3 8 false
+surveil Cautious 6 1 3 9 false
+surveil Cautious 6 1 3 10 false
+surveil Cautious 6 1 3 11 false
+surveil Cautious 6 1 3 16 false
+explore Cautious 6 1 4 false
+surveil Cautious 6 1 4 4 false
+surveil Cautious 6 1 4 5 false
+surveil Cautious 6 1 4 6 false
+surveil Cautious 6 1 4 8 false
+surveil Cautious 6 1 4 9 false
+surveil Cautious 6 1 4 10 false
+surveil Cautious 6 1 4 11 false
+surveil Cautious 6 1 4 16 false
+explore Cautious 6 1 5 false
+surveil Cautious 6 1 5 4 false
+surveil Cautious 6 1 5 5 false
+surveil Cautious 6 1 5 6 false
+surveil Cautious 6 1 5 8 false
+surveil Cautious 6 1 5 9 false
+surveil Cautious 6 1 5 10 false
+surveil Cautious 6 1 5 11 false
+surveil Cautious 6 1 5 16 false
+explore Cautious 6 1 6 false
+surveil Cautious 6 1 6 4 false
+surveil Cautious 6 1 6 5 false
+surveil Cautious 6 1 6 6 false
+surveil Cautious 6 1 6 8 false
+surveil Cautious 6 1 6 9 false
+surveil Cautious 6 1 6 10 false
+surveil Cautious 6 1 6 11 false
+surveil Cautious 6 1 6 16 false
+explore Cautious 6 1 7 false
+surveil Cautious 6 1 7 4 false
+surveil Cautious 6 1 7 5 false
+surveil Cautious 6 1 7 6 false
+surveil Cautious 6 1 7 8 false
+surveil Cautious 6 1 7 9 false
+surveil Cautious 6 1 7 10 false
+surveil Cautious 6 1 7 11 false
+surveil Cautious 6 1 7 16 false
+explore Cautious 6 1 8 false
+surveil Cautious 6 1 8 4 false
+surveil Cautious 6 1 8 5 false
+surveil Cautious 6 1 8 6 false
+surveil Cautious 6 1 8 8 false
+surveil Cautious 6 1 8 9 false
+surveil Cautious 6 1 8 10 false
+surveil Cautious 6 1 8 11 false
+surveil Cautious 6 1 8 16 false
+explore Reckless 0 0 0 true
+surveil Reckless 0 0 0 4 false
+surveil Reckless 0 0 0 5 false
+surveil Reckless 0 0 0 6 true
+surveil Reckless 0 0 0 8 true
+surveil Reckless 0 0 0 9 true
+surveil Reckless 0 0 0 10 true
+surveil Reckless 0 0 0 11 true
+surveil Reckless 0 0 0 16 true
+explore Reckless 0 0 1 true
+surveil Reckless 0 0 1 4 false
+surveil Reckless 0 0 1 5 false
+surveil Reckless 0 0 1 6 true
+surveil Reckless 0 0 1 8 true
+surveil Reckless 0 0 1 9 true
+surveil Reckless 0 0 1 10 true
+surveil Reckless 0 0 1 11 true
+surveil Reckless 0 0 1 16 true
+explore Reckless 0 0 2 true
+surveil Reckless 0 0 2 4 false
+surveil Reckless 0 0 2 5 false
+surveil Reckless 0 0 2 6 true
+surveil Reckless 0 0 2 8 true
+surveil Reckless 0 0 2 9 true
+surveil Reckless 0 0 2 10 true
+surveil Reckless 0 0 2 11 true
+surveil Reckless 0 0 2 16 true
+explore Reckless 0 0 3 true
+surveil Reckless 0 0 3 4 false
+surveil Reckless 0 0 3 5 false
+surveil Reckless 0 0 3 6 true
+surveil Reckless 0 0 3 8 true
+surveil Reckless 0 0 3 9 true
+surveil Reckless 0 0 3 10 true
+surveil Reckless 0 0 3 11 true
+surveil Reckless 0 0 3 16 true
+explore Reckless 0 0 4 true
+surveil Reckless 0 0 4 4 false
+surveil Reckless 0 0 4 5 false
+surveil Reckless 0 0 4 6 true
+surveil Reckless 0 0 4 8 true
+surveil Reckless 0 0 4 9 true
+surveil Reckless 0 0 4 10 true
+surveil Reckless 0 0 4 11 true
+surveil Reckless 0 0 4 16 true
+explore Reckless 0 0 5 true
+surveil Reckless 0 0 5 4 false
+surveil Reckless 0 0 5 5 false
+surveil Reckless 0 0 5 6 true
+surveil Reckless 0 0 5 8 true
+surveil Reckless 0 0 5 9 true
+surveil Reckless 0 0 5 10 true
+surveil Reckless 0 0 5 11 true
+surveil Reckless 0 0 5 16 true
+explore Reckless 0 0 6 true
+surveil Reckless 0 0 6 4 false
+surveil Reckless 0 0 6 5 false
+surveil Reckless 0 0 6 6 true
+surveil Reckless 0 0 6 8 true
+surveil Reckless 0 0 6 9 true
+surveil Reckless 0 0 6 10 true
+surveil Reckless 0 0 6 11 true
+surveil Reckless 0 0 6 16 true
+explore Reckless 0 0 7 true
+surveil Reckless 0 0 7 4 false
+surveil Reckless 0 0 7 5 false
+surveil Reckless 0 0 7 6 true
+surveil Reckless 0 0 7 8 true
+surveil Reckless 0 0 7 9 true
+surveil Reckless 0 0 7 10 true
+surveil Reckless 0 0 7 11 true
+surveil Reckless 0 0 7 16 true
+explore Reckless 0 0 8 true
+surveil Reckless 0 0 8 4 false
+surveil Reckless 0 0 8 5 false
+surveil Reckless 0 0 8 6 true
+surveil Reckless 0 0 8 8 true
+surveil Reckless 0 0 8 9 true
+surveil Reckless 0 0 8 10 true
+surveil Reckless 0 0 8 11 true
+surveil Reckless 0 0 8 16 true
+explore Reckless 0 1 0 false
+surveil Reckless 0 1 0 4 false
+surveil Reckless 0 1 0 5 false
+surveil Reckless 0 1 0 6 false
+surveil Reckless 0 1 0 8 false
+surveil Reckless 0 1 0 9 false
+surveil Reckless 0 1 0 10 false
+surveil Reckless 0 1 0 11 false
+surveil Reckless 0 1 0 16 false
+explore Reckless 0 1 1 false
+surveil Reckless 0 1 1 4 false
+surveil Reckless 0 1 1 5 false
+surveil Reckless 0 1 1 6 false
+surveil Reckless 0 1 1 8 false
+surveil Reckless 0 1 1 9 false
+surveil Reckless 0 1 1 10 false
+surveil Reckless 0 1 1 11 false
+surveil Reckless 0 1 1 16 false
+explore Reckless 0 1 2 true
+surveil Reckless 0 1 2 4 false
+surveil Reckless 0 1 2 5 false
+surveil Reckless 0 1 2 6 true
+surveil Reckless 0 1 2 8 true
+surveil Reckless 0 1 2 9 true
+surveil Reckless 0 1 2 10 true
+surveil Reckless 0 1 2 11 true
+surveil Reckless 0 1 2 16 true
+explore Reckless 0 1 3 true
+surveil Reckless 0 1 3 4 false
+surveil Reckless 0 1 3 5 false
+surveil Reckless 0 1 3 6 true
+surveil Reckless 0 1 3 8 true
+surveil Reckless 0 1 3 9 true
+surveil Reckless 0 1 3 10 true
+surveil Reckless 0 1 3 11 true
+surveil Reckless 0 1 3 16 true
+explore Reckless 0 1 4 true
+surveil Reckless 0 1 4 4 false
+surveil Reckless 0 1 4 5 false
+surveil Reckless 0 1 4 6 true
+surveil Reckless 0 1 4 8 true
+surveil Reckless 0 1 4 9 true
+surveil Reckless 0 1 4 10 true
+surveil Reckless 0 1 4 11 true
+surveil Reckless 0 1 4 16 true
+explore Reckless 0 1 5 true
+surveil Reckless 0 1 5 4 false
+surveil Reckless 0 1 5 5 false
+surveil Reckless 0 1 5 6 true
+surveil Reckless 0 1 5 8 true
+surveil Reckless 0 1 5 9 true
+surveil Reckless 0 1 5 10 true
+surveil Reckless 0 1 5 11 true
+surveil Reckless 0 1 5 16 true
+explore Reckless 0 1 6 true
+surveil Reckless 0 1 6 4 false
+surveil Reckless 0 1 6 5 false
+surveil Reckless 0 1 6 6 true
+surveil Reckless 0 1 6 8 true
+surveil Reckless 0 1 6 9 true
+surveil Reckless 0 1 6 10 true
+surveil Reckless 0 1 6 11 true
+surveil Reckless 0 1 6 16 true
+explore Reckless 0 1 7 true
+surveil Reckless 0 1 7 4 false
+surveil Reckless 0 1 7 5 false
+surveil Reckless 0 1 7 6 true
+surveil Reckless 0 1 7 8 true
+surveil Reckless 0 1 7 9 true
+surveil Reckless 0 1 7 10 true
+surveil Reckless 0 1 7 11 true
+surveil Reckless 0 1 7 16 true
+explore Reckless 0 1 8 true
+surveil Reckless 0 1 8 4 false
+surveil Reckless 0 1 8 5 false
+surveil Reckless 0 1 8 6 true
+surveil Reckless 0 1 8 8 true
+surveil Reckless 0 1 8 9 true
+surveil Reckless 0 1 8 10 true
+surveil Reckless 0 1 8 11 true
+surveil Reckless 0 1 8 16 true
+explore Reckless 1 0 0 true
+surveil Reckless 1 0 0 4 false
+surveil Reckless 1 0 0 5 false
+surveil Reckless 1 0 0 6 true
+surveil Reckless 1 0 0 8 true
+surveil Reckless 1 0 0 9 true
+surveil Reckless 1 0 0 10 true
+surveil Reckless 1 0 0 11 true
+surveil Reckless 1 0 0 16 true
+explore Reckless 1 0 1 true
+surveil Reckless 1 0 1 4 false
+surveil Reckless 1 0 1 5 false
+surveil Reckless 1 0 1 6 true
+surveil Reckless 1 0 1 8 true
+surveil Reckless 1 0 1 9 true
+surveil Reckless 1 0 1 10 true
+surveil Reckless 1 0 1 11 true
+surveil Reckless 1 0 1 16 true
+explore Reckless 1 0 2 true
+surveil Reckless 1 0 2 4 false
+surveil Reckless 1 0 2 5 false
+surveil Reckless 1 0 2 6 true
+surveil Reckless 1 0 2 8 true
+surveil Reckless 1 0 2 9 true
+surveil Reckless 1 0 2 10 true
+surveil Reckless 1 0 2 11 true
+surveil Reckless 1 0 2 16 true
+explore Reckless 1 0 3 true
+surveil Reckless 1 0 3 4 false
+surveil Reckless 1 0 3 5 false
+surveil Reckless 1 0 3 6 true
+surveil Reckless 1 0 3 8 true
+surveil Reckless 1 0 3 9 true
+surveil Reckless 1 0 3 10 true
+surveil Reckless 1 0 3 11 true
+surveil Reckless 1 0 3 16 true
+explore Reckless 1 0 4 true
+surveil Reckless 1 0 4 4 false
+surveil Reckless 1 0 4 5 false
+surveil Reckless 1 0 4 6 true
+surveil Reckless 1 0 4 8 true
+surveil Reckless 1 0 4 9 true
+surveil Reckless 1 0 4 10 true
+surveil Reckless 1 0 4 11 true
+surveil Reckless 1 0 4 16 true
+explore Reckless 1 0 5 true
+surveil Reckless 1 0 5 4 false
+surveil Reckless 1 0 5 5 false
+surveil Reckless 1 0 5 6 true
+surveil Reckless 1 0 5 8 true
+surveil Reckless 1 0 5 9 true
+surveil Reckless 1 0 5 10 true
+surveil Reckless 1 0 5 11 true
+surveil Reckless 1 0 5 16 true
+explore Reckless 1 0 6 true
+surveil Reckless 1 0 6 4 false
+surveil Reckless 1 0 6 5 false
+surveil Reckless 1 0 6 6 true
+surveil Reckless 1 0 6 8 true
+surveil Reckless 1 0 6 9 true
+surveil Reckless 1 0 6 10 true
+surveil Reckless 1 0 6 11 true
+surveil Reckless 1 0 6 16 true
+explore Reckless 1 0 7 true
+surveil Reckless 1 0 7 4 false
+surveil Reckless 1 0 7 5 false
+surveil Reckless 1 0 7 6 true
+surveil Reckless 1 0 7 8 true
+surveil Reckless 1 0 7 9 true
+surveil Reckless 1 0 7 10 true
+surveil Reckless 1 0 7 11 true
+surveil Reckless 1 0 7 16 true
+explore Reckless 1 0 8 true
+surveil Reckless 1 0 8 4 false
+surveil Reckless 1 0 8 5 false
+surveil Reckless 1 0 8 6 true
+surveil Reckless 1 0 8 8 true
+surveil Reckless 1 0 8 9 true
+surveil Reckless 1 0 8 10 true
+surveil Reckless 1 0 8 11 true
+surveil Reckless 1 0 8 16 true
+explore Reckless 1 1 0 false
+surveil Reckless 1 1 0 4 false
+surveil Reckless 1 1 0 5 false
+surveil Reckless 1 1 0 6 false
+surveil Reckless 1 1 0 8 false
+surveil Reckless 1 1 0 9 false
+surveil Reckless 1 1 0 10 false
+surveil Reckless 1 1 0 11 false
+surveil Reckless 1 1 0 16 false
+explore Reckless 1 1 1 false
+surveil Reckless 1 1 1 4 false
+surveil Reckless 1 1 1 5 false
+surveil Reckless 1 1 1 6 false
+surveil Reckless 1 1 1 8 false
+surveil Reckless 1 1 1 9 false
+surveil Reckless 1 1 1 10 false
+surveil Reckless 1 1 1 11 false
+surveil Reckless 1 1 1 16 false
+explore Reckless 1 1 2 false
+surveil Reckless 1 1 2 4 false
+surveil Reckless 1 1 2 5 false
+surveil Reckless 1 1 2 6 false
+surveil Reckless 1 1 2 8 false
+surveil Reckless 1 1 2 9 false
+surveil Reckless 1 1 2 10 false
+surveil Reckless 1 1 2 11 false
+surveil Reckless 1 1 2 16 false
+explore Reckless 1 1 3 true
+surveil Reckless 1 1 3 4 false
+surveil Reckless 1 1 3 5 false
+surveil Reckless 1 1 3 6 true
+surveil Reckless 1 1 3 8 true
+surveil Reckless 1 1 3 9 true
+surveil Reckless 1 1 3 10 true
+surveil Reckless 1 1 3 11 true
+surveil Reckless 1 1 3 16 true
+explore Reckless 1 1 4 true
+surveil Reckless 1 1 4 4 false
+surveil Reckless 1 1 4 5 false
+surveil Reckless 1 1 4 6 true
+surveil Reckless 1 1 4 8 true
+surveil Reckless 1 1 4 9 true
+surveil Reckless 1 1 4 10 true
+surveil Reckless 1 1 4 11 true
+surveil Reckless 1 1 4 16 true
+explore Reckless 1 1 5 true
+surveil Reckless 1 1 5 4 false
+surveil Reckless 1 1 5 5 false
+surveil Reckless 1 1 5 6 true
+surveil Reckless 1 1 5 8 true
+surveil Reckless 1 1 5 9 true
+surveil Reckless 1 1 5 10 true
+surveil Reckless 1 1 5 11 true
+surveil Reckless 1 1 5 16 true
+explore Reckless 1 1 6 true
+surveil Reckless 1 1 6 4 false
+surveil Reckless 1 1 6 5 false
+surveil Reckless 1 1 6 6 true
+surveil Reckless 1 1 6 8 true
+surveil Reckless 1 1 6 9 true
+surveil Reckless 1 1 6 10 true
+surveil Reckless 1 1 6 11 true
+surveil Reckless 1 1 6 16 true
+explore Reckless 1 1 7 true
+surveil Reckless 1 1 7 4 false
+surveil Reckless 1 1 7 5 false
+surveil Reckless 1 1 7 6 true
+surveil Reckless 1 1 7 8 true
+surveil Reckless 1 1 7 9 true
+surveil Reckless 1 1 7 10 true
+surveil Reckless 1 1 7 11 true
+surveil Reckless 1 1 7 16 true
+explore Reckless 1 1 8 true
+surveil Reckless 1 1 8 4 false
+surveil Reckless 1 1 8 5 false
+surveil Reckless 1 1 8 6 true
+surveil Reckless 1 1 8 8 true
+surveil Reckless 1 1 8 9 true
+surveil Reckless 1 1 8 10 true
+surveil Reckless 1 1 8 11 true
+surveil Reckless 1 1 8 16 true
+explore Reckless 2 0 0 true
+surveil Reckless 2 0 0 4 false
+surveil Reckless 2 0 0 5 false
+surveil Reckless 2 0 0 6 true
+surveil Reckless 2 0 0 8 true
+surveil Reckless 2 0 0 9 true
+surveil Reckless 2 0 0 10 true
+surveil Reckless 2 0 0 11 true
+surveil Reckless 2 0 0 16 true
+explore Reckless 2 0 1 true
+surveil Reckless 2 0 1 4 false
+surveil Reckless 2 0 1 5 false
+surveil Reckless 2 0 1 6 true
+surveil Reckless 2 0 1 8 true
+surveil Reckless 2 0 1 9 true
+surveil Reckless 2 0 1 10 true
+surveil Reckless 2 0 1 11 true
+surveil Reckless 2 0 1 16 true
+explore Reckless 2 0 2 true
+surveil Reckless 2 0 2 4 false
+surveil Reckless 2 0 2 5 false
+surveil Reckless 2 0 2 6 true
+surveil Reckless 2 0 2 8 true
+surveil Reckless 2 0 2 9 true
+surveil Reckless 2 0 2 10 true
+surveil Reckless 2 0 2 11 true
+surveil Reckless 2 0 2 16 true
+explore Reckless 2 0 3 true
+surveil Reckless 2 0 3 4 false
+surveil Reckless 2 0 3 5 false
+surveil Reckless 2 0 3 6 true
+surveil Reckless 2 0 3 8 true
+surveil Reckless 2 0 3 9 true
+surveil Reckless 2 0 3 10 true
+surveil Reckless 2 0 3 11 true
+surveil Reckless 2 0 3 16 true
+explore Reckless 2 0 4 true
+surveil Reckless 2 0 4 4 false
+surveil Reckless 2 0 4 5 false
+surveil Reckless 2 0 4 6 true
+surveil Reckless 2 0 4 8 true
+surveil Reckless 2 0 4 9 true
+surveil Reckless 2 0 4 10 true
+surveil Reckless 2 0 4 11 true
+surveil Reckless 2 0 4 16 true
+explore Reckless 2 0 5 true
+surveil Reckless 2 0 5 4 false
+surveil Reckless 2 0 5 5 false
+surveil Reckless 2 0 5 6 true
+surveil Reckless 2 0 5 8 true
+surveil Reckless 2 0 5 9 true
+surveil Reckless 2 0 5 10 true
+surveil Reckless 2 0 5 11 true
+surveil Reckless 2 0 5 16 true
+explore Reckless 2 0 6 true
+surveil Reckless 2 0 6 4 false
+surveil Reckless 2 0 6 5 false
+surveil Reckless 2 0 6 6 true
+surveil Reckless 2 0 6 8 true
+surveil Reckless 2 0 6 9 true
+surveil Reckless 2 0 6 10 true
+surveil Reckless 2 0 6 11 true
+surveil Reckless 2 0 6 16 true
+explore Reckless 2 0 7 true
+surveil Reckless 2 0 7 4 false
+surveil Reckless 2 0 7 5 false
+surveil Reckless 2 0 7 6 true
+surveil Reckless 2 0 7 8 true
+surveil Reckless 2 0 7 9 true
+surveil Reckless 2 0 7 10 true
+surveil Reckless 2 0 7 11 true
+surveil Reckless 2 0 7 16 true
+explore Reckless 2 0 8 true
+surveil Reckless 2 0 8 4 false
+surveil Reckless 2 0 8 5 false
+surveil Reckless 2 0 8 6 true
+surveil Reckless 2 0 8 8 true
+surveil Reckless 2 0 8 9 true
+surveil Reckless 2 0 8 10 true
+surveil Reckless 2 0 8 11 true
+surveil Reckless 2 0 8 16 true
+explore Reckless 2 1 0 false
+surveil Reckless 2 1 0 4 false
+surveil Reckless 2 1 0 5 false
+surveil Reckless 2 1 0 6 false
+surveil Reckless 2 1 0 8 false
+surveil Reckless 2 1 0 9 false
+surveil Reckless 2 1 0 10 false
+surveil Reckless 2 1 0 11 false
+surveil Reckless 2 1 0 16 false
+explore Reckless 2 1 1 false
+surveil Reckless 2 1 1 4 false
+surveil Reckless 2 1 1 5 false
+surveil Reckless 2 1 1 6 false
+surveil Reckless 2 1 1 8 false
+surveil Reckless 2 1 1 9 false
+surveil Reckless 2 1 1 10 false
+surveil Reckless 2 1 1 11 false
+surveil Reckless 2 1 1 16 false
+explore Reckless 2 1 2 false
+surveil Reckless 2 1 2 4 false
+surveil Reckless 2 1 2 5 false
+surveil Reckless 2 1 2 6 false
+surveil Reckless 2 1 2 8 false
+surveil Reckless 2 1 2 9 false
+surveil Reckless 2 1 2 10 false
+surveil Reckless 2 1 2 11 false
+surveil Reckless 2 1 2 16 false
+explore Reckless 2 1 3 false
+surveil Reckless 2 1 3 4 false
+surveil Reckless 2 1 3 5 false
+surveil Reckless 2 1 3 6 false
+surveil Reckless 2 1 3 8 false
+surveil Reckless 2 1 3 9 false
+surveil Reckless 2 1 3 10 false
+surveil Reckless 2 1 3 11 false
+surveil Reckless 2 1 3 16 false
+explore Reckless 2 1 4 true
+surveil Reckless 2 1 4 4 false
+surveil Reckless 2 1 4 5 false
+surveil Reckless 2 1 4 6 true
+surveil Reckless 2 1 4 8 true
+surveil Reckless 2 1 4 9 true
+surveil Reckless 2 1 4 10 true
+surveil Reckless 2 1 4 11 true
+surveil Reckless 2 1 4 16 true
+explore Reckless 2 1 5 true
+surveil Reckless 2 1 5 4 false
+surveil Reckless 2 1 5 5 false
+surveil Reckless 2 1 5 6 true
+surveil Reckless 2 1 5 8 true
+surveil Reckless 2 1 5 9 true
+surveil Reckless 2 1 5 10 true
+surveil Reckless 2 1 5 11 true
+surveil Reckless 2 1 5 16 true
+explore Reckless 2 1 6 true
+surveil Reckless 2 1 6 4 false
+surveil Reckless 2 1 6 5 false
+surveil Reckless 2 1 6 6 true
+surveil Reckless 2 1 6 8 true
+surveil Reckless 2 1 6 9 true
+surveil Reckless 2 1 6 10 true
+surveil Reckless 2 1 6 11 true
+surveil Reckless 2 1 6 16 true
+explore Reckless 2 1 7 true
+surveil Reckless 2 1 7 4 false
+surveil Reckless 2 1 7 5 false
+surveil Reckless 2 1 7 6 true
+surveil Reckless 2 1 7 8 true
+surveil Reckless 2 1 7 9 true
+surveil Reckless 2 1 7 10 true
+surveil Reckless 2 1 7 11 true
+surveil Reckless 2 1 7 16 true
+explore Reckless 2 1 8 true
+surveil Reckless 2 1 8 4 false
+surveil Reckless 2 1 8 5 false
+surveil Reckless 2 1 8 6 true
+surveil Reckless 2 1 8 8 true
+surveil Reckless 2 1 8 9 true
+surveil Reckless 2 1 8 10 true
+surveil Reckless 2 1 8 11 true
+surveil Reckless 2 1 8 16 true
+explore Reckless 3 0 0 false
+surveil Reckless 3 0 0 4 false
+surveil Reckless 3 0 0 5 false
+surveil Reckless 3 0 0 6 false
+surveil Reckless 3 0 0 8 false
+surveil Reckless 3 0 0 9 false
+surveil Reckless 3 0 0 10 false
+surveil Reckless 3 0 0 11 false
+surveil Reckless 3 0 0 16 false
+explore Reckless 3 0 1 false
+surveil Reckless 3 0 1 4 false
+surveil Reckless 3 0 1 5 false
+surveil Reckless 3 0 1 6 false
+surveil Reckless 3 0 1 8 false
+surveil Reckless 3 0 1 9 false
+surveil Reckless 3 0 1 10 false
+surveil Reckless 3 0 1 11 false
+surveil Reckless 3 0 1 16 false
+explore Reckless 3 0 2 false
+surveil Reckless 3 0 2 4 false
+surveil Reckless 3 0 2 5 false
+surveil Reckless 3 0 2 6 false
+surveil Reckless 3 0 2 8 false
+surveil Reckless 3 0 2 9 false
+surveil Reckless 3 0 2 10 false
+surveil Reckless 3 0 2 11 false
+surveil Reckless 3 0 2 16 false
+explore Reckless 3 0 3 false
+surveil Reckless 3 0 3 4 false
+surveil Reckless 3 0 3 5 false
+surveil Reckless 3 0 3 6 false
+surveil Reckless 3 0 3 8 false
+surveil Reckless 3 0 3 9 false
+surveil Reckless 3 0 3 10 false
+surveil Reckless 3 0 3 11 false
+surveil Reckless 3 0 3 16 false
+explore Reckless 3 0 4 true
+surveil Reckless 3 0 4 4 false
+surveil Reckless 3 0 4 5 false
+surveil Reckless 3 0 4 6 true
+surveil Reckless 3 0 4 8 true
+surveil Reckless 3 0 4 9 true
+surveil Reckless 3 0 4 10 true
+surveil Reckless 3 0 4 11 true
+surveil Reckless 3 0 4 16 true
+explore Reckless 3 0 5 true
+surveil Reckless 3 0 5 4 false
+surveil Reckless 3 0 5 5 false
+surveil Reckless 3 0 5 6 true
+surveil Reckless 3 0 5 8 true
+surveil Reckless 3 0 5 9 true
+surveil Reckless 3 0 5 10 true
+surveil Reckless 3 0 5 11 true
+surveil Reckless 3 0 5 16 true
+explore Reckless 3 0 6 true
+surveil Reckless 3 0 6 4 false
+surveil Reckless 3 0 6 5 false
+surveil Reckless 3 0 6 6 true
+surveil Reckless 3 0 6 8 true
+surveil Reckless 3 0 6 9 true
+surveil Reckless 3 0 6 10 true
+surveil Reckless 3 0 6 11 true
+surveil Reckless 3 0 6 16 true
+explore Reckless 3 0 7 true
+surveil Reckless 3 0 7 4 false
+surveil Reckless 3 0 7 5 false
+surveil Reckless 3 0 7 6 true
+surveil Reckless 3 0 7 8 true
+surveil Reckless 3 0 7 9 true
+surveil Reckless 3 0 7 10 true
+surveil Reckless 3 0 7 11 true
+surveil Reckless 3 0 7 16 true
+explore Reckless 3 0 8 true
+surveil Reckless 3 0 8 4 false
+surveil Reckless 3 0 8 5 false
+surveil Reckless 3 0 8 6 true
+surveil Reckless 3 0 8 8 true
+surveil Reckless 3 0 8 9 true
+surveil Reckless 3 0 8 10 true
+surveil Reckless 3 0 8 11 true
+surveil Reckless 3 0 8 16 true
+explore Reckless 3 1 0 false
+surveil Reckless 3 1 0 4 false
+surveil Reckless 3 1 0 5 false
+surveil Reckless 3 1 0 6 false
+surveil Reckless 3 1 0 8 false
+surveil Reckless 3 1 0 9 false
+surveil Reckless 3 1 0 10 false
+surveil Reckless 3 1 0 11 false
+surveil Reckless 3 1 0 16 false
+explore Reckless 3 1 1 false
+surveil Reckless 3 1 1 4 false
+surveil Reckless 3 1 1 5 false
+surveil Reckless 3 1 1 6 false
+surveil Reckless 3 1 1 8 false
+surveil Reckless 3 1 1 9 false
+surveil Reckless 3 1 1 10 false
+surveil Reckless 3 1 1 11 false
+surveil Reckless 3 1 1 16 false
+explore Reckless 3 1 2 false
+surveil Reckless 3 1 2 4 false
+surveil Reckless 3 1 2 5 false
+surveil Reckless 3 1 2 6 false
+surveil Reckless 3 1 2 8 false
+surveil Reckless 3 1 2 9 false
+surveil Reckless 3 1 2 10 false
+surveil Reckless 3 1 2 11 false
+surveil Reckless 3 1 2 16 false
+explore Reckless 3 1 3 false
+surveil Reckless 3 1 3 4 false
+surveil Reckless 3 1 3 5 false
+surveil Reckless 3 1 3 6 false
+surveil Reckless 3 1 3 8 false
+surveil Reckless 3 1 3 9 false
+surveil Reckless 3 1 3 10 false
+surveil Reckless 3 1 3 11 false
+surveil Reckless 3 1 3 16 false
+explore Reckless 3 1 4 false
+surveil Reckless 3 1 4 4 false
+surveil Reckless 3 1 4 5 false
+surveil Reckless 3 1 4 6 false
+surveil Reckless 3 1 4 8 false
+surveil Reckless 3 1 4 9 false
+surveil Reckless 3 1 4 10 false
+surveil Reckless 3 1 4 11 false
+surveil Reckless 3 1 4 16 false
+explore Reckless 3 1 5 true
+surveil Reckless 3 1 5 4 false
+surveil Reckless 3 1 5 5 false
+surveil Reckless 3 1 5 6 true
+surveil Reckless 3 1 5 8 true
+surveil Reckless 3 1 5 9 true
+surveil Reckless 3 1 5 10 true
+surveil Reckless 3 1 5 11 true
+surveil Reckless 3 1 5 16 true
+explore Reckless 3 1 6 true
+surveil Reckless 3 1 6 4 false
+surveil Reckless 3 1 6 5 false
+surveil Reckless 3 1 6 6 true
+surveil Reckless 3 1 6 8 true
+surveil Reckless 3 1 6 9 true
+surveil Reckless 3 1 6 10 true
+surveil Reckless 3 1 6 11 true
+surveil Reckless 3 1 6 16 true
+explore Reckless 3 1 7 true
+surveil Reckless 3 1 7 4 false
+surveil Reckless 3 1 7 5 false
+surveil Reckless 3 1 7 6 true
+surveil Reckless 3 1 7 8 true
+surveil Reckless 3 1 7 9 true
+surveil Reckless 3 1 7 10 true
+surveil Reckless 3 1 7 11 true
+surveil Reckless 3 1 7 16 true
+explore Reckless 3 1 8 true
+surveil Reckless 3 1 8 4 false
+surveil Reckless 3 1 8 5 false
+surveil Reckless 3 1 8 6 true
+surveil Reckless 3 1 8 8 true
+surveil Reckless 3 1 8 9 true
+surveil Reckless 3 1 8 10 true
+surveil Reckless 3 1 8 11 true
+surveil Reckless 3 1 8 16 true
+explore Reckless 4 0 0 false
+surveil Reckless 4 0 0 4 false
+surveil Reckless 4 0 0 5 false
+surveil Reckless 4 0 0 6 false
+surveil Reckless 4 0 0 8 false
+surveil Reckless 4 0 0 9 false
+surveil Reckless 4 0 0 10 false
+surveil Reckless 4 0 0 11 false
+surveil Reckless 4 0 0 16 false
+explore Reckless 4 0 1 false
+surveil Reckless 4 0 1 4 false
+surveil Reckless 4 0 1 5 false
+surveil Reckless 4 0 1 6 false
+surveil Reckless 4 0 1 8 false
+surveil Reckless 4 0 1 9 false
+surveil Reckless 4 0 1 10 false
+surveil Reckless 4 0 1 11 false
+surveil Reckless 4 0 1 16 false
+explore Reckless 4 0 2 false
+surveil Reckless 4 0 2 4 false
+surveil Reckless 4 0 2 5 false
+surveil Reckless 4 0 2 6 false
+surveil Reckless 4 0 2 8 false
+surveil Reckless 4 0 2 9 false
+surveil Reckless 4 0 2 10 false
+surveil Reckless 4 0 2 11 false
+surveil Reckless 4 0 2 16 false
+explore Reckless 4 0 3 false
+surveil Reckless 4 0 3 4 false
+surveil Reckless 4 0 3 5 false
+surveil Reckless 4 0 3 6 false
+surveil Reckless 4 0 3 8 false
+surveil Reckless 4 0 3 9 false
+surveil Reckless 4 0 3 10 false
+surveil Reckless 4 0 3 11 false
+surveil Reckless 4 0 3 16 false
+explore Reckless 4 0 4 false
+surveil Reckless 4 0 4 4 false
+surveil Reckless 4 0 4 5 false
+surveil Reckless 4 0 4 6 false
+surveil Reckless 4 0 4 8 false
+surveil Reckless 4 0 4 9 false
+surveil Reckless 4 0 4 10 false
+surveil Reckless 4 0 4 11 false
+surveil Reckless 4 0 4 16 false
+explore Reckless 4 0 5 true
+surveil Reckless 4 0 5 4 false
+surveil Reckless 4 0 5 5 false
+surveil Reckless 4 0 5 6 true
+surveil Reckless 4 0 5 8 true
+surveil Reckless 4 0 5 9 true
+surveil Reckless 4 0 5 10 true
+surveil Reckless 4 0 5 11 true
+surveil Reckless 4 0 5 16 true
+explore Reckless 4 0 6 true
+surveil Reckless 4 0 6 4 false
+surveil Reckless 4 0 6 5 false
+surveil Reckless 4 0 6 6 true
+surveil Reckless 4 0 6 8 true
+surveil Reckless 4 0 6 9 true
+surveil Reckless 4 0 6 10 true
+surveil Reckless 4 0 6 11 true
+surveil Reckless 4 0 6 16 true
+explore Reckless 4 0 7 true
+surveil Reckless 4 0 7 4 false
+surveil Reckless 4 0 7 5 false
+surveil Reckless 4 0 7 6 true
+surveil Reckless 4 0 7 8 true
+surveil Reckless 4 0 7 9 true
+surveil Reckless 4 0 7 10 true
+surveil Reckless 4 0 7 11 true
+surveil Reckless 4 0 7 16 true
+explore Reckless 4 0 8 true
+surveil Reckless 4 0 8 4 false
+surveil Reckless 4 0 8 5 false
+surveil Reckless 4 0 8 6 true
+surveil Reckless 4 0 8 8 true
+surveil Reckless 4 0 8 9 true
+surveil Reckless 4 0 8 10 true
+surveil Reckless 4 0 8 11 true
+surveil Reckless 4 0 8 16 true
+explore Reckless 4 1 0 false
+surveil Reckless 4 1 0 4 false
+surveil Reckless 4 1 0 5 false
+surveil Reckless 4 1 0 6 false
+surveil Reckless 4 1 0 8 false
+surveil Reckless 4 1 0 9 false
+surveil Reckless 4 1 0 10 false
+surveil Reckless 4 1 0 11 false
+surveil Reckless 4 1 0 16 false
+explore Reckless 4 1 1 false
+surveil Reckless 4 1 1 4 false
+surveil Reckless 4 1 1 5 false
+surveil Reckless 4 1 1 6 false
+surveil Reckless 4 1 1 8 false
+surveil Reckless 4 1 1 9 false
+surveil Reckless 4 1 1 10 false
+surveil Reckless 4 1 1 11 false
+surveil Reckless 4 1 1 16 false
+explore Reckless 4 1 2 false
+surveil Reckless 4 1 2 4 false
+surveil Reckless 4 1 2 5 false
+surveil Reckless 4 1 2 6 false
+surveil Reckless 4 1 2 8 false
+surveil Reckless 4 1 2 9 false
+surveil Reckless 4 1 2 10 false
+surveil Reckless 4 1 2 11 false
+surveil Reckless 4 1 2 16 false
+explore Reckless 4 1 3 false
+surveil Reckless 4 1 3 4 false
+surveil Reckless 4 1 3 5 false
+surveil Reckless 4 1 3 6 false
+surveil Reckless 4 1 3 8 false
+surveil Reckless 4 1 3 9 false
+surveil Reckless 4 1 3 10 false
+surveil Reckless 4 1 3 11 false
+surveil Reckless 4 1 3 16 false
+explore Reckless 4 1 4 false
+surveil Reckless 4 1 4 4 false
+surveil Reckless 4 1 4 5 false
+surveil Reckless 4 1 4 6 false
+surveil Reckless 4 1 4 8 false
+surveil Reckless 4 1 4 9 false
+surveil Reckless 4 1 4 10 false
+surveil Reckless 4 1 4 11 false
+surveil Reckless 4 1 4 16 false
+explore Reckless 4 1 5 false
+surveil Reckless 4 1 5 4 false
+surveil Reckless 4 1 5 5 false
+surveil Reckless 4 1 5 6 false
+surveil Reckless 4 1 5 8 false
+surveil Reckless 4 1 5 9 false
+surveil Reckless 4 1 5 10 false
+surveil Reckless 4 1 5 11 false
+surveil Reckless 4 1 5 16 false
+explore Reckless 4 1 6 true
+surveil Reckless 4 1 6 4 false
+surveil Reckless 4 1 6 5 false
+surveil Reckless 4 1 6 6 true
+surveil Reckless 4 1 6 8 true
+surveil Reckless 4 1 6 9 true
+surveil Reckless 4 1 6 10 true
+surveil Reckless 4 1 6 11 true
+surveil Reckless 4 1 6 16 true
+explore Reckless 4 1 7 true
+surveil Reckless 4 1 7 4 false
+surveil Reckless 4 1 7 5 false
+surveil Reckless 4 1 7 6 true
+surveil Reckless 4 1 7 8 true
+surveil Reckless 4 1 7 9 true
+surveil Reckless 4 1 7 10 true
+surveil Reckless 4 1 7 11 true
+surveil Reckless 4 1 7 16 true
+explore Reckless 4 1 8 true
+surveil Reckless 4 1 8 4 false
+surveil Reckless 4 1 8 5 false
+surveil Reckless 4 1 8 6 true
+surveil Reckless 4 1 8 8 true
+surveil Reckless 4 1 8 9 true
+surveil Reckless 4 1 8 10 true
+surveil Reckless 4 1 8 11 true
+surveil Reckless 4 1 8 16 true
+explore Reckless 6 0 0 false
+surveil Reckless 6 0 0 4 false
+surveil Reckless 6 0 0 5 false
+surveil Reckless 6 0 0 6 false
+surveil Reckless 6 0 0 8 false
+surveil Reckless 6 0 0 9 false
+surveil Reckless 6 0 0 10 false
+surveil Reckless 6 0 0 11 false
+surveil Reckless 6 0 0 16 false
+explore Reckless 6 0 1 false
+surveil Reckless 6 0 1 4 false
+surveil Reckless 6 0 1 5 false
+surveil Reckless 6 0 1 6 false
+surveil Reckless 6 0 1 8 false
+surveil Reckless 6 0 1 9 false
+surveil Reckless 6 0 1 10 false
+surveil Reckless 6 0 1 11 false
+surveil Reckless 6 0 1 16 false
+explore Reckless 6 0 2 false
+surveil Reckless 6 0 2 4 false
+surveil Reckless 6 0 2 5 false
+surveil Reckless 6 0 2 6 false
+surveil Reckless 6 0 2 8 false
+surveil Reckless 6 0 2 9 false
+surveil Reckless 6 0 2 10 false
+surveil Reckless 6 0 2 11 false
+surveil Reckless 6 0 2 16 false
+explore Reckless 6 0 3 false
+surveil Reckless 6 0 3 4 false
+surveil Reckless 6 0 3 5 false
+surveil Reckless 6 0 3 6 false
+surveil Reckless 6 0 3 8 false
+surveil Reckless 6 0 3 9 false
+surveil Reckless 6 0 3 10 false
+surveil Reckless 6 0 3 11 false
+surveil Reckless 6 0 3 16 false
+explore Reckless 6 0 4 false
+surveil Reckless 6 0 4 4 false
+surveil Reckless 6 0 4 5 false
+surveil Reckless 6 0 4 6 false
+surveil Reckless 6 0 4 8 false
+surveil Reckless 6 0 4 9 false
+surveil Reckless 6 0 4 10 false
+surveil Reckless 6 0 4 11 false
+surveil Reckless 6 0 4 16 false
+explore Reckless 6 0 5 false
+surveil Reckless 6 0 5 4 false
+surveil Reckless 6 0 5 5 false
+surveil Reckless 6 0 5 6 false
+surveil Reckless 6 0 5 8 false
+surveil Reckless 6 0 5 9 false
+surveil Reckless 6 0 5 10 false
+surveil Reckless 6 0 5 11 false
+surveil Reckless 6 0 5 16 false
+explore Reckless 6 0 6 false
+surveil Reckless 6 0 6 4 false
+surveil Reckless 6 0 6 5 false
+surveil Reckless 6 0 6 6 false
+surveil Reckless 6 0 6 8 false
+surveil Reckless 6 0 6 9 false
+surveil Reckless 6 0 6 10 false
+surveil Reckless 6 0 6 11 false
+surveil Reckless 6 0 6 16 false
+explore Reckless 6 0 7 true
+surveil Reckless 6 0 7 4 false
+surveil Reckless 6 0 7 5 false
+surveil Reckless 6 0 7 6 true
+surveil Reckless 6 0 7 8 true
+surveil Reckless 6 0 7 9 true
+surveil Reckless 6 0 7 10 true
+surveil Reckless 6 0 7 11 true
+surveil Reckless 6 0 7 16 true
+explore Reckless 6 0 8 true
+surveil Reckless 6 0 8 4 false
+surveil Reckless 6 0 8 5 false
+surveil Reckless 6 0 8 6 true
+surveil Reckless 6 0 8 8 true
+surveil Reckless 6 0 8 9 true
+surveil Reckless 6 0 8 10 true
+surveil Reckless 6 0 8 11 true
+surveil Reckless 6 0 8 16 true
+explore Reckless 6 1 0 false
+surveil Reckless 6 1 0 4 false
+surveil Reckless 6 1 0 5 false
+surveil Reckless 6 1 0 6 false
+surveil Reckless 6 1 0 8 false
+surveil Reckless 6 1 0 9 false
+surveil Reckless 6 1 0 10 false
+surveil Reckless 6 1 0 11 false
+surveil Reckless 6 1 0 16 false
+explore Reckless 6 1 1 false
+surveil Reckless 6 1 1 4 false
+surveil Reckless 6 1 1 5 false
+surveil Reckless 6 1 1 6 false
+surveil Reckless 6 1 1 8 false
+surveil Reckless 6 1 1 9 false
+surveil Reckless 6 1 1 10 false
+surveil Reckless 6 1 1 11 false
+surveil Reckless 6 1 1 16 false
+explore Reckless 6 1 2 false
+surveil Reckless 6 1 2 4 false
+surveil Reckless 6 1 2 5 false
+surveil Reckless 6 1 2 6 false
+surveil Reckless 6 1 2 8 false
+surveil Reckless 6 1 2 9 false
+surveil Reckless 6 1 2 10 false
+surveil Reckless 6 1 2 11 false
+surveil Reckless 6 1 2 16 false
+explore Reckless 6 1 3 false
+surveil Reckless 6 1 3 4 false
+surveil Reckless 6 1 3 5 false
+surveil Reckless 6 1 3 6 false
+surveil Reckless 6 1 3 8 false
+surveil Reckless 6 1 3 9 false
+surveil Reckless 6 1 3 10 false
+surveil Reckless 6 1 3 11 false
+surveil Reckless 6 1 3 16 false
+explore Reckless 6 1 4 false
+surveil Reckless 6 1 4 4 false
+surveil Reckless 6 1 4 5 false
+surveil Reckless 6 1 4 6 false
+surveil Reckless 6 1 4 8 false
+surveil Reckless 6 1 4 9 false
+surveil Reckless 6 1 4 10 false
+surveil Reckless 6 1 4 11 false
+surveil Reckless 6 1 4 16 false
+explore Reckless 6 1 5 false
+surveil Reckless 6 1 5 4 false
+surveil Reckless 6 1 5 5 false
+surveil Reckless 6 1 5 6 false
+surveil Reckless 6 1 5 8 false
+surveil Reckless 6 1 5 9 false
+surveil Reckless 6 1 5 10 false
+surveil Reckless 6 1 5 11 false
+surveil Reckless 6 1 5 16 false
+explore Reckless 6 1 6 false
+surveil Reckless 6 1 6 4 false
+surveil Reckless 6 1 6 5 false
+surveil Reckless 6 1 6 6 false
+surveil Reckless 6 1 6 8 false
+surveil Reckless 6 1 6 9 false
+surveil Reckless 6 1 6 10 false
+surveil Reckless 6 1 6 11 false
+surveil Reckless 6 1 6 16 false
+explore Reckless 6 1 7 false
+surveil Reckless 6 1 7 4 false
+surveil Reckless 6 1 7 5 false
+surveil Reckless 6 1 7 6 false
+surveil Reckless 6 1 7 8 false
+surveil Reckless 6 1 7 9 false
+surveil Reckless 6 1 7 10 false
+surveil Reckless 6 1 7 11 false
+surveil Reckless 6 1 7 16 false
+explore Reckless 6 1 8 true
+surveil Reckless 6 1 8 4 false
+surveil Reckless 6 1 8 5 false
+surveil Reckless 6 1 8 6 true
+surveil Reckless 6 1 8 8 true
+surveil Reckless 6 1 8 9 true
+surveil Reckless 6 1 8 10 true
+surveil Reckless 6 1 8 11 true
+surveil Reckless 6 1 8 16 true
+explore Experimental 0 0 0 true
+surveil Experimental 0 0 0 4 false
+surveil Experimental 0 0 0 5 false
+surveil Experimental 0 0 0 6 false
+surveil Experimental 0 0 0 8 false
+surveil Experimental 0 0 0 9 true
+surveil Experimental 0 0 0 10 true
+surveil Experimental 0 0 0 11 true
+surveil Experimental 0 0 0 16 true
+explore Experimental 0 0 1 true
+surveil Experimental 0 0 1 4 false
+surveil Experimental 0 0 1 5 false
+surveil Experimental 0 0 1 6 false
+surveil Experimental 0 0 1 8 false
+surveil Experimental 0 0 1 9 true
+surveil Experimental 0 0 1 10 true
+surveil Experimental 0 0 1 11 true
+surveil Experimental 0 0 1 16 true
+explore Experimental 0 0 2 true
+surveil Experimental 0 0 2 4 false
+surveil Experimental 0 0 2 5 false
+surveil Experimental 0 0 2 6 false
+surveil Experimental 0 0 2 8 false
+surveil Experimental 0 0 2 9 true
+surveil Experimental 0 0 2 10 true
+surveil Experimental 0 0 2 11 true
+surveil Experimental 0 0 2 16 true
+explore Experimental 0 0 3 true
+surveil Experimental 0 0 3 4 false
+surveil Experimental 0 0 3 5 false
+surveil Experimental 0 0 3 6 false
+surveil Experimental 0 0 3 8 false
+surveil Experimental 0 0 3 9 true
+surveil Experimental 0 0 3 10 true
+surveil Experimental 0 0 3 11 true
+surveil Experimental 0 0 3 16 true
+explore Experimental 0 0 4 true
+surveil Experimental 0 0 4 4 false
+surveil Experimental 0 0 4 5 false
+surveil Experimental 0 0 4 6 false
+surveil Experimental 0 0 4 8 false
+surveil Experimental 0 0 4 9 true
+surveil Experimental 0 0 4 10 true
+surveil Experimental 0 0 4 11 true
+surveil Experimental 0 0 4 16 true
+explore Experimental 0 0 5 true
+surveil Experimental 0 0 5 4 false
+surveil Experimental 0 0 5 5 false
+surveil Experimental 0 0 5 6 false
+surveil Experimental 0 0 5 8 false
+surveil Experimental 0 0 5 9 true
+surveil Experimental 0 0 5 10 true
+surveil Experimental 0 0 5 11 true
+surveil Experimental 0 0 5 16 true
+explore Experimental 0 0 6 true
+surveil Experimental 0 0 6 4 false
+surveil Experimental 0 0 6 5 false
+surveil Experimental 0 0 6 6 false
+surveil Experimental 0 0 6 8 false
+surveil Experimental 0 0 6 9 true
+surveil Experimental 0 0 6 10 true
+surveil Experimental 0 0 6 11 true
+surveil Experimental 0 0 6 16 true
+explore Experimental 0 0 7 true
+surveil Experimental 0 0 7 4 false
+surveil Experimental 0 0 7 5 false
+surveil Experimental 0 0 7 6 false
+surveil Experimental 0 0 7 8 false
+surveil Experimental 0 0 7 9 true
+surveil Experimental 0 0 7 10 true
+surveil Experimental 0 0 7 11 true
+surveil Experimental 0 0 7 16 true
+explore Experimental 0 0 8 true
+surveil Experimental 0 0 8 4 false
+surveil Experimental 0 0 8 5 false
+surveil Experimental 0 0 8 6 false
+surveil Experimental 0 0 8 8 false
+surveil Experimental 0 0 8 9 true
+surveil Experimental 0 0 8 10 true
+surveil Experimental 0 0 8 11 true
+surveil Experimental 0 0 8 16 true
+explore Experimental 0 1 0 false
+surveil Experimental 0 1 0 4 false
+surveil Experimental 0 1 0 5 false
+surveil Experimental 0 1 0 6 false
+surveil Experimental 0 1 0 8 false
+surveil Experimental 0 1 0 9 false
+surveil Experimental 0 1 0 10 false
+surveil Experimental 0 1 0 11 false
+surveil Experimental 0 1 0 16 false
+explore Experimental 0 1 1 false
+surveil Experimental 0 1 1 4 false
+surveil Experimental 0 1 1 5 false
+surveil Experimental 0 1 1 6 false
+surveil Experimental 0 1 1 8 false
+surveil Experimental 0 1 1 9 false
+surveil Experimental 0 1 1 10 false
+surveil Experimental 0 1 1 11 false
+surveil Experimental 0 1 1 16 false
+explore Experimental 0 1 2 false
+surveil Experimental 0 1 2 4 false
+surveil Experimental 0 1 2 5 false
+surveil Experimental 0 1 2 6 false
+surveil Experimental 0 1 2 8 false
+surveil Experimental 0 1 2 9 true
+surveil Experimental 0 1 2 10 true
+surveil Experimental 0 1 2 11 true
+surveil Experimental 0 1 2 16 true
+explore Experimental 0 1 3 true
+surveil Experimental 0 1 3 4 false
+surveil Experimental 0 1 3 5 false
+surveil Experimental 0 1 3 6 false
+surveil Experimental 0 1 3 8 false
+surveil Experimental 0 1 3 9 true
+surveil Experimental 0 1 3 10 true
+surveil Experimental 0 1 3 11 true
+surveil Experimental 0 1 3 16 true
+explore Experimental 0 1 4 true
+surveil Experimental 0 1 4 4 false
+surveil Experimental 0 1 4 5 false
+surveil Experimental 0 1 4 6 false
+surveil Experimental 0 1 4 8 false
+surveil Experimental 0 1 4 9 true
+surveil Experimental 0 1 4 10 true
+surveil Experimental 0 1 4 11 true
+surveil Experimental 0 1 4 16 true
+explore Experimental 0 1 5 true
+surveil Experimental 0 1 5 4 false
+surveil Experimental 0 1 5 5 false
+surveil Experimental 0 1 5 6 false
+surveil Experimental 0 1 5 8 false
+surveil Experimental 0 1 5 9 true
+surveil Experimental 0 1 5 10 true
+surveil Experimental 0 1 5 11 true
+surveil Experimental 0 1 5 16 true
+explore Experimental 0 1 6 true
+surveil Experimental 0 1 6 4 false
+surveil Experimental 0 1 6 5 false
+surveil Experimental 0 1 6 6 false
+surveil Experimental 0 1 6 8 false
+surveil Experimental 0 1 6 9 true
+surveil Experimental 0 1 6 10 true
+surveil Experimental 0 1 6 11 true
+surveil Experimental 0 1 6 16 true
+explore Experimental 0 1 7 true
+surveil Experimental 0 1 7 4 false
+surveil Experimental 0 1 7 5 false
+surveil Experimental 0 1 7 6 false
+surveil Experimental 0 1 7 8 false
+surveil Experimental 0 1 7 9 true
+surveil Experimental 0 1 7 10 true
+surveil Experimental 0 1 7 11 true
+surveil Experimental 0 1 7 16 true
+explore Experimental 0 1 8 true
+surveil Experimental 0 1 8 4 false
+surveil Experimental 0 1 8 5 false
+surveil Experimental 0 1 8 6 false
+surveil Experimental 0 1 8 8 false
+surveil Experimental 0 1 8 9 true
+surveil Experimental 0 1 8 10 true
+surveil Experimental 0 1 8 11 true
+surveil Experimental 0 1 8 16 true
+explore Experimental 1 0 0 true
+surveil Experimental 1 0 0 4 false
+surveil Experimental 1 0 0 5 false
+surveil Experimental 1 0 0 6 false
+surveil Experimental 1 0 0 8 false
+surveil Experimental 1 0 0 9 true
+surveil Experimental 1 0 0 10 true
+surveil Experimental 1 0 0 11 true
+surveil Experimental 1 0 0 16 true
+explore Experimental 1 0 1 true
+surveil Experimental 1 0 1 4 false
+surveil Experimental 1 0 1 5 false
+surveil Experimental 1 0 1 6 false
+surveil Experimental 1 0 1 8 false
+surveil Experimental 1 0 1 9 true
+surveil Experimental 1 0 1 10 true
+surveil Experimental 1 0 1 11 true
+surveil Experimental 1 0 1 16 true
+explore Experimental 1 0 2 true
+surveil Experimental 1 0 2 4 false
+surveil Experimental 1 0 2 5 false
+surveil Experimental 1 0 2 6 false
+surveil Experimental 1 0 2 8 false
+surveil Experimental 1 0 2 9 true
+surveil Experimental 1 0 2 10 true
+surveil Experimental 1 0 2 11 true
+surveil Experimental 1 0 2 16 true
+explore Experimental 1 0 3 true
+surveil Experimental 1 0 3 4 false
+surveil Experimental 1 0 3 5 false
+surveil Experimental 1 0 3 6 false
+surveil Experimental 1 0 3 8 false
+surveil Experimental 1 0 3 9 true
+surveil Experimental 1 0 3 10 true
+surveil Experimental 1 0 3 11 true
+surveil Experimental 1 0 3 16 true
+explore Experimental 1 0 4 true
+surveil Experimental 1 0 4 4 false
+surveil Experimental 1 0 4 5 false
+surveil Experimental 1 0 4 6 false
+surveil Experimental 1 0 4 8 false
+surveil Experimental 1 0 4 9 true
+surveil Experimental 1 0 4 10 true
+surveil Experimental 1 0 4 11 true
+surveil Experimental 1 0 4 16 true
+explore Experimental 1 0 5 true
+surveil Experimental 1 0 5 4 false
+surveil Experimental 1 0 5 5 false
+surveil Experimental 1 0 5 6 false
+surveil Experimental 1 0 5 8 false
+surveil Experimental 1 0 5 9 true
+surveil Experimental 1 0 5 10 true
+surveil Experimental 1 0 5 11 true
+surveil Experimental 1 0 5 16 true
+explore Experimental 1 0 6 true
+surveil Experimental 1 0 6 4 false
+surveil Experimental 1 0 6 5 false
+surveil Experimental 1 0 6 6 false
+surveil Experimental 1 0 6 8 false
+surveil Experimental 1 0 6 9 true
+surveil Experimental 1 0 6 10 true
+surveil Experimental 1 0 6 11 true
+surveil Experimental 1 0 6 16 true
+explore Experimental 1 0 7 true
+surveil Experimental 1 0 7 4 false
+surveil Experimental 1 0 7 5 false
+surveil Experimental 1 0 7 6 false
+surveil Experimental 1 0 7 8 false
+surveil Experimental 1 0 7 9 true
+surveil Experimental 1 0 7 10 true
+surveil Experimental 1 0 7 11 true
+surveil Experimental 1 0 7 16 true
+explore Experimental 1 0 8 true
+surveil Experimental 1 0 8 4 false
+surveil Experimental 1 0 8 5 false
+surveil Experimental 1 0 8 6 false
+surveil Experimental 1 0 8 8 false
+surveil Experimental 1 0 8 9 true
+surveil Experimental 1 0 8 10 true
+surveil Experimental 1 0 8 11 true
+surveil Experimental 1 0 8 16 true
+explore Experimental 1 1 0 false
+surveil Experimental 1 1 0 4 false
+surveil Experimental 1 1 0 5 false
+surveil Experimental 1 1 0 6 false
+surveil Experimental 1 1 0 8 false
+surveil Experimental 1 1 0 9 false
+surveil Experimental 1 1 0 10 false
+surveil Experimental 1 1 0 11 false
+surveil Experimental 1 1 0 16 false
+explore Experimental 1 1 1 false
+surveil Experimental 1 1 1 4 false
+surveil Experimental 1 1 1 5 false
+surveil Experimental 1 1 1 6 false
+surveil Experimental 1 1 1 8 false
+surveil Experimental 1 1 1 9 false
+surveil Experimental 1 1 1 10 false
+surveil Experimental 1 1 1 11 false
+surveil Experimental 1 1 1 16 false
+explore Experimental 1 1 2 false
+surveil Experimental 1 1 2 4 false
+surveil Experimental 1 1 2 5 false
+surveil Experimental 1 1 2 6 false
+surveil Experimental 1 1 2 8 false
+surveil Experimental 1 1 2 9 false
+surveil Experimental 1 1 2 10 false
+surveil Experimental 1 1 2 11 false
+surveil Experimental 1 1 2 16 false
+explore Experimental 1 1 3 false
+surveil Experimental 1 1 3 4 false
+surveil Experimental 1 1 3 5 false
+surveil Experimental 1 1 3 6 false
+surveil Experimental 1 1 3 8 false
+surveil Experimental 1 1 3 9 true
+surveil Experimental 1 1 3 10 true
+surveil Experimental 1 1 3 11 true
+surveil Experimental 1 1 3 16 true
+explore Experimental 1 1 4 true
+surveil Experimental 1 1 4 4 false
+surveil Experimental 1 1 4 5 false
+surveil Experimental 1 1 4 6 false
+surveil Experimental 1 1 4 8 false
+surveil Experimental 1 1 4 9 true
+surveil Experimental 1 1 4 10 true
+surveil Experimental 1 1 4 11 true
+surveil Experimental 1 1 4 16 true
+explore Experimental 1 1 5 true
+surveil Experimental 1 1 5 4 false
+surveil Experimental 1 1 5 5 false
+surveil Experimental 1 1 5 6 false
+surveil Experimental 1 1 5 8 false
+surveil Experimental 1 1 5 9 true
+surveil Experimental 1 1 5 10 true
+surveil Experimental 1 1 5 11 true
+surveil Experimental 1 1 5 16 true
+explore Experimental 1 1 6 true
+surveil Experimental 1 1 6 4 false
+surveil Experimental 1 1 6 5 false
+surveil Experimental 1 1 6 6 false
+surveil Experimental 1 1 6 8 false
+surveil Experimental 1 1 6 9 true
+surveil Experimental 1 1 6 10 true
+surveil Experimental 1 1 6 11 true
+surveil Experimental 1 1 6 16 true
+explore Experimental 1 1 7 true
+surveil Experimental 1 1 7 4 false
+surveil Experimental 1 1 7 5 false
+surveil Experimental 1 1 7 6 false
+surveil Experimental 1 1 7 8 false
+surveil Experimental 1 1 7 9 true
+surveil Experimental 1 1 7 10 true
+surveil Experimental 1 1 7 11 true
+surveil Experimental 1 1 7 16 true
+explore Experimental 1 1 8 true
+surveil Experimental 1 1 8 4 false
+surveil Experimental 1 1 8 5 false
+surveil Experimental 1 1 8 6 false
+surveil Experimental 1 1 8 8 false
+surveil Experimental 1 1 8 9 true
+surveil Experimental 1 1 8 10 true
+surveil Experimental 1 1 8 11 true
+surveil Experimental 1 1 8 16 true
+explore Experimental 2 0 0 true
+surveil Experimental 2 0 0 4 false
+surveil Experimental 2 0 0 5 false
+surveil Experimental 2 0 0 6 false
+surveil Experimental 2 0 0 8 false
+surveil Experimental 2 0 0 9 true
+surveil Experimental 2 0 0 10 true
+surveil Experimental 2 0 0 11 true
+surveil Experimental 2 0 0 16 true
+explore Experimental 2 0 1 true
+surveil Experimental 2 0 1 4 false
+surveil Experimental 2 0 1 5 false
+surveil Experimental 2 0 1 6 false
+surveil Experimental 2 0 1 8 false
+surveil Experimental 2 0 1 9 true
+surveil Experimental 2 0 1 10 true
+surveil Experimental 2 0 1 11 true
+surveil Experimental 2 0 1 16 true
+explore Experimental 2 0 2 true
+surveil Experimental 2 0 2 4 false
+surveil Experimental 2 0 2 5 false
+surveil Experimental 2 0 2 6 false
+surveil Experimental 2 0 2 8 false
+surveil Experimental 2 0 2 9 true
+surveil Experimental 2 0 2 10 true
+surveil Experimental 2 0 2 11 true
+surveil Experimental 2 0 2 16 true
+explore Experimental 2 0 3 true
+surveil Experimental 2 0 3 4 false
+surveil Experimental 2 0 3 5 false
+surveil Experimental 2 0 3 6 false
+surveil Experimental 2 0 3 8 false
+surveil Experimental 2 0 3 9 true
+surveil Experimental 2 0 3 10 true
+surveil Experimental 2 0 3 11 true
+surveil Experimental 2 0 3 16 true
+explore Experimental 2 0 4 true
+surveil Experimental 2 0 4 4 false
+surveil Experimental 2 0 4 5 false
+surveil Experimental 2 0 4 6 false
+surveil Experimental 2 0 4 8 false
+surveil Experimental 2 0 4 9 true
+surveil Experimental 2 0 4 10 true
+surveil Experimental 2 0 4 11 true
+surveil Experimental 2 0 4 16 true
+explore Experimental 2 0 5 true
+surveil Experimental 2 0 5 4 false
+surveil Experimental 2 0 5 5 false
+surveil Experimental 2 0 5 6 false
+surveil Experimental 2 0 5 8 false
+surveil Experimental 2 0 5 9 true
+surveil Experimental 2 0 5 10 true
+surveil Experimental 2 0 5 11 true
+surveil Experimental 2 0 5 16 true
+explore Experimental 2 0 6 true
+surveil Experimental 2 0 6 4 false
+surveil Experimental 2 0 6 5 false
+surveil Experimental 2 0 6 6 false
+surveil Experimental 2 0 6 8 false
+surveil Experimental 2 0 6 9 true
+surveil Experimental 2 0 6 10 true
+surveil Experimental 2 0 6 11 true
+surveil Experimental 2 0 6 16 true
+explore Experimental 2 0 7 true
+surveil Experimental 2 0 7 4 false
+surveil Experimental 2 0 7 5 false
+surveil Experimental 2 0 7 6 false
+surveil Experimental 2 0 7 8 false
+surveil Experimental 2 0 7 9 true
+surveil Experimental 2 0 7 10 true
+surveil Experimental 2 0 7 11 true
+surveil Experimental 2 0 7 16 true
+explore Experimental 2 0 8 true
+surveil Experimental 2 0 8 4 false
+surveil Experimental 2 0 8 5 false
+surveil Experimental 2 0 8 6 false
+surveil Experimental 2 0 8 8 false
+surveil Experimental 2 0 8 9 true
+surveil Experimental 2 0 8 10 true
+surveil Experimental 2 0 8 11 true
+surveil Experimental 2 0 8 16 true
+explore Experimental 2 1 0 false
+surveil Experimental 2 1 0 4 false
+surveil Experimental 2 1 0 5 false
+surveil Experimental 2 1 0 6 false
+surveil Experimental 2 1 0 8 false
+surveil Experimental 2 1 0 9 false
+surveil Experimental 2 1 0 10 false
+surveil Experimental 2 1 0 11 false
+surveil Experimental 2 1 0 16 false
+explore Experimental 2 1 1 false
+surveil Experimental 2 1 1 4 false
+surveil Experimental 2 1 1 5 false
+surveil Experimental 2 1 1 6 false
+surveil Experimental 2 1 1 8 false
+surveil Experimental 2 1 1 9 false
+surveil Experimental 2 1 1 10 false
+surveil Experimental 2 1 1 11 false
+surveil Experimental 2 1 1 16 false
+explore Experimental 2 1 2 false
+surveil Experimental 2 1 2 4 false
+surveil Experimental 2 1 2 5 false
+surveil Experimental 2 1 2 6 false
+surveil Experimental 2 1 2 8 false
+surveil Experimental 2 1 2 9 false
+surveil Experimental 2 1 2 10 false
+surveil Experimental 2 1 2 11 false
+surveil Experimental 2 1 2 16 false
+explore Experimental 2 1 3 false
+surveil Experimental 2 1 3 4 false
+surveil Experimental 2 1 3 5 false
+surveil Experimental 2 1 3 6 false
+surveil Experimental 2 1 3 8 false
+surveil Experimental 2 1 3 9 false
+surveil Experimental 2 1 3 10 false
+surveil Experimental 2 1 3 11 false
+surveil Experimental 2 1 3 16 false
+explore Experimental 2 1 4 false
+surveil Experimental 2 1 4 4 false
+surveil Experimental 2 1 4 5 false
+surveil Experimental 2 1 4 6 false
+surveil Experimental 2 1 4 8 false
+surveil Experimental 2 1 4 9 true
+surveil Experimental 2 1 4 10 true
+surveil Experimental 2 1 4 11 true
+surveil Experimental 2 1 4 16 true
+explore Experimental 2 1 5 true
+surveil Experimental 2 1 5 4 false
+surveil Experimental 2 1 5 5 false
+surveil Experimental 2 1 5 6 false
+surveil Experimental 2 1 5 8 false
+surveil Experimental 2 1 5 9 true
+surveil Experimental 2 1 5 10 true
+surveil Experimental 2 1 5 11 true
+surveil Experimental 2 1 5 16 true
+explore Experimental 2 1 6 true
+surveil Experimental 2 1 6 4 false
+surveil Experimental 2 1 6 5 false
+surveil Experimental 2 1 6 6 false
+surveil Experimental 2 1 6 8 false
+surveil Experimental 2 1 6 9 true
+surveil Experimental 2 1 6 10 true
+surveil Experimental 2 1 6 11 true
+surveil Experimental 2 1 6 16 true
+explore Experimental 2 1 7 true
+surveil Experimental 2 1 7 4 false
+surveil Experimental 2 1 7 5 false
+surveil Experimental 2 1 7 6 false
+surveil Experimental 2 1 7 8 false
+surveil Experimental 2 1 7 9 true
+surveil Experimental 2 1 7 10 true
+surveil Experimental 2 1 7 11 true
+surveil Experimental 2 1 7 16 true
+explore Experimental 2 1 8 true
+surveil Experimental 2 1 8 4 false
+surveil Experimental 2 1 8 5 false
+surveil Experimental 2 1 8 6 false
+surveil Experimental 2 1 8 8 false
+surveil Experimental 2 1 8 9 true
+surveil Experimental 2 1 8 10 true
+surveil Experimental 2 1 8 11 true
+surveil Experimental 2 1 8 16 true
+explore Experimental 3 0 0 true
+surveil Experimental 3 0 0 4 false
+surveil Experimental 3 0 0 5 false
+surveil Experimental 3 0 0 6 false
+surveil Experimental 3 0 0 8 false
+surveil Experimental 3 0 0 9 true
+surveil Experimental 3 0 0 10 true
+surveil Experimental 3 0 0 11 true
+surveil Experimental 3 0 0 16 true
+explore Experimental 3 0 1 true
+surveil Experimental 3 0 1 4 false
+surveil Experimental 3 0 1 5 false
+surveil Experimental 3 0 1 6 false
+surveil Experimental 3 0 1 8 false
+surveil Experimental 3 0 1 9 true
+surveil Experimental 3 0 1 10 true
+surveil Experimental 3 0 1 11 true
+surveil Experimental 3 0 1 16 true
+explore Experimental 3 0 2 true
+surveil Experimental 3 0 2 4 false
+surveil Experimental 3 0 2 5 false
+surveil Experimental 3 0 2 6 false
+surveil Experimental 3 0 2 8 false
+surveil Experimental 3 0 2 9 true
+surveil Experimental 3 0 2 10 true
+surveil Experimental 3 0 2 11 true
+surveil Experimental 3 0 2 16 true
+explore Experimental 3 0 3 true
+surveil Experimental 3 0 3 4 false
+surveil Experimental 3 0 3 5 false
+surveil Experimental 3 0 3 6 false
+surveil Experimental 3 0 3 8 false
+surveil Experimental 3 0 3 9 true
+surveil Experimental 3 0 3 10 true
+surveil Experimental 3 0 3 11 true
+surveil Experimental 3 0 3 16 true
+explore Experimental 3 0 4 true
+surveil Experimental 3 0 4 4 false
+surveil Experimental 3 0 4 5 false
+surveil Experimental 3 0 4 6 false
+surveil Experimental 3 0 4 8 false
+surveil Experimental 3 0 4 9 true
+surveil Experimental 3 0 4 10 true
+surveil Experimental 3 0 4 11 true
+surveil Experimental 3 0 4 16 true
+explore Experimental 3 0 5 true
+surveil Experimental 3 0 5 4 false
+surveil Experimental 3 0 5 5 false
+surveil Experimental 3 0 5 6 false
+surveil Experimental 3 0 5 8 false
+surveil Experimental 3 0 5 9 true
+surveil Experimental 3 0 5 10 true
+surveil Experimental 3 0 5 11 true
+surveil Experimental 3 0 5 16 true
+explore Experimental 3 0 6 true
+surveil Experimental 3 0 6 4 false
+surveil Experimental 3 0 6 5 false
+surveil Experimental 3 0 6 6 false
+surveil Experimental 3 0 6 8 false
+surveil Experimental 3 0 6 9 true
+surveil Experimental 3 0 6 10 true
+surveil Experimental 3 0 6 11 true
+surveil Experimental 3 0 6 16 true
+explore Experimental 3 0 7 true
+surveil Experimental 3 0 7 4 false
+surveil Experimental 3 0 7 5 false
+surveil Experimental 3 0 7 6 false
+surveil Experimental 3 0 7 8 false
+surveil Experimental 3 0 7 9 true
+surveil Experimental 3 0 7 10 true
+surveil Experimental 3 0 7 11 true
+surveil Experimental 3 0 7 16 true
+explore Experimental 3 0 8 true
+surveil Experimental 3 0 8 4 false
+surveil Experimental 3 0 8 5 false
+surveil Experimental 3 0 8 6 false
+surveil Experimental 3 0 8 8 false
+surveil Experimental 3 0 8 9 true
+surveil Experimental 3 0 8 10 true
+surveil Experimental 3 0 8 11 true
+surveil Experimental 3 0 8 16 true
+explore Experimental 3 1 0 false
+surveil Experimental 3 1 0 4 false
+surveil Experimental 3 1 0 5 false
+surveil Experimental 3 1 0 6 false
+surveil Experimental 3 1 0 8 false
+surveil Experimental 3 1 0 9 false
+surveil Experimental 3 1 0 10 false
+surveil Experimental 3 1 0 11 false
+surveil Experimental 3 1 0 16 false
+explore Experimental 3 1 1 false
+surveil Experimental 3 1 1 4 false
+surveil Experimental 3 1 1 5 false
+surveil Experimental 3 1 1 6 false
+surveil Experimental 3 1 1 8 false
+surveil Experimental 3 1 1 9 false
+surveil Experimental 3 1 1 10 false
+surveil Experimental 3 1 1 11 false
+surveil Experimental 3 1 1 16 false
+explore Experimental 3 1 2 false
+surveil Experimental 3 1 2 4 false
+surveil Experimental 3 1 2 5 false
+surveil Experimental 3 1 2 6 false
+surveil Experimental 3 1 2 8 false
+surveil Experimental 3 1 2 9 false
+surveil Experimental 3 1 2 10 false
+surveil Experimental 3 1 2 11 false
+surveil Experimental 3 1 2 16 false
+explore Experimental 3 1 3 false
+surveil Experimental 3 1 3 4 false
+surveil Experimental 3 1 3 5 false
+surveil Experimental 3 1 3 6 false
+surveil Experimental 3 1 3 8 false
+surveil Experimental 3 1 3 9 false
+surveil Experimental 3 1 3 10 false
+surveil Experimental 3 1 3 11 false
+surveil Experimental 3 1 3 16 false
+explore Experimental 3 1 4 false
+surveil Experimental 3 1 4 4 false
+surveil Experimental 3 1 4 5 false
+surveil Experimental 3 1 4 6 false
+surveil Experimental 3 1 4 8 false
+surveil Experimental 3 1 4 9 false
+surveil Experimental 3 1 4 10 false
+surveil Experimental 3 1 4 11 false
+surveil Experimental 3 1 4 16 false
+explore Experimental 3 1 5 false
+surveil Experimental 3 1 5 4 false
+surveil Experimental 3 1 5 5 false
+surveil Experimental 3 1 5 6 false
+surveil Experimental 3 1 5 8 false
+surveil Experimental 3 1 5 9 true
+surveil Experimental 3 1 5 10 true
+surveil Experimental 3 1 5 11 true
+surveil Experimental 3 1 5 16 true
+explore Experimental 3 1 6 true
+surveil Experimental 3 1 6 4 false
+surveil Experimental 3 1 6 5 false
+surveil Experimental 3 1 6 6 false
+surveil Experimental 3 1 6 8 false
+surveil Experimental 3 1 6 9 true
+surveil Experimental 3 1 6 10 true
+surveil Experimental 3 1 6 11 true
+surveil Experimental 3 1 6 16 true
+explore Experimental 3 1 7 true
+surveil Experimental 3 1 7 4 false
+surveil Experimental 3 1 7 5 false
+surveil Experimental 3 1 7 6 false
+surveil Experimental 3 1 7 8 false
+surveil Experimental 3 1 7 9 true
+surveil Experimental 3 1 7 10 true
+surveil Experimental 3 1 7 11 true
+surveil Experimental 3 1 7 16 true
+explore Experimental 3 1 8 true
+surveil Experimental 3 1 8 4 false
+surveil Experimental 3 1 8 5 false
+surveil Experimental 3 1 8 6 false
+surveil Experimental 3 1 8 8 false
+surveil Experimental 3 1 8 9 true
+surveil Experimental 3 1 8 10 true
+surveil Experimental 3 1 8 11 true
+surveil Experimental 3 1 8 16 true
+explore Experimental 4 0 0 false
+surveil Experimental 4 0 0 4 false
+surveil Experimental 4 0 0 5 false
+surveil Experimental 4 0 0 6 false
+surveil Experimental 4 0 0 8 false
+surveil Experimental 4 0 0 9 false
+surveil Experimental 4 0 0 10 false
+surveil Experimental 4 0 0 11 false
+surveil Experimental 4 0 0 16 false
+explore Experimental 4 0 1 false
+surveil Experimental 4 0 1 4 false
+surveil Experimental 4 0 1 5 false
+surveil Experimental 4 0 1 6 false
+surveil Experimental 4 0 1 8 false
+surveil Experimental 4 0 1 9 false
+surveil Experimental 4 0 1 10 false
+surveil Experimental 4 0 1 11 false
+surveil Experimental 4 0 1 16 false
+explore Experimental 4 0 2 false
+surveil Experimental 4 0 2 4 false
+surveil Experimental 4 0 2 5 false
+surveil Experimental 4 0 2 6 false
+surveil Experimental 4 0 2 8 false
+surveil Experimental 4 0 2 9 false
+surveil Experimental 4 0 2 10 false
+surveil Experimental 4 0 2 11 false
+surveil Experimental 4 0 2 16 false
+explore Experimental 4 0 3 false
+surveil Experimental 4 0 3 4 false
+surveil Experimental 4 0 3 5 false
+surveil Experimental 4 0 3 6 false
+surveil Experimental 4 0 3 8 false
+surveil Experimental 4 0 3 9 false
+surveil Experimental 4 0 3 10 false
+surveil Experimental 4 0 3 11 false
+surveil Experimental 4 0 3 16 false
+explore Experimental 4 0 4 false
+surveil Experimental 4 0 4 4 false
+surveil Experimental 4 0 4 5 false
+surveil Experimental 4 0 4 6 false
+surveil Experimental 4 0 4 8 false
+surveil Experimental 4 0 4 9 false
+surveil Experimental 4 0 4 10 false
+surveil Experimental 4 0 4 11 false
+surveil Experimental 4 0 4 16 false
+explore Experimental 4 0 5 false
+surveil Experimental 4 0 5 4 false
+surveil Experimental 4 0 5 5 false
+surveil Experimental 4 0 5 6 false
+surveil Experimental 4 0 5 8 false
+surveil Experimental 4 0 5 9 true
+surveil Experimental 4 0 5 10 true
+surveil Experimental 4 0 5 11 true
+surveil Experimental 4 0 5 16 true
+explore Experimental 4 0 6 true
+surveil Experimental 4 0 6 4 false
+surveil Experimental 4 0 6 5 false
+surveil Experimental 4 0 6 6 false
+surveil Experimental 4 0 6 8 false
+surveil Experimental 4 0 6 9 true
+surveil Experimental 4 0 6 10 true
+surveil Experimental 4 0 6 11 true
+surveil Experimental 4 0 6 16 true
+explore Experimental 4 0 7 true
+surveil Experimental 4 0 7 4 false
+surveil Experimental 4 0 7 5 false
+surveil Experimental 4 0 7 6 false
+surveil Experimental 4 0 7 8 false
+surveil Experimental 4 0 7 9 true
+surveil Experimental 4 0 7 10 true
+surveil Experimental 4 0 7 11 true
+surveil Experimental 4 0 7 16 true
+explore Experimental 4 0 8 true
+surveil Experimental 4 0 8 4 false
+surveil Experimental 4 0 8 5 false
+surveil Experimental 4 0 8 6 false
+surveil Experimental 4 0 8 8 false
+surveil Experimental 4 0 8 9 true
+surveil Experimental 4 0 8 10 true
+surveil Experimental 4 0 8 11 true
+surveil Experimental 4 0 8 16 true
+explore Experimental 4 1 0 false
+surveil Experimental 4 1 0 4 false
+surveil Experimental 4 1 0 5 false
+surveil Experimental 4 1 0 6 false
+surveil Experimental 4 1 0 8 false
+surveil Experimental 4 1 0 9 false
+surveil Experimental 4 1 0 10 false
+surveil Experimental 4 1 0 11 false
+surveil Experimental 4 1 0 16 false
+explore Experimental 4 1 1 false
+surveil Experimental 4 1 1 4 false
+surveil Experimental 4 1 1 5 false
+surveil Experimental 4 1 1 6 false
+surveil Experimental 4 1 1 8 false
+surveil Experimental 4 1 1 9 false
+surveil Experimental 4 1 1 10 false
+surveil Experimental 4 1 1 11 false
+surveil Experimental 4 1 1 16 false
+explore Experimental 4 1 2 false
+surveil Experimental 4 1 2 4 false
+surveil Experimental 4 1 2 5 false
+surveil Experimental 4 1 2 6 false
+surveil Experimental 4 1 2 8 false
+surveil Experimental 4 1 2 9 false
+surveil Experimental 4 1 2 10 false
+surveil Experimental 4 1 2 11 false
+surveil Experimental 4 1 2 16 false
+explore Experimental 4 1 3 false
+surveil Experimental 4 1 3 4 false
+surveil Experimental 4 1 3 5 false
+surveil Experimental 4 1 3 6 false
+surveil Experimental 4 1 3 8 false
+surveil Experimental 4 1 3 9 false
+surveil Experimental 4 1 3 10 false
+surveil Experimental 4 1 3 11 false
+surveil Experimental 4 1 3 16 false
+explore Experimental 4 1 4 false
+surveil Experimental 4 1 4 4 false
+surveil Experimental 4 1 4 5 false
+surveil Experimental 4 1 4 6 false
+surveil Experimental 4 1 4 8 false
+surveil Experimental 4 1 4 9 false
+surveil Experimental 4 1 4 10 false
+surveil Experimental 4 1 4 11 false
+surveil Experimental 4 1 4 16 false
+explore Experimental 4 1 5 false
+surveil Experimental 4 1 5 4 false
+surveil Experimental 4 1 5 5 false
+surveil Experimental 4 1 5 6 false
+surveil Experimental 4 1 5 8 false
+surveil Experimental 4 1 5 9 false
+surveil Experimental 4 1 5 10 false
+surveil Experimental 4 1 5 11 false
+surveil Experimental 4 1 5 16 false
+explore Experimental 4 1 6 false
+surveil Experimental 4 1 6 4 false
+surveil Experimental 4 1 6 5 false
+surveil Experimental 4 1 6 6 false
+surveil Experimental 4 1 6 8 false
+surveil Experimental 4 1 6 9 true
+surveil Experimental 4 1 6 10 true
+surveil Experimental 4 1 6 11 true
+surveil Experimental 4 1 6 16 true
+explore Experimental 4 1 7 true
+surveil Experimental 4 1 7 4 false
+surveil Experimental 4 1 7 5 false
+surveil Experimental 4 1 7 6 false
+surveil Experimental 4 1 7 8 false
+surveil Experimental 4 1 7 9 true
+surveil Experimental 4 1 7 10 true
+surveil Experimental 4 1 7 11 true
+surveil Experimental 4 1 7 16 true
+explore Experimental 4 1 8 true
+surveil Experimental 4 1 8 4 false
+surveil Experimental 4 1 8 5 false
+surveil Experimental 4 1 8 6 false
+surveil Experimental 4 1 8 8 false
+surveil Experimental 4 1 8 9 true
+surveil Experimental 4 1 8 10 true
+surveil Experimental 4 1 8 11 true
+surveil Experimental 4 1 8 16 true
+explore Experimental 6 0 0 false
+surveil Experimental 6 0 0 4 false
+surveil Experimental 6 0 0 5 false
+surveil Experimental 6 0 0 6 false
+surveil Experimental 6 0 0 8 false
+surveil Experimental 6 0 0 9 false
+surveil Experimental 6 0 0 10 false
+surveil Experimental 6 0 0 11 false
+surveil Experimental 6 0 0 16 false
+explore Experimental 6 0 1 false
+surveil Experimental 6 0 1 4 false
+surveil Experimental 6 0 1 5 false
+surveil Experimental 6 0 1 6 false
+surveil Experimental 6 0 1 8 false
+surveil Experimental 6 0 1 9 false
+surveil Experimental 6 0 1 10 false
+surveil Experimental 6 0 1 11 false
+surveil Experimental 6 0 1 16 false
+explore Experimental 6 0 2 false
+surveil Experimental 6 0 2 4 false
+surveil Experimental 6 0 2 5 false
+surveil Experimental 6 0 2 6 false
+surveil Experimental 6 0 2 8 false
+surveil Experimental 6 0 2 9 false
+surveil Experimental 6 0 2 10 false
+surveil Experimental 6 0 2 11 false
+surveil Experimental 6 0 2 16 false
+explore Experimental 6 0 3 false
+surveil Experimental 6 0 3 4 false
+surveil Experimental 6 0 3 5 false
+surveil Experimental 6 0 3 6 false
+surveil Experimental 6 0 3 8 false
+surveil Experimental 6 0 3 9 false
+surveil Experimental 6 0 3 10 false
+surveil Experimental 6 0 3 11 false
+surveil Experimental 6 0 3 16 false
+explore Experimental 6 0 4 false
+surveil Experimental 6 0 4 4 false
+surveil Experimental 6 0 4 5 false
+surveil Experimental 6 0 4 6 false
+surveil Experimental 6 0 4 8 false
+surveil Experimental 6 0 4 9 false
+surveil Experimental 6 0 4 10 false
+surveil Experimental 6 0 4 11 false
+surveil Experimental 6 0 4 16 false
+explore Experimental 6 0 5 false
+surveil Experimental 6 0 5 4 false
+surveil Experimental 6 0 5 5 false
+surveil Experimental 6 0 5 6 false
+surveil Experimental 6 0 5 8 false
+surveil Experimental 6 0 5 9 false
+surveil Experimental 6 0 5 10 false
+surveil Experimental 6 0 5 11 false
+surveil Experimental 6 0 5 16 false
+explore Experimental 6 0 6 false
+surveil Experimental 6 0 6 4 false
+surveil Experimental 6 0 6 5 false
+surveil Experimental 6 0 6 6 false
+surveil Experimental 6 0 6 8 false
+surveil Experimental 6 0 6 9 false
+surveil Experimental 6 0 6 10 false
+surveil Experimental 6 0 6 11 false
+surveil Experimental 6 0 6 16 false
+explore Experimental 6 0 7 false
+surveil Experimental 6 0 7 4 false
+surveil Experimental 6 0 7 5 false
+surveil Experimental 6 0 7 6 false
+surveil Experimental 6 0 7 8 false
+surveil Experimental 6 0 7 9 true
+surveil Experimental 6 0 7 10 true
+surveil Experimental 6 0 7 11 true
+surveil Experimental 6 0 7 16 true
+explore Experimental 6 0 8 true
+surveil Experimental 6 0 8 4 false
+surveil Experimental 6 0 8 5 false
+surveil Experimental 6 0 8 6 false
+surveil Experimental 6 0 8 8 false
+surveil Experimental 6 0 8 9 true
+surveil Experimental 6 0 8 10 true
+surveil Experimental 6 0 8 11 true
+surveil Experimental 6 0 8 16 true
+explore Experimental 6 1 0 false
+surveil Experimental 6 1 0 4 false
+surveil Experimental 6 1 0 5 false
+surveil Experimental 6 1 0 6 false
+surveil Experimental 6 1 0 8 false
+surveil Experimental 6 1 0 9 false
+surveil Experimental 6 1 0 10 false
+surveil Experimental 6 1 0 11 false
+surveil Experimental 6 1 0 16 false
+explore Experimental 6 1 1 false
+surveil Experimental 6 1 1 4 false
+surveil Experimental 6 1 1 5 false
+surveil Experimental 6 1 1 6 false
+surveil Experimental 6 1 1 8 false
+surveil Experimental 6 1 1 9 false
+surveil Experimental 6 1 1 10 false
+surveil Experimental 6 1 1 11 false
+surveil Experimental 6 1 1 16 false
+explore Experimental 6 1 2 false
+surveil Experimental 6 1 2 4 false
+surveil Experimental 6 1 2 5 false
+surveil Experimental 6 1 2 6 false
+surveil Experimental 6 1 2 8 false
+surveil Experimental 6 1 2 9 false
+surveil Experimental 6 1 2 10 false
+surveil Experimental 6 1 2 11 false
+surveil Experimental 6 1 2 16 false
+explore Experimental 6 1 3 false
+surveil Experimental 6 1 3 4 false
+surveil Experimental 6 1 3 5 false
+surveil Experimental 6 1 3 6 false
+surveil Experimental 6 1 3 8 false
+surveil Experimental 6 1 3 9 false
+surveil Experimental 6 1 3 10 false
+surveil Experimental 6 1 3 11 false
+surveil Experimental 6 1 3 16 false
+explore Experimental 6 1 4 false
+surveil Experimental 6 1 4 4 false
+surveil Experimental 6 1 4 5 false
+surveil Experimental 6 1 4 6 false
+surveil Experimental 6 1 4 8 false
+surveil Experimental 6 1 4 9 false
+surveil Experimental 6 1 4 10 false
+surveil Experimental 6 1 4 11 false
+surveil Experimental 6 1 4 16 false
+explore Experimental 6 1 5 false
+surveil Experimental 6 1 5 4 false
+surveil Experimental 6 1 5 5 false
+surveil Experimental 6 1 5 6 false
+surveil Experimental 6 1 5 8 false
+surveil Experimental 6 1 5 9 false
+surveil Experimental 6 1 5 10 false
+surveil Experimental 6 1 5 11 false
+surveil Experimental 6 1 5 16 false
+explore Experimental 6 1 6 false
+surveil Experimental 6 1 6 4 false
+surveil Experimental 6 1 6 5 false
+surveil Experimental 6 1 6 6 false
+surveil Experimental 6 1 6 8 false
+surveil Experimental 6 1 6 9 false
+surveil Experimental 6 1 6 10 false
+surveil Experimental 6 1 6 11 false
+surveil Experimental 6 1 6 16 false
+explore Experimental 6 1 7 false
+surveil Experimental 6 1 7 4 false
+surveil Experimental 6 1 7 5 false
+surveil Experimental 6 1 7 6 false
+surveil Experimental 6 1 7 8 false
+surveil Experimental 6 1 7 9 false
+surveil Experimental 6 1 7 10 false
+surveil Experimental 6 1 7 11 false
+surveil Experimental 6 1 7 16 false
+explore Experimental 6 1 8 false
+surveil Experimental 6 1 8 4 false
+surveil Experimental 6 1 8 5 false
+surveil Experimental 6 1 8 6 false
+surveil Experimental 6 1 8 8 false
+surveil Experimental 6 1 8 9 true
+surveil Experimental 6 1 8 10 true
+surveil Experimental 6 1 8 11 true
+surveil Experimental 6 1 8 16 true

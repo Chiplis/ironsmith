@@ -1,7 +1,13 @@
+// Let queued commands run between slices without paying the nested timer
+// delay for every candidate on a large board.
+const yieldToCommands = () => globalThis.scheduler?.postTask
+  ? globalThis.scheduler.postTask(() => {}, { priority: 'background' })
+  : new Promise(resolve => setTimeout(resolve, 0));
+
 // Exact local fallback when executable runtime state cannot cross a wire.
 // Every call enters/leaves a retained native branch inside one command-queue
 // task. Yielding never leaves the visible engine in the speculative branch.
-export function createLocalPriorityWorker({ capture, call, release, yieldTask = () => new Promise(resolve => setTimeout(resolve, 0)) }) {
+export function createLocalPriorityWorker({ capture, call, release, yieldTask = yieldToCommands }) {
   let destroyed = false, job = null, running = false, pending = null, cancelSerial = 0;
   const inspectors = [];
   const api = {

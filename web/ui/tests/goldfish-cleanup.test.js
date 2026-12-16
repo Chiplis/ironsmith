@@ -52,3 +52,18 @@ test('cleanup charges Bob for discarding despite stale priority pointing at Alic
   assert.equal(clockPlayer({ ...state, decision: { kind: 'priority', player: 0 } }), 0);
 });
 
+
+test('v18 overrides saved Goldfish seats only in its own match', async () => {
+  const saved = new Set([1]);
+  assert.equal(isAutomatedSeat(saved, 0, 0), true);
+  assert.equal(isAutomatedSeat(saved, 1, 0), false);
+  assert.equal(isAutomatedSeat(saved, 1), true);
+  const play = { type: 'priority_action', action_ref: { kind: 'play_land', land_id: 11 } };
+  const state = { duel_ai_seat: 0, perspective: 1, decision: { player: 0, kind: 'priority' } };
+  const commands = [];
+  await settle()({
+    getDuelAiCommand: async () => play,
+    dispatch: async command => { commands.push(command); return { game_over: true }; },
+  }, state);
+  assert.deepEqual(commands, [play]);
+});

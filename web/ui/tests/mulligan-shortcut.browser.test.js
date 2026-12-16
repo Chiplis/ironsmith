@@ -19,6 +19,13 @@ test('Mulligan uses 0 and action shortcut badges retain the small End turn size'
     await page.goto(`${url}&mulligan`);
     const mulligan = page.getByRole('button', { name: 'Mulligan', exact: true });
     await mulligan.waitFor();
+    const keep = page.getByRole('button', { name: 'Keep hand', exact: true });
+    const keepBox = await keep.boundingBox();
+    const mulliganBox = await mulligan.boundingBox();
+    assert.equal(mulliganBox.y, keepBox.y, 'Keep hand and Mulligan must share the row');
+    assert.ok(mulliganBox.y + mulliganBox.height <= page.viewportSize().height);
+    const fill = button => getComputedStyle(button).backgroundImage;
+    assert.notEqual(await mulligan.evaluate(fill), await keep.evaluate(fill));
     const hint = page.locator('.action-strip-command-region').filter({ has: mulligan }).locator('kbd');
     assert.equal(await hint.textContent(), '0');
     for (const badge of await page.locator('.action-strip-main-title-row kbd').all()) {

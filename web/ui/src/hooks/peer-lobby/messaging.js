@@ -1,4 +1,5 @@
 import { normalizeCommunityFormat, assertCommunityMatch } from "../../lib/community-format.js";
+import { preloadGameArt } from "../../lib/known-card-art.js";
 import { describeColorNoteIssues, submissionColorNoteIssues } from "../../lib/deck-color-notes.js";
 import { ziffleInputDeckFields } from "../../lib/ziffle-private-epochs.js";
 import { recoverVerifiedRuntime } from "../../lib/local-runtime-recovery.js";
@@ -560,7 +561,7 @@ export function usePeerLobbyMessaging(base, servicesRef) {
         const replaySavepoint = await servicesRef.current.createSequencedActionValidationSnapshot();
         let nextState;
         try {
-        await replayTrustedMatch(currentGame, {
+        const replayConfig = {
           communityFormat: matchPayload.communityFormat,
           playerNames: matchPayload.players.map(player => player.name),
           startingLife: matchPayload.startingLife,
@@ -572,7 +573,9 @@ export function usePeerLobbyMessaging(base, servicesRef) {
           planarDecks: validationPlanarDecksForMatchPayload(matchPayload),
           stickerSheets: Array.isArray(matchPayload.stickerSheets) ? matchPayload.stickerSheets : undefined,
           openingHandSize: matchPayload.openingHandSize ?? DEFAULT_OPENING_HAND_SIZE,
-        }, acceptedActions, localEntry.index ?? currentSession.localPlayerIndex ?? 0);
+        };
+        preloadGameArt(replayConfig);
+        await replayTrustedMatch(currentGame, replayConfig, acceptedActions, localEntry.index ?? currentSession.localPlayerIndex ?? 0);
         if (typeof currentGame.setPerspective === "function") {
           await currentGame.setPerspective(localEntry.index);
         }

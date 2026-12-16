@@ -4,6 +4,7 @@ use crate::filter::ObjectFilterExt as _;
 use std::collections::HashMap;
 
 use crate::decision::FallbackStrategy;
+use crate::decisions::context::Ballot;
 use crate::decisions::spec::DisplayOption;
 use crate::decisions::specs::{ChoiceSpec, ChooseObjectsSpec};
 use crate::decisions::{make_boolean_decision, make_decision};
@@ -171,7 +172,16 @@ fn collect_votes(
     for &player_id in players {
         let num_votes = vote_instances_for_player(effect, game, ctx, player_id);
         for _ in 0..num_votes {
-            let spec = ChoiceSpec::single(ctx.source, display_options.to_vec());
+            let mut spec = ChoiceSpec::single(ctx.source, display_options.to_vec());
+            spec.ballot = Some(Ballot {
+                controller: ctx.controller,
+                voter: player_id,
+                prior: if effect.secret {
+                    Vec::new()
+                } else {
+                    votes.iter().map(|v| v.option_index).collect()
+                },
+            });
             let chooser = vote_chooser(game, player_id);
             let chosen = make_decision(
                 game,
@@ -224,7 +234,7 @@ fn collect_object_votes(
             .collect();
         let num_votes = vote_instances_for_player(effect, game, ctx, player_id);
         for _ in 0..num_votes {
-            let spec = ChooseObjectsSpec::new(
+            let mut spec = ChooseObjectsSpec::new(
                 ctx.source,
                 "Choose an object to vote for",
                 eligible.clone(),
@@ -232,6 +242,15 @@ fn collect_object_votes(
                 max,
             )
             .allow_partial_completion();
+            spec.ballot = Some(Ballot {
+                controller: ctx.controller,
+                voter: player_id,
+                prior: if effect.secret {
+                    Vec::new()
+                } else {
+                    votes.iter().filter_map(|v| v.object_vote).collect()
+                },
+            });
             let chooser = vote_chooser(game, player_id);
             let chosen = make_decision(
                 game,
@@ -837,6 +856,58 @@ mod tests {
     fn test_option_vote_tag_slugifies_name() {
         let tag = option_vote_tag("Evidence / Bribery!");
         assert_eq!(tag.as_str(), "voted_for:evidence___bribery_");
+    }
+
+    #[test]
+    fn ballot_history_only_exposes_public_choices() {
+        use crate::decisions::context::{SelectObjectsContext, SelectOptionsContext};
+
+        #[derive(Default)]
+        struct Recorder {
+            named: Vec<Ballot<usize>>,
+            objects: Vec<Ballot<ObjectId>>,
+        }
+        impl crate::decision::DecisionMaker for Recorder {
+            fn decide_options(&mut self, _: &GameState, c: &SelectOptionsContext) -> Vec<usize> {
+                self.named.push(c.ballot.clone().unwrap());
+                vec![1]
+            }
+            fn decide_objects(&mut self, _: &GameState, c: &SelectObjectsContext) -> Vec<ObjectId> {
+                self.objects.push(c.ballot.clone().unwrap());
+                vec![c.candidates[0].id]
+            }
+        }
+        for secret in [false, true] {
+            let mut game = crate::tests::test_helpers::setup_two_player_game();
+            let [a, b] = [0, 1].map(PlayerId::from_index);
+            let id = game.create_object_from_card(
+                &creature_card(91_012, "Candidate"), a, Zone::Battlefield,
+            );
+            let mut dm = Recorder::default();
+            let mut named = VoteEffect::basic(vec![
+                VoteOption::new("A", vec![]),
+                VoteOption::new("B", vec![]),
+            ]);
+            let mut objects = VoteEffect::vote_objects(
+                ObjectFilter::creature(), ChoiceCount::exactly(1), 0,
+            );
+            for vote in [&mut named, &mut objects] {
+                vote.secret = secret;
+                vote.controller_extra_votes = 1;
+                let mut ctx = ExecutionContext::new_default(id, a).with_decision_maker(&mut dm);
+                run_vote(vote, &mut game, &mut ctx).unwrap();
+            }
+            assert_eq!((dm.named.len(), dm.objects.len()), (3, 3));
+            for (i, voter) in [a, a, b].into_iter().enumerate() {
+                let prior = if secret { 0 } else { i };
+                assert_eq!(dm.named[i].voter, voter);
+                assert_eq!(dm.objects[i].voter, voter);
+                assert_eq!(dm.named[i].controller, a);
+                assert_eq!(dm.objects[i].controller, a);
+                assert_eq!(dm.named[i].prior, vec![1; prior]);
+                assert_eq!(dm.objects[i].prior, vec![id; prior]);
+            }
+        }
     }
 
     #[test]

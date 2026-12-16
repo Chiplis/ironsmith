@@ -1,3 +1,4 @@
+import { acceptsSharedPolicy, validSharedPolicy } from "./shared-priority.js";
 import { canonicalWireJson } from "./wire-json.js";
 
 export function sameActionRef(left, right) {
@@ -87,7 +88,7 @@ export function priorityCommandForAction(action) {
 // Seat controls permitted out of turn: cancelling one's own passing intention,
 // and answering or ending a loop shortcut (CR 732.2b). The command names its
 // seat; the signed actor must match it, which every receiver checks again.
-const SEAT_CONTROL_COMMANDS = new Set(["cancel_priority_yield", "respond_loop_shortcut", "step_loop_shortcut", "cancel_loop_shortcut"]);
+const SEAT_CONTROL_COMMANDS = new Set(["set_priority_policy", "cancel_priority_yield", "respond_loop_shortcut", "step_loop_shortcut", "cancel_loop_shortcut"]);
 
 export function isSeatControlCommand(command) {
   return SEAT_CONTROL_COMMANDS.has(command?.type);
@@ -97,6 +98,8 @@ export function isOwnPassCancellation(command, actor) {
   return isSeatControlCommand(command) && Number.isInteger(command.player)
     && command.player >= 0 && command.player <= 255 && actor != null
     && command.player === Number(actor)
+    && command.priority_policy === undefined
+    && (command.type !== "set_priority_policy" || validSharedPolicy(command.policy))
     && (command.type !== "respond_loop_shortcut"
       || (Number.isInteger(command.iterations) && command.iterations >= 0
         && (command.interrupt_at == null || (Number.isInteger(command.interrupt_at)
@@ -105,6 +108,8 @@ export function isOwnPassCancellation(command, actor) {
 
 export function isDecisionCommandCompatible(decision, command) {
   if (!command) return false;
+  if (command.priority_policy !== undefined
+    && (!acceptsSharedPolicy(command) || !validSharedPolicy(command.priority_policy))) return false;
   if (isSeatControlCommand(command)) return isOwnPassCancellation(command, command.player);
   if (command.type === "cancel_decision") return true;
   if (command.type === "forfeit_player") {
@@ -337,6 +342,12 @@ export function selectObjectSyncMetadataForCommand(command, stateOrDecision) {
 }
 
 export function resolveSyncedCommand(command) {
+  const resolved = resolveCommandBody(command);
+  return command?.priority_policy === undefined ? resolved
+    : { ...resolved, priority_policy: command.priority_policy };
+}
+
+function resolveCommandBody(command) {
   if (!command || typeof command !== "object") return command;
 
   if (command.type === "priority_action" && command.action_ref) {

@@ -41,9 +41,7 @@ def verified(base, branch):
         base["pair"] == branch["pair"]
         and base["seed"] == branch["seed"]
         and base["menus"][:i] == branch["menus"][:i]
-        and branch["menus"][i] == dict(menu, alt=True)
-        and sum(m["alt"] for m in branch["menus"]) == 1
-        and not any(m["alt"] for m in base["menus"])
+        and branch["menus"][i] == dict(menu, alt=not menu["alt"])
         and [x for x in base["material"] if x[0] <= menu["turn"]]
         == [x for x in branch["material"] if x[0] <= menu["turn"]]
     )
@@ -81,7 +79,10 @@ def examples(decks, games):
             or x[KINDS.index(m["kind"])] != 1
         ):
             raise ValueError("invalid prompt vector")
-        delta = score(base, game, m)
+        # The first v14 answer can already be the second candidate.
+        # Always orient a positive target toward that second candidate.
+        delta = score(base, game, m) * (-1 if m["alt"] else 1)
+        report["base_second"] += int(m["alt"])
         report["winner_changed"] += base["winner"] != game["winner"]
         report["verified"] += 1
         report["directional"] += delta != 0
@@ -110,20 +111,48 @@ def fit(rows, seed):
     return net
 
 
+def cross_validate(rows, formats):
+    """Estimate preference accuracy with a whole format omitted on each fold."""
+    scores = Counter()
+    for held in sorted(set(formats.values())):
+        train_rows = [r for r in rows if formats[r[0]] != held]
+        counts = Counter(k for _, k, _, y in train_rows if y)
+        train_rows = [r for r in train_rows if counts[r[1]] >= 4]
+        if not train_rows:
+            continue
+        model = fit(train_rows, 140)
+        with torch.no_grad():
+            for seed, kind, x, y in rows:
+                if formats[seed] != held or not y:
+                    continue
+                alt = (
+                    counts[kind] >= 4
+                    and model(torch.tensor(x, dtype=torch.float32)).item() > 0
+                )
+                for group in ["all", "terminal" if abs(y) >= 0.5 else "material"]:
+                    scores[group] += 1
+                    scores[group + "_default_correct"] += int(y < 0)
+                    scores[group + "_network_correct"] += int(alt == (y > 0))
+    return dict(scores)
+
+
 def build(data, games, baseline):
     rows, report = examples(data["decks"], games)
     directional = Counter(k for _, k, _, y in rows if y)
     kinds = sorted(k for k, count in directional.items() if count >= 4)
     if not kinds:
         raise ValueError("insufficient contrastive examples")
+    if all("format" in d for d in data["decks"]):
+        formats = {g["seed"]: data["decks"][g["pair"][0]]["format"] for g in games}
+        report["leave_one_format_out"] = cross_validate(rows, formats)
     rows = [r for r in rows if r[1] in kinds]
     net = fit(rows, 140)
     report.update(by_kind=dict(directional), fitted=len(rows), seed=140, epochs=50)
     probes = torch.tensor([r[2] for r in rows[:16]], dtype=torch.float32)
     head = train.export_weights(net, probes, SCHEMA, report)
     head["kinds"] = kinds
-    if "prompts" in baseline:
-        raise ValueError("expected unmodified v13 policy")
+    if "prompts" in baseline and baseline["prompts"]["schema"] != SCHEMA:
+        raise ValueError("unsupported predecessor")
     return dict(baseline, prompts=head)
 
 

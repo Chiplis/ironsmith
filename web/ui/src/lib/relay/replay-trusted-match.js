@@ -1,4 +1,4 @@
-import { isDecisionCommandCompatible, resolveSyncedCommand } from '../sync-commands.js';
+import { isDecisionCommandCompatible, resolveSyncedCommand, isOwnPassCancellation } from '../sync-commands.js';
 
 // WASM checkpoints omit live decision continuations (for example a surveil choice).
 // Replaying the accepted commands rebuilds those continuations as well as the board.
@@ -18,6 +18,11 @@ export async function replayTrustedActions(game, actions, startSequence = 0, { y
     const entry = actions[index];
     if (Number(entry.seq) !== startSequence + index + 1) throw new Error('Saved match action transcript is incomplete');
     const command = resolveSyncedCommand(entry.command, state);
+    if ((command?.type === 'set_priority_policy' && !isOwnPassCancellation(command, entry.actorIndex))
+        || (command?.priority_policy !== undefined
+          && (entry.actorIndex == null || Number(entry.actorIndex) !== state?.decision?.player))) {
+      throw new Error('Saved priority policy does not match its actor');
+    }
     // Incomplete priority snapshots may contain only pass-priority. A stable
     // action reference can still be resolved and checked by the engine against
     // the current game; an index alone cannot identify a missing action safely.

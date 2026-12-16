@@ -1,3 +1,4 @@
+import { Shuffle } from "lucide-react";
 import { useRef, useState } from 'react';
 import useUiText from '@/i18n/useUiText';
 import { useGame } from '@/context/GameContext';
@@ -12,7 +13,7 @@ const labelClass = 'grid gap-1 text-[11px] uppercase tracking-[0.2em] text-muted
 
 export default function RandomGameSheet({ trigger, onGenerate, disabled = false }) {
   const ui = useUiText();
-  const { setStatus, semanticThreshold = 96 } = useGame();
+  const { setStatus, semanticThreshold = 0 } = useGame();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [seed, setSeed] = useState('');
@@ -45,13 +46,10 @@ export default function RandomGameSheet({ trigger, onGenerate, disabled = false 
     setOpen(next);
   }}>
     <SheetTrigger asChild>{trigger}</SheetTrigger>
-    <SheetContent side="center" className="fantasy-sheet random-game-sheet w-[min(94vw,620px)] p-0">
+    <SheetContent side="center" className="fantasy-sheet random-game-sheet w-[min(94vw,500px)] p-0">
       <SheetHeader className="fantasy-sheet-header pr-12">
-        <SheetTitle>{ui('Random Game')}</SheetTitle>
+        <SheetTitle><Shuffle aria-hidden="true" />{ui('Random Game')}</SheetTitle>
         <SheetDescription>{ui('Generate a 1v1 board from two lobby catalog decks. Each card comes from its deck; the remaining cards stay in the library.')}</SheetDescription>
-        <Button className="random-game-submit ui-primary-action w-full" onClick={generate} disabled={disabled || busy}>
-          {busy ? ui('Collecting {0}/{1}', { 0: progress?.collected || 0, 1: 2 }) : ui('Generate')}
-        </Button>
       </SheetHeader>
       <div className="random-game-sheet-body grid gap-4 p-4">
         <label className={labelClass}>{ui('Format')}<select aria-label={ui('Format')} className={fieldClass} value={format} disabled={busy} onChange={event => {
@@ -59,6 +57,12 @@ export default function RandomGameSheet({ trigger, onGenerate, disabled = false 
         }}>{Object.values(PUBLIC_FORMATS).map(entry => <option key={entry.id} value={entry.id}>{entry.label}</option>)}</select></label>
         <label className={labelClass}>{ui('Starting life')}<input aria-label={ui('Starting life')} type="number" min={1} max={999} className={fieldClass} value={life} disabled={busy} onChange={event => setLife(Math.max(1, Number(event.target.value) || 20))} /></label>
         <label className={labelClass}>{ui('Seed')}<input aria-label={ui('Seed')} className={fieldClass} value={seed} disabled={busy} onChange={event => setSeed(event.target.value)} /></label>
+        <div className="modal-actions">
+          <Button variant="secondary" onClick={() => { abortRef.current?.abort(); setOpen(false); }}>{ui('Cancel')}</Button>
+          <Button className="random-game-submit ui-primary-action" onClick={generate} disabled={disabled || busy}>
+            {busy ? ui('Collecting {0}/{1}', { 0: progress?.collected || 0, 1: 2 }) : ui('Generate')}
+          </Button>
+        </div>
       </div>
     </SheetContent>
   </Sheet>;

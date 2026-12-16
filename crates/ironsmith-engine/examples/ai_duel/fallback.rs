@@ -337,6 +337,25 @@ pub fn blockers(
             .collect();
         legal(&p).then_some(p)
     })
+    .or_else(|| {
+        // A requirement can force every eligible creature to block one
+        // attacker. That assignment can occur far beyond the subset budget.
+        // Always submit the whole candidate to the native legality check.
+        c.blocker_options.iter().find_map(|o| {
+            let mut seen = HashSet::new();
+            let all: Vec<_> = o
+                .valid_blockers
+                .iter()
+                .filter_map(|&(blocker, _)| {
+                    seen.insert(blocker).then_some(Block {
+                        blocker,
+                        blocking: o.attacker,
+                    })
+                })
+                .collect();
+            (!all.is_empty() && legal(&all)).then_some(all)
+        })
+    })
     .ok_or_else(|| "AI decision pending (blockers)".into())
 }
 
@@ -674,5 +693,38 @@ mod tests {
         assert!(agent.ready().is_ok());
         agent.decide_number(&g, &NumberContext::new(a, None, 9, 8, "invalid"));
         assert!(agent.awaiting_choice());
+    }
+
+    #[test]
+    fn all_eligible_blockers_can_be_required_beyond_the_subset_budget() {
+        let (mut g, a, _) = setup();
+        let b = PlayerId::from_index(1);
+        let d=ironsmith_compiler_runtime::compile_to_runtime_definition("Compel","Mana cost: {G}\nType: Creature — Elf\nPower/Toughness: 0/1\nAll creatures able to block this creature do so.",false).unwrap();
+        let id = g.create_object_from_definition(&d, a, Zone::Battlefield);
+        let body = crate::curriculum::creature("Guard", (2, 2)).build();
+        let ids: Vec<_> = (0..10)
+            .map(|_| g.create_object_from_definition(&body, b, Zone::Battlefield))
+            .collect();
+        let mut combat = CombatState::default();
+        combat.attackers.push(ironsmith::AttackerInfo {
+            creature: id,
+            target: ironsmith::AttackTarget::Player(b),
+        });
+        let ctx = BlockersContext::new(
+            b,
+            vec![BlockerOptionContext {
+                attacker: id,
+                attacker_name: String::new(),
+                min_blockers: 1,
+                valid_blockers: ids.iter().map(|&i| (i, String::new())).collect(),
+            }],
+        );
+        let result = blockers(&g, &combat, &ctx, vec![]).unwrap();
+        assert_eq!(result.len(), ids.len());
+        assert!(
+            ids.iter()
+                .all(|b| result.iter().any(|x| x.blocker == *b && x.blocking == id))
+        );
+        assert!(combat.blockers.is_empty());
     }
 }

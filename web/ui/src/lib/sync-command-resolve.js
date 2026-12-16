@@ -74,6 +74,12 @@ export function normalizeBlockerDeclaration(declaration) {
 
 
 export function resolveSyncedCommand(command) {
+  const resolved = resolveCommandBody(command);
+  return command?.priority_policy === undefined ? resolved
+    : { ...resolved, priority_policy: command.priority_policy };
+}
+
+function resolveCommandBody(command) {
   if (!command || typeof command !== "object") return command;
 
   if (command.type === "priority_action" && command.action_ref) {

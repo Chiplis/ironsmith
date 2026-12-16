@@ -37,8 +37,8 @@
     "test:forge-board": "node --test tests/forge-board-layout.test.js tests/forge-scenery.test.js tests/player-board-lights.test.js tests/compact-land-layout.test.js tests/battlefield-token-shape.browser.test.js tests/forge-board.browser.test.js",
     "test:sandbox": "node --test tests/sandbox.test.js tests/sandbox.browser.test.mjs tests/sandbox-worker.browser.test.mjs",
     "test:startup": "node --test tests/default-startup.browser.test.js",
-    "assets:card-glint": "node ./scripts/card-glint/sync.mjs",
-    "test:card-glint": "node --test tests/card-print-order.test.mjs tests/card-glint.test.mjs tests/card-glint-preparation.test.mjs tests/card-glint.browser.test.mjs tests/card-glint-build.browser.test.mjs",
+    "assets:card-glint": "node ./scripts/card-glint/sync.mjs && node ./scripts/card-glint/prepare.mjs",
+    "test:card-glint": "node --test tests/card-print-order.test.mjs tests/card-glint.test.mjs tests/card-glint-preparation.test.mjs tests/card-glint-local.test.mjs tests/card-glint-local.browser.test.mjs tests/card-glint.browser.test.mjs tests/card-glint-build.browser.test.mjs",
     "verify:deployment": "node ./scripts/verify-deployment.mjs",
     "showcase:bake": "node ./scripts/bake-custom-showcase-artifacts.mjs"
   },

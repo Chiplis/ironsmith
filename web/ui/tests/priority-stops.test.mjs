@@ -352,6 +352,36 @@ test('pregame advances do not consume the first main phase stop', () => {
   }
 });
 
+test('late action updates preserve the time spent responding to each stack object', () => {
+  let clock = 0;
+  const stops = createPriorityStops({ now: () => clock });
+  for (let size = 4; size > 0; size--) {
+    const current = state({ stack_size: size, stack_objects: Array.from({ length: size }, (_, i) => ({ id: size - i })) });
+    stops.requestPriorityWindow(current);
+    const { id } = stops.getSnapshot().window;
+    stops.armWindow(id);
+    for (let sequence = 1; sequence <= 3; sequence++) {
+      clock += 300;
+      stops.observe({ ...current, __priority_analysis_sequence: sequence });
+      stops.deferWindow(id);
+      clock += 2500;
+      assert.equal(stops.expire(id, current), false);
+      stops.armWindow(id);
+    }
+    clock += 100;
+    stops.pauseWindow(id);
+    clock += 250;
+    stops.deferWindow(id);
+    clock += 500;
+    stops.resumeWindow(id);
+    stops.armWindow(id);
+    clock += 999;
+    assert.equal(stops.expire(id, current), false);
+    clock++;
+    assert.equal(stops.expire(id, current), true);
+  }
+});
+
 test('policy countdown pauses, defers, expires once and cancels on changed priority', () => {
  let clock=0;
  const stops=createPriorityStops({resolveMode:'manual',now:()=>clock});

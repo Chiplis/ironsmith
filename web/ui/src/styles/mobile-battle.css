@@ -306,9 +306,6 @@
   }
   .mobile-mtga-turn-action-stack .mobile-decision-primary-button {
     flex: 1 1 auto;
-    color: #f2d9a3;
-    border-color: rgba(216, 191, 122, 0.3);
-    background: #2e2416;
   }
   .mobile-mtga-turn-action-stack .mobile-decision-primary-subtitle {
     display: inline-block;
@@ -813,25 +810,6 @@
   .mobile-mtga-mana-pool--hud .mobile-mtga-mana-pool-chip { height: 28px; }
 }
 
-@media (max-width: 1023px) and (max-height: 540px) and (orientation: landscape) {
-  .mobile-mtga-turn-action-stack .mobile-decision-primary-button:not(:disabled):not([aria-disabled="true"]),
-  .mobile-mtga-turn-action-stack .mobile-decision-primary-button:not(:disabled):not([aria-disabled="true"]):hover {
-    background: #d8bf7a !important;
-    color: #08090a !important;
-    -webkit-text-fill-color: #08090a !important;
-    border-color: #d8bf7a !important;
-    box-shadow: none !important;
-    transform: none !important;
-    filter: none !important;
-    animation: none !important;
-  }
-  .mobile-mtga-turn-action-stack .mobile-decision-primary-button:not(:disabled):not([aria-disabled="true"]) > * {
-    color: inherit !important;
-    -webkit-text-fill-color: inherit !important;
-    text-shadow: none !important;
-  }
-}
-
 @media (max-width: 720px) and (orientation: landscape), (max-width: 1023px) and (max-height: 540px) and (orientation: landscape) {
   .mobile-mtga-hand-fullscreen .hand-zone-scroll-mobile-fan {
     overflow-x: auto;
@@ -875,26 +853,6 @@
   .mobile-zone-browser-select { min-height: 36px; padding: 4px 8px; font-size: 16px; color: inherit; background: #17181b; border: 1px solid var(--ui-border-subtle); }
   .mobile-zone-browser-list .mobile-mtga-stack-browser-name { flex: 0 0 auto; max-width: 100%; font-size: 14px; }
   .mobile-zone-browser-empty { padding: 12px; color: var(--ui-text-secondary); }
-}
-
-@media (max-width: 720px) and (orientation: landscape), (max-width: 1023px) and (max-height: 540px) and (orientation: landscape) {
-  .settings-sheet[data-slot="sheet-content"] {
-    width: min(860px, calc(100vw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px) - 16px));
-    max-width: none;
-    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 8px) !important;
-    gap: 0;
-  }
-  .settings-sheet [data-slot="sheet-header"] { padding: 10px 52px 10px 12px !important; flex: 0 0 auto; }
-  .settings-sheet [data-slot="sheet-header"] > div,
-  .settings-sheet [data-slot="sheet-description"],
-  .settings-sheet-section > div:first-child > span,
-  .settings-sheet-section > div:first-child > p { display: none; }
-  .settings-sheet .settings-sheet-body { overflow-y: auto; min-height: 0; grid-template-columns: repeat(2, minmax(0,1fr)); padding: 8px 12px !important; gap: 12px !important; }
-  .settings-sheet .settings-sheet-section { padding: 8px 0 !important; gap: 8px !important; align-content: start; }
-  .settings-quick-actions { grid-column: 1 / -1; }
-  .settings-quick-actions > .grid:not(:first-child) { grid-template-columns: repeat(4, minmax(0,1fr)); gap: 6px; }
-  .settings-quick-actions button { min-height: 36px !important; padding-block: 5px !important; }
-  .settings-sheet [data-slot="sheet-close"] { width: 36px; height: 36px; }
 }
 
 @media (max-width: 720px) and (orientation: landscape), (max-width: 1023px) and (max-height: 540px) and (orientation: landscape) {
@@ -997,7 +955,6 @@
   .mobile-mana-column .mobile-mtga-mana-pool-chip { height: 20px; min-height: 20px; flex-basis: 20px; }
   .mobile-mtga-scene-row--hand { width: calc(100% - var(--mobile-zone-pile-width) * 2 - var(--mobile-action-controls-width)); margin-left: calc(var(--mobile-zone-pile-width) * 2); margin-right: var(--mobile-action-controls-width); }
   .mobile-mtga-hand-fan { clip-path: inset(-160px 0 0); }
-  .mobile-mtga-turn-action-stack .mobile-decision-primary-button { border-radius: 4px 14px 14px 4px; background: linear-gradient(#edcb80, #b68c46) !important; color: #18120c; box-shadow: inset 0 1px #ffe9b3; }
   .mobile-mtga-control-row .phase-track.phase-track--single { width: 58px; flex-basis: 58px; }
 
   .mobile-mtga-scene .game-card.battlefield-arena-card { padding: 2px !important; background: transparent !important; border: 0 !important; box-shadow: none !important; }

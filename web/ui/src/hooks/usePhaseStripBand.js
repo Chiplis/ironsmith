@@ -1,6 +1,6 @@
 import { useLayoutEffect } from "react";
 
-// The middle strip is a solid band across the whole divider at the height of
+// The middle strip spans the whole divider at the height of
 // the phase track's main row. The track's vertical position comes from several
 // layout rules (duel padding, wide-table sizing, multiplayer sequences), so it
 // is measured and published on the divider as --phase-strip-top/height. The

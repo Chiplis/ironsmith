@@ -38,7 +38,7 @@ try {
     isMobile: true,
   });
   const page = await context.newPage();
-  await page.goto(baseUrl);
+  await page.goto(`${baseUrl}/?mobile=true`);
   await page.waitForSelector("[data-mobile-battle-scene]", { timeout: 30000 });
   await page.waitForTimeout(1500);
 

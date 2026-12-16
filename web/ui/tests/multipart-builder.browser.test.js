@@ -26,7 +26,7 @@ test(`${label} builder submits the main card and its spell`, { timeout: 60000 },
     assert.equal(await spellTab.locator('.card-forge-tab-subtitle').count(), 0);
     assert.equal((await spellTab.textContent()).trim(), tab);
     await dialog.getByRole('textbox', { name: 'Rules text', exact: true }).fill('Draw a card.');
-    await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Add to game', exact: true }).click();
     await page.waitForFunction(() => window.lastAdded?.custom);
     const payload = (await page.evaluate(() => window.lastAdded)).custom;
     assert.equal(payload.draft.layout, layout);

@@ -139,7 +139,7 @@ function ProposalDialog() {
     <Sheet open onOpenChange={(open) => { if (!open) loopShortcut.discardRecording(); }}>
       <SheetContent side="center" className="fantasy-sheet gap-0 p-0" style={{ maxWidth: "420px" }}>
         <SheetHeader className="fantasy-sheet-header">
-          <SheetTitle>{ui("Repeat this loop")}</SheetTitle>
+          <SheetTitle><Repeat2 aria-hidden="true" />{ui("Repeat this loop")}</SheetTitle>
           <SheetDescription>
             {ui("{0} recorded step(s). Opponents can accept or choose an iteration to interrupt. Accepted iterations run automatically.", { 0: draft.steps.length })}
             {draft.perLap?.length ? (
@@ -170,9 +170,9 @@ function ProposalDialog() {
             </p>
           ) : null}
           {!hasPriority ? <p className="text-sm opacity-80">{ui("You can propose the loop when you have priority.")}</p> : null}
-          <div className="flex justify-end gap-2">
-            <Button className="decision-neon-button" variant="ghost" onClick={loopShortcut.discardRecording}>{ui("Discard")}</Button>
-            <Button className="decision-neon-button" disabled={!repetitions || !hasPriority || submitting} onClick={propose}>
+          <div className="modal-actions">
+            <Button variant="ghost" onClick={loopShortcut.discardRecording}>{ui("Discard")}</Button>
+            <Button disabled={!repetitions || !hasPriority || submitting} onClick={propose}>
               {ui("Propose ×{0}", { 0: repetitions || 0 })}
             </Button>
           </div>
@@ -203,7 +203,7 @@ function ResponseDialog() {
     <Sheet open>
       <SheetContent side="center" className="fantasy-sheet gap-0 p-0" style={{ maxWidth: "440px" }} showCloseButton={false}>
         <SheetHeader className="fantasy-sheet-header">
-          <SheetTitle>{ui("Loop proposed")}</SheetTitle>
+          <SheetTitle><Repeat2 aria-hidden="true" />{ui("Loop proposed")}</SheetTitle>
           <SheetDescription>
             {ui("{0} proposes repeating a {1}-step loop {2} time(s). You pass priority while it repeats.", {
               0: playerDisplayName(state.players, proposer),
@@ -218,16 +218,16 @@ function ResponseDialog() {
             <Input type="number" min={1} max={shortcut.agreed} value={count} onChange={(event) => setCount(event.target.value)} />
           </label>
           <p className="text-sm opacity-80">{ui("Earlier iterations finish automatically. On this iteration, pass priority one step at a time until you want to respond.")}</p>
-          <div className="flex flex-wrap justify-end gap-2">
-            <Button className="decision-neon-button" variant="ghost" disabled={submitting} onClick={() => answer(0)}>{ui("Decline")}</Button>
+          <div className="modal-actions">
+            <Button variant="ghost" disabled={submitting} onClick={() => answer(0)}>{ui("Decline")}</Button>
             <Button
-              className="decision-neon-button"
+              variant="secondary"
               disabled={submitting || shortened == null || shortened < 1}
               onClick={() => answer(shortcut.agreed, shortened)}
             >
               {ui("Interrupt on iteration {0}", { 0: shortened ?? 0 })}
             </Button>
-            <Button className="decision-neon-button" disabled={submitting} onClick={() => answer(shortcut.agreed)}>
+            <Button disabled={submitting} onClick={() => answer(shortcut.agreed)}>
               {ui("Accept ×{0}", { 0: shortcut.agreed })}
             </Button>
           </div>

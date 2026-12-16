@@ -1,0 +1,1659 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Combat estimates for AiAttackController and AiBlockController. The duel
+//! runner validates joint declarations against the live rules before commit.
+use super::*;
+use evaluate::Body;
+use ironsmith::{
+    combat_state::AttackTarget,
+    decisions::spec::{AttackerDeclaration, BlockerDeclaration},
+};
+use std::collections::{BTreeMap, BTreeSet};
+
+// ComputerUtilCombat predicts an affordable boost once for each
+// activated ability. Keep the creature's current exchange value. These
+// bonuses are forecasts, not actual counters or changes to the board.
+pub(super) fn fighting_body(g: &GameState, id: ObjectId, attacker: bool) -> Body {
+    use ironsmith::{
+        ChooseSpec,
+        ability::ActivationTiming,
+        costs::PaymentReason,
+        effects::PutCountersEffect,
+        mana_payment::{ManaPaymentRequest, check_mana_payment},
+        object::CounterType,
+    };
+    let mut unit = body(g, id);
+    let Some(p) = g.current_controller(id) else {
+        return unit;
+    };
+    let Some(abilities) = g.current_abilities(id) else {
+        return unit;
+    };
+    for ability in abilities.iter() {
+        let AbilityKind::Activated(a) = &ability.kind else {
+            continue;
+        };
+        if a.timing != ActivationTiming::AnyTime || !ability.functions_in(&Zone::Battlefield) {
+            continue;
+        }
+        let Some(e) = a
+            .effects
+            .segments
+            .first()
+            .and_then(|s| s.default_effects.first())
+            .map(cards::instruction)
+        else {
+            continue;
+        };
+        let transform = e
+            .downcast_ref::<ironsmith::effects::TransformEffect>()
+            .filter(|_| !g.is_transformed_permanent(id));
+        let (spec, power, life) = if let Some(flip) = transform {
+            (&flip.target, 0, 0)
+        } else if let Some(put) = e.downcast_ref::<PutCountersEffect>() {
+            if put.counter_type != CounterType::PlusOnePlusOne {
+                continue;
+            }
+            let n = put.amount.constant_integer().unwrap_or_default();
+            (&put.target, n, n)
+        } else if let Some((spec, power, life, _)) = cards::boost(e) {
+            (spec, power.unwrap_or_default(), life.unwrap_or_default())
+        } else {
+            continue;
+        };
+        if (transform.is_none() && power <= 0 && life <= 0)
+            || !matches!(spec.base(), ChooseSpec::Source)
+        {
+            continue;
+        }
+        let costs = a.mana_cost.costs();
+        let tap = costs.iter().any(|c| c.requires_tap());
+        if tap
+            && (g.is_tapped(id)
+                || g.is_summoning_sick(id) && !g.object_has_static_ability_id(id, Key::Haste))
+        {
+            continue;
+        }
+        if !costs.iter().all(|c| {
+            c.requires_tap()
+                || c.mana_cost_ref().is_some_and(|m| {
+                    let request =
+                        ManaPaymentRequest::new(p, id, PaymentReason::ActivateAbility, m.clone());
+                    check_mana_payment(g, &request).is_ok()
+                })
+        }) {
+            continue;
+        }
+        if attacker && tap && !unit.vigilance {
+            continue;
+        }
+        // ComputerUtilCombat.canTransform evaluates the back face
+        // for kill predictions, while block priorities and value
+        // comparisons still refer to the creature in play.
+        if transform.is_some() {
+            if g.can_transform(id) {
+                let mut after = g.clone();
+                if matches!(after.transform_permanent(id), Ok(true)) {
+                    let mut projected = body(&after, id);
+                    projected.value = unit.value;
+                    return projected;
+                }
+            }
+            continue;
+        }
+        if !attacker || !tap {
+            unit.power = unit
+                .power
+                .saturating_add(power.clamp(0, 10_000) as i32)
+                .min(10000);
+        }
+        unit.life = unit
+            .life
+            .saturating_add(life.clamp(0, 10_000) as i32)
+            .min(10000);
+    }
+    unit
+}
+
+#[derive(Default, Debug)]
+pub(super) struct Exchange {
+    pub(super) killed: bool,
+    pub(super) cost: i32,
+    pub(super) through: i32,
+    pub(super) saved: i32,
+}
+
+#[derive(Clone, Copy)]
+struct Unit<'a> {
+    card: &'a Body,
+    remaining: i32,
+    shield: bool,
+    dead: bool,
+}
+impl<'a> Unit<'a> {
+    fn new(b: &'a Body) -> Self {
+        Self {
+            card: b,
+            remaining: b.life,
+            shield: b.shield,
+            dead: false,
+        }
+    }
+    fn hits(self, first: bool) -> bool {
+        !self.dead && (self.card.double || self.card.first == first)
+    }
+    fn hit(&mut self, damage: i32, touch: bool) {
+        if damage <= 0 || self.dead {
+            return;
+        }
+        if self.shield {
+            self.shield = false;
+            return;
+        }
+        self.remaining -= damage;
+        self.dead = !self.card.protected && (touch || self.remaining <= 0);
+    }
+}
+
+// Simultaneous assignment within each damage step. Marked damage, shields and
+// surviving blockers carry over from first strike to regular combat damage.
+pub(super) fn exchange(a: &Body, group: &[&Body]) -> Exchange {
+    let mut attacker = Unit::new(a);
+    let mut blockers: Vec<_> = group.iter().map(|b| Unit::new(b)).collect();
+    blockers.sort_by_key(|u| std::cmp::Reverse(u.card.value));
+    let mut result = Exchange::default();
+    for first in [true, false] {
+        let mut incoming = 0;
+        let mut touch = false;
+        for b in &blockers {
+            if b.hits(first) {
+                incoming += b.card.power;
+                touch |= b.card.touch && b.card.power > 0;
+            }
+        }
+        if attacker.hits(first) {
+            let mut left = a.power;
+            for b in blockers.iter_mut().filter(|u| !u.dead) {
+                let assigned = left.min(if a.touch { 1 } else { b.remaining.max(0) });
+                b.hit(assigned, a.touch);
+                left -= assigned;
+                if b.dead {
+                    result.cost += b.card.value
+                }
+            }
+            if a.trample || group.is_empty() {
+                result.through += left
+            }
+        }
+        attacker.hit(incoming, touch);
+        if attacker.dead {
+            break;
+        }
+    }
+    result.killed = attacker.dead;
+    result.saved = a.damage() - result.through;
+    result
+}
+
+pub(super) fn legal_block(g: &GameState, attacker: ObjectId, blocker: ObjectId) -> bool {
+    let (Some(a), Some(b)) = (g.object(attacker), g.object(blocker)) else {
+        return false;
+    };
+    ironsmith::rules::combat::can_block(a, b, g)
+}
+
+fn danger(g: &GameState, p: PlayerId, infect: bool) -> i32 {
+    let player = &g.players[p.index()];
+    if infect {
+        10 - (player.poison_counters.min(10) as i32)
+    } else {
+        player.life
+    }
+}
+
+fn attack_into_trade(
+    g: &GameState,
+    p: PlayerId,
+    foe: PlayerId,
+    lethal_unblocked: bool,
+    memory: &mut Memory,
+) -> bool {
+    let settings = memory.profile.settings();
+    let trade = memory.percent_roll() < settings.attack_trade;
+    if settings.aggro && trade {
+        if !lethal_unblocked {
+            return true;
+        }
+        // With lethal power the ordinary trade test is short-circuited
+        // after its roll. Reckless also attacks into a tapped-out opponent.
+        memory.percent_roll();
+        return crate::interaction::mana_up(g, foe.index()) == 0
+            || memory.percent_roll() < settings.attack_with_mana;
+    }
+    let ours = g
+        .turn_store
+        .turn_history
+        .total_life_lost_for_players(&[p])
+        .saturating_add(
+            g.turn_store
+                .previous_turn_history
+                .total_life_lost_for_players(&[p]),
+        );
+    let pressure = g
+        .turn_store
+        .turn_history
+        .total_life_lost_for_players(&[foe])
+        .saturating_mul(2);
+    memory.percent_roll() < settings.attack_with_mana && ours < pressure
+}
+#[derive(Default)]
+struct Race {
+    attrition: bool,
+    trade: bool,
+    favorable: bool,
+    evasive_only: bool,
+    lethal_unblocked: bool,
+}
+// AiAttackController compares the number of turns before either army
+// can deal lethal damage. With more attackers than defenders it also
+// estimates attrition, losing the most powerful remaining attackers to
+// blocks at the end of each round.
+fn attack_race(
+    g: &GameState,
+    p: PlayerId,
+    foe: PlayerId,
+    army: &[(&AttackerOptionContext, Body)],
+    defenders: &[(ObjectId, Body)],
+    burn: i32,
+) -> Race {
+    if !g.can_lose_life(foe) {
+        return Race::default();
+    }
+    let attacks_next = |id| {
+        g.object(id).is_some_and(|o| {
+            !o.has_static_ability_id(Key::Defender)
+                && !o.has_static_ability_id(Key::CantAttack)
+                && !g.is_phased_out(id)
+        })
+    };
+    let mut power = 0i64;
+    let mut ours = 0;
+    let mut potential = Vec::new();
+    for &id in &g.battlefield {
+        if g.current_controller(id) != Some(p)
+            || !g.calculated_card_types(id).contains(&CardType::Creature)
+            || !attacks_next(id)
+        {
+            continue;
+        }
+        let a = body(g, id);
+        if a.damage() > 0 {
+            ours += 1;
+            power += i64::from(a.damage());
+            potential.push(id);
+        }
+    }
+    // CombatUtil.canBlock(..., true) considers blockers next turn.
+    // Keep the live tapped state for the current declaration and assault.
+    let untapped = defenders.iter().any(|(id, _)| g.is_tapped(*id)).then(|| {
+        let mut next = g.clone();
+        for &(id, _) in defenders {
+            if next.is_tapped(id) {
+                next.untap(id);
+            }
+        }
+        next
+    });
+    let next = untapped.as_ref().unwrap_or(g);
+    let mut enemy = 0;
+    let mut incoming = 0i64;
+    let mut blockers = 0;
+    for (id, b) in defenders {
+        if b.damage() > 0 && attacks_next(*id) {
+            enemy += 1;
+            incoming += i64::from(b.damage());
+        }
+        if let Some(i) = potential.iter().position(|&a| legal_block(next, a, *id)) {
+            potential.remove(i);
+            blockers += 1;
+        }
+    }
+    let turns = |life: i32, damage: i64| {
+        if damage > 0 {
+            f64::from(life) / damage as f64
+        } else {
+            1_000_000.0
+        }
+    };
+    let mut remaining = i64::from(g.players[foe.index()].life);
+    let their_clock = turns(g.players[foe.index()].life.saturating_sub(burn), power);
+    let our_clock = turns(g.players[p.index()].life, incoming);
+    let lead = our_clock - their_clock;
+    // Aggression 1 only allows an unblocked attack or a safe attack
+    // into one blocker. A race between evasive creatures can restore
+    // the ordinary attack strategy even when outnumbered.
+    let evasive_only = our_clock <= 1.0 && lead + ours as f64 - (enemy as f64) < -1.0 && {
+        let outgoing = army
+            .iter()
+            .filter(|(opt, _)| {
+                defenders
+                    .iter()
+                    .all(|(id, _)| !legal_block(g, opt.creature, *id))
+            })
+            .map(|(_, a)| i64::from(a.damage()))
+            .sum::<i64>();
+        outgoing == 0 || {
+            let evade = defenders
+                .iter()
+                .filter(|(id, _)| {
+                    attacks_next(*id)
+                        && g.battlefield.iter().all(|&b| {
+                            g.current_controller(b) != Some(p)
+                                || !g.calculated_card_types(b).contains(&CardType::Creature)
+                                || !legal_block(next, *id, b)
+                        })
+                })
+                .map(|(_, b)| i64::from(b.damage()))
+                .sum::<i64>();
+            -lead >= 1.0 + (remaining - outgoing) as f64 / evade as f64
+        }
+    };
+    let mut race = Race {
+        attrition: false,
+        trade: army.len() > 1 && lead >= 1.0 && (their_clock < 2.0 || ours > enemy),
+        evasive_only,
+        favorable: army.len() > 1 && lead >= 0.0,
+        lethal_unblocked: their_clock <= 1.0,
+    };
+    if lead <= 0.0 || army.len() <= enemy {
+        return race;
+    }
+    let mut unblocked = army
+        .iter()
+        .map(|(_, a)| i64::from(a.power.max(0)))
+        .collect::<Vec<_>>();
+    unblocked.sort_unstable();
+    unblocked.truncate(army.len() - enemy);
+    for _ in 1..99 {
+        if unblocked.is_empty() {
+            break;
+        }
+        remaining -= unblocked.iter().sum::<i64>();
+        if remaining <= 0 {
+            race.attrition = true;
+            break;
+        }
+        unblocked.truncate(unblocked.len().saturating_sub(blockers));
+    }
+    race
+}
+
+// doesSpecifiedCreatureAttackAI restricts the attack declaration to a
+// single card. The race still compares *both* complete battlefields.
+// In particular a virtual pump can fail to enable an attacker when
+// the AI would only risk an evasive or singly blocked attack.
+pub(super) fn single_attack(
+    g: &GameState,
+    p: PlayerId,
+    foe: PlayerId,
+    id: ObjectId,
+    attacker: &Body,
+    memory: &mut Memory,
+) -> (bool, bool) {
+    let opt = AttackerOptionContext {
+        creature: id,
+        creature_name: String::new(),
+        must_attack: false,
+        valid_targets: vec![AttackTarget::Player(foe)],
+    };
+    let defenders: Vec<_> = g
+        .battlefield
+        .iter()
+        .copied()
+        .filter(|&b| {
+            g.current_controller(b) == Some(foe)
+                && g.calculated_card_types(b).contains(&CardType::Creature)
+        })
+        .map(|b| (b, fighting_body(g, b, false)))
+        .collect();
+    let race = attack_race(g, p, foe, &[(&opt, attacker.clone())], &defenders, 0);
+    let trade = race.attrition || attack_into_trade(g, p, foe, race.lethal_unblocked, memory);
+    (trade, !trade && race.evasive_only)
+}
+
+pub(crate) fn attackers(
+    g: &GameState,
+    c: &AttackersContext,
+    memory: &mut Memory,
+) -> Vec<AttackerDeclaration> {
+    if c.attacker_options.is_empty() {
+        return vec![];
+    }
+    let p = c.player;
+    let Some(foe) = multiplayer::preferred(g, p, true, memory) else {
+        return vec![];
+    };
+    let result = declare(g, c, foe, None, memory);
+    enlist::prepare(g, result.iter().map(|a| a.creature), memory);
+    result
+}
+
+pub(super) fn declare(
+    g: &GameState,
+    c: &AttackersContext,
+    foe: PlayerId,
+    removed: Option<ObjectId>,
+    memory: &mut Memory,
+) -> Vec<AttackerDeclaration> {
+    let p = c.player;
+    let burn = possible_noncombat_damage(g, p, foe, memory);
+    if c.attacker_options.is_empty() {
+        return vec![];
+    }
+    let defenders: Vec<_> = g
+        .battlefield
+        .iter()
+        .copied()
+        .filter(|&i| {
+            g.object(i).is_some_and(|o| {
+                Some(i) != removed
+                    && g.controller_of(o) == foe
+                    && g.calculated_card_types(i).contains(&CardType::Creature)
+            })
+        })
+        .map(|id| (id, fighting_body(g, id, false)))
+        .collect();
+    let mut army: Vec<_> = c
+        .attacker_options
+        .iter()
+        .map(|opt| (opt, fighting_body(g, opt.creature, true)))
+        .collect();
+    army.sort_by_key(|(_, a)| std::cmp::Reverse(a.damage()));
+    let mut available = BTreeSet::new();
+    for (id, _) in &defenders {
+        if !g.is_tapped(*id) && g.can_block(*id) {
+            available.insert(*id);
+        }
+    }
+    let mut damage = [0; 2];
+    let Race {
+        attrition,
+        trade: winning_race,
+        favorable: favorable_race,
+        evasive_only,
+        lethal_unblocked,
+    } = attack_race(g, p, foe, &army, &defenders, burn);
+    if army.iter().any(|(_, a)| a.damage() > 0) {
+        // The aggression comparison independently estimates the same damage.
+        possible_noncombat_damage(g, p, foe, memory);
+    }
+    // The comparison without the last opposing creature wins by
+    // attrition before the controller needs to consider random trades.
+    let aggressive = attrition
+        || winning_race
+        || (removed.is_some() && defenders.is_empty())
+        || attack_into_trade(g, p, foe, lethal_unblocked, memory);
+    let mut proposed = Vec::new();
+    for (opt, a) in &army {
+        let min = g
+            .object(opt.creature)
+            .map_or(1, |o| {
+                ironsmith::rules::combat::minimum_blockers_with_game(o, g)
+            })
+            .max(1);
+        let mut legal: Vec<_> = defenders
+            .iter()
+            .filter(|(id, _)| available.contains(id) && legal_block(g, opt.creature, *id))
+            .collect();
+        legal.sort_by_key(|(_, b)| {
+            let trade = exchange(a, &[b]);
+            (!trade.killed, trade.cost, b.value)
+        });
+        let group_only = min == 1
+            && legal.len() >= 2
+            && legal.iter().all(|(_, b)| {
+                let r = exchange(a, &[b]);
+                !r.killed && r.cost > 0
+            });
+        // At aggression three Forge accepts a trade when the attacker
+        // kills every possible blocker individually and each blocker
+        // capable of killing it alone has strictly higher value.
+        let favorable_trade = favorable_race
+            && legal.iter().all(|(_, b)| {
+                let exchange = exchange(a, &[b]);
+                exchange.cost > 0 && (!exchange.killed || b.value > a.value)
+            });
+        let mut safe = true;
+        if !group_only && !favorable_trade && legal.len() >= min {
+            let mut group = vec![];
+            for (_, b) in legal.iter().take(min.max(3)) {
+                group.push(b);
+                if group.len() < min {
+                    continue;
+                }
+                let trade = exchange(a, &group);
+                // A trampler can still damage the player in a trade.
+                if (trade.killed
+                    && trade.through == 0
+                    && !a.cant_block
+                    && !(aggressive && trade.cost > 0))
+                    || (!trade.killed && trade.through == 0 && trade.cost == 0
+                        // At aggression four Forge attacks into a harmless
+                        // block, but won't attack only to gain life.
+                        && if aggressive && memory.profile.settings().aggro {
+                            legal.iter().any(|(_, b)| b.power > 0)
+                        } else {
+                            !a.lifelink
+                        })
+                {
+                    safe = false;
+                    break;
+                }
+            }
+        }
+        let edges: Vec<_> = legal.iter().map(|(id, _)| *id).collect();
+        proposed.push((*opt, a, safe, min, edges, group_only));
+    }
+    // Reserve blockers for attackers with the fewest legal answers first.
+    // This keeps a ground attacker from using up the only flying blocker.
+    proposed.sort_by_key(|(_, a, _, _, edges, _)| (edges.len(), std::cmp::Reverse(a.damage())));
+    for (opt, a, _, min, edges, _) in &proposed {
+        if !opt.valid_targets.contains(&AttackTarget::Player(foe)) {
+            continue;
+        }
+        let ids: Vec<_> = edges
+            .iter()
+            .copied()
+            .filter(|id| available.contains(id))
+            .take(*min)
+            .collect();
+        let i = usize::from(a.infect);
+        if ids.len() == *min {
+            let mut group = vec![];
+            for id in ids {
+                available.remove(&id);
+                if let Some((_, b)) = defenders.iter().find(|(x, _)| *x == id) {
+                    group.push(b)
+                }
+            }
+            damage[i] += exchange(a, &group).through;
+        } else {
+            damage[i] += a.damage()
+        }
+    }
+    // An attritional attack uses the most aggressive strategy but still
+    // reserves enough blockers to survive. Immediate lethal bypasses it.
+    let assault = damage[0].saturating_add(burn) >= danger(g, foe, false)
+        || damage[1] >= danger(g, foe, true);
+    if removed.is_none() && g.turn.step == Some(Step::DeclareAttackers) {
+        memory.exert_aggressive = aggressive || assault;
+    }
+    let held = if !assault {
+        if g.turn_store.extra_turns.last() == Some(&p) {
+            vec![]
+        } else if let Some(fog) = &memory.fog
+            && g.object(fog.card).is_some()
+        {
+            vec![fog.card]
+        } else {
+            forecast::Forecast::new(g, p).hold_back(c, memory)
+        }
+    } else {
+        vec![]
+    };
+    let mut out = vec![];
+    // Keep enough creatures home to survive the crack-back, except when
+    // pursuing lethal or attacking with vigilance.
+    // notNeededAsBlockers adds available creatures back in descending
+    // power order. This also determines who gets the first trade roll.
+    proposed.sort_by_key(|(_, a, _, _, _, _)| std::cmp::Reverse(a.power));
+    // removeBlocker affects the comparison of forces. The separate
+    // canBeBlockedProfitably simulation uses the real battlefield.
+    let actual = removed
+        .filter(|&id| {
+            g.current_controller(id) == Some(foe)
+                && g.calculated_card_types(id).contains(&CardType::Creature)
+        })
+        .map(|id| (id, fighting_body(g, id, false)));
+    let parity = defenders.len() + usize::from(actual.is_some())
+        >= g.battlefield
+            .iter()
+            .filter(|&&id| {
+                g.current_controller(id) == Some(p)
+                    && g.calculated_card_types(id).contains(&CardType::Creature)
+            })
+            .count();
+    for (opt, a, safe, _, edges, group_only) in proposed {
+        if !assault && !opt.must_attack && !memory.attackers.contains(&opt.creature) {
+            if held.contains(&opt.creature) {
+                continue;
+            }
+            let profitable = !attrition
+                && (!edges.is_empty() || actual.is_some())
+                && profitable_group(
+                    g,
+                    foe,
+                    opt.creature,
+                    a,
+                    defenders
+                        .iter()
+                        .filter(|(id, _)| edges.contains(id))
+                        .map(|(id, b)| (*id, b))
+                        .chain(
+                            actual
+                                .iter()
+                                .filter(|(id, _)| {
+                                    !g.is_tapped(*id)
+                                        && g.can_block(*id)
+                                        && legal_block(g, opt.creature, *id)
+                                })
+                                .map(|(id, b)| (*id, b)),
+                        )
+                        .collect(),
+                    parity,
+                    memory,
+                );
+            // Trample alone does not justify losing the attacker. Forge
+            // checks whether the defending AI would take a lethal block.
+            if a.trample && !aggressive && profitable && !a.cant_block {
+                continue;
+            }
+            // Aggression 3 (nonnegative race with multiple attackers)
+            // is selected before the outnumbered, evasive-only branch.
+            if !aggressive && !favorable_race && evasive_only && edges.len() > 1 {
+                continue;
+            }
+            if group_only && !aggressive && !favorable_race && !a.cant_block && profitable {
+                continue;
+            }
+            // AiAttackController's aggression levels three and four
+            // allow an otherwise stalled attack when the only dangerous
+            // blockers die to it. The certain-block profile setting applies
+            // to surviving ordinary blockers, even those with zero power.
+            let challenge = || {
+                let harmful = |b: &Body| b.lifelink || b.infect || b.wither;
+                if !(aggressive || favorable_race)
+                    || profitable
+                    || (memory.profile.settings().avoid_certain_block
+                        && !harmful(a)
+                        && army.len() <= defenders.len())
+                {
+                    return false;
+                }
+                let mut danger = false;
+                let mut power = 0i64;
+                for (id, b) in &defenders {
+                    if !edges.contains(id) {
+                        continue;
+                    }
+                    let trade = exchange(a, &[b]);
+                    if trade.killed || (harmful(b) && trade.cost == 0) {
+                        return false;
+                    }
+                    danger |= harmful(b);
+                    power += i64::from(b.power);
+                }
+                danger && power < i64::from(a.life)
+            };
+            if a.damage() == 0 || !attrition && !safe && !challenge() {
+                continue;
+            }
+        }
+        let target = opt
+            .valid_targets
+            .iter()
+            .find(|t| **t == AttackTarget::Player(foe))
+            .or_else(|| {
+                opt.valid_targets
+                    .iter()
+                    .find(|t| matches!(t, AttackTarget::Player(_)))
+            })
+            .or_else(|| opt.valid_targets.first());
+        if let Some(target) = target {
+            out.push(AttackerDeclaration {
+                creature: opt.creature,
+                target: target.clone(),
+            })
+        }
+    }
+    siege::assign(g, c, foe, assault, &defenders, &mut out);
+    out
+}
+
+// makeGangBlocks first looks for lethal first-strike damage. This pass
+// precedes the trade rolls and may use more than three blockers.
+pub(super) fn strike_group<'a>(
+    a: &Body,
+    min: usize,
+    guards: impl Iterator<Item = (ObjectId, &'a Body)>,
+) -> Vec<ObjectId> {
+    if a.protected || a.first || a.double {
+        return vec![];
+    }
+    let mut strikers: Vec<_> = guards.filter(|(_, b)| b.first || b.double).collect();
+    if strikers.len() < 2.max(min) {
+        return vec![];
+    }
+    strikers.sort_by_key(|(_, b)| std::cmp::Reverse(b.power));
+    let mut ids = Vec::new();
+    let mut total = 0;
+    for (id, b) in strikers {
+        total += b.power;
+        ids.push(id);
+        if ids.len() >= min && total >= a.life {
+            return ids;
+        }
+    }
+    vec![]
+}
+
+// AiBlockController.makeGangBlocks. Input is in ascending power order,
+// after filtering out creatures the defender won't risk in a trade.
+pub(super) fn gang_block(
+    g: &GameState,
+    a: &Body,
+    min: usize,
+    mut group: Vec<(ObjectId, &Body)>,
+    danger: bool,
+) -> Vec<ObjectId> {
+    if group.len() < 2 || a.protected || min > 3 {
+        return vec![];
+    }
+    let pos = group
+        .iter()
+        .enumerate()
+        .min_by_key(|(_, (_, b))| std::cmp::Reverse(b.value))
+        .unwrap()
+        .0;
+    let (id, leader) = group.remove(pos);
+    if min == 1 && exchange(a, &[leader]).killed {
+        return vec![];
+    }
+    let absorb = |b: &Body| if a.touch { 1 } else { b.life.max(1) };
+    let survives = |x: &Body, y: &Body| absorb(x) + absorb(y) > a.power;
+    let mut pair_kills = false;
+    for &(other, b) in &group {
+        if exchange(a, &[leader, b]).killed {
+            pair_kills = true;
+            if min <= 2 && (survives(leader, b) || leader.value + b.value - 50 <= a.value || danger)
+            {
+                return vec![other, id];
+            }
+        }
+    }
+    // Forge won't spend a third creature after rejecting a lethal pair.
+    if pair_kills && min <= 2 {
+        return vec![];
+    }
+    for &(second, b) in &group {
+        for &(third, c) in &group {
+            if second == third {
+                continue;
+            }
+            // The reference charges the second creature's value twice.
+            if (danger
+                || leader.value + 2 * b.value - 50 <= a.value
+                || survives(leader, b)
+                    && (survives(leader, c) && survives(b, c)
+                        || g.object(third)
+                            .is_some_and(|o| o.kind == ironsmith::object::ObjectKind::Token)))
+                && exchange(a, &[leader, b, c]).killed
+            {
+                return vec![second, id, third];
+            }
+        }
+    }
+    vec![]
+}
+
+// AiAttackController asks whether the opponent would actually make a
+// killing group block, with no assumptions about cards in their hand.
+pub(super) fn profitable_group(
+    g: &GameState,
+    defender: PlayerId,
+    attacker: ObjectId,
+    a: &Body,
+    mut guards: Vec<(ObjectId, &Body)>,
+    parity: bool,
+    memory: &mut Memory,
+) -> bool {
+    if a.protected {
+        return false;
+    }
+    guards.sort_by_key(|(_, b)| b.power);
+    let player = &g.players[defender.index()];
+    let margin = trade_margin(player, memory.profile_for(defender));
+    let single = if a.menace {
+        None
+    } else {
+        let best = guards
+            .iter()
+            .copied()
+            .filter(|(_, b)| exchange(a, &[b]).killed)
+            .min_by_key(|(_, b)| b.value);
+        if guards.iter().any(|(_, b)| exchange(a, &[b]).cost == 0) {
+            return guards.iter().any(|(_, b)| {
+                let r = exchange(a, &[b]);
+                r.cost == 0 && r.killed
+            });
+        }
+        if best.is_some_and(|(_, b)| b.value + margin < a.value) {
+            return true;
+        }
+        best
+    };
+    if !strike_group(a, if a.menace { 2 } else { 1 }, guards.iter().copied()).is_empty() {
+        return true;
+    }
+    let bare_attacker = a.value - 5 * g.object(attacker).map_or(0, mana_value);
+    let wants_trade = |id, b: &Body, m: &mut Memory| {
+        let eligible = parity
+            && b.power <= a.power
+            && b.value - 5 * g.object(id).map_or(0, mana_value) <= bare_attacker + 1;
+        if eligible {
+            m.considers_trade(player, a, b)
+        } else {
+            m.percent_roll();
+            false
+        }
+    };
+    guards.retain(|(id, b)| {
+        if (a.first || a.double) && !b.first && !b.double {
+            return false;
+        }
+        wants_trade(*id, b, memory) || b.value + margin < a.value
+    });
+    !gang_block(g, a, if a.menace { 2 } else { 1 }, guards, false).is_empty()
+        || single.is_some_and(|(id, b)| wants_trade(id, b, memory))
+}
+
+// AiBlockController.makeGoodBlocks accepts a sufficiently favorable
+// exchange without entering the random gang and trade stages.
+pub(super) fn trade_margin(player: &ironsmith::Player, profile: Profile) -> i32 {
+    let margin = player.life.saturating_mul(2).saturating_sub(5);
+    if profile.settings().aggro {
+        margin.min(0)
+    } else {
+        margin
+    }
+}
+
+pub(super) fn trade_chance(
+    player: &ironsmith::Player,
+    profile: Profile,
+    attacker: &Body,
+    blocker: &Body,
+) -> u64 {
+    let (min, max) = profile.settings().trade_range;
+    let slope = (max - min) / player.starting_life.saturating_sub(5).max(1);
+    let base =
+        (max - player.life.saturating_sub(5).max(5).saturating_mul(slope)).clamp(min, max) as u64;
+    if attacker.can_embalm && !blocker.can_embalm {
+        base.saturating_sub(profile.settings().embalm_penalty)
+    } else {
+        base
+    }
+}
+
+// AiBlockController.orderBlockers and ComputerUtilCombat.distributeAIDamage.
+// Spend lethal damage in descending creature value order before spending
+// any on opponents we can't kill.
+pub(crate) fn combat_distribution(
+    g: &GameState,
+    c: &DistributeContext,
+) -> Option<Vec<(Target, u32)>> {
+    let source = c.source?;
+    let touch = g.object_has_static_ability_id(source, Key::Deathtouch);
+    let mut blockers = vec![];
+    let mut excess = None;
+    for entry in &c.targets {
+        if let Target::Object(id) = entry.target
+            && g.calculated_card_types(id).contains(&CardType::Creature)
+        {
+            let b = body(g, id);
+            let needed = if touch { 1 } else { b.life.max(1) as u32 };
+            blockers.push((entry.target, b.value, needed, b.protected || b.shield));
+        } else {
+            excess = Some(entry.target);
+        }
+    }
+    blockers.sort_by_key(|b| std::cmp::Reverse(b.1));
+    let mut left = c.total;
+    let mut out = vec![];
+    let mut skip = vec![];
+    for (target, _, needed, protected) in blockers {
+        if needed > left || protected {
+            skip.push((target, needed));
+            continue;
+        }
+        out.push((target, needed));
+        left -= needed;
+    }
+    for (target, needed) in skip {
+        if left == 0 {
+            break;
+        }
+        out.push((target, left.min(needed)));
+        left = left.saturating_sub(needed);
+    }
+    if left > 0 {
+        if let Some(target) = excess {
+            out.push((target, left));
+        } else {
+            out.last_mut()?.1 += left;
+        }
+    }
+    Some(out)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum BlockPass {
+    Good,
+    FirstStrike,
+    Gang,
+    Assess,
+    Trade,
+    Chump,
+    Trample,
+    Retry,
+    EmergencyTrades,
+    Safe,
+}
+
+// AiBlockController.assignBlockers uses the same passes in forecasts
+// and live combat. A retry starts with a fresh declaration.
+pub(super) const BLOCK_PASSES: &[&[BlockPass]] = {
+    use BlockPass::*;
+    &[
+        &[
+            Good,
+            FirstStrike,
+            Gang,
+            Assess,
+            Trade,
+            Chump,
+            Trample,
+            Retry,
+        ],
+        &[Trade, Good, Chump, Trample, FirstStrike, Gang],
+        &[Chump, EmergencyTrades, Trample, Safe, FirstStrike, Gang],
+    ]
+};
+
+// Combat.getDefenders includes every possible defender, even one
+// without attackers. sortPotentialAttackers checks danger if there
+// is more than one, including during a hypothetical counterattack.
+pub(super) fn multiple_defenders(g: &GameState, p: PlayerId) -> bool {
+    opponents(g, p).nth(1).is_some()
+        || g.battlefield.iter().any(|&id| {
+            !g.is_phased_out(id)
+                && (g
+                    .battle_protector(id)
+                    .is_some_and(|q| g.are_opponents(p, q))
+                    || (g
+                        .current_controller(id)
+                        .is_some_and(|q| g.are_opponents(p, q))
+                        && g.calculated_card_types(id)
+                            .contains(&CardType::Planeswalker)))
+        })
+}
+
+pub(crate) fn blockers(
+    g: &GameState,
+    c: &BlockersContext,
+    memory: &mut Memory,
+) -> Vec<BlockerDeclaration> {
+    assign(g, c, memory, false)
+}
+
+// ComputerUtilCard.canBeBlockedProfitably creates a hypothetical
+// Combat with the defending AI as its attacking player. lifeInDanger
+// returns early in that case, and checkingOther hides its hand.
+pub(super) fn assign(
+    g: &GameState,
+    c: &BlockersContext,
+    memory: &mut Memory,
+    checking_other: bool,
+) -> Vec<BlockerDeclaration> {
+    let mut pool = BTreeMap::new();
+    let mut damage = [0; 2];
+    let aimed_at_player = |id| {
+        g.combat
+            .as_ref()
+            .and_then(|combat| combat.attackers.iter().find(|a| a.creature == id))
+            .is_none_or(|a| matches!(a.target,AttackTarget::Player(p) if p==c.player))
+    };
+    let walker_target = |id| {
+        g.combat
+            .as_ref()?
+            .attackers
+            .iter()
+            .find_map(|a| match a.target {
+                AttackTarget::Planeswalker(walker) if a.creature == id => Some(walker),
+                _ => None,
+            })
+    };
+    let mut attackers = vec![];
+    for o in &c.blocker_options {
+        let a = fighting_body(g, o.attacker, true);
+        if aimed_at_player(o.attacker) {
+            damage[usize::from(a.infect)] += a.damage();
+        }
+        attackers.push((o, a));
+        for &(id, _) in &o.valid_blockers {
+            pool.entry(id)
+                .or_insert_with(|| fighting_body(g, id, false));
+        }
+    }
+    if pool.is_empty() {
+        return vec![];
+    }
+    // When multiple defenders are present sortPotentialAttackers checks
+    // danger before deciding whether player damage takes precedence.
+    let attacking = attackers
+        .first()
+        .and_then(|(o, _)| g.current_controller(o.attacker))
+        .unwrap_or(g.turn.active_player);
+    let multiple = multiple_defenders(g, attacking);
+    let defend_player = multiple
+        && g.players[c.player.index()].life.saturating_sub(damage[0])
+            < memory
+                .danger_threshold()
+                .min(g.players[c.player.index()].life);
+    // AiBlockController.sortPotentialAttackers sorts by evaluation, then
+    // stably by combat power. makeGangBlocks can return as soon as it
+    // sees a threat with too few defenders, so this order matters even
+    // for an attacker that can't be blocked.
+    attackers.sort_by_key(|(o, a)| {
+        (
+            multiple && aimed_at_player(o.attacker) != defend_player,
+            std::cmp::Reverse(a.power),
+            std::cmp::Reverse(if multiple { 0 } else { a.value }),
+        )
+    });
+    let mut used = BTreeSet::new();
+    let mut blocked = BTreeSet::new();
+    let mut out = vec![];
+    // AiBlockController's Default profile permits a trade when at parity
+    // or one creature behind with a replacement in hand.
+    let player = &g.players[c.player.index()];
+    let defending_profile = memory.profile_for(c.player);
+    let settings = defending_profile.settings();
+    let mut parity = i32::from(
+        !checking_other
+            && settings.trade_with_replacement
+            && player
+                .hand
+                .iter()
+                .any(|&id| g.object(id).is_some_and(|o| o.is_creature())),
+    );
+    for &id in &g.battlefield {
+        if let Some(o) = g.object(id)
+            && g.calculated_card_types(id).contains(&CardType::Creature)
+        {
+            // wouldLikeToRandomlyTrade compares against the attacking
+            // player alone. Other players have separate combats.
+            if g.controller_of(o) == c.player {
+                parity += 1;
+            } else if g.controller_of(o) == attacking {
+                parity -= 1;
+            }
+        }
+    }
+    let margin = combat::trade_margin(player, defending_profile);
+    // AiBlockController.assignBlockers retries the whole declaration if
+    // initial profitable blocks still leave us in danger. On the second
+    // attempt trade first. If that still loses, prevent damage first.
+    let incoming = damage;
+    use BlockPass::*;
+    let mut risk = false;
+    let threatened = |m: &mut Memory, hits: [i32; 2]| {
+        !checking_other
+            && g.can_lose_game(c.player)
+            && (g.can_get_poison_counters(c.player)
+                && hits[1] > 0
+                && hits[1] > danger(g, c.player, true).saturating_sub(3)
+                || g.can_lose_life(c.player)
+                    && player.life.saturating_sub(hits[0]) < m.danger_threshold().min(player.life))
+    };
+    let bare_value = |id, b: &Body| b.value - 5 * g.object(id).map_or(0, mana_value);
+    // Trade preferences and gang eligibility use the current face,
+    // even when canDestroyAttacker assumes it could transform.
+    let faces: std::collections::HashMap<_, _> = attackers
+        .iter()
+        .map(|(o, _)| o.attacker)
+        .chain(pool.keys().copied())
+        .filter(|&id| g.object(id).is_some_and(|o| o.other_face.is_some()))
+        .map(|id| (id, body(g, id)))
+        .collect();
+    let wants_trade = |m: &mut Memory, id, attacker, a: &Body| {
+        let a = faces.get(&attacker).unwrap_or(a);
+        let b = faces.get(&id).unwrap_or(&pool[&id]);
+        let down = bare_value(id, b) > bare_value(attacker, a) + 1;
+        let walker = m.percent_roll()
+            < if down {
+                settings.trade_down_for_walker
+            } else {
+                settings.save_walker
+            }
+            && walker_target(attacker).is_some();
+        (!down || walker)
+            && b.power <= a.power
+            && parity >= 0
+            && (m.percent_roll() < trade_chance(player, defending_profile, a, b) || walker)
+    };
+    for (attempt, stages) in BLOCK_PASSES.iter().enumerate() {
+        damage = incoming;
+        used.clear();
+        blocked.clear();
+        out.clear();
+        let mut provisional = BTreeSet::new();
+        let mut gang_complete = true;
+        for &stage in *stages {
+            match stage {
+                Assess => {
+                    if gang_complete {
+                        blocked.append(&mut provisional);
+                    }
+                    risk = threatened(memory, damage);
+                    continue;
+                }
+                Trample | Retry => {
+                    risk = risk && threatened(memory, damage);
+                    continue;
+                }
+                Chump if !risk => continue,
+                Safe if risk => continue,
+                EmergencyTrades => {
+                    risk = risk && threatened(memory, damage);
+                    if !risk {
+                        continue;
+                    }
+                }
+                _ => (),
+            }
+            for (o, a) in &attackers {
+                if blocked.contains(&o.attacker) {
+                    continue;
+                }
+                if stage == Chump && !threatened(memory, damage) {
+                    risk = false;
+                    break;
+                }
+                let i = usize::from(a.infect);
+                let mut eligible: Vec<_> = o
+                    .valid_blockers
+                    .iter()
+                    .map(|v| v.0)
+                    .filter(|id| !used.contains(id))
+                    .collect();
+                let min = o.min_blockers.max(if a.menace { 2 } else { 1 });
+                if stage != Gang && eligible.len() < min {
+                    continue;
+                }
+                if matches!(stage, Gang | FirstStrike) {
+                    let ids = if stage == FirstStrike {
+                        strike_group(a, min, eligible.iter().map(|id| (*id, &pool[id])))
+                    } else {
+                        if a.protected || min > 3 {
+                            continue;
+                        }
+                        eligible.sort_by_key(|id| pool[id].power);
+                        let group: Vec<_> = eligible
+                            .iter()
+                            .copied()
+                            .filter(|&id| {
+                                let b = faces.get(&id).unwrap_or(&pool[&id]);
+                                let a = faces.get(&o.attacker).unwrap_or(a);
+                                if (a.first || a.double) && !b.first && !b.double {
+                                    return false;
+                                }
+                                if attempt > 0 && risk {
+                                    return true;
+                                }
+                                wants_trade(memory, id, o.attacker, a) || b.value + margin < a.value
+                            })
+                            .map(|id| (id, &pool[&id]))
+                            .collect();
+                        if group.len() < 2 {
+                            // makeGangBlocks returns before updating attackersLeft.
+                            // The blocks stay assigned, but subsequent passes
+                            // can still reinforce an earlier group.
+                            gang_complete = false;
+                            break;
+                        }
+                        gang_block(g, a, min, group, attempt > 0 && risk)
+                    };
+                    if !ids.is_empty() {
+                        if aimed_at_player(o.attacker) {
+                            let bodies = ids.iter().map(|id| &pool[id]).collect::<Vec<_>>();
+                            damage[i] = damage[i].saturating_sub(exchange(a, &bodies).saved);
+                        }
+                        for blocker in ids {
+                            used.insert(blocker);
+                            out.push(BlockerDeclaration {
+                                blocker,
+                                blocking: o.attacker,
+                            });
+                        }
+                        if stage == Gang && attempt == 0 {
+                            provisional.insert(o.attacker);
+                        } else {
+                            blocked.insert(o.attacker);
+                        }
+                    }
+                    continue;
+                }
+                eligible.sort_by_key(|id| pool[id].value);
+                if matches!(stage, Trade | EmergencyTrades) {
+                    if min > 1 {
+                        continue;
+                    }
+                    let Some(&id) = eligible.iter().find(|id| exchange(a, &[&pool[id]]).killed)
+                    else {
+                        continue;
+                    };
+                    if !(risk && threatened(memory, damage))
+                        && !wants_trade(memory, id, o.attacker, a)
+                    {
+                        continue;
+                    }
+                    eligible = vec![id];
+                }
+                let mut best = None;
+                let mut best_score = i64::MIN;
+                let mut consider = |ids: &[ObjectId]| {
+                    let group: Vec<_> = ids.iter().map(|id| &pool[id]).collect();
+                    let r = exchange(a, &group);
+                    let forced = ids.iter().any(|&id| g.must_block_attacker(id, o.attacker));
+                    let quality = if forced {
+                        4
+                    } else {
+                        match stage {
+                            Good | Safe if r.killed && r.cost == 0 => 3,
+                            Good | Safe if r.cost == 0 && r.saved > 0 => 2,
+                            Good | Safe if r.killed && a.value - r.cost > margin => 1,
+                            Trade | EmergencyTrades => 1,
+                            Chump if aimed_at_player(o.attacker) && r.saved > 0 => 1,
+                            _ => return,
+                        }
+                    };
+                    // Each pass spends the lowest-valued suitable blocker.
+                    let score = i64::from(quality) * 1_000_000_000
+                        - group.iter().map(|b| i64::from(b.value)).sum::<i64>();
+                    if score > best_score {
+                        best_score = score;
+                        best = Some((ids.to_vec(), r.saved));
+                    }
+                };
+                for (j, id) in eligible.iter().enumerate() {
+                    if min == 1 {
+                        consider(&[*id])
+                    }
+                    if min == 2 && j < 24 {
+                        for &other in eligible.iter().skip(j + 1).take(24 - j) {
+                            consider(&[*id, other])
+                        }
+                    }
+                }
+                if min > 2 && eligible.len() >= min {
+                    consider(&eligible[..min])
+                }
+                if let Some((ids, saved)) = best {
+                    if aimed_at_player(o.attacker) && !provisional.contains(&o.attacker) {
+                        damage[i] = damage[i].saturating_sub(saved);
+                    }
+                    for blocker in ids {
+                        used.insert(blocker);
+                        out.push(BlockerDeclaration {
+                            blocker,
+                            blocking: o.attacker,
+                        })
+                    }
+                    blocked.insert(o.attacker);
+                }
+            }
+            if stage == Chump && risk {
+                risk = threatened(memory, damage);
+            }
+        }
+        blocked.append(&mut provisional);
+        // reinforceBlockersToKill can turn an emergency chump block
+        // into a kill even after an equal-cost gang block was rejected.
+        for (o, a) in &attackers {
+            if !blocked.contains(&o.attacker) || a.protected {
+                continue;
+            }
+            let mut group = out
+                .iter()
+                .filter(|b| b.blocking == o.attacker)
+                .map(|b| &pool[&b.blocker])
+                .collect::<Vec<_>>();
+            if exchange(a, &group).killed {
+                continue;
+            }
+            let mut free: Vec<_> = o
+                .valid_blockers
+                .iter()
+                .map(|pair| pair.0)
+                .filter(|id| !used.contains(id))
+                .collect();
+            free.sort_by_key(|id| (exchange(a, &[&pool[id]]).cost > 0, pool[id].power));
+            for id in free {
+                let b = &pool[&id];
+                let safe = exchange(a, &[b]).cost == 0;
+                if b.damage() <= 0
+                    || !safe
+                        && (b.value + margin >= a.value
+                            || (a.first || a.double) && !(b.first || b.double))
+                {
+                    continue;
+                }
+                let before = exchange(a, &group);
+                group.push(b);
+                let after = exchange(a, &group);
+                if !safe && !after.killed {
+                    group.pop();
+                    continue;
+                }
+                if aimed_at_player(o.attacker) {
+                    let i = usize::from(a.infect);
+                    damage[i] = damage[i].saturating_sub(after.saved - before.saved);
+                }
+                out.push(BlockerDeclaration {
+                    blocker: id,
+                    blocking: o.attacker,
+                });
+                used.insert(id);
+                if after.killed {
+                    break;
+                }
+            }
+        }
+        let lethal =
+            damage[0] >= danger(g, c.player, false) || damage[1] >= danger(g, c.player, true);
+        if !risk || (attempt > 0 && !lethal) {
+            break;
+        }
+    }
+    // AiBlockController.makeChumpBlocksToSavePW runs after ordinary
+    // blocks. Withdraw sacrificial blocks if the walker would still die.
+    if !risk {
+        let mut damage_to = BTreeMap::new();
+        for (o, a) in &attackers {
+            if let Some(id) = walker_target(o.attacker)
+                && !blocked.contains(&o.attacker)
+            {
+                *damage_to.entry(id).or_insert(0i32) += a.power;
+            }
+        }
+        let loyalty = |id| g.counter_count(id, ironsmith::object::CounterType::Loyalty) as i32;
+        let mut proposed = vec![];
+        for (o, a) in &attackers {
+            if a.trample || a.menace || o.min_blockers > 1 || blocked.contains(&o.attacker) {
+                continue;
+            }
+            let Some(walker) = walker_target(o.attacker) else {
+                continue;
+            };
+            if settings.walker_only_lethal && damage_to[&walker] < loyalty(walker) {
+                continue;
+            }
+            let blocker = o
+                .valid_blockers
+                .iter()
+                .map(|&(id, _)| id)
+                .filter(|id| !used.contains(id))
+                .filter(|&id| {
+                    let token = g
+                        .object(id)
+                        .is_some_and(|o| o.kind == ironsmith::object::ObjectKind::Token);
+                    pool[&id].value
+                        <= if token {
+                            135
+                        } else {
+                            settings.walker_chump_limit
+                        }
+                })
+                .min_by_key(|id| pool[id].power);
+            if let Some(blocker) = blocker {
+                used.insert(blocker);
+                proposed.push((
+                    walker,
+                    a.power,
+                    BlockerDeclaration {
+                        blocker,
+                        blocking: o.attacker,
+                    },
+                ));
+            }
+        }
+        for (id, power, _) in &proposed {
+            if let Some(n) = damage_to.get_mut(id) {
+                *n -= power;
+            }
+        }
+        for (id, _, block) in proposed {
+            if damage_to[&id] < loyalty(id) {
+                out.push(block);
+            }
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+#[test]
+fn single_block_predictions_match_forge_computer_util_combat() {
+    let fixture = |keyword: &str, power: i32, life: i32| Body {
+        power,
+        life,
+        value: 100,
+        first: keyword == "1",
+        double: keyword == "2",
+        protected: keyword == "3",
+        touch: keyword == "4",
+        ..Default::default()
+    };
+    let mut count = 0;
+    for line in include_str!("reference/default.txt")
+        .lines()
+        .filter(|s| s.starts_with("combat "))
+    {
+        let words: Vec<_> = line.split_whitespace().collect();
+        let a = fixture(words[1], 3, 2);
+        let n = words[3].parse().unwrap();
+        let b = fixture(words[2], n, n);
+        let v = exchange(&a, &[&b]);
+        assert_eq!(
+            (v.killed, v.cost > 0),
+            (words[4] == "true", words[5] == "true"),
+            "{line}"
+        );
+        count += 1;
+    }
+    assert_eq!(count, 125);
+}
+
+// AiAttackController.doAssault tests the strongest affordable burn
+// spell targeting the defender even during hypothetical attacks.
+pub(super) fn possible_noncombat_damage(
+    g: &GameState,
+    p: PlayerId,
+    foe: PlayerId,
+    memory: &mut Memory,
+) -> i32 {
+    use ironsmith_core::trigger_model::TriggerKind;
+    let mut damage = 0i32;
+    // ComputerUtil.possibleNonCombatDamage walks permanents first.
+    // It keeps the largest payable hit, adding life loss from attack
+    // triggers as it visits their sources.
+    for &id in &g.battlefield {
+        if g.current_controller(id) != Some(p) || g.is_phased_out(id) {
+            continue;
+        }
+        let Some(abilities) = g.current_abilities(id) else {
+            continue;
+        };
+        let mut loss = 0i32;
+        for a in abilities.iter() {
+            match &a.kind {
+                AbilityKind::Activated(act)
+                    if !a.is_mana_ability() && a.functions_in(&Zone::Battlefield) =>
+                {
+                    let Role::Burn(n) = Plan::from_program(&act.effects).primary else {
+                        continue;
+                    };
+                    if n <= damage {
+                        continue;
+                    }
+                    let reqs =
+                        ironsmith::game_loop::extract_target_requirements_from_program_with_modes(
+                            g,
+                            &act.effects,
+                            p,
+                            Some(id),
+                            None,
+                        );
+                    if reqs
+                        .iter()
+                        .any(|r| r.legal_targets.contains(&Target::Player(foe)))
+                        && ordering::activation_cost(g, p, id, act, memory)
+                    {
+                        damage = n;
+                    }
+                }
+                AbilityKind::Triggered(t)
+                    if t.trigger
+                        .compiled_model()
+                        .is_some_and(|m| matches!(m.kind, TriggerKind::ThisAttacks)) =>
+                {
+                    loss = loss.saturating_add(Plan::from_program(&t.effects).attack_loss());
+                }
+                _ => (),
+            }
+        }
+        if loss > 0
+            && g.object(id)
+                .is_some_and(|o| ironsmith::rules::combat::can_attack(o, g))
+        {
+            damage = damage.saturating_add(loss);
+        }
+    }
+    for &id in &g.players[p.index()].hand {
+        let Some(o) = g.object(id) else { continue };
+        let (Some(program), Some(cost)) = (o.spell_effect.as_deref(), o.mana_cost.as_deref())
+        else {
+            continue;
+        };
+        if !(o.card_types.contains(&CardType::Sorcery) || o.card_types.contains(&CardType::Instant))
+        {
+            continue;
+        }
+        let Role::Burn(amount) = Plan::from_program(program).primary else {
+            continue;
+        };
+        if amount <= damage {
+            continue;
+        }
+        let reqs = ironsmith::game_loop::extract_target_requirements_from_program_with_modes(
+            g,
+            program,
+            p,
+            Some(id),
+            None,
+        );
+        if reqs.iter().any(|r| {
+            r.legal_targets
+                .iter()
+                .any(|t| matches!(*t,Target::Player(q) if q==foe))
+        }) && ordering::payment(g, p, id, cost, memory).is_some()
+            && o.optional_costs.is_empty()
+        {
+            damage = amount;
+        }
+    }
+    damage
+}
+
+// ComputerUtilCard.prioritizeCreaturesWorthRemovingNow. Restrict the
+// ordinary evaluation only if a small subset of the possible targets
+// cannot be blocked on the next turn.
+pub(super) fn urgent_removal(
+    g: &GameState,
+    p: PlayerId,
+    role: Role,
+    legal: &[Target],
+    profile: Profile,
+) -> Option<Vec<ObjectId>> {
+    let (limit, only_danger) = profile.settings().priority_removal?;
+    if !matches!(role, Role::Destroy | Role::Bounce | Role::Exile) {
+        return None;
+    }
+    let mut targets = Vec::new();
+    for t in legal {
+        let Target::Object(id) = *t else { return None };
+        let o = g.object(id)?;
+        if !g.are_opponents(p, g.controller_of(o)) {
+            continue;
+        }
+        if !g.battlefield.contains(&id)
+            || !g.calculated_card_types(id).contains(&CardType::Creature)
+        {
+            return None;
+        }
+        if role == Role::Destroy && g.object_has_static_ability_id(id, Key::Indestructible) {
+            continue;
+        }
+        targets.push(id);
+    }
+    if targets.len() < 2 {
+        return None;
+    }
+    let defenders = g
+        .battlefield
+        .iter()
+        .copied()
+        .filter(|&id| {
+            g.current_controller(id) == Some(p)
+                && g.calculated_card_types(id).contains(&CardType::Creature)
+        })
+        .collect::<Vec<_>>();
+    // CombatUtil.canBlock(..., nextTurn=true) ignores current tap state.
+    let future = defenders.iter().any(|&id| g.is_tapped(id)).then(|| {
+        let mut next = g.clone();
+        for &id in &defenders {
+            if g.is_tapped(id) {
+                next.untap(id);
+            }
+        }
+        next
+    });
+    let next = future.as_ref().unwrap_or(g);
+    let count = targets.len();
+    let life = g.players[p.index()].life;
+    targets.retain(|&id| {
+        (!only_danger || body(g, id).damage() >= life.saturating_sub(5))
+            && !defenders.iter().any(|&b| legal_block(next, id, b))
+    });
+    (!targets.is_empty() && targets.len() <= limit && targets.len() < count).then_some(targets)
+}
+
+// SpecialCardAi.DesecrationDemon permits a sacrifice only when the
+// creature could actually attack and the damage threatens lethal.
+pub(super) fn sacrifice_to_tap(g: &GameState, p: PlayerId, id: ObjectId) -> bool {
+    let Some(attacker) = g.object(id) else {
+        return false;
+    };
+    let who = g.controller_of(attacker);
+    g.turn.active_player == who
+        && g.are_opponents(p, who)
+        && ironsmith::rules::combat::can_attack(attacker, g)
+        && g.players[p.index()].life <= g.calculated_power(id).unwrap_or_default()
+        && !g.battlefield.iter().any(|&b| {
+            g.current_controller(b) == Some(p)
+                && !g.is_tapped(b)
+                && (g.can_attack(b) || g.can_block(b))
+                && (g.object_has_static_ability_id(b, Key::Flying)
+                    || g.object_has_static_ability_id(b, Key::Reach))
+        })
+}

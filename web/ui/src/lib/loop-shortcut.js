@@ -19,6 +19,7 @@ const ZONE_KEYS = [
 const NON_STEP_COMMANDS = new Set([
   "priority_yield",
   "cancel_priority_yield",
+  "set_priority_policy",
   "propose_loop_shortcut",
   "respond_loop_shortcut",
   "step_loop_shortcut",

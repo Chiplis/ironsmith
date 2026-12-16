@@ -12,7 +12,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // Each action with whether its payment was proven: both must survive the merge.
 const refs = actions => actions.map(a => JSON.stringify([a.action_ref, a.payment_proven ?? null])).sort();
 
-test('a wide menu analysed by three replicas equals the synchronous menu, and a pinned single replica still works', { timeout: 240000 }, async t => {
+test('desktop menus agree across shard counts and AI duels analyse locally only at visible stops', { timeout: 240000 }, async t => {
   await initEngine({ module_or_path: await readFile(new URL('../../wasm_demo/pkg/engine_bg.wasm', import.meta.url)) });
   const sources = await Promise.all(['mountain', 'sunbillow-verge', 'nova-hellkite', 'magmatic-hellkite', 'icetill-explorer', 'ornithopter'].map(async route =>
     JSON.parse(await readFile(new URL(`../public/cards/${route}.json`, import.meta.url)))));
@@ -50,9 +50,10 @@ test('a wide menu analysed by three replicas equals the synchronous menu, and a 
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/analysis-shards-test`);
   const result = await page.evaluate(async ({ sources }) => {
     const { createSnapshotDecoder } = await import('/src/lib/snapshot-channel.js');
-    const { setupWidePriorityFixture } = await import('/tests/fixtures/incremental-priority-scenario.mjs');
-    const run = async analysisShards => {
+    const { setupWidePriorityFixture, advancePriorityFixture } = await import('/tests/fixtures/incremental-priority-scenario.mjs');
+    const run = async (analysisShards, duel = false) => {
       const decoder = createSnapshotDecoder(), requests = new Map(), messages = [], waiters = [], engaged = [];
+      let captures = 0;
       const probe = new BroadcastChannel('shard-probe');
       probe.onmessage = ({ data }) => engaged.push(data);
       const worker = new Worker('/src/workers/wasmGameWorker.js', { type: 'module' });
@@ -60,6 +61,7 @@ test('a wide menu analysed by three replicas equals the synchronous menu, and a 
       const ready = new Promise((resolve, reject) => {
         worker.onerror = e => reject(new Error(e.message));
         worker.onmessage = ({ data }) => {
+          if (data.completed?.kind === 'priority_analysis_capture') captures++;
           if (data.type === 'ready') return resolve();
           if (data.type === 'error' || data.type === 'priorityAnalysisError') {
             const error = new Error(`${data.type}: ${data.error?.stack || data.error?.message || 'worker failed'}`);
@@ -92,6 +94,23 @@ test('a wide menu analysed by three replicas equals the synchronous menu, and a 
       try {
         await ready;
         await call('registerExternalCardSourcesJson', [JSON.stringify(sources)]);
+        if (duel) {
+          await call('startMatch', [{ playerNames: ['Alice', 'Bob'], startingLife: 20, seed: 31337,
+            format: 'normal', decks: [Array(60).fill('Mountain'), Array(60).fill('Mountain')], startingPlayer: 0 }]);
+          await call('setPerspective', [0]);
+          await call('enableDuelAi', [1]);
+          const stop = await advancePriorityFixture((method, ...args) =>
+            call(method === 'dispatch' ? 'dispatchForAutomation' : method, args));
+          const before = captures;
+          await call('getPriorityCanAct');
+          // Give a wrongly scheduled zero-delay capture a chance to run.
+          await new Promise(resolve => setTimeout(resolve, 100));
+          const speculative = captures - before;
+          const visible = await call('uiState');
+          const menu = await complete(visible.__priority_revision);
+          return { speculative, engaged, pending: stop.decision.analysis_complete === false,
+            seat: visible.duel_ai_seat, actions: menu.decision.actions };
+        }
         const state = await setupWidePriorityFixture((method, ...args) => call(method, args));
         const main = await call('createRuntimeSavepoint');
         const coldStarted = performance.now();
@@ -107,9 +126,15 @@ test('a wide menu analysed by three replicas equals the synchronous menu, and a 
         return { cold: cold.decision, warm: warm.decision, coldMs, warmMs, engaged };
       } finally { worker.terminate(); probe.close(); }
     };
-    return { sharded: await run(3), single: await run(1) };
+    return { sharded: await run(3), single: await run(1), duel: await run(3, true) };
   }, { sources });
-  for (const [name, outcome] of Object.entries(result)) {
+  assert.equal(result.duel.seat, 1);
+  assert.equal(result.duel.pending, true);
+  assert.equal(result.duel.speculative, 0);
+  assert.deepEqual(result.duel.engaged, []);
+  assert.equal(result.duel.actions.filter(a => a.action_ref.kind === 'play_land').length, 7);
+  for (const name of ['sharded', 'single']) {
+    const outcome = result[name];
     assert.deepEqual(refs(outcome.cold.actions), expected, `${name} cold menu`);
     assert.deepEqual(refs(outcome.warm.actions), expected, `${name} warm menu`);
   }

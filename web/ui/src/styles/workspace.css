@@ -1,0 +1,544 @@
+/* Scope the interface palette to menus, including surfaces portaled to body. */
+:is([data-slot="sheet-content"], .deck-loading-screen, .rematch-deck-screen, .puzzle-setup-shell,
+    .keyboard-shortcuts-panel, .mobile-landscape-gate, .mobile-mtga-stack-browser,
+    .mobile-mtga-hand-fullscreen, .mobile-battle-inspect-overlay-shell, .mobile-decision-overlay, .mobile-decision-sheet,
+    .lobby-chat, .stack-panel, [data-decision-menu], .surrender-confirmation,
+    .tutorial-card, .workspace-notice,
+    [data-slot="popover-content"], [data-slot="select-content"], [data-ui-layer="tooltip"],
+    [data-action-popover], .player-header-perspective-menu, .add-card-autocomplete,
+    .build-menu, .build-layout-menu, .workspace-help) {
+  --flat-inset: #181a1e;
+  --flat-control: #202227;
+  --flat-control-hover: #292c32;
+  --flat-hover: #24262c;
+  --flat-gold: #332d21;
+  --flat-gold-hover: #443a26;
+  --flat-ink-faint: #999fa9;
+  --flat-danger-ink: #ffaca7;
+  --flat-danger-fill: #351d21;
+  --font-heading: var(--flat-font);
+  --font-ui: var(--flat-font);
+  --flat-font: var(--ironsmith-ui-font, "Rajdhani", system-ui, sans-serif);
+  --flat-bg: #101113;
+  --flat-panel: #141518;
+  --flat-well: #1c1e22;
+  --flat-well-focus: #212329;
+  --flat-rule: #33363b;
+  --flat-ink: #f4f4f5;
+  --foreground: var(--flat-ink);
+  --flat-ink-soft: #d7d8dc;
+  --flat-ink-mute: #a8adb6;
+  --flat-ink-off: #888d97;
+  --flat-ink-bright: #f5d586;
+  --flat-ink-head: var(--flat-ink-bright);
+  --muted-foreground: var(--flat-ink-mute);
+  --workspace-line: 1px solid var(--flat-rule);
+  --workspace-border: #46494f;
+  --workspace-pad: clamp(16px, 1.65vw, 30px);
+  --workspace-gap: clamp(12px, 1.8vh, 20px);
+  --workspace-height: 38px;
+  --ui-surface-canvas: var(--flat-well);
+  --ui-surface-table: var(--flat-panel);
+  --ui-surface-raised: var(--flat-inset);
+  --ui-surface-control: var(--flat-control);
+  --ui-border-subtle: var(--flat-rule);
+  --ui-border-strong: var(--workspace-border);
+  --ui-text-primary: var(--flat-ink);
+  --ui-text-secondary: var(--flat-ink-soft);
+  --ui-text-muted: var(--flat-ink-mute);
+  --ui-action: var(--flat-ink-head);
+  --ui-action-hover: var(--flat-ink-bright);
+  --ui-radius-control: 6px;
+  --ui-radius-panel: 8px;
+  --ui-shadow-panel: 0 24px 64px rgba(0, 0, 0, 0.62);
+  color-scheme: dark;
+  font: 500 15px/1.45 var(--flat-font);
+  color: var(--flat-ink);
+  accent-color: var(--flat-ink-bright);
+}
+.workspace-sheet, .workspace-tabs, .build-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.workspace-tabs, .build-editor { flex: 1; }
+.workspace-tabs > [role="tabpanel"][data-state="inactive"] { display: none; }
+.workspace-tabs :where(section, aside, div, label, fieldset, form, details) { min-width: 0; }
+.workspace-tabs :where(h2, h3, p, li, strong, summary, pre) { overflow-wrap: anywhere; }
+:is([data-slot="sheet-content"], .deck-loading-screen, .rematch-deck-screen, .puzzle-setup-shell) * { scrollbar-color: #43464c transparent; scrollbar-width: thin; }
+.workspace-tabs h2, .build-heading, .build-sandbox legend {
+  color: var(--flat-ink);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -.02em;
+}
+.workspace-tabs h3 { font-size: 17px; font-weight: 600; }
+.workspace-tabs .text-muted-foreground, .build-hint, .build-source, .build-credit {
+  color: var(--flat-ink-mute);
+  font-size: 14px;
+}
+.workspace-sheet .workspace-tabs label { font-weight: 500 !important; }
+.workspace-tabs :is(summary, button, select, input[type="checkbox"], input[type="radio"], .build-check, .settings-check) { cursor: pointer; }
+.workspace-tabs :disabled { cursor: not-allowed; opacity: .52; }
+.workspace-tabs :focus-visible:not([role="tabpanel"]), label.build-button:focus-within {
+  outline: 2px solid var(--flat-ink-bright) !important;
+  outline-offset: 2px;
+}
+
+/* Controls */
+:is([data-slot="sheet-content"], .deck-loading-screen, .rematch-deck-screen, .puzzle-setup-shell) :is(input, select, textarea):not([type="color"]):not([type="checkbox"]):not([type="radio"]):not([type="range"], [type="file"]),
+.build-picker, .build-stepper, :is([data-slot="sheet-content"], .deck-loading-screen, .rematch-deck-screen, .puzzle-setup-shell) [data-slot="select-trigger"] {
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--workspace-height);
+  padding: 7px 11px;
+  font: 500 15px/1.4 var(--flat-font) !important;
+  color: var(--flat-ink) !important;
+  background-color: var(--flat-well) !important;
+  border: 1px solid var(--workspace-border) !important;
+  border-radius: 6px !important;
+  box-shadow: none !important;
+}
+:is([data-slot="sheet-content"], .deck-loading-screen, .rematch-deck-screen, .puzzle-setup-shell) :is(input, select, textarea):not([type="color"]):not([type="checkbox"]):not([type="radio"]):not([type="range"], [type="file"]):focus {
+  border-color: var(--flat-ink-bright) !important;
+  outline: none !important;
+}
+:is([data-slot="sheet-content"], .deck-loading-screen, .rematch-deck-screen, .puzzle-setup-shell) :is(input, textarea)::placeholder { color: var(--flat-ink-mute) !important; }
+:is([data-slot="sheet-content"], .deck-loading-screen, .rematch-deck-screen, .puzzle-setup-shell) select:not([multiple]) {
+  appearance: none;
+  padding-right: 32px !important;
+  text-overflow: ellipsis;
+  background: var(--flat-well) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3 6 5 5 5-5' stroke='%23c5c8cf' stroke-width='1.5' fill='none'/%3E%3C/svg%3E") right 10px center / 15px no-repeat !important;
+}
+:is([data-slot="sheet-content"], .deck-loading-screen, .rematch-deck-screen, .puzzle-setup-shell) select option { color: var(--flat-ink) !important; background: var(--flat-well) !important; }
+:is(.build-check, .settings-check), .build-fidelity, .build-card-toolbar-actions label, .build-quiet, .build-button, .build-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.build-button, .card-forge-chip, :is([data-slot="sheet-content"], .deck-loading-screen, .rematch-deck-screen, .puzzle-setup-shell) :is([data-slot="button"][data-variant], .settings-button, button.stone-pill, button.ui-primary-action) {
+  flex: none;
+  min-height: var(--workspace-height, 36px);
+  padding: 6px 13px;
+  justify-content: center;
+  color: var(--flat-ink, #eee) !important;
+  font: 600 15px/1.3 var(--flat-font, system-ui) !important;
+  border: 1px solid var(--workspace-border, #444) !important;
+  border-radius: 6px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  cursor: pointer;
+}
+.build-button:hover:not(:disabled), .card-forge-chip:hover, .card-forge-chip.is-active,
+:is([data-slot="sheet-content"], .deck-loading-screen, .rematch-deck-screen, .puzzle-setup-shell) :is([data-slot="button"][data-variant], .settings-button, button.stone-pill, button.ui-primary-action):hover:not(:disabled) { background: #26292e !important; }
+.build-button.build-primary, :is([data-slot="sheet-content"], .deck-loading-screen, .rematch-deck-screen, .puzzle-setup-shell) :is([data-slot="button"][data-variant="default"], button.ui-primary-action, button.flat-button-primary) {
+  color: #1c180f !important;
+  background: var(--flat-ink-bright, #f5d586) !important;
+  border-color: transparent !important;
+  font-weight: 700 !important;
+  padding-inline: 19px;
+}
+.build-button.build-primary:hover:not(:disabled),
+:is([data-slot="sheet-content"], .deck-loading-screen, .rematch-deck-screen, .puzzle-setup-shell) :is([data-slot="button"][data-variant="default"], button.ui-primary-action, button.flat-button-primary):hover:not(:disabled) { background: #ffe4a3 !important; }
+[data-slot="sheet-content"] [data-slot="button"][data-variant="destructive"] {
+  border-color: #844348 !important;
+  color: var(--flat-danger-ink) !important;
+  background: var(--flat-danger-fill) !important;
+}
+
+[data-slot="sheet-content"] [data-slot="button"][data-variant="destructive"]:hover:not(:disabled) {
+  background: #50252b !important;
+}
+
+.build-quiet {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--flat-ink-soft);
+  padding: 5px;
+  border-radius: 5px;
+}
+.build-quiet:hover:not(:disabled), .build-stepper button:hover:not(:disabled) { background: #282a30; color: white; }
+:is(.build-check, .settings-check) { min-height: 26px; }
+:is(.build-check, .settings-check) input, :is([data-slot="sheet-content"], .deck-loading-screen, .rematch-deck-screen, .puzzle-setup-shell, .keyboard-shortcuts-panel) [data-slot="checkbox"][role="checkbox"] {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px !important;
+  clip-path: none !important;
+}
+:is([data-slot="sheet-content"], .deck-loading-screen, .rematch-deck-screen, .puzzle-setup-shell, .keyboard-shortcuts-panel) [data-slot="checkbox"][role="checkbox"][data-state="checked"] {
+  color: #151515 !important;
+  background: var(--flat-ink-bright) !important;
+}
+:is([data-slot="sheet-content"], .deck-loading-screen, .rematch-deck-screen, .puzzle-setup-shell, .keyboard-shortcuts-panel) [data-slot="checkbox-indicator"] > div {
+  width: 6px; height: 10px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  background: none;
+  transform: translateY(-1px) rotate(45deg);
+  box-shadow: none;
+}
+
+.workspace-sheet [data-slot="slider-track"] { border-radius: 5px; height: 5px; background: var(--workspace-border); }
+.workspace-sheet [data-slot="slider-range"], .workspace-sheet [data-slot="slider-thumb"] {
+  border-radius: 20px;
+  border: 0;
+  background: var(--flat-ink-bright);
+  box-shadow: none;
+}
+
+.build-menu, .build-layout-menu, .workspace-help, .build-card-search-results {
+  z-index: 18000 !important;
+  background: #1b1d21 !important;
+  border: 1px solid var(--workspace-border) !important;
+  border-radius: 8px !important;
+  box-shadow: 0 10px 36px #0008;
+}
+
+:is(.build-disclosure, .settings-disclosure) { border-block: var(--workspace-line); }
+:is(.build-disclosure, .settings-disclosure) > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-block: 12px;
+  font-weight: 600;
+  list-style: none;
+}
+:is(.build-disclosure, .settings-disclosure) > summary::-webkit-details-marker, .build-catalog li summary::-webkit-details-marker { display: none; }
+:is(.build-disclosure, .settings-disclosure) > summary::after, .build-catalog li summary::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  flex: none;
+  margin: 0 4px 0 auto;
+  border: solid var(--flat-ink-mute);
+  border-width: 1.5px 1.5px 0 0;
+  transform: rotate(45deg);
+}
+:is(.build-disclosure, .settings-disclosure)[open] > summary::after, .build-catalog li details[open] summary::before { transform: rotate(135deg); }
+
+/* One navigation row and a compact action group. */
+.workspace-header, .build-header-actions, .build-tools, .build-footer, .build-filters, .build-card-toolbar-actions, .build-context {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.workspace-header {
+  flex: none;
+  padding: 0 62px 0 var(--workspace-pad);
+  min-height: 60px;
+  gap: var(--workspace-pad);
+  border-bottom: var(--workspace-line);
+}
+[data-slot="sheet-content"] .workspace-header [data-slot="sheet-title"] {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-right: var(--workspace-pad);
+  border-right: var(--workspace-line);
+  color: var(--flat-ink) !important;
+  text-transform: none !important;
+  letter-spacing: -.025em !important;
+  font-size: 20px !important;
+}
+.workspace-header [data-slot="sheet-title"] svg { color: var(--flat-ink-bright); }
+:is(.workspace-sheet, .play-workspace) [data-slot="sheet-close-button"] { top: 12px !important; right: 12px !important; }
+.workspace-sheet .workspace-tabs [role="tablist"], :is(.build-subnav, .workspace-nav) {
+  display: flex;
+  align-items: stretch;
+  justify-content: flex-start;
+  width: auto;
+  height: auto;
+  gap: clamp(8px, 1.15vw, 24px);
+  padding: 0;
+  border-bottom: var(--workspace-line) !important;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.workspace-sheet .workspace-header [role="tablist"], .workspace-nav { align-self: stretch; min-width: 0; border: 0 !important; }
+.workspace-sheet .workspace-tabs [role="tablist"] [role="tab"], :is(.build-subnav, .workspace-nav) > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: auto;
+  min-height: 38px;
+  padding: 5px 6px;
+  flex: none;
+  font: 600 15px/1.35 var(--flat-font) !important;
+  text-transform: none;
+  letter-spacing: normal !important;
+  color: var(--flat-ink-soft) !important;
+  background: transparent !important;
+  border-radius: 0 !important;
+  white-space: nowrap;
+}
+.workspace-tabs [role="tab"]::after { display: none; }
+.workspace-tabs [role="tab"]:focus-visible:not([role="tabpanel"]) { outline-offset: -4px; border-radius: 4px !important; }
+.workspace-sheet .workspace-tabs [role="tab"][aria-selected="true"], :is(.build-subnav, .workspace-nav) > button[aria-pressed="true"] {
+  color: var(--flat-ink-bright) !important;
+  box-shadow: inset 0 -2px var(--flat-ink-bright) !important;
+}
+:is(.build-subnav, .workspace-nav) > button:hover, .workspace-sheet .workspace-tabs [role="tab"]:hover:not([aria-selected="true"]) { color: white !important; }
+
+@media (max-width: 700px) {
+  .workspace-sheet[data-slot="sheet-content"] { --workspace-pad: 14px; --workspace-gap: 13px; }
+  .workspace-header { min-height: 48px; display: grid; grid-template-columns: minmax(0, 1fr); padding: 0 var(--workspace-pad); }
+  .workspace-sheet .workspace-header [data-slot="sheet-title"] { display: none; }
+  .workspace-sheet .workspace-header [role="tablist"], .workspace-nav { margin-right: 34px; min-height: 48px; justify-content: space-between; gap: 8px; }
+  .workspace-sheet .workspace-header [role="tablist"] [role="tab"], :is(.build-subnav, .workspace-nav) > button { padding-inline: 2px; font-size: 14px !important; }
+  :is(.workspace-sheet, .play-workspace) [data-slot="sheet-close-button"] { top: 6px !important; right: 5px !important; }
+}
+
+/* Compact sheets use the same header rhythm as the full workspaces. */
+[data-slot="sheet-content"]:not(.workspace-sheet) { gap: 0; }
+:is([data-slot="sheet-content"], .deck-loading-screen, .rematch-deck-screen, .puzzle-setup-shell) [data-slot="button"][data-variant]:disabled {
+  background: var(--flat-control) !important;
+  color: var(--flat-ink-mute) !important;
+  border-color: var(--flat-rule) !important;
+  opacity: .7;
+}
+[data-slot="sheet-content"] :is(button, a, [role="checkbox"]):focus-visible {
+  outline: 2px solid var(--flat-ink-bright) !important;
+  outline-offset: 2px;
+}
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-top: 14px;
+  border-top: var(--workspace-line);
+}
+.random-game-sheet-body { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
+.random-game-sheet-body > :nth-child(n+3) { grid-column: 1 / -1; }
+.random-game-sheet-body label { min-width: 0; }
+
+/* Portals don't inherit styles from the triggering panel. */
+:is([data-slot="popover-content"], [data-slot="select-content"], [data-ui-layer="tooltip"],
+    .player-header-perspective-menu:popover-open, .add-card-autocomplete[role="listbox"]) {
+  background: #1b1d21 !important;
+  border: 1px solid var(--workspace-border) !important;
+  border-radius: 8px !important;
+  box-shadow: 0 10px 36px #0008 !important;
+  color: var(--flat-ink) !important;
+  font-family: var(--flat-font) !important;
+}
+[data-slot="select-content"] [data-slot="select-item"],
+.player-header-perspective-menu button, .add-card-autocomplete [role="option"] {
+  font: 500 15px/1.4 var(--flat-font) !important;
+  color: var(--flat-ink) !important;
+  background: transparent !important;
+  border-radius: 4px !important;
+}
+[data-slot="select-content"] [data-slot="select-item"]:is([data-highlighted], [aria-selected="true"]),
+.player-header-perspective-menu button:is(:hover, :focus-visible, [aria-selected="true"]),
+.add-card-autocomplete [role="option"]:is(:hover, [aria-selected="true"]) {
+  background: var(--flat-control-hover) !important;
+  color: var(--flat-ink-bright) !important;
+}
+[data-action-popover] [data-action-row]:focus-visible { outline: 2px solid var(--flat-ink-bright); outline-offset: -3px; }
+[data-action-popover] [data-action-row][aria-pressed="true"] { box-shadow: inset 3px 0 var(--flat-ink-bright); }
+
+[data-slot="sheet-content"] [data-slot="sheet-close-button"] {
+  border: 0 !important;
+  box-shadow: none !important;
+}
+[data-slot="sheet-content"] [data-slot="button"][data-size^="icon"] {
+  padding: 0;
+  width: 36px;
+  min-height: 36px;
+}
+.play-workspace .lobby-links { display: flex; gap: 6px; }
+[data-slot="sheet-content"] :is(kbd, code, pre, .font-mono):not(:where(.card-glint-live, .game-card, [data-card-era]) *) { font-family: var(--flat-font) !important; }
+
+@media (max-width: 700px) {
+  .play-workspace .workspace-header { grid-template-columns: minmax(0, 1fr) auto; gap: 0 6px; }
+  .play-workspace .workspace-header [data-slot="sheet-title"] { min-height: 46px; border-right: none; }
+  .play-workspace .workspace-nav { grid-row: 2; grid-column: 1 / -1; margin-right: 0; min-height: 38px; }
+  .play-workspace .lobby-links { margin-right: 32px; gap: 2px; }
+  .play-workspace .lobby-links [data-slot="button"][data-size="icon"] { width: 28px; min-height: 32px; border-color: transparent !important; }
+}
+
+/* Deck editing and shared catalog */
+:is(.deck-loading-screen, .rematch-deck-screen, .puzzle-setup-shell).setup-screen,
+.deck-loading-screen.deck-loading-screen--embedded {
+  padding: 12px !important;
+  background: var(--flat-bg) !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+.play-workspace .deck-loading-screen.deck-loading-screen--embedded { padding: 0 !important; }
+:is(.deck-loading-screen, .rematch-deck-screen, .puzzle-setup-shell) h1 {
+  font: 700 20px/1.3 var(--flat-font) !important;
+  letter-spacing: -.025em !important;
+  color: var(--flat-ink) !important;
+  text-transform: none;
+}
+:is(.deck-loading-screen, [data-deck-catalog]) h2 {
+  color: var(--flat-ink);
+  font-size: 17px !important;
+}
+:is(.deck-loading-screen, [data-deck-catalog]) h3 { font-size: 14px !important; }
+:is(.deck-loading-screen, [data-deck-catalog]) :is([data-player-tab], [data-catalog-tab]) {
+  color: var(--flat-ink-soft);
+  font-size: 14px !important;
+  letter-spacing: normal !important;
+  background: transparent;
+  min-height: 30px;
+  border-radius: 0;
+}
+:is(.deck-loading-screen, [data-deck-catalog]) :is([data-player-tab], [data-catalog-tab])[aria-pressed="true"] {
+  color: var(--flat-ink-bright);
+  box-shadow: inset 0 -2px var(--flat-ink-bright) !important;
+}
+:is(.deck-loading-screen, [data-deck-catalog]) button[aria-pressed="true"]:not([data-player-tab], [data-catalog-tab]) {
+  color: var(--flat-ink-bright) !important;
+  background: var(--flat-gold) !important;
+  box-shadow: inset 0 0 0 1px #a89057 !important;
+  border-color: transparent !important;
+}
+:is(.deck-loading-screen, [data-deck-catalog]) :is([data-player-panel], [data-deck-catalog], [data-preset-formats], [data-featured-deck]) {
+  min-width: 0;
+}
+[data-deck-catalog] { container: deck-catalog / inline-size; }
+[data-deck-catalog] input.pl-8 { padding-left: 32px !important; }
+:is([data-deck-catalog], [data-player-panel]) [data-slot="button"][data-size="sm"] {
+  min-height: 30px;
+  height: auto;
+  padding: 4px 8px;
+  font-size: 14px !important;
+  gap: 4px;
+}
+[data-deck-catalog] .deck-filters button[aria-pressed] { padding-inline: 5px; }
+[data-deck-catalog] [data-featured-deck] [data-slot="button"] { flex: 1 1 auto; padding-inline: 5px; }
+[data-deck-catalog] .deck-suggestions { grid-auto-flow: column; grid-auto-columns: minmax(208px, 1fr); grid-template-columns: none; overflow-x: auto; }
+[data-deck-catalog] > [role="status"]:empty { display: none; }
+[data-deck-catalog] [data-featured-deck] > div { grid-template-columns: minmax(0, 1fr); }
+[data-deck-catalog] [data-featured-deck] [data-slot="button"] { white-space: normal; }
+[data-deck-workspace] > :last-child { overflow-y: auto; }
+[data-deck-workspace] [data-player-panel] { min-height: 180px; }
+[data-deck-workspace] [data-player-panel] > :first-child { flex-wrap: wrap; }
+[data-deck-workspace] [data-player-panel] > :first-child > :first-child { min-width: 125px; }
+[data-deck-workspace] [data-player-panel] textarea { min-height: 82px; }
+@container deck-catalog (max-width: 510px) {
+  [data-deck-catalog] > div:first-child { flex-wrap: wrap; gap: 6px; }
+  [data-deck-catalog] > div:first-child > label { flex-basis: 100%; }
+  .deck-filters { gap: 8px; }
+  .deck-filters > div { order: 1; flex-basis: 100%; }
+  .deck-filters > label { flex: 1; min-width: 0; }
+  .deck-filters > label select { width: 100%; }
+  [data-deck-catalog] .deck-suggestions { grid-auto-columns: minmax(208px, 86%); scroll-snap-type: x proximity; }
+  .deck-suggestions > article { scroll-snap-align: start; }
+  [data-deck-catalog-list] { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 1023px) {
+  .deck-loading-screen [data-deck-workspace] { flex: none; }
+  .deck-loading-screen [data-deck-workspace] > :first-child { height: max(610px, 78dvh); }
+  .deck-loading-screen [data-deck-workspace] > :last-child { overflow: visible; }
+  .deck-loading-screen [data-player-panel] textarea { min-height: 170px; }
+  .deck-loading-screen > div:last-child { padding-right: 0; }
+  .deck-loading-screen > div:last-child > div { flex-wrap: wrap; }
+  .deck-loading-screen > div:last-child select { flex: 1; }
+}
+@media (max-width: 780px) {
+  .play-workspace .play-deck-discovery:has([data-deck-catalog]) { height: max(610px, 78dvh); }
+  .play-workspace .play-deck-discovery:has(.lobby-sheet-format-first) { height: auto; }
+  .play-workspace .lobby-sheet-format-first { min-height: 95px; }
+}
+
+/* Setup panels are also used outside sheets. */
+.rematch-deck-screen .lobby-sheet-panel { background: var(--flat-panel) !important; border: var(--workspace-line) !important; box-shadow: none !important; }
+.puzzle-setup-shell :is(.puzzle-setup-label, .puzzle-zone-header, .puzzle-player-summary, .puzzle-setup-description, .puzzle-setup-note) {
+  font-size: 14px;
+  color: var(--flat-ink-soft);
+  text-transform: none;
+  letter-spacing: normal;
+}
+.puzzle-setup-shell .puzzle-setup-kicker { color: var(--flat-ink-bright); }
+.puzzle-setup-shell .puzzle-zone-count { color: var(--flat-ink-mute); }
+
+/* Keep the mobile table's existing touch targets and card dimensions. */
+:is(.mobile-mtga-stack-browser, .mobile-mtga-hand-fullscreen, .mobile-battle-inspect-overlay-shell,
+    .mobile-decision-overlay, .mobile-decision-sheet) {
+  background: var(--flat-bg) !important;
+  border-color: var(--flat-rule) !important;
+  box-shadow: var(--ui-shadow-panel);
+}
+:is(.mobile-mtga-hand-fullscreen-header, .mobile-mtga-stack-browser-header) {
+  background: var(--flat-bg);
+  border-bottom: var(--workspace-line);
+}
+:is(.mobile-mtga-hand-fullscreen-title, .mobile-mtga-stack-browser-title, .mobile-decision-title) {
+  font: 700 17px/1.25 var(--flat-font) !important;
+  color: var(--flat-ink) !important;
+  letter-spacing: normal !important;
+  text-transform: none;
+}
+.mobile-mtga-stack-browser .mobile-mtga-stack-browser-row {
+  background: var(--flat-panel);
+  border-color: var(--flat-rule);
+  border-radius: 6px;
+}
+.mobile-mtga-stack-browser-name { color: var(--flat-ink); }
+.mobile-mtga-stack-browser-kind, .mobile-decision-subtitle { color: var(--flat-ink-mute); }
+:is(.mobile-decision-sheet, .mobile-decision-overlay) .mobile-decision-primary-button {
+  color: #1c180f !important;
+  background: var(--flat-ink-bright) !important;
+  border-radius: 6px;
+  box-shadow: none !important;
+}
+
+
+.diagnostics-sheet > .diagnostics-toolbar { padding: 12px 18px 0; }
+.diagnostics-sheet .diagnostics-body { min-height: 0; }
+.puzzle-setup-shell .puzzle-setup-field { background-image: none !important; }
+
+/* In-game menus keep their measured layout and per-player indicators. */
+.lobby-chat[data-collapsed="false"] {
+  border: 1px solid var(--workspace-border);
+  border-radius: 6px;
+  background: var(--flat-panel);
+  box-shadow: 0 8px 24px #0006;
+  font-size: 14px;
+}
+.lobby-chat[data-collapsed="false"] .lobby-chat-header {
+  background: var(--flat-inset);
+  color: var(--flat-ink-bright);
+  font: 600 14px/1.2 var(--flat-font);
+  text-transform: none;
+  letter-spacing: normal;
+}
+.lobby-chat-compose input { background: var(--flat-well); }
+.lobby-chat-compose button { color: var(--flat-ink-bright); }
+[data-decision-menu] :is(.decision-option-row, .decision-section-header, .decision-option-label, .decision-panel-header) {
+  font-family: var(--flat-font) !important;
+}
+[data-decision-menu] .decision-section-header { color: var(--flat-ink-bright); }
+[data-decision-menu] .decision-option-row:not(.is-selected, .is-highlighted, [aria-pressed="true"], :hover, :disabled) {
+  background: var(--flat-well) !important;
+  border-color: var(--workspace-border) !important;
+  color: var(--flat-ink) !important;
+  box-shadow: none !important;
+}
+[data-decision-menu] .decision-option-row:is(.is-selected, .is-highlighted, [aria-pressed="true"]) {
+  background: var(--flat-gold) !important;
+  color: var(--flat-ink-bright) !important;
+  border-color: var(--flat-ink-bright) !important;
+}
+.surrender-confirmation [data-slot="button"] {
+  font: 600 15px/1.25 var(--flat-font) !important;
+  color: var(--flat-ink) !important;
+  border: 1px solid var(--workspace-border) !important;
+  border-radius: 6px !important;
+  background: var(--flat-well) !important;
+  box-shadow: none !important;
+}
+.surrender-confirmation .surrender-confirm-yes {
+  background: var(--flat-danger-fill) !important;
+  color: var(--flat-danger-ink) !important;
+  border-color: #844348 !important;
+}

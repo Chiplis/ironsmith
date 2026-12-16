@@ -188,8 +188,7 @@ export default function DiagnosticsSheet({ trigger, triggerClassName = defaultTr
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent side="center" className="diagnostics-sheet fantasy-sheet overflow-hidden p-0" style={{ width: "min(96vw, 820px)", maxWidth: "820px" }}>
           <SheetHeader className="fantasy-sheet-header diagnostics-header pr-12">
-            <div className="verify-match-eyebrow">{ui("Latency")}</div>
-            <SheetTitle className="verify-match-title">{t("action.diagnostics")}</SheetTitle>
+            <SheetTitle className="verify-match-title"><Activity aria-hidden="true" />{t("action.diagnostics")}</SheetTitle>
           </SheetHeader>
           <div className="diagnostics-toolbar">
             <input ref={fileInput} type="file" accept=".json,application/json" aria-label={ui("Diagnostic report file")} hidden onChange={loadReport} />

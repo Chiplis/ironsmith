@@ -108,8 +108,11 @@ export default function useHandBattlefieldClearance(handRef, layoutKey, suspende
       if (!frame) frame = view.requestAnimationFrame(measure);
     };
     const mutations = new MutationObserver(records => {
-      // Our translation writes must not keep the measurement loop alive.
-      if (records.some(record => record.target !== shell || record.attributeName !== "style")) schedule();
+      // Scene bounds change on battlefield-layout-fitted. Decorative motion
+      // inside a card (e.g. flying) must not keep both hands measuring forever.
+      if (records.some(({ target, attributeName }) =>
+        !(target === shell && attributeName === "style") && !target.closest?.(".battlefield-scene")
+      )) schedule();
     });
     mutations.observe(doc.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["class", "style", "data-open"] });
     const resize = new ResizeObserver(schedule);

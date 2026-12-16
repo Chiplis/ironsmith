@@ -1,3 +1,4 @@
+import { Plus } from "lucide-react";
 import { searchBundledCustomCards } from "@/lib/bundled-custom-sets";
 import { CUSTOM_CARD_LIBRARY_CHANGED, listSavedCustomCards, customCardOptions, prepareCustomDraftForCreation } from "@/lib/custom-card-library";
 import { registerCustomCardFlavor } from "@/lib/custom-card-flavor";
@@ -419,7 +420,7 @@ export default function AddCardSheet({
               className="h-3.5 w-3.5"
             />{ui("Skip triggers")}</label>
 
-          <div className="add-card-sheet-footer grid gap-2 sm:grid-cols-2">
+          <div className="add-card-sheet-footer modal-actions">
             <Button
               type="button"
               variant="secondary"
@@ -430,7 +431,7 @@ export default function AddCardSheet({
             <Button
               type="button"
               size="sm"
-              className="add-card-submit ui-primary-action w-full justify-center uppercase tracking-wide"
+              className="add-card-submit ui-primary-action"
               onClick={() => handleAdd(selectedOption || (visibleAutocompleteOptions.length === 1 ? visibleAutocompleteOptions[0] : cardName))}
               disabled={addLocked || !cardName.trim()}
             >{ui("Add to Game")}</Button>
@@ -449,9 +450,8 @@ export default function AddCardSheet({
         className={`fantasy-sheet add-card-sheet w-[min(92vw,460px)] p-0 ${triggerClassName}`}
       >
         <SheetHeader className="fantasy-sheet-header pr-12">
-          <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#d8bf7a]">{ui("Tools")}</div>
-          <SheetTitle>{ui("Add Card")}</SheetTitle>
-          <SheetDescription className="max-w-[34ch] text-[13px] leading-5">{ui("Inject a card directly into a player zone for testing and board setup.")}</SheetDescription>
+          <SheetTitle><Plus aria-hidden="true" />{ui("Add Card")}</SheetTitle>
+          <SheetDescription className="sr-only">{ui("Inject a card directly into a player zone for testing and board setup.")}</SheetDescription>
         </SheetHeader>
 
         {body}

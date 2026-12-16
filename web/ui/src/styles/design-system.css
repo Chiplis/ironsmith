@@ -1881,36 +1881,9 @@ select.stone-select.topbar-phase-perspective-select:disabled {
 
 .fantasy-sheet-section p,
 .fantasy-sheet-section label,
-.fantasy-sheet-stat,
-.settings-sheet [data-slot="sheet-description"] {
+.fantasy-sheet-stat {
   text-transform: none !important;
   letter-spacing: 0.015em !important;
-}
-
-.settings-accent-control {
-  min-width: 76px;
-}
-
-.settings-accent-input {
-  width: 100%;
-  min-height: 38px;
-  padding: 4px;
-  border: 1px solid var(--ui-border-subtle);
-  background: #141311;
-  cursor: pointer;
-}
-
-.settings-fidelity-value {
-  color: var(--ui-text-secondary);
-  font-size: 12px;
-  letter-spacing: 0;
-  text-transform: none;
-}
-
-.settings-reset-button {
-  border: 1px solid rgba(223, 113, 108, 0.52) !important;
-  color: #ffe0dc !important;
-  background: linear-gradient(180deg, #7e3532, #4b2220) !important;
 }
 
 .fantasy-log-toolbar {
@@ -1958,6 +1931,17 @@ select.stone-select.topbar-phase-perspective-select:disabled {
   background: rgba(34, 55, 65, 0.94) !important;
 }
 
+.mobile-preview-notice {
+  display: grid;
+  justify-items: center;
+  align-items: safe center;
+  height: 100dvh;
+  overflow: auto;
+  padding: max(16px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right))
+    max(16px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+}
+
+.mobile-preview-notice,
 .game-loading-screen {
   background:
     radial-gradient(circle at 50% 42%, rgba(154, 111, 44, 0.16), transparent 28%),
@@ -2155,49 +2139,6 @@ select.stone-select.topbar-phase-perspective-select:disabled {
   border: 0 !important;
   background: rgba(127, 211, 154, 0.1) !important;
   box-shadow: inset 3px 0 var(--ui-selected) !important;
-}
-
-.settings-sheet-body {
-  gap: 0 !important;
-}
-
-.settings-sheet .settings-sheet-section {
-  padding-inline: 0 !important;
-  border: 0 !important;
-  border-top: 1px solid var(--ui-border-subtle) !important;
-  background: transparent !important;
-  box-shadow: none !important;
-}
-
-.settings-sheet .settings-sheet-section:first-child {
-  border-top: 0 !important;
-}
-
-.settings-sheet .fantasy-sheet-stat {
-  padding-inline: 0 !important;
-  border: 0 !important;
-  border-bottom: 1px solid rgba(205, 180, 132, 0.1) !important;
-  background: transparent !important;
-  box-shadow: none !important;
-}
-
-.settings-sheet .fantasy-sheet-badge {
-  padding-inline: 0 !important;
-  border: 0 !important;
-  color: var(--ui-text-secondary) !important;
-  background: transparent !important;
-  box-shadow: none !important;
-}
-
-.settings-sheet .stone-pill:not(.settings-reset-button) {
-  border-color: transparent !important;
-  background: transparent !important;
-  box-shadow: none !important;
-}
-
-.settings-sheet .stone-pill:not(.settings-reset-button):hover {
-  border-color: transparent !important;
-  background: rgba(255, 255, 255, 0.055) !important;
 }
 
 .fantasy-log-entry {
@@ -2820,7 +2761,7 @@ input::placeholder {
 
 [data-slot="sheet-content"] textarea,
 .setup-screen textarea {
-  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace !important;
+  font-family: var(--ironsmith-ui-font) !important;
   line-height: 1.65;
   scrollbar-width: thin;
 }
@@ -2916,10 +2857,6 @@ button:disabled,
   padding: 16px;
 }
 
-.settings-sheet-section {
-  gap: 16px;
-}
-
 .fantasy-log-entry {
   border-radius: 0 var(--ui-radius-control) var(--ui-radius-control) 0;
   padding: 10px 12px;
@@ -2978,70 +2915,6 @@ button:disabled,
 :where(button, a, input, select, textarea, [tabindex], [role="checkbox"], [role="radio"], [role="slider"]):focus-visible {
   outline: 2px solid var(--ui-target) !important;
   outline-offset: 3px;
-}
-
-/* The deck workspace is a flat, black surface. The shared setup-screen chrome
-   draws a border and an inset shadow on every control and ghost button, all of
-   it !important, so this screen switches that off and its buttons carry their
-   own fill instead. */
-/* `.setup-screen` pads to 28px at this width and paints a warm gradient over
-   the page. The workspace wants neither: the padding is a row of decks, and
-   the gradient is the opposite of the flat black this screen is going for. */
-.deck-loading-screen.deck-loading-screen {
-  padding: 12px !important;
-  background: rgba(8, 9, 13, 0.78) !important;
-}
-
-/* The lobby's deck picker is the same flat catalog inside a sheet whose own
-   chrome draws the same borders and inset shadows, so both scopes share these
-   rules. */
-:is(.deck-loading-screen.deck-loading-screen, .lobby-deck-picker.lobby-deck-picker) :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]):not([type="color"]) {
-  border: 0 !important;
-  box-shadow: none !important;
-  background-color: #050607 !important;
-}
-
-:is(.deck-loading-screen.deck-loading-screen, .lobby-deck-picker.lobby-deck-picker) :is(input, textarea):not([type="checkbox"]):not([type="radio"]):not([type="color"]):focus {
-  background-color: #101114 !important;
-}
-
-:is(.deck-loading-screen, .lobby-deck-picker) [data-slot="button"],
-:is(.deck-loading-screen, .lobby-deck-picker) [data-slot="button"]:hover:not(:disabled) {
-  border: 0 !important;
-}
-
-:is(.deck-loading-screen, .lobby-deck-picker) .flat-button {
-  background-color: #17181b !important;
-  color: #b8aa8e !important;
-}
-
-:is(.deck-loading-screen, .lobby-deck-picker) .flat-button:hover:not(:disabled) {
-  background-color: #232429 !important;
-  color: #e7d9bc !important;
-}
-
-:is(.deck-loading-screen, .lobby-deck-picker) .flat-button-gold {
-  background-color: #211a10 !important;
-  color: #d8bf7a !important;
-}
-
-:is(.deck-loading-screen, .lobby-deck-picker) .flat-button-gold:hover:not(:disabled) {
-  background-color: #2e2416 !important;
-  color: #f2d9a3 !important;
-}
-
-:is(.deck-loading-screen, .lobby-deck-picker) .flat-button-primary {
-  background-color: #2e2416 !important;
-  color: #f2d9a3 !important;
-}
-
-:is(.deck-loading-screen, .lobby-deck-picker) .flat-button-primary:hover:not(:disabled) {
-  background-color: #3d2f1c !important;
-}
-
-:is(.deck-loading-screen, .lobby-deck-picker) :is(.flat-button, .flat-button-gold, .flat-button-primary):disabled {
-  background-color: #111214 !important;
-  color: #5b5449 !important;
 }
 
 @media (max-width: 767px), (max-height: 500px) {
@@ -3242,12 +3115,6 @@ button:disabled,
   background: #353027 !important;
 }
 
-.fantasy-sheet .stone-pill.settings-reset-button {
-  border-color: rgba(223, 113, 108, 0.4) !important;
-  color: #ffc5bf !important;
-  background: #402321 !important;
-}
-
 .mana-plan-actions {
   flex: none;
   flex-wrap: wrap;
@@ -3316,30 +3183,13 @@ button:disabled,
 .puzzle-setup-hero,
 .puzzle-player-panel,
 .puzzle-share-panel,
-.puzzle-zone-editor,
-.card-forge-panel,
-.card-forge-inline-editor,
-.card-forge-inline-frame {
+.puzzle-zone-editor {
   border-color: var(--ui-border-subtle);
   border-radius: var(--ui-radius-control);
   background: var(--ui-surface-raised);
   box-shadow: none;
 }
 
-.card-forge-main { overflow-y: auto; }
-/* The face grows with its editor (an open art crop, say), so the details
-   column scrolls to every control instead of clipping it. */
-.card-forge-face-tabs,
-.card-forge-single-face { min-height: 540px; flex-shrink: 0; height: auto; overflow: visible; }
-.card-forge-face-content { overflow: visible; }
-.card-forge-inline-editor,
-.card-forge-inline-frame { height: auto; min-height: 100%; }
-/* The rules box gives up height first, so the stats row stays in view. */
-.card-forge-inline-rules { min-height: 80px; }
-.card-forge-inline-frame { grid-template-rows: min-content min-content min-content minmax(80px, 1fr) min-content; gap: 8px; padding: 12px; }
-.card-forge-choice,
-.card-forge-chip,
-.card-forge-color { border-radius: var(--ui-radius-control); }
 .lobby-sheet button[aria-pressed="true"] {
   border-color: var(--ui-action);
   box-shadow: inset 0 -2px 0 var(--ui-action);
@@ -3387,30 +3237,6 @@ button:disabled,
   color: #999 !important;
   -webkit-text-fill-color: #999 !important;
   text-shadow: none !important;
-}
-
-:is(.topbar-main-decision-host, .priority-inline-panel) .action-strip-main-region:has(.decision-main-button:not(:disabled):not([aria-disabled="true"]):hover) .action-strip-main-title-text,
-.decision-main-button:not(:disabled):not([aria-disabled="true"]):hover,
-.mobile-decision-primary-button:not(:disabled):not([aria-disabled="true"]):hover {
-  color: #fff4c2 !important;
-  -webkit-text-fill-color: #fff4c2 !important;
-  text-shadow: 0 0 4px #ffe083, 0 0 12px rgba(255, 224, 131, 0.85), 0 0 26px rgba(255, 224, 131, 0.65) !important;
-}
-
-:is(.topbar-main-decision-host, .priority-inline-panel) .action-strip-command-region:has(.decision-main-button:not(:disabled):not([aria-disabled="true"]):hover) {
-  background: #111314 !important;
-}
-
-/* Keep the surrounding action surface dark; the active button owns its yellow
-   fill and transitions to the dark hover treatment above. */
-:is(.topbar-main-decision-host, .priority-inline-panel)
-:is(.action-strip-command-region, .action-strip-main-region):has(.decision-main-button:not(:disabled):not([aria-disabled="true"])),
-:is(.topbar-main-decision-host, .priority-inline-panel)
-:is(.action-strip-command-region, .action-strip-main-region):has(.decision-main-button:not(:disabled):not([aria-disabled="true"])):hover {
-  background: #111314 !important;
-  box-shadow: none !important;
-  filter: none !important;
-  animation: none !important;
 }
 
 :is(.topbar-main-decision-host, .priority-inline-panel)
@@ -4508,28 +4334,6 @@ button:disabled,
 html[data-hand-pointer-suspended="true"],
 html[data-hand-pointer-suspended="true"] * {
   cursor: none !important;
-}
-
-/* Segmented decision buttons render their visible label in a sibling text
-   stack above the screen-reader-only button label. Keep that local label
-   aligned with the active button surface; danger and pregame actions retain
-   their own palettes. */
-.action-strip-command-region:not(.action-strip-command-region--danger):not(.action-strip-command-region--pregame)
-.action-strip-main-region:has(.decision-main-button:not(:disabled):not([aria-disabled="true"]))
-.action-strip-main-title-text {
-  color: #080a0b !important;
-  -webkit-text-fill-color: #080a0b !important;
-  -webkit-text-stroke: 0 !important;
-  text-shadow: none !important;
-}
-
-.action-strip-command-region:not(.action-strip-command-region--danger):not(.action-strip-command-region--pregame)
-.action-strip-main-region:has(.decision-main-button:not(:disabled):not([aria-disabled="true"]):hover)
-.action-strip-main-title-text {
-  color: #ffe8a6 !important;
-  -webkit-text-fill-color: #ffe8a6 !important;
-  -webkit-text-stroke: 0 !important;
-  text-shadow: 0 0 7px rgba(255, 224, 131, 0.46) !important;
 }
 
 /* Expanded decisions place their primary submit below the selectable card
@@ -6423,15 +6227,10 @@ html[data-hand-pointer-suspended="true"] * {
   overflow-wrap: anywhere;
 }
 
-/* Focused HUD action buttons share one size, type scale and hover language:
-   Keep hand, Mulligan, Resolve, Resolve all, pregame choices, Submit and
-   Cancel. Hover feedback stays inside the button box (border colour plus an
-   inset glow, no outer shadow or lift), so clipping ancestors can never cut
-   it off. Each button also fills its region exactly instead of overflowing
-   a shorter, overflow-hidden wrapper. */
+/* The wrapper must match the button height so it never clips the rim. */
 @media (min-width: 1024px), (min-width: 721px) and (min-height: 541px) {
   .table-shell[data-focused-hud="true"] .battlefield-human-action-dock {
-    --hud-action-h: 36px;
+    --hud-action-h: var(--fc-action-h, 40px);
     --hud-action-radius: 7px;
     --hud-action-font: 11px;
     --hud-action-tracking: 0.06em;
@@ -6538,27 +6337,6 @@ html[data-hand-pointer-suspended="true"] * {
     transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, box-shadow 120ms ease !important;
   }
 
-  .table-shell[data-focused-hud="true"] .battlefield-human-action-dock
-    :is(.decision-main-button, .action-strip-submit-button, .decision-cancel-button):not(:disabled):not([aria-disabled="true"]):hover {
-    transform: none !important;
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.18),
-      inset 0 0 0 1px rgba(222, 200, 255, 0.22),
-      inset 0 0 14px rgba(176, 121, 241, 0.3) !important;
-  }
-
-  .table-shell[data-focused-hud="true"] .battlefield-human-action-dock
-    :is(.decision-main-button, .action-strip-submit-button):not(:disabled):not([aria-disabled="true"]):active {
-    transform: scale(0.98) !important;
-    box-shadow: inset 0 2px 5px rgba(5, 4, 9, 0.62) !important;
-  }
-
-  .table-shell[data-focused-hud="true"] .battlefield-human-action-dock
-    :is(.decision-main-button, .action-strip-submit-button, .decision-cancel-button):focus-visible {
-    outline: 2px solid rgba(220, 196, 255, 0.9) !important;
-    outline-offset: -3px !important;
-  }
-
   /* Keep the overlay label in grid flow so its full width sizes the button. */
   .table-shell[data-focused-hud="true"] .battlefield-human-action-dock
     .action-strip-main-region .action-strip-main-text-stack {
@@ -6600,28 +6378,11 @@ html[data-hand-pointer-suspended="true"] * {
   }
 }
 
-/* Cancel actions retain their soft red treatment in the focused HUD dock. */
 @media (min-width: 1024px), (min-width: 721px) and (min-height: 541px) {
-  .table-shell[data-focused-hud="true"] .battlefield-human-action-dock {
-    --hud-danger-border: rgba(222, 128, 128, 0.42);
-    --hud-danger-bg: linear-gradient(180deg, rgba(64, 30, 34, 0.9), rgba(26, 15, 17, 0.96));
-    --hud-danger-fg: #f0cfcf;
-  }
-
   /* Button-only panels hug the dock's right edge like every other state. */
   .table-shell[data-focused-hud="true"] .battlefield-human-action-dock
     .battlefield-human-decision-panel:not(:has(.action-strip-decision-stack)) {
     margin-left: auto !important;
-  }
-
-  .table-shell[data-focused-hud="true"] .battlefield-human-action-dock
-    .decision-cancel-button:not(:disabled):not([aria-disabled="true"]) {
-    border: 1px solid var(--hud-danger-border) !important;
-    background: var(--hud-danger-bg) !important;
-    color: var(--hud-danger-fg) !important;
-    -webkit-text-fill-color: var(--hud-danger-fg) !important;
-    text-shadow: none !important;
-    box-shadow: none !important;
   }
 
   .table-shell[data-focused-hud="true"] .battlefield-human-action-dock
@@ -7496,71 +7257,118 @@ html[data-hand-pointer-suspended="true"] * {
   }
 }
 
-/* Main and opening-hand actions share a flat yellow/black surface. The dock
-   scope also covers its overlaid labels and desktop interaction rules. */
-:is(:root, .table-shell[data-focused-hud="true"] .battlefield-human-action-dock)
-:is(.decision-main-button, .mobile-decision-primary-button, .decision-submit-button,
-    .action-strip-mulligan-button, .action-strip-pregame-button):not(:disabled):not([aria-disabled="true"]) {
-  border: 1px solid #ffe083 !important;
-  color: #080a0b !important;
-  -webkit-text-fill-color: #080a0b !important;
-  background: #ffe083 !important;
-  box-shadow: none !important;
-  text-shadow: none !important;
-  filter: none !important;
-  animation: none !important;
-  transform: none !important;
-  transition: background-color 120ms ease, color 120ms ease !important;
-}
+/* The dock, mobile sheet and top bar share a button surface. A layer keeps
+   the important skin rules independent of each layout's selector specificity. */
+@layer decision-buttons {
+  button:is(.decision-main-button, .decision-submit-button, .mobile-decision-primary-button,
+    .mobile-decision-secondary-button, .mana-payment-reset-button,
+    :is(.priority-inline-panel, .topbar-main-decision-host, .mana-payment-editor-footer) .decision-cancel-button,
+    .battlefield-human-action-dock .decision-phase-pass, .battlefield-decision-disclosure-toggle, .combat-decision-minimize,
+    .trigger-matching-control, .surrender-confirm-yes, .surrender-confirm-no) {
+    --decision-tone: var(--decision-main-accent, #914cff);
+    --decision-rim: color-mix(in srgb, var(--decision-tone) 48%, white);
+    --decision-glow: color-mix(in srgb, var(--decision-tone) 42%, transparent);
+    --decision-face: linear-gradient(180deg,
+      color-mix(in srgb, var(--decision-tone) 80%, white),
+      color-mix(in srgb, var(--decision-tone) 77%, #100c22) 16%,
+      color-mix(in srgb, var(--decision-tone) 47%, #100c22) 68%,
+      color-mix(in srgb, var(--decision-tone) 73%, #100c22));
+    border: 1px solid var(--decision-rim) !important;
+    border-radius: 5px 12px 5px 5px !important;
+    background: var(--decision-face) !important;
+    box-shadow: inset 0 1px 2px #ffffff52, inset 0 -1px 3px var(--decision-glow),
+      0 0 9px var(--decision-glow), 0 2px 4px #08051688 !important;
+    color: white !important;
+    -webkit-text-fill-color: currentColor !important;
+    text-shadow: 0 1px 2px #110827 !important;
+    filter: none !important;
+    transform: none !important;
+    animation: none !important;
 
-:is(:root, .table-shell[data-focused-hud="true"] .battlefield-human-action-dock)
-:is(.decision-main-button, .mobile-decision-primary-button, .decision-submit-button,
-    .action-strip-mulligan-button, .action-strip-pregame-button):not(:disabled):not([aria-disabled="true"]):is(:hover, :active) {
-  color: #ffe083 !important;
-  -webkit-text-fill-color: #ffe083 !important;
-  background: #111314 !important;
-  box-shadow: none !important;
-  text-shadow: none !important;
-  transform: none !important;
-  filter: none !important;
-}
+    &.decision-phase-pass {
+      --decision-tone: #138b91;
+    }
+    &:is(.action-strip-resolve-all-button, .action-strip-pregame-button, .mana-payment-pay-hold,
+      .mobile-decision-secondary-button, .trigger-matching-control) {
+      --decision-tone: #526ccc;
+    }
+    &:is(.decision-cancel-button, .mobile-decision-cancel, .action-strip-mulligan-button) {
+      --decision-tone: #bb3d67;
+    }
+    &:is(.surrender-confirm-yes, .surrender-confirm-no) {
+      --decision-tone: color-mix(in srgb, var(--decision-main-accent) 40%, #160b23);
+      --decision-rim: var(--decision-main-accent);
+      color: var(--decision-main-accent) !important;
+    }
+    &:is(.battlefield-decision-disclosure-toggle, .combat-decision-minimize, .mana-payment-reset-button) {
+      --decision-tone: #626385;
+    }
 
-:is(:root, .table-shell[data-focused-hud="true"] .battlefield-human-action-dock)
-:is(.decision-main-button, .mobile-decision-primary-button, .decision-submit-button,
-    .action-strip-mulligan-button, .action-strip-pregame-button):not(:disabled):not([aria-disabled="true"]) > * {
-  color: inherit !important;
-  -webkit-text-fill-color: inherit !important;
-  text-shadow: none !important;
-}
+    & > :is(span, kbd) {
+      color: inherit !important;
+      -webkit-text-fill-color: currentColor !important;
+      text-shadow: inherit !important;
+    }
+    &:focus-visible {
+      outline: 2px solid white !important;
+      outline-offset: 2px !important;
+    }
+    &:is(:hover, :focus-visible) {
+      border-color: white !important;
+      filter: brightness(1.12) !important;
+    }
+    &:active {
+      filter: brightness(0.9) !important;
+      box-shadow: inset 0 2px 6px #08051699 !important;
+    }
+    &[aria-pressed="true"] {
+      box-shadow: inset 0 0 0 2px var(--decision-tone), inset 0 0 0 3px var(--decision-rim),
+        0 0 12px var(--decision-glow) !important;
+    }
+    &.priority-hold-window {
+      background: #151426 !important;
+      color: var(--decision-rim) !important;
+    }
+    &.priority-hold-window:enabled > .priority-hold-window-fill {
+      background: var(--decision-face);
+      color: white !important;
+    }
+    &:is(:disabled, [aria-disabled="true"]) {
+      border-color: #544966 !important;
+      background: #191625 !important;
+      box-shadow: none !important;
+      color: #ada4c2 !important;
+      text-shadow: none !important;
+      filter: none !important;
+    }
+  }
 
-:is(:root, .table-shell[data-focused-hud="true"] .battlefield-human-action-dock)
-:is(.decision-main-button, .mobile-decision-primary-button, .decision-submit-button,
-    .action-strip-mulligan-button, .action-strip-pregame-button):focus-visible {
-  outline: 2px solid #ffe083 !important;
-  outline-offset: -3px !important;
-}
-
-:is(.topbar-main-decision-host, .priority-inline-panel)
-.action-strip-command-region:has(.decision-main-button:not(:disabled):not([aria-disabled="true"])) {
-  border-color: #ffe083 !important;
-  background: #111314 !important;
-  box-shadow: none !important;
-}
-
-:is(:root, .table-shell[data-focused-hud="true"] .battlefield-human-action-dock)
-.action-strip-command-region .action-strip-main-region:has(.decision-main-button:not(:disabled):not([aria-disabled="true"]))
-.action-strip-main-title-text {
-  color: #080a0b !important;
-  -webkit-text-fill-color: #080a0b !important;
-  -webkit-text-stroke: 0 !important;
-  text-shadow: none !important;
-}
-
-:is(:root, .table-shell[data-focused-hud="true"] .battlefield-human-action-dock)
-.action-strip-command-region .action-strip-main-region:has(.decision-main-button:not(:disabled):not([aria-disabled="true"]):is(:hover, :active))
-.action-strip-main-title-text {
-  color: #ffe083 !important;
-  -webkit-text-fill-color: #ffe083 !important;
+  /* The desktop pass label and shortcut sit above the button as siblings. */
+  :is(.action-strip-command-region, .action-strip-main-region):has(.decision-main-button) {
+    border-color: transparent !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    filter: none !important;
+    animation: none !important;
+  }
+  .battlefield-human-action-dock :is(.action-strip-command-region, .action-strip-main-region) {
+    overflow: visible !important;
+  }
+  .action-strip-main-region:has(.decision-main-button) .action-strip-main-text-stack {
+    &, & * {
+      color: white !important;
+      -webkit-text-fill-color: currentColor !important;
+      -webkit-text-stroke: 0 !important;
+      text-shadow: 0 1px 2px #110827 !important;
+    }
+  }
+  .action-strip-main-region:has(.decision-main-button:enabled:not([aria-disabled="true"]):hover) .action-strip-main-title-text {
+    text-shadow: 0 1px 2px #110827, 0 0 6px #ffffff88 !important;
+  }
+  .action-strip-main-region:has(.decision-main-button:is(:disabled, [aria-disabled="true"])) .action-strip-main-text-stack * {
+    color: #ada4c2 !important;
+    text-shadow: none !important;
+  }
 }
 
 /* Card tools stay directly below the local name and lobby row. */
@@ -7755,24 +7563,6 @@ html[data-hand-pointer-suspended="true"] * {
     white-space: nowrap;
     text-overflow: ellipsis;
   }
-}
-
-/* Keep the labelled phase pass beside the main action, including compact HUDs. */
-.table-shell[data-focused-hud="true"] .battlefield-human-action-dock
-.decision-quick-controls button:not(.loop-shortcut-action).decision-phase-pass {
-  width: auto !important;
-  min-width: 52px !important;
-  flex: 0 0 auto !important;
-  padding: 0 10px !important;
-  background: #1559a6 !important;
-  border-color: #62b4ff !important;
-  color: #fff !important;
-  font-weight: 700;
-}
-.table-shell[data-focused-hud="true"] .battlefield-human-action-dock
-.decision-quick-controls button:not(.loop-shortcut-action).decision-phase-pass[aria-pressed="true"] {
-  background: #2483db !important;
-  box-shadow: 0 0 0 2px #91ceff;
 }
 
 /* CR 732.2 loop shortcut controls beside the phase pass. */

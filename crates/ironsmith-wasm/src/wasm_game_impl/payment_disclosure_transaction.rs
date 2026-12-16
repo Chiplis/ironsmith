@@ -325,9 +325,20 @@ impl WasmGame {
         ) {
             return self.dispatch_loop_shortcut_command(command);
         }
+        if let UiCommand::SetPriorityPolicy { player, policy } = command {
+            let before = RuntimeSavepoint::capture(self);
+            self.set_priority_policy(player, policy)?;
+            self.pass_intents.remove(&player);
+            self.last_crypto_requirements.clear();
+            self.pending_crypto_audit_before = None;
+            let result = self.snapshot();
+            if result.is_err() { before.restore(self); }
+            return result;
+        }
         if let UiCommand::CancelPriorityYield { player } = command {
             let before = RuntimeSavepoint::capture(self);
             self.pass_intents.remove(&player);
+            self.priority_grants.remove(&player);
             self.last_crypto_requirements.clear();
             self.pending_crypto_audit_before = None;
             self.cached_snapshot = None;
@@ -463,6 +474,18 @@ impl WasmGame {
         let command: UiCommand = serde_wasm_bindgen::from_value(command).map_err(|error| {
             JsValue::from_str(&format!("invalid payment disclosure command: {error}"))
         })?;
+        #[derive(Serialize)]
+        struct Disclosure {
+            required: bool,
+            active: bool,
+            objects: Vec<u64>,
+        }
+        // Seat controls leave the pending decision (including a payment) alone.
+        if matches!(command, UiCommand::SetPriorityPolicy { .. } | UiCommand::CancelPriorityYield { .. }) {
+            return serde_wasm_bindgen::to_value(&Disclosure {
+                required: false, active: false, objects: Vec::new(),
+            }).map_err(|e| payment_disclosure_error(&e.to_string()));
+        }
         let saved = self.payment_disclosure.clone();
         let generation = self.payment_disclosure_generation;
         let cached = self.cached_snapshot.clone();
@@ -481,12 +504,6 @@ impl WasmGame {
                 .map_err(|error| payment_disclosure_error(&error))?;
             self.commit_payment_command_disclosure(&context, &answer)
             .map_err(|error| payment_disclosure_error(&error))?;
-            #[derive(Serialize)]
-            struct Disclosure {
-                required: bool,
-                active: bool,
-                objects: Vec<u64>,
-            }
             let objects = self
                 .payment_disclosure
                 .as_ref()

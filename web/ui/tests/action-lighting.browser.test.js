@@ -83,6 +83,11 @@ test("action lights follow availability, graphics quality and motion preferences
     });
     assert.deepEqual(lap, [0, 1, 2, 3]);
     const button = page.locator("button:has(> .action-current):visible").first();
+    const highlight = await current.evaluate(el => {
+      const style = getComputedStyle(el);
+      return [style.backgroundColor, style.backgroundBlendMode];
+    });
+    assert.deepEqual(highlight, ["rgb(145, 76, 255)", "luminosity"], "the sprite supplies light over violet");
     await button.evaluate(el => el.setAttribute("aria-disabled", "true"));
     assert.equal(await current.count(), 0);
     await button.evaluate(el => el.setAttribute("aria-disabled", "false"));

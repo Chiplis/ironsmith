@@ -1,0 +1,139 @@
+10	Academy at Tolaria West	Whenever chaos ensues, discard your hand.
+1	Agyrem	Whenever chaos ensues, creatures can't attack you until a player planeswalks.
+17	Akoum	Whenever chaos ensues, destroy target creature that isn't enchanted.
+0	Amy's Home	Whenever chaos ensues, time travel. (For each suspended card you own and each permanent you control with a time counter on it, you may add or remove a time counter.)
+0	Antarctic Research Base	Whenever chaos ensues, put X +1/+1 counters on target creature you control, where X is the number of artifacts you control. It becomes a Plant in addition to its other types.
+0	Aplan Mortarium	Whenever chaos ensues, create two 2/2 black Alien Angel artifact creature tokens with first strike, vigilance, and "Whenever an opponent casts a creature spell, this permanent isn't a creature until end of turn."
+11	Aretopolis	Whenever chaos ensues, put a scroll counter on Aretopolis, then draw cards equal to the number of scroll counters on it.
+24	Astral Arena	Whenever chaos ensues, Astral Arena deals 2 damage to each creature.
+0	Bad Wolf Bay	When chaos ensues, cards can't enter from exile this turn. Then planeswalk.
+4	Bant	Whenever chaos ensues, put a divinity counter on target green, white, or blue creature. That creature has indestructible for as long as it has a divinity counter on it.
+0	Besieged Viking Village	Whenever chaos ensues, put an indestructible counter on target creature you control that attacked this turn.
+15	Bloodhill Bastion	Whenever chaos ensues, exile target nontoken creature you control, then return it to the battlefield under your control.
+0	Bowie Base One	Whenever chaos ensues, target creature gains islandwalk until end of turn. (It can't be blocked as long as defending player controls an Island.)
+1	Celestine Reef	Whenever chaos ensues, until a player planeswalks, you can't lose the game and your opponents can't win the game.
+0	City of the Daleks	Whenever chaos ensues, for each opponent, you create a 3/3 black Dalek artifact creature token with menace that attacks that opponent this turn if able. Those tokens gain haste. Sacrifice them at the beginning of the next end step.
+0	Cliffside Market	Whenever chaos ensues, exchange control of two target permanents that share a card type.
+0	Coal Hill School	Whenever chaos ensues, return target historic card from your graveyard to your hand.
+0	Dalek Intensive Care	Whenever chaos ensues, target Dalek you control deals damage equal to its power to target creature you don't control.
+7	Edge of Malacol	Whenever chaos ensues, untap each creature you control.
+1	Eloren Wilds	Whenever chaos ensues, target player can't cast spells until a player planeswalks.
+0	Enigma Ridges	Whenever chaos ensues, draw a card, then you may put a land card from your hand onto the battlefield.
+0	Esper	Whenever chaos ensues, creatures you control that are white, blue, and/or black become artifacts in addition to other types until end of turn. Then each artifact creature you control gains vigilance, menace, and lifelink until end of turn.
+7	Feeding Grounds	Whenever chaos ensues, put X +1/+1 counters on target creature, where X is that creature's mana value.
+11	Fields of Summer	Whenever chaos ensues, you may gain 10 life.
+14	Furnace Layer	Whenever chaos ensues, you may destroy target nonland permanent.
+0	Gardens of Tranquil Repose	Whenever chaos ensues, create X 3/3 black Dalek artifact creature tokens with menace, where X is one plus the number of cards exiled with Gardens of Tranquil Repose.
+1	Gavony	Whenever chaos ensues, creatures you control gain indestructible until end of turn.
+0	Ghirapur	Whenever chaos ensues, return target noncreature artifact card from your graveyard to your hand.
+0	Glen Elendra	Whenever chaos ensues, gain control of target creature you own.
+0	Glimmervoid Basin	Whenever chaos ensues, choose target creature. Each player except that creature's controller creates a token that's a copy of that creature.
+11	Goldmeadow	Whenever chaos ensues, create a 0/1 white Goat creature token.
+24	Grand Ossuary	Whenever chaos ensues, each player exiles all creatures they control and creates X 1/1 green Saproling creature tokens, where X is the total power of the creatures they exiled this way. Then planeswalk.
+14	Grixis	Whenever chaos ensues, put target creature card from a graveyard onto the battlefield under your control.
+13	Grove of the Dreampods	Whenever chaos ensues, return target creature card from your graveyard to the battlefield.
+11	Hedron Fields of Agadeem	Whenever chaos ensues, create a 7/7 colorless Eldrazi creature token with annihilator 1. (Whenever it attacks, defending player sacrifices a permanent.)
+11	Horizon Boughs	Whenever chaos ensues, you may search your library for up to three basic land cards, put them onto the battlefield tapped, then shuffle.
+0	Hotel of Fears	Praise Him — Whenever chaos ensues, choose a color. Put X +1/+1 counters on target creature you control, where X is your devotion to that color. Then sacrifice another creature. (Your devotion to a color is the number of mana symbols of that color in the mana costs of permanents you control.)
+7	Immersturm	Whenever chaos ensues, exile target creature, then return it to the battlefield under its owner's control.
+0	Inys Haen	Whenever chaos ensues, return target nonland card from your graveyard to your hand.
+16	Isle of Vesuva	Whenever chaos ensues, destroy target creature and all other creatures with the same name as that creature.
+18	Izzet Steam Maze	Whenever chaos ensues, instant and sorcery spells you cast this turn cost {3} less to cast.
+0	Jund	Whenever chaos ensues, create two 1/1 red Goblin creature tokens.
+0	Kerblam! Warehouse	Whenever chaos ensues, until your next turn, noncreature artifacts you control gain "{T}, Sacrifice this artifact: Flip a coin. If you win the flip, this artifact deals 3 damage to any target."
+19	Kessig	Whenever chaos ensues, each creature you control gets +2/+2, gains trample, and becomes a Werewolf in addition to its other types until end of turn.
+0	Ketria	Whenever chaos ensues, exile cards from the top of your library until you exile a nonland permanent card. Put that card onto the battlefield or into your hand.
+0	Kharasha Foothills	Whenever chaos ensues, you may sacrifice any number of creatures. If you do, Kharasha Foothills deals that much damage to target creature.
+1	Kilnspire District	Whenever chaos ensues, you may pay {X}. If you do, Kilnspire District deals X damage to any target.
+18	Krosa	Whenever chaos ensues, you may add {W}{U}{B}{R}{G}.
+0	Lair of the Ashen Idol	Whenever chaos ensues, any number of target players each create a 2/2 black Zombie creature token.
+0	Lake Silencio	Whenever chaos ensues, Lake Silencio deals 6 damage to target creature an opponent controls. If a creature dealt damage this way would die this turn, exile it instead.
+11	Lethe Lake	Whenever chaos ensues, target player mills ten cards.
+0	Littjara	Whenever chaos ensues, choose a creature type. Put a +1/+1 counter on each creature you control of that type.
+7	Llanowar	Whenever chaos ensues, untap all creatures you control.
+0	Megaflora Jungle	Whenever chaos ensues, create a 1/1 green Insect creature token with flying named Butterfly.
+6	Minamo	Whenever chaos ensues, each player may return a blue card from their graveyard to their hand.
+1	Mirrored Depths	Whenever chaos ensues, target player reveals the top card of their library. If it's a nonland card, you may cast it without paying its mana cost.
+0	Mondassian Colony Ship	Whenever chaos ensues, turn target creature face down. It becomes a 2/2 Cyberman artifact creature.
+9	Mount Keralia	Whenever chaos ensues, prevent all damage that planes named Mount Keralia would deal this game to permanents you control.
+1	Murasa	Whenever chaos ensues, target land becomes a 4/4 creature that's still a land.
+1	Naar Isle	Whenever chaos ensues, Naar Isle deals 3 damage to target player or planeswalker.
+0	Naktamun	Whenever chaos ensues, you may discard a card. If you do, draw a card.
+5	Naya	Whenever chaos ensues, target red, green, or white creature you control gets +1/+1 until end of turn for each land you control.
+2	Nephalia	Whenever chaos ensues, return target card from your graveyard to your hand.
+0	New Argive	Whenever chaos ensues, reveal cards from the top of your library until you reveal a historic card. Put that card into your hand and the rest on the bottom of your library in a random order.
+0	New New York	Whenever chaos ensues, create a Treasure token and a 2/2 white Alien creature token.
+1	Norn's Dominion	Whenever chaos ensues, you may put a fate counter on target permanent.
+0	Norn's Seedcore	When you planeswalk to Norn's Seedcore, chaos ensues.
+0	North Pole Research Base	Whenever chaos ensues, create a 2/2 white Alien creature token. When you do, tap target nontoken creature an opponent controls. Put a stun counter on it. (If a permanent with a stun counter would become untapped, remove one from it instead.)
+0	Nyx	Whenever chaos ensues, choose a color. Add an amount of mana of that color equal to your devotion to that color.
+8	Onakke Catacomb	Whenever chaos ensues, creatures you control get +1/+0 and gain first strike until end of turn.
+0	Ood Sphere	Red-Eye — Whenever chaos ensues, for each opponent, goad up to one target creature that opponent controls. Until end of turn, those creatures can't become tapped unless they're being declared as attackers.
+8	Orochi Colony	Whenever chaos ensues, target creature can't be blocked this turn.
+1	Orzhova	Whenever chaos ensues, for each opponent, exile up to one target creature card from that player's graveyard.
+1	Otaria	Whenever chaos ensues, take an extra turn after this one.
+0	Paliano	Whenever chaos ensues, create a 1/1 black Assassin creature token with deathtouch and haste.
+1	Panopticon	Whenever chaos ensues, draw a card.
+0	Pompeii	When chaos ensues, Pompeii deals damage to each creature and each player equal to the number of eruption counters on Pompeii. Each player sacrifices a land. Then planeswalk.
+1	Pools of Becoming	Whenever chaos ensues, reveal the top three cards of your planar deck. Each of the revealed cards' {CHAOS} abilities triggers. Then put the revealed cards on the bottom of your planar deck in any order.
+3	Prahv	Whenever chaos ensues, you gain life equal to the number of cards in your hand.
+0	Prime Minister's Cabinet Room	Will of the council — Whenever chaos ensues, starting with you, each player votes for a creature you don't control. Exile each creature with the most votes or tied for most votes.
+1	Quicksilver Sea	Whenever chaos ensues, reveal the top card of your library. You may play it without paying its mana cost.
+16	Raven's Run	Whenever chaos ensues, put a -1/-1 counter on target creature, two -1/-1 counters on another target creature, and three -1/-1 counters on a third target creature.
+0	Riptide Island	Whenever chaos ensues, Slivers you control gain haste and get +X/+X until end of turn, where X is the number of Slivers you control.
+1	Sanctum of Serra	Whenever chaos ensues, you may have your life total become 20.
+1	Sea of Sand	Whenever chaos ensues, put target permanent on top of its owner's library.
+12	Selesnya Loft Gardens	Whenever chaos ensues, until end of turn, whenever you tap a land for mana, add one mana of any type that land produced.
+11	Shiv	Whenever chaos ensues, create a 5/5 red Dragon creature token with flying.
+0	Singing Towers of Darillium	Whenever chaos ensues, you may cast a foretold card you own from exile without paying its mana cost this turn.
+11	Skybreen	Whenever chaos ensues, target player loses life equal to the number of cards in their hand.
+11	Sokenzan	Whenever chaos ensues, untap all creatures that attacked this turn. After this main phase, there is an additional combat phase followed by an additional main phase.
+0	Spectrox Mines	Whenever chaos ensues, create a Food token and a 2/2 black Human Rogue creature token.
+1	Stairs to Infinity	Whenever chaos ensues, reveal the top card of your planar deck. You may put it on the bottom of your planar deck.
+0	Stensia	Whenever chaos ensues, each creature you control gains "{T}: This creature deals 1 damage to target player or planeswalker" until end of turn.
+0	Stormcage Containment Facility	Whenever chaos ensues, detain target creature an opponent controls. (Until your next turn, that creature can't attack or block and its activated abilities can't be activated.)
+0	Strixhaven	Whenever chaos ensues, return up to one target instant or sorcery card from a graveyard to its owner's hand.
+11	Stronghold Furnace	Whenever chaos ensues, Stronghold Furnace deals 1 damage to any target.
+0	TARDIS Bay	When chaos ensues, gain control of target artifact. Then planeswalk.
+0	Takenuma	Whenever chaos ensues, return target creature you control to its owner's hand.
+20	Talon Gates	Whenever chaos ensues, remove two time counters from each suspended card you own.
+1	Tazeem	Whenever chaos ensues, draw a card for each land you control.
+11	Tember City	Whenever chaos ensues, each other player sacrifices a nonland permanent.
+0	Temple of Atropos	When chaos ensues, reverse the game's turn order. Then planeswalk. (For example, if play had proceeded clockwise around the table, it now goes counterclockwise.)
+0	Ten Wizards Mountain	Whenever chaos ensues, creatures you control gain flying until end of turn.
+1	The Aether Flues	Whenever chaos ensues, you may put a creature card from your hand onto the battlefield.
+0	The Caldaia	Whenever chaos ensues, return target creature card from your graveyard to your hand.
+0	The Cave of Skulls	Whenever chaos ensues, create two 1/1 white Warrior creature tokens.
+0	The Cheetah Planet	Whenever chaos ensues, all Cats gain provoke until end of turn. (Whenever a Cat attacks, its controller may have target creature defending player controls untap and block it if able.)
+11	The Dark Barony	Whenever chaos ensues, each opponent discards a card.
+0	The Dining Car	Whenever chaos ensues, activated abilities of artifact tokens you control cost {2} less to activate this turn.
+0	The Doctor's Childhood Barn	Whenever chaos ensues, for each opponent, choose up to one target nonland permanent that opponent controls. Untap those permanents. They phase out. They can't phase in for as long as The Doctor's Childhood Barn remains face up. When a player planeswalks, those permanents phase in.
+0	The Doctor's Tomb	Whenever chaos ensues, redistribute any number of players' life totals. (Each of those players gets one life total back.)
+0	The Drum, Mining Facility	Whenever chaos ensues, end the turn. (Exile all spells and abilities from the stack. The player whose turn it is discards down to their maximum hand size. Damage wears off, and "this turn" and "until end of turn" effects end.)
+11	The Eon Fog	Whenever chaos ensues, untap all permanents you control.
+0	The Fertile Lands of Saulvinia	Whenever chaos ensues, reveal cards from the top of your planar deck until you reveal a plane card. Chaos ensues on that plane. Then put all cards revealed this way on the bottom of your planar deck in any order.
+11	The Fourth Sphere	Whenever chaos ensues, create a 2/2 black Zombie creature token.
+0	The Golden City of Orazca	Whenever chaos ensues, you may put a permanent card from your hand onto the battlefield tapped.
+0	The Great Aerie	Whenever chaos ensues, choose up to one target creature you control and up to one target creature an opponent controls. Each of those creatures deals damage equal to its toughness to the other.
+15	The Great Forest	Whenever chaos ensues, creatures you control get +0/+2 and gain trample until end of turn.
+1	The Hippodrome	Whenever chaos ensues, you may destroy target creature if its power is 0 or less.
+8	The Lux Foundation Library	Whenever chaos ensues, put a shadow counter on target creature. (A creature with shadow can block or be blocked by only creatures with shadow.)
+2	The Maelstrom	Whenever chaos ensues, return target permanent card from your graveyard to the battlefield.
+0	The Matrix of Time	Whenever chaos ensues, create two Treasure tokens.
+0	The Moonbase	Whenever chaos ensues, for each opponent, choose up to one target creature card in that player's graveyard. Put those cards onto the battlefield face down under your control. They're 2/2 Cyberman artifact creatures.
+0	The Pit	Whenever chaos ensues, each player sacrifices a nonartifact creature.
+0	The Pyramid of Mars	At the beginning of your upkeep, surveil 2.\nWhenever chaos ensues, return target creature card from your graveyard to the battlefield.
+0	The Western Cloud	Whenever chaos ensues, create three tapped Treasure tokens. They each deal 1 damage to each creature and each planeswalker.
+0	The Wilds	Whenever chaos ensues, target player sacrifices a creature. If they do, you create a Food token. You create two Food tokens instead if the sacrificed creature's toughness was 4 or greater.
+7	The Zephyr Maze	Whenever chaos ensues, target creature gains flying until end of turn.
+0	Towashi	Whenever chaos ensues, distribute three +1/+1 counters among one, two, or three target creatures you control.
+1	Trail of the Mage-Rings	Whenever chaos ensues, you may search your library for an instant or sorcery card, reveal it, put it into your hand, then shuffle.
+22	Truga Jungle	Whenever chaos ensues, reveal the top three cards of your library. Put all land cards revealed this way into your hand and the rest on the bottom of your library in any order.
+21	Turri Island	Whenever chaos ensues, reveal the top three cards of your library. Put all creature cards revealed this way into your hand and the rest into your graveyard.
+0	Two Streams Facility	Whenever chaos ensues, each player who last chose green anchor chooses red waterfall, and vice versa.
+0	UNIT Headquarters	Whenever chaos ensues, put a +1/+1 counter on each creature you control.
+11	Undercity Reaches	Whenever chaos ensues, you have no maximum hand size for the rest of the game.
+0	Unyaro	Whenever chaos ensues, create two 2/2 white and blue Knight creature tokens with vigilance.
+0	Valor's Reach	Whenever chaos ensues, untap up to two target creatures your team controls. If it's a main phase, there is an additional combat phase after this phase, followed by an additional main phase.
+7	Velis Vel	Whenever chaos ensues, target creature gains all creature types until end of turn.
+23	Windriddle Palaces	Whenever chaos ensues, each player mills a card.

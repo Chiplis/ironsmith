@@ -9,7 +9,7 @@ import { lanLobbyPlugin } from './scripts/lan/service.mjs'
 
 
 export default defineConfig(({ mode }) => {
-  const {revision: cardGlintRevision} = JSON.parse(readFileSync(path.resolve(__dirname, 'node_modules/.cache/card-glint/current.json'), 'utf8'));
+  const cardGlint = JSON.parse(readFileSync(path.resolve(__dirname, 'node_modules/.cache/card-glint/current.json'), 'utf8'));
   const runtimeHash = createHash('sha256');
   for (const file of ['engine.js', 'engine_bg.wasm', 'compiler.js', 'compiler_bg.wasm', 'verifier.js', 'verifier_bg.wasm', 'ironsmith.js']) {
     runtimeHash.update(file).update(readFileSync(path.resolve(__dirname, '../wasm_demo/pkg', file)));
@@ -20,7 +20,7 @@ export default defineConfig(({ mode }) => {
     ...readdirSync(path.resolve(__dirname, 'src/hooks/peer-lobby')).filter(file => file.endsWith('.js'))
       .sort().map(file => `src/hooks/peer-lobby/${file}`),
     ...['game-methods', 'preview-crypto-material', 'multiplayer-audit', 'audit-replay', 'sync-commands',
-      'sync-object-identity', 'ziffle-runtime-manifest', 'ziffle-reveal-token-collection',
+      'shared-priority', 'sync-command-resolve', 'sync-object-identity', 'ziffle-runtime-manifest', 'ziffle-reveal-token-collection',
       'ziffle-disclosure-origin', 'ziffle-private-epochs'].map(file => `src/lib/${file}.js`),
   ];
   for (const file of protocolFiles) {
@@ -40,7 +40,13 @@ export default defineConfig(({ mode }) => {
     cacheDir: path.resolve(__dirname, 'node_modules', process.env.NODE_TEST_CONTEXT
       ? `.vite-test-${process.pid}` : `.vite-${mode}-${process.pid}`),
     plugins: [react(), tailwindcss(), ...(mode === 'lan' ? [lanLobbyPlugin()] : [])],
-    define: { __CARD_GLINT_REVISION__: JSON.stringify(cardGlintRevision), __IRONSMITH_RUNTIME_VERSION__: JSON.stringify(runtimeVersion), 'import.meta.env.VITE_LAN_LOBBY': JSON.stringify(mode === 'lan' ? 'true' : 'false') },
+    define: {
+      __CARD_GLINT_REVISION__: JSON.stringify(cardGlint.revision),
+      __CARD_GLINT_ASSETS__: JSON.stringify(cardGlint.assets || null),
+      __CARD_PRINTINGS__: JSON.stringify(cardGlint.printings || null),
+      __IRONSMITH_RUNTIME_VERSION__: JSON.stringify(runtimeVersion),
+      'import.meta.env.VITE_LAN_LOBBY': JSON.stringify(mode === 'lan' ? 'true' : 'false'),
+    },
     resolve: {
       dedupe: ['react', 'react-dom'],
       alias: {
@@ -49,7 +55,7 @@ export default defineConfig(({ mode }) => {
     },
     server: {
       https,
-      watch: { ignored: ['**/public/cards/**'] },
+      watch: { ignored: ['**/public/cards/**', '**/public/card-glint/**', '**/public/hand-frames/**'] },
       fs: {
         allow: ['..', '../..'],
       },

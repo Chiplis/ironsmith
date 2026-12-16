@@ -68,37 +68,24 @@
   filter: hue-rotate(165deg);
 }
 
-/* Only the available local action receives the warm current. The separate
-   label, keyboard hint and priority timer keep their normal hit regions. */
+/* Keep the animated highlights on the available local action. Luminosity
+   takes the light pattern from the sprite and its hue from the button. */
 .action-current { display: none; }
 [data-action-lighting] button.decision-main-button[data-local-action="true"]:enabled:not([aria-disabled="true"]):has(> .action-current) {
   position: relative;
   isolation: isolate;
-  overflow: visible !important;
-  --fc-dock-primary: #af370e;
-  --fc-dock-accent: #ffcf74;
 
   & > .action-current {
     display: block;
     position: absolute;
     pointer-events: none;
     z-index: -1;
-    inset: -1px;
-    background: #a5310c url("../assets/lighting/current.webp") top / 100% 4800% no-repeat;
+    inset: 0;
     border-radius: inherit;
-    border: 1px solid #ffcb82;
-    box-shadow: inset 0 1px 2px #fff7b7a6, 0 0 5px #ff7139b3, 0 0 14px #ff435766;
+    background: var(--decision-tone) url("../assets/lighting/current.webp") top / 100% 4800% no-repeat;
+    background-blend-mode: luminosity;
+    opacity: 0.72;
     --light-period: 2.4s;
-  }
-  & ~ .action-strip-main-text-stack {
-    --fc-dock-ink: white;
-    filter: drop-shadow(0 1px 1px #431000) drop-shadow(0 0 2px #431000);
-  }
-  &.mobile-decision-primary-button,
-  &.mobile-decision-primary-button > span {
-    color: #fff !important;
-    -webkit-text-fill-color: #fff !important;
-    text-shadow: 0 1px 3px #451300;
   }
 }
 

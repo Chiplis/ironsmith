@@ -258,6 +258,6 @@ export default function ManaPaymentDecision({ decision, canAct, inlineSubmit = t
       // On the strip a pip's menu drops from its whole chip, and the advanced menu from its button.
       anchorRect={(footerHost !== undefined && menu.anchor.closest('.mana-payment-pip-row') || menu.anchor).getBoundingClientRect()}
       placement={footerHost === undefined ? "bubble" : "dropdown"} dropdownAlign={menu.mode === 'advanced' ? "end" : "start"}
-      actions={menu.actions} onAction={pickAction} onClose={closeMenu} variant="game" tone={footerHost === undefined ? "default" : "flat"} collapseEquivalentActions={false} previewCards={false} highlightObjects fitViewport focusOnOpen disabled={!canAct || confirming} ariaLabel={ui(menu.mode === 'advanced' ? 'Advanced payment controls' : 'Choose payment source')} />}
+      actions={menu.actions} onAction={pickAction} onClose={closeMenu} variant="game" collapseEquivalentActions={false} previewCards={false} highlightObjects fitViewport focusOnOpen disabled={!canAct || confirming} ariaLabel={ui(menu.mode === 'advanced' ? 'Advanced payment controls' : 'Choose payment source')} />}
   </div>;
 }

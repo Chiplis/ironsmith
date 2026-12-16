@@ -1,78 +1,146 @@
-/* Play / Table / Settings / Developer tabs in the hamburger sheet. */
-.settings-sheet-tablist[data-slot="tabs-list"] {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  display: flex;
-  width: 100%;
-  height: auto;
-  gap: 2px;
+/* Keep navigation stationary when changing tabs or expanding the sound library. */
+.settings-sheet[data-slot="sheet-content"] {
+  --workspace-pad: clamp(16px, 1.65vw, 22px);
+  --workspace-gap: 15px;
+  width: min(920px, 100dvw - 32px);
+  height: min(520px, 100dvh - 32px);
+  overflow: hidden !important;
+}
+.settings-panel {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--workspace-pad);
+  gap: calc(var(--workspace-pad) * 2);
+}
+.settings-panel > * + * {
+  border-left: var(--workspace-line);
+  margin-left: calc(-1 * var(--workspace-pad));
+  padding-left: var(--workspace-pad);
+}
+.settings-column, .settings-group, .settings-actions, .settings-pair, .settings-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 10px;
+}
+.settings-column { gap: var(--workspace-gap); }
+.settings-column .settings-check { min-height: var(--workspace-height); }
+.settings-column > * + * {
+  border-top: var(--workspace-line);
+  padding-top: var(--workspace-gap);
+}
+.settings-group p {
+  color: var(--flat-ink-mute);
+  font-size: var(--flat-type-support);
   margin: 0;
-  padding: 6px 12px 0;
-  background: inherit;
-  background-color: var(--flat-panel, #15110d);
-  border-bottom: 1px solid rgba(205, 180, 132, 0.18);
 }
-
-.settings-sheet-tab[data-slot="tabs-trigger"] {
-  flex: 1 1 0;
-  min-width: 0;
-  height: 36px;
-  gap: 5px;
-  padding: 0 4px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: rgba(231, 217, 188, 0.6);
+.settings-heading + p, .settings-group p + p { margin-top: -4px; }
+.settings-heading { display: flex; align-items: center; gap: 5px; }
+.settings-info { color: var(--flat-ink-mute); padding: 4px; margin-block: -4px; }
+.settings-info:hover { color: var(--flat-ink-bright); }
+.settings-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.settings-field { gap: 4px; }
+.settings-group > .settings-field {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: center;
+  gap: 12px;
 }
-
-.settings-sheet-tab[data-slot="tabs-trigger"]:hover { color: #e7d9bc; }
-
-.settings-sheet-tab[data-slot="tabs-trigger"][data-state="active"] {
-  color: #d8bf7a;
+.settings-input { width: 100%; }
+.settings-color { position: relative; display: flex; }
+.settings-color span {
+  position: absolute;
+  align-self: center;
+  left: 44px;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+  font-size: var(--flat-type-body);
+  color: var(--flat-ink);
 }
-
-.settings-sheet-tab[data-slot="tabs-trigger"]::after {
-  background: #d8bf7a;
-  bottom: -1px !important;
+.settings-panel .settings-input[type="color"] {
+  cursor: pointer;
+  padding: 7px 10px !important;
 }
-
-@media (max-width: 380px) {
-  .settings-sheet-tab[data-slot="tabs-trigger"] { letter-spacing: 0.06em; }
-  .settings-sheet-tab[data-slot="tabs-trigger"] svg { display: none; }
-}
-
-/* Every action pill in a tab gets the same filled look. Sheet triggers
-   (Random Game, Custom cards, Compile Card) lose data-slot="button" to Radix
-   and would otherwise fall back to the sheet's transparent pill. */
-.settings-sheet [data-slot="tabs-content"] .stone-pill:not(.settings-reset-button) {
-  background: var(--flat-control, rgb(23, 24, 27)) !important;
-}
-
-/* Play tab seats: name field with a remove button once there are 3+ seats. */
-.settings-seat-row {
-  display: flex;
-  align-items: stretch;
-  gap: 4px;
-  text-transform: none;
-  letter-spacing: normal;
-}
-
-.settings-seat-row > input { min-width: 0; flex: 1 1 auto; }
-
+.settings-input[type="color"]::-webkit-color-swatch-wrapper { width: 23px; padding: 0; }
+.settings-input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 4px; }
+.settings-input[type="color"]::-moz-color-swatch { width: 23px; margin: 0; border: 0; border-radius: 4px; }
+.settings-seat-row { display: flex; gap: 4px; }
 .settings-seat-remove {
   display: grid;
-  flex: 0 0 32px;
   place-items: center;
-  color: rgba(231, 217, 188, 0.6);
-  background: var(--flat-control, rgb(23, 24, 27));
-  border: 0;
-  border-radius: 2px;
+  flex: 0 0 30px;
+  border-radius: 5px;
+  color: var(--flat-ink-mute);
 }
+.settings-seat-remove:is(:hover, :focus-visible):not(:disabled) {
+  background: var(--flat-danger-fill);
+  color: var(--flat-danger-ink);
+}
+.settings-sheet .settings-panel :is([data-slot="button"], .settings-button) {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: auto;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.settings-sheet .settings-panel :is(.settings-reset, .surrender-button)[type="button"] {
+  border-color: #784541 !important;
+  color: var(--flat-danger-ink) !important;
+  background: transparent !important;
+}
+.settings-sheet .settings-panel :is(.settings-reset, .surrender-button)[type="button"]:hover:not(:disabled) {
+  background: var(--flat-danger-fill) !important;
+}
+.settings-stat, .settings-stats > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.settings-stats > div {
+  padding: 10px 0;
+  border-bottom: var(--workspace-line);
+}
+.settings-stats dt { color: var(--flat-ink-soft); }
+.settings-stats dd { font-weight: 600; overflow-wrap: anywhere; text-align: right; }
+.settings-stats .settings-disconnected, .settings-disconnected dt { color: var(--flat-danger-ink); }
+.settings-fidelity-value, .settings-volume { color: var(--flat-ink-bright); font-variant-numeric: tabular-nums; }
+.settings-panel [data-slot="slider"] { height: 20px; }
+.settings-panel [data-sound-settings] {
+  --workspace-height: 32px;
+}
+.settings-volume { flex: 1; }
+.settings-panel [data-sound-settings] [data-slot="button"] { padding: 4px 9px; }
+.settings-panel [data-sound-settings] [data-size="xs"] { padding-inline: 2px; font-size: var(--flat-type-support) !important; }
+.settings-disclosure[open] { padding-bottom: 12px; }
+.settings-panel summary { color: var(--flat-ink-soft); }
+.settings-panel summary:hover { color: var(--flat-ink); }
+.settings-panel .settings-check:has(:disabled) { color: var(--flat-ink-off) !important; cursor: not-allowed; }
 
-.settings-seat-remove:hover:not(:disabled),
-.settings-seat-remove:focus-visible { color: #f0a9a0; }
-.settings-seat-remove:disabled { opacity: 0.45; cursor: not-allowed; }
-
-.settings-add-seat { min-height: 38px; }
+@media (max-width: 700px), (max-height: 540px) {
+  .settings-sheet[data-slot="sheet-content"] {
+    --workspace-pad: 14px;
+    --workspace-gap: 13px;
+    width: 100dvw;
+    height: 100dvh;
+    max-height: 100dvh !important;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .settings-panel { padding-block: 14px; }
+}
+@media (max-width: 700px) {
+  .settings-panel { grid-template-columns: minmax(0, 1fr); gap: var(--workspace-gap); }
+  .settings-panel > * + * {
+    border-left: 0;
+    margin-left: 0;
+    padding-left: 0;
+    padding-top: var(--workspace-gap);
+    border-top: var(--workspace-line);
+  }
+  .settings-sheet .settings-check { min-height: 34px; }
+}

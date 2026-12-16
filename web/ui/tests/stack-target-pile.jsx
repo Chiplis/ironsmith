@@ -21,8 +21,10 @@ const reanimate = { id: 200, inspect_object_id: 201, controller: 0, name: "Reani
 const bolt = { id: 210, inspect_object_id: 211, controller: 0, name: "Lightning Bolt", mana_cost: "{R}", targets: [{ kind: "object", object: 70 }] };
 const state = { players: [player], perspective: 0, stack_objects: [reanimate, bolt], decision: { kind: "priority", player: 0, actions: [] } };
 
-function Fixture() {
-  return <GameContext.Provider value={{ state, game: { objectDetails: async () => null }, dispatch: () => {} }}>
+const matchClockStore = { subscribe: () => () => {}, getSnapshot: () => null };
+
+export function Fixture() {
+  return <GameContext.Provider value={{ state, matchClockStore, game: { objectDetails: async () => null }, dispatch: () => {} }}>
     <div data-stack-preview-anchor="true" style={{ position: "absolute", left: 20, top: 20, width: 240, display: "grid", gap: 6 }}>
       {[reanimate, bolt].map((entry) => <StackCard key={entry.id} entry={entry} />)}
     </div>

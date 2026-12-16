@@ -36,7 +36,8 @@ pub trait DecisionMaker {
         Ok(None)
     }
 
-    /// Called when a player auto-passes (had no actions available).
+    /// Called just before an automatic pass, with the same game state
+    /// the player would see if asked to choose a priority action.
     /// Default implementation does nothing.
     fn on_auto_pass(&mut self, _game: &GameState, _player: PlayerId) {}
 

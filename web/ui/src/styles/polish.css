@@ -1,17 +1,14 @@
-/* Registering the accent vars lets the browser interpolate them, so the main
-   decision button fades between seat colors instead of strobing when priority
-   bounces between players (multiplayer echoes, auto-passes). Browsers without
-   @property simply skip the transition and snap, as before. */
+/* Keep the default accent in sync with decisionButtonAccentVars. */
 @property --decision-main-accent {
   syntax: "<color>";
   inherits: true;
-  initial-value: #731bde;
+  initial-value: #914cff;
 }
 
 @property --decision-main-rgb {
   syntax: "<number>#";
   inherits: true;
-  initial-value: 115, 27, 222;
+  initial-value: 145, 76, 255;
 }
 
 /* The local-turn pulse animates `filter`, not box-shadow: the base rule paints
@@ -39,8 +36,6 @@
 
 .decision-main-button,
 .decision-main-button:disabled {
-  --decision-main-accent: #731bde;
-  --decision-main-rgb: 115, 27, 222;
   opacity: 1 !important;
   color: color-mix(in srgb, var(--decision-main-accent) 38%, #fff7df 62%) !important;
   -webkit-text-fill-color: color-mix(in srgb, var(--decision-main-accent) 38%, #fff7df 62%) !important;

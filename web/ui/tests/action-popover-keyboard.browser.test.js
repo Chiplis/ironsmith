@@ -81,6 +81,8 @@ test("numbered rows choose a way to play by digit", { timeout: 120000 }, async (
     await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}/tests/action-popover-keyboard.html`);
     const rows = page.locator('[data-action-popover] [data-action-row]');
     await rows.first().waitFor();
+    await page.evaluate(() => document.documentElement.style.setProperty('--ironsmith-ui-font', 'Georgia, serif'));
+    assert.match(await rows.first().evaluate(node => getComputedStyle(node).fontFamily), /^Georgia/);
     assert.deepEqual(
       await page.locator('[data-action-popover] .action-row-number').allTextContents(),
       ["1", "2", "3"],

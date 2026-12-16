@@ -16,10 +16,11 @@ test('real WASM answers I can act stops: mana abilities and sorceries off-turn n
     game.registerExternalCardSourcesJson(JSON.stringify(sources));
     game.resetEmpty(['Alice', 'Bob'], 20);
     game.addCardToZone(0, 'Mountain', 'battlefield', true);
-    game.addCardToZone(0, 'Grizzly Bears', 'battlefield', true);
     game.addCardToZone(0, 'Lava Spike', 'hand', true);
     finishPuzzlePregame(game);
-    let state = passToFirstMain(game);
+    passToFirstMain(game);
+    game.addCardToZone(0, 'Grizzly Bears', 'battlefield', true);
+    let state = game.uiState();
     assert.equal(state.decision.can_act, true, 'a castable sorcery in your main phase');
     assert.equal(hasPotentialAttackers(state), false, 'the Bears arrived this turn');
     for (let i = 0; i < 100; i++) {

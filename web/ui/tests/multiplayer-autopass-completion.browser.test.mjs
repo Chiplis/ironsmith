@@ -31,9 +31,9 @@ export function useWasmGame() {return {game,loading:false};}`;
 
 function priority(snapshot_id, overrides = {}) {
   return {
-    snapshot_id, turn_number: 8, phase: "end phase", perspective: 0,
+    snapshot_id, turn_number: 8, phase: "first main phase", perspective: 0,
     active_player: 1, priority_player: 0, stack_size: 0,
-    decision: { kind: "priority", player: 0, analysis_complete: true, actions: [
+    decision: { kind: "priority", player: 0, analysis_complete: true, can_act: false, actions: [
       { index: 0, kind: "pass_priority", label: "Pass priority", action_ref: { kind: "pass_priority" } },
     ] },
     ...overrides,
@@ -41,7 +41,7 @@ function priority(snapshot_id, overrides = {}) {
 }
 
 test("GameProvider resumes auto-pass after automatic and manual submissions release their guard", { timeout: 60000 }, async () => {
-  const server = await createServer({ root, logLevel: "error", server: { host: "127.0.0.1", port: 0, hmr: false }, plugins: [{
+  const server = await createServer({ optimizeDeps: { entries: [], include: ["react", "react-dom", "react-dom/client", "lucide-react", "radix-ui"] },  root, logLevel: "error", server: { host: "127.0.0.1", port: 0, hmr: false }, plugins: [{
     name: "autopass-controlled-transport",
     transform(code, id) {
       if (id.endsWith("/hooks/usePeerLobby.js")) return peerMock;
@@ -86,7 +86,7 @@ test("GameProvider resumes auto-pass after automatic and manual submissions rele
     await resolve(); // Same snapshot must not cause an endless pass/retry loop.
     await publish(priority(2));
     assert.equal(await count(), 2);
-    await publish(priority(3, { decision: { ...priority(3).decision, analysis_complete: false } }));
+    await publish(priority(3, { decision: { ...priority(3).decision, analysis_complete: false, can_act: null } }));
     assert.equal(await count(), 2);
     await publish(priority(3));
     assert.equal(await count(), 3);

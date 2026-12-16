@@ -22,6 +22,10 @@ production use) do not apply to you, and vice versa.
 Code under `vendor/` is not covered by this notice. Each vendored project is
 distributed under its own license, included in its directory.
 
+The [Forge AI port](crates/ironsmith-engine/examples/ai_duel/forge/NOTICE.md)
+is separately licensed under GPL-3.0-or-later and excluded from the
+Business Source License grant.
+
 ## Warranty
 
 Under either license, Ironsmith is provided "as is", without warranty of any

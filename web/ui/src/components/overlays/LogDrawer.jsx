@@ -1,3 +1,4 @@
+import { ScrollText } from "lucide-react";
 import useUiText from "@/i18n/useUiText";
 import { useMemo, useState } from "react";
 import { useGame } from "@/context/GameContext";
@@ -33,7 +34,7 @@ export default function LogDrawer({ open, onOpenChange }) {
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="right" className="fantasy-sheet fantasy-sheet--log w-[min(92vw,400px)]">
         <SheetHeader className="fantasy-sheet-header pr-12">
-          <SheetTitle>{ui("Game Log")}</SheetTitle>
+          <SheetTitle><ScrollText aria-hidden="true" />{ui("Game Log")}</SheetTitle>
           <div className="fantasy-log-toolbar">
             <span className="fantasy-sheet-subtitle text-[13px]">
               {visibleEntries.length}{" " + ui("of") + " "}{logEntries.length}{" " + ui("recent entries")}</span>
@@ -47,7 +48,7 @@ export default function LogDrawer({ open, onOpenChange }) {
             </button>
           </div>
         </SheetHeader>
-        <ScrollArea className="mt-1 min-h-0 flex-1 px-4 pb-4">
+        <ScrollArea className="min-h-0 flex-1 px-4 pb-4">
           {reveals.length > 0 && (
             <details className="fantasy-log-entry mb-2">
               <summary>{ui("Revealed cards")} ({reveals.length})</summary>
@@ -58,7 +59,7 @@ export default function LogDrawer({ open, onOpenChange }) {
               </ol>
             </details>
           )}
-          <ul className="m-0 flex list-none flex-col gap-2 p-0">
+          <ul className="m-0 flex list-none flex-col p-0">
             {visibleEntries.map((entry, i) => (
               <li
                 key={i}

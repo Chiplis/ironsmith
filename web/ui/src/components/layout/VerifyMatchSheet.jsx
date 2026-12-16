@@ -409,9 +409,8 @@ export default function VerifyMatchSheet({
           style={{ width: "min(96vw, 720px)", maxWidth: "720px" }}
         >
           <SheetHeader className="fantasy-sheet-header verify-match-header pr-12">
-            <div className="verify-match-eyebrow">{ui("Audit")}</div>
             <SheetTitle className="verify-match-title">
-              {t("action.verifyMatch")}
+              <ShieldCheck aria-hidden="true" />{t("action.verifyMatch")}
             </SheetTitle>
           </SheetHeader>
 

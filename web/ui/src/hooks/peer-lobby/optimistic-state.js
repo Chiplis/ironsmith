@@ -1,3 +1,4 @@
+import { isOwnPassCancellation } from '../../lib/sync-commands.js';
 import { createOptimisticMatch } from '../../lib/optimistic-match.js';
 import { calculateOptimisticAction } from '../../lib/optimistic-game-runtime.js';
 import { wireStablePayload } from '../../lib/accepted-actions.js';
@@ -58,7 +59,9 @@ export function useOptimisticPeerState(base, servicesRef) {
         }
         const current = visibleGame();
         const state = await current.uiState();
-        if (Number(state?.decision?.player) !== Number(candidate.actorIndex)
+        if ((candidate.command?.type === 'set_priority_policy'
+            ? !isOwnPassCancellation(candidate.command, candidate.actorIndex)
+            : Number(state?.decision?.player) !== Number(candidate.actorIndex))
           || !isDecisionCommandCompatible(state?.decision, candidate.command)
           || isForfeitCommand(candidate.command)) return null;
         const disclosure = isNonDispatchSyncCommand(candidate.command) ? null

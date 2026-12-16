@@ -2,6 +2,7 @@ import useUiText from "@/i18n/useUiText";
 import { useEffect, useMemo, useState } from "react";
 
 import { useGame } from "@/context/GameContext";
+import { preloadGameArt } from "@/lib/known-card-art";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { copyTextToClipboard } from "@/lib/clipboard";
@@ -85,6 +86,10 @@ export default function PuzzleSetupView({ onLoadPuzzle, onCancel }) {
   }, [players, zoneTexts]);
 
   const payload = useMemo(() => buildPuzzlePayload(players, zoneTexts), [players, zoneTexts]);
+  useEffect(() => {
+    const timer = setTimeout(() => preloadGameArt(payload, { knownOnly: true }), 400);
+    return () => clearTimeout(timer);
+  }, [payload]);
   const shareUrl = useMemo(() => buildPuzzleUrl(payload), [payload]);
   const totalCards = useMemo(
     () => payload.players.reduce(

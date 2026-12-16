@@ -40,7 +40,7 @@ try {
   const page = await context.newPage();
   page.on("pageerror", (error) => console.error("PAGEERROR:", String(error)));
 
-  await page.goto(baseUrl);
+  await page.goto(`${baseUrl}/?mobile=true`);
   await page.waitForSelector("[data-mobile-battle-scene]", { timeout: 30000 });
   await page.waitForTimeout(2500);
 

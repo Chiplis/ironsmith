@@ -42,12 +42,12 @@ test('live Fiery Islet displays blue/red mana while Arid Mesa has no mana strip'
     const face = land(name);
     const strip = face.locator('.arena-land-mana-strip');
     assert.deepEqual(await strip.locator('span[data-mana-color]').evaluateAll(nodes => nodes.map(node => node.dataset.manaColor)), colors, name);
-    await face.click({timeout:6000});
+    await face.hover({timeout:6000});
     await strip.locator('button').first().waitFor({timeout:5000});
     assert.deepEqual(await strip.locator('button').evaluateAll(nodes => nodes.map(node => node.dataset.manaColor)), colors, name);
     if (name === 'Fiery Islet') break;
-    await page.keyboard.press('Escape');
-    await page.mouse.click(1390, 415);
+    await page.mouse.move(1390, 415);
+    await strip.locator('button').first().waitFor({state:'detached'});
   }
   const blue = land('Fiery Islet').locator('button[data-mana-color="U"]');
   assert.match(await blue.getAttribute('title'), /Pay 1 life/);

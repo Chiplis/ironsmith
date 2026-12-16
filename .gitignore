@@ -12,7 +12,9 @@ parse_report*
 scripts/__pycache__*
 /reports
 *.txt
+!/crates/ironsmith-engine/examples/ai_duel/forge/reference/*.txt
 *.json
+!/crates/ironsmith-duel-ai/duel-v*.json
 !/scripts/keyword_reminder_generic_definitions.json
 !/fixtures/audit/*.json
 !/fixtures/determinism/*.json

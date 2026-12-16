@@ -198,6 +198,11 @@ impl ManaPaymentContext {
 /// assign damage as unblocked, etc.
 #[derive(Debug, Clone)]
 pub struct BooleanContext {
+    /// Public cards in a two-pile choice. Declining takes the first pile,
+    /// accepting takes the second. Face-down choices do not populate this.
+    pub revealed_piles: Option<[Vec<ObjectId>; 2]>,
+    /// Seat being designated as a friend or foe. Accepting means friend.
+    pub friend_candidate: Option<PlayerId>,
     /// The player making the decision.
     pub player: PlayerId,
     /// The source of the effect (optional).
@@ -219,6 +224,8 @@ impl BooleanContext {
     /// Create a new BooleanContext.
     pub fn new(player: PlayerId, source: Option<ObjectId>, description: impl Into<String>) -> Self {
         Self {
+            revealed_piles: None,
+            friend_candidate: None,
             player,
             source,
             description: description.into(),
@@ -559,9 +566,20 @@ pub struct CostPaymentIdentity {
     pub payer: PlayerId,
 }
 
+/// Public information at the time a named or object ballot is cast.
+/// The chooser may be controlling another player's vote. Secret votes
+/// always have an empty history, even on the voter's extra ballots.
+#[derive(Debug, Clone)]
+pub struct Ballot<T> {
+    pub controller: PlayerId,
+    pub voter: PlayerId,
+    pub prior: Vec<T>,
+}
+
 #[derive(Debug, Clone)]
 /// Context for sacrifice, discard, search, exile, and other object choices.
 pub struct SelectObjectsContext {
+    pub ballot: Option<Ballot<ObjectId>>,
     /// Matching choices and their bounds are private while searching a hidden zone.
     pub private_search: bool,
     /// A complete selection must satisfy at least one branch, when present.
@@ -646,6 +664,7 @@ impl SelectObjectsContext {
         max: Option<usize>,
     ) -> Self {
         Self {
+            ballot: None,
             player,
             source,
             cost_payment: None,
@@ -844,11 +863,32 @@ impl SelectableOption {
     }
 }
 
+/// Counter actions offered in option order, with the recipient already
+/// selected by the effect. Keep this unset for a choice that precedes
+/// selection of the recipient.
+#[derive(Debug, Clone)]
+pub enum CounterChoice {
+    Put { target: Target, kinds: Vec<CounterType> },
+    PutOrRemove { target: ObjectId, kinds: Vec<CounterType> },
+    /// The first option adds the counter, the second removes it or
+    /// adds the alternative kind. An optional third option does neither.
+    Adjust { target: ObjectId, kind: CounterType, alternative: Option<CounterType> },
+}
+
 /// Context for option selection decisions.
 ///
 /// Used for: modes, choices, priority actions, replacement effects, etc.
 #[derive(Debug, Clone)]
 pub struct SelectOptionsContext {
+    pub counter_choice: Option<CounterChoice>,
+    /// Public player IDs indexed by option index for a player selection.
+    /// Display names need not be unique.
+    pub player_choices: Vec<PlayerId>,
+    /// Legal defenders indexed by option when redirecting an attack.
+    pub reselect_targets: Vec<crate::combat_state::AttackTarget>,
+    /// Legal unpaired creatures indexed by the soulbond choice.
+    pub soulbond_partners: Vec<ObjectId>,
+    pub ballot: Option<Ballot<usize>>,
     /// The player making the decision.
     pub player: PlayerId,
     /// The source of the effect.
@@ -881,6 +921,7 @@ impl SelectOptionsContext {
         max: usize,
     ) -> Self {
         Self {
+            ballot: None,
             player,
             source,
             description: description.into(),
@@ -888,6 +929,10 @@ impl SelectOptionsContext {
             min,
             max,
             ui_hints: DecisionUiHints::default(),
+            counter_choice: None,
+            player_choices: Vec::new(),
+            reselect_targets: Vec::new(),
+            soulbond_partners: Vec::new(),
             exile_play_choice: false,
             exile_face_down_choice: false,
         }

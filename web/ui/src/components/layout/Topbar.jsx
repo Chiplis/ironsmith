@@ -256,7 +256,7 @@ export default function Topbar({
             <select
               className="stone-select topbar-phase-perspective-select"
               value={state?.perspective ?? me?.id ?? 0}
-              disabled={multiplayer.matchStarted}
+              disabled={multiplayer.matchStarted || state?.duel_ai_seat != null}
               onChange={(event) => onChangePerspective?.(Number(event.target.value))}
               aria-label={t("action.playingAs")}
             >

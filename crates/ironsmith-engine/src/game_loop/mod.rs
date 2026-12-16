@@ -151,7 +151,7 @@ pub(crate) use self::priority_cast::{
 };
 pub use self::priority_core::*;
 pub use self::priority_core::{PriorityAdvancePerfMetrics, last_priority_advance_perf};
-pub use self::priority_mana::run_priority_loop_with;
+pub use self::priority_mana::{run_priority_loop_with, run_priority_segment_with};
 pub use self::priority_state::*;
 pub use self::saga::*;
 pub use self::sba_triggers::*;

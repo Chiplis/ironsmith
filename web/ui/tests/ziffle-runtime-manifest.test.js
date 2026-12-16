@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { webcrypto } from "node:crypto";
-import { buildPrivateDeckManifest } from "../src/lib/multiplayer-audit.js";
+import { readFileSync } from "node:fs";
+import { buildPrivateDeckManifest, publicDeckManifest } from "../src/lib/multiplayer-audit.js";
 import { buildZiffleRuntimeManifest } from "../src/lib/ziffle-runtime-manifest.js";
 
 async function manifestFor(sideboard = ["Mountain", "Plains"]) {
@@ -10,6 +11,34 @@ async function manifestFor(sideboard = ["Mountain", "Plains"]) {
     commanders: ["Some Commander"], saltForSlot: slot => `salt-${slot}`,
   }, webcrypto);
 }
+
+test("a guest can recover only its own matching sealed manifest after a seat cache miss", async () => {
+  const source = readFileSync(new URL("../src/hooks/peer-lobby/connections.js", import.meta.url), "utf8");
+  const start = source.indexOf("const privateDeckManifestForOwner = useCallback(");
+  const end = source.indexOf("// Learn the openings", start);
+  assert.ok(start >= 0 && end > start);
+  const sealed = await manifestFor();
+  const published = publicDeckManifest(sealed);
+  const lookup = (local, manifest) => {
+    const context = {
+      useCallback: fn => fn, currentAuditMatchId: () => sealed.matchId,
+      matchStartPayloadRef: { current: { auditMatchId: sealed.matchId, openDecklists: false,
+        players: [{ index: 0 }], deckAuditManifests: [published] } },
+      publicDeckManifest, reindexPlayers: players => players,
+      privateDeckManifestsRef: { current: new Map() }, readStoredPrivateDeckManifest: () => null,
+      resolveLocalCryptoPlayerIndex: () => local,
+      localDeckManifestForRoot: root => root === sealed.commitmentRoot ? manifest : null,
+      sealedOpeningsRef: { current: { openings: () => [] } },
+    };
+    return Function(...Object.keys(context), source.slice(start, end) +
+      "\nreturn privateDeckManifestForOwner(0);")(...Object.values(context));
+  };
+  assert.equal(lookup(0, sealed), sealed);
+  for (const denied of [lookup(1, sealed), lookup(0, { ...sealed, owner: 1 }),
+    lookup(0, { ...sealed, matchId: "other" }), lookup(0, { ...sealed, decklistCommitment: "other" })]) {
+    assert.deepEqual(denied.slotSecrets, []);
+  }
+});
 
 test("Ziffle replaces only library commitments and retains sideboard commitments", async () => {
   const manifest = await manifestFor();

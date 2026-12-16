@@ -26,7 +26,7 @@ const shared = source('hooks/peer-lobby/shared.js');
 function declaration(name) { const start = shared.indexOf(`export function ${name}(`);
   const end = shared.indexOf('\nexport ', start + 1); return shared.slice(start, end).replace(/^export /, ''); }
 const collect = new Function('actionRefObjectId', 'castingMethodOrigin',
-  ['isFaceDownCastCommand', 'isForetellCommand', 'collectCommandObjectIds'].map(declaration).join('\n')
+  ['isFaceDownCastCommand', 'isForetellCommand', 'isPrivateCostReservationCommand', 'collectCommandObjectIds'].map(declaration).join('\n')
   + '\nreturn collectCommandObjectIds;')(actionRefObjectId, castingMethodOrigin);
 
 test('opaque opening has one generic label and binds the exact public grant selector', () => {

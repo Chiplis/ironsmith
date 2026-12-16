@@ -2,6 +2,13 @@ import { isPregameDecision } from './opening-hand-actions.js';
 import { normalizePhaseStep, normalizeStepKey, currentPriorityPhaseLabel, PHASE_TRACK } from './constants.js';
 
 export const PRIORITY_HOLD_WINDOW_MS = 2000;
+// The button and expiry check share the same clock, including time already
+// spent responding before a newer action list temporarily blocks input.
+export function priorityWindowElapsed(window, now) {
+  if (window.startedAt === null) return window.elapsedMs ?? 0;
+  return Math.max(0, (window.pausedAt ?? now) - window.startedAt);
+}
+
 export const COMBAT_STEPS = ['BeginCombat', 'DeclareAttackers', 'DeclareBlockers', 'FirstStrikeDamage', 'CombatDamage', 'EndCombat'];
 export const priorityStepKey = state => state?.combat_damage_step === 'first_strike'
   && normalizeStepKey(state?.step) === 'CombatDamage' ? 'FirstStrikeDamage' : normalizeStepKey(state?.step);
@@ -357,12 +364,12 @@ export function createPriorityStops({
     },
     deferWindow(id) {
       if (!window || window.id !== id || window.startedAt === null) return;
-      window = { ...window, startedAt: null };
+      window = { ...window, elapsedMs: priorityWindowElapsed(window, now()), startedAt: null };
       publish();
     },
     armWindow(id) {
       if (!window || window.id !== id || window.startedAt !== null || window.pausedAt != null) return;
-      window = { ...window, startedAt: now() };
+      window = { ...window, startedAt: now() - (window.elapsedMs ?? 0) };
       publish();
     },
     pauseWindow(id) {
@@ -381,7 +388,7 @@ export function createPriorityStops({
     expire(id, state) {
       observe(state);
       if (!window || window.id !== id || !isLocalPriority(state)
-        || window.pausedAt != null || window.startedAt === null || now() < window.startedAt + window.duration) return false;
+        || window.pausedAt != null || window.startedAt === null || priorityWindowElapsed(window, now()) < window.duration) return false;
       if (['stack-resolve', 'policy-resolve'].includes(window.kind) && state.viewed_cards
         && !state.viewed_cards.inspector_only && !state.viewed_cards.inspectorOnly) return false;
       heldKey = window.key;

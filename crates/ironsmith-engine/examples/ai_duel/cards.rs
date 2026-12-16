@@ -5,15 +5,15 @@ use ironsmith::{
     PlayerFilter, PlayerId, PtValue, TotalCost, Value, Zone, effects::*, mana::ManaSymbol,
     resolution::ResolutionProgram,
 };
+#[cfg(test)]
 use serde_json::json;
 use std::collections::BTreeMap;
-use std::io::{self, BufRead, Write};
 
 pub const SCHEMA: &str = "ironsmith-card-features-v1";
 pub type Features = BTreeMap<String, f32>;
 
 // Tags and instruction ids are metadata. Do not peel optional or modal branches.
-fn instruction(mut e: &Effect) -> &Effect {
+pub(crate) fn instruction(mut e: &Effect) -> &Effect {
     for _ in 0..32 {
         let Some(inner) = e.transparent_child_effect() else {
             break;
@@ -49,7 +49,7 @@ pub fn direct_damage(o: &Object) -> Option<i32> {
 
 // The compiler can express a temporary boost as a layer modification.
 // Only the isolated, unconditional form enters the one-trick planner.
-fn boost(e: &Effect) -> Option<(&ChooseSpec, Option<i64>, Option<i64>, bool)> {
+pub(crate) fn boost(e: &Effect) -> Option<(&ChooseSpec, Option<i64>, Option<i64>, bool)> {
     use ironsmith::Modification as M;
     use ironsmith::effects::continuous::{ApplyContinuousEffect, RuntimeModification as R};
     if let Some(x) = e.downcast_ref::<ModifyPowerToughnessEffect>() {
@@ -401,6 +401,12 @@ impl Encoder {
     }
 }
 
+pub fn ability_features(a: &ironsmith::Ability) -> Features {
+    let mut f = Encoder::default();
+    f.ability(a);
+    f.0
+}
+
 pub fn features(o: &Object) -> Features {
     let mut f = Encoder::default();
     for t in o.card_types.iter() {
@@ -554,34 +560,6 @@ pub fn face(d: &CardDefinition) -> Object {
         Zone::Hand,
     )
 }
-pub fn encode() -> Result<(), String> {
-    let mut out = io::BufWriter::new(io::stdout().lock());
-    for (i, line) in io::stdin().lock().lines().enumerate() {
-        let input: serde_json::Value = serde_json::from_str(&line.map_err(|e| e.to_string())?)
-            .map_err(|e| format!("line {}: {e}", i + 1))?;
-        let field = |k: &str| {
-            input[k]
-                .as_str()
-                .filter(|s| !s.trim().is_empty())
-                .ok_or_else(|| format!("line {}: missing {k}", i + 1))
-        };
-        let name = field("name")?;
-        let d =
-            ironsmith_compiler_runtime::compile_to_runtime_definition(name, field("text")?, false)
-                .map_err(|e| format!("line {}: {e}", i + 1))?;
-        if ironsmith::cards::generated_definition_has_unimplemented_content(&d) {
-            return Err(format!("line {}: incomplete definition", i + 1));
-        }
-        writeln!(
-            out,
-            "{}",
-            json!({"schema":SCHEMA,"name":name,"features":features(&face(&d))})
-        )
-        .map_err(|e| e.to_string())?;
-    }
-    out.flush().map_err(|e| e.to_string())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

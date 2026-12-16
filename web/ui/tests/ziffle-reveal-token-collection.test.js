@@ -16,6 +16,28 @@ const gate = () => {
   return { promise, resolve };
 };
 
+test("opening requests join matching verification and use only an accepted local ceremony", async () => {
+  const start = source.indexOf("  async function waitForZiffleCeremony(");
+  const end = source.indexOf("  // Positions of", start);
+  assert.ok(start >= 0 && end > start);
+  const lookup = { context: "match", deckHash: "deck" };
+  for (const accepted of [true, false]) {
+    const ready = gate();
+    const pending = { current: { ceremonies: [{ ...lookup, owner: 2 }], ready: ready.promise } };
+    const local = { ...lookup, owner: 2, verified: true };
+    let installed = null;
+    const wait = Function("startingCeremonies", "ziffleCeremonyForOwner",
+      source.slice(start, end) + "\nreturn waitForZiffleCeremony;")(pending, () => installed);
+    // The discovery timeout has elapsed, but local verification is in progress.
+    const opening = wait(2, lookup, 0);
+    assert.equal(await wait(1, lookup, 0), null);
+    assert.equal(await wait(2, { ...lookup, deckHash: "different" }, 0), null);
+    installed = local;
+    ready.resolve(accepted);
+    assert.equal(await opening, accepted ? local : null);
+  }
+});
+
 function harness({ cached = [], buildLocal, requestRemote, keys = [{ player: 0 }, { player: 1 }] } = {}) {
   const cache = new Map(cached.map(value => [`${value.player}:${value.cardPosition}`, value]));
   const localBuilds = [], requests = [], waits = [], cacheReads = [];
@@ -28,6 +50,7 @@ function harness({ cached = [], buildLocal, requestRemote, keys = [{ player: 0 }
     resolveLocalPlayerIndex: session => session.localPlayerIndex,
     reindexPlayers: players => players,
     matchStartPayloadRef: { current: null },
+    ziffleKeyShareMatch: () => ({ deals: [] }),
     normalizeZiffleCardPositions: positions => [...new Set(positions)],
     summarizePeerCommand: command => command,
     recordPeerSyncPerf: () => {},

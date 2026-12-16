@@ -34,9 +34,16 @@ impl Head {
     }
 }
 
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct Trace {
+    pub impact: bool,
+    pub impact_turn: [Option<u32>; 2],
     pub trace: bool,
+    pub line: Option<crate::coach::Line>,
+    pub burn: bool,
+    pub strategy: bool,
+    pub snapshots: Vec<(u32, usize, Vec<f32>)>,
+    pub choices_seen: [u32; 2],
     pub probe: usize,
     pub turn: u32,
     // Per seat and kind: all, fallback, two candidates, neural, chose second.
@@ -46,6 +53,21 @@ pub struct Trace {
     pub material: Vec<(u32, f32)>,
 }
 impl Trace {
+    pub fn record_strategy(&mut self, mut menu: Value) -> bool {
+        let take = if let Some(line) = &mut self.line {
+            let Some(take) = line.decide(&menu) else {
+                return false;
+            };
+            take
+        } else {
+            self.probe == self.menus.len() + 1
+        };
+        menu["alt"] = json!(take);
+        if self.line.as_ref().is_none_or(|l| l.expected.is_none()) {
+            self.menus.push(menu);
+        }
+        take
+    }
     pub fn count(&mut self, p: PlayerId, kind: &'static str, generic: bool) {
         if !self.trace {
             return;
@@ -216,11 +238,16 @@ impl Agent<'_> {
             return false;
         }
         let row = observation(g, p, src, kind, desc, answers);
-        let second = if let Some(h) = active {
-            h.net.score(&row) > 0.
-        } else {
-            self.prompts.probe == self.prompts.menus.len() + 1
-        };
+        let policy = active.is_some_and(|h| h.net.score(&row) > 0.);
+        // Strategic probes must never flip a routine prompt on the way.
+        if self.prompts.burn
+            || self.prompts.impact
+            || (self.prompts.strategy && self.prompts.line.is_none())
+        {
+            return policy;
+        }
+        let intervention = self.prompts.probe == self.prompts.menus.len() + 1;
+        let second = policy ^ intervention;
         if self.prompts.trace {
             self.prompts.count(p, kind, active.is_none());
             let c = self.prompts.counts[seat].entry(kind).or_default();
@@ -301,7 +328,17 @@ impl Agent<'_> {
                     v
                 })
             });
+        if choices.is_some()
+            && let (Some(first), Some(other)) = (&base, &alt)
+            && let Some(answer) = self.payments.alternative(c.player, first, other)
+        {
+            self.prompts.count(c.player, "payment_retry", false);
+            return answer;
+        }
         let take = self.compare(g, c.player, c.source, "options", &c.description, choices);
+        if let Some(answer) = if take { &alt } else { &base } {
+            self.payments.remember(c.player, answer)
+        }
         self.checked(if take { alt } else { base }, "options")
     }
 }
@@ -345,6 +382,18 @@ mod tests {
         data["prompts"]["kinds"] = json!(["boolean"]);
         data["prompts"]["checks"][0][1] = json!(2.);
         assert!(Model::parse(&data).is_err());
+    }
+
+    #[test]
+    fn strategic_probe_cannot_change_a_prompt() {
+        let g = GameState::new(vec!["a".into(), "b".into()], 20);
+        let mut agent = Agent::new([Seat::Teacher; 2], 0, false);
+        agent.prompts.trace = true;
+        agent.prompts.strategy = true;
+        agent.prompts.probe = 1;
+        let ctx = BooleanContext::new(PlayerId::from_index(0), None, "optional");
+        assert!(!agent.decide_boolean(&g, &ctx));
+        assert!(agent.prompts.menus.is_empty());
     }
 
     #[test]

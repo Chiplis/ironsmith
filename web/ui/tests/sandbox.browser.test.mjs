@@ -70,7 +70,8 @@ test('Build Sandbox is configurable on desktop and mobile; actual WASM accepts i
     await openSandbox();
     await assertPreferences();
     await page.reload();
-    await openSandbox();
+    // Build restores the active workspace after a tab reload.
+    await page.getByRole('tabpanel', { name: 'Sandbox', exact: true }).waitFor();
     await assertPreferences();
     await page.evaluate(() => {
       Storage.prototype.setItem = () => { throw new DOMException('Full', 'QuotaExceededError'); };

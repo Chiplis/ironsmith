@@ -30,8 +30,8 @@ export default function SurrenderConfirmation() {
   return (
     <div className="surrender-confirmation flex h-full min-h-10 w-full items-center gap-2 p-1" role="group" aria-label={t("action.surrenderConfirm")}>
       <span className="min-w-0 flex-1 text-[13px] font-bold text-[#ffaaaa]">{t("action.surrenderConfirm")}</span>
-      <Button className="decision-neon-button surrender-confirm-yes min-h-10 min-w-16" disabled={submitting} onClick={surrender}>{t("decision.yes")}</Button>
-      <Button className="decision-neon-button surrender-confirm-no min-h-10 min-w-16" disabled={submitting} onClick={() => setSurrenderRequested(false)}>{t("decision.no")}</Button>
+      <Button className="surrender-confirm-yes min-h-10 min-w-16" disabled={submitting} onClick={surrender}>{t("decision.yes")}</Button>
+      <Button className="surrender-confirm-no min-h-10 min-w-16" disabled={submitting} onClick={() => setSurrenderRequested(false)}>{t("decision.no")}</Button>
     </div>
   );
 }

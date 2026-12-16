@@ -6,51 +6,56 @@ export function createIsolatedPriorityAnalysis({ capture, identity, pending, cre
   let revision = 0, generation = 0, worker = null, timer = null, requestedKey = null;
   let active = null, inspectorId = 0, publicationSequence = 0, idle = false;
   const inspectors = new Map();
-  let recovery = null, workerToken = null, workerPhase = 'initializing', latestViewRevision = 0;
+  let recovery = null, workerToken = null, workerPhase = 'initializing', waiting = null;
   let cancellationSerial = 0;
   const clearRecovery = () => { if (recovery !== null) cancel(recovery); recovery = null; };
   const retire = () => {
     clearRecovery(); worker?.terminate(); worker = null; idle = false;
     workerToken = null; workerPhase = 'initializing';
   };
+  // Only the latest requested menu needs a capture. Let the previous search
+  // return its replica position first, or replace a genuinely stuck worker.
+  const resume = () => {
+    if (waiting) timer = schedule(waiting);
+    waiting = null;
+  };
   const cancelWork = () => {
-    if (!worker || idle) return;
-    worker.postMessage({ type: 'cancel', token: workerToken, serial: ++cancellationSerial });
-    if (recovery !== null) return;
+    if (!worker || idle || recovery !== null) return;
     const retiring = worker;
+    const serial = ++cancellationSerial;
     // Normal searches yield every slice. Allow one-time registry setup to
     // finish, but retain hard preemption for a worker stuck in synchronous WASM.
     recovery = schedule(() => {
-      recovery = null;
-      if (worker !== retiring) return;
-      retire(); generation++; active = null; requestedKey = null;
-      start(latestViewRevision);
+      if (worker !== retiring || serial !== cancellationSerial || recovery === null) return;
+      retire();
+      resume();
     }, workerPhase === 'initializing' ? 5000 : 100);
+    worker.postMessage({ type: 'cancel', token: workerToken, serial });
   };
   const invalidate = (dispose = false) => {
     generation++;
     revision++;
     if (timer !== null) cancel(timer);
-    timer = null;
+    timer = null; waiting = null;
     if (dispose) retire(); else cancelWork();
     active = null; requestedKey = null;
     for (const entry of inspectors.values()) entry.resolve([]);
     inspectors.clear();
   };
   const start = (viewRevision = revision) => {
-    latestViewRevision = viewRevision;
     if (!pending() && !inspectors.size) return;
     const key = identity();
     if (requestedKey === key) return;
     requestedKey = key;
     const token = ++generation;
     if (timer !== null) cancel(timer);
-    timer = schedule(async () => {
+    timer = null; active = null;
+    cancelWork();
+    const launch = async () => {
       timer = null;
       try {
         const input = await capture({ replicaMark: worker?.replicaMark ?? null });
         if (token !== generation || identity() !== key) return;
-        if (!idle) cancelWork();
         if (worker && Boolean(worker.runtimeFallback) !== Boolean(input.runtimeFallback)) retire();
         if (!worker) {
           worker = createWorker(input);
@@ -79,7 +84,11 @@ export function createIsolatedPriorityAnalysis({ capture, identity, pending, cre
             return;
           }
           if (data.type === 'available') {
-            if (data.cancelSerial === cancellationSerial) clearRecovery();
+            if (recovery !== null && data.cancelSerial === cancellationSerial) {
+              clearRecovery();
+              idle = true;
+              resume();
+            }
             return;
           }
           if (data.type === 'phase') {
@@ -99,6 +108,7 @@ export function createIsolatedPriorityAnalysis({ capture, identity, pending, cre
           });
         };
         workerToken = token;
+        workerPhase = 'initializing';
         worker.postMessage({ type: 'analyze', token, ...input }, localReplayTransfer(input.localReplay));
         for (const entry of inspectors.values()) worker.postMessage({ type: 'inspector', token, id: entry.id, args: entry.args });
       } catch (error) {
@@ -109,7 +119,9 @@ export function createIsolatedPriorityAnalysis({ capture, identity, pending, cre
         retire();
         active = null; requestedKey = null;
       }
-    });
+    };
+    if (recovery !== null) waiting = launch;
+    else timer = schedule(launch);
   };
   const inspector = (...args) => {
     if (!eligible()) return Promise.resolve([]);

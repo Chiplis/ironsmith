@@ -380,6 +380,7 @@ impl WasmGame {
         seed: u64,
     ) {
         self.pass_intents.clear();
+        self.priority_grants.clear();
         self.runtime_identity_origin_available = false;
         self.priority_affordability_cache.clear();
         self.priority_affordability_seed_key = None;
@@ -404,6 +405,7 @@ impl WasmGame {
         self.pregame = None;
         self.suspended_subgame_hosts.clear();
         self.grand_melee_host_lanes.clear();
+        self.duel_ai = None;
         self.loaded_decks = Vec::new();
         self.pending_setup_shuffles.clear();
     }

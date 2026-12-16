@@ -1,0 +1,482 @@
+wheel 2 1 0 true
+wheel 2 1 2 true
+wheel 2 1 4 true
+wheel 2 1 6 true
+wheel 2 1 7 true
+wheel 2 1 9 true
+wheel 2 1 12 true
+wheel 2 2 0 true
+wheel 2 2 2 true
+wheel 2 2 4 true
+wheel 2 2 6 true
+wheel 2 2 7 true
+wheel 2 2 9 true
+wheel 2 2 12 true
+wheel 2 3 0 false
+wheel 2 3 2 false
+wheel 2 3 4 false
+wheel 2 3 6 false
+wheel 2 3 7 true
+wheel 2 3 9 true
+wheel 2 3 12 true
+wheel 2 4 0 false
+wheel 2 4 2 false
+wheel 2 4 4 false
+wheel 2 4 6 false
+wheel 2 4 7 false
+wheel 2 4 9 true
+wheel 2 4 12 true
+wheel 2 5 0 false
+wheel 2 5 2 false
+wheel 2 5 4 false
+wheel 2 5 6 false
+wheel 2 5 7 false
+wheel 2 5 9 true
+wheel 2 5 12 true
+wheel 2 6 0 false
+wheel 2 6 2 false
+wheel 2 6 4 false
+wheel 2 6 6 false
+wheel 2 6 7 false
+wheel 2 6 9 false
+wheel 2 6 12 true
+wheel 2 7 0 false
+wheel 2 7 2 false
+wheel 2 7 4 false
+wheel 2 7 6 false
+wheel 2 7 7 false
+wheel 2 7 9 false
+wheel 2 7 12 true
+wheel 2 8 0 false
+wheel 2 8 2 false
+wheel 2 8 4 false
+wheel 2 8 6 false
+wheel 2 8 7 false
+wheel 2 8 9 false
+wheel 2 8 12 true
+exchange 2 0 0 0 0 false
+exchange 2 0 0 0 1 false
+exchange 2 0 0 0 2 false
+exchange 2 0 0 1 0 false
+exchange 2 0 0 1 1 false
+exchange 2 0 0 1 2 false
+exchange 2 0 0 2 0 false
+exchange 2 0 0 2 1 false
+exchange 2 0 0 2 2 false
+exchange 2 0 1 0 0 false
+exchange 2 0 1 0 1 false
+exchange 2 0 1 0 2 false
+exchange 2 0 1 1 0 true
+exchange 2 0 1 1 1 false
+exchange 2 0 1 1 2 false
+exchange 2 0 1 2 0 true
+exchange 2 0 1 2 1 true
+exchange 2 0 1 2 2 false
+exchange 2 0 2 0 0 true
+exchange 2 0 2 0 1 false
+exchange 2 0 2 0 2 false
+exchange 2 0 2 1 0 true
+exchange 2 0 2 1 1 true
+exchange 2 0 2 1 2 false
+exchange 2 0 2 2 0 true
+exchange 2 0 2 2 1 true
+exchange 2 0 2 2 2 true
+exchange 2 0 3 0 0 true
+exchange 2 0 3 0 1 true
+exchange 2 0 3 0 2 false
+exchange 2 0 3 1 0 true
+exchange 2 0 3 1 1 true
+exchange 2 0 3 1 2 true
+exchange 2 0 3 2 0 true
+exchange 2 0 3 2 1 true
+exchange 2 0 3 2 2 true
+exchange 2 0 4 0 0 true
+exchange 2 0 4 0 1 true
+exchange 2 0 4 0 2 true
+exchange 2 0 4 1 0 true
+exchange 2 0 4 1 1 true
+exchange 2 0 4 1 2 true
+exchange 2 0 4 2 0 true
+exchange 2 0 4 2 1 true
+exchange 2 0 4 2 2 true
+exchange 2 1 0 0 0 false
+exchange 2 1 0 0 1 false
+exchange 2 1 0 0 2 false
+exchange 2 1 0 1 0 false
+exchange 2 1 0 1 1 false
+exchange 2 1 0 1 2 false
+exchange 2 1 0 2 0 false
+exchange 2 1 0 2 1 false
+exchange 2 1 0 2 2 false
+exchange 2 1 1 0 0 false
+exchange 2 1 1 0 1 false
+exchange 2 1 1 0 2 false
+exchange 2 1 1 1 0 false
+exchange 2 1 1 1 1 false
+exchange 2 1 1 1 2 false
+exchange 2 1 1 2 0 true
+exchange 2 1 1 2 1 false
+exchange 2 1 1 2 2 false
+exchange 2 1 2 0 0 false
+exchange 2 1 2 0 1 false
+exchange 2 1 2 0 2 false
+exchange 2 1 2 1 0 true
+exchange 2 1 2 1 1 false
+exchange 2 1 2 1 2 false
+exchange 2 1 2 2 0 true
+exchange 2 1 2 2 1 true
+exchange 2 1 2 2 2 false
+exchange 2 1 3 0 0 true
+exchange 2 1 3 0 1 false
+exchange 2 1 3 0 2 false
+exchange 2 1 3 1 0 true
+exchange 2 1 3 1 1 true
+exchange 2 1 3 1 2 false
+exchange 2 1 3 2 0 true
+exchange 2 1 3 2 1 true
+exchange 2 1 3 2 2 true
+exchange 2 1 4 0 0 true
+exchange 2 1 4 0 1 true
+exchange 2 1 4 0 2 false
+exchange 2 1 4 1 0 true
+exchange 2 1 4 1 1 true
+exchange 2 1 4 1 2 true
+exchange 2 1 4 2 0 true
+exchange 2 1 4 2 1 true
+exchange 2 1 4 2 2 true
+exchange 2 2 0 0 0 false
+exchange 2 2 0 0 1 false
+exchange 2 2 0 0 2 false
+exchange 2 2 0 1 0 false
+exchange 2 2 0 1 1 false
+exchange 2 2 0 1 2 false
+exchange 2 2 0 2 0 false
+exchange 2 2 0 2 1 false
+exchange 2 2 0 2 2 false
+exchange 2 2 1 0 0 false
+exchange 2 2 1 0 1 false
+exchange 2 2 1 0 2 false
+exchange 2 2 1 1 0 false
+exchange 2 2 1 1 1 false
+exchange 2 2 1 1 2 false
+exchange 2 2 1 2 0 false
+exchange 2 2 1 2 1 false
+exchange 2 2 1 2 2 false
+exchange 2 2 2 0 0 false
+exchange 2 2 2 0 1 false
+exchange 2 2 2 0 2 false
+exchange 2 2 2 1 0 false
+exchange 2 2 2 1 1 false
+exchange 2 2 2 1 2 false
+exchange 2 2 2 2 0 true
+exchange 2 2 2 2 1 false
+exchange 2 2 2 2 2 false
+exchange 2 2 3 0 0 false
+exchange 2 2 3 0 1 false
+exchange 2 2 3 0 2 false
+exchange 2 2 3 1 0 true
+exchange 2 2 3 1 1 false
+exchange 2 2 3 1 2 false
+exchange 2 2 3 2 0 true
+exchange 2 2 3 2 1 true
+exchange 2 2 3 2 2 false
+exchange 2 2 4 0 0 true
+exchange 2 2 4 0 1 false
+exchange 2 2 4 0 2 false
+exchange 2 2 4 1 0 true
+exchange 2 2 4 1 1 true
+exchange 2 2 4 1 2 false
+exchange 2 2 4 2 0 true
+exchange 2 2 4 2 1 true
+exchange 2 2 4 2 2 true
+brooch 0 true
+bargain 0 0 0 false
+bargain 0 0 1 false
+bargain 0 0 2 false
+bargain 0 1 0 true
+bargain 0 1 1 false
+bargain 0 1 2 false
+bargain 0 20 0 true
+bargain 0 20 1 false
+bargain 0 20 2 false
+brooch 1 true
+bargain 1 0 0 false
+bargain 1 0 1 false
+bargain 1 0 2 false
+bargain 1 1 0 true
+bargain 1 1 1 false
+bargain 1 1 2 false
+bargain 1 20 0 true
+bargain 1 20 1 false
+bargain 1 20 2 false
+brooch 2 false
+bargain 2 0 0 false
+bargain 2 0 1 false
+bargain 2 0 2 false
+bargain 2 1 0 true
+bargain 2 1 1 false
+bargain 2 1 2 false
+bargain 2 20 0 true
+bargain 2 20 1 false
+bargain 2 20 2 false
+brooch 3 false
+bargain 3 0 0 false
+bargain 3 0 1 false
+bargain 3 0 2 false
+bargain 3 1 0 true
+bargain 3 1 1 false
+bargain 3 1 2 false
+bargain 3 20 0 true
+bargain 3 20 1 false
+bargain 3 20 2 false
+brooch 4 false
+bargain 4 0 0 false
+bargain 4 0 1 false
+bargain 4 0 2 false
+bargain 4 1 0 true
+bargain 4 1 1 false
+bargain 4 1 2 false
+bargain 4 20 0 true
+bargain 4 20 1 false
+bargain 4 20 2 false
+brooch 5 false
+bargain 5 0 0 false
+bargain 5 0 1 false
+bargain 5 0 2 false
+bargain 5 1 0 true
+bargain 5 1 1 false
+bargain 5 1 2 false
+bargain 5 20 0 true
+bargain 5 20 1 false
+bargain 5 20 2 false
+brooch 6 false
+bargain 6 0 0 false
+bargain 6 0 1 false
+bargain 6 0 2 false
+bargain 6 1 0 true
+bargain 6 1 1 false
+bargain 6 1 2 false
+bargain 6 20 0 true
+bargain 6 20 1 false
+bargain 6 20 2 false
+brooch 7 false
+bargain 7 0 0 false
+bargain 7 0 1 false
+bargain 7 0 2 false
+bargain 7 1 0 false
+bargain 7 1 1 false
+bargain 7 1 2 true
+bargain 7 20 0 false
+bargain 7 20 1 false
+bargain 7 20 2 true
+brooch 8 false
+bargain 8 0 0 false
+bargain 8 0 1 false
+bargain 8 0 2 false
+bargain 8 1 0 false
+bargain 8 1 1 false
+bargain 8 1 2 false
+bargain 8 20 0 false
+bargain 8 20 1 false
+bargain 8 20 2 false
+brooch 9 false
+bargain 9 0 0 false
+bargain 9 0 1 false
+bargain 9 0 2 false
+bargain 9 1 0 false
+bargain 9 1 1 false
+bargain 9 1 2 false
+bargain 9 20 0 false
+bargain 9 20 1 false
+bargain 9 20 2 false
+wheel 3 1 0 true
+wheel 3 1 2 true
+wheel 3 1 4 true
+wheel 3 1 6 true
+wheel 3 1 7 true
+wheel 3 1 9 true
+wheel 3 1 12 true
+wheel 3 2 0 true
+wheel 3 2 2 true
+wheel 3 2 4 true
+wheel 3 2 6 true
+wheel 3 2 7 true
+wheel 3 2 9 true
+wheel 3 2 12 true
+wheel 3 3 0 true
+wheel 3 3 2 true
+wheel 3 3 4 true
+wheel 3 3 6 true
+wheel 3 3 7 true
+wheel 3 3 9 true
+wheel 3 3 12 true
+wheel 3 4 0 true
+wheel 3 4 2 true
+wheel 3 4 4 true
+wheel 3 4 6 true
+wheel 3 4 7 true
+wheel 3 4 9 true
+wheel 3 4 12 true
+wheel 3 5 0 false
+wheel 3 5 2 false
+wheel 3 5 4 false
+wheel 3 5 6 false
+wheel 3 5 7 false
+wheel 3 5 9 true
+wheel 3 5 12 true
+wheel 3 6 0 false
+wheel 3 6 2 false
+wheel 3 6 4 false
+wheel 3 6 6 false
+wheel 3 6 7 false
+wheel 3 6 9 false
+wheel 3 6 12 true
+wheel 3 7 0 false
+wheel 3 7 2 false
+wheel 3 7 4 false
+wheel 3 7 6 false
+wheel 3 7 7 false
+wheel 3 7 9 false
+wheel 3 7 12 true
+wheel 3 8 0 false
+wheel 3 8 2 false
+wheel 3 8 4 false
+wheel 3 8 6 false
+wheel 3 8 7 false
+wheel 3 8 9 false
+wheel 3 8 12 true
+exchange 3 0 0 0 0 false
+exchange 3 0 0 0 1 false
+exchange 3 0 0 0 2 false
+exchange 3 0 0 1 0 false
+exchange 3 0 0 1 1 false
+exchange 3 0 0 1 2 false
+exchange 3 0 0 2 0 false
+exchange 3 0 0 2 1 false
+exchange 3 0 0 2 2 false
+exchange 3 0 1 0 0 false
+exchange 3 0 1 0 1 false
+exchange 3 0 1 0 2 false
+exchange 3 0 1 1 0 false
+exchange 3 0 1 1 1 false
+exchange 3 0 1 1 2 false
+exchange 3 0 1 2 0 false
+exchange 3 0 1 2 1 false
+exchange 3 0 1 2 2 false
+exchange 3 0 2 0 0 false
+exchange 3 0 2 0 1 false
+exchange 3 0 2 0 2 false
+exchange 3 0 2 1 0 false
+exchange 3 0 2 1 1 false
+exchange 3 0 2 1 2 false
+exchange 3 0 2 2 0 true
+exchange 3 0 2 2 1 true
+exchange 3 0 2 2 2 true
+exchange 3 0 3 0 0 true
+exchange 3 0 3 0 1 true
+exchange 3 0 3 0 2 true
+exchange 3 0 3 1 0 true
+exchange 3 0 3 1 1 true
+exchange 3 0 3 1 2 true
+exchange 3 0 3 2 0 true
+exchange 3 0 3 2 1 true
+exchange 3 0 3 2 2 true
+exchange 3 0 4 0 0 true
+exchange 3 0 4 0 1 true
+exchange 3 0 4 0 2 true
+exchange 3 0 4 1 0 true
+exchange 3 0 4 1 1 true
+exchange 3 0 4 1 2 true
+exchange 3 0 4 2 0 true
+exchange 3 0 4 2 1 true
+exchange 3 0 4 2 2 true
+exchange 3 1 0 0 0 false
+exchange 3 1 0 0 1 false
+exchange 3 1 0 0 2 false
+exchange 3 1 0 1 0 false
+exchange 3 1 0 1 1 false
+exchange 3 1 0 1 2 false
+exchange 3 1 0 2 0 false
+exchange 3 1 0 2 1 false
+exchange 3 1 0 2 2 false
+exchange 3 1 1 0 0 false
+exchange 3 1 1 0 1 false
+exchange 3 1 1 0 2 false
+exchange 3 1 1 1 0 false
+exchange 3 1 1 1 1 false
+exchange 3 1 1 1 2 false
+exchange 3 1 1 2 0 false
+exchange 3 1 1 2 1 false
+exchange 3 1 1 2 2 false
+exchange 3 1 2 0 0 false
+exchange 3 1 2 0 1 false
+exchange 3 1 2 0 2 false
+exchange 3 1 2 1 0 false
+exchange 3 1 2 1 1 false
+exchange 3 1 2 1 2 false
+exchange 3 1 2 2 0 false
+exchange 3 1 2 2 1 false
+exchange 3 1 2 2 2 false
+exchange 3 1 3 0 0 false
+exchange 3 1 3 0 1 false
+exchange 3 1 3 0 2 false
+exchange 3 1 3 1 0 false
+exchange 3 1 3 1 1 false
+exchange 3 1 3 1 2 false
+exchange 3 1 3 2 0 true
+exchange 3 1 3 2 1 true
+exchange 3 1 3 2 2 true
+exchange 3 1 4 0 0 true
+exchange 3 1 4 0 1 true
+exchange 3 1 4 0 2 true
+exchange 3 1 4 1 0 true
+exchange 3 1 4 1 1 true
+exchange 3 1 4 1 2 true
+exchange 3 1 4 2 0 true
+exchange 3 1 4 2 1 true
+exchange 3 1 4 2 2 true
+exchange 3 2 0 0 0 false
+exchange 3 2 0 0 1 false
+exchange 3 2 0 0 2 false
+exchange 3 2 0 1 0 false
+exchange 3 2 0 1 1 false
+exchange 3 2 0 1 2 false
+exchange 3 2 0 2 0 false
+exchange 3 2 0 2 1 false
+exchange 3 2 0 2 2 false
+exchange 3 2 1 0 0 false
+exchange 3 2 1 0 1 false
+exchange 3 2 1 0 2 false
+exchange 3 2 1 1 0 false
+exchange 3 2 1 1 1 false
+exchange 3 2 1 1 2 false
+exchange 3 2 1 2 0 false
+exchange 3 2 1 2 1 false
+exchange 3 2 1 2 2 false
+exchange 3 2 2 0 0 false
+exchange 3 2 2 0 1 false
+exchange 3 2 2 0 2 false
+exchange 3 2 2 1 0 false
+exchange 3 2 2 1 1 false
+exchange 3 2 2 1 2 false
+exchange 3 2 2 2 0 false
+exchange 3 2 2 2 1 false
+exchange 3 2 2 2 2 false
+exchange 3 2 3 0 0 false
+exchange 3 2 3 0 1 false
+exchange 3 2 3 0 2 false
+exchange 3 2 3 1 0 false
+exchange 3 2 3 1 1 false
+exchange 3 2 3 1 2 false
+exchange 3 2 3 2 0 false
+exchange 3 2 3 2 1 false
+exchange 3 2 3 2 2 false
+exchange 3 2 4 0 0 false
+exchange 3 2 4 0 1 false
+exchange 3 2 4 0 2 false
+exchange 3 2 4 1 0 false
+exchange 3 2 4 1 1 false
+exchange 3 2 4 1 2 false
+exchange 3 2 4 2 0 true
+exchange 3 2 4 2 1 true
+exchange 3 2 4 2 2 true

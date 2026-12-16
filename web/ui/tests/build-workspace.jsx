@@ -12,6 +12,7 @@ const game = {
 };
 function App() {
  const [status,setStatus] = useState('');
- return <I18nProvider><GameContext.Provider value={{game,state:{players:[{id:0,name:'Alice'}],perspective:0},multiplayer:{mode:'idle'},runWasmInteraction:fn=>fn(),refresh:async()=>{},setStatus}}><CardCreationControls navigation/><output>{status}</output></GameContext.Provider></I18nProvider>;
+ const [semanticThreshold,setSemanticThreshold] = useState(0);
+ return <I18nProvider><GameContext.Provider value={{game,semanticThreshold,setSemanticThreshold,state:{players:[{id:0,name:'Alice'}],perspective:0},multiplayer:{mode:'idle'},runWasmInteraction:fn=>fn(),refresh:async()=>{},setStatus}}><CardCreationControls navigation/><output>{status}</output></GameContext.Provider></I18nProvider>;
 }
 createRoot(document.getElementById('root')).render(<App/>);

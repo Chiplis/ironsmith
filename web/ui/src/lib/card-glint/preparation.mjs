@@ -4,6 +4,7 @@ import {isHiddenCardName,resolveScryfallImageUrl,resolveScryfallLocalizedImageUr
 import {cardFrameSnapshot,cardFrameFaceIndex} from '../card-frame-snapshot.mjs';
 import {cardGlintFace} from './card.mjs';
 import {renderCardGlint,hasCardGlintFrame} from './session.mjs';
+import {warmLocalizedHandFrame} from '../../i18n/handFrameTranslations.js';
 
 // Warm our visible hand first, then battlefields and the remaining public zones.
 // Compact cards and closed zone viewers still need full inspection frames.
@@ -42,7 +43,7 @@ function displayedImage(card){
   return [...document.querySelectorAll('[data-object-id][data-card-image-url]')]
     .find(node=>node.dataset.objectId===String(card.id) && !node.classList.contains('stack-card'))?.dataset.cardImageUrl || null;
 }
-export async function prepareCardGlintFace(card,{locale='en',resolveImage,resolveDetails,resolvePrinting=resolveScryfallPrintingMetadata}={}){
+export async function prepareCardGlintFace(card,{locale='en',hand=false,resolveImage,resolveDetails,resolvePrinting=resolveScryfallPrintingMetadata}={}){
   if (resolveDetails) {
     const details = await resolveDetails(card);
     if (details) {
@@ -68,7 +69,8 @@ export async function prepareCardGlintFace(card,{locale='en',resolveImage,resolv
   try {
     printing = imageUrl ? await resolvePrinting(imageUrl) : null;
   } catch { /* Keep custom art and render with default printing decoration. */ }
-  return cardGlintFace(JSON.parse(cardFrameSnapshot(card)),{imageUrl,printing,faceIndex:cardFrameFaceIndex(card,imageUrl)});
+  const printable=hand && locale!=='en' ? await warmLocalizedHandFrame(card,locale) : card;
+  return cardGlintFace(JSON.parse(cardFrameSnapshot(printable)),{imageUrl,printing,faceIndex:cardFrameFaceIndex(card,imageUrl)});
 }
 
 export class CardGlintPreparer {

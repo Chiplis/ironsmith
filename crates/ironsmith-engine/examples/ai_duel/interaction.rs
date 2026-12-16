@@ -98,6 +98,7 @@ impl Lists {
             .battlefield
             .iter()
             .chain(g.exile.iter())
+            .chain(g.command_zone.iter())
             .chain(g.players[seat].graveyard.iter())
             .chain(
                 g.stack
@@ -106,6 +107,9 @@ impl Lists {
                     .map(|s| &s.object_id),
             );
         for &id in public {
+            if g.is_face_down(id) {
+                continue;
+            }
             let Some(o) = g.object(id) else { continue };
             if o.owner.index() == seat
                 && let Some(n) = counts.get_mut(o.name.as_str())

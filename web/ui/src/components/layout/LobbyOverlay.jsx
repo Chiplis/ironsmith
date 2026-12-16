@@ -1,3 +1,4 @@
+import { Users } from "lucide-react";
 import { loadCommunityLibrary } from '@/lib/community-library';
 import { CommunityFormatSummary } from "./CommunityFormatEditor";
 import { normalizeCommunityFormat, validateCommunityDeck } from "@/lib/community-format";
@@ -8,6 +9,7 @@ import PublicLobbySearch from './PublicLobbySearch';
 import { PUBLIC_FORMATS, isLegalityFormat, relayBaseUrl, usesCommanders } from '@/lib/relay/formats';
 import { validateFormatDeck, deckConfigurationProblems, formatCatalogDate, loadFormatCatalog } from '@/lib/relay/format-legality';
 import { useEffect, useMemo, useState } from "react";
+import { lobbyArtPlan, preloadArtPlan } from "@/lib/known-card-art";
 import { readStoredPlayerName, sanitizeStoredPlayerName, writeStoredPlayerName } from "@/lib/player-name";
 import LocalLobbySearch from "./LocalLobbySearch";
 import TournamentPanel from "./TournamentPanel";
@@ -30,7 +32,6 @@ import {
   Sheet,
   SheetContent,
   SheetDescription,
-  SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
 import { copyTextToClipboard } from "@/lib/clipboard";
@@ -66,8 +67,13 @@ const startButtonClass =
   "stone-pill inline-flex w-full items-center justify-center rounded-none px-4 py-3 text-[13px] font-semibold uppercase tracking-[0.2em] transition-all disabled:cursor-not-allowed disabled:opacity-50";
 const panelClass = "lobby-sheet-panel fantasy-sheet-section grid gap-4 p-4";
 const infoTextClass = "grid gap-1 text-[13px] leading-6 text-muted-foreground";
-const modeTabClass =
-  "stone-pill inline-flex items-center justify-center rounded-none px-4 py-2 text-[13px] font-semibold uppercase tracking-[0.18em] transition-all";
+const lobbyModes = [
+  ["create", "Create"],
+  ["join", "Join"],
+  ["tournaments", "Tournaments"],
+  ["goldfish", "Goldfish"],
+  ["ai", "Play vs AI"],
+];
 const securityModeOptions = [
   {
     value: MULTIPLAYER_SECURITY_TRUSTED,
@@ -235,7 +241,7 @@ export default function LobbyOverlay({
   const tournamentCertificates = useMemo(() => listTournamentCertificates(), []);
   const [createTournamentId, setCreateTournamentId] = useState(() => tournamentCertificates[0]?.tournamentId || "");
   const [mode, setMode] = useState(
-    ["join", "tournaments", "goldfish"].includes(initialMode) ? initialMode : "create"
+    ["join", "tournaments", "goldfish", "ai"].includes(initialMode) ? initialMode : "create"
   );
   // Tournament matches ride the relay room in Verified mode.
   const relayTransport = transport === 'websocket' || transport === 'tournament';
@@ -286,6 +292,13 @@ export default function LobbyOverlay({
   const joinCommanderText = String(initialJoinCommanderText || "");
 
   const lobbyActive = multiplayer.mode !== "idle";
+  useEffect(() => {
+    if (lobbyActive || mode !== "create") return;
+    const timer = setTimeout(() => preloadArtPlan(lobbyArtPlan({
+      localDeckText: createDeckText, localCommanderText: createCommanderText,
+    }), { knownOnly: true }), 400);
+    return () => clearTimeout(timer);
+  }, [lobbyActive, mode, createDeckText, createCommanderText]);
   const playerCount = multiplayer.players.length;
   const readyPlayers = multiplayer.players.filter(
     (player) => player.connected !== false && player.ready
@@ -467,22 +480,28 @@ export default function LobbyOverlay({
     }}>
       <SheetContent
         side="center"
-        className={`fantasy-sheet lobby-sheet play-workspace flex flex-col p-0${mode === "goldfish" ? " lobby-sheet-goldfish" : ""}${lobbyActive ? " lobby-sheet-active" : ""}`}
+        className={`fantasy-sheet lobby-sheet play-workspace flex flex-col gap-0 p-0${(mode === "goldfish" || mode === "ai") ? " lobby-sheet-goldfish" : ""}${lobbyActive ? " lobby-sheet-active" : ""}`}
         data-play-mode={lobbyActive ? "active" : mode}
         style={{ width: "100dvw", maxWidth: "none", height: "100dvh", maxHeight: "100dvh" }}
       >
-        <div className="absolute top-[10px] right-14 z-10 flex h-9 items-center gap-2">
-          <SocialLinks size="icon" />
-        </div>
-        <SheetHeader className="fantasy-sheet-header pr-12">
-          <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#d8bf7a]">{ui("Play")}</div>
-          <SheetTitle>
-            {lobbyActive ? ui("Multiplayer Lobby") : mode === "join" ? ui("Join Lobby") : mode === "tournaments" ? ui("Tournaments") : mode === "goldfish" ? ui("Goldfish") : ui("Create Lobby")}
-          </SheetTitle>
-          <SheetDescription className={lobbyActive ? "sr-only" : "max-w-[46ch] text-[13px] leading-5"}>{mode === "goldfish" && !lobbyActive
+        <header className="workspace-header">
+          <SheetTitle><Users aria-hidden="true" />{ui(lobbyActive ? "Multiplayer Lobby" : "Lobby")}</SheetTitle>
+          {!lobbyActive && (
+            <nav aria-label={ui("Play")} className="workspace-nav">
+              {lobbyModes.map(([id, label]) => (
+                <button type="button" key={id} aria-pressed={mode === id} onClick={() => setMode(id)}>
+                  {ui(label)}
+                </button>
+              ))}
+            </nav>
+          )}
+          <div className="lobby-links"><SocialLinks size="icon" /></div>
+          <SheetDescription className="sr-only">{mode === "ai" && !lobbyActive
+            ? ui("Play a local duel against IronSmith. Both decklists are known to the AI. Your hand stays hidden.")
+            : mode === "goldfish" && !lobbyActive
             ? ui("Practice locally: load decks for each seat and start the game right away.")
             : ui("Host or join a multiplayer table, submit decks, and manage invite links from one place.")}</SheetDescription>
-        </SheetHeader>
+        </header>
 
         <div className="lobby-sheet-body grid min-h-0 gap-4 p-4">
               {lobbyChecksLegality && !multiplayer.matchStarted && <div className={`${panelClass} lobby-sheet-legality${illegalSeats.length ? " is-error" : ""}`} role="status">
@@ -498,44 +517,8 @@ export default function LobbyOverlay({
               </div>}
           {!lobbyActive ? (
             <div className="lobby-sheet-setup grid gap-4">
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  className={`${modeTabClass} ${
-                    mode === "create" ? "brightness-125" : "opacity-70"
-                  }`}
-                  aria-pressed={mode === "create"}
-                  onClick={() => { setMode("create"); }}
-                >{ui("Create")}</button>
-                <button
-                  type="button"
-                  className={`${modeTabClass} ${
-                    mode === "join" ? "brightness-125" : "opacity-70"
-                  }`}
-                  aria-pressed={mode === "join"}
-                  onClick={() => setMode("join")}
-                >{ui("Join")}</button>
-                <button
-                  type="button"
-                  className={`${modeTabClass} ${
-                    mode === "tournaments" ? "brightness-125" : "opacity-70"
-                  }`}
-                  aria-pressed={mode === "tournaments"}
-                  onClick={() => setMode("tournaments")}
-                >{ui("Tournaments")}</button>
-                <button
-                  type="button"
-                  className={`${modeTabClass} ${
-                    mode === "goldfish" ? "brightness-125" : "opacity-70"
-                  }`}
-                  aria-pressed={mode === "goldfish"}
-                  onClick={() => setMode("goldfish")}
-                >{ui("Goldfish")}</button>
-
-              </div>
-
-              {mode === "goldfish" ? (
-                <DeckLoadingView embedded onTestDecks={onStartGoldfish} onCancel={handleClose} />
+              {mode === "goldfish" || mode === "ai" ? (
+                <DeckLoadingView key={mode} embedded vsAi={mode === "ai"} onTestDecks={onStartGoldfish} onCancel={handleClose} />
               ) : mode === "tournaments" ? <TournamentPanel /> : mode === "create" ? (
                 <div className="play-setup-grid">
                   <div className="play-session-controls">
@@ -610,7 +593,7 @@ export default function LobbyOverlay({
                         </label>
                       ) : null}
                     </div>
-              <div className={`${panelClass} lobby-sheet-connection-panel`}>
+              <div className={`${panelClass} lobby-sheet-connection-panel min-h-0 overflow-y-auto`}>
                 <label className={labelClass}>{ui("Connection")}<select disabled={isCustomFormat} aria-label={ui("Connection")} className={inputClass} value={transport} onChange={event => {
                     const value = event.target.value;
                     setTransport(value);
@@ -921,7 +904,7 @@ export default function LobbyOverlay({
                       <button
                         type="button"
                         disabled={!canStartHostedMatch || startPending}
-                        className={`${startButtonClass} lobby-sheet-start`}
+                        className={`${startButtonClass} lobby-sheet-start ui-primary-action`}
                         onClick={() => {
                           void startHostedMatch();
                         }}

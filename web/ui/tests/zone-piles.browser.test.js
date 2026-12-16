@@ -3,6 +3,32 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
 
+test('flying card motion leaves the zone column anchored to the battlefield', async () => {
+  const vite = await createServer({ server: { host: '127.0.0.1', port: 0, watch: null, hmr: false }, logLevel: 'silent' });
+  await vite.listen();
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await page.route('https://**/*', route => route.abort());
+    await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}/tests/zone-piles-table.html?singleOpponent`);
+    await page.waitForFunction(() => document.querySelector('[data-my-zone] .battlefield-row')?.dataset.sceneMoving === 'false');
+    const result = await page.evaluate(async () => {
+      const piles = document.querySelector('[data-local-zone-piles="true"]');
+      const cards = [...document.querySelectorAll('[data-my-zone] .battlefield-scene-object > .battlefield-row-card')];
+      const top = () => piles.style.getPropertyValue('--zone-piles-top');
+      const before = top();
+      const first = cards[0].getBoundingClientRect().top;
+      for (let i = 1; i <= 8; i++) {
+        for (const card of cards) card.style.translate = `0 -${i}px`;
+        await new Promise(requestAnimationFrame);
+      }
+      return { before, after: top(), drift: first - cards[0].getBoundingClientRect().top };
+    });
+    assert.ok(result.before && result.drift > 1);
+    assert.equal(result.after, result.before);
+  } finally { await browser.close(); await vite.close(); }
+});
+
 test('zone hover inspectors stay outside the expanded strip', async () => {
   const vite = await createServer({server:{host:'127.0.0.1',port:0},logLevel:'silent'});
   await vite.listen();

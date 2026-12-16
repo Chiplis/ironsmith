@@ -49,6 +49,8 @@ export const WORKER_METHODS = [
   "forfeitPlayer",
   "getCardSemanticScore",
   "getDefaultSelectionCommand",
+  "enableDuelAi",
+  "getDuelAiCommand",
   "getExternalCardRoutes",
   "getEmbeddedCardCatalogIndexJson",
   "getEmbeddedCardSourceJson",

@@ -1274,6 +1274,9 @@ impl SnapshotJsEncodingCache {
     pub(super) fn encode_snapshot(&self, snapshot: &GameSnapshot) -> Result<JsValue, JsValue> {
         let object = js_sys::Object::new();
         self.set_serde(&object, "snapshot_id", &snapshot.snapshot_id)?;
+        if let Some(seat) = snapshot.duel_ai_seat {
+            self.set_serde(&object, "duel_ai_seat", &seat)?;
+        }
         self.set_serde(&object, "perspective", &snapshot.perspective)?;
         self.set_serde(&object, "turn_number", &snapshot.turn_number)?;
         self.set_serde(&object, "active_player_turn", &snapshot.active_player_turn)?;
@@ -1289,6 +1292,7 @@ impl SnapshotJsEncodingCache {
         self.set_serde(&object, "phase", &snapshot.phase)?;
         self.set_serde(&object, "step", &snapshot.step)?;
         self.set_serde(&object, "combat_damage_step", &snapshot.combat_damage_step)?;
+        self.set_serde(&object, "priority_policies", &snapshot.priority_policies)?;
         self.set_serde(&object, "pass_intents", &snapshot.pass_intents)?;
         self.set_serde(&object, "sticker_sheets", &snapshot.sticker_sheets)?;
         // The recorded steps are arbitrary JSON; encode maps as plain objects.
@@ -2874,6 +2878,7 @@ pub(super) struct PlayerStickerSheetsView {
 
 #[derive(Debug, Clone, Serialize)]
 pub(super) struct GameSnapshot {
+    pub(super) priority_policies: Vec<Option<crate::wasm_game_impl::SharedPriorityPolicy>>,
     pub(super) pass_intents: Vec<u8>,
     /// Sticker sheets each player chose; they stay revealed (CR 123.2c).
     pub(super) sticker_sheets: Vec<PlayerStickerSheetsView>,
@@ -2886,6 +2891,8 @@ pub(super) struct GameSnapshot {
     /// submits with it to find the commands that make up an offered loop.
     pub(super) loop_serial: u64,
     pub(super) snapshot_id: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) duel_ai_seat: Option<u8>,
     pub(super) perspective: u8,
     pub(super) turn_number: u32,
     /// The active player's own turn count, counting the current turn: each
@@ -4003,7 +4010,9 @@ impl GameSnapshot {
         }
         Self {
             snapshot_id,
+            duel_ai_seat: None,
             perspective: perspective.0,
+            priority_policies: Vec::new(),
             pass_intents: Vec::new(),
             sticker_sheets: Vec::new(),
             loop_shortcut: None,

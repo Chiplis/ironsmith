@@ -103,6 +103,7 @@ function Fixture(){
    state.decision = {...decisions.mana_payment,source_name:"Kozilek's Command",description:'Pay {C}{C}{1}{1}'};
    state.mana_payment = {...state.mana_payment,source_name:"Kozilek's Command",pips:[['C'],['C'],['1'],['1']],cost_context:['Normal cost','X = 2'],pool_before:{},pool_after_activations:{colorless:4},planned_sources:sources,activation_options:[...sources,{source_id:'6003',source_name:'Wastes',ability_index:0,expected_mana:{colorless:1}}],activation_options_complete:true};
  }
+ if (state.mana_payment && sizingParams.has('cancelable')) state.cancelable = true;
  if (state.mana_payment && sizingParams.get('paymentReady') === 'false') state.mana_payment.can_confirm = false;
  if (sizingParams.has("stackLaneTest")) {
    state.stack_objects = Array.from({length:stackCount},(_,index)=>({...state.stack_objects[0],id:9000+index}));

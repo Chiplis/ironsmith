@@ -50,6 +50,11 @@ const validate = new Function('isOwnPassCancellation', 'isDecisionCommandCompati
 `)(isOwnPassCancellation, isDecisionCommandCompatible, isSeatControlCommand);
 
 test('receiver accepts own cancellation out of turn and rejects cancelling another seat', async () => {
+  const edit = { type: 'set_priority_policy', player: 0, policy: { windows: [3, 0], stack: 'hold' } };
+  await validate({ command: edit, actorIndex: 0, uiState: { decision: priority } });
+  await assert.rejects(validate({ command: edit, actorIndex: 1, uiState: { decision: priority } }), /seat controls for their own seat/);
+  await assert.rejects(validate({ command: { ...edit, policy: { ...edit.policy, windows: [4095] } },
+    actorIndex: 0, uiState: { decision: priority } }), /seat controls for their own seat/);
   await validate({ command: { type: 'cancel_priority_yield', player: 0 }, actorIndex: 0, uiState: { decision: priority } });
   await assert.rejects(validate({ command: { type: 'cancel_priority_yield', player: 0 }, actorIndex: 1, uiState: { decision: priority } }), /seat controls for their own seat/);
   await assert.rejects(validate({ command: { type: 'priority_yield', mode: 'phases', stops: [] }, actorIndex: 0, uiState: { decision: priority } }), /not the current decision player/);

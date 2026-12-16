@@ -10,7 +10,7 @@ const players = [
   { id: 1, name: "Bob" },
 ];
 
-test("decision button identifies the decision owner while keeping a fixed yellow color", () => {
+test("decision button identifies the decision owner while keeping a fixed violet color", () => {
   const state = {
     players,
     perspective: 0,
@@ -20,10 +20,12 @@ test("decision button identifies the decision owner while keeping a fixed yellow
   const decision = { kind: "priority", player: 0 };
 
   assert.equal(decisionButtonPlayerId(state, decision), 0);
-  assert.equal(decisionButtonAccentVars(state, decision)["--decision-main-accent"], "#ffe083");
+  const style = decisionButtonAccentVars(state, decision);
+  assert.equal(style["--decision-main-accent"], "#914cff");
+  assert.equal(style["--decision-main-rgb"], "145, 76, 255");
 });
 
-test("decision button keeps its yellow color during phase transitions", () => {
+test("decision button keeps its violet color during phase transitions", () => {
   const state = {
     players,
     perspective: 0,
@@ -32,7 +34,7 @@ test("decision button keeps its yellow color during phase transitions", () => {
   };
 
   assert.equal(decisionButtonPlayerId(state, null), 0);
-  assert.equal(decisionButtonAccentVars(state, null)["--decision-main-accent"], "#ffe083");
+  assert.equal(decisionButtonAccentVars(state, null)["--decision-main-accent"], "#914cff");
 });
 
 

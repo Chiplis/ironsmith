@@ -23,7 +23,8 @@ function ComicTooltip({
   ...props
 }) {
   const [open, setOpen] = React.useState(false);
-  const closed = disabled || !React.useContext(ComicTooltipHostVisible);
+  const hostVisible = React.useContext(ComicTooltipHostVisible);
+  const closed = disabled || !hostVisible;
 
   React.useEffect(() => {
     if (closed && open) setOpen(false);
@@ -61,18 +62,18 @@ function ComicTooltip({
             }
             : undefined}
           className={cn(
-            "max-w-[260px] origin-(--radix-popover-content-transform-origin) rounded-none border border-[rgba(14,18,24,0.18)] bg-white px-3 py-2 text-[#111827] shadow-[0_14px_28px_rgba(0,0,0,0.28),0_0_0_1px_rgba(255,255,255,0.55)] outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-1 data-[side=left]:slide-in-from-right-1 data-[side=right]:slide-in-from-left-1 data-[side=top]:slide-in-from-bottom-1",
+            "max-w-[260px] origin-(--radix-popover-content-transform-origin) rounded-lg border px-3 py-2 outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-1 data-[side=left]:slide-in-from-right-1 data-[side=right]:slide-in-from-left-1 data-[side=top]:slide-in-from-bottom-1",
             contentClassName
           )}
         >
           <div className="pointer-events-none relative grid gap-1">
             {title ? (
-              <div className="text-[11px] font-black uppercase tracking-[0.18em] text-[#334155]">
+              <div className="text-[14px] font-bold text-[var(--flat-ink-bright)]">
                 {title}
               </div>
             ) : null}
             {description ? (
-              <div className="text-[12px] font-semibold leading-[1.3] text-[#111827]">
+              <div className="text-[14px] font-medium leading-snug">
                 {description}
               </div>
             ) : null}

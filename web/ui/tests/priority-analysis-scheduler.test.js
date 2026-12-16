@@ -35,11 +35,37 @@ test('cancellation rejects late results immediately and reuses a cooperative wor
   h.scheduler.invalidate(); assert.equal(old.terminated, false);
   assert.equal(old.sent.at(-1).type, 'cancel');
   old.reply({ type: 'priority', decision: { analysis_complete: true } }); assert.equal(h.events.length, 0);
-  h.identity('B'); h.scheduler.start(); await h.tick();
+  h.identity('B'); h.scheduler.start();
   assert.equal(h.workers.length, 1);
   old.reply({ type: 'available', cancelSerial: old.sent.findLast(m => m.type === 'cancel').serial });
+  await h.tick();
   old.reply({ type: 'priority', token: old.sent.at(-1).token, decision: { analysis_complete: false } });
   assert.equal(h.events[0].revision, 1);
+});
+test('rapid passes coalesce before capture and use the last acknowledged replica position', async () => {
+  const captures = [];
+  const h = harness({ capture: async input => { captures.push(input.replicaMark); return {}; } });
+  h.scheduler.start(); await h.tick();
+  const worker = h.workers[0];
+  worker.reply({ type: 'phase', phase: 'search' });
+  for (let i = 1; i <= 10; i++) {
+    h.scheduler.invalidate(); h.identity(String(i)); h.scheduler.start();
+  }
+  assert.deepEqual(worker.sent.map(m => m.type), ['analyze', 'cancel']);
+  assert.deepEqual(captures, [null]);
+  assert.deepEqual([...h.timers.values()].map(t => t.delay), [100]);
+  const mark = { epoch: 1, position: 400 };
+  worker.reply({ type: 'replica', mark });
+  worker.reply({ type: 'available', cancelSerial: worker.sent.at(-1).serial });
+  await h.tick();
+  assert.deepEqual(captures, [null, mark]);
+  assert.equal(h.workers.length, 1);
+  worker.reply({ type: 'priority', token: worker.sent.at(-1).token, decision: {} });
+  assert.equal(h.events[0].revision, 10);
+  h.scheduler.invalidate();
+  assert.equal([...h.timers.values()][0].delay, 5000, 'a new job starts in initialization');
+  await h.tick();
+  assert.equal(h.timers.size, 0, 'a timeout with no requested menu cannot start speculative work');
 });
 test('invalidation during snapshot capture cannot launch an obsolete worker', async () => {
   let resolve;
@@ -49,6 +75,7 @@ test('invalidation during snapshot capture cannot launch an obsolete worker', as
 });
 test('a rejected command can resume with the unchanged visible revision', async () => {
   const h = harness(); h.scheduler.start(0); await h.tick(); h.scheduler.invalidate();
+  h.workers[0].reply({ type: 'available', cancelSerial: h.workers[0].sent.at(-1).serial });
   h.scheduler.start(0); await h.tick();
   h.workers[0].reply({ type: 'priority', token: h.workers[0].sent.at(-1).token, decision: {} }); assert.equal(h.events[0].revision, 0);
 });
@@ -93,7 +120,9 @@ test('incremental publication preserves undo controls owned by the live runtime'
 test('restarting an unchanged visible revision never resets publication ordering', async () => {
   const h = harness(); h.scheduler.start(0); await h.tick();
   h.workers[0].reply({ type: 'priority', sequence: 50, decision: {} });
-  h.scheduler.invalidate(); h.scheduler.start(0); await h.tick();
+  h.scheduler.invalidate(); h.scheduler.start(0);
+  h.workers[0].reply({ type: 'available', cancelSerial: h.workers[0].sent.at(-1).serial });
+  await h.tick();
   h.workers[0].reply({ type: 'priority', token: h.workers[0].sent.at(-1).token, sequence: 1, decision: {} });
   assert.ok(h.events[1].sequence > h.events[0].sequence);
   assert.equal(h.events[1].revision, h.events[0].revision);
@@ -135,8 +164,9 @@ test('idle and cooperative busy workers survive invalidation, while dispose free
   h.scheduler.invalidate(); assert.equal(worker.terminated, false);
   assert.equal(worker.sent.at(-1).type, 'cancel');
   assert.deepEqual(await request, []);
-  h.scheduler.start(); await h.tick();
+  h.scheduler.start();
   worker.reply({ type: 'available', cancelSerial: worker.sent.findLast(m => m.type === 'cancel').serial });
+  await h.tick();
   worker.reply({ type: 'idle', token: worker.sent.at(-1).token });
   h.scheduler.dispose(); assert.equal(worker.terminated, true);
   assert.equal(h.timers.size, 0);
@@ -160,7 +190,7 @@ test('a stuck synchronous search is terminated and restarted after the cancellat
   const h = harness(); h.scheduler.start(7); await h.tick();
   const stuck = h.workers[0];
   stuck.reply({ type: 'phase', phase: 'search' });
-  h.scheduler.invalidate(); h.identity('B'); h.scheduler.start(8); await h.tick();
+  h.scheduler.invalidate(); h.identity('B'); h.scheduler.start(8);
   assert.equal(stuck.terminated, false);
   assert.equal([...h.timers.values()][0].delay, 100);
   await h.tick(); // Cancellation deadline, no safe-boundary acknowledgement.
@@ -175,9 +205,10 @@ test('a stuck synchronous search is terminated and restarted after the cancellat
 test('initializing workers get time to retain their registry and acknowledge obsolete work', async () => {
   const h = harness(); h.scheduler.start(); await h.tick();
   const worker = h.workers[0];
-  h.scheduler.invalidate(); h.identity('B'); h.scheduler.start(); await h.tick();
+  h.scheduler.invalidate(); h.identity('B'); h.scheduler.start();
   assert.equal([...h.timers.values()][0].delay, 5000);
   worker.reply({ type: 'available', cancelSerial: worker.sent.findLast(m => m.type === 'cancel').serial }); // Old token is deliberately accepted.
+  await h.tick();
   assert.equal(h.timers.size, 0);
   assert.equal(worker.terminated, false);
   worker.reply({ type: 'priority', token: worker.sent.at(-1).token, decision: {} });
@@ -191,8 +222,10 @@ test('an acknowledgement sent before a newer cancellation cannot disarm its dead
   worker.reply({ type: 'phase', phase: 'search' });
   h.scheduler.invalidate();
   const firstSerial = worker.sent.at(-1).serial;
+  worker.reply({ type: 'available', cancelSerial: firstSerial });
   h.scheduler.start(); await h.tick();
   h.scheduler.invalidate();
+  assert.ok(worker.sent.at(-1).serial > firstSerial);
   worker.reply({ type: 'available', cancelSerial: firstSerial });
   assert.equal(h.timers.size, 1);
   await h.tick();

@@ -87,3 +87,13 @@ test('uses the native contract for related targets and aggregate object choices'
 test('accepts a distribution with no recipients', () => {
   assert.deepEqual(defaultOptionSelection({ min: 0, max: 4, reason: 'Distribute', description: 'Damage (assign exactly 4 total)', options: [] }), []);
 });
+
+test('a v18 seat uses its own choice even when the display menu contains only Pass', async () => {
+  const play = { type: 'priority_action', action_ref: { kind: 'play_land', land_id: 12 } };
+  const game = { getDuelAiCommand: async () => play };
+  const decision = { kind: 'priority', player: 1, actions: [{ index: 0, action_ref: { kind: 'pass_priority' } }] };
+  const state = { perspective: 0, decision, duel_ai_seat: 1 };
+  assert.deepEqual(await buildOpponentDecisionCommand(state, game, { automated: true }), play);
+  assert.equal((await choose(decision, game)).action_ref.kind, 'pass_priority');
+  assert.equal(await buildOpponentDecisionCommand({ ...state, decision: { ...decision, player: 0 } }, game, { automated: true }), null);
+});

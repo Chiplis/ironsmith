@@ -142,13 +142,59 @@ def compare(data, reference, arena):
     )
 
 
+def check_policy(model, reference, arena, predecessor=None):
+    """Compare answers on a fixed prompt distribution and verify native inference."""
+    head = model["prompts"]
+
+    def predict(m, head=head):
+        if m["kind"] not in head["kinds"]:
+            return False
+        activations = [
+            max(0.0, bias + sum(v * w for v, w in zip(m["row"], weights, strict=True)))
+            for bias, weights in zip(head["bias"], head["input"], strict=True)
+        ]
+        return sum(x * w for x, w in zip(activations, head["output"], strict=True)) > 0
+
+    fixed = defaultdict(Counter)
+    for g in completed(reference):
+        for m in g["menus"]:
+            c = fixed[m["kind"]]
+            c["pairs"] += 1
+            c["neural"] += int(m["kind"] in head["kinds"])
+            expected = predict(m, predecessor["prompts"]) if predecessor else False
+            if expected != m["alt"]:
+                raise ValueError("baseline decision mismatch")
+            c["changed"] += int(predict(m) != m["alt"])
+    checked = 0
+    for g in completed(arena):
+        for m in g["menus"]:
+            if m["p"] == g["seat"]:
+                if predict(m) != m["alt"]:
+                    raise ValueError("native decision disagrees with exported network")
+                checked += 1
+            elif m["alt"] != (
+                predict(m, predecessor["prompts"]) if predecessor else False
+            ):
+                raise ValueError("unexpected intervention on the baseline seat")
+    return dict(fixed_menus=dict(fixed), verified_arena_choices=checked)
+
+
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     for key in ["decks", "reference", "arena"]:
         p.add_argument(key, type=Path)
+    p.add_argument("--candidate", type=Path)
+    p.add_argument("--predecessor", type=Path)
     opts = p.parse_args()
     games = lambda path: [json.loads(l) for l in path.read_text().splitlines()]
     result = compare(
         json.loads(opts.decks.read_text()), games(opts.reference), games(opts.arena)
     )
+    if opts.candidate:
+        result["audit"] = check_policy(
+            json.loads(opts.candidate.read_text()),
+            games(opts.reference),
+            games(opts.arena),
+            json.loads(opts.predecessor.read_text()) if opts.predecessor else None,
+        )
     print(json.dumps(result, indent=2, sort_keys=True))

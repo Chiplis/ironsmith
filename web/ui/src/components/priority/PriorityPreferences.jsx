@@ -2,7 +2,7 @@ import PriorityShortcutHint from "@/components/decisions/PriorityShortcutHint";
 import usePrioritySettings from "@/hooks/usePrioritySettings";
 import { useEffect, useState } from 'react';
 import useUiText from '@/i18n/useUiText';
-import { X } from 'lucide-react';
+import { SlidersHorizontal, X } from 'lucide-react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetClose, SheetFooter } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -34,8 +34,7 @@ export default function PriorityPreferences() {
     <SheetContent side="center" className="fantasy-sheet priority-preferences" showCloseButton={false}
       style={{ zIndex: 30501 }} overlayStyle={{ zIndex: 30500 }}>
       <SheetHeader className="fantasy-sheet-header">
-        <div className="priority-preferences-eyebrow">{ui('Play controls')}</div>
-        <SheetTitle>{entry ? entry.name : ui('Priority and yields')}</SheetTitle>
+        <SheetTitle><SlidersHorizontal aria-hidden="true" />{entry ? entry.name : ui('Priority and yields')}</SheetTitle>
         <SheetDescription>{entry ? ui('Automatic responses for this ability.') : ui('Set your stops, yields and keyboard controls.')}</SheetDescription>
         <SheetClose asChild><Button variant="ghost" size="icon" className="priority-preferences-close" aria-label={ui('Close priority controls')}><X /></Button></SheetClose>
       </SheetHeader>

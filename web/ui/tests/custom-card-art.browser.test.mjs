@@ -78,7 +78,7 @@ test('local art crops, resizes, cancels, and stays editable after saving and rel
     await page.screenshot({path:'/tmp/ironsmith-build-art-mobile.png'});
     assert.ok(await preview.evaluate(node => node.getBoundingClientRect().right <= innerWidth));
     await page.getByRole('button', {name:'Apply art', exact:true}).click();
-    await page.getByRole('button', {name:'Save', exact:true}).click();
+    await page.getByRole('button', {name:'Save card', exact:true}).click();
     await page.getByText(/Saved Custom Card\. Find it/).waitFor();
     const stored = await page.evaluate(async () => {
       const {listSavedCustomCards} = await import('/src/lib/custom-card-library.js');

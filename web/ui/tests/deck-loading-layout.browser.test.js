@@ -71,7 +71,8 @@ test('Vintage white filter includes decks with incomplete card metadata', async 
     assert.equal(await white.getAttribute('aria-pressed'), 'true');
     assert.match(await list.textContent(), /White Vintage/);
     assert.doesNotMatch(await list.textContent(), /Red Vintage/);
-    await white.click();
+    // A second immediate pointer click is intentionally debounced.
+    await white.press('Enter');
     await page.waitForFunction(() => document.querySelectorAll('[data-deck-row]').length === 2);
     assert.deepEqual(errors, []);
   } finally {
@@ -152,18 +153,18 @@ test('the list shows at least five decks and the panel keeps copy and clear at t
     // at a time, and the freed vertical space has to reach five decks.
     const [catalogWidth, panelWidth] = await Promise.all([
       page.locator('[data-deck-catalog]').evaluate((node) => node.getBoundingClientRect().width),
-      page.locator('[data-player-tabs]').evaluate((node) => node.closest('div.flex-1').getBoundingClientRect().width),
+      page.locator('[data-player-tabs]').evaluate((node) => node.parentElement.getBoundingClientRect().width),
     ]);
     const share = catalogWidth / (catalogWidth + panelWidth);
     assert.ok(share > 0.65 && share < 0.75, `catalog should take about seventy percent (${Math.round(catalogWidth)} vs ${Math.round(panelWidth)})`);
 
-    // A flat, borderless surface: nothing in the workspace draws a stroke.
-    const strokes = await page.locator('[data-deck-workspace] *').evaluateAll((nodes) => nodes.filter((node) => {
-      const style = getComputedStyle(node);
-      return ['Top', 'Right', 'Bottom', 'Left'].some((side) => parseFloat(style[`border${side}Width`]) > 0);
-    }).length);
-    assert.equal(strokes, 0);
-
+    // Search, filters and deck editing use the same outlined fields as Build.
+    const fields = await page.locator('[data-deck-workspace] :is(input, select, textarea)').evaluateAll(nodes =>
+      [...new Set(nodes.map(node => {
+        const style = getComputedStyle(node);
+        return [style.backgroundColor, style.borderTopWidth, style.borderRadius].join(' ');
+      }))]);
+    assert.deepEqual(fields, ['rgb(28, 30, 34) 1px 6px']);
     const fullyVisibleRows = await page.locator('[data-deck-catalog-list]').evaluate((list) => {
       const bounds = list.getBoundingClientRect();
       return [...list.querySelectorAll('[data-deck-row]')]
@@ -206,7 +207,7 @@ test('the list shows at least five decks and the panel keeps copy and clear at t
     assert.ok(await page.locator('[data-deck-art="placeholder"]').count() > 0);
 
     await page.locator('[data-catalog-tab="saved"]').click();
-    await assert.doesNotReject(page.getByText('You have no saved decks in this session.').waitFor());
+    await assert.doesNotReject(page.getByText('You have no saved decks yet.').waitFor());
     await page.locator('[data-catalog-tab="all"]').click();
     await page.locator('[data-featured-decks]').waitFor();
     assert.deepEqual(errors, []);
@@ -264,4 +265,34 @@ test('Goldfish catalog scrolls inside the lobby and suggestions stay compact', a
     }
     assert.deepEqual(errors,[]);
   } finally {await browser.close();await server.close();}
+});
+
+test('saved deck deletion uses an in-app confirmation and defaults to Cancel', async t => {
+  const server = await createServer({server: {host: '127.0.0.1', port: 0}, logLevel: 'silent'});
+  await server.listen();
+  t.after(() => server.close());
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const {page, errors} = await openWorkspace(server, browser);
+  await page.evaluate(async () => {
+    const {saveSavedDeckPreset} = await import('/src/lib/saved-decks.js');
+    await saveSavedDeckPreset('Sample', ['60 Mountain'], ['Alice'], ['modern']);
+    document.documentElement.style.setProperty('--ironsmith-ui-font', 'Georgia, serif');
+  });
+  const presets = page.getByLabel('Saved Deck', {exact: true});
+  await presets.selectOption('Sample');
+  const remove = page.getByRole('button', {name: 'Delete', exact: true});
+  const dialog = page.getByRole('alertdialog');
+  await remove.click();
+  await dialog.waitFor();
+  assert.match(await dialog.innerText(), /Sample/);
+  assert.equal(await dialog.getByRole('button', {name: 'Cancel'}).evaluate(node => document.activeElement === node), true);
+  assert.match(await dialog.evaluate(node => getComputedStyle(node).fontFamily), /^Georgia/);
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state: 'detached'});
+  assert.equal(await presets.inputValue(), 'Sample');
+  await remove.click();
+  await dialog.getByRole('button', {name: 'Delete'}).click();
+  await presets.waitFor({state: 'detached'});
+  assert.deepEqual(errors, []);
 });

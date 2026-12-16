@@ -53,7 +53,7 @@ function SoundLibrary({ inputClass, muted }) {
         aria-label={ui('Search sounds')} placeholder={ui('Event, bank or ID')}
         onChange={e => { setQuery(e.target.value); setIndex(0); }} />
       {sound ? <>
-        <div className="break-all text-[#e7d9bc]">{sound.events.map(e => e.replace(/^sfx_/, '').replaceAll('_', ' ')).join(' · ') || ui('Unassigned')}</div>
+        <div className="break-words">{sound.events.map(e => e.replace(/^sfx_/, '').replaceAll('_', ' ')).join(' · ') || ui('Unassigned')}</div>
         <div className="flex justify-between text-muted-foreground tabular-nums">
           <span>{sound.bank} · {sound.media}</span><span>{index + 1} / {results.length}</span>
         </div>
@@ -67,24 +67,25 @@ function SoundLibrary({ inputClass, muted }) {
   );
 }
 
-export default function SoundSettings({ inputClass, labelClass }) {
+export default function SoundSettings({ inputClass }) {
   const ui = useUiText();
   const volume = useSyncExternalStore(subscribeVolume, getVolume, () => DEFAULT_VOLUME);
   const [open, setOpen] = useState(false);
   return (
-    <div className="grid min-w-0 gap-2" data-sound-settings="">
-      <div className="flex items-center justify-between">
-        <span className={labelClass}>{ui('Sound effects')} · {volume}%</span>
+    <section className="settings-group" data-sound-settings="">
+      <div className="settings-stat">
+        <h2>{ui('Sound effects')}</h2>
+        <strong className="settings-volume">{volume}%</strong>
         <Button key={volume ? "mute" : "unmute"} size="sm" variant="ghost" onClick={toggleMute}>
           {volume ? ui('Mute') : ui('Unmute')}
         </Button>
       </div>
       <Slider aria-label={ui('Sound effects')} min={0} max={100} step={1}
         value={[volume]} onValueChange={([value]) => setVolume(value)} />
-      <details onToggle={e => setOpen(e.currentTarget.open)}>
-        <summary className="cursor-pointer text-[13px] text-[#d8bf7a]">{ui('Sound library')}</summary>
+      <details className="settings-disclosure" onToggle={e => setOpen(e.currentTarget.open)}>
+        <summary>{ui('Sound library')}</summary>
         {open && <SoundLibrary inputClass={inputClass} muted={!volume} />}
       </details>
-    </div>
+    </section>
   );
 }

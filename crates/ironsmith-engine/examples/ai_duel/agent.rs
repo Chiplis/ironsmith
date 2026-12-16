@@ -1,3 +1,4 @@
+mod filtering;
 use super::{
     Rng, fallback, mechanics,
     prompts::{Choice, Trace},
@@ -17,14 +18,28 @@ use serde_json::{Value, json};
 #[derive(Clone, Copy)]
 pub enum Seat<'a> {
     Teacher,
+    Forge(crate::forge::Profile),
     Random,
     Network(&'a Model),
 }
 
+#[derive(Clone)]
 pub struct Agent<'a> {
+    pub port: Option<Box<crate::port::Port>>,
+    pub defense: Option<Box<crate::defense::State>>,
+    pub study: Option<Box<crate::unified::Study>>,
+    pub horizon: Option<Box<crate::horizon::Probe>>,
+    pub lesson: Option<Box<crate::academy::Trace>>,
+    pub planner: crate::planner::Planner,
+    pub used_sources: Vec<ObjectId>,
     pub lists: crate::interaction::Lists,
     pub prompts: Trace,
+    pub payments: crate::payment::Payments,
+    ponder: [Option<(ObjectId, bool)>; 2],
+    pub temporary: [Option<(ObjectId, u32)>; 2],
     pub pending_instant: [Option<ObjectId>; 2],
+    pub(crate) forge: [crate::forge::Memory; 2],
+    forge_random_owner: usize,
     pub seats: [Seat<'a>; 2],
     rng: Rng,
     record: bool,
@@ -51,7 +66,7 @@ pub struct Agent<'a> {
     pub boards: Vec<(usize, crate::duel::Features)>,
     pub decisions: [[u64; 4]; 2],
     cancelled: bool,
-    blocked: Option<&'static str>,
+    pub(crate) blocked: Option<&'static str>,
     priority_count: usize,
     pub events: [mechanics::Counts; 2],
 }
@@ -154,10 +169,35 @@ impl Board {
 impl<'a> Agent<'a> {
     pub fn new(seats: [Seat<'a>; 2], seed: u64, record: bool) -> Self {
         Self {
+            port: None,
+            defense: seats
+                .iter()
+                .any(|s| matches!(s,Seat::Network(m) if m.defense.is_some()))
+                .then(Default::default),
+            study: None,
+            horizon: None,
+            lesson: None,
+            planner: Default::default(),
+            used_sources: vec![],
             lists: Default::default(),
             prompts: Trace::default(),
+            payments: Default::default(),
+            ponder: [None; 2],
+            temporary: [None; 2],
             pending_instant: [None; 2],
             seats,
+            forge_random_owner: 0,
+            forge: std::array::from_fn(|i| {
+                let mut memory = crate::forge::Memory::new(seed ^ i as u64);
+                if let Seat::Forge(profile) = seats[i] {
+                    memory.profile = profile;
+                    memory.seat_profiles = seats.map(|seat| match seat {
+                        Seat::Forge(other) => other,
+                        _ => profile,
+                    }).into();
+                }
+                memory
+            }),
             rng: Rng(seed ^ 0x1deacafe),
             record,
             samples: vec![],
@@ -213,7 +253,7 @@ impl<'a> Agent<'a> {
         self.decisions[seat][kind] += 1;
         let chosen = match self.seats[seat] {
             Seat::Random => (self.rng.next() % options.len() as u64) as usize,
-            Seat::Teacher => {
+            Seat::Teacher | Seat::Forge(_) => {
                 options
                     .iter()
                     .enumerate()
@@ -276,9 +316,29 @@ impl Agent<'_> {
         }
     }
     pub fn next_turn(&mut self) {
+        self.planner.continuation = None;
+        self.used_sources.clear();
+        for memory in &mut self.forge {
+            memory.next_turn();
+        }
         self.priority_count = 0;
+        self.ponder = [None; 2];
+        self.payments.reset();
         self.pending_instant = [None; 2];
         self.cancelled = false;
+    }
+    fn forge_state(&mut self, player: PlayerId) -> &mut crate::forge::Memory {
+        let i = player.index();
+        if self.forge_random_owner != i && matches!(self.seats[self.forge_random_owner], Seat::Forge(_)) {
+            let [first, second] = &mut self.forge;
+            if i == 0 {
+                first.resume_random(second);
+            } else {
+                second.resume_random(first);
+            }
+        }
+        self.forge_random_owner = i;
+        &mut self.forge[i]
     }
     fn priority_fallback(&mut self, action: Option<&LegalAction>) -> LegalAction {
         if let Some(a) = action {
@@ -290,8 +350,25 @@ impl Agent<'_> {
 }
 
 impl DecisionMaker for Agent<'_> {
+    fn on_auto_pass(&mut self, g: &GameState, p: PlayerId) {
+        if matches!(self.seats.get(p.index()), Some(Seat::Forge(_))) {
+            self.forge_state(p).auto_pass(g, p);
+        }
+    }
+
+    fn view_cards(
+        &mut self,
+        g: &GameState,
+        viewer: PlayerId,
+        ids: &[ObjectId],
+        c: &ironsmith::decisions::context::ViewCardsContext,
+    ) {
+        if matches!(self.seats.get(viewer.index()), Some(Seat::Forge(_))) {
+            self.forge_state(viewer).view(g, viewer, ids, c);
+        }
+    }
     fn awaiting_choice(&self) -> bool {
-        self.blocked.is_some()
+        self.blocked.is_some() || self.port.as_ref().is_some_and(|v| (v.suspended)())
     }
     fn on_action_cancelled(&mut self, _: &GameState, _: &str) {
         self.prompts.cancelled += 1;
@@ -303,39 +380,82 @@ impl DecisionMaker for Agent<'_> {
         g: &GameState,
         c: &ironsmith::decisions::context::BooleanContext,
     ) -> bool {
-        self.compare(
-            g,
-            c.player,
-            c.source,
-            "boolean",
-            &c.description,
-            c.can_accept.then(|| [Choice::amount(0), Choice::amount(1)]),
-        )
+        if matches!(self.seats[c.player.index()], Seat::Forge(_)) {
+            if self.priority_count > 128 && self.payments.decline_loop(g,c.player) { return false; }
+            return crate::forge::boolean(g, c, self.forge_state(c.player));
+        }
+        let old = self.incumbent_boolean(g, c);
+        if let Some(port) = &self.port
+            && c.can_accept
+            && !c.private_acceptance
+        {
+            use crate::port::Item;
+            return port.pick(
+                g,
+                &self.lists,
+                c.player,
+                c.source,
+                &[Item::Yes(false), Item::Yes(true)],
+                old as usize,
+            ) == 1;
+        }
+        old
     }
     fn decide_number(
         &mut self,
         g: &GameState,
         c: &ironsmith::decisions::context::NumberContext,
     ) -> u32 {
-        let alt = c.min.saturating_add(1);
-        let take = self.compare(
-            g,
-            c.player,
-            c.source,
-            "number",
-            &c.description,
-            (c.min < c.max).then(|| [Choice::amount(c.min as usize), Choice::amount(alt as usize)]),
-        );
-        self.checked(
-            (c.min <= c.max).then_some(if take { alt } else { c.min }),
-            "number",
-        )
+        if matches!(self.seats[c.player.index()], Seat::Forge(_)) {
+            return crate::forge::number(g, c, self.forge_state(c.player));
+        }
+        let old = self.incumbent_number(g, c);
+        if let Some(port) = &self.port
+            && c.min <= old
+            && old <= c.max
+            && c.max - c.min <= 31
+        {
+            let opts = (c.min..=c.max)
+                .map(crate::port::Item::Number)
+                .collect::<Vec<_>>();
+            return c.min
+                + port.pick(
+                    g,
+                    &self.lists,
+                    c.player,
+                    c.source,
+                    &opts,
+                    (old - c.min) as usize,
+                ) as u32;
+        }
+        old
     }
     fn decide_order(
         &mut self,
-        _: &GameState,
+        g: &GameState,
         c: &ironsmith::decisions::context::OrderContext,
     ) -> Vec<ObjectId> {
+        if matches!(self.seats[c.player.index()], Seat::Forge(_)) {
+            return crate::forge::order(g, c, &self.forge[c.player.index()]);
+        }
+        if crate::combo::active(self, c.player)
+            && let Some((ids, shuffle)) = crate::combo::order(g, c)
+        {
+            self.ponder[c.player.index()] = c.source.map(|id| (id, shuffle));
+            self.prompts.count(c.player, "combo_ponder", false);
+            *self.events[c.player.index()]
+                .entry("combo_ponder")
+                .or_default() += 1;
+            return ids;
+        }
+        if let Some((ids, shuffle)) = filtering::order(self, g, c) {
+            self.ponder[c.player.index()] = c.source.map(|id| (id, shuffle));
+            self.prompts.count(c.player, "filter_order", false);
+            *self.events[c.player.index()]
+                .entry("filter_order")
+                .or_default() += 1;
+            return ids;
+        }
         self.prompts.count(c.player, "order", true);
         c.items.iter().map(|(id, _)| *id).collect()
     }
@@ -344,6 +464,16 @@ impl DecisionMaker for Agent<'_> {
         g: &GameState,
         c: &ironsmith::decisions::context::PartitionContext,
     ) -> Vec<ObjectId> {
+        if matches!(self.seats[c.player.index()], Seat::Forge(_)) {
+            return crate::forge::partition(g, c, self.forge_state(c.player));
+        }
+        if let Some(ids) = filtering::partition(self, g, c) {
+            self.prompts.count(c.player, "filter_top", false);
+            *self.events[c.player.index()]
+                .entry("filter_top")
+                .or_default() += 1;
+            return ids;
+        }
         let alt: Vec<_> = c.cards.first().map(|(id, _)| *id).into_iter().collect();
         if self.compare(
             g,
@@ -360,25 +490,46 @@ impl DecisionMaker for Agent<'_> {
     }
     fn decide_proliferate(
         &mut self,
-        _: &GameState,
+        g: &GameState,
         c: &ironsmith::decisions::context::ProliferateContext,
     ) -> ironsmith::decisions::specs::ProliferateResponse {
+        if matches!(self.seats[c.player.index()], Seat::Forge(_)) {
+            return crate::forge::proliferate(g, c, self.forge[c.player.index()].profile);
+        }
         self.prompts.count(c.player, "proliferate", true);
         Default::default()
     }
     fn decide_mana_payment(
         &mut self,
-        _: &GameState,
+        g: &GameState,
         c: &ironsmith::decisions::context::ManaPaymentContext,
     ) -> ironsmith::mana_payment::ManaPaymentResponse {
         use ironsmith::mana_payment::ManaPaymentResponse;
         self.prompts.count(c.player, "mana", false);
-        if c.plan.payable {
+        if matches!(self.seats[c.player.index()], Seat::Forge(_))
+            && let Some(answer) = crate::forge::reserve(g, c, &self.forge[c.player.index()])
+        {
+            if matches!(answer, ManaPaymentResponse::Cancel) {
+                self.payments.reject(c.player);
+                self.pending_instant[c.player.index()] = None;
+            }
+            return answer;
+        }
+        let key = (g.turn.turn_number, c.player, c.plan.id, c.plan.request_hash);
+        if c.plan.payable
+            && !self.payments.declined_plans.contains(&key)
+            && (c.plan.life_to_pay == 0
+                || i64::from(c.plan.life_to_pay) < i64::from(g.players[c.player.index()].life))
+        {
+            self.payments.last_confirmation = Some(key);
+            self.payments.funded(c.player);
             ManaPaymentResponse::Confirm {
                 plan_id: c.plan.id,
                 request_hash: c.plan.request_hash,
             }
         } else {
+            self.payments.reject(c.player);
+            self.pending_instant[c.player.index()] = None;
             ManaPaymentResponse::Cancel
         }
     }
@@ -387,6 +538,21 @@ impl DecisionMaker for Agent<'_> {
         g: &GameState,
         c: &ironsmith::decisions::context::TextInputContext,
     ) -> String {
+        if matches!(self.seats[c.player.index()], Seat::Forge(_))
+            && c.require_known_value
+            && let Some(name) = crate::forge::card_name(g, c, self.forge_state(c.player))
+        {
+            return name;
+        }
+        if crate::finishers::enabled(self, c.player)
+            && let Some(name) = crate::finishers::answer(self, g, c)
+        {
+            *self.events[c.player.index()]
+                .entry("oracle_name")
+                .or_default() += 1;
+            self.prompts.count(c.player, "oracle_name", false);
+            return name;
+        }
         self.prompts.count(c.player, "text", true);
         if c.require_known_value
             || c.allowed_names.is_some()
@@ -408,177 +574,116 @@ impl DecisionMaker for Agent<'_> {
         g: &GameState,
         c: &ironsmith::decisions::context::SelectOptionsContext,
     ) -> Vec<usize> {
-        self.generic_options(g, c)
+        if matches!(self.seats[c.player.index()], Seat::Forge(_)) {
+            if let Some(answer) = crate::forge::options(g, c, self.forge_state(c.player)) {
+                if let Some(other) = fallback::options(c)
+                    && other != answer
+                    && let Some(retry) = self.payments.alternative(c.player, &answer, &other)
+                {
+                    return retry;
+                }
+                self.payments.remember(c.player, &answer);
+                return answer;
+            }
+        }
+        let old = self.incumbent_options(g, c);
+        let mut old = old;
+        if let Some(port) = &self.port {
+            port.modes(g, &self.lists, c, &mut old)
+        }
+        old
     }
     fn decide_colors(
         &mut self,
-        _: &GameState,
+        g: &GameState,
         c: &ironsmith::decisions::context::ColorsContext,
     ) -> Vec<ironsmith::color::Color> {
+        if matches!(self.seats[c.player.index()], Seat::Forge(_)) {
+            return self.checked(crate::forge::colors(g, c), "forge colors");
+        }
+        if crate::storm::plan(self, c.player) != crate::storm::Plan::Off
+            && let Some(colors) = crate::storm::colors(g, c)
+        {
+            self.prompts.count(c.player, "ruby_colors", false);
+            *self.events[c.player.index()]
+                .entry("ruby_colors")
+                .or_default() += 1;
+            return colors;
+        }
         self.prompts.count(c.player, "colors", true);
         self.checked(fallback::colors(c), "colors")
     }
     fn decide_counters(
         &mut self,
-        _: &GameState,
+        g: &GameState,
         c: &ironsmith::decisions::context::CountersContext,
     ) -> Vec<(ironsmith::object::CounterType, u32)> {
+        if matches!(self.seats[c.player.index()], Seat::Forge(_)) {
+            return self.checked(crate::forge::counters(g, c), "forge counters");
+        }
         self.prompts.count(c.player, "counters", true);
         self.checked(fallback::counters(c), "counters")
     }
 
     fn decide_priority(&mut self, game: &GameState, ctx: &PriorityContext) -> LegalAction {
-        use LegalAction::*;
-        self.prompts.count(ctx.player, "priority", false);
-        self.priority_count += 1;
-        if self.priority_count > 1024 || self.awaiting_choice() {
-            self.blocked.get_or_insert("priority limit");
-            return PassPriority;
-        }
-        let seat = ctx.player.index();
-        let pass = ctx.actions.iter().find(|a| matches!(a, PassPriority));
-        if std::mem::take(&mut self.cancelled) {
-            return self.priority_fallback(pass);
-        }
-        let safe = |a: &LegalAction| {
-            if matches!(a, PassPriority) {
-                return true;
+        self.payments.check_rollback(game);
+        let cancelled = self.cancelled;
+        let mut action = if let Some((seat, action)) = self.planner.forced.take() {
+            if ctx.player.index() != seat || !ctx.actions.contains(&action) {
+                self.blocked = Some("sampled priority menu mismatch");
+                return LegalAction::PassPriority;
             }
-            if ctx
-                .payment_proven_actions
-                .as_ref()
-                .is_some_and(|v| !v.contains(a))
+            action
+        } else {
+            if let Some(s) = self.defense.as_mut() {
+                s.clear()
+            }
+            if let Some(port) = self.port.as_mut() {
+                port.safe.clear()
+            }
+            let base = self.choose_priority(game, ctx);
+            if matches!(self.seats[ctx.player.index()], Seat::Forge(_)) {
+                base
+            } else if !cancelled
+                && !self.awaiting_choice()
+                && self.defense.is_some()
+                && (self.port.is_none()
+                    || matches!(self.seats[ctx.player.index()],Seat::Network(m) if m.defense.is_some()))
             {
-                return false;
-            }
-            match a {
-                PlayLand { land_id: id }
-                | PlayLandBackFace { land_id: id }
-                | CastSpell { spell_id: id, .. } => game.object(*id).is_some(),
-                ShortcutLoop => false,
-                _ => true,
+                crate::defense::choose(self, game, ctx, &base).unwrap_or(base)
+            } else if !cancelled
+                && !self.awaiting_choice()
+                && let Some(port) = &self.port
+                && let Some(v) = port.priority(game, &self.lists, ctx, &base)
+            {
+                self.pending_instant[ctx.player.index()] = None;
+                v
+            } else {
+                base
             }
         };
-        let forced = || pass.or_else(|| ctx.actions.iter().find(|a| safe(a)));
-        if let Some(a) = ctx
-            .actions
-            .iter()
-            .find(|a| safe(a) && matches!(a, KeepOpeningHand | ContinuePregame | BeginGame))
+        if matches!(action, LegalAction::PassPriority)
+            && !cancelled
+            && !self.awaiting_choice()
+            && !matches!(self.seats[ctx.player.index()], Seat::Forge(_))
+            && ctx.payment_proven_actions.is_none()
+            && let Some(extra) = crate::resources::use_surplus(game, ctx.player, self, &ctx.actions)
         {
-            return a.clone();
+            action = extra;
         }
-        self.pending_instant[seat] = None;
-        if ctx.payment_proven_actions.is_none()
-            && self.lists.interactive()
-            && let Some((action, target)) =
-                crate::interaction::priority(game, ctx, &mut self.events[seat])
+        if ctx.actions.contains(&LegalAction::PassPriority)
+            && self.payments.repeated_with_progress(
+                game,
+                ctx.player,
+                &action,
+                crate::venture::enabled(self, ctx.player),
+            )
         {
-            self.pending_instant[seat] = Some(target);
-            return action;
+            self.pending_instant[ctx.player.index()] = None;
+            action = LegalAction::PassPriority;
         }
-        // The engine plans mana payment.
-        let actions: Vec<_> = ctx
-            .actions
-            .iter()
-            .filter(|a| {
-                safe(a)
-                    && matches!(
-                        a,
-                        PassPriority | PlayLand { .. } | PlayLandBackFace { .. } | CastSpell { .. }
-                    )
-            })
-            .filter(|a| !crate::interaction::instant(game, a))
-            .filter(|a| mechanics::allow(self, game, ctx.player, &ctx.actions, a))
-            .collect();
-        if actions.is_empty() {
-            return self.priority_fallback(forced());
-        }
-        if actions.len() == 1 {
-            return actions[0].clone();
-        }
-        let board = Board::observe(game, ctx.player);
-        let mut options = vec![];
-        let mut mapping = vec![];
-        let use_cards = matches!(self.seats[seat],Seat::Network(m) if m.cards.is_some());
-        let mut profiles = Vec::new();
-        for action in actions {
-            let mut burn = None;
-            let (kind, card, score) = match action {
-                LegalAction::PassPriority => (Action::Pass, Body::default(), 0),
-                PlayLand { .. } | PlayLandBackFace { .. } => (Action::Land, Body::default(), 100),
-                LegalAction::CastSpell { spell_id, .. } => {
-                    let card = body(game, *spell_id);
-                    let score = if card.damage > 0 {
-                        let lethal = game.players[1 - ctx.player.index()].life <= card.damage;
-                        let removal = game.battlefield.iter().any(|&id| {
-                            let Some(obj) = game.object(id) else {
-                                return false;
-                            };
-                            game.controller_of(obj) != ctx.player
-                                && obj.is_creature()
-                                && body(game, id).toughness - game.damage_on(id) as i32
-                                    <= card.damage
-                        });
-                        burn = Some((removal, lethal));
-                        if lethal {
-                            200
-                        } else if removal {
-                            50 - card.damage
-                        } else {
-                            1
-                        }
-                    } else {
-                        10 + card.power * 3 + card.toughness
-                    };
-                    (Action::Cast, card, score)
-                }
-                _ => continue,
-            };
-            let mut row = board.candidate(kind, card, None);
-            if let Some((removal, lethal)) = burn {
-                row[18] = removal as u8 as f32;
-                row[19] = lethal as u8 as f32;
-            }
-            // Preserve the old menu for old weights. For the card policy
-            // keep different programs even when cost and stats coincide.
-            let profile = if use_cards {
-                match action {
-                    LegalAction::CastSpell { spell_id: id, .. }
-                    | PlayLand { land_id: id }
-                    | PlayLandBackFace { land_id: id } => game
-                        .object(*id)
-                        .map(crate::cards::features)
-                        .unwrap_or_default(),
-                    _ => Default::default(),
-                }
-            } else {
-                Default::default()
-            };
-            if !options
-                .iter()
-                .enumerate()
-                .any(|(i, (r, _))| *r == row && (!use_cards || profiles[i] == profile))
-            {
-                options.push((row, score));
-                mapping.push(action);
-                if use_cards {
-                    profiles.push(profile)
-                }
-            }
-        }
-        if options.is_empty() {
-            return self.priority_fallback(forced());
-        }
-        let chosen = self.pick_with_cards(ctx.player, 0, &options, &profiles);
-        if mapping
-            .iter()
-            .any(|a| matches!(a, LegalAction::PassPriority))
-            && crate::reserve::delay(self, game, seat, mapping[chosen])
-        {
-            return LegalAction::PassPriority;
-        }
-        mechanics::record_cast(&mut self.events[ctx.player.index()], game, mapping[chosen]);
-        mapping[chosen].clone()
+        self.payments.begin(ctx.player, &action);
+        action
     }
 
     fn decide_objects(
@@ -586,27 +691,361 @@ impl DecisionMaker for Agent<'_> {
         g: &GameState,
         c: &ironsmith::decisions::context::SelectObjectsContext,
     ) -> Vec<ObjectId> {
-        if let Some(id) = mechanics::beam_payment(self, g, c) {
-            self.prompts.count(c.player, "beam", false);
-            return vec![id];
+        if matches!(self.seats[c.player.index()], Seat::Forge(_)) {
+            return self.choose_objects(g, c);
         }
-        self.generic_objects(g, c)
+        let wildfire = crate::wildfire::plan(self, c.player);
+        let ids = if crate::combo::active(self, c.player)
+            && let Some((choice, tag)) = crate::combo::select(g, c)
+        {
+            self.prompts.count(c.player, tag, false);
+            *self.events[c.player.index()].entry(tag).or_default() += 1;
+            choice
+        } else if crate::venture::enabled(self, c.player)
+            && let Some((choice, tag)) = crate::venture::choose(g, c)
+        {
+            self.prompts.count(c.player, tag, false);
+            *self.events[c.player.index()].entry(tag).or_default() += 1;
+            choice
+        } else if crate::faeries::plan(self, c.player) >= crate::faeries::Plan::Ninja
+            && let Some(id) = crate::faeries::choose(g, c)
+        {
+            self.prompts.count(c.player, "fae_return", false);
+            *self.events[c.player.index()]
+                .entry("fae_return")
+                .or_default() += 1;
+            vec![id]
+        } else if wildfire >= crate::wildfire::Plan::Sweep
+            && let Some(id) = crate::wildfire::shaman_cost(wildfire, g, c)
+        {
+            if wildfire == crate::wildfire::Plan::Timing
+                && g.object(id)
+                    .is_some_and(|o| o.name.as_str() == "Ichor Wellspring")
+            {
+                *self.events[c.player.index()]
+                    .entry("shaman_well")
+                    .or_default() += 1;
+            }
+            self.prompts.count(c.player, "shaman_sacrifice", false);
+            *self.events[c.player.index()]
+                .entry("shaman_sacrifice")
+                .or_default() += 1;
+            vec![id]
+        } else if wildfire >= crate::wildfire::Plan::Conserve
+            && let Some(id) = crate::wildfire::select(g, c)
+        {
+            self.prompts.count(c.player, "sac_draw", false);
+            vec![id]
+        } else {
+            self.choose_objects(g, c)
+        };
+        let mut ids = crate::burn::discard(self, g, c, ids);
+        if let Some(port) = &self.port {
+            port.cards(g, &self.lists, c, &mut ids)
+        }
+        crate::wildfire::observe_payment(self, g, c, &ids);
+        ids
     }
     fn decide_distribute(
         &mut self,
-        _: &GameState,
+        g: &GameState,
         c: &ironsmith::decisions::context::DistributeContext,
     ) -> Vec<(Target, u32)> {
+        if matches!(self.seats[c.player.index()], Seat::Forge(_)) {
+            let answer = crate::forge::distribute(g, c, &self.forge[c.player.index()]);
+            return self.checked(answer, "forge distribute");
+        }
         self.prompts.count(c.player, "distribute", true);
         self.checked(fallback::distribute(c), "distribution")
     }
 
     fn decide_targets(&mut self, game: &GameState, ctx: &TargetsContext) -> Vec<Target> {
+        if matches!(self.seats[ctx.player.index()], Seat::Forge(_)) {
+            return self.choose_targets(game, ctx);
+        }
+        let wildfire = crate::wildfire::plan(self, ctx.player);
+        let mut ts = if crate::faeries::plan(self, ctx.player) >= crate::faeries::Plan::Tempo
+            && let Some(t) = crate::faeries::disruptive_target(game, ctx)
+        {
+            self.prompts.count(ctx.player, "fae_disrupt", false);
+            self.pending_instant[ctx.player.index()] = None;
+            *self.events[ctx.player.index()]
+                .entry("fae_disrupt")
+                .or_default() += 1;
+            vec![t]
+        } else if crate::faeries::plan(self, ctx.player) != crate::faeries::Plan::Off
+            && let Some(t) = crate::faeries::target(game, ctx)
+        {
+            self.prompts.count(ctx.player, "fae_target", false);
+            self.pending_instant[ctx.player.index()] = None;
+            *self.events[ctx.player.index()]
+                .entry("fae_target")
+                .or_default() += 1;
+            vec![t]
+        } else if wildfire >= crate::wildfire::Plan::Sweep
+            && let Some(t) = crate::wildfire::toxin_target(game, ctx)
+        {
+            if wildfire == crate::wildfire::Plan::Timing {
+                *self.events[ctx.player.index()]
+                    .entry("shaman_target")
+                    .or_default() += 1;
+            }
+            self.prompts.count(ctx.player, "shaman_target", false);
+            self.pending_instant[ctx.player.index()] = None;
+            vec![t]
+        } else if wildfire >= crate::wildfire::Plan::Bridge
+            && let Some(t) = crate::wildfire::target(game, ctx)
+        {
+            self.prompts.count(ctx.player, "wild_target", false);
+            self.pending_instant[ctx.player.index()] = None;
+            vec![t]
+        } else {
+            self.choose_targets(game, ctx)
+        };
+        crate::burn::target(self, game, ctx, &mut ts);
+        crate::horizon::target(self, game, ctx, &mut ts);
+        if let Some(port) = &self.port {
+            port.targets(game, &self.lists, ctx, &mut ts)
+        }
+        crate::wildfire::observe_target(self, game, ctx, &ts);
+        ts
+    }
+    fn decide_attackers(
+        &mut self,
+        game: &GameState,
+        ctx: &AttackersContext,
+    ) -> Vec<AttackerDeclaration> {
+        self.prompts.count(ctx.player, "attacks", false);
+        if matches!(self.seats[ctx.player.index()], Seat::Forge(_)) {
+            return crate::forge::attackers(game, ctx, self.forge_state(ctx.player));
+        }
+        self.attacks(game, ctx, None)
+    }
+    fn decide_blockers(
+        &mut self,
+        game: &GameState,
+        ctx: &BlockersContext,
+    ) -> Vec<BlockerDeclaration> {
+        self.prompts.count(ctx.player, "blocks", false);
+        if matches!(self.seats[ctx.player.index()], Seat::Forge(_)) {
+            return crate::forge::blockers(game, ctx, self.forge_state(ctx.player));
+        }
+        self.blocks(game, ctx, None)
+    }
+}
+
+impl Agent<'_> {
+    fn choose_objects(
+        &mut self,
+        g: &GameState,
+        c: &ironsmith::decisions::context::SelectObjectsContext,
+    ) -> Vec<ObjectId> {
+        if matches!(self.seats[c.player.index()], Seat::Forge(_)) {
+            let answer = crate::forge::objects(g, c, self.forge_state(c.player));
+            return self.checked(answer, "forge objects");
+        }
+        if crate::opening::enabled(self, c.player)
+            && let Some(ids) = crate::opening::prompt(
+                g,
+                c,
+                crate::opening::Plan::new(
+                    self.seats[c.player.index()],
+                    &self.lists.starting()[c.player.index()],
+                ),
+            )
+        {
+            self.prompts.count(c.player, "mulligan_bottom", false);
+            return ids;
+        }
+        // Decline this optional tap when a partial attack declaration can
+        // make the pre-declaration selection invalid during replay.
+        if matches!(self.seats[c.player.index()],Seat::Network(m) if m.battle!=0 || m.resources || m.tactics || m.engines)
+            && c.min == 0
+            && c.max == Some(1)
+            && c.description == "Choose up to one creature to tap for enlist"
+        {
+            self.prompts.count(c.player, "decline_enlist", false);
+            return vec![];
+        }
+        if crate::sequence::enabled(self, c.player)
+            && let Some(id) = crate::sequence::select(g, c)
+        {
+            self.prompts.count(c.player, "line_choice", false);
+            *self.events[c.player.index()]
+                .entry("line_choice")
+                .or_default() += 1;
+            return vec![id];
+        }
+        if crate::finishers::enabled(self, c.player)
+            && let Some(ids) = crate::finishers::pile(g, c)
+        {
+            *self.events[c.player.index()]
+                .entry("doomsday_pile")
+                .or_default() += 1;
+            self.prompts.count(c.player, "doomsday_pile", false);
+            return ids;
+        }
+        if let Some(id) = mechanics::beam_payment(self, g, c) {
+            self.prompts.count(c.player, "beam", false);
+            return vec![id];
+        }
+        if crate::prison::enabled(self, c.player)
+            && let Some(id) = crate::prison::dig(self, g, c)
+        {
+            self.prompts.count(c.player, "narset_pick", false);
+            *self.events[c.player.index()]
+                .entry("narset_pick")
+                .or_default() += 1;
+            return vec![id];
+        }
+        if crate::prison::enabled(self, c.player)
+            && let Some(id) = crate::prison::imprint(g, c)
+        {
+            self.prompts.count(c.player, "imprint", false);
+            *self.events[c.player.index()].entry("imprint").or_default() += 1;
+            return vec![id];
+        }
+        if crate::storm::plan(self, c.player) >= crate::storm::Plan::Reserve
+            && let Some(id) = crate::storm::discard(g, c)
+        {
+            self.prompts.count(c.player, "ruby_discard", false);
+            *self.events[c.player.index()]
+                .entry("ruby_discard")
+                .or_default() += 1;
+            return vec![id];
+        }
+        if crate::grave_plan::decline_splice(self, g, c) {
+            self.prompts.count(c.player, "skip_splice", false);
+            *self.events[c.player.index()]
+                .entry("skip_splice")
+                .or_default() += 1;
+            return vec![];
+        }
+        if crate::grave_plan::enabled(self, c.player)
+            && let Some(ids) = crate::grave_plan::discard(self, g, c)
+        {
+            self.prompts.count(c.player, "discard_setup", false);
+            *self.events[c.player.index()]
+                .entry("discard_setup")
+                .or_default() += 1;
+            return ids;
+        }
+        if crate::ramp::nexus_enabled(self, c.player)
+            && let Some(id) = crate::ramp::nexus_search(g, c)
+        {
+            self.prompts.count(c.player, "nexus_search", false);
+            *self.events[c.player.index()]
+                .entry("nexus_search")
+                .or_default() += 1;
+            return vec![id];
+        }
+        if crate::ramp::enabled(self, c.player)
+            && let Some(id) = crate::ramp::search(g, c)
+        {
+            self.prompts.count(c.player, "trio_search", false);
+            *self.events[c.player.index()]
+                .entry("trio_search")
+                .or_default() += 1;
+            return vec![id];
+        }
+        if crate::control::plan(self, c.player) >= crate::control::Plan::Mana
+            && let Some((id, key)) = crate::control::object(g, c)
+        {
+            self.prompts.count(c.player, key, false);
+            *self.events[c.player.index()].entry(key).or_default() += 1;
+            return vec![id];
+        }
+        if crate::resources::enabled(self, c.player)
+            && let Some(id) = crate::resources::land_search(g, c, self)
+        {
+            self.prompts.count(c.player, "land_search", false);
+            *self.events[c.player.index()]
+                .entry("land_search")
+                .or_default() += 1;
+            return vec![id];
+        }
+        if let Some(ids) = filtering::select(self, g, c) {
+            self.prompts.count(c.player, "filter_choice", false);
+            *self.events[c.player.index()]
+                .entry("filter_choice")
+                .or_default() += 1;
+            return ids;
+        }
+        self.generic_objects(g, c)
+    }
+    fn choose_targets(&mut self, game: &GameState, ctx: &TargetsContext) -> Vec<Target> {
         let pending = self.pending_instant[ctx.player.index()].take();
+        // X or a chosen mode can leave a mandatory role with no legal target.
+        // During a cast, let the rules engine validate the empty response and
+        // roll back its checkpoint. Suspending here bypasses that rollback.
+        if self.payments.announcing(ctx.player)
+            && ctx
+                .requirements
+                .iter()
+                .any(|r| r.min_targets > r.legal_targets.len())
+        {
+            self.prompts.count(ctx.player, "target_cancel", true);
+            self.payments.reject(ctx.player);
+            return vec![];
+        }
+        if matches!(self.seats[ctx.player.index()], Seat::Forge(_)) {
+            let answer = crate::forge::targets(game, ctx, self.forge_state(ctx.player));
+            return self.checked(answer, "forge targets");
+        }
+        if pending.is_none()
+            && crate::tactics::damage::enabled(self, ctx.player)
+            && let Some(targets) = crate::tactics::damage::choose(game, ctx)
+        {
+            self.prompts.count(ctx.player, "aim", false);
+            *self.events[ctx.player.index()].entry("aim").or_default() += 1;
+            return targets;
+        }
+        if pending.is_none()
+            && crate::tactics::removal::roles(self, ctx.player)
+            && let Some((t, event)) = crate::tactics::removal::role_target(game, ctx)
+        {
+            self.prompts.count(ctx.player, event, false);
+            *self.events[ctx.player.index()].entry(event).or_default() += 1;
+            return vec![t];
+        }
+        if pending.is_none()
+            && crate::tactics::removal::enabled(self, ctx.player)
+            && let Some(t) = crate::tactics::removal::target(game, ctx)
+        {
+            self.prompts.count(ctx.player, "removal_target", false);
+            *self.events[ctx.player.index()]
+                .entry("removal_target")
+                .or_default() += 1;
+            return vec![t];
+        }
         let generic = |agent: &mut Self| agent.generic_targets(game, ctx);
         let [req] = ctx.requirements.as_slice() else {
             return generic(self);
         };
+        if crate::prison::enabled(self, ctx.player)
+            && let Some(choices) = crate::prison::bounce_target(self, game, ctx)
+        {
+            let event = if choices.is_empty() {
+                "teferi_decline"
+            } else {
+                "teferi_target"
+            };
+            self.prompts.count(ctx.player, event, false);
+            *self.events[ctx.player.index()].entry(event).or_default() += 1;
+            return choices;
+        }
+        if crate::tactics::guard(self, ctx.player)
+            && let Some(choices) = crate::tactics::solitude(game, ctx)
+        {
+            let event = if choices.is_empty() {
+                "solitude_decline"
+            } else {
+                "solitude_exile"
+            };
+            self.prompts.count(ctx.player, event, false);
+            *self.events[ctx.player.index()].entry(event).or_default() += 1;
+            return choices;
+        }
         if (req.min_targets, req.max_targets) != (1, Some(1)) {
             return generic(self);
         }
@@ -615,6 +1054,58 @@ impl DecisionMaker for Agent<'_> {
         {
             self.prompts.count(ctx.player, "target_head", false);
             return vec![Target::Object(id)];
+        }
+        if crate::prison::enabled(self, ctx.player)
+            && let Some(t) = crate::prison::target(game, ctx)
+        {
+            self.prompts.count(ctx.player, "chant_target", false);
+            *self.events[ctx.player.index()]
+                .entry("chant_target")
+                .or_default() += 1;
+            return vec![t];
+        }
+        if let Some(t) = crate::grave_plan::self_target(self, game, ctx) {
+            self.prompts.count(ctx.player, "self_target", false);
+            *self.events[ctx.player.index()]
+                .entry("self_target")
+                .or_default() += 1;
+            return vec![t];
+        }
+        if crate::grave_plan::blink_enabled(self, ctx.player)
+            && let Some(t) = crate::grave_plan::blink_target(self, game, ctx)
+        {
+            self.temporary[ctx.player.index()] = None;
+            self.prompts.count(ctx.player, "blink_target", false);
+            *self.events[ctx.player.index()]
+                .entry("blink_target")
+                .or_default() += 1;
+            return vec![t];
+        }
+        if crate::grave_plan::enabled(self, ctx.player)
+            && let Some(t) = crate::grave_plan::target(game, ctx)
+        {
+            crate::grave_plan::remember(self, game, ctx, t);
+            self.prompts.count(ctx.player, "return_target", false);
+            *self.events[ctx.player.index()]
+                .entry("return_target")
+                .or_default() += 1;
+            return vec![t];
+        }
+        if crate::sequence::enabled(self, ctx.player)
+            && let Some(t) = crate::sequence::target(game, ctx)
+        {
+            self.prompts.count(ctx.player, "line_target", false);
+            *self.events[ctx.player.index()]
+                .entry("line_target")
+                .or_default() += 1;
+            return vec![t];
+        }
+        if crate::tactics::enabled(self, ctx.player)
+            && let Some((t, event)) = crate::tactics::target(game, ctx)
+        {
+            self.prompts.count(ctx.player, "tactical_target", false);
+            *self.events[ctx.player.index()].entry(event).or_default() += 1;
+            return vec![crate::impact::target(self, game, ctx, t)];
         }
         let damage = body(game, ctx.source).damage;
         if damage <= 0 {
@@ -689,25 +1180,718 @@ impl DecisionMaker for Agent<'_> {
         vec![mapping[chosen]]
     }
 
-    fn decide_attackers(
+    fn incumbent_boolean(
         &mut self,
-        game: &GameState,
-        ctx: &AttackersContext,
-    ) -> Vec<AttackerDeclaration> {
-        self.prompts.count(ctx.player, "attacks", false);
-        self.attacks(game, ctx, None)
+        g: &GameState,
+        c: &ironsmith::decisions::context::BooleanContext,
+    ) -> bool {
+        if c.description == "Shuffle your library"
+            && c.can_accept
+            && let Some((source, answer)) = self.ponder[c.player.index()].take()
+            && c.source == Some(source)
+            && (crate::combo::active(self, c.player) || filtering::net(self, c.player).is_some())
+        {
+            self.prompts.count(c.player, "combo_shuffle", false);
+            *self.events[c.player.index()]
+                .entry("combo_shuffle")
+                .or_default() += 1;
+            return answer;
+        }
+        if self.priority_count > 128 && c.can_accept && self.payments.decline_loop(g, c.player) {
+            self.prompts.count(c.player, "optional_loop", true);
+            return false;
+        }
+        if crate::faeries::plan(self, c.player) >= crate::faeries::Plan::Ninja
+            && crate::faeries::draw(g, c)
+        {
+            self.prompts.count(c.player, "fae_draw", false);
+            *self.events[c.player.index()].entry("fae_draw").or_default() += 1;
+            return true;
+        }
+        if crate::wildfire::plan(self, c.player) >= crate::wildfire::Plan::Bridge
+            && crate::wildfire::search(g, c)
+        {
+            self.prompts.count(c.player, "wild_search", false);
+            *self.events[c.player.index()]
+                .entry("wild_search")
+                .or_default() += 1;
+            return true;
+        }
+        if c.can_accept
+            && crate::sequence::flurry(self, c.player)
+            && c.source
+                .is_some_and(|id| crate::sequence::attach(g, c.player, id))
+        {
+            self.prompts.count(c.player, "flurry_attach", false);
+            *self.events[c.player.index()]
+                .entry("flurry_attach")
+                .or_default() += 1;
+            return true;
+        }
+        if crate::prison::enabled(self, c.player) && crate::prison::accept(g, c) {
+            self.prompts.count(c.player, "scepter_copy", false);
+            *self.events[c.player.index()]
+                .entry("scepter_copy")
+                .or_default() += 1;
+            return true;
+        }
+        if c.can_accept
+            && crate::sequence::enabled(self, c.player)
+            && let Some(answer) = c
+                .source
+                .and_then(|id| crate::sequence::accept(g, c.player, id))
+        {
+            self.prompts.count(c.player, "line_accept", false);
+            *self.events[c.player.index()]
+                .entry("line_accept")
+                .or_default() += 1;
+            return answer;
+        }
+        self.compare(
+            g,
+            c.player,
+            c.source,
+            "boolean",
+            &c.description,
+            c.can_accept.then(|| [Choice::amount(0), Choice::amount(1)]),
+        )
     }
-    fn decide_blockers(
+    fn incumbent_number(
         &mut self,
-        game: &GameState,
-        ctx: &BlockersContext,
-    ) -> Vec<BlockerDeclaration> {
-        self.prompts.count(ctx.player, "blocks", false);
-        self.blocks(game, ctx, None)
+        g: &GameState,
+        c: &ironsmith::decisions::context::NumberContext,
+    ) -> u32 {
+        if crate::tactics::variable::enabled(self, c.player)
+            && let Some(value) = crate::tactics::variable::number(self, g, c)
+        {
+            self.prompts.count(c.player, "variable", false);
+            *self.events[c.player.index()]
+                .entry(if value > 1 {
+                    "variable_large"
+                } else {
+                    "variable_small"
+                })
+                .or_default() += 1;
+            return value;
+        }
+        let alt = c.min.saturating_add(1);
+        let take = self.compare(
+            g,
+            c.player,
+            c.source,
+            "number",
+            &c.description,
+            (c.min < c.max).then(|| [Choice::amount(c.min as usize), Choice::amount(alt as usize)]),
+        );
+        self.checked(
+            (c.min <= c.max).then_some(if take { alt } else { c.min }),
+            "number",
+        )
     }
-}
+    fn incumbent_options(
+        &mut self,
+        g: &GameState,
+        c: &ironsmith::decisions::context::SelectOptionsContext,
+    ) -> Vec<usize> {
+        // An assist or mode selection can be mandatory while every presented
+        // option is disabled. Let the engine reject the announcement itself.
+        if c.min > 0
+            && self.payments.announcing(c.player)
+            && !c.options.iter().any(|o| o.legal && o.max_count != Some(0))
+        {
+            self.prompts.count(c.player, "option_cancel", true);
+            self.payments.reject(c.player);
+            return vec![];
+        }
+        if crate::venture::enabled(self, c.player)
+            && let Some(answer) = crate::venture::room(g, c)
+        {
+            self.prompts.count(c.player, "venture_room", false);
+            *self.events[c.player.index()]
+                .entry("venture_room")
+                .or_default() += 1;
+            return vec![answer];
+        }
+        if crate::prison::enabled(self, c.player)
+            && let Some(answer) = crate::prison::kicker(self, g, c)
+        {
+            let event = if answer.is_empty() {
+                "chant_plain"
+            } else {
+                "chant_kick"
+            };
+            self.prompts.count(c.player, event, false);
+            *self.events[c.player.index()].entry(event).or_default() += 1;
+            return answer;
+        }
+        if crate::tactics::removal::enabled(self, c.player)
+            && let Some(i) = crate::tactics::removal::mode(g, c)
+        {
+            self.prompts.count(c.player, "removal_mode", false);
+            *self.events[c.player.index()]
+                .entry("removal_mode")
+                .or_default() += 1;
+            return vec![i];
+        }
+        self.generic_options(g, c)
+    }
+    fn choose_priority(&mut self, game: &GameState, ctx: &PriorityContext) -> LegalAction {
+        use LegalAction::*;
+        crate::ramp::observe(self, game, ctx.player);
+        crate::wildfire::observe(self, game, ctx.player);
+        self.prompts.count(ctx.player, "priority", false);
+        self.priority_count += 1;
+        if self.priority_count > 1024 || self.awaiting_choice() {
+            self.blocked.get_or_insert("priority limit");
+            return PassPriority;
+        }
+        let seat = ctx.player.index();
+        let pass = ctx.actions.iter().find(|a| matches!(a, PassPriority));
+        if std::mem::take(&mut self.cancelled) {
+            return self.priority_fallback(pass);
+        }
+        if matches!(self.seats[seat], Seat::Forge(_)) {
+            let exhausted = self.payments.exhausted(ctx.player);
+            self.forge_state(ctx.player);
+            self.forge[seat].starting_gates.get_or_insert_with(|| {
+                self.lists
+                    .profiles(seat)
+                    .filter(|(_, _, f)| f.contains_key("subtype.Gate"))
+                    .map(|(_, n, _)| n)
+                    .sum()
+            });
+            return crate::forge::priority(
+                game,
+                ctx,
+                || crate::forge::starting_lands(&self.lists, ctx.player),
+                &mut self.forge[seat],
+                &exhausted,
+            )
+            .unwrap_or_else(|| self.priority_fallback(pass));
+        }
+        let burn = crate::burn::plan(self, ctx.player);
+        let fae = crate::faeries::plan(self, ctx.player);
+        let storm = crate::storm::plan(self, ctx.player);
+        let mana = crate::combo::mana(self, ctx.player);
+        let artifacts = crate::artifact::plan(self.seats[seat], &self.lists.starting()[seat]);
+        let reserve = (artifacts.reserve() && ctx.payment_proven_actions.is_none())
+            .then(|| crate::artifact::Reserve::new(game, ctx.player));
+        let venture = crate::venture::enabled(self, ctx.player);
+        let exhausted = self.payments.exhausted(ctx.player);
+        let mut avoid = Vec::new();
+        if crate::tactics::removal::enabled(self, ctx.player) && pass.is_some() {
+            for a in &ctx.actions {
+                if crate::tactics::removal::avoid(game, ctx.player, a) {
+                    avoid.push(a);
+                }
+            }
+            if !avoid.is_empty() {
+                *self.events[seat].entry("removal_held").or_default() += 1;
+            }
+        }
+        let safe = |a: &LegalAction| {
+            if exhausted.contains(a)
+                || avoid.contains(&a)
+                || (mana && crate::combo::defer(game, ctx.player, a))
+                || reserve
+                    .as_ref()
+                    .is_some_and(|r| r.hold(game, ctx.player, a))
+                || (venture && crate::venture::hold(game, ctx.player, a))
+                || (fae != crate::faeries::Plan::Off
+                    && crate::faeries::hold(fae, game, ctx.player, a))
+                || (burn >= crate::burn::Plan::Reserve && crate::burn::hold(game, ctx.player, a))
+                || (storm >= crate::storm::Plan::Chain && crate::storm::hold(game, ctx.player, a))
+            {
+                return false;
+            }
+            if matches!(a, PassPriority) {
+                return true;
+            }
+            if ctx
+                .payment_proven_actions
+                .as_ref()
+                .is_some_and(|v| !v.contains(a))
+            {
+                return false;
+            }
+            match a {
+                PlayLand { land_id: id }
+                | PlayLandBackFace { land_id: id }
+                | CastSpell { spell_id: id, .. } => game.object(*id).is_some(),
+                ShortcutLoop => false,
+                _ => true,
+            }
+        };
+        if let Some(s) = self.defense.as_mut() {
+            crate::defense::prepare(
+                s,
+                self.seats[seat],
+                ctx.player,
+                ctx.actions.iter().filter(|a| safe(a)),
+            );
+        }
+        if let Some(port) = self.port.as_mut() {
+            if port.full && port.expanded[seat] {
+                // In the full adapter the incumbent's strategic holds are
+                // labels only. Retain engine legality and payment safeguards.
+                port.safe.extend(
+                    ctx.actions
+                        .iter()
+                        .filter(|a| {
+                            !exhausted.contains(*a)
+                                && (matches!(a, PassPriority)
+                                    || ctx
+                                        .payment_proven_actions
+                                        .as_ref()
+                                        .is_none_or(|v| v.contains(*a)))
+                        })
+                        .cloned(),
+                );
+            } else {
+                port.safe
+                    .extend(ctx.actions.iter().filter(|a| safe(a)).cloned());
+            }
+        }
+        let forced = || pass.or_else(|| ctx.actions.iter().find(|a| safe(a)));
+        if crate::opening::enabled(self, ctx.player)
+            && ctx.actions.contains(&KeepOpeningHand)
+            && ctx.actions.contains(&TakeMulligan)
+            && safe(&TakeMulligan)
+            && crate::opening::wants_redraw(
+                game,
+                ctx.player,
+                crate::opening::Plan::new(self.seats[seat], &self.lists.starting()[seat]),
+                !self.events[seat].contains_key("mulligans"),
+            )
+        {
+            *self.events[seat].entry("mulligans").or_default() += 1;
+            return TakeMulligan;
+        }
+        if let Some(a) = ctx
+            .actions
+            .iter()
+            .find(|a| safe(a) && matches!(a, KeepOpeningHand | ContinuePregame | BeginGame))
+        {
+            return a.clone();
+        }
+        self.pending_instant[seat] = None;
+        if (artifacts.sequence()
+            || (artifacts == crate::artifact::Plan::Selective
+                && self.lists.starting()[seat].contains_key("Thoughtcast")))
+            && let Some((act, tag)) =
+                crate::artifact::priority(game, ctx.player, ctx.actions.iter().filter(|a| safe(a)))
+        {
+            *self.events[seat].entry(tag).or_default() += 1;
+            return act.clone();
+        }
+        if mana
+            && let Some((act, tag)) =
+                crate::combo::develop(game, ctx.player, ctx.actions.iter().filter(|a| safe(a)))
+        {
+            *self.events[seat].entry(tag).or_default() += 1;
+            return act.clone();
+        }
+        if venture
+            && let Some((act, tag)) =
+                crate::venture::priority(game, ctx.player, ctx.actions.iter().filter(|a| safe(a)))
+        {
+            *self.events[seat].entry(tag).or_default() += 1;
+            return act.clone();
+        }
+        if fae != crate::faeries::Plan::Off
+            && let Some((act, key)) = crate::faeries::priority(
+                self,
+                game,
+                ctx.player,
+                ctx.actions.iter().filter(|a| safe(a)),
+            )
+        {
+            if let ActivateAbility { source, .. } = act
+                && let Some(o) = game.object(*source)
+            {
+                self.used_sources.push(o.stable_id.object_id());
+            }
+            *self.events[seat].entry(key).or_default() += 1;
+            return act.clone();
+        }
+        if ctx.payment_proven_actions.is_none()
+            && self.lists.interactive()
+            && let Some((action, target)) =
+                crate::interaction::priority(game, ctx, &mut self.events[seat])
+        {
+            if !safe(&action) {
+                return self.priority_fallback(pass);
+            }
+            self.pending_instant[seat] = Some(target);
+            return action;
+        }
+        if crate::ramp::nexus_enabled(self, ctx.player)
+            && let Some(action) =
+                crate::ramp::nexus_land(game, ctx.player, ctx.actions.iter().filter(|a| safe(a)))
+        {
+            *self.events[seat].entry("nexus_land").or_default() += 1;
+            return action.clone();
+        }
+        if crate::ramp::enabled(self, ctx.player)
+            && let Some((action, event)) = crate::ramp::priority(
+                self,
+                game,
+                ctx.player,
+                ctx.actions.iter().filter(|a| safe(a)),
+            )
+        {
+            if let ActivateAbility { source, .. } = action
+                && let Some(o) = game.object(*source)
+            {
+                self.used_sources.push(o.stable_id.object_id());
+            }
+            *self.events[seat].entry(event).or_default() += 1;
+            return action.clone();
+        }
+        if burn >= crate::burn::Plan::Curve
+            && let Some((act, key)) =
+                crate::burn::curve(game, ctx.player, ctx.actions.iter().filter(|a| safe(a)))
+        {
+            *self.events[seat].entry(key).or_default() += 1;
+            return act.clone();
+        }
+        if storm >= crate::storm::Plan::Surge
+            && let Some((act, key)) =
+                crate::storm::line(game, ctx.player, ctx.actions.iter().filter(|a| safe(a)))
+        {
+            *self.events[seat].entry(key).or_default() += 1;
+            return act.clone();
+        }
+        let control = crate::control::plan(self, ctx.player);
+        if control >= crate::control::Plan::Mana
+            && let Some((act, event)) = crate::control::priority(
+                self,
+                game,
+                ctx.player,
+                ctx.actions.iter().filter(|a| safe(a)),
+            )
+        {
+            if let ActivateAbility { source, .. } = act
+                && let Some(o) = game.object(*source)
+            {
+                self.used_sources.push(o.stable_id.object_id());
+            }
+            *self.events[seat].entry(event).or_default() += 1;
+            return act.clone();
+        }
+        let wildfire = crate::wildfire::plan(self, ctx.player);
+        if wildfire >= crate::wildfire::Plan::Sweep
+            && let Some((act, event)) = crate::wildfire::sweep(
+                self,
+                game,
+                ctx.player,
+                ctx.actions.iter().filter(|a| safe(a)),
+            )
+        {
+            if let ActivateAbility { source, .. } = act
+                && let Some(o) = game.object(*source)
+            {
+                self.used_sources.push(o.stable_id.object_id());
+            }
+            *self.events[seat].entry(event).or_default() += 1;
+            return act.clone();
+        }
+        if wildfire >= crate::wildfire::Plan::Bridge
+            && let Some((act, event)) =
+                crate::wildfire::priority(game, ctx.player, ctx.actions.iter().filter(|a| safe(a)))
+        {
+            *self.events[seat].entry(event).or_default() += 1;
+            return act.clone();
+        }
+        if crate::resources::enabled(self, ctx.player)
+            && let Some((choice, event)) = crate::resources::develop(
+                game,
+                ctx.player,
+                self,
+                ctx.actions.iter().filter(|a| safe(a)),
+            )
+        {
+            if let ActivateAbility { source, .. } = choice
+                && let Some(card) = game.object(*source)
+            {
+                self.used_sources.push(card.stable_id.object_id());
+            }
+            *self.events[seat].entry(event).or_default() += 1;
+            return choice.clone();
+        }
+        let flurry = crate::sequence::flurry(self, ctx.player);
+        if flurry
+            && let Some((act, ev)) = crate::sequence::flurry_line(
+                game,
+                ctx.player,
+                ctx.actions.iter().filter(|a| safe(a)),
+            )
+        {
+            *self.events[seat].entry(ev).or_default() += 1;
+            return act.clone();
+        }
 
-impl Agent<'_> {
+        let prison = crate::prison::enabled(self, ctx.player);
+        if prison
+            && let Some((act, event)) = crate::prison::priority(
+                self,
+                game,
+                ctx.player,
+                ctx.actions.iter().filter(|a| safe(a)),
+            )
+        {
+            if let ActivateAbility { source, .. } = act
+                && let Some(o) = game.object(*source)
+            {
+                self.used_sources.push(o.stable_id.object_id());
+            }
+            *self.events[seat].entry(event).or_default() += 1;
+            return act.clone();
+        }
+        if crate::grave_plan::blink_enabled(self, ctx.player)
+            && let Some((act, event)) = crate::grave_plan::blink(
+                self,
+                game,
+                ctx.player,
+                ctx.actions.iter().filter(|a| safe(a)),
+            )
+        {
+            *self.events[seat].entry(event).or_default() += 1;
+            return act.clone();
+        }
+        let return_plan = crate::grave_plan::enabled(self, ctx.player);
+        if return_plan
+            && let Some((act, event)) = crate::grave_plan::priority(
+                self,
+                game,
+                ctx.player,
+                ctx.actions.iter().filter(|a| safe(a)),
+            )
+        {
+            if let ActivateAbility { source, .. } = act
+                && let Some(o) = game.object(*source)
+            {
+                self.used_sources.push(o.stable_id.object_id());
+            }
+            *self.events[seat].entry(event).or_default() += 1;
+            return act.clone();
+        }
+        let finishing = crate::finishers::enabled(self, ctx.player);
+        if finishing
+            && let Some((action, tag)) = crate::finishers::priority(
+                self,
+                game,
+                ctx.player,
+                ctx.actions.iter().filter(|a| safe(a)),
+            )
+        {
+            *self.events[seat].entry(tag).or_default() += 1;
+            return action;
+        }
+        let sequence = crate::sequence::enabled(self, ctx.player);
+        if sequence
+            && let Some(a) = crate::sequence::priority(
+                game,
+                ctx.player,
+                &mut self.used_sources,
+                ctx.actions.iter().filter(|a| safe(a)),
+            )
+        {
+            *self.events[seat].entry("line_play").or_default() += 1;
+            return a;
+        }
+        // The engine plans mana payment.
+        let variable = crate::tactics::variable::enabled(self, ctx.player);
+        let aim = crate::tactics::damage::enabled(self, ctx.player);
+        let tactics = crate::tactics::enabled(self, ctx.player);
+        let actions: Vec<_> = ctx
+            .actions
+            .iter()
+            .filter(|a| {
+                safe(a)
+                    && matches!(
+                        a,
+                        PassPriority | PlayLand { .. } | PlayLandBackFace { .. } | CastSpell { .. }
+                    )
+            })
+            .filter(|a| !crate::interaction::instant(game, a))
+            .filter(|a| !tactics || crate::tactics::consider(game, ctx.player, a))
+            .filter(|a| !aim || crate::tactics::damage::allow(game, ctx.player, a))
+            .filter(|a| !variable || crate::tactics::variable::allow(game, ctx.player, a))
+            .filter(|a| !sequence || crate::sequence::consider(game, ctx.player, a))
+            .filter(|a| {
+                if control >= crate::control::Plan::Hold
+                    && crate::control::wait(game, ctx.player, a)
+                {
+                    self.events[seat].entry("mana_hold").or_insert(1);
+                    return false;
+                }
+                if crate::tactics::guard(self, ctx.player)
+                    && let Some(event) = crate::tactics::conserve(game, ctx.player, a)
+                {
+                    *self.events[seat].entry(event).or_default() += 1;
+                    return false;
+                }
+                (wildfire == crate::wildfire::Plan::Off
+                    || crate::wildfire::allow(game, ctx.player, a))
+                    && (!flurry || !crate::sequence::save_bauble(game, ctx.player, a))
+                    && (!prison || crate::prison::allow(self, game, ctx.player, a))
+                    && (!return_plan || crate::grave_plan::allow(self, game, ctx.player, a))
+                    && (!finishing || crate::finishers::allow(self, game, ctx.player, a))
+                    && mechanics::allow(self, game, ctx.player, &ctx.actions, a)
+            })
+            .collect();
+        if actions.is_empty() {
+            return self.priority_fallback(forced());
+        }
+        if actions.len() == 1 {
+            return actions[0].clone();
+        }
+        if tactics
+            && let Some((action, event)) = crate::tactics::reaction(
+                control >= crate::control::Plan::Hold
+                    || matches!(self.seats[seat],Seat::Network(m) if m.reserve),
+                game,
+                ctx.player,
+                &actions,
+            )
+        {
+            *self.events[seat].entry(event).or_default() += 1;
+            return action.clone();
+        }
+        let board = Board::observe(game, ctx.player);
+        let mut options = vec![];
+        let mut mapping = vec![];
+        let use_cards = matches!(self.seats[seat],Seat::Network(m) if m.cards.is_some());
+        let mut profiles = Vec::new();
+        for action in actions {
+            let mut burn = None;
+            let (kind, card, score) = match action {
+                LegalAction::PassPriority => (Action::Pass, Body::default(), 0),
+                PlayLand { .. } | PlayLandBackFace { .. } => (Action::Land, Body::default(), 100),
+                LegalAction::CastSpell { spell_id, .. } => {
+                    let card = body(game, *spell_id);
+                    let score = if card.damage > 0 {
+                        let lethal = game.players[1 - ctx.player.index()].life <= card.damage;
+                        let removal = game.battlefield.iter().any(|&id| {
+                            let Some(obj) = game.object(id) else {
+                                return false;
+                            };
+                            game.controller_of(obj) != ctx.player
+                                && obj.is_creature()
+                                && body(game, id).toughness - game.damage_on(id) as i32
+                                    <= card.damage
+                        });
+                        burn = Some((removal, lethal));
+                        if lethal {
+                            200
+                        } else if removal {
+                            50 - card.damage
+                        } else {
+                            1
+                        }
+                    } else {
+                        10 + card.power * 3 + card.toughness
+                    };
+                    (Action::Cast, card, score)
+                }
+                _ => continue,
+            };
+            let mut row = board.candidate(kind, card, None);
+            if let Some((removal, lethal)) = burn {
+                row[18] = removal as u8 as f32;
+                row[19] = lethal as u8 as f32;
+            }
+            // Preserve the old menu for old weights. For the card policy
+            // keep different programs even when cost and stats coincide.
+            let profile = if use_cards {
+                match action {
+                    LegalAction::CastSpell { spell_id: id, .. }
+                    | PlayLand { land_id: id }
+                    | PlayLandBackFace { land_id: id } => game
+                        .object(*id)
+                        .map(crate::cards::features)
+                        .unwrap_or_default(),
+                    _ => Default::default(),
+                }
+            } else {
+                Default::default()
+            };
+            if !options
+                .iter()
+                .enumerate()
+                .any(|(i, (r, _))| *r == row && (!use_cards || profiles[i] == profile))
+            {
+                options.push((row, score));
+                mapping.push(action);
+                if use_cards {
+                    profiles.push(profile)
+                }
+            }
+        }
+        if options.is_empty() {
+            return self.priority_fallback(forced());
+        }
+        let mut chosen = self.pick_with_cards(ctx.player, 0, &options, &profiles);
+        // Record each type of priority choice at most once per turn. Prefer a
+        // second spell/land over simply passing. Never probe a lone land drop.
+        if self.prompts.strategy
+            && options.len() > 1
+            && let Seat::Network(m) = self.seats[seat]
+            && let Some(head) = &m.cards
+        {
+            let land = options[chosen].0[9] > 0.;
+            let slot = usize::from(land);
+            let alt = (0..options.len())
+                .filter(|&i| i != chosen && (!land || options[i].0[9] > 0.))
+                .max_by(|&i, &j| {
+                    let score = |i: usize| {
+                        (
+                            options[i].0[10] > 0.,
+                            head.score(&options[i].0, &profiles[i]),
+                        )
+                    };
+                    score(i)
+                        .partial_cmp(&score(j))
+                        .unwrap_or(std::cmp::Ordering::Equal)
+                });
+            if let Some(other) = alt
+                && self.prompts.choices_seen[slot] != game.turn.turn_number
+            {
+                self.prompts.choices_seen[slot] = game.turn.turn_number;
+                let rows = [chosen, other].map(|i| head.encode(&options[i].0, &profiles[i]));
+                let take = self.prompts.record_strategy(
+                    json!({"kind":"priority","p":seat,"turn":game.turn.turn_number,
+                    "alt":false,"rows":rows}),
+                );
+                if take {
+                    chosen = other;
+                }
+            }
+        }
+        if mapping
+            .iter()
+            .any(|a| matches!(a, LegalAction::PassPriority))
+            && crate::reserve::delay(self, game, seat, mapping[chosen])
+        {
+            return LegalAction::PassPriority;
+        }
+        chosen = crate::planner::choose(self, game, seat, chosen, &mapping, &options, &profiles);
+        chosen = crate::impact::spell(
+            self, game, ctx.player, chosen, &mapping, &options, &profiles,
+        );
+        chosen = crate::spell_sequence::choose(self, game, seat, chosen, &options, &profiles);
+        if seat == game.turn.active_player.index()
+            && let Some(comparison) = self.planner.comparison.as_mut()
+        {
+            chosen = comparison.observe(game, &self.lists, &mapping, &options, &profiles, chosen);
+        }
+        chosen = crate::horizon::choose(self, game, ctx.player, &mapping, chosen)
+            .unwrap_or_else(|| crate::academy::choose(self, game, ctx.player, &mapping, chosen));
+        mechanics::record_cast(&mut self.events[ctx.player.index()], game, mapping[chosen]);
+        mapping[chosen].clone()
+    }
+
     // Replay the final declaration against the original position. Earlier
     // blocks determine which alternatives are still available later.
     pub fn attacks(

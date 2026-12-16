@@ -11,10 +11,12 @@ test('ordinary card builder previews and saves a card without a scoped-reference
   await page.getByRole('button',{name:'Build',exact:true}).click();
   await page.getByRole('button',{name:'New card',exact:true}).click();
   await page.getByLabel('Card name',{exact:true}).fill('Preview Regression');
-  await page.getByRole('button',{name:'Creature',exact:true}).click();
-  await page.getByRole('button',{name:'Sorcery',exact:true}).click();
+  await page.getByRole('button', { name: 'Card types', exact: true }).click();
+  await page.getByRole('menuitemcheckbox', { name: 'Creature', exact: true }).click();
+  await page.getByRole('menuitemcheckbox', { name: 'Sorcery', exact: true }).click();
+  await page.keyboard.press('Escape');
   await page.getByLabel('Rules text',{exact:true}).fill('Destroy target creature.');
-  await page.getByRole('button',{name:'Save',exact:true}).click();
+  await page.getByRole('button',{name:'Save card',exact:true}).click();
   await page.waitForFunction(()=>document.body.textContent.includes('Saved Preview Regression'));
   assert.ok(!(await page.locator('body').innerText()).includes('scoped is not defined'));
  } finally {await browser.close();await vite.close();}

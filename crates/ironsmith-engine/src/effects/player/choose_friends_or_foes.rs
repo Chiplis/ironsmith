@@ -37,11 +37,12 @@ impl EffectExecutor for ChooseFriendsOrFoesEffect {
                 ctx,
                 players,
                 |game, ctx, (player, name)| {
-                    let prompt = BooleanContext::new(
+                    let mut prompt = BooleanContext::new(
                         chooser,
                         Some(ctx.source),
                         format!("Choose {name} as a friend? (Otherwise {name} is a foe.)"),
                     );
+                    prompt.friend_candidate = Some(player);
                     Ok((player, ctx.decision_maker.decide_boolean(game, &prompt)))
                 },
             )?

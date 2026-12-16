@@ -4,6 +4,7 @@ import { baseAssetUrl } from "./asset-base.js";
 import { CARD_ASSETS_REUSABLE, CARD_ASSET_FETCH_OPTIONS, versionedCardAssetUrl } from "./card-asset-cache.js";
 import { cardRouteKey } from "./scryfall.js";
 import { readEmbeddedCardCatalogIndex } from "./embedded-card-catalog.js";
+import { preloadGameArt } from "./known-card-art.js";
 
 const FIXED_BOARD_STORAGE_KEY = "ironsmith.fixedStartingBoard";
 
@@ -12,6 +13,10 @@ const CREATURES = [
   "Yawgmoth, Thran Physician", "Ornithopter", "Myr Moonvessel",
 ];
 const FIXED_BATTLEFIELD = ["Omniscience", ...LANDS, ...CREATURES];
+
+export function preloadFixedStartingBoard() {
+  preloadGameArt({ players: [{ zones: { battlefield: FIXED_BATTLEFIELD } }] });
+}
 
 export function readFixedStartingBoard() {
   try {
@@ -52,6 +57,7 @@ export async function buildRandomStartingBoard(playerNames, startingLife, semant
   rng = Math.random,
   fetchImpl = globalThis.fetch,
   excludedCards = new Set(),
+  prefetch = false,
 } = {}) {
   const names = Array.isArray(playerNames) && playerNames.length ? playerNames : ["Alice", "Bob"];
   const seatCount = Math.max(2, names.length);
@@ -65,7 +71,7 @@ export async function buildRandomStartingBoard(playerNames, startingLife, semant
       const payload = await buildCatalogRandomGame({
         playerNames: names,
         startingLife: commander ? PUBLIC_FORMATS[format].startingLife : startingLife,
-        minScore, format, seatCount, asMatch: commander, rng, fetchImpl, excludedCards,
+        minScore, format, seatCount, asMatch: commander, rng, fetchImpl, excludedCards, prefetch,
       });
       if (payload.match) payload.match.format = PUBLIC_FORMATS[format].engineFormat;
       return { ...payload, format };
@@ -85,8 +91,26 @@ export async function loadRandomStartingBoard(playerNames, startingLife, semanti
 } = {}) {
   const excludedCards = new Set();
   let payload = initialPayload;
+  if (payload) {
+    // A stale build-time pool may predict cards the actual worker cannot
+    // support. In that case select again using the engine's own catalogue.
+    const embedded = await readEmbeddedCardCatalogIndex();
+    if (embedded !== undefined) {
+      const missing = new Set([...startingBoardNames(payload)].map(name => name.toLowerCase()));
+      for (const card of embedded.cards || []) {
+        if (card.route && (semanticThreshold <= 0 || card.score >= semanticThreshold / 100)) {
+          missing.delete(card.name.toLowerCase());
+        }
+        if (!missing.size) break;
+      }
+      if (missing.size) payload = null;
+    }
+  }
   for (let attempt = 0; attempt < 12; attempt++) {
-    payload ||= await build(playerNames, startingLife, semanticThreshold, { excludedCards });
+    if (!payload) {
+      payload = await build(playerNames, startingLife, semanticThreshold, { excludedCards });
+      preloadGameArt(payload);
+    }
     try {
       await apply(payload);
       return payload;
@@ -113,8 +137,11 @@ export async function loadRandomStartingBoard(playerNames, startingLife, semanti
  */
 export function prefetchRandomStartingBoard(playerNames, startingLife, semanticThreshold) {
   const key = startingBoardKey(playerNames, startingLife, semanticThreshold);
-  const payload = buildRandomStartingBoard(playerNames, startingLife, semanticThreshold);
-  payload.then((built) => warmCardAssets(built)).catch(() => {});
+  const payload = buildRandomStartingBoard(playerNames, startingLife, semanticThreshold, { prefetch: true });
+  payload.then((built) => {
+    preloadGameArt(built);
+    return warmCardAssets(built);
+  }).catch(() => {});
   // A failed prefetch is rebuilt at init, where its error is reported.
   payload.catch(() => {});
   return { key, payload };
@@ -128,15 +155,18 @@ export function startingBoardKey(playerNames, startingLife, semanticThreshold) {
 // warm-up, yet wide enough to finish before an engine served from cache is up.
 const WARM_CONCURRENCY = 16;
 
-async function warmCardAssets(payload, { fetchImpl = globalThis.fetch } = {}) {
-  if (await readEmbeddedCardCatalogIndex() !== undefined) return;
-  // Without cache reuse the worker revalidates each asset anyway.
-  if (!CARD_ASSETS_REUSABLE || typeof fetchImpl !== "function") return Promise.resolve();
-  const names = new Set([
+function startingBoardNames(payload) {
+  return new Set([
     ...(payload?.players || []).flatMap((player) => Object.values(player?.zones || {}).flat()),
     ...[...(payload?.match?.decks || []), ...(payload?.match?.commanders || [])].flat(),
   ]);
-  const urls = [...names].map(cardRouteKey).filter(Boolean)
+}
+
+async function warmCardAssets(payload, { fetchImpl = globalThis.fetch } = {}) {
+  if (await readEmbeddedCardCatalogIndex() !== undefined) return;
+  // Without cache reuse the worker revalidates each asset anyway.
+  if (!CARD_ASSETS_REUSABLE || typeof fetchImpl !== "function") return;
+  const urls = [...startingBoardNames(payload)].map(cardRouteKey).filter(Boolean)
     .map((route) => versionedCardAssetUrl(new URL(`cards/${route}.json`, baseAssetUrl()).href));
   let cursor = 0;
   return Promise.all(Array.from({ length: WARM_CONCURRENCY }, async () => {
@@ -151,6 +181,7 @@ async function warmCardAssets(payload, { fetchImpl = globalThis.fetch } = {}) {
 }
 
 export async function addFixedStartingBoardPreset(game, playerCount) {
+  preloadFixedStartingBoard();
   const players = Array.from({ length: playerCount }, (_, playerIndex) => ({
     battlefield: playerIndex < 2 ? [...FIXED_BATTLEFIELD] : [],
     graveyard: Array(5).fill("Plains"),

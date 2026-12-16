@@ -1,8 +1,9 @@
 import unittest
+import io, tempfile, json
 from copy import deepcopy
 import catalog_decks
 from report_catalog import compare
-from run_catalog import interventions, matchups
+from run_catalog import interventions, matchups, retry_jobs
 from train_catalog import build, examples, verified, score
 
 
@@ -29,6 +30,49 @@ def branch(g):
 
 
 class CatalogTests(unittest.TestCase):
+    def test_replay_entire_failed_pair(self):
+        games = [sample(seed, seat) for seed in (1, 2) for seat in (0, 1)]
+        games[-1]["error"] = "wall-clock limit"
+        stream = io.StringIO()
+        with tempfile.NamedTemporaryFile(mode="w") as f:
+            for g in games:
+                print(json.dumps(g), file=f)
+            f.flush()
+            todo = retry_jobs(
+                f.name, [(0, [0, 1], range(1, 3))], lambda n, i: i, stream, "arena", 4
+            )
+        self.assertEqual(todo, [(0, [0, 1], [2])])
+        self.assertEqual(
+            [json.loads(line)["seed"] for line in stream.getvalue().splitlines()],
+            [1, 1],
+        )
+
+    def test_schedule_holds_out_all_evaluation_lists(self):
+        data = {
+            "decks": [
+                dict(format=fmt, split="test" if i % 4 == 1 else "train")
+                for fmt in ("legacy", "commander", "paupercommander")
+                for i in range(16)
+            ]
+        }
+        pairs = lambda split, n: [pair for _, pair in matchups(data, split, n)]
+        used = lambda split, n: sorted(i for pair in pairs(split, n) for i in pair)
+        self.assertEqual(used("train", 0), used("train", 1))
+        self.assertEqual(len(set(used("train", 0))), 36)
+        self.assertFalse(set(used("train", 0)) & set(used("test", 0)))
+        self.assertEqual(pairs("test", 0)[0], [1, 5])
+        self.assertFalse(any(pair in pairs("train", 0) for pair in pairs("train", 1)))
+
+    def test_reverses_labels_when_v14_already_chose_second_answer(self):
+        g = sample()
+        b = branch(g)
+        g["menus"][0]["alt"] = True
+        b["menus"][0]["alt"] = False
+        rows, stats = examples([{"split": "train"}] * 2, [g, b])
+        self.assertEqual(rows[0][3], 1)
+        self.assertEqual(stats["base_second"], 1)
+        self.assertFalse(verified(g, g))
+
     def test_metadata(self):
         card = dict(
             name="Dummy",
@@ -126,3 +170,26 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(report["matched_baseline"]["fallback"], 1)
         with self.assertRaises(ValueError):
             compare(decks, [a, b], [x, y, z])
+
+
+class InferenceAuditTests(unittest.TestCase):
+    def test_fixed_menus_and_native_answer_audit(self):
+        from report_catalog import check_policy
+
+        model = {
+            "prompts": {
+                "kinds": ["boolean"],
+                "input": [[1.0] + [0.0] * 63],
+                "output": [1.0],
+                "bias": [0.0],
+            }
+        }
+        baseline = sample()
+        candidate = branch(baseline)
+        candidate.update(seat=0, probe=0)
+        report = check_policy(model, [baseline], [candidate])
+        self.assertEqual(report["verified_arena_choices"], 1)
+        self.assertEqual(report["fixed_menus"]["boolean"]["changed"], 1)
+        candidate["menus"][0]["alt"] = False
+        with self.assertRaises(ValueError):
+            check_policy(model, [baseline], [candidate])

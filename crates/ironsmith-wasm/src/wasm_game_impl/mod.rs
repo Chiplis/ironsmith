@@ -3,6 +3,7 @@ use super::*;
 include!("helpers.rs");
 include!("private_cost_admission.rs");
 include!("opponent_choices.rs");
+include!("duel_ai.rs");
 include!("external_registry.rs");
 include!("dispatch.rs");
 include!("undo.rs");
@@ -21,6 +22,7 @@ include!("priority_analysis.rs");
 
 include!("runtime_savepoint.rs");
 include!("priority_yield.rs");
+include!("shared_priority.rs");
 include!("payment_disclosure_transaction.rs");
 include!("blind_exile_play.rs");
 

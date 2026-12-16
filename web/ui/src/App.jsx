@@ -1,35 +1,27 @@
-import { GameProvider } from "@/context/GameContext";
-import { HoverProvider } from "@/context/HoverContext";
-import { DragProvider } from "@/context/DragContext";
-import { ObjectSelectionProvider } from "@/context/ObjectSelectionContext";
-import { CombatArrowProvider } from "@/context/CombatArrowContext";
+import { lazy, Suspense, useState } from "react";
+import MobilePreviewNotice from "@/components/layout/MobilePreviewNotice";
+import useViewportLayout from "@/hooks/useViewportLayout";
 import { I18nProvider } from "@/i18n/I18nContext";
-import { TooltipProvider } from "@/components/ui/tooltip";
-import Shell from "@/components/layout/Shell";
-import VisualIndicatorsPreview from "@/components/layout/VisualIndicatorsPreview";
 
-import CardGlintZonePreparation from "@/components/cards/CardGlintZonePreparation";
-
-const visualIndicatorsPreview = typeof window !== "undefined"
-  && new URLSearchParams(window.location.search).get("test") === "visual-indicators";
+const GameTable = lazy(() => import("./GameTable"));
+const mobilePreview = typeof window !== "undefined"
+  && new URLSearchParams(window.location.search).get("mobile") === "true";
 
 export default function App() {
+  const { nonDesktopViewport } = useViewportLayout();
+  const showNotice = nonDesktopViewport && !mobilePreview;
+  // Defer the engine on phones, but keep a running match alive across resizes.
+  const [started, setStarted] = useState(!showNotice);
+  if (!started && !showNotice) setStarted(true);
+
   return (
     <I18nProvider>
-      <GameProvider>
-        <CardGlintZonePreparation />
-        <ObjectSelectionProvider>
-          <HoverProvider>
-            <DragProvider>
-              <CombatArrowProvider>
-                <TooltipProvider>
-                  {visualIndicatorsPreview ? <VisualIndicatorsPreview /> : <Shell />}
-                </TooltipProvider>
-              </CombatArrowProvider>
-            </DragProvider>
-          </HoverProvider>
-        </ObjectSelectionProvider>
-      </GameProvider>
+      {showNotice && <MobilePreviewNotice />}
+      {started && (
+        <Suspense fallback={null}>
+          <GameTable hidden={showNotice} />
+        </Suspense>
+      )}
     </I18nProvider>
   );
 }

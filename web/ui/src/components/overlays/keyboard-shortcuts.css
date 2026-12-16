@@ -1,15 +1,15 @@
 .keyboard-shortcuts-panel {
   --inset: max(3vw, (100vw - 1440px) / 2);
-  --rule: 1px solid rgb(216 191 122 / 15%);
-  --gold: #f2d9a3;
+  --rule: var(--workspace-line);
+  --gold: var(--flat-ink-bright);
   position: fixed;
   inset: 0;
   /* Above card previews and the table HUD, below tooltips and lobby chat. */
   z-index: 30500;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
-  background: #08090a;
-  color: #e7d9bc;
+  background: var(--flat-bg);
+  color: var(--flat-ink);
   font: 500 var(--flat-type-body, 15px)/1.35 var(--flat-font, system-ui, sans-serif);
   letter-spacing: 0;
   outline: none;
@@ -20,7 +20,7 @@
   display: grid;
   gap: 10px;
   padding: clamp(12px, 2.6vh, 30px) var(--inset);
-  background: #0e0f11;
+  background: var(--flat-bg);
   border-bottom: var(--rule);
 }
 .keyboard-shortcuts-titlebar,
@@ -35,15 +35,15 @@
   align-items: center;
   gap: 12px;
   margin: 0;
-  color: var(--gold);
+  color: var(--flat-ink);
   font: 700 var(--flat-type-heading)/1.2 var(--flat-font);
 }
 .keyboard-shortcuts-header h2 {
   margin-right: auto;
   font-size: var(--flat-type-title);
-  letter-spacing: .04em;
+  letter-spacing: -.025em;
 }
-.keyboard-shortcuts-panel svg { flex: none; }
+.keyboard-shortcuts-panel svg { color: var(--gold); flex: none; }
 .keyboard-shortcuts-panel button { cursor: pointer; }
 .keyboard-shortcuts-panel button:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
 .keyboard-shortcuts-close {
@@ -71,12 +71,12 @@
   align-items: center;
   justify-content: center;
   gap: 10px;
-  min-height: 42px;
+  min-height: var(--workspace-height);
   padding: 0 22px;
   border: 0;
-  border-radius: 3px;
+  border-radius: 6px;
   color: #211808;
-  background: #ebc77c;
+  background: var(--gold);
   font: 700 var(--flat-type-heading)/1.2 var(--flat-font);
   white-space: nowrap;
 }
@@ -106,7 +106,7 @@
 }
 .keyboard-shortcuts-groups h3 {
   padding-bottom: clamp(8px, 1.8vh, 20px);
-  border-bottom: 1px solid #82673d;
+  border-bottom: 1px solid var(--workspace-border);
 }
 .keyboard-shortcuts-groups dl {
   display: grid;
@@ -127,11 +127,11 @@
 .keyboard-shortcuts-row kbd {
   min-width: 29px;
   padding: 4px 8px;
-  font: 600 13px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace;
+  font: 600 14px/1.3 var(--flat-font);
   text-align: center;
   color: var(--gold);
-  background: #28231b;
-  border: 1px solid #574a34;
+  background: var(--flat-well);
+  border: 1px solid var(--workspace-border);
   border-bottom-width: 2px;
   border-radius: 4px;
 }
@@ -179,8 +179,8 @@
   }
   .keyboard-shortcuts-picker button[aria-pressed=true] {
     color: var(--gold);
-    background: #28231b;
-    border-color: #ebc77c;
+    background: var(--flat-well);
+    border-color: var(--gold);
   }
   .keyboard-shortcuts-groups { grid-template-columns: 1fr; }
   .keyboard-shortcuts-groups h3, .keyboard-shortcuts-groups section[data-selected=false] { display: none; }

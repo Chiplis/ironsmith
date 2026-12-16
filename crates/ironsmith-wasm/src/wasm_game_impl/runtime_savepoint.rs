@@ -74,6 +74,7 @@ macro_rules! runtime_savepoint {
     };
 }
 runtime_savepoint! {
+    priority_grants: SharedPriorityGrants,
     pass_intents: std::collections::BTreeMap<u8, PassIntent>,
     revealed_sticker_sheets: Vec<(PlayerId, Vec<String>)>,
     loop_shortcut: Option<LoopShortcut>,

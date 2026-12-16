@@ -23,6 +23,39 @@ fn describe_attack_target(game: &GameState, target: &AttackTarget) -> String {
     }
 }
 
+// The effect controller chooses from the creature controller's legal
+// defenders. Keep the identities even when multiple names coincide.
+fn choose_defender(
+    game: &GameState,
+    ctx: &mut ExecutionContext<'_>,
+    targets: Vec<AttackTarget>,
+) -> Option<AttackTarget> {
+    if targets.len() < 2 {
+        return targets.into_iter().next();
+    }
+    let options = targets
+        .iter()
+        .enumerate()
+        .map(|(index, target)| {
+            crate::decisions::DisplayOption::new(index, describe_attack_target(game, target))
+        })
+        .collect();
+    let mut spec = crate::decisions::ChoiceSpec::single(ctx.source, options);
+    spec.reselect_targets.clone_from(&targets);
+    let selected = crate::decisions::make_decision(
+        game,
+        &mut *ctx.decision_maker,
+        ctx.controller,
+        Some(ctx.source),
+        spec,
+    );
+    if ctx.decision_maker.awaiting_choice() {
+        return None;
+    }
+    let index = selected.into_iter().next().unwrap_or(0);
+    targets.get(index).or_else(|| targets.first()).cloned()
+}
+
 crate::effect_defaults!(ReselectAttackTargetEffect => ReselectAttackTargetEffect;
     EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
 );
@@ -130,33 +163,8 @@ impl EffectExecutor for ReselectAttackTargetEffect {
                         if targets.is_empty() {
                             continue;
                         }
-                        let chosen = if targets.len() == 1 {
-                            targets[0].clone()
-                        } else {
-                            let options = targets
-                                .iter()
-                                .enumerate()
-                                .map(|(index, target)| {
-                                    crate::decisions::DisplayOption::new(
-                                        index,
-                                        describe_attack_target(game, target),
-                                    )
-                                })
-                                .collect();
-                            let source = ctx.source;
-                            let chooser = ctx.controller;
-                            let selected = crate::decisions::make_decision(
-                                game,
-                                &mut *ctx.decision_maker,
-                                chooser,
-                                Some(source),
-                                crate::decisions::ChoiceSpec::single(source, options),
-                            );
-                            if ctx.decision_maker.awaiting_choice() {
-                                return Ok(EffectOutcome::count(0));
-                            }
-                            let index = selected.into_iter().next().unwrap_or(0);
-                            targets.get(index).cloned().unwrap_or_else(|| targets[0].clone())
+                        let Some(chosen) = choose_defender(game, ctx, targets) else {
+                            return Ok(EffectOutcome::count(0));
                         };
                         game.add_entering_attacker(creature, chosen);
                         changed += 1;
@@ -199,36 +207,8 @@ impl EffectExecutor for ReselectAttackTargetEffect {
                 if targets.is_empty() {
                     continue;
                 }
-                let chosen = if targets.len() == 1 {
-                    targets[0].clone()
-                } else {
-                    let options = targets
-                        .iter()
-                        .enumerate()
-                        .map(|(index, target)| {
-                            crate::decisions::DisplayOption::new(
-                                index,
-                                describe_attack_target(game, target),
-                            )
-                        })
-                        .collect();
-                    // "You may reselect ...": the effect's controller
-                    // chooses, among what the creature's controller could
-                    // attack with it.
-                    let source = ctx.source;
-                    let chooser = ctx.controller;
-                    let selected = crate::decisions::make_decision(
-                        game,
-                        &mut *ctx.decision_maker,
-                        chooser,
-                        Some(source),
-                        crate::decisions::ChoiceSpec::single(source, options),
-                    );
-                    if ctx.decision_maker.awaiting_choice() {
-                        return Ok(EffectOutcome::count(0));
-                    }
-                    let index = selected.into_iter().next().unwrap_or(0);
-                    targets.get(index).cloned().unwrap_or_else(|| targets[0].clone())
+                let Some(chosen) = choose_defender(game, ctx, targets) else {
+                    return Ok(EffectOutcome::count(0));
                 };
                 if chosen == current {
                     continue;

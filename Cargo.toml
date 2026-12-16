@@ -28,6 +28,7 @@ members = [
     "crates/ironsmith-compiler-runtime",
     "crates/ironsmith-dynamic-compile",
     "crates/ironsmith-registry",
+    "crates/ironsmith-duel-ai",
     "crates/ironsmith-web-session",
     "crates/ironsmith-wasm",
     "crates/ironsmith-wasm-facade",

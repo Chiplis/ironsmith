@@ -14,11 +14,40 @@ test('Play tabs fill the viewport, preserve featured decks while scrolling, and 
     await page.route('**/lobbies',r=>r.fulfill({json:{lobbies:[]}}));
     for(const viewport of [{width:1440,height:900},{width:1280,height:720}]) {
       await page.setViewportSize(viewport);
-      await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/tests/play-workspace.html`);
-      for(const tab of ['Create','Join','Goldfish','Tournaments']) {
+      await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/tests/play-workspace.html`, { timeout: 90_000 });
+      for(const tab of ['Create','Join','Goldfish','Play vs AI','Tournaments']) {
         await page.getByRole('button',{name:tab,exact:true}).first().click();
         const sheet=await page.locator('.play-workspace').boundingBox();
         assert.equal(Math.round(sheet.width),viewport.width);assert.equal(Math.round(sheet.height),viewport.height);
+        if (tab === 'Play vs AI') {
+          const launch = page.getByRole('button', { name: 'Start duel', exact: true });
+          assert.ok(await launch.isDisabled());
+          assert.equal(await page.locator('[data-player-tab]').count(), 2);
+          assert.equal(await page.getByLabel('AI difficulty').count(), 0);
+          const opponent = page.getByRole('combobox', { name: 'Opponent AI' });
+          assert.equal(await opponent.inputValue(), 'guide-long');
+          assert.equal(await opponent.locator('option:checked').textContent(), 'Neural · Guide Long');
+          for (const value of ['forge', 'forge-cautious', 'forge-reckless', 'forge-experimental', 'forge-simulation']) {
+            assert.equal(await opponent.locator(`option[value="${value}"]`).count(), 1);
+          }
+          assert.equal(await page.locator('option[value="study84"], option[value="search95"], option[value="classic"]').count(), 0);
+          await page.getByLabel('First turn').selectOption('1');
+          await page.locator('[data-featured-decks]').getByRole('button', { name: 'Use', exact: true }).first().click();
+          await page.locator('[data-player-panel="1"]').waitFor();
+          await launch.click();
+          await page.waitForFunction(() => window.localMatch?.vsAi);
+          const match = await page.evaluate(() => window.localMatch);
+          assert.equal(match.format, 'modern');
+          assert.equal(match.aiDifficulty, 'guide-long');
+          assert.equal(match.startingPlayer, 1);
+          assert.deepEqual(match.decks, [Array(60).fill('Mountain'), Array(60).fill('Mountain')]);
+          await opponent.selectOption('forge');
+          await page.locator('[data-player-panel="1"] textarea').fill('60 Island');
+          await launch.click();
+          await page.waitForFunction(() => window.localMatch?.decks[1][0] === 'Island');
+          assert.equal(await page.evaluate(() => window.localMatch.decks[0][0]), 'Mountain');
+          assert.equal(await page.evaluate(() => window.localMatch.aiDifficulty), 'forge');
+        }
         if(tab==='Join') {
           // Guests pick a deck inside the lobby, once the host's format is known.
           assert.equal(await page.locator('[data-deck-catalog]').count(),0);
@@ -28,7 +57,7 @@ test('Play tabs fill the viewport, preserve featured decks while scrolling, and 
           // The host picks the format before decks (or the lobby) are offered.
           assert.equal(await page.locator('[data-deck-catalog]').count(),0);
           assert.ok(await page.getByRole('button',{name:'Create Lobby',exact:true}).isDisabled());
-          await page.getByRole('combobox',{name:'Format',exact:true}).first().selectOption('modern');
+          await page.getByRole('combobox',{name:'Official',exact:true}).first().selectOption('modern');
           assert.ok(await page.getByRole('button',{name:'Create Lobby',exact:true}).isEnabled());
           assert.ok(await page.getByText('Allow unreleased cards').isVisible());
           await page.locator('[data-featured-deck]').first().waitFor();

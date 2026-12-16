@@ -3128,7 +3128,7 @@ impl GameState {
                 )
             })
             .collect();
-        let context = crate::decisions::context::SelectOptionsContext::new(
+        let mut context = crate::decisions::context::SelectOptionsContext::new(
             controller,
             Some(battle),
             "Choose a player to protect this battle",
@@ -3136,6 +3136,7 @@ impl GameState {
             1,
             1,
         );
+        context.player_choices.clone_from(&legal);
         let selected = decision_maker
             .decide_options(self, &context)
             .into_iter()

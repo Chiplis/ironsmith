@@ -1,4 +1,3 @@
-/* eslint-disable react-refresh/only-export-components -- Browser fixture. */
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { GameContext } from '../src/context/GameContext.shared';
@@ -22,4 +21,4 @@ const value = {
   multiplayer: active ? lobby : { mode: 'idle', players: [] }, playerAccentOverrides: {},
   setStatus: () => {}, status: '', game: null, updateLobbyDeck: () => {}, leaveLobby: () => {},
 };
-createRoot(document.getElementById('root')).render(<I18nProvider><GameContext.Provider value={value}><LobbyOverlay onClose={() => {}} onStartGoldfish={() => {}} initialCreateDeckText={burn} /></GameContext.Provider></I18nProvider>);
+createRoot(document.getElementById('root')).render(<I18nProvider><GameContext.Provider value={value}><LobbyOverlay onClose={() => {}} onStartGoldfish={payload => { window.localMatch = payload; }} initialCreateDeckText={burn} /></GameContext.Provider></I18nProvider>);

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Crop, Upload, X } from 'lucide-react';
 import useUiText from '@/i18n/useUiText';
 import { ART_RATIO, DEFAULT_ART_CROP, drawArtCrop, loadArtImage, readLocalArt } from '@/lib/custom-card-art';
 
@@ -57,8 +58,9 @@ export default function CustomCardArtEditor({ face, updateFace }) {
     });
   }
   return <div className="card-forge-inline-art-field">
-    <label>
-      <span className="card-forge-section-label">{ui('Art URL')}</span>
+    <span className="card-forge-section-label">{ui('Artwork')}</span>
+    <div className="build-art">
+      {face.artUrl && <img src={face.artUrl} alt="" referrerPolicy="no-referrer" />}
       <input className="card-forge-input card-forge-input--compact" aria-label={ui('Art URL')}
         placeholder={face.artUrl?.startsWith('data:') ? ui('Local image') : 'https://...'}
         value={face.artUrl?.startsWith('data:') ? '' : (face.artUrl || '')}
@@ -69,20 +71,19 @@ export default function CustomCardArtEditor({ face, updateFace }) {
           setError('');
           updateFace({ artUrl: event.target.value, artSourceUrl: '', artCrop: null });
         }} />
-    </label>
-    <div className="flex flex-wrap items-center gap-2 text-xs">
-      <label className="cursor-pointer rounded border border-white/20 px-2 py-1 focus-within:ring-2">
-        {ui(loading ? 'Loading image…' : 'Upload image')}
+      <label className="build-button" title={ui('Upload image')}>
+        <Upload size={16} />
+        <span>{ui(loading ? 'Loading image…' : 'Upload image')}</span>
         <input type="file" className="sr-only" aria-label={ui('Upload card art')}
           accept="image/png,image/jpeg,image/webp,image/gif,image/avif" disabled={loading}
           onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void openEditor(file); }} />
       </label>
-      <button type="button" className="rounded border border-white/20 px-2 py-1 disabled:opacity-40"
-        disabled={!face.artUrl || loading} onClick={() => openEditor()}>{ui('Crop / resize')}</button>
-      {face.artUrl && <button type="button" onClick={() => {
+      <button type="button" className="build-button" title={ui('Crop / resize')} aria-label={ui('Crop / resize')}
+        disabled={!face.artUrl || loading} onClick={() => openEditor()}><Crop size={16} /></button>
+      {face.artUrl && <button type="button" className="build-quiet" title={ui('Remove art')} aria-label={ui('Remove art')} onClick={() => {
         generation.current += 1; setLoading(false); setEditor(null); setError('');
         updateFace({ artUrl: '', artSourceUrl: '', artCrop: null });
-      }}>{ui('Remove art')}</button>}
+      }}><X size={16} /></button>}
     </div>
     {editor && <div className="custom-card-art-crop grid gap-2 rounded border border-white/20 p-2" aria-label={ui('Crop card art')}>
       <p className="text-xs text-muted-foreground">{ui('Drag to position the art, or use the sliders. Apply to update your card.')}</p>
@@ -103,9 +104,9 @@ export default function CustomCardArtEditor({ face, updateFace }) {
         </select>
       </label>
       <div className="flex flex-wrap gap-3 text-xs">
-        <button type="button" onClick={apply}>{ui('Apply art')}</button>
-        <button type="button" onClick={() => changeCrop(DEFAULT_ART_CROP)}>{ui('Reset crop')}</button>
-        <button type="button" onClick={() => { setEditor(null); setError(''); }}>{ui('Cancel')}</button>
+        <button type="button" className="build-button build-primary" onClick={apply}>{ui('Apply art')}</button>
+        <button type="button" className="build-button" onClick={() => changeCrop(DEFAULT_ART_CROP)}>{ui('Reset crop')}</button>
+        <button type="button" className="build-quiet" onClick={() => { setEditor(null); setError(''); }}>{ui('Cancel')}</button>
       </div>
     </div>}
     {error && <p role="alert" className="text-xs text-red-300">{ui(error)}</p>}

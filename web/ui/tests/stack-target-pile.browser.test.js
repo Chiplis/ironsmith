@@ -24,8 +24,10 @@ test("hovering a stack object opens the pile holding its target and marks that c
 
     // Aimed at a graveyard card: the graveyard opens by itself and the card
     // the spell points at is the one lit up and enlarged.
+    await page.evaluate(() => document.documentElement.style.setProperty('--ironsmith-ui-font', 'Georgia, serif'));
     await reanimate.hover();
     await strip.waitFor({ timeout: 5000 });
+    assert.match(await strip.evaluate(node => getComputedStyle(node).fontFamily), /^Georgia/);
     const target = strip.locator('.zone-pile-card-row[data-stack-target="true"]');
     await target.waitFor();
     assert.equal(await target.count(), 1, "exactly one card is marked");

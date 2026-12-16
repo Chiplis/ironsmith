@@ -4226,14 +4226,16 @@ fn target_chooser_context(
             )
         })
         .collect();
-    crate::decisions::context::SelectOptionsContext::new(
+    let mut context = crate::decisions::context::SelectOptionsContext::new(
         controller,
         Some(source),
         format!("Choose a player to choose a target for {subject}"),
         options,
         1,
         1,
-    )
+    );
+    context.player_choices = candidates.to_vec();
+    context
 }
 
 fn resolved_next_target_chooser(

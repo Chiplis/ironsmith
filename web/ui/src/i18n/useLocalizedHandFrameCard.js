@@ -1,17 +1,11 @@
 import { useEffect, useState } from "react";
 import { useI18n } from "./I18nContext";
+import { withView, peekLocalizedHandFrame } from "./handFrameTranslations";
 import { loadTranslatedCardView } from "./cardTranslations";
 
 const faceViews = (card) => (Array.isArray(card?.card_faces) && card.card_faces.length
   ? card.card_faces
   : [card]);
-
-const withView = (face, view) => (view ? {
-  ...face,
-  name: view.name || face.name,
-  ...(view.typeLine ? { type_line: view.typeLine } : {}),
-  ...(view.rulesText ? { oracle_text: String(view.rulesText).replace(/\\n/g, "\n") } : {}),
-} : face);
 
 // Hand frames print the card, so in a non-English locale they show the
 // official localized name, type line and rules text. English stays the card's
@@ -40,7 +34,10 @@ export function useLocalizedHandFrameCard(card, enabled = true) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, enabled, locale]);
 
-  if (!enabled || locale === "en" || loaded?.key !== key || !loaded.views.some(Boolean)) return card;
+  if (!enabled || locale === "en") return card;
+  if (loaded?.key !== key) return !card.card_faces?.length && !card.oracle_id && !card.oracleId
+    ? peekLocalizedHandFrame(card, locale) : card;
+  if (!loaded.views.some(Boolean)) return card;
   if (Array.isArray(card.card_faces) && card.card_faces.length) {
     const translatedFaces = card.card_faces.map((face, i) => withView(face, loaded.views[i]));
     const top = card.card_faces.findIndex((face) => face.name === card.name);

@@ -87,7 +87,8 @@ export function createPriorityPolicy({ stops, storage = playPreferenceStorage() 
       if (intent.mode === 'until') {
         const here = intent.key.startsWith('step:') ? `step:${priorityStepKey(state)}` : `phase:${normalizePhaseStep(state.phase, state.step)}`;
         const atTarget = (intent.anyPlayer || same(intent.player, state.active_player)) && intent.key === here;
-        if (!atTarget) intent.left = true;
+        // A shared advance can skip every visible snapshot between visits.
+        if (!atTarget || intent.turn !== state.turn_number) intent.left = true;
         if (atTarget && intent.left && same(state.decision?.player, intent.actor)) {
           current.yield = null;
           // A future stop wins even if its persistent preference is off.

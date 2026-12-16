@@ -4,7 +4,7 @@ import { customCardAssets, customCardImageUrl } from "./custom-card-assets.js";
 import { localizedPrintingFlavor } from './printing-flavor.js';
 import { printingForImageFace } from './card-printing-face.js';
 import { cardRouteKey, CARD_ASSET_FETCH_OPTIONS, versionedCardAssetUrl } from './card-asset-cache.js';
-import { resolveCardAssetUrl } from './card-art-url.js';
+import { resolveAssetUrl, resolveCardAssetUrl } from './card-art-url.js';
 import { readEmbeddedCardSource } from './embedded-card-catalog.js';
 const BASIC_LAND_NAMES = new Set([
   "Plains",
@@ -323,7 +323,7 @@ function isStandardPrinting(card) {
 }
 
 // Older baked assets lack treatment metadata; resolve those through Scryfall.
-function isVerifiedStandardLocalPrinting(card) {
+export function isVerifiedStandardLocalPrinting(card) {
   return card?.standard_printing === true && Boolean(card.frame) && isStandardPrinting(card);
 }
 
@@ -388,7 +388,6 @@ function imageUrlFromImageUris(imageUris, version = "normal") {
 }
 
 const imageFlavorTextCache = new Map();
-const imageFlavorTextRequests = new Map();
 
 function cacheImageFlavorText(card, known = true) {
   if (!card) return;
@@ -402,35 +401,15 @@ function cacheImageFlavorText(card, known = true) {
   }
 }
 
-// Resolve by the displayed image, since flavor text varies between printings
-// and between the faces of a double-faced card.
+// The catalog and live responses share the same printing and face lookup.
 export async function resolveScryfallFlavorText(imageUrl) {
   if (imageFlavorTextCache.has(imageUrl)) return imageFlavorTextCache.get(imageUrl);
-  if (imageFlavorTextRequests.has(imageUrl)) return imageFlavorTextRequests.get(imageUrl);
-  const match = String(imageUrl || "").match(
-    /^https:\/\/cards\.scryfall\.io\/[^?#]+\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.[a-z]+(?:\?.*)?$/i
-  );
-  if (!match) return "";
-  const request = (async () => {
-    const response = await fetchScryfallApiJson(`https://api.scryfall.com/cards/${match[1]}`);
-    if (!response.ok) throw new Error(`Flavor text fetch failed: HTTP ${response.status}`);
-    cacheImageFlavorText(await response.json());
-    // CDN query parameters can change without changing the printing or face.
-    const path = imageUrl.split("?")[0];
-    for (const [url, text] of imageFlavorTextCache) {
-      if (url.split("?")[0] === path) {
-        imageFlavorTextCache.set(imageUrl, text);
-        return text;
-      }
-    }
-    return "";
-  })();
-  imageFlavorTextRequests.set(imageUrl, request);
-  try {
-    return await request;
-  } finally {
-    imageFlavorTextRequests.delete(imageUrl);
-  }
+  const id = printingId(imageUrl);
+  if (!id) return "";
+  const printing = printingForImageFace(await readPrinting(id), imageUrl);
+  const text = String(printing?.flavor_text || "").trim();
+  imageFlavorTextCache.set(imageUrl, text);
+  return text;
 }
 
 function tokenArtworkName(cardName) {
@@ -450,6 +429,7 @@ function imageUrlForResolvedCard(cardName, card, version) {
 }
 
 function cacheResolvedImageUrls(cardName, card, printPreference = null) {
+  rememberPrinting(card);
   cacheImageFlavorText(card);
   const imageUris = card?.image_uris
     || (Array.isArray(card?.card_faces)
@@ -471,7 +451,7 @@ function cacheImageUris(cardName, imageUris) {
   }
 }
 
-function localScryfallPayloadForName(payload, cardName) {
+export function localScryfallPayloadForName(payload, cardName) {
   const scryfall = payload?.scryfall || null;
   if (!scryfall || typeof scryfall !== "object") return null;
   const queryKey = customArtKey(cardName);
@@ -743,7 +723,30 @@ export function scryfallImageUrl(cardName, version = "normal") {
   return "";
 }
 
-export async function resolveScryfallImageUrl(cardName, version = "normal") {
+// Snapshot preferences once per batch. Looking up a whole Commander table
+// individually would parse the same two localStorage maps hundreds of times.
+export function createArtPreviewLookup() {
+  const custom = readCustomCardArtUrlMap();
+  const preferences = readCardPrintPreferenceMap();
+  return (name, hint) => {
+    const key = customArtKey(name);
+    const preference = preferences[key] || null;
+    const url = (isCompiledCardName(name) && customCardImageUrl(name))
+      || (typeof custom[key] === "string" && custom[key].trim())
+      || resolvedCardImageUrlCache.get(cardImageCacheKey(name, "normal", preference))
+      || (!preference && !prefersLiveScryfallCard(name) && hint);
+    return { url, preference };
+  };
+}
+
+// Only verified pool URLs that won the normal printing selection belong in
+// this cache. A mounted hand can then look up the image synchronously.
+export function rememberDeckImage(cardName, normal, artCrop) {
+  if (!normal || prefersLiveScryfallCard(cardName)) return;
+  cacheImageUris(cardName, { normal, art_crop: artCrop });
+}
+
+export async function resolveScryfallImageUrl(cardName, version = "normal", { skipLocal = false } = {}) {
   const query = String(cardName || "").trim();
   if (!query) return "";
   if (isHiddenCardName(query)) return HIDDEN_CARD_BACK_IMAGE_URL;
@@ -779,7 +782,7 @@ export async function resolveScryfallImageUrl(cardName, version = "normal") {
     }
   }
 
-  const localPayload = await fetchLocalCardPayload(query).catch(() => null);
+  const localPayload = skipLocal ? null : await fetchLocalCardPayload(query).catch(() => null);
   const localScryfall = localScryfallPayloadForName(localPayload, query);
   const localResolved = isVerifiedStandardLocalPrinting(localScryfall)
     ? imageUrlFromImageUris(localScryfall.image_uris, version)
@@ -970,7 +973,10 @@ export async function resolveScryfallLocalizedImageUrl(cardName, locale, version
         if (!response.ok) throw new Error(`Localized printing search failed: HTTP ${response.status}`);
         const payload = await response.json();
         const card = (payload.data || []).find(card => isStandardPrinting(card) && imageUrlFromScryfallCard(card));
-        if (card) return card;
+        if (card) {
+          rememberPrinting(card);
+          return card;
+        }
         url = payload.has_more ? payload.next_page : null;
       }
       return null;
@@ -1045,6 +1051,44 @@ export async function fetchScryfallLocalizedCardTranslation(cardName, locale) {
   return request;
 }
 
+// Local printings are keyed by the actual image UUID, never by a card's name.
+// Development without generated assets and unlisted reprints retain live lookup.
+const printingFiles = new Map();
+function localPrintingFile(name) {
+  if (typeof __CARD_PRINTINGS__ !== 'string') return Promise.resolve(null);
+  if (printingFiles.has(name)) return printingFiles.get(name);
+  const url = resolveAssetUrl(`card-glint/printings/${name}.json?v=${__CARD_PRINTINGS__}`);
+  const request = fetch(url, {cache:'force-cache'}).then(response => {
+    if (!response.ok) throw Error('Local printing catalog unavailable');
+    return response.json();
+  }).catch(() => { printingFiles.delete(name); return null; });
+  printingFiles.set(name,request);
+  if (printingFiles.size > 128) printingFiles.delete(printingFiles.keys().next().value);
+  return request;
+}
+
+// A name, language or preferred-printing search already returns the full
+// printing. Share it with flavor and frame preparation, including in-flight work.
+const printingSources = new Map();
+function cachePrintingSource(id,request) {
+  printingSources.set(id,request);
+  if (printingSources.size > 256) printingSources.delete(printingSources.keys().next().value);
+}
+function rememberPrinting(card) {
+  if (card?.id) cachePrintingSource(card.id,Promise.resolve(card));
+}
+function readPrinting(id) {
+  if (printingSources.has(id)) return printingSources.get(id);
+  const request = localPrintingFile(id.slice(0,3)).then(async shard => {
+    if (shard?.[id]) return {...shard[id],id};
+    const response = await fetchScryfallApiJson(`https://api.scryfall.com/cards/${id}`);
+    if (!response.ok) throw Error('Printing metadata unavailable');
+    return response.json();
+  }).catch(error => { printingSources.delete(id); throw error; });
+  cachePrintingSource(id,request);
+  return request;
+}
+
 // Set icons (SVG) for the MSE set symbol. Promo and token sets carry their
 // parent set's icon, so resolve through the set object rather than its code.
 const setIconRequests = new Map(), resolvedSetIcons = new Map();
@@ -1052,9 +1096,12 @@ export function resolveScryfallSetIcon(setCode) {
   const code = String(setCode || '').trim().toLowerCase();
   if (!/^[a-z0-9]{2,6}$/.test(code)) return Promise.resolve(null);
   if (!setIconRequests.has(code)) {
-    setIconRequests.set(code, fetchScryfallApiJson(`https://api.scryfall.com/sets/${code}`)
-      .then(response => response.ok ? response.json() : null)
-      .then(set => set?.icon_svg_uri?.startsWith('https://') ? set.icon_svg_uri : null)
+    setIconRequests.set(code, localPrintingFile('sets').then(async icons => {
+        if (icons?.[code]) return icons[code];
+        const response = await fetchScryfallApiJson(`https://api.scryfall.com/sets/${code}`);
+        const set = response.ok ? await response.json() : null;
+        return set?.icon_svg_uri?.startsWith('https://') ? set.icon_svg_uri : null;
+      })
       .then(url => { resolvedSetIcons.set(code, url); return url; })
       .catch(() => { setIconRequests.delete(code); return null; }));
   }
@@ -1073,11 +1120,7 @@ export function resolveScryfallPrintingMetadata(imageUrl) {
   const id = printingId(imageUrl);
   if (!id) return Promise.resolve(null);
   if (printingMetadataRequests.has(id)) return printingMetadataRequests.get(id).then(printing => printingForImageFace(printing, imageUrl));
-  const request = fetchScryfallApiJson(`https://api.scryfall.com/cards/${id}`)
-    .then(async response => {
-      if (!response.ok) throw new Error('Printing metadata unavailable');
-      return response.json();
-    }).then(async printing => {
+  const request = readPrinting(id).then(async printing => {
       const icon = await resolveScryfallSetSymbol(printing);
       const symbolCode = icon?.match(/\/sets\/([a-z0-9_-]+)\.svg(?:[?#]|$)/i)?.[1];
       if (icon) printing = {...printing, printingSymbol:{set:printing.set, code:symbolCode, url:icon}};

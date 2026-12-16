@@ -1471,6 +1471,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "ironsmith-duel-ai"
+version = "0.1.0"
+dependencies = [
+ "ironsmith-core",
+ "ironsmith-engine",
+ "serde_json",
+]
+
+[[package]]
 name = "ironsmith-dynamic-compile"
 version = "1.0.0"
 dependencies = [
@@ -1688,6 +1697,7 @@ dependencies = [
  "ironsmith-compiler",
  "ironsmith-compiler-runtime",
  "ironsmith-core",
+ "ironsmith-duel-ai",
  "ironsmith-dynamic-compile",
  "ironsmith-engine",
  "ironsmith-registry",

@@ -11,7 +11,7 @@ import {
   ziffleOriginAnchorFromMetadata,
   assertZiffleOpeningOriginMatchesMetadata,
 } from "./multiplayer-audit.js";
-import { resolveSyncedCommand } from "./sync-commands.js";
+import { resolveSyncedCommand, isOwnPassCancellation } from "./sync-commands.js";
 import { actionRefObjectId, actionRefWithObjectId, hiddenObjectIdForHiddenRefFromCheckpoint, isOpaqueExilePlayCommand, localOpaqueExilePlayCommand } from "./sync-object-identity.js";
 import { captureEngineRestorePoint, restoreEngineRestorePoint } from "./engine-restore-point.js";
 import { findZiffleDisclosureOrigin, ziffleDisclosureDueForPlayer } from "./ziffle-disclosure-origin.js";
@@ -595,6 +595,16 @@ async function applyCurrentAuditReplayAction({ game, action, actionIndex, crypto
   const seq = actionSeq(action, Number(actionIndex) + 1);
   const audit = action?.audit || {};
   let command = resolveSyncedCommand(action?.command || audit.command);
+  if (command?.type === "set_priority_policy" && !isOwnPassCancellation(command, audit.actor ?? action.actorIndex)) {
+    throw new Error("A priority policy update must belong to its signer");
+  }
+  if (command?.priority_policy !== undefined) {
+    const state = await game.uiState();
+    const actor = audit.actor ?? action.actorIndex;
+    if (actor == null || state?.decision?.player !== Number(actor)) {
+      throw new Error("Only the decision player may attach a priority policy");
+    }
+  }
   // Reject an indexed opaque action before any supplied opening is hydrated.
   command = await localOpaqueExilePlayCommand(game, command);
   // Opaque exile intent already has public, face-independent authority. Bind

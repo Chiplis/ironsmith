@@ -8,6 +8,7 @@ pub type Row = [f32; 28];
 const WIDTH: usize = 32;
 pub struct Dense {
     input: [Vec<f32>; WIDTH],
+    input_limit: Option<f32>,
     bias: [f32; WIDTH],
     output: [f32; WIDTH],
 }
@@ -18,10 +19,10 @@ impl Dense {
             .iter()
             .enumerate()
             .map(|(i, weights)| {
-                let z = weights
-                    .iter()
-                    .zip(row)
-                    .fold(self.bias[i], |z, (w, x)| z + w * x);
+                let z = weights.iter().zip(row).fold(self.bias[i], |z, (w, &x)| {
+                    let x = self.input_limit.map_or(x, |bound| x.clamp(-bound, bound));
+                    z + w * x
+                });
                 z.max(0.) * self.output[i]
             })
             .sum()
@@ -31,12 +32,33 @@ impl Dense {
         if data["schema"] != schema {
             return Err(format!("expected {schema} weights"));
         }
+        let input_limit = match data.get("input_limit") {
+            None => None,
+            Some(v)
+                if v.as_f64() == Some(6.)
+                    && matches!(
+                        schema,
+                        CARD_SCHEMA
+                            | crate::advanced::ATTACK_SCHEMA
+                            | crate::advanced::VALUE_SCHEMA
+                    ) =>
+            {
+                Some(6.)
+            }
+            _ => return Err("invalid scaled feature bound".into()),
+        };
         let model = Self {
+            input_limit,
             input: serde_json::from_value(data["input"].clone()).map_err(|e| e.to_string())?,
             bias: serde_json::from_value(data["bias"].clone()).map_err(|e| e.to_string())?,
             output: serde_json::from_value(data["output"].clone()).map_err(|e| e.to_string())?,
         };
         let n = match schema {
+            crate::defense::SCHEMA => crate::defense::N,
+            crate::horizon::SCHEMA => crate::horizon::N,
+            crate::academy::SCHEMA => crate::academy::N,
+            crate::burn::SCHEMA => crate::burn::WIDTH,
+            crate::impact::SCHEMA => crate::impact::WIDTH,
             crate::prompts::SCHEMA => crate::prompts::WIDTH,
             CARD_SCHEMA => 28 + card_columns(data)?.len(),
             crate::reserve::MANA_SCHEMA => crate::reserve::MANA,
@@ -111,6 +133,9 @@ impl CardPolicy {
         })
     }
     pub fn score(&self, row: &Row, features: &crate::cards::Features) -> f32 {
+        self.net.score(&self.encode(row, features))
+    }
+    pub fn encode(&self, row: &Row, features: &crate::cards::Features) -> Vec<f32> {
         let mut x = Vec::with_capacity(row.len() + self.columns.len());
         x.extend_from_slice(row);
         x.extend(
@@ -118,11 +143,51 @@ impl CardPolicy {
                 .iter()
                 .map(|k| features.get(k).copied().unwrap_or_default()),
         );
-        self.net.score(&x)
+        x
     }
 }
 
 pub struct Model {
+    pub alternative_plan: bool,
+    pub assembly: bool,
+    pub artifact: crate::artifact::Plan,
+    pub spell_sequence: Option<crate::spell_sequence::Ranker>,
+    pub combo: crate::combo::Plan,
+    pub venture: bool,
+    pub wildfire: crate::wildfire::Plan,
+    pub burn_head: Option<crate::burn::Head>,
+    pub burn: crate::burn::Plan,
+    pub faeries: crate::faeries::Plan,
+    pub storm: crate::storm::Plan,
+    pub control: crate::control::Plan,
+    pub prison: crate::prison::Plan,
+    pub guard: bool,
+    pub grave_plan: crate::grave_plan::Plan,
+    pub ramp: bool,
+    pub nexus: bool,
+    pub nexus_opening: bool,
+    pub reserve: bool,
+    pub finishers: bool,
+    pub sequences: bool,
+    pub opening: bool,
+    pub human_opening: Option<crate::opening::HumanHead>,
+    pub flurry: bool,
+    pub defense: Option<crate::defense::Head>,
+    pub unified: Option<crate::unified::Head>,
+    pub horizon: Option<crate::horizon::Head>,
+    pub academy: Option<crate::academy::Head>,
+    pub prowess: bool,
+    pub development: bool,
+    pub redraw_value: Option<crate::opening::RedrawValue>,
+    pub curve: bool,
+    pub impact: Option<crate::impact::Head>,
+    pub planner: Option<crate::position::Network>,
+    pub removal: crate::tactics::removal::Plan,
+    pub land_choice: Option<crate::resources::development::Head>,
+    pub resources: bool,
+    pub tactics: bool,
+    pub engines: bool,
+    pub battle: u64,
     pub prompts: Option<crate::prompts::Head>,
     pub cards: Option<CardPolicy>,
     policy: Dense,
@@ -163,6 +228,18 @@ impl Model {
         } else {
             SCHEMA
         };
+        if data.get("defense").is_some()
+            && ["unified", "academy", "horizon"]
+                .iter()
+                .any(|k| data.get(*k).is_some())
+        {
+            return Err("defense requires the base policy".into());
+        }
+        if data.get("unified").is_some()
+            && (data.get("horizon").is_some() || data.get("academy").is_some())
+        {
+            return Err("unified weights require the base policy".into());
+        }
         let opponent = data
             .get("opponent")
             .map(|p| Dense::parse(p, OPPONENT_SCHEMA))
@@ -203,6 +280,131 @@ impl Model {
             return Err("card priority needs a spell policy".into());
         }
         Ok(Self {
+            alternative_plan: data.get("ramp").is_some_and(|s| s == "trio-v3"),
+            assembly: data
+                .get("ramp")
+                .is_some_and(|s| s == "trio-v2" || s == "trio-v3"),
+            artifact: crate::artifact::Plan::parse(data.get("artifact"))?,
+            spell_sequence: data
+                .get("spell_sequence")
+                .map(crate::spell_sequence::Ranker::parse)
+                .transpose()?,
+            combo: crate::combo::Plan::parse(data.get("combo"))?,
+            venture: match data.get("venture") {
+                None => false,
+                Some(s) if s == "drain-v1" => true,
+                _ => return Err("unknown venture policy".into()),
+            },
+            wildfire: crate::wildfire::Plan::parse(data.get("wildfire"))?,
+            burn_head: data
+                .get("burn_head")
+                .map(crate::burn::Head::parse)
+                .transpose()?,
+            burn: crate::burn::Plan::parse(data.get("burn"))?,
+            faeries: crate::faeries::Plan::parse(data.get("faeries"))?,
+            storm: crate::storm::Plan::parse(data.get("storm"))?,
+            control: crate::control::Plan::parse(data.get("control"))?,
+            prison: crate::prison::Plan::parse(data.get("prison"))?,
+            guard: match data.get("pitch") {
+                None => false,
+                Some(v) if v == "guard-v1" => true,
+                _ => return Err("unknown pitch policy".into()),
+            },
+            grave_plan: crate::grave_plan::Plan::parse(data.get("grave_plan"))?,
+            nexus_opening: data.get("ramp").is_some_and(|s| s == "nexus-v2"),
+            nexus: data
+                .get("ramp")
+                .is_some_and(|s| s == "nexus-v1" || s == "nexus-v2"),
+            ramp: match data.get("ramp") {
+                Some(s) if s == "nexus-v1" || s == "nexus-v2" => true,
+                None => false,
+                Some(s) if s == "trio-v1" || s == "trio-v2" || s == "trio-v3" => true,
+                _ => return Err("unknown ramp policy".into()),
+            },
+            reserve: match data.get("reserve") {
+                None => false,
+                Some(s) if s == "counter-v1" => true,
+                _ => return Err("unknown counter policy".into()),
+            },
+            finishers: match data.get("finishers") {
+                None => false,
+                Some(s) if s == "finishers-v1" => true,
+                _ => return Err("unknown finisher policy".into()),
+            },
+            sequences: match data.get("sequences") {
+                None => false,
+                Some(v) if v == "lines-v1" => true,
+                _ => return Err("unknown sequence policy".into()),
+            },
+            flurry: match data.get("flurry") {
+                None => false,
+                Some(v) if v == "cutter-v1" => true,
+                _ => return Err("unknown flurry policy".into()),
+            },
+            defense: data
+                .get("defense")
+                .map(crate::defense::Head::parse)
+                .transpose()?,
+            unified: data
+                .get("unified")
+                .map(crate::unified::Head::parse)
+                .transpose()?,
+            horizon: data
+                .get("horizon")
+                .map(crate::horizon::Head::parse)
+                .transpose()?,
+            academy: data
+                .get("academy")
+                .map(crate::academy::Head::parse)
+                .transpose()?,
+            prowess: match data.get("prowess") {
+                None => false,
+                Some(s) if s == "pressure-v1" => true,
+                _ => return Err("unknown prowess policy".into()),
+            },
+            redraw_value: match data.get("redraw_value") {
+                None => None,
+                Some(v) if data["opening"] == "development-v1" => {
+                    Some(crate::opening::RedrawValue::parse(v)?)
+                }
+                _ => return Err("redraw value requires development-v1".into()),
+            },
+            development: data.get("opening").is_some_and(|s| s == "development-v1"),
+            curve: data.get("opening").is_some_and(|s| s == "curve-v1"),
+            human_opening: match data.get("human_opening") {
+                None => None,
+                Some(v) if data.get("opening").is_some_and(|v| v == "london-v1") => {
+                    Some(crate::opening::HumanHead::parse(v)?)
+                }
+                _ => return Err("expected London opening policy".into()),
+            },
+            opening: match data.get("opening") {
+                None => false,
+                Some(s) if s == "london-v1" || s == "curve-v1" || s == "development-v1" => true,
+                _ => return Err("unknown opening policy".into()),
+            },
+            impact: data
+                .get("impact")
+                .map(crate::impact::Head::parse)
+                .transpose()?,
+            planner: data
+                .get("planner")
+                .map(crate::position::Network::parse)
+                .transpose()?,
+            battle: data["battle"].as_u64().unwrap_or_default(),
+            engines: data["engines"].as_bool().unwrap_or(false),
+            tactics: data["tactics"].as_bool().unwrap_or(false),
+            removal: match data.get("removal") {
+                None => crate::tactics::removal::Plan::Off,
+                Some(v) if v == "hostile-v1" => crate::tactics::removal::Plan::Hostile,
+                Some(v) if v == "roles-v2" => crate::tactics::removal::Plan::Roles,
+                _ => return Err("unknown removal policy".into()),
+            },
+            land_choice: data
+                .get("land_choice")
+                .map(crate::resources::development::Head::parse)
+                .transpose()?,
+            resources: data["resources"].as_bool().unwrap_or(false),
             prompts: data
                 .get("prompts")
                 .map(crate::prompts::Head::parse)

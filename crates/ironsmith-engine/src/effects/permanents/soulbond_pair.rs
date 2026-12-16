@@ -109,7 +109,8 @@ impl EffectExecutor for SoulbondPairEffect {
             })
             .collect();
 
-        let spec = ChoiceSpec::new(source, options, 0, 1);
+        let mut spec = ChoiceSpec::new(source, options, 0, 1);
+        spec.soulbond_partners.clone_from(&candidates);
         let chosen = make_decision(
             game,
             &mut ctx.decision_maker,

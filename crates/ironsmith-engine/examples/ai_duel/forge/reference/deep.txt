@@ -1,0 +1,16 @@
+1 3 1 6 false -
+1 3 1 6 true -
+1 3 4 6 false -
+1 3 4 6 true A+B+D
+1 4 1 6 false -
+1 4 1 6 true A+B+G+D
+1 4 4 6 false -
+1 4 4 6 true A+B+G+D
+2 3 1 6 false B+G+D
+2 3 1 6 true B+G+D
+2 3 4 6 false A+B+D
+2 3 4 6 true A+B+D
+2 4 1 6 false A+B+G+D
+2 4 1 6 true A+B+G+D
+2 4 4 6 false A+B+G+D
+2 4 4 6 true A+B+G+D

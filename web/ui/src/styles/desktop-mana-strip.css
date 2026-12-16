@@ -12,12 +12,10 @@
     margin-left:calc(var(--phase-track-start) - var(--phase-track-span) / 16);
     margin-right:0;
   }
-  /* The middle strip is a solid band across the whole divider at the phase
-     track's height (measured into --phase-strip-*). Payment rolls down onto
-     the same band in the dark surface the tutorial window shares; the combat
-     steps roll out of its bottom edge in the band's colour. */
+  /* Fade the backdrop into the seat lighting. Only the decorative layer is
+     masked so phase controls and payment windows keep their full contrast. */
   .table-shell[data-focused-hud="true"] {
-    --phase-strip-surface:rgb(14 16 19 / 65%);
+    --phase-strip-surface:rgb(9 9 17 / 52%);
     --phase-strip-pad:6px;
     /* Windows on the strip (payment, tutorial) fill its band with their body
        and carry their title bar above it, outside the strip. */
@@ -33,6 +31,7 @@
     top:calc(var(--phase-strip-top) - var(--phase-strip-pad));
     height:calc(var(--phase-strip-height) + 2 * var(--phase-strip-pad));
     background:var(--phase-strip-surface);
+    mask-image:linear-gradient(transparent, black 32%, black 68%, transparent);
     pointer-events:none;
   }
   .desktop-mana-payment {
@@ -138,14 +137,7 @@
   .desktop-mana-payment .mana-payment-additional-sources { margin:0; flex:0 0 auto; align-self:center; flex-direction:row; align-items:center; gap:8px; padding:0 12px; white-space:nowrap; }
   .desktop-mana-payment .mana-payment-editor-scroll > [role="status"], .desktop-mana-payment .mana-payment-editor-scroll > [role="alert"] { align-self:center; padding:0 12px; font-size:11px; white-space:nowrap; }
   .table-shell[data-focused-hud="true"] > .table-phase-divider .topbar-phase-shell .phase-track--combat {
-    /* The focused HUD clears every phase track's background with !important.
-       Its top tucks under the band's bottom padding (less the 3px gap between
-       tracks); leaving that strip clear keeps the translucent surfaces from
-       doubling into a darker seam. The steps sit in the middle six of the
-       phase grid's eight columns (2px gaps), so the surface spans just those:
-       six columns and five gaps, centred. */
-    background:linear-gradient(transparent calc(var(--phase-strip-pad) - 3px), var(--phase-strip-surface) 0)
-      center top / calc((100% - 14px) * 6 / 8 + 10px) 100% no-repeat !important;
+    background:radial-gradient(ellipse 53% 68% at center, var(--phase-strip-surface) 55%, transparent 100%) !important;
     box-shadow:none !important;
   }
   .table-shell[data-focused-hud="true"] > .table-phase-divider .topbar-phase-shell .phase-track--combat:not([aria-hidden="true"]) {

@@ -1,4 +1,5 @@
 //! Counter-kind discovery and lexical choice, independent of the counter action.
+use crate::decisions::context::CounterChoice;
 use crate::effect::{Effect, EffectOutcome};
 use crate::effects::{CompletedEffectOutputs, ExecutionContext, ExecutionError};
 use crate::target::ChooseSpec;
@@ -26,16 +27,19 @@ pub(super) fn choose_kind(
     game: &GameState,
     ctx: &mut ExecutionContext,
     kinds: &[CounterType],
+    choice: Option<CounterChoice>,
 ) -> Option<CounterType> {
-    choose_binding(
+    choose_binding_for_player(
         game,
         ctx,
+        ctx.controller,
         "Choose a counter kind",
         &kinds
             .iter()
             .map(|kind| (*kind, format!("Choose {} counter", counter_label(*kind))))
             .collect::<Vec<_>>(),
         false,
+        choice,
     )
 }
 pub(super) fn choose_binding<T: Copy>(
@@ -46,13 +50,14 @@ pub(super) fn choose_binding<T: Copy>(
     fallback: bool,
 ) -> Option<T> {
     let player = ctx.controller;
-    choose_binding_for_player(game, ctx, player, prompt, options, fallback)
+    choose_binding_for_player(game, ctx, player, prompt, options, fallback, None)
 }
 pub(super) fn choose_binding_for_player<T: Copy>(
     game: &GameState, ctx: &mut ExecutionContext, player: crate::ids::PlayerId,
     prompt: &str, options: &[(T, String)], fallback: bool,
+    counter_choice: Option<CounterChoice>,
 ) -> Option<T> {
-    let choice = crate::decisions::context::SelectOptionsContext::new(
+    let mut choice = crate::decisions::context::SelectOptionsContext::new(
         player,
         Some(ctx.source),
         prompt,
@@ -66,6 +71,7 @@ pub(super) fn choose_binding_for_player<T: Copy>(
         1,
         1,
     );
+    choice.counter_choice = counter_choice;
     let selected = ctx
         .decision_maker
         .decide_options(game, &choice)

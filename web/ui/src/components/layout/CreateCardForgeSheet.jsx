@@ -9,7 +9,8 @@ import { normalizeDraftForApi } from "@/lib/custom-card-draft";
 import SandboxPanel from "./SandboxPanel";
 import BuildLibrary from "./BuildLibrary";
 import { CUSTOM_SUBTYPES_CHANGED } from "@/lib/custom-subtypes";
-import CustomCardArtEditor from "./CustomCardArtEditor";
+import CardFaceEditor from "./CardFaceEditor";
+import { DropdownMenu } from "radix-ui";
 import BuildCardSearch from "./BuildCardSearch";
 import CardPrintingStage from "./CardPrintingStage";
 import {
@@ -23,7 +24,7 @@ import { tokenKey } from "@/lib/custom-tokens";
 import { CUSTOM_TOKENS_CHANGED, deleteCustomToken, listCustomTokens, saveCustomCard, saveCustomToken, previewCustomDraft, prepareCustomDraftForCreation } from "@/lib/custom-card-library";
 import useUiText from "@/i18n/useUiText";
 import { cloneElement, isValidElement, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CircleHelp, Copy, Loader2, RefreshCw } from "lucide-react";
+import { ChevronDown, CircleCheck, CircleHelp, Copy, Layers, Plus, RefreshCw, SlidersHorizontal, Undo2 } from "lucide-react";
 
 import { useGame } from "@/context/GameContext";
 import { cn } from "@/lib/utils";
@@ -48,24 +49,10 @@ import {
   Sheet,
   SheetContent,
   SheetDescription,
-  SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
-const SUPER_TYPES = ["Legendary", "Basic", "Snow", "World"];
-const CARD_TYPES = [
-  "Artifact",
-  "Battle",
-  "Creature",
-  "Enchantment",
-  "Instant",
-  "Kindred",
-  "Land",
-  "Planeswalker",
-  "Sorcery",
-];
-const COLOR_CODES = ["W", "U", "B", "R", "G"];
 const ZONE_OPTIONS = [
   ["battlefield", "Battlefield"],
   ["hand", "Hand"],
@@ -296,17 +283,6 @@ function faceTabLabel(layout, index) {
   return "Card";
 }
 
-function joinedSubtypes(face) {
-  return Array.isArray(face?.subtypes) ? face.subtypes.join(", ") : "";
-}
-
-function setFromCsv(raw) {
-  return raw
-    .split(",")
-    .map((part) => part.trim())
-    .filter(Boolean);
-}
-
 function toggleChoice(values, item) {
   return values.includes(item)
     ? values.filter((value) => value !== item)
@@ -322,7 +298,7 @@ function LayoutPicker({ value, onChange }) {
       <SelectTrigger aria-label={ui("Layout")} className="w-full">
         <SelectValue />
       </SelectTrigger>
-      <SelectContent position="popper" className="z-[18000]">
+      <SelectContent position="popper" className="build-layout-menu z-[18000]">
         {options.map(option => (
           <SelectItem key={option.value} value={option.value} textValue={option.label}>
             <CardLayoutIcon layout={option.value} />
@@ -334,82 +310,23 @@ function LayoutPicker({ value, onChange }) {
   );
 }
 
-function ToggleChipGroup({ values, options, onToggle }) {
-  const ui = useUiText();
-  return (
-    <div className="flex flex-wrap gap-1.5">
-      {options.map((option) => (
-        <button
-          key={option}
-          type="button"
-          aria-pressed={values.includes(option)}
-          className={cn("card-forge-chip", values.includes(option) && "is-active")}
-          onClick={() => onToggle(option)}
-        >
-          {ui(option)}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function ColorToggleGroup({ values, onToggle }) {
-  return (
-    <div className="flex flex-wrap gap-1.5">
-      {COLOR_CODES.map((color) => (
-        <button
-          key={color}
-          type="button"
-          aria-pressed={values.includes(color)}
-          className={cn("card-forge-color", values.includes(color) && "is-active")}
-          onClick={() => onToggle(color)}
-        >
-          {color}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 function CompilePanel({ face, previewError, busy, onOpenMechanic }) {
   const ui = useUiText();
-  if (previewError) {
-    return (
-      <section className="card-forge-panel card-forge-compile-panel">
-        <div className="card-forge-panel-title">{ui("Compile Status")}</div>
-        <div className="card-forge-status card-forge-status--error">{ui(previewError)}</div>
-      </section>
-    );
-  }
-
-  if (busy && !face) {
-    return (
-      <section className="card-forge-panel card-forge-compile-panel">
-        <div className="card-forge-panel-title">{ui("Compile Status")}</div>
-        <div className="card-forge-status">{ui("Preparing preview...")}</div>
-      </section>
-    );
-  }
-
+  if (previewError) return <p role="alert" className="card-forge-status--error">{ui(previewError)}</p>;
+  if (busy && !face) return <p role="status">{ui("Preparing preview...")}</p>;
   return (
-    <section className="card-forge-panel card-forge-compile-panel">
-      <div className="card-forge-panel-title">{ui("Compile Status")}</div>
-      <div className="card-forge-status card-forge-status--good">{ui("Ready")}{busy ? ui(" • refreshing") : ""}
-      </div>
+    <section className="card-forge-compile-panel">
       {(face?.customMechanics || []).map(mechanic => (
         <div key={mechanic.keyword} className="card-forge-codeblock" role="note">
           {onOpenMechanic ? <button type="button" className="font-bold underline decoration-dotted underline-offset-4" aria-label={ui('Edit set mechanic {0}', { 0: mechanic.keyword })} onClick={() => onOpenMechanic(mechanic.keyword)}>{mechanic.keyword}</button> : <strong>{mechanic.keyword}</strong>}: {mechanic.reminder}
           <div className="text-xs opacity-70">{ui('Compiled meaning: {0}', { 0: mechanic.expansion })}</div>
         </div>
       ))}
-      <div className="card-forge-compile-grid">
-        <div className="grid gap-1.5">
-          <div className="card-forge-section-label">{ui("Compiled Text")}</div>
-          <div className="card-forge-codeblock">
-            {(face?.compiledText?.length || 0) > 0 ? face.compiledText.join("\n") : ui("No compiled spell text")}
-          </div>
-        </div>
-      </div>
+      {face?.compiledText?.some(Boolean) ? (
+        <ol className="card-forge-codeblock">
+          {face.compiledText.map((line, index) => <li key={index}>{line}</li>)}
+        </ol>
+      ) : <p className="card-forge-codeblock text-muted-foreground">{ui("No compiled spell text")}</p>}
     </section>
   );
 }
@@ -426,7 +343,6 @@ function CompiledAbilitiesPanel({ face, faces, previewError, busy }) {
   return (
     <section className="card-forge-panel card-forge-abilities-panel">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="card-forge-section-label">{ui("Compiled Abilities")}</div>
         <Button type="button" variant="secondary" size="sm"
           disabled={!fullDefinition || busy || Boolean(previewError)}
           onClick={async () => {
@@ -456,134 +372,6 @@ function CompiledAbilitiesPanel({ face, faces, previewError, busy }) {
   );
 }
 
-function layoutLabel(layout) {
-  const option = LAYOUT_OPTIONS.find(option => option.value === layout);
-  if (option) return option.label;
-  if (layout === "meld") return "Meld";
-  if (layout === "split") return "Split";
-  if (layout === "transform_like") return "Double-faced";
-  return "Single-face";
-}
-
-function InlineFaceEditor({ face, layout, hasFuse, token = false, busy, updateFace, toggleFaceArrayValue, layoutControls }) {
-  const ui = useUiText();
-  return (
-    <section className="card-forge-inline-editor">
-      <div className="card-forge-preview-aurora" />
-      <div className="card-forge-inline-frame" style={{ gridTemplateColumns: "minmax(0, 1fr)" }}>
-        <div className="card-forge-inline-header">
-          <div className="min-w-0">
-            <input
-              className="card-forge-inline-name"
-              aria-label={ui("Card name")}
-              value={face.name}
-              onChange={(event) => updateFace({ name: event.target.value })}
-            />
-            <div className="card-forge-preview-layout">
-              {token ? ui("Token") : ui(layoutLabel(layout))}
-              {hasFuse ? ui(" • Fuse") : ""}
-              {busy ? ui(" • compiling") : ""}
-            </div>
-          </div>
-          <div className="card-forge-inline-header-side">
-            {token ? null : (
-              <input
-                className="card-forge-inline-cost"
-                aria-label={ui("Mana cost")}
-                placeholder="{2}{W}{U}"
-                value={face.manaCost}
-                onChange={(event) => updateFace({ manaCost: event.target.value })}
-              />
-            )}
-          </div>
-        </div>
-
-        <div className="card-forge-layout-art-row">
-          {layoutControls}
-          <CustomCardArtEditor key={face.name} face={face} updateFace={updateFace} />
-        </div>
-
-        <div className="card-forge-inline-type">
-          <div className="card-forge-inline-row">
-            <span className="card-forge-section-label">{ui("Indicator")}</span>
-            <ColorToggleGroup
-              values={face.colorIndicator}
-              onToggle={(value) => toggleFaceArrayValue("colorIndicator", value)}
-            />
-          </div>
-          <div className="card-forge-inline-row">
-            <span className="card-forge-section-label">{ui("Supertypes")}</span>
-            <ToggleChipGroup
-              values={face.supertypes}
-              options={SUPER_TYPES}
-              onToggle={(value) => toggleFaceArrayValue("supertypes", value)}
-            />
-          </div>
-          <div className="card-forge-inline-row card-forge-inline-row--types">
-            <span className="card-forge-section-label">{ui("Types")}</span>
-            <ToggleChipGroup
-              values={face.cardTypes}
-              options={CARD_TYPES}
-              onToggle={(value) => toggleFaceArrayValue("cardTypes", value)}
-            />
-          </div>
-          <label className="card-forge-inline-subtypes">
-            <span className="card-forge-section-label">{ui("Subtypes")}</span>
-            <input
-              className="card-forge-input card-forge-input--compact"
-              placeholder={ui("Wizard, Human")}
-              value={joinedSubtypes(face)}
-              onChange={(event) => updateFace({ subtypes: setFromCsv(event.target.value) })}
-            />
-          </label>
-        </div>
-
-
-        <div className="card-forge-inline-stats">
-          <label className="card-forge-stat-field">
-            <span>{ui("Power")}</span>
-            <input
-              className="card-forge-input card-forge-input--compact"
-              placeholder={ui("2 or *")}
-              value={face.power}
-              onChange={(event) => updateFace({ power: event.target.value })}
-            />
-          </label>
-          <label className="card-forge-stat-field">
-            <span>{ui("Toughness")}</span>
-            <input
-              className="card-forge-input card-forge-input--compact"
-              placeholder={ui("2 or *+1")}
-              value={face.toughness}
-              onChange={(event) => updateFace({ toughness: event.target.value })}
-            />
-          </label>
-          <label className="card-forge-stat-field">
-            <span>{ui("Loyalty")}</span>
-            <input
-              className="card-forge-input card-forge-input--compact"
-              type="number"
-              min={0}
-              value={face.loyalty}
-              onChange={(event) => updateFace({ loyalty: event.target.value })}
-            />
-          </label>
-          <label className="card-forge-stat-field">
-            <span>{ui("Defense")}</span>
-            <input
-              className="card-forge-input card-forge-input--compact"
-              type="number"
-              min={0}
-              value={face.defense}
-              onChange={(event) => updateFace({ defense: event.target.value })}
-            />
-          </label>
-        </div>
-      </div>
-    </section>
-  );
-}
-
 export default function CreateCardForgeSheet({
   disabled = false,
   players = [],
@@ -596,8 +384,10 @@ export default function CreateCardForgeSheet({
   trigger = null,
 }) {
   const ui = useUiText();
-  const { game, state, refresh, runWasmInteraction, setStatus, semanticThreshold, setSemanticThreshold, cardsMeetingThreshold } = useGame();
+  const { game, state, refresh, runWasmInteraction, setStatus, semanticThreshold = 0, setSemanticThreshold, cardsMeetingThreshold = 0 } = useGame();
   const [open, setOpen] = useState(false);
+  const [includeCustom, setIncludeCustom] = useState(false);
+  const [expandedPreview, setExpandedPreview] = useState(false);
   const [workspaceTab, setWorkspaceTab] = useState("card");
   const [setAreaOpen, setSetAreaOpen] = useState(false);
   const [setViewRequest, setSetViewRequest] = useState({ id: 0, view: 'cards', keyword: null });
@@ -808,10 +598,8 @@ export default function CreateCardForgeSheet({
     if (sandboxBusy) return;
     cancelSelection();
     setOpen(nextOpen);
-    if (nextOpen) {
-      setSaveMessage("");
-
-    }
+    setExpandedPreview(false);
+    if (nextOpen) setSaveMessage("");
   }, [cancelSelection, sandboxBusy]);
 
   const updateFace = useCallback((index, patch) => {
@@ -1126,9 +914,11 @@ export default function CreateCardForgeSheet({
 
   const layoutControls = (
     <section className="card-forge-layout-controls">
-      <div className="card-forge-panel-title">{ui("Card Layout")}</div>
-      {isToken ? null : <LayoutPicker value={draft.layout} onChange={handleLayoutChange} />}
-      <label className="toolbar-checkbox mt-2 flex items-center gap-2 text-[13px] uppercase tracking-wide">
+      {!isToken && <div className="card-forge-field">
+        <span>{ui("Layout")}</span>
+        <LayoutPicker value={draft.layout} onChange={handleLayoutChange} />
+      </div>}
+      <label className="build-check">
         <Checkbox
           checked={isToken}
           onCheckedChange={(checked) => handleTokenToggle(checked === true)}
@@ -1163,7 +953,7 @@ export default function CreateCardForgeSheet({
         <p className="text-xs text-muted-foreground">{ui("Edit both cards and their meld result. Add a meld ability to a component’s rules text using the exact partner and result names. Adding creates both component cards in the selected zone.")}</p>
       ) : null}
       {draft.layout === "split" ? (
-        <label className="toolbar-checkbox mt-2 flex items-center gap-2 text-[13px] uppercase tracking-wide">
+        <label className="build-check">
           <Checkbox
             checked={draft.hasFuse}
             onCheckedChange={(checked) => {
@@ -1173,6 +963,55 @@ export default function CreateCardForgeSheet({
           />{ui("Fuse enabled")}</label>
       ) : null}
     </section>
+  );
+
+  const editingCard = workspaceTab === "card" || (workspaceTab === "sets" && setCardEditing && !setAreaOpen);
+  const editorTab = setCardEditing ? (setAreaOpen ? "set-card-editor" : "sets") : "card";
+
+  const selectCard = async (option) => {
+    const request = ++selectionRequest.current;
+    setSeedLoading(true);
+    setSaveMessage("");
+    try {
+      const next = cloneDraft(option.card?.draft || await fetchCardBuildDraft(option.name));
+      if (request !== selectionRequest.current) return;
+      // Custom cards have no Scryfall printing; paint their bundled art.
+      if (option.card) {
+        next.faces = next.faces.map((face) => ({
+          ...face, artUrl: face.artUrl || customCardImageUrl(face.name, "art_crop"),
+        }));
+      }
+      if (setCardEditing) setSetCardIndex(null);
+      setDraft(next);
+      setSeedDraft(next);
+      setCatalogCard(option.card ? null : { name: option.name, snapshot: rulesSnapshot(next) });
+      setPrintingName(option.card ? null : next.faces[0]?.name || null);
+      setActiveFace("face-0");
+      setPreview(null);
+      setPreviewError("");
+    } catch (error) {
+      if (request === selectionRequest.current) setSaveMessage(`Could not load card: ${String(error?.message || error)}`);
+    } finally {
+      if (request === selectionRequest.current) setSeedLoading(false);
+    }
+
+  };
+
+  const newCard = () => {
+    if (setCardEditing) setSetCardIndex(null);
+    cancelSelection();
+    setDraft(blankDraft());
+    setSeedDraft(null);
+    setCatalogCard(null);
+    setPrintingName(null);
+    setActiveFace("face-0");
+    setSaveMessage("");
+  };
+
+  const editFace = (face, index) => (
+    <CardFaceEditor face={face} layoutControls={layoutControls} token={isToken}
+      updateFace={patch => updateFace(index, patch)}
+      toggleFaceArrayValue={(key, value) => toggleFaceArrayValue(index, key, value)} />
   );
 
   return (
@@ -1189,7 +1028,15 @@ export default function CreateCardForgeSheet({
       <Sheet open={open} onOpenChange={handleOpenChange}>
         <SheetContent
           side="center"
-          className="card-forge-sheet fantasy-sheet overflow-hidden p-0"
+          className="card-forge-sheet workspace-sheet overflow-hidden p-0"
+          onEscapeKeyDown={event => {
+            if (expandedPreview) {
+              event.preventDefault();
+              setExpandedPreview(false);
+            } else if (event.target.closest?.(".build-card-search")?.querySelector(".build-card-search-results")) {
+              event.preventDefault();
+            }
+          }}
           style={{
             width: "100dvw",
             maxWidth: "none",
@@ -1197,19 +1044,48 @@ export default function CreateCardForgeSheet({
             maxHeight: "100dvh",
           }}
         >
-          <SheetHeader className="fantasy-sheet-header card-forge-header pr-12">
-            <SheetTitle>{ui("Build")}</SheetTitle>
-            <SheetDescription className="card-forge-description max-w-[58ch] text-[13px] leading-5">{ui("Create cards and mechanics, collect cards into sets, and design custom formats for your games.")}</SheetDescription>
-          </SheetHeader>
-
-          <Tabs value={workspaceTab} onValueChange={tab => { if (saving) return; if (setCardEditing && tab !== 'sets') closeSetCard(); setWorkspaceTab(tab); }} className="flex min-h-0 flex-1 flex-col overflow-hidden">
-            <TabsList variant="line" className="w-full shrink-0 flex-wrap justify-start overflow-visible px-4 pb-2 group-data-[orientation=horizontal]/tabs:h-auto [&>[role=tab]]:h-auto [&>[role=tab]]:flex-none">
-              <TabsTrigger value="card" disabled={sandboxBusy}>{ui("Card")}</TabsTrigger>
-              <TabsTrigger value="library" disabled={sandboxBusy}>{ui("Library")}</TabsTrigger>
-              <TabsTrigger value="sets" disabled={sandboxBusy}>{ui("Sets")}</TabsTrigger>
-              <TabsTrigger value="formats" disabled={sandboxBusy}>{ui("Formats")}</TabsTrigger>
-              <TabsTrigger value="sandbox" disabled={submitting}>{ui("Sandbox")}</TabsTrigger>
-            </TabsList>
+          <SheetDescription className="sr-only">{ui("Create cards and mechanics, collect cards into sets, and design custom formats for your games.")}</SheetDescription>
+          <Tabs value={workspaceTab} onValueChange={tab => {
+            if (saving) return;
+            if (setCardEditing && tab !== "sets") closeSetCard();
+            setExpandedPreview(false);
+            setWorkspaceTab(tab);
+          }} className="build-workspace workspace-tabs">
+            <header className="build-header workspace-header">
+              <SheetTitle><Layers aria-hidden="true" />{ui("Build")}</SheetTitle>
+              <TabsList variant="line" aria-label={ui("Build")}>
+                <TabsTrigger value="card" disabled={sandboxBusy}>{ui("Card")}</TabsTrigger>
+                <TabsTrigger value="library" disabled={sandboxBusy}>{ui("Library")}</TabsTrigger>
+                <TabsTrigger value="sets" disabled={sandboxBusy}>{ui("Sets")}</TabsTrigger>
+                <TabsTrigger value="formats" disabled={sandboxBusy}>{ui("Formats")}</TabsTrigger>
+                <TabsTrigger value="sandbox" disabled={submitting}>{ui("Sandbox")}</TabsTrigger>
+              </TabsList>
+              {editingCard && <div className="build-header-actions">
+                <BuildCardSearch includeCustom={includeCustom} disabled={disabled || submitting} onSelect={selectCard} />
+                <div className="build-split">
+                  <button type="button" className="build-button" disabled={submitting} onClick={newCard}>
+                    <Plus size={16} /><span>{ui("New card")}</span>
+                  </button>
+                  <DropdownMenu.Root>
+                    <DropdownMenu.Trigger className="build-button" aria-label={ui("More card actions")}>
+                      <ChevronDown size={15} />
+                    </DropdownMenu.Trigger>
+                    <DropdownMenu.Portal>
+                      <DropdownMenu.Content className="build-menu" align="end" sideOffset={5} collisionPadding={8}>
+                        <DropdownMenu.Item disabled={seedLoading || submitting} onSelect={() => void runWasmInteraction(() => loadSeed({ reroll: true }))}>
+                          <RefreshCw size={15} />{ui("New sample")}
+                        </DropdownMenu.Item>
+                        <DropdownMenu.Item disabled={disabled || submitting || counterShowcaseLoading || seedLoading || previewLoading}
+                          onSelect={() => void handleCounterShowcase()}>{ui("Load counter showcase")}</DropdownMenu.Item>
+                      </DropdownMenu.Content>
+                    </DropdownMenu.Portal>
+                  </DropdownMenu.Root>
+                </div>
+                <button type="button" className="build-button build-primary"
+                  disabled={disabled || saving || submitting || seedLoading || !game || draft.faces.some(face => !face.name.trim())}
+                  onClick={() => void handleSave()}>{saving ? ui("Saving...") : ui(setCardEditing ? "Save to set" : "Save card")}</button>
+              </div>}
+            </header>
             {(!setCardEditing || setAreaOpen) && <TabsContent forceMount value="sets" className="min-h-0 flex-1 overflow-y-auto data-[state=inactive]:hidden">
               <CommunityFormatEditor key={setViewRequest.id} initialView={setViewRequest.view} initialMechanic={setViewRequest.keyword} onBackToCard={setAreaOpen ? () => setSetAreaOpen(false) : undefined} kind="set" active={open && workspaceTab === 'sets'} value={customSetDraft} onChange={setCustomSetDraft} onEditCard={setAreaOpen ? undefined : openSetCard} />
             </TabsContent>}
@@ -1220,283 +1096,131 @@ export default function CreateCardForgeSheet({
             <TabsContent forceMount value="sandbox" className="min-h-0 flex-1 overflow-y-auto data-[state=inactive]:hidden">
               <SandboxPanel currentDraft={draft} onBusyChange={setSandboxBusy} onStarted={() => setOpen(false)} />
             </TabsContent>
-            <TabsContent value={setCardEditing ? (setAreaOpen ? "set-card-editor" : "sets") : "card"} className="min-h-0 flex-1 overflow-hidden data-[state=active]:flex data-[state=active]:flex-col">
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-          {setCardEditing && <div className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-200/20 bg-amber-200/5 px-5 py-3">
-            <div><p className="text-xs uppercase tracking-widest text-amber-200">{ui('Set workspace')} / {customSetDraft.name}</p>
-              <p className="mt-1 text-sm text-muted-foreground">{ui('Cards save directly to this set. Its mechanics and subtypes are available in this editor.')}</p></div>
-            <div className="flex flex-wrap gap-2"><Button variant="secondary" size="sm" disabled={saving} onClick={() => openSetArea('mechanics')}>{ui('Set mechanics')}</Button><Button variant="secondary" size="sm" disabled={saving} onClick={() => openSetArea('subtypes')}>{ui('Set subtypes')}</Button><Button variant="secondary" size="sm" disabled={saving} onClick={closeSetCard}>{ui('Back to set')}</Button></div>
-          </div>}
-          <BuildCardSearch
-            actions={<div className="build-card-toolbar-actions">
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                className="stone-pill"
-                onClick={() => handleOpenChange(false)}
-              >{ui("Cancel")}</Button>
-              <Button type="button" variant="secondary" size="sm" className="stone-pill"
-                disabled={disabled || saving || submitting || seedLoading || !game || draft.faces.some(face => !face.name.trim())}
-                onClick={() => void handleSave()}>{saving ? ui("Saving...") : ui(setCardEditing ? "Save to set" : "Save")}</Button>
-              <Button
-                type="button"
-                size="sm"
-                className="card-forge-submit stone-pill"
-                disabled={!canCompile}
-                onClick={() => void handleCompile()}
-              >
-                {submitting ? ui("Adding...") : ui("Add")}
-              </Button>
-                  <label className="card-forge-field">
-                    <span className="card-forge-section-label">{ui("Player")}</span>
-                    <select
-                      className="card-forge-input"
-                      value={selectedPlayer}
-                      onChange={(event) => onSelectPlayer?.(Number(event.target.value))}
-                    >
-                      {players.map((player) => (
-                        <option key={player.id} value={player.id}>
-                          {player.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-
-                  <label className="card-forge-field">
-                    <span className="card-forge-section-label">{ui("Zone")}</span>
-                    <select
-                      className="card-forge-input"
-                      value={isToken ? "battlefield" : zone}
-                      disabled={isToken}
-                      onChange={(event) => onZoneChange?.(event.target.value)}
-                    >
-                      {ZONE_OPTIONS.map(([value, label]) => (
-                        <option key={value} value={value}>
-                          {ui(label)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-
-            </div>}
-            secondaryControls={<div className="build-card-toolbar-status">
-              {saveMessage ? <p role="status" className="text-[12px] leading-4 text-foreground">{saveMessage}</p> : null}
-                <label className="toolbar-checkbox flex items-center gap-2 text-[13px] uppercase tracking-wide">
-                  <Checkbox
-                    checked={skipTriggers}
-                    onCheckedChange={(checked) => onSkipTriggersChange?.(checked === true)}
-                    className="h-3.5 w-3.5"
-                  />{ui("Skip triggers")}</label>
-                <div className="build-card-fidelity">
-                  <span className="build-card-fidelity-label text-[13px] uppercase tracking-wide">{ui("Fidelity")}</span>
-                  <Slider
-                    aria-label={ui("Card fidelity threshold")}
-                    className="build-card-fidelity-slider"
-                    min={0}
-                    max={100}
-                    step={1}
-                    value={[Math.round(semanticThreshold)]}
-                    onValueChange={([value]) => setSemanticThreshold(value)}
-                  />
-                  <span className="build-card-fidelity-value text-[12px] tabular-nums">
-                    {semanticThreshold > 0 ? `${Math.round(semanticThreshold)}%` : ui("Off")}
-                  </span>
-                  <Popover>
-                    <PopoverTrigger asChild>
-                      <button type="button" className="build-card-fidelity-help" aria-label={ui("What does fidelity do?")}>
-                        <CircleHelp size={15} />
-                      </button>
-                    </PopoverTrigger>
-                    <PopoverContent side="top" data-ui-layer="tooltip" className="build-card-fidelity-help-content text-[13px] leading-5">
-                      {ui("Fidelity is how closely our compiled version of a card matches its printed Oracle text. Search only shows cards at or above this threshold, so lower it to find cards that compile but read less like the original. Off shows every card. Currently {0} cards meet the threshold. This is the same setting as Card fidelity threshold in Settings.", { 0: cardsMeetingThreshold })}
-                    </PopoverContent>
-                  </Popover>
-                </div>
-            </div>}
-            disabled={disabled || submitting} onSelect={async (option) => {
-            const request = ++selectionRequest.current;
-            setSeedLoading(true);
-            setSaveMessage("");
-            try {
-              const next = cloneDraft(option.card?.draft || await fetchCardBuildDraft(option.name));
-              if (request !== selectionRequest.current) return;
-              // Custom cards have no Scryfall printing; paint their bundled art.
-              if (option.card) {
-                next.faces = next.faces.map((face) => ({
-                  ...face, artUrl: face.artUrl || customCardImageUrl(face.name, "art_crop"),
-                }));
-              }
-              if (setCardEditing) setSetCardIndex(null);
-              setDraft(next);
-              setSeedDraft(next);
-              setCatalogCard(option.card ? null : { name: option.name, snapshot: rulesSnapshot(next) });
-              setPrintingName(option.card ? null : next.faces[0]?.name || null);
-              setActiveFace("face-0");
-              setPreview(null);
-              setPreviewError("");
-            } catch (error) {
-              if (request === selectionRequest.current) setSaveMessage(`Could not load card: ${String(error?.message || error)}`);
-            } finally {
-              if (request === selectionRequest.current) setSeedLoading(false);
-            }
-          }} />
-          <div className="card-forge-toolbar">
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-              <div className="card-forge-banner">
-                {seedLoading ? ui("Loading deck sample...") : ui("Editing: {0}", { 0: draft.faces?.[0]?.name || "New card" })}
-              </div>
-              <p className="card-forge-printing-credit">
-                {ui("Card frames rendered by")}{" "}
-                <a href="https://github.com/vishvananda/card-glint" target="_blank" rel="noopener noreferrer">{ui("card-glint")}</a>
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button type="button" variant="secondary" size="sm" className="stone-pill" disabled={submitting} onClick={() => { if (setCardEditing) setSetCardIndex(null); cancelSelection(); setDraft(blankDraft()); setSeedDraft(null); setCatalogCard(null); setPrintingName(null); setActiveFace("face-0"); }}>{ui("New card")}</Button>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                className="stone-pill"
-                disabled={seedLoading}
-                onClick={() => void runWasmInteraction(() => loadSeed({ reroll: true }))}
-              >
-                <RefreshCw className={cn("size-3.5", seedLoading && "animate-spin")} />{ui("New Sample")}</Button>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                className="stone-pill"
-                disabled={!seedDraft}
-                onClick={resetToSeed}
-              >{ui("Reset changes")}</Button>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                className="stone-pill"
-                disabled={disabled || submitting || counterShowcaseLoading || seedLoading || previewLoading}
-                onClick={() => void handleCounterShowcase()}
-              >
-                {counterShowcaseLoading ? (
-                  <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
-                ) : null}
-                {counterShowcaseLoading ? ui("Loading counters...") : ui("Load counter showcase")}
-              </Button>
-            </div>
-          </div>
-
-          <div className="card-forge-grid">
-            <div className="card-forge-main card-forge-workbench">
-              <CardPrintingStage
-                draft={draft}
-                faceIndex={activeFaceIndex}
-                printing={draftPrinting}
-                onPresentationChange={(presentation) => setDraft((current) => ({ ...current, presentation }))}
-              />
-              <div className="card-forge-details">
-              {draft.faces.length === 1 ? (
-                <div className="card-forge-single-face">
-                  <InlineFaceEditor
-                    face={draft.faces[0]}
-                    layout={draft.layout}
-                    layoutControls={layoutControls}
-                    hasFuse={draft.hasFuse}
-                    token={draft.token === true}
-                    busy={previewLoading}
-                    updateFace={(patch) => updateFace(0, patch)}
-                    toggleFaceArrayValue={(key, value) => toggleFaceArrayValue(0, key, value)}
-                  />
-                </div>
-              ) : (
-                <Tabs value={activeFace} onValueChange={setActiveFace} className="card-forge-face-tabs">
-                  <TabsList variant="line" className="card-forge-tabs-list">
-                    {faceTabs.map((tab) => (
-                      <TabsTrigger
-                        key={tab.value}
-                        value={tab.value}
-                        className="card-forge-tab-trigger"
-                      >
-                        <span className="grid text-left">
-                          <span>{ui(tab.title)}</span>
-                          {tab.subtitle ? (
-                            <span className="card-forge-tab-subtitle text-[10px] uppercase tracking-[0.2em]">
-                              {ui(tab.subtitle)}
-                            </span>
-                          ) : null}
-                        </span>
-                      </TabsTrigger>
-                    ))}
-                  </TabsList>
-
-                  {draft.faces.map((face, index) => (
-                    <TabsContent
-                      key={`face-panel-${index}`}
-                      value={`face-${index}`}
-                      className="card-forge-face-content"
-                    >
-                      <InlineFaceEditor
-                        face={face}
-                        layout={draft.layout}
-                        layoutControls={layoutControls}
-                        hasFuse={draft.hasFuse}
-                        busy={previewLoading}
-                        updateFace={(patch) => updateFace(index, patch)}
-                        toggleFaceArrayValue={(key, value) => toggleFaceArrayValue(index, key, value)}
-                      />
-                    </TabsContent>
-                  ))}
-                </Tabs>
-              )}
-              </div>
-            </div>
-
-            <div className="card-forge-side">
-              <label className="card-forge-panel card-forge-oracle-panel">
-                <span className="card-forge-panel-title">{ui("Oracle text")}</span>
-                <textarea
-                  className="card-forge-inline-rules"
-                  aria-label={ui("Rules text")}
-                  placeholder={ui("Write oracle-style rules text here...")}
-                  value={draft.faces[activeFaceIndex]?.oracleText ?? ""}
-                  onChange={(event) => updateFace(activeFaceIndex, { oracleText: event.target.value })}
+            <TabsContent value={editorTab} className="build-editor">
+              {setCardEditing && <div className="build-context">
+                <strong>{ui("Set workspace")} / {customSetDraft.name}</strong>
+                <button type="button" className="build-button" disabled={saving} onClick={() => openSetArea("mechanics")}>{ui("Set mechanics")}</button>
+                <button type="button" className="build-button" disabled={saving} onClick={() => openSetArea("subtypes")}>{ui("Set subtypes")}</button>
+                <button type="button" className="build-button" disabled={saving} onClick={closeSetCard}>{ui("Back to set")}</button>
+              </div>}
+              {(seedLoading || counterShowcaseLoading || saveMessage) && <p role="status" className="build-notice">
+                {seedLoading ? ui("Loading deck sample...") : counterShowcaseLoading ? ui("Loading counters...") : ui(saveMessage)}
+              </p>}
+              <div className="card-forge-grid" data-expanded={expandedPreview}>
+                <CardPrintingStage
+                  draft={draft}
+                  faceIndex={activeFaceIndex}
+                  printing={draftPrinting}
+                  expanded={expandedPreview}
+                  onExpand={() => setExpandedPreview(current => !current)}
+                  onPresentationChange={presentation => setDraft(current => ({ ...current, presentation }))}
                 />
-              </label>
-              <section className="card-forge-compilation" aria-label={ui("Compilation")}>
-                <div className="card-forge-panel-title">{ui("Compilation")}</div>
-                <div className="flex flex-wrap gap-3 py-2">
-                  {[
-                    ["enforceFilterClaims", "Enforce filter coverage"],
-                    ["enforceLineClaims", "Enforce whole-line coverage"],
-                  ].map(([key, label]) => (
-                    <label key={key} className="flex items-center gap-2 text-sm">
-                      <Checkbox
-                        checked={draft[key] !== false}
-                        onCheckedChange={(checked) => setDraft(current => ({ ...current, [key]: checked === true }))}
-                      />
-                      <span>{ui(label)}</span>
-                    </label>
-                  ))}
+                <div className="card-forge-details">
+                  <div className="build-heading">
+                    <h2>{ui("Card details")}</h2>
+                    <button type="button" className="build-quiet" disabled={!seedDraft} onClick={resetToSeed} title={ui("Reset changes")}>
+                      <Undo2 size={16} />{ui("Reset")}
+                    </button>
+                  </div>
+                  {draft.faces.length === 1 ? editFace(draft.faces[0], 0) : (
+                    <Tabs value={activeFace} onValueChange={setActiveFace} className="card-forge-face-tabs">
+                      <TabsList variant="line">
+                        {faceTabs.map(tab => (
+                          <TabsTrigger key={tab.value} value={tab.value}>
+                            {ui(tab.title)}
+                            {tab.subtitle && <span className="card-forge-tab-subtitle">{ui(tab.subtitle)}</span>}
+                          </TabsTrigger>
+                        ))}
+                      </TabsList>
+                      {draft.faces.map((face, index) => (
+                        <TabsContent key={index} value={`face-${index}`}>{editFace(face, index)}</TabsContent>
+                      ))}
+                    </Tabs>
+                  )}
                 </div>
-                <Tabs defaultValue="text">
-                  <TabsList variant="line" className="w-full justify-start">
-                    <TabsTrigger value="text">{ui("Compiled Text")}</TabsTrigger>
-                    <TabsTrigger value="abilities">{ui("Compiled Abilities")}</TabsTrigger>
-                  </TabsList>
-                  <TabsContent value="text">
-                    <CompilePanel face={previewFace} previewError={previewError} busy={previewLoading} onOpenMechanic={setCardEditing ? openSetMechanics : undefined} />
-                  </TabsContent>
-                  <TabsContent value="abilities">
-                    <CompiledAbilitiesPanel face={previewFace} faces={preview?.faces} previewError={previewError} busy={previewLoading} />
-                  </TabsContent>
-                </Tabs>
-              </section>
-            </div>
-
-          </div>
-
-
-          </div>
+                <div className="card-forge-side">
+                  <label className="card-forge-oracle-panel">
+                    <span className="build-heading">{ui("Oracle text")}</span>
+                    <textarea className="card-forge-inline-rules" aria-label={ui("Rules text")}
+                      placeholder={ui("Write oracle-style rules text here...")}
+                      value={draft.faces[activeFaceIndex]?.oracleText ?? ""}
+                      onChange={event => updateFace(activeFaceIndex, { oracleText: event.target.value })} />
+                  </label>
+                  <section className="card-forge-compilation build-rule" aria-label={ui("Compilation")}>
+                    <div className="build-heading">
+                      <h2>{ui("Compilation")}</h2>
+                      {previewLoading ? <span className="build-status">{ui("Preparing preview...")}</span>
+                        : previewFace && !previewError && <span className="build-status"><CircleCheck size={16} />{ui("Ready")}</span>}
+                    </div>
+                    <Tabs defaultValue="text">
+                      <TabsList variant="line">
+                        <TabsTrigger value="text">{ui("Compiled text")}</TabsTrigger>
+                        <TabsTrigger value="abilities">{ui("Abilities")}</TabsTrigger>
+                      </TabsList>
+                      <TabsContent value="text">
+                        <CompilePanel face={previewFace} previewError={previewError} busy={previewLoading} onOpenMechanic={setCardEditing ? openSetMechanics : undefined} />
+                      </TabsContent>
+                      <TabsContent value="abilities">
+                        <CompiledAbilitiesPanel face={previewFace} faces={preview?.faces} previewError={previewError} busy={previewLoading} />
+                      </TabsContent>
+                    </Tabs>
+                    <details className="build-disclosure">
+                      <summary><SlidersHorizontal size={16} />{ui("Compilation settings")}</summary>
+                      {[
+                        ["enforceFilterClaims", "Enforce filter coverage"],
+                        ["enforceLineClaims", "Enforce whole-line coverage"],
+                      ].map(([key, label]) => (
+                        <label key={key} className="build-check">
+                          <Checkbox checked={draft[key] !== false}
+                            onCheckedChange={checked => setDraft(current => ({ ...current, [key]: checked === true }))} />
+                          {ui(label)}
+                        </label>
+                      ))}
+                    </details>
+                  </section>
+                </div>
+              </div>
+              <footer className="build-footer">
+                <div className="build-filters">
+                  <label className="build-check">
+                    <input type="checkbox" checked={includeCustom} onChange={event => setIncludeCustom(event.target.checked)} />
+                    {ui("Include custom cards")}
+                  </label>
+                  <div className="build-fidelity">
+                    <span>{ui("Fidelity")}</span>
+                    <Slider aria-label={ui("Card fidelity threshold")} min={0} max={100} step={1}
+                      value={[Math.round(semanticThreshold)]} onValueChange={([value]) => setSemanticThreshold(value)} />
+                    <span className="tabular-nums">{Math.round(semanticThreshold)}%</span>
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <button type="button" className="build-quiet" aria-label={ui("What does fidelity do?")}><CircleHelp size={16} /></button>
+                      </PopoverTrigger>
+                      <PopoverContent side="top" data-ui-layer="tooltip" className="workspace-help">
+                        {ui("Fidelity compares compiled text with printed Oracle text. Lower the threshold to find more cards. At 0% all cards are shown. {0} cards meet the current threshold. This setting is shared with Settings.", { 0: cardsMeetingThreshold })}
+                      </PopoverContent>
+                    </Popover>
+                  </div>
+                </div>
+                <div className="build-card-toolbar-actions">
+                  <label>{ui("Player")}
+                    <select value={selectedPlayer} onChange={event => onSelectPlayer?.(Number(event.target.value))}>
+                      {players.map(player => <option key={player.id} value={player.id}>{player.name}</option>)}
+                    </select>
+                  </label>
+                  <label>{ui("Zone")}
+                    <select value={isToken ? "battlefield" : zone} disabled={isToken} onChange={event => onZoneChange?.(event.target.value)}>
+                      {ZONE_OPTIONS.map(([value, label]) => <option key={value} value={value}>{ui(label)}</option>)}
+                    </select>
+                  </label>
+                  <label className="build-check">
+                    <Checkbox checked={skipTriggers} onCheckedChange={checked => onSkipTriggersChange?.(checked === true)} />
+                    {ui("Skip triggers")}
+                  </label>
+                  <button type="button" className="build-button card-forge-submit" disabled={!canCompile} onClick={() => void handleCompile()}>
+                    <Plus size={16} />{submitting ? ui("Adding...") : ui("Add to game")}
+                  </button>
+                </div>
+              </footer>
             </TabsContent>
           </Tabs>
         </SheetContent>

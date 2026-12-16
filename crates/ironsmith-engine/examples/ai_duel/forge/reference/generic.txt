@@ -1,0 +1,3360 @@
+F Default - - 2 5 1 87
+F Default - - 2 7 1 36
+F Default - - 2 8 1 64
+F Default - - 2 111 1 93
+F Default - - 5 5 1 87
+F Default - - 5 7 1 36
+F Default - - 5 8 1 64
+F Default - - 5 111 1 93
+F Default - - 7 5 1 87
+F Default - - 7 7 1 36
+F Default - - 7 8 1 64
+F Default - - 7 111 1 93
+F Default - - 9 5 1 87
+F Default - - 9 7 1 36
+F Default - - 9 8 1 64
+F Default - - 9 111 1 93
+F Default - - 15 5 1 87
+F Default - - 15 7 1 36
+F Default - - 15 8 1 64
+F Default - - 15 111 1 93
+F Default - - 20 5 1 87
+F Default - - 20 7 1 36
+F Default - - 20 8 1 64
+F Default - - 20 111 1 93
+F Default - 2 2 5 0 60
+F Default - 2 2 7 0 11
+F Default - 2 2 8 0 57
+F Default - 2 2 111 0 4
+F Default - 2 5 5 0 21
+F Default - 2 5 7 0 34
+F Default - 2 5 8 0 0
+F Default - 2 5 111 0 65
+F Default - 2 7 5 1 74
+F Default - 2 7 7 1 85
+F Default - 2 7 8 1 30
+F Default - 2 7 111 1 57
+F Default - 2 9 5 1 74
+F Default - 2 9 7 1 85
+F Default - 2 9 8 1 30
+F Default - 2 9 111 1 57
+F Default - 2 15 5 1 74
+F Default - 2 15 7 1 85
+F Default - 2 15 8 1 30
+F Default - 2 15 111 1 57
+F Default - 2 20 5 1 74
+F Default - 2 20 7 1 85
+F Default - 2 20 8 1 30
+F Default - 2 20 111 1 57
+F Default - 4 2 5 0 60
+F Default - 4 2 7 0 11
+F Default - 4 2 8 0 57
+F Default - 4 2 111 0 4
+F Default - 4 5 5 0 21
+F Default - 4 5 7 0 34
+F Default - 4 5 8 0 0
+F Default - 4 5 111 0 65
+F Default - 4 7 5 0 21
+F Default - 4 7 7 0 34
+F Default - 4 7 8 0 0
+F Default - 4 7 111 0 65
+F Default - 4 9 5 1 74
+F Default - 4 9 7 1 85
+F Default - 4 9 8 1 30
+F Default - 4 9 111 1 57
+F Default - 4 15 5 1 74
+F Default - 4 15 7 1 85
+F Default - 4 15 8 1 30
+F Default - 4 15 111 1 57
+F Default - 4 20 5 1 74
+F Default - 4 20 7 1 85
+F Default - 4 20 8 1 30
+F Default - 4 20 111 1 57
+F Default - 41 2 5 0 78
+F Default - 41 2 7 0 61
+F Default - 41 2 8 0 2
+F Default - 41 2 111 0 90
+F Default - 41 5 5 0 78
+F Default - 41 5 7 0 61
+F Default - 41 5 8 0 2
+F Default - 41 5 111 0 90
+F Default - 41 7 5 0 3
+F Default - 41 7 7 0 12
+F Default - 41 7 8 0 90
+F Default - 41 7 111 0 34
+F Default - 41 9 5 1 74
+F Default - 41 9 7 1 85
+F Default - 41 9 8 1 30
+F Default - 41 9 111 1 57
+F Default - 41 15 5 1 74
+F Default - 41 15 7 1 85
+F Default - 41 15 8 1 30
+F Default - 41 15 111 1 57
+F Default - 41 20 5 1 74
+F Default - 41 20 7 1 85
+F Default - 41 20 8 1 30
+F Default - 41 20 111 1 57
+F Default - 135 2 5 0 17
+F Default - 135 2 7 0 79
+F Default - 135 2 8 0 75
+F Default - 135 2 111 0 5
+F Default - 135 5 5 0 17
+F Default - 135 5 7 0 79
+F Default - 135 5 8 0 75
+F Default - 135 5 111 0 5
+F Default - 135 7 5 0 17
+F Default - 135 7 7 0 79
+F Default - 135 7 8 0 75
+F Default - 135 7 111 0 5
+F Default - 135 9 5 0 17
+F Default - 135 9 7 0 79
+F Default - 135 9 8 0 75
+F Default - 135 9 111 0 5
+F Default - 135 15 5 1 74
+F Default - 135 15 7 1 85
+F Default - 135 15 8 1 30
+F Default - 135 15 111 1 57
+F Default - 135 20 5 1 74
+F Default - 135 20 7 1 85
+F Default - 135 20 8 1 30
+F Default - 135 20 111 1 57
+F Default - 25 2 5 0 78
+F Default - 25 2 7 0 61
+F Default - 25 2 8 0 2
+F Default - 25 2 111 0 90
+F Default - 25 5 5 0 78
+F Default - 25 5 7 0 61
+F Default - 25 5 8 0 2
+F Default - 25 5 111 0 90
+F Default - 25 7 5 0 78
+F Default - 25 7 7 0 61
+F Default - 25 7 8 0 2
+F Default - 25 7 111 0 90
+F Default - 25 9 5 0 3
+F Default - 25 9 7 0 12
+F Default - 25 9 8 0 90
+F Default - 25 9 111 0 34
+F Default - 25 15 5 1 74
+F Default - 25 15 7 1 85
+F Default - 25 15 8 1 30
+F Default - 25 15 111 1 57
+F Default - 25 20 5 1 74
+F Default - 25 20 7 1 85
+F Default - 25 20 8 1 30
+F Default - 25 20 111 1 57
+F Default 1 - 2 5 1 87
+F Default 1 - 2 7 1 36
+F Default 1 - 2 8 1 64
+F Default 1 - 2 111 1 93
+F Default 1 - 5 5 1 87
+F Default 1 - 5 7 1 36
+F Default 1 - 5 8 1 64
+F Default 1 - 5 111 1 93
+F Default 1 - 7 5 1 87
+F Default 1 - 7 7 1 36
+F Default 1 - 7 8 1 64
+F Default 1 - 7 111 1 93
+F Default 1 - 9 5 1 87
+F Default 1 - 9 7 1 36
+F Default 1 - 9 8 1 64
+F Default 1 - 9 111 1 93
+F Default 1 - 15 5 1 87
+F Default 1 - 15 7 1 36
+F Default 1 - 15 8 1 64
+F Default 1 - 15 111 1 93
+F Default 1 - 20 5 1 87
+F Default 1 - 20 7 1 36
+F Default 1 - 20 8 1 64
+F Default 1 - 20 111 1 93
+F Default 1 2 2 5 1 54
+F Default 1 2 2 7 1 68
+F Default 1 2 2 8 1 31
+F Default 1 2 2 111 1 84
+F Default 1 2 5 5 1 54
+F Default 1 2 5 7 1 68
+F Default 1 2 5 8 1 31
+F Default 1 2 5 111 1 84
+F Default 1 2 7 5 1 6
+F Default 1 2 7 7 1 80
+F Default 1 2 7 8 1 72
+F Default 1 2 7 111 1 9
+F Default 1 2 9 5 1 6
+F Default 1 2 9 7 1 80
+F Default 1 2 9 8 1 72
+F Default 1 2 9 111 1 9
+F Default 1 2 15 5 1 6
+F Default 1 2 15 7 1 80
+F Default 1 2 15 8 1 72
+F Default 1 2 15 111 1 9
+F Default 1 2 20 5 1 6
+F Default 1 2 20 7 1 80
+F Default 1 2 20 8 1 72
+F Default 1 2 20 111 1 9
+F Default 1 4 2 5 1 54
+F Default 1 4 2 7 1 68
+F Default 1 4 2 8 1 31
+F Default 1 4 2 111 1 84
+F Default 1 4 5 5 1 54
+F Default 1 4 5 7 1 68
+F Default 1 4 5 8 1 31
+F Default 1 4 5 111 1 84
+F Default 1 4 7 5 1 54
+F Default 1 4 7 7 1 68
+F Default 1 4 7 8 1 31
+F Default 1 4 7 111 1 84
+F Default 1 4 9 5 1 6
+F Default 1 4 9 7 1 80
+F Default 1 4 9 8 1 72
+F Default 1 4 9 111 1 9
+F Default 1 4 15 5 1 6
+F Default 1 4 15 7 1 80
+F Default 1 4 15 8 1 72
+F Default 1 4 15 111 1 9
+F Default 1 4 20 5 1 6
+F Default 1 4 20 7 1 80
+F Default 1 4 20 8 1 72
+F Default 1 4 20 111 1 9
+F Default 1 41 2 5 0 90
+F Default 1 41 2 7 0 62
+F Default 1 41 2 8 0 8
+F Default 1 41 2 111 0 33
+F Default 1 41 5 5 0 47
+F Default 1 41 5 7 0 8
+F Default 1 41 5 8 0 82
+F Default 1 41 5 111 0 69
+F Default 1 41 7 5 0 47
+F Default 1 41 7 7 0 8
+F Default 1 41 7 8 0 82
+F Default 1 41 7 111 0 69
+F Default 1 41 9 5 1 6
+F Default 1 41 9 7 1 80
+F Default 1 41 9 8 1 72
+F Default 1 41 9 111 1 9
+F Default 1 41 15 5 1 6
+F Default 1 41 15 7 1 80
+F Default 1 41 15 8 1 72
+F Default 1 41 15 111 1 9
+F Default 1 41 20 5 1 6
+F Default 1 41 20 7 1 80
+F Default 1 41 20 8 1 72
+F Default 1 41 20 111 1 9
+F Default 1 135 2 5 0 17
+F Default 1 135 2 7 0 7
+F Default 1 135 2 8 0 83
+F Default 1 135 2 111 0 60
+F Default 1 135 5 5 0 8
+F Default 1 135 5 7 0 42
+F Default 1 135 5 8 0 58
+F Default 1 135 5 111 0 35
+F Default 1 135 7 5 0 8
+F Default 1 135 7 7 0 42
+F Default 1 135 7 8 0 58
+F Default 1 135 7 111 0 35
+F Default 1 135 9 5 0 28
+F Default 1 135 9 7 0 95
+F Default 1 135 9 8 0 28
+F Default 1 135 9 111 0 18
+F Default 1 135 15 5 1 6
+F Default 1 135 15 7 1 80
+F Default 1 135 15 8 1 72
+F Default 1 135 15 111 1 9
+F Default 1 135 20 5 1 6
+F Default 1 135 20 7 1 80
+F Default 1 135 20 8 1 72
+F Default 1 135 20 111 1 9
+F Default 1 25 2 5 0 15
+F Default 1 25 2 7 0 38
+F Default 1 25 2 8 0 29
+F Default 1 25 2 111 0 46
+F Default 1 25 5 5 0 47
+F Default 1 25 5 7 0 8
+F Default 1 25 5 8 0 82
+F Default 1 25 5 111 0 69
+F Default 1 25 7 5 1 5
+F Default 1 25 7 7 1 54
+F Default 1 25 7 8 1 58
+F Default 1 25 7 111 1 20
+F Default 1 25 9 5 1 5
+F Default 1 25 9 7 1 54
+F Default 1 25 9 8 1 58
+F Default 1 25 9 111 1 20
+F Default 1 25 15 5 1 24
+F Default 1 25 15 7 1 44
+F Default 1 25 15 8 1 21
+F Default 1 25 15 111 1 97
+F Default 1 25 20 5 1 24
+F Default 1 25 20 7 1 44
+F Default 1 25 20 8 1 21
+F Default 1 25 20 111 1 97
+F Default 12 - 2 5 1 87
+F Default 12 - 2 7 1 36
+F Default 12 - 2 8 1 64
+F Default 12 - 2 111 1 93
+F Default 12 - 5 5 1 87
+F Default 12 - 5 7 1 36
+F Default 12 - 5 8 1 64
+F Default 12 - 5 111 1 93
+F Default 12 - 7 5 1 87
+F Default 12 - 7 7 1 36
+F Default 12 - 7 8 1 64
+F Default 12 - 7 111 1 93
+F Default 12 - 9 5 1 87
+F Default 12 - 9 7 1 36
+F Default 12 - 9 8 1 64
+F Default 12 - 9 111 1 93
+F Default 12 - 15 5 1 87
+F Default 12 - 15 7 1 36
+F Default 12 - 15 8 1 64
+F Default 12 - 15 111 1 93
+F Default 12 - 20 5 1 87
+F Default 12 - 20 7 1 36
+F Default 12 - 20 8 1 64
+F Default 12 - 20 111 1 93
+F Default 12 2 2 5 1 74
+F Default 12 2 2 7 1 85
+F Default 12 2 2 8 1 30
+F Default 12 2 2 111 1 57
+F Default 12 2 5 5 1 22
+F Default 12 2 5 7 1 50
+F Default 12 2 5 8 1 53
+F Default 12 2 5 111 1 97
+F Default 12 2 7 5 1 22
+F Default 12 2 7 7 1 50
+F Default 12 2 7 8 1 53
+F Default 12 2 7 111 1 97
+F Default 12 2 9 5 1 22
+F Default 12 2 9 7 1 50
+F Default 12 2 9 8 1 53
+F Default 12 2 9 111 1 97
+F Default 12 2 15 5 1 22
+F Default 12 2 15 7 1 50
+F Default 12 2 15 8 1 53
+F Default 12 2 15 111 1 97
+F Default 12 2 20 5 1 22
+F Default 12 2 20 7 1 50
+F Default 12 2 20 8 1 53
+F Default 12 2 20 111 1 97
+F Default 12 4 2 5 1 22
+F Default 12 4 2 7 1 50
+F Default 12 4 2 8 1 53
+F Default 12 4 2 111 1 97
+F Default 12 4 5 5 1 22
+F Default 12 4 5 7 1 50
+F Default 12 4 5 8 1 53
+F Default 12 4 5 111 1 97
+F Default 12 4 7 5 1 22
+F Default 12 4 7 7 1 50
+F Default 12 4 7 8 1 53
+F Default 12 4 7 111 1 97
+F Default 12 4 9 5 1 54
+F Default 12 4 9 7 1 68
+F Default 12 4 9 8 1 31
+F Default 12 4 9 111 1 84
+F Default 12 4 15 5 1 54
+F Default 12 4 15 7 1 68
+F Default 12 4 15 8 1 31
+F Default 12 4 15 111 1 84
+F Default 12 4 20 5 1 54
+F Default 12 4 20 7 1 68
+F Default 12 4 20 8 1 31
+F Default 12 4 20 111 1 84
+F Default 12 41 2 5 1 54
+F Default 12 41 2 7 1 68
+F Default 12 41 2 8 1 31
+F Default 12 41 2 111 1 84
+F Default 12 41 5 5 1 54
+F Default 12 41 5 7 1 68
+F Default 12 41 5 8 1 31
+F Default 12 41 5 111 1 84
+F Default 12 41 7 5 1 54
+F Default 12 41 7 7 1 68
+F Default 12 41 7 8 1 31
+F Default 12 41 7 111 1 84
+F Default 12 41 9 5 1 6
+F Default 12 41 9 7 1 80
+F Default 12 41 9 8 1 72
+F Default 12 41 9 111 1 9
+F Default 12 41 15 5 1 6
+F Default 12 41 15 7 1 80
+F Default 12 41 15 8 1 72
+F Default 12 41 15 111 1 9
+F Default 12 41 20 5 1 6
+F Default 12 41 20 7 1 80
+F Default 12 41 20 8 1 72
+F Default 12 41 20 111 1 9
+F Default 12 135 2 5 0 17
+F Default 12 135 2 7 0 79
+F Default 12 135 2 8 0 75
+F Default 12 135 2 111 0 5
+F Default 12 135 5 5 0 60
+F Default 12 135 5 7 0 11
+F Default 12 135 5 8 0 57
+F Default 12 135 5 111 0 4
+F Default 12 135 7 5 1 5
+F Default 12 135 7 7 1 54
+F Default 12 135 7 8 1 58
+F Default 12 135 7 111 1 20
+F Default 12 135 9 5 1 5
+F Default 12 135 9 7 1 54
+F Default 12 135 9 8 1 58
+F Default 12 135 9 111 1 20
+F Default 12 135 15 5 1 24
+F Default 12 135 15 7 1 44
+F Default 12 135 15 8 1 21
+F Default 12 135 15 111 1 97
+F Default 12 135 20 5 1 24
+F Default 12 135 20 7 1 44
+F Default 12 135 20 8 1 21
+F Default 12 135 20 111 1 97
+F Default 12 25 2 5 1 54
+F Default 12 25 2 7 1 68
+F Default 12 25 2 8 1 31
+F Default 12 25 2 111 1 84
+F Default 12 25 5 5 1 60
+F Default 12 25 5 7 1 11
+F Default 12 25 5 8 1 57
+F Default 12 25 5 111 1 4
+F Default 12 25 7 5 1 60
+F Default 12 25 7 7 1 11
+F Default 12 25 7 8 1 57
+F Default 12 25 7 111 1 4
+F Default 12 25 9 5 1 47
+F Default 12 25 9 7 1 8
+F Default 12 25 9 8 1 82
+F Default 12 25 9 111 1 69
+F Default 12 25 15 5 1 47
+F Default 12 25 15 7 1 8
+F Default 12 25 15 8 1 82
+F Default 12 25 15 111 1 69
+F Default 12 25 20 5 1 47
+F Default 12 25 20 7 1 8
+F Default 12 25 20 8 1 82
+F Default 12 25 20 111 1 69
+F Default 5 - 2 5 1 87
+F Default 5 - 2 7 1 36
+F Default 5 - 2 8 1 64
+F Default 5 - 2 111 1 93
+F Default 5 - 5 5 1 87
+F Default 5 - 5 7 1 36
+F Default 5 - 5 8 1 64
+F Default 5 - 5 111 1 93
+F Default 5 - 7 5 1 87
+F Default 5 - 7 7 1 36
+F Default 5 - 7 8 1 64
+F Default 5 - 7 111 1 93
+F Default 5 - 9 5 1 87
+F Default 5 - 9 7 1 36
+F Default 5 - 9 8 1 64
+F Default 5 - 9 111 1 93
+F Default 5 - 15 5 1 87
+F Default 5 - 15 7 1 36
+F Default 5 - 15 8 1 64
+F Default 5 - 15 111 1 93
+F Default 5 - 20 5 1 87
+F Default 5 - 20 7 1 36
+F Default 5 - 20 8 1 64
+F Default 5 - 20 111 1 93
+F Default 5 2 2 5 1 74
+F Default 5 2 2 7 1 85
+F Default 5 2 2 8 1 30
+F Default 5 2 2 111 1 57
+F Default 5 2 5 5 1 74
+F Default 5 2 5 7 1 85
+F Default 5 2 5 8 1 30
+F Default 5 2 5 111 1 57
+F Default 5 2 7 5 1 74
+F Default 5 2 7 7 1 85
+F Default 5 2 7 8 1 30
+F Default 5 2 7 111 1 57
+F Default 5 2 9 5 1 74
+F Default 5 2 9 7 1 85
+F Default 5 2 9 8 1 30
+F Default 5 2 9 111 1 57
+F Default 5 2 15 5 1 74
+F Default 5 2 15 7 1 85
+F Default 5 2 15 8 1 30
+F Default 5 2 15 111 1 57
+F Default 5 2 20 5 1 74
+F Default 5 2 20 7 1 85
+F Default 5 2 20 8 1 30
+F Default 5 2 20 111 1 57
+F Default 5 4 2 5 1 74
+F Default 5 4 2 7 1 85
+F Default 5 4 2 8 1 30
+F Default 5 4 2 111 1 57
+F Default 5 4 5 5 1 74
+F Default 5 4 5 7 1 85
+F Default 5 4 5 8 1 30
+F Default 5 4 5 111 1 57
+F Default 5 4 7 5 1 74
+F Default 5 4 7 7 1 85
+F Default 5 4 7 8 1 30
+F Default 5 4 7 111 1 57
+F Default 5 4 9 5 1 74
+F Default 5 4 9 7 1 85
+F Default 5 4 9 8 1 30
+F Default 5 4 9 111 1 57
+F Default 5 4 15 5 1 74
+F Default 5 4 15 7 1 85
+F Default 5 4 15 8 1 30
+F Default 5 4 15 111 1 57
+F Default 5 4 20 5 1 74
+F Default 5 4 20 7 1 85
+F Default 5 4 20 8 1 30
+F Default 5 4 20 111 1 57
+F Default 5 41 2 5 0 31
+F Default 5 41 2 7 0 0
+F Default 5 41 2 8 0 54
+F Default 5 41 2 111 0 60
+F Default 5 41 5 5 1 74
+F Default 5 41 5 7 1 85
+F Default 5 41 5 8 1 30
+F Default 5 41 5 111 1 57
+F Default 5 41 7 5 1 74
+F Default 5 41 7 7 1 85
+F Default 5 41 7 8 1 30
+F Default 5 41 7 111 1 57
+F Default 5 41 9 5 1 74
+F Default 5 41 9 7 1 85
+F Default 5 41 9 8 1 30
+F Default 5 41 9 111 1 57
+F Default 5 41 15 5 1 74
+F Default 5 41 15 7 1 85
+F Default 5 41 15 8 1 30
+F Default 5 41 15 111 1 57
+F Default 5 41 20 5 1 74
+F Default 5 41 20 7 1 85
+F Default 5 41 20 8 1 30
+F Default 5 41 20 111 1 57
+F Default 5 135 2 5 0 17
+F Default 5 135 2 7 0 7
+F Default 5 135 2 8 0 83
+F Default 5 135 2 111 0 60
+F Default 5 135 5 5 0 47
+F Default 5 135 5 7 0 8
+F Default 5 135 5 8 0 82
+F Default 5 135 5 111 0 69
+F Default 5 135 7 5 0 47
+F Default 5 135 7 7 0 8
+F Default 5 135 7 8 0 82
+F Default 5 135 7 111 0 69
+F Default 5 135 9 5 1 21
+F Default 5 135 9 7 1 34
+F Default 5 135 9 8 1 0
+F Default 5 135 9 111 1 65
+F Default 5 135 15 5 1 74
+F Default 5 135 15 7 1 85
+F Default 5 135 15 8 1 30
+F Default 5 135 15 111 1 57
+F Default 5 135 20 5 1 74
+F Default 5 135 20 7 1 85
+F Default 5 135 20 8 1 30
+F Default 5 135 20 111 1 57
+F Default 5 25 2 5 0 90
+F Default 5 25 2 7 0 62
+F Default 5 25 2 8 0 8
+F Default 5 25 2 111 0 33
+F Default 5 25 5 5 0 31
+F Default 5 25 5 7 0 0
+F Default 5 25 5 8 0 54
+F Default 5 25 5 111 0 60
+F Default 5 25 7 5 1 22
+F Default 5 25 7 7 1 50
+F Default 5 25 7 8 1 53
+F Default 5 25 7 111 1 97
+F Default 5 25 9 5 1 74
+F Default 5 25 9 7 1 85
+F Default 5 25 9 8 1 30
+F Default 5 25 9 111 1 57
+F Default 5 25 15 5 1 74
+F Default 5 25 15 7 1 85
+F Default 5 25 15 8 1 30
+F Default 5 25 15 111 1 57
+F Default 5 25 20 5 1 74
+F Default 5 25 20 7 1 85
+F Default 5 25 20 8 1 30
+F Default 5 25 20 111 1 57
+G - 1 0 36
+G - 2 0 36
+G - 3 0 36
+G - 4 0 36
+G - 5 0 36
+G - 6 0 36
+G - 7 1 36
+G - 8 1 36
+G - 9 1 36
+G - 10 1 36
+G - 11 1 36
+G - 12 1 36
+G - 13 1 36
+G - 14 1 36
+G - 15 1 36
+G - 16 1 36
+G - 17 1 36
+G - 18 1 36
+G - 19 1 36
+G - 20 1 36
+G - 21 1 36
+G - 22 1 36
+G - 23 1 36
+G - 24 1 36
+G L 1 0 36
+G L 2 0 36
+G L 3 0 36
+G L 4 0 36
+G L 5 0 36
+G L 6 0 36
+G L 7 1 36
+G L 8 1 36
+G L 9 1 36
+G L 10 1 36
+G L 11 1 36
+G L 12 1 36
+G L 13 1 36
+G L 14 1 36
+G L 15 1 36
+G L 16 1 36
+G L 17 1 36
+G L 18 1 36
+G L 19 1 36
+G L 20 1 36
+G L 21 1 36
+G L 22 1 36
+G L 23 1 36
+G L 24 1 36
+G 4 1 0 36
+G 4 2 0 36
+G 4 3 0 36
+G 4 4 0 36
+G 4 5 0 36
+G 4 6 0 36
+G 4 7 1 36
+G 4 8 1 36
+G 4 9 1 36
+G 4 10 1 36
+G 4 11 1 36
+G 4 12 1 36
+G 4 13 1 36
+G 4 14 1 36
+G 4 15 1 36
+G 4 16 1 36
+G 4 17 1 36
+G 4 18 1 36
+G 4 19 1 36
+G 4 20 1 36
+G 4 21 1 36
+G 4 22 1 36
+G 4 23 1 36
+G 4 24 1 36
+G 345A 1 0 36
+G 345A 2 0 36
+G 345A 3 0 36
+G 345A 4 0 36
+G 345A 5 0 36
+G 345A 6 0 36
+G 345A 7 1 36
+G 345A 8 1 36
+G 345A 9 1 36
+G 345A 10 1 36
+G 345A 11 1 36
+G 345A 12 1 36
+G 345A 13 1 36
+G 345A 14 1 36
+G 345A 15 1 36
+G 345A 16 1 36
+G 345A 17 1 36
+G 345A 18 1 36
+G 345A 19 1 36
+G 345A 20 1 36
+G 345A 21 1 36
+G 345A 22 1 36
+G 345A 23 1 36
+G 345A 24 1 36
+G LLLLL 1 1 36
+G LLLLL 2 1 36
+G LLLLL 3 1 36
+G LLLLL 4 1 36
+G LLLLL 5 1 36
+G LLLLL 6 1 36
+G LLLLL 7 1 36
+G LLLLL 8 1 36
+G LLLLL 9 1 36
+G LLLLL 10 1 36
+G LLLLL 11 1 36
+G LLLLL 12 1 36
+G LLLLL 13 1 36
+G LLLLL 14 1 36
+G LLLLL 15 1 36
+G LLLLL 16 1 36
+G LLLLL 17 1 36
+G LLLLL 18 1 36
+G LLLLL 19 1 36
+G LLLLL 20 1 36
+G LLLLL 21 1 36
+G LLLLL 22 1 36
+G LLLLL 23 1 36
+G LLLLL 24 1 36
+G 12345 1 0 36
+G 12345 2 0 36
+G 12345 3 0 36
+G 12345 4 0 36
+G 12345 5 0 36
+G 12345 6 0 36
+G 12345 7 0 36
+G 12345 8 0 36
+G 12345 9 0 36
+G 12345 10 1 36
+G 12345 11 1 36
+G 12345 12 1 36
+G 12345 13 1 36
+G 12345 14 1 36
+G 12345 15 1 36
+G 12345 16 1 36
+G 12345 17 1 36
+G 12345 18 1 36
+G 12345 19 1 36
+G 12345 20 1 36
+G 12345 21 1 36
+G 12345 22 1 36
+G 12345 23 1 36
+G 12345 24 1 36
+G 135AB 1 0 36
+G 135AB 2 0 36
+G 135AB 3 0 36
+G 135AB 4 0 36
+G 135AB 5 0 36
+G 135AB 6 0 36
+G 135AB 7 0 36
+G 135AB 8 0 36
+G 135AB 9 0 36
+G 135AB 10 0 36
+G 135AB 11 1 36
+G 135AB 12 1 36
+G 135AB 13 1 36
+G 135AB 14 1 36
+G 135AB 15 1 36
+G 135AB 16 1 36
+G 135AB 17 1 36
+G 135AB 18 1 36
+G 135AB 19 1 36
+G 135AB 20 1 36
+G 135AB 21 1 36
+G 135AB 22 1 36
+G 135AB 23 1 36
+G 135AB 24 1 36
+G 5A3H1LL 1 0 36
+G 5A3H1LL 2 0 36
+G 5A3H1LL 3 0 36
+G 5A3H1LL 4 0 36
+G 5A3H1LL 5 0 36
+G 5A3H1LL 6 0 36
+G 5A3H1LL 7 0 36
+G 5A3H1LL 8 0 36
+G 5A3H1LL 9 0 36
+G 5A3H1LL 10 0 36
+G 5A3H1LL 11 0 36
+G 5A3H1LL 12 1 36
+G 5A3H1LL 13 1 36
+G 5A3H1LL 14 1 36
+G 5A3H1LL 15 1 36
+G 5A3H1LL 16 1 36
+G 5A3H1LL 17 1 36
+G 5A3H1LL 18 1 36
+G 5A3H1LL 19 1 36
+G 5A3H1LL 20 1 36
+G 5A3H1LL 21 1 36
+G 5A3H1LL 22 1 36
+G 5A3H1LL 23 1 36
+G 5A3H1LL 24 1 36
+G LLLL454AB 1 0 36
+G LLLL454AB 2 0 36
+G LLLL454AB 3 0 36
+G LLLL454AB 4 0 36
+G LLLL454AB 5 0 36
+G LLLL454AB 6 0 36
+G LLLL454AB 7 0 36
+G LLLL454AB 8 1 36
+G LLLL454AB 9 1 36
+G LLLL454AB 10 1 36
+G LLLL454AB 11 1 36
+G LLLL454AB 12 1 36
+G LLLL454AB 13 1 36
+G LLLL454AB 14 1 36
+G LLLL454AB 15 1 36
+G LLLL454AB 16 1 36
+G LLLL454AB 17 1 36
+G LLLL454AB 18 1 36
+G LLLL454AB 19 1 36
+G LLLL454AB 20 1 36
+G LLLL454AB 21 1 36
+G LLLL454AB 22 1 36
+G LLLL454AB 23 1 36
+G LLLL454AB 24 1 36
+P L 1 5 0 87
+P L 1 6 0 11
+P L 1 7 0 36
+P L 1 4000 0 84
+P L 1 5000 0 34
+P L 2 5 0 87
+P L 2 6 0 11
+P L 2 7 0 36
+P L 2 4000 0 84
+P L 2 5000 0 34
+P L 3 5 0 87
+P L 3 6 0 11
+P L 3 7 0 36
+P L 3 4000 0 84
+P L 3 5000 0 34
+P L 4 5 0 87
+P L 4 6 0 11
+P L 4 7 0 36
+P L 4 4000 0 84
+P L 4 5000 0 34
+P L 5 5 0 87
+P L 5 6 0 11
+P L 5 7 0 36
+P L 5 4000 0 84
+P L 5 5000 0 34
+P L 6 5 0 87
+P L 6 6 0 11
+P L 6 7 0 36
+P L 6 4000 0 84
+P L 6 5000 0 34
+P L 7 5 0 87
+P L 7 6 0 11
+P L 7 7 0 36
+P L 7 4000 0 84
+P L 7 5000 0 34
+P L 8 5 0 87
+P L 8 6 0 11
+P L 8 7 0 36
+P L 8 4000 0 84
+P L 8 5000 0 34
+P L 9 5 0 87
+P L 9 6 0 11
+P L 9 7 0 36
+P L 9 4000 0 84
+P L 9 5000 0 34
+P L 10 5 0 87
+P L 10 6 0 11
+P L 10 7 0 36
+P L 10 4000 0 84
+P L 10 5000 0 34
+P L 11 5 0 87
+P L 11 6 0 11
+P L 11 7 0 36
+P L 11 4000 0 84
+P L 11 5000 0 34
+P L 12 5 0 87
+P L 12 6 0 11
+P L 12 7 0 36
+P L 12 4000 0 84
+P L 12 5000 0 34
+P L 13 5 0 87
+P L 13 6 0 11
+P L 13 7 0 36
+P L 13 4000 0 84
+P L 13 5000 0 34
+P L 14 5 0 87
+P L 14 6 0 11
+P L 14 7 0 36
+P L 14 4000 0 84
+P L 14 5000 0 34
+P L 15 5 0 87
+P L 15 6 0 11
+P L 15 7 0 36
+P L 15 4000 0 84
+P L 15 5000 0 34
+P L 16 5 0 87
+P L 16 6 0 11
+P L 16 7 0 36
+P L 16 4000 0 84
+P L 16 5000 0 34
+P L 17 5 0 87
+P L 17 6 0 11
+P L 17 7 0 36
+P L 17 4000 0 84
+P L 17 5000 0 34
+P L 18 5 0 87
+P L 18 6 0 11
+P L 18 7 0 36
+P L 18 4000 0 84
+P L 18 5000 0 34
+P L 19 5 0 87
+P L 19 6 0 11
+P L 19 7 0 36
+P L 19 4000 0 84
+P L 19 5000 0 34
+P L 20 5 0 87
+P L 20 6 0 11
+P L 20 7 0 36
+P L 20 4000 0 84
+P L 20 5000 0 34
+P L 21 5 0 87
+P L 21 6 0 11
+P L 21 7 0 36
+P L 21 4000 0 84
+P L 21 5000 0 34
+P L 22 5 0 87
+P L 22 6 0 11
+P L 22 7 0 36
+P L 22 4000 0 84
+P L 22 5000 0 34
+P L 23 5 0 87
+P L 23 6 0 11
+P L 23 7 0 36
+P L 23 4000 0 84
+P L 23 5000 0 34
+P L 24 5 0 87
+P L 24 6 0 11
+P L 24 7 0 36
+P L 24 4000 0 84
+P L 24 5000 0 34
+P 1 1 5 1 87
+P 1 1 6 1 11
+P 1 1 7 1 36
+P 1 1 4000 1 84
+P 1 1 5000 1 34
+P 1 2 5 1 87
+P 1 2 6 1 11
+P 1 2 7 1 36
+P 1 2 4000 1 84
+P 1 2 5000 1 34
+P 1 3 5 1 87
+P 1 3 6 1 11
+P 1 3 7 1 36
+P 1 3 4000 1 84
+P 1 3 5000 1 34
+P 1 4 5 1 92
+P 1 4 6 1 76
+P 1 4 7 1 64
+P 1 4 4000 1 69
+P 1 4 5000 0 68
+P 1 5 5 1 92
+P 1 5 6 1 76
+P 1 5 7 1 64
+P 1 5 4000 1 69
+P 1 5 5000 0 68
+P 1 6 5 1 92
+P 1 6 6 1 76
+P 1 6 7 1 64
+P 1 6 4000 1 69
+P 1 6 5000 0 68
+P 1 7 5 1 92
+P 1 7 6 1 76
+P 1 7 7 1 64
+P 1 7 4000 1 69
+P 1 7 5000 0 68
+P 1 8 5 1 92
+P 1 8 6 1 76
+P 1 8 7 1 64
+P 1 8 4000 1 69
+P 1 8 5000 0 68
+P 1 9 5 1 92
+P 1 9 6 1 76
+P 1 9 7 1 64
+P 1 9 4000 1 69
+P 1 9 5000 0 68
+P 1 10 5 1 92
+P 1 10 6 1 76
+P 1 10 7 1 64
+P 1 10 4000 1 69
+P 1 10 5000 0 68
+P 1 11 5 1 92
+P 1 11 6 1 76
+P 1 11 7 1 64
+P 1 11 4000 1 69
+P 1 11 5000 0 68
+P 1 12 5 1 92
+P 1 12 6 1 76
+P 1 12 7 1 64
+P 1 12 4000 1 69
+P 1 12 5000 0 68
+P 1 13 5 1 92
+P 1 13 6 1 76
+P 1 13 7 1 64
+P 1 13 4000 1 69
+P 1 13 5000 0 68
+P 1 14 5 1 92
+P 1 14 6 1 76
+P 1 14 7 1 64
+P 1 14 4000 1 69
+P 1 14 5000 0 68
+P 1 15 5 1 92
+P 1 15 6 1 76
+P 1 15 7 1 64
+P 1 15 4000 1 69
+P 1 15 5000 0 68
+P 1 16 5 1 92
+P 1 16 6 1 76
+P 1 16 7 1 64
+P 1 16 4000 1 69
+P 1 16 5000 0 68
+P 1 17 5 0 87
+P 1 17 6 0 11
+P 1 17 7 0 36
+P 1 17 4000 0 84
+P 1 17 5000 0 34
+P 1 18 5 0 87
+P 1 18 6 0 11
+P 1 18 7 0 36
+P 1 18 4000 0 84
+P 1 18 5000 0 34
+P 1 19 5 0 87
+P 1 19 6 0 11
+P 1 19 7 0 36
+P 1 19 4000 0 84
+P 1 19 5000 0 34
+P 1 20 5 0 87
+P 1 20 6 0 11
+P 1 20 7 0 36
+P 1 20 4000 0 84
+P 1 20 5000 0 34
+P 1 21 5 0 87
+P 1 21 6 0 11
+P 1 21 7 0 36
+P 1 21 4000 0 84
+P 1 21 5000 0 34
+P 1 22 5 0 87
+P 1 22 6 0 11
+P 1 22 7 0 36
+P 1 22 4000 0 84
+P 1 22 5000 0 34
+P 1 23 5 0 87
+P 1 23 6 0 11
+P 1 23 7 0 36
+P 1 23 4000 0 84
+P 1 23 5000 0 34
+P 1 24 5 0 87
+P 1 24 6 0 11
+P 1 24 7 0 36
+P 1 24 4000 0 84
+P 1 24 5000 0 34
+P 3 1 5 1 87
+P 3 1 6 1 11
+P 3 1 7 1 36
+P 3 1 4000 1 84
+P 3 1 5000 1 34
+P 3 2 5 1 87
+P 3 2 6 1 11
+P 3 2 7 1 36
+P 3 2 4000 1 84
+P 3 2 5000 1 34
+P 3 3 5 1 87
+P 3 3 6 1 11
+P 3 3 7 1 36
+P 3 3 4000 1 84
+P 3 3 5000 1 34
+P 3 4 5 1 87
+P 3 4 6 1 11
+P 3 4 7 1 36
+P 3 4 4000 1 84
+P 3 4 5000 1 34
+P 3 5 5 1 87
+P 3 5 6 1 11
+P 3 5 7 1 36
+P 3 5 4000 1 84
+P 3 5 5000 1 34
+P 3 6 5 1 92
+P 3 6 6 1 76
+P 3 6 7 1 64
+P 3 6 4000 1 69
+P 3 6 5000 0 68
+P 3 7 5 1 92
+P 3 7 6 1 76
+P 3 7 7 1 64
+P 3 7 4000 1 69
+P 3 7 5000 0 68
+P 3 8 5 1 92
+P 3 8 6 1 76
+P 3 8 7 1 64
+P 3 8 4000 1 69
+P 3 8 5000 0 68
+P 3 9 5 1 92
+P 3 9 6 1 76
+P 3 9 7 1 64
+P 3 9 4000 1 69
+P 3 9 5000 0 68
+P 3 10 5 1 92
+P 3 10 6 1 76
+P 3 10 7 1 64
+P 3 10 4000 1 69
+P 3 10 5000 0 68
+P 3 11 5 1 92
+P 3 11 6 1 76
+P 3 11 7 1 64
+P 3 11 4000 1 69
+P 3 11 5000 0 68
+P 3 12 5 1 92
+P 3 12 6 1 76
+P 3 12 7 1 64
+P 3 12 4000 1 69
+P 3 12 5000 0 68
+P 3 13 5 1 92
+P 3 13 6 1 76
+P 3 13 7 1 64
+P 3 13 4000 1 69
+P 3 13 5000 0 68
+P 3 14 5 1 92
+P 3 14 6 1 76
+P 3 14 7 1 64
+P 3 14 4000 1 69
+P 3 14 5000 0 68
+P 3 15 5 1 92
+P 3 15 6 1 76
+P 3 15 7 1 64
+P 3 15 4000 1 69
+P 3 15 5000 0 68
+P 3 16 5 1 92
+P 3 16 6 1 76
+P 3 16 7 1 64
+P 3 16 4000 1 69
+P 3 16 5000 0 68
+P 3 17 5 1 92
+P 3 17 6 1 76
+P 3 17 7 1 64
+P 3 17 4000 1 69
+P 3 17 5000 0 68
+P 3 18 5 1 92
+P 3 18 6 1 76
+P 3 18 7 1 64
+P 3 18 4000 1 69
+P 3 18 5000 0 68
+P 3 19 5 0 87
+P 3 19 6 0 11
+P 3 19 7 0 36
+P 3 19 4000 0 84
+P 3 19 5000 0 34
+P 3 20 5 0 87
+P 3 20 6 0 11
+P 3 20 7 0 36
+P 3 20 4000 0 84
+P 3 20 5000 0 34
+P 3 21 5 0 87
+P 3 21 6 0 11
+P 3 21 7 0 36
+P 3 21 4000 0 84
+P 3 21 5000 0 34
+P 3 22 5 0 87
+P 3 22 6 0 11
+P 3 22 7 0 36
+P 3 22 4000 0 84
+P 3 22 5000 0 34
+P 3 23 5 0 87
+P 3 23 6 0 11
+P 3 23 7 0 36
+P 3 23 4000 0 84
+P 3 23 5000 0 34
+P 3 24 5 0 87
+P 3 24 6 0 11
+P 3 24 7 0 36
+P 3 24 4000 0 84
+P 3 24 5000 0 34
+P 5 1 5 1 87
+P 5 1 6 1 11
+P 5 1 7 1 36
+P 5 1 4000 1 84
+P 5 1 5000 1 34
+P 5 2 5 1 87
+P 5 2 6 1 11
+P 5 2 7 1 36
+P 5 2 4000 1 84
+P 5 2 5000 1 34
+P 5 3 5 1 87
+P 5 3 6 1 11
+P 5 3 7 1 36
+P 5 3 4000 1 84
+P 5 3 5000 1 34
+P 5 4 5 1 87
+P 5 4 6 1 11
+P 5 4 7 1 36
+P 5 4 4000 1 84
+P 5 4 5000 1 34
+P 5 5 5 1 87
+P 5 5 6 1 11
+P 5 5 7 1 36
+P 5 5 4000 1 84
+P 5 5 5000 1 34
+P 5 6 5 1 87
+P 5 6 6 1 11
+P 5 6 7 1 36
+P 5 6 4000 1 84
+P 5 6 5000 1 34
+P 5 7 5 1 87
+P 5 7 6 1 11
+P 5 7 7 1 36
+P 5 7 4000 1 84
+P 5 7 5000 1 34
+P 5 8 5 1 92
+P 5 8 6 1 76
+P 5 8 7 1 64
+P 5 8 4000 1 69
+P 5 8 5000 0 68
+P 5 9 5 1 92
+P 5 9 6 1 76
+P 5 9 7 1 64
+P 5 9 4000 1 69
+P 5 9 5000 0 68
+P 5 10 5 1 92
+P 5 10 6 1 76
+P 5 10 7 1 64
+P 5 10 4000 1 69
+P 5 10 5000 0 68
+P 5 11 5 1 92
+P 5 11 6 1 76
+P 5 11 7 1 64
+P 5 11 4000 1 69
+P 5 11 5000 0 68
+P 5 12 5 1 92
+P 5 12 6 1 76
+P 5 12 7 1 64
+P 5 12 4000 1 69
+P 5 12 5000 0 68
+P 5 13 5 1 92
+P 5 13 6 1 76
+P 5 13 7 1 64
+P 5 13 4000 1 69
+P 5 13 5000 0 68
+P 5 14 5 1 92
+P 5 14 6 1 76
+P 5 14 7 1 64
+P 5 14 4000 1 69
+P 5 14 5000 0 68
+P 5 15 5 1 92
+P 5 15 6 1 76
+P 5 15 7 1 64
+P 5 15 4000 1 69
+P 5 15 5000 0 68
+P 5 16 5 1 92
+P 5 16 6 1 76
+P 5 16 7 1 64
+P 5 16 4000 1 69
+P 5 16 5000 0 68
+P 5 17 5 1 92
+P 5 17 6 1 76
+P 5 17 7 1 64
+P 5 17 4000 1 69
+P 5 17 5000 0 68
+P 5 18 5 1 92
+P 5 18 6 1 76
+P 5 18 7 1 64
+P 5 18 4000 1 69
+P 5 18 5000 0 68
+P 5 19 5 1 92
+P 5 19 6 1 76
+P 5 19 7 1 64
+P 5 19 4000 1 69
+P 5 19 5000 0 68
+P 5 20 5 1 92
+P 5 20 6 1 76
+P 5 20 7 1 64
+P 5 20 4000 1 69
+P 5 20 5000 0 68
+P 5 21 5 0 87
+P 5 21 6 0 11
+P 5 21 7 0 36
+P 5 21 4000 0 84
+P 5 21 5000 0 34
+P 5 22 5 0 87
+P 5 22 6 0 11
+P 5 22 7 0 36
+P 5 22 4000 0 84
+P 5 22 5000 0 34
+P 5 23 5 0 87
+P 5 23 6 0 11
+P 5 23 7 0 36
+P 5 23 4000 0 84
+P 5 23 5000 0 34
+P 5 24 5 0 87
+P 5 24 6 0 11
+P 5 24 7 0 36
+P 5 24 4000 0 84
+P 5 24 5000 0 34
+P A 1 5 1 87
+P A 1 6 1 11
+P A 1 7 1 36
+P A 1 4000 1 84
+P A 1 5000 1 34
+P A 2 5 1 87
+P A 2 6 1 11
+P A 2 7 1 36
+P A 2 4000 1 84
+P A 2 5000 1 34
+P A 3 5 1 87
+P A 3 6 1 11
+P A 3 7 1 36
+P A 3 4000 1 84
+P A 3 5000 1 34
+P A 4 5 1 87
+P A 4 6 1 11
+P A 4 7 1 36
+P A 4 4000 1 84
+P A 4 5000 1 34
+P A 5 5 1 87
+P A 5 6 1 11
+P A 5 7 1 36
+P A 5 4000 1 84
+P A 5 5000 1 34
+P A 6 5 1 87
+P A 6 6 1 11
+P A 6 7 1 36
+P A 6 4000 1 84
+P A 6 5000 1 34
+P A 7 5 1 87
+P A 7 6 1 11
+P A 7 7 1 36
+P A 7 4000 1 84
+P A 7 5000 1 34
+P A 8 5 1 87
+P A 8 6 1 11
+P A 8 7 1 36
+P A 8 4000 1 84
+P A 8 5000 1 34
+P A 9 5 1 87
+P A 9 6 1 11
+P A 9 7 1 36
+P A 9 4000 1 84
+P A 9 5000 1 34
+P A 10 5 1 92
+P A 10 6 1 76
+P A 10 7 1 64
+P A 10 4000 1 69
+P A 10 5000 0 68
+P A 11 5 1 92
+P A 11 6 1 76
+P A 11 7 1 64
+P A 11 4000 1 69
+P A 11 5000 0 68
+P A 12 5 1 92
+P A 12 6 1 76
+P A 12 7 1 64
+P A 12 4000 1 69
+P A 12 5000 0 68
+P A 13 5 1 92
+P A 13 6 1 76
+P A 13 7 1 64
+P A 13 4000 1 69
+P A 13 5000 0 68
+P A 14 5 1 92
+P A 14 6 1 76
+P A 14 7 1 64
+P A 14 4000 1 69
+P A 14 5000 0 68
+P A 15 5 1 92
+P A 15 6 1 76
+P A 15 7 1 64
+P A 15 4000 1 69
+P A 15 5000 0 68
+P A 16 5 1 92
+P A 16 6 1 76
+P A 16 7 1 64
+P A 16 4000 1 69
+P A 16 5000 0 68
+P A 17 5 1 92
+P A 17 6 1 76
+P A 17 7 1 64
+P A 17 4000 1 69
+P A 17 5000 0 68
+P A 18 5 1 92
+P A 18 6 1 76
+P A 18 7 1 64
+P A 18 4000 1 69
+P A 18 5000 0 68
+P A 19 5 1 92
+P A 19 6 1 76
+P A 19 7 1 64
+P A 19 4000 1 69
+P A 19 5000 0 68
+P A 20 5 1 92
+P A 20 6 1 76
+P A 20 7 1 64
+P A 20 4000 1 69
+P A 20 5000 0 68
+P A 21 5 1 92
+P A 21 6 1 76
+P A 21 7 1 64
+P A 21 4000 1 69
+P A 21 5000 0 68
+P A 22 5 1 92
+P A 22 6 1 76
+P A 22 7 1 64
+P A 22 4000 1 69
+P A 22 5000 0 68
+P A 23 5 0 87
+P A 23 6 0 11
+P A 23 7 0 36
+P A 23 4000 0 84
+P A 23 5000 0 34
+P A 24 5 0 87
+P A 24 6 0 11
+P A 24 7 0 36
+P A 24 4000 0 84
+P A 24 5000 0 34
+P H 1 5 1 87
+P H 1 6 1 11
+P H 1 7 1 36
+P H 1 4000 1 84
+P H 1 5000 1 34
+P H 2 5 1 87
+P H 2 6 1 11
+P H 2 7 1 36
+P H 2 4000 1 84
+P H 2 5000 1 34
+P H 3 5 1 87
+P H 3 6 1 11
+P H 3 7 1 36
+P H 3 4000 1 84
+P H 3 5000 1 34
+P H 4 5 1 87
+P H 4 6 1 11
+P H 4 7 1 36
+P H 4 4000 1 84
+P H 4 5000 1 34
+P H 5 5 1 87
+P H 5 6 1 11
+P H 5 7 1 36
+P H 5 4000 1 84
+P H 5 5000 1 34
+P H 6 5 1 87
+P H 6 6 1 11
+P H 6 7 1 36
+P H 6 4000 1 84
+P H 6 5000 1 34
+P H 7 5 1 87
+P H 7 6 1 11
+P H 7 7 1 36
+P H 7 4000 1 84
+P H 7 5000 1 34
+P H 8 5 1 87
+P H 8 6 1 11
+P H 8 7 1 36
+P H 8 4000 1 84
+P H 8 5000 1 34
+P H 9 5 1 87
+P H 9 6 1 11
+P H 9 7 1 36
+P H 9 4000 1 84
+P H 9 5000 1 34
+P H 10 5 1 87
+P H 10 6 1 11
+P H 10 7 1 36
+P H 10 4000 1 84
+P H 10 5000 1 34
+P H 11 5 1 87
+P H 11 6 1 11
+P H 11 7 1 36
+P H 11 4000 1 84
+P H 11 5000 1 34
+P H 12 5 1 87
+P H 12 6 1 11
+P H 12 7 1 36
+P H 12 4000 1 84
+P H 12 5000 1 34
+P H 13 5 1 87
+P H 13 6 1 11
+P H 13 7 1 36
+P H 13 4000 1 84
+P H 13 5000 1 34
+P H 14 5 1 92
+P H 14 6 1 76
+P H 14 7 1 64
+P H 14 4000 1 69
+P H 14 5000 0 68
+P H 15 5 1 92
+P H 15 6 1 76
+P H 15 7 1 64
+P H 15 4000 1 69
+P H 15 5000 0 68
+P H 16 5 1 92
+P H 16 6 1 76
+P H 16 7 1 64
+P H 16 4000 1 69
+P H 16 5000 0 68
+P H 17 5 1 92
+P H 17 6 1 76
+P H 17 7 1 64
+P H 17 4000 1 69
+P H 17 5000 0 68
+P H 18 5 1 92
+P H 18 6 1 76
+P H 18 7 1 64
+P H 18 4000 1 69
+P H 18 5000 0 68
+P H 19 5 1 92
+P H 19 6 1 76
+P H 19 7 1 64
+P H 19 4000 1 69
+P H 19 5000 0 68
+P H 20 5 1 92
+P H 20 6 1 76
+P H 20 7 1 64
+P H 20 4000 1 69
+P H 20 5000 0 68
+P H 21 5 1 92
+P H 21 6 1 76
+P H 21 7 1 64
+P H 21 4000 1 69
+P H 21 5000 0 68
+P H 22 5 1 92
+P H 22 6 1 76
+P H 22 7 1 64
+P H 22 4000 1 69
+P H 22 5000 0 68
+P H 23 5 1 92
+P H 23 6 1 76
+P H 23 7 1 64
+P H 23 4000 1 69
+P H 23 5000 0 68
+P H 24 5 1 92
+P H 24 6 1 76
+P H 24 7 1 64
+P H 24 4000 1 69
+P H 24 5000 0 68
+T 1 3 88
+T 2 3 72
+T 3 3 60
+T 4 3 52
+T 5 3 92
+T 6 3 76
+T 7 3 64
+T 8 3 56
+T 9 3 96
+T 10 3 80
+T 11 3 68
+T 12 3 12
+T 13 3 0
+T 14 3 84
+T 15 3 72
+T 16 3 32
+T 17 3 20
+T 18 3 4
+T 19 3 44
+T 20 3 36
+T 21 3 24
+T 22 3 60
+T 23 3 48
+T 24 3 40
+S 0 1 0 88
+S 0 2 1 72
+S 0 3 2 60
+S 0 4 2 52
+S 0 5 2 92
+S 0 6 1 76
+S 0 7 1 64
+S 0 8 1 56
+S 0 9 1 96
+S 0 10 0 80
+S 0 11 0 68
+S 0 12 0 12
+S 0 13 1 0
+S 0 14 2 84
+S 0 15 0 72
+S 0 16 0 32
+S 0 17 0 20
+S 0 18 2 4
+S 0 19 2 44
+S 0 20 2 36
+S 0 21 2 24
+S 0 22 1 60
+S 0 23 1 48
+S 0 24 1 40
+S 1 1 -1 85
+S 1 2 -1 8
+S 1 3 -1 34
+S 1 4 -1 62
+S 1 5 -1 87
+S 1 6 -1 11
+S 1 7 -1 36
+S 1 8 -1 64
+S 1 9 -1 89
+S 1 10 -1 13
+S 1 11 -1 38
+S 1 12 -1 66
+S 1 13 -1 92
+S 1 14 -1 15
+S 1 15 -1 41
+S 1 16 -1 51
+S 1 17 -1 76
+S 1 18 -1 0
+S 1 19 -1 25
+S 1 20 -1 53
+S 1 21 -1 78
+S 1 22 -1 2
+S 1 23 -1 27
+S 1 24 -1 55
+S 2 1 2 85
+S 2 2 2 8
+S 2 3 2 34
+S 2 4 2 62
+S 2 5 2 87
+S 2 6 2 11
+S 2 7 2 36
+S 2 8 2 64
+S 2 9 2 89
+S 2 10 2 13
+S 2 11 2 38
+S 2 12 2 66
+S 2 13 2 92
+S 2 14 2 15
+S 2 15 2 41
+S 2 16 2 51
+S 2 17 2 76
+S 2 18 2 0
+S 2 19 2 25
+S 2 20 2 53
+S 2 21 2 78
+S 2 22 2 2
+S 2 23 2 27
+S 2 24 2 55
+S 3 1 -1 85
+S 3 2 -1 8
+S 3 3 -1 34
+S 3 4 -1 62
+S 3 5 -1 87
+S 3 6 -1 11
+S 3 7 -1 36
+S 3 8 -1 64
+S 3 9 -1 89
+S 3 10 -1 13
+S 3 11 -1 38
+S 3 12 -1 66
+S 3 13 -1 92
+S 3 14 -1 15
+S 3 15 -1 41
+S 3 16 -1 51
+S 3 17 -1 76
+S 3 18 -1 0
+S 3 19 -1 25
+S 3 20 -1 53
+S 3 21 -1 78
+S 3 22 -1 2
+S 3 23 -1 27
+S 3 24 -1 55
+F Cautious - - 2 5 1 87
+F Cautious - - 2 7 1 36
+F Cautious - - 2 8 1 64
+F Cautious - - 2 111 1 93
+F Cautious - - 5 5 1 87
+F Cautious - - 5 7 1 36
+F Cautious - - 5 8 1 64
+F Cautious - - 5 111 1 93
+F Cautious - - 7 5 1 87
+F Cautious - - 7 7 1 36
+F Cautious - - 7 8 1 64
+F Cautious - - 7 111 1 93
+F Cautious - - 9 5 1 87
+F Cautious - - 9 7 1 36
+F Cautious - - 9 8 1 64
+F Cautious - - 9 111 1 93
+F Cautious - - 15 5 1 87
+F Cautious - - 15 7 1 36
+F Cautious - - 15 8 1 64
+F Cautious - - 15 111 1 93
+F Cautious - - 20 5 1 87
+F Cautious - - 20 7 1 36
+F Cautious - - 20 8 1 64
+F Cautious - - 20 111 1 93
+F Cautious - 2 2 5 0 33
+F Cautious - 2 2 7 0 34
+F Cautious - 2 2 8 0 32
+F Cautious - 2 2 111 0 74
+F Cautious - 2 5 5 0 47
+F Cautious - 2 5 7 0 0
+F Cautious - 2 5 8 0 65
+F Cautious - 2 5 111 0 3
+F Cautious - 2 7 5 0 54
+F Cautious - 2 7 7 1 68
+F Cautious - 2 7 8 1 31
+F Cautious - 2 7 111 0 84
+F Cautious - 2 9 5 1 54
+F Cautious - 2 9 7 1 68
+F Cautious - 2 9 8 1 31
+F Cautious - 2 9 111 1 84
+F Cautious - 2 15 5 1 54
+F Cautious - 2 15 7 1 68
+F Cautious - 2 15 8 1 31
+F Cautious - 2 15 111 1 84
+F Cautious - 2 20 5 1 54
+F Cautious - 2 20 7 1 68
+F Cautious - 2 20 8 1 31
+F Cautious - 2 20 111 1 84
+F Cautious - 4 2 5 0 33
+F Cautious - 4 2 7 0 34
+F Cautious - 4 2 8 0 32
+F Cautious - 4 2 111 0 74
+F Cautious - 4 5 5 0 47
+F Cautious - 4 5 7 0 0
+F Cautious - 4 5 8 0 65
+F Cautious - 4 5 111 0 3
+F Cautious - 4 7 5 0 47
+F Cautious - 4 7 7 0 0
+F Cautious - 4 7 8 0 65
+F Cautious - 4 7 111 0 3
+F Cautious - 4 9 5 0 54
+F Cautious - 4 9 7 1 68
+F Cautious - 4 9 8 1 31
+F Cautious - 4 9 111 0 84
+F Cautious - 4 15 5 1 54
+F Cautious - 4 15 7 1 68
+F Cautious - 4 15 8 1 31
+F Cautious - 4 15 111 1 84
+F Cautious - 4 20 5 1 54
+F Cautious - 4 20 7 1 68
+F Cautious - 4 20 8 1 31
+F Cautious - 4 20 111 1 84
+F Cautious - 41 2 5 0 53
+F Cautious - 41 2 7 0 76
+F Cautious - 41 2 8 0 17
+F Cautious - 41 2 111 0 27
+F Cautious - 41 5 5 0 53
+F Cautious - 41 5 7 0 76
+F Cautious - 41 5 8 0 17
+F Cautious - 41 5 111 0 27
+F Cautious - 41 7 5 0 29
+F Cautious - 41 7 7 0 91
+F Cautious - 41 7 8 0 33
+F Cautious - 41 7 111 0 0
+F Cautious - 41 9 5 0 54
+F Cautious - 41 9 7 0 34
+F Cautious - 41 9 8 0 8
+F Cautious - 41 9 111 0 84
+F Cautious - 41 15 5 1 54
+F Cautious - 41 15 7 1 68
+F Cautious - 41 15 8 1 31
+F Cautious - 41 15 111 1 84
+F Cautious - 41 20 5 1 54
+F Cautious - 41 20 7 1 68
+F Cautious - 41 20 8 1 31
+F Cautious - 41 20 111 1 84
+F Cautious - 135 2 5 0 0
+F Cautious - 135 2 7 0 65
+F Cautious - 135 2 8 0 28
+F Cautious - 135 2 111 0 50
+F Cautious - 135 5 5 0 0
+F Cautious - 135 5 7 0 65
+F Cautious - 135 5 8 0 28
+F Cautious - 135 5 111 0 50
+F Cautious - 135 7 5 0 0
+F Cautious - 135 7 7 0 65
+F Cautious - 135 7 8 0 28
+F Cautious - 135 7 111 0 50
+F Cautious - 135 9 5 0 0
+F Cautious - 135 9 7 0 65
+F Cautious - 135 9 8 0 28
+F Cautious - 135 9 111 0 50
+F Cautious - 135 15 5 1 54
+F Cautious - 135 15 7 1 68
+F Cautious - 135 15 8 1 31
+F Cautious - 135 15 111 1 84
+F Cautious - 135 20 5 1 54
+F Cautious - 135 20 7 1 68
+F Cautious - 135 20 8 1 31
+F Cautious - 135 20 111 1 84
+F Cautious - 25 2 5 0 53
+F Cautious - 25 2 7 0 76
+F Cautious - 25 2 8 0 17
+F Cautious - 25 2 111 0 27
+F Cautious - 25 5 5 0 53
+F Cautious - 25 5 7 0 76
+F Cautious - 25 5 8 0 17
+F Cautious - 25 5 111 0 27
+F Cautious - 25 7 5 0 53
+F Cautious - 25 7 7 0 76
+F Cautious - 25 7 8 0 17
+F Cautious - 25 7 111 0 27
+F Cautious - 25 9 5 0 29
+F Cautious - 25 9 7 0 91
+F Cautious - 25 9 8 0 33
+F Cautious - 25 9 111 0 0
+F Cautious - 25 15 5 1 54
+F Cautious - 25 15 7 1 68
+F Cautious - 25 15 8 1 31
+F Cautious - 25 15 111 1 84
+F Cautious - 25 20 5 1 54
+F Cautious - 25 20 7 1 68
+F Cautious - 25 20 8 1 31
+F Cautious - 25 20 111 1 84
+F Cautious 1 - 2 5 1 87
+F Cautious 1 - 2 7 1 36
+F Cautious 1 - 2 8 1 64
+F Cautious 1 - 2 111 1 93
+F Cautious 1 - 5 5 1 87
+F Cautious 1 - 5 7 1 36
+F Cautious 1 - 5 8 1 64
+F Cautious 1 - 5 111 1 93
+F Cautious 1 - 7 5 1 87
+F Cautious 1 - 7 7 1 36
+F Cautious 1 - 7 8 1 64
+F Cautious 1 - 7 111 1 93
+F Cautious 1 - 9 5 1 87
+F Cautious 1 - 9 7 1 36
+F Cautious 1 - 9 8 1 64
+F Cautious 1 - 9 111 1 93
+F Cautious 1 - 15 5 1 87
+F Cautious 1 - 15 7 1 36
+F Cautious 1 - 15 8 1 64
+F Cautious 1 - 15 111 1 93
+F Cautious 1 - 20 5 1 87
+F Cautious 1 - 20 7 1 36
+F Cautious 1 - 20 8 1 64
+F Cautious 1 - 20 111 1 93
+F Cautious 1 2 2 5 1 28
+F Cautious 1 2 2 7 1 95
+F Cautious 1 2 2 8 1 28
+F Cautious 1 2 2 111 1 18
+F Cautious 1 2 5 5 1 28
+F Cautious 1 2 5 7 1 95
+F Cautious 1 2 5 8 1 28
+F Cautious 1 2 5 111 1 18
+F Cautious 1 2 7 5 0 3
+F Cautious 1 2 7 7 1 50
+F Cautious 1 2 7 8 0 53
+F Cautious 1 2 7 111 1 97
+F Cautious 1 2 9 5 1 22
+F Cautious 1 2 9 7 1 50
+F Cautious 1 2 9 8 1 53
+F Cautious 1 2 9 111 1 97
+F Cautious 1 2 15 5 1 22
+F Cautious 1 2 15 7 1 50
+F Cautious 1 2 15 8 1 53
+F Cautious 1 2 15 111 1 97
+F Cautious 1 2 20 5 1 22
+F Cautious 1 2 20 7 1 50
+F Cautious 1 2 20 8 1 53
+F Cautious 1 2 20 111 1 97
+F Cautious 1 4 2 5 1 28
+F Cautious 1 4 2 7 1 95
+F Cautious 1 4 2 8 1 28
+F Cautious 1 4 2 111 1 18
+F Cautious 1 4 5 5 1 28
+F Cautious 1 4 5 7 1 95
+F Cautious 1 4 5 8 1 28
+F Cautious 1 4 5 111 1 18
+F Cautious 1 4 7 5 1 28
+F Cautious 1 4 7 7 1 95
+F Cautious 1 4 7 8 1 28
+F Cautious 1 4 7 111 1 18
+F Cautious 1 4 9 5 0 3
+F Cautious 1 4 9 7 1 50
+F Cautious 1 4 9 8 0 53
+F Cautious 1 4 9 111 1 97
+F Cautious 1 4 15 5 1 22
+F Cautious 1 4 15 7 1 50
+F Cautious 1 4 15 8 1 53
+F Cautious 1 4 15 111 1 97
+F Cautious 1 4 20 5 1 22
+F Cautious 1 4 20 7 1 50
+F Cautious 1 4 20 8 1 53
+F Cautious 1 4 20 111 1 97
+F Cautious 1 41 2 5 0 98
+F Cautious 1 41 2 7 0 95
+F Cautious 1 41 2 8 0 50
+F Cautious 1 41 2 111 0 59
+F Cautious 1 41 5 5 0 7
+F Cautious 1 41 5 7 0 35
+F Cautious 1 41 5 8 0 88
+F Cautious 1 41 5 111 0 21
+F Cautious 1 41 7 5 0 7
+F Cautious 1 41 7 7 0 35
+F Cautious 1 41 7 8 0 88
+F Cautious 1 41 7 111 0 21
+F Cautious 1 41 9 5 1 22
+F Cautious 1 41 9 7 1 38
+F Cautious 1 41 9 8 1 57
+F Cautious 1 41 9 111 0 97
+F Cautious 1 41 15 5 1 22
+F Cautious 1 41 15 7 1 50
+F Cautious 1 41 15 8 1 53
+F Cautious 1 41 15 111 1 97
+F Cautious 1 41 20 5 1 22
+F Cautious 1 41 20 7 1 50
+F Cautious 1 41 20 8 1 53
+F Cautious 1 41 20 111 1 97
+F Cautious 1 135 2 5 0 3
+F Cautious 1 135 2 7 0 44
+F Cautious 1 135 2 8 0 40
+F Cautious 1 135 2 111 0 11
+F Cautious 1 135 5 5 0 47
+F Cautious 1 135 5 7 0 26
+F Cautious 1 135 5 8 0 81
+F Cautious 1 135 5 111 0 22
+F Cautious 1 135 7 5 0 47
+F Cautious 1 135 7 7 0 26
+F Cautious 1 135 7 8 0 81
+F Cautious 1 135 7 111 0 22
+F Cautious 1 135 9 5 0 84
+F Cautious 1 135 9 7 0 25
+F Cautious 1 135 9 8 0 97
+F Cautious 1 135 9 111 0 36
+F Cautious 1 135 15 5 1 22
+F Cautious 1 135 15 7 1 50
+F Cautious 1 135 15 8 1 53
+F Cautious 1 135 15 111 1 97
+F Cautious 1 135 20 5 1 22
+F Cautious 1 135 20 7 1 50
+F Cautious 1 135 20 8 1 53
+F Cautious 1 135 20 111 1 97
+F Cautious 1 25 2 5 0 95
+F Cautious 1 25 2 7 0 52
+F Cautious 1 25 2 8 0 86
+F Cautious 1 25 2 111 0 28
+F Cautious 1 25 5 5 0 7
+F Cautious 1 25 5 7 0 35
+F Cautious 1 25 5 8 0 88
+F Cautious 1 25 5 111 0 21
+F Cautious 1 25 7 5 0 17
+F Cautious 1 25 7 7 1 11
+F Cautious 1 25 7 8 1 57
+F Cautious 1 25 7 111 1 4
+F Cautious 1 25 9 5 1 60
+F Cautious 1 25 9 7 1 11
+F Cautious 1 25 9 8 1 57
+F Cautious 1 25 9 111 1 4
+F Cautious 1 25 15 5 1 91
+F Cautious 1 25 15 7 1 49
+F Cautious 1 25 15 8 1 31
+F Cautious 1 25 15 111 1 12
+F Cautious 1 25 20 5 1 91
+F Cautious 1 25 20 7 1 49
+F Cautious 1 25 20 8 1 31
+F Cautious 1 25 20 111 1 12
+F Cautious 12 - 2 5 1 87
+F Cautious 12 - 2 7 1 36
+F Cautious 12 - 2 8 1 64
+F Cautious 12 - 2 111 1 93
+F Cautious 12 - 5 5 1 87
+F Cautious 12 - 5 7 1 36
+F Cautious 12 - 5 8 1 64
+F Cautious 12 - 5 111 1 93
+F Cautious 12 - 7 5 1 87
+F Cautious 12 - 7 7 1 36
+F Cautious 12 - 7 8 1 64
+F Cautious 12 - 7 111 1 93
+F Cautious 12 - 9 5 1 87
+F Cautious 12 - 9 7 1 36
+F Cautious 12 - 9 8 1 64
+F Cautious 12 - 9 111 1 93
+F Cautious 12 - 15 5 1 87
+F Cautious 12 - 15 7 1 36
+F Cautious 12 - 15 8 1 64
+F Cautious 12 - 15 111 1 93
+F Cautious 12 - 20 5 1 87
+F Cautious 12 - 20 7 1 36
+F Cautious 12 - 20 8 1 64
+F Cautious 12 - 20 111 1 93
+F Cautious 12 2 2 5 1 54
+F Cautious 12 2 2 7 1 68
+F Cautious 12 2 2 8 1 31
+F Cautious 12 2 2 111 1 84
+F Cautious 12 2 5 5 1 78
+F Cautious 12 2 5 7 1 61
+F Cautious 12 2 5 8 1 2
+F Cautious 12 2 5 111 1 90
+F Cautious 12 2 7 5 1 47
+F Cautious 12 2 7 7 1 8
+F Cautious 12 2 7 8 1 82
+F Cautious 12 2 7 111 1 69
+F Cautious 12 2 9 5 1 47
+F Cautious 12 2 9 7 1 8
+F Cautious 12 2 9 8 1 82
+F Cautious 12 2 9 111 1 69
+F Cautious 12 2 15 5 1 47
+F Cautious 12 2 15 7 1 8
+F Cautious 12 2 15 8 1 82
+F Cautious 12 2 15 111 1 69
+F Cautious 12 2 20 5 1 47
+F Cautious 12 2 20 7 1 8
+F Cautious 12 2 20 8 1 82
+F Cautious 12 2 20 111 1 69
+F Cautious 12 4 2 5 1 78
+F Cautious 12 4 2 7 1 61
+F Cautious 12 4 2 8 1 2
+F Cautious 12 4 2 111 1 90
+F Cautious 12 4 5 5 1 78
+F Cautious 12 4 5 7 1 61
+F Cautious 12 4 5 8 1 2
+F Cautious 12 4 5 111 1 90
+F Cautious 12 4 7 5 1 78
+F Cautious 12 4 7 7 1 61
+F Cautious 12 4 7 8 1 2
+F Cautious 12 4 7 111 1 90
+F Cautious 12 4 9 5 0 31
+F Cautious 12 4 9 7 1 0
+F Cautious 12 4 9 8 1 54
+F Cautious 12 4 9 111 1 60
+F Cautious 12 4 15 5 1 31
+F Cautious 12 4 15 7 1 0
+F Cautious 12 4 15 8 1 54
+F Cautious 12 4 15 111 1 60
+F Cautious 12 4 20 5 1 31
+F Cautious 12 4 20 7 1 0
+F Cautious 12 4 20 8 1 54
+F Cautious 12 4 20 111 1 60
+F Cautious 12 41 2 5 1 28
+F Cautious 12 41 2 7 1 95
+F Cautious 12 41 2 8 1 28
+F Cautious 12 41 2 111 1 18
+F Cautious 12 41 5 5 1 28
+F Cautious 12 41 5 7 1 95
+F Cautious 12 41 5 8 1 28
+F Cautious 12 41 5 111 1 18
+F Cautious 12 41 7 5 1 28
+F Cautious 12 41 7 7 1 95
+F Cautious 12 41 7 8 1 28
+F Cautious 12 41 7 111 1 18
+F Cautious 12 41 9 5 0 3
+F Cautious 12 41 9 7 1 50
+F Cautious 12 41 9 8 0 53
+F Cautious 12 41 9 111 1 97
+F Cautious 12 41 15 5 1 22
+F Cautious 12 41 15 7 1 50
+F Cautious 12 41 15 8 1 53
+F Cautious 12 41 15 111 1 97
+F Cautious 12 41 20 5 1 22
+F Cautious 12 41 20 7 1 50
+F Cautious 12 41 20 8 1 53
+F Cautious 12 41 20 111 1 97
+F Cautious 12 135 2 5 0 12
+F Cautious 12 135 2 7 0 52
+F Cautious 12 135 2 8 0 96
+F Cautious 12 135 2 111 0 96
+F Cautious 12 135 5 5 0 43
+F Cautious 12 135 5 7 0 6
+F Cautious 12 135 5 8 0 96
+F Cautious 12 135 5 111 0 97
+F Cautious 12 135 7 5 0 17
+F Cautious 12 135 7 7 1 11
+F Cautious 12 135 7 8 0 2
+F Cautious 12 135 7 111 0 4
+F Cautious 12 135 9 5 1 60
+F Cautious 12 135 9 7 1 11
+F Cautious 12 135 9 8 1 57
+F Cautious 12 135 9 111 1 4
+F Cautious 12 135 15 5 1 91
+F Cautious 12 135 15 7 1 49
+F Cautious 12 135 15 8 1 31
+F Cautious 12 135 15 111 1 12
+F Cautious 12 135 20 5 1 91
+F Cautious 12 135 20 7 1 49
+F Cautious 12 135 20 8 1 31
+F Cautious 12 135 20 111 1 12
+F Cautious 12 25 2 5 1 28
+F Cautious 12 25 2 7 1 95
+F Cautious 12 25 2 8 1 28
+F Cautious 12 25 2 111 1 18
+F Cautious 12 25 5 5 1 56
+F Cautious 12 25 5 7 1 51
+F Cautious 12 25 5 8 1 60
+F Cautious 12 25 5 111 1 85
+F Cautious 12 25 7 5 1 56
+F Cautious 12 25 7 7 1 51
+F Cautious 12 25 7 8 1 60
+F Cautious 12 25 7 111 1 85
+F Cautious 12 25 9 5 0 8
+F Cautious 12 25 9 7 0 42
+F Cautious 12 25 9 8 1 60
+F Cautious 12 25 9 111 0 35
+F Cautious 12 25 15 5 1 78
+F Cautious 12 25 15 7 1 61
+F Cautious 12 25 15 8 1 2
+F Cautious 12 25 15 111 1 90
+F Cautious 12 25 20 5 1 78
+F Cautious 12 25 20 7 1 61
+F Cautious 12 25 20 8 1 2
+F Cautious 12 25 20 111 1 90
+F Cautious 5 - 2 5 1 87
+F Cautious 5 - 2 7 1 36
+F Cautious 5 - 2 8 1 64
+F Cautious 5 - 2 111 1 93
+F Cautious 5 - 5 5 1 87
+F Cautious 5 - 5 7 1 36
+F Cautious 5 - 5 8 1 64
+F Cautious 5 - 5 111 1 93
+F Cautious 5 - 7 5 1 87
+F Cautious 5 - 7 7 1 36
+F Cautious 5 - 7 8 1 64
+F Cautious 5 - 7 111 1 93
+F Cautious 5 - 9 5 1 87
+F Cautious 5 - 9 7 1 36
+F Cautious 5 - 9 8 1 64
+F Cautious 5 - 9 111 1 93
+F Cautious 5 - 15 5 1 87
+F Cautious 5 - 15 7 1 36
+F Cautious 5 - 15 8 1 64
+F Cautious 5 - 15 111 1 93
+F Cautious 5 - 20 5 1 87
+F Cautious 5 - 20 7 1 36
+F Cautious 5 - 20 8 1 64
+F Cautious 5 - 20 111 1 93
+F Cautious 5 2 2 5 1 54
+F Cautious 5 2 2 7 1 68
+F Cautious 5 2 2 8 1 31
+F Cautious 5 2 2 111 1 84
+F Cautious 5 2 5 5 1 54
+F Cautious 5 2 5 7 1 68
+F Cautious 5 2 5 8 1 31
+F Cautious 5 2 5 111 1 84
+F Cautious 5 2 7 5 1 54
+F Cautious 5 2 7 7 1 68
+F Cautious 5 2 7 8 1 31
+F Cautious 5 2 7 111 1 84
+F Cautious 5 2 9 5 1 54
+F Cautious 5 2 9 7 1 68
+F Cautious 5 2 9 8 1 31
+F Cautious 5 2 9 111 1 84
+F Cautious 5 2 15 5 1 54
+F Cautious 5 2 15 7 1 68
+F Cautious 5 2 15 8 1 31
+F Cautious 5 2 15 111 1 84
+F Cautious 5 2 20 5 1 54
+F Cautious 5 2 20 7 1 68
+F Cautious 5 2 20 8 1 31
+F Cautious 5 2 20 111 1 84
+F Cautious 5 4 2 5 1 54
+F Cautious 5 4 2 7 1 68
+F Cautious 5 4 2 8 1 31
+F Cautious 5 4 2 111 1 84
+F Cautious 5 4 5 5 1 54
+F Cautious 5 4 5 7 1 68
+F Cautious 5 4 5 8 1 31
+F Cautious 5 4 5 111 1 84
+F Cautious 5 4 7 5 1 54
+F Cautious 5 4 7 7 1 68
+F Cautious 5 4 7 8 1 31
+F Cautious 5 4 7 111 1 84
+F Cautious 5 4 9 5 1 54
+F Cautious 5 4 9 7 1 68
+F Cautious 5 4 9 8 1 31
+F Cautious 5 4 9 111 1 84
+F Cautious 5 4 15 5 1 54
+F Cautious 5 4 15 7 1 68
+F Cautious 5 4 15 8 1 31
+F Cautious 5 4 15 111 1 84
+F Cautious 5 4 20 5 1 54
+F Cautious 5 4 20 7 1 68
+F Cautious 5 4 20 8 1 31
+F Cautious 5 4 20 111 1 84
+F Cautious 5 41 2 5 0 89
+F Cautious 5 41 2 7 0 23
+F Cautious 5 41 2 8 0 67
+F Cautious 5 41 2 111 0 36
+F Cautious 5 41 5 5 0 54
+F Cautious 5 41 5 7 0 34
+F Cautious 5 41 5 8 0 8
+F Cautious 5 41 5 111 0 84
+F Cautious 5 41 7 5 1 54
+F Cautious 5 41 7 7 1 68
+F Cautious 5 41 7 8 1 31
+F Cautious 5 41 7 111 1 84
+F Cautious 5 41 9 5 1 54
+F Cautious 5 41 9 7 1 68
+F Cautious 5 41 9 8 1 31
+F Cautious 5 41 9 111 1 84
+F Cautious 5 41 15 5 1 54
+F Cautious 5 41 15 7 1 68
+F Cautious 5 41 15 8 1 31
+F Cautious 5 41 15 111 1 84
+F Cautious 5 41 20 5 1 54
+F Cautious 5 41 20 7 1 68
+F Cautious 5 41 20 8 1 31
+F Cautious 5 41 20 111 1 84
+F Cautious 5 135 2 5 0 3
+F Cautious 5 135 2 7 0 44
+F Cautious 5 135 2 8 0 40
+F Cautious 5 135 2 111 0 11
+F Cautious 5 135 5 5 0 46
+F Cautious 5 135 5 7 0 18
+F Cautious 5 135 5 8 0 39
+F Cautious 5 135 5 111 0 85
+F Cautious 5 135 7 5 0 46
+F Cautious 5 135 7 7 0 18
+F Cautious 5 135 7 8 0 39
+F Cautious 5 135 7 111 0 85
+F Cautious 5 135 9 5 1 47
+F Cautious 5 135 9 7 0 0
+F Cautious 5 135 9 8 0 65
+F Cautious 5 135 9 111 1 3
+F Cautious 5 135 15 5 1 54
+F Cautious 5 135 15 7 1 68
+F Cautious 5 135 15 8 1 31
+F Cautious 5 135 15 111 1 84
+F Cautious 5 135 20 5 1 54
+F Cautious 5 135 20 7 1 68
+F Cautious 5 135 20 8 1 31
+F Cautious 5 135 20 111 1 84
+F Cautious 5 25 2 5 0 98
+F Cautious 5 25 2 7 0 95
+F Cautious 5 25 2 8 0 50
+F Cautious 5 25 2 111 0 59
+F Cautious 5 25 5 5 0 89
+F Cautious 5 25 5 7 0 23
+F Cautious 5 25 5 8 0 67
+F Cautious 5 25 5 111 0 36
+F Cautious 5 25 7 5 1 47
+F Cautious 5 25 7 7 1 18
+F Cautious 5 25 7 8 1 79
+F Cautious 5 25 7 111 1 72
+F Cautious 5 25 9 5 0 54
+F Cautious 5 25 9 7 0 34
+F Cautious 5 25 9 8 0 8
+F Cautious 5 25 9 111 0 84
+F Cautious 5 25 15 5 1 54
+F Cautious 5 25 15 7 1 68
+F Cautious 5 25 15 8 1 31
+F Cautious 5 25 15 111 1 84
+F Cautious 5 25 20 5 1 54
+F Cautious 5 25 20 7 1 68
+F Cautious 5 25 20 8 1 31
+F Cautious 5 25 20 111 1 84
+F Reckless - - 2 5 1 87
+F Reckless - - 2 7 1 36
+F Reckless - - 2 8 1 64
+F Reckless - - 2 111 1 93
+F Reckless - - 5 5 1 87
+F Reckless - - 5 7 1 36
+F Reckless - - 5 8 1 64
+F Reckless - - 5 111 1 93
+F Reckless - - 7 5 1 87
+F Reckless - - 7 7 1 36
+F Reckless - - 7 8 1 64
+F Reckless - - 7 111 1 93
+F Reckless - - 9 5 1 87
+F Reckless - - 9 7 1 36
+F Reckless - - 9 8 1 64
+F Reckless - - 9 111 1 93
+F Reckless - - 15 5 1 87
+F Reckless - - 15 7 1 36
+F Reckless - - 15 8 1 64
+F Reckless - - 15 111 1 93
+F Reckless - - 20 5 1 87
+F Reckless - - 20 7 1 36
+F Reckless - - 20 8 1 64
+F Reckless - - 20 111 1 93
+F Reckless - 2 2 5 0 60
+F Reckless - 2 2 7 0 11
+F Reckless - 2 2 8 0 57
+F Reckless - 2 2 111 0 4
+F Reckless - 2 5 5 0 21
+F Reckless - 2 5 7 0 34
+F Reckless - 2 5 8 0 0
+F Reckless - 2 5 111 0 65
+F Reckless - 2 7 5 1 74
+F Reckless - 2 7 7 1 85
+F Reckless - 2 7 8 1 30
+F Reckless - 2 7 111 1 57
+F Reckless - 2 9 5 1 74
+F Reckless - 2 9 7 1 85
+F Reckless - 2 9 8 1 30
+F Reckless - 2 9 111 1 57
+F Reckless - 2 15 5 1 74
+F Reckless - 2 15 7 1 85
+F Reckless - 2 15 8 1 30
+F Reckless - 2 15 111 1 57
+F Reckless - 2 20 5 1 74
+F Reckless - 2 20 7 1 85
+F Reckless - 2 20 8 1 30
+F Reckless - 2 20 111 1 57
+F Reckless - 4 2 5 0 60
+F Reckless - 4 2 7 0 11
+F Reckless - 4 2 8 0 57
+F Reckless - 4 2 111 0 4
+F Reckless - 4 5 5 0 21
+F Reckless - 4 5 7 0 34
+F Reckless - 4 5 8 0 0
+F Reckless - 4 5 111 0 65
+F Reckless - 4 7 5 0 21
+F Reckless - 4 7 7 0 34
+F Reckless - 4 7 8 0 0
+F Reckless - 4 7 111 0 65
+F Reckless - 4 9 5 1 74
+F Reckless - 4 9 7 1 85
+F Reckless - 4 9 8 1 30
+F Reckless - 4 9 111 1 57
+F Reckless - 4 15 5 1 74
+F Reckless - 4 15 7 1 85
+F Reckless - 4 15 8 1 30
+F Reckless - 4 15 111 1 57
+F Reckless - 4 20 5 1 74
+F Reckless - 4 20 7 1 85
+F Reckless - 4 20 8 1 30
+F Reckless - 4 20 111 1 57
+F Reckless - 41 2 5 0 78
+F Reckless - 41 2 7 0 61
+F Reckless - 41 2 8 0 2
+F Reckless - 41 2 111 0 90
+F Reckless - 41 5 5 0 78
+F Reckless - 41 5 7 0 61
+F Reckless - 41 5 8 0 2
+F Reckless - 41 5 111 0 90
+F Reckless - 41 7 5 0 3
+F Reckless - 41 7 7 0 12
+F Reckless - 41 7 8 0 90
+F Reckless - 41 7 111 0 34
+F Reckless - 41 9 5 1 74
+F Reckless - 41 9 7 1 85
+F Reckless - 41 9 8 1 30
+F Reckless - 41 9 111 1 57
+F Reckless - 41 15 5 1 74
+F Reckless - 41 15 7 1 85
+F Reckless - 41 15 8 1 30
+F Reckless - 41 15 111 1 57
+F Reckless - 41 20 5 1 74
+F Reckless - 41 20 7 1 85
+F Reckless - 41 20 8 1 30
+F Reckless - 41 20 111 1 57
+F Reckless - 135 2 5 0 17
+F Reckless - 135 2 7 0 79
+F Reckless - 135 2 8 0 75
+F Reckless - 135 2 111 0 5
+F Reckless - 135 5 5 0 17
+F Reckless - 135 5 7 0 79
+F Reckless - 135 5 8 0 75
+F Reckless - 135 5 111 0 5
+F Reckless - 135 7 5 0 17
+F Reckless - 135 7 7 0 79
+F Reckless - 135 7 8 0 75
+F Reckless - 135 7 111 0 5
+F Reckless - 135 9 5 0 17
+F Reckless - 135 9 7 0 79
+F Reckless - 135 9 8 0 75
+F Reckless - 135 9 111 0 5
+F Reckless - 135 15 5 1 74
+F Reckless - 135 15 7 1 85
+F Reckless - 135 15 8 1 30
+F Reckless - 135 15 111 1 57
+F Reckless - 135 20 5 1 74
+F Reckless - 135 20 7 1 85
+F Reckless - 135 20 8 1 30
+F Reckless - 135 20 111 1 57
+F Reckless - 25 2 5 0 78
+F Reckless - 25 2 7 0 61
+F Reckless - 25 2 8 0 2
+F Reckless - 25 2 111 0 90
+F Reckless - 25 5 5 0 78
+F Reckless - 25 5 7 0 61
+F Reckless - 25 5 8 0 2
+F Reckless - 25 5 111 0 90
+F Reckless - 25 7 5 0 78
+F Reckless - 25 7 7 0 61
+F Reckless - 25 7 8 0 2
+F Reckless - 25 7 111 0 90
+F Reckless - 25 9 5 0 3
+F Reckless - 25 9 7 0 12
+F Reckless - 25 9 8 0 90
+F Reckless - 25 9 111 0 34
+F Reckless - 25 15 5 1 74
+F Reckless - 25 15 7 1 85
+F Reckless - 25 15 8 1 30
+F Reckless - 25 15 111 1 57
+F Reckless - 25 20 5 1 74
+F Reckless - 25 20 7 1 85
+F Reckless - 25 20 8 1 30
+F Reckless - 25 20 111 1 57
+F Reckless 1 - 2 5 1 87
+F Reckless 1 - 2 7 1 36
+F Reckless 1 - 2 8 1 64
+F Reckless 1 - 2 111 1 93
+F Reckless 1 - 5 5 1 87
+F Reckless 1 - 5 7 1 36
+F Reckless 1 - 5 8 1 64
+F Reckless 1 - 5 111 1 93
+F Reckless 1 - 7 5 1 87
+F Reckless 1 - 7 7 1 36
+F Reckless 1 - 7 8 1 64
+F Reckless 1 - 7 111 1 93
+F Reckless 1 - 9 5 1 87
+F Reckless 1 - 9 7 1 36
+F Reckless 1 - 9 8 1 64
+F Reckless 1 - 9 111 1 93
+F Reckless 1 - 15 5 1 87
+F Reckless 1 - 15 7 1 36
+F Reckless 1 - 15 8 1 64
+F Reckless 1 - 15 111 1 93
+F Reckless 1 - 20 5 1 87
+F Reckless 1 - 20 7 1 36
+F Reckless 1 - 20 8 1 64
+F Reckless 1 - 20 111 1 93
+F Reckless 1 2 2 5 1 54
+F Reckless 1 2 2 7 1 68
+F Reckless 1 2 2 8 1 31
+F Reckless 1 2 2 111 1 84
+F Reckless 1 2 5 5 1 54
+F Reckless 1 2 5 7 1 68
+F Reckless 1 2 5 8 1 31
+F Reckless 1 2 5 111 1 84
+F Reckless 1 2 7 5 1 6
+F Reckless 1 2 7 7 1 80
+F Reckless 1 2 7 8 1 72
+F Reckless 1 2 7 111 1 9
+F Reckless 1 2 9 5 1 6
+F Reckless 1 2 9 7 1 80
+F Reckless 1 2 9 8 1 72
+F Reckless 1 2 9 111 1 9
+F Reckless 1 2 15 5 1 6
+F Reckless 1 2 15 7 1 80
+F Reckless 1 2 15 8 1 72
+F Reckless 1 2 15 111 1 9
+F Reckless 1 2 20 5 1 6
+F Reckless 1 2 20 7 1 80
+F Reckless 1 2 20 8 1 72
+F Reckless 1 2 20 111 1 9
+F Reckless 1 4 2 5 1 54
+F Reckless 1 4 2 7 1 68
+F Reckless 1 4 2 8 1 31
+F Reckless 1 4 2 111 1 84
+F Reckless 1 4 5 5 1 54
+F Reckless 1 4 5 7 1 68
+F Reckless 1 4 5 8 1 31
+F Reckless 1 4 5 111 1 84
+F Reckless 1 4 7 5 1 54
+F Reckless 1 4 7 7 1 68
+F Reckless 1 4 7 8 1 31
+F Reckless 1 4 7 111 1 84
+F Reckless 1 4 9 5 1 6
+F Reckless 1 4 9 7 1 80
+F Reckless 1 4 9 8 1 72
+F Reckless 1 4 9 111 1 9
+F Reckless 1 4 15 5 1 6
+F Reckless 1 4 15 7 1 80
+F Reckless 1 4 15 8 1 72
+F Reckless 1 4 15 111 1 9
+F Reckless 1 4 20 5 1 6
+F Reckless 1 4 20 7 1 80
+F Reckless 1 4 20 8 1 72
+F Reckless 1 4 20 111 1 9
+F Reckless 1 41 2 5 0 90
+F Reckless 1 41 2 7 0 62
+F Reckless 1 41 2 8 0 8
+F Reckless 1 41 2 111 0 33
+F Reckless 1 41 5 5 0 47
+F Reckless 1 41 5 7 0 8
+F Reckless 1 41 5 8 0 82
+F Reckless 1 41 5 111 0 69
+F Reckless 1 41 7 5 0 47
+F Reckless 1 41 7 7 0 8
+F Reckless 1 41 7 8 0 82
+F Reckless 1 41 7 111 0 69
+F Reckless 1 41 9 5 1 6
+F Reckless 1 41 9 7 1 80
+F Reckless 1 41 9 8 1 72
+F Reckless 1 41 9 111 1 9
+F Reckless 1 41 15 5 1 6
+F Reckless 1 41 15 7 1 80
+F Reckless 1 41 15 8 1 72
+F Reckless 1 41 15 111 1 9
+F Reckless 1 41 20 5 1 6
+F Reckless 1 41 20 7 1 80
+F Reckless 1 41 20 8 1 72
+F Reckless 1 41 20 111 1 9
+F Reckless 1 135 2 5 0 17
+F Reckless 1 135 2 7 0 7
+F Reckless 1 135 2 8 0 83
+F Reckless 1 135 2 111 0 60
+F Reckless 1 135 5 5 0 8
+F Reckless 1 135 5 7 0 42
+F Reckless 1 135 5 8 0 58
+F Reckless 1 135 5 111 0 35
+F Reckless 1 135 7 5 0 8
+F Reckless 1 135 7 7 0 42
+F Reckless 1 135 7 8 0 58
+F Reckless 1 135 7 111 0 35
+F Reckless 1 135 9 5 0 28
+F Reckless 1 135 9 7 0 95
+F Reckless 1 135 9 8 0 28
+F Reckless 1 135 9 111 0 18
+F Reckless 1 135 15 5 1 6
+F Reckless 1 135 15 7 1 80
+F Reckless 1 135 15 8 1 72
+F Reckless 1 135 15 111 1 9
+F Reckless 1 135 20 5 1 6
+F Reckless 1 135 20 7 1 80
+F Reckless 1 135 20 8 1 72
+F Reckless 1 135 20 111 1 9
+F Reckless 1 25 2 5 0 15
+F Reckless 1 25 2 7 0 38
+F Reckless 1 25 2 8 0 29
+F Reckless 1 25 2 111 0 46
+F Reckless 1 25 5 5 0 47
+F Reckless 1 25 5 7 0 8
+F Reckless 1 25 5 8 0 82
+F Reckless 1 25 5 111 0 69
+F Reckless 1 25 7 5 1 5
+F Reckless 1 25 7 7 1 54
+F Reckless 1 25 7 8 1 58
+F Reckless 1 25 7 111 1 20
+F Reckless 1 25 9 5 1 5
+F Reckless 1 25 9 7 1 54
+F Reckless 1 25 9 8 1 58
+F Reckless 1 25 9 111 1 20
+F Reckless 1 25 15 5 1 24
+F Reckless 1 25 15 7 1 44
+F Reckless 1 25 15 8 1 21
+F Reckless 1 25 15 111 1 97
+F Reckless 1 25 20 5 1 24
+F Reckless 1 25 20 7 1 44
+F Reckless 1 25 20 8 1 21
+F Reckless 1 25 20 111 1 97
+F Reckless 12 - 2 5 1 87
+F Reckless 12 - 2 7 1 36
+F Reckless 12 - 2 8 1 64
+F Reckless 12 - 2 111 1 93
+F Reckless 12 - 5 5 1 87
+F Reckless 12 - 5 7 1 36
+F Reckless 12 - 5 8 1 64
+F Reckless 12 - 5 111 1 93
+F Reckless 12 - 7 5 1 87
+F Reckless 12 - 7 7 1 36
+F Reckless 12 - 7 8 1 64
+F Reckless 12 - 7 111 1 93
+F Reckless 12 - 9 5 1 87
+F Reckless 12 - 9 7 1 36
+F Reckless 12 - 9 8 1 64
+F Reckless 12 - 9 111 1 93
+F Reckless 12 - 15 5 1 87
+F Reckless 12 - 15 7 1 36
+F Reckless 12 - 15 8 1 64
+F Reckless 12 - 15 111 1 93
+F Reckless 12 - 20 5 1 87
+F Reckless 12 - 20 7 1 36
+F Reckless 12 - 20 8 1 64
+F Reckless 12 - 20 111 1 93
+F Reckless 12 2 2 5 1 74
+F Reckless 12 2 2 7 1 85
+F Reckless 12 2 2 8 1 30
+F Reckless 12 2 2 111 1 57
+F Reckless 12 2 5 5 1 22
+F Reckless 12 2 5 7 1 50
+F Reckless 12 2 5 8 1 53
+F Reckless 12 2 5 111 1 97
+F Reckless 12 2 7 5 1 22
+F Reckless 12 2 7 7 1 50
+F Reckless 12 2 7 8 1 53
+F Reckless 12 2 7 111 1 97
+F Reckless 12 2 9 5 1 22
+F Reckless 12 2 9 7 1 50
+F Reckless 12 2 9 8 1 53
+F Reckless 12 2 9 111 1 97
+F Reckless 12 2 15 5 1 22
+F Reckless 12 2 15 7 1 50
+F Reckless 12 2 15 8 1 53
+F Reckless 12 2 15 111 1 97
+F Reckless 12 2 20 5 1 22
+F Reckless 12 2 20 7 1 50
+F Reckless 12 2 20 8 1 53
+F Reckless 12 2 20 111 1 97
+F Reckless 12 4 2 5 1 22
+F Reckless 12 4 2 7 1 50
+F Reckless 12 4 2 8 1 53
+F Reckless 12 4 2 111 1 97
+F Reckless 12 4 5 5 1 22
+F Reckless 12 4 5 7 1 50
+F Reckless 12 4 5 8 1 53
+F Reckless 12 4 5 111 1 97
+F Reckless 12 4 7 5 1 22
+F Reckless 12 4 7 7 1 50
+F Reckless 12 4 7 8 1 53
+F Reckless 12 4 7 111 1 97
+F Reckless 12 4 9 5 1 54
+F Reckless 12 4 9 7 1 68
+F Reckless 12 4 9 8 1 31
+F Reckless 12 4 9 111 1 84
+F Reckless 12 4 15 5 1 54
+F Reckless 12 4 15 7 1 68
+F Reckless 12 4 15 8 1 31
+F Reckless 12 4 15 111 1 84
+F Reckless 12 4 20 5 1 54
+F Reckless 12 4 20 7 1 68
+F Reckless 12 4 20 8 1 31
+F Reckless 12 4 20 111 1 84
+F Reckless 12 41 2 5 1 54
+F Reckless 12 41 2 7 1 68
+F Reckless 12 41 2 8 1 31
+F Reckless 12 41 2 111 1 84
+F Reckless 12 41 5 5 1 54
+F Reckless 12 41 5 7 1 68
+F Reckless 12 41 5 8 1 31
+F Reckless 12 41 5 111 1 84
+F Reckless 12 41 7 5 1 54
+F Reckless 12 41 7 7 1 68
+F Reckless 12 41 7 8 1 31
+F Reckless 12 41 7 111 1 84
+F Reckless 12 41 9 5 1 6
+F Reckless 12 41 9 7 1 80
+F Reckless 12 41 9 8 1 72
+F Reckless 12 41 9 111 1 9
+F Reckless 12 41 15 5 1 6
+F Reckless 12 41 15 7 1 80
+F Reckless 12 41 15 8 1 72
+F Reckless 12 41 15 111 1 9
+F Reckless 12 41 20 5 1 6
+F Reckless 12 41 20 7 1 80
+F Reckless 12 41 20 8 1 72
+F Reckless 12 41 20 111 1 9
+F Reckless 12 135 2 5 0 17
+F Reckless 12 135 2 7 0 79
+F Reckless 12 135 2 8 0 75
+F Reckless 12 135 2 111 0 5
+F Reckless 12 135 5 5 0 60
+F Reckless 12 135 5 7 0 11
+F Reckless 12 135 5 8 0 57
+F Reckless 12 135 5 111 0 4
+F Reckless 12 135 7 5 1 5
+F Reckless 12 135 7 7 1 54
+F Reckless 12 135 7 8 1 58
+F Reckless 12 135 7 111 1 20
+F Reckless 12 135 9 5 1 5
+F Reckless 12 135 9 7 1 54
+F Reckless 12 135 9 8 1 58
+F Reckless 12 135 9 111 1 20
+F Reckless 12 135 15 5 1 24
+F Reckless 12 135 15 7 1 44
+F Reckless 12 135 15 8 1 21
+F Reckless 12 135 15 111 1 97
+F Reckless 12 135 20 5 1 24
+F Reckless 12 135 20 7 1 44
+F Reckless 12 135 20 8 1 21
+F Reckless 12 135 20 111 1 97
+F Reckless 12 25 2 5 1 54
+F Reckless 12 25 2 7 1 68
+F Reckless 12 25 2 8 1 31
+F Reckless 12 25 2 111 1 84
+F Reckless 12 25 5 5 1 60
+F Reckless 12 25 5 7 1 11
+F Reckless 12 25 5 8 1 57
+F Reckless 12 25 5 111 1 4
+F Reckless 12 25 7 5 1 60
+F Reckless 12 25 7 7 1 11
+F Reckless 12 25 7 8 1 57
+F Reckless 12 25 7 111 1 4
+F Reckless 12 25 9 5 1 47
+F Reckless 12 25 9 7 1 8
+F Reckless 12 25 9 8 1 82
+F Reckless 12 25 9 111 1 69
+F Reckless 12 25 15 5 1 47
+F Reckless 12 25 15 7 1 8
+F Reckless 12 25 15 8 1 82
+F Reckless 12 25 15 111 1 69
+F Reckless 12 25 20 5 1 47
+F Reckless 12 25 20 7 1 8
+F Reckless 12 25 20 8 1 82
+F Reckless 12 25 20 111 1 69
+F Reckless 5 - 2 5 1 87
+F Reckless 5 - 2 7 1 36
+F Reckless 5 - 2 8 1 64
+F Reckless 5 - 2 111 1 93
+F Reckless 5 - 5 5 1 87
+F Reckless 5 - 5 7 1 36
+F Reckless 5 - 5 8 1 64
+F Reckless 5 - 5 111 1 93
+F Reckless 5 - 7 5 1 87
+F Reckless 5 - 7 7 1 36
+F Reckless 5 - 7 8 1 64
+F Reckless 5 - 7 111 1 93
+F Reckless 5 - 9 5 1 87
+F Reckless 5 - 9 7 1 36
+F Reckless 5 - 9 8 1 64
+F Reckless 5 - 9 111 1 93
+F Reckless 5 - 15 5 1 87
+F Reckless 5 - 15 7 1 36
+F Reckless 5 - 15 8 1 64
+F Reckless 5 - 15 111 1 93
+F Reckless 5 - 20 5 1 87
+F Reckless 5 - 20 7 1 36
+F Reckless 5 - 20 8 1 64
+F Reckless 5 - 20 111 1 93
+F Reckless 5 2 2 5 1 74
+F Reckless 5 2 2 7 1 85
+F Reckless 5 2 2 8 1 30
+F Reckless 5 2 2 111 1 57
+F Reckless 5 2 5 5 1 74
+F Reckless 5 2 5 7 1 85
+F Reckless 5 2 5 8 1 30
+F Reckless 5 2 5 111 1 57
+F Reckless 5 2 7 5 1 74
+F Reckless 5 2 7 7 1 85
+F Reckless 5 2 7 8 1 30
+F Reckless 5 2 7 111 1 57
+F Reckless 5 2 9 5 1 74
+F Reckless 5 2 9 7 1 85
+F Reckless 5 2 9 8 1 30
+F Reckless 5 2 9 111 1 57
+F Reckless 5 2 15 5 1 74
+F Reckless 5 2 15 7 1 85
+F Reckless 5 2 15 8 1 30
+F Reckless 5 2 15 111 1 57
+F Reckless 5 2 20 5 1 74
+F Reckless 5 2 20 7 1 85
+F Reckless 5 2 20 8 1 30
+F Reckless 5 2 20 111 1 57
+F Reckless 5 4 2 5 1 74
+F Reckless 5 4 2 7 1 85
+F Reckless 5 4 2 8 1 30
+F Reckless 5 4 2 111 1 57
+F Reckless 5 4 5 5 1 74
+F Reckless 5 4 5 7 1 85
+F Reckless 5 4 5 8 1 30
+F Reckless 5 4 5 111 1 57
+F Reckless 5 4 7 5 1 74
+F Reckless 5 4 7 7 1 85
+F Reckless 5 4 7 8 1 30
+F Reckless 5 4 7 111 1 57
+F Reckless 5 4 9 5 1 74
+F Reckless 5 4 9 7 1 85
+F Reckless 5 4 9 8 1 30
+F Reckless 5 4 9 111 1 57
+F Reckless 5 4 15 5 1 74
+F Reckless 5 4 15 7 1 85
+F Reckless 5 4 15 8 1 30
+F Reckless 5 4 15 111 1 57
+F Reckless 5 4 20 5 1 74
+F Reckless 5 4 20 7 1 85
+F Reckless 5 4 20 8 1 30
+F Reckless 5 4 20 111 1 57
+F Reckless 5 41 2 5 0 31
+F Reckless 5 41 2 7 0 0
+F Reckless 5 41 2 8 0 54
+F Reckless 5 41 2 111 0 60
+F Reckless 5 41 5 5 1 74
+F Reckless 5 41 5 7 1 85
+F Reckless 5 41 5 8 1 30
+F Reckless 5 41 5 111 1 57
+F Reckless 5 41 7 5 1 74
+F Reckless 5 41 7 7 1 85
+F Reckless 5 41 7 8 1 30
+F Reckless 5 41 7 111 1 57
+F Reckless 5 41 9 5 1 74
+F Reckless 5 41 9 7 1 85
+F Reckless 5 41 9 8 1 30
+F Reckless 5 41 9 111 1 57
+F Reckless 5 41 15 5 1 74
+F Reckless 5 41 15 7 1 85
+F Reckless 5 41 15 8 1 30
+F Reckless 5 41 15 111 1 57
+F Reckless 5 41 20 5 1 74
+F Reckless 5 41 20 7 1 85
+F Reckless 5 41 20 8 1 30
+F Reckless 5 41 20 111 1 57
+F Reckless 5 135 2 5 0 17
+F Reckless 5 135 2 7 0 7
+F Reckless 5 135 2 8 0 83
+F Reckless 5 135 2 111 0 60
+F Reckless 5 135 5 5 0 47
+F Reckless 5 135 5 7 0 8
+F Reckless 5 135 5 8 0 82
+F Reckless 5 135 5 111 0 69
+F Reckless 5 135 7 5 0 47
+F Reckless 5 135 7 7 0 8
+F Reckless 5 135 7 8 0 82
+F Reckless 5 135 7 111 0 69
+F Reckless 5 135 9 5 1 21
+F Reckless 5 135 9 7 1 34
+F Reckless 5 135 9 8 1 0
+F Reckless 5 135 9 111 1 65
+F Reckless 5 135 15 5 1 74
+F Reckless 5 135 15 7 1 85
+F Reckless 5 135 15 8 1 30
+F Reckless 5 135 15 111 1 57
+F Reckless 5 135 20 5 1 74
+F Reckless 5 135 20 7 1 85
+F Reckless 5 135 20 8 1 30
+F Reckless 5 135 20 111 1 57
+F Reckless 5 25 2 5 0 90
+F Reckless 5 25 2 7 0 62
+F Reckless 5 25 2 8 0 8
+F Reckless 5 25 2 111 0 33
+F Reckless 5 25 5 5 0 31
+F Reckless 5 25 5 7 0 0
+F Reckless 5 25 5 8 0 54
+F Reckless 5 25 5 111 0 60
+F Reckless 5 25 7 5 1 22
+F Reckless 5 25 7 7 1 50
+F Reckless 5 25 7 8 1 53
+F Reckless 5 25 7 111 1 97
+F Reckless 5 25 9 5 1 74
+F Reckless 5 25 9 7 1 85
+F Reckless 5 25 9 8 1 30
+F Reckless 5 25 9 111 1 57
+F Reckless 5 25 15 5 1 74
+F Reckless 5 25 15 7 1 85
+F Reckless 5 25 15 8 1 30
+F Reckless 5 25 15 111 1 57
+F Reckless 5 25 20 5 1 74
+F Reckless 5 25 20 7 1 85
+F Reckless 5 25 20 8 1 30
+F Reckless 5 25 20 111 1 57
+F Experimental - - 2 5 1 87
+F Experimental - - 2 7 1 36
+F Experimental - - 2 8 1 64
+F Experimental - - 2 111 1 93
+F Experimental - - 5 5 1 87
+F Experimental - - 5 7 1 36
+F Experimental - - 5 8 1 64
+F Experimental - - 5 111 1 93
+F Experimental - - 7 5 1 87
+F Experimental - - 7 7 1 36
+F Experimental - - 7 8 1 64
+F Experimental - - 7 111 1 93
+F Experimental - - 9 5 1 87
+F Experimental - - 9 7 1 36
+F Experimental - - 9 8 1 64
+F Experimental - - 9 111 1 93
+F Experimental - - 15 5 1 87
+F Experimental - - 15 7 1 36
+F Experimental - - 15 8 1 64
+F Experimental - - 15 111 1 93
+F Experimental - - 20 5 1 87
+F Experimental - - 20 7 1 36
+F Experimental - - 20 8 1 64
+F Experimental - - 20 111 1 93
+F Experimental - 2 2 5 0 76
+F Experimental - 2 2 7 0 76
+F Experimental - 2 2 8 0 23
+F Experimental - 2 2 111 0 3
+F Experimental - 2 5 5 0 99
+F Experimental - 2 5 7 0 23
+F Experimental - 2 5 8 0 26
+F Experimental - 2 5 111 0 35
+F Experimental - 2 7 5 0 99
+F Experimental - 2 7 7 1 23
+F Experimental - 2 7 8 0 18
+F Experimental - 2 7 111 0 35
+F Experimental - 2 9 5 0 99
+F Experimental - 2 9 7 1 23
+F Experimental - 2 9 8 0 67
+F Experimental - 2 9 111 0 35
+F Experimental - 2 15 5 1 8
+F Experimental - 2 15 7 1 42
+F Experimental - 2 15 8 1 58
+F Experimental - 2 15 111 1 35
+F Experimental - 2 20 5 1 8
+F Experimental - 2 20 7 1 42
+F Experimental - 2 20 8 1 58
+F Experimental - 2 20 111 1 35
+F Experimental - 4 2 5 0 76
+F Experimental - 4 2 7 0 76
+F Experimental - 4 2 8 0 23
+F Experimental - 4 2 111 0 3
+F Experimental - 4 5 5 0 43
+F Experimental - 4 5 7 0 6
+F Experimental - 4 5 8 0 26
+F Experimental - 4 5 111 0 35
+F Experimental - 4 7 5 0 99
+F Experimental - 4 7 7 0 23
+F Experimental - 4 7 8 0 26
+F Experimental - 4 7 111 0 35
+F Experimental - 4 9 5 0 99
+F Experimental - 4 9 7 1 23
+F Experimental - 4 9 8 0 18
+F Experimental - 4 9 111 0 35
+F Experimental - 4 15 5 1 8
+F Experimental - 4 15 7 1 42
+F Experimental - 4 15 8 1 58
+F Experimental - 4 15 111 1 35
+F Experimental - 4 20 5 1 8
+F Experimental - 4 20 7 1 42
+F Experimental - 4 20 8 1 58
+F Experimental - 4 20 111 1 35
+F Experimental - 41 2 5 0 19
+F Experimental - 41 2 7 0 84
+F Experimental - 41 2 8 0 47
+F Experimental - 41 2 111 0 94
+F Experimental - 41 5 5 0 19
+F Experimental - 41 5 7 0 84
+F Experimental - 41 5 8 0 47
+F Experimental - 41 5 111 0 94
+F Experimental - 41 7 5 0 66
+F Experimental - 41 7 7 0 92
+F Experimental - 41 7 8 0 29
+F Experimental - 41 7 111 0 15
+F Experimental - 41 9 5 0 99
+F Experimental - 41 9 7 0 23
+F Experimental - 41 9 8 0 29
+F Experimental - 41 9 111 0 79
+F Experimental - 41 15 5 1 8
+F Experimental - 41 15 7 1 23
+F Experimental - 41 15 8 1 58
+F Experimental - 41 15 111 1 35
+F Experimental - 41 20 5 1 8
+F Experimental - 41 20 7 1 42
+F Experimental - 41 20 8 1 58
+F Experimental - 41 20 111 1 35
+F Experimental - 135 2 5 0 73
+F Experimental - 135 2 7 0 82
+F Experimental - 135 2 8 0 35
+F Experimental - 135 2 111 0 12
+F Experimental - 135 5 5 0 73
+F Experimental - 135 5 7 0 82
+F Experimental - 135 5 8 0 35
+F Experimental - 135 5 111 0 12
+F Experimental - 135 7 5 0 73
+F Experimental - 135 7 7 0 82
+F Experimental - 135 7 8 0 35
+F Experimental - 135 7 111 0 12
+F Experimental - 135 9 5 0 73
+F Experimental - 135 9 7 0 82
+F Experimental - 135 9 8 0 35
+F Experimental - 135 9 111 0 12
+F Experimental - 135 15 5 0 99
+F Experimental - 135 15 7 1 23
+F Experimental - 135 15 8 0 18
+F Experimental - 135 15 111 0 35
+F Experimental - 135 20 5 1 8
+F Experimental - 135 20 7 1 42
+F Experimental - 135 20 8 1 58
+F Experimental - 135 20 111 1 35
+F Experimental - 25 2 5 0 19
+F Experimental - 25 2 7 0 84
+F Experimental - 25 2 8 0 47
+F Experimental - 25 2 111 0 94
+F Experimental - 25 5 5 0 19
+F Experimental - 25 5 7 0 84
+F Experimental - 25 5 8 0 47
+F Experimental - 25 5 111 0 94
+F Experimental - 25 7 5 0 19
+F Experimental - 25 7 7 0 84
+F Experimental - 25 7 8 0 47
+F Experimental - 25 7 111 0 94
+F Experimental - 25 9 5 0 66
+F Experimental - 25 9 7 0 92
+F Experimental - 25 9 8 0 29
+F Experimental - 25 9 111 0 15
+F Experimental - 25 15 5 0 8
+F Experimental - 25 15 7 1 23
+F Experimental - 25 15 8 1 58
+F Experimental - 25 15 111 1 35
+F Experimental - 25 20 5 1 8
+F Experimental - 25 20 7 1 42
+F Experimental - 25 20 8 1 58
+F Experimental - 25 20 111 1 35
+F Experimental 1 - 2 5 1 87
+F Experimental 1 - 2 7 1 36
+F Experimental 1 - 2 8 1 64
+F Experimental 1 - 2 111 1 93
+F Experimental 1 - 5 5 1 87
+F Experimental 1 - 5 7 1 36
+F Experimental 1 - 5 8 1 64
+F Experimental 1 - 5 111 1 93
+F Experimental 1 - 7 5 1 87
+F Experimental 1 - 7 7 1 36
+F Experimental 1 - 7 8 1 64
+F Experimental 1 - 7 111 1 93
+F Experimental 1 - 9 5 1 87
+F Experimental 1 - 9 7 1 36
+F Experimental 1 - 9 8 1 64
+F Experimental 1 - 9 111 1 93
+F Experimental 1 - 15 5 1 87
+F Experimental 1 - 15 7 1 36
+F Experimental 1 - 15 8 1 64
+F Experimental 1 - 15 111 1 93
+F Experimental 1 - 20 5 1 87
+F Experimental 1 - 20 7 1 36
+F Experimental 1 - 20 8 1 64
+F Experimental 1 - 20 111 1 93
+F Experimental 1 2 2 5 1 70
+F Experimental 1 2 2 7 1 73
+F Experimental 1 2 2 8 1 88
+F Experimental 1 2 2 111 1 99
+F Experimental 1 2 5 5 1 70
+F Experimental 1 2 5 7 1 73
+F Experimental 1 2 5 8 1 88
+F Experimental 1 2 5 111 1 99
+F Experimental 1 2 7 5 1 70
+F Experimental 1 2 7 7 1 73
+F Experimental 1 2 7 8 1 88
+F Experimental 1 2 7 111 1 99
+F Experimental 1 2 9 5 1 70
+F Experimental 1 2 9 7 1 73
+F Experimental 1 2 9 8 1 88
+F Experimental 1 2 9 111 1 99
+F Experimental 1 2 15 5 1 8
+F Experimental 1 2 15 7 1 83
+F Experimental 1 2 15 8 1 68
+F Experimental 1 2 15 111 1 74
+F Experimental 1 2 20 5 1 8
+F Experimental 1 2 20 7 1 83
+F Experimental 1 2 20 8 1 68
+F Experimental 1 2 20 111 1 74
+F Experimental 1 4 2 5 1 70
+F Experimental 1 4 2 7 1 73
+F Experimental 1 4 2 8 1 88
+F Experimental 1 4 2 111 1 99
+F Experimental 1 4 5 5 1 70
+F Experimental 1 4 5 7 1 73
+F Experimental 1 4 5 8 1 88
+F Experimental 1 4 5 111 1 99
+F Experimental 1 4 7 5 1 70
+F Experimental 1 4 7 7 1 73
+F Experimental 1 4 7 8 1 88
+F Experimental 1 4 7 111 1 99
+F Experimental 1 4 9 5 1 70
+F Experimental 1 4 9 7 1 73
+F Experimental 1 4 9 8 1 88
+F Experimental 1 4 9 111 1 99
+F Experimental 1 4 15 5 1 8
+F Experimental 1 4 15 7 1 83
+F Experimental 1 4 15 8 1 68
+F Experimental 1 4 15 111 1 74
+F Experimental 1 4 20 5 1 8
+F Experimental 1 4 20 7 1 83
+F Experimental 1 4 20 8 1 68
+F Experimental 1 4 20 111 1 74
+F Experimental 1 41 2 5 0 77
+F Experimental 1 41 2 7 0 61
+F Experimental 1 41 2 8 0 0
+F Experimental 1 41 2 111 0 13
+F Experimental 1 41 5 5 0 55
+F Experimental 1 41 5 7 0 41
+F Experimental 1 41 5 8 0 72
+F Experimental 1 41 5 111 0 70
+F Experimental 1 41 7 5 0 51
+F Experimental 1 41 7 7 0 25
+F Experimental 1 41 7 8 0 16
+F Experimental 1 41 7 111 0 70
+F Experimental 1 41 9 5 1 5
+F Experimental 1 41 9 7 0 80
+F Experimental 1 41 9 8 0 56
+F Experimental 1 41 9 111 1 48
+F Experimental 1 41 15 5 1 8
+F Experimental 1 41 15 7 1 83
+F Experimental 1 41 15 8 1 88
+F Experimental 1 41 15 111 1 74
+F Experimental 1 41 20 5 1 8
+F Experimental 1 41 20 7 1 83
+F Experimental 1 41 20 8 1 68
+F Experimental 1 41 20 111 1 74
+F Experimental 1 135 2 5 0 96
+F Experimental 1 135 2 7 0 68
+F Experimental 1 135 2 8 0 87
+F Experimental 1 135 2 111 0 87
+F Experimental 1 135 5 5 0 88
+F Experimental 1 135 5 7 0 98
+F Experimental 1 135 5 8 0 18
+F Experimental 1 135 5 111 0 86
+F Experimental 1 135 7 5 0 88
+F Experimental 1 135 7 7 0 98
+F Experimental 1 135 7 8 0 18
+F Experimental 1 135 7 111 0 86
+F Experimental 1 135 9 5 0 40
+F Experimental 1 135 9 7 0 5
+F Experimental 1 135 9 8 0 44
+F Experimental 1 135 9 111 0 89
+F Experimental 1 135 15 5 0 8
+F Experimental 1 135 15 7 0 83
+F Experimental 1 135 15 8 1 56
+F Experimental 1 135 15 111 0 74
+F Experimental 1 135 20 5 1 8
+F Experimental 1 135 20 7 1 83
+F Experimental 1 135 20 8 1 88
+F Experimental 1 135 20 111 1 74
+F Experimental 1 25 2 5 0 99
+F Experimental 1 25 2 7 0 77
+F Experimental 1 25 2 8 0 31
+F Experimental 1 25 2 111 0 23
+F Experimental 1 25 5 5 0 51
+F Experimental 1 25 5 7 0 25
+F Experimental 1 25 5 8 0 16
+F Experimental 1 25 5 111 0 70
+F Experimental 1 25 7 5 1 5
+F Experimental 1 25 7 7 0 80
+F Experimental 1 25 7 8 0 56
+F Experimental 1 25 7 111 1 48
+F Experimental 1 25 9 5 1 5
+F Experimental 1 25 9 7 0 80
+F Experimental 1 25 9 8 1 56
+F Experimental 1 25 9 111 1 48
+F Experimental 1 25 15 5 1 65
+F Experimental 1 25 15 7 1 24
+F Experimental 1 25 15 8 1 21
+F Experimental 1 25 15 111 0 45
+F Experimental 1 25 20 5 1 65
+F Experimental 1 25 20 7 1 24
+F Experimental 1 25 20 8 1 1
+F Experimental 1 25 20 111 1 45
+F Experimental 12 - 2 5 1 87
+F Experimental 12 - 2 7 1 36
+F Experimental 12 - 2 8 1 64
+F Experimental 12 - 2 111 1 93
+F Experimental 12 - 5 5 1 87
+F Experimental 12 - 5 7 1 36
+F Experimental 12 - 5 8 1 64
+F Experimental 12 - 5 111 1 93
+F Experimental 12 - 7 5 1 87
+F Experimental 12 - 7 7 1 36
+F Experimental 12 - 7 8 1 64
+F Experimental 12 - 7 111 1 93
+F Experimental 12 - 9 5 1 87
+F Experimental 12 - 9 7 1 36
+F Experimental 12 - 9 8 1 64
+F Experimental 12 - 9 111 1 93
+F Experimental 12 - 15 5 1 87
+F Experimental 12 - 15 7 1 36
+F Experimental 12 - 15 8 1 64
+F Experimental 12 - 15 111 1 93
+F Experimental 12 - 20 5 1 87
+F Experimental 12 - 20 7 1 36
+F Experimental 12 - 20 8 1 64
+F Experimental 12 - 20 111 1 93
+F Experimental 12 2 2 5 1 8
+F Experimental 12 2 2 7 1 42
+F Experimental 12 2 2 8 1 58
+F Experimental 12 2 2 111 1 35
+F Experimental 12 2 5 5 1 41
+F Experimental 12 2 5 7 1 33
+F Experimental 12 2 5 8 1 24
+F Experimental 12 2 5 111 1 30
+F Experimental 12 2 7 5 1 41
+F Experimental 12 2 7 7 1 12
+F Experimental 12 2 7 8 1 24
+F Experimental 12 2 7 111 1 66
+F Experimental 12 2 9 5 0 80
+F Experimental 12 2 9 7 1 39
+F Experimental 12 2 9 8 1 90
+F Experimental 12 2 9 111 1 66
+F Experimental 12 2 15 5 1 80
+F Experimental 12 2 15 7 1 39
+F Experimental 12 2 15 8 1 15
+F Experimental 12 2 15 111 1 66
+F Experimental 12 2 20 5 1 80
+F Experimental 12 2 20 7 1 39
+F Experimental 12 2 20 8 1 15
+F Experimental 12 2 20 111 1 66
+F Experimental 12 4 2 5 1 41
+F Experimental 12 4 2 7 1 33
+F Experimental 12 4 2 8 1 24
+F Experimental 12 4 2 111 1 30
+F Experimental 12 4 5 5 1 41
+F Experimental 12 4 5 7 1 33
+F Experimental 12 4 5 8 1 24
+F Experimental 12 4 5 111 1 30
+F Experimental 12 4 7 5 1 41
+F Experimental 12 4 7 7 1 33
+F Experimental 12 4 7 8 1 24
+F Experimental 12 4 7 111 1 30
+F Experimental 12 4 9 5 1 41
+F Experimental 12 4 9 7 0 35
+F Experimental 12 4 9 8 1 24
+F Experimental 12 4 9 111 1 72
+F Experimental 12 4 15 5 1 61
+F Experimental 12 4 15 7 1 18
+F Experimental 12 4 15 8 1 79
+F Experimental 12 4 15 111 1 72
+F Experimental 12 4 20 5 1 61
+F Experimental 12 4 20 7 1 18
+F Experimental 12 4 20 8 1 79
+F Experimental 12 4 20 111 1 72
+F Experimental 12 41 2 5 1 70
+F Experimental 12 41 2 7 1 73
+F Experimental 12 41 2 8 1 88
+F Experimental 12 41 2 111 1 99
+F Experimental 12 41 5 5 1 70
+F Experimental 12 41 5 7 1 73
+F Experimental 12 41 5 8 1 88
+F Experimental 12 41 5 111 1 99
+F Experimental 12 41 7 5 1 70
+F Experimental 12 41 7 7 1 73
+F Experimental 12 41 7 8 1 88
+F Experimental 12 41 7 111 1 99
+F Experimental 12 41 9 5 1 70
+F Experimental 12 41 9 7 1 73
+F Experimental 12 41 9 8 1 88
+F Experimental 12 41 9 111 1 99
+F Experimental 12 41 15 5 1 8
+F Experimental 12 41 15 7 1 83
+F Experimental 12 41 15 8 1 68
+F Experimental 12 41 15 111 1 74
+F Experimental 12 41 20 5 1 8
+F Experimental 12 41 20 7 1 83
+F Experimental 12 41 20 8 1 68
+F Experimental 12 41 20 111 1 74
+F Experimental 12 135 2 5 0 28
+F Experimental 12 135 2 7 0 58
+F Experimental 12 135 2 8 0 5
+F Experimental 12 135 2 111 0 90
+F Experimental 12 135 5 5 0 24
+F Experimental 12 135 5 7 0 39
+F Experimental 12 135 5 8 0 29
+F Experimental 12 135 5 111 0 36
+F Experimental 12 135 7 5 1 5
+F Experimental 12 135 7 7 0 25
+F Experimental 12 135 7 8 0 56
+F Experimental 12 135 7 111 1 48
+F Experimental 12 135 9 5 1 5
+F Experimental 12 135 9 7 0 80
+F Experimental 12 135 9 8 0 56
+F Experimental 12 135 9 111 1 48
+F Experimental 12 135 15 5 1 65
+F Experimental 12 135 15 7 1 24
+F Experimental 12 135 15 8 1 21
+F Experimental 12 135 15 111 0 45
+F Experimental 12 135 20 5 1 65
+F Experimental 12 135 20 7 1 24
+F Experimental 12 135 20 8 1 1
+F Experimental 12 135 20 111 1 45
+F Experimental 12 25 2 5 1 70
+F Experimental 12 25 2 7 1 73
+F Experimental 12 25 2 8 1 88
+F Experimental 12 25 2 111 1 99
+F Experimental 12 25 5 5 1 47
+F Experimental 12 25 5 7 1 26
+F Experimental 12 25 5 8 1 81
+F Experimental 12 25 5 111 1 22
+F Experimental 12 25 7 5 1 47
+F Experimental 12 25 7 7 1 26
+F Experimental 12 25 7 8 1 81
+F Experimental 12 25 7 111 1 22
+F Experimental 12 25 9 5 1 47
+F Experimental 12 25 9 7 1 26
+F Experimental 12 25 9 8 1 81
+F Experimental 12 25 9 111 1 22
+F Experimental 12 25 15 5 0 89
+F Experimental 12 25 15 7 1 12
+F Experimental 12 25 15 8 0 67
+F Experimental 12 25 15 111 1 23
+F Experimental 12 25 20 5 1 89
+F Experimental 12 25 20 7 1 23
+F Experimental 12 25 20 8 1 67
+F Experimental 12 25 20 111 1 36
+F Experimental 5 - 2 5 1 87
+F Experimental 5 - 2 7 1 36
+F Experimental 5 - 2 8 1 64
+F Experimental 5 - 2 111 1 93
+F Experimental 5 - 5 5 1 87
+F Experimental 5 - 5 7 1 36
+F Experimental 5 - 5 8 1 64
+F Experimental 5 - 5 111 1 93
+F Experimental 5 - 7 5 1 87
+F Experimental 5 - 7 7 1 36
+F Experimental 5 - 7 8 1 64
+F Experimental 5 - 7 111 1 93
+F Experimental 5 - 9 5 1 87
+F Experimental 5 - 9 7 1 36
+F Experimental 5 - 9 8 1 64
+F Experimental 5 - 9 111 1 93
+F Experimental 5 - 15 5 1 87
+F Experimental 5 - 15 7 1 36
+F Experimental 5 - 15 8 1 64
+F Experimental 5 - 15 111 1 93
+F Experimental 5 - 20 5 1 87
+F Experimental 5 - 20 7 1 36
+F Experimental 5 - 20 8 1 64
+F Experimental 5 - 20 111 1 93
+F Experimental 5 2 2 5 1 8
+F Experimental 5 2 2 7 1 42
+F Experimental 5 2 2 8 1 58
+F Experimental 5 2 2 111 1 35
+F Experimental 5 2 5 5 1 8
+F Experimental 5 2 5 7 1 42
+F Experimental 5 2 5 8 1 58
+F Experimental 5 2 5 111 1 35
+F Experimental 5 2 7 5 1 8
+F Experimental 5 2 7 7 1 42
+F Experimental 5 2 7 8 1 58
+F Experimental 5 2 7 111 1 35
+F Experimental 5 2 9 5 1 8
+F Experimental 5 2 9 7 1 42
+F Experimental 5 2 9 8 1 58
+F Experimental 5 2 9 111 1 35
+F Experimental 5 2 15 5 1 8
+F Experimental 5 2 15 7 1 42
+F Experimental 5 2 15 8 1 58
+F Experimental 5 2 15 111 1 35
+F Experimental 5 2 20 5 1 8
+F Experimental 5 2 20 7 1 42
+F Experimental 5 2 20 8 1 58
+F Experimental 5 2 20 111 1 35
+F Experimental 5 4 2 5 1 8
+F Experimental 5 4 2 7 1 42
+F Experimental 5 4 2 8 1 58
+F Experimental 5 4 2 111 1 35
+F Experimental 5 4 5 5 1 8
+F Experimental 5 4 5 7 1 42
+F Experimental 5 4 5 8 1 58
+F Experimental 5 4 5 111 1 35
+F Experimental 5 4 7 5 1 8
+F Experimental 5 4 7 7 1 42
+F Experimental 5 4 7 8 1 58
+F Experimental 5 4 7 111 1 35
+F Experimental 5 4 9 5 1 8
+F Experimental 5 4 9 7 1 42
+F Experimental 5 4 9 8 1 58
+F Experimental 5 4 9 111 1 35
+F Experimental 5 4 15 5 1 8
+F Experimental 5 4 15 7 1 42
+F Experimental 5 4 15 8 1 58
+F Experimental 5 4 15 111 1 35
+F Experimental 5 4 20 5 1 8
+F Experimental 5 4 20 7 1 42
+F Experimental 5 4 20 8 1 58
+F Experimental 5 4 20 111 1 35
+F Experimental 5 41 2 5 0 75
+F Experimental 5 41 2 7 0 48
+F Experimental 5 41 2 8 0 88
+F Experimental 5 41 2 111 0 24
+F Experimental 5 41 5 5 0 99
+F Experimental 5 41 5 7 0 23
+F Experimental 5 41 5 8 0 88
+F Experimental 5 41 5 111 0 79
+F Experimental 5 41 7 5 0 99
+F Experimental 5 41 7 7 1 23
+F Experimental 5 41 7 8 0 18
+F Experimental 5 41 7 111 0 35
+F Experimental 5 41 9 5 0 8
+F Experimental 5 41 9 7 1 23
+F Experimental 5 41 9 8 1 58
+F Experimental 5 41 9 111 1 35
+F Experimental 5 41 15 5 1 8
+F Experimental 5 41 15 7 1 42
+F Experimental 5 41 15 8 1 58
+F Experimental 5 41 15 111 1 35
+F Experimental 5 41 20 5 1 8
+F Experimental 5 41 20 7 1 42
+F Experimental 5 41 20 8 1 58
+F Experimental 5 41 20 111 1 35
+F Experimental 5 135 2 5 0 96
+F Experimental 5 135 2 7 0 68
+F Experimental 5 135 2 8 0 87
+F Experimental 5 135 2 111 0 87
+F Experimental 5 135 5 5 0 53
+F Experimental 5 135 5 7 0 31
+F Experimental 5 135 5 8 0 61
+F Experimental 5 135 5 111 0 92
+F Experimental 5 135 7 5 0 53
+F Experimental 5 135 7 7 0 31
+F Experimental 5 135 7 8 1 61
+F Experimental 5 135 7 111 0 92
+F Experimental 5 135 9 5 0 99
+F Experimental 5 135 9 7 0 23
+F Experimental 5 135 9 8 0 88
+F Experimental 5 135 9 111 0 24
+F Experimental 5 135 15 5 0 8
+F Experimental 5 135 15 7 1 23
+F Experimental 5 135 15 8 1 58
+F Experimental 5 135 15 111 1 35
+F Experimental 5 135 20 5 1 8
+F Experimental 5 135 20 7 1 42
+F Experimental 5 135 20 8 1 58
+F Experimental 5 135 20 111 1 35
+F Experimental 5 25 2 5 0 77
+F Experimental 5 25 2 7 0 61
+F Experimental 5 25 2 8 0 0
+F Experimental 5 25 2 111 0 13
+F Experimental 5 25 5 5 0 75
+F Experimental 5 25 5 7 0 48
+F Experimental 5 25 5 8 0 88
+F Experimental 5 25 5 111 0 24
+F Experimental 5 25 7 5 1 65
+F Experimental 5 25 7 7 0 48
+F Experimental 5 25 7 8 0 88
+F Experimental 5 25 7 111 0 24
+F Experimental 5 25 9 5 0 99
+F Experimental 5 25 9 7 0 23
+F Experimental 5 25 9 8 0 22
+F Experimental 5 25 9 111 0 79
+F Experimental 5 25 15 5 1 8
+F Experimental 5 25 15 7 1 23
+F Experimental 5 25 15 8 1 58
+F Experimental 5 25 15 111 1 35
+F Experimental 5 25 20 5 1 8
+F Experimental 5 25 20 7 1 42
+F Experimental 5 25 20 8 1 58
+F Experimental 5 25 20 111 1 35

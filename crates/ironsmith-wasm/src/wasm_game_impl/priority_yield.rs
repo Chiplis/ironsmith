@@ -50,6 +50,23 @@ impl WasmGame {
             .collect()
     }
 
+    fn pass_stack_identity(&self) -> Vec<(bool, u64)> {
+        self.game
+            .stack
+            .iter()
+            .map(|entry| match entry.ability_id {
+                Some(id) => (true, id.0),
+                None => (
+                    false,
+                    self.game
+                        .object(entry.object_id)
+                        .map(|object| object.stable_id.0.0)
+                        .unwrap_or(entry.object_id.0),
+                ),
+            })
+            .collect()
+    }
+
     fn dispatch_priority_yield(
         &mut self,
         mode: PassMode,
@@ -106,30 +123,16 @@ impl WasmGame {
                 previous_step: step.clone(),
                 starting_step: Some(step),
                 stack: self.pass_stack_ids(),
-                stack_identity: self
-                    .game
-                    .stack
-                    .iter()
-                    .map(|entry| match entry.ability_id {
-                        Some(id) => (true, id.0),
-                        None => (
-                            false,
-                            self.game
-                                .object(entry.object_id)
-                                .map(|object| object.stable_id.0.0)
-                                .unwrap_or(entry.object_id.0),
-                        ),
-                    })
-                    .collect(),
+                stack_identity: self.pass_stack_identity(),
             },
         );
         // Reuse the rules/crypto snapshot boundary without constructing or
         // encoding any intermediate presentation. Stop at the first disclosure
         // so its material remains attributable to this signed command.
-        let output_policy = std::mem::replace(&mut self.previewing_crypto_requirements, true);
+        let output_policy = std::mem::replace(&mut self.deferring_priority_snapshot, true);
         let cleanup_policy = std::mem::replace(&mut self.auto_cleanup_discard, false);
         let result = self.drain_pass_intents();
-        self.previewing_crypto_requirements = output_policy;
+        self.deferring_priority_snapshot = output_policy;
         self.auto_cleanup_discard = cleanup_policy;
         if let Err(error) = result {
             before.restore(self);
@@ -145,7 +148,7 @@ impl WasmGame {
 
     fn continue_priority_yield(&mut self, command: UiCommand) -> Result<JsValue, JsValue> {
         let before = RuntimeSavepoint::capture(self);
-        let output = std::mem::replace(&mut self.previewing_crypto_requirements, true);
+        let output = std::mem::replace(&mut self.deferring_priority_snapshot, true);
         let cleanup = std::mem::replace(&mut self.auto_cleanup_discard, false);
         let result = self.dispatch_routed_command(command, 0.0).and_then(|_| {
             if !self.last_crypto_requirements.is_empty()
@@ -162,7 +165,7 @@ impl WasmGame {
                 self.drain_pass_intents()
             }
         });
-        self.previewing_crypto_requirements = output;
+        self.deferring_priority_snapshot = output;
         self.auto_cleanup_discard = cleanup;
         if let Err(error) = result {
             before.restore(self);
@@ -283,8 +286,13 @@ mod priority_yield_tests {
     use ironsmith::turn_runner::{TurnRunner, TurnState};
 
     fn fixture(stack_count: usize) -> WasmGame {
+        priority_fixture(2, stack_count)
+    }
+
+    pub(super) fn priority_fixture(seats: usize, stack_count: usize) -> WasmGame {
         let mut wasm = WasmGame::new_with_registry(CardRegistry::new());
-        wasm.initialize_empty_match(vec!["A".into(), "B".into()], 20, 1);
+        wasm.initialize_empty_match((0..seats).map(|i| format!("Seat {i}")).collect(), 20, 1);
+        wasm.priority_state = PriorityLoopState::new(seats);
         wasm.game.turn.phase = Phase::FirstMain;
         wasm.game.turn.step = None;
         wasm.game.turn.active_player = PlayerId(0);

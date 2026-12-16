@@ -4,7 +4,8 @@ use crate::effect::EffectOutcome;
 use crate::effects::helpers::resolve_objects_for_effect;
 use crate::effects::{EffectExecutor, PutCountersEffect, RemoveCountersEffect};
 use crate::effects::{ExecutionContext, ExecutionError};
-use crate::game_state::GameState;
+use crate::game_state::{GameState, Target};
+use crate::decisions::context::CounterChoice;
 use crate::object::CounterType;
 use crate::target::ChooseSpec;
 
@@ -98,7 +99,8 @@ impl ForEachCounterKindPutOrRemoveEffect {
             kinds.sort_by_key(|kind| format!("{kind:?}"));
             if kinds.is_empty() { continue; }
             let kinds = if self.all_kinds { kinds } else {
-                super::kind_selection::choose_kind(game, ctx, &kinds).into_iter().collect()
+                let choice = CounterChoice::Put { target: Target::Player(*player_id), kinds: kinds.clone() };
+                super::kind_selection::choose_kind(game, ctx, &kinds, Some(choice)).into_iter().collect()
             };
             if ctx.decision_maker.awaiting_choice() {
                 return Ok(crate::effects::CompletedEffectOutputs::aggregate_only(EffectOutcome::count(0)));
@@ -211,8 +213,17 @@ impl EffectExecutor for ForEachCounterKindPutOrRemoveEffect {
                     } else if self.all_kinds {
                         counter_kinds
                     } else {
+                        let choice = match target_group.as_slice() {
+                            &[target] if self.put_only => Some(CounterChoice::Put {
+                                target: Target::Object(target), kinds: counter_kinds.clone(),
+                            }),
+                            &[target] => Some(CounterChoice::PutOrRemove {
+                                target, kinds: counter_kinds.clone(),
+                            }),
+                            _ => None,
+                        };
                         let Some(counter_type) =
-                            super::kind_selection::choose_kind(game, ctx, &counter_kinds)
+                            super::kind_selection::choose_kind(game, ctx, &counter_kinds, choice)
                         else {
                             return Ok(crate::effects::CompletedEffectOutputs::aggregate_only(
                                 EffectOutcome::count(0),
@@ -273,12 +284,18 @@ impl EffectExecutor for ForEachCounterKindPutOrRemoveEffect {
                         if self.optional_action {
                             options.push((2, if self.alternative_put_counter.is_some() { "Don't put a counter".to_string() } else { format!("Don't add or remove a {label} counter") }));
                         }
-                        let Some(choice) = super::kind_selection::choose_binding(
+                        let Some(choice) = super::kind_selection::choose_binding_for_player(
                             game,
                             ctx,
+                            ctx.controller,
                             &format!("Choose for {label} counter"),
                             &options,
                             false,
+                            Some(CounterChoice::Adjust {
+                                target: target_id,
+                                kind: counter_type,
+                                alternative: self.alternative_put_counter,
+                            }),
                         ) else {
                             return Ok(crate::effects::CompletedEffectOutputs::aggregate_only(
                                 EffectOutcome::count(0),

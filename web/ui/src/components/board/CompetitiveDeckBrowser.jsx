@@ -10,7 +10,7 @@ import { completeManaProfile, entryColors } from "@/lib/deck-catalog-view";
 import useLegalDeckEntries from "@/hooks/useLegalDeckEntries";
 import { ManaSymbol } from "@/lib/mana-symbols";
 
-const fieldClass = "w-full bg-[#050607] px-3 py-2 text-[13px] text-[#e7d9bc] outline-none transition-colors focus:bg-[#101114] focus-visible:ring-1 focus-visible:ring-[#d8bf7a]/35";
+const fieldClass = "w-full bg-[var(--flat-well)] px-3 py-2 text-[13px] text-[var(--flat-ink)] outline-none transition-colors focus:bg-[#101114] focus-visible:ring-1 focus-visible:ring-[var(--flat-ink-bright)]/35";
 const selectClass = `${fieldClass} pr-12`;
 const selectStyle = {
   appearance: "none",
@@ -94,14 +94,14 @@ function SideboardNotice({ removals = [] }) {
   if (!removals.length) return null;
   const count = removals.reduce((total, removal) => total + removal.count, 0);
   return (
-    <details className="mt-1 min-w-0 text-[10px] leading-4 text-[#d8bf7a]" data-sideboard-notice="">
-      <summary className="cursor-pointer rounded-sm focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#d8bf7a]">
+    <details className="mt-1 min-w-0 text-[10px] leading-4 text-[var(--flat-ink-bright)]" data-sideboard-notice="">
+      <summary className="cursor-pointer rounded-sm focus-visible:outline focus-visible:outline-1 focus-visible:outline-[var(--flat-ink-bright)]">
         {ui("Sideboard adjusted · {0} removed", { 0: count })}
       </summary>
-      <ul className="mt-1 grid gap-1 break-words text-[#b8aa8e]">
+      <ul className="mt-1 grid gap-1 break-words text-[var(--flat-ink-soft)]">
         {removals.map((removal, index) => (
           <li key={index}>
-            <span className="font-semibold text-[#e7d9bc]">{removal.count} × {removal.name}</span>
+            <span className="font-semibold text-[var(--flat-ink)]">{removal.count} × {removal.name}</span>
             {" — "}{removal.reasons.map(reason => ui(reason)).join(" ")}
           </li>
         ))}
@@ -115,14 +115,14 @@ const FeaturedDeck = memo(function FeaturedDeck({ entry, isBusy, isCopying, isCo
   const ui = useUiText();
   const actionKey = `featured-${entry.id}`;
   return (
-    <article className="flex min-w-0 items-center gap-2 overflow-hidden rounded-sm bg-[#131418] p-1.5" data-featured-deck={entry.id}>
+    <article className="flex min-w-0 items-center gap-2 overflow-hidden rounded-sm bg-[var(--flat-inset)] p-1.5" data-featured-deck={entry.id}>
       <DeckArt entry={entry} className="h-16 w-12 shrink-0" />
       <div className="grid min-w-0 flex-1 gap-1">
-        <div className="truncate text-[13px] font-bold text-[#e7d9bc]" title={[entry.name || entry.archetype, entry.event].filter(Boolean).join(" · ")}>{entry.name || entry.archetype || ui("Unnamed deck")}</div>
+        <div className="truncate text-[13px] font-bold text-[var(--flat-ink)]" title={[entry.name || entry.archetype, entry.event].filter(Boolean).join(" · ")}>{entry.name || entry.archetype || ui("Unnamed deck")}</div>
         <ManaPips colors={entryColors(entry)} />
         <SideboardNotice removals={entry.removedSideboard} />
         <div className="flex gap-1">
-          <Button type="button" variant="ghost" size="sm" className="h-7 flex-1 px-1 text-[10px] font-bold uppercase tracking-wide flat-button-gold" disabled={isBusy || isCopying} onClick={() => onSelect(entry, actionKey)} title={targetName ? ui("Use in {0}", { 0: targetName }) : ui("Use deck")}>
+          <Button type="button" variant="ghost" size="sm" className="h-7 flex-1 px-1 text-[10px] font-bold flat-button-gold" disabled={isBusy || isCopying} onClick={() => onSelect(entry, actionKey)} title={targetName ? ui("Use in {0}", { 0: targetName }) : ui("Use deck")}>
             {isBusy ? <ActionSpinner /> : ui("Use")}
           </Button>
           <Button type="button" variant="ghost" size="sm" className="h-7 flex-1 px-1 text-[10px] font-semibold flat-button" disabled={isBusy || isCopying} onClick={() => onCopy(entry, actionKey)} title={ui("Copy the list in MTGO format")}>
@@ -152,20 +152,20 @@ const CatalogDeckRow = memo(function CatalogDeckRow({ entry, actionKey, isBusy, 
   ].filter(Boolean).join(" · ");
 
   return (
-    <article className="flex min-w-0 items-center gap-2.5 rounded-sm p-1.5 transition-colors hover:bg-[#131418]" data-deck-row={entry.id} title={details}>
+    <article className="flex min-w-0 items-center gap-2.5 rounded-sm p-1.5 transition-colors hover:bg-[var(--flat-inset)]" data-deck-row={entry.id} title={details}>
       <DeckArt entry={entry} className="h-[40px] w-[56px] rounded-sm" />
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-baseline gap-2">
-          <span className="min-w-0 flex-1 truncate text-[12px] font-bold text-[#e7d9bc]">{entry.name || entry.archetype || ui("Unnamed deck")}</span>
-          <span className="shrink-0 text-[10px] text-[#6f6759]">{entry.date || ui("no date")}</span>
+          <span className="min-w-0 flex-1 truncate text-[12px] font-bold text-[var(--flat-ink)]">{entry.name || entry.archetype || ui("Unnamed deck")}</span>
+          <span className="shrink-0 text-[10px] text-[var(--flat-ink-mute)]">{entry.date || ui("no date")}</span>
         </div>
         <div className="flex min-w-0 items-center gap-2">
           <ManaPips colors={entryColors(entry)} size={11} />
-          <span className="min-w-0 truncate text-[10px] text-[#8b806b]">{source}</span>
+          <span className="min-w-0 truncate text-[10px] text-[var(--flat-ink-mute)]">{source}</span>
         </div>
         <SideboardNotice removals={entry.removedSideboard} />
       </div>
-      <Button type="button" variant="ghost" size="sm" className="h-7 w-[64px] max-w-[64px] shrink-0 truncate px-1 text-[10px] font-bold uppercase tracking-wide flat-button-gold" disabled={isBusy} onClick={() => onSelect(entry, actionKey)} title={targetName ? ui("Use in {0}", { 0: targetName }) : ui("Use deck")}>
+      <Button type="button" variant="ghost" size="sm" className="h-7 w-[64px] max-w-[64px] shrink-0 truncate px-1 text-[10px] font-bold flat-button-gold" disabled={isBusy} onClick={() => onSelect(entry, actionKey)} title={targetName ? ui("Use in {0}", { 0: targetName }) : ui("Use deck")}>
         {isBusy ? <ActionSpinner /> : ui("Use")}
       </Button>
     </article>
@@ -175,19 +175,19 @@ const CatalogDeckRow = memo(function CatalogDeckRow({ entry, actionKey, isBusy, 
 const SavedDeckRow = memo(function SavedDeckRow({ preset, isBusy, onSelect, targetName }) {
   const ui = useUiText();
   return (
-    <article className="flex min-w-0 items-center gap-2.5 rounded-sm p-1.5 transition-colors hover:bg-[#131418]" data-saved-deck={preset.key}>
-      <div className="flex h-[40px] w-[56px] shrink-0 items-center justify-center rounded-sm bg-[#131418] text-[10px] font-bold uppercase tracking-wide text-[#6f6759]" aria-hidden="true">
+    <article className="flex min-w-0 items-center gap-2.5 rounded-sm p-1.5 transition-colors hover:bg-[var(--flat-inset)]" data-saved-deck={preset.key}>
+      <div className="flex h-[40px] w-[56px] shrink-0 items-center justify-center rounded-sm bg-[var(--flat-inset)] text-[10px] font-bold text-[var(--flat-ink-mute)]" aria-hidden="true">
         {ui("Saved")}
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-baseline gap-2">
-          <span className="min-w-0 flex-1 truncate text-[12px] font-bold text-[#e7d9bc]">{preset.name}</span>
-          <span className="shrink-0 text-[10px] text-[#6f6759]">{ui("{0} cards", { 0: preset.cardCount })}</span>
+          <span className="min-w-0 flex-1 truncate text-[12px] font-bold text-[var(--flat-ink)]">{preset.name}</span>
+          <span className="shrink-0 text-[10px] text-[var(--flat-ink-mute)]">{ui("{0} cards", { 0: preset.cardCount })}</span>
         </div>
-        <div className="truncate text-[10px] text-[#8b806b]">{preset.playerName}</div>
+        <div className="truncate text-[10px] text-[var(--flat-ink-mute)]">{preset.playerName}</div>
         <SideboardNotice removals={preset.removedSideboard} />
       </div>
-      <Button type="button" variant="ghost" size="sm" className="h-7 w-[64px] max-w-[64px] shrink-0 truncate px-1 text-[10px] font-bold uppercase tracking-wide flat-button-gold" disabled={isBusy} onClick={() => onSelect(preset)} title={targetName ? ui("Use in {0}", { 0: targetName }) : ui("Use deck")}>
+      <Button type="button" variant="ghost" size="sm" className="h-7 w-[64px] max-w-[64px] shrink-0 truncate px-1 text-[10px] font-bold flat-button-gold" disabled={isBusy} onClick={() => onSelect(preset)} title={targetName ? ui("Use in {0}", { 0: targetName }) : ui("Use deck")}>
         {ui("Use")}
       </Button>
     </article>
@@ -399,29 +399,29 @@ export default function CompetitiveDeckBrowser({ onSelect, targetName = "", save
   return (
     <section className="flex min-h-0 flex-1 flex-col gap-1.5 bg-transparent" aria-label={ui("Browse decks")} data-deck-catalog="">
       <div className="flex items-center gap-3">
-        <h2 className="shrink-0 text-[13px] font-bold uppercase tracking-[0.16em] text-[#f2d9a3]">{ui("Browse decks")}</h2>
+        <h2 className="shrink-0 text-[13px] font-bold text-[var(--flat-ink)]">{ui("Browse decks")}</h2>
         <label className="relative min-w-0 flex-1">
           <span className="sr-only">{ui("Search the catalog")}</span>
-          <svg viewBox="0 0 20 20" className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8b806b]" aria-hidden="true"><circle cx="9" cy="9" r="5.5" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="m13.5 13.5 3 3" fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="1.6" /></svg>
+          <svg viewBox="0 0 20 20" className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--flat-ink-mute)]" aria-hidden="true"><circle cx="9" cy="9" r="5.5" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="m13.5 13.5 3 3" fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="1.6" /></svg>
           <input className={`${fieldClass} pl-8`} value={query} onChange={(event) => { setQuery(event.target.value); resetScroll(); }} placeholder={ui("Search by name, archetype, card, event…")} aria-label={ui("Search the catalog")} />
         </label>
       </div>
-      <div className="flex flex-wrap items-end gap-3">
-        <label className="grid gap-1 text-[10px] font-bold uppercase tracking-[0.16em] text-[#8b806b]">{ui("Format")}
+      <div className="deck-filters flex flex-wrap items-end gap-3">
+        <label className="grid gap-1 text-[10px] font-bold text-[var(--flat-ink-mute)]">{ui("Format")}
           <select className={selectClass.replace("w-full", "w-auto min-w-[136px]")} style={selectStyle} value={catalogFormat} disabled={lockFormat} title={lockFormat ? ui("This lobby's format") : undefined} onChange={(event) => { setCatalogFormat(event.target.value); onFormatChange?.(event.target.value); resetScroll(); }}>
             {catalogFormats.map((formatOption) => <option key={formatOption.id} value={formatOption.id}>{formatOption.label}</option>)}
           </select>
         </label>
-        {availableMana.length ? <div className="grid min-w-0 gap-1 text-[10px] font-bold uppercase tracking-[0.16em] text-[#8b806b]">{ui("Colors")}
+        {availableMana.length ? <div className="grid min-w-0 gap-1 text-[10px] font-bold text-[var(--flat-ink-mute)]">{ui("Colors")}
           <div className="flex flex-wrap items-center gap-1" aria-label={ui("Catalog filters")}>
             {availableMana.map((color) => {
               const isActive = activeMana.includes(color);
-              return <Button key={color} type="button" variant="ghost" size="sm" className={`h-8 w-8 max-w-8 rounded-full px-1 transition-colors ${isActive ? "bg-[#3d2f1c]" : "hover:bg-[#17181b]"}`} aria-label={ui("Filter by {0} mana", { 0: color })} aria-pressed={isActive} onClick={() => toggleMana(color)}><ManaSymbol sym={color} size={17} /></Button>;
+              return <Button key={color} type="button" variant="ghost" size="sm" className={`h-8 w-8 max-w-8 rounded-full px-1 transition-colors ${isActive ? "bg-[var(--flat-gold-hover)]" : "hover:bg-[var(--flat-control)]"}`} aria-label={ui("Filter by {0} mana", { 0: color })} aria-pressed={isActive} onClick={() => toggleMana(color)}><ManaSymbol sym={color} size={17} /></Button>;
             })}
-            {activeMana.length ? <Button type="button" variant="ghost" size="sm" className="h-7 px-1.5 text-[10px] font-semibold text-[#6f6759] transition-colors hover:text-[#e7d9bc]" onClick={clearFilters}>{ui("Clear")}</Button> : null}
+            {activeMana.length ? <Button type="button" variant="ghost" size="sm" className="h-7 px-1.5 text-[10px] font-semibold text-[var(--flat-ink-mute)] transition-colors hover:text-[var(--flat-ink)]" onClick={clearFilters}>{ui("Clear")}</Button> : null}
           </div>
         </div> : null}
-        <label className="grid shrink-0 gap-1 text-[10px] font-bold uppercase tracking-[0.16em] text-[#8b806b]">{ui("Sort")}
+        <label className="grid shrink-0 gap-1 text-[10px] font-bold text-[var(--flat-ink-mute)]">{ui("Sort")}
           <select className={selectClass.replace("w-full", "w-auto min-w-[140px]")} style={selectStyle} value={sortMode} onChange={(event) => { setSortMode(event.target.value); resetScroll(); }}>
             <option value="recent">{ui("Most recent")}</option>
             <option value="placement">{ui("Best placement")}</option>
@@ -429,18 +429,18 @@ export default function CompetitiveDeckBrowser({ onSelect, targetName = "", save
           </select>
         </label>
       </div>
-      {activeMana.length ? <div className="flex items-center gap-0.5 self-start rounded-full bg-[#0e0f11] p-0.5" aria-label={ui("Mana match mode")}>
-        <Button type="button" variant="ghost" size="sm" className={`h-6 rounded-full px-2 text-[9px] font-bold uppercase tracking-wide ${manaMatchMode === "include" ? "bg-[#3d2f1c] text-[#f2d9a3]" : "text-[#6f6759] hover:text-[#e7d9bc]"}`} aria-pressed={manaMatchMode === "include"} title={ui("Includes these colors, even if the deck uses others")} onClick={() => { setManaMatchMode("include"); resetScroll(); }}>{ui("Includes")}</Button>
-        <Button type="button" variant="ghost" size="sm" className={`h-6 rounded-full px-2 text-[9px] font-bold uppercase tracking-wide ${manaMatchMode === "exact" ? "bg-[#3d2f1c] text-[#f2d9a3]" : "text-[#6f6759] hover:text-[#e7d9bc]"}`} aria-pressed={manaMatchMode === "exact"} title={ui("Only these colors; C mana may be auxiliary")} onClick={() => { setManaMatchMode("exact"); resetScroll(); }}>{ui("Only these")}</Button>
+      {activeMana.length ? <div className="flex items-center gap-0.5 self-start rounded-full bg-[var(--flat-panel)] p-0.5" aria-label={ui("Mana match mode")}>
+        <Button type="button" variant="ghost" size="sm" className={`h-6 rounded-full px-2 text-[9px] font-bold ${manaMatchMode === "include" ? "bg-[var(--flat-gold-hover)] text-[var(--flat-ink)]" : "text-[var(--flat-ink-mute)] hover:text-[var(--flat-ink)]"}`} aria-pressed={manaMatchMode === "include"} title={ui("Includes these colors, even if the deck uses others")} onClick={() => { setManaMatchMode("include"); resetScroll(); }}>{ui("Includes")}</Button>
+        <Button type="button" variant="ghost" size="sm" className={`h-6 rounded-full px-2 text-[9px] font-bold ${manaMatchMode === "exact" ? "bg-[var(--flat-gold-hover)] text-[var(--flat-ink)]" : "text-[var(--flat-ink-mute)] hover:text-[var(--flat-ink)]"}`} aria-pressed={manaMatchMode === "exact"} title={ui("Only these colors; C mana may be auxiliary")} onClick={() => { setManaMatchMode("exact"); resetScroll(); }}>{ui("Only these")}</Button>
       </div> : null}
 
       {featuredResults.length ? (
         <section className="grid gap-1" aria-label={ui("Featured decks")} data-featured-decks="">
           <div className="flex items-baseline gap-2">
-            <h3 className="shrink-0 text-[11px] font-bold uppercase tracking-[0.16em] text-[#d8bf7a]">{ui(recentDecks.length ? "Recently played" : "Try a deck")}</h3>
-            <p className="truncate text-[10px] text-[#8b806b]">{ui(recentDecks.length ? "Pick up where you left off" : "Three decks to get you started")}</p>
+            <h3 className="shrink-0 text-[11px] font-bold text-[var(--flat-ink-bright)]">{ui(recentDecks.length ? "Recently played" : "Try a deck")}</h3>
+            <p className="truncate text-[10px] text-[var(--flat-ink-mute)]">{ui(recentDecks.length ? "Pick up where you left off" : "Three decks to get you started")}</p>
           </div>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="deck-suggestions grid grid-cols-3 gap-2">
             {featuredResults.map((entry) => (
               <FeaturedDeck
                 key={entry.id}
@@ -462,19 +462,19 @@ export default function CompetitiveDeckBrowser({ onSelect, targetName = "", save
           <button
             key={tab.id}
             type="button"
-            className={`rounded-sm px-2 py-1 text-[11px] font-bold uppercase tracking-[0.14em] transition-colors ${view === tab.id ? "bg-[#2e2416] text-[#f2d9a3]" : "text-[#6f6759] hover:bg-[#17181b] hover:text-[#e7d9bc]"}`}
+            className={`rounded-sm px-2 py-1 text-[11px] font-semibold transition-colors ${view === tab.id ? "bg-[var(--flat-gold)] text-[var(--flat-ink)]" : "text-[var(--flat-ink-mute)] hover:bg-[var(--flat-control)] hover:text-[var(--flat-ink)]"}`}
             aria-pressed={view === tab.id}
             data-catalog-tab={tab.id}
             onClick={() => { setView(tab.id); resetScroll(); }}
           >{tab.label}</button>
         ))}
-        <span className="ml-auto text-[10px] uppercase tracking-wide text-[#6f6759]">{ui("{0} decks", { 0: visibleCount })}</span>
+        <span className="ml-auto text-[10px] uppercase tracking-wide text-[var(--flat-ink-mute)]">{ui("{0} decks", { 0: visibleCount })}</span>
       </div>
 
-      <p className="min-h-4 text-[12px] text-[#b8aa8e]" role="status">{loading ? ui("Loading index…") : checking ? ui("Checking decks…") : ""}</p>
+      <p className="min-h-4 text-[12px] text-[var(--flat-ink-soft)]" role="status">{loading ? ui("Loading index…") : checking ? ui("Checking decks…") : ""}</p>
       {(error || legalityError) ? <p className="text-[12px] text-red-300">{error || legalityError}</p> : null}
       {!loading && !checking && !error && !legalityError && !visibleCount ? (
-        <p className="text-[12px] text-[#b8aa8e]">{showingSaved && !allSavedPresets.length ? ui("You have no saved decks yet.") : ui("No results for this search.")}</p>
+        <p className="text-[12px] text-[var(--flat-ink-soft)]">{showingSaved && !allSavedPresets.length ? ui("You have no saved decks yet.") : ui("No results for this search.")}</p>
       ) : null}
       <div ref={listRef} onScroll={(event) => { listScrollTopRef.current = event.currentTarget.scrollTop; }} className="grid min-h-0 flex-1 auto-rows-min gap-x-3 overflow-y-auto overflow-x-hidden pr-1 xl:grid-cols-2" data-deck-catalog-list="">
         {showingSaved

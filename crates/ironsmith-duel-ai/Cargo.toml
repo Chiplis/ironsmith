@@ -1,0 +1,16 @@
+[package]
+name = "ironsmith-duel-ai"
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+publish = false
+
+[lib]
+path = "../ironsmith-engine/examples/ai_duel/inference.rs"
+test = false
+doctest = false
+
+[dependencies]
+ironsmith = { package = "ironsmith-engine", path = "../ironsmith-engine", default-features = false }
+ironsmith-core = { path = "../ironsmith-core", default-features = false }
+serde_json = "1"

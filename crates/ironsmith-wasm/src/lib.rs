@@ -4218,6 +4218,7 @@ struct CounterAllocation {
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 enum UiCommand {
+    SetPriorityPolicy { player: u8, policy: wasm_game_impl::SharedPriorityPolicy },
     CancelPriorityYield { player: u8 },
     /// CR 732.2a: the priority holder proposes repeating recorded steps.
     ProposeLoopShortcut {
@@ -4569,6 +4570,7 @@ enum ReplayOutcome {
 
 fn ui_command_kind(command: &UiCommand) -> &'static str {
     match command {
+        UiCommand::SetPriorityPolicy { .. } => "set_priority_policy",
         UiCommand::CancelPriorityYield { .. } => "cancel_priority_yield",
         UiCommand::ProposeLoopShortcut { .. } => "propose_loop_shortcut",
         UiCommand::RespondLoopShortcut { .. } => "respond_loop_shortcut",
@@ -5143,6 +5145,8 @@ struct GrandMeleeHostLane {
 
 #[wasm_bindgen]
 pub struct WasmGame {
+    duel_ai: Option<(u8, Box<ironsmith_duel_ai::Opponent>)>,
+    priority_grants: wasm_game_impl::SharedPriorityGrants,
     pass_intents: std::collections::BTreeMap<u8, wasm_game_impl::PassIntent>,
     /// Session catalog of registered sticker sheets, keyed by lowercase name.
     sticker_sheet_catalog: HashMap<String, wasm_game_impl::StickerSheetSpec>,
@@ -5152,8 +5156,10 @@ pub struct WasmGame {
     revealed_sticker_sheets: Vec<(PlayerId, Vec<String>)>,
     /// The CR 732.2 loop shortcut being agreed or replayed.
     loop_shortcut: Option<wasm_game_impl::LoopShortcut>,
-    /// Internal dispatch output policy; never persisted in a gameplay savepoint.
+    /// A speculative branch may request private material without consuming it.
     previewing_crypto_requirements: bool,
+    /// Live batches skip rendering only. They still require authenticated openings.
+    deferring_priority_snapshot: bool,
     runtime_identity_origin_available: bool,
     runtime_savepoints: HashMap<u32, Box<wasm_game_impl::RuntimeSavepoint>>,
     next_runtime_savepoint: u32,

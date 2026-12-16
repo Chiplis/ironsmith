@@ -108,6 +108,7 @@ import {
 } from "../../lib/decklists.js";
 import { setFoilCards } from "../../lib/foil-cards.js";
 import { setPreferredCardPrints } from "../../lib/scryfall.js";
+import { preloadGameArt } from "../../lib/known-card-art.js";
 import { emitSyncFailureNotice } from "../../lib/ui-notices.js";
 import { isDisadvantageousActivePlayerClockAdvance } from "../../lib/match-clock.js";
 import {
@@ -2468,7 +2469,8 @@ export function privateDeckManifestCardNames(manifest) {
     .filter(Boolean))];
 }
 
-export function preloadPrivateDeckManifestArt(manifest) {
+export function preloadPrivateDeckManifestArt(manifest, localSeat) {
+  if (localSeat == null || Number(manifest?.owner) !== localSeat) return;
   const key = [
     String(manifest?.matchId || ""),
     Number(manifest?.owner),
@@ -2478,17 +2480,7 @@ export function preloadPrivateDeckManifestArt(manifest) {
   const cardNames = privateDeckManifestCardNames(manifest);
   if (cardNames.length === 0) return;
   preloadedPrivateDeckArtKeys.add(key);
-  const preload = () => {
-    void preloadCardArt(cardNames, {
-      versions: ["normal"],
-      concurrency: 4,
-    });
-  };
-  if (typeof globalThis.requestIdleCallback === "function") {
-    globalThis.requestIdleCallback(preload, { timeout: 1000 });
-  } else {
-    globalThis.setTimeout(preload, 0);
-  }
+  preloadGameArt({ decks: [cardNames] });
 }
 
 export function revealedOpeningStorageKey(indexKey) {

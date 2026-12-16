@@ -2685,6 +2685,12 @@ export default function BattlefieldRow({
   }, [openManaLandId]);
 
   const handleCardSelectionClick = useCallback((event, card) => {
+    // Mouse hover owns the strip. Taps and keyboard activation toggle it.
+    const toggleManaStrip = () => {
+      if (event.nativeEvent?.pointerType === "touch" || event.type === "keydown" || mobileObjectGesturesEnabled) {
+        setOpenManaLandId(open => open === String(card.id) ? null : String(card.id));
+      }
+    };
     // An explicit field click is allowed to take ownership from the hand.
     handInspectionLockedRef.current = false;
     // A direct field click is also a navigation starting point. Preserve the
@@ -2699,7 +2705,7 @@ export default function BattlefieldRow({
       const landChoices = manaActions.every(action => action.kind === "activate_mana_ability")
         ? manaStripChoices(manaActions) : [];
       if (manaActions.length === 1 && landChoices.length === 1 && isSimpleTapManaAction(manaActions[0])) void activatePaymentMana(manaActions[0]);
-      else if (landChoices.length) setOpenManaLandId((open) => (open === String(card.id) ? null : String(card.id)));
+      else if (landChoices.length) toggleManaStrip();
       else showManaPopover(event, card);
       return;
     }
@@ -2776,10 +2782,9 @@ export default function BattlefieldRow({
       return;
     }
 
-    // Mana sources toggle their mana strip. Targeting keeps the
-    // click as a target choice; the card is still inspected as before.
+    // Targeting keeps the click as a target choice.
     if (!isLegalTargetCard && state?.decision?.kind === "priority" && cardActions.some(action => action.kind === "activate_mana_ability")) {
-      setOpenManaLandId((open) => (open === String(card.id) ? null : String(card.id)));
+      toggleManaStrip();
       if (mobileObjectGesturesEnabled) {
         event.preventDefault();
         event.stopPropagation();
@@ -3169,6 +3174,7 @@ export default function BattlefieldRow({
           && card?.tapped
           && stableIdsForCard(card).includes(String(undoTargetStableId));
 
+        const manaChoices = isActivatable && !isLegalTarget ? manaStripChoices(cardActions) : [];
         const cardElement = (
           <GameCard
             key={sceneEnabled ? paperLayout.visualKeyById.get(String(card.id)) : card.__battlefield_layout_hold_key || card.id}
@@ -3197,7 +3203,7 @@ export default function BattlefieldRow({
             bumpDirection={bumpDir}
             battlefieldVisualMode={isMobileBattleSingleRowLayout ? "mobile-arena" : useMobileBattlefieldToken ? "mobile-token" : "portrait"}
             manaStripOpen={openManaLandId === String(card.id)}
-            manaChoices={isActivatable ? manaStripChoices(cardActions) : []}
+            manaChoices={manaChoices}
             onManaChoice={chooseLandMana}
             suppressTooltip={suppressTooltip}
             onClick={isLayoutHold ? undefined : ((event) => handleCardSelectionClick(event, card))}
@@ -3207,7 +3213,13 @@ export default function BattlefieldRow({
             onPointerMove={isLayoutHold ? undefined : ((event) => { handleCardPointerPressMove(event); handleFieldPointerMove(event, card); })}
             onPointerUp={isLayoutHold ? undefined : handleCardPointerPressEnd}
             onPointerCancel={isLayoutHold ? undefined : handleCardPointerPressEnd}
-            onPointerLeave={isLayoutHold ? undefined : handleCardPointerPressEnd}
+            onPointerEnter={!manaChoices.length ? undefined : (event) => {
+              if (event.pointerType !== "touch" && !event.buttons) setOpenManaLandId(String(card.id));
+            }}
+            onPointerLeave={isLayoutHold ? undefined : (event) => {
+              handleCardPointerPressEnd(event);
+              if (event.pointerType !== "touch" && openManaLandId === String(card.id)) setOpenManaLandId(null);
+            }}
             onMouseEnter={isLayoutHold ? undefined : ((event) => {
               if (mobileObjectGesturesEnabled) return;
               if (keyboardNavigationRef.current || handInspectionLockedRef.current) return;

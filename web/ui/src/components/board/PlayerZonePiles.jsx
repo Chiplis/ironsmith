@@ -470,7 +470,10 @@ export default function PlayerZonePiles({ player, onCardClick, legalTargetObject
         if (element.style.getPropertyValue(property) !== value) writes.push(() => element.style.setProperty(property, value));
       };
       const bounds = container.getBoundingClientRect();
-      const cards = Array.from(container.querySelectorAll(".battlefield-row-card"))
+      // A flying card drifts inside its scene object. The object's position
+      // anchors the piles and mana clearance even while the face is moving.
+      const cards = Array.from(container.querySelectorAll(row?.battlefieldScene
+        ? ".battlefield-scene-object" : ".battlefield-row-card"))
         .map((card) => card.getBoundingClientRect()).filter((rect) => rect.width > 0 && rect.height > 0);
       const rowBounds = row?.getBoundingClientRect();
       const top = cards.length ? Math.min(...cards.map((card) => card.top)) : (rowBounds?.top ?? bounds.top) + 12;
@@ -565,7 +568,7 @@ export default function PlayerZonePiles({ player, onCardClick, legalTargetObject
         const stackTop = 12;
         write(board, "--stack-area-top", `${stackTop}px`);
         // Card positions only determine whether a mana rail precedes the stack.
-        const fieldCards = [...(row?.querySelectorAll('.game-card') || [])]
+        const fieldCards = row?.battlefieldScene ? cards : [...(row?.querySelectorAll('.game-card') || [])]
           .map(card => card.getBoundingClientRect()).filter(rect => rect.width > 0 && rect.height > 0);
         const firstColumnLeft = fieldCards.length ? Math.min(...fieldCards.map(rect => rect.left)) : Math.min(360, window.innerWidth * .24);
         // The stack starts past our mana column, which widens as pools fill.
@@ -608,6 +611,10 @@ export default function PlayerZonePiles({ player, onCardClick, legalTargetObject
         .filter(name => name.startsWith("battlefield-row-card--") || name === "tapped").join(" ");
       if (records.some(({ target, type, attributeName, oldValue }) => {
         if (target === row) return true;
+        if (row.battlefieldScene) {
+          return target instanceof Element && target.matches(".battlefield-scene-object")
+            && attributeName === "style" && oldValue !== target.getAttribute("style");
+        }
         if (!(target instanceof Element) || !target.matches(".battlefield-row-card")) return false;
         if (type !== "attributes") return false;
         if (attributeName === "class") return layoutClasses(oldValue) !== layoutClasses(target.className);

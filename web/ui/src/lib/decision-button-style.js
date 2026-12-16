@@ -7,14 +7,14 @@ export function decisionButtonPlayerId(state, decision = state?.decision) {
   );
 }
 
-// Main actions use a consistent yellow accent, independent of player identity.
+// Main actions use a consistent violet accent, independent of player identity.
 export function decisionButtonAccentVars() {
   return {
-    "--decision-main-accent": "#ffe083",
-    "--decision-main-rgb": "255, 224, 131",
-    "--player-accent": "#ffe083",
-    "--panel-accent": "#ffe083",
-    "--player-accent-rgb": "255, 224, 131",
+    "--decision-main-accent": "#914cff",
+    "--decision-main-rgb": "145, 76, 255",
+    "--player-accent": "#914cff",
+    "--panel-accent": "#914cff",
+    "--player-accent-rgb": "145, 76, 255",
   };
 }
 

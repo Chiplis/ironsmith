@@ -1,4 +1,5 @@
 import { assertCommunityMatch } from "../../lib/community-format.js";
+import { preloadGameArt } from "../../lib/known-card-art.js";
 import { isOwnPassCancellation, isSeatControlCommand } from "../../lib/sync-commands.js";
 import { isOpaqueExilePlayCommand, localOpaqueExilePlayCommand } from "../../lib/sync-object-identity.js";
 import { createOperationRevealBatch } from "../../lib/ziffle-operation-reveal-batch.js";
@@ -87,6 +88,7 @@ import {
   timePeerSyncPhase,
   toErrorMessage,
   useCallback,
+  useRef,
   publicDecklistsForMatchPayload,
   validationCommandersForMatchPayload,
   validationDecksForMatchPayload,
@@ -143,6 +145,7 @@ function matchStickerSheetsFromPlayers(players) {
 }
 
 export function usePeerLobbyValidation(base, servicesRef) {
+  const startingCeremonies = useRef(null);
   const { ziffleActionRevealLocksRef } = base;
   const { actionCryptoRequirementsRef, actionHistoryRef, applySyncedCommand, applyingSequencedActionsRef, auditEncryptionPublicKeyRef, auditPublicKeyRef, auditStateHashRef, awaitingStateResyncRef, clientConnectionsRef, drainingPendingSequencedActionsRef, gameRef, hostConnectionRef, initialPublicCheckpointHashRef, liveAuditTranscriptRef, liveZiffleCeremoniesRef, localRevealedOpeningsRef, localZiffleCeremonyLookupRef, localZiffleRevealInFlightRef, matchClockObservationExemptSequenceRef, matchStartPayloadRef, multiplayerRef, outboundCryptoMaterialRequestsRef, peerConnectionsRef, pendingSequencedActionsRef, privateViewDisclosuresRef, relayedActionIdsRef, rngCommitNoncesRef, rngRevealCommitSetLocksRef, setState, setStatus, signedRngCommitmentsRef, stateRef, verifiedAuditOpeningsRef, verifiedShuffleProofsRef, ziffleHandRevealKeyRef, ziffleHandRevealQuickKeyRef, ziffleOpeningPositionsRef, ziffleRevealTokenCacheRef, ziffleShufflePerfRef } = base;
   const actionCryptoRequirementsForSequence = useCallback((...args) => servicesRef.current.actionCryptoRequirementsForSequence(...args), [servicesRef]);
@@ -1769,12 +1772,21 @@ export function usePeerLobbyValidation(base, servicesRef) {
 
   async function waitForZiffleCeremony(owner, options = {}, timeoutMs = 10000) {
     const started = Date.now();
-    while (Date.now() - started < timeoutMs) {
+    for (;;) {
+      // The host sends opening requests immediately after match_start. Four
+      // shuffle proofs may still be verifying when the discovery timer runs
+      // out. Join that local work and only use the locally accepted ceremony.
+      const pending = startingCeremonies.current;
+      if (pending?.ceremonies.some(entry => Number(entry?.owner) === Number(owner)
+          && entry.deckHash === options.deckHash && entry.context === options.context)) {
+        if (!await pending.ready) return null;
+        return ziffleCeremonyForOwner(owner, options);
+      }
       const ceremony = ziffleCeremonyForOwner(owner, options);
       if (ceremony) return ceremony;
+      if (Date.now() - started >= timeoutMs) return null;
       await sleep(50);
     }
-    return null;
   }
 
   // Positions of `owner`'s hidden cards that `requester` may reopen from the
@@ -2673,7 +2685,9 @@ export function usePeerLobbyValidation(base, servicesRef) {
       // fully verified, signed shuffle of the in-flight action it claims, and
       // the local copy accepted while authorizing that action replaces it
       // before any token is built.
-      let ceremony = ziffleCeremonyForOwner(message.ceremonyOwner, lookup);
+      let ceremony = message.actionAuthorization
+        ? ziffleCeremonyForOwner(requestedOwner, lookup)
+        : await waitForZiffleCeremony(requestedOwner, lookup);
       let provisionalCeremony = false;
       if (!ceremony && attachedCeremony && message.actionAuthorization) {
         try {
@@ -2688,7 +2702,7 @@ export function usePeerLobbyValidation(base, servicesRef) {
           ceremony = null;
         }
       }
-      if (!ceremony) ceremony = await waitForZiffleCeremony(message.ceremonyOwner, lookup);
+      if (!ceremony && message.actionAuthorization) ceremony = await waitForZiffleCeremony(requestedOwner, lookup);
       if (!ceremony) {
         const error = new Error("Unknown ziffle ceremony");
         error.ziffleDiagnostics = diagnostics;
@@ -5385,13 +5399,27 @@ export function usePeerLobbyValidation(base, servicesRef) {
 	        && (!matchStartPayloadRef.current
 	          || String(matchStartPayloadRef.current?.genesis?.payloadHash || "")
 	            === String(payload?.genesis?.payloadHash || ""));
-	      if (verifiedMode && !options.skipGenesisVerification && !resyncReplayOfAcceptedGenesis) {
-	        // A resent match_start must never rewind (or swap) a running match.
-	        assertVerifiedMatchStartIsFresh(payload, {
-	          session: currentSession,
-	          currentPayload: matchStartPayloadRef.current,
-	          gameOver: Boolean(stateRef.current?.game_over),
-	        });
+      const freshGenesis = verifiedMode && !options.skipGenesisVerification && !resyncReplayOfAcceptedGenesis;
+      let finishStart;
+      let accepted = false;
+      if (freshGenesis) {
+        // A resent match_start must never rewind (or swap) a running match.
+        assertVerifiedMatchStartIsFresh(payload, {
+          session: currentSession,
+          currentPayload: matchStartPayloadRef.current,
+          gameOver: Boolean(stateRef.current?.game_over),
+        });
+        const pending = { ceremonies: Array.isArray(payload.ziffleCeremonies) ? payload.ziffleCeremonies : [] };
+        pending.ready = new Promise(resolve => {
+          finishStart = accepted => {
+            if (startingCeremonies.current === pending) startingCeremonies.current = null;
+            resolve(accepted);
+          };
+        });
+        startingCeremonies.current = pending;
+      }
+      try {
+	      if (freshGenesis) {
 	        await verifySignedMatchGenesis(payload);
 	        assertGenesisSeedRevealBinding(payload, localEntry);
 	        await servicesRef.current.verifyMatchWitness(payload, currentSession);
@@ -5400,9 +5428,9 @@ export function usePeerLobbyValidation(base, servicesRef) {
 	        await verifyZiffleCeremoniesForPayload(payload);
 	        await verifyZiffleKeySharesForPayload(payload);
 	      }
-      await servicesRef.current.resetOptimisticState?.("Match initialization");
-      servicesRef.current.resetProtocolActionOrder?.("Match initialization");
-      currentGame = gameRef.current;
+        await servicesRef.current.resetOptimisticState?.("Match initialization");
+        servicesRef.current.resetProtocolActionOrder?.("Match initialization");
+        currentGame = gameRef.current;
 	      matchStartPayloadRef.current = cloneMultiplayerPayload(payload);
 	      ensureDirectPeerConnections(payload.players || []);
 	      if (
@@ -5440,6 +5468,9 @@ export function usePeerLobbyValidation(base, servicesRef) {
 	      const startCommanders = validationCommandersForMatchPayload(payload);
 	      const startPlanarDecks = validationPlanarDecksForMatchPayload(payload);
 
+	      if (!verifiedMode) {
+	        preloadGameArt({ decks: startDecks, sideboards: startSideboards, commanders: startCommanders, planarDecks: startPlanarDecks });
+	      }
 	      await currentGame.startMatch({
             communityFormat: payload.communityFormat,
 	        playerNames: payload.players.map((player) => player.name),
@@ -5562,6 +5593,11 @@ export function usePeerLobbyValidation(base, servicesRef) {
 	        actionTimer: actionTimerSnapshotFromMatchClock(matchClock),
 	      }));
 
+        accepted = true;
+      } finally {
+        // Release requests before asking other seats to open our own hand.
+        finishStart?.(accepted);
+      }
 	      if (verifiedMode && !options.deferLocalZiffleReveal) {
 	        await revealLocalZiffleHand(payload);
 	        await currentGame.setPerspective(localEntry.index);

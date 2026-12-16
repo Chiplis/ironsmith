@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Maximize2, Minimize2 } from "lucide-react";
 import CardGlintLivePreview from "@/components/cards/CardGlintLivePreview";
 import { Checkbox } from "@/components/ui/checkbox";
 import useUiText from "@/i18n/useUiText";
@@ -88,7 +89,7 @@ function usePrintingStyles(face) {
 
 // The live preview and printing controls. Clicking the card's border or set
 // symbol cycles the border color or rarity.
-export default function CardPrintingStage({ draft, faceIndex, printing, onPresentationChange }) {
+export default function CardPrintingStage({ draft, faceIndex, printing, onPresentationChange, expanded, onExpand }) {
   const ui = useUiText();
   const [previewEffects, setPreviewEffects] = useState(false);
   const presentation = draft.presentation;
@@ -101,6 +102,12 @@ export default function CardPrintingStage({ draft, faceIndex, printing, onPresen
   const change = (patch) => onPresentationChange({ ...presentation, ...patch });
   return (
     <section className="card-forge-printing" aria-label={ui("Printing")}>
+      <div className="build-heading">
+        <h2>{ui("Preview")}</h2>
+        {onExpand && <button type="button" className="build-quiet" aria-label={ui(expanded ? "Shrink preview" : "Expand preview")} onClick={onExpand}>
+          {expanded ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+        </button>}
+      </div>
       <div className="card-forge-printing-card">
         <CardGlintLivePreview
           face={face}
@@ -116,45 +123,52 @@ export default function CardPrintingStage({ draft, faceIndex, printing, onPresen
           }}
         />
       </div>
-      <div className="card-forge-printing-controls">
-        <CreditFields presentation={presentation} printing={printing} onChange={change} />
-        <label className="toolbar-checkbox flex items-center gap-2 text-[13px] uppercase tracking-wide"
+      <div className="build-print-settings">
+        <label className="build-check build-finish"
           title={ui("Preview foil and print textures (uses more graphics resources)")}>
           <Checkbox checked={previewEffects} onCheckedChange={(checked) => setPreviewEffects(checked === true)}
             className="h-3.5 w-3.5" />{ui("Preview finish effects")}
         </label>
         {previewEffects ? (
-          <>
+          <div className="build-pair">
             <PresentationChoices label={ui("Finish")} options={CARD_GLINT_FINISHES} value={presentation.finish}
               onChange={(finish) => change({ finish })} />
             <PresentationChoices label={ui("Print effects")}
               options={[{ id: "on", label: "On" }, { id: "off", label: "Off" }]}
               value={presentation.printEffects ? "on" : "off"}
               onChange={(value) => change({ printEffects: value === "on" })} />
-          </>
+          </div>
         ) : null}
-        {styles.length ? (
-          <PresentationChoices label={ui("Printing style")} translate={false}
-            options={styles.map(({ style, disabled, reason }) => ({
-              id: style.id, disabled, reason,
-              label: style.id !== "match" ? style.label
-                : printing?.printing?.set ? `${ui("Current printing")} · ${printing.printing.set.toUpperCase()}` : ui("Current printing"),
-            }))}
-            value={presentation.style}
-            onChange={(style) => change({ style, frame: null })} />
-        ) : null}
-        {selected && selected.style.frames.length > 1 ? (
-          <PresentationChoices label={ui("Frame")} translate={false}
-            options={[{ id: null, label: ui("Automatic") },
-              ...selected.frames.map((frame) => ({ id: frame.id, label: frame.label, disabled: !frame.supported, reason: frame.reason }))]}
-            value={presentation.frame}
-            onChange={(frame) => change({ frame })} />
-        ) : null}
-        <PresentationChoices label={ui("Border")} options={CARD_BORDER_COLORS} value={presentation.borderColor}
-          onChange={(borderColor) => change({ borderColor })} />
-        <PresentationChoices label={ui("Rarity")} options={CARD_RARITIES} value={presentation.rarity}
-          onChange={(rarity) => change({ rarity })} />
-
+        <details className="build-disclosure">
+          <summary>{ui("Printing & credits")}</summary>
+          <div className="card-forge-printing-controls build-pair">
+            <CreditFields presentation={presentation} printing={printing} onChange={change} />
+            {styles.length ? (
+              <PresentationChoices label={ui("Printing style")} translate={false}
+                options={styles.map(({ style, disabled, reason }) => ({
+                  id: style.id, disabled, reason,
+                  label: style.id !== "match" ? style.label
+                    : printing?.printing?.set ? `${ui("Current printing")} · ${printing.printing.set.toUpperCase()}` : ui("Current printing"),
+                }))}
+                value={presentation.style}
+                onChange={(style) => change({ style, frame: null })} />
+            ) : null}
+            {selected && selected.style.frames.length > 1 ? (
+              <PresentationChoices label={ui("Frame")} translate={false}
+                options={[{ id: null, label: ui("Automatic") },
+                  ...selected.frames.map((frame) => ({ id: frame.id, label: frame.label, disabled: !frame.supported, reason: frame.reason }))]}
+                value={presentation.frame}
+                onChange={(frame) => change({ frame })} />
+            ) : null}
+            <PresentationChoices label={ui("Border")} options={CARD_BORDER_COLORS} value={presentation.borderColor}
+              onChange={(borderColor) => change({ borderColor })} />
+            <PresentationChoices label={ui("Rarity")} options={CARD_RARITIES} value={presentation.rarity}
+              onChange={(rarity) => change({ rarity })} />
+          </div>
+          <p className="build-credit">{ui("Card frames rendered by")}{" "}
+            <a href="https://github.com/vishvananda/card-glint" target="_blank" rel="noopener noreferrer">{ui("card-glint")}</a>
+          </p>
+        </details>
       </div>
     </section>
   );

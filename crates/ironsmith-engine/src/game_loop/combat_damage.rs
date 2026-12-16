@@ -1036,7 +1036,8 @@ fn execute_unblocked_player_damage_batch_path(
     commit_combat_damage_batch(game, planned, processed, dm)
 }
 
-pub(super) fn creature_assigns_combat_damage_using_toughness(
+/// Whether a combat forecast should use this creature's toughness instead of its power.
+pub fn creature_assigns_combat_damage_using_toughness(
     game: &GameState,
     creature: &crate::object::Object,
 ) -> bool {

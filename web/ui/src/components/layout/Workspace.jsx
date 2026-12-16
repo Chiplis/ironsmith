@@ -1378,6 +1378,7 @@ export default function Workspace({
       if (
         stackEntry
         && !detailOnly
+        && state?.duel_ai_seat == null
         && !multiplayer.matchStarted
         && game
         && Number.isFinite(Number(stackEntry.controller))
@@ -1432,6 +1433,7 @@ export default function Workspace({
       selectedObjectId,
       setStatus,
       state?.perspective,
+      state?.duel_ai_seat,
       clearTransientInspectorPreviews,
     ]
   );

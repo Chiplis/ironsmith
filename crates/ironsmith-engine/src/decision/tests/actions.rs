@@ -876,6 +876,8 @@ fn test_numeric_input_may_choice() {
     let mut dm = NumericInputDecisionMaker::from_strs(&["y", "n", "", "1"]);
 
     let ctx = BooleanContext {
+        revealed_piles: None,
+        friend_candidate: None,
         player: PlayerId::from_index(0),
         source: Some(ObjectId::from_raw(1)),
         description: "Test?".to_string(),

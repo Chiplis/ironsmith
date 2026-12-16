@@ -50,7 +50,7 @@ test("equipment and mana strips for simple and restricted abilities", {timeout:1
    assert.ok(card, name + " missing from " + state.players[0].battlefield.map(c=>c.name).join(", "));
    const permanent=page.locator(`.battlefield-row-card[data-object-id="${card.id}"]`).first();
    assert.ok(state.decision.actions.some(a=>a.object_id===card.id && a.kind==="activate_mana_ability"), `${name} must have a legal mana activation`);
-   await permanent.click();
+   await permanent.hover();
    const buttons=permanent.locator('.arena-land-mana-strip button');
    await buttons.first().waitFor();
    assert.deepEqual(await buttons.evaluateAll(els=>els.map(el=>el.dataset.manaColor)),colors,name);

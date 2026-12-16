@@ -1,3 +1,4 @@
+import { Layers } from "lucide-react";
 import useUiText from "@/i18n/useUiText";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 
@@ -63,7 +64,7 @@ export default function OpenDecklistModal({ decklist, onClose }) {
     <Sheet open={Boolean(decklist)} onOpenChange={(open) => { if (!open) onClose?.(); }}>
       <SheetContent side="center" className="fantasy-sheet decklist-sheet gap-0 p-0" style={{ maxWidth: "760px" }}>
         <SheetHeader className="fantasy-sheet-header">
-          <SheetTitle>{playerName}</SheetTitle>
+          <SheetTitle><Layers aria-hidden="true" />{playerName}</SheetTitle>
           <SheetDescription>{ui("Open decklist ·") + " "}{deck.length}{" " + ui("main ·") + " "}{sideboard.length}{" " + ui("sideboard")}</SheetDescription>
         </SheetHeader>
         <div className="min-h-0 overflow-y-auto px-4 py-4">

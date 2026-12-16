@@ -136,25 +136,14 @@ impl EffectExecutor for ChoosePlayerEffect {
             let mut shuffled = candidates.clone();
             game.shuffle_slice(&mut shuffled);
             shuffled.first().copied()
+        } else if candidates.len() <= 1 {
+            candidates.first().copied()
         } else {
-            let options = candidates
-                .iter()
-                .filter_map(|player_id| {
-                    game.player(*player_id)
-                        .map(|player| (player.name.to_string(), *player_id))
-                })
-                .collect::<Vec<_>>();
-            (!options.is_empty())
-                .then(|| {
-                    crate::decisions::ask_choose_one(
-                        game,
-                        &mut ctx.decision_maker,
-                        chooser,
-                        ctx.source,
-                        &options,
-                    )
-                })
-                .flatten()
+            let spec = crate::decisions::specs::ChoiceSpec::player(ctx.source, game, &candidates);
+            let choices = crate::decisions::make_decision(
+                game, &mut ctx.decision_maker, chooser, Some(ctx.source), spec,
+            );
+            choices.first().and_then(|&i| candidates.get(i)).copied()
         }) else {
             // No player could be chosen: bind the choice as explicitly empty
             // so later "that player" instructions do nothing instead of

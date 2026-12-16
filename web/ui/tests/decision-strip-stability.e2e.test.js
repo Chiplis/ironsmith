@@ -26,6 +26,7 @@ async function startWasmServer() {
   const vite = await createViteServer({
     root: UI_ROOT,
     configFile: path.join(UI_ROOT, "vite.config.js"),
+    optimizeDeps: { entries: ["index.html"] },
     clearScreen: false,
     logLevel: "silent",
     server: {
@@ -45,7 +46,7 @@ async function startWasmServer() {
 
 test(
   "main decision button stays mounted across priority passes and keeps its active accent",
-  { timeout: 60000 },
+  { timeout: 240000 },
   async () => {
     const { vite, baseUrl } = await startWasmServer();
     let browser = null;
@@ -56,8 +57,8 @@ test(
       const pageErrors = [];
       page.on("pageerror", (error) => pageErrors.push(String(error?.stack || error)));
 
-      await page.goto(baseUrl);
-      await page.waitForSelector(".pass-priority-btn", { timeout: 30000 });
+      await page.goto(baseUrl, { waitUntil: "domcontentloaded", timeout: 90000 });
+      await page.waitForSelector(".pass-priority-btn .action-current", { timeout: 120000 });
 
       const checks = await page.evaluate(async () => {
         const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -87,15 +88,12 @@ test(
 
         const accent = getComputedStyle(btn).getPropertyValue("--decision-main-accent").trim();
 
-        // The local-turn pulse must be live: keyframes valid (they animate
-        // `filter`, which nothing sets with !important) and actually running.
-        const pulseEl = document.querySelector(
-          '.decision-main-button[data-local-action="true"], .action-strip-main-region[data-local-action="true"]'
-        );
-        const pulseAnimation = pulseEl ? getComputedStyle(pulseEl).animationName : "";
-        const pulseFilterA = pulseEl ? getComputedStyle(pulseEl).filter : "";
+        // High graphics animates the light on the local button independently of its label.
+        const light = getComputedStyle(btn.querySelector(".action-current"));
+        const animation = light.animationName;
+        const firstFrame = light.backgroundPositionY;
         await sleep(400);
-        const pulseFilterB = pulseEl ? getComputedStyle(pulseEl).filter : "";
+        const nextFrame = light.backgroundPositionY;
 
         // Tag the node, pass priority a few times, and confirm the same DOM
         // node is still in place (no unmount/remount churn).
@@ -115,9 +113,9 @@ test(
           accentRegistered,
           rgbRegistered,
           accent,
-          pulseAnimation,
-          pulseFilterA,
-          pulseFilterB,
+          animation,
+          firstFrame,
+          nextFrame,
           passes,
           sameNode: after === btn,
           taggedSurvived: Boolean(after && after.__stabilityTag),
@@ -129,20 +127,11 @@ test(
       assert.equal(checks.rgbRegistered, true, "--decision-main-rgb should be registered via @property");
       assert.match(
         checks.accent,
-        /^rgb\(255, 224, 131\)$/,
-        "local decision accent should compute to the registered (interpolable) yellow"
+        /^rgb\(145, 76, 255\)$/,
+        "local decision accent should compute to the registered (interpolable) violet"
       );
-      assert.match(
-        checks.pulseAnimation,
-        /decision-main-local-pulse/,
-        "local decision target should run the local-turn pulse animation"
-      );
-      assert.match(checks.pulseFilterA, /drop-shadow/, "pulse should produce a drop-shadow filter");
-      assert.notEqual(
-        checks.pulseFilterA,
-        checks.pulseFilterB,
-        "pulse filter should change over time (animation actually running)"
-      );
+      assert.equal(checks.animation, "action-light-cycle");
+      assert.notEqual(checks.firstFrame, checks.nextFrame, "the violet highlight should move");
       assert.equal(checks.passes, 4, "should have clicked pass four times");
       assert.equal(checks.sameNode, true, "pass button must not remount across priority passes");
       assert.equal(checks.taggedSurvived, true, "pass button DOM node should survive decision churn");

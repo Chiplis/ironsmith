@@ -20,5 +20,6 @@ export function setCatalogRows(value, source = value.name) {
 
 export function filterCatalogRows(rows, query) {
   const needle = query.trim().toLowerCase();
-  return rows.filter(row => !needle || [row.name, row.source, row.detail, ...(row.cards || [])].join('\n').toLowerCase().includes(needle));
+  if (!needle) return rows;
+  return rows.filter(row => [row.name, row.source, row.detail, ...(row.cards || [])].join('\n').toLowerCase().includes(needle));
 }

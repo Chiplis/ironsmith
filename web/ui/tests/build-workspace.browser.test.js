@@ -8,7 +8,7 @@ test('Build searches into the editor and adds catalog cards or edited drafts', {
  try {
   const page=await browser.newPage({viewport:{width:1440,height:900}});
   // Renderer coverage lives in card-glint-build; keep editor tests independent of GPU startup.
-  await page.route('**/card-glint/*/magic.css',r=>r.abort());
+  await page.route(/\/card-glint\/[^/]+\/(?:magic|local)\.css(?:\?|$)/,r=>r.abort());
   await page.route('https://**',r=>r.abort());
   await page.route(/\/cards\/[^/]+\.json(?:\?|$)/,r=>r.fulfill({status:404,body:''}));
   await page.route('**/cards/yavimaya-cradle-of-growth.json*',async r=>r.fulfill({json:JSON.parse(await readFile(new URL('../public/cards/yavimaya-cradle-of-growth.json',import.meta.url)))}));
@@ -32,28 +32,43 @@ test('Build searches into the editor and adds catalog cards or edited drafts', {
   const footer=dialog.locator('.build-card-toolbar-actions');
   await footer.getByRole('combobox',{name:'Zone',exact:true}).selectOption('hand');
   assert.equal(await footer.getByRole('combobox',{name:'Player',exact:true}).count(),1);
-  const searchBounds=await dialog.getByPlaceholder('Find a card to add or edit').boundingBox();
-  const addBounds=await footer.getByRole('button',{name:'Add',exact:true}).boundingBox();
-  assert.ok(Math.abs((searchBounds.y+searchBounds.height)-(addBounds.y+addBounds.height))<2,'Add aligns with the search field');
-  await dialog.getByPlaceholder('Find a card to add or edit').fill('Yavimaya');
+  const searchBounds=await dialog.getByRole('searchbox', { name: 'Search cards', exact: true }).boundingBox();
+  const addBounds=await footer.getByRole('button',{name:'Add to game',exact:true}).boundingBox();
+  assert.ok(searchBounds.y < 64, 'Card search is in the compact navigation row');
+  assert.ok(addBounds.y > 830 && addBounds.y + addBounds.height <= 900, 'Add stays in the bottom bar');
+  const slider = dialog.getByRole('slider', { name: 'Card fidelity threshold' });
+  assert.equal(await slider.getAttribute('aria-valuenow'), '0');
+  await slider.press('ArrowRight');
+  assert.equal(await slider.getAttribute('aria-valuenow'), '1');
+  await slider.press('Home');
+  assert.equal(await slider.getAttribute('aria-valuenow'), '0');
+  await dialog.getByRole('searchbox', { name: 'Search cards', exact: true }).fill('Yavimaya');
   await dialog.getByRole('button',{name:'Yavimaya, Cradle of Growth',exact:true}).click();
   await page.waitForFunction(()=>document.querySelector('.card-forge-inline-name')?.value==='Yavimaya, Cradle of Growth');
   await page.waitForTimeout(300);
   assert.equal(await dialog.getByRole('textbox',{name:'Card name',exact:true}).inputValue(),'Yavimaya, Cradle of Growth');
-  assert.equal(await dialog.getByRole('button',{name:'Land',exact:true}).getAttribute('aria-pressed'),'true');
+  assert.equal(await dialog.getByRole('button',{name:'Card types',exact:true}).innerText(),'Land');
+  const allStats = dialog.getByRole('checkbox',{name:'Show all stats'});
+  assert.equal(await dialog.getByLabel('Power',{exact:true}).count(), 0);
+  await allStats.check();
+  for (const stat of ['Power', 'Toughness', 'Loyalty', 'Defense']) {
+    assert.ok(await dialog.getByLabel(stat,{exact:true}).isVisible());
+  }
+  await allStats.uncheck();
+  assert.equal(await dialog.getByLabel('Power',{exact:true}).count(), 0);
   assert.equal(await dialog.locator('.card-forge-status--error').count(),0);
-  await dialog.getByRole('button',{name:'Add',exact:true}).click();
+  await dialog.getByRole('button',{name:'Add to game',exact:true}).click();
   assert.deepEqual(await page.evaluate(()=>window.lastAdded),{catalog:[0,'Yavimaya, Cradle of Growth','hand',false]});
   await page.getByRole('button',{name:'Build',exact:true}).click();
-  await dialog.getByPlaceholder('Find a card to add or edit').fill('Lightning');
+  await dialog.getByRole('searchbox', { name: 'Search cards', exact: true }).fill('Lightning');
   await dialog.getByRole('button',{name:'Lightning Bolt',exact:true}).click();
-  await dialog.getByRole('button',{name:'Add',exact:true}).waitFor();
+  await dialog.getByRole('button',{name:'Add to game',exact:true}).waitFor();
   await page.screenshot({path:'test-results/build-workspace.png'});
-  await dialog.getByRole('button',{name:'Add',exact:true}).click();
+  await dialog.getByRole('button',{name:'Add to game',exact:true}).click();
   assert.deepEqual(await page.evaluate(()=>window.lastAdded),{catalog:[0,'Lightning Bolt','hand',false]});
   await page.getByRole('button',{name:'Build',exact:true}).click();
   await dialog.getByRole('textbox',{name:'Card name',exact:true}).fill('Edited Bolt');
-  await dialog.getByRole('button',{name:'Add',exact:true}).click();
+  await dialog.getByRole('button',{name:'Add to game',exact:true}).click();
   await page.waitForFunction(() => window.lastAdded?.custom);
   assert.equal((await page.evaluate(()=>window.lastAdded)).custom.draft.faces[0].name,'Edited Bolt');
   assert.equal((await page.evaluate(()=>window.lastAdded)).custom.zoneName,'hand');
@@ -68,7 +83,7 @@ test('Build edits and adds baked cards while art is stalled, and ignores stale s
   const page=await browser.newPage({viewport:{width:1440,height:900}});
   const sourceRequests=[];
   const artRequests=[];
-  await page.route('**/card-glint/*/magic.css',route=>{artRequests.push(route.request().url());});
+  await page.route(/\/card-glint\/[^/]+\/(?:magic|local)\.css(?:\?|$)/,route=>{artRequests.push(route.request().url());});
   await page.route(/\/cards\/[^/]+\.json(?:\?|$)/,route=>{sourceRequests.push(route.request().url());return route.abort();});
   // Leave all third-party art, printing, font and frame requests pending.
   await page.route('https://**',route=>{artRequests.push(route.request().url());});
@@ -84,7 +99,7 @@ test('Build edits and adds baked cards while art is stalled, and ignores stale s
   },payload);
   await page.getByRole('button',{name:'Build',exact:true}).click();
   const dialog=page.getByRole('dialog');
-  const search=dialog.getByPlaceholder('Find a card to add or edit');
+  const search=dialog.getByRole('searchbox', { name: 'Search cards', exact: true });
   const name=dialog.getByRole('textbox',{name:'Card name',exact:true});
   await search.fill('Yavimaya');
   await dialog.getByRole('button',{name:'Yavimaya, Cradle of Growth',exact:true}).click();
@@ -92,7 +107,7 @@ test('Build edits and adds baked cards while art is stalled, and ignores stale s
   await name.fill('Edited while art loads');
   await search.fill('Light');
   assert.equal(await name.inputValue(),'Edited while art loads');
-  await dialog.getByRole('button',{name:'Add',exact:true}).click();
+  await dialog.getByRole('button',{name:'Add to game',exact:true}).click();
   await page.waitForFunction(() => window.lastAdded?.custom);
   assert.equal((await page.evaluate(()=>window.lastAdded)).custom.draft.faces[0].name,'Edited while art loads');
   assert.deepEqual(sourceRequests,[],'baked card rules never fetch card JSON');
@@ -135,10 +150,10 @@ test('Build shares its card search with Sets and keeps separate set and format d
  await page.getByRole('button', { name: 'Build', exact: true }).click();
  await page.getByRole('tab', { name: 'Sets', exact: true }).click();
  await page.getByLabel('Custom set name', { exact: true }).fill('Friday cards');
- await page.getByPlaceholder('Find a card to add or edit').fill('Lightning');
+ await page.getByRole('searchbox', { name: 'Search cards', exact: true }).fill('Lightning');
  await page.getByRole('button', { name: 'Lightning Bolt', exact: true }).click();
  await page.getByRole('button', { name: 'Remove Lightning Bolt', exact: true }).waitFor();
- await page.getByPlaceholder('Find a card to add or edit').fill('Community Mage');
+ await page.getByRole('searchbox', { name: 'Search cards', exact: true }).fill('Community Mage');
  await page.getByRole('button', { name: 'Community Mage · Custom', exact: true }).click();
  await page.getByRole('button', { name: 'Save set', exact: true }).click();
  await page.getByRole('status').filter({ hasText: 'Set saved.' }).waitFor();

@@ -3,11 +3,7 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
 
-// Every modal wears the Load Decks workspace's flat chrome: a near-black
-// surface, no border or corner radius, a #0e0f11 header rule, and the UI sans
-// on the title rather than the display serif the parchment sheets used.
-const SURFACE = 'rgb(8, 9, 10)';
-const HEADER = 'rgb(14, 15, 17)';
+const SURFACE = 'rgb(16, 17, 19)';
 
 // Each modal, and the control that opens it.
 const MODALS = [
@@ -18,6 +14,8 @@ const MODALS = [
   ['diagnostics', '[data-open="diagnostics"]'],
   ['verify match', '[data-open="verify"]'],
   ['card forge', '[data-open="forge"]'],
+  ['loop proposal', '[data-open="loop"]'],
+  ['priority preferences', '[data-open="priority"]'],
   ['lobby', '[data-open="lobby"]'],
   ['table settings', '.topbar-menu-trigger'],
 ];
@@ -68,6 +66,7 @@ test('every modal wears the flat dark chrome', async () => {
         return {
           background: style.backgroundColor,
           gradient: style.backgroundImage,
+          floating: element.matches('[data-side="center"]:not(.workspace-sheet, .play-workspace)'),
           borderWidth: style.borderTopWidth,
           radius: style.borderTopLeftRadius,
           header: header ? getComputedStyle(header).backgroundColor : null,
@@ -77,10 +76,10 @@ test('every modal wears the flat dark chrome', async () => {
       });
       assert.equal(chrome.background, SURFACE, `${name} surface`);
       assert.equal(chrome.gradient, 'none', `${name} keeps no gradient`);
-      assert.equal(chrome.borderWidth, '0px', `${name} border`);
-      assert.equal(chrome.radius, '0px', `${name} corner radius`);
+      assert.equal(chrome.borderWidth, chrome.floating ? '1px' : '0px', `${name} border`);
+      assert.equal(chrome.radius, chrome.floating ? '10px' : '0px', `${name} corner radius`);
       assert.equal(chrome.ornament, 'none', `${name} rune ornament`);
-      if (chrome.header !== null) assert.equal(chrome.header, HEADER, `${name} header`);
+      if (chrome.header !== null) assert.equal(chrome.header, SURFACE, `${name} header`);
       if (chrome.titleFont !== null) {
         assert.ok(/Rajdhani/.test(chrome.titleFont), `${name} title font: ${chrome.titleFont}`);
       }
@@ -101,6 +100,81 @@ test('every modal wears the flat dark chrome', async () => {
     await browser.close();
     await vite.close();
   }
+});
+
+test('the selected interface font reaches other menus and their fields', async t => {
+  const vite = await createServer({ server: { host: '127.0.0.1', port: 0 }, logLevel: 'silent' });
+  await vite.listen();
+  t.after(() => vite.close());
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}/tests/flat-modals.html`);
+  await page.locator('.topbar-menu-trigger').click();
+  await page.getByRole('tab', { name: 'Settings' }).click();
+  await page.getByLabel('Interface font').selectOption('Alegreya Sans SC');
+  await page.keyboard.press('Escape');
+  await page.locator('.settings-sheet').waitFor({ state: 'detached' });
+  for (const [name, opener, selector = '[data-slot="sheet-content"]'] of [...MODALS, ...SURFACES]) {
+    await page.locator(opener).first().click();
+    const root = page.locator(selector);
+    await root.waitFor();
+    const fonts = await root.locator('h1, h2, h3, button, label, input, select, kbd, textarea')
+      .evaluateAll(nodes => [...new Set(nodes.filter(node => node.getClientRects().length)
+        .map(node => getComputedStyle(node).fontFamily.split(',')[0]))]);
+    assert.deepEqual(fonts, ['"Alegreya Sans SC"'], name);
+    await page.keyboard.press('Escape');
+  }
+});
+
+test('the game menu fits small screens and shares typography and fidelity with Build', async t => {
+  const vite = await createServer({ server: { host: '127.0.0.1', port: 0 }, logLevel: 'silent' });
+  await vite.listen();
+  t.after(() => vite.close());
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}/tests/flat-modals.html`);
+  await page.locator('.topbar-menu-trigger').click();
+  const menu = page.locator('.settings-sheet');
+  const tab = name => menu.getByRole('tab', { name, exact: true });
+  const fonts = root => root.locator('[data-slot="sheet-title"], [role="tab"], h2, input, select')
+    .evaluateAll(nodes => [...new Set(nodes.map(node => getComputedStyle(node).fontFamily.split(',')[0]))]);
+  await menu.getByRole('button', { name: 'Add player' }).click();
+  assert.equal(await menu.getByRole('textbox').count(), 3);
+  await menu.locator('.settings-seat-remove').last().click();
+  assert.equal(await menu.getByRole('textbox').count(), 2);
+  await tab('Settings').click();
+  const panel = menu.getByRole('tabpanel');
+  assert.ok(await panel.evaluate(el => el.scrollHeight <= el.clientHeight), 'desktop settings fit without scrolling');
+  await menu.getByLabel('Interface font').selectOption('Alegreya Sans SC');
+  await page.evaluate(() => document.fonts.ready);
+  const expected = ['"Alegreya Sans SC"'];
+  assert.deepEqual(await fonts(menu), expected);
+  await menu.getByRole('button', { name: 'About graphics and card finishes' }).click();
+  await page.locator('.workspace-help').waitFor();
+  await page.keyboard.press('Escape');
+  await menu.locator('[data-sound-settings] summary').click();
+  await menu.getByRole('searchbox', { name: 'Search sounds' }).waitFor();
+  for (const [width, height] of [[390, 844], [812, 375]]) {
+    await page.setViewportSize({ width, height });
+    for (const name of ['Settings', 'Play', 'Table', 'Developer']) {
+      await tab(name).click();
+      assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth), name + ' fits at ' + width);
+      await panel.evaluate(el => { el.scrollTop = el.scrollHeight; });
+      await tab(name).click({ trial: true });
+    }
+  }
+  const slider = menu.getByRole('slider', { name: 'Card fidelity threshold' });
+  assert.equal(await slider.getAttribute('aria-valuenow'), '0');
+  await slider.press('ArrowRight');
+  await menu.getByRole('button', { name: 'Compile Card' }).click();
+  const build = page.locator('.card-forge-sheet');
+  await build.waitFor();
+  assert.deepEqual(await fonts(build), expected);
+  assert.equal(await build.getByRole('slider', { name: 'Card fidelity threshold' }).getAttribute('aria-valuenow'), '1');
+  await build.getByRole('button', { name: 'Card types' }).click();
+  assert.equal(await page.getByRole('menuitemcheckbox').first().evaluate(el => getComputedStyle(el).fontFamily.split(',')[0]), expected[0]);
 });
 
 test('shortcuts fit the viewport and launch the practice table with the current players', async () => {

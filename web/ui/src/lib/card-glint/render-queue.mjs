@@ -5,6 +5,7 @@ export class CardGlintRenderQueue {
   constructor(paint, {concurrency=2, maxBytes=96*1024*1024}={}) {
     Object.assign(this,{paint,concurrency,maxBytes});
     this.entries=new Map(); this.pending=[]; this.running=0; this.backgroundRunning=0; this.bytes=0;
+    this.frameBytes=0;
   }
   key(face){
     // CardGlint only changes the indicator when current colors differ from
@@ -16,17 +17,25 @@ export class CardGlintRenderQueue {
     }
     return JSON.stringify(face);
   }
-  peek(face){return this.entries.get(this.key(face))?.result;}
+  peek(face){
+    const entry=this.entries.get(this.key(face));
+    if(entry?.result)entry.speculative=false;
+    return entry?.result;
+  }
   has(face){return this.entries.has(this.key(face));}
-  render(face,{background=false,signal}={}){
+  render(face,{background=false,speculative=false,signal}={}){
     const key=this.key(face), existing=this.entries.get(key);
     if(existing){
       existing.consumers?.add(signal);
+      if(!speculative)existing.speculative=false;
       this.entries.delete(key); this.entries.set(key,existing);
       if(!background && existing.background){existing.background=false; this.pump();}
       return existing.promise;
     }
-    const entry={key,face,background,bytes:0,consumers:new Set([signal])};
+    // Do not spend the whole match rendering and then evicting a large deck.
+    // A dealt card can still promote a pending render or request it normally.
+    if(speculative && this.bytes+this.frameBytes>this.maxBytes)return Promise.resolve(null);
+    const entry={key,face,background,speculative,bytes:0,consumers:new Set([signal])};
     entry.promise=new Promise((resolve,reject)=>Object.assign(entry,{resolve,reject}));
     this.entries.set(key,entry); this.pending.push(entry);
     this.pump(); return entry.promise;
@@ -34,7 +43,10 @@ export class CardGlintRenderQueue {
   pump(){
     while(this.running<this.concurrency){
       let index=this.pending.findIndex(entry=>!entry.background);
-      if(index<0 && !this.backgroundRunning) index=this.pending.length?0:-1;
+      if(index<0 && !this.backgroundRunning && this.pending.length){
+        index=this.pending.findIndex(entry=>!entry.speculative);
+        if(index<0)index=0;
+      }
       if(index<0)return;
       const [entry]=this.pending.splice(index,1), wasBackground=entry.background;
       this.running++; if(wasBackground)this.backgroundRunning++;
@@ -49,6 +61,7 @@ export class CardGlintRenderQueue {
         return this.paint(entry.face,{throwIfObsolete});
       }).then(result=>{
         entry.bytes=result.canvas.width*result.canvas.height*4;
+        this.frameBytes=entry.bytes;
         this.bytes+=entry.bytes; entry.complete=true; entry.result=result; this.trim(); entry.resolve(result);
       },error=>{this.entries.delete(entry.key); entry.reject(error);}).finally(()=>{
         entry.consumers=null;
@@ -57,11 +70,13 @@ export class CardGlintRenderQueue {
     }
   }
   trim(){
-    for(const [key,entry] of this.entries){
-      if(this.bytes<=this.maxBytes)break;
-      // Never evict an in-flight promise: mounts must join background work.
-      if(!entry.complete)continue;
-      this.entries.delete(key); this.bytes-=entry.bytes;
+    // Reclaim undealt deck canvases before frames used at the table.
+    for(const speculative of [true,false]){
+      for(const [key,entry] of this.entries){
+        if(this.bytes<=this.maxBytes)return;
+        if(!entry.complete || entry.speculative!==speculative)continue;
+        this.entries.delete(key); this.bytes-=entry.bytes;
+      }
     }
   }
 }

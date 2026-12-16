@@ -19,7 +19,7 @@
     --fc-surface-raised: rgba(24, 19, 40, 0.94);
     --fc-radius: 8px;
     --fc-control-h: 28px;
-    --fc-action-h: 38px;
+    --fc-action-h: 40px;
     --fc-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
     /* Left column shared by both mana rails; the stack starts after it. */
     --fc-rail-w: 38px;
@@ -345,8 +345,7 @@
   /* ---------------------------------------------------------------------
      Actions: one dock, one height, one palette. The button rules below
      apply to both battlefield appearances; the dock frame is full-only.
-     Primary (Resolve, Go to …, Keep hand, No attackers): filled violet.
-     End turn: design-system.css's blue. Auto-pass (») : quiet icon button.
+     The shared button surfaces live in design-system.css.
      --------------------------------------------------------------------- */
   .table-shell[data-focused-hud="true"] .battlefield-human-action-dock:not(:has(.action-strip-decision-stack, .combat-decision-panel)) {
     width: var(--decision-dock-lane-width, auto) !important;
@@ -367,7 +366,6 @@
     --fc-line: rgba(154, 131, 197, 0.4);
     --fc-line-strong: rgba(195, 161, 255, 0.7);
     --fc-surface: rgba(19, 18, 33, 0.92);
-    --fc-dock-primary: linear-gradient(120deg, #7150ab, #39245f);
     --fc-dock-accent: #c9acff;
     --fc-dock-ink: #ece5fb;
   }
@@ -420,24 +418,10 @@
     transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, box-shadow 140ms ease, filter 140ms ease !important;
   }
 
-  /* Primary actions take the Lobby button's face: a diagonal violet fill,
-     a light bar on the left edge and one rounded top-right corner. */
   .table-shell[data-focused-hud="true"] .battlefield-human-action-dock .decision-main-button {
     width: auto !important;
     min-width: 150px !important;
     padding: 0 18px !important;
-    border: 1px solid #c3a1ff !important;
-    border-radius: 3px 13px 3px 3px !important;
-    background: var(--fc-dock-primary) !important;
-    box-shadow: inset 3px 0 0 var(--fc-dock-accent), 0 3px 16px rgba(0, 0, 0, 0.4) !important;
-    color: var(--fc-dock-ink) !important;
-    -webkit-text-fill-color: var(--fc-dock-ink) !important;
-    text-shadow: 0 1px 1px rgba(20, 10, 40, 0.55) !important;
-  }
-
-  .table-shell[data-focused-hud="true"] .battlefield-human-action-dock .decision-main-button *:not(.priority-hold-window-fill) {
-    color: inherit !important;
-    -webkit-text-fill-color: currentColor !important;
   }
 
   /* The main label is an overlay above its button: centre it in the button
@@ -446,100 +430,43 @@
     position: relative !important;
   }
 
+  /* Reserve the same space above both action labels when Pass names a phase. */
+  .battlefield-human-action-dock .priority-inline-panel:has(.action-strip-current-phase) {
+    --phase-label-inset: 4px;
+  }
+
   .table-shell[data-focused-hud="true"] .battlefield-human-action-dock .action-strip-main-region .action-strip-main-text-stack {
     inset: 0 !important;
     display: flex !important;
     width: auto !important;
     max-width: none !important;
-    padding: 0 18px !important;
+    padding: var(--phase-label-inset, 0px) 10px 0 !important;
     align-items: center !important;
     justify-content: center !important;
     transform: none !important;
     pointer-events: none !important;
   }
 
-  .table-shell[data-focused-hud="true"] .battlefield-human-action-dock .action-strip-main-region .action-strip-main-text-stack :is(*, .action-strip-main-title-row, .action-strip-main-title-text):not(.priority-shortcut-hint) {
+  .table-shell[data-focused-hud="true"] .battlefield-human-action-dock .action-strip-main-region .action-strip-main-text-stack :is(.action-strip-main-title-row, .action-strip-main-title-text) {
     justify-content: center !important;
-    color: var(--fc-dock-ink) !important;
-    -webkit-text-fill-color: var(--fc-dock-ink) !important;
     font-size: 13px !important;
     font-weight: 700 !important;
     letter-spacing: 0.12em !important;
     text-align: center !important;
-    text-shadow: 0 1px 1px rgba(20, 10, 40, 0.55) !important;
   }
 
-  .table-shell[data-focused-hud="true"] .battlefield-human-action-dock .action-strip-main-region:has(.decision-main-button:is(:disabled, [aria-disabled="true"])) .action-strip-main-text-stack :is(*, .action-strip-main-title-text) {
-    color: rgba(221, 211, 241, 0.45) !important;
-    -webkit-text-fill-color: rgba(221, 211, 241, 0.45) !important;
-    text-shadow: none !important;
+  .table-shell[data-focused-hud="true"] .battlefield-human-action-dock .action-strip-main-text-stack .action-strip-current-phase {
+    position: absolute;
+    inset: 3px 4px auto;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 10px !important;
+    line-height: 1 !important;
+    letter-spacing: 0.06em !important;
+    opacity: 0.85;
   }
-
-  .table-shell[data-focused-hud="true"] .battlefield-human-action-dock .decision-main-button::before,
-  .table-shell[data-focused-hud="true"] .battlefield-human-action-dock .decision-main-button::after {
-    display: none !important;
-  }
-
-  .table-shell[data-focused-hud="true"] .battlefield-human-action-dock .decision-main-button:not(:disabled):not([aria-disabled="true"]):hover {
-    filter: brightness(1.12) !important;
-    box-shadow: inset 3px 0 0 #e2d1ff, 0 4px 18px rgba(113, 80, 171, 0.45) !important;
-  }
-
-  .table-shell[data-focused-hud="true"] .battlefield-human-action-dock .decision-main-button:not(:disabled):not([aria-disabled="true"]):active {
-    filter: brightness(0.95) !important;
-    box-shadow: inset 3px 0 0 var(--fc-dock-accent), inset 0 2px 6px rgba(20, 8, 44, 0.55) !important;
-  }
-
-  /* Unavailable actions settle into the Build button's quiet face. */
-  .table-shell[data-focused-hud="true"] .battlefield-human-action-dock .decision-main-button.decision-main-button.decision-main-button:is(:disabled, [aria-disabled="true"]) {
-    border-radius: 3px 13px 3px 3px !important;
-    border-color: rgba(154, 131, 197, 0.28) !important;
-    border-bottom: 2px solid rgba(169, 134, 221, 0.35) !important;
-    background: var(--fc-surface) !important;
-    box-shadow: none !important;
-    color: rgba(221, 211, 241, 0.45) !important;
-    -webkit-text-fill-color: rgba(221, 211, 241, 0.45) !important;
-    text-shadow: none !important;
-  }
-
-  /* The theme swaps the primary face to black with a yellow label on hover.
-     Repeated classes outrank those rules so every state keeps the Lobby face. */
-  .table-shell[data-focused-hud="true"] .battlefield-human-action-dock .decision-main-button.decision-main-button.decision-main-button.decision-main-button:not(.priority-hold-window):not(:disabled):not([aria-disabled="true"]),
-  .table-shell[data-focused-hud="true"] .battlefield-human-action-dock .decision-main-button.decision-main-button.decision-main-button.decision-main-button:not(.priority-hold-window):not(:disabled):not([aria-disabled="true"]):is(:hover, :focus-visible, :active) {
-    border-color: #c3a1ff !important;
-    border-radius: 3px 13px 3px 3px !important;
-    background: var(--fc-dock-primary) !important;
-    color: var(--fc-dock-ink) !important;
-    -webkit-text-fill-color: var(--fc-dock-ink) !important;
-  }
-
-  .table-shell[data-focused-hud="true"] .battlefield-human-action-dock .decision-main-button.decision-main-button.decision-main-button.decision-main-button:not(.priority-hold-window):not(:disabled):not([aria-disabled="true"]):not(:hover):not(:focus-visible):not(:active) {
-    box-shadow: inset 3px 0 0 var(--fc-dock-accent), 0 3px 16px rgba(0, 0, 0, 0.4) !important;
-  }
-
-  .table-shell[data-focused-hud="true"] .battlefield-human-action-dock .decision-main-button.decision-main-button.decision-main-button.decision-main-button:not(.priority-hold-window):not(:disabled):not([aria-disabled="true"]):is(:hover, :focus-visible) {
-    filter: brightness(1.12) !important;
-    box-shadow: inset 3px 0 0 #e2d1ff, 0 4px 18px rgba(113, 80, 171, 0.45) !important;
-  }
-
-  .table-shell[data-focused-hud="true"] .battlefield-human-action-dock .action-strip-command-region .action-strip-main-region .action-strip-main-text-stack .action-strip-main-title-text.action-strip-main-title-text.action-strip-main-title-text.action-strip-main-title-text.action-strip-main-title-text.action-strip-main-title-text {
-    color: var(--fc-dock-ink) !important;
-    -webkit-text-fill-color: var(--fc-dock-ink) !important;
-    text-shadow: 0 1px 1px rgba(20, 10, 40, 0.55) !important;
-  }
-
-  .table-shell[data-focused-hud="true"] .battlefield-human-action-dock .action-strip-command-region .action-strip-main-region:has(.decision-main-button:is(:disabled, [aria-disabled="true"])) .action-strip-main-text-stack .action-strip-main-title-text.action-strip-main-title-text.action-strip-main-title-text.action-strip-main-title-text.action-strip-main-title-text.action-strip-main-title-text {
-    color: rgba(221, 211, 241, 0.45) !important;
-    -webkit-text-fill-color: rgba(221, 211, 241, 0.45) !important;
-    text-shadow: none !important;
-  }
-
-  /* The region behind the overlay label is not a second surface. */
-  .table-shell[data-focused-hud="true"] .battlefield-human-action-dock .action-strip-main-region.action-strip-main-region {
-    background: transparent !important;
-  }
-
-  /* Hold Priority has its own dock-styled face further below. */
 
   .table-shell[data-focused-hud="true"] .battlefield-human-action-dock .decision-quick-controls {
     display: flex !important;
@@ -549,58 +476,16 @@
     gap: 8px !important;
   }
 
-  /* Secondary actions (End turn, ») take the Build button's face: a dark
-     plate with a violet underline, shorter than the primary beside them. */
-  .table-shell[data-focused-hud="true"] .battlefield-human-action-dock .decision-quick-controls button.decision-phase-pass.decision-phase-pass,
-  .table-shell[data-focused-hud="true"] .battlefield-human-action-dock .decision-quick-controls button.battlefield-auto-pass-toggle.battlefield-auto-pass-toggle {
-    height: 34px !important;
-    min-height: 34px !important;
-    max-height: 34px !important;
-    border: 1px solid var(--fc-line) !important;
-    border-bottom: 2px solid #a986dd !important;
-    border-radius: 3px !important;
-    background: var(--fc-surface) !important;
-    box-shadow: none !important;
-    color: var(--fc-dock-ink) !important;
-    -webkit-text-fill-color: var(--fc-dock-ink) !important;
-  }
-
-  .table-shell[data-focused-hud="true"] .battlefield-human-action-dock .decision-quick-controls button.decision-phase-pass.decision-phase-pass {
-    width: auto !important;
-    min-width: 76px !important;
-    padding: 0 15px !important;
-  }
-
-  .table-shell[data-focused-hud="true"] .battlefield-human-action-dock .decision-quick-controls button.battlefield-auto-pass-toggle.battlefield-auto-pass-toggle {
-    width: 34px !important;
-    min-width: 34px !important;
-    padding: 0 !important;
-  }
-
-  .table-shell[data-focused-hud="true"] .battlefield-human-action-dock .decision-quick-controls button:is(.decision-phase-pass.decision-phase-pass, .battlefield-auto-pass-toggle.battlefield-auto-pass-toggle):not(:disabled):hover {
-    border-color: var(--fc-line-strong) !important;
-    border-bottom-color: var(--fc-dock-accent) !important;
-    background: rgba(40, 33, 66, 0.95) !important;
-  }
-
-  /* Pressed (End turn passing phases) or enabled (» auto-pass): a violet
-     plate. The safe/all auto-resolve glows of design-system.css stay on top. */
-  .table-shell[data-focused-hud="true"] .battlefield-human-action-dock .decision-quick-controls button.decision-phase-pass.decision-phase-pass[aria-pressed="true"],
-  .table-shell[data-focused-hud="true"] .battlefield-human-action-dock .decision-quick-controls button.battlefield-auto-pass-toggle.battlefield-auto-pass-toggle[data-enabled="true"] {
-    border-color: #c3a1ff !important;
-    border-bottom-color: var(--fc-dock-accent) !important;
-    background: linear-gradient(120deg, rgba(113, 80, 171, 0.7), rgba(57, 36, 95, 0.85)) !important;
-  }
-
-  .table-shell[data-focused-hud="true"] .battlefield-human-action-dock .decision-quick-controls button.battlefield-auto-pass-toggle.battlefield-auto-pass-toggle[data-enabled="true"]:is([data-resolve-mode="safe"], [data-resolve-mode="all"]) {
-    border-color: var(--resolve-glow) !important;
-    box-shadow: 0 0 7px var(--resolve-glow), inset 0 0 3px var(--resolve-glow) !important;
-    color: var(--resolve-glow) !important;
-  }
-
-  .table-shell[data-focused-hud="true"] .battlefield-human-action-dock :is(.decision-main-button, .decision-phase-pass, .battlefield-auto-pass-toggle):focus-visible {
-    outline: 2px solid var(--fc-violet-strong) !important;
-    outline-offset: 2px !important;
+  .table-shell[data-focused-hud="true"] .battlefield-human-action-dock .decision-quick-controls button.decision-phase-pass {
+    display: inline-flex !important;
+    flex: none !important;
+    width: max-content !important;
+    min-width: max-content !important;
+    height: var(--fc-action-h) !important;
+    min-height: var(--fc-action-h) !important;
+    padding: var(--phase-label-inset, 0px) 10px 0 !important;
+    font-size: 11px !important;
+    letter-spacing: 0.08em !important;
   }
 
   /* Decision panels (targets, choices, payments) share the dock's plate:
@@ -611,22 +496,6 @@
     border-radius: var(--fc-radius) !important;
     background: var(--fc-surface) !important;
     box-shadow: 0 3px 16px rgba(0, 0, 0, 0.4) !important;
-  }
-
-  /* Cancel is a secondary plate with a red accent instead of violet. */
-  .table-shell[data-focused-hud="true"] .battlefield-human-action-dock button.decision-cancel-button.decision-cancel-button.decision-cancel-button.decision-cancel-button {
-    border: 1px solid rgba(222, 128, 128, 0.36) !important;
-    border-bottom: 2px solid #d97a86 !important;
-    border-radius: 3px !important;
-    background: var(--fc-surface) !important;
-    box-shadow: none !important;
-    color: #f3d6da !important;
-    -webkit-text-fill-color: #f3d6da !important;
-    letter-spacing: 0.12em !important;
-  }
-
-  .table-shell[data-focused-hud="true"] .battlefield-human-action-dock button.decision-cancel-button.decision-cancel-button.decision-cancel-button.decision-cancel-button:hover {
-    background: rgba(64, 30, 40, 0.9) !important;
   }
 
   /* Options are quiet plates; the chosen one takes the Lobby button's
@@ -900,32 +769,6 @@
     background: transparent !important;
   }
 
-  /* Hold Priority speaks the dock's language: a dark Build plate whose
-     Lobby-violet face drains away as the window closes, instead of
-     priority-stops.css's black and yellow. */
-  .table-shell[data-focused-hud="true"] .battlefield-human-action-dock button.priority-hold-window.priority-hold-window.decision-main-button,
-  .table-shell[data-focused-hud="true"] .battlefield-human-action-dock button.priority-hold-window.priority-hold-window.decision-main-button:not(:disabled),
-  .table-shell[data-focused-hud="true"] .battlefield-human-action-dock button.priority-hold-window.priority-hold-window.decision-main-button:not(:disabled):is(:hover, :active) {
-    border: 1px solid var(--fc-line) !important;
-    border-bottom: 2px solid #a986dd !important;
-    border-radius: 3px 13px 3px 3px !important;
-    background: var(--fc-surface) !important;
-    box-shadow: 0 3px 16px rgba(0, 0, 0, 0.4) !important;
-    color: var(--fc-dock-ink) !important;
-  }
-
-  .table-shell[data-focused-hud="true"] .battlefield-human-action-dock .priority-hold-window.priority-hold-window.decision-main-button .priority-hold-window-label {
-    color: var(--fc-dock-accent) !important;
-    -webkit-text-fill-color: var(--fc-dock-accent) !important;
-  }
-
-  .table-shell[data-focused-hud="true"] .battlefield-human-action-dock .priority-hold-window.priority-hold-window.decision-main-button .priority-hold-window-fill {
-    background: var(--fc-dock-primary) !important;
-    box-shadow: inset 3px 0 0 var(--fc-dock-accent) !important;
-    color: var(--fc-dock-ink) !important;
-    -webkit-text-fill-color: var(--fc-dock-ink) !important;
-  }
-
   /* Brand (the menu) and links sit at the left end of the phase row,
      between the two fields, where no player's header can run into them.
      The divider also reserves the combat row below the tracker, so the
@@ -973,7 +816,7 @@
     }
 
     .table-shell[data-focused-hud="true"] .battlefield-human-action-dock .action-strip-main-title-text {
-      width: 100% !important;
+      width: auto !important;
       min-width: 0 !important;
       flex: 0 1 auto !important;
     }
@@ -1075,6 +918,14 @@
       flex: 0 0 auto !important;
     }
 
+    .table-shell[data-focused-hud="true"] .battlefield-human-action-dock .priority-inline-panel.priority-inline-panel--main-only:has(> .decision-quick-controls) {
+      width: 100% !important;
+    }
+
+    .battlefield-human-action-dock .priority-inline-panel > .decision-quick-controls:empty {
+      display: none !important;
+    }
+
     /* A single text action yields space to the quick icons instead of
        pushing them onto another row. Paired text actions may still wrap. */
     .table-shell[data-focused-hud="true"] .battlefield-human-action-dock .priority-inline-panel:has(> .decision-quick-controls):not(:has(.action-strip-command-region ~ .action-strip-command-region)) {
@@ -1144,43 +995,32 @@
   }
 }
 
-/* Resolve and Resolve all sit side by side, sharing the dock's width, rather
-   than Resolve all wrapping under Resolve at the dock's fixed button width.
-   This layer's important rules outrank decision-stability's, and these
-   selectors out-specify the paired-actions wrap rules above. */
+/* Paired decisions share the available row. Keep both labels and their
+   shortcuts inside the dock, even when the preferred widths would wrap. */
 @layer fc-dock-sizing {
-  @media (min-width:1024px), (min-width:721px) and (min-height:541px) {
-    .table-shell[data-focused-hud="true"] .battlefield-human-action-dock.battlefield-human-action-dock .priority-inline-panel .action-strip-layout.action-strip-layout:has(.action-strip-resolve-all-button) {
-      flex-wrap:nowrap !important;
-      /* The whole panel row, with the quick controls on the row below. */
-      grid-column:1 / -1 !important;
-      width:auto !important;
-    }
-    .table-shell[data-focused-hud="true"] .battlefield-human-action-dock.battlefield-human-action-dock .priority-inline-panel .action-strip-layout:has(.action-strip-resolve-all-button) > .action-strip-command-region.action-strip-command-region {
-      width:auto !important;
-      min-width:0 !important;
-      max-width:none !important;
-      flex:1 1 0 !important;
-    }
-    .table-shell[data-focused-hud="true"] .battlefield-human-action-dock.battlefield-human-action-dock .priority-inline-panel .action-strip-layout:has(.action-strip-resolve-all-button) .action-strip-main-region.action-strip-main-region.action-strip-main-region {
-      width:100% !important;
-      min-width:0 !important;
-      max-width:none !important;
-      flex:1 1 auto !important;
-    }
-    .table-shell[data-focused-hud="true"] .battlefield-human-action-dock.battlefield-human-action-dock .priority-inline-panel .action-strip-layout:has(.action-strip-resolve-all-button) .action-strip-main-region .decision-main-button.decision-main-button.decision-main-button {
-      width:100% !important;
-      min-width:0 !important;
-      max-width:none !important;
-      flex:1 1 auto !important;
-    }
-    /* Half the dock is too narrow for a hint beside the label, so it tucks
-       into the button's top-left corner and the label centres alone. */
-    .table-shell[data-focused-hud="true"] .battlefield-human-action-dock.battlefield-human-action-dock .priority-inline-panel .action-strip-layout:has(.action-strip-resolve-all-button) .action-strip-main-region .action-strip-main-title-row .priority-shortcut-hint {
-      position:absolute !important;
-      top:3px !important;
-      left:3px !important;
-      margin:2px !important;
+  @media (min-width: 1024px), (min-width: 721px) and (min-height: 541px) {
+    .table-shell[data-focused-hud="true"] .battlefield-human-action-dock .priority-inline-panel
+      .action-strip-layout:has(.action-strip-resolve-all-button, .action-strip-mulligan-button):not(.action-strip-layout--pregame-choice) {
+      flex-wrap: nowrap !important;
+      grid-column: 1 / -1 !important;
+      width: 100% !important;
+
+      & > .action-strip-command-region {
+        width: auto !important;
+        min-width: 0 !important;
+        max-width: none !important;
+        flex: 1 1 0 !important;
+      }
+      & .action-strip-main-region,
+      & .action-strip-main-region .decision-main-button {
+        width: 100% !important;
+        min-width: 0 !important;
+        max-width: none !important;
+        flex: 1 1 auto !important;
+      }
+      & .action-strip-main-text-stack {
+        padding-inline: 6px !important;
+      }
     }
   }
 }

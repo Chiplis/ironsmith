@@ -290,7 +290,7 @@ function OpponentSlot({
   const { playerAccentOverrides, multiplayer, automatedSeats, toggleAutomatedSeat } = useGame();
   const castIntent = useCastTargeting();
   // Local games only: a goldfished seat answers its own decisions.
-  const canGoldfish = !multiplayer?.matchStarted && !multiplayer?.role && typeof toggleAutomatedSeat === "function";
+  const canGoldfish = state?.duel_ai_seat == null && !multiplayer?.matchStarted && !multiplayer?.role && typeof toggleAutomatedSeat === "function";
   const goldfished = Boolean(automatedSeats?.has(Number(player?.id)));
   const playerAccent = getPlayerAccent(
     state?.players || [],

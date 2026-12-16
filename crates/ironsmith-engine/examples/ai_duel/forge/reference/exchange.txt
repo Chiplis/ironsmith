@@ -1,0 +1,1736 @@
+ExchangeLife 1 2 2 1
+ExchangeLife 1 2 4 2
+ExchangeLife 1 2 5 2
+ExchangeLife 1 2 10 2
+ExchangeLife 1 2 12 2
+ExchangeLife 1 2 13 2
+ExchangeLife 1 2 14 2
+ExchangeLife 1 2 20 2
+ExchangeLife 1 5 2 1
+ExchangeLife 1 5 4 1
+ExchangeLife 1 5 5 1
+ExchangeLife 1 5 10 2
+ExchangeLife 1 5 12 2
+ExchangeLife 1 5 13 2
+ExchangeLife 1 5 14 2
+ExchangeLife 1 5 20 2
+ExchangeLife 1 10 2 1
+ExchangeLife 1 10 4 1
+ExchangeLife 1 10 5 1
+ExchangeLife 1 10 10 1
+ExchangeLife 1 10 12 2
+ExchangeLife 1 10 13 2
+ExchangeLife 1 10 14 2
+ExchangeLife 1 10 20 2
+ExchangeLife 1 12 2 1
+ExchangeLife 1 12 4 1
+ExchangeLife 1 12 5 1
+ExchangeLife 1 12 10 1
+ExchangeLife 1 12 12 1
+ExchangeLife 1 12 13 2
+ExchangeLife 1 12 14 2
+ExchangeLife 1 12 20 2
+ExchangeLife 1 13 2 1
+ExchangeLife 1 13 4 1
+ExchangeLife 1 13 5 1
+ExchangeLife 1 13 10 1
+ExchangeLife 1 13 12 1
+ExchangeLife 1 13 13 1
+ExchangeLife 1 13 14 2
+ExchangeLife 1 13 20 2
+ExchangeLife 1 14 2 1
+ExchangeLife 1 14 4 1
+ExchangeLife 1 14 5 1
+ExchangeLife 1 14 10 1
+ExchangeLife 1 14 12 1
+ExchangeLife 1 14 13 1
+ExchangeLife 1 14 14 1
+ExchangeLife 1 14 20 2
+ExchangeLife 1 19 2 1
+ExchangeLife 1 19 4 1
+ExchangeLife 1 19 5 1
+ExchangeLife 1 19 10 1
+ExchangeLife 1 19 12 1
+ExchangeLife 1 19 13 1
+ExchangeLife 1 19 14 1
+ExchangeLife 1 19 20 2
+ExchangeLife 1 20 2 1
+ExchangeLife 1 20 4 1
+ExchangeLife 1 20 5 1
+ExchangeLife 1 20 10 1
+ExchangeLife 1 20 12 1
+ExchangeLife 1 20 13 1
+ExchangeLife 1 20 14 1
+ExchangeLife 1 20 20 1
+ExchangeLife 4 2 2 -1
+ExchangeLife 4 2 4 -1
+ExchangeLife 4 2 5 2
+ExchangeLife 4 2 10 2
+ExchangeLife 4 2 12 2
+ExchangeLife 4 2 13 2
+ExchangeLife 4 2 14 2
+ExchangeLife 4 2 20 2
+ExchangeLife 4 5 2 1
+ExchangeLife 4 5 4 1
+ExchangeLife 4 5 5 1
+ExchangeLife 4 5 10 2
+ExchangeLife 4 5 12 2
+ExchangeLife 4 5 13 2
+ExchangeLife 4 5 14 2
+ExchangeLife 4 5 20 2
+ExchangeLife 4 10 2 1
+ExchangeLife 4 10 4 1
+ExchangeLife 4 10 5 1
+ExchangeLife 4 10 10 1
+ExchangeLife 4 10 12 2
+ExchangeLife 4 10 13 2
+ExchangeLife 4 10 14 2
+ExchangeLife 4 10 20 2
+ExchangeLife 4 12 2 1
+ExchangeLife 4 12 4 1
+ExchangeLife 4 12 5 1
+ExchangeLife 4 12 10 1
+ExchangeLife 4 12 12 1
+ExchangeLife 4 12 13 2
+ExchangeLife 4 12 14 2
+ExchangeLife 4 12 20 2
+ExchangeLife 4 13 2 1
+ExchangeLife 4 13 4 1
+ExchangeLife 4 13 5 1
+ExchangeLife 4 13 10 1
+ExchangeLife 4 13 12 1
+ExchangeLife 4 13 13 1
+ExchangeLife 4 13 14 2
+ExchangeLife 4 13 20 2
+ExchangeLife 4 14 2 1
+ExchangeLife 4 14 4 1
+ExchangeLife 4 14 5 1
+ExchangeLife 4 14 10 1
+ExchangeLife 4 14 12 1
+ExchangeLife 4 14 13 1
+ExchangeLife 4 14 14 1
+ExchangeLife 4 14 20 2
+ExchangeLife 4 19 2 1
+ExchangeLife 4 19 4 1
+ExchangeLife 4 19 5 1
+ExchangeLife 4 19 10 1
+ExchangeLife 4 19 12 1
+ExchangeLife 4 19 13 1
+ExchangeLife 4 19 14 1
+ExchangeLife 4 19 20 2
+ExchangeLife 4 20 2 1
+ExchangeLife 4 20 4 1
+ExchangeLife 4 20 5 1
+ExchangeLife 4 20 10 1
+ExchangeLife 4 20 12 1
+ExchangeLife 4 20 13 1
+ExchangeLife 4 20 14 1
+ExchangeLife 4 20 20 1
+ExchangeLife 5 2 2 -1
+ExchangeLife 5 2 4 -1
+ExchangeLife 5 2 5 -1
+ExchangeLife 5 2 10 -1
+ExchangeLife 5 2 12 -1
+ExchangeLife 5 2 13 -1
+ExchangeLife 5 2 14 2
+ExchangeLife 5 2 20 2
+ExchangeLife 5 5 2 -1
+ExchangeLife 5 5 4 -1
+ExchangeLife 5 5 5 -1
+ExchangeLife 5 5 10 -1
+ExchangeLife 5 5 12 -1
+ExchangeLife 5 5 13 -1
+ExchangeLife 5 5 14 2
+ExchangeLife 5 5 20 2
+ExchangeLife 5 10 2 -1
+ExchangeLife 5 10 4 -1
+ExchangeLife 5 10 5 -1
+ExchangeLife 5 10 10 -1
+ExchangeLife 5 10 12 -1
+ExchangeLife 5 10 13 -1
+ExchangeLife 5 10 14 2
+ExchangeLife 5 10 20 2
+ExchangeLife 5 12 2 -1
+ExchangeLife 5 12 4 -1
+ExchangeLife 5 12 5 -1
+ExchangeLife 5 12 10 -1
+ExchangeLife 5 12 12 -1
+ExchangeLife 5 12 13 -1
+ExchangeLife 5 12 14 2
+ExchangeLife 5 12 20 2
+ExchangeLife 5 13 2 -1
+ExchangeLife 5 13 4 -1
+ExchangeLife 5 13 5 -1
+ExchangeLife 5 13 10 -1
+ExchangeLife 5 13 12 -1
+ExchangeLife 5 13 13 -1
+ExchangeLife 5 13 14 2
+ExchangeLife 5 13 20 2
+ExchangeLife 5 14 2 1
+ExchangeLife 5 14 4 1
+ExchangeLife 5 14 5 1
+ExchangeLife 5 14 10 1
+ExchangeLife 5 14 12 1
+ExchangeLife 5 14 13 1
+ExchangeLife 5 14 14 1
+ExchangeLife 5 14 20 2
+ExchangeLife 5 19 2 1
+ExchangeLife 5 19 4 1
+ExchangeLife 5 19 5 1
+ExchangeLife 5 19 10 1
+ExchangeLife 5 19 12 1
+ExchangeLife 5 19 13 1
+ExchangeLife 5 19 14 1
+ExchangeLife 5 19 20 2
+ExchangeLife 5 20 2 1
+ExchangeLife 5 20 4 1
+ExchangeLife 5 20 5 1
+ExchangeLife 5 20 10 1
+ExchangeLife 5 20 12 1
+ExchangeLife 5 20 13 1
+ExchangeLife 5 20 14 1
+ExchangeLife 5 20 20 1
+ExchangeLife 8 2 2 -1
+ExchangeLife 8 2 4 -1
+ExchangeLife 8 2 5 -1
+ExchangeLife 8 2 10 -1
+ExchangeLife 8 2 12 -1
+ExchangeLife 8 2 13 -1
+ExchangeLife 8 2 14 -1
+ExchangeLife 8 2 20 2
+ExchangeLife 8 5 2 -1
+ExchangeLife 8 5 4 -1
+ExchangeLife 8 5 5 -1
+ExchangeLife 8 5 10 -1
+ExchangeLife 8 5 12 -1
+ExchangeLife 8 5 13 -1
+ExchangeLife 8 5 14 -1
+ExchangeLife 8 5 20 2
+ExchangeLife 8 10 2 -1
+ExchangeLife 8 10 4 -1
+ExchangeLife 8 10 5 -1
+ExchangeLife 8 10 10 -1
+ExchangeLife 8 10 12 -1
+ExchangeLife 8 10 13 -1
+ExchangeLife 8 10 14 -1
+ExchangeLife 8 10 20 2
+ExchangeLife 8 12 2 -1
+ExchangeLife 8 12 4 -1
+ExchangeLife 8 12 5 -1
+ExchangeLife 8 12 10 -1
+ExchangeLife 8 12 12 -1
+ExchangeLife 8 12 13 -1
+ExchangeLife 8 12 14 -1
+ExchangeLife 8 12 20 2
+ExchangeLife 8 13 2 -1
+ExchangeLife 8 13 4 -1
+ExchangeLife 8 13 5 -1
+ExchangeLife 8 13 10 -1
+ExchangeLife 8 13 12 -1
+ExchangeLife 8 13 13 -1
+ExchangeLife 8 13 14 -1
+ExchangeLife 8 13 20 2
+ExchangeLife 8 14 2 -1
+ExchangeLife 8 14 4 -1
+ExchangeLife 8 14 5 -1
+ExchangeLife 8 14 10 -1
+ExchangeLife 8 14 12 -1
+ExchangeLife 8 14 13 -1
+ExchangeLife 8 14 14 -1
+ExchangeLife 8 14 20 2
+ExchangeLife 8 19 2 1
+ExchangeLife 8 19 4 1
+ExchangeLife 8 19 5 1
+ExchangeLife 8 19 10 1
+ExchangeLife 8 19 12 1
+ExchangeLife 8 19 13 1
+ExchangeLife 8 19 14 1
+ExchangeLife 8 19 20 2
+ExchangeLife 8 20 2 1
+ExchangeLife 8 20 4 1
+ExchangeLife 8 20 5 1
+ExchangeLife 8 20 10 1
+ExchangeLife 8 20 12 1
+ExchangeLife 8 20 13 1
+ExchangeLife 8 20 14 1
+ExchangeLife 8 20 20 1
+ExchangeLife 11 2 2 -1
+ExchangeLife 11 2 4 -1
+ExchangeLife 11 2 5 -1
+ExchangeLife 11 2 10 -1
+ExchangeLife 11 2 12 -1
+ExchangeLife 11 2 13 -1
+ExchangeLife 11 2 14 -1
+ExchangeLife 11 2 20 2
+ExchangeLife 11 5 2 -1
+ExchangeLife 11 5 4 -1
+ExchangeLife 11 5 5 -1
+ExchangeLife 11 5 10 -1
+ExchangeLife 11 5 12 -1
+ExchangeLife 11 5 13 -1
+ExchangeLife 11 5 14 -1
+ExchangeLife 11 5 20 2
+ExchangeLife 11 10 2 -1
+ExchangeLife 11 10 4 -1
+ExchangeLife 11 10 5 -1
+ExchangeLife 11 10 10 -1
+ExchangeLife 11 10 12 -1
+ExchangeLife 11 10 13 -1
+ExchangeLife 11 10 14 -1
+ExchangeLife 11 10 20 2
+ExchangeLife 11 12 2 -1
+ExchangeLife 11 12 4 -1
+ExchangeLife 11 12 5 -1
+ExchangeLife 11 12 10 -1
+ExchangeLife 11 12 12 -1
+ExchangeLife 11 12 13 -1
+ExchangeLife 11 12 14 -1
+ExchangeLife 11 12 20 2
+ExchangeLife 11 13 2 -1
+ExchangeLife 11 13 4 -1
+ExchangeLife 11 13 5 -1
+ExchangeLife 11 13 10 -1
+ExchangeLife 11 13 12 -1
+ExchangeLife 11 13 13 -1
+ExchangeLife 11 13 14 -1
+ExchangeLife 11 13 20 2
+ExchangeLife 11 14 2 -1
+ExchangeLife 11 14 4 -1
+ExchangeLife 11 14 5 -1
+ExchangeLife 11 14 10 -1
+ExchangeLife 11 14 12 -1
+ExchangeLife 11 14 13 -1
+ExchangeLife 11 14 14 -1
+ExchangeLife 11 14 20 2
+ExchangeLife 11 19 2 -1
+ExchangeLife 11 19 4 -1
+ExchangeLife 11 19 5 -1
+ExchangeLife 11 19 10 -1
+ExchangeLife 11 19 12 -1
+ExchangeLife 11 19 13 -1
+ExchangeLife 11 19 14 -1
+ExchangeLife 11 19 20 2
+ExchangeLife 11 20 2 1
+ExchangeLife 11 20 4 1
+ExchangeLife 11 20 5 1
+ExchangeLife 11 20 10 1
+ExchangeLife 11 20 12 1
+ExchangeLife 11 20 13 1
+ExchangeLife 11 20 14 1
+ExchangeLife 11 20 20 1
+ExchangeLife 20 2 2 -1
+ExchangeLife 20 2 4 -1
+ExchangeLife 20 2 5 -1
+ExchangeLife 20 2 10 -1
+ExchangeLife 20 2 12 -1
+ExchangeLife 20 2 13 -1
+ExchangeLife 20 2 14 -1
+ExchangeLife 20 2 20 -1
+ExchangeLife 20 5 2 -1
+ExchangeLife 20 5 4 -1
+ExchangeLife 20 5 5 -1
+ExchangeLife 20 5 10 -1
+ExchangeLife 20 5 12 -1
+ExchangeLife 20 5 13 -1
+ExchangeLife 20 5 14 -1
+ExchangeLife 20 5 20 -1
+ExchangeLife 20 10 2 -1
+ExchangeLife 20 10 4 -1
+ExchangeLife 20 10 5 -1
+ExchangeLife 20 10 10 -1
+ExchangeLife 20 10 12 -1
+ExchangeLife 20 10 13 -1
+ExchangeLife 20 10 14 -1
+ExchangeLife 20 10 20 -1
+ExchangeLife 20 12 2 -1
+ExchangeLife 20 12 4 -1
+ExchangeLife 20 12 5 -1
+ExchangeLife 20 12 10 -1
+ExchangeLife 20 12 12 -1
+ExchangeLife 20 12 13 -1
+ExchangeLife 20 12 14 -1
+ExchangeLife 20 12 20 -1
+ExchangeLife 20 13 2 -1
+ExchangeLife 20 13 4 -1
+ExchangeLife 20 13 5 -1
+ExchangeLife 20 13 10 -1
+ExchangeLife 20 13 12 -1
+ExchangeLife 20 13 13 -1
+ExchangeLife 20 13 14 -1
+ExchangeLife 20 13 20 -1
+ExchangeLife 20 14 2 -1
+ExchangeLife 20 14 4 -1
+ExchangeLife 20 14 5 -1
+ExchangeLife 20 14 10 -1
+ExchangeLife 20 14 12 -1
+ExchangeLife 20 14 13 -1
+ExchangeLife 20 14 14 -1
+ExchangeLife 20 14 20 -1
+ExchangeLife 20 19 2 -1
+ExchangeLife 20 19 4 -1
+ExchangeLife 20 19 5 -1
+ExchangeLife 20 19 10 -1
+ExchangeLife 20 19 12 -1
+ExchangeLife 20 19 13 -1
+ExchangeLife 20 19 14 -1
+ExchangeLife 20 19 20 -1
+ExchangeLife 20 20 2 -1
+ExchangeLife 20 20 4 -1
+ExchangeLife 20 20 5 -1
+ExchangeLife 20 20 10 -1
+ExchangeLife 20 20 12 -1
+ExchangeLife 20 20 13 -1
+ExchangeLife 20 20 14 -1
+ExchangeLife 20 20 20 -1
+ExchangeControl - - - -1 -1
+ExchangeControl - - 4 -1 -1
+ExchangeControl - - 21 -1 -1
+ExchangeControl - - 3D -1 -1
+ExchangeControl - 1 - -1 -1
+ExchangeControl - 1 4 -1 -1
+ExchangeControl - 1 21 -1 -1
+ExchangeControl - 1 3D -1 -1
+ExchangeControl - 2 - -1 -1
+ExchangeControl - 2 4 -1 -1
+ExchangeControl - 2 21 -1 -1
+ExchangeControl - 2 3D -1 -1
+ExchangeControl - 4 - -1 -1
+ExchangeControl - 4 4 -1 -1
+ExchangeControl - 4 21 -1 -1
+ExchangeControl - 4 3D -1 -1
+ExchangeControl - 5 - -1 -1
+ExchangeControl - 5 4 -1 -1
+ExchangeControl - 5 21 -1 -1
+ExchangeControl - 5 3D -1 -1
+ExchangeControl - D - -1 -1
+ExchangeControl - D 4 -1 -1
+ExchangeControl - D 21 -1 -1
+ExchangeControl - D 3D -1 -1
+ExchangeControl - T - -1 -1
+ExchangeControl - T 4 -1 -1
+ExchangeControl - T 21 -1 -1
+ExchangeControl - T 3D -1 -1
+ExchangeControl - 15 - -1 -1
+ExchangeControl - 15 4 -1 -1
+ExchangeControl - 15 21 -1 -1
+ExchangeControl - 15 3D -1 -1
+ExchangeControl - 42 - -1 -1
+ExchangeControl - 42 4 -1 -1
+ExchangeControl - 42 21 -1 -1
+ExchangeControl - 42 3D -1 -1
+ExchangeControl - D2 - -1 -1
+ExchangeControl - D2 4 -1 -1
+ExchangeControl - D2 21 -1 -1
+ExchangeControl - D2 3D -1 -1
+ExchangeControl - 32V - -1 -1
+ExchangeControl - 32V 4 -1 -1
+ExchangeControl - 32V 21 -1 -1
+ExchangeControl - 32V 3D -1 -1
+ExchangeControl - 1IV - -1 -1
+ExchangeControl - 1IV 4 -1 -1
+ExchangeControl - 1IV 21 -1 -1
+ExchangeControl - 1IV 3D -1 -1
+ExchangeControl - 23DT - -1 -1
+ExchangeControl - 23DT 4 -1 -1
+ExchangeControl - 23DT 21 -1 -1
+ExchangeControl - 23DT 3D -1 -1
+ExchangeControl 1 - - -1 -1
+ExchangeControl 1 - 4 0 1
+ExchangeControl 1 - 21 -1 -1
+ExchangeControl 1 - 3D 0 1
+ExchangeControl 1 1 - -1 -1
+ExchangeControl 1 1 4 0 2
+ExchangeControl 1 1 21 -1 -1
+ExchangeControl 1 1 3D 0 2
+ExchangeControl 1 2 - -1 -1
+ExchangeControl 1 2 4 0 2
+ExchangeControl 1 2 21 -1 -1
+ExchangeControl 1 2 3D 0 2
+ExchangeControl 1 4 - 0 1
+ExchangeControl 1 4 4 0 1
+ExchangeControl 1 4 21 0 1
+ExchangeControl 1 4 3D 0 1
+ExchangeControl 1 5 - 0 1
+ExchangeControl 1 5 4 0 1
+ExchangeControl 1 5 21 0 1
+ExchangeControl 1 5 3D 0 1
+ExchangeControl 1 D - -1 -1
+ExchangeControl 1 D 4 0 2
+ExchangeControl 1 D 21 -1 -1
+ExchangeControl 1 D 3D 0 2
+ExchangeControl 1 T - 0 1
+ExchangeControl 1 T 4 0 2
+ExchangeControl 1 T 21 0 1
+ExchangeControl 1 T 3D 0 1
+ExchangeControl 1 15 - 0 2
+ExchangeControl 1 15 4 0 2
+ExchangeControl 1 15 21 0 2
+ExchangeControl 1 15 3D 0 2
+ExchangeControl 1 42 - 0 1
+ExchangeControl 1 42 4 0 1
+ExchangeControl 1 42 21 0 1
+ExchangeControl 1 42 3D 0 1
+ExchangeControl 1 D2 - -1 -1
+ExchangeControl 1 D2 4 0 3
+ExchangeControl 1 D2 21 -1 -1
+ExchangeControl 1 D2 3D 0 3
+ExchangeControl 1 32V - 0 3
+ExchangeControl 1 32V 4 0 3
+ExchangeControl 1 32V 21 0 3
+ExchangeControl 1 32V 3D 0 3
+ExchangeControl 1 1IV - 0 2
+ExchangeControl 1 1IV 4 0 2
+ExchangeControl 1 1IV 21 0 2
+ExchangeControl 1 1IV 3D 0 2
+ExchangeControl 1 23DT - 0 2
+ExchangeControl 1 23DT 4 0 5
+ExchangeControl 1 23DT 21 0 2
+ExchangeControl 1 23DT 3D 0 2
+ExchangeControl 2 - - -1 -1
+ExchangeControl 2 - 4 0 1
+ExchangeControl 2 - 21 -1 -1
+ExchangeControl 2 - 3D -1 -1
+ExchangeControl 2 1 - -1 -1
+ExchangeControl 2 1 4 0 2
+ExchangeControl 2 1 21 -1 -1
+ExchangeControl 2 1 3D -1 -1
+ExchangeControl 2 2 - -1 -1
+ExchangeControl 2 2 4 0 2
+ExchangeControl 2 2 21 -1 -1
+ExchangeControl 2 2 3D -1 -1
+ExchangeControl 2 4 - 0 1
+ExchangeControl 2 4 4 0 1
+ExchangeControl 2 4 21 0 1
+ExchangeControl 2 4 3D 0 1
+ExchangeControl 2 5 - 0 1
+ExchangeControl 2 5 4 0 1
+ExchangeControl 2 5 21 0 1
+ExchangeControl 2 5 3D 0 1
+ExchangeControl 2 D - -1 -1
+ExchangeControl 2 D 4 0 2
+ExchangeControl 2 D 21 -1 -1
+ExchangeControl 2 D 3D -1 -1
+ExchangeControl 2 T - -1 -1
+ExchangeControl 2 T 4 0 2
+ExchangeControl 2 T 21 -1 -1
+ExchangeControl 2 T 3D -1 -1
+ExchangeControl 2 15 - 0 2
+ExchangeControl 2 15 4 0 2
+ExchangeControl 2 15 21 0 2
+ExchangeControl 2 15 3D 0 2
+ExchangeControl 2 42 - 0 1
+ExchangeControl 2 42 4 0 1
+ExchangeControl 2 42 21 0 1
+ExchangeControl 2 42 3D 0 1
+ExchangeControl 2 D2 - -1 -1
+ExchangeControl 2 D2 4 0 3
+ExchangeControl 2 D2 21 -1 -1
+ExchangeControl 2 D2 3D -1 -1
+ExchangeControl 2 32V - 0 3
+ExchangeControl 2 32V 4 0 3
+ExchangeControl 2 32V 21 0 3
+ExchangeControl 2 32V 3D 0 3
+ExchangeControl 2 1IV - 0 2
+ExchangeControl 2 1IV 4 0 2
+ExchangeControl 2 1IV 21 0 2
+ExchangeControl 2 1IV 3D 0 2
+ExchangeControl 2 23DT - -1 -1
+ExchangeControl 2 23DT 4 0 5
+ExchangeControl 2 23DT 21 -1 -1
+ExchangeControl 2 23DT 3D -1 -1
+ExchangeControl 4 - - -1 -1
+ExchangeControl 4 - 4 -1 -1
+ExchangeControl 4 - 21 -1 -1
+ExchangeControl 4 - 3D -1 -1
+ExchangeControl 4 1 - -1 -1
+ExchangeControl 4 1 4 -1 -1
+ExchangeControl 4 1 21 -1 -1
+ExchangeControl 4 1 3D -1 -1
+ExchangeControl 4 2 - -1 -1
+ExchangeControl 4 2 4 -1 -1
+ExchangeControl 4 2 21 -1 -1
+ExchangeControl 4 2 3D -1 -1
+ExchangeControl 4 4 - -1 -1
+ExchangeControl 4 4 4 -1 -1
+ExchangeControl 4 4 21 -1 -1
+ExchangeControl 4 4 3D -1 -1
+ExchangeControl 4 5 - -1 -1
+ExchangeControl 4 5 4 -1 -1
+ExchangeControl 4 5 21 -1 -1
+ExchangeControl 4 5 3D -1 -1
+ExchangeControl 4 D - -1 -1
+ExchangeControl 4 D 4 -1 -1
+ExchangeControl 4 D 21 -1 -1
+ExchangeControl 4 D 3D -1 -1
+ExchangeControl 4 T - -1 -1
+ExchangeControl 4 T 4 -1 -1
+ExchangeControl 4 T 21 -1 -1
+ExchangeControl 4 T 3D -1 -1
+ExchangeControl 4 15 - -1 -1
+ExchangeControl 4 15 4 -1 -1
+ExchangeControl 4 15 21 -1 -1
+ExchangeControl 4 15 3D -1 -1
+ExchangeControl 4 42 - -1 -1
+ExchangeControl 4 42 4 -1 -1
+ExchangeControl 4 42 21 -1 -1
+ExchangeControl 4 42 3D -1 -1
+ExchangeControl 4 D2 - -1 -1
+ExchangeControl 4 D2 4 -1 -1
+ExchangeControl 4 D2 21 -1 -1
+ExchangeControl 4 D2 3D -1 -1
+ExchangeControl 4 32V - -1 -1
+ExchangeControl 4 32V 4 -1 -1
+ExchangeControl 4 32V 21 -1 -1
+ExchangeControl 4 32V 3D -1 -1
+ExchangeControl 4 1IV - -1 -1
+ExchangeControl 4 1IV 4 -1 -1
+ExchangeControl 4 1IV 21 -1 -1
+ExchangeControl 4 1IV 3D -1 -1
+ExchangeControl 4 23DT - -1 -1
+ExchangeControl 4 23DT 4 -1 -1
+ExchangeControl 4 23DT 21 -1 -1
+ExchangeControl 4 23DT 3D -1 -1
+ExchangeControl 5 - - -1 -1
+ExchangeControl 5 - 4 -1 -1
+ExchangeControl 5 - 21 -1 -1
+ExchangeControl 5 - 3D -1 -1
+ExchangeControl 5 1 - -1 -1
+ExchangeControl 5 1 4 -1 -1
+ExchangeControl 5 1 21 -1 -1
+ExchangeControl 5 1 3D -1 -1
+ExchangeControl 5 2 - -1 -1
+ExchangeControl 5 2 4 -1 -1
+ExchangeControl 5 2 21 -1 -1
+ExchangeControl 5 2 3D -1 -1
+ExchangeControl 5 4 - -1 -1
+ExchangeControl 5 4 4 -1 -1
+ExchangeControl 5 4 21 -1 -1
+ExchangeControl 5 4 3D -1 -1
+ExchangeControl 5 5 - -1 -1
+ExchangeControl 5 5 4 -1 -1
+ExchangeControl 5 5 21 -1 -1
+ExchangeControl 5 5 3D -1 -1
+ExchangeControl 5 D - -1 -1
+ExchangeControl 5 D 4 -1 -1
+ExchangeControl 5 D 21 -1 -1
+ExchangeControl 5 D 3D -1 -1
+ExchangeControl 5 T - -1 -1
+ExchangeControl 5 T 4 -1 -1
+ExchangeControl 5 T 21 -1 -1
+ExchangeControl 5 T 3D -1 -1
+ExchangeControl 5 15 - -1 -1
+ExchangeControl 5 15 4 -1 -1
+ExchangeControl 5 15 21 -1 -1
+ExchangeControl 5 15 3D -1 -1
+ExchangeControl 5 42 - -1 -1
+ExchangeControl 5 42 4 -1 -1
+ExchangeControl 5 42 21 -1 -1
+ExchangeControl 5 42 3D -1 -1
+ExchangeControl 5 D2 - -1 -1
+ExchangeControl 5 D2 4 -1 -1
+ExchangeControl 5 D2 21 -1 -1
+ExchangeControl 5 D2 3D -1 -1
+ExchangeControl 5 32V - -1 -1
+ExchangeControl 5 32V 4 -1 -1
+ExchangeControl 5 32V 21 -1 -1
+ExchangeControl 5 32V 3D -1 -1
+ExchangeControl 5 1IV - -1 -1
+ExchangeControl 5 1IV 4 -1 -1
+ExchangeControl 5 1IV 21 -1 -1
+ExchangeControl 5 1IV 3D -1 -1
+ExchangeControl 5 23DT - -1 -1
+ExchangeControl 5 23DT 4 -1 -1
+ExchangeControl 5 23DT 21 -1 -1
+ExchangeControl 5 23DT 3D -1 -1
+ExchangeControl D - - -1 -1
+ExchangeControl D - 4 0 1
+ExchangeControl D - 21 -1 -1
+ExchangeControl D - 3D -1 -1
+ExchangeControl D 1 - -1 -1
+ExchangeControl D 1 4 0 2
+ExchangeControl D 1 21 -1 -1
+ExchangeControl D 1 3D -1 -1
+ExchangeControl D 2 - -1 -1
+ExchangeControl D 2 4 0 2
+ExchangeControl D 2 21 -1 -1
+ExchangeControl D 2 3D -1 -1
+ExchangeControl D 4 - 0 1
+ExchangeControl D 4 4 0 1
+ExchangeControl D 4 21 0 1
+ExchangeControl D 4 3D 0 1
+ExchangeControl D 5 - 0 1
+ExchangeControl D 5 4 0 1
+ExchangeControl D 5 21 0 1
+ExchangeControl D 5 3D 0 1
+ExchangeControl D D - -1 -1
+ExchangeControl D D 4 0 2
+ExchangeControl D D 21 -1 -1
+ExchangeControl D D 3D -1 -1
+ExchangeControl D T - -1 -1
+ExchangeControl D T 4 0 2
+ExchangeControl D T 21 -1 -1
+ExchangeControl D T 3D -1 -1
+ExchangeControl D 15 - 0 2
+ExchangeControl D 15 4 0 2
+ExchangeControl D 15 21 0 2
+ExchangeControl D 15 3D 0 2
+ExchangeControl D 42 - 0 1
+ExchangeControl D 42 4 0 1
+ExchangeControl D 42 21 0 1
+ExchangeControl D 42 3D 0 1
+ExchangeControl D D2 - -1 -1
+ExchangeControl D D2 4 0 3
+ExchangeControl D D2 21 -1 -1
+ExchangeControl D D2 3D -1 -1
+ExchangeControl D 32V - 0 3
+ExchangeControl D 32V 4 0 3
+ExchangeControl D 32V 21 0 3
+ExchangeControl D 32V 3D 0 3
+ExchangeControl D 1IV - 0 2
+ExchangeControl D 1IV 4 0 2
+ExchangeControl D 1IV 21 0 2
+ExchangeControl D 1IV 3D 0 2
+ExchangeControl D 23DT - -1 -1
+ExchangeControl D 23DT 4 0 5
+ExchangeControl D 23DT 21 -1 -1
+ExchangeControl D 23DT 3D -1 -1
+ExchangeControl T - - -1 -1
+ExchangeControl T - 4 -1 -1
+ExchangeControl T - 21 -1 -1
+ExchangeControl T - 3D -1 -1
+ExchangeControl T 1 - -1 -1
+ExchangeControl T 1 4 -1 -1
+ExchangeControl T 1 21 -1 -1
+ExchangeControl T 1 3D -1 -1
+ExchangeControl T 2 - -1 -1
+ExchangeControl T 2 4 -1 -1
+ExchangeControl T 2 21 -1 -1
+ExchangeControl T 2 3D -1 -1
+ExchangeControl T 4 - -1 -1
+ExchangeControl T 4 4 -1 -1
+ExchangeControl T 4 21 -1 -1
+ExchangeControl T 4 3D -1 -1
+ExchangeControl T 5 - 0 1
+ExchangeControl T 5 4 0 1
+ExchangeControl T 5 21 0 1
+ExchangeControl T 5 3D 0 1
+ExchangeControl T D - -1 -1
+ExchangeControl T D 4 -1 -1
+ExchangeControl T D 21 -1 -1
+ExchangeControl T D 3D -1 -1
+ExchangeControl T T - -1 -1
+ExchangeControl T T 4 -1 -1
+ExchangeControl T T 21 -1 -1
+ExchangeControl T T 3D -1 -1
+ExchangeControl T 15 - 0 2
+ExchangeControl T 15 4 0 2
+ExchangeControl T 15 21 0 2
+ExchangeControl T 15 3D 0 2
+ExchangeControl T 42 - -1 -1
+ExchangeControl T 42 4 -1 -1
+ExchangeControl T 42 21 -1 -1
+ExchangeControl T 42 3D -1 -1
+ExchangeControl T D2 - -1 -1
+ExchangeControl T D2 4 -1 -1
+ExchangeControl T D2 21 -1 -1
+ExchangeControl T D2 3D -1 -1
+ExchangeControl T 32V - -1 -1
+ExchangeControl T 32V 4 -1 -1
+ExchangeControl T 32V 21 -1 -1
+ExchangeControl T 32V 3D -1 -1
+ExchangeControl T 1IV - -1 -1
+ExchangeControl T 1IV 4 -1 -1
+ExchangeControl T 1IV 21 -1 -1
+ExchangeControl T 1IV 3D -1 -1
+ExchangeControl T 23DT - -1 -1
+ExchangeControl T 23DT 4 -1 -1
+ExchangeControl T 23DT 21 -1 -1
+ExchangeControl T 23DT 3D -1 -1
+ExchangeControl 15 - - -1 -1
+ExchangeControl 15 - 4 0 2
+ExchangeControl 15 - 21 -1 -1
+ExchangeControl 15 - 3D 0 2
+ExchangeControl 15 1 - -1 -1
+ExchangeControl 15 1 4 0 3
+ExchangeControl 15 1 21 -1 -1
+ExchangeControl 15 1 3D 0 3
+ExchangeControl 15 2 - -1 -1
+ExchangeControl 15 2 4 0 3
+ExchangeControl 15 2 21 -1 -1
+ExchangeControl 15 2 3D 0 3
+ExchangeControl 15 4 - 0 2
+ExchangeControl 15 4 4 0 2
+ExchangeControl 15 4 21 0 2
+ExchangeControl 15 4 3D 0 2
+ExchangeControl 15 5 - 0 2
+ExchangeControl 15 5 4 0 2
+ExchangeControl 15 5 21 0 2
+ExchangeControl 15 5 3D 0 2
+ExchangeControl 15 D - -1 -1
+ExchangeControl 15 D 4 0 3
+ExchangeControl 15 D 21 -1 -1
+ExchangeControl 15 D 3D 0 3
+ExchangeControl 15 T - 0 2
+ExchangeControl 15 T 4 0 3
+ExchangeControl 15 T 21 0 2
+ExchangeControl 15 T 3D 0 2
+ExchangeControl 15 15 - 0 3
+ExchangeControl 15 15 4 0 3
+ExchangeControl 15 15 21 0 3
+ExchangeControl 15 15 3D 0 3
+ExchangeControl 15 42 - 0 2
+ExchangeControl 15 42 4 0 2
+ExchangeControl 15 42 21 0 2
+ExchangeControl 15 42 3D 0 2
+ExchangeControl 15 D2 - -1 -1
+ExchangeControl 15 D2 4 0 4
+ExchangeControl 15 D2 21 -1 -1
+ExchangeControl 15 D2 3D 0 4
+ExchangeControl 15 32V - 0 4
+ExchangeControl 15 32V 4 0 4
+ExchangeControl 15 32V 21 0 4
+ExchangeControl 15 32V 3D 0 4
+ExchangeControl 15 1IV - 0 3
+ExchangeControl 15 1IV 4 0 3
+ExchangeControl 15 1IV 21 0 3
+ExchangeControl 15 1IV 3D 0 3
+ExchangeControl 15 23DT - 0 3
+ExchangeControl 15 23DT 4 0 6
+ExchangeControl 15 23DT 21 0 3
+ExchangeControl 15 23DT 3D 0 3
+ExchangeControl 42 - - -1 -1
+ExchangeControl 42 - 4 1 2
+ExchangeControl 42 - 21 -1 -1
+ExchangeControl 42 - 3D -1 -1
+ExchangeControl 42 1 - -1 -1
+ExchangeControl 42 1 4 1 3
+ExchangeControl 42 1 21 -1 -1
+ExchangeControl 42 1 3D -1 -1
+ExchangeControl 42 2 - -1 -1
+ExchangeControl 42 2 4 1 3
+ExchangeControl 42 2 21 -1 -1
+ExchangeControl 42 2 3D -1 -1
+ExchangeControl 42 4 - 1 2
+ExchangeControl 42 4 4 1 2
+ExchangeControl 42 4 21 1 2
+ExchangeControl 42 4 3D 1 2
+ExchangeControl 42 5 - 1 2
+ExchangeControl 42 5 4 1 2
+ExchangeControl 42 5 21 1 2
+ExchangeControl 42 5 3D 1 2
+ExchangeControl 42 D - -1 -1
+ExchangeControl 42 D 4 1 3
+ExchangeControl 42 D 21 -1 -1
+ExchangeControl 42 D 3D -1 -1
+ExchangeControl 42 T - -1 -1
+ExchangeControl 42 T 4 1 3
+ExchangeControl 42 T 21 -1 -1
+ExchangeControl 42 T 3D -1 -1
+ExchangeControl 42 15 - 1 3
+ExchangeControl 42 15 4 1 3
+ExchangeControl 42 15 21 1 3
+ExchangeControl 42 15 3D 1 3
+ExchangeControl 42 42 - 1 2
+ExchangeControl 42 42 4 1 2
+ExchangeControl 42 42 21 1 2
+ExchangeControl 42 42 3D 1 2
+ExchangeControl 42 D2 - -1 -1
+ExchangeControl 42 D2 4 1 4
+ExchangeControl 42 D2 21 -1 -1
+ExchangeControl 42 D2 3D -1 -1
+ExchangeControl 42 32V - 1 4
+ExchangeControl 42 32V 4 1 4
+ExchangeControl 42 32V 21 1 4
+ExchangeControl 42 32V 3D 1 4
+ExchangeControl 42 1IV - 1 3
+ExchangeControl 42 1IV 4 1 3
+ExchangeControl 42 1IV 21 1 3
+ExchangeControl 42 1IV 3D 1 3
+ExchangeControl 42 23DT - -1 -1
+ExchangeControl 42 23DT 4 1 6
+ExchangeControl 42 23DT 21 -1 -1
+ExchangeControl 42 23DT 3D -1 -1
+ExchangeControl D2 - - -1 -1
+ExchangeControl D2 - 4 0 2
+ExchangeControl D2 - 21 -1 -1
+ExchangeControl D2 - 3D -1 -1
+ExchangeControl D2 1 - -1 -1
+ExchangeControl D2 1 4 0 3
+ExchangeControl D2 1 21 -1 -1
+ExchangeControl D2 1 3D -1 -1
+ExchangeControl D2 2 - -1 -1
+ExchangeControl D2 2 4 0 3
+ExchangeControl D2 2 21 -1 -1
+ExchangeControl D2 2 3D -1 -1
+ExchangeControl D2 4 - 0 2
+ExchangeControl D2 4 4 0 2
+ExchangeControl D2 4 21 0 2
+ExchangeControl D2 4 3D 0 2
+ExchangeControl D2 5 - 0 2
+ExchangeControl D2 5 4 0 2
+ExchangeControl D2 5 21 0 2
+ExchangeControl D2 5 3D 0 2
+ExchangeControl D2 D - -1 -1
+ExchangeControl D2 D 4 0 3
+ExchangeControl D2 D 21 -1 -1
+ExchangeControl D2 D 3D -1 -1
+ExchangeControl D2 T - -1 -1
+ExchangeControl D2 T 4 0 3
+ExchangeControl D2 T 21 -1 -1
+ExchangeControl D2 T 3D -1 -1
+ExchangeControl D2 15 - 0 3
+ExchangeControl D2 15 4 0 3
+ExchangeControl D2 15 21 0 3
+ExchangeControl D2 15 3D 0 3
+ExchangeControl D2 42 - 0 2
+ExchangeControl D2 42 4 0 2
+ExchangeControl D2 42 21 0 2
+ExchangeControl D2 42 3D 0 2
+ExchangeControl D2 D2 - -1 -1
+ExchangeControl D2 D2 4 0 4
+ExchangeControl D2 D2 21 -1 -1
+ExchangeControl D2 D2 3D -1 -1
+ExchangeControl D2 32V - 0 4
+ExchangeControl D2 32V 4 0 4
+ExchangeControl D2 32V 21 0 4
+ExchangeControl D2 32V 3D 0 4
+ExchangeControl D2 1IV - 0 3
+ExchangeControl D2 1IV 4 0 3
+ExchangeControl D2 1IV 21 0 3
+ExchangeControl D2 1IV 3D 0 3
+ExchangeControl D2 23DT - -1 -1
+ExchangeControl D2 23DT 4 0 6
+ExchangeControl D2 23DT 21 -1 -1
+ExchangeControl D2 23DT 3D -1 -1
+ExchangeControl 32V - - -1 -1
+ExchangeControl 32V - 4 1 3
+ExchangeControl 32V - 21 -1 -1
+ExchangeControl 32V - 3D -1 -1
+ExchangeControl 32V 1 - -1 -1
+ExchangeControl 32V 1 4 1 4
+ExchangeControl 32V 1 21 -1 -1
+ExchangeControl 32V 1 3D -1 -1
+ExchangeControl 32V 2 - -1 -1
+ExchangeControl 32V 2 4 1 4
+ExchangeControl 32V 2 21 -1 -1
+ExchangeControl 32V 2 3D -1 -1
+ExchangeControl 32V 4 - 1 3
+ExchangeControl 32V 4 4 1 3
+ExchangeControl 32V 4 21 1 3
+ExchangeControl 32V 4 3D 1 3
+ExchangeControl 32V 5 - 1 3
+ExchangeControl 32V 5 4 1 3
+ExchangeControl 32V 5 21 1 3
+ExchangeControl 32V 5 3D 1 3
+ExchangeControl 32V D - -1 -1
+ExchangeControl 32V D 4 1 4
+ExchangeControl 32V D 21 -1 -1
+ExchangeControl 32V D 3D -1 -1
+ExchangeControl 32V T - -1 -1
+ExchangeControl 32V T 4 1 4
+ExchangeControl 32V T 21 -1 -1
+ExchangeControl 32V T 3D -1 -1
+ExchangeControl 32V 15 - 1 4
+ExchangeControl 32V 15 4 1 4
+ExchangeControl 32V 15 21 1 4
+ExchangeControl 32V 15 3D 1 4
+ExchangeControl 32V 42 - 1 3
+ExchangeControl 32V 42 4 1 3
+ExchangeControl 32V 42 21 1 3
+ExchangeControl 32V 42 3D 1 3
+ExchangeControl 32V D2 - -1 -1
+ExchangeControl 32V D2 4 1 5
+ExchangeControl 32V D2 21 -1 -1
+ExchangeControl 32V D2 3D -1 -1
+ExchangeControl 32V 32V - 1 5
+ExchangeControl 32V 32V 4 1 5
+ExchangeControl 32V 32V 21 1 5
+ExchangeControl 32V 32V 3D 1 5
+ExchangeControl 32V 1IV - 1 4
+ExchangeControl 32V 1IV 4 1 4
+ExchangeControl 32V 1IV 21 1 4
+ExchangeControl 32V 1IV 3D 1 4
+ExchangeControl 32V 23DT - -1 -1
+ExchangeControl 32V 23DT 4 1 7
+ExchangeControl 32V 23DT 21 -1 -1
+ExchangeControl 32V 23DT 3D -1 -1
+ExchangeControl 1IV - - -1 -1
+ExchangeControl 1IV - 4 0 3
+ExchangeControl 1IV - 21 -1 -1
+ExchangeControl 1IV - 3D 0 3
+ExchangeControl 1IV 1 - -1 -1
+ExchangeControl 1IV 1 4 0 4
+ExchangeControl 1IV 1 21 -1 -1
+ExchangeControl 1IV 1 3D 0 4
+ExchangeControl 1IV 2 - -1 -1
+ExchangeControl 1IV 2 4 0 4
+ExchangeControl 1IV 2 21 -1 -1
+ExchangeControl 1IV 2 3D 0 4
+ExchangeControl 1IV 4 - 0 3
+ExchangeControl 1IV 4 4 0 3
+ExchangeControl 1IV 4 21 0 3
+ExchangeControl 1IV 4 3D 0 3
+ExchangeControl 1IV 5 - 0 3
+ExchangeControl 1IV 5 4 0 3
+ExchangeControl 1IV 5 21 0 3
+ExchangeControl 1IV 5 3D 0 3
+ExchangeControl 1IV D - -1 -1
+ExchangeControl 1IV D 4 0 4
+ExchangeControl 1IV D 21 -1 -1
+ExchangeControl 1IV D 3D 0 4
+ExchangeControl 1IV T - 0 3
+ExchangeControl 1IV T 4 0 4
+ExchangeControl 1IV T 21 0 3
+ExchangeControl 1IV T 3D 0 3
+ExchangeControl 1IV 15 - 0 4
+ExchangeControl 1IV 15 4 0 4
+ExchangeControl 1IV 15 21 0 4
+ExchangeControl 1IV 15 3D 0 4
+ExchangeControl 1IV 42 - 0 3
+ExchangeControl 1IV 42 4 0 3
+ExchangeControl 1IV 42 21 0 3
+ExchangeControl 1IV 42 3D 0 3
+ExchangeControl 1IV D2 - -1 -1
+ExchangeControl 1IV D2 4 0 5
+ExchangeControl 1IV D2 21 -1 -1
+ExchangeControl 1IV D2 3D 0 5
+ExchangeControl 1IV 32V - 0 5
+ExchangeControl 1IV 32V 4 0 5
+ExchangeControl 1IV 32V 21 0 5
+ExchangeControl 1IV 32V 3D 0 5
+ExchangeControl 1IV 1IV - 0 4
+ExchangeControl 1IV 1IV 4 0 4
+ExchangeControl 1IV 1IV 21 0 4
+ExchangeControl 1IV 1IV 3D 0 4
+ExchangeControl 1IV 23DT - 0 4
+ExchangeControl 1IV 23DT 4 0 7
+ExchangeControl 1IV 23DT 21 0 4
+ExchangeControl 1IV 23DT 3D 0 4
+ExchangeControl 23DT - - -1 -1
+ExchangeControl 23DT - 4 0 4
+ExchangeControl 23DT - 21 -1 -1
+ExchangeControl 23DT - 3D -1 -1
+ExchangeControl 23DT 1 - -1 -1
+ExchangeControl 23DT 1 4 0 5
+ExchangeControl 23DT 1 21 -1 -1
+ExchangeControl 23DT 1 3D -1 -1
+ExchangeControl 23DT 2 - -1 -1
+ExchangeControl 23DT 2 4 0 5
+ExchangeControl 23DT 2 21 -1 -1
+ExchangeControl 23DT 2 3D -1 -1
+ExchangeControl 23DT 4 - 0 4
+ExchangeControl 23DT 4 4 0 4
+ExchangeControl 23DT 4 21 0 4
+ExchangeControl 23DT 4 3D 0 4
+ExchangeControl 23DT 5 - 0 4
+ExchangeControl 23DT 5 4 0 4
+ExchangeControl 23DT 5 21 0 4
+ExchangeControl 23DT 5 3D 0 4
+ExchangeControl 23DT D - -1 -1
+ExchangeControl 23DT D 4 0 5
+ExchangeControl 23DT D 21 -1 -1
+ExchangeControl 23DT D 3D -1 -1
+ExchangeControl 23DT T - -1 -1
+ExchangeControl 23DT T 4 0 5
+ExchangeControl 23DT T 21 -1 -1
+ExchangeControl 23DT T 3D -1 -1
+ExchangeControl 23DT 15 - 0 5
+ExchangeControl 23DT 15 4 0 5
+ExchangeControl 23DT 15 21 0 5
+ExchangeControl 23DT 15 3D 0 5
+ExchangeControl 23DT 42 - 0 4
+ExchangeControl 23DT 42 4 0 4
+ExchangeControl 23DT 42 21 0 4
+ExchangeControl 23DT 42 3D 0 4
+ExchangeControl 23DT D2 - -1 -1
+ExchangeControl 23DT D2 4 0 6
+ExchangeControl 23DT D2 21 -1 -1
+ExchangeControl 23DT D2 3D -1 -1
+ExchangeControl 23DT 32V - 0 6
+ExchangeControl 23DT 32V 4 0 6
+ExchangeControl 23DT 32V 21 0 6
+ExchangeControl 23DT 32V 3D 0 6
+ExchangeControl 23DT 1IV - 0 5
+ExchangeControl 23DT 1IV 4 0 5
+ExchangeControl 23DT 1IV 21 0 5
+ExchangeControl 23DT 1IV 3D 0 5
+ExchangeControl 23DT 23DT - -1 -1
+ExchangeControl 23DT 23DT 4 0 8
+ExchangeControl 23DT 23DT 21 -1 -1
+ExchangeControl 23DT 23DT 3D -1 -1
+ExchangePower - - - -1 -1
+ExchangePower - - 4 -1 -1
+ExchangePower - - 21 -1 -1
+ExchangePower - - 3D -1 -1
+ExchangePower - 1 - -1 -1
+ExchangePower - 1 4 -1 -1
+ExchangePower - 1 21 -1 -1
+ExchangePower - 1 3D -1 -1
+ExchangePower - 2 - -1 -1
+ExchangePower - 2 4 -1 -1
+ExchangePower - 2 21 -1 -1
+ExchangePower - 2 3D -1 -1
+ExchangePower - 4 - -1 -1
+ExchangePower - 4 4 -1 -1
+ExchangePower - 4 21 -1 -1
+ExchangePower - 4 3D -1 -1
+ExchangePower - 5 - -1 -1
+ExchangePower - 5 4 -1 -1
+ExchangePower - 5 21 -1 -1
+ExchangePower - 5 3D -1 -1
+ExchangePower - D - -1 -1
+ExchangePower - D 4 -1 -1
+ExchangePower - D 21 -1 -1
+ExchangePower - D 3D -1 -1
+ExchangePower - T - -1 -1
+ExchangePower - T 4 -1 -1
+ExchangePower - T 21 -1 -1
+ExchangePower - T 3D -1 -1
+ExchangePower - 15 - -1 -1
+ExchangePower - 15 4 -1 -1
+ExchangePower - 15 21 -1 -1
+ExchangePower - 15 3D -1 -1
+ExchangePower - 42 - -1 -1
+ExchangePower - 42 4 -1 -1
+ExchangePower - 42 21 -1 -1
+ExchangePower - 42 3D -1 -1
+ExchangePower - D2 - -1 -1
+ExchangePower - D2 4 -1 -1
+ExchangePower - D2 21 -1 -1
+ExchangePower - D2 3D -1 -1
+ExchangePower - 32V - -1 -1
+ExchangePower - 32V 4 -1 -1
+ExchangePower - 32V 21 -1 -1
+ExchangePower - 32V 3D -1 -1
+ExchangePower - 1IV - -1 -1
+ExchangePower - 1IV 4 -1 -1
+ExchangePower - 1IV 21 -1 -1
+ExchangePower - 1IV 3D -1 -1
+ExchangePower - 23DT - -1 -1
+ExchangePower - 23DT 4 -1 -1
+ExchangePower - 23DT 21 -1 -1
+ExchangePower - 23DT 3D -1 -1
+ExchangePower 1 - - -1 -1
+ExchangePower 1 - 4 0 1
+ExchangePower 1 - 21 -1 -1
+ExchangePower 1 - 3D 0 1
+ExchangePower 1 1 - -1 -1
+ExchangePower 1 1 4 0 2
+ExchangePower 1 1 21 -1 -1
+ExchangePower 1 1 3D 0 2
+ExchangePower 1 2 - -1 -1
+ExchangePower 1 2 4 0 2
+ExchangePower 1 2 21 -1 -1
+ExchangePower 1 2 3D 0 2
+ExchangePower 1 4 - 0 1
+ExchangePower 1 4 4 0 1
+ExchangePower 1 4 21 0 1
+ExchangePower 1 4 3D 0 1
+ExchangePower 1 5 - 0 1
+ExchangePower 1 5 4 0 1
+ExchangePower 1 5 21 0 1
+ExchangePower 1 5 3D 0 1
+ExchangePower 1 D - -1 -1
+ExchangePower 1 D 4 0 2
+ExchangePower 1 D 21 -1 -1
+ExchangePower 1 D 3D 0 2
+ExchangePower 1 T - 0 1
+ExchangePower 1 T 4 0 2
+ExchangePower 1 T 21 0 1
+ExchangePower 1 T 3D 0 2
+ExchangePower 1 15 - 0 2
+ExchangePower 1 15 4 0 2
+ExchangePower 1 15 21 0 2
+ExchangePower 1 15 3D 0 2
+ExchangePower 1 42 - 0 1
+ExchangePower 1 42 4 0 1
+ExchangePower 1 42 21 0 1
+ExchangePower 1 42 3D 0 1
+ExchangePower 1 D2 - -1 -1
+ExchangePower 1 D2 4 0 3
+ExchangePower 1 D2 21 -1 -1
+ExchangePower 1 D2 3D 0 3
+ExchangePower 1 32V - 0 3
+ExchangePower 1 32V 4 0 3
+ExchangePower 1 32V 21 0 3
+ExchangePower 1 32V 3D 0 3
+ExchangePower 1 1IV - 0 3
+ExchangePower 1 1IV 4 0 3
+ExchangePower 1 1IV 21 0 3
+ExchangePower 1 1IV 3D 0 3
+ExchangePower 1 23DT - 0 2
+ExchangePower 1 23DT 4 0 5
+ExchangePower 1 23DT 21 0 2
+ExchangePower 1 23DT 3D 0 2
+ExchangePower 2 - - -1 -1
+ExchangePower 2 - 4 0 1
+ExchangePower 2 - 21 -1 -1
+ExchangePower 2 - 3D -1 -1
+ExchangePower 2 1 - -1 -1
+ExchangePower 2 1 4 0 2
+ExchangePower 2 1 21 -1 -1
+ExchangePower 2 1 3D -1 -1
+ExchangePower 2 2 - -1 -1
+ExchangePower 2 2 4 0 2
+ExchangePower 2 2 21 -1 -1
+ExchangePower 2 2 3D -1 -1
+ExchangePower 2 4 - 0 1
+ExchangePower 2 4 4 0 1
+ExchangePower 2 4 21 0 1
+ExchangePower 2 4 3D 0 1
+ExchangePower 2 5 - 0 1
+ExchangePower 2 5 4 0 1
+ExchangePower 2 5 21 0 1
+ExchangePower 2 5 3D 0 1
+ExchangePower 2 D - -1 -1
+ExchangePower 2 D 4 0 2
+ExchangePower 2 D 21 -1 -1
+ExchangePower 2 D 3D -1 -1
+ExchangePower 2 T - -1 -1
+ExchangePower 2 T 4 0 2
+ExchangePower 2 T 21 -1 -1
+ExchangePower 2 T 3D -1 -1
+ExchangePower 2 15 - 0 2
+ExchangePower 2 15 4 0 2
+ExchangePower 2 15 21 0 2
+ExchangePower 2 15 3D 0 2
+ExchangePower 2 42 - 0 1
+ExchangePower 2 42 4 0 1
+ExchangePower 2 42 21 0 1
+ExchangePower 2 42 3D 0 1
+ExchangePower 2 D2 - -1 -1
+ExchangePower 2 D2 4 0 3
+ExchangePower 2 D2 21 -1 -1
+ExchangePower 2 D2 3D -1 -1
+ExchangePower 2 32V - 0 3
+ExchangePower 2 32V 4 0 3
+ExchangePower 2 32V 21 0 3
+ExchangePower 2 32V 3D 0 3
+ExchangePower 2 1IV - 0 3
+ExchangePower 2 1IV 4 0 3
+ExchangePower 2 1IV 21 0 3
+ExchangePower 2 1IV 3D 0 3
+ExchangePower 2 23DT - -1 -1
+ExchangePower 2 23DT 4 0 5
+ExchangePower 2 23DT 21 -1 -1
+ExchangePower 2 23DT 3D -1 -1
+ExchangePower 4 - - -1 -1
+ExchangePower 4 - 4 -1 -1
+ExchangePower 4 - 21 -1 -1
+ExchangePower 4 - 3D -1 -1
+ExchangePower 4 1 - -1 -1
+ExchangePower 4 1 4 -1 -1
+ExchangePower 4 1 21 -1 -1
+ExchangePower 4 1 3D -1 -1
+ExchangePower 4 2 - -1 -1
+ExchangePower 4 2 4 -1 -1
+ExchangePower 4 2 21 -1 -1
+ExchangePower 4 2 3D -1 -1
+ExchangePower 4 4 - -1 -1
+ExchangePower 4 4 4 -1 -1
+ExchangePower 4 4 21 -1 -1
+ExchangePower 4 4 3D -1 -1
+ExchangePower 4 5 - -1 -1
+ExchangePower 4 5 4 -1 -1
+ExchangePower 4 5 21 -1 -1
+ExchangePower 4 5 3D -1 -1
+ExchangePower 4 D - -1 -1
+ExchangePower 4 D 4 -1 -1
+ExchangePower 4 D 21 -1 -1
+ExchangePower 4 D 3D -1 -1
+ExchangePower 4 T - -1 -1
+ExchangePower 4 T 4 -1 -1
+ExchangePower 4 T 21 -1 -1
+ExchangePower 4 T 3D -1 -1
+ExchangePower 4 15 - -1 -1
+ExchangePower 4 15 4 -1 -1
+ExchangePower 4 15 21 -1 -1
+ExchangePower 4 15 3D -1 -1
+ExchangePower 4 42 - -1 -1
+ExchangePower 4 42 4 -1 -1
+ExchangePower 4 42 21 -1 -1
+ExchangePower 4 42 3D -1 -1
+ExchangePower 4 D2 - -1 -1
+ExchangePower 4 D2 4 -1 -1
+ExchangePower 4 D2 21 -1 -1
+ExchangePower 4 D2 3D -1 -1
+ExchangePower 4 32V - -1 -1
+ExchangePower 4 32V 4 -1 -1
+ExchangePower 4 32V 21 -1 -1
+ExchangePower 4 32V 3D -1 -1
+ExchangePower 4 1IV - -1 -1
+ExchangePower 4 1IV 4 -1 -1
+ExchangePower 4 1IV 21 -1 -1
+ExchangePower 4 1IV 3D -1 -1
+ExchangePower 4 23DT - -1 -1
+ExchangePower 4 23DT 4 -1 -1
+ExchangePower 4 23DT 21 -1 -1
+ExchangePower 4 23DT 3D -1 -1
+ExchangePower 5 - - -1 -1
+ExchangePower 5 - 4 -1 -1
+ExchangePower 5 - 21 -1 -1
+ExchangePower 5 - 3D -1 -1
+ExchangePower 5 1 - -1 -1
+ExchangePower 5 1 4 -1 -1
+ExchangePower 5 1 21 -1 -1
+ExchangePower 5 1 3D -1 -1
+ExchangePower 5 2 - -1 -1
+ExchangePower 5 2 4 -1 -1
+ExchangePower 5 2 21 -1 -1
+ExchangePower 5 2 3D -1 -1
+ExchangePower 5 4 - -1 -1
+ExchangePower 5 4 4 -1 -1
+ExchangePower 5 4 21 -1 -1
+ExchangePower 5 4 3D -1 -1
+ExchangePower 5 5 - -1 -1
+ExchangePower 5 5 4 -1 -1
+ExchangePower 5 5 21 -1 -1
+ExchangePower 5 5 3D -1 -1
+ExchangePower 5 D - -1 -1
+ExchangePower 5 D 4 -1 -1
+ExchangePower 5 D 21 -1 -1
+ExchangePower 5 D 3D -1 -1
+ExchangePower 5 T - -1 -1
+ExchangePower 5 T 4 -1 -1
+ExchangePower 5 T 21 -1 -1
+ExchangePower 5 T 3D -1 -1
+ExchangePower 5 15 - -1 -1
+ExchangePower 5 15 4 -1 -1
+ExchangePower 5 15 21 -1 -1
+ExchangePower 5 15 3D -1 -1
+ExchangePower 5 42 - -1 -1
+ExchangePower 5 42 4 -1 -1
+ExchangePower 5 42 21 -1 -1
+ExchangePower 5 42 3D -1 -1
+ExchangePower 5 D2 - -1 -1
+ExchangePower 5 D2 4 -1 -1
+ExchangePower 5 D2 21 -1 -1
+ExchangePower 5 D2 3D -1 -1
+ExchangePower 5 32V - -1 -1
+ExchangePower 5 32V 4 -1 -1
+ExchangePower 5 32V 21 -1 -1
+ExchangePower 5 32V 3D -1 -1
+ExchangePower 5 1IV - -1 -1
+ExchangePower 5 1IV 4 -1 -1
+ExchangePower 5 1IV 21 -1 -1
+ExchangePower 5 1IV 3D -1 -1
+ExchangePower 5 23DT - -1 -1
+ExchangePower 5 23DT 4 -1 -1
+ExchangePower 5 23DT 21 -1 -1
+ExchangePower 5 23DT 3D -1 -1
+ExchangePower D - - -1 -1
+ExchangePower D - 4 0 1
+ExchangePower D - 21 -1 -1
+ExchangePower D - 3D -1 -1
+ExchangePower D 1 - -1 -1
+ExchangePower D 1 4 0 2
+ExchangePower D 1 21 -1 -1
+ExchangePower D 1 3D -1 -1
+ExchangePower D 2 - -1 -1
+ExchangePower D 2 4 0 2
+ExchangePower D 2 21 -1 -1
+ExchangePower D 2 3D -1 -1
+ExchangePower D 4 - 0 1
+ExchangePower D 4 4 0 1
+ExchangePower D 4 21 0 1
+ExchangePower D 4 3D 0 1
+ExchangePower D 5 - 0 1
+ExchangePower D 5 4 0 1
+ExchangePower D 5 21 0 1
+ExchangePower D 5 3D 0 1
+ExchangePower D D - -1 -1
+ExchangePower D D 4 0 2
+ExchangePower D D 21 -1 -1
+ExchangePower D D 3D -1 -1
+ExchangePower D T - -1 -1
+ExchangePower D T 4 0 2
+ExchangePower D T 21 -1 -1
+ExchangePower D T 3D -1 -1
+ExchangePower D 15 - 0 2
+ExchangePower D 15 4 0 2
+ExchangePower D 15 21 0 2
+ExchangePower D 15 3D 0 2
+ExchangePower D 42 - 0 1
+ExchangePower D 42 4 0 1
+ExchangePower D 42 21 0 1
+ExchangePower D 42 3D 0 1
+ExchangePower D D2 - -1 -1
+ExchangePower D D2 4 0 3
+ExchangePower D D2 21 -1 -1
+ExchangePower D D2 3D -1 -1
+ExchangePower D 32V - 0 3
+ExchangePower D 32V 4 0 3
+ExchangePower D 32V 21 0 3
+ExchangePower D 32V 3D 0 3
+ExchangePower D 1IV - 0 3
+ExchangePower D 1IV 4 0 3
+ExchangePower D 1IV 21 0 3
+ExchangePower D 1IV 3D 0 3
+ExchangePower D 23DT - -1 -1
+ExchangePower D 23DT 4 0 5
+ExchangePower D 23DT 21 -1 -1
+ExchangePower D 23DT 3D -1 -1
+ExchangePower T - - -1 -1
+ExchangePower T - 4 -1 -1
+ExchangePower T - 21 -1 -1
+ExchangePower T - 3D -1 -1
+ExchangePower T 1 - -1 -1
+ExchangePower T 1 4 -1 -1
+ExchangePower T 1 21 -1 -1
+ExchangePower T 1 3D -1 -1
+ExchangePower T 2 - -1 -1
+ExchangePower T 2 4 -1 -1
+ExchangePower T 2 21 -1 -1
+ExchangePower T 2 3D -1 -1
+ExchangePower T 4 - -1 -1
+ExchangePower T 4 4 -1 -1
+ExchangePower T 4 21 -1 -1
+ExchangePower T 4 3D -1 -1
+ExchangePower T 5 - 0 1
+ExchangePower T 5 4 0 1
+ExchangePower T 5 21 0 1
+ExchangePower T 5 3D 0 1
+ExchangePower T D - -1 -1
+ExchangePower T D 4 -1 -1
+ExchangePower T D 21 -1 -1
+ExchangePower T D 3D -1 -1
+ExchangePower T T - -1 -1
+ExchangePower T T 4 -1 -1
+ExchangePower T T 21 -1 -1
+ExchangePower T T 3D -1 -1
+ExchangePower T 15 - 0 2
+ExchangePower T 15 4 0 2
+ExchangePower T 15 21 0 2
+ExchangePower T 15 3D 0 2
+ExchangePower T 42 - -1 -1
+ExchangePower T 42 4 -1 -1
+ExchangePower T 42 21 -1 -1
+ExchangePower T 42 3D -1 -1
+ExchangePower T D2 - -1 -1
+ExchangePower T D2 4 -1 -1
+ExchangePower T D2 21 -1 -1
+ExchangePower T D2 3D -1 -1
+ExchangePower T 32V - -1 -1
+ExchangePower T 32V 4 -1 -1
+ExchangePower T 32V 21 -1 -1
+ExchangePower T 32V 3D -1 -1
+ExchangePower T 1IV - -1 -1
+ExchangePower T 1IV 4 -1 -1
+ExchangePower T 1IV 21 -1 -1
+ExchangePower T 1IV 3D -1 -1
+ExchangePower T 23DT - -1 -1
+ExchangePower T 23DT 4 -1 -1
+ExchangePower T 23DT 21 -1 -1
+ExchangePower T 23DT 3D -1 -1
+ExchangePower 15 - - -1 -1
+ExchangePower 15 - 4 -1 -1
+ExchangePower 15 - 21 -1 -1
+ExchangePower 15 - 3D -1 -1
+ExchangePower 15 1 - -1 -1
+ExchangePower 15 1 4 -1 -1
+ExchangePower 15 1 21 -1 -1
+ExchangePower 15 1 3D -1 -1
+ExchangePower 15 2 - -1 -1
+ExchangePower 15 2 4 -1 -1
+ExchangePower 15 2 21 -1 -1
+ExchangePower 15 2 3D -1 -1
+ExchangePower 15 4 - -1 -1
+ExchangePower 15 4 4 -1 -1
+ExchangePower 15 4 21 -1 -1
+ExchangePower 15 4 3D -1 -1
+ExchangePower 15 5 - -1 -1
+ExchangePower 15 5 4 -1 -1
+ExchangePower 15 5 21 -1 -1
+ExchangePower 15 5 3D -1 -1
+ExchangePower 15 D - -1 -1
+ExchangePower 15 D 4 -1 -1
+ExchangePower 15 D 21 -1 -1
+ExchangePower 15 D 3D -1 -1
+ExchangePower 15 T - -1 -1
+ExchangePower 15 T 4 -1 -1
+ExchangePower 15 T 21 -1 -1
+ExchangePower 15 T 3D -1 -1
+ExchangePower 15 15 - -1 -1
+ExchangePower 15 15 4 -1 -1
+ExchangePower 15 15 21 -1 -1
+ExchangePower 15 15 3D -1 -1
+ExchangePower 15 42 - -1 -1
+ExchangePower 15 42 4 -1 -1
+ExchangePower 15 42 21 -1 -1
+ExchangePower 15 42 3D -1 -1
+ExchangePower 15 D2 - -1 -1
+ExchangePower 15 D2 4 -1 -1
+ExchangePower 15 D2 21 -1 -1
+ExchangePower 15 D2 3D -1 -1
+ExchangePower 15 32V - -1 -1
+ExchangePower 15 32V 4 -1 -1
+ExchangePower 15 32V 21 -1 -1
+ExchangePower 15 32V 3D -1 -1
+ExchangePower 15 1IV - -1 -1
+ExchangePower 15 1IV 4 -1 -1
+ExchangePower 15 1IV 21 -1 -1
+ExchangePower 15 1IV 3D -1 -1
+ExchangePower 15 23DT - -1 -1
+ExchangePower 15 23DT 4 -1 -1
+ExchangePower 15 23DT 21 -1 -1
+ExchangePower 15 23DT 3D -1 -1
+ExchangePower 42 - - -1 -1
+ExchangePower 42 - 4 -1 -1
+ExchangePower 42 - 21 -1 -1
+ExchangePower 42 - 3D -1 -1
+ExchangePower 42 1 - -1 -1
+ExchangePower 42 1 4 -1 -1
+ExchangePower 42 1 21 -1 -1
+ExchangePower 42 1 3D -1 -1
+ExchangePower 42 2 - -1 -1
+ExchangePower 42 2 4 -1 -1
+ExchangePower 42 2 21 -1 -1
+ExchangePower 42 2 3D -1 -1
+ExchangePower 42 4 - -1 -1
+ExchangePower 42 4 4 -1 -1
+ExchangePower 42 4 21 -1 -1
+ExchangePower 42 4 3D -1 -1
+ExchangePower 42 5 - -1 -1
+ExchangePower 42 5 4 -1 -1
+ExchangePower 42 5 21 -1 -1
+ExchangePower 42 5 3D -1 -1
+ExchangePower 42 D - -1 -1
+ExchangePower 42 D 4 -1 -1
+ExchangePower 42 D 21 -1 -1
+ExchangePower 42 D 3D -1 -1
+ExchangePower 42 T - -1 -1
+ExchangePower 42 T 4 -1 -1
+ExchangePower 42 T 21 -1 -1
+ExchangePower 42 T 3D -1 -1
+ExchangePower 42 15 - -1 -1
+ExchangePower 42 15 4 -1 -1
+ExchangePower 42 15 21 -1 -1
+ExchangePower 42 15 3D -1 -1
+ExchangePower 42 42 - -1 -1
+ExchangePower 42 42 4 -1 -1
+ExchangePower 42 42 21 -1 -1
+ExchangePower 42 42 3D -1 -1
+ExchangePower 42 D2 - -1 -1
+ExchangePower 42 D2 4 -1 -1
+ExchangePower 42 D2 21 -1 -1
+ExchangePower 42 D2 3D -1 -1
+ExchangePower 42 32V - -1 -1
+ExchangePower 42 32V 4 -1 -1
+ExchangePower 42 32V 21 -1 -1
+ExchangePower 42 32V 3D -1 -1
+ExchangePower 42 1IV - -1 -1
+ExchangePower 42 1IV 4 -1 -1
+ExchangePower 42 1IV 21 -1 -1
+ExchangePower 42 1IV 3D -1 -1
+ExchangePower 42 23DT - -1 -1
+ExchangePower 42 23DT 4 -1 -1
+ExchangePower 42 23DT 21 -1 -1
+ExchangePower 42 23DT 3D -1 -1
+ExchangePower D2 - - -1 -1
+ExchangePower D2 - 4 1 2
+ExchangePower D2 - 21 -1 -1
+ExchangePower D2 - 3D -1 -1
+ExchangePower D2 1 - -1 -1
+ExchangePower D2 1 4 1 3
+ExchangePower D2 1 21 -1 -1
+ExchangePower D2 1 3D -1 -1
+ExchangePower D2 2 - -1 -1
+ExchangePower D2 2 4 1 3
+ExchangePower D2 2 21 -1 -1
+ExchangePower D2 2 3D -1 -1
+ExchangePower D2 4 - 1 2
+ExchangePower D2 4 4 1 2
+ExchangePower D2 4 21 1 2
+ExchangePower D2 4 3D 1 2
+ExchangePower D2 5 - 1 2
+ExchangePower D2 5 4 1 2
+ExchangePower D2 5 21 1 2
+ExchangePower D2 5 3D 1 2
+ExchangePower D2 D - -1 -1
+ExchangePower D2 D 4 1 3
+ExchangePower D2 D 21 -1 -1
+ExchangePower D2 D 3D -1 -1
+ExchangePower D2 T - -1 -1
+ExchangePower D2 T 4 1 3
+ExchangePower D2 T 21 -1 -1
+ExchangePower D2 T 3D -1 -1
+ExchangePower D2 15 - 1 3
+ExchangePower D2 15 4 1 3
+ExchangePower D2 15 21 1 3
+ExchangePower D2 15 3D 1 3
+ExchangePower D2 42 - 1 2
+ExchangePower D2 42 4 1 2
+ExchangePower D2 42 21 1 2
+ExchangePower D2 42 3D 1 2
+ExchangePower D2 D2 - -1 -1
+ExchangePower D2 D2 4 1 4
+ExchangePower D2 D2 21 -1 -1
+ExchangePower D2 D2 3D -1 -1
+ExchangePower D2 32V - 1 4
+ExchangePower D2 32V 4 1 4
+ExchangePower D2 32V 21 1 4
+ExchangePower D2 32V 3D 1 4
+ExchangePower D2 1IV - 1 4
+ExchangePower D2 1IV 4 1 4
+ExchangePower D2 1IV 21 1 4
+ExchangePower D2 1IV 3D 1 4
+ExchangePower D2 23DT - -1 -1
+ExchangePower D2 23DT 4 1 6
+ExchangePower D2 23DT 21 -1 -1
+ExchangePower D2 23DT 3D -1 -1
+ExchangePower 32V - - -1 -1
+ExchangePower 32V - 4 -1 -1
+ExchangePower 32V - 21 -1 -1
+ExchangePower 32V - 3D -1 -1
+ExchangePower 32V 1 - -1 -1
+ExchangePower 32V 1 4 -1 -1
+ExchangePower 32V 1 21 -1 -1
+ExchangePower 32V 1 3D -1 -1
+ExchangePower 32V 2 - -1 -1
+ExchangePower 32V 2 4 -1 -1
+ExchangePower 32V 2 21 -1 -1
+ExchangePower 32V 2 3D -1 -1
+ExchangePower 32V 4 - -1 -1
+ExchangePower 32V 4 4 -1 -1
+ExchangePower 32V 4 21 -1 -1
+ExchangePower 32V 4 3D -1 -1
+ExchangePower 32V 5 - -1 -1
+ExchangePower 32V 5 4 -1 -1
+ExchangePower 32V 5 21 -1 -1
+ExchangePower 32V 5 3D -1 -1
+ExchangePower 32V D - -1 -1
+ExchangePower 32V D 4 -1 -1
+ExchangePower 32V D 21 -1 -1
+ExchangePower 32V D 3D -1 -1
+ExchangePower 32V T - -1 -1
+ExchangePower 32V T 4 -1 -1
+ExchangePower 32V T 21 -1 -1
+ExchangePower 32V T 3D -1 -1
+ExchangePower 32V 15 - -1 -1
+ExchangePower 32V 15 4 -1 -1
+ExchangePower 32V 15 21 -1 -1
+ExchangePower 32V 15 3D -1 -1
+ExchangePower 32V 42 - -1 -1
+ExchangePower 32V 42 4 -1 -1
+ExchangePower 32V 42 21 -1 -1
+ExchangePower 32V 42 3D -1 -1
+ExchangePower 32V D2 - -1 -1
+ExchangePower 32V D2 4 -1 -1
+ExchangePower 32V D2 21 -1 -1
+ExchangePower 32V D2 3D -1 -1
+ExchangePower 32V 32V - -1 -1
+ExchangePower 32V 32V 4 -1 -1
+ExchangePower 32V 32V 21 -1 -1
+ExchangePower 32V 32V 3D -1 -1
+ExchangePower 32V 1IV - -1 -1
+ExchangePower 32V 1IV 4 -1 -1
+ExchangePower 32V 1IV 21 -1 -1
+ExchangePower 32V 1IV 3D -1 -1
+ExchangePower 32V 23DT - -1 -1
+ExchangePower 32V 23DT 4 -1 -1
+ExchangePower 32V 23DT 21 -1 -1
+ExchangePower 32V 23DT 3D -1 -1
+ExchangePower 1IV - - -1 -1
+ExchangePower 1IV - 4 -1 -1
+ExchangePower 1IV - 21 -1 -1
+ExchangePower 1IV - 3D -1 -1
+ExchangePower 1IV 1 - -1 -1
+ExchangePower 1IV 1 4 -1 -1
+ExchangePower 1IV 1 21 -1 -1
+ExchangePower 1IV 1 3D -1 -1
+ExchangePower 1IV 2 - -1 -1
+ExchangePower 1IV 2 4 -1 -1
+ExchangePower 1IV 2 21 -1 -1
+ExchangePower 1IV 2 3D -1 -1
+ExchangePower 1IV 4 - -1 -1
+ExchangePower 1IV 4 4 -1 -1
+ExchangePower 1IV 4 21 -1 -1
+ExchangePower 1IV 4 3D -1 -1
+ExchangePower 1IV 5 - -1 -1
+ExchangePower 1IV 5 4 -1 -1
+ExchangePower 1IV 5 21 -1 -1
+ExchangePower 1IV 5 3D -1 -1
+ExchangePower 1IV D - -1 -1
+ExchangePower 1IV D 4 -1 -1
+ExchangePower 1IV D 21 -1 -1
+ExchangePower 1IV D 3D -1 -1
+ExchangePower 1IV T - -1 -1
+ExchangePower 1IV T 4 -1 -1
+ExchangePower 1IV T 21 -1 -1
+ExchangePower 1IV T 3D -1 -1
+ExchangePower 1IV 15 - -1 -1
+ExchangePower 1IV 15 4 -1 -1
+ExchangePower 1IV 15 21 -1 -1
+ExchangePower 1IV 15 3D -1 -1
+ExchangePower 1IV 42 - -1 -1
+ExchangePower 1IV 42 4 -1 -1
+ExchangePower 1IV 42 21 -1 -1
+ExchangePower 1IV 42 3D -1 -1
+ExchangePower 1IV D2 - -1 -1
+ExchangePower 1IV D2 4 -1 -1
+ExchangePower 1IV D2 21 -1 -1
+ExchangePower 1IV D2 3D -1 -1
+ExchangePower 1IV 32V - -1 -1
+ExchangePower 1IV 32V 4 -1 -1
+ExchangePower 1IV 32V 21 -1 -1
+ExchangePower 1IV 32V 3D -1 -1
+ExchangePower 1IV 1IV - -1 -1
+ExchangePower 1IV 1IV 4 -1 -1
+ExchangePower 1IV 1IV 21 -1 -1
+ExchangePower 1IV 1IV 3D -1 -1
+ExchangePower 1IV 23DT - -1 -1
+ExchangePower 1IV 23DT 4 -1 -1
+ExchangePower 1IV 23DT 21 -1 -1
+ExchangePower 1IV 23DT 3D -1 -1
+ExchangePower 23DT - - -1 -1
+ExchangePower 23DT - 4 -1 -1
+ExchangePower 23DT - 21 -1 -1
+ExchangePower 23DT - 3D -1 -1
+ExchangePower 23DT 1 - -1 -1
+ExchangePower 23DT 1 4 -1 -1
+ExchangePower 23DT 1 21 -1 -1
+ExchangePower 23DT 1 3D -1 -1
+ExchangePower 23DT 2 - -1 -1
+ExchangePower 23DT 2 4 -1 -1
+ExchangePower 23DT 2 21 -1 -1
+ExchangePower 23DT 2 3D -1 -1
+ExchangePower 23DT 4 - -1 -1
+ExchangePower 23DT 4 4 -1 -1
+ExchangePower 23DT 4 21 -1 -1
+ExchangePower 23DT 4 3D -1 -1
+ExchangePower 23DT 5 - 1 4
+ExchangePower 23DT 5 4 1 4
+ExchangePower 23DT 5 21 1 4
+ExchangePower 23DT 5 3D 1 4
+ExchangePower 23DT D - -1 -1
+ExchangePower 23DT D 4 -1 -1
+ExchangePower 23DT D 21 -1 -1
+ExchangePower 23DT D 3D -1 -1
+ExchangePower 23DT T - -1 -1
+ExchangePower 23DT T 4 -1 -1
+ExchangePower 23DT T 21 -1 -1
+ExchangePower 23DT T 3D -1 -1
+ExchangePower 23DT 15 - 1 5
+ExchangePower 23DT 15 4 1 5
+ExchangePower 23DT 15 21 1 5
+ExchangePower 23DT 15 3D 1 5
+ExchangePower 23DT 42 - -1 -1
+ExchangePower 23DT 42 4 -1 -1
+ExchangePower 23DT 42 21 -1 -1
+ExchangePower 23DT 42 3D -1 -1
+ExchangePower 23DT D2 - -1 -1
+ExchangePower 23DT D2 4 -1 -1
+ExchangePower 23DT D2 21 -1 -1
+ExchangePower 23DT D2 3D -1 -1
+ExchangePower 23DT 32V - -1 -1
+ExchangePower 23DT 32V 4 -1 -1
+ExchangePower 23DT 32V 21 -1 -1
+ExchangePower 23DT 32V 3D -1 -1
+ExchangePower 23DT 1IV - -1 -1
+ExchangePower 23DT 1IV 4 -1 -1
+ExchangePower 23DT 1IV 21 -1 -1
+ExchangePower 23DT 1IV 3D -1 -1
+ExchangePower 23DT 23DT - -1 -1
+ExchangePower 23DT 23DT 4 -1 -1
+ExchangePower 23DT 23DT 21 -1 -1
+ExchangePower 23DT 23DT 3D -1 -1

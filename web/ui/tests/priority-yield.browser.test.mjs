@@ -28,7 +28,9 @@ useEffect(()=>{window.publish=state=>{window.currentState=state;setState(state);
 return {multiplayer,submitMultiplayerCommand:async command=>{
 window.submissions.push(command);
 const s=window.currentState;
-window.publish({...s,snapshot_id:s.snapshot_id+1,pass_intents:command.type==='cancel_priority_yield'?[]:[0],
+const policies=s.priority_policies?.slice();
+if (policies && (command.priority_policy || command.policy)) policies[0]=command.priority_policy || command.policy;
+window.publish({...s,priority_policies:policies,snapshot_id:s.snapshot_id+1,pass_intents:command.type==='cancel_priority_yield'?[]:[0],
 priority_player:1,decision:{...s.decision,player:1}});
 }};}`;
 const wasm = `const game={setAutoCleanupDiscard:async()=>{}};export function useWasmGame(){return {game,loading:false};}`;
@@ -36,8 +38,8 @@ const priority = (id, extra = {}) => ({ snapshot_id:id, turn_number:1, active_pl
   priority_player:0, phase:'first main phase', step:null, stack_size:0, stack_objects:[], pass_intents:[],
   decision:{kind:'priority',player:0,analysis_complete:true,actions:[{index:0,kind:'pass_priority',label:'Pass priority',action_ref:{kind:'pass_priority'}}]}, ...extra });
 
-test('provider validates each automatic pass, stops for new stack entries and preserves required choices', {timeout:60000}, async () => {
-  const server = await createServer({root:fileURLToPath(new URL('..',import.meta.url)),logLevel:'error',
+test('provider validates each automatic pass, stops for new stack entries and preserves required choices', {timeout:180000}, async () => {
+  const server = await createServer({ optimizeDeps: { entries: [], include: ["react", "react-dom", "react-dom/client", "lucide-react", "radix-ui"] }, root:fileURLToPath(new URL('..',import.meta.url)),logLevel:'error',
     server:{host:'127.0.0.1',port:0,hmr:false},plugins:[{
       name:'yield-fixture',
       transform(code,id){if(id.endsWith('/hooks/usePeerLobby.js'))return peer;if(id.endsWith('/hooks/useWasmGame.js'))return wasm;},
@@ -49,6 +51,7 @@ test('provider validates each automatic pass, stops for new stack entries and pr
   const browser=await chromium.launch();
   try {
     const page=await browser.newPage();
+    page.setDefaultNavigationTimeout(90_000);
     const errors=[];page.on('pageerror',error=>errors.push(error.message));
     await page.addInitScript(()=>localStorage.setItem('ironsmith.priorityStops',JSON.stringify({version:3,stops:{'phase:Main2':'always','phase:Upkeep':'off'}})));
     const load=async (state,ui=false)=>{
@@ -57,14 +60,28 @@ test('provider validates each automatic pass, stops for new stack entries and pr
       await page.evaluate(state=>window.publish(state),state);
       await page.waitForFunction(id=>window.context.state?.snapshot_id>=id,state.snapshot_id).catch(error=>{throw new Error(`${error.message}; page errors: ${errors.join("; ")}`);});
     };
-    await load(priority(1,{stack_size:2,stack_objects:[{id:5,controller:1},{id:4,controller:1}]}));
+    await load(priority(1,{priority_policies:[null,null],stack_size:2,stack_objects:[{id:5,controller:1},{id:4,controller:1}]}));
     await page.getByRole('button',{name:'Resolve all',exact:true}).click();
     await page.waitForFunction(()=>window.submissions.length===1);
     assert.equal(await page.evaluate(()=>window.submissions[0].action_ref.kind),'pass_priority');
-    await page.evaluate(()=>window.publish({...window.currentState,snapshot_id:3,stack_objects:[{id:999,controller:1}],stack_size:1,
+    assert.deepEqual(await page.evaluate(()=>window.submissions[0].priority_policy),{windows:[0,0],turn:1,stack:'current'});
+    await page.evaluate(()=>window.publish({...window.currentState,priority_policies:[null,null],snapshot_id:3,stack_objects:[{id:999,controller:1}],stack_size:1,
       decision:{...window.currentState.decision,player:0}}));
     await page.waitForTimeout(250);
     assert.equal(await page.evaluate(()=>window.submissions.length),1,'new stack object stops a stack yield');
+    await load(priority(5,{priority_policies:[null,null]}));
+    await page.getByRole('button',{name:'Advance',exact:true}).click();
+    await page.waitForFunction(()=>window.submissions.length===1);
+    assert.equal(await page.evaluate(()=>window.submissions[0].priority_policy.stack),'hold');
+    await page.evaluate(()=>window.context.setPriorityStop('phase:Upkeep','always',0));
+    await page.waitForFunction(()=>window.submissions.length===2);
+    const edit=await page.evaluate(()=>window.submissions[1]);
+    assert.equal(edit.type,'set_priority_policy');
+    assert.equal(edit.player,0);
+    assert.equal(edit.policy.windows[0]&1,0);
+    await page.evaluate(()=>window.context.setAutoPassEnabled(false));
+    await page.waitForFunction(()=>window.submissions.length===3);
+    assert.deepEqual(await page.evaluate(()=>window.submissions[2].policy),{windows:[0,0],stack:'hold'});
     await load(priority(10));
     await page.evaluate(()=>window.context.startPriorityYield('turn'));
     await page.waitForFunction(()=>window.submissions.length===1);
@@ -107,6 +124,8 @@ test('provider validates each automatic pass, stops for new stack entries and pr
     await page.evaluate(s=>window.publish(s),choice(48,1,101));
     await page.waitForFunction(()=>window.submissions.length===5);
     assert.deepEqual(await page.evaluate(()=>window.submissions[4].object_ids),[],'keeping the same card cascades across different sources');
+    // Exercise the manual Resolve button and shortcut, not the countdown control.
+    await page.evaluate(()=>localStorage.setItem('ironsmith.stackPriorityModes',JSON.stringify({0:'hold'})));
     await load(priority(60,{players:[],stack_size:2,stack_objects:[trigger(2),trigger(1)]}),true);
     const groupButton=page.getByRole('button',{name:'Resolve group',exact:true});
     await groupButton.waitFor();

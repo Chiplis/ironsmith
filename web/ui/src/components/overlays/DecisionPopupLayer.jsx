@@ -1364,6 +1364,7 @@ function MobileDecisionDock({
   secondaryLabel = "",
   secondaryDisabled = false,
   secondaryShortcut = null,
+  secondaryIsCancel = false,
   onSecondary,
   pregameActions = [],
   onPregameAction,
@@ -1409,7 +1410,11 @@ function MobileDecisionDock({
             type="button"
             variant="ghost"
             size="sm"
-            className={cn("mobile-decision-secondary-button", secondaryShortcut === "0" && "action-strip-mulligan-button")}
+            className={cn(
+              "mobile-decision-secondary-button",
+              secondaryIsCancel && "mobile-decision-cancel",
+              secondaryShortcut === "0" && "action-strip-mulligan-button"
+            )}
             disabled={secondaryDisabled || multiplayer?.submittingAction}
             onClick={onSecondary}
           >
@@ -2006,6 +2011,7 @@ function MobileBattleDecisionLayer({
           : (canCancelDecision
             ? {
               label: t("decision.cancel"),
+              isCancel: true,
               disabled: !canCancelDecision,
               onClick: () => cancelDecision(),
             }
@@ -2019,6 +2025,7 @@ function MobileBattleDecisionLayer({
         : (canCancelDecision
           ? {
             label: t("decision.cancel"),
+            isCancel: true,
             disabled: !canCancelDecision,
             onClick: () => cancelDecision(),
           }
@@ -2047,6 +2054,7 @@ function MobileBattleDecisionLayer({
             primaryDisabled={primaryDisabled}
             onPrimary={handlePrimary}
             secondaryLabel={secondaryAction?.label || ""}
+            secondaryIsCancel={secondaryAction?.isCancel}
             secondaryShortcut={openingHandMulliganAction ? "0" : null}
             secondaryDisabled={secondaryAction?.disabled || false}
             onSecondary={secondaryAction?.onClick}
@@ -2073,7 +2081,7 @@ function MobileBattleDecisionLayer({
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="mobile-decision-secondary-button mobile-decision-secondary-button--wide"
+                className="mobile-decision-secondary-button mobile-decision-cancel mobile-decision-secondary-button--wide"
                 disabled={!canCancelDecision}
                 onClick={() => {
                   cancelDecision();
@@ -2193,6 +2201,7 @@ function MobileBattleDecisionLayer({
           primaryDisabled={!canSubmitFocused}
           onPrimary={() => effectiveSubmitAction?.onSubmit?.()}
           secondaryLabel={canCancelDecision ? t("decision.cancel") : ""}
+          secondaryIsCancel
           secondaryDisabled={!canCancelDecision}
           onSecondary={canCancelDecision ? () => cancelDecision() : null}
           inline={dockInline}
@@ -2231,6 +2240,7 @@ function MobileBattleDecisionLayer({
           primaryDisabled={combatAction?.disabled ?? !canAct}
           onPrimary={combatAction?.onSubmit}
           secondaryLabel={canCancelDecision ? t("decision.cancel") : ""}
+          secondaryIsCancel
           secondaryDisabled={!canCancelDecision}
           onSecondary={canCancelDecision ? () => cancelDecision() : null}
           inline={dockInline}
@@ -2260,7 +2270,7 @@ function MobileBattleDecisionLayer({
           type="button"
           variant="ghost"
           size="sm"
-          className="mobile-decision-secondary-button"
+          className="mobile-decision-secondary-button mobile-decision-cancel"
           disabled={!canCancelDecision}
           onClick={() => cancelDecision()}
         >{ui("Cancel")}</Button>
@@ -2418,7 +2428,8 @@ function ActionStripMainTitleText({ children }) {
     const availableWidth = Math.max(1, container.clientWidth);
     const availableHeight = Math.max(1, container.clientHeight);
     const baseSize = parseFloat(getComputedStyle(textElement).fontSize) || 14;
-    const fits = () => textElement.scrollWidth <= availableWidth
+    // A shortcut beside the title takes some of the row's width.
+    const fits = () => textElement.scrollWidth <= Math.min(availableWidth, textElement.clientWidth)
       && textElement.scrollHeight <= availableHeight;
     if (fits()) return;
 
@@ -2975,7 +2986,7 @@ function PriorityBar({
           </div>
           <TriggerMatchingControl
             canAct={canAct}
-            className="block h-auto min-h-8 min-w-0 shrink whitespace-normal wrap-anywhere px-1.5 py-1 text-xs leading-tight"
+            className="trigger-matching-control block h-auto min-h-8 min-w-0 shrink whitespace-normal wrap-anywhere px-1.5 py-1 text-xs leading-tight"
           />
           {quickControls}
         </div>
@@ -3767,11 +3778,9 @@ function CombatBar({ anchor = null, inline = false, replaceMiddleControls = fals
     return (
       <div className="pointer-events-none absolute inset-0 z-[120] flex items-stretch">
         <div className="priority-inline-panel priority-inline-panel--segmented priority-inline-panel--main-only combat-floating-controls pointer-events-auto relative flex h-full w-full">
-          <div className="combat-floating-hint">
-            <strong>{t(decision.kind === "attackers" ? "decision.chooseAttackers" : "decision.chooseBlockers")}</strong>
-            <span>{t(!canAct ? "decision.waitingForOpponent" : decision.kind === "attackers" ? "decision.attackersHint" : "decision.blockersHint")}</span>
-            {canCancelDecision ? <Button variant="ghost" size="sm" onClick={() => cancelDecision()}>{t("decision.cancel")}</Button> : null}
-          </div>
+          {canCancelDecision && <div className="combat-floating-hint">
+            <Button variant="ghost" size="sm" onClick={() => cancelDecision()}>{t("decision.cancel")}</Button>
+          </div>}
           <div className="action-strip-layout action-strip-layout--segmented flex min-h-[46px] items-stretch gap-2">
             <div className="action-strip-command-region shrink-0 self-stretch" style={decisionButtonStyle}>
               <div className="action-strip-main-region h-full w-[132px] shrink-0 self-stretch" style={decisionButtonStyle}>

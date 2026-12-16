@@ -2815,87 +2815,31 @@ textarea,
 }
 
 .workspace-notice {
-  border-radius: 0 !important;
-  clip-path: polygon(
-    12px 0,
-    calc(100% - 12px) 0,
-    100% 12px,
-    100% calc(100% - 12px),
-    calc(100% - 12px) 100%,
-    12px 100%,
-    0 calc(100% - 12px),
-    0 12px
-  );
-  border-color: rgba(128, 107, 78, 0.62) !important;
-  background:
-    linear-gradient(180deg, rgba(45, 39, 34, 0.98), rgba(14, 14, 16, 0.98)) !important;
-  color: #e7dbc0 !important;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 245, 220, 0.08),
-    inset 0 -1px 0 rgba(10, 10, 10, 0.86),
-    0 18px 36px rgba(0, 0, 0, 0.34) !important;
+  border-radius: 8px !important;
+  border: 1px solid var(--workspace-border) !important;
+  border-left: 3px solid var(--notice-accent, var(--workspace-border)) !important;
+  background: var(--flat-panel) !important;
+  box-shadow: 0 10px 36px #0008 !important;
 }
-
-.workspace-notice--success {
-  border-color: rgba(120, 138, 93, 0.68) !important;
+.workspace-notice--success { --notice-accent: #a1dea9; }
+.workspace-notice--error { --notice-accent: var(--flat-danger-ink); }
+.workspace-notice--warning { --notice-accent: var(--flat-ink-bright); }
+.workspace-notice--info { --notice-accent: #9dbce6; }
+.workspace-notice-title, .workspace-notice-action {
+  font: 600 15px/1.3 var(--flat-font);
+  color: var(--flat-ink);
+  text-transform: none;
+  letter-spacing: normal;
 }
-
-.workspace-notice--error {
-  border-color: rgba(137, 88, 74, 0.74) !important;
-}
-
-.workspace-notice--warning {
-  border-color: rgba(186, 142, 66, 0.78) !important;
-}
-
-.workspace-notice--info {
-  border-color: rgba(154, 127, 88, 0.7) !important;
-}
-
-.workspace-notice-body {
-  background:
-    linear-gradient(180deg, rgba(255, 245, 220, 0.02), transparent 38%);
-}
-
-.workspace-notice-title {
-  color: #f0dfb7;
-  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.55);
-}
-
-.workspace-notice-text {
-  color: #d8cbb0;
-}
-
+.workspace-notice-text { font: 500 14px/1.4 var(--flat-font); color: var(--flat-ink-soft); }
 .workspace-notice-action {
-  border-color: rgba(173, 145, 97, 0.52) !important;
-  background:
-    linear-gradient(180deg, rgba(68, 54, 35, 0.92), rgba(31, 23, 17, 0.98)) !important;
-  color: #f0dfb7 !important;
-  clip-path: polygon(
-    8px 0,
-    calc(100% - 8px) 0,
-    100% 8px,
-    100% calc(100% - 8px),
-    calc(100% - 8px) 100%,
-    8px 100%,
-    0 calc(100% - 8px),
-    0 8px
-  );
+  border: 1px solid var(--workspace-border) !important;
+  border-radius: 6px;
+  background: transparent;
 }
-
-.workspace-notice-action:hover {
-  background:
-    linear-gradient(180deg, rgba(92, 70, 43, 0.96), rgba(41, 29, 20, 0.98)) !important;
-  color: #fff1cb !important;
-}
-
-.workspace-notice-dismiss {
-  color: #d8cbb0 !important;
-}
-
-.workspace-notice-dismiss:hover {
-  color: #fff1cb !important;
-}
+.workspace-notice-action:hover { background: var(--flat-control-hover); }
+.workspace-notice-dismiss { color: var(--flat-ink-mute) !important; }
+.workspace-notice-dismiss:hover { color: var(--flat-ink) !important; }
 
 /* ---- Edge Cleanup ---- */
 .app-shell::before,
@@ -2928,8 +2872,7 @@ textarea,
 .battlefield-overlay-zone-label,
 .add-card-popover,
 .add-card-autocomplete,
-.ironsmith-inspector-shell,
-.workspace-notice {
+.ironsmith-inspector-shell {
   clip-path: none !important;
   border-radius: 0 !important;
   border-color: transparent !important;
@@ -3260,11 +3203,6 @@ textarea,
   overflow-x: visible !important;
 }
 
-.settings-sheet {
-  overflow-y: auto !important;
-  overflow-x: hidden !important;
-}
-
 .lobby-sheet {
   overflow: hidden !important;
 }
@@ -3453,19 +3391,11 @@ textarea,
     max-height: 96vh !important;
   }
 
-  .settings-sheet {
-    max-height: 96vh !important;
-  }
-
   .lobby-sheet {
     max-height: 96vh !important;
   }
 
   .add-card-sheet .fantasy-sheet-header {
-    padding: 0.75rem 0.875rem !important;
-  }
-
-  .settings-sheet .fantasy-sheet-header {
     padding: 0.75rem 0.875rem !important;
   }
 
@@ -3478,23 +3408,12 @@ textarea,
     line-height: 1.05 !important;
   }
 
-  .settings-sheet .fantasy-sheet-header [data-slot="sheet-title"] {
-    font-size: 19px !important;
-    line-height: 1.05 !important;
-  }
-
   .lobby-sheet .fantasy-sheet-header [data-slot="sheet-title"] {
     font-size: 19px !important;
     line-height: 1.05 !important;
   }
 
   .add-card-sheet .fantasy-sheet-header [data-slot="sheet-description"] {
-    font-size: 12px !important;
-    line-height: 1.35 !important;
-    max-width: 30ch !important;
-  }
-
-  .settings-sheet .fantasy-sheet-header [data-slot="sheet-description"] {
     font-size: 12px !important;
     line-height: 1.35 !important;
     max-width: 30ch !important;
@@ -3511,19 +3430,9 @@ textarea,
     padding: 0.75rem 0.875rem 0.875rem !important;
   }
 
-  .settings-sheet > div:not([data-slot="sheet-header"]) {
-    gap: 0.75rem !important;
-    padding: 0.75rem 0.875rem 0.875rem !important;
-  }
-
   .lobby-sheet-body {
     gap: 0.75rem !important;
     padding: 0.75rem 0.875rem 0.875rem !important;
-  }
-
-  .settings-sheet .fantasy-sheet-section {
-    gap: 0.75rem !important;
-    padding: 0.75rem !important;
   }
 
   .lobby-sheet .lobby-sheet-panel {
@@ -3531,17 +3440,7 @@ textarea,
     padding: 0.75rem !important;
   }
 
-  .settings-sheet .fantasy-sheet-stat {
-    padding: 0.55rem 0.7rem !important;
-  }
-
   .add-card-sheet .fantasy-field {
-    min-height: 38px;
-    padding-top: 0.55rem !important;
-    padding-bottom: 0.55rem !important;
-  }
-
-  .settings-sheet .fantasy-field {
     min-height: 38px;
     padding-top: 0.55rem !important;
     padding-bottom: 0.55rem !important;
@@ -3554,10 +3453,6 @@ textarea,
   }
 
   .add-card-sheet label {
-    gap: 0.25rem !important;
-  }
-
-  .settings-sheet label {
     gap: 0.25rem !important;
   }
 

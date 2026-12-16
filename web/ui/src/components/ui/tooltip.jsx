@@ -37,13 +37,13 @@ function TooltipContent({
         data-ui-layer="tooltip"
         sideOffset={sideOffset}
         className={cn(
-          "w-fit origin-(--radix-tooltip-content-transform-origin) animate-in rounded-none bg-foreground px-3 py-1.5 text-xs text-balance text-background fade-in-0 zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95",
+          "w-fit origin-(--radix-tooltip-content-transform-origin) animate-in rounded-lg px-3 py-1.5 text-[14px] text-balance fade-in-0 zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95",
           className
         )}
         {...props}>
         {children}
         <TooltipPrimitive.Arrow
-          className="z-50 size-2.5 translate-y-[calc(-50%_-_2px)] rotate-45 rounded-none bg-foreground fill-foreground" />
+          className="z-50 size-2.5 translate-y-[calc(-50%_-_2px)] rotate-45 rounded-none bg-[#1b1d21] fill-[#1b1d21]" />
       </TooltipPrimitive.Content>
     </TooltipPrimitive.Portal>
   );

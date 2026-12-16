@@ -22,6 +22,9 @@
 @import "./styles/zone-icons.css";
 @import "./styles/desktop-mana-strip.css";
 @import "./styles/action-lighting.css";
+@import "./styles/workspace.css";
+@import "./styles/build-workspace.css";
+@import "./components/layout/topbar-menu-tabs.css";
 
 .surrender-button,
 .table-shell button.surrender-button.table-zone-action-button,
@@ -43,13 +46,4 @@
 .surrender-confirm-no {
   --decision-main-accent: #85efac;
   --decision-main-rgb: 133, 239, 172;
-}
-
-.surrender-confirmation .surrender-confirm-yes,
-.surrender-confirmation .surrender-confirm-no {
-  color: var(--decision-main-accent) !important;
-  -webkit-text-fill-color: var(--decision-main-accent) !important;
-  border: 1px solid var(--decision-main-accent) !important;
-  background: linear-gradient(180deg, rgba(var(--decision-main-rgb), 0.35), #1c1718) !important;
-  box-shadow: inset 0 1px 0 rgba(var(--decision-main-rgb), 0.2), 0 0 10px rgba(var(--decision-main-rgb), 0.2) !important;
 }

@@ -102,6 +102,12 @@ class FakeReplayGame {
     this.perspective = Number(perspectiveIndex);
   }
 
+  async uiState() {
+    return { decision: { kind: "priority", player: 0, actions: [
+      { index: 0, kind: "pass_priority", action_ref: { kind: "pass_priority" } },
+    ] } };
+  }
+
   async previewCryptoRequirements(command) {
     if (command?.type !== "priority_action") return [];
     return [
@@ -202,19 +208,22 @@ async function actionHashForTranscript(match, action) {
     commitment: "commitment-2",
     recomputeDecision: true,
   });
-  await game.dispatch({ type: "priority_action", action_index: 0 });
+  await game.dispatch(action.command);
   return publicCheckpointHash(await game.exportPublicAuditCheckpoint(), webcrypto);
 }
 
 test("replays transcript actions through the engine and restores the complete live runtime", async () => {
   const match = replayMatch();
   const initialPublicCheckpointHash = await initialHashForMatch(match);
+  const command = { type: "priority_action", action_index: 0,
+    priority_policy: { windows: [3, 3], stack: "hold" } };
   const action = {
     seq: 1,
-    command: { type: "priority_action", action_index: 0 },
+    command,
     audit: {
+      actor: 0,
       seq: 1,
-      command: { type: "priority_action", action_index: 0 },
+      command,
       openings: [
         {
           owner: 0,

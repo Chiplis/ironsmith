@@ -1,5 +1,6 @@
 import { readGoldfishSeats, storeGoldfishSeats } from '@/lib/play-preferences.js';
 import PriorityPreferences from "@/components/priority/PriorityPreferences";
+import { sharedPriorityPolicy, sharedPriorityEdit, withSharedPriority } from "@/lib/shared-priority.js";
 import { createPriorityPolicy, groupedTriggerOrder, moveTriggerGroup } from "@/lib/priority-policy.js";
 import { installPriorityShortcuts, handleTriggerShortcut } from "@/lib/priority-shortcuts.js";
 import useLoopShortcut from "./useLoopShortcut";
@@ -568,7 +569,7 @@ export function GameProvider({ children }) {
   const [playerAccentOverrides, setPlayerAccentOverrides] = useState(readStoredPlayerAccentOverrides);
   const [inspectorDebug, setInspectorDebug] = useState(false);
   const [effectOrderingState, setEffectOrderingState] = useState({ key: "", order: [] });
-  const [semanticThreshold, setSemanticThresholdRaw] = useState(96);
+  const [semanticThreshold, setSemanticThresholdRaw] = useState(0);
   const [cardsMeetingThreshold, setCardsMeetingThreshold] = useState(0);
   const [semanticStats, setSemanticStats] = useState(null);
   const [auditReplayState, setAuditReplayState] = useState(emptyAuditReplayState);
@@ -882,7 +883,8 @@ export function GameProvider({ children }) {
     for (let i = 0; i < 160 && st?.decision && !st.game_over && !st.loop_shortcut; i++) {
       const actor = st.decision.player;
       let command = null;
-      if (isAutomatedSeat(automatedSeatsRef.current, actor)) {
+      const automated = isAutomatedSeat(automatedSeatsRef.current, actor, st.duel_ai_seat);
+      if (automated) {
         command = await buildOpponentDecisionCommand(st, currentGame, { automated: true });
       } else {
         const view = { ...st, perspective: actor };
@@ -894,7 +896,7 @@ export function GameProvider({ children }) {
           ?? (autoPassEnabled ? priorityPolicy.evaluate(view, canAct) : null);
         if (!command) {
           // Required choices and responses belong to the human seat making them.
-          const follow = pregameFollowerRef.current(st)
+          const follow = st.duel_ai_seat != null ? null : pregameFollowerRef.current(st)
             ?? (followActivePlayerRef.current && !samePlayerId(actor, st.perspective) ? Number(actor) : null);
           if (follow != null && currentGame.setPerspective) {
             await currentGame.setPerspective(follow);
@@ -908,7 +910,7 @@ export function GameProvider({ children }) {
       if (!command) break;
       const before = summarizeDecision(st.decision);
       const actorView = { ...st, perspective: actor };
-      const checkpoint = !isAutomatedSeat(automatedSeatsRef.current, actor)
+      const checkpoint = !automated
         ? priorityPolicy.beforeAutomaticCommand(command, actorView) : null;
       try {
         st = command.type === "cancel_decision" ? await currentGame.cancelDecision()
@@ -1285,7 +1287,7 @@ export function GameProvider({ children }) {
     updateRematchDeck,
     readyForRematch,
     startRematch,
-    submitMultiplayerCommand,
+    submitMultiplayerCommand: submitPeerCommand,
     sendLobbyChat,
     submitMultiplayerAddCardCheat,
     exportAuditTranscript,
@@ -1298,6 +1300,15 @@ export function GameProvider({ children }) {
     setStatus,
     applySyncedCommand,
   });
+
+  const sharedPermissions = useCallback(current => current && sharedPriorityPolicy(
+    current, priorityPolicy.status(current), priorityStops.getSnapshot().stops, autoPassEnabled
+  ), [priorityPolicy, priorityStops, autoPassEnabled]);
+
+  const submitMultiplayerCommand = useCallback((command, label) => {
+    const current = stateRef.current;
+    return submitPeerCommand(withSharedPriority(command, current, sharedPermissions(current)), label);
+  }, [submitPeerCommand, sharedPermissions, stateRef]);
 
   const startHostedMatch = useCallback(
     () => runWasmInteraction(() => rawStartHostedMatch()),
@@ -1367,8 +1378,11 @@ export function GameProvider({ children }) {
     if (stateRef.current !== state) return;
 
     const currentState = state;
-    const forcedObjects = false;
-    const result = { command: emptyPregameCommand(currentState)
+    // While another seat is deciding, publish edits to permission already
+    // granted. On our own decision the edit rides the next signed command.
+    const edit = currentState?.decision?.player !== currentState?.perspective
+      ? sharedPriorityEdit(currentState, sharedPermissions(currentState)) : null;
+    const result = { command: edit ?? emptyPregameCommand(currentState)
       ?? (autoPassEnabled ? priorityPolicy.evaluate(currentState) : null) };
 
     if (!result.command) {
@@ -1386,6 +1400,7 @@ export function GameProvider({ children }) {
       currentState?.stack_size ?? "",
       decision?.player ?? "",
       result.command.type,
+      edit ? JSON.stringify(edit.policy) : "",
       result.command.action_index,
       result.command.object_ids?.join(",") ?? "",
     ].join("|");
@@ -1403,13 +1418,13 @@ export function GameProvider({ children }) {
       return;
     }
 
-    const groupCheckpoint = priorityPolicy.beforeAutomaticCommand(result.command, currentState);
+    const groupCheckpoint = edit ? null : priorityPolicy.beforeAutomaticCommand(result.command, currentState);
     multiplayerSubmitInFlightRef.current = true;
-    submitMultiplayerCommand(syncedCommand, forcedObjects
-      ? "Auto: only required card selected"
+    submitMultiplayerCommand(syncedCommand, edit
+      ? "Updated priority stops"
       : result.command.type === "priority_action" ? "Auto-passed priority" : "Replayed group choice")
       .catch((err) => {
-        priorityPolicy.rollback(groupCheckpoint, currentState);
+        if (groupCheckpoint) priorityPolicy.rollback(groupCheckpoint, currentState);
         const message = err instanceof Error ? err.message : String(err);
         emitSyncFailureNotice("Automatic action failed", message);
         setStatus(`Automatic action failed: ${message}`, true);
@@ -1429,7 +1444,7 @@ export function GameProvider({ children }) {
     multiplayer.matchStarted,
     multiplayer.submittingAction,
     multiplayerSubmissionRevision,
-    priorityPolicy, priorityPolicyRevision,
+    sharedPermissions, priorityPolicy, priorityPolicyRevision,
     setStatus,
     state,
     stateRef,
@@ -1499,7 +1514,7 @@ export function GameProvider({ children }) {
         timer = setTimeout(resume, 25); return;
       }
       const actorView = { ...state, perspective: state.decision.player };
-      if (!isAutomatedSeat(automatedSeatsRef.current, state.decision.player)
+      if (!isAutomatedSeat(automatedSeatsRef.current, state.decision.player, state.duel_ai_seat)
         && !emptyPregameCommand(actorView)
         && !(autoPassEnabled ? priorityPolicy.evaluate(actorView) : null)) return;
       void wasmInteractionGateRef.current.runAutomatic(async () => {
@@ -1773,7 +1788,7 @@ export function GameProvider({ children }) {
           if (colorCommand) st = await dispatchForAutomation(game, colorCommand);
           // Goldfish opponents already governed by the automatic hold policy
           // grant their own intention too. Required choices always return to UI.
-          if (isYield && !st?.loop_shortcut) {
+          if (isYield && !st?.loop_shortcut && st?.duel_ai_seat == null) {
             const actor = Number(stateRef.current?.perspective);
             for (let pass = 0; pass < 4096; pass++) {
               if (!(st?.pass_intents || []).includes(actor)
@@ -1814,7 +1829,7 @@ export function GameProvider({ children }) {
           const finalizeStartedAt = performance.now();
           await finalizeState(game, st, {
             message: successMessage,
-            allowOpponentAutomation: !stopAfterEffectOrderingSubmit && !isYield && command.type !== "cancel_priority_yield",
+            allowOpponentAutomation: st?.duel_ai_seat != null || (!stopAfterEffectOrderingSubmit && !isYield && command.type !== "cancel_priority_yield"),
             allowTrivialAutomation: !stopAfterEffectOrderingSubmit && !isYield && command.type !== "cancel_priority_yield",
             clearViewedCards: true,
           });
@@ -1923,7 +1938,7 @@ export function GameProvider({ children }) {
   const stopResolveAll = useCallback(() => priorityPolicy.clear(stateRef.current), [priorityPolicy, stateRef]);
   const clearPriorityYields = stopResolveAll;
   const changeGoldfishPlayer = useCallback(async (playerId) => runWasmInteraction(async () => {
-    if (!game || multiplayerActiveRef.current) return;
+    if (!game || multiplayerActiveRef.current || stateRef.current?.duel_ai_seat != null) return;
     stopResolveAll();
     try {
       for (const player of stateRef.current?.pass_intents || []) {

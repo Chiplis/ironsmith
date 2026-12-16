@@ -1,4 +1,4 @@
-import { isCustomShowcase, loadCustomShowcase, preloadCustomShowcase } from '@/lib/custom-showcase';
+import { isCustomShowcase, loadCustomShowcase, prepareCustomShowcase } from '@/lib/custom-showcase';
 import { recordPlayedDeck } from "@/lib/recent-decks";
 import useUiText from "@/i18n/useUiText";
 import { useEffect, useCallback, useRef, useState } from "react";
@@ -10,6 +10,7 @@ import { readTableSetup, storeTableSetup, tableSeatNames } from "@/lib/table-set
 import { newPublicCardReveals, publicCardRevealLabel } from "@/lib/public-card-reveals";
 import { UI_NOTICE_EVENT } from "@/lib/ui-notices";
 import { applyPuzzleToGame, decodeBase64UrlUtf8, normalizePuzzlePayload } from "@/lib/puzzles";
+import { lobbyArtPlan, preloadArtPlan, preloadGameArt } from "@/lib/known-card-art";
 import { setTutorialLoader } from "@/lib/tutorial";
 import { withSupportedCards } from "@/lib/unsupported-card-substitution";
 import { describeColorNoteIssues, submissionColorNoteIssues } from "@/lib/deck-color-notes";
@@ -42,6 +43,7 @@ import KeyboardShortcutsOverlay from "@/components/overlays/KeyboardShortcutsOve
 import { copyTextToClipboard } from "@/lib/clipboard";
 import {
   addFixedStartingBoardPreset,
+  preloadFixedStartingBoard,
   loadRandomStartingBoard,
   prefetchRandomStartingBoard,
   startingBoardKey,
@@ -52,7 +54,7 @@ import FullCardsManaRail from "@/components/board/FullCardsManaRail";
 import { syncFullCardsFlag } from "@/lib/full-cards-flag";
 import useBattlefieldAppearance from "@/hooks/useBattlefieldAppearance";
 
-export default function Shell() {
+export default function Shell({ hidden }) {
   const ui = useUiText();
   useEffect(() => installMainDecisionShortcut(document), []);
   useEffect(() => installHandToggleShortcut(document), []);
@@ -313,17 +315,52 @@ export default function Shell() {
 
   // The startup board needs no engine, so build it while the WASM downloads.
   const startupBoardRef = useRef(null);
+  const showcaseDeal = useRef(null);
   useEffect(() => {
-    if (isCustomShowcase()) { void preloadCustomShowcase().catch(() => {}); return; }
-    if (initialPuzzleQueryRef.current || (!commanderStartup && fixedStartingBoard)) return;
+    if (isCustomShowcase()) {
+      showcaseDeal.current ??= prepareCustomShowcase().catch(() => null);
+      return;
+    }
+    if (initialPuzzleQueryRef.current) {
+      preloadGameArt(initialPuzzleQueryRef.current);
+      return;
+    }
+    if (!commanderStartup && fixedStartingBoard) {
+      preloadFixedStartingBoard();
+      return;
+    }
     const lobbyQuery = initialLobbyQueryRef.current;
-    if (lobbyQuery.lobbyId || lobbyQuery.deckText || lobbyQuery.commanderText) return;
+    if (lobbyQuery.lobbyId || lobbyQuery.deckText || lobbyQuery.commanderText) {
+      preloadArtPlan(lobbyArtPlan({
+        localDeckText: lobbyQuery.deckText, localCommanderText: lobbyQuery.commanderText,
+      }), { knownOnly: true });
+      return;
+    }
     startupBoardRef.current = prefetchRandomStartingBoard(
       tableSeatNames(playerNames), startingLife, commanderStartup ? 0 : semanticThreshold
     );
     // Mount-time settings are the ones the first init reads.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // A trusted lobby publishes each submitted seat before the game starts.
+  // Private lobbies only warm this browser's own submissions.
+  useEffect(() => {
+    if (multiplayer.mode === "idle") return;
+    const sideboarding = multiplayer.rematch?.phase === "sideboarding";
+    if (multiplayer.matchStarted && !sideboarding) return;
+    const session = sideboarding ? multiplayer.rematch : {
+      localDeckText: multiplayer.localDeckText,
+      localCommanderText: multiplayer.localCommanderText,
+      securityMode: multiplayer.securityMode,
+      lockedSecurityMode: multiplayer.lockedSecurityMode,
+      tournament: multiplayer.tournament,
+      players: multiplayer.players,
+    };
+    const timer = setTimeout(() => preloadArtPlan(lobbyArtPlan(session), { knownOnly: true }), 250);
+    return () => clearTimeout(timer);
+  }, [multiplayer.mode, multiplayer.matchStarted, multiplayer.securityMode, multiplayer.lockedSecurityMode,
+    multiplayer.tournament, multiplayer.players, multiplayer.localDeckText, multiplayer.localCommanderText, multiplayer.rematch]);
 
   // Initialize game when WASM loads
   useEffect(() => {
@@ -336,7 +373,7 @@ export default function Shell() {
         }
         const initialPuzzle = initialPuzzleQueryRef.current;
         if (isCustomShowcase()) {
-          const result = await loadCustomShowcase(game, { onProgress: setShowcaseProgress });
+          const result = await loadCustomShowcase(game, { deal: await showcaseDeal.current, onProgress: setShowcaseProgress });
           setPlayerNames("You,Opponent"); setStartingLife(20); setLobbyOpen(false);
           setDeckLoadingMode(false); setPuzzleSetupMode(false);
           await refresh(`Custom showcase loaded: ${result.cards} MSEM / Revolution cards`, { throwOnError: true });
@@ -415,6 +452,7 @@ export default function Shell() {
       }
 
       try {
+        preloadGameArt(normalized);
         const loaded = await applyPuzzleToGame(game, normalized);
         setPlayerNames(loaded.playerNamesList.join(","));
         setStartingLife(loaded.defaultStartingLife);
@@ -488,7 +526,7 @@ export default function Shell() {
             names[index] || (index === 0 ? "Player 1" : `Bot ${index + 1}`)
           ))
           : names;
-        if (playerCount && testNames.join(",") !== names.join(",")) {
+        if (playerCount && (state?.duel_ai_seat != null || testNames.join(",") !== names.join(","))) {
           await game.reset(testNames, startingLife);
           setPlayerNames(testNames.join(","));
         }
@@ -500,6 +538,7 @@ export default function Shell() {
               stickerSheets: Array.isArray(payload?.stickerSheets) ? payload.stickerSheets.slice(0, playerCount) : [],
             }
           : payload;
+        preloadGameArt(loadPayload);
         const result = await game.loadDecks(loadPayload);
         if (playerCount && Number.isFinite(Number(payload?.perspectivePlayerIndex))) {
           await game.setPerspective(
@@ -583,7 +622,7 @@ export default function Shell() {
         return false;
       }
     });
-  }, [game, multiplayer.mode, playerNames, pushNotice, refresh, runWasmInteraction, setStatus, startingLife]);
+  }, [game, multiplayer.mode, playerNames, pushNotice, refresh, runWasmInteraction, setStatus, startingLife, state?.duel_ai_seat]);
 
   // Goldfish games are local. Normal ones reuse the deck-test path (bots keep
   // the demo deck in empty seats); Commander needs a real commander setup, so
@@ -593,6 +632,7 @@ export default function Shell() {
   }, [multiplayer.matchStarted]);
 
   const handleStartGoldfish = useCallback(async (payload) => {
+    preloadGameArt(payload);
     let started = false;
     // Same rule as hosted lobbies, in every format: an unloadable card becomes
     // a basic land instead of being dropped or rejecting the whole deck.
@@ -616,8 +656,9 @@ export default function Shell() {
       }
     };
     // Pauper EDH goldfish runs as its own engine format (30 life, 16 commander damage).
+    const vsAi = payload?.vsAi === true;
     const goldfishFormat = normalizeMatchFormat(payload?.format);
-    if (!usesCommanders(goldfishFormat)) {
+    if (!vsAi && !usesCommanders(goldfishFormat)) {
       const decks = [...(payload?.decks || [])];
       const sideboards = decks.map((_, index) => payload?.sideboards?.[index] || []);
       try {
@@ -639,24 +680,24 @@ export default function Shell() {
         const commanders = Array.from({ length: playerCount }, (_, index) => payload?.commanders?.[index] || []);
         const sideboards = Array.from({ length: playerCount }, (_, index) => payload?.sideboards?.[index] || []);
         const stickerSheets = Array.from({ length: playerCount }, (_, index) => payload?.stickerSheets?.[index] || []);
-        const sourceIndex = decks.findIndex((deck, index) => deck.length > 0 && commanders[index].length > 0);
+        const sourceIndex = decks.findIndex((deck, index) => deck.length > 0 && (!usesCommanders(goldfishFormat) || commanders[index].length > 0));
         if (sourceIndex < 0) {
           setStatus("Commander goldfish needs at least one deck with a Commander section", true);
           return false;
         }
         for (let index = 0; index < playerCount; index += 1) {
-          if (decks[index].length > 0 && commanders[index].length > 0) continue;
+          if (decks[index].length > 0 && (!usesCommanders(goldfishFormat) || commanders[index].length > 0)) continue;
           decks[index] = decks[sourceIndex];
           commanders[index] = commanders[sourceIndex];
           sideboards[index] = sideboards[sourceIndex];
           stickerSheets[index] = stickerSheets[sourceIndex];
         }
         const names = parseNames(playerNames);
-        const goldfishNames = Array.from({ length: playerCount }, (_, index) => (
+        const goldfishNames = vsAi ? [names[0] || "Player 1", "IronSmith"] : Array.from({ length: playerCount }, (_, index) => (
           names[index] || (index === 0 ? "Player 1" : `Bot ${index + 1}`)
         ));
         try {
-          setStatus("Starting Commander goldfish...");
+          setStatus(vsAi ? ui("Starting duel against IronSmith…") : "Starting Commander goldfish...");
           await withSupportedSeats(decks, sideboards);
           await game.startMatch({
             playerNames: goldfishNames,
@@ -665,18 +706,21 @@ export default function Shell() {
             format: PUBLIC_FORMATS[goldfishFormat]?.engineFormat || MATCH_FORMAT_COMMANDER,
             decks,
             sideboards,
-            commanders,
+            ...(usesCommanders(goldfishFormat) ? { commanders } : {}),
+            ...(vsAi ? { startingPlayer: payload.startingPlayer } : {}),
             stickerSheets,
           });
-          setPlayerNames(goldfishNames.join(","));
+          if (!vsAi) setPlayerNames(goldfishNames.join(","));
           const perspective = Math.max(0, Math.min(playerCount - 1, Number(payload?.perspectivePlayerIndex) || 0));
           await game.setPerspective(perspective);
+          if (vsAi) await game.enableDuelAi(1, payload.aiDifficulty);
           setDeckLoadingMode(false);
           setPuzzleSetupMode(false);
-          await refresh("Commander goldfish ready");
+          await refresh(vsAi ? ui("Duel against IronSmith ready") : "Commander goldfish ready", { throwOnError: vsAi });
           return true;
         } catch (err) {
-          setStatus(`Goldfish failed: ${err}`, true);
+          if (vsAi) pushNotice({ tone: "error", title: ui("Could not start duel"), body: String(err) });
+          setStatus(vsAi ? ui("Could not start duel") + " · " + String(err) : `Goldfish failed: ${err}`, true);
           return false;
         }
       });
@@ -705,7 +749,7 @@ export default function Shell() {
       }
     }
     return started;
-  }, [game, handleLoadCustomDecks, multiplayer.mode, playerNames, pushNotice, refresh, runWasmInteraction, setPlayerNames, setStatus]);
+  }, [game, handleLoadCustomDecks, multiplayer.mode, playerNames, pushNotice, refresh, runWasmInteraction, setPlayerNames, setStatus, ui]);
 
   const handleChangePerspective = useCallback(
     async (playerIndex) => {
@@ -714,6 +758,8 @@ export default function Shell() {
     },
     [multiplayer.matchStarted, changeGoldfishPlayer]
   );
+
+  if (hidden) return null;
 
   if (loading || (!state && !wasmError && !initializationError)) {
     // Decoration never delays a playable game. Reserve 100%
@@ -846,7 +892,7 @@ export default function Shell() {
       setMobileOpponentIndex={setMobileOpponentIndex}
       mobileOverlay={landscapeMobileViewport}
       middleDocked={dockToolbarsInTable}
-      onChangePerspective={handleChangePerspective}
+      onChangePerspective={state?.duel_ai_seat != null ? null : handleChangePerspective}
     />
   );
   const addCardBarElement = (
@@ -900,7 +946,7 @@ export default function Shell() {
       {renderTopLevelAddCardBar ? addCardBarElement : null}
       <TableErrorBoundary resetKey={state}>
         <Workspace
-          onChangePerspective={handleChangePerspective}
+          onChangePerspective={state?.duel_ai_seat != null ? null : handleChangePerspective}
           zoneViews={zoneViews}
           setZoneViews={setZoneViews}
           deckLoadingMode={deckLoadingMode}

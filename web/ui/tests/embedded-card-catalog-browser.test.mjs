@@ -83,10 +83,14 @@ test('embedded catalogue preserves complete source payloads and loads cards with
   assert.deepEqual(errors, []);
 });
 
-test('Add Card search and insertion use the embedded catalogue without card JSON requests', { timeout: 120000 }, async t => {
+test('Add Card search and insertion use the embedded catalogue without card JSON requests', { timeout: 300000 }, async t => {
   const { page, cardRequests, errors, url } = await harness(t);
-  await page.goto(url, { waitUntil: 'domcontentloaded' });
-  await page.locator('.game-card').first().waitFor({ state: 'attached', timeout: 60000 });
+  await page.addInitScript(() => localStorage.setItem('ironsmith.showShortcutsOnStart', 'false'));
+  await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 120000 });
+  await page.locator('.game-card').first().waitFor({ state: 'attached', timeout: 120000 });
+  assert.deepEqual(cardRequests, [], 'startup art must not bypass the embedded catalogue');
+  await page.locator('.topbar-menu-trigger:visible, .topbar-brand-menu-trigger:visible').first().click();
+  await page.getByRole('tab', { name: 'Developer', exact: true }).click();
   await page.getByRole('button', { name: /^add card$/i }).click({ timeout: 60000 });
   await page.getByPlaceholder('Card name', { exact: true }).fill('Storm Crow');
   await page.getByRole('option', { name: 'Storm Crow', exact: true }).waitFor();

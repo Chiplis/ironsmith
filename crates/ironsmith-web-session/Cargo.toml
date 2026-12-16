@@ -7,6 +7,7 @@ build = "build.rs"
 autotests = false
 
 [dependencies]
+ironsmith-duel-ai = { path = "../ironsmith-duel-ai" }
 ironsmith-core = { path = "../ironsmith-core", default-features = false }
 ironsmith-compiled-artifact = { path = "../ironsmith-compiled-artifact", default-features = false }
 ironsmith-card-catalog = { path = "../ironsmith-card-catalog" }

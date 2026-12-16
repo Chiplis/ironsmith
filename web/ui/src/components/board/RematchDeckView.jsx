@@ -39,7 +39,7 @@ export default function RematchDeckView() {
     >
       <div className="flex shrink-0 flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-[18px] font-bold uppercase tracking-wide text-[#f2d9a3]">{t("game.nextGame")}</h1>
+          <h1 className="text-[18px] font-bold text-[var(--flat-ink)]">{t("game.nextGame")}</h1>
           <div className="mt-1 text-[12px] leading-snug text-muted-foreground">{t("game.chooseDeckNext")}</div>
         </div>
         <div className="text-[12px] font-semibold text-muted-foreground" data-rematch-ready-count="true">
@@ -65,7 +65,7 @@ export default function RematchDeckView() {
             />
             <div className="lobby-sheet-players lobby-sheet-panel fantasy-sheet-section grid gap-2 p-4">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#d8bf7a]">{ui("Players")}</span>
+                <span className="text-[10px] font-bold text-[var(--flat-ink-bright)]">{ui("Players")}</span>
               </div>
               {players.map((player) => (
                 <div

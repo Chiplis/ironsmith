@@ -2,7 +2,7 @@ import {Component,createRef,useEffect,useLayoutEffect,useMemo,useRef,useState} f
 import {cardGlintFace} from '@/lib/card-glint/card.mjs';
 import {prepareCardTextMotion} from '@/lib/card-glint/text-motion.mjs';
 import {renderCardGlint,peekCardGlintFrame,renderCardGlintWithoutRules} from '@/lib/card-glint/session.mjs';
-import {peekScryfallPrintingMetadata,resolveScryfallPrintingMetadata} from '@/lib/scryfall';
+import {HIDDEN_CARD_BACK_IMAGE_URL,peekScryfallPrintingMetadata,resolveScryfallPrintingMetadata} from '@/lib/scryfall';
 import CardGlintInteractions,{CardGlintRuleHelpers} from './CardGlintInteractions';
 import CardGlintScrollableRules from './CardGlintScrollableRules';
 import {cardGlintRegions,cardGlintActionsCovered,cardGlintRulesFontSize} from '@/lib/card-glint/interactions.mjs';
@@ -60,10 +60,17 @@ function canRetainFrame(previous,next) {
 // change the fallback's wrapping in the very commit that installs the canvas.
 class FrameFallback extends Component {
   root=createRef();
+  state={dealing:this.props.dealing && !this.props.result};
+
+  componentDidMount(){
+    // Keep a cold deal independent of engine startup. Slow or missing assets
+    // must never keep the readable hand out of reach.
+    if(this.state.dealing)this.timeout=setTimeout(()=>this.setState({dealing:false}),4000);
+  }
 
   getSnapshotBeforeUpdate(previous) {
     const {result,animate,name}=this.props;
-    if(previous.result || !result || !animate || name!==previous.name
+    if(!this.root.current || previous.result || !result || !animate || name!==previous.name
       || window.matchMedia('(prefers-reduced-motion: reduce)').matches)return null;
     try {
       return prepareCardTextMotion(this.root.current,result);
@@ -75,20 +82,29 @@ class FrameFallback extends Component {
   }
 
   componentDidUpdate(previous,_,start) {
+    if(this.state.dealing && (!this.props.dealing || this.props.result)){
+      clearTimeout(this.timeout);
+      this.setState({dealing:false});
+    }
     if(this.props.result!==previous.result || !this.props.animate)this.cancel?.();
     if(start)this.cancel=start(()=>{this.cancel=null;});
   }
 
-  componentWillUnmount(){this.cancel?.();}
+  componentWillUnmount(){clearTimeout(this.timeout);this.cancel?.();}
 
   render(){
-    return this.props.result?null:<div className="card-frame-fallback" ref={this.root}>{this.props.children}</div>;
+    if(this.props.result)return null;
+    if(this.state.dealing && this.props.dealing)return <div className="hand-card-dealing">
+      <img src={HIDDEN_CARD_BACK_IMAGE_URL} alt="" draggable={false}/>
+      <strong>{this.props.name}</strong>
+    </div>;
+    return <div className="card-frame-fallback" ref={this.root}>{this.props.children}</div>;
   }
 }
 
 // In the inspector, a card with Build choices is drawn by the WebGL renderer
 // over its static face, which still provides the interaction regions.
-export default function CardGlintFrame({snapshot,imageUrl,stackKey,faceIndex=0,fallback,allowScroll=false,rulesView,onActivate,highlighted,details,inspector=false,pending=false,deferUpgrade=false,keywordHelpers=false}) {
+export default function CardGlintFrame({snapshot,imageUrl,stackKey,faceIndex=0,fallback,allowScroll=false,rulesView,onActivate,highlighted,details,inspector=false,pending=false,deferUpgrade=false,keywordHelpers=false,dealing=false}) {
   const canvas = useRef(null), [finished,setFinished] = useState(null), [metadata,setMetadata] = useState(null);
   const interactive=Boolean(rulesView);
   const [displayWidth,setDisplayWidth] = useState(null);
@@ -200,7 +216,7 @@ export default function CardGlintFrame({snapshot,imageUrl,stackKey,faceIndex=0,f
     && ['normal','planeswalker','planeswalker-large','saga'].includes(kind));
   const ready = Boolean(result && (overlayRules || !result.rulesOmitted && readable && covered));
   return <>
-    <FrameFallback result={ready?result:null} name={face.name} animate={!overlayRules && !allowScroll && !stackKey && !foil}>
+    <FrameFallback result={ready?result:null} name={face.name} dealing={dealing && !error && !result} animate={!overlayRules && !allowScroll && !stackKey && !foil}>
       {fallback(face)}
     </FrameFallback>
     <div className="card-glint-surface" style={{display:ready?'block':'none'}}

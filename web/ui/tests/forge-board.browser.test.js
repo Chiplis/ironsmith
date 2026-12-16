@@ -115,7 +115,7 @@ test('real WASM puzzle mounts the forge on desktop and mobile', async () => {
       { name: 'Forge', life: 20, zones: { battlefield: ['Forest', 'Island', 'Llanowar Elves'], hand: ['Forest', 'Grizzly Bears'], library: ['Forest', 'Forest'] } },
       { name: 'Opponent', life: 20, zones: { battlefield: ['Mountain', 'Mountain', 'Grizzly Bears'], library: ['Mountain'] } },
     ] };
-    await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}/?puzzle=${Buffer.from(JSON.stringify(puzzle)).toString('base64url')}`);
+    await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}/?mobile=true&puzzle=${Buffer.from(JSON.stringify(puzzle)).toString('base64url')}`);
     await page.waitForSelector('.forge-board[data-renderer="webgl"] canvas', { timeout: 90000 });
     await page.waitForFunction(() => Number(document.querySelector('.forge-board').dataset.zoneCount) > 0);
     assert.ok(await page.locator('.battlefield-row .game-card').count() >= 3);

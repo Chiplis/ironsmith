@@ -1768,8 +1768,8 @@ export function usePeerLobbyConnections(base, servicesRef) {
 	    const key = `${manifest.matchId}:${Number(manifest.owner)}`;
 	    privateDeckManifestsRef.current.set(key, manifest);
 	    writeStoredPrivateDeckManifest(manifest);
-      preloadPrivateDeckManifestArt(manifest);
-	  }, []);
+      preloadPrivateDeckManifestArt(manifest, resolveLocalCryptoPlayerIndex());
+	  }, [resolveLocalCryptoPlayerIndex]);
 
 	  const privateDeckManifestForOwner = useCallback((owner, matchId = currentAuditMatchId()) => {
 	    const key = `${matchId}:${Number(owner)}`;
@@ -1810,7 +1810,7 @@ export function usePeerLobbyConnections(base, servicesRef) {
 	    if (stored?.slotSecrets) {
 	      if (matchesPublishedManifest(stored)) {
 	        privateDeckManifestsRef.current.set(key, stored);
-	        preloadPrivateDeckManifestArt(stored);
+	        preloadPrivateDeckManifestArt(stored, resolveLocalCryptoPlayerIndex());
 	        return stored;
 	      }
 	      // Self-heal: drop the mislabeled manifest so future reads go straight
@@ -1821,6 +1821,17 @@ export function usePeerLobbyConnections(base, servicesRef) {
 	        // Ignore storage failures.
 	      }
 	    }
+      // The seat cache can miss a guest's original sealed deck. Reuse the
+      // exact local manifest only for its owner and published commitments.
+      if (sharedManifest && !payload.openDecklists && Number(sharedManifest.owner) === normalizedOwner
+          && normalizedOwner === resolveLocalCryptoPlayerIndex(payload)) {
+        const sealed = localDeckManifestForRoot(sharedManifest.commitmentRoot);
+        if (sealed && !sealed.partial && Number(sealed.owner) === normalizedOwner
+            && sealed.matchId === sharedManifest.matchId && matchesPublishedManifest(sealed)) {
+          privateDeckManifestsRef.current.set(key, sealed);
+          return sealed;
+        }
+      }
 	    // Private decklists: another seat's manifest holds only the openings
 	    // this seat was shown (sealed reveals and owner openings). Never cached:
 	    // it grows as cards are opened.
@@ -1849,7 +1860,7 @@ export function usePeerLobbyConnections(base, servicesRef) {
 	      }
 	    }
 	    return null;
-	  }, [currentAuditMatchId]);
+	  }, [currentAuditMatchId, resolveLocalCryptoPlayerIndex]);
 
   // Learn the openings a sealed reveal returned (lib/sealed-openings.js). Each
   // must open its slot's published commitment in one seat's genesis manifest:

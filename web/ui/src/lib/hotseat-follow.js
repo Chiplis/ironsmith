@@ -74,7 +74,7 @@ export function hotseatFollowTarget(state, automated = null) {
   const decision = state?.decision;
   if (!decision || state.game_over || decision.player == null) return null;
   if (samePlayerId(decision.player, state.perspective)) return null;
-  if (isAutomatedSeat(automated, decision.player)) return null;
+  if (isAutomatedSeat(automated, decision.player, state.duel_ai_seat)) return null;
   if (decision.kind === "blockers" && hasNoLegalBlockers(decision)) return null;
   if (decision.kind === "priority") {
     if (!samePlayerId(decision.player, state.active_player) || isPregameDecision(decision)) return null;
@@ -85,7 +85,9 @@ export function hotseatFollowTarget(state, automated = null) {
   return Number.isInteger(player) && player >= 0 ? player : null;
 }
 
-export function isAutomatedSeat(automated, player) {
+export function isAutomatedSeat(automated, player, duelAiSeat = null) {
+  // A local duel overrides saved Goldfish preferences for this game alone.
+  if (duelAiSeat != null) return player != null && samePlayerId(duelAiSeat, player);
   return Boolean(automated && player != null && [...automated].some(seat => samePlayerId(seat, player)));
 }
 

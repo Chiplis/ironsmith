@@ -1,9 +1,65 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
 import { fileURLToPath } from 'node:url';
 const runtimePath = fileURLToPath(new URL('../../wasm_demo/pkg/ironsmith.js', import.meta.url));
+
+test('phones require an explicit preview link before loading the table', async t => {
+  const vite = await createServer({
+    server: { host: '127.0.0.1', port: 0, hmr: false, watch: null },
+    optimizeDeps: { entries: ['index.html'] }, logLevel: 'silent',
+  });
+  t.after(() => vite.close());
+  await vite.listen();
+  const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  page.setDefaultNavigationTimeout(90000);
+  await page.addInitScript(() => localStorage.setItem('ironsmith.showShortcutsOnStart', 'false'));
+  const origin = `http://127.0.0.1:${vite.httpServer.address().port}`;
+  const link = page.getByRole('link', { name: 'Try the mobile preview' });
+  const workers = [];
+  page.on('worker', worker => workers.push(worker.url()));
+  await page.goto(origin, { waitUntil: 'domcontentloaded' });
+  await link.waitFor();
+  assert.match(await page.getByRole('heading').innerText(), /still working on the mobile version/i);
+  assert.match(await page.getByRole('main').innerText(), /desktop or laptop/i);
+  assert.equal(await link.getAttribute('href'), `${origin}/?mobile=true`);
+  await page.setViewportSize({ width: 844, height: 390 });
+  const puzzle = Buffer.from(JSON.stringify({
+    version: 1, players: ['Pat', 'Sam'].map(name => ({
+      name, life: 20, zones: { battlefield: ['Mountain'], hand: ['Forest'], library: ['Island', 'Island'] },
+    })),
+  })).toString('base64url');
+  const previewUrl = `${origin}/index.html?name=A%2BB&mobile=true&puzzle=${puzzle}#table`;
+  for (const flag of ['mobile', 'mobile=1', 'mobile=false']) {
+    await page.goto(previewUrl.replace('mobile=true', flag), { waitUntil: 'domcontentloaded' });
+    await link.waitFor();
+    assert.equal(await link.getAttribute('href'), previewUrl);
+  }
+  assert.deepEqual(workers, []);
+
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const workspace = page.locator('[data-workspace-shell]');
+  await workspace.waitFor({ timeout: 90000 });
+  const engine = page.workers().find(worker => worker.url().includes('wasmGameWorker'));
+  assert.ok(engine);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await link.waitFor();
+  assert.equal(await workspace.count(), 0);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await workspace.waitFor();
+  assert.ok(page.workers().includes(engine), 'resizing should keep the same game running');
+
+  await page.setViewportSize({ width: 844, height: 390 });
+  await link.tap();
+  await page.waitForURL(previewUrl);
+  await page.locator('[data-mobile-battle-scene]').waitFor({ timeout: 90000 });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('heading', { name: 'Rotate your phone' }).waitFor();
+});
 
 // Unlike the small puzzle fixture, normal startup registers entire catalog
 // decks. Stale baked artifacts take the source compiler fallback in the worker,

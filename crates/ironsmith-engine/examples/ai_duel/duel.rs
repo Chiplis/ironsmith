@@ -73,15 +73,15 @@ impl SearchStats {
 }
 
 #[derive(Clone)]
-struct Duel {
-    game: GameState,
-    queue: TriggerQueue,
-    runner: TurnRunner,
+pub(crate) struct Duel {
+    pub(crate) game: GameState,
+    pub(crate) queue: TriggerQueue,
+    pub(crate) runner: TurnRunner,
     turn_steps: usize,
 }
 
 impl Duel {
-    fn new(game: GameState) -> Self {
+    pub(crate) fn new(game: GameState) -> Self {
         Self {
             game,
             queue: TriggerQueue::new(),
@@ -296,6 +296,7 @@ impl Duel {
             let belief = (head.open_decks && agent.lists.interactive())
                 .then(|| crate::interaction::Belief::new(&self.game, &agent.lists, ctx.player));
             let mut estimates = vec![];
+            let mut prior_scores = Vec::new();
             let mut tables = vec![];
             let mut risk_rows = vec![];
             let mut best = (0, f32::NEG_INFINITY);
@@ -345,6 +346,9 @@ impl Duel {
                     }
                     if agent.practice {
                         tables.push(table);
+                    }
+                    if head.joint_value {
+                        prior_scores.push(score);
                     }
                     let adjusted = score + bonus;
                     if adjusted > best.1 {
@@ -398,6 +402,49 @@ impl Duel {
                 best.0
             } else {
                 original
+            };
+            let pick = if head.joint_value {
+                if belief.is_none() {
+                    prior_scores = estimates
+                        .iter()
+                        .map(|x| {
+                            if x[crate::advanced::BOARD] > 0. {
+                                2.
+                            } else {
+                                1. / (1. + (-student.score(&x[..crate::advanced::BOARD])).exp())
+                            }
+                        })
+                        .collect();
+                }
+                let revised = head.combine(&rows, &estimates, &prior_scores, proposed);
+                if revised != pick {
+                    *agent.events[seat].entry("joint_value_changes").or_default() += 1;
+                }
+                revised
+            } else {
+                pick
+            };
+            let pick = if agent.prompts.strategy {
+                let alt = (0..options.len())
+                    .filter(|&i| i != pick && rows[i] != rows[pick])
+                    .max_by_key(|&i| {
+                        (
+                            i == proposed,
+                            i == prior,
+                            options[i].is_empty() != options[pick].is_empty(),
+                            options[i].len().abs_diff(options[pick].len()),
+                        )
+                    });
+                if let Some(other) = alt {
+                    let take=agent.prompts.record_strategy(serde_json::json!({"kind":"attack","p":seat,
+                        "turn":self.game.turn.turn_number,"alt":false,"rows":[&rows[pick],&rows[other]],
+                        "projected":[&estimates[pick],&estimates[other]]}));
+                    if take { other } else { pick }
+                } else {
+                    pick
+                }
+            } else {
+                pick
             };
             if agent.signals[seat ^ 1] {
                 let counters = &mut agent.events[seat ^ 1];
@@ -481,16 +528,128 @@ impl Duel {
         }
     }
 
-    fn step(&mut self, agent: &mut Agent<'_>, search: bool) -> Result<Option<GameResult>, String> {
+    pub(crate) fn plan_attackers(
+        &self,
+        agent: &mut Agent<'_>,
+        ctx: &ironsmith::decisions::context::AttackersContext,
+        search: bool,
+    ) -> Result<Vec<AttackerDeclaration>, String> {
+        let plan: Vec<_> = agent
+            .decide_attackers(&self.game, ctx)
+            .into_iter()
+            .map(|a| AttackerDeclaration {
+                creature: a.creature,
+                target: a.target,
+            })
+            .collect();
+        // The attack network models one opposing player. Permanent
+        // defenders and multiple destinations use the native menu.
+        let conventional = ctx.attacker_options.iter().all(|o| {
+            matches!(
+                o.valid_targets.as_slice(),
+                [ironsmith::combat_state::AttackTarget::Player(_)]
+            )
+        });
+        let plan = if !conventional {
+            plan
+        } else if search
+            && let Seat::Network(model) = agent.seats[ctx.player.index()]
+            && (agent.collect_combat || model.combat.is_some())
+        {
+            self.attack_menu(agent, ctx, plan, model)?
+        } else {
+            let lists = agent.lists.clone();
+            self.choose(
+                agent,
+                ctx.player,
+                plan,
+                |p| plans::attacks(ctx, p),
+                |model, p, base| joint::attack(&lists, &self.game, model, p, base),
+                |p| crate::menus::attacks(&self.game, ctx, p),
+                search.then_some(TurnRunner::respond_attackers),
+            )?
+        };
+        let plan = if conventional {
+            crate::battle::attack(agent, &self.game, ctx, plan)
+        } else {
+            plan
+        };
+        let plan = if conventional {
+            crate::planner::attack(agent, &self.game, ctx, plan)
+        } else {
+            plan
+        };
+        let plan = if conventional {
+            crate::impact::attack(agent, &self.game, self.runner.combat(), ctx, plan)
+        } else {
+            plan
+        };
+        let plan = crate::fallback::attackers(&self.game, self.runner.combat(), ctx, plan)?;
+        Ok(plan)
+    }
+
+    pub(crate) fn plan_blockers(
+        &self,
+        agent: &mut Agent<'_>,
+        ctx: &ironsmith::decisions::context::BlockersContext,
+        search: bool,
+    ) -> Result<Vec<BlockerDeclaration>, String> {
+        let plan: Vec<_> = agent
+            .decide_blockers(&self.game, ctx)
+            .into_iter()
+            .map(|b| BlockerDeclaration {
+                blocker: b.blocker,
+                blocking: b.blocking,
+            })
+            .collect();
+        let plan = self.choose(
+            agent,
+            ctx.player,
+            plan,
+            |p| plans::blocks(ctx, p),
+            |_, p, base| joint::block(&self.game, ctx, p, base),
+            |p| crate::menus::blocks(&self.game, ctx, p),
+            search.then_some(|runner: &mut TurnRunner, p| runner.respond_blockers(p, ctx.player)),
+        )?;
+
+        let seat = ctx.player.index();
+        let plan = if let Some(head) = crate::mechanics::net(agent.seats[seat]) {
+            crate::mechanics::refine(&self.game, ctx, plan, head, &mut agent.events[seat])
+        } else {
+            plan
+        };
+        let plan = crate::battle::defend(agent, &self.game, self.runner.combat(), ctx, plan);
+        let plan = crate::impact::block(agent, &self.game, self.runner.combat(), ctx, plan);
+        let plan = crate::fallback::blockers(&self.game, self.runner.combat(), ctx, plan)?;
+        Ok(plan)
+    }
+
+    pub(crate) fn step(
+        &mut self,
+        agent: &mut Agent<'_>,
+        search: bool,
+    ) -> Result<Option<GameResult>, String> {
+        self.step_with_cursor(agent, search, None)
+    }
+
+    pub(crate) fn step_with_cursor(
+        &mut self,
+        agent: &mut Agent<'_>,
+        search: bool,
+        cursor: Option<&mut Option<Box<ironsmith::PriorityLoopState>>>,
+    ) -> Result<Option<GameResult>, String> {
         agent.ready()?;
-        self.turn_steps += 1;
-        if self.turn_steps > 4096 {
-            return Err("AI turn step limit reached".into());
-        }
-        let action = self
-            .runner
-            .advance(&mut self.game, &mut self.queue)
-            .map_err(|e| e.to_string())?;
+        let action = if cursor.as_ref().is_some_and(|c| c.is_some()) {
+            TurnAction::RunPriority
+        } else {
+            self.turn_steps += 1;
+            if self.turn_steps > 4096 {
+                return Err("AI turn step limit reached".into());
+            }
+            self.runner
+                .advance(&mut self.game, &mut self.queue)
+                .map_err(|e| e.to_string())?
+        };
         macro_rules! answer {
             ($ctx:expr,$decide:ident,$respond:ident) => {{
                 let choice = agent.$decide(&self.game, &$ctx);
@@ -509,7 +668,19 @@ impl Duel {
                 self.runner = TurnRunner::new();
             }
             TurnAction::RunPriority => {
-                let progress = run_priority_loop_with(&mut self.game, &mut self.queue, agent);
+                let progress = match cursor {
+                    Some(cursor) => {
+                        let result = ironsmith::game_loop::run_priority_segment_with(
+                            &mut self.game, &mut self.queue, agent, cursor,
+                        );
+                        if cursor.is_some() && matches!(result, Ok(ExecutionProgress::Complete(()))) {
+                            agent.ready()?;
+                            return Ok(None);
+                        }
+                        result
+                    }
+                    None => run_priority_loop_with(&mut self.game, &mut self.queue, agent),
+                };
                 agent.ready()?;
                 let progress = progress.map_err(|e| e.to_string())?;
                 match progress {
@@ -520,43 +691,12 @@ impl Duel {
             }
             TurnAction::Decision(ctx) => match ctx {
                 DecisionContext::Attackers(ctx) => {
-                    let plan: Vec<_> = agent
-                        .decide_attackers(&self.game, &ctx)
-                        .into_iter()
-                        .map(|a| AttackerDeclaration {
-                            creature: a.creature,
-                            target: a.target,
-                        })
-                        .collect();
-                    // The attack network models one opposing player. Permanent
-                    // defenders and multiple destinations use the native menu.
-                    let conventional = ctx.attacker_options.iter().all(|o| {
-                        matches!(
-                            o.valid_targets.as_slice(),
-                            [ironsmith::combat_state::AttackTarget::Player(_)]
-                        )
-                    });
-                    let plan = if !conventional {
-                        plan
-                    } else if search
-                        && let Seat::Network(model) = agent.seats[ctx.player.index()]
-                        && (agent.collect_combat || model.combat.is_some())
-                    {
-                        self.attack_menu(agent, &ctx, plan, model)?
+                    let plan = self.plan_attackers(agent, &ctx, search)?;
+                    let plan = if let Some(port) = &agent.port {
+                        port.attacks(&self.game, &agent.lists, &ctx, plan)
                     } else {
-                        let lists = agent.lists.clone();
-                        self.choose(
-                            agent,
-                            ctx.player,
-                            plan,
-                            |p| plans::attacks(&ctx, p),
-                            |model, p, base| joint::attack(&lists, &self.game, model, p, base),
-                            |p| crate::menus::attacks(&self.game, &ctx, p),
-                            search.then_some(TurnRunner::respond_attackers),
-                        )?
+                        plan
                     };
-                    let plan =
-                        crate::fallback::attackers(&self.game, self.runner.combat(), &ctx, plan)?;
                     if agent.expert {
                         agent.attacks(&self.game, &ctx, Some(&plan));
                     }
@@ -568,40 +708,13 @@ impl Duel {
                     self.runner.respond_attackers(plan);
                 }
                 DecisionContext::Blockers(ctx) => {
-                    let plan: Vec<_> = agent
-                        .decide_blockers(&self.game, &ctx)
-                        .into_iter()
-                        .map(|b| BlockerDeclaration {
-                            blocker: b.blocker,
-                            blocking: b.blocking,
-                        })
-                        .collect();
-                    let plan = self.choose(
-                        agent,
-                        ctx.player,
-                        plan,
-                        |p| plans::blocks(&ctx, p),
-                        |_, p, base| joint::block(&self.game, &ctx, p, base),
-                        |p| crate::menus::blocks(&self.game, &ctx, p),
-                        search.then_some(|runner: &mut TurnRunner, p| {
-                            runner.respond_blockers(p, ctx.player)
-                        }),
-                    )?;
-
-                    let seat = ctx.player.index();
-                    let plan = if let Some(head) = crate::mechanics::net(agent.seats[seat]) {
-                        crate::mechanics::refine(
-                            &self.game,
-                            &ctx,
-                            plan,
-                            head,
-                            &mut agent.events[seat],
-                        )
+                    let plan = self.plan_blockers(agent, &ctx, search)?;
+                    let plan = if let Some(port) = &agent.port {
+                        port.blocks(&self.game, &agent.lists, &ctx, plan)
                     } else {
                         plan
                     };
-                    let plan =
-                        crate::fallback::blockers(&self.game, self.runner.combat(), &ctx, plan)?;
+                    let seat = ctx.player.index();
                     if agent.expert {
                         agent.blocks(&self.game, &ctx, Some(&plan));
                     }
@@ -685,7 +798,12 @@ impl Duel {
                                 ironsmith_core::StaticAbilityId::Deathtouch,
                             )
                         });
-                        let proposed = crate::curriculum::split_damage(&self.game, &c, touch);
+                        let proposed = if matches!(agent.seats[c.player.index()], Seat::Forge(_)) {
+                            crate::forge::combat_distribution(&self.game, &c)
+                                .unwrap_or_else(|| prompt.default_assignment(&self.game))
+                        } else {
+                            crate::curriculum::split_damage(&self.game, &c, touch)
+                        };
                         let chosen = if !c.description.starts_with("Reassign combat damage.")
                             && prompt.validate(&self.game, &proposed).is_ok()
                         {
@@ -706,8 +824,33 @@ impl Duel {
 }
 
 pub fn play(
-    (game, lists): (GameState, crate::interaction::Lists),
+    input: (GameState, crate::interaction::Lists),
     agent: &mut Agent<'_>,
+) -> Result<Option<usize>, String> {
+    play_with_replay(input, agent, None, None)
+}
+
+// Only the offline experiment owns this cache. It never supplies observations
+// to the scorer. Restore from a completed turn strictly before the changed prompt.
+#[derive(Default)]
+pub(crate) struct Replay<'a> {
+    turns: Vec<(Duel, Agent<'a>)>,
+    seed: Option<u64>,
+}
+impl Replay<'_> {
+    pub(crate) fn prepare(&mut self, seed: u64, probe: u64) {
+        if self.seed != Some(seed) || probe == 0 {
+            self.turns.clear()
+        }
+        self.seed = Some(seed);
+    }
+}
+
+pub(crate) fn play_with_replay<'a>(
+    (game, lists): (GameState, crate::interaction::Lists),
+    agent: &mut Agent<'a>,
+    mut replay: Option<&mut Replay<'a>>,
+    mut search: Option<&mut crate::coach::Search<'_>>,
 ) -> Result<Option<usize>, String> {
     let searches = |s: &Seat<'_>| match s {
         Seat::Network(m) => m.value.is_some() || m.combat.as_ref().is_some_and(|h| h.lookahead),
@@ -721,8 +864,59 @@ pub fn play(
     agent.lists = lists;
     let mut duel = Duel::new(game);
     let start = duel.game.turn.turn_number;
-    while duel.game.turn.turn_number - start < 80 {
+    // A 60/99-card control mirror may need to draw through both libraries.
+    let cap = if agent.prompts.trace {
+        2 * (duel.game.players[0].library.len() as u32 + 12)
+    } else {
+        80
+    };
+    let probe = agent.prompts.probe;
+    if probe > 0
+        && let Some(cache) = &replay
+        && let Some((state, saved)) = cache
+            .turns
+            .iter()
+            .rev()
+            .find(|(_, a)| a.prompts.menus.len() < probe)
+    {
+        duel = state.clone();
+        *agent = saved.clone();
+        agent.prompts.probe = probe;
+    }
+    while duel.game.turn.turn_number - start < cap {
+        // Priority may be skipped when both players have no legal responses.
+        crate::ramp::observe(agent, &duel.game, duel.game.turn.active_player);
+        crate::prison::observe(agent, &duel.game);
+        crate::control::observe(agent, &duel.game);
+        crate::storm::observe(agent, &duel.game);
+        crate::burn::observe(agent, &duel.game);
+        crate::faeries::observe(agent, &duel.game);
+        crate::grave_plan::observe(agent, &duel.game, duel.game.turn.active_player);
+        if duel.turn_steps == 0
+            && probe == 0
+            && let Some(cache) = replay.as_deref_mut()
+            && (duel.game.turn.turn_number - start) % 4 == 0
+            && cache.turns.len() < 20
+        {
+            cache.turns.push((duel.clone(), agent.clone()));
+        }
+        if matches!(
+            duel.runner.state(),
+            TurnRunnerState::NextMain | TurnRunnerState::FirstMain
+        ) {
+            agent.planner.observe(&duel.game, &agent.lists);
+        }
+        if agent.planner.collect && matches!(duel.runner.state(), TurnRunnerState::EndStep) {
+            agent.planner.retention(&duel.game, &agent.lists);
+        }
         agent.prompts.snapshot(&duel.game);
+        if agent.prompts.strategy && matches!(duel.runner.state(), TurnRunnerState::NextMain) {
+            agent.prompts.snapshots.push((
+                duel.game.turn.turn_number,
+                duel.game.turn.active_player.index(),
+                crate::advanced::board(&duel.game),
+            ));
+        }
         if (agent.practice || agent.collect_combat)
             && matches!(duel.runner.state(), TurnRunnerState::NextMain)
         {
@@ -735,7 +929,17 @@ pub fn play(
                 .boards
                 .push((duel.game.turn.active_player.index(), features(&duel.game)));
         }
-        if let Some(result) = duel.step(agent, true)? {
+        let result = match search.as_deref_mut() {
+            Some(engine) => engine.step(&mut duel, agent),
+            None => duel.step(agent, true),
+        }?;
+        if let Some(result) = result {
+            if let Some(port) = agent.port.as_mut() {
+                port.end = Some((
+                    duel.game.turn.turn_number,
+                    [duel.game.players[0].life, duel.game.players[1].life],
+                ));
+            }
             return match result {
                 GameResult::Winner(w) => Ok(Some(w.index())),
                 GameResult::Draw => Ok(None),

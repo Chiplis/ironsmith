@@ -249,6 +249,12 @@ impl DecisionSpec for ModesSpec {
 /// Specification for a generic choice from options.
 #[derive(Debug, Clone)]
 pub struct ChoiceSpec {
+    pub player_choices: Vec<PlayerId>,
+    /// Legal defenders indexed by option when redirecting an attack.
+    pub reselect_targets: Vec<crate::combat_state::AttackTarget>,
+    /// Legal unpaired creatures indexed by the soulbond choice.
+    pub soulbond_partners: Vec<ObjectId>,
+    pub ballot: Option<crate::decisions::context::Ballot<usize>>,
     /// The source of the effect.
     pub source: ObjectId,
     /// Available options.
@@ -268,11 +274,30 @@ impl ChoiceSpec {
         max_choices: usize,
     ) -> Self {
         Self {
+            ballot: None,
+            player_choices: Vec::new(),
+            reselect_targets: Vec::new(),
+            soulbond_partners: Vec::new(),
             source,
             options,
             min_choices,
             max_choices,
         }
+    }
+
+    /// Choose one of the offered players without relying on display names.
+    pub fn player(source: ObjectId, game: &GameState, players: &[PlayerId]) -> Self {
+        let mut options = Vec::with_capacity(players.len());
+        let mut ids = Vec::with_capacity(players.len());
+        for &id in players {
+            if let Some(player) = game.player(id) {
+                options.push(DisplayOption::new(ids.len(), player.name.to_string()));
+                ids.push(id);
+            }
+        }
+        let mut spec = Self::single(source, options);
+        spec.player_choices = ids;
+        spec
     }
 
     /// Create a spec for choosing exactly one option.
@@ -330,14 +355,19 @@ impl DecisionSpec for ChoiceSpec {
             format!("Choose {}-{}", self.min_choices, self.max_choices)
         };
 
-        DecisionContext::SelectOptions(SelectOptionsContext::new(
+        let mut ctx = SelectOptionsContext::new(
             player,
             Some(self.source),
             description,
             options,
             self.min_choices,
             self.max_choices,
-        ))
+        );
+        ctx.ballot = self.ballot.clone();
+        ctx.player_choices.clone_from(&self.player_choices);
+        ctx.reselect_targets.clone_from(&self.reselect_targets);
+        ctx.soulbond_partners.clone_from(&self.soulbond_partners);
+        DecisionContext::SelectOptions(ctx)
     }
 }
 

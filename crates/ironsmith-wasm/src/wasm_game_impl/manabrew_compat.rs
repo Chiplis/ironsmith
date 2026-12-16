@@ -720,7 +720,7 @@ fn manabrew_mana_pool_entries(pool: &ironsmith::player::ManaPool) -> Vec<Mana> {
     .collect()
 }
 
-fn manabrew_replan_command(
+fn mana_payment_replan_command(
     mut preferences: ironsmith::mana_payment::ManaPaymentPreferences,
 ) -> ManaPaymentCommand {
     preferences.normalize();
@@ -2342,7 +2342,7 @@ impl WasmGame {
              preferences: ironsmith::mana_payment::ManaPaymentPreferences| {
                 let id = format!("payment-action-{next_action_id}");
                 next_action_id += 1;
-                commands.insert(id.clone(), manabrew_replan_command(preferences));
+                commands.insert(id.clone(), mana_payment_replan_command(preferences));
                 payment_actions.push(PaymentAction { id, kind });
             };
 

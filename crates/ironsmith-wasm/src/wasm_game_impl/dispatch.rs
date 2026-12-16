@@ -323,6 +323,8 @@ impl WasmGame {
         );
         self.include_payment_disclosure_views(&mut snap);
         self.apply_hidden_card_memory(&mut snap);
+        snap.duel_ai_seat = self.duel_ai.as_ref().map(|ai| ai.0);
+        snap.priority_policies = self.priority_policy_views();
         snap.pass_intents = self.pass_intents.keys().copied().collect();
         snap.sticker_sheets = self.sticker_sheet_views();
         snap.loop_shortcut = self
@@ -1198,6 +1200,7 @@ impl WasmGame {
 
     fn snapshot_state_shape_hash(&self) -> u64 {
         hash_debug_value(&(
+            &self.priority_grants,
             &self.pass_intents,
             &self.loop_shortcut,
             self.game.players.len(),
@@ -1247,13 +1250,18 @@ impl WasmGame {
         }
     }
 
+    #[cfg(test)]
     fn preview_typed_crypto_requirements(&mut self, command: UiCommand) -> Result<Vec<CryptoRequirementView>, JsValue> {
+        self.preview_with_priority_policy(command, None)
+    }
+
+    fn preview_with_priority_policy(&mut self, command: UiCommand, update: Option<SharedPriorityPolicy>) -> Result<Vec<CryptoRequirementView>, JsValue> {
         // Exchange an exact local branch so speculative dispatch cannot disturb
         // live continuations, audit state, IDs, analysis jobs or rendering caches.
         let mut live = RuntimeSavepoint::capture(self);
         live.exchange(self);
         let previous_policy = std::mem::replace(&mut self.previewing_crypto_requirements, true);
-        let result = self.dispatch_typed_command(command, 0.0)
+        let result = self.dispatch_with_priority_policy(command, update, 0.0)
             .map(|_| self.last_crypto_requirements.clone());
         self.previewing_crypto_requirements = previous_policy;
         live.exchange(self);
@@ -1637,12 +1645,14 @@ impl WasmGame {
     fn new_with_registry(registry: CardRegistry) -> Self {
         let priority_state = PriorityLoopState::new(2);
         Self {
+            priority_grants: Default::default(),
             pass_intents: Default::default(),
             sticker_sheet_catalog: HashMap::new(),
             pending_sticker_sheet_pools: None,
             revealed_sticker_sheets: Vec::new(),
             loop_shortcut: None,
             previewing_crypto_requirements: false,
+            deferring_priority_snapshot: false,
             runtime_identity_origin_available: true,
             game: GameState::new(vec!["Alice".to_string(), "Bob".to_string()], 20),
             registry,
@@ -1689,6 +1699,7 @@ impl WasmGame {
             last_crypto_requirements: Vec::new(),
             pending_crypto_audit_before: None,
             active_resolving_stack_object: None,
+            duel_ai: None,
             loaded_decks: Vec::new(),
             external_parse_sources: HashMap::new(),
             original_printed_card_sources: HashMap::new(),
@@ -3363,6 +3374,7 @@ impl WasmGame {
 
     #[wasm_bindgen(js_name = previewCryptoRequirements)]
     pub fn preview_crypto_requirements(&mut self, command: JsValue) -> Result<JsValue, JsValue> {
+        let update = PriorityUpdate::decode(&command)?;
         let typed: UiCommand = serde_wasm_bindgen::from_value(command)
             .map_err(|error| payment_disclosure_error(&format!("invalid preview command: {error}")))?;
         if let Some(requirements) = self.blind_exile_opening_requirements(&typed)? {
@@ -3372,7 +3384,7 @@ impl WasmGame {
                 .map_err(|error| payment_disclosure_error(&error.to_string()));
         }
         let crypto_before = self.capture_crypto_audit_state();
-        let mut requirements = self.preview_typed_crypto_requirements(typed)?;
+        let mut requirements = self.preview_with_priority_policy(typed, update)?;
         prepare_preview_public_move_openings(&mut requirements, &crypto_before);
         for requirement in &mut requirements {
             if requirement.requirement_type == "public_open" && requirement.from.is_some()
@@ -3802,9 +3814,9 @@ impl WasmGame {
         if let Some(error) = self.game.verified_hidden_library_epoch_error() {
             return Err(JsValue::from_str(&error));
         }
-        // A crypto preview needs the audit delta, not card views, menus, payment
-        // suggestions, transition consumption or JS encoding.
-        if self.previewing_crypto_requirements {
+        // Each pass still needs the audit delta. Build the presentation and
+        // consume battlefield transitions only once at the end of the batch.
+        if self.previewing_crypto_requirements || self.deferring_priority_snapshot {
             // Continuous permissions can introduce visibility requirements.
             // Keep that rules boundary even when no display is requested.
             self.prepare_snapshot_continuous_state()
@@ -3877,6 +3889,8 @@ impl WasmGame {
         );
         self.include_payment_disclosure_views(&mut snap);
         self.apply_hidden_card_memory(&mut snap);
+        snap.duel_ai_seat = self.duel_ai.as_ref().map(|ai| ai.0);
+        snap.priority_policies = self.priority_policy_views();
         snap.pass_intents = self.pass_intents.keys().copied().collect();
         snap.sticker_sheets = self.sticker_sheet_views();
         snap.loop_shortcut = self
@@ -4327,6 +4341,7 @@ impl WasmGame {
 
         self.game.mark_player_lost(player_id).map_err(|error| JsValue::from_str(&format!("player departure execution incomplete: {error}")))?;
         self.priority_state.player_left_game(&self.game);
+        self.priority_grants.remove(&player_index);
         self.pass_intents.clear();
         self.cached_snapshot = None;
 
@@ -5611,12 +5626,13 @@ impl WasmGame {
         let prior_decision_game = self.pending_decision_game.clone();
         let prior_decision = self.pending_decision.clone();
         let decode_started_at = PerfTimer::start();
+        let update = PriorityUpdate::decode(&command)?;
         let command: UiCommand = serde_wasm_bindgen::from_value(command)
             .map_err(|error| JsValue::from_str(&format!("invalid command payload: {error}")))?;
         if self.pending_puzzle_start {
             self.finish_puzzle_setup()?;
         }
-        let result = self.dispatch_typed_command(command, decode_started_at.elapsed_ms());
+        let result = self.dispatch_with_priority_policy(command, update, decode_started_at.elapsed_ms());
         if result.is_err() && self.pending_decision_game.is_none() && self.pending_decision.is_some()
             && hash_debug_value(&self.pending_decision) == hash_debug_value(&prior_decision) {
             self.pending_decision_game = prior_decision_game;

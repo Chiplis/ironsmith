@@ -9,11 +9,15 @@ import AddCardSheet from "../src/components/layout/AddCardSheet";
 import DiagnosticsSheet from "../src/components/layout/DiagnosticsSheet";
 import VerifyMatchSheet from "../src/components/layout/VerifyMatchSheet";
 import TopbarMenuSheet from "../src/components/layout/TopbarMenuSheet";
+import { LoopShortcutDialogs } from "../src/components/decisions/LoopShortcutControls";
+import PriorityPreferences from "../src/components/priority/PriorityPreferences";
+import { createPriorityPolicy } from "../src/lib/priority-policy";
 import LobbyOverlay from "../src/components/layout/LobbyOverlay";
 import CreateCardForgeSheet from "../src/components/layout/CreateCardForgeSheet";
 import DeckLoadingView from "../src/components/board/DeckLoadingView";
 import KeyboardShortcutsOverlay from "../src/components/overlays/KeyboardShortcutsOverlay";
 import { OPEN_SHORTCUTS_EVENT } from "../src/lib/shortcuts-overlay";
+import { DEFAULT_UI_FONT, uiFontStack } from "../src/lib/ui-fonts";
 import "../src/index.css";
 
 // The shortcuts overlay opens itself when a game starts; here it opens on demand.
@@ -28,6 +32,7 @@ const CLOCK = Object.freeze({ elapsedMs: 0, running: false, startedAt: 0 });
 const clockStore = { subscribe: () => () => {}, getSnapshot: () => CLOCK };
 
 const ctx = {
+  priorityPolicy: createPriorityPolicy(),
   state: { players, perspective: 0, turn: 3, phase: "Main", decision: { kind: "priority", player: 0 } },
   game: { ziffleVerifyShuffle: () => ({}) },
   multiplayer: {
@@ -64,15 +69,26 @@ const DECKLIST = {
   commanders: [],
 };
 
-function Fixture() {
+export function Fixture() {
   const [which, setWhich] = useState("");
+  const [uiFont, setUiFont] = useState(DEFAULT_UI_FONT);
+  const [semanticThreshold, setSemanticThreshold] = useState(0);
+  const [names, setNames] = useState("Alice,Bob");
+  const [life, setLife] = useState(20);
+  React.useEffect(() => {
+    document.documentElement.style.setProperty("--ironsmith-ui-font", uiFontStack(uiFont));
+  }, [uiFont]);
   const close = () => setWhich("");
   const trigger = (id, label) => (
     <button type="button" data-open={id} onClick={() => setWhich(id)}>{label}</button>
   );
   return (
     <I18nProvider>
-      <GameContext.Provider value={ctx}>
+      <GameContext.Provider value={{
+        loopShortcut: which === "loop" ? { proposalDraft: { steps: [{}, {}] }, discardRecording: close, propose: close } : null,
+        ...ctx, uiFont, setUiFont, semanticThreshold, setSemanticThreshold,
+        wasmRegistryCount: 2, wasmRegistryTotal: 2, cardsMeetingThreshold: 2,
+      }}>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8, padding: 12 }}>
           {trigger("decklist", "Decklist")}
           {trigger("log", "Log")}
@@ -81,10 +97,13 @@ function Fixture() {
           <DiagnosticsSheet trigger={<button type="button" data-open="diagnostics">Diagnostics</button>} />
           <VerifyMatchSheet trigger={<button type="button" data-open="verify" className="verify-trigger">Verify</button>} />
           <CreateCardForgeSheet players={players} trigger={<button type="button" data-open="forge">Forge</button>} />
+          <button type="button" data-open="priority" onClick={() => window.dispatchEvent(new Event("ironsmith:priority-menu"))}>Priority</button>
+          {trigger("loop", "Loop")}
           {trigger("lobby", "Lobby")}
           {trigger("loaddecks", "Load Decks")}
           <button type="button" data-open="shortcuts" onClick={() => window.dispatchEvent(new Event(OPEN_SHORTCUTS_EVENT))}>Shortcuts</button>
-          <TopbarMenuSheet playerNames={["Alice", "Bob"]} setPlayerNames={() => {}} startingLife={20} setStartingLife={() => {}} />
+          <TopbarMenuSheet playerNames={names} setPlayerNames={setNames} startingLife={life}
+            setStartingLife={setLife} onGenerateRandomGame={() => {}} />
         </div>
         {which === "decklist" ? <OpenDecklistModal decklist={DECKLIST} onClose={close} /> : null}
         <LogDrawer open={which === "log"} onOpenChange={(open) => setWhich(open ? "log" : "")} />
@@ -94,6 +113,8 @@ function Fixture() {
             <DeckLoadingView onTestDecks={() => {}} onCancel={close} />
           </div>
         ) : null}
+        <LoopShortcutDialogs />
+        <PriorityPreferences />
         <KeyboardShortcutsOverlay />
       </GameContext.Provider>
     </I18nProvider>

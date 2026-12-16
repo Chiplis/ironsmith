@@ -147,6 +147,8 @@ const CARD_ZONE_KEYS = [
 const ANALYSIS_READ_METHOD = /^(beginPaymentAnalysis|stepPaymentAnalysis|cancelPaymentAnalysis|snapshot|snapshotJson|uiState|last\w*Perf|lastWorkCounters|export\w+|autocompleteCardNames|get\w+|cardsMeetingThreshold|objectDetails|inspectorActions|preview\w+|registrySize|filterKnownCardNames|deckColorNoteIssues|isKnownCardName|isLegalCardNameChoice|hiddenCardOpenState|pendingVerifiedHiddenLibraryPosition|runtimeVersion|cardLoadDiagnostics|validateMatchConfig|captureExactBuildSnapshot|createRuntimeSavepoint|releaseRuntimeSavepoint)$/;
 let priorityIdentity = null;
 let priorityViewRevision = 0;
+let deferPriorityMenu = false;
+let duelAiEnabled = false;
 let sharedAnalysisRuntime = false;
 // How many engine replicas may share one priority menu on this device, and
 // the pool that owns them. See analysis-memory-policy.js for the per-platform
@@ -210,10 +212,15 @@ function createLocalPaymentWorker() {
 
 const priorityAnalysis = createIsolatedPriorityAnalysis({
   identity: () => game?.priorityAnalysisIdentity(),
-  pending: () => game?.priorityAnalysisPending?.() === true,
+  // Follow-up reads (especially getPriorityCanAct) can run between two
+  // automatic passes. Only uiState requests the full menu at a stop.
+  pending: () => !deferPriorityMenu && game?.priorityAnalysisPending?.() === true,
   eligible: () => game?.hasPriorityDecision?.() === true,
   capture: () => enqueueCall(() => {
-    if (sharedAnalysisRuntime) return { runtimeFallback: true };
+    // Every desktop replica would replay the opponent's full synchronous
+    // priority search before it could start on its own share of our menu.
+    // A duel can fork the current state directly and yield between sources.
+    if (sharedAnalysisRuntime || duelAiEnabled) return { runtimeFallback: true };
     // Read off the runtime itself: a journaled read would replay on replicas.
     const shards = analysisShardsForWorkload(
       localAnalysisJournal.runtime.priorityAnalysisWorkload?.() ?? 0, analysisShardLimit());
@@ -893,6 +900,8 @@ async function handleInit(msg = {}) {
     knownRuntimeCardNames.clear();
     registeredCardRoutes.clear();
     priorityAnalysis.dispose();
+    deferPriorityMenu = false;
+    duelAiEnabled = false;
     sharedAnalysisRuntime = shouldShareAnalysisRuntime() || msg.sharedAnalysisRuntime === true;
     configuredAnalysisShards = msg.analysisShards ?? null;
     previewCardSources.clear();
@@ -1119,7 +1128,8 @@ function handleCall(msg) {
     }
     if (method === 'restoreExactBuildSnapshot') {
       // A local analyzer owns handles in this particular engine instance.
-      priorityAnalysis.invalidate(sharedAnalysisRuntime); paymentOptionsAnalysis.cancel(); paymentRankingAnalysis.cancel();
+      priorityAnalysis.invalidate(sharedAnalysisRuntime || duelAiEnabled);
+      paymentOptionsAnalysis.cancel(); paymentRankingAnalysis.cancel();
       latestTargetPreview = null; previewWorker?.postMessage({ type: 'cancel' });
       let result;
       try {
@@ -1147,7 +1157,8 @@ function handleCall(msg) {
     if (msg.runtimeBranch == null && !ANALYSIS_READ_METHOD.test(method) && method !== "setPerspective") {
       // Publishing a verified branch may copy the identical visible state.
       // Compare its analysis identity after the copy instead of discarding work.
-      if (method !== "copyRuntimeSavepoint") priorityAnalysis.invalidate();
+      // A local AI duel no longer needs the desktop replica pool.
+      if (method !== "copyRuntimeSavepoint") priorityAnalysis.invalidate(method === "enableDuelAi");
       paymentOptionsAnalysis.cancel(); paymentRankingAnalysis.cancel();
       game?.cancelPaymentAnalysis?.();
       latestTargetPreview = null;
@@ -1247,6 +1258,7 @@ function handleCall(msg) {
       && msg.runtimeBranch == null ? game.priorityAnalysisIdentity() : null;
     const wasmStartedAt = nowMs();
     const result = await fn.apply(game, args);
+    if (method === "enableDuelAi" && msg.runtimeBranch == null) duelAiEnabled = true;
     if (previousViewIdentity !== null && previousViewIdentity !== game.priorityAnalysisIdentity()) {
       priorityAnalysis.invalidate();
       paymentOptionsAnalysis.cancel(); paymentRankingAnalysis.cancel();
@@ -1329,7 +1341,11 @@ function handleCall(msg) {
           priorityIdentity = identity;
           priorityViewRevision = priorityAnalysis.revision();
         }
-        if (msg.runtimeBranch == null) result.__priority_revision = priorityViewRevision;
+        if (msg.runtimeBranch == null) {
+          deferPriorityMenu = AUTOMATION_METHODS.has(method) && result.decision?.kind === "priority";
+          duelAiEnabled = result.duel_ai_seat != null;
+          result.__priority_revision = priorityViewRevision;
+        }
         workerTasks.phase(diagnosticTask, 'snapshot_encode');
         const snapshot = snapshotEncoder.encode(result, { full: method === "snapshot" });
         workerTasks.phase(diagnosticTask, 'response_post');

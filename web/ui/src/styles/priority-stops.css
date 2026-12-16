@@ -45,27 +45,21 @@
 .phase-track-cell[data-phase-active="true"] .phase-track-stop-icon { width: 22px; height: 22px; flex-basis: 22px; }
 .phase-track-cell[data-phase-active="true"] .phase-track-step-marker { width: 11px; height: 11px; flex-basis: 11px; }
 
-/* The shrinking yellow face exposes the black face and its yellow text.
-   Both labels share the same layout; there is no numeric countdown. */
-/* Match the main-button theme scope, including hover, so it cannot replace
-   the black face or recolor the clipped duplicate label. */
-:is(:root, .table-shell[data-focused-hud="true"] .battlefield-human-action-dock) button.priority-hold-window.decision-main-button,
-:is(:root, .table-shell[data-focused-hud="true"] .battlefield-human-action-dock) button.priority-hold-window.decision-main-button:not(:disabled),
-:is(:root, .table-shell[data-focused-hud="true"] .battlefield-human-action-dock) button.priority-hold-window.decision-main-button:not(:disabled):is(:hover, :active) {
-  position: relative !important; isolation: isolate; overflow: hidden !important;
-  border: 1px solid #f6d64a !important; border-radius: 0 !important;
-  background: #080808 !important; color: #f6d64a !important;
-  box-shadow: 0 0 8px #f6d64a55 !important; transition: none !important;
-  text-transform: uppercase; font-weight: 700;
+/* The filled face drains to reveal the matching label underneath. */
+.priority-hold-window {
+  position: relative !important;
+  isolation: isolate;
+  overflow: hidden !important;
+  text-transform: uppercase;
+  font-weight: 700;
 }
 .priority-hold-window-label, .priority-hold-window-fill {
   display: flex; align-items: center; justify-content: center; gap: 7px;
   width: 100%; min-width: 0; white-space: nowrap; font-size: var(--hold-label-size, inherit);
 }
-:is(:root, .table-shell[data-focused-hud="true"] .battlefield-human-action-dock) .priority-hold-window.decision-main-button .priority-hold-window-label { position: relative; z-index: 1; color: #f6d64a !important; -webkit-text-fill-color: #f6d64a !important; }
-:is(:root, .table-shell[data-focused-hud="true"] .battlefield-human-action-dock) .priority-hold-window.decision-main-button .priority-hold-window-fill {
-  -webkit-text-fill-color: #080808 !important;
-  position: absolute; inset: 0; z-index: 2; background: #f6d64a; color: #080808 !important;
+.priority-hold-window-label { position: relative; z-index: 1; }
+.priority-hold-window-fill {
+  position: absolute; inset: 0; z-index: 2;
   animation: priority-hold-drain var(--hold-duration, 2000ms) linear var(--hold-delay, 0ms) both;
   animation-play-state: inherit; pointer-events: none;
 }
@@ -144,7 +138,7 @@
   padding: 1px 4px;
   border: 1px solid currentColor;
   border-radius: 3px;
-  font: 10px/1.2 system-ui, sans-serif;
+  font: 600 12px/1.2 var(--ironsmith-ui-font);
   letter-spacing: 0;
   text-transform: none;
   opacity: .8;
@@ -218,8 +212,28 @@
 /* The three rows spread evenly over the phase strip's own height (the slot
    also spans the combat steps' row beneath it), so they centre on the band. */
 .phase-track-aside[data-mode="legend"] { padding-top: 0; padding-bottom: 0; }
-.phase-track-aside[data-mode="legend"] > .phase-track-stop-legend {
-  height: var(--phase-strip-height, 57px); justify-content: space-evenly; gap: 0;
+.phase-track-guide {
+  display: flex; align-items: center; gap: 16px; flex: none;
+  height: var(--phase-strip-height, 57px);
+  width: max(100%, calc(var(--phase-aside-reserve, 0px) - var(--middle-brand-width, 121px) - 42px));
+}
+.phase-track-guide .phase-track-stop-legend {
+  height: 100%; justify-content: space-evenly; gap: 0;
+}
+/* Use the room between the stop dots and the brand without stretching the
+   track or taking any height from the battlefield. */
+.phase-combat-hint {
+  display: flex; flex-direction: column; justify-content: center; gap: 2px;
+  height: 100%; max-width: 310px; min-width: 0;
+  padding-left: 14px; border-left: 1px solid #e6dcf547;
+  color: #e6dcf5; font-size: 12px; line-height: 1.15; white-space: normal;
+  text-shadow: 0 1px 3px #080510;
+}
+.phase-combat-hint strong { color: #fff2c5; font-weight: 750; }
+.topbar-phase-shell:has(.phase-combat-hint) { overflow: visible !important; }
+@media (min-width: 1101px) and (max-width: 1439px) {
+  .phase-track-aside { width: 332px; }
+  .phase-combat-hint { font-size: 11px; }
 }
 /* The tutorial is a window on the strip's band, in the payment window's dark
    theme, with its title bar above the strip like that window's. It starts exactly where the payment window stops (this slot's left
@@ -232,17 +246,17 @@
   width: max(100%, calc(var(--phase-aside-reserve, 0px) - var(--middle-brand-width, 121px) - 30px));
   height: calc(var(--phase-strip-height, 57px) + 2 * var(--tutorial-pad) + var(--strip-window-header, 22px));
   display: flex; flex-direction: column; min-height: 0; box-sizing: border-box;
-  background: var(--payment-strip-surface, #111318);
-  box-shadow: inset 0 0 0 1px var(--payment-strip-edge, #2d3139), 0 8px 18px -6px #000000b3;
-  color: #e9e6f0; line-height: 1.2; container-type: inline-size;
+  background: var(--flat-panel);
+  box-shadow: inset 0 0 0 1px var(--flat-rule), 0 8px 18px -6px #000000b3;
+  color: var(--flat-ink-soft); line-height: 1.2; container-type: inline-size;
 }
 .tutorial-title {
   display: flex; align-items: center; gap: 8px; flex: 0 0 var(--strip-window-header, 22px); box-sizing: border-box; margin: 0; padding: 0 12px;
-  border-bottom: 1px solid var(--payment-strip-edge, #2d3139); background: #07080a;
-  color: #f0f1f3; font-size: 13px; font-weight: 700; line-height: 1.2; white-space: nowrap;
+  border-bottom: 1px solid var(--flat-rule); background: var(--flat-bg);
+  color: var(--flat-ink); font-size: 13px; font-weight: 700; line-height: 1.2; white-space: nowrap;
 }
-.tutorial-title > svg:first-child { color: #d8c18c; }
-.tutorial-count { color: #d8c18c; font-size: 9px; font-weight: 700; letter-spacing: .14em; font-variant-numeric: tabular-nums; }
+.tutorial-title > svg:first-child { color: var(--flat-ink-bright); }
+.tutorial-count { color: var(--flat-ink-bright); font-size: 9px; font-weight: 700; letter-spacing: .14em; font-variant-numeric: tabular-nums; }
 .tutorial-done { color: #8ae4ac; }
 /* The step's text, with its buttons stacked in a column at the right end. */
 /* The body is the strip's whole band: four lines at 14px. A narrower window
@@ -255,21 +269,32 @@
 .tutorial-body p { flex: 1 1 0; min-width: 0; max-height: 100%; margin: 0; }
 .tutorial-actions {
   display: flex; flex-direction: column; justify-content: center; gap: 2px; flex: 0 0 auto;
-  padding: 0 4px; border-left: 1px solid var(--payment-strip-edge, #2d3139);
+  padding: 0 4px; border-left: 1px solid var(--flat-rule);
 }
 .tutorial-action {
   display: flex; align-items: center; justify-content: center; flex: 1 1 0; min-width: 54px; max-height: 20px; margin: 0; padding: 0 6px;
-  border: 1px solid #ffffff2e; border-radius: 4px; background: #ffffff0d; color: #e9e6f0;
-  font: 700 10px/1 var(--ironsmith-ui-font, inherit); letter-spacing: .06em; text-transform: uppercase; cursor: pointer;
+  border: 1px solid var(--workspace-border); border-radius: 4px; background: transparent; color: var(--flat-ink-soft);
+  font: 600 12px/1 var(--flat-font); cursor: pointer;
 }
 .tutorial-actions > :first-child { margin-top: 3px; }
 .tutorial-actions > :last-child { margin-bottom: 3px; }
-.tutorial-action:hover:not(:disabled) { background: #ffffff22; }
+.tutorial-action:hover:not(:disabled) { background: var(--flat-control-hover); }
 .tutorial-action:disabled { opacity: .4; cursor: default; }
-.tutorial-action:focus-visible { outline: 1px solid #d8c18c; outline-offset: 1px; }
-.tutorial-action[data-primary="true"] { border-color: #b9a2ff; background: #7c5cd6; color: #ffffff; }
-.tutorial-action[data-primary="true"]:hover:not(:disabled) { background: #8f70e6; }
+.tutorial-action:focus-visible { outline: 1px solid var(--flat-ink-bright); outline-offset: 1px; }
+.tutorial-action[data-primary="true"] { border-color: transparent; background: var(--flat-ink-bright); color: #1c180f; }
+.tutorial-action[data-primary="true"]:hover:not(:disabled) { background: #ffe4a3; }
 /* Narrow strips drop the legend and its slot; the tutorial still opens there. */
 @media (max-width: 1100px) {
-  .phase-track-aside[data-mode="legend"] { display: none; }
+  .phase-track-aside[data-mode="legend"]:not(:has(.phase-combat-hint)),
+  .phase-track-aside:has(.phase-combat-hint) .phase-track-stop-legend { display: none; }
+  /* The combat row ends one cell before Cleanup. Use that last cell and
+     the space below the brand, leaving all eight phase controls in place. */
+  .phase-track-aside[data-mode="legend"]:has(.phase-combat-hint) {
+    position: absolute; top: calc(var(--phase-strip-height, 57px) + 8px);
+    right: calc(-1 * var(--middle-brand-width, 121px) - 24px);
+    width: calc(12% + var(--middle-brand-width, 121px) + 10px);
+    margin: 0; padding: 0;
+  }
+  .phase-track-guide { width: 100%; }
+  .phase-combat-hint { padding-left: 0; border: 0; font-size: 11px; }
 }

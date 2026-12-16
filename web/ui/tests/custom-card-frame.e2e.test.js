@@ -90,7 +90,7 @@ test("a compiled custom card carries its own text on the template's frame, with 
       await page.locator(".card-forge-inline-name").waitFor({timeout: 30000});
       await page.locator(".card-forge-inline-name").fill(name);
       await page.locator(".card-forge-inline-rules").fill(rules);
-      await page.locator("select.card-forge-input").nth(1).selectOption(zone);
+      await page.getByRole("combobox", { name: "Zone", exact: true }).selectOption(zone);
       await page.waitForTimeout(1200);
       await page.locator(".card-forge-submit").click();
       await page.waitForTimeout(2500);

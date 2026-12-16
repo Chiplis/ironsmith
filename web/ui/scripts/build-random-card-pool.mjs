@@ -5,18 +5,40 @@
 //
 // Output lives beside cards/, not inside it: every *.json in cards/ is a route
 // the registry generator owns (and deletes when it is not a live route).
-import { readFile, stat, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { classifyCard } from "../src/lib/random-game.js";
-import { RANDOM_CARD_POOL_FORMAT } from "../src/lib/random-card-pool.js";
+import { poolImageHint, RANDOM_CARD_POOL_FORMAT } from "../src/lib/random-card-pool.js";
+import { isVerifiedStandardLocalPrinting, localScryfallPayloadForName } from "../src/lib/scryfall.js";
+import { localCardBuildSource } from "../src/lib/card-build-draft.js";
 
 const uiRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const cardsDir = path.join(uiRoot, "public", "cards");
 const indexPath = path.join(cardsDir, "index.json");
 const checksumPath = path.join(cardsDir, ".ironsmith_frontend_cards_checksum");
 const outputPath = path.join(uiRoot, "public", "random-card-pool.json");
+const handDir = path.join(uiRoot, "public", "hand-frames");
+const handChunkSize = 32;
 const READ_CONCURRENCY = 64;
+
+// Mirror the lightweight HandCardSnapshot, with the same official text that
+// GameCard uses. Keep rules out of the startup index and engine download.
+function handSource(asset, name) {
+  const source = localCardBuildSource(asset);
+  const front = source?.card_faces?.find(face => face.name === name) ?? source;
+  if (!front || front.name !== name || front.oracle_text == null) return null;
+  const definition = asset.artifacts[0].payload.definition.card;
+  const { power, toughness } = definition.power_toughness ?? {};
+  return {
+    name, oracle_text: front.oracle_text, mana_cost: front.mana_cost,
+    power_toughness: power?.Fixed != null && toughness?.Fixed != null ? `${power.Fixed}/${toughness.Fixed}` : undefined,
+    loyalty: definition.loyalty ?? undefined, defense: definition.defense ?? undefined,
+    // The engine serializes rules-text color identity in WUBRG bit order.
+    color_identity: definition.card_types.includes("Land")
+      ? [..."WUBRG"].filter((_, i) => definition.rules_text_color_identity & (1 << i)) : undefined,
+  };
+}
 
 async function readJson(file) {
   try {
@@ -43,13 +65,18 @@ async function main() {
   }
   const fingerprint = await cardsFingerprint();
   const existing = await readJson(outputPath);
+  const chunks = new Set(await readdir(handDir).catch(() => []));
   if (existing?.format === RANDOM_CARD_POOL_FORMAT && existing?.cardsFingerprint === fingerprint
-    && !process.argv.includes("--force")) {
+    && existing.handChunkSize === handChunkSize && !process.argv.includes("--force")
+    && existing.cards.every((_, i) => i % handChunkSize || chunks.has(`${i / handChunkSize}.json`))) {
     console.log(`Random card pool is current (${existing.cards.length} cards)`);
     return;
   }
 
   const startedAt = Date.now();
+  // Linked faces have a score in the index but no group score. Use the
+  // same eligibility threshold as the embedded index during early selection.
+  const scores = new Map(index.cards.map(card => [card.name, card.score]));
   const routes = [...new Set(index.cards.map((card) => String(card?.route || "").trim()).filter(Boolean))];
   const classified = new Array(routes.length);
   let cursor = 0;
@@ -57,7 +84,18 @@ async function main() {
     while (cursor < routes.length) {
       const slot = cursor++;
       const asset = await readJson(path.join(cardsDir, `${routes[slot]}.json`));
-      classified[slot] = asset ? classifyCard(asset) : null;
+      const card = asset && classifyCard(asset);
+      if (!card) continue;
+      card.hand = handSource(asset, card.name);
+      const printing = localScryfallPayloadForName(asset, card.name);
+      if (isVerifiedStandardLocalPrinting(printing)) {
+        card.image = poolImageHint(printing.image_uris?.normal);
+      } else {
+        // The renderer would go straight to live search after reading this
+        // entry. Let preloading start the same lookup without the worker.
+        card.image = false;
+      }
+      classified[slot] = card;
     }
   }));
 
@@ -68,11 +106,13 @@ async function main() {
     return at;
   };
   const seen = new Set();
+  const hands = new Map();
   const cards = [];
   for (const card of classified) {
     // Alias routes share one payload; the pool lists each card once.
     if (!card || seen.has(card.name)) continue;
     seen.add(card.name);
+    hands.set(card.name, card.hand);
     cards.push([
       card.name,
       card.types.map((type) => code("types", type)),
@@ -80,13 +120,20 @@ async function main() {
       card.colors.map((color) => code("colors", color)),
       card.manaValue,
       card.singleFaced ? 1 : 0,
-      card.score,
+      scores.get(card.name) ?? card.score,
+      ...(card.image != null ? [card.image] : []),
     ]);
   }
   cards.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+  await mkdir(handDir, { recursive: true });
+  for (let i = 0; i < cards.length; i += handChunkSize) {
+    const entries = cards.slice(i, i + handChunkSize).map(([name]) => hands.get(name));
+    await writeFile(path.join(handDir, `${i / handChunkSize}.json`), JSON.stringify(entries));
+  }
   await writeFile(outputPath, JSON.stringify({
     format: RANDOM_CARD_POOL_FORMAT,
     cardsFingerprint: fingerprint,
+    handChunkSize,
     ...dictionaries,
     cards,
   }));

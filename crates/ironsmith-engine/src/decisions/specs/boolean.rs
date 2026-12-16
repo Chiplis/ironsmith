@@ -20,6 +20,7 @@ use crate::targeting::WardCost;
 /// Specification for a "may" choice - player can optionally perform an action.
 #[derive(Debug, Clone)]
 pub struct MaySpec {
+    pub revealed_piles: Option<[Vec<ObjectId>; 2]>,
     /// Description of what the player may do.
     pub description: String,
     /// The source of the effect (for display).
@@ -36,6 +37,7 @@ impl MaySpec {
         Self {
             description: description.into(),
             source,
+            revealed_piles: None,
             hidden_card_views: Vec::new(),
             can_accept: true,
             private_acceptance: false,
@@ -88,6 +90,7 @@ impl DecisionSpec for MaySpec {
         let mut ctx = BooleanContext::new(player, Some(self.source), self.description.clone());
         ctx.can_accept = self.can_accept;
         ctx.private_acceptance = self.private_acceptance;
+        ctx.revealed_piles.clone_from(&self.revealed_piles);
         for view in &self.hidden_card_views {
             ctx = ctx.with_hidden_card_view(
                 view.object_ids.clone(),

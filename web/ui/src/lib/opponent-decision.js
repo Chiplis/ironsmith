@@ -32,6 +32,17 @@ export function defaultOptionSelection(decision) {
 export async function buildOpponentDecisionCommand(state, game, { automated = false } = {}) {
   const decision = state?.decision;
   if (!decision || (!automated && Number(decision.player) === Number(state.perspective))) return null;
+  if (state.duel_ai_seat != null) {
+    if (Number(decision.player) !== Number(state.duel_ai_seat)) return null;
+    try {
+      const command = await game.getDuelAiCommand();
+      if (command) return command;
+    } catch (error) {
+      // A model can decline an unsupported prompt. Use the same legal
+      // selection helpers as a local automated seat for that choice only.
+      console.warn("[IronSmith] Using a legal fallback", decision.kind, error);
+    }
+  }
   if (['select_objects', 'targets', 'attackers', 'blockers'].includes(decision.kind) && game?.getDefaultSelectionCommand) {
     return game.getDefaultSelectionCommand();
   }

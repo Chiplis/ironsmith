@@ -1,8 +1,8 @@
-import { cardNameKey } from "@/lib/card-asset-cache";
-import { fetchScryfallLocalizedCardTranslation } from "@/lib/scryfall";
-import { loadGeneratedTextTranslation } from "./generatedTextTranslations";
-import { hasTranslatedFields, translationForFace } from "./cardTranslationFace";
-import { baseAssetUrl } from "@/lib/asset-base";
+import { cardNameKey } from "../lib/card-asset-cache.js";
+import { fetchScryfallLocalizedCardTranslation } from "../lib/scryfall.js";
+import { loadGeneratedTextTranslation } from "./generatedTextTranslations.js";
+import { hasTranslatedFields, translationForFace } from "./cardTranslationFace.js";
+import { baseAssetUrl } from "../lib/asset-base.js";
 
 const cardI18nBucketCache = new Map();
 const officialCardTranslationCache = new Map();

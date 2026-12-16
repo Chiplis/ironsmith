@@ -13,7 +13,7 @@ test('Build defers the custom library and compiles only rules changes', { timeou
     page.on('pageerror', error => { errors.push(error.message); console.error(error.message); });
     await page.route('https://**', route => route.abort());
     // Compiler/search responsiveness must not depend on the optional renderer.
-    await page.route('**/card-glint/*/magic.css', route => route.abort());
+    await page.route(/\/card-glint\/[^/]+\/(?:magic|local)\.css(?:\?|$)/, route => route.abort());
     await page.addInitScript(() => {
       const request = indexedDB.open('ironsmith-custom-cards-v1', 3);
       request.onupgradeneeded = () => {
@@ -37,15 +37,16 @@ test('Build defers the custom library and compiles only rules changes', { timeou
     await dialog.getByRole('checkbox', { name: 'Preview finish effects', exact: true }).check();
     await dialog.getByRole('combobox', { name: 'Finish', exact: true }).selectOption({ label: 'None' });
     await dialog.getByRole('combobox', { name: 'Print effects', exact: true }).selectOption('off');
+    await dialog.getByText('Printing & credits', { exact: true }).click();
     await dialog.getByRole('combobox', { name: 'Border', exact: true }).selectOption('black');
     await dialog.getByRole('combobox', { name: 'Rarity', exact: true }).selectOption('rare');
     await dialog.getByRole('checkbox', { name: 'Preview finish effects', exact: true }).uncheck();
     assert.equal(await dialog.getByRole('combobox', { name: 'Finish', exact: true }).count(), 0);
     const compilation = dialog.getByRole('region', { name: 'Compilation', exact: true });
-    assert.equal(await compilation.getByRole('tab', { name: 'Compiled Text', exact: true }).getAttribute('aria-selected'), 'true');
-    await compilation.getByRole('tab', { name: 'Compiled Abilities', exact: true }).click();
+    assert.equal(await compilation.getByRole('tab', { name: 'Compiled text', exact: true }).getAttribute('aria-selected'), 'true');
+    await compilation.getByRole('tab', { name: 'Abilities', exact: true }).click();
     await compilation.getByRole('button', { name: 'Copy card definition', exact: true }).waitFor();
-    await compilation.getByRole('tab', { name: 'Compiled Text', exact: true }).click();
+    await compilation.getByRole('tab', { name: 'Compiled text', exact: true }).click();
     assert.equal(await dialog.locator('.card-forge-side').getByRole('textbox', { name: 'Rules text' }).count(), 1);
     assert.equal(await dialog.locator('.card-forge-printing-controls > :first-child').getByRole('textbox', { name: 'Artist', exact: true }).count(), 1);
     await page.waitForTimeout(400);
@@ -56,7 +57,7 @@ test('Build defers the custom library and compiles only rules changes', { timeou
     assert.equal(await page.evaluate(() => window.buildPreviewCalls.at(-1).faces[0].name), 'Updated rules');
 
     await dialog.getByRole('checkbox', { name: 'Include custom cards', exact: true }).check();
-    await dialog.getByPlaceholder('Find a card to add or edit').fill('Custom Performance');
+    await dialog.getByRole('searchbox', { name: 'Search cards', exact: true }).fill('Custom Performance');
     await dialog.getByRole('button', { name: /Custom Performance Test/ }).waitFor();
     await dialog.getByRole('checkbox', { name: 'Include custom cards', exact: true }).uncheck();
     await dialog.getByRole('button', { name: /Custom Performance Test/ }).waitFor({ state: 'hidden' });
@@ -93,7 +94,7 @@ test('typing stays responsive with real preview assets and no automatic GPU star
     });
     await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}/tests/build-workspace.html`, { waitUntil: 'domcontentloaded' });
     await page.getByRole('button', { name: 'Build', exact: true }).click();
-    const search = page.getByPlaceholder('Find a card to add or edit');
+    const search = page.getByRole('searchbox', { name: 'Search cards', exact: true });
     await search.pressSequentially('Lightning Bolt', { delay: 200 });
     await page.getByRole('button', { name: 'Lightning Bolt', exact: true }).waitFor();
     await page.waitForFunction(() => document.querySelector('[data-card-glint-live]')?.dataset.cardGlintLive === 'static');

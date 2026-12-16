@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { useGame } from '@/context/GameContext';
 import useUiText from '@/i18n/useUiText';
 import usePriorityHoverPause from '@/hooks/usePriorityHoverPause';
+import { priorityWindowElapsed } from '@/lib/priority-stops';
 
 export default function PriorityHoldButton({ className = '', disabled = false }) {
   const ui = useUiText();
@@ -12,13 +13,19 @@ export default function PriorityHoldButton({ className = '', disabled = false })
   const hoverPause = usePriorityHoverPause({ enabled: !disabled, requireMovement: true });
   useLayoutEffect(() => {
     if (!window || !buttonRef.current) return;
-    const currentTime = performance.now();
     const button = buttonRef.current;
-    const elapsed = window.startedAt === null ? 0 : (window.pausedAt ?? currentTime) - window.startedAt;
+    const elapsed = priorityWindowElapsed(window, performance.now());
     for (const animation of button.querySelector('.priority-hold-window-fill').getAnimations()) {
-      if (window.startedAt === null || window.pausedAt != null) animation.pause();
-      else animation.play();
-      animation.currentTime = Math.max(0, elapsed);
+      // The compositor can advance while React commits a pause. Keep the
+      // painted progress and pace the rest to the controller's deadline.
+      const shown = Math.min(window.duration, Math.max(animation.currentTime ?? 0, elapsed));
+      if (window.startedAt === null || window.pausedAt != null || shown === window.duration) {
+        animation.pause();
+      } else {
+        animation.playbackRate = (window.duration - shown) / (window.duration - elapsed);
+        animation.play();
+      }
+      animation.currentTime = shown;
     }
     const fitLabel = () => {
       button.style.removeProperty('--hold-label-size');
