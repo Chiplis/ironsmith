@@ -19,9 +19,40 @@ pub(crate) fn targets(
     {
         return Some(answer);
     }
+    if let Some(answer) = copy::targets(g, c)
+        && validate_flat_target_assignment(&c.requirements, &answer)
+    {
+        return Some(answer);
+    }
+    // MustBlockAi, ClashAi and BranchAi TgtAttacker trigger targets.
+    if let Some(answer) = small::targets(g, c) {
+        return Some(answer);
+    }
+    if let Some(answer) = spell::destroy::trigger_targets(g, c, memory)
+        && validate_flat_target_assignment(&c.requirements, &answer)
+    {
+        return Some(answer);
+    }
+    if let Some(answer) = spell::pump_logic::sac_one_each(g, c, memory)
+        && validate_flat_target_assignment(&c.requirements, &answer)
+    {
+        return Some(answer);
+    }
+    if plan.strategy == special::Sequence::ReplaySpell
+        && let Some(answer) = play::targets(g, c, memory)
+        && validate_flat_target_assignment(&c.requirements, &answer)
+    {
+        return Some(answer);
+    }
     if let Some(key) = plan.lost_keyword
         && let Some(answer) = debuff::trigger(g, c, key, memory)
     {
+        return Some(answer);
+    }
+    if let Some(answer) = spell::protect::trigger(g, c, memory) {
+        return Some(answer);
+    }
+    if let Some(answer) = spell::prevent::trigger(g, c, memory) {
         return Some(answer);
     }
     if let [req] = c.requirements.as_slice() {
@@ -224,6 +255,22 @@ pub(crate) fn objects(
     c: &SelectObjectsContext,
     memory: &mut Memory,
 ) -> Option<Vec<ObjectId>> {
+    // AiCostDecision for typed costs and chooseCardsForSplice.
+    if let Some(ids) = cost_choice::objects(g, c) {
+        return Some(ids);
+    }
+    // AiController.getCardsToDiscard with DiscardUncastableAndExcess.
+    if let Some(ids) = discard::any_number(g, c, memory) {
+        return Some(ids);
+    }
+    // ChooseCardAi.chooseSingleCard for a recognized AILogic.
+    if let Some(ids) = choose_card::choose(g, c, memory) {
+        return Some(ids);
+    }
+    // LearnAi.chooseCardToLearn: the best Lesson.
+    if let Some(ids) = small::lesson(g, c, memory) {
+        return Some(ids);
+    }
     if c.description == "Choose a creature you control to encode"
         && let Some(source) = c.source
         && Plan::current(g, source, memory).cipher
@@ -238,7 +285,16 @@ pub(crate) fn objects(
     if let Some(id) = tribute::legend(g, c, memory) {
         return Some(vec![id]);
     }
+    if let Some(ids) = tokens::manifest_choice(g, c, memory) {
+        return Some(ids);
+    }
     if let Some(ids) = spell::source::choose(g, c, memory) {
+        return Some(ids);
+    }
+    if let Some(ids) = spell::prevent::objects(g, c) {
+        return Some(ids);
+    }
+    if let Some(ids) = play::objects(g, c, memory) {
         return Some(ids);
     }
     if let Some(ids) = payment::evidence(g, c).or_else(|| payment::exile(g, c, memory)) {
@@ -359,7 +415,13 @@ pub(crate) fn objects(
             return Some(ids);
         }
     }
-    if let Some(ids) = tribute::choose(g, c, memory).or_else(|| discard::choose(g, c)) {
+    if let Some(ids) = spell::change_zone::choose(g, c, memory) {
+        return Some(ids);
+    }
+    if let Some(ids) = tribute::choose(g, c, memory)
+        .or_else(|| tribute::discards(g, c))
+        .or_else(|| discard::choose(g, c))
+    {
         return Some(ids);
     }
     if let Some(id) = library::dig_choice(g, c, memory) {
@@ -428,6 +490,20 @@ pub(crate) fn options(
     c: &SelectOptionsContext,
     memory: &mut Memory,
 ) -> Option<Vec<usize>> {
+    // AiController.chooseSingleReplacementEffect and aiShouldRun.
+    if let Some(index) = replacement::option(g, c) {
+        return Some(vec![index]);
+    }
+    if let Some(index) = color_choice::excess_option(g, c) {
+        return Some(vec![index]);
+    }
+    if let Some(index) = color_choice::keyword_option(g, c, memory) {
+        return Some(vec![index]);
+    }
+    // VentureAi rooms and dungeons, and ClashAi.chooseSinglePlayer.
+    if let Some(index) = small::option(g, c, memory).or_else(|| who::clash(g, c, memory)) {
+        return Some(vec![index]);
+    }
     if c.max == 1
         && c.options.len() == 2
         && let Some(source) = c.source
@@ -439,6 +515,25 @@ pub(crate) fn options(
     }
     if !c.reselect_targets.is_empty() {
         return who::defender(g, c).map(|index| vec![index]);
+    }
+    if let Some(index) = spell::protect::option(g, c, memory) {
+        return Some(vec![index]);
+    }
+    if let Some(index) = endure::option(g, c, memory)
+        .or_else(|| name_exceptions::fabricate_option(g, c, memory))
+    {
+        return Some(vec![index]);
+    }
+    if let Some(answer) = play::reveal_miracle(g, c, memory) {
+        return Some(answer);
+    }
+    if let Some(source) = c.source
+        && let Some(index) = mana_order::hybrid(g, c, &mana_order::targets(memory, source))
+    {
+        return Some(vec![index]);
+    }
+    if let Some(index) = tokens::defender(g, c) {
+        return Some(vec![index]);
     }
     if let Some(index) = merge::top(g, c).or_else(|| merge::copy(g, c, memory)) {
         return Some(vec![index]);
@@ -489,7 +584,9 @@ pub(crate) fn options(
         .source
         .map(|id| Plan::current(g, id, memory))
         .unwrap_or_default();
-    if let Some(index) = plan.generic.and_then(|policy| policy.select(g, c, memory)) {
+    if let Some(index) = generic::enters(g, c)
+        .or_else(|| plan.generic.and_then(|policy| policy.select(g, c, memory)))
+    {
         return Some(vec![index]);
     }
     if let Some(index) = tribe::option(g, c, memory, &plan).or_else(|| kinds::option(g, c, memory))
@@ -634,8 +731,39 @@ pub(crate) fn boolean(g: &GameState, c: &BooleanContext, memory: &mut Memory) ->
         return piles::pick(g, main, other, false, false) == 1;
     }
     let Some(id) = c.source else { return false };
-    if let Some(answer) =
-        pending::confirm(g, c.player, id, memory).or_else(|| barrens::confirm(g, id))
+    // LearnAi's rummage and MustBlockAi's optional Provoke trigger.
+    if let Some(answer) = small::confirm(g, c) {
+        return answer;
+    }
+    if let Some(answer) = spell::prevent::confirm(g, c) {
+        return answer;
+    }
+    if let Some(answer) = choose_card::confirm(g, c, memory) {
+        return answer;
+    }
+    if let Some(answer) = play::confirm(g, c, memory) {
+        return answer;
+    }
+    // PlayerControllerAi.chooseBinary UntapOrLeaveTapped, then UntapAi for
+    // an optional trigger.
+    if let Some(answer) = spell::untap::untap_step(g, c)
+        .or_else(|| spell::untap::confirm(g, c.player, id, memory))
+    {
+        return answer;
+    }
+    if let Some(answer) = counters_all::confirm(g, c.player, id)
+        .or_else(|| charge::confirm(g, c.player, id, memory))
+        .or_else(|| spell::change_zone_all::confirm(g, c.player, id))
+    {
+        return answer;
+    }
+    if let Some(answer) = pending::confirm(g, c.player, id, memory)
+        .or_else(|| barrens::confirm(g, id))
+        .or_else(|| discard::confirm(g, c))
+        .or_else(|| counter_choice::graft(g, c.player, id))
+        .or_else(|| tribute::confirm(g, c))
+        .or_else(|| tokens::confirm(g, c.player, id))
+        .or_else(|| copy::confirm(g, c.player, id))
     {
         return answer;
     }
@@ -798,7 +926,13 @@ pub(crate) fn number(g: &GameState, c: &NumberContext, memory: &mut Memory) -> u
     if c.min >= c.max {
         return c.min;
     }
+    if let Some(answer) = ritual::counters(g, c, memory) {
+        return answer;
+    }
     if let Some(answer) = bids::choose(g, c, memory) {
+        return answer.clamp(c.min, c.max);
+    }
+    if let Some(answer) = spell::one_card::number(g, c) {
         return answer.clamp(c.min, c.max);
     }
     if !c.is_x_value {
@@ -836,9 +970,12 @@ pub(crate) fn number(g: &GameState, c: &NumberContext, memory: &mut Memory) -> u
     mana.clamp(c.min, c.max)
 }
 
-pub(crate) fn colors(g: &GameState, c: &ColorsContext) -> Option<Vec<Color>> {
+pub(crate) fn colors(g: &GameState, c: &ColorsContext, memory: &Memory) -> Option<Vec<Color>> {
     if let Some(color) = nyx::color(g, c) {
         return Some(vec![color]);
+    }
+    if let Some(answer) = color_choice::colors(g, c, memory) {
+        return Some(answer);
     }
     // PlayerControllerAi.chooseColor uses hand colors. For mana
     // abilities it also counts spells owned by the actor on the stack.
@@ -939,7 +1076,7 @@ pub(super) fn adverse(k: &Counter) -> bool {
     ) || matches!(k,Counter::Named(n) if matches!(n.as_str(),"bribery"|"shell"|"sleight"|"wage"|"rust"))
 }
 pub(crate) fn counters(g: &GameState, c: &CountersContext) -> Option<Vec<(Counter, u32)>> {
-    counter_choice::remove(g, c)
+    cost_choice::counters(g, c).or_else(|| counter_choice::remove(g, c))
 }
 pub(crate) fn distribute(
     g: &GameState,
@@ -955,6 +1092,9 @@ pub(super) fn distribute_with_trial(
     memory: &Memory,
     trial: Option<&simulation::Trial>,
 ) -> Option<Vec<(Target, u32)>> {
+    if let Some(split) = cost_choice::distribute(g, c) {
+        return Some(split);
+    }
     if c.min_per_target == 0
         && c.description
             .starts_with(&format!("Assign {} combat damage from ", c.total))
@@ -965,6 +1105,17 @@ pub(super) fn distribute_with_trial(
         .source
         .map(|id| Plan::current(g, id, memory))
         .unwrap_or_default();
+    // DamageDealAi records its division while choosing the targets.
+    if !plan.division.is_empty()
+        && plan.division.len() == c.targets.len()
+        && plan
+            .division
+            .iter()
+            .all(|&(t, n)| n >= c.min_per_target && c.targets.iter().any(|v| v.target == t))
+        && plan.division.iter().map(|(_, n)| n).sum::<u32>() == c.total
+    {
+        return Some(plan.division.clone());
+    }
     // PossibleTargetSelector assigns the entire remainder to the first card
     // in selection order. Revalidate that order against the actual prompt.
     if plan.distributed_counters
@@ -1031,6 +1182,9 @@ pub(crate) fn card_name(
         && c.allows_card_name(g, name)
     {
         return Some(name.to_owned());
+    }
+    if let Some(name) = color_choice::card_name(g, c, memory) {
+        return Some(name);
     }
     g.battlefield
         .iter()

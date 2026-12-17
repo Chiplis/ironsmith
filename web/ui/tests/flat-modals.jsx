@@ -115,7 +115,7 @@ export function Fixture() {
         ) : null}
         <LoopShortcutDialogs />
         <PriorityPreferences />
-        <KeyboardShortcutsOverlay />
+        <KeyboardShortcutsOverlay onOpenLobby={() => { window.__openedLobby = true; }} />
       </GameContext.Provider>
     </I18nProvider>
   );

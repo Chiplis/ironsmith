@@ -16,7 +16,7 @@ pub(super) fn choose(g: &GameState, options: &[ObjectId], memory: &mut Memory) -
         .filter(|&id| !g.current_has_supertype(id, Supertype::Basic))
         .collect();
     if !nonbasic.is_empty() {
-        return random(&nonbasic, memory);
+        return opening::urza(g, options, &nonbasic).or_else(|| random(&nonbasic, memory));
     }
     let lands: Vec<_> = options
         .iter()

@@ -50,6 +50,7 @@ export const WORKER_METHODS = [
   "getCardSemanticScore",
   "getDefaultSelectionCommand",
   "enableDuelAi",
+  "disableDuelAi",
   "getDuelAiCommand",
   "getExternalCardRoutes",
   "getEmbeddedCardCatalogIndexJson",

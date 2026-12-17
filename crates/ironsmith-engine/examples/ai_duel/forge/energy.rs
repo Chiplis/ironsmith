@@ -158,3 +158,128 @@ pub(super) fn pump(g: &GameState, p: PlayerId, id: ObjectId, memory: &mut Memory
     let wither = source.infect || g.object_has_static_ability_id(id, Key::Wither);
     !(protected && !source.trample && !wither && power <= opp_life)
 }
+
+// The energy amount of an activation cost.
+fn energy_cost(a: &ActivatedAbility) -> Option<u32> {
+    a.mana_cost.costs().iter().find_map(|c| {
+        let n = match c.compiled_model() {
+            Some(ironsmith_core::Cost::Energy(n)) => n.constant_integer(),
+            _ => c
+                .effect_ref()
+                .and_then(|e| {
+                    cards::instruction(e).downcast_ref::<ironsmith::effects::PayEnergyEffect>()
+                })
+                .and_then(|cost| cost.amount.constant_integer()),
+        }?;
+        Some(n.clamp(0, u32::MAX as i64) as u32)
+    })
+}
+
+/// CountersPutAi AILogic PayEnergyConservatively: energy pays for a
+/// +1/+1 counter on the source, optionally granting the source hexproof.
+pub(super) struct Conservative {
+    cost: u32,
+    hexproof: bool,
+}
+
+impl Conservative {
+    pub(super) fn inspect(a: &ActivatedAbility) -> Option<Self> {
+        use ironsmith::{ChooseSpec, effects::PutCountersEffect};
+        let cost = energy_cost(a)?;
+        let mut effects = a
+            .effects
+            .segments
+            .iter()
+            .flat_map(|s| &s.default_effects)
+            .map(|e| cards::instruction(e));
+        let first = effects.next()?.downcast_ref::<PutCountersEffect>()?;
+        if first.counter_type != CounterType::PlusOnePlusOne
+            || !matches!(first.target.base(), ChooseSpec::Source)
+            || first.amount.constant_integer() != Some(1)
+        {
+            return None;
+        }
+        let mut hexproof = false;
+        for e in effects {
+            let grant = e.downcast_ref::<ApplyContinuousEffect>()?;
+            let Some(ironsmith::Modification::AddAbility(ability)) = &grant.modification else {
+                return None;
+            };
+            if grant.until != ironsmith::Until::EndOfTurn
+                || !matches!(grant.target_spec.as_ref().map(|s| s.base()), Some(ChooseSpec::Source))
+                || ability.id() != Key::Hexproof
+            {
+                return None;
+            }
+            hexproof = true;
+        }
+        Some(Self { cost, hexproof })
+    }
+
+    pub(super) fn willing(&self, g: &GameState, p: PlayerId, id: ObjectId, memory: &Memory) -> bool {
+        let settings = memory.profile.settings();
+        let (only_in_combat, only_defensively) = settings.conservative_energy;
+        if settings.aggro {
+            return true;
+        }
+        let energy = g.players[p.index()].energy_counters;
+        if let Some(combat) = &g.combat {
+            if combat.attackers.iter().any(|a| a.creature == id) {
+                if !only_defensively {
+                    return true;
+                }
+            } else {
+                let blocked: Vec<_> = combat
+                    .blockers
+                    .iter()
+                    .filter(|(_, bs)| bs.contains(&id))
+                    .map(|(&a, _)| a)
+                    .collect();
+                if !blocked.is_empty() {
+                    let toughness = |id| g.calculated_toughness(id).unwrap_or_default();
+                    let power: i32 = blocked.iter().map(|&a| body(g, a).power).sum();
+                    let least = blocked.iter().map(|&a| toughness(a)).min().unwrap_or(0);
+                    let n = (energy / self.cost.max(1)).min(i32::MAX as u32) as i32;
+                    return toughness(id) + n > power || body(g, id).power + n >= least;
+                }
+            }
+            return false;
+        }
+        if self.hexproof && !self.activated_this_turn(g, id) {
+            // predictThreatenedObjects with a +1/+1 counter saviour: the
+            // threat is lethal now and one counter would not survive it
+            // with a point to spare.
+            let life = body(g, id).life;
+            return spell::threat::top_damage(g, id).is_some_and(|n| n >= life && n - 1 < life);
+        }
+        energy > max_energy_cost(g, p) + self.cost && !only_in_combat
+    }
+
+    fn activated_this_turn(&self, g: &GameState, id: ObjectId) -> bool {
+        g.current_abilities(id).is_some_and(|abilities| {
+            abilities.iter().enumerate().any(|(i, a)| {
+                matches!(&a.kind, AbilityKind::Activated(act) if Self::inspect(act).is_some())
+                    && g.ability_activated_this_turn(id, i)
+            })
+        })
+    }
+}
+
+// ComputerUtilCard.getMaxSAEnergyCostOnBattlefield
+fn max_energy_cost(g: &GameState, p: PlayerId) -> u32 {
+    g.battlefield
+        .iter()
+        .filter(|&&id| g.current_controller(id) == Some(p))
+        .filter_map(|&id| g.current_abilities(id))
+        .flat_map(|abilities| {
+            abilities
+                .iter()
+                .filter_map(|a| match &a.kind {
+                    AbilityKind::Activated(act) => energy_cost(act),
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+        })
+        .max()
+        .unwrap_or(0)
+}

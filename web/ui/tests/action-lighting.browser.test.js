@@ -29,7 +29,9 @@ test("action lights follow availability, graphics quality and motion preferences
     assert.equal(await playable.locator(".card-action-border").isVisible(), false);
     assert.notEqual(await rim.first().evaluate(el => getComputedStyle(el).boxShadow), "none");
 
-    for (const [light, sheet, pseudo] of [[rim.first(), "rim", "::before"], [turn, "turn", "::after"], [current, "current", null]]) {
+    // The life total carries the player colour instead of the turn sun.
+    assert.equal(await turn.evaluate(el => getComputedStyle(el, "::after").display), "none");
+    for (const [light, sheet, pseudo] of [[rim.first(), "rim", "::before"], [current, "current", null]]) {
       const result = await light.evaluate(async (el, pseudo) => {
         const style = getComputedStyle(el, pseudo);
         const image = new Image();

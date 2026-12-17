@@ -114,6 +114,9 @@ pub(super) fn target(
     legal: &[Target],
     memory: &mut Memory,
 ) -> Option<ObjectId> {
+    if let Some(walker) = name_exceptions::copy_walker(g, p, source, legal) {
+        return Some(walker);
+    }
     let host = g.object(source)?;
     let cards = g
         .battlefield

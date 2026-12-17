@@ -133,6 +133,10 @@ pub(in crate::forge) fn next_modes(
 }
 
 impl Announcement {
+    // The last decision of a cached announcement is its target choice.
+    pub(super) fn caches_target(&self) -> bool {
+        self.targets.as_ref().is_some_and(|t| !t.is_empty()) && self.cards.is_empty()
+    }
     pub(super) fn is_mode_choice(&self) -> bool {
         self.targets.is_none() && self.cards.is_empty()
     }
@@ -192,6 +196,8 @@ pub(in crate::forge) struct TargetGroups {
     requirements: Vec<TargetRequirementContext>,
     indices: Vec<usize>,
     finished: bool,
+    // Assignments in enumeration order that the effect cache skips.
+    skips: std::collections::VecDeque<bool>,
 }
 
 impl TargetGroups {
@@ -211,7 +217,40 @@ impl TargetGroups {
             indices: vec![0; requirements.len()],
             requirements,
             finished,
+            skips: Default::default(),
         }
+    }
+
+    // SpellAbilityChoicesIterator.chooseTargets asks the cache about every
+    // assignment before the first one is simulated. It simulates the first
+    // assignment anyway when the cache covers all of them.
+    fn skip_cached(&mut self, g: &GameState) {
+        if self.requirements.len() != 1 {
+            return;
+        }
+        let Some(mut skips) = with_effect_cache(|cache| {
+            if cache.is_empty() {
+                return None;
+            }
+            let mut skips = std::collections::VecDeque::new();
+            for choice in self.clone() {
+                if skips.len() >= 4096 {
+                    return None;
+                }
+                skips.push_back(match choice.targets.as_deref() {
+                    Some(&[Target::Object(id)]) => cache.skips(g, id),
+                    _ => false,
+                });
+            }
+            Some(skips)
+        })
+        .flatten() else {
+            return;
+        };
+        if !skips.is_empty() && skips.iter().all(|&skip| skip) {
+            skips[0] = false;
+        }
+        self.skips = skips;
     }
 
     fn advance(&mut self, last: usize) {
@@ -241,6 +280,17 @@ impl Iterator for TargetGroups {
     type Item = Announcement;
 
     fn next(&mut self) -> Option<Announcement> {
+        loop {
+            let choice = self.next_assignment()?;
+            if !self.skips.pop_front().unwrap_or(false) {
+                return Some(choice);
+            }
+        }
+    }
+}
+
+impl TargetGroups {
+    fn next_assignment(&mut self) -> Option<Announcement> {
         while !self.finished {
             let mut answer = Vec::new();
             let mut last = self.requirements.len() - 1;
@@ -297,12 +347,21 @@ impl Trial {
         let Some(play) = self.recording(g, c.player, c.source) else {
             return;
         };
+        let single = |targets: &[Target]| match (c.requirements.len(), targets) {
+            (1, &[Target::Object(id)]) => Some(id),
+            _ => None,
+        };
         if play.targets.is_some() || !play.cards.is_empty() {
+            let target = play.targets.as_deref().and_then(single);
+            with_effect_cache(|cache| cache.announce_target(g, target));
             return;
         }
         let mut cursor = TargetGroups::new(g, c, play);
+        cursor.skip_cached(g);
         if let Some(choice) = cursor.next() {
             *answer = choice.targets.clone().unwrap_or_default();
+            let target = single(answer);
+            with_effect_cache(|cache| cache.announce_target(g, target));
             if let Some((_, record)) = &mut self.record {
                 *record = choice;
             }

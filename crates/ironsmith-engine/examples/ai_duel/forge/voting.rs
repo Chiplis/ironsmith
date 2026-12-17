@@ -331,10 +331,7 @@ pub(super) fn option(g: &GameState, c: &SelectOptionsContext, m: &mut Memory) ->
         }
         Strategy::Feather => {
             if enemy && g.can_lose_game(controller) && prior(1) + 1 >= recipient.library.len() {
-                usize::from(!board().any(|x| {
-                    g.current_controller(x) == Some(controller)
-                        && g.object(x).is_some_and(|o| o.name == "Laboratory Maniac")
-                }))
+                usize::from(!spell::threat::wins_from_empty_library(g, controller))
             } else {
                 usize::from(enemy == (counters() && recipient.hand.is_empty()))
             }

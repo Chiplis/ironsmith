@@ -24,6 +24,66 @@ fn stores_mana(o: &Object, k: C) -> bool {
     })
 }
 
+/// Forge's Dark Depths: a permanent whose state trigger sacrifices it and
+/// creates a token (Marit Lage). Returns the token's name. The current
+/// abilities also cover a copy, such as a Thespian's Stage.
+fn depths_token(g: &GameState, id: ObjectId) -> Option<String> {
+    use ironsmith_core::effect_capabilities::EffectKind as K;
+    fn walk(e: &ironsmith::Effect, depth: u8, sacrifice: &mut bool, token: &mut Option<String>) {
+        if depth > 16 {
+            return;
+        }
+        let e = cards::instruction(e);
+        if matches!(
+            e.0.effect_kind(),
+            K::SacrificeEffect | K::SacrificeTargetEffect
+        ) {
+            *sacrifice = true;
+        }
+        if let Some(t) = e.downcast_ref::<ironsmith::effects::CreateTokenEffect>() {
+            *token = Some(t.token.card.name.to_string());
+        }
+        e.visit_child_effects(&mut |child| walk(child, depth + 1, sacrifice, token));
+    }
+    g.current_abilities(id)?.into_iter().find_map(|a| {
+        let AbilityKind::Triggered(t) = &a.kind else {
+            return None;
+        };
+        if !matches!(
+            t.trigger.compiled_model().map(|m| &m.kind),
+            Some(TriggerKind::StateBased { .. })
+        ) {
+            return None;
+        }
+        let (mut sacrifice, mut token) = (false, None);
+        for e in t.effects.segments.iter().flat_map(|s| &s.default_effects) {
+            walk(e, 0, &mut sacrifice, &mut token);
+        }
+        token.filter(|_| sacrifice)
+    })
+}
+
+/// CountersRemoveAi's maritEmpty: we control no permanent named like the
+/// token the depths would create, or one of them ignores the legend rule
+/// (Card.ignoreLegendRule, read from LegendRuleDoesntApply as permanent.rs
+/// does).
+fn token_absent(g: &GameState, p: PlayerId, name: &str) -> bool {
+    let mut named = g.battlefield.iter().copied().filter(|&id| {
+        g.current_controller(id) == Some(p) && g.object(id).is_some_and(|o| o.name.as_str() == name)
+    });
+    let mut any = false;
+    let exempt = named.any(|id| {
+        any = true;
+        g.object_has_static_ability_id(id, Key::LegendRuleDoesntApply)
+    });
+    !any || exempt
+}
+
+/// A depths whose token we don't control yet, so its ice counters matter.
+fn unbroken_depths(g: &GameState, p: PlayerId, id: ObjectId) -> bool {
+    depths_token(g, id).is_some_and(|name| token_absent(g, p, &name))
+}
+
 pub(super) fn negative(g: &GameState, id: ObjectId, k: &C) -> bool {
     match k {
         C::Ice => !g.object(id).is_some_and(|o| stores_mana(o, *k)),
@@ -39,10 +99,17 @@ pub(super) fn negative(g: &GameState, id: ObjectId, k: &C) -> bool {
     }
 }
 
-fn useless(g: &GameState, id: ObjectId, k: C) -> bool {
+// ComputerUtil.isUselessCounter. Keyword counters are useless on a permanent
+// with that keyword, which the counter itself grants. Decayed, exalted and
+// shadow counters have no static ability id to read back, so they count as
+// granting their keyword. MaxQuestEffect is authored and absent, so any
+// quest counter is useless.
+pub(super) fn useless(g: &GameState, id: ObjectId, k: C) -> bool {
     let keyword = match k {
-        C::Awakening | C::Manifestation | C::Petrification | C::Training => return true,
-        C::Named(n) if n.as_str() == "ghostform" => return true,
+        C::Awakening | C::Manifestation | C::Petrification | C::Training | C::Decayed => {
+            return true;
+        }
+        C::Named(n) if matches!(n.as_str(), "ghostform" | "exalted" | "shadow") => return true,
         C::Quest => return g.counter_count(id, k) > 0,
         C::Flying => Key::Flying,
         C::Deathtouch => Key::Deathtouch,
@@ -131,9 +198,9 @@ fn priority(g: &GameState, p: PlayerId, target: Target, k: C, task: Task) -> u8 
                 return if k == C::PlusOnePlusOne { 1 } else { 2 };
             }
             if !enemy {
-                if k==C::Ice && o.is_land() && o.abilities.iter().any(|a|matches!(&a.kind,AbilityKind::Triggered(t)
-                    if matches!(t.trigger.compiled_model().map(|m|&m.kind),Some(TriggerKind::StateBased{..}))))
-                    && !g.battlefield.iter().any(|&id|g.object(id).is_some_and(|t|g.controller_of(t)==p && t.name.as_str()=="Marit Lage")){return 1}
+                if k == C::Ice && o.is_land() && unbroken_depths(g, p, id) {
+                    return 1;
+                }
                 if k == C::PlusOnePlusOne && dies_without(o, k) {
                     return 2;
                 }
@@ -261,16 +328,11 @@ pub(super) fn adjust(
         return best(&|id| g.counter_count(id, k) > 0).map(Target::Object);
     }
     // Ice on Dark Depths matters even when removing a single counter.
-    if !g
-        .battlefield
-        .iter()
-        .any(|&id| own(id) && g.object(id).is_some_and(|o| o.name == "Marit Lage"))
-        && let Some(id) = ids.clone().find(|&id| {
-            g.counter_count(id, C::Ice) >= if remove_all { 3 } else { 1 }
-                && (!remove_all || own(id))
-                && g.object(id).is_some_and(|o| o.name == "Dark Depths")
-        })
-    {
+    if let Some(id) = ids.clone().find(|&id| {
+        g.counter_count(id, C::Ice) >= if remove_all { 3 } else { 1 }
+            && (!remove_all || own(id))
+            && unbroken_depths(g, p, id)
+    }) {
         return Some(Target::Object(id));
     }
     let walker = best(&|id| {
@@ -418,4 +480,258 @@ impl Movement {
         }?;
         (memory.fraction() < 0.8).then_some(target)
     }
+}
+
+fn requires_counter(spec: &ironsmith::ChooseSpec, k: C) -> bool {
+    use ironsmith::ChooseSpec;
+    use ironsmith_core::CounterConstraint as Q;
+    matches!(spec.base(), ChooseSpec::Object(f) | ChooseSpec::All(f)
+        if matches!(&f.with_counter, Some(Q::Typed(t) | Q::AtLeast { counter_type: Some(t), .. }) if *t == k))
+}
+
+fn effects(
+    program: &ironsmith::resolution::ResolutionProgram,
+) -> impl Iterator<Item = &ironsmith::Effect> {
+    program
+        .segments
+        .iter()
+        .flat_map(|s| &s.default_effects)
+        .map(|e| cards::instruction(e))
+}
+
+// The single targeted placement of an activated ability.
+fn targeted_put(
+    a: &ironsmith::ability::ActivatedAbility,
+) -> Option<(C, &ironsmith::ChooseSpec)> {
+    let [one] = a.effects.segments.as_slice() else {
+        return None;
+    };
+    let [e] = one.default_effects.as_slice() else {
+        return None;
+    };
+    let put = cards::instruction(e).downcast_ref::<ironsmith::effects::PutCountersEffect>()?;
+    (put.target.is_target() && put.amount.constant_integer() == Some(1) && !put.distributed)
+        .then_some((put.counter_type, &put.target))
+}
+
+fn targets(
+    g: &GameState,
+    p: PlayerId,
+    id: ObjectId,
+    act: &ironsmith::ability::ActivatedAbility,
+) -> Vec<Target> {
+    ironsmith::game_loop::extract_target_requirements_from_program_with_modes(
+        g,
+        &act.effects,
+        p,
+        Some(id),
+        None,
+    )
+    .into_iter()
+    .flat_map(|r| r.legal_targets)
+    .collect()
+}
+
+// ComputerUtilCard.getBestCreatureAI keeps the first of equal values.
+fn best_creature(g: &GameState, ids: impl Iterator<Item = ObjectId>) -> Option<ObjectId> {
+    ids.min_by_key(|&c| std::cmp::Reverse(body(g, c).value))
+}
+
+/// CountersPutAi with an AI logic recognized from the compiled ability.
+pub(super) fn activation(
+    g: &GameState,
+    p: PlayerId,
+    id: ObjectId,
+    act: &ironsmith::ability::ActivatedAbility,
+    plan: &mut Plan,
+    memory: &mut Memory,
+) -> Option<i32> {
+    if let Some(energy) = energy::Conservative::inspect(act) {
+        return Some(if energy.willing(g, p, id, memory) {
+            900
+        } else {
+            0
+        });
+    }
+    let (k, _) = targeted_put(act)?;
+    let o = g.object(id)?;
+    // MarkOppCreature: a counter put from the hand marks a creature for
+    // the source's own entry trigger, which destroys the marked creatures
+    // of opponents. The later fallback waits for another turn.
+    if o.zone == Zone::Hand
+        && o.abilities.iter().any(|a| {
+            matches!(&a.kind, AbilityKind::Triggered(t) if effects(&t.effects).any(|e| {
+                e.downcast_ref::<ironsmith::effects::DestroyEffect>()
+                    .is_some_and(|d| requires_counter(&d.spec, k))
+            }))
+        })
+    {
+        if g.turn.step != Some(Step::End) {
+            return Some(0);
+        }
+        let legal = targets(g, p, id, act);
+        let unmarked = g.battlefield.iter().copied().filter(|&c| {
+            legal.contains(&Target::Object(c))
+                && g.current_controller(c)
+                    .is_some_and(|q| g.are_opponents(p, q))
+                && g.calculated_card_types(c).contains(&CardType::Creature)
+                && g.counter_count(c, k) == 0
+        });
+        let Some(best) = best_creature(g, unmarked) else {
+            return Some(0);
+        };
+        plan.announcement.targets = Some(vec![Target::Object(best)]);
+        return Some(500);
+    }
+    if k != C::PlusOnePlusOne || o.zone != Zone::Battlefield || g.combat.is_some() {
+        return None;
+    }
+    // isSorcerySpeed (loyalty abilities included) goes straight to
+    // chooseBoonTarget, and a sacrifice cost continues into
+    // shouldSacrificeThreatenedCard; neither branch is ported here, so
+    // the loyalty and generic paths keep those abilities.
+    let sacrifices = costs::components(act.mana_cost.costs())
+        .iter()
+        .any(|x| matches!(x, costs::Part::Sacrifice(..)));
+    if act.is_loyalty_ability
+        || act.timing == ironsmith::ability::ActivationTiming::SorcerySpeed
+        || sacrifices
+    {
+        return None;
+    }
+    boon(g, p, id, act, plan)
+}
+
+// The targeted +1/+1 counter path of CountersPutAi outside combat, where
+// shouldPumpCard finds no attack or block to improve.
+fn boon(
+    g: &GameState,
+    p: PlayerId,
+    id: ObjectId,
+    act: &ironsmith::ability::ActivatedAbility,
+    plan: &mut Plan,
+) -> Option<i32> {
+    let k = C::PlusOnePlusOne;
+    let (_, spec) = targeted_put(act)?;
+    let legal = targets(g, p, id, act);
+    let ours = || {
+        g.battlefield.iter().copied().filter(|&c| {
+            legal.contains(&Target::Object(c))
+                && g.current_controller(c) == Some(p)
+                && g.calculated_card_types(c).contains(&CardType::Creature)
+                && g.can_have_counter_type_placed(c, k)
+        })
+    };
+    if !g.stack.is_empty() {
+        // canPumpAgainstRemoval; activation passes no sacrifice-cost
+        // ability here, so a refusal is final.
+        let mut answer = plan.clone();
+        answer.boost = Some((1, 1));
+        let Some(unit) = best_creature(g, ours().filter(|&c| spell::threat::saves(g, c, &answer)))
+        else {
+            return Some(0);
+        };
+        plan.announcement.targets = Some(vec![Target::Object(unit)]);
+        return Some(500);
+    }
+    // AILogic NoCounterOfType: another ability of the source already
+    // serves the creatures with this counter.
+    let other_serves = !requires_counter(spec, k)
+        && g.object(id)?.abilities.iter().any(|a| {
+            matches!(&a.kind, AbilityKind::Activated(other)
+                if targeted_put(other).is_some_and(|(kind, spec)| kind == k && requires_counter(spec, k)))
+        });
+    // Without a combat to change, the counter is placed at the end of an
+    // opponent's turn, on the best creature, or at any time when the
+    // ability costs nothing (abCost == Cost.Zero).
+    let free = act.mana_cost.costs().is_empty();
+    if !free && (g.turn.step != Some(Step::End) || !g.are_opponents(p, g.turn.active_player)) {
+        return Some(0);
+    }
+    let unit = best_creature(
+        g,
+        ours().filter(|&c| !other_serves || g.counter_count(c, k) == 0),
+    );
+    let Some(unit) = unit else { return Some(0) };
+    plan.announcement.targets = Some(vec![Target::Object(unit)]);
+    Some(500)
+}
+
+fn graft_move(e: &ironsmith::Effect) -> bool {
+    use ironsmith::ChooseSpec;
+    e.downcast_ref::<ironsmith::effects::MayEffect>()
+        .is_some_and(|may| {
+            may.effects.iter().any(|child| {
+                cards::instruction(child)
+                    .downcast_ref::<ironsmith_core::MoveCountersEffect>()
+                    .is_some_and(|m| {
+                        m.counter_type == C::PlusOnePlusOne
+                            && matches!(m.from.base(), ChooseSpec::Source)
+                            && matches!(m.to.base(), ChooseSpec::Tagged(_))
+                    })
+            })
+        })
+}
+
+/// CountersMoveAi without a target, as for Graft: an optional move of
+/// a +1/+1 counter from the source onto the creature that entered.
+/// Only an AIGraftPreference of DontMoveCounterIfLethal accepts. The port
+/// infers it from an activated ability that targets creatures with a
+/// +1/+1 counter, the reward that every annotated Graft card offers.
+pub(super) fn graft(g: &GameState, p: PlayerId, source: ObjectId) -> Option<bool> {
+    let o = g.object(source)?;
+    if !o.abilities.iter().any(
+        |a| matches!(&a.kind, AbilityKind::Triggered(t) if effects(&t.effects).any(graft_move)),
+    ) {
+        return None;
+    }
+    let k = C::PlusOnePlusOne;
+    // A gain-control reward (Cytoplast Manipulator) carries no hint.
+    let steals = |e: &ironsmith::Effect| {
+        e.downcast_ref::<ironsmith::effects::GainControlEffect>().is_some()
+            || e
+                .downcast_ref::<ironsmith::effects::continuous::ApplyContinuousEffect>()
+                .is_some_and(|x| {
+                    matches!(
+                        x.modification,
+                        Some(
+                            ironsmith::Modification::ChangeController(_)
+                                | ironsmith::Modification::ChangeControllerToEffectController
+                        )
+                    ) || x.runtime_modifications.iter().any(|m| {
+                        matches!(
+                            m,
+                            ironsmith::effects::continuous::RuntimeModification::ChangeControllerToEffectController
+                                | ironsmith::effects::continuous::RuntimeModification::ChangeControllerToPlayer(..)
+                        )
+                    })
+                })
+    };
+    let rewards = o.abilities.iter().any(|a| {
+        matches!(&a.kind, AbilityKind::Activated(act)
+            if effects(&act.effects).any(|e| {
+                e.target_selection_profile().is_some_and(|t| requires_counter(t.spec, k))
+            }) && !effects(&act.effects).any(steals))
+    });
+    // The trigger has resolved off the stack; the newest other creature
+    // is the one that entered.
+    let dest = g.battlefield.iter().rev().copied().find(|&c| {
+        c != source && g.calculated_card_types(c).contains(&CardType::Creature)
+    })?;
+    if g.current_controller(dest) != Some(p)
+        || equipment::useless(g, dest)
+        || !g.can_have_counter_type_placed(dest, k)
+        || g.counter_count(source, k) == 0
+    {
+        return Some(false);
+    }
+    let mut after = g.clone();
+    after.remove_counters(source, k, 1, None, None);
+    after.add_counters(dest, k, 1);
+    let total = |g: &GameState| body(g, source).value + body(g, dest).value;
+    if total(&after) < total(g) {
+        return Some(false);
+    }
+    // Forge excludes temporary toughness boosts here.
+    Some(rewards && g.calculated_toughness(source).unwrap_or_default() - 1 > 0)
 }

@@ -19,7 +19,7 @@ test('forge follows crowded zones, preserves input, resizes, and releases GPU re
     await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}/tests/forge-board.html`);
     await page.waitForSelector('.forge-board[data-renderer="webgl"] canvas');
     await page.waitForFunction(() => Number(document.querySelector('.forge-board').dataset.zoneCount) === 3);
-    await page.waitForSelector('.forge-board[data-models="6"][data-terrain="ready"][data-effects="player-lights"][data-shadows="none"]');
+    await page.waitForSelector('.forge-board[data-models="6"][data-terrain="ready"][data-effects="none"][data-shadows="none"]');
     await page.locator('.battlefield-row button').first().click();
     assert.equal(await page.locator('output').textContent(), '1');
     const scenarios = [
@@ -47,7 +47,6 @@ test('forge follows crowded zones, preserves input, resizes, and releases GPU re
       assert.equal(await page.locator('.forge-board').evaluate(el => getComputedStyle(el).pointerEvents), 'none');
     }
     await page.evaluate(() => window.forgeScenario({ counts: [3, 7], hand: 7, accents: { 0: '#33aaff', 1: '#bb55ee' } }));
-    await page.waitForFunction(() => document.querySelector('.forge-board').dataset.playerLights === '0:#33aaff,1:#bb55ee');
     await page.waitForFunction(() => {
       const now = performance.now();
       if (window.lastSettledForgeDraws !== window.forgeDraws) {
@@ -121,7 +120,7 @@ test('real WASM puzzle mounts the forge on desktop and mobile', async () => {
     assert.ok(await page.locator('.battlefield-row .game-card').count() >= 3);
     assert.equal(await page.locator('.table-shell').first().evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)');
     assert.ok(await page.locator('.battlefield-artwork-card').count() >= 3);
-    assert.equal(await page.locator('.forge-board').getAttribute('data-effects'), 'player-lights');
+    assert.equal(await page.locator('.forge-board').getAttribute('data-effects'), 'none');
     assert.equal(await page.locator('.forge-board').getAttribute('data-shadows'), 'none');
     assert.equal(await page.locator('.battlefield-row[data-bf-side="top"] .arena-permanent[data-kind="creature"]').first().evaluate(el => getComputedStyle(el).boxShadow), 'none');
     assert.ok(await page.locator('.battlefield-small-land').count() >= 2);

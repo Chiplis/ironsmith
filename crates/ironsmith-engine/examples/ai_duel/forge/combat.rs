@@ -22,6 +22,10 @@ pub(super) fn fighting_body(g: &GameState, id: ObjectId, attacker: bool) -> Body
         object::CounterType,
     };
     let mut unit = body(g, id);
+    // Pair predictions read block triggers. canRegenerate counts as
+    // indestructible in canDestroyAttacker and canDestroyBlocker.
+    unit.traits = combat_predict::traits(g, id);
+    unit.protected |= combat_predict::can_regenerate(g, id);
     let Some(p) = g.current_controller(id) else {
         return unit;
     };
@@ -95,6 +99,7 @@ pub(super) fn fighting_body(g: &GameState, id: ObjectId, attacker: bool) -> Body
                 if matches!(after.transform_permanent(id), Ok(true)) {
                     let mut projected = body(&after, id);
                     projected.value = unit.value;
+                    projected.traits = combat_predict::traits(&after, id);
                     return projected;
                 }
             }
@@ -120,6 +125,9 @@ pub(super) struct Exchange {
     pub(super) cost: i32,
     pub(super) through: i32,
     pub(super) saved: i32,
+    /// `saved` less the attacker's unblocked_cut: what the block takes
+    /// off the defender's unblocked damage and poison tally.
+    pub(super) relief: i32,
 }
 
 #[derive(Clone, Copy)]
@@ -157,10 +165,34 @@ impl<'a> Unit<'a> {
 // Simultaneous assignment within each damage step. Marked damage, shields and
 // surviving blockers carry over from first strike to regular combat damage.
 pub(super) fn exchange(a: &Body, group: &[&Body]) -> Exchange {
+    // ComputerUtilCombat predicts the block triggers of each pair first.
+    let prepared = combat_predict::prepare(a, group);
+    let unblocked = a.damage();
+    // The defender's tally counts unblocked damage after unblocked_cut.
+    let tally = (unblocked - a.traits.unblocked_cut).max(0);
+    if prepared.attacker_removed {
+        return Exchange {
+            killed: true,
+            saved: unblocked,
+            relief: tally,
+            ..Default::default()
+        };
+    }
+    let a = &prepared.attacker;
     let mut attacker = Unit::new(a);
-    let mut blockers: Vec<_> = group.iter().map(|b| Unit::new(b)).collect();
+    let mut blockers: Vec<_> = prepared
+        .blockers
+        .iter()
+        .map(|(b, removed)| Unit {
+            dead: *removed,
+            ..Unit::new(b)
+        })
+        .collect();
+    let mut result = Exchange {
+        cost: blockers.iter().filter(|u| u.dead).map(|u| u.card.value).sum(),
+        ..Default::default()
+    };
     blockers.sort_by_key(|u| std::cmp::Reverse(u.card.value));
-    let mut result = Exchange::default();
     for first in [true, false] {
         let mut incoming = 0;
         let mut touch = false;
@@ -190,7 +222,8 @@ pub(super) fn exchange(a: &Body, group: &[&Body]) -> Exchange {
         }
     }
     result.killed = attacker.dead;
-    result.saved = a.damage() - result.through;
+    result.saved = unblocked - result.through;
+    result.relief = (tally - result.through).max(0);
     result
 }
 
@@ -446,8 +479,32 @@ pub(super) fn declare(
 ) -> Vec<AttackerDeclaration> {
     let p = c.player;
     let burn = possible_noncombat_damage(g, p, foe, memory);
-    if c.attacker_options.is_empty() {
+    if c.attacker_options.is_empty() || attack_rules::limit(g, foe) == Some(0) {
         return vec![];
+    }
+    // Forced attackers, or every attacker under Season of the Witch.
+    let finish = |forced: &mut dyn Iterator<Item = ObjectId>, memory: &mut Memory| {
+        let mut out: Vec<_> = forced
+            .map(|creature| AttackerDeclaration {
+                creature,
+                target: AttackTarget::Player(foe),
+            })
+            .collect();
+        attack_rules::order(g, &mut out, &[], None);
+        attack_rules::reinforce(g, c, foe, &mut out, memory);
+        attack_rules::pay(g, p, &mut out);
+        out
+    };
+    let season = attack_hazards::season(g);
+    let forced: Vec<_> = c
+        .attacker_options
+        .iter()
+        .filter(|o| o.valid_targets.contains(&AttackTarget::Player(foe)))
+        .filter(|o| o.must_attack || season)
+        .map(|o| o.creature)
+        .collect();
+    if season {
+        return finish(&mut forced.into_iter(), memory);
     }
     let defenders: Vec<_> = g
         .battlefield
@@ -492,17 +549,20 @@ pub(super) fn declare(
         || winning_race
         || (removed.is_some() && defenders.is_empty())
         || attack_into_trade(g, p, foe, lethal_unblocked, memory);
-    let mut proposed = Vec::new();
-    for (opt, a) in &army {
+    // The safety of an attack against its legal blockers. A battle cry of
+    // an earlier attacker reassesses it with the predicted bonus.
+    let aggro = memory.profile.settings().aggro;
+    let open = available.clone();
+    let assess = |creature: ObjectId, a: &Body| {
         let min = g
-            .object(opt.creature)
+            .object(creature)
             .map_or(1, |o| {
                 ironsmith::rules::combat::minimum_blockers_with_game(o, g)
             })
             .max(1);
         let mut legal: Vec<_> = defenders
             .iter()
-            .filter(|(id, _)| available.contains(id) && legal_block(g, opt.creature, *id))
+            .filter(|(id, _)| open.contains(id) && legal_block(g, creature, *id))
             .collect();
         legal.sort_by_key(|(_, b)| {
             let trade = exchange(a, &[b]);
@@ -539,10 +599,11 @@ pub(super) fn declare(
                     || (!trade.killed && trade.through == 0 && trade.cost == 0
                         // At aggression four Forge attacks into a harmless
                         // block, but won't attack only to gain life.
-                        && if aggressive && memory.profile.settings().aggro {
+                        && if aggressive && aggro {
                             legal.iter().any(|(_, b)| b.power > 0)
                         } else {
-                            !a.lifelink
+                            // Nor without an attack trigger worth the block.
+                            !a.lifelink && !attack_hazards::has_attack_effect(g, creature)
                         })
                 {
                     safe = false;
@@ -551,13 +612,26 @@ pub(super) fn declare(
             }
         }
         let edges: Vec<_> = legal.iter().map(|(id, _)| *id).collect();
+        (safe, min, edges, group_only)
+    };
+    let mut proposed = Vec::new();
+    for (opt, a) in &army {
+        let (safe, min, edges, group_only) = assess(opt.creature, a);
         proposed.push((*opt, a, safe, min, edges, group_only));
     }
     // Reserve blockers for attackers with the fewest legal answers first.
     // This keeps a ground attacker from using up the only flying blocker.
     proposed.sort_by_key(|(_, a, _, _, edges, _)| (edges.len(), std::cmp::Reverse(a.damage())));
+    // doAssault leaves out the attackers whose tax it cannot pay.
+    let unpaid = attack_rules::unaffordable(
+        g,
+        p,
+        foe,
+        &army.iter().map(|(opt, _)| opt.creature).collect::<Vec<_>>(),
+    );
     for (opt, a, _, min, edges, _) in &proposed {
-        if !opt.valid_targets.contains(&AttackTarget::Player(foe)) {
+        if !opt.valid_targets.contains(&AttackTarget::Player(foe)) || unpaid.contains(&opt.creature)
+        {
             continue;
         }
         let ids: Vec<_> = edges
@@ -583,29 +657,17 @@ pub(super) fn declare(
     // An attritional attack uses the most aggressive strategy but still
     // reserves enough blockers to survive. Immediate lethal bypasses it.
     let assault = damage[0].saturating_add(burn) >= danger(g, foe, false)
-        || damage[1] >= danger(g, foe, true);
-    if removed.is_none() && g.turn.step == Some(Step::DeclareAttackers) {
-        memory.exert_aggressive = aggressive || assault;
-    }
-    let held = if !assault {
-        if g.turn_store.extra_turns.last() == Some(&p) {
-            vec![]
-        } else if let Some(fog) = &memory.fog
-            && g.object(fog.card).is_some()
-        {
-            vec![fog.card]
-        } else {
-            forecast::Forecast::new(g, p).hold_back(c, memory)
-        }
-    } else {
-        vec![]
+        || damage[1] >= danger(g, foe, true)
+        || attack_hazards::ascension(g, p, army.len());
+    // AiAttackController.declareAttackers: the exalted attack and the
+    // attack limit replace the aggression comparison.
+    let max = attack_rules::limit(g, foe);
+    let ids: Vec<_> = army.iter().map(|(opt, _)| opt.creature).collect();
+    let Some(left) =
+        attack_hazards::remaining(g, p, foe, &ids, &forced, &defenders, assault, max, aggro)
+    else {
+        return finish(&mut forced.into_iter(), memory);
     };
-    let mut out = vec![];
-    // Keep enough creatures home to survive the crack-back, except when
-    // pursuing lethal or attacking with vigilance.
-    // notNeededAsBlockers adds available creatures back in descending
-    // power order. This also determines who gets the first trade roll.
-    proposed.sort_by_key(|(_, a, _, _, _, _)| std::cmp::Reverse(a.power));
     // removeBlocker affects the comparison of forces. The separate
     // canBeBlockedProfitably simulation uses the real battlefield.
     let actual = removed
@@ -622,8 +684,113 @@ pub(super) fn declare(
                     && g.calculated_card_types(id).contains(&CardType::Creature)
             })
             .count();
+    if !assault {
+        let forced: Vec<_> = army
+            .iter()
+            .map(|(opt, _)| opt.creature)
+            .filter(|id| {
+                memory.attackers.contains(id)
+                    || c.attacker_options
+                        .iter()
+                        .any(|o| o.creature == *id && o.must_attack)
+            })
+            .collect();
+        let bodies: Vec<_> = army
+            .iter()
+            .filter(|(opt, _)| opt.valid_targets.contains(&AttackTarget::Player(foe)))
+            .map(|(opt, a)| (opt.creature, a.clone()))
+            .collect();
+        if let Some(ids) = attack_rules::exalted_or_limited(
+            g, p, &bodies, &defenders, &forced, max, parity, memory,
+        ) {
+            let mut out: Vec<_> = ids
+                .into_iter()
+                .map(|creature| AttackerDeclaration {
+                    creature,
+                    target: AttackTarget::Player(foe),
+                })
+                .collect();
+            // Both branches set aiAggression 6, so exertAttackers exerts.
+            if removed.is_none() && g.turn.step == Some(Step::DeclareAttackers) {
+                memory.exert_aggressive = true;
+            }
+            attack_rules::reinforce(g, c, foe, &mut out, memory);
+            attack_rules::pay(g, p, &mut out);
+            return out;
+        }
+    }
+    if removed.is_none() && g.turn.step == Some(Step::DeclareAttackers) {
+        memory.exert_aggressive = aggressive || assault;
+    }
+    let (held, freed) = if !assault {
+        if g.turn_store.extra_turns.last() == Some(&p) {
+            (vec![], vec![])
+        } else if let Some(fog) = &memory.fog
+            && g.object(fog.card).is_some()
+        {
+            (vec![fog.card], vec![])
+        } else {
+            forecast::Forecast::new(g, p).hold_back(c, memory)
+        }
+    } else {
+        (vec![], vec![])
+    };
+    let mut out = vec![];
+    // Keep enough creatures home to survive the crack-back, except when
+    // pursuing lethal or attacking with vigilance.
+    // notNeededAsBlockers adds available creatures back in descending
+    // power order. This also determines who gets the first trade roll.
+    proposed.sort_by_key(|(_, a, _, _, _, _)| std::cmp::Reverse(a.power));
+    let exalted = attack_rules::alone(g, p).exalted;
     for (opt, a, safe, _, edges, group_only) in proposed {
-        if !assault && !opt.must_attack && !memory.attackers.contains(&opt.creature) {
+        // isEffectiveAttacker, which also gates the assault.
+        // Forge adds the forced and remembered attackers to combat before
+        // either loop, so they count wherever they sort.
+        let mut declared: Vec<_> = army
+            .iter()
+            .filter(|(o, _)| {
+                (o.must_attack || memory.attackers.contains(&o.creature))
+                    && o.valid_targets.contains(&AttackTarget::Player(foe))
+            })
+            .map(|(o, _)| o.creature)
+            .collect();
+        for d in &out {
+            let d: &AttackerDeclaration = d;
+            if !declared.contains(&d.creature) {
+                declared.push(d.creature);
+            }
+        }
+        declared.retain(|&id| id != opt.creature);
+        let bonus = attack_hazards::battle_cry(g, &declared, opt.creature);
+        let boosted;
+        let (a, safe, edges, group_only) = if bonus > 0 {
+            boosted = Body {
+                power: a.power.saturating_add(bonus),
+                ..a.clone()
+            };
+            let (safe, _, edges, group_only) = assess(opt.creature, &boosted);
+            (&boosted, safe, edges, group_only)
+        } else {
+            (a, safe, edges, group_only)
+        };
+        let effective = attack_hazards::effective(
+            g,
+            p,
+            opt.creature,
+            a,
+            exalted,
+            &declared,
+            army.len(),
+            false,
+        );
+        let committed = opt.must_attack || memory.attackers.contains(&opt.creature);
+        if !committed && !left.contains(&opt.creature) {
+            continue;
+        }
+        if assault && !committed && !effective {
+            continue;
+        }
+        if !assault && !committed {
             if held.contains(&opt.creature) {
                 continue;
             }
@@ -694,7 +861,7 @@ pub(super) fn declare(
                 }
                 danger && power < i64::from(a.life)
             };
-            if a.damage() == 0 || !attrition && !safe && !challenge() {
+            if !effective || !attrition && !safe && !challenge() {
                 continue;
             }
         }
@@ -716,6 +883,14 @@ pub(super) fn declare(
         }
     }
     siege::assign(g, c, foe, assault, &defenders, &mut out);
+    // The declaration order decides which attack taxes are paid.
+    let committed = attack_rules::committed(g, c, memory);
+    attack_rules::order(g, &mut out, &committed, (!assault).then_some(&freed[..]));
+    if let Some(max) = max {
+        attack_rules::truncate(g, &mut out, max);
+    }
+    attack_rules::reinforce(g, c, foe, &mut out, memory);
+    attack_rules::pay(g, p, &mut out);
     out
 }
 
@@ -1034,9 +1209,11 @@ pub(super) fn assign(
     };
     let mut attackers = vec![];
     for o in &c.blocker_options {
-        let a = fighting_body(g, o.attacker, true);
+        let mut a = fighting_body(g, o.attacker, true);
         if aimed_at_player(o.attacker) {
-            damage[usize::from(a.infect)] += a.damage();
+            // Per-source damage floors and halved single poison.
+            a.traits.unblocked_cut = combat_predict::unblocked_cut(g, c.player, o.attacker, &a);
+            damage[usize::from(a.infect)] += a.damage() - a.traits.unblocked_cut;
         }
         attackers.push((o, a));
         for &(id, _) in &o.valid_blockers {
@@ -1072,7 +1249,7 @@ pub(super) fn assign(
     });
     let mut used = BTreeSet::new();
     let mut blocked = BTreeSet::new();
-    let mut out = vec![];
+    let mut out: Vec<BlockerDeclaration> = vec![];
     // AiBlockController's Default profile permits a trade when at parity
     // or one creature behind with a replacement in hand.
     let player = &g.players[c.player.index()];
@@ -1106,9 +1283,11 @@ pub(super) fn assign(
     let incoming = damage;
     use BlockPass::*;
     let mut risk = false;
+    // lifeInDanger excepts Worship and Elderscale Wurm life floors.
     let threatened = |m: &mut Memory, hits: [i32; 2]| {
         !checking_other
             && g.can_lose_game(c.player)
+            && !combat_predict::life_floor_holds(g, c.player)
             && (g.can_get_poison_counters(c.player)
                 && hits[1] > 0
                 && hits[1] > danger(g, c.player, true).saturating_sub(3)
@@ -1141,12 +1320,15 @@ pub(super) fn assign(
             && parity >= 0
             && (m.percent_roll() < trade_chance(player, defending_profile, a, b) || walker)
     };
+    let by_power = |o: &ironsmith::decisions::context::BlockerOptionContext,
+                    used: &BTreeSet<ObjectId>| by_power_in(&pool, o, used);
     for (attempt, stages) in BLOCK_PASSES.iter().enumerate() {
         damage = incoming;
         used.clear();
         blocked.clear();
         out.clear();
         let mut provisional = BTreeSet::new();
+        let mut chumped = BTreeSet::new();
         let mut gang_complete = true;
         for &stage in *stages {
             match stage {
@@ -1159,6 +1341,61 @@ pub(super) fn assign(
                 }
                 Trample | Retry => {
                     risk = risk && threatened(memory, damage);
+                    if stage == Trample && risk {
+                        // reinforceBlockersAgainstTrample: add chump blockers
+                        // to blocked tramplers while each still absorbs damage.
+                        for (o, a) in &attackers {
+                            let current: Vec<_> = out
+                                .iter()
+                                .filter(|b| b.blocking == o.attacker)
+                                .map(|b| b.blocker)
+                                .collect();
+                            let min = o.min_blockers.max(if a.menace { 2 } else { 1 });
+                            // rampagesOrNeedsManyToBlock and
+                            // changesPTWhenBlocked(true) exclude the attacker.
+                            if !a.trample
+                                || min > current.len()
+                                || a.traits.changes_pt_when_blocked
+                                || g.object(o.attacker).is_some_and(|obj| {
+                                    ironsmith::rules::combat::maximum_blockers(obj, g).is_some()
+                                })
+                            {
+                                continue;
+                            }
+                            // ComputerUtilCombat.shieldDamage: the blocker's
+                            // lethal damage, less flanking, plus bushido.
+                            let shield = |id: ObjectId| {
+                                combat_predict::Pair::new(g, o.attacker, Some(id)).shield_damage()
+                            };
+                            let mut absorbed: i32 = current.iter().map(|&id| shield(id)).sum();
+                            for id in by_power(o, &used) {
+                                if a.damage() <= absorbed
+                                    || shield(id) <= 0
+                                    || !threatened(memory, damage)
+                                {
+                                    continue;
+                                }
+                                let mut group: Vec<_> = out
+                                    .iter()
+                                    .filter(|b| b.blocking == o.attacker)
+                                    .map(|b| &pool[&b.blocker])
+                                    .collect();
+                                let before = exchange(a, &group).relief;
+                                group.push(&pool[&id]);
+                                if aimed_at_player(o.attacker) {
+                                    let i = usize::from(a.infect);
+                                    damage[i] = damage[i]
+                                        .saturating_sub(exchange(a, &group).relief - before);
+                                }
+                                absorbed += shield(id);
+                                used.insert(id);
+                                out.push(BlockerDeclaration {
+                                    blocker: id,
+                                    blocking: o.attacker,
+                                });
+                            }
+                        }
+                    }
                     continue;
                 }
                 Chump if !risk => continue,
@@ -1188,6 +1425,11 @@ pub(super) fn assign(
                     .collect();
                 let min = o.min_blockers.max(if a.menace { 2 } else { 1 });
                 if stage != Gang && eligible.len() < min {
+                    continue;
+                }
+                // makeGoodBlocks, makeTradeBlocks and makeChumpBlocks skip
+                // attackers that need more than one blocker.
+                if min > 1 && !matches!(stage, Gang | FirstStrike) {
                     continue;
                 }
                 if matches!(stage, Gang | FirstStrike) {
@@ -1226,7 +1468,7 @@ pub(super) fn assign(
                     if !ids.is_empty() {
                         if aimed_at_player(o.attacker) {
                             let bodies = ids.iter().map(|id| &pool[id]).collect::<Vec<_>>();
-                            damage[i] = damage[i].saturating_sub(exchange(a, &bodies).saved);
+                            damage[i] = damage[i].saturating_sub(exchange(a, &bodies).relief);
                         }
                         for blocker in ids {
                             used.insert(blocker);
@@ -1245,9 +1487,6 @@ pub(super) fn assign(
                 }
                 eligible.sort_by_key(|id| pool[id].value);
                 if matches!(stage, Trade | EmergencyTrades) {
-                    if min > 1 {
-                        continue;
-                    }
                     let Some(&id) = eligible.iter().find(|id| exchange(a, &[&pool[id]]).killed)
                     else {
                         continue;
@@ -1282,21 +1521,11 @@ pub(super) fn assign(
                         - group.iter().map(|b| i64::from(b.value)).sum::<i64>();
                     if score > best_score {
                         best_score = score;
-                        best = Some((ids.to_vec(), r.saved));
+                        best = Some((ids.to_vec(), r.relief));
                     }
                 };
-                for (j, id) in eligible.iter().enumerate() {
-                    if min == 1 {
-                        consider(&[*id])
-                    }
-                    if min == 2 && j < 24 {
-                        for &other in eligible.iter().skip(j + 1).take(24 - j) {
-                            consider(&[*id, other])
-                        }
-                    }
-                }
-                if min > 2 && eligible.len() >= min {
-                    consider(&eligible[..min])
+                for id in &eligible {
+                    consider(&[*id])
                 }
                 if let Some((ids, saved)) = best {
                     if aimed_at_player(o.attacker) && !provisional.contains(&o.attacker) {
@@ -1314,13 +1543,40 @@ pub(super) fn assign(
             }
             if stage == Chump && risk {
                 risk = threatened(memory, damage);
+                // makeMultiChumpBlocks: the weakest blockers that satisfy
+                // the minimum, whether or not they kill the attacker.
+                for (o, a) in &attackers {
+                    let min = o.min_blockers.max(if a.menace { 2 } else { 1 });
+                    if !risk || min <= 1 || blocked.contains(&o.attacker) {
+                        continue;
+                    }
+                    let free = by_power(o, &used);
+                    if free.len() < min {
+                        continue;
+                    }
+                    if aimed_at_player(o.attacker) {
+                        let group: Vec<_> = free[..min].iter().map(|id| &pool[id]).collect();
+                        let i = usize::from(a.infect);
+                        damage[i] = damage[i].saturating_sub(exchange(a, &group).relief);
+                    }
+                    for &blocker in &free[..min] {
+                        used.insert(blocker);
+                        out.push(BlockerDeclaration {
+                            blocker,
+                            blocking: o.attacker,
+                        });
+                    }
+                    blocked.insert(o.attacker);
+                    chumped.insert(o.attacker);
+                }
             }
         }
         blocked.append(&mut provisional);
         // reinforceBlockersToKill can turn an emergency chump block
         // into a kill even after an equal-cost gang block was rejected.
         for (o, a) in &attackers {
-            if !blocked.contains(&o.attacker) || a.protected {
+            // Multiple chump blocks don't enter blockedButUnkilled.
+            if !blocked.contains(&o.attacker) || a.protected || chumped.contains(&o.attacker) {
                 continue;
             }
             let mut group = out
@@ -1357,7 +1613,7 @@ pub(super) fn assign(
                 }
                 if aimed_at_player(o.attacker) {
                     let i = usize::from(a.infect);
-                    damage[i] = damage[i].saturating_sub(after.saved - before.saved);
+                    damage[i] = damage[i].saturating_sub(after.relief - before.relief);
                 }
                 out.push(BlockerDeclaration {
                     blocker: id,
@@ -1369,10 +1625,53 @@ pub(super) fn assign(
                 }
             }
         }
+        // removeUnpayableBlocks follows the first declaration only.
+        if attempt == 0 && remove_unpayable(g, c.player, &mut out) {
+            used = out.iter().map(|b| b.blocker).collect();
+            blocked.retain(|id| out.iter().any(|b| b.blocking == *id));
+            damage = incoming;
+            for (o, a) in &attackers {
+                let group: Vec<_> = out
+                    .iter()
+                    .filter(|b| b.blocking == o.attacker)
+                    .map(|b| &pool[&b.blocker])
+                    .collect();
+                if aimed_at_player(o.attacker) && !group.is_empty() {
+                    let i = usize::from(a.infect);
+                    damage[i] = damage[i].saturating_sub(exchange(a, &group).relief);
+                }
+            }
+            risk = threatened(memory, damage);
+        }
         let lethal =
             damage[0] >= danger(g, c.player, false) || damage[1] >= danger(g, c.player, true);
         if !risk || (attempt > 0 && !lethal) {
             break;
+        }
+    }
+    // makeRequiredBlocks: every remaining blocker under a requirement
+    // to block an attacker (lure) blocks it. A blocker that blocks each
+    // combat if able (StaticAbilityMustBlock.blocksEachCombatIfAble)
+    // blocks the first attacker, in attackers order, that it can block.
+    let blocks_each_combat = |id: ObjectId| {
+        g.object_has_static_ability_id(id, Key::MustBlock)
+            || g.effect_store
+                .cant_effects
+                .must_block
+                .get(&id)
+                .is_some_and(|&n| n > 0)
+    };
+    for (o, _) in &attackers {
+        for &(id, _) in &o.valid_blockers {
+            if !used.contains(&id)
+                && (g.must_block_attacker(id, o.attacker) || blocks_each_combat(id))
+            {
+                used.insert(id);
+                out.push(BlockerDeclaration {
+                    blocker: id,
+                    blocking: o.attacker,
+                });
+            }
         }
     }
     // AiBlockController.makeChumpBlocksToSavePW runs after ordinary
@@ -1435,10 +1734,153 @@ pub(super) fn assign(
         for (id, _, block) in proposed {
             if damage_to[&id] < loyalty(id) {
                 out.push(block);
+            } else {
+                used.remove(&block.blocker);
             }
         }
     }
+    // makeGangNonLethalBlocks: two blockers neither of which dies to a
+    // menace attacker. The pass ends at the first attacker without two.
+    for (o, a) in &attackers {
+        if o.min_blockers.max(if a.menace { 2 } else { 1 }) != 2
+            || out.iter().any(|b| b.blocking == o.attacker)
+        {
+            continue;
+        }
+        let toughness = |id: &ObjectId| pool[id].life + g.damage_on(*id).min(10000) as i32;
+        let usable: Vec<_> = by_power(o, &used)
+            .into_iter()
+            .filter(|id| toughness(id) > a.power)
+            .collect();
+        if usable.len() < 2 {
+            break;
+        }
+        let leader = *usable
+            .iter()
+            .min_by_key(|id| pool[id].value)
+            .expect("two usable blockers");
+        let absorbed = triggers::enough_to_kill(&pool[&leader], a.power, a);
+        let partner = usable.iter().copied().find(|&id| {
+            id != leader
+                && absorbed > a.power
+                && triggers::enough_to_kill(&pool[&id], a.power, a) > a.power
+        });
+        if let Some(partner) = partner {
+            for blocker in [partner, leader] {
+                used.insert(blocker);
+                out.push(BlockerDeclaration {
+                    blocker,
+                    blocking: o.attacker,
+                });
+            }
+        }
+    }
+    // The final validity check drops groups below an attacker's minimum.
+    for (o, a) in &attackers {
+        let min = o.min_blockers.max(if a.menace { 2 } else { 1 });
+        let n = out.iter().filter(|b| b.blocking == o.attacker).count();
+        if n > 0 && n < min {
+            out.retain(|b| b.blocking != o.attacker);
+        }
+    }
     out
+}
+
+// Unassigned legal blockers in blockersLeft order: power ascending,
+// stable over the battlefield order.
+fn by_power_in(
+    pool: &BTreeMap<ObjectId, Body>,
+    o: &ironsmith::decisions::context::BlockerOptionContext,
+    used: &BTreeSet<ObjectId>,
+) -> Vec<ObjectId> {
+    let mut free: Vec<_> = o
+        .valid_blockers
+        .iter()
+        .map(|v| v.0)
+        .filter(|id| !used.contains(id))
+        .collect();
+    free.sort_by_key(|id| pool[id].power);
+    free
+}
+
+// ComputerUtilMana.getAvailableManaEstimate with untapped sources only.
+fn available_mana(g: &GameState, p: PlayerId) -> i32 {
+    let (mut mana, mut paid, mut free) = (0, 0, false);
+    for &id in &g.battlefield {
+        let Some(o) = g.object(id) else { continue };
+        if g.controller_of(o) != p
+            || g.is_phased_out(id)
+            || (!o.is_land() && !o.abilities.iter().any(|a| a.is_mana_ability()))
+        {
+            continue;
+        }
+        let src = production::Production::from(
+            o,
+            &cards::features(o),
+            g.is_tapped(id) || (o.is_creature() && g.is_summoning_sick(id)),
+        );
+        mana += src.estimate;
+        paid += src.paid;
+        free |= src.free;
+    }
+    if !free && paid > 0 {
+        mana -= paid;
+    }
+    mana + g.players[p.index()].mana_pool.total() as i32
+}
+
+// CombatUtil.getBlockCost: the mana value of every compiled block tax
+// for this blocker and the first attacker it blocks.
+fn block_tax(g: &GameState, blocker: ObjectId, attacker: ObjectId) -> i32 {
+    let mut total = 0;
+    for &source in &g.battlefield {
+        let Some(controller) = g.current_controller(source) else {
+            continue;
+        };
+        for ability in g.current_abilities(source).unwrap_or_default() {
+            let AbilityKind::Static(s) = &ability.kind else {
+                continue;
+            };
+            let Some(cost) = s.block_cost_for_declaration(g, source, controller, blocker, attacker)
+            else {
+                continue;
+            };
+            for part in cost.costs() {
+                if let Some(m) = part.mana_cost_ref() {
+                    total += m.mana_value().min(10000) as i32;
+                } else if let Some(d) = part.dynamic_mana_cost_ref() {
+                    total += d.base.mana_value().min(10000) as i32;
+                }
+            }
+        }
+    }
+    total
+}
+
+// AiBlockController.removeUnpayableBlocks: keep the strongest blockers
+// whose block taxes fit the mana available.
+fn remove_unpayable(g: &GameState, p: PlayerId, out: &mut Vec<BlockerDeclaration>) -> bool {
+    let free = available_mana(g, p);
+    let mut blockers: Vec<ObjectId> = vec![];
+    for b in out.iter() {
+        if !blockers.contains(&b.blocker) {
+            blockers.push(b.blocker);
+        }
+    }
+    blockers.sort_by_key(|&id| std::cmp::Reverse(evaluate::combat_power(g, id)));
+    let mut spent = 0;
+    let mut dropped = BTreeSet::new();
+    for id in blockers {
+        let first = out.iter().find(|b| b.blocker == id).map(|b| b.blocking);
+        let tax = first.map_or(0, |a| block_tax(g, id, a));
+        if free < spent + tax {
+            dropped.insert(id);
+            continue;
+        }
+        spent += tax;
+    }
+    out.retain(|b| !dropped.contains(&b.blocker));
+    !dropped.is_empty()
 }
 
 #[cfg(test)]

@@ -675,6 +675,8 @@ mod aura_tests;
 
 #[path = "reference/color.rs"]
 mod color_tests;
+#[path = "reference/color_and_name_choice.rs"]
+mod color_and_name_choice_tests;
 
 #[path = "reference/proliferate.rs"]
 mod proliferate_tests;
@@ -1062,3 +1064,159 @@ mod pursuit_tests;
 
 #[path = "reference/companion.rs"]
 mod companion_tests;
+
+#[path = "reference/pump.rs"]
+mod pump_tests;
+
+#[path = "reference/cost_gates.rs"]
+mod cost_gates_tests;
+
+#[path = "reference/sacrifice_preference.rs"]
+mod sacrifice_preference_tests;
+
+#[path = "reference/change_zone.rs"]
+mod change_zone_tests;
+
+#[path = "reference/damage_targets.rs"]
+mod damage_targets_tests;
+
+#[path = "reference/draw.rs"]
+mod draw_tests;
+
+#[path = "reference/tap.rs"]
+mod tap_tests;
+
+#[path = "reference/mana_ritual.rs"]
+mod mana_ritual_tests;
+
+#[path = "reference/attach.rs"]
+mod attach_tests;
+
+#[path = "reference/tokens.rs"]
+mod tokens_tests;
+
+#[path = "reference/counters_put.rs"]
+mod counters_put_tests;
+
+#[path = "reference/life.rs"]
+mod life_tests;
+
+#[path = "reference/animate.rs"]
+mod animate_tests;
+
+#[path = "reference/pump_all.rs"]
+mod pump_all_tests;
+
+#[path = "reference/combat_prediction.rs"]
+mod combat_prediction_tests;
+
+#[path = "reference/combat_attack_rules.rs"]
+mod combat_attack_rules_tests;
+
+#[path = "reference/combat_attack_triggers.rs"]
+mod combat_attack_triggers_tests;
+
+#[path = "reference/mana_payment_order.rs"]
+mod mana_payment_order_tests;
+
+#[path = "reference/copy_permanent.rs"]
+mod copy_permanent_tests;
+
+#[path = "reference/damage_logics.rs"]
+mod damage_logics_tests;
+
+#[path = "reference/effect.rs"]
+mod effect_tests;
+
+#[path = "reference/play_reveal.rs"]
+mod play_reveal_tests;
+
+#[path = "reference/untap.rs"]
+mod untap_tests;
+
+#[path = "reference/sacrifice_ai.rs"]
+mod sacrifice_ai_tests;
+
+#[path = "reference/destroy.rs"]
+mod destroy_tests;
+
+#[path = "reference/combat_blocks_and_ordering.rs"]
+mod combat_blocks_and_ordering_tests;
+
+#[path = "reference/permanent_cast.rs"]
+mod permanent_cast_tests;
+
+#[path = "reference/cast_punishers.rs"]
+mod cast_punishers_tests;
+
+#[path = "reference/counters_all.rs"]
+mod counters_all_tests;
+
+#[path = "reference/delayed_immediate.rs"]
+mod delayed_immediate_tests;
+
+#[path = "reference/choose_card.rs"]
+mod choose_card_tests;
+
+#[path = "reference/protect.rs"]
+mod protect_tests;
+
+#[path = "reference/dig_scry_surveil.rs"]
+mod dig_scry_surveil_tests;
+
+#[path = "reference/prevent_regenerate.rs"]
+mod prevent_regenerate_tests;
+
+#[path = "reference/aristocrat.rs"]
+mod aristocrat_tests;
+
+#[path = "reference/pump_specials.rs"]
+mod pump_specials_tests;
+
+#[path = "reference/change_zone_all.rs"]
+mod change_zone_all_tests;
+
+#[path = "reference/typed_cost_choices.rs"]
+mod typed_cost_choices_tests;
+
+#[path = "reference/choose_generic.rs"]
+mod choose_generic_tests;
+
+#[path = "reference/pongify_upgrade.rs"]
+mod pongify_upgrade_tests;
+
+#[path = "reference/power_damage.rs"]
+mod power_damage_tests;
+
+#[path = "reference/mill.rs"]
+mod mill_tests;
+
+#[path = "reference/discard_choice.rs"]
+mod discard_choice_tests;
+
+#[path = "reference/small_handlers.rs"]
+mod small_handlers_tests;
+
+#[path = "reference/chance_and_numbers.rs"]
+mod chance_and_numbers_tests;
+
+#[path = "reference/opening_lands_livingend.rs"]
+mod opening_lands_livingend_tests;
+
+#[path = "reference/replacement_choices.rs"]
+mod replacement_choices_tests;
+
+#[path = "reference/copy_spell.rs"]
+mod copy_spell_tests;
+
+#[path = "reference/name_and_cost_exceptions.rs"]
+mod name_and_cost_exceptions_tests;
+
+#[path = "reference/simulation_fidelity.rs"]
+mod simulation_fidelity_tests;
+
+#[path = "reference/handler_name_exceptions.rs"]
+mod handler_name_exceptions_tests;
+
+#[path = "reference/one_card_logics.rs"]
+mod one_card_logics_tests;

@@ -153,3 +153,87 @@ pub(super) fn land_trigger(t: &ironsmith::ability::TriggeredAbility) -> bool {
             && (f.all_card_types.is_empty() || f.all_card_types.contains(&CardType::Land))
     })
 }
+
+/// getAvailableManaSources skips the drawback check for Pristine Talisman
+/// and Zhur-Taa Druid by name. A rider that only gains its controller life
+/// is recognized as benign instead; Zhur-Taa Druid's damage is a separate
+/// trigger and never a rider.
+pub(super) fn benign_rider(e: &ironsmith::Effect) -> bool {
+    use ironsmith::effects::GainLifeEffect;
+    cards::instruction(e)
+        .downcast_ref::<GainLifeEffect>()
+        .is_some_and(|gain| {
+            matches!(
+                gain.player.base(),
+                ironsmith::ChooseSpec::Player(ironsmith::PlayerFilter::You)
+                    | ironsmith::ChooseSpec::SourceController
+            )
+        })
+}
+
+/// Cavern of Souls: a mana ability whose mana, spent on a creature spell of
+/// the source's chosen type, makes that spell uncounterable (AddsNoCounter).
+pub(super) fn uncounterable_mana(act: &ironsmith::ability::ActivatedAbility) -> bool {
+    act.mana_usage_restrictions.iter().any(|r| {
+        matches!(
+            r,
+            ironsmith::ability::ManaUsageRestriction::CastSpell {
+                subtype_requirement: Some(
+                    ironsmith_core::ManaUsageSubtypeRequirement::ChosenTypeOfSource
+                ),
+                grant_uncounterable: true,
+                ..
+            }
+        )
+    })
+}
+
+fn uncounterable_ability(g: &GameState, source: ObjectId, index: usize) -> bool {
+    g.current_ability(source, index)
+        .is_some_and(|a| matches!(&a.kind, AbilityKind::Activated(act) if uncounterable_mana(act)))
+}
+
+/// The Cavern of Souls exception of chooseManaAbility: a source with such
+/// an ability, paying for a spell of its chosen type. Generic mana comes
+/// from the first untapped uncounterable ability among the candidates.
+pub(super) fn chosen_type_payment(
+    g: &GameState,
+    source: ObjectId,
+    host: ObjectId,
+    candidates: impl IntoIterator<Item = (ObjectId, usize)>,
+) -> Option<(ObjectId, usize)> {
+    let chosen = g.chosen_creature_type(source)?;
+    let has = g
+        .current_abilities(source)?
+        .iter()
+        .any(|a| matches!(&a.kind, AbilityKind::Activated(act) if uncounterable_mana(act)));
+    if !has || !g.calculated_subtypes(host).contains(&chosen) {
+        return None;
+    }
+    candidates
+        .into_iter()
+        .find(|&(id, index)| !g.is_tapped(id) && uncounterable_ability(g, id, index))
+}
+
+/// A chosen-type spend restriction the spell does not meet. The engine's
+/// activation inventory lists such mana, while its planner refuses it.
+pub(super) fn chosen_type_mismatch(
+    g: &GameState,
+    source: ObjectId,
+    act: &ironsmith::ability::ActivatedAbility,
+    host: ObjectId,
+) -> bool {
+    act.mana_usage_restrictions.iter().any(|r| {
+        matches!(
+            r,
+            ironsmith::ability::ManaUsageRestriction::CastSpell {
+                subtype_requirement: Some(
+                    ironsmith_core::ManaUsageSubtypeRequirement::ChosenTypeOfSource
+                ),
+                ..
+            }
+        )
+    }) && !g
+        .chosen_creature_type(source)
+        .is_some_and(|t| g.calculated_subtypes(host).contains(&t))
+}

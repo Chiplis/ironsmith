@@ -26,7 +26,7 @@ test('Play tabs fill the viewport, preserve featured decks while scrolling, and 
           assert.equal(await page.getByLabel('AI difficulty').count(), 0);
           const opponent = page.getByRole('combobox', { name: 'Opponent AI' });
           assert.equal(await opponent.inputValue(), 'guide-long');
-          assert.equal(await opponent.locator('option:checked').textContent(), 'Neural · Guide Long');
+          assert.equal(await opponent.locator('option:checked').textContent(), 'IronSmith');
           for (const value of ['forge', 'forge-cautious', 'forge-reckless', 'forge-experimental', 'forge-simulation']) {
             assert.equal(await opponent.locator(`option[value="${value}"]`).count(), 1);
           }

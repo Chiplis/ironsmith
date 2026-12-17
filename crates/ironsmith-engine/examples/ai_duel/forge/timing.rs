@@ -301,7 +301,7 @@ impl Timing<'_> {
 
     // ComputerUtilCard.useRemovalNow. Value efficient trades, threats, and
     // responses to an opposing spell targeting the same permanent.
-    fn removal(
+    pub(super) fn removal(
         &self,
         memory: &mut Memory,
         id: ObjectId,
@@ -600,12 +600,9 @@ impl Timing<'_> {
         Some(if target.is_some() { 750 } else { 0 })
     }
 
-    pub(super) fn chain_damage(
-        &self,
-        memory: &mut Memory,
-        targets: &[Target],
-        reserve: &mut usize,
-    ) -> i32 {
+    // getDamagingSAToChain draws its chance before rejecting divided
+    // damage, subabilities and variable amounts.
+    pub(super) fn chain_roll(&self, memory: &mut Memory) -> bool {
         let g = self.g;
         let in_combat = |memory: &mut Memory| {
             // lifeInDanger returns before drawing a threshold if there
@@ -627,13 +624,22 @@ impl Timing<'_> {
         };
         let danger = memory.profile.settings().chain > 0
             && (in_combat(memory) || forecast::Forecast::new(g, self.p).lethal(memory, &[]));
-        if memory.percent_roll()
-            >= if danger {
+        memory.percent_roll()
+            < if danger {
                 100
             } else {
                 memory.profile.settings().chain
             }
-        {
+    }
+
+    pub(super) fn chain_damage(
+        &self,
+        memory: &mut Memory,
+        targets: &[Target],
+        reserve: &mut usize,
+    ) -> i32 {
+        let g = self.g;
+        if !self.chain_roll(memory) {
             return 0;
         }
         let Some(host) = g.object(self.id) else {
@@ -987,7 +993,7 @@ impl Timing<'_> {
     pub(super) fn specialized(
         &self,
         memory: &mut Memory,
-        plan: &Plan,
+        plan: &mut Plan,
         best: Option<Target>,
         targeted: bool,
         targets_opponent: bool,
@@ -1022,7 +1028,6 @@ impl Timing<'_> {
             | K::ShuffleLibraryEffect => false,
             K::BecomeMonarchEffect
             | K::TakeInitiativeEffect
-            | K::FlipCoinEffect
             | K::LearnEffect
             | K::ExploreEffect => true,
             K::SkipScheduledEffect => false,
@@ -1045,13 +1050,27 @@ impl Timing<'_> {
             K::InvestigateEffect => {
                 end && g.next_player_in_game_after(g.turn.active_player) == Some(self.p)
             }
-            K::SetDayNightEffect | K::VentureIntoDungeonEffect | K::RollDieEffect => {
+            K::FlipCoinEffect => {
+                chance::flip_willing(g, self.p, self.id, &mut plan.announcement.targets)
+                    .unwrap_or(true)
+            }
+            K::RollDieEffect if chance::roll_willing(g, self.id).is_some() => {
+                chance::roll_willing(g, self.id) == Some(true)
+            }
+            // RollDiceAi: a spell with a mana cost waits for the end step
+            // before our turn. Activated rolls are gated by their cost in
+            // chance::roll_by_cost.
+            K::RollDieEffect => {
+                (!reusable && mana_value(source) == 0)
+                    || end && g.next_player_in_game_after(g.turn.active_player) == Some(self.p)
+            }
+            K::SetDayNightEffect | K::VentureIntoDungeonEffect => {
                 if !reusable && mana_value(source) == 0 {
                     true
                 } else if self.instant {
                     end && g.next_player_in_game_after(g.turn.active_player) == Some(self.p)
                 } else {
-                    plan.kind != Some(K::RollDieEffect) && own && g.turn.phase == Phase::NextMain
+                    own && g.turn.phase == Phase::NextMain
                 }
             }
             K::ManifestTopCardOfLibraryEffect | K::ManifestDreadEffect => {
@@ -1114,7 +1133,11 @@ impl Timing<'_> {
             K::SacrificePlayerEffect if targets_opponent => {
                 self.creatures(false).any(|id| g.can_be_sacrificed(id))
             }
-            K::UntapEffect if !targeted => self.creatures(true).any(|id| g.is_tapped(id)),
+            // UntapAllAi declines a mass untap without a subability;
+            // untap::score claims the recognized ones.
+            K::UntapEffect if !targeted => {
+                !plan.mass && self.creatures(true).any(|id| g.is_tapped(id))
+            }
             K::ExchangeLifeTotalsEffect => {
                 g.can_gain_life(self.p)
                     && g.can_lose_life(foe.id)
@@ -1123,29 +1146,31 @@ impl Timing<'_> {
                             .life
                             .saturating_add(if player.life < 5 { 0 } else { 8 })
             }
-            K::SetLifeTotalEffect if !targeted => {
-                later && amount > player.life && g.can_gain_life(self.p)
-            }
-            K::SetLifeTotalEffect => {
-                later
-                    && match best {
-                        Some(Target::Player(id)) if id == self.p => {
-                            amount > player.life && g.can_gain_life(id)
-                        }
-                        Some(Target::Player(id)) => {
-                            amount < g.players[id.index()].life && g.can_lose_life(id)
-                        }
-                        _ => false,
-                    }
-            }
-            K::PoisonCountersEffect => later && g.can_get_poison_counters(foe.id),
-            K::LoseTheGameEffect if targeted => {
-                matches!(best, Some(Target::Player(id)) if id != self.p)
+            // The life handlers that life::score did not claim.
+            k @ (K::SetLifeTotalEffect
+            | K::PoisonCountersEffect
+            | K::ExtraTurnEffect
+            | K::GainLifeEffect
+            | K::LoseLifeEffect
+            | K::LoseTheGameEffect)
+                if k != K::LoseTheGameEffect || targeted =>
+            {
+                life::Fallback {
+                    g,
+                    p: self.p,
+                    instant: self.instant,
+                    later,
+                    end,
+                    reusable,
+                    amount,
+                    targeted,
+                    best,
+                    self_loss: plan.self_loss,
+                    each_opponent: plan.each_opponent,
+                }
+                .decide(k, memory)?
             }
             K::DiscardHandEffect => later && (!targeted || !foe.hand.is_empty()),
-            K::ExtraTurnEffect => {
-                !plan.each_opponent && (!targeted || best == Some(Target::Player(self.p)))
-            }
             K::DrawCardsEffect => {
                 let hand = player.hand.len() as i32 - i32::from(source.zone == Zone::Hand);
                 // DrawAi first looks for an opponent about to deck out. Its
@@ -1163,26 +1188,6 @@ impl Timing<'_> {
             K::MillEffect => later && amount > 0 && (!targeted || !foe.library.is_empty()),
             K::DiscardEffect if targeted || plan.each_opponent => {
                 later && amount > 0 && opponents(g, self.p).any(|who| !who.hand.is_empty())
-            }
-            K::GainLifeEffect => {
-                let critical =
-                    permanent::danger_before_damage(g, self.p, memory) || player.life <= 5;
-                let value = 0.9 * amount as f32 / player.life.max(1) as f32;
-                let willing = amount > 0
-                    && g.can_gain_life(self.p)
-                    && (critical || later && (!self.instant || end))
-                    && (!self.instant || reusable || value >= 0.2 && memory.fraction() < value);
-                if willing && player.life > 5 {
-                    // willPayCosts repeats the check, this time short-circuiting at five life.
-                    let _ = permanent::danger_before_damage(g, self.p, memory);
-                }
-                willing
-            }
-            K::LoseLifeEffect => {
-                amount > 0
-                    && g.can_lose_life(foe.id)
-                    && (!plan.self_loss && amount >= foe.life
-                        || later && (!self.instant || reusable))
             }
             K::ScryEffect | K::SurveilEffect => {
                 let timing = if own {

@@ -1,17 +1,24 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! ChooseGenericAi. The compiler represents the choice as a mode, an
 //! enumerated selection, or a "may" followed by a result-dependent branch.
+//! An as-enters choice whose options gate the permanent's abilities (the
+//! SetChosenMode sieges) is read from the entering object.
 use super::*;
 use ironsmith::{
     ChooseSpec, Effect, PlayerFilter as P, Subtype, Value,
+    effect::Condition,
     effects::{
         ChooseCardTypeEffect, ChooseModeEffect, ChooseNamedOptionEffect, ConditionalEffect,
-        CreateTokenEffect, DealDamageEffect, DrawCardsEffect, ForPlayersEffect, IfEffect,
-        MayEffect, MillEffect, MoveToZoneEffect, PhaseOutEffect, RevealTopEffect, SequenceEffect,
+        CreateTokenEffect, DealDamageEffect, DestroyEffect, DrawCardsEffect, ForPlayersEffect,
+        IfEffect, LookAtHandEffect, MayEffect, MillEffect, MoveToZoneEffect, PhaseOutEffect,
+        RegisterDamageCounterReplacementEffect, ReturnToHandEffect, RevealTopEffect,
+        SequenceEffect, UnlessActionEffect,
     },
     resolution::ResolutionProgram,
 };
-use ironsmith_core::{effect::EffectPredicate, effect_capabilities::EffectKind as K};
+use ironsmith_core::{
+    effect::EffectPredicate, effect_capabilities::EffectKind as K, trigger_model::TriggerKind,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum Policy {
@@ -20,6 +27,16 @@ pub(super) enum Policy {
     Skip,
     DrawOrMill,
     Revealed,
+    // SoulEcho: the opponent may make damage remove counters instead.
+    Echo,
+    // Random: an opponent guesses about a hidden hand (Liar's Pendulum),
+    // or decides an unless choice that only benefits us (Decoy Gambit).
+    Guess,
+    Gambit,
+    // BestOption: a chosen card type for a sweeper. The choices are
+    // subabilities that Forge restricts to the battlefield, so a resolving
+    // spell finds none willing and takes the first.
+    Sweep,
 }
 
 fn only(effects: &[Effect]) -> Option<&Effect> {
@@ -28,6 +45,180 @@ fn only(effects: &[Effect]) -> Option<&Effect> {
 }
 
 pub(super) fn inspect(program: &ResolutionProgram) -> Option<Policy> {
+    leading(program).or_else(|| nested(program))
+}
+
+fn visit(e: &Effect, depth: u8, f: &mut dyn FnMut(&Effect)) {
+    if depth > 24 {
+        return;
+    }
+    let e = cards::instruction(e);
+    f(e);
+    e.visit_child_effects(&mut |child| visit(child, depth + 1, f));
+}
+
+// BestOption: a chosen card type, then a sweeper of that type.
+fn sweep(list: &[Effect]) -> bool {
+    list.windows(2).any(|pair| {
+        let menu = cards::instruction(&pair[0]).downcast_ref::<ChooseNamedOptionEffect>();
+        let all = cards::instruction(&pair[1]).downcast_ref::<DestroyEffect>();
+        menu.zip(all).is_some_and(|(menu, all)| {
+            menu.chooser == P::You
+                && menu.options.len() >= 2
+                && menu.options.iter().all(|o| card_type(o).is_some())
+                && matches!(all.spec.base(), ChooseSpec::All(_))
+        })
+    })
+}
+
+fn classify(e: &Effect) -> Option<Policy> {
+    if let Some(may) = e.downcast_ref::<MayEffect>() {
+        let echo = only(&may.effects)
+            .and_then(|x| x.downcast_ref::<RegisterDamageCounterReplacementEffect>());
+        return (matches!(may.decider.as_ref(), Some(P::Target(t)) if **t == P::Opponent)
+            && echo.is_some_and(|r| {
+                r.player == P::You && matches!(r.object.base(), ChooseSpec::Source)
+            }))
+        .then_some(Policy::Echo);
+    }
+    if let Some(menu) = e.downcast_ref::<ChooseModeEffect>() {
+        if menu.modes.iter().any(|m| sweep(&m.effects)) {
+            return Some(Policy::Sweep);
+        }
+        // Each guess reveals our hand and draws if the opponent was wrong.
+        let opponent = matches!(menu.chooser.as_ref(), Some(P::Target(t)) if **t == P::Opponent);
+        let guess = menu.modes.len() == 2
+            && menu.modes.iter().all(|m| {
+                let mut reveal = false;
+                let mut draw = false;
+                for x in &m.effects {
+                    visit(x, 0, &mut |y| {
+                        reveal |= y
+                            .downcast_ref::<LookAtHandEffect>()
+                            .is_some_and(|l| l.reveal);
+                        draw |= y
+                            .downcast_ref::<DrawCardsEffect>()
+                            .is_some_and(|d| d.player == P::You);
+                    });
+                }
+                reveal && draw
+            });
+        return (opponent && guess).then_some(Policy::Guess);
+    }
+    // The controller of a targeted creature returns it to hand unless that
+    // player has us draw a card.
+    let unless = e.downcast_ref::<UnlessActionEffect>()?;
+    let bounce = only(&unless.effects)
+        .and_then(|x| x.downcast_ref::<ReturnToHandEffect>())
+        .is_some_and(|r| matches!(r.spec.base(), ChooseSpec::Tagged(_)));
+    let draw = only(&unless.alternative)
+        .and_then(|x| x.downcast_ref::<DrawCardsEffect>())
+        .is_some_and(|d| d.player == P::You);
+    (bounce && draw && matches!(unless.player, P::ControllerOf(_))).then_some(Policy::Gambit)
+}
+
+// The ChooseGenericAi logics that the compiler nests inside other
+// instructions: a conditional upkeep branch, a mode, a player loop.
+fn nested(program: &ResolutionProgram) -> Option<Policy> {
+    let mut found = None;
+    for segment in &program.segments {
+        if sweep(&segment.default_effects) {
+            return Some(Policy::Sweep);
+        }
+        for e in &segment.default_effects {
+            visit(e, 0, &mut |x| {
+                if found.is_none() {
+                    found = classify(x);
+                }
+            });
+        }
+    }
+    found
+}
+
+fn card_type(label: &str) -> Option<CardType> {
+    [
+        CardType::Artifact,
+        CardType::Creature,
+        CardType::Enchantment,
+        CardType::Land,
+        CardType::Planeswalker,
+        CardType::Battle,
+    ]
+    .into_iter()
+    .find(|t| format!("{t:?}").eq_ignore_ascii_case(label))
+}
+
+/// ChooseGenericAi for an as-enters choice whose options gate abilities of
+/// the permanent (Choices$ with SetChosenMode$). The Fate Reforged sieges
+/// name their preferred choice as AILogic$ Khans or Dragons. Dragons is
+/// preferred by Citadel Siege and Palace Siege, the two whose Dragons
+/// ability triggers at the beginning of a step or phase; the other sieges
+/// prefer Khans. Other logics (Brotherhood, Mirran, Legion) don't match a
+/// choice description, so Forge takes the first choice.
+pub(super) fn enters(g: &GameState, c: &SelectOptionsContext) -> Option<usize> {
+    if c.max != 1 || c.options.len() != 2 {
+        return None;
+    }
+    let o = g.object(c.source?)?;
+    let named = o.abilities.iter().find_map(|a| match &a.kind {
+        AbilityKind::Static(rule) => rule
+            .named_option_choice_as_enters()
+            .filter(|n| !n.at_random && !n.each_player),
+        _ => None,
+    })?;
+    if named.options.len() != 2
+        || c.options
+            .iter()
+            .zip(&named.options)
+            .any(|(a, b)| !a.description.eq_ignore_ascii_case(b))
+    {
+        return None;
+    }
+    let gated = |option: &str| {
+        o.abilities
+            .iter()
+            .filter_map(|a| match &a.kind {
+                AbilityKind::Triggered(t)
+                    if matches!(&t.intervening_if,
+                        Some(Condition::SourceChosenOption(x)) if x.eq_ignore_ascii_case(option)) =>
+                {
+                    Some(t)
+                }
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    // The siege shape: at least one triggered ability depends on the choice.
+    if named.options.iter().all(|x| gated(x).is_empty()) {
+        return None;
+    }
+    let pair = |a: &str, b: &str| {
+        named.options[0].eq_ignore_ascii_case(a) && named.options[1].eq_ignore_ascii_case(b)
+    };
+    let index = if pair("khans", "dragons") {
+        let dragons = gated(&named.options[1]).iter().any(|t| {
+            matches!(
+                t.trigger.compiled_model().map(|m| &m.kind),
+                Some(
+                    TriggerKind::BeginningOfUpkeep { .. }
+                        | TriggerKind::BeginningOfDrawStep { .. }
+                        | TriggerKind::BeginningOfCombat { .. }
+                        | TriggerKind::BeginningOfEndStep { .. }
+                        | TriggerKind::BeginningOfMainPhase { .. }
+                        | TriggerKind::BeginningOfPrecombatMainPhase { .. }
+                        | TriggerKind::BeginningOfPostcombatMainPhase { .. }
+                )
+            )
+        });
+        usize::from(dragons)
+    } else {
+        0
+    };
+    c.options.get(index).map(|o| o.index)
+}
+
+fn leading(program: &ResolutionProgram) -> Option<Policy> {
     use Policy::*;
     let mut instructions = program
         .segments
@@ -164,6 +355,9 @@ impl Policy {
                 }
                 return Some(candidates[m.roll(2) as usize]);
             }
+            // Aggregates.random over the choices.
+            Self::Guess => m.roll(c.options.len() as u64) as usize,
+            Self::Sweep => 0,
             _ => return None,
         };
         c.options.get(index).map(|o| o.index)
@@ -228,7 +422,16 @@ impl Policy {
                     m.roll(2) == 0
                 })
             }
+            // RemoveCounters is the first choice: below 10 life it is taken,
+            // otherwise either choice is taken at random.
+            Self::Echo => Some(life_of(g, owner) < 10 || m.roll(2) == 0),
+            // Diversion (no draw) is the first of the random choices.
+            Self::Gambit => Some(m.roll(2) == 1),
             _ => None,
         }
     }
+}
+
+fn life_of(g: &GameState, p: PlayerId) -> i32 {
+    g.players[p.index()].life
 }

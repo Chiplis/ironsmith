@@ -128,6 +128,11 @@ pub(crate) fn reserve(
             ManaPaymentResponse::Cancel
         });
     }
+    if let Some(answer) =
+        mana_order::reorder(g, c, &mana_order::targets(memory, c.request.source))
+    {
+        return Some(answer);
+    }
     prefer_noncreatures(g, c)
 }
 

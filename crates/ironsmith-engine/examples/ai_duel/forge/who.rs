@@ -224,3 +224,73 @@ pub(super) fn defender(g: &GameState, c: &SelectOptionsContext) -> Option<usize>
         .min_by_key(|&(life, _)| life)
         .map(|(_, index)| index)
 }
+
+// ClashAi.chooseSinglePlayer: an opponent with an empty library, else one
+// whose top card has a lower mana value than our own known top card.
+// Forge reads the opponent's top card directly; the port requires it to be
+// publicly revealed.
+pub(super) fn clash(g: &GameState, c: &SelectOptionsContext, memory: &Memory) -> Option<usize> {
+    use ironsmith::effects::{ClashEffect, ClashOpponentMode};
+    let o = c.source.and_then(|id| g.object(id))?;
+    let any = |program: &ironsmith::resolution::ResolutionProgram| {
+        fn walk(e: &ironsmith::Effect, depth: u8) -> bool {
+            let e = cards::instruction(e);
+            if e.downcast_ref::<ClashEffect>()
+                .is_some_and(|x| x.opponent_mode == ClashOpponentMode::AnyOpponent)
+            {
+                return true;
+            }
+            let mut found = false;
+            if depth < 32 {
+                e.visit_child_effects(&mut |child| found = found || walk(child, depth + 1));
+            }
+            found
+        }
+        program
+            .segments
+            .iter()
+            .flat_map(|s| &s.default_effects)
+            .any(|e| walk(e, 0))
+    };
+    let clashes = o.spell_effect.as_deref().is_some_and(any)
+        || o.abilities.iter().any(|a| match &a.kind {
+            AbilityKind::Activated(act) => any(&act.effects),
+            AbilityKind::Triggered(t) => any(&t.effects),
+            _ => false,
+        });
+    if !clashes || c.max != 1 {
+        return None;
+    }
+    let p = c.player;
+    let seats: Vec<_> = g
+        .players
+        .iter()
+        .filter(|q| q.is_in_game() && g.are_opponents(p, q.id))
+        .map(|q| q.id)
+        .collect();
+    if seats.len() != c.options.len() {
+        return None;
+    }
+    let legal: Vec<_> = c.options.iter().filter(|x| x.legal).map(|x| (x.index, seats[x.index])).collect();
+    if let Some(&(i, _)) = legal.iter().find(|(_, q)| g.players[q.index()].library.is_empty()) {
+        return Some(i);
+    }
+    let known = |q: PlayerId| {
+        let top = *g.players[q.index()].library.last()?;
+        let seen = g.is_publicly_revealed_hidden_card(top)
+            || g.known_library_positions(p, q).get(&top) == Some(&(0, 0))
+            || q == p
+                && memory
+                    .revealed_top
+                    .is_some_and(|(_, id, revision)| id == top && revision == g.library_top_revision(p));
+        seen.then(|| g.object(top).map_or(0, mana_value))
+    };
+    if let Some(mine) = known(p) {
+        for &(i, q) in &legal {
+            if known(q).is_some_and(|theirs| mine > theirs) {
+                return Some(i);
+            }
+        }
+    }
+    legal.first().map(|&(i, _)| i)
+}

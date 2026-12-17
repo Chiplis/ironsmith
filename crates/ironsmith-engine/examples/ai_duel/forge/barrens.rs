@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! SpecialCardAi.CrawlingBarrens, CountersPutAi and AnimateAi.
+//! SpecialCardAi.CrawlingBarrens, CountersPutAi and AnimateAi. The
+//! combat predictions for the animated copy live in animate.rs.
 use super::*;
 use ironsmith::{
     ChooseSpec, Modification, Until,
@@ -78,61 +79,9 @@ fn useful(g: &GameState, p: PlayerId, id: ObjectId, memory: &mut Memory) -> bool
         trial.add_counters(id, CounterType::PlusOnePlusOne, 2);
     }
     if attack {
-        if !trial
-            .object(id)
-            .is_some_and(|o| ironsmith::rules::combat::can_attack(o, &trial))
-        {
-            return false;
-        }
-        let Some(foe) = multiplayer::preferred(&trial, p, true, memory) else {
-            return false;
-        };
-        let menu = AttackersContext::new(
-            p,
-            vec![AttackerOptionContext {
-                creature: id,
-                creature_name: String::new(),
-                must_attack: false,
-                valid_targets: vec![AttackTarget::Player(foe)],
-            }],
-        );
-        return !combat::declare(&trial, &menu, foe, None, memory).is_empty();
+        return animate::attacks(&trial, p, id, memory);
     }
-    let options = trial
-        .combat
-        .iter()
-        .flat_map(|c| &c.attackers)
-        .map(|a| {
-            let attacker = a.creature;
-            let valid_blockers = trial
-                .battlefield
-                .iter()
-                .copied()
-                .filter(|&b| {
-                    trial.current_controller(b) == Some(p)
-                        && !trial.is_tapped(b)
-                        && trial.can_block(b)
-                        && trial.calculated_card_types(b).contains(&CardType::Creature)
-                        && combat::legal_block(&trial, attacker, b)
-                })
-                .map(|b| (b, String::new()))
-                .collect();
-            BlockerOptionContext {
-                attacker,
-                attacker_name: String::new(),
-                valid_blockers,
-                min_blockers: trial
-                    .object(attacker)
-                    .map_or(1, |o| {
-                        ironsmith::rules::combat::minimum_blockers_with_game(o, &trial)
-                    })
-                    .max(1),
-            }
-        })
-        .collect();
-    combat::blockers(&trial, &BlockersContext::new(p, options), memory)
-        .iter()
-        .any(|b| b.blocker == id)
+    animate::blocks(&trial, p, id, memory)
 }
 
 pub(super) fn activate(g: &GameState, p: PlayerId, id: ObjectId, memory: &mut Memory) -> bool {

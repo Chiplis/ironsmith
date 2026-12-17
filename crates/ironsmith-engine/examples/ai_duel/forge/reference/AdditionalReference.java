@@ -39,7 +39,7 @@ public class AdditionalReference extends SpellReference {
             "Poison | Defined$ Opponent | Num$ 1",
             "Poison | Defined$ You | Num$ 1",
             "SacrificeAll | ValidCards$ Creature",
-            "Regeneration | Defined$ You | ValidCards$ Creature.YouCtrl",
+            "Regenerate | Defined$ Valid Creature.YouCtrl",
             "RemoveCounter | CounterType$ All | CounterNum$ All | ValidTgts$ Permanent",
             "Shuffle | Defined$ Player",
             "Draw | Defined$ You | NumCards$ 1",

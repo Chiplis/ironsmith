@@ -86,6 +86,9 @@ pub(super) fn equip(
     plan: &mut Plan,
     memory: &mut Memory,
 ) -> Option<i32> {
+    if let Some(score) = instant_reequip(g, p, id, act, plan) {
+        return Some(score);
+    }
     let score = preference(g, p, id, act, plan, memory)?;
     if score > 0
         && !memory.held.is_empty()
@@ -354,4 +357,85 @@ pub(super) fn reattach(
     plan.sacrifice = Some(pay);
     plan.announcement.targets = Some(vec![Target::Object(target.0)]);
     Some(500)
+}
+
+// AttachAi.attachAIInstantReequipPreference (InstantReequipPowerBuff).
+// IronSmith recognizes an Equipment with a power bonus and a separate
+// instant-speed ability that attaches it to a creature its controller
+// controls. During our declare blockers step, when the equipped attacker
+// is blocked, it moves to an unblocked attacker for lethal damage.
+fn instant_reequip(
+    g: &GameState,
+    p: PlayerId,
+    id: ObjectId,
+    act: &ActivatedAbility,
+    plan: &mut Plan,
+) -> Option<i32> {
+    use ironsmith::combat_state::AttackTarget;
+    use ironsmith_core::effect_capabilities::EffectKind as K;
+    let source = g.object(id)?;
+    let features = cards::features(source);
+    if act.keyword.is_some()
+        || !source.has_subtype(ironsmith::Subtype::Equipment)
+        || !matches!(plan.kind, Some(K::AttachToEffect | K::AttachObjectsEffect))
+        || !features
+            .keys()
+            .any(|k| k.starts_with("static.Anthem.power"))
+    {
+        return None;
+    }
+    let [choice] = act.choices.as_slice() else {
+        return None;
+    };
+    let options = ironsmith::game_loop::compute_legal_targets(g, choice, p, Some(id));
+    if options
+        .iter()
+        .any(|t| !matches!(t, Target::Object(x) if g.current_controller(*x) == Some(p)))
+    {
+        return None;
+    }
+    let Some(AttachmentTarget::Object(equipped)) = source.attached_to else {
+        return Some(0);
+    };
+    let Some(combat) = g.combat.as_ref() else {
+        return Some(0);
+    };
+    if g.turn.active_player != p
+        || g.turn.step != Some(Step::DeclareBlockers)
+        || !combat.attackers.iter().any(|a| a.creature == equipped)
+        || !combat.blocked_attackers.contains(&equipped)
+    {
+        return Some(0);
+    }
+    let unblocked = |c: ObjectId| !combat.blocked_attackers.contains(&c);
+    let damage: i32 = combat
+        .attackers
+        .iter()
+        .filter(|a| unblocked(a.creature))
+        .map(|a| evaluate::combat_power(g, a.creature).max(0))
+        .sum();
+    for a in &combat.attackers {
+        let AttackTarget::Player(defender) = a.target else {
+            continue;
+        };
+        if !unblocked(a.creature)
+            || !options.contains(&Target::Object(a.creature))
+            || spell::threat::on_board(g, a.creature, Role::Other)
+            || evaluate::combat_power(g, a.creature) <= 0
+        {
+            continue;
+        }
+        // The bonus is the power the new creature gains from the move.
+        let mut moved = g.clone();
+        if !moved.attach_object_to_target(id, AttachmentTarget::Object(a.creature)) {
+            continue;
+        }
+        let buff = moved.calculated_power(a.creature).unwrap_or_default()
+            - g.calculated_power(a.creature).unwrap_or_default();
+        if damage.saturating_add(buff) >= g.players[defender.index()].life {
+            plan.announcement.targets = Some(vec![Target::Object(a.creature)]);
+            return Some(500);
+        }
+    }
+    Some(0)
 }

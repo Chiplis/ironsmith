@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { BookOpen, Keyboard, Layers, MousePointer2, Timer, X } from "lucide-react";
+import { BookOpen, Bot, Globe, Keyboard, Layers, MousePointer2, Timer, X } from "lucide-react";
 import { useGame } from "@/context/GameContext";
 import useUiText from "@/i18n/useUiText";
 import useModalFocus from "@/hooks/useModalFocus";
@@ -51,28 +51,39 @@ const GROUPS = [
   },
 ];
 
-function TutorialAction({ close }) {
+// The welcome guide's ways into a game: the tutorial, the bot table that is
+// already set up behind the guide, or the online lobby.
+function PlayActions({ close, onOpenLobby }) {
   const ui = useUiText();
   const { state, multiplayer } = useGame();
   const tutorial = useSyncExternalStore(subscribeTutorial, getTutorial);
   const active = tutorial.mode === "active";
   const loading = tutorial.mode === "loading";
   const inLobby = multiplayer?.mode && multiplayer.mode !== "idle";
+  const note = inLobby ? "Leave the lobby to start the tutorial." : !active && tutorial.error;
   const begin = async () => {
     if (!active) await startTutorial(state?.players?.[0]?.name, state?.players?.[1]?.name);
     if (getTutorial().mode === "active") close();
   };
   return (
     <div className="keyboard-shortcuts-tutorial">
-      {!active && <span id="shortcuts-tutorial-note" role={tutorial.error ? "alert" : undefined}>
-        {inLobby ? ui("Leave the lobby to start the tutorial.")
-          : ui(tutorial.error || "Practice replaces the current table.")}
-      </span>}
-      <button type="button" onClick={begin} disabled={loading || inLobby}
-        aria-describedby={active ? undefined : "shortcuts-tutorial-note"}>
+      {note && <span id="shortcuts-tutorial-note" role={tutorial.error ? "alert" : undefined}>{ui(note)}</span>}
+      <button type="button" className="keyboard-shortcuts-play" data-variant="secondary" onClick={begin}
+        disabled={loading || inLobby} aria-describedby={note ? "shortcuts-tutorial-note" : undefined}>
         <BookOpen size={18} aria-hidden="true" />
-        {ui(active ? "Resume tutorial" : loading ? "Loading" : "Start tutorial")}
+        {ui(active ? "Resume tutorial" : loading ? "Loading" : "Play tutorial")}
       </button>
+      <button type="button" className="keyboard-shortcuts-play" data-variant="primary" onClick={close}>
+        <Bot size={18} aria-hidden="true" />
+        {ui("Play vs bot")}
+      </button>
+      {onOpenLobby && (
+        <button type="button" className="keyboard-shortcuts-play" data-variant="secondary"
+          onClick={() => { close(); onOpenLobby(); }}>
+          <Globe size={18} aria-hidden="true" />
+          {ui("Play online")}
+        </button>
+      )}
     </div>
   );
 }
@@ -127,7 +138,7 @@ function hasKeyboardPointer() {
   catch { return true; }
 }
 
-export default function KeyboardShortcutsOverlay() {
+export default function KeyboardShortcutsOverlay({ onOpenLobby }) {
   const { state } = useGame();
   const ui = useUiText();
   const [showOnStart, setShowOnStart] = useShowShortcutsOnStart();
@@ -174,7 +185,7 @@ export default function KeyboardShortcutsOverlay() {
             onClick={close}>
             <X size={20} aria-hidden="true" />
           </button>
-          <TutorialAction close={close} />
+          <PlayActions close={close} onOpenLobby={onOpenLobby} />
         </div>
         <div className="keyboard-shortcuts-preference">
           <label>

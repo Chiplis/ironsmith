@@ -1,0 +1,2252 @@
+B Default 0 0 - 0 -1
+B Default 0 0 2 0 -1
+B Default 0 0 t 0 -1
+B Default 0 0 2t 0 -1
+B Default 0 0 13 0 -1
+B Default 0 0 t5 0 -1
+B Default 0 0 4t1 0 -1
+B Default 0 1 - 0 -1
+B Default 0 1 2 0 -1
+B Default 0 1 t 0 -1
+B Default 0 1 2t 0 -1
+B Default 0 1 13 0 -1
+B Default 0 1 t5 0 -1
+B Default 0 1 4t1 0 -1
+B Default 1 0 - 0 -1
+B Default 1 0 2 0 -1
+B Default 1 0 t 0 -1
+B Default 1 0 2t 0 -1
+B Default 1 0 13 0 -1
+B Default 1 0 t5 0 -1
+B Default 1 0 4t1 0 -1
+B Default 1 1 - 0 -1
+B Default 1 1 2 0 -1
+B Default 1 1 t 0 -1
+B Default 1 1 2t 0 -1
+B Default 1 1 13 0 -1
+B Default 1 1 t5 0 -1
+B Default 1 1 4t1 0 -1
+B Default 2 0 - 0 -1
+B Default 2 0 2 0 -1
+B Default 2 0 t 0 -1
+B Default 2 0 2t 0 -1
+B Default 2 0 13 0 -1
+B Default 2 0 t5 0 -1
+B Default 2 0 4t1 0 -1
+B Default 2 1 - 0 -1
+B Default 2 1 2 1 0
+B Default 2 1 t 0 -1
+B Default 2 1 2t 1 0
+B Default 2 1 13 1 1
+B Default 2 1 t5 1 1
+B Default 2 1 4t1 1 0
+M Default 0 0 0 - 0 -1
+M Default 0 0 0 1 0 -1
+M Default 0 0 0 13 0 -1
+M Default 0 0 0 5 0 -1
+M Default 0 0 0 2x 0 -1
+M Default 0 0 0 d 0 -1
+M Default 0 0 0 4 0 -1
+M Default 0 0 0 123 0 -1
+M Default 0 0 1 - 0 -1
+M Default 0 0 1 1 0 -1
+M Default 0 0 1 13 0 -1
+M Default 0 0 1 5 0 -1
+M Default 0 0 1 2x 0 -1
+M Default 0 0 1 d 0 -1
+M Default 0 0 1 4 0 -1
+M Default 0 0 1 123 0 -1
+M Default 0 1 0 - 0 -1
+M Default 0 1 0 1 1 0
+M Default 0 1 0 13 1 1
+M Default 0 1 0 5 0 -1
+M Default 0 1 0 2x 1 0
+M Default 0 1 0 d 0 -1
+M Default 0 1 0 4 1 0
+M Default 0 1 0 123 1 2
+M Default 0 1 1 - 0 -1
+M Default 0 1 1 1 0 -1
+M Default 0 1 1 13 0 -1
+M Default 0 1 1 5 0 -1
+M Default 0 1 1 2x 0 -1
+M Default 0 1 1 d 0 -1
+M Default 0 1 1 4 0 -1
+M Default 0 1 1 123 0 -1
+M Default 1 0 0 - 0 -1
+M Default 1 0 0 1 0 -1
+M Default 1 0 0 13 0 -1
+M Default 1 0 0 5 0 -1
+M Default 1 0 0 2x 0 -1
+M Default 1 0 0 d 0 -1
+M Default 1 0 0 4 0 -1
+M Default 1 0 0 123 0 -1
+M Default 1 0 1 - 0 -1
+M Default 1 0 1 1 0 -1
+M Default 1 0 1 13 0 -1
+M Default 1 0 1 5 0 -1
+M Default 1 0 1 2x 0 -1
+M Default 1 0 1 d 0 -1
+M Default 1 0 1 4 0 -1
+M Default 1 0 1 123 0 -1
+M Default 1 1 0 - 0 -1
+M Default 1 1 0 1 1 0
+M Default 1 1 0 13 1 1
+M Default 1 1 0 5 0 -1
+M Default 1 1 0 2x 1 0
+M Default 1 1 0 d 0 -1
+M Default 1 1 0 4 0 -1
+M Default 1 1 0 123 1 2
+M Default 1 1 1 - 0 -1
+M Default 1 1 1 1 0 -1
+M Default 1 1 1 13 0 -1
+M Default 1 1 1 5 0 -1
+M Default 1 1 1 2x 0 -1
+M Default 1 1 1 d 0 -1
+M Default 1 1 1 4 0 -1
+M Default 1 1 1 123 0 -1
+P Default - 20 0 -1
+P Default - 3 0 -1
+P Default 1 20 1 0
+P Default 1 3 1 0
+P Default 13 20 1 0
+P Default 13 3 1 0
+P Default y 20 1 0
+P Default y 3 0 -1
+P Default 4 20 0 -1
+P Default 4 3 0 -1
+P Default 2y 20 1 0
+P Default 2y 3 1 0
+P Default d 20 0 -1
+P Default d 3 0 -1
+P Default 1y 20 1 0
+P Default 1y 3 1 0
+P Default x 20 0 -1
+P Default x 3 0 -1
+C Default e 0 e e 0
+C Default e 0 e 2 0
+C Default e 0 e 4 0
+C Default e 0 2 e 1
+C Default e 0 2 2 0
+C Default e 0 2 4 0
+C Default e 0 4 e 1
+C Default e 0 4 2 0
+C Default e 0 4 4 0
+C Default 1 0 e e 0
+C Default 1 0 e 2 0
+C Default 1 0 e 4 0
+C Default 1 0 2 e 1
+C Default 1 0 2 2 0
+C Default 1 0 2 4 0
+C Default 1 0 4 e 1
+C Default 1 0 4 2 0
+C Default 1 0 4 4 0
+C Default 1 1 e e 0
+C Default 1 1 e 2 0
+C Default 1 1 e 4 0
+C Default 1 1 2 e 1
+C Default 1 1 2 2 0
+C Default 1 1 2 4 0
+C Default 1 1 4 e 1
+C Default 1 1 4 2 0
+C Default 1 1 4 4 0
+C Default 3 0 e e 0
+C Default 3 0 e 2 0
+C Default 3 0 e 4 0
+C Default 3 0 2 e 1
+C Default 3 0 2 2 0
+C Default 3 0 2 4 0
+C Default 3 0 4 e 1
+C Default 3 0 4 2 0
+C Default 3 0 4 4 0
+C Default 3 1 e e 0
+C Default 3 1 e 2 0
+C Default 3 1 e 4 0
+C Default 3 1 2 e 1
+C Default 3 1 2 2 0
+C Default 3 1 2 4 0
+C Default 3 1 4 e 1
+C Default 3 1 4 2 1
+C Default 3 1 4 4 0
+C Default 5 0 e e 0
+C Default 5 0 e 2 0
+C Default 5 0 e 4 0
+C Default 5 0 2 e 1
+C Default 5 0 2 2 0
+C Default 5 0 2 4 0
+C Default 5 0 4 e 1
+C Default 5 0 4 2 0
+C Default 5 0 4 4 0
+C Default 5 1 e e 0
+C Default 5 1 e 2 0
+C Default 5 1 e 4 0
+C Default 5 1 2 e 1
+C Default 5 1 2 2 0
+C Default 5 1 2 4 0
+C Default 5 1 4 e 1
+C Default 5 1 4 2 0
+C Default 5 1 4 4 0
+S Default 0 - - 0 -1
+S Default 0 - 2 1 0
+S Default 0 - 52 1 1
+S Default 0 - d3 1 0
+S Default 0 1 - 1 0
+S Default 0 1 2 1 0
+S Default 0 1 52 1 0
+S Default 0 1 d3 1 0
+S Default 0 5 - 1 0
+S Default 0 5 2 1 0
+S Default 0 5 52 1 0
+S Default 0 5 d3 1 0
+S Default 0 4t - 1 1
+S Default 0 4t 2 1 1
+S Default 0 4t 52 1 1
+S Default 0 4t d3 1 1
+S Default 1 - - 1 0
+S Default 1 - 2 1 0
+S Default 1 - 52 1 0
+S Default 1 - d3 1 0
+S Default 1 1 - 1 0
+S Default 1 1 2 1 0
+S Default 1 1 52 1 0
+S Default 1 1 d3 1 0
+S Default 1 5 - 1 1
+S Default 1 5 2 1 1
+S Default 1 5 52 1 1
+S Default 1 5 d3 1 1
+S Default 1 4t - 1 2
+S Default 1 4t 2 1 2
+S Default 1 4t 52 1 2
+S Default 1 4t d3 1 2
+R Default 0 0 1 1 0 0
+R Default 0 0 1 1 1 0
+R Default 0 0 1 1 2 1
+R Default 0 0 1 1 3 0
+R Default 0 0 1 2 0 1
+R Default 0 0 1 2 1 0
+R Default 0 0 1 2 2 1
+R Default 0 0 1 2 3 1
+R Default 0 0 1 3 0 1
+R Default 0 0 1 3 1 1
+R Default 0 0 1 3 2 1
+R Default 0 0 1 3 3 1
+R Default 0 0 1 5 0 1
+R Default 0 0 1 5 1 1
+R Default 0 0 1 5 2 1
+R Default 0 0 1 5 3 1
+R Default 0 0 2 1 0 0
+R Default 0 0 2 1 1 0
+R Default 0 0 2 1 2 0
+R Default 0 0 2 1 3 0
+R Default 0 0 2 2 0 0
+R Default 0 0 2 2 1 0
+R Default 0 0 2 2 2 0
+R Default 0 0 2 2 3 0
+R Default 0 0 2 3 0 0
+R Default 0 0 2 3 1 0
+R Default 0 0 2 3 2 0
+R Default 0 0 2 3 3 0
+R Default 0 0 2 5 0 0
+R Default 0 0 2 5 1 0
+R Default 0 0 2 5 2 0
+R Default 0 0 2 5 3 0
+R Default 0 1 1 1 0 0
+R Default 0 1 1 1 1 0
+R Default 0 1 1 1 2 1
+R Default 0 1 1 1 3 0
+R Default 0 1 1 2 0 1
+R Default 0 1 1 2 1 0
+R Default 0 1 1 2 2 1
+R Default 0 1 1 2 3 1
+R Default 0 1 1 3 0 1
+R Default 0 1 1 3 1 1
+R Default 0 1 1 3 2 1
+R Default 0 1 1 3 3 1
+R Default 0 1 1 5 0 1
+R Default 0 1 1 5 1 1
+R Default 0 1 1 5 2 1
+R Default 0 1 1 5 3 1
+R Default 0 1 2 1 0 0
+R Default 0 1 2 1 1 0
+R Default 0 1 2 1 2 1
+R Default 0 1 2 1 3 0
+R Default 0 1 2 2 0 1
+R Default 0 1 2 2 1 0
+R Default 0 1 2 2 2 1
+R Default 0 1 2 2 3 1
+R Default 0 1 2 3 0 1
+R Default 0 1 2 3 1 1
+R Default 0 1 2 3 2 1
+R Default 0 1 2 3 3 1
+R Default 0 1 2 5 0 1
+R Default 0 1 2 5 1 1
+R Default 0 1 2 5 2 1
+R Default 0 1 2 5 3 1
+R Default 1 0 1 1 0 0
+R Default 1 0 1 1 1 0
+R Default 1 0 1 1 2 1
+R Default 1 0 1 1 3 0
+R Default 1 0 1 2 0 1
+R Default 1 0 1 2 1 0
+R Default 1 0 1 2 2 1
+R Default 1 0 1 2 3 1
+R Default 1 0 1 3 0 1
+R Default 1 0 1 3 1 1
+R Default 1 0 1 3 2 1
+R Default 1 0 1 3 3 1
+R Default 1 0 1 5 0 1
+R Default 1 0 1 5 1 1
+R Default 1 0 1 5 2 1
+R Default 1 0 1 5 3 1
+R Default 1 0 2 1 0 0
+R Default 1 0 2 1 1 0
+R Default 1 0 2 1 2 0
+R Default 1 0 2 1 3 0
+R Default 1 0 2 2 0 0
+R Default 1 0 2 2 1 0
+R Default 1 0 2 2 2 0
+R Default 1 0 2 2 3 0
+R Default 1 0 2 3 0 0
+R Default 1 0 2 3 1 0
+R Default 1 0 2 3 2 0
+R Default 1 0 2 3 3 0
+R Default 1 0 2 5 0 0
+R Default 1 0 2 5 1 0
+R Default 1 0 2 5 2 0
+R Default 1 0 2 5 3 0
+R Default 1 1 1 1 0 0
+R Default 1 1 1 1 1 0
+R Default 1 1 1 1 2 1
+R Default 1 1 1 1 3 0
+R Default 1 1 1 2 0 1
+R Default 1 1 1 2 1 0
+R Default 1 1 1 2 2 1
+R Default 1 1 1 2 3 1
+R Default 1 1 1 3 0 1
+R Default 1 1 1 3 1 1
+R Default 1 1 1 3 2 1
+R Default 1 1 1 3 3 1
+R Default 1 1 1 5 0 1
+R Default 1 1 1 5 1 1
+R Default 1 1 1 5 2 1
+R Default 1 1 1 5 3 1
+R Default 1 1 2 1 0 0
+R Default 1 1 2 1 1 0
+R Default 1 1 2 1 2 1
+R Default 1 1 2 1 3 0
+R Default 1 1 2 2 0 1
+R Default 1 1 2 2 1 0
+R Default 1 1 2 2 2 1
+R Default 1 1 2 2 3 1
+R Default 1 1 2 3 0 1
+R Default 1 1 2 3 1 1
+R Default 1 1 2 3 2 1
+R Default 1 1 2 3 3 1
+R Default 1 1 2 5 0 1
+R Default 1 1 2 5 1 1
+R Default 1 1 2 5 2 1
+R Default 1 1 2 5 3 1
+A Default 0 1 1 0
+A Default 0 13 1 1
+A Default 0 t3 1 0
+A Default 0 31 1 0
+A Default 0 d2 1 0
+A Default 0 5t 1 0
+A Default 1 1 0 -1
+A Default 1 13 0 -1
+A Default 1 t3 0 -1
+A Default 1 31 0 -1
+A Default 1 d2 0 -1
+A Default 1 5t 0 -1
+V Default lost_mine_of_phandelver Goblin_Lair 0 - - 0 01 1
+V Default lost_mine_of_phandelver Goblin_Lair 0 - - 1 01 1
+V Default lost_mine_of_phandelver Goblin_Lair 0 - - 2 01 1
+V Default lost_mine_of_phandelver Goblin_Lair 0 - - 3 01 1
+V Default lost_mine_of_phandelver Goblin_Lair 0 - 3 0 01 1
+V Default lost_mine_of_phandelver Goblin_Lair 0 - 3 1 01 1
+V Default lost_mine_of_phandelver Goblin_Lair 0 - 3 2 01 1
+V Default lost_mine_of_phandelver Goblin_Lair 0 - 3 3 01 1
+V Default lost_mine_of_phandelver Goblin_Lair 0 2 - 0 11 0
+V Default lost_mine_of_phandelver Goblin_Lair 0 2 - 1 11 0
+V Default lost_mine_of_phandelver Goblin_Lair 0 2 - 2 11 1
+V Default lost_mine_of_phandelver Goblin_Lair 0 2 - 3 11 0
+V Default lost_mine_of_phandelver Goblin_Lair 0 2 3 0 11 0
+V Default lost_mine_of_phandelver Goblin_Lair 0 2 3 1 11 0
+V Default lost_mine_of_phandelver Goblin_Lair 0 2 3 2 11 1
+V Default lost_mine_of_phandelver Goblin_Lair 0 2 3 3 11 0
+V Default lost_mine_of_phandelver Goblin_Lair 1 - - 0 01 1
+V Default lost_mine_of_phandelver Goblin_Lair 1 - - 1 01 1
+V Default lost_mine_of_phandelver Goblin_Lair 1 - - 2 01 1
+V Default lost_mine_of_phandelver Goblin_Lair 1 - - 3 01 1
+V Default lost_mine_of_phandelver Goblin_Lair 1 - 3 0 01 1
+V Default lost_mine_of_phandelver Goblin_Lair 1 - 3 1 01 1
+V Default lost_mine_of_phandelver Goblin_Lair 1 - 3 2 01 1
+V Default lost_mine_of_phandelver Goblin_Lair 1 - 3 3 01 1
+V Default lost_mine_of_phandelver Goblin_Lair 1 2 - 0 11 0
+V Default lost_mine_of_phandelver Goblin_Lair 1 2 - 1 11 0
+V Default lost_mine_of_phandelver Goblin_Lair 1 2 - 2 11 1
+V Default lost_mine_of_phandelver Goblin_Lair 1 2 - 3 11 0
+V Default lost_mine_of_phandelver Goblin_Lair 1 2 3 0 11 0
+V Default lost_mine_of_phandelver Goblin_Lair 1 2 3 1 11 0
+V Default lost_mine_of_phandelver Goblin_Lair 1 2 3 2 11 1
+V Default lost_mine_of_phandelver Goblin_Lair 1 2 3 3 11 0
+V Default lost_mine_of_phandelver Mine_Tunnels 0 - - 0 10 0
+V Default lost_mine_of_phandelver Mine_Tunnels 0 - - 1 10 0
+V Default lost_mine_of_phandelver Mine_Tunnels 0 - - 2 10 0
+V Default lost_mine_of_phandelver Mine_Tunnels 0 - - 3 10 0
+V Default lost_mine_of_phandelver Mine_Tunnels 0 - 3 0 10 0
+V Default lost_mine_of_phandelver Mine_Tunnels 0 - 3 1 10 0
+V Default lost_mine_of_phandelver Mine_Tunnels 0 - 3 2 10 0
+V Default lost_mine_of_phandelver Mine_Tunnels 0 - 3 3 10 0
+V Default lost_mine_of_phandelver Mine_Tunnels 0 2 - 0 10 0
+V Default lost_mine_of_phandelver Mine_Tunnels 0 2 - 1 10 0
+V Default lost_mine_of_phandelver Mine_Tunnels 0 2 - 2 10 0
+V Default lost_mine_of_phandelver Mine_Tunnels 0 2 - 3 10 0
+V Default lost_mine_of_phandelver Mine_Tunnels 0 2 3 0 10 0
+V Default lost_mine_of_phandelver Mine_Tunnels 0 2 3 1 10 0
+V Default lost_mine_of_phandelver Mine_Tunnels 0 2 3 2 10 0
+V Default lost_mine_of_phandelver Mine_Tunnels 0 2 3 3 10 0
+V Default lost_mine_of_phandelver Mine_Tunnels 1 - - 0 10 0
+V Default lost_mine_of_phandelver Mine_Tunnels 1 - - 1 10 0
+V Default lost_mine_of_phandelver Mine_Tunnels 1 - - 2 10 0
+V Default lost_mine_of_phandelver Mine_Tunnels 1 - - 3 10 0
+V Default lost_mine_of_phandelver Mine_Tunnels 1 - 3 0 10 0
+V Default lost_mine_of_phandelver Mine_Tunnels 1 - 3 1 10 0
+V Default lost_mine_of_phandelver Mine_Tunnels 1 - 3 2 10 0
+V Default lost_mine_of_phandelver Mine_Tunnels 1 - 3 3 10 0
+V Default lost_mine_of_phandelver Mine_Tunnels 1 2 - 0 10 0
+V Default lost_mine_of_phandelver Mine_Tunnels 1 2 - 1 10 0
+V Default lost_mine_of_phandelver Mine_Tunnels 1 2 - 2 10 0
+V Default lost_mine_of_phandelver Mine_Tunnels 1 2 - 3 10 0
+V Default lost_mine_of_phandelver Mine_Tunnels 1 2 3 0 10 0
+V Default lost_mine_of_phandelver Mine_Tunnels 1 2 3 1 10 0
+V Default lost_mine_of_phandelver Mine_Tunnels 1 2 3 2 10 0
+V Default lost_mine_of_phandelver Mine_Tunnels 1 2 3 3 10 0
+V Default tomb_of_annihilation Trapped_Entry 0 - - 0 10 0
+V Default tomb_of_annihilation Trapped_Entry 0 - - 1 10 0
+V Default tomb_of_annihilation Trapped_Entry 0 - - 2 10 0
+V Default tomb_of_annihilation Trapped_Entry 0 - - 3 10 0
+V Default tomb_of_annihilation Trapped_Entry 0 - 3 0 10 0
+V Default tomb_of_annihilation Trapped_Entry 0 - 3 1 10 0
+V Default tomb_of_annihilation Trapped_Entry 0 - 3 2 10 0
+V Default tomb_of_annihilation Trapped_Entry 0 - 3 3 10 0
+V Default tomb_of_annihilation Trapped_Entry 0 2 - 0 10 0
+V Default tomb_of_annihilation Trapped_Entry 0 2 - 1 10 0
+V Default tomb_of_annihilation Trapped_Entry 0 2 - 2 10 0
+V Default tomb_of_annihilation Trapped_Entry 0 2 - 3 10 0
+V Default tomb_of_annihilation Trapped_Entry 0 2 3 0 10 0
+V Default tomb_of_annihilation Trapped_Entry 0 2 3 1 10 0
+V Default tomb_of_annihilation Trapped_Entry 0 2 3 2 10 0
+V Default tomb_of_annihilation Trapped_Entry 0 2 3 3 10 0
+V Default tomb_of_annihilation Trapped_Entry 1 - - 0 10 0
+V Default tomb_of_annihilation Trapped_Entry 1 - - 1 10 0
+V Default tomb_of_annihilation Trapped_Entry 1 - - 2 10 0
+V Default tomb_of_annihilation Trapped_Entry 1 - - 3 10 0
+V Default tomb_of_annihilation Trapped_Entry 1 - 3 0 10 0
+V Default tomb_of_annihilation Trapped_Entry 1 - 3 1 10 0
+V Default tomb_of_annihilation Trapped_Entry 1 - 3 2 10 0
+V Default tomb_of_annihilation Trapped_Entry 1 - 3 3 10 0
+V Default tomb_of_annihilation Trapped_Entry 1 2 - 0 10 0
+V Default tomb_of_annihilation Trapped_Entry 1 2 - 1 10 0
+V Default tomb_of_annihilation Trapped_Entry 1 2 - 2 10 0
+V Default tomb_of_annihilation Trapped_Entry 1 2 - 3 10 0
+V Default tomb_of_annihilation Trapped_Entry 1 2 3 0 10 0
+V Default tomb_of_annihilation Trapped_Entry 1 2 3 1 10 0
+V Default tomb_of_annihilation Trapped_Entry 1 2 3 2 10 0
+V Default tomb_of_annihilation Trapped_Entry 1 2 3 3 10 0
+D Default 1 1 0 1
+D Default 1 1 1 1
+D Default 1 1 2 1
+D Default 1 1 3 1
+D Default 1 20 0 1
+D Default 1 20 1 1
+D Default 1 20 2 1
+D Default 1 20 3 1
+D Default 2 1 0 0
+D Default 2 1 1 0
+D Default 2 1 2 1
+D Default 2 1 3 2
+D Default 2 20 0 1
+D Default 2 20 1 1
+D Default 2 20 2 1
+D Default 2 20 3 1
+D Default 3 1 0 0
+D Default 3 1 1 0
+D Default 3 1 2 1
+D Default 3 1 3 2
+D Default 3 20 0 1
+D Default 3 20 1 1
+D Default 3 20 2 1
+D Default 3 20 3 1
+D Default 4 1 0 0
+D Default 4 1 1 0
+D Default 4 1 2 1
+D Default 4 1 3 2
+D Default 4 20 0 1
+D Default 4 20 1 1
+D Default 4 20 2 1
+D Default 4 20 3 1
+D Default 5 1 0 0
+D Default 5 1 1 0
+D Default 5 1 2 1
+D Default 5 1 3 2
+D Default 5 20 0 0
+D Default 5 20 1 0
+D Default 5 20 2 1
+D Default 5 20 3 2
+D Default 6 1 0 0
+D Default 6 1 1 0
+D Default 6 1 2 1
+D Default 6 1 3 2
+D Default 6 20 0 0
+D Default 6 20 1 0
+D Default 6 20 2 1
+D Default 6 20 3 2
+D Default 20 1 0 0
+D Default 20 1 1 0
+D Default 20 1 2 1
+D Default 20 1 3 2
+D Default 20 20 0 0
+D Default 20 20 1 0
+D Default 20 20 2 1
+D Default 20 20 3 2
+L Default - - -1
+L Default - 0 0
+L Default - 3 0
+L Default - 05 1
+L Default - 500 0
+L Default - 24 1
+L Default 2 - 0
+L Default 2 0 0
+L Default 2 3 0
+L Default 2 05 0
+L Default 2 500 0
+L Default 2 24 0
+L Default 13 - 1
+L Default 13 0 1
+L Default 13 3 1
+L Default 13 05 1
+L Default 13 500 1
+L Default 13 24 1
+L Default 31 - 0
+L Default 31 0 0
+L Default 31 3 0
+L Default 31 05 0
+L Default 31 500 0
+L Default 31 24 0
+K Default - - 20 0
+K Default - - 4 0
+K Default - 55 20 0
+K Default - 55 4 1
+K Default 9 - 20 0
+K Default 9 - 4 0
+K Default 9 55 20 0
+K Default 9 55 4 1
+K Default 55555 - 20 1
+K Default 55555 - 4 1
+K Default 55555 55 20 1
+K Default 55555 55 4 1
+K Default 7a7a7 - 20 1
+K Default 7a7a7 - 4 1
+K Default 7a7a7 55 20 1
+K Default 7a7a7 55 4 1
+K Default 77777 - 20 1
+K Default 77777 - 4 1
+K Default 77777 55 20 1
+K Default 77777 55 4 1
+K Default 5a555 - 20 1
+K Default 5a555 - 4 1
+K Default 5a555 55 20 1
+K Default 5a555 55 4 1
+K Default 88888 - 20 1
+K Default 88888 - 4 1
+K Default 88888 55 20 1
+K Default 88888 55 4 1
+B Cautious 0 0 - 0 -1
+B Cautious 0 0 2 0 -1
+B Cautious 0 0 t 0 -1
+B Cautious 0 0 2t 0 -1
+B Cautious 0 0 13 0 -1
+B Cautious 0 0 t5 0 -1
+B Cautious 0 0 4t1 0 -1
+B Cautious 0 1 - 0 -1
+B Cautious 0 1 2 0 -1
+B Cautious 0 1 t 0 -1
+B Cautious 0 1 2t 0 -1
+B Cautious 0 1 13 0 -1
+B Cautious 0 1 t5 0 -1
+B Cautious 0 1 4t1 0 -1
+B Cautious 1 0 - 0 -1
+B Cautious 1 0 2 0 -1
+B Cautious 1 0 t 0 -1
+B Cautious 1 0 2t 0 -1
+B Cautious 1 0 13 0 -1
+B Cautious 1 0 t5 0 -1
+B Cautious 1 0 4t1 0 -1
+B Cautious 1 1 - 0 -1
+B Cautious 1 1 2 0 -1
+B Cautious 1 1 t 0 -1
+B Cautious 1 1 2t 0 -1
+B Cautious 1 1 13 0 -1
+B Cautious 1 1 t5 0 -1
+B Cautious 1 1 4t1 0 -1
+B Cautious 2 0 - 0 -1
+B Cautious 2 0 2 0 -1
+B Cautious 2 0 t 0 -1
+B Cautious 2 0 2t 0 -1
+B Cautious 2 0 13 0 -1
+B Cautious 2 0 t5 0 -1
+B Cautious 2 0 4t1 0 -1
+B Cautious 2 1 - 0 -1
+B Cautious 2 1 2 1 0
+B Cautious 2 1 t 0 -1
+B Cautious 2 1 2t 1 0
+B Cautious 2 1 13 1 1
+B Cautious 2 1 t5 1 1
+B Cautious 2 1 4t1 1 0
+M Cautious 0 0 0 - 0 -1
+M Cautious 0 0 0 1 0 -1
+M Cautious 0 0 0 13 0 -1
+M Cautious 0 0 0 5 0 -1
+M Cautious 0 0 0 2x 0 -1
+M Cautious 0 0 0 d 0 -1
+M Cautious 0 0 0 4 0 -1
+M Cautious 0 0 0 123 0 -1
+M Cautious 0 0 1 - 0 -1
+M Cautious 0 0 1 1 0 -1
+M Cautious 0 0 1 13 0 -1
+M Cautious 0 0 1 5 0 -1
+M Cautious 0 0 1 2x 0 -1
+M Cautious 0 0 1 d 0 -1
+M Cautious 0 0 1 4 0 -1
+M Cautious 0 0 1 123 0 -1
+M Cautious 0 1 0 - 0 -1
+M Cautious 0 1 0 1 1 0
+M Cautious 0 1 0 13 1 1
+M Cautious 0 1 0 5 0 -1
+M Cautious 0 1 0 2x 1 0
+M Cautious 0 1 0 d 0 -1
+M Cautious 0 1 0 4 1 0
+M Cautious 0 1 0 123 1 2
+M Cautious 0 1 1 - 0 -1
+M Cautious 0 1 1 1 0 -1
+M Cautious 0 1 1 13 0 -1
+M Cautious 0 1 1 5 0 -1
+M Cautious 0 1 1 2x 0 -1
+M Cautious 0 1 1 d 0 -1
+M Cautious 0 1 1 4 0 -1
+M Cautious 0 1 1 123 0 -1
+M Cautious 1 0 0 - 0 -1
+M Cautious 1 0 0 1 0 -1
+M Cautious 1 0 0 13 0 -1
+M Cautious 1 0 0 5 0 -1
+M Cautious 1 0 0 2x 0 -1
+M Cautious 1 0 0 d 0 -1
+M Cautious 1 0 0 4 0 -1
+M Cautious 1 0 0 123 0 -1
+M Cautious 1 0 1 - 0 -1
+M Cautious 1 0 1 1 0 -1
+M Cautious 1 0 1 13 0 -1
+M Cautious 1 0 1 5 0 -1
+M Cautious 1 0 1 2x 0 -1
+M Cautious 1 0 1 d 0 -1
+M Cautious 1 0 1 4 0 -1
+M Cautious 1 0 1 123 0 -1
+M Cautious 1 1 0 - 0 -1
+M Cautious 1 1 0 1 1 0
+M Cautious 1 1 0 13 1 1
+M Cautious 1 1 0 5 0 -1
+M Cautious 1 1 0 2x 1 0
+M Cautious 1 1 0 d 0 -1
+M Cautious 1 1 0 4 0 -1
+M Cautious 1 1 0 123 1 2
+M Cautious 1 1 1 - 0 -1
+M Cautious 1 1 1 1 0 -1
+M Cautious 1 1 1 13 0 -1
+M Cautious 1 1 1 5 0 -1
+M Cautious 1 1 1 2x 0 -1
+M Cautious 1 1 1 d 0 -1
+M Cautious 1 1 1 4 0 -1
+M Cautious 1 1 1 123 0 -1
+P Cautious - 20 0 -1
+P Cautious - 3 0 -1
+P Cautious 1 20 1 0
+P Cautious 1 3 1 0
+P Cautious 13 20 1 0
+P Cautious 13 3 1 0
+P Cautious y 20 1 0
+P Cautious y 3 0 -1
+P Cautious 4 20 0 -1
+P Cautious 4 3 0 -1
+P Cautious 2y 20 1 0
+P Cautious 2y 3 1 0
+P Cautious d 20 0 -1
+P Cautious d 3 0 -1
+P Cautious 1y 20 1 0
+P Cautious 1y 3 1 0
+P Cautious x 20 0 -1
+P Cautious x 3 0 -1
+C Cautious e 0 e e 0
+C Cautious e 0 e 2 0
+C Cautious e 0 e 4 0
+C Cautious e 0 2 e 1
+C Cautious e 0 2 2 0
+C Cautious e 0 2 4 0
+C Cautious e 0 4 e 1
+C Cautious e 0 4 2 0
+C Cautious e 0 4 4 0
+C Cautious 1 0 e e 0
+C Cautious 1 0 e 2 0
+C Cautious 1 0 e 4 0
+C Cautious 1 0 2 e 1
+C Cautious 1 0 2 2 0
+C Cautious 1 0 2 4 0
+C Cautious 1 0 4 e 1
+C Cautious 1 0 4 2 0
+C Cautious 1 0 4 4 0
+C Cautious 1 1 e e 0
+C Cautious 1 1 e 2 0
+C Cautious 1 1 e 4 0
+C Cautious 1 1 2 e 1
+C Cautious 1 1 2 2 0
+C Cautious 1 1 2 4 0
+C Cautious 1 1 4 e 1
+C Cautious 1 1 4 2 0
+C Cautious 1 1 4 4 0
+C Cautious 3 0 e e 0
+C Cautious 3 0 e 2 0
+C Cautious 3 0 e 4 0
+C Cautious 3 0 2 e 1
+C Cautious 3 0 2 2 0
+C Cautious 3 0 2 4 0
+C Cautious 3 0 4 e 1
+C Cautious 3 0 4 2 0
+C Cautious 3 0 4 4 0
+C Cautious 3 1 e e 0
+C Cautious 3 1 e 2 0
+C Cautious 3 1 e 4 0
+C Cautious 3 1 2 e 1
+C Cautious 3 1 2 2 0
+C Cautious 3 1 2 4 0
+C Cautious 3 1 4 e 1
+C Cautious 3 1 4 2 1
+C Cautious 3 1 4 4 0
+C Cautious 5 0 e e 0
+C Cautious 5 0 e 2 0
+C Cautious 5 0 e 4 0
+C Cautious 5 0 2 e 1
+C Cautious 5 0 2 2 0
+C Cautious 5 0 2 4 0
+C Cautious 5 0 4 e 1
+C Cautious 5 0 4 2 0
+C Cautious 5 0 4 4 0
+C Cautious 5 1 e e 0
+C Cautious 5 1 e 2 0
+C Cautious 5 1 e 4 0
+C Cautious 5 1 2 e 1
+C Cautious 5 1 2 2 0
+C Cautious 5 1 2 4 0
+C Cautious 5 1 4 e 1
+C Cautious 5 1 4 2 0
+C Cautious 5 1 4 4 0
+S Cautious 0 - - 0 -1
+S Cautious 0 - 2 1 0
+S Cautious 0 - 52 1 1
+S Cautious 0 - d3 1 0
+S Cautious 0 1 - 1 0
+S Cautious 0 1 2 1 0
+S Cautious 0 1 52 1 0
+S Cautious 0 1 d3 1 0
+S Cautious 0 5 - 1 0
+S Cautious 0 5 2 1 0
+S Cautious 0 5 52 1 0
+S Cautious 0 5 d3 1 0
+S Cautious 0 4t - 1 1
+S Cautious 0 4t 2 1 1
+S Cautious 0 4t 52 1 1
+S Cautious 0 4t d3 1 1
+S Cautious 1 - - 1 0
+S Cautious 1 - 2 1 0
+S Cautious 1 - 52 1 0
+S Cautious 1 - d3 1 0
+S Cautious 1 1 - 1 0
+S Cautious 1 1 2 1 0
+S Cautious 1 1 52 1 0
+S Cautious 1 1 d3 1 0
+S Cautious 1 5 - 1 1
+S Cautious 1 5 2 1 1
+S Cautious 1 5 52 1 1
+S Cautious 1 5 d3 1 1
+S Cautious 1 4t - 1 2
+S Cautious 1 4t 2 1 2
+S Cautious 1 4t 52 1 2
+S Cautious 1 4t d3 1 2
+R Cautious 0 0 1 1 0 0
+R Cautious 0 0 1 1 1 0
+R Cautious 0 0 1 1 2 0
+R Cautious 0 0 1 1 3 0
+R Cautious 0 0 1 2 0 0
+R Cautious 0 0 1 2 1 0
+R Cautious 0 0 1 2 2 1
+R Cautious 0 0 1 2 3 1
+R Cautious 0 0 1 3 0 1
+R Cautious 0 0 1 3 1 1
+R Cautious 0 0 1 3 2 1
+R Cautious 0 0 1 3 3 1
+R Cautious 0 0 1 5 0 1
+R Cautious 0 0 1 5 1 1
+R Cautious 0 0 1 5 2 1
+R Cautious 0 0 1 5 3 1
+R Cautious 0 0 2 1 0 0
+R Cautious 0 0 2 1 1 0
+R Cautious 0 0 2 1 2 0
+R Cautious 0 0 2 1 3 0
+R Cautious 0 0 2 2 0 0
+R Cautious 0 0 2 2 1 0
+R Cautious 0 0 2 2 2 0
+R Cautious 0 0 2 2 3 0
+R Cautious 0 0 2 3 0 0
+R Cautious 0 0 2 3 1 0
+R Cautious 0 0 2 3 2 0
+R Cautious 0 0 2 3 3 0
+R Cautious 0 0 2 5 0 0
+R Cautious 0 0 2 5 1 0
+R Cautious 0 0 2 5 2 0
+R Cautious 0 0 2 5 3 0
+R Cautious 0 1 1 1 0 0
+R Cautious 0 1 1 1 1 0
+R Cautious 0 1 1 1 2 0
+R Cautious 0 1 1 1 3 0
+R Cautious 0 1 1 2 0 0
+R Cautious 0 1 1 2 1 0
+R Cautious 0 1 1 2 2 1
+R Cautious 0 1 1 2 3 1
+R Cautious 0 1 1 3 0 1
+R Cautious 0 1 1 3 1 1
+R Cautious 0 1 1 3 2 1
+R Cautious 0 1 1 3 3 1
+R Cautious 0 1 1 5 0 1
+R Cautious 0 1 1 5 1 1
+R Cautious 0 1 1 5 2 1
+R Cautious 0 1 1 5 3 1
+R Cautious 0 1 2 1 0 0
+R Cautious 0 1 2 1 1 0
+R Cautious 0 1 2 1 2 0
+R Cautious 0 1 2 1 3 0
+R Cautious 0 1 2 2 0 0
+R Cautious 0 1 2 2 1 0
+R Cautious 0 1 2 2 2 1
+R Cautious 0 1 2 2 3 1
+R Cautious 0 1 2 3 0 1
+R Cautious 0 1 2 3 1 1
+R Cautious 0 1 2 3 2 1
+R Cautious 0 1 2 3 3 1
+R Cautious 0 1 2 5 0 1
+R Cautious 0 1 2 5 1 1
+R Cautious 0 1 2 5 2 1
+R Cautious 0 1 2 5 3 1
+R Cautious 1 0 1 1 0 0
+R Cautious 1 0 1 1 1 0
+R Cautious 1 0 1 1 2 0
+R Cautious 1 0 1 1 3 0
+R Cautious 1 0 1 2 0 0
+R Cautious 1 0 1 2 1 0
+R Cautious 1 0 1 2 2 1
+R Cautious 1 0 1 2 3 1
+R Cautious 1 0 1 3 0 1
+R Cautious 1 0 1 3 1 1
+R Cautious 1 0 1 3 2 1
+R Cautious 1 0 1 3 3 1
+R Cautious 1 0 1 5 0 1
+R Cautious 1 0 1 5 1 1
+R Cautious 1 0 1 5 2 1
+R Cautious 1 0 1 5 3 1
+R Cautious 1 0 2 1 0 0
+R Cautious 1 0 2 1 1 0
+R Cautious 1 0 2 1 2 0
+R Cautious 1 0 2 1 3 0
+R Cautious 1 0 2 2 0 0
+R Cautious 1 0 2 2 1 0
+R Cautious 1 0 2 2 2 0
+R Cautious 1 0 2 2 3 0
+R Cautious 1 0 2 3 0 0
+R Cautious 1 0 2 3 1 0
+R Cautious 1 0 2 3 2 0
+R Cautious 1 0 2 3 3 0
+R Cautious 1 0 2 5 0 0
+R Cautious 1 0 2 5 1 0
+R Cautious 1 0 2 5 2 0
+R Cautious 1 0 2 5 3 0
+R Cautious 1 1 1 1 0 0
+R Cautious 1 1 1 1 1 0
+R Cautious 1 1 1 1 2 0
+R Cautious 1 1 1 1 3 0
+R Cautious 1 1 1 2 0 0
+R Cautious 1 1 1 2 1 0
+R Cautious 1 1 1 2 2 1
+R Cautious 1 1 1 2 3 1
+R Cautious 1 1 1 3 0 1
+R Cautious 1 1 1 3 1 1
+R Cautious 1 1 1 3 2 1
+R Cautious 1 1 1 3 3 1
+R Cautious 1 1 1 5 0 1
+R Cautious 1 1 1 5 1 1
+R Cautious 1 1 1 5 2 1
+R Cautious 1 1 1 5 3 1
+R Cautious 1 1 2 1 0 0
+R Cautious 1 1 2 1 1 0
+R Cautious 1 1 2 1 2 0
+R Cautious 1 1 2 1 3 0
+R Cautious 1 1 2 2 0 0
+R Cautious 1 1 2 2 1 0
+R Cautious 1 1 2 2 2 1
+R Cautious 1 1 2 2 3 1
+R Cautious 1 1 2 3 0 1
+R Cautious 1 1 2 3 1 1
+R Cautious 1 1 2 3 2 1
+R Cautious 1 1 2 3 3 1
+R Cautious 1 1 2 5 0 1
+R Cautious 1 1 2 5 1 1
+R Cautious 1 1 2 5 2 1
+R Cautious 1 1 2 5 3 1
+A Cautious 0 1 1 0
+A Cautious 0 13 1 1
+A Cautious 0 t3 1 0
+A Cautious 0 31 1 0
+A Cautious 0 d2 1 0
+A Cautious 0 5t 1 0
+A Cautious 1 1 0 -1
+A Cautious 1 13 0 -1
+A Cautious 1 t3 0 -1
+A Cautious 1 31 0 -1
+A Cautious 1 d2 0 -1
+A Cautious 1 5t 0 -1
+V Cautious lost_mine_of_phandelver Goblin_Lair 0 - - 0 01 1
+V Cautious lost_mine_of_phandelver Goblin_Lair 0 - - 1 01 1
+V Cautious lost_mine_of_phandelver Goblin_Lair 0 - - 2 01 1
+V Cautious lost_mine_of_phandelver Goblin_Lair 0 - - 3 01 1
+V Cautious lost_mine_of_phandelver Goblin_Lair 0 - 3 0 01 1
+V Cautious lost_mine_of_phandelver Goblin_Lair 0 - 3 1 01 1
+V Cautious lost_mine_of_phandelver Goblin_Lair 0 - 3 2 01 1
+V Cautious lost_mine_of_phandelver Goblin_Lair 0 - 3 3 01 1
+V Cautious lost_mine_of_phandelver Goblin_Lair 0 2 - 0 11 0
+V Cautious lost_mine_of_phandelver Goblin_Lair 0 2 - 1 11 0
+V Cautious lost_mine_of_phandelver Goblin_Lair 0 2 - 2 11 1
+V Cautious lost_mine_of_phandelver Goblin_Lair 0 2 - 3 11 0
+V Cautious lost_mine_of_phandelver Goblin_Lair 0 2 3 0 11 0
+V Cautious lost_mine_of_phandelver Goblin_Lair 0 2 3 1 11 0
+V Cautious lost_mine_of_phandelver Goblin_Lair 0 2 3 2 11 1
+V Cautious lost_mine_of_phandelver Goblin_Lair 0 2 3 3 11 0
+V Cautious lost_mine_of_phandelver Goblin_Lair 1 - - 0 01 1
+V Cautious lost_mine_of_phandelver Goblin_Lair 1 - - 1 01 1
+V Cautious lost_mine_of_phandelver Goblin_Lair 1 - - 2 01 1
+V Cautious lost_mine_of_phandelver Goblin_Lair 1 - - 3 01 1
+V Cautious lost_mine_of_phandelver Goblin_Lair 1 - 3 0 01 1
+V Cautious lost_mine_of_phandelver Goblin_Lair 1 - 3 1 01 1
+V Cautious lost_mine_of_phandelver Goblin_Lair 1 - 3 2 01 1
+V Cautious lost_mine_of_phandelver Goblin_Lair 1 - 3 3 01 1
+V Cautious lost_mine_of_phandelver Goblin_Lair 1 2 - 0 11 0
+V Cautious lost_mine_of_phandelver Goblin_Lair 1 2 - 1 11 0
+V Cautious lost_mine_of_phandelver Goblin_Lair 1 2 - 2 11 1
+V Cautious lost_mine_of_phandelver Goblin_Lair 1 2 - 3 11 0
+V Cautious lost_mine_of_phandelver Goblin_Lair 1 2 3 0 11 0
+V Cautious lost_mine_of_phandelver Goblin_Lair 1 2 3 1 11 0
+V Cautious lost_mine_of_phandelver Goblin_Lair 1 2 3 2 11 1
+V Cautious lost_mine_of_phandelver Goblin_Lair 1 2 3 3 11 0
+V Cautious lost_mine_of_phandelver Mine_Tunnels 0 - - 0 10 0
+V Cautious lost_mine_of_phandelver Mine_Tunnels 0 - - 1 10 0
+V Cautious lost_mine_of_phandelver Mine_Tunnels 0 - - 2 10 0
+V Cautious lost_mine_of_phandelver Mine_Tunnels 0 - - 3 10 0
+V Cautious lost_mine_of_phandelver Mine_Tunnels 0 - 3 0 10 0
+V Cautious lost_mine_of_phandelver Mine_Tunnels 0 - 3 1 10 0
+V Cautious lost_mine_of_phandelver Mine_Tunnels 0 - 3 2 10 0
+V Cautious lost_mine_of_phandelver Mine_Tunnels 0 - 3 3 10 0
+V Cautious lost_mine_of_phandelver Mine_Tunnels 0 2 - 0 10 0
+V Cautious lost_mine_of_phandelver Mine_Tunnels 0 2 - 1 10 0
+V Cautious lost_mine_of_phandelver Mine_Tunnels 0 2 - 2 10 0
+V Cautious lost_mine_of_phandelver Mine_Tunnels 0 2 - 3 10 0
+V Cautious lost_mine_of_phandelver Mine_Tunnels 0 2 3 0 10 0
+V Cautious lost_mine_of_phandelver Mine_Tunnels 0 2 3 1 10 0
+V Cautious lost_mine_of_phandelver Mine_Tunnels 0 2 3 2 10 0
+V Cautious lost_mine_of_phandelver Mine_Tunnels 0 2 3 3 10 0
+V Cautious lost_mine_of_phandelver Mine_Tunnels 1 - - 0 10 0
+V Cautious lost_mine_of_phandelver Mine_Tunnels 1 - - 1 10 0
+V Cautious lost_mine_of_phandelver Mine_Tunnels 1 - - 2 10 0
+V Cautious lost_mine_of_phandelver Mine_Tunnels 1 - - 3 10 0
+V Cautious lost_mine_of_phandelver Mine_Tunnels 1 - 3 0 10 0
+V Cautious lost_mine_of_phandelver Mine_Tunnels 1 - 3 1 10 0
+V Cautious lost_mine_of_phandelver Mine_Tunnels 1 - 3 2 10 0
+V Cautious lost_mine_of_phandelver Mine_Tunnels 1 - 3 3 10 0
+V Cautious lost_mine_of_phandelver Mine_Tunnels 1 2 - 0 10 0
+V Cautious lost_mine_of_phandelver Mine_Tunnels 1 2 - 1 10 0
+V Cautious lost_mine_of_phandelver Mine_Tunnels 1 2 - 2 10 0
+V Cautious lost_mine_of_phandelver Mine_Tunnels 1 2 - 3 10 0
+V Cautious lost_mine_of_phandelver Mine_Tunnels 1 2 3 0 10 0
+V Cautious lost_mine_of_phandelver Mine_Tunnels 1 2 3 1 10 0
+V Cautious lost_mine_of_phandelver Mine_Tunnels 1 2 3 2 10 0
+V Cautious lost_mine_of_phandelver Mine_Tunnels 1 2 3 3 10 0
+V Cautious tomb_of_annihilation Trapped_Entry 0 - - 0 10 0
+V Cautious tomb_of_annihilation Trapped_Entry 0 - - 1 10 0
+V Cautious tomb_of_annihilation Trapped_Entry 0 - - 2 10 0
+V Cautious tomb_of_annihilation Trapped_Entry 0 - - 3 10 0
+V Cautious tomb_of_annihilation Trapped_Entry 0 - 3 0 10 0
+V Cautious tomb_of_annihilation Trapped_Entry 0 - 3 1 10 0
+V Cautious tomb_of_annihilation Trapped_Entry 0 - 3 2 10 0
+V Cautious tomb_of_annihilation Trapped_Entry 0 - 3 3 10 0
+V Cautious tomb_of_annihilation Trapped_Entry 0 2 - 0 10 0
+V Cautious tomb_of_annihilation Trapped_Entry 0 2 - 1 10 0
+V Cautious tomb_of_annihilation Trapped_Entry 0 2 - 2 10 0
+V Cautious tomb_of_annihilation Trapped_Entry 0 2 - 3 10 0
+V Cautious tomb_of_annihilation Trapped_Entry 0 2 3 0 10 0
+V Cautious tomb_of_annihilation Trapped_Entry 0 2 3 1 10 0
+V Cautious tomb_of_annihilation Trapped_Entry 0 2 3 2 10 0
+V Cautious tomb_of_annihilation Trapped_Entry 0 2 3 3 10 0
+V Cautious tomb_of_annihilation Trapped_Entry 1 - - 0 10 0
+V Cautious tomb_of_annihilation Trapped_Entry 1 - - 1 10 0
+V Cautious tomb_of_annihilation Trapped_Entry 1 - - 2 10 0
+V Cautious tomb_of_annihilation Trapped_Entry 1 - - 3 10 0
+V Cautious tomb_of_annihilation Trapped_Entry 1 - 3 0 10 0
+V Cautious tomb_of_annihilation Trapped_Entry 1 - 3 1 10 0
+V Cautious tomb_of_annihilation Trapped_Entry 1 - 3 2 10 0
+V Cautious tomb_of_annihilation Trapped_Entry 1 - 3 3 10 0
+V Cautious tomb_of_annihilation Trapped_Entry 1 2 - 0 10 0
+V Cautious tomb_of_annihilation Trapped_Entry 1 2 - 1 10 0
+V Cautious tomb_of_annihilation Trapped_Entry 1 2 - 2 10 0
+V Cautious tomb_of_annihilation Trapped_Entry 1 2 - 3 10 0
+V Cautious tomb_of_annihilation Trapped_Entry 1 2 3 0 10 0
+V Cautious tomb_of_annihilation Trapped_Entry 1 2 3 1 10 0
+V Cautious tomb_of_annihilation Trapped_Entry 1 2 3 2 10 0
+V Cautious tomb_of_annihilation Trapped_Entry 1 2 3 3 10 0
+D Cautious 1 1 0 1
+D Cautious 1 1 1 1
+D Cautious 1 1 2 1
+D Cautious 1 1 3 1
+D Cautious 1 20 0 1
+D Cautious 1 20 1 1
+D Cautious 1 20 2 1
+D Cautious 1 20 3 1
+D Cautious 2 1 0 0
+D Cautious 2 1 1 0
+D Cautious 2 1 2 1
+D Cautious 2 1 3 2
+D Cautious 2 20 0 1
+D Cautious 2 20 1 1
+D Cautious 2 20 2 1
+D Cautious 2 20 3 1
+D Cautious 3 1 0 0
+D Cautious 3 1 1 0
+D Cautious 3 1 2 1
+D Cautious 3 1 3 2
+D Cautious 3 20 0 1
+D Cautious 3 20 1 1
+D Cautious 3 20 2 1
+D Cautious 3 20 3 1
+D Cautious 4 1 0 0
+D Cautious 4 1 1 0
+D Cautious 4 1 2 1
+D Cautious 4 1 3 2
+D Cautious 4 20 0 1
+D Cautious 4 20 1 1
+D Cautious 4 20 2 1
+D Cautious 4 20 3 1
+D Cautious 5 1 0 0
+D Cautious 5 1 1 0
+D Cautious 5 1 2 1
+D Cautious 5 1 3 2
+D Cautious 5 20 0 0
+D Cautious 5 20 1 0
+D Cautious 5 20 2 1
+D Cautious 5 20 3 2
+D Cautious 6 1 0 0
+D Cautious 6 1 1 0
+D Cautious 6 1 2 1
+D Cautious 6 1 3 2
+D Cautious 6 20 0 0
+D Cautious 6 20 1 0
+D Cautious 6 20 2 1
+D Cautious 6 20 3 2
+D Cautious 20 1 0 0
+D Cautious 20 1 1 0
+D Cautious 20 1 2 1
+D Cautious 20 1 3 2
+D Cautious 20 20 0 0
+D Cautious 20 20 1 0
+D Cautious 20 20 2 1
+D Cautious 20 20 3 2
+L Cautious - - -1
+L Cautious - 0 0
+L Cautious - 3 0
+L Cautious - 05 1
+L Cautious - 500 0
+L Cautious - 24 1
+L Cautious 2 - 0
+L Cautious 2 0 0
+L Cautious 2 3 0
+L Cautious 2 05 0
+L Cautious 2 500 0
+L Cautious 2 24 0
+L Cautious 13 - 1
+L Cautious 13 0 1
+L Cautious 13 3 1
+L Cautious 13 05 1
+L Cautious 13 500 1
+L Cautious 13 24 1
+L Cautious 31 - 0
+L Cautious 31 0 0
+L Cautious 31 3 0
+L Cautious 31 05 0
+L Cautious 31 500 0
+L Cautious 31 24 0
+K Cautious - - 20 0
+K Cautious - - 4 0
+K Cautious - 55 20 0
+K Cautious - 55 4 1
+K Cautious 9 - 20 0
+K Cautious 9 - 4 0
+K Cautious 9 55 20 0
+K Cautious 9 55 4 1
+K Cautious 55555 - 20 1
+K Cautious 55555 - 4 1
+K Cautious 55555 55 20 1
+K Cautious 55555 55 4 1
+K Cautious 7a7a7 - 20 1
+K Cautious 7a7a7 - 4 1
+K Cautious 7a7a7 55 20 1
+K Cautious 7a7a7 55 4 1
+K Cautious 77777 - 20 1
+K Cautious 77777 - 4 1
+K Cautious 77777 55 20 1
+K Cautious 77777 55 4 1
+K Cautious 5a555 - 20 1
+K Cautious 5a555 - 4 1
+K Cautious 5a555 55 20 1
+K Cautious 5a555 55 4 1
+K Cautious 88888 - 20 1
+K Cautious 88888 - 4 1
+K Cautious 88888 55 20 1
+K Cautious 88888 55 4 1
+B Reckless 0 0 - 0 -1
+B Reckless 0 0 2 0 -1
+B Reckless 0 0 t 0 -1
+B Reckless 0 0 2t 0 -1
+B Reckless 0 0 13 0 -1
+B Reckless 0 0 t5 0 -1
+B Reckless 0 0 4t1 0 -1
+B Reckless 0 1 - 0 -1
+B Reckless 0 1 2 0 -1
+B Reckless 0 1 t 0 -1
+B Reckless 0 1 2t 0 -1
+B Reckless 0 1 13 0 -1
+B Reckless 0 1 t5 0 -1
+B Reckless 0 1 4t1 0 -1
+B Reckless 1 0 - 0 -1
+B Reckless 1 0 2 0 -1
+B Reckless 1 0 t 0 -1
+B Reckless 1 0 2t 0 -1
+B Reckless 1 0 13 0 -1
+B Reckless 1 0 t5 0 -1
+B Reckless 1 0 4t1 0 -1
+B Reckless 1 1 - 0 -1
+B Reckless 1 1 2 0 -1
+B Reckless 1 1 t 0 -1
+B Reckless 1 1 2t 0 -1
+B Reckless 1 1 13 0 -1
+B Reckless 1 1 t5 0 -1
+B Reckless 1 1 4t1 0 -1
+B Reckless 2 0 - 0 -1
+B Reckless 2 0 2 0 -1
+B Reckless 2 0 t 0 -1
+B Reckless 2 0 2t 0 -1
+B Reckless 2 0 13 0 -1
+B Reckless 2 0 t5 0 -1
+B Reckless 2 0 4t1 0 -1
+B Reckless 2 1 - 0 -1
+B Reckless 2 1 2 1 0
+B Reckless 2 1 t 0 -1
+B Reckless 2 1 2t 1 0
+B Reckless 2 1 13 1 1
+B Reckless 2 1 t5 1 1
+B Reckless 2 1 4t1 1 0
+M Reckless 0 0 0 - 0 -1
+M Reckless 0 0 0 1 0 -1
+M Reckless 0 0 0 13 0 -1
+M Reckless 0 0 0 5 0 -1
+M Reckless 0 0 0 2x 0 -1
+M Reckless 0 0 0 d 0 -1
+M Reckless 0 0 0 4 0 -1
+M Reckless 0 0 0 123 0 -1
+M Reckless 0 0 1 - 0 -1
+M Reckless 0 0 1 1 0 -1
+M Reckless 0 0 1 13 0 -1
+M Reckless 0 0 1 5 0 -1
+M Reckless 0 0 1 2x 0 -1
+M Reckless 0 0 1 d 0 -1
+M Reckless 0 0 1 4 0 -1
+M Reckless 0 0 1 123 0 -1
+M Reckless 0 1 0 - 0 -1
+M Reckless 0 1 0 1 1 0
+M Reckless 0 1 0 13 1 1
+M Reckless 0 1 0 5 0 -1
+M Reckless 0 1 0 2x 1 0
+M Reckless 0 1 0 d 0 -1
+M Reckless 0 1 0 4 1 0
+M Reckless 0 1 0 123 1 2
+M Reckless 0 1 1 - 0 -1
+M Reckless 0 1 1 1 0 -1
+M Reckless 0 1 1 13 0 -1
+M Reckless 0 1 1 5 0 -1
+M Reckless 0 1 1 2x 0 -1
+M Reckless 0 1 1 d 0 -1
+M Reckless 0 1 1 4 0 -1
+M Reckless 0 1 1 123 0 -1
+M Reckless 1 0 0 - 0 -1
+M Reckless 1 0 0 1 0 -1
+M Reckless 1 0 0 13 0 -1
+M Reckless 1 0 0 5 0 -1
+M Reckless 1 0 0 2x 0 -1
+M Reckless 1 0 0 d 0 -1
+M Reckless 1 0 0 4 0 -1
+M Reckless 1 0 0 123 0 -1
+M Reckless 1 0 1 - 0 -1
+M Reckless 1 0 1 1 0 -1
+M Reckless 1 0 1 13 0 -1
+M Reckless 1 0 1 5 0 -1
+M Reckless 1 0 1 2x 0 -1
+M Reckless 1 0 1 d 0 -1
+M Reckless 1 0 1 4 0 -1
+M Reckless 1 0 1 123 0 -1
+M Reckless 1 1 0 - 0 -1
+M Reckless 1 1 0 1 1 0
+M Reckless 1 1 0 13 1 1
+M Reckless 1 1 0 5 0 -1
+M Reckless 1 1 0 2x 1 0
+M Reckless 1 1 0 d 0 -1
+M Reckless 1 1 0 4 0 -1
+M Reckless 1 1 0 123 1 2
+M Reckless 1 1 1 - 0 -1
+M Reckless 1 1 1 1 0 -1
+M Reckless 1 1 1 13 0 -1
+M Reckless 1 1 1 5 0 -1
+M Reckless 1 1 1 2x 0 -1
+M Reckless 1 1 1 d 0 -1
+M Reckless 1 1 1 4 0 -1
+M Reckless 1 1 1 123 0 -1
+P Reckless - 20 0 -1
+P Reckless - 3 0 -1
+P Reckless 1 20 1 0
+P Reckless 1 3 1 0
+P Reckless 13 20 1 0
+P Reckless 13 3 1 0
+P Reckless y 20 1 0
+P Reckless y 3 0 -1
+P Reckless 4 20 0 -1
+P Reckless 4 3 0 -1
+P Reckless 2y 20 1 0
+P Reckless 2y 3 1 0
+P Reckless d 20 0 -1
+P Reckless d 3 0 -1
+P Reckless 1y 20 1 0
+P Reckless 1y 3 1 0
+P Reckless x 20 0 -1
+P Reckless x 3 0 -1
+C Reckless e 0 e e 0
+C Reckless e 0 e 2 0
+C Reckless e 0 e 4 0
+C Reckless e 0 2 e 1
+C Reckless e 0 2 2 0
+C Reckless e 0 2 4 0
+C Reckless e 0 4 e 1
+C Reckless e 0 4 2 0
+C Reckless e 0 4 4 0
+C Reckless 1 0 e e 0
+C Reckless 1 0 e 2 0
+C Reckless 1 0 e 4 0
+C Reckless 1 0 2 e 1
+C Reckless 1 0 2 2 0
+C Reckless 1 0 2 4 0
+C Reckless 1 0 4 e 1
+C Reckless 1 0 4 2 0
+C Reckless 1 0 4 4 0
+C Reckless 1 1 e e 0
+C Reckless 1 1 e 2 0
+C Reckless 1 1 e 4 0
+C Reckless 1 1 2 e 1
+C Reckless 1 1 2 2 0
+C Reckless 1 1 2 4 0
+C Reckless 1 1 4 e 1
+C Reckless 1 1 4 2 0
+C Reckless 1 1 4 4 0
+C Reckless 3 0 e e 0
+C Reckless 3 0 e 2 0
+C Reckless 3 0 e 4 0
+C Reckless 3 0 2 e 1
+C Reckless 3 0 2 2 0
+C Reckless 3 0 2 4 0
+C Reckless 3 0 4 e 1
+C Reckless 3 0 4 2 0
+C Reckless 3 0 4 4 0
+C Reckless 3 1 e e 0
+C Reckless 3 1 e 2 0
+C Reckless 3 1 e 4 0
+C Reckless 3 1 2 e 1
+C Reckless 3 1 2 2 0
+C Reckless 3 1 2 4 0
+C Reckless 3 1 4 e 1
+C Reckless 3 1 4 2 1
+C Reckless 3 1 4 4 0
+C Reckless 5 0 e e 0
+C Reckless 5 0 e 2 0
+C Reckless 5 0 e 4 0
+C Reckless 5 0 2 e 1
+C Reckless 5 0 2 2 0
+C Reckless 5 0 2 4 0
+C Reckless 5 0 4 e 1
+C Reckless 5 0 4 2 0
+C Reckless 5 0 4 4 0
+C Reckless 5 1 e e 0
+C Reckless 5 1 e 2 0
+C Reckless 5 1 e 4 0
+C Reckless 5 1 2 e 1
+C Reckless 5 1 2 2 0
+C Reckless 5 1 2 4 0
+C Reckless 5 1 4 e 1
+C Reckless 5 1 4 2 0
+C Reckless 5 1 4 4 0
+S Reckless 0 - - 0 -1
+S Reckless 0 - 2 1 0
+S Reckless 0 - 52 1 1
+S Reckless 0 - d3 1 0
+S Reckless 0 1 - 1 0
+S Reckless 0 1 2 1 0
+S Reckless 0 1 52 1 0
+S Reckless 0 1 d3 1 0
+S Reckless 0 5 - 1 0
+S Reckless 0 5 2 1 0
+S Reckless 0 5 52 1 0
+S Reckless 0 5 d3 1 0
+S Reckless 0 4t - 1 1
+S Reckless 0 4t 2 1 1
+S Reckless 0 4t 52 1 1
+S Reckless 0 4t d3 1 1
+S Reckless 1 - - 1 0
+S Reckless 1 - 2 1 0
+S Reckless 1 - 52 1 0
+S Reckless 1 - d3 1 0
+S Reckless 1 1 - 1 0
+S Reckless 1 1 2 1 0
+S Reckless 1 1 52 1 0
+S Reckless 1 1 d3 1 0
+S Reckless 1 5 - 1 1
+S Reckless 1 5 2 1 1
+S Reckless 1 5 52 1 1
+S Reckless 1 5 d3 1 1
+S Reckless 1 4t - 1 2
+S Reckless 1 4t 2 1 2
+S Reckless 1 4t 52 1 2
+S Reckless 1 4t d3 1 2
+R Reckless 0 0 1 1 0 1
+R Reckless 0 0 1 1 1 0
+R Reckless 0 0 1 1 2 1
+R Reckless 0 0 1 1 3 1
+R Reckless 0 0 1 2 0 1
+R Reckless 0 0 1 2 1 1
+R Reckless 0 0 1 2 2 1
+R Reckless 0 0 1 2 3 1
+R Reckless 0 0 1 3 0 1
+R Reckless 0 0 1 3 1 1
+R Reckless 0 0 1 3 2 1
+R Reckless 0 0 1 3 3 1
+R Reckless 0 0 1 5 0 1
+R Reckless 0 0 1 5 1 1
+R Reckless 0 0 1 5 2 1
+R Reckless 0 0 1 5 3 1
+R Reckless 0 0 2 1 0 0
+R Reckless 0 0 2 1 1 0
+R Reckless 0 0 2 1 2 0
+R Reckless 0 0 2 1 3 0
+R Reckless 0 0 2 2 0 0
+R Reckless 0 0 2 2 1 0
+R Reckless 0 0 2 2 2 0
+R Reckless 0 0 2 2 3 0
+R Reckless 0 0 2 3 0 0
+R Reckless 0 0 2 3 1 0
+R Reckless 0 0 2 3 2 0
+R Reckless 0 0 2 3 3 0
+R Reckless 0 0 2 5 0 0
+R Reckless 0 0 2 5 1 0
+R Reckless 0 0 2 5 2 0
+R Reckless 0 0 2 5 3 0
+R Reckless 0 1 1 1 0 1
+R Reckless 0 1 1 1 1 0
+R Reckless 0 1 1 1 2 1
+R Reckless 0 1 1 1 3 1
+R Reckless 0 1 1 2 0 1
+R Reckless 0 1 1 2 1 1
+R Reckless 0 1 1 2 2 1
+R Reckless 0 1 1 2 3 1
+R Reckless 0 1 1 3 0 1
+R Reckless 0 1 1 3 1 1
+R Reckless 0 1 1 3 2 1
+R Reckless 0 1 1 3 3 1
+R Reckless 0 1 1 5 0 1
+R Reckless 0 1 1 5 1 1
+R Reckless 0 1 1 5 2 1
+R Reckless 0 1 1 5 3 1
+R Reckless 0 1 2 1 0 1
+R Reckless 0 1 2 1 1 0
+R Reckless 0 1 2 1 2 1
+R Reckless 0 1 2 1 3 1
+R Reckless 0 1 2 2 0 1
+R Reckless 0 1 2 2 1 1
+R Reckless 0 1 2 2 2 1
+R Reckless 0 1 2 2 3 1
+R Reckless 0 1 2 3 0 1
+R Reckless 0 1 2 3 1 1
+R Reckless 0 1 2 3 2 1
+R Reckless 0 1 2 3 3 1
+R Reckless 0 1 2 5 0 1
+R Reckless 0 1 2 5 1 1
+R Reckless 0 1 2 5 2 1
+R Reckless 0 1 2 5 3 1
+R Reckless 1 0 1 1 0 1
+R Reckless 1 0 1 1 1 0
+R Reckless 1 0 1 1 2 1
+R Reckless 1 0 1 1 3 1
+R Reckless 1 0 1 2 0 1
+R Reckless 1 0 1 2 1 1
+R Reckless 1 0 1 2 2 1
+R Reckless 1 0 1 2 3 1
+R Reckless 1 0 1 3 0 1
+R Reckless 1 0 1 3 1 1
+R Reckless 1 0 1 3 2 1
+R Reckless 1 0 1 3 3 1
+R Reckless 1 0 1 5 0 1
+R Reckless 1 0 1 5 1 1
+R Reckless 1 0 1 5 2 1
+R Reckless 1 0 1 5 3 1
+R Reckless 1 0 2 1 0 0
+R Reckless 1 0 2 1 1 0
+R Reckless 1 0 2 1 2 0
+R Reckless 1 0 2 1 3 0
+R Reckless 1 0 2 2 0 0
+R Reckless 1 0 2 2 1 0
+R Reckless 1 0 2 2 2 0
+R Reckless 1 0 2 2 3 0
+R Reckless 1 0 2 3 0 0
+R Reckless 1 0 2 3 1 0
+R Reckless 1 0 2 3 2 0
+R Reckless 1 0 2 3 3 0
+R Reckless 1 0 2 5 0 0
+R Reckless 1 0 2 5 1 0
+R Reckless 1 0 2 5 2 0
+R Reckless 1 0 2 5 3 0
+R Reckless 1 1 1 1 0 1
+R Reckless 1 1 1 1 1 0
+R Reckless 1 1 1 1 2 1
+R Reckless 1 1 1 1 3 1
+R Reckless 1 1 1 2 0 1
+R Reckless 1 1 1 2 1 1
+R Reckless 1 1 1 2 2 1
+R Reckless 1 1 1 2 3 1
+R Reckless 1 1 1 3 0 1
+R Reckless 1 1 1 3 1 1
+R Reckless 1 1 1 3 2 1
+R Reckless 1 1 1 3 3 1
+R Reckless 1 1 1 5 0 1
+R Reckless 1 1 1 5 1 1
+R Reckless 1 1 1 5 2 1
+R Reckless 1 1 1 5 3 1
+R Reckless 1 1 2 1 0 1
+R Reckless 1 1 2 1 1 0
+R Reckless 1 1 2 1 2 1
+R Reckless 1 1 2 1 3 1
+R Reckless 1 1 2 2 0 1
+R Reckless 1 1 2 2 1 1
+R Reckless 1 1 2 2 2 1
+R Reckless 1 1 2 2 3 1
+R Reckless 1 1 2 3 0 1
+R Reckless 1 1 2 3 1 1
+R Reckless 1 1 2 3 2 1
+R Reckless 1 1 2 3 3 1
+R Reckless 1 1 2 5 0 1
+R Reckless 1 1 2 5 1 1
+R Reckless 1 1 2 5 2 1
+R Reckless 1 1 2 5 3 1
+A Reckless 0 1 1 0
+A Reckless 0 13 1 1
+A Reckless 0 t3 1 0
+A Reckless 0 31 1 0
+A Reckless 0 d2 1 0
+A Reckless 0 5t 1 0
+A Reckless 1 1 0 -1
+A Reckless 1 13 0 -1
+A Reckless 1 t3 0 -1
+A Reckless 1 31 0 -1
+A Reckless 1 d2 0 -1
+A Reckless 1 5t 0 -1
+V Reckless lost_mine_of_phandelver Goblin_Lair 0 - - 0 01 1
+V Reckless lost_mine_of_phandelver Goblin_Lair 0 - - 1 01 1
+V Reckless lost_mine_of_phandelver Goblin_Lair 0 - - 2 01 1
+V Reckless lost_mine_of_phandelver Goblin_Lair 0 - - 3 01 1
+V Reckless lost_mine_of_phandelver Goblin_Lair 0 - 3 0 01 1
+V Reckless lost_mine_of_phandelver Goblin_Lair 0 - 3 1 01 1
+V Reckless lost_mine_of_phandelver Goblin_Lair 0 - 3 2 01 1
+V Reckless lost_mine_of_phandelver Goblin_Lair 0 - 3 3 01 1
+V Reckless lost_mine_of_phandelver Goblin_Lair 0 2 - 0 11 0
+V Reckless lost_mine_of_phandelver Goblin_Lair 0 2 - 1 11 0
+V Reckless lost_mine_of_phandelver Goblin_Lair 0 2 - 2 11 1
+V Reckless lost_mine_of_phandelver Goblin_Lair 0 2 - 3 11 0
+V Reckless lost_mine_of_phandelver Goblin_Lair 0 2 3 0 11 0
+V Reckless lost_mine_of_phandelver Goblin_Lair 0 2 3 1 11 0
+V Reckless lost_mine_of_phandelver Goblin_Lair 0 2 3 2 11 1
+V Reckless lost_mine_of_phandelver Goblin_Lair 0 2 3 3 11 0
+V Reckless lost_mine_of_phandelver Goblin_Lair 1 - - 0 01 1
+V Reckless lost_mine_of_phandelver Goblin_Lair 1 - - 1 01 1
+V Reckless lost_mine_of_phandelver Goblin_Lair 1 - - 2 01 1
+V Reckless lost_mine_of_phandelver Goblin_Lair 1 - - 3 01 1
+V Reckless lost_mine_of_phandelver Goblin_Lair 1 - 3 0 01 1
+V Reckless lost_mine_of_phandelver Goblin_Lair 1 - 3 1 01 1
+V Reckless lost_mine_of_phandelver Goblin_Lair 1 - 3 2 01 1
+V Reckless lost_mine_of_phandelver Goblin_Lair 1 - 3 3 01 1
+V Reckless lost_mine_of_phandelver Goblin_Lair 1 2 - 0 11 0
+V Reckless lost_mine_of_phandelver Goblin_Lair 1 2 - 1 11 0
+V Reckless lost_mine_of_phandelver Goblin_Lair 1 2 - 2 11 1
+V Reckless lost_mine_of_phandelver Goblin_Lair 1 2 - 3 11 0
+V Reckless lost_mine_of_phandelver Goblin_Lair 1 2 3 0 11 0
+V Reckless lost_mine_of_phandelver Goblin_Lair 1 2 3 1 11 0
+V Reckless lost_mine_of_phandelver Goblin_Lair 1 2 3 2 11 1
+V Reckless lost_mine_of_phandelver Goblin_Lair 1 2 3 3 11 0
+V Reckless lost_mine_of_phandelver Mine_Tunnels 0 - - 0 10 0
+V Reckless lost_mine_of_phandelver Mine_Tunnels 0 - - 1 10 0
+V Reckless lost_mine_of_phandelver Mine_Tunnels 0 - - 2 10 0
+V Reckless lost_mine_of_phandelver Mine_Tunnels 0 - - 3 10 0
+V Reckless lost_mine_of_phandelver Mine_Tunnels 0 - 3 0 10 0
+V Reckless lost_mine_of_phandelver Mine_Tunnels 0 - 3 1 10 0
+V Reckless lost_mine_of_phandelver Mine_Tunnels 0 - 3 2 10 0
+V Reckless lost_mine_of_phandelver Mine_Tunnels 0 - 3 3 10 0
+V Reckless lost_mine_of_phandelver Mine_Tunnels 0 2 - 0 10 0
+V Reckless lost_mine_of_phandelver Mine_Tunnels 0 2 - 1 10 0
+V Reckless lost_mine_of_phandelver Mine_Tunnels 0 2 - 2 10 0
+V Reckless lost_mine_of_phandelver Mine_Tunnels 0 2 - 3 10 0
+V Reckless lost_mine_of_phandelver Mine_Tunnels 0 2 3 0 10 0
+V Reckless lost_mine_of_phandelver Mine_Tunnels 0 2 3 1 10 0
+V Reckless lost_mine_of_phandelver Mine_Tunnels 0 2 3 2 10 0
+V Reckless lost_mine_of_phandelver Mine_Tunnels 0 2 3 3 10 0
+V Reckless lost_mine_of_phandelver Mine_Tunnels 1 - - 0 10 0
+V Reckless lost_mine_of_phandelver Mine_Tunnels 1 - - 1 10 0
+V Reckless lost_mine_of_phandelver Mine_Tunnels 1 - - 2 10 0
+V Reckless lost_mine_of_phandelver Mine_Tunnels 1 - - 3 10 0
+V Reckless lost_mine_of_phandelver Mine_Tunnels 1 - 3 0 10 0
+V Reckless lost_mine_of_phandelver Mine_Tunnels 1 - 3 1 10 0
+V Reckless lost_mine_of_phandelver Mine_Tunnels 1 - 3 2 10 0
+V Reckless lost_mine_of_phandelver Mine_Tunnels 1 - 3 3 10 0
+V Reckless lost_mine_of_phandelver Mine_Tunnels 1 2 - 0 10 0
+V Reckless lost_mine_of_phandelver Mine_Tunnels 1 2 - 1 10 0
+V Reckless lost_mine_of_phandelver Mine_Tunnels 1 2 - 2 10 0
+V Reckless lost_mine_of_phandelver Mine_Tunnels 1 2 - 3 10 0
+V Reckless lost_mine_of_phandelver Mine_Tunnels 1 2 3 0 10 0
+V Reckless lost_mine_of_phandelver Mine_Tunnels 1 2 3 1 10 0
+V Reckless lost_mine_of_phandelver Mine_Tunnels 1 2 3 2 10 0
+V Reckless lost_mine_of_phandelver Mine_Tunnels 1 2 3 3 10 0
+V Reckless tomb_of_annihilation Trapped_Entry 0 - - 0 10 0
+V Reckless tomb_of_annihilation Trapped_Entry 0 - - 1 10 0
+V Reckless tomb_of_annihilation Trapped_Entry 0 - - 2 10 0
+V Reckless tomb_of_annihilation Trapped_Entry 0 - - 3 10 0
+V Reckless tomb_of_annihilation Trapped_Entry 0 - 3 0 10 0
+V Reckless tomb_of_annihilation Trapped_Entry 0 - 3 1 10 0
+V Reckless tomb_of_annihilation Trapped_Entry 0 - 3 2 10 0
+V Reckless tomb_of_annihilation Trapped_Entry 0 - 3 3 10 0
+V Reckless tomb_of_annihilation Trapped_Entry 0 2 - 0 10 0
+V Reckless tomb_of_annihilation Trapped_Entry 0 2 - 1 10 0
+V Reckless tomb_of_annihilation Trapped_Entry 0 2 - 2 10 0
+V Reckless tomb_of_annihilation Trapped_Entry 0 2 - 3 10 0
+V Reckless tomb_of_annihilation Trapped_Entry 0 2 3 0 10 0
+V Reckless tomb_of_annihilation Trapped_Entry 0 2 3 1 10 0
+V Reckless tomb_of_annihilation Trapped_Entry 0 2 3 2 10 0
+V Reckless tomb_of_annihilation Trapped_Entry 0 2 3 3 10 0
+V Reckless tomb_of_annihilation Trapped_Entry 1 - - 0 10 0
+V Reckless tomb_of_annihilation Trapped_Entry 1 - - 1 10 0
+V Reckless tomb_of_annihilation Trapped_Entry 1 - - 2 10 0
+V Reckless tomb_of_annihilation Trapped_Entry 1 - - 3 10 0
+V Reckless tomb_of_annihilation Trapped_Entry 1 - 3 0 10 0
+V Reckless tomb_of_annihilation Trapped_Entry 1 - 3 1 10 0
+V Reckless tomb_of_annihilation Trapped_Entry 1 - 3 2 10 0
+V Reckless tomb_of_annihilation Trapped_Entry 1 - 3 3 10 0
+V Reckless tomb_of_annihilation Trapped_Entry 1 2 - 0 10 0
+V Reckless tomb_of_annihilation Trapped_Entry 1 2 - 1 10 0
+V Reckless tomb_of_annihilation Trapped_Entry 1 2 - 2 10 0
+V Reckless tomb_of_annihilation Trapped_Entry 1 2 - 3 10 0
+V Reckless tomb_of_annihilation Trapped_Entry 1 2 3 0 10 0
+V Reckless tomb_of_annihilation Trapped_Entry 1 2 3 1 10 0
+V Reckless tomb_of_annihilation Trapped_Entry 1 2 3 2 10 0
+V Reckless tomb_of_annihilation Trapped_Entry 1 2 3 3 10 0
+D Reckless 1 1 0 1
+D Reckless 1 1 1 1
+D Reckless 1 1 2 1
+D Reckless 1 1 3 1
+D Reckless 1 20 0 1
+D Reckless 1 20 1 1
+D Reckless 1 20 2 1
+D Reckless 1 20 3 1
+D Reckless 2 1 0 0
+D Reckless 2 1 1 0
+D Reckless 2 1 2 1
+D Reckless 2 1 3 2
+D Reckless 2 20 0 1
+D Reckless 2 20 1 1
+D Reckless 2 20 2 1
+D Reckless 2 20 3 1
+D Reckless 3 1 0 0
+D Reckless 3 1 1 0
+D Reckless 3 1 2 1
+D Reckless 3 1 3 2
+D Reckless 3 20 0 1
+D Reckless 3 20 1 1
+D Reckless 3 20 2 1
+D Reckless 3 20 3 1
+D Reckless 4 1 0 0
+D Reckless 4 1 1 0
+D Reckless 4 1 2 1
+D Reckless 4 1 3 2
+D Reckless 4 20 0 1
+D Reckless 4 20 1 1
+D Reckless 4 20 2 1
+D Reckless 4 20 3 1
+D Reckless 5 1 0 0
+D Reckless 5 1 1 0
+D Reckless 5 1 2 1
+D Reckless 5 1 3 2
+D Reckless 5 20 0 0
+D Reckless 5 20 1 0
+D Reckless 5 20 2 1
+D Reckless 5 20 3 2
+D Reckless 6 1 0 0
+D Reckless 6 1 1 0
+D Reckless 6 1 2 1
+D Reckless 6 1 3 2
+D Reckless 6 20 0 0
+D Reckless 6 20 1 0
+D Reckless 6 20 2 1
+D Reckless 6 20 3 2
+D Reckless 20 1 0 0
+D Reckless 20 1 1 0
+D Reckless 20 1 2 1
+D Reckless 20 1 3 2
+D Reckless 20 20 0 0
+D Reckless 20 20 1 0
+D Reckless 20 20 2 1
+D Reckless 20 20 3 2
+L Reckless - - -1
+L Reckless - 0 0
+L Reckless - 3 0
+L Reckless - 05 1
+L Reckless - 500 0
+L Reckless - 24 1
+L Reckless 2 - 0
+L Reckless 2 0 0
+L Reckless 2 3 0
+L Reckless 2 05 0
+L Reckless 2 500 0
+L Reckless 2 24 0
+L Reckless 13 - 1
+L Reckless 13 0 1
+L Reckless 13 3 1
+L Reckless 13 05 1
+L Reckless 13 500 1
+L Reckless 13 24 1
+L Reckless 31 - 0
+L Reckless 31 0 0
+L Reckless 31 3 0
+L Reckless 31 05 0
+L Reckless 31 500 0
+L Reckless 31 24 0
+K Reckless - - 20 0
+K Reckless - - 4 0
+K Reckless - 55 20 0
+K Reckless - 55 4 1
+K Reckless 9 - 20 0
+K Reckless 9 - 4 0
+K Reckless 9 55 20 0
+K Reckless 9 55 4 1
+K Reckless 55555 - 20 1
+K Reckless 55555 - 4 1
+K Reckless 55555 55 20 1
+K Reckless 55555 55 4 1
+K Reckless 7a7a7 - 20 1
+K Reckless 7a7a7 - 4 1
+K Reckless 7a7a7 55 20 1
+K Reckless 7a7a7 55 4 1
+K Reckless 77777 - 20 1
+K Reckless 77777 - 4 1
+K Reckless 77777 55 20 1
+K Reckless 77777 55 4 1
+K Reckless 5a555 - 20 1
+K Reckless 5a555 - 4 1
+K Reckless 5a555 55 20 1
+K Reckless 5a555 55 4 1
+K Reckless 88888 - 20 1
+K Reckless 88888 - 4 1
+K Reckless 88888 55 20 1
+K Reckless 88888 55 4 1
+B Experimental 0 0 - 0 -1
+B Experimental 0 0 2 0 -1
+B Experimental 0 0 t 0 -1
+B Experimental 0 0 2t 0 -1
+B Experimental 0 0 13 0 -1
+B Experimental 0 0 t5 0 -1
+B Experimental 0 0 4t1 0 -1
+B Experimental 0 1 - 0 -1
+B Experimental 0 1 2 0 -1
+B Experimental 0 1 t 0 -1
+B Experimental 0 1 2t 0 -1
+B Experimental 0 1 13 0 -1
+B Experimental 0 1 t5 0 -1
+B Experimental 0 1 4t1 0 -1
+B Experimental 1 0 - 0 -1
+B Experimental 1 0 2 0 -1
+B Experimental 1 0 t 0 -1
+B Experimental 1 0 2t 0 -1
+B Experimental 1 0 13 0 -1
+B Experimental 1 0 t5 0 -1
+B Experimental 1 0 4t1 0 -1
+B Experimental 1 1 - 0 -1
+B Experimental 1 1 2 0 -1
+B Experimental 1 1 t 0 -1
+B Experimental 1 1 2t 0 -1
+B Experimental 1 1 13 0 -1
+B Experimental 1 1 t5 0 -1
+B Experimental 1 1 4t1 0 -1
+B Experimental 2 0 - 0 -1
+B Experimental 2 0 2 0 -1
+B Experimental 2 0 t 0 -1
+B Experimental 2 0 2t 0 -1
+B Experimental 2 0 13 0 -1
+B Experimental 2 0 t5 0 -1
+B Experimental 2 0 4t1 0 -1
+B Experimental 2 1 - 0 -1
+B Experimental 2 1 2 1 0
+B Experimental 2 1 t 0 -1
+B Experimental 2 1 2t 1 0
+B Experimental 2 1 13 1 1
+B Experimental 2 1 t5 1 1
+B Experimental 2 1 4t1 1 0
+M Experimental 0 0 0 - 0 -1
+M Experimental 0 0 0 1 0 -1
+M Experimental 0 0 0 13 0 -1
+M Experimental 0 0 0 5 0 -1
+M Experimental 0 0 0 2x 0 -1
+M Experimental 0 0 0 d 0 -1
+M Experimental 0 0 0 4 0 -1
+M Experimental 0 0 0 123 0 -1
+M Experimental 0 0 1 - 0 -1
+M Experimental 0 0 1 1 0 -1
+M Experimental 0 0 1 13 0 -1
+M Experimental 0 0 1 5 0 -1
+M Experimental 0 0 1 2x 0 -1
+M Experimental 0 0 1 d 0 -1
+M Experimental 0 0 1 4 0 -1
+M Experimental 0 0 1 123 0 -1
+M Experimental 0 1 0 - 0 -1
+M Experimental 0 1 0 1 1 0
+M Experimental 0 1 0 13 1 1
+M Experimental 0 1 0 5 0 -1
+M Experimental 0 1 0 2x 1 0
+M Experimental 0 1 0 d 0 -1
+M Experimental 0 1 0 4 1 0
+M Experimental 0 1 0 123 1 2
+M Experimental 0 1 1 - 0 -1
+M Experimental 0 1 1 1 0 -1
+M Experimental 0 1 1 13 0 -1
+M Experimental 0 1 1 5 0 -1
+M Experimental 0 1 1 2x 0 -1
+M Experimental 0 1 1 d 0 -1
+M Experimental 0 1 1 4 0 -1
+M Experimental 0 1 1 123 0 -1
+M Experimental 1 0 0 - 0 -1
+M Experimental 1 0 0 1 0 -1
+M Experimental 1 0 0 13 0 -1
+M Experimental 1 0 0 5 0 -1
+M Experimental 1 0 0 2x 0 -1
+M Experimental 1 0 0 d 0 -1
+M Experimental 1 0 0 4 0 -1
+M Experimental 1 0 0 123 0 -1
+M Experimental 1 0 1 - 0 -1
+M Experimental 1 0 1 1 0 -1
+M Experimental 1 0 1 13 0 -1
+M Experimental 1 0 1 5 0 -1
+M Experimental 1 0 1 2x 0 -1
+M Experimental 1 0 1 d 0 -1
+M Experimental 1 0 1 4 0 -1
+M Experimental 1 0 1 123 0 -1
+M Experimental 1 1 0 - 0 -1
+M Experimental 1 1 0 1 1 0
+M Experimental 1 1 0 13 1 1
+M Experimental 1 1 0 5 0 -1
+M Experimental 1 1 0 2x 1 0
+M Experimental 1 1 0 d 0 -1
+M Experimental 1 1 0 4 0 -1
+M Experimental 1 1 0 123 1 2
+M Experimental 1 1 1 - 0 -1
+M Experimental 1 1 1 1 0 -1
+M Experimental 1 1 1 13 0 -1
+M Experimental 1 1 1 5 0 -1
+M Experimental 1 1 1 2x 0 -1
+M Experimental 1 1 1 d 0 -1
+M Experimental 1 1 1 4 0 -1
+M Experimental 1 1 1 123 0 -1
+P Experimental - 20 0 -1
+P Experimental - 3 0 -1
+P Experimental 1 20 1 0
+P Experimental 1 3 1 0
+P Experimental 13 20 1 0
+P Experimental 13 3 1 0
+P Experimental y 20 1 0
+P Experimental y 3 0 -1
+P Experimental 4 20 0 -1
+P Experimental 4 3 0 -1
+P Experimental 2y 20 1 0
+P Experimental 2y 3 1 0
+P Experimental d 20 0 -1
+P Experimental d 3 0 -1
+P Experimental 1y 20 1 0
+P Experimental 1y 3 1 0
+P Experimental x 20 0 -1
+P Experimental x 3 0 -1
+C Experimental e 0 e e 0
+C Experimental e 0 e 2 0
+C Experimental e 0 e 4 0
+C Experimental e 0 2 e 1
+C Experimental e 0 2 2 0
+C Experimental e 0 2 4 0
+C Experimental e 0 4 e 1
+C Experimental e 0 4 2 0
+C Experimental e 0 4 4 0
+C Experimental 1 0 e e 0
+C Experimental 1 0 e 2 0
+C Experimental 1 0 e 4 0
+C Experimental 1 0 2 e 1
+C Experimental 1 0 2 2 0
+C Experimental 1 0 2 4 0
+C Experimental 1 0 4 e 1
+C Experimental 1 0 4 2 0
+C Experimental 1 0 4 4 0
+C Experimental 1 1 e e 0
+C Experimental 1 1 e 2 0
+C Experimental 1 1 e 4 0
+C Experimental 1 1 2 e 1
+C Experimental 1 1 2 2 0
+C Experimental 1 1 2 4 0
+C Experimental 1 1 4 e 1
+C Experimental 1 1 4 2 0
+C Experimental 1 1 4 4 0
+C Experimental 3 0 e e 0
+C Experimental 3 0 e 2 0
+C Experimental 3 0 e 4 0
+C Experimental 3 0 2 e 1
+C Experimental 3 0 2 2 0
+C Experimental 3 0 2 4 0
+C Experimental 3 0 4 e 1
+C Experimental 3 0 4 2 0
+C Experimental 3 0 4 4 0
+C Experimental 3 1 e e 0
+C Experimental 3 1 e 2 0
+C Experimental 3 1 e 4 0
+C Experimental 3 1 2 e 1
+C Experimental 3 1 2 2 0
+C Experimental 3 1 2 4 0
+C Experimental 3 1 4 e 1
+C Experimental 3 1 4 2 1
+C Experimental 3 1 4 4 0
+C Experimental 5 0 e e 0
+C Experimental 5 0 e 2 0
+C Experimental 5 0 e 4 0
+C Experimental 5 0 2 e 1
+C Experimental 5 0 2 2 0
+C Experimental 5 0 2 4 0
+C Experimental 5 0 4 e 1
+C Experimental 5 0 4 2 0
+C Experimental 5 0 4 4 0
+C Experimental 5 1 e e 0
+C Experimental 5 1 e 2 0
+C Experimental 5 1 e 4 0
+C Experimental 5 1 2 e 1
+C Experimental 5 1 2 2 0
+C Experimental 5 1 2 4 0
+C Experimental 5 1 4 e 1
+C Experimental 5 1 4 2 0
+C Experimental 5 1 4 4 0
+S Experimental 0 - - 0 -1
+S Experimental 0 - 2 1 0
+S Experimental 0 - 52 1 1
+S Experimental 0 - d3 1 0
+S Experimental 0 1 - 1 0
+S Experimental 0 1 2 1 0
+S Experimental 0 1 52 1 0
+S Experimental 0 1 d3 1 0
+S Experimental 0 5 - 1 0
+S Experimental 0 5 2 1 0
+S Experimental 0 5 52 1 0
+S Experimental 0 5 d3 1 0
+S Experimental 0 4t - 1 1
+S Experimental 0 4t 2 1 1
+S Experimental 0 4t 52 1 1
+S Experimental 0 4t d3 1 1
+S Experimental 1 - - 1 0
+S Experimental 1 - 2 1 0
+S Experimental 1 - 52 1 0
+S Experimental 1 - d3 1 0
+S Experimental 1 1 - 1 0
+S Experimental 1 1 2 1 0
+S Experimental 1 1 52 1 0
+S Experimental 1 1 d3 1 0
+S Experimental 1 5 - 1 1
+S Experimental 1 5 2 1 1
+S Experimental 1 5 52 1 1
+S Experimental 1 5 d3 1 1
+S Experimental 1 4t - 1 2
+S Experimental 1 4t 2 1 2
+S Experimental 1 4t 52 1 2
+S Experimental 1 4t d3 1 2
+R Experimental 0 0 1 1 0 0
+R Experimental 0 0 1 1 1 0
+R Experimental 0 0 1 1 2 0
+R Experimental 0 0 1 1 3 0
+R Experimental 0 0 1 2 0 1
+R Experimental 0 0 1 2 1 0
+R Experimental 0 0 1 2 2 1
+R Experimental 0 0 1 2 3 1
+R Experimental 0 0 1 3 0 1
+R Experimental 0 0 1 3 1 1
+R Experimental 0 0 1 3 2 1
+R Experimental 0 0 1 3 3 1
+R Experimental 0 0 1 5 0 1
+R Experimental 0 0 1 5 1 1
+R Experimental 0 0 1 5 2 1
+R Experimental 0 0 1 5 3 1
+R Experimental 0 0 2 1 0 0
+R Experimental 0 0 2 1 1 0
+R Experimental 0 0 2 1 2 0
+R Experimental 0 0 2 1 3 0
+R Experimental 0 0 2 2 0 0
+R Experimental 0 0 2 2 1 0
+R Experimental 0 0 2 2 2 0
+R Experimental 0 0 2 2 3 0
+R Experimental 0 0 2 3 0 0
+R Experimental 0 0 2 3 1 0
+R Experimental 0 0 2 3 2 0
+R Experimental 0 0 2 3 3 0
+R Experimental 0 0 2 5 0 0
+R Experimental 0 0 2 5 1 0
+R Experimental 0 0 2 5 2 0
+R Experimental 0 0 2 5 3 0
+R Experimental 0 1 1 1 0 0
+R Experimental 0 1 1 1 1 0
+R Experimental 0 1 1 1 2 0
+R Experimental 0 1 1 1 3 0
+R Experimental 0 1 1 2 0 1
+R Experimental 0 1 1 2 1 0
+R Experimental 0 1 1 2 2 1
+R Experimental 0 1 1 2 3 1
+R Experimental 0 1 1 3 0 1
+R Experimental 0 1 1 3 1 1
+R Experimental 0 1 1 3 2 1
+R Experimental 0 1 1 3 3 1
+R Experimental 0 1 1 5 0 1
+R Experimental 0 1 1 5 1 1
+R Experimental 0 1 1 5 2 1
+R Experimental 0 1 1 5 3 1
+R Experimental 0 1 2 1 0 0
+R Experimental 0 1 2 1 1 0
+R Experimental 0 1 2 1 2 0
+R Experimental 0 1 2 1 3 0
+R Experimental 0 1 2 2 0 1
+R Experimental 0 1 2 2 1 0
+R Experimental 0 1 2 2 2 1
+R Experimental 0 1 2 2 3 1
+R Experimental 0 1 2 3 0 1
+R Experimental 0 1 2 3 1 1
+R Experimental 0 1 2 3 2 1
+R Experimental 0 1 2 3 3 1
+R Experimental 0 1 2 5 0 1
+R Experimental 0 1 2 5 1 1
+R Experimental 0 1 2 5 2 1
+R Experimental 0 1 2 5 3 1
+R Experimental 1 0 1 1 0 0
+R Experimental 1 0 1 1 1 0
+R Experimental 1 0 1 1 2 0
+R Experimental 1 0 1 1 3 0
+R Experimental 1 0 1 2 0 1
+R Experimental 1 0 1 2 1 0
+R Experimental 1 0 1 2 2 1
+R Experimental 1 0 1 2 3 1
+R Experimental 1 0 1 3 0 1
+R Experimental 1 0 1 3 1 1
+R Experimental 1 0 1 3 2 1
+R Experimental 1 0 1 3 3 1
+R Experimental 1 0 1 5 0 1
+R Experimental 1 0 1 5 1 1
+R Experimental 1 0 1 5 2 1
+R Experimental 1 0 1 5 3 1
+R Experimental 1 0 2 1 0 0
+R Experimental 1 0 2 1 1 0
+R Experimental 1 0 2 1 2 0
+R Experimental 1 0 2 1 3 0
+R Experimental 1 0 2 2 0 0
+R Experimental 1 0 2 2 1 0
+R Experimental 1 0 2 2 2 0
+R Experimental 1 0 2 2 3 0
+R Experimental 1 0 2 3 0 0
+R Experimental 1 0 2 3 1 0
+R Experimental 1 0 2 3 2 0
+R Experimental 1 0 2 3 3 0
+R Experimental 1 0 2 5 0 0
+R Experimental 1 0 2 5 1 0
+R Experimental 1 0 2 5 2 0
+R Experimental 1 0 2 5 3 0
+R Experimental 1 1 1 1 0 0
+R Experimental 1 1 1 1 1 0
+R Experimental 1 1 1 1 2 0
+R Experimental 1 1 1 1 3 0
+R Experimental 1 1 1 2 0 1
+R Experimental 1 1 1 2 1 0
+R Experimental 1 1 1 2 2 1
+R Experimental 1 1 1 2 3 1
+R Experimental 1 1 1 3 0 1
+R Experimental 1 1 1 3 1 1
+R Experimental 1 1 1 3 2 1
+R Experimental 1 1 1 3 3 1
+R Experimental 1 1 1 5 0 1
+R Experimental 1 1 1 5 1 1
+R Experimental 1 1 1 5 2 1
+R Experimental 1 1 1 5 3 1
+R Experimental 1 1 2 1 0 0
+R Experimental 1 1 2 1 1 0
+R Experimental 1 1 2 1 2 0
+R Experimental 1 1 2 1 3 0
+R Experimental 1 1 2 2 0 1
+R Experimental 1 1 2 2 1 0
+R Experimental 1 1 2 2 2 1
+R Experimental 1 1 2 2 3 1
+R Experimental 1 1 2 3 0 1
+R Experimental 1 1 2 3 1 1
+R Experimental 1 1 2 3 2 1
+R Experimental 1 1 2 3 3 1
+R Experimental 1 1 2 5 0 1
+R Experimental 1 1 2 5 1 1
+R Experimental 1 1 2 5 2 1
+R Experimental 1 1 2 5 3 1
+A Experimental 0 1 1 0
+A Experimental 0 13 1 1
+A Experimental 0 t3 1 0
+A Experimental 0 31 1 0
+A Experimental 0 d2 1 0
+A Experimental 0 5t 1 0
+A Experimental 1 1 0 -1
+A Experimental 1 13 0 -1
+A Experimental 1 t3 0 -1
+A Experimental 1 31 0 -1
+A Experimental 1 d2 0 -1
+A Experimental 1 5t 0 -1
+V Experimental lost_mine_of_phandelver Goblin_Lair 0 - - 0 01 1
+V Experimental lost_mine_of_phandelver Goblin_Lair 0 - - 1 01 1
+V Experimental lost_mine_of_phandelver Goblin_Lair 0 - - 2 01 1
+V Experimental lost_mine_of_phandelver Goblin_Lair 0 - - 3 01 1
+V Experimental lost_mine_of_phandelver Goblin_Lair 0 - 3 0 01 1
+V Experimental lost_mine_of_phandelver Goblin_Lair 0 - 3 1 01 1
+V Experimental lost_mine_of_phandelver Goblin_Lair 0 - 3 2 01 1
+V Experimental lost_mine_of_phandelver Goblin_Lair 0 - 3 3 01 1
+V Experimental lost_mine_of_phandelver Goblin_Lair 0 2 - 0 11 0
+V Experimental lost_mine_of_phandelver Goblin_Lair 0 2 - 1 11 0
+V Experimental lost_mine_of_phandelver Goblin_Lair 0 2 - 2 11 1
+V Experimental lost_mine_of_phandelver Goblin_Lair 0 2 - 3 11 0
+V Experimental lost_mine_of_phandelver Goblin_Lair 0 2 3 0 11 0
+V Experimental lost_mine_of_phandelver Goblin_Lair 0 2 3 1 11 0
+V Experimental lost_mine_of_phandelver Goblin_Lair 0 2 3 2 11 1
+V Experimental lost_mine_of_phandelver Goblin_Lair 0 2 3 3 11 0
+V Experimental lost_mine_of_phandelver Goblin_Lair 1 - - 0 01 1
+V Experimental lost_mine_of_phandelver Goblin_Lair 1 - - 1 01 1
+V Experimental lost_mine_of_phandelver Goblin_Lair 1 - - 2 01 1
+V Experimental lost_mine_of_phandelver Goblin_Lair 1 - - 3 01 1
+V Experimental lost_mine_of_phandelver Goblin_Lair 1 - 3 0 01 1
+V Experimental lost_mine_of_phandelver Goblin_Lair 1 - 3 1 01 1
+V Experimental lost_mine_of_phandelver Goblin_Lair 1 - 3 2 01 1
+V Experimental lost_mine_of_phandelver Goblin_Lair 1 - 3 3 01 1
+V Experimental lost_mine_of_phandelver Goblin_Lair 1 2 - 0 11 0
+V Experimental lost_mine_of_phandelver Goblin_Lair 1 2 - 1 11 0
+V Experimental lost_mine_of_phandelver Goblin_Lair 1 2 - 2 11 1
+V Experimental lost_mine_of_phandelver Goblin_Lair 1 2 - 3 11 0
+V Experimental lost_mine_of_phandelver Goblin_Lair 1 2 3 0 11 0
+V Experimental lost_mine_of_phandelver Goblin_Lair 1 2 3 1 11 0
+V Experimental lost_mine_of_phandelver Goblin_Lair 1 2 3 2 11 1
+V Experimental lost_mine_of_phandelver Goblin_Lair 1 2 3 3 11 0
+V Experimental lost_mine_of_phandelver Mine_Tunnels 0 - - 0 10 0
+V Experimental lost_mine_of_phandelver Mine_Tunnels 0 - - 1 10 0
+V Experimental lost_mine_of_phandelver Mine_Tunnels 0 - - 2 10 0
+V Experimental lost_mine_of_phandelver Mine_Tunnels 0 - - 3 10 0
+V Experimental lost_mine_of_phandelver Mine_Tunnels 0 - 3 0 10 0
+V Experimental lost_mine_of_phandelver Mine_Tunnels 0 - 3 1 10 0
+V Experimental lost_mine_of_phandelver Mine_Tunnels 0 - 3 2 10 0
+V Experimental lost_mine_of_phandelver Mine_Tunnels 0 - 3 3 10 0
+V Experimental lost_mine_of_phandelver Mine_Tunnels 0 2 - 0 10 0
+V Experimental lost_mine_of_phandelver Mine_Tunnels 0 2 - 1 10 0
+V Experimental lost_mine_of_phandelver Mine_Tunnels 0 2 - 2 10 0
+V Experimental lost_mine_of_phandelver Mine_Tunnels 0 2 - 3 10 0
+V Experimental lost_mine_of_phandelver Mine_Tunnels 0 2 3 0 10 0
+V Experimental lost_mine_of_phandelver Mine_Tunnels 0 2 3 1 10 0
+V Experimental lost_mine_of_phandelver Mine_Tunnels 0 2 3 2 10 0
+V Experimental lost_mine_of_phandelver Mine_Tunnels 0 2 3 3 10 0
+V Experimental lost_mine_of_phandelver Mine_Tunnels 1 - - 0 10 0
+V Experimental lost_mine_of_phandelver Mine_Tunnels 1 - - 1 10 0
+V Experimental lost_mine_of_phandelver Mine_Tunnels 1 - - 2 10 0
+V Experimental lost_mine_of_phandelver Mine_Tunnels 1 - - 3 10 0
+V Experimental lost_mine_of_phandelver Mine_Tunnels 1 - 3 0 10 0
+V Experimental lost_mine_of_phandelver Mine_Tunnels 1 - 3 1 10 0
+V Experimental lost_mine_of_phandelver Mine_Tunnels 1 - 3 2 10 0
+V Experimental lost_mine_of_phandelver Mine_Tunnels 1 - 3 3 10 0
+V Experimental lost_mine_of_phandelver Mine_Tunnels 1 2 - 0 10 0
+V Experimental lost_mine_of_phandelver Mine_Tunnels 1 2 - 1 10 0
+V Experimental lost_mine_of_phandelver Mine_Tunnels 1 2 - 2 10 0
+V Experimental lost_mine_of_phandelver Mine_Tunnels 1 2 - 3 10 0
+V Experimental lost_mine_of_phandelver Mine_Tunnels 1 2 3 0 10 0
+V Experimental lost_mine_of_phandelver Mine_Tunnels 1 2 3 1 10 0
+V Experimental lost_mine_of_phandelver Mine_Tunnels 1 2 3 2 10 0
+V Experimental lost_mine_of_phandelver Mine_Tunnels 1 2 3 3 10 0
+V Experimental tomb_of_annihilation Trapped_Entry 0 - - 0 10 0
+V Experimental tomb_of_annihilation Trapped_Entry 0 - - 1 10 0
+V Experimental tomb_of_annihilation Trapped_Entry 0 - - 2 10 0
+V Experimental tomb_of_annihilation Trapped_Entry 0 - - 3 10 0
+V Experimental tomb_of_annihilation Trapped_Entry 0 - 3 0 10 0
+V Experimental tomb_of_annihilation Trapped_Entry 0 - 3 1 10 0
+V Experimental tomb_of_annihilation Trapped_Entry 0 - 3 2 10 0
+V Experimental tomb_of_annihilation Trapped_Entry 0 - 3 3 10 0
+V Experimental tomb_of_annihilation Trapped_Entry 0 2 - 0 10 0
+V Experimental tomb_of_annihilation Trapped_Entry 0 2 - 1 10 0
+V Experimental tomb_of_annihilation Trapped_Entry 0 2 - 2 10 0
+V Experimental tomb_of_annihilation Trapped_Entry 0 2 - 3 10 0
+V Experimental tomb_of_annihilation Trapped_Entry 0 2 3 0 10 0
+V Experimental tomb_of_annihilation Trapped_Entry 0 2 3 1 10 0
+V Experimental tomb_of_annihilation Trapped_Entry 0 2 3 2 10 0
+V Experimental tomb_of_annihilation Trapped_Entry 0 2 3 3 10 0
+V Experimental tomb_of_annihilation Trapped_Entry 1 - - 0 10 0
+V Experimental tomb_of_annihilation Trapped_Entry 1 - - 1 10 0
+V Experimental tomb_of_annihilation Trapped_Entry 1 - - 2 10 0
+V Experimental tomb_of_annihilation Trapped_Entry 1 - - 3 10 0
+V Experimental tomb_of_annihilation Trapped_Entry 1 - 3 0 10 0
+V Experimental tomb_of_annihilation Trapped_Entry 1 - 3 1 10 0
+V Experimental tomb_of_annihilation Trapped_Entry 1 - 3 2 10 0
+V Experimental tomb_of_annihilation Trapped_Entry 1 - 3 3 10 0
+V Experimental tomb_of_annihilation Trapped_Entry 1 2 - 0 10 0
+V Experimental tomb_of_annihilation Trapped_Entry 1 2 - 1 10 0
+V Experimental tomb_of_annihilation Trapped_Entry 1 2 - 2 10 0
+V Experimental tomb_of_annihilation Trapped_Entry 1 2 - 3 10 0
+V Experimental tomb_of_annihilation Trapped_Entry 1 2 3 0 10 0
+V Experimental tomb_of_annihilation Trapped_Entry 1 2 3 1 10 0
+V Experimental tomb_of_annihilation Trapped_Entry 1 2 3 2 10 0
+V Experimental tomb_of_annihilation Trapped_Entry 1 2 3 3 10 0
+D Experimental 1 1 0 1
+D Experimental 1 1 1 1
+D Experimental 1 1 2 1
+D Experimental 1 1 3 1
+D Experimental 1 20 0 1
+D Experimental 1 20 1 1
+D Experimental 1 20 2 1
+D Experimental 1 20 3 1
+D Experimental 2 1 0 0
+D Experimental 2 1 1 0
+D Experimental 2 1 2 1
+D Experimental 2 1 3 2
+D Experimental 2 20 0 1
+D Experimental 2 20 1 1
+D Experimental 2 20 2 1
+D Experimental 2 20 3 1
+D Experimental 3 1 0 0
+D Experimental 3 1 1 0
+D Experimental 3 1 2 1
+D Experimental 3 1 3 2
+D Experimental 3 20 0 1
+D Experimental 3 20 1 1
+D Experimental 3 20 2 1
+D Experimental 3 20 3 1
+D Experimental 4 1 0 0
+D Experimental 4 1 1 0
+D Experimental 4 1 2 1
+D Experimental 4 1 3 2
+D Experimental 4 20 0 0
+D Experimental 4 20 1 0
+D Experimental 4 20 2 1
+D Experimental 4 20 3 2
+D Experimental 5 1 0 0
+D Experimental 5 1 1 0
+D Experimental 5 1 2 1
+D Experimental 5 1 3 2
+D Experimental 5 20 0 0
+D Experimental 5 20 1 0
+D Experimental 5 20 2 1
+D Experimental 5 20 3 2
+D Experimental 6 1 0 0
+D Experimental 6 1 1 0
+D Experimental 6 1 2 1
+D Experimental 6 1 3 2
+D Experimental 6 20 0 0
+D Experimental 6 20 1 0
+D Experimental 6 20 2 1
+D Experimental 6 20 3 2
+D Experimental 20 1 0 0
+D Experimental 20 1 1 0
+D Experimental 20 1 2 1
+D Experimental 20 1 3 2
+D Experimental 20 20 0 0
+D Experimental 20 20 1 0
+D Experimental 20 20 2 1
+D Experimental 20 20 3 2
+L Experimental - - -1
+L Experimental - 0 0
+L Experimental - 3 0
+L Experimental - 05 1
+L Experimental - 500 0
+L Experimental - 24 1
+L Experimental 2 - 0
+L Experimental 2 0 0
+L Experimental 2 3 0
+L Experimental 2 05 0
+L Experimental 2 500 0
+L Experimental 2 24 0
+L Experimental 13 - 1
+L Experimental 13 0 1
+L Experimental 13 3 1
+L Experimental 13 05 1
+L Experimental 13 500 1
+L Experimental 13 24 1
+L Experimental 31 - 0
+L Experimental 31 0 0
+L Experimental 31 3 0
+L Experimental 31 05 0
+L Experimental 31 500 0
+L Experimental 31 24 0
+K Experimental - - 20 0
+K Experimental - - 4 0
+K Experimental - 55 20 0
+K Experimental - 55 4 1
+K Experimental 9 - 20 0
+K Experimental 9 - 4 0
+K Experimental 9 55 20 0
+K Experimental 9 55 4 1
+K Experimental 55555 - 20 1
+K Experimental 55555 - 4 1
+K Experimental 55555 55 20 1
+K Experimental 55555 55 4 1
+K Experimental 7a7a7 - 20 1
+K Experimental 7a7a7 - 4 1
+K Experimental 7a7a7 55 20 1
+K Experimental 7a7a7 55 4 1
+K Experimental 77777 - 20 1
+K Experimental 77777 - 4 1
+K Experimental 77777 55 20 1
+K Experimental 77777 55 4 1
+K Experimental 5a555 - 20 1
+K Experimental 5a555 - 4 1
+K Experimental 5a555 55 20 1
+K Experimental 5a555 55 4 1
+K Experimental 88888 - 20 1
+K Experimental 88888 - 4 1
+K Experimental 88888 55 20 1
+K Experimental 88888 55 4 1

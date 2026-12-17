@@ -1,0 +1,2212 @@
+pair 0 0 0 0 0 0 0 1 1 1 1 2 2
+pair 0 0 1 0 0 0 0 1 0 1 0 3 3
+pair 0 0 2 0 0 1 1 1 0 1 0 3 3
+pair 0 0 3 0 0 0 0 1 1 1 1 2 2
+pair 0 0 4 0 0 0 0 1 1 1 1 2 1
+pair 0 0 5 -2 0 2 0 1 0 1 0 2 2
+pair 0 0 6 0 0 0 0 1 1 1 1 2 2
+pair 0 0 7 0 0 0 0 1 0 1 0 5 5
+pair 0 0 8 0 0 1 1 1 1 1 1 2 1
+pair 0 0 9 0 0 0 0 1 0 1 0 2 4
+pair 0 0 10 0 0 0 0 1 0 1 0 5 5
+pair 0 0 11 0 0 0 0 1 0 1 0 5 5
+pair 0 1 0 1 1 0 0 0 1 1 1 2 2
+pair 0 1 1 1 1 0 0 1 1 1 1 3 3
+pair 0 1 2 1 1 1 1 1 1 1 1 3 3
+pair 0 1 3 1 1 0 0 0 1 1 1 2 2
+pair 0 1 4 1 1 0 0 0 1 1 1 2 1
+pair 0 1 5 -1 1 2 0 0 0 1 0 2 2
+pair 0 1 6 1 1 0 0 0 1 1 1 2 2
+pair 0 1 7 1 1 0 0 1 0 1 0 5 5
+pair 0 1 8 1 1 1 1 0 1 1 1 2 1
+pair 0 1 9 1 1 0 0 0 0 1 0 2 4
+pair 0 1 10 1 1 0 0 1 0 1 0 5 5
+pair 0 1 11 1 1 0 0 1 0 1 0 5 5
+pair 0 2 0 0 0 -1 -1 0 1 0 1 1 1
+pair 0 2 1 0 0 -1 -1 1 1 1 1 2 2
+pair 0 2 2 0 0 0 0 1 1 1 1 2 2
+pair 0 2 3 0 0 0 0 1 1 1 1 2 2
+pair 0 2 4 0 0 -1 -1 0 1 0 1 0 0
+pair 0 2 5 -2 0 1 -1 0 0 0 0 1 1
+pair 0 2 6 0 0 -1 -1 0 1 0 1 1 1
+pair 0 2 7 0 0 -1 -1 1 0 1 0 4 4
+pair 0 2 8 0 0 0 0 0 1 0 1 0 0
+pair 0 2 9 0 0 -1 -1 0 0 0 0 1 3
+pair 0 2 10 0 0 -1 -1 1 0 1 0 4 4
+pair 0 2 11 0 0 -1 -1 1 0 1 0 4 4
+pair 0 3 0 -2 -2 0 0 1 1 1 1 2 2
+pair 0 3 1 -2 -2 0 0 1 0 1 0 3 3
+pair 0 3 2 -2 -2 1 1 1 0 1 0 3 3
+pair 0 3 3 -2 -2 0 0 1 1 1 1 2 2
+pair 0 3 4 -2 -2 0 0 1 1 1 1 2 1
+pair 0 3 5 -6 -2 4 0 1 0 1 0 4 2
+pair 0 3 6 -2 -2 0 0 1 1 1 1 2 2
+pair 0 3 7 -2 -2 0 0 1 0 1 0 5 5
+pair 0 3 8 -2 -2 3 3 1 0 1 0 4 1
+pair 0 3 9 -2 -2 0 0 1 0 1 0 2 4
+pair 0 3 10 -2 -2 0 0 1 0 1 0 5 5
+pair 0 3 11 -2 -2 0 0 1 0 1 0 5 5
+pair 0 4 0 0 0 0 0 0 1 0 1 2 2
+pair 0 4 1 0 0 0 0 0 1 0 1 3 3
+pair 0 4 2 0 0 1 1 0 1 0 1 3 3
+pair 0 4 3 0 0 0 0 0 1 0 1 2 2
+pair 0 4 4 0 0 0 0 0 1 0 1 2 1
+pair 0 4 5 -5 0 5 0 1 0 1 0 5 2
+pair 0 4 6 0 0 0 0 0 1 0 1 2 2
+pair 0 4 7 0 0 0 0 1 1 1 1 5 5
+pair 0 4 8 0 0 4 4 1 1 1 1 5 1
+pair 0 4 9 0 0 0 0 0 1 0 1 2 4
+pair 0 4 10 0 0 0 0 1 1 1 1 5 5
+pair 0 4 11 0 0 0 0 1 0 1 0 5 5
+pair 0 5 0 0 0 0 0 1 1 1 1 2 2
+pair 0 5 1 0 0 0 0 1 0 1 0 3 3
+pair 0 5 2 0 0 1 1 1 0 1 0 3 3
+pair 0 5 3 0 0 0 0 1 1 1 1 2 2
+pair 0 5 4 0 0 0 0 1 1 1 1 2 1
+pair 0 5 5 -2 0 2 0 1 0 1 0 2 2
+pair 0 5 6 0 0 0 0 1 1 1 1 2 2
+pair 0 5 7 0 0 0 0 1 0 1 0 5 5
+pair 0 5 8 0 0 1 0 1 1 1 1 2 1
+pair 0 5 9 0 0 0 0 1 0 1 0 2 4
+pair 0 5 10 0 0 0 0 1 0 1 0 5 5
+pair 0 5 11 0 0 0 0 1 0 1 0 5 5
+pair 0 6 0 0 0 0 0 0 1 0 1 0 0
+pair 0 6 1 0 0 0 0 0 1 0 1 0 0
+pair 0 6 2 0 0 1 1 0 1 0 1 0 0
+pair 0 6 3 0 0 0 0 0 1 0 1 0 0
+pair 0 6 4 0 0 0 0 0 1 0 1 0 0
+pair 0 6 5 -2 0 2 0 0 1 0 1 0 0
+pair 0 6 6 0 0 0 0 0 1 0 1 0 0
+pair 0 6 7 0 0 0 0 0 1 0 1 0 0
+pair 0 6 8 0 0 1 3 0 1 0 1 0 0
+pair 0 6 9 0 0 0 0 0 1 0 1 0 0
+pair 0 6 10 0 0 0 0 0 1 0 1 0 0
+pair 0 6 11 0 0 0 0 1 1 1 1 0 0
+pair 0 7 0 0 0 0 0 0 1 1 1 2 0
+pair 0 7 1 0 0 0 0 0 1 1 1 3 0
+pair 0 7 2 0 0 1 1 0 1 1 1 3 0
+pair 0 7 3 0 0 0 0 0 1 1 1 2 0
+pair 0 7 4 0 0 0 0 0 1 1 1 2 0
+pair 0 7 5 -2 0 2 0 0 1 1 1 2 0
+pair 0 7 6 0 0 0 0 0 1 1 1 2 0
+pair 0 7 7 0 0 0 0 0 1 1 1 5 0
+pair 0 7 8 0 0 1 1 0 1 1 1 2 0
+pair 0 7 9 0 0 0 0 0 1 1 1 2 0
+pair 0 7 10 0 0 0 0 0 1 1 1 5 0
+pair 0 7 11 0 0 0 0 1 1 1 1 5 0
+pair 0 8 0 0 0 0 0 1 1 1 1 2 2
+pair 0 8 1 0 0 0 0 1 0 1 0 3 3
+pair 0 8 2 0 0 1 1 1 0 1 0 3 3
+pair 0 8 3 0 0 0 0 1 1 1 1 2 2
+pair 0 8 4 0 0 0 0 1 1 1 1 2 1
+pair 0 8 5 -2 0 2 0 1 0 1 0 2 2
+pair 0 8 6 0 0 0 0 1 1 1 1 2 2
+pair 0 8 7 0 0 0 0 1 0 1 0 5 5
+pair 0 8 8 0 0 1 1 1 1 1 1 2 1
+pair 0 8 9 0 0 0 0 1 0 1 0 2 4
+pair 0 8 10 0 0 0 0 1 0 1 0 5 5
+pair 0 8 11 0 0 0 0 1 0 1 0 5 5
+pair 0 9 0 1 1 0 0 1 1 1 1 2 2
+pair 0 9 1 2 2 0 0 1 1 1 1 3 3
+pair 0 9 2 1 1 1 1 1 0 1 0 3 3
+pair 0 9 3 1 1 0 0 1 1 1 1 2 2
+pair 0 9 4 1 0 0 0 1 1 1 1 2 1
+pair 0 9 5 -1 1 1 0 0 0 1 0 1 2
+pair 0 9 6 1 1 0 0 1 1 1 1 2 2
+pair 0 9 7 4 4 0 0 1 1 1 1 5 5
+pair 0 9 8 0 0 0 0 1 1 1 1 1 1
+pair 0 9 9 1 3 0 0 0 0 1 0 2 4
+pair 0 9 10 4 4 0 0 1 1 1 1 5 5
+pair 0 9 11 4 4 0 0 1 0 1 0 5 5
+pair 0 10 0 0 0 0 0 0 1 0 1 2 0
+pair 0 10 1 0 0 0 0 0 1 0 1 3 0
+pair 0 10 2 0 0 1 1 0 1 0 1 3 0
+pair 0 10 3 0 0 0 0 0 1 0 1 2 0
+pair 0 10 4 0 0 0 0 0 1 0 1 2 0
+pair 0 10 5 -5 0 5 0 0 1 0 1 5 0
+pair 0 10 6 0 0 0 0 0 1 0 1 2 0
+pair 0 10 7 0 0 0 0 0 1 0 1 5 0
+pair 0 10 8 0 0 4 4 0 1 0 1 5 0
+pair 0 10 9 0 0 0 0 0 1 0 1 2 0
+pair 0 10 10 0 0 0 0 0 1 0 1 5 0
+pair 0 10 11 0 0 0 0 1 1 1 1 5 0
+pair 1 0 0 0 0 0 0 1 1 1 1 2 2
+pair 1 0 1 0 0 0 0 1 0 1 0 3 3
+pair 1 0 2 0 0 1 1 1 0 1 0 3 3
+pair 1 0 3 0 0 0 0 1 1 1 1 2 2
+pair 1 0 4 0 0 0 0 1 1 1 1 2 1
+pair 1 0 5 -2 0 2 0 1 0 1 0 2 2
+pair 1 0 6 0 0 0 0 1 1 1 1 2 2
+pair 1 0 7 0 0 0 0 1 0 1 0 5 5
+pair 1 0 8 0 0 1 1 1 1 1 1 2 1
+pair 1 0 9 0 0 0 0 1 0 1 0 2 4
+pair 1 0 10 0 0 1 0 1 0 1 0 5 5
+pair 1 0 11 0 0 0 0 1 0 1 0 5 5
+pair 1 1 0 1 1 0 0 0 1 1 1 2 2
+pair 1 1 1 1 1 0 0 1 1 1 1 3 3
+pair 1 1 2 1 1 1 1 1 1 1 1 3 3
+pair 1 1 3 1 1 0 0 0 1 1 1 2 2
+pair 1 1 4 1 1 0 0 0 1 1 1 2 1
+pair 1 1 5 -1 1 2 0 0 0 1 0 2 2
+pair 1 1 6 1 1 0 0 0 1 1 1 2 2
+pair 1 1 7 1 1 0 0 1 0 1 0 5 5
+pair 1 1 8 1 1 1 1 0 1 1 1 2 1
+pair 1 1 9 1 1 0 0 0 0 1 0 2 4
+pair 1 1 10 1 1 1 0 1 0 1 0 5 5
+pair 1 1 11 1 1 0 0 1 0 1 0 5 5
+pair 1 2 0 0 0 -1 -1 0 1 0 1 1 1
+pair 1 2 1 0 0 -1 -1 1 1 1 1 2 2
+pair 1 2 2 0 0 0 0 1 1 1 1 2 2
+pair 1 2 3 0 0 0 0 1 1 1 1 2 2
+pair 1 2 4 0 0 -1 -1 0 1 0 1 0 0
+pair 1 2 5 -2 0 1 -1 0 0 0 0 1 1
+pair 1 2 6 0 0 -1 -1 0 1 0 1 1 1
+pair 1 2 7 0 0 -1 -1 1 0 1 0 4 4
+pair 1 2 8 0 0 0 0 0 1 0 1 0 0
+pair 1 2 9 0 0 -1 -1 0 0 0 0 1 3
+pair 1 2 10 0 0 0 -1 1 0 1 0 4 4
+pair 1 2 11 0 0 -1 -1 1 0 1 0 4 4
+pair 1 3 0 -2 -2 0 0 1 1 1 1 2 2
+pair 1 3 1 -2 -2 0 0 1 0 1 0 3 3
+pair 1 3 2 -2 -2 1 1 1 0 1 0 3 3
+pair 1 3 3 -2 -2 0 0 1 1 1 1 2 2
+pair 1 3 4 -2 -2 0 0 1 1 1 1 2 1
+pair 1 3 5 -6 -2 4 0 1 0 1 0 4 2
+pair 1 3 6 -2 -2 0 0 1 1 1 1 2 2
+pair 1 3 7 -2 -2 0 0 1 0 1 0 5 5
+pair 1 3 8 -2 -2 3 3 1 0 1 0 4 1
+pair 1 3 9 -2 -2 0 0 1 0 1 0 2 4
+pair 1 3 10 -2 -2 1 0 1 0 1 0 5 5
+pair 1 3 11 -2 -2 0 0 1 0 1 0 5 5
+pair 1 4 0 1 0 0 0 0 1 0 1 2 2
+pair 1 4 1 1 0 0 0 0 1 0 1 3 3
+pair 1 4 2 1 0 1 1 0 1 0 1 3 3
+pair 1 4 3 1 0 0 0 0 1 0 1 2 2
+pair 1 4 4 1 0 0 0 0 1 0 1 2 1
+pair 1 4 5 -4 0 5 0 1 0 1 0 5 2
+pair 1 4 6 1 0 0 0 0 1 0 1 2 2
+pair 1 4 7 1 0 0 0 1 1 1 1 5 5
+pair 1 4 8 1 0 4 4 1 1 1 1 5 1
+pair 1 4 9 1 0 0 0 0 1 0 1 2 4
+pair 1 4 10 1 0 1 0 1 1 1 1 5 5
+pair 1 4 11 1 0 0 0 1 0 1 0 5 5
+pair 1 5 0 0 0 0 0 1 1 1 1 2 2
+pair 1 5 1 0 0 0 0 1 0 1 0 3 3
+pair 1 5 2 0 0 1 1 1 0 1 0 3 3
+pair 1 5 3 0 0 0 0 1 1 1 1 2 2
+pair 1 5 4 0 0 0 0 1 1 1 1 2 1
+pair 1 5 5 -2 0 2 0 1 0 1 0 2 2
+pair 1 5 6 0 0 0 0 1 1 1 1 2 2
+pair 1 5 7 0 0 0 0 1 0 1 0 5 5
+pair 1 5 8 0 0 1 0 1 1 1 1 2 1
+pair 1 5 9 0 0 0 0 1 0 1 0 2 4
+pair 1 5 10 0 0 1 0 1 0 1 0 5 5
+pair 1 5 11 0 0 0 0 1 0 1 0 5 5
+pair 1 6 0 0 0 0 0 0 1 0 1 0 0
+pair 1 6 1 0 0 0 0 0 1 0 1 0 0
+pair 1 6 2 0 0 1 1 0 1 0 1 0 0
+pair 1 6 3 0 0 0 0 0 1 0 1 0 0
+pair 1 6 4 0 0 0 0 0 1 0 1 0 0
+pair 1 6 5 -2 0 2 0 0 1 0 1 0 0
+pair 1 6 6 0 0 0 0 0 1 0 1 0 0
+pair 1 6 7 0 0 0 0 0 1 0 1 0 0
+pair 1 6 8 0 0 1 3 0 1 0 1 0 0
+pair 1 6 9 0 0 0 0 0 1 0 1 0 0
+pair 1 6 10 0 0 1 0 0 1 0 1 0 0
+pair 1 6 11 0 0 0 0 1 1 1 1 0 0
+pair 1 7 0 0 0 0 0 0 1 1 1 2 0
+pair 1 7 1 0 0 0 0 0 1 1 1 3 0
+pair 1 7 2 0 0 1 1 0 1 1 1 3 0
+pair 1 7 3 0 0 0 0 0 1 1 1 2 0
+pair 1 7 4 0 0 0 0 0 1 1 1 2 0
+pair 1 7 5 -2 0 2 0 0 1 1 1 2 0
+pair 1 7 6 0 0 0 0 0 1 1 1 2 0
+pair 1 7 7 0 0 0 0 0 1 1 1 5 0
+pair 1 7 8 0 0 1 1 0 1 1 1 2 0
+pair 1 7 9 0 0 0 0 0 1 1 1 2 0
+pair 1 7 10 0 0 1 0 0 1 1 1 5 0
+pair 1 7 11 0 0 0 0 1 1 1 1 5 0
+pair 1 8 0 0 0 0 0 1 1 1 1 2 2
+pair 1 8 1 0 0 0 0 1 0 1 0 3 3
+pair 1 8 2 0 0 1 1 1 0 1 0 3 3
+pair 1 8 3 0 0 0 0 1 1 1 1 2 2
+pair 1 8 4 0 0 0 0 1 1 1 1 2 1
+pair 1 8 5 -2 0 2 0 1 0 1 0 2 2
+pair 1 8 6 0 0 0 0 1 1 1 1 2 2
+pair 1 8 7 0 0 0 0 1 0 1 0 5 5
+pair 1 8 8 0 0 1 1 1 1 1 1 2 1
+pair 1 8 9 0 0 0 0 1 0 1 0 2 4
+pair 1 8 10 0 0 1 0 1 0 1 0 5 5
+pair 1 8 11 0 0 0 0 1 0 1 0 5 5
+pair 1 9 0 1 1 0 0 1 1 1 1 2 2
+pair 1 9 1 2 2 0 0 1 1 1 1 3 3
+pair 1 9 2 1 1 1 1 1 0 1 0 3 3
+pair 1 9 3 1 1 0 0 1 1 1 1 2 2
+pair 1 9 4 1 0 0 0 1 1 1 1 2 1
+pair 1 9 5 -1 1 1 0 0 0 1 0 1 2
+pair 1 9 6 1 1 0 0 1 1 1 1 2 2
+pair 1 9 7 4 4 0 0 1 1 1 1 5 5
+pair 1 9 8 0 0 0 0 1 1 1 1 1 1
+pair 1 9 9 1 3 0 0 0 0 1 0 2 4
+pair 1 9 10 4 4 1 0 1 1 1 1 5 5
+pair 1 9 11 4 4 0 0 1 0 1 0 5 5
+pair 1 10 0 0 0 0 0 0 1 0 1 2 0
+pair 1 10 1 0 0 0 0 0 1 0 1 3 0
+pair 1 10 2 0 0 1 1 0 1 0 1 3 0
+pair 1 10 3 0 0 0 0 0 1 0 1 2 0
+pair 1 10 4 0 0 0 0 0 1 0 1 2 0
+pair 1 10 5 -5 0 5 0 0 1 0 1 5 0
+pair 1 10 6 0 0 0 0 0 1 0 1 2 0
+pair 1 10 7 0 0 0 0 0 1 0 1 5 0
+pair 1 10 8 0 0 4 4 0 1 0 1 5 0
+pair 1 10 9 0 0 0 0 0 1 0 1 2 0
+pair 1 10 10 0 0 1 0 0 1 0 1 5 0
+pair 1 10 11 0 0 0 0 1 1 1 1 5 0
+pair 2 0 0 0 0 0 0 1 1 1 1 2 2
+pair 2 0 1 0 0 0 0 1 0 1 0 3 3
+pair 2 0 2 0 0 1 1 1 0 1 0 3 3
+pair 2 0 3 0 0 0 0 1 1 1 1 2 2
+pair 2 0 4 0 0 0 0 1 0 1 1 2 1
+pair 2 0 5 -2 0 2 0 1 0 1 0 2 2
+pair 2 0 6 0 0 0 0 1 1 1 1 2 2
+pair 2 0 7 0 0 0 0 1 0 1 0 5 5
+pair 2 0 8 0 0 1 1 1 1 1 1 2 1
+pair 2 0 9 0 0 0 0 1 0 1 0 2 4
+pair 2 0 10 0 0 0 0 1 0 1 0 5 5
+pair 2 0 11 0 0 0 0 1 0 1 0 5 5
+pair 2 1 0 1 1 0 0 0 1 1 1 2 2
+pair 2 1 1 1 1 0 0 1 1 1 1 3 3
+pair 2 1 2 1 1 1 1 1 1 1 1 3 3
+pair 2 1 3 1 1 0 0 0 1 1 1 2 2
+pair 2 1 4 1 1 0 0 0 0 1 1 2 1
+pair 2 1 5 -1 1 2 0 0 0 1 0 2 2
+pair 2 1 6 1 1 0 0 0 1 1 1 2 2
+pair 2 1 7 1 1 0 0 1 0 1 0 5 5
+pair 2 1 8 1 1 1 1 0 1 1 1 2 1
+pair 2 1 9 1 1 0 0 0 0 1 0 2 4
+pair 2 1 10 1 1 0 0 1 0 1 0 5 5
+pair 2 1 11 1 1 0 0 1 0 1 0 5 5
+pair 2 2 0 0 0 -1 -1 0 1 0 1 1 1
+pair 2 2 1 0 0 -1 -1 1 1 1 1 2 2
+pair 2 2 2 0 0 0 0 1 1 1 1 2 2
+pair 2 2 3 0 0 0 0 1 1 1 1 2 2
+pair 2 2 4 0 0 -1 -1 0 1 0 1 0 0
+pair 2 2 5 -2 0 1 -1 0 0 0 0 1 1
+pair 2 2 6 0 0 -1 -1 0 1 0 1 1 1
+pair 2 2 7 0 0 -1 -1 1 0 1 0 4 4
+pair 2 2 8 0 0 0 0 0 1 0 1 0 0
+pair 2 2 9 0 0 -1 -1 0 0 0 0 1 3
+pair 2 2 10 0 0 -1 -1 1 0 1 0 4 4
+pair 2 2 11 0 0 -1 -1 1 0 1 0 4 4
+pair 2 3 0 -2 -2 0 0 1 1 1 1 2 2
+pair 2 3 1 -2 -2 0 0 1 0 1 0 3 3
+pair 2 3 2 -2 -2 1 1 1 0 1 0 3 3
+pair 2 3 3 -2 -2 0 0 1 1 1 1 2 2
+pair 2 3 4 -2 -2 0 0 1 0 1 1 2 1
+pair 2 3 5 -6 -2 4 0 1 0 1 0 4 2
+pair 2 3 6 -2 -2 0 0 1 1 1 1 2 2
+pair 2 3 7 -2 -2 0 0 1 0 1 0 5 5
+pair 2 3 8 -2 -2 3 3 1 0 1 0 4 1
+pair 2 3 9 -2 -2 0 0 1 0 1 0 2 4
+pair 2 3 10 -2 -2 0 0 1 0 1 0 5 5
+pair 2 3 11 -2 -2 0 0 1 0 1 0 5 5
+pair 2 4 0 0 0 0 0 0 1 0 1 2 2
+pair 2 4 1 0 0 0 0 0 1 0 1 3 3
+pair 2 4 2 0 0 1 1 0 1 0 1 3 3
+pair 2 4 3 0 0 0 0 0 1 0 1 2 2
+pair 2 4 4 0 0 0 0 0 0 0 1 2 1
+pair 2 4 5 -5 0 5 0 1 0 1 0 5 2
+pair 2 4 6 0 0 0 0 0 1 0 1 2 2
+pair 2 4 7 0 0 0 0 1 1 1 1 5 5
+pair 2 4 8 0 0 4 4 1 1 1 1 5 1
+pair 2 4 9 0 0 0 0 0 1 0 1 2 4
+pair 2 4 10 0 0 0 0 1 1 1 1 5 5
+pair 2 4 11 0 0 0 0 1 0 1 0 5 5
+pair 2 5 0 0 0 0 0 0 1 1 1 2 2
+pair 2 5 1 0 0 0 0 0 0 1 0 3 3
+pair 2 5 2 0 0 1 1 0 0 1 0 3 3
+pair 2 5 3 0 0 0 0 0 1 1 1 2 2
+pair 2 5 4 0 0 0 0 0 0 1 1 2 1
+pair 2 5 5 -2 0 2 0 0 0 1 0 2 2
+pair 2 5 6 0 0 0 0 0 1 1 1 2 2
+pair 2 5 7 0 0 0 0 0 0 1 0 5 5
+pair 2 5 8 0 0 1 0 0 1 1 1 2 1
+pair 2 5 9 0 0 0 0 0 0 1 0 2 4
+pair 2 5 10 0 0 0 0 0 0 1 0 5 5
+pair 2 5 11 0 0 0 0 1 0 1 0 5 5
+pair 2 6 0 0 0 0 0 0 1 0 1 0 0
+pair 2 6 1 0 0 0 0 0 1 0 1 0 0
+pair 2 6 2 0 0 1 1 0 1 0 1 0 0
+pair 2 6 3 0 0 0 0 0 1 0 1 0 0
+pair 2 6 4 0 0 0 0 0 0 0 1 0 1
+pair 2 6 5 -2 0 2 0 0 1 0 1 0 0
+pair 2 6 6 0 0 0 0 0 1 0 1 0 0
+pair 2 6 7 0 0 0 0 0 1 0 1 0 0
+pair 2 6 8 0 0 1 3 0 1 0 1 0 0
+pair 2 6 9 0 0 0 0 0 1 0 1 0 0
+pair 2 6 10 0 0 0 0 0 1 0 1 0 0
+pair 2 6 11 0 0 0 0 1 1 1 1 0 0
+pair 2 7 0 0 0 0 0 0 1 1 1 2 0
+pair 2 7 1 0 0 0 0 0 1 1 1 3 0
+pair 2 7 2 0 0 1 1 0 1 1 1 3 0
+pair 2 7 3 0 0 0 0 0 1 1 1 2 0
+pair 2 7 4 0 0 0 0 0 1 1 1 2 0
+pair 2 7 5 -2 0 2 0 0 1 1 1 2 0
+pair 2 7 6 0 0 0 0 0 1 1 1 2 0
+pair 2 7 7 0 0 0 0 0 1 1 1 5 0
+pair 2 7 8 0 0 1 1 0 1 1 1 2 0
+pair 2 7 9 0 0 0 0 0 1 1 1 2 0
+pair 2 7 10 0 0 0 0 0 1 1 1 5 0
+pair 2 7 11 0 0 0 0 1 1 1 1 5 0
+pair 2 8 0 0 0 0 0 1 1 1 1 2 2
+pair 2 8 1 0 0 0 0 1 0 1 0 3 3
+pair 2 8 2 0 0 1 1 1 0 1 0 3 3
+pair 2 8 3 0 0 0 0 1 1 1 1 2 2
+pair 2 8 4 0 0 0 0 1 0 1 1 2 1
+pair 2 8 5 -2 0 2 0 1 0 1 0 2 2
+pair 2 8 6 0 0 0 0 1 1 1 1 2 2
+pair 2 8 7 0 0 0 0 1 0 1 0 5 5
+pair 2 8 8 0 0 1 1 1 1 1 1 2 1
+pair 2 8 9 0 0 0 0 1 0 1 0 2 4
+pair 2 8 10 0 0 0 0 1 0 1 0 5 5
+pair 2 8 11 0 0 0 0 1 0 1 0 5 5
+pair 2 9 0 1 1 0 0 1 1 1 1 2 2
+pair 2 9 1 2 2 0 0 1 1 1 1 3 3
+pair 2 9 2 1 1 1 1 1 0 1 0 3 3
+pair 2 9 3 1 1 0 0 1 1 1 1 2 2
+pair 2 9 4 1 0 0 0 1 0 1 1 2 1
+pair 2 9 5 -1 1 1 0 0 0 1 0 1 2
+pair 2 9 6 1 1 0 0 1 1 1 1 2 2
+pair 2 9 7 4 4 0 0 1 1 1 1 5 5
+pair 2 9 8 0 0 0 0 1 1 1 1 1 1
+pair 2 9 9 1 3 0 0 0 0 1 0 2 4
+pair 2 9 10 4 4 0 0 1 1 1 1 5 5
+pair 2 9 11 4 4 0 0 1 0 1 0 5 5
+pair 2 10 0 0 0 0 0 0 1 0 1 2 0
+pair 2 10 1 0 0 0 0 0 1 0 1 3 0
+pair 2 10 2 0 0 1 1 0 1 0 1 3 0
+pair 2 10 3 0 0 0 0 0 1 0 1 2 0
+pair 2 10 4 0 0 0 0 0 1 0 1 2 0
+pair 2 10 5 -5 0 5 0 0 1 0 1 5 0
+pair 2 10 6 0 0 0 0 0 1 0 1 2 0
+pair 2 10 7 0 0 0 0 0 1 0 1 5 0
+pair 2 10 8 0 0 4 4 0 1 0 1 5 0
+pair 2 10 9 0 0 0 0 0 1 0 1 2 0
+pair 2 10 10 0 0 0 0 0 1 0 1 5 0
+pair 2 10 11 0 0 0 0 1 1 1 1 5 0
+pair 3 0 0 0 0 0 0 1 1 1 1 2 2
+pair 3 0 1 0 0 0 0 1 0 1 0 3 3
+pair 3 0 2 0 0 1 1 1 0 1 0 3 3
+pair 3 0 3 0 0 0 0 1 1 1 1 2 2
+pair 3 0 4 0 0 0 0 1 0 1 1 2 1
+pair 3 0 5 -2 0 2 0 1 0 1 0 2 2
+pair 3 0 6 0 0 0 0 1 1 1 1 2 2
+pair 3 0 7 0 0 0 0 1 0 1 0 5 5
+pair 3 0 8 0 0 1 1 1 1 1 1 2 1
+pair 3 0 9 0 0 0 0 1 0 1 0 2 4
+pair 3 0 10 0 0 1 0 1 0 1 0 5 5
+pair 3 0 11 0 0 0 0 1 0 1 0 5 5
+pair 3 1 0 1 1 0 0 0 1 1 1 2 2
+pair 3 1 1 1 1 0 0 1 1 1 1 3 3
+pair 3 1 2 1 1 1 1 1 1 1 1 3 3
+pair 3 1 3 1 1 0 0 0 1 1 1 2 2
+pair 3 1 4 1 1 0 0 0 0 1 1 2 1
+pair 3 1 5 -1 1 2 0 0 0 1 0 2 2
+pair 3 1 6 1 1 0 0 0 1 1 1 2 2
+pair 3 1 7 1 1 0 0 1 0 1 0 5 5
+pair 3 1 8 1 1 1 1 0 1 1 1 2 1
+pair 3 1 9 1 1 0 0 0 0 1 0 2 4
+pair 3 1 10 1 1 1 0 1 0 1 0 5 5
+pair 3 1 11 1 1 0 0 1 0 1 0 5 5
+pair 3 2 0 0 0 -1 -1 0 1 0 1 1 1
+pair 3 2 1 0 0 -1 -1 1 1 1 1 2 2
+pair 3 2 2 0 0 0 0 1 1 1 1 2 2
+pair 3 2 3 0 0 0 0 1 1 1 1 2 2
+pair 3 2 4 0 0 -1 -1 0 1 0 1 0 0
+pair 3 2 5 -2 0 1 -1 0 0 0 0 1 1
+pair 3 2 6 0 0 -1 -1 0 1 0 1 1 1
+pair 3 2 7 0 0 -1 -1 1 0 1 0 4 4
+pair 3 2 8 0 0 0 0 0 1 0 1 0 0
+pair 3 2 9 0 0 -1 -1 0 0 0 0 1 3
+pair 3 2 10 0 0 0 -1 1 0 1 0 4 4
+pair 3 2 11 0 0 -1 -1 1 0 1 0 4 4
+pair 3 3 0 -2 -2 0 0 1 1 1 1 2 2
+pair 3 3 1 -2 -2 0 0 1 0 1 0 3 3
+pair 3 3 2 -2 -2 1 1 1 0 1 0 3 3
+pair 3 3 3 -2 -2 0 0 1 1 1 1 2 2
+pair 3 3 4 -2 -2 0 0 1 0 1 1 2 1
+pair 3 3 5 -6 -2 4 0 1 0 1 0 4 2
+pair 3 3 6 -2 -2 0 0 1 1 1 1 2 2
+pair 3 3 7 -2 -2 0 0 1 0 1 0 5 5
+pair 3 3 8 -2 -2 3 3 1 0 1 0 4 1
+pair 3 3 9 -2 -2 0 0 1 0 1 0 2 4
+pair 3 3 10 -2 -2 1 0 1 0 1 0 5 5
+pair 3 3 11 -2 -2 0 0 1 0 1 0 5 5
+pair 3 4 0 1 0 0 0 0 1 0 1 2 2
+pair 3 4 1 1 0 0 0 0 1 0 1 3 3
+pair 3 4 2 1 0 1 1 0 1 0 1 3 3
+pair 3 4 3 1 0 0 0 0 1 0 1 2 2
+pair 3 4 4 1 0 0 0 0 0 0 1 2 1
+pair 3 4 5 -4 0 5 0 1 0 1 0 5 2
+pair 3 4 6 1 0 0 0 0 1 0 1 2 2
+pair 3 4 7 1 0 0 0 1 1 1 1 5 5
+pair 3 4 8 1 0 4 4 1 1 1 1 5 1
+pair 3 4 9 1 0 0 0 0 1 0 1 2 4
+pair 3 4 10 1 0 1 0 1 1 1 1 5 5
+pair 3 4 11 1 0 0 0 1 0 1 0 5 5
+pair 3 5 0 0 0 0 0 0 1 1 1 2 2
+pair 3 5 1 0 0 0 0 0 0 1 0 3 3
+pair 3 5 2 0 0 1 1 0 0 1 0 3 3
+pair 3 5 3 0 0 0 0 0 1 1 1 2 2
+pair 3 5 4 0 0 0 0 0 0 1 1 2 1
+pair 3 5 5 -2 0 2 0 0 0 1 0 2 2
+pair 3 5 6 0 0 0 0 0 1 1 1 2 2
+pair 3 5 7 0 0 0 0 0 0 1 0 5 5
+pair 3 5 8 0 0 1 0 0 1 1 1 2 1
+pair 3 5 9 0 0 0 0 0 0 1 0 2 4
+pair 3 5 10 0 0 1 0 0 0 1 0 5 5
+pair 3 5 11 0 0 0 0 1 0 1 0 5 5
+pair 3 6 0 0 0 0 0 0 1 0 1 0 0
+pair 3 6 1 0 0 0 0 0 1 0 1 0 0
+pair 3 6 2 0 0 1 1 0 1 0 1 0 0
+pair 3 6 3 0 0 0 0 0 1 0 1 0 0
+pair 3 6 4 0 0 0 0 0 0 0 1 0 1
+pair 3 6 5 -2 0 2 0 0 1 0 1 0 0
+pair 3 6 6 0 0 0 0 0 1 0 1 0 0
+pair 3 6 7 0 0 0 0 0 1 0 1 0 0
+pair 3 6 8 0 0 1 3 0 1 0 1 0 0
+pair 3 6 9 0 0 0 0 0 1 0 1 0 0
+pair 3 6 10 0 0 1 0 0 1 0 1 0 0
+pair 3 6 11 0 0 0 0 1 1 1 1 0 0
+pair 3 7 0 0 0 0 0 0 1 1 1 2 0
+pair 3 7 1 0 0 0 0 0 1 1 1 3 0
+pair 3 7 2 0 0 1 1 0 1 1 1 3 0
+pair 3 7 3 0 0 0 0 0 1 1 1 2 0
+pair 3 7 4 0 0 0 0 0 1 1 1 2 0
+pair 3 7 5 -2 0 2 0 0 1 1 1 2 0
+pair 3 7 6 0 0 0 0 0 1 1 1 2 0
+pair 3 7 7 0 0 0 0 0 1 1 1 5 0
+pair 3 7 8 0 0 1 1 0 1 1 1 2 0
+pair 3 7 9 0 0 0 0 0 1 1 1 2 0
+pair 3 7 10 0 0 1 0 0 1 1 1 5 0
+pair 3 7 11 0 0 0 0 1 1 1 1 5 0
+pair 3 8 0 0 0 0 0 1 1 1 1 2 2
+pair 3 8 1 0 0 0 0 1 0 1 0 3 3
+pair 3 8 2 0 0 1 1 1 0 1 0 3 3
+pair 3 8 3 0 0 0 0 1 1 1 1 2 2
+pair 3 8 4 0 0 0 0 1 0 1 1 2 1
+pair 3 8 5 -2 0 2 0 1 0 1 0 2 2
+pair 3 8 6 0 0 0 0 1 1 1 1 2 2
+pair 3 8 7 0 0 0 0 1 0 1 0 5 5
+pair 3 8 8 0 0 1 1 1 1 1 1 2 1
+pair 3 8 9 0 0 0 0 1 0 1 0 2 4
+pair 3 8 10 0 0 1 0 1 0 1 0 5 5
+pair 3 8 11 0 0 0 0 1 0 1 0 5 5
+pair 3 9 0 1 1 0 0 1 1 1 1 2 2
+pair 3 9 1 2 2 0 0 1 1 1 1 3 3
+pair 3 9 2 1 1 1 1 1 0 1 0 3 3
+pair 3 9 3 1 1 0 0 1 1 1 1 2 2
+pair 3 9 4 1 0 0 0 1 0 1 1 2 1
+pair 3 9 5 -1 1 1 0 0 0 1 0 1 2
+pair 3 9 6 1 1 0 0 1 1 1 1 2 2
+pair 3 9 7 4 4 0 0 1 1 1 1 5 5
+pair 3 9 8 0 0 0 0 1 1 1 1 1 1
+pair 3 9 9 1 3 0 0 0 0 1 0 2 4
+pair 3 9 10 4 4 1 0 1 1 1 1 5 5
+pair 3 9 11 4 4 0 0 1 0 1 0 5 5
+pair 3 10 0 0 0 0 0 0 1 0 1 2 0
+pair 3 10 1 0 0 0 0 0 1 0 1 3 0
+pair 3 10 2 0 0 1 1 0 1 0 1 3 0
+pair 3 10 3 0 0 0 0 0 1 0 1 2 0
+pair 3 10 4 0 0 0 0 0 1 0 1 2 0
+pair 3 10 5 -5 0 5 0 0 1 0 1 5 0
+pair 3 10 6 0 0 0 0 0 1 0 1 2 0
+pair 3 10 7 0 0 0 0 0 1 0 1 5 0
+pair 3 10 8 0 0 4 4 0 1 0 1 5 0
+pair 3 10 9 0 0 0 0 0 1 0 1 2 0
+pair 3 10 10 0 0 1 0 0 1 0 1 5 0
+pair 3 10 11 0 0 0 0 1 1 1 1 5 0
+pair 4 0 0 0 0 0 0 1 1 1 1 2 2
+pair 4 0 1 0 0 0 0 1 0 1 0 3 3
+pair 4 0 2 0 0 1 1 1 0 1 0 3 3
+pair 4 0 3 0 0 0 0 1 1 1 1 2 2
+pair 4 0 4 0 0 0 0 1 0 1 1 2 1
+pair 4 0 5 -2 0 2 0 1 0 1 0 2 2
+pair 4 0 6 0 0 0 0 1 1 1 1 2 2
+pair 4 0 7 0 0 0 0 1 0 1 0 5 5
+pair 4 0 8 0 0 1 1 1 1 1 1 2 1
+pair 4 0 9 0 0 0 0 1 0 1 0 2 4
+pair 4 0 10 0 0 1 0 1 0 1 0 5 5
+pair 4 0 11 0 0 0 0 1 0 1 0 5 5
+pair 4 1 0 1 1 0 0 0 1 1 1 2 2
+pair 4 1 1 1 1 0 0 1 1 1 1 3 3
+pair 4 1 2 1 1 1 1 1 1 1 1 3 3
+pair 4 1 3 1 1 0 0 0 1 1 1 2 2
+pair 4 1 4 1 1 0 0 0 0 1 1 2 1
+pair 4 1 5 -1 1 2 0 0 0 1 0 2 2
+pair 4 1 6 1 1 0 0 0 1 1 1 2 2
+pair 4 1 7 1 1 0 0 1 0 1 0 5 5
+pair 4 1 8 1 1 1 1 0 1 1 1 2 1
+pair 4 1 9 1 1 0 0 0 0 1 0 2 4
+pair 4 1 10 1 1 1 0 1 0 1 0 5 5
+pair 4 1 11 1 1 0 0 1 0 1 0 5 5
+pair 4 2 0 0 0 -1 -1 0 1 0 1 1 1
+pair 4 2 1 0 0 -1 -1 1 1 1 1 2 2
+pair 4 2 2 0 0 0 0 1 1 1 1 2 2
+pair 4 2 3 0 0 0 0 1 1 1 1 2 2
+pair 4 2 4 0 0 -1 -1 0 1 0 1 0 0
+pair 4 2 5 -2 0 1 -1 0 0 0 0 1 1
+pair 4 2 6 0 0 -1 -1 0 1 0 1 1 1
+pair 4 2 7 0 0 -1 -1 1 0 1 0 4 4
+pair 4 2 8 0 0 0 0 0 1 0 1 0 0
+pair 4 2 9 0 0 -1 -1 0 0 0 0 1 3
+pair 4 2 10 0 0 0 -1 1 0 1 0 4 4
+pair 4 2 11 0 0 -1 -1 1 0 1 0 4 4
+pair 4 3 0 -2 -2 0 0 1 1 1 1 2 2
+pair 4 3 1 -2 -2 0 0 1 0 1 0 3 3
+pair 4 3 2 -2 -2 1 1 1 0 1 0 3 3
+pair 4 3 3 -2 -2 0 0 1 1 1 1 2 2
+pair 4 3 4 -2 -2 0 0 1 0 1 1 2 1
+pair 4 3 5 -6 -2 4 0 1 0 1 0 4 2
+pair 4 3 6 -2 -2 0 0 1 1 1 1 2 2
+pair 4 3 7 -2 -2 0 0 1 0 1 0 5 5
+pair 4 3 8 -2 -2 3 3 1 0 1 0 4 1
+pair 4 3 9 -2 -2 0 0 1 0 1 0 2 4
+pair 4 3 10 -2 -2 1 0 1 0 1 0 5 5
+pair 4 3 11 -2 -2 0 0 1 0 1 0 5 5
+pair 4 4 0 1 0 0 0 0 1 0 1 2 2
+pair 4 4 1 1 0 0 0 0 1 0 1 3 3
+pair 4 4 2 1 0 1 1 0 1 0 1 3 3
+pair 4 4 3 1 0 0 0 0 1 0 1 2 2
+pair 4 4 4 1 0 0 0 0 0 0 1 2 1
+pair 4 4 5 -4 0 5 0 1 0 1 0 5 2
+pair 4 4 6 1 0 0 0 0 1 0 1 2 2
+pair 4 4 7 1 0 0 0 1 1 1 1 5 5
+pair 4 4 8 1 0 4 4 1 1 1 1 5 1
+pair 4 4 9 1 0 0 0 0 1 0 1 2 4
+pair 4 4 10 1 0 1 0 1 1 1 1 5 5
+pair 4 4 11 1 0 0 0 1 0 1 0 5 5
+pair 4 5 0 0 0 0 0 0 1 1 1 2 2
+pair 4 5 1 0 0 0 0 0 0 1 0 3 3
+pair 4 5 2 0 0 1 1 0 0 1 0 3 3
+pair 4 5 3 0 0 0 0 0 1 1 1 2 2
+pair 4 5 4 0 0 0 0 0 0 1 1 2 1
+pair 4 5 5 -2 0 2 0 0 0 1 0 2 2
+pair 4 5 6 0 0 0 0 0 1 1 1 2 2
+pair 4 5 7 0 0 0 0 0 0 1 0 5 5
+pair 4 5 8 0 0 1 0 0 1 1 1 2 1
+pair 4 5 9 0 0 0 0 0 0 1 0 2 4
+pair 4 5 10 0 0 1 0 0 0 1 0 5 5
+pair 4 5 11 0 0 0 0 1 0 1 0 5 5
+pair 4 6 0 0 0 0 0 0 1 0 1 0 0
+pair 4 6 1 0 0 0 0 0 1 0 1 0 0
+pair 4 6 2 0 0 1 1 0 1 0 1 0 0
+pair 4 6 3 0 0 0 0 0 1 0 1 0 0
+pair 4 6 4 0 0 0 0 0 0 0 1 0 1
+pair 4 6 5 -2 0 2 0 0 1 0 1 0 0
+pair 4 6 6 0 0 0 0 0 1 0 1 0 0
+pair 4 6 7 0 0 0 0 0 1 0 1 0 0
+pair 4 6 8 0 0 1 3 0 1 0 1 0 0
+pair 4 6 9 0 0 0 0 0 1 0 1 0 0
+pair 4 6 10 0 0 1 0 0 1 0 1 0 0
+pair 4 6 11 0 0 0 0 1 1 1 1 0 0
+pair 4 7 0 0 0 0 0 0 1 1 1 2 0
+pair 4 7 1 0 0 0 0 0 1 1 1 3 0
+pair 4 7 2 0 0 1 1 0 1 1 1 3 0
+pair 4 7 3 0 0 0 0 0 1 1 1 2 0
+pair 4 7 4 0 0 0 0 0 1 1 1 2 0
+pair 4 7 5 -2 0 2 0 0 1 1 1 2 0
+pair 4 7 6 0 0 0 0 0 1 1 1 2 0
+pair 4 7 7 0 0 0 0 0 1 1 1 5 0
+pair 4 7 8 0 0 1 1 0 1 1 1 2 0
+pair 4 7 9 0 0 0 0 0 1 1 1 2 0
+pair 4 7 10 0 0 1 0 0 1 1 1 5 0
+pair 4 7 11 0 0 0 0 1 1 1 1 5 0
+pair 4 8 0 0 0 0 0 1 1 1 1 2 2
+pair 4 8 1 0 0 0 0 1 0 1 0 3 3
+pair 4 8 2 0 0 1 1 1 0 1 0 3 3
+pair 4 8 3 0 0 0 0 1 1 1 1 2 2
+pair 4 8 4 0 0 0 0 1 0 1 1 2 1
+pair 4 8 5 -2 0 2 0 1 0 1 0 2 2
+pair 4 8 6 0 0 0 0 1 1 1 1 2 2
+pair 4 8 7 0 0 0 0 1 0 1 0 5 5
+pair 4 8 8 0 0 1 1 1 1 1 1 2 1
+pair 4 8 9 0 0 0 0 1 0 1 0 2 4
+pair 4 8 10 0 0 1 0 1 0 1 0 5 5
+pair 4 8 11 0 0 0 0 1 0 1 0 5 5
+pair 4 9 0 1 1 0 0 1 1 1 1 2 2
+pair 4 9 1 2 2 0 0 1 1 1 1 3 3
+pair 4 9 2 1 1 1 1 1 0 1 0 3 3
+pair 4 9 3 1 1 0 0 1 1 1 1 2 2
+pair 4 9 4 1 0 0 0 1 0 1 1 2 1
+pair 4 9 5 -1 1 1 0 0 0 1 0 1 2
+pair 4 9 6 1 1 0 0 1 1 1 1 2 2
+pair 4 9 7 4 4 0 0 1 1 1 1 5 5
+pair 4 9 8 0 0 0 0 1 1 1 1 1 1
+pair 4 9 9 1 3 0 0 0 0 1 0 2 4
+pair 4 9 10 4 4 1 0 1 1 1 1 5 5
+pair 4 9 11 4 4 0 0 1 0 1 0 5 5
+pair 4 10 0 0 0 0 0 0 1 0 1 2 0
+pair 4 10 1 0 0 0 0 0 1 0 1 3 0
+pair 4 10 2 0 0 1 1 0 1 0 1 3 0
+pair 4 10 3 0 0 0 0 0 1 0 1 2 0
+pair 4 10 4 0 0 0 0 0 1 0 1 2 0
+pair 4 10 5 -5 0 5 0 0 1 0 1 5 0
+pair 4 10 6 0 0 0 0 0 1 0 1 2 0
+pair 4 10 7 0 0 0 0 0 1 0 1 5 0
+pair 4 10 8 0 0 4 4 0 1 0 1 5 0
+pair 4 10 9 0 0 0 0 0 1 0 1 2 0
+pair 4 10 10 0 0 1 0 0 1 0 1 5 0
+pair 4 10 11 0 0 0 0 1 1 1 1 5 0
+danger Default 0 1 0 0 1 1 -1 0
+danger Default 0 1 0 7 1 1 -1 7
+danger Default 0 1 1 0 1 1 -4 0
+danger Default 0 1 1 7 1 1 -4 7
+danger Default 0 1 2 0 1 1 -3 0
+danger Default 0 1 2 7 1 1 -3 7
+danger Default 0 1 3 0 0 0 1 1
+danger Default 0 1 3 7 1 0 1 8
+danger Default 0 1 4 0 0 0 1 2
+danger Default 0 1 4 7 1 0 1 9
+danger Default 0 3 0 0 1 0 1 0
+danger Default 0 3 0 7 1 0 1 7
+danger Default 0 3 1 0 1 1 -2 0
+danger Default 0 3 1 7 1 1 -2 7
+danger Default 0 3 2 0 1 1 -1 0
+danger Default 0 3 2 7 1 1 -1 7
+danger Default 0 3 3 0 0 0 3 1
+danger Default 0 3 3 7 1 0 3 8
+danger Default 0 3 4 0 0 0 3 2
+danger Default 0 3 4 7 1 0 3 9
+danger Default 0 6 0 0 0 0 4 0
+danger Default 0 6 0 7 0 0 4 7
+danger Default 0 6 1 0 1 0 1 0
+danger Default 0 6 1 7 1 0 1 7
+danger Default 0 6 2 0 1 0 2 0
+danger Default 0 6 2 7 1 0 2 7
+danger Default 0 6 3 0 0 0 6 1
+danger Default 0 6 3 7 1 0 6 8
+danger Default 0 6 4 0 0 0 6 2
+danger Default 0 6 4 7 1 0 6 9
+danger Default 0 7 0 0 0 0 5 0
+danger Default 0 7 0 7 0 0 5 7
+danger Default 0 7 1 0 1 0 2 0
+danger Default 0 7 1 7 1 0 2 7
+danger Default 0 7 2 0 1 0 3 0
+danger Default 0 7 2 7 1 0 3 7
+danger Default 0 7 3 0 0 0 7 1
+danger Default 0 7 3 7 1 0 7 8
+danger Default 0 7 4 0 0 0 7 2
+danger Default 0 7 4 7 1 0 7 9
+danger Default 0 10 0 0 0 0 8 0
+danger Default 0 10 0 7 0 0 8 7
+danger Default 0 10 1 0 0 0 5 0
+danger Default 0 10 1 7 0 0 5 7
+danger Default 0 10 2 0 0 0 6 0
+danger Default 0 10 2 7 0 0 6 7
+danger Default 0 10 3 0 0 0 10 1
+danger Default 0 10 3 7 1 0 10 8
+danger Default 0 10 4 0 0 0 10 2
+danger Default 0 10 4 7 1 0 10 9
+danger Default 0 20 0 0 0 0 18 0
+danger Default 0 20 0 7 0 0 18 7
+danger Default 0 20 1 0 0 0 15 0
+danger Default 0 20 1 7 0 0 15 7
+danger Default 0 20 2 0 0 0 16 0
+danger Default 0 20 2 7 0 0 16 7
+danger Default 0 20 3 0 0 0 20 1
+danger Default 0 20 3 7 1 0 20 8
+danger Default 0 20 4 0 0 0 20 2
+danger Default 0 20 4 7 1 0 20 9
+danger Default 1 1 0 0 0 1 -1 0
+danger Default 1 1 0 7 0 1 -1 7
+danger Default 1 1 1 0 0 1 -4 0
+danger Default 1 1 1 7 0 1 -4 7
+danger Default 1 1 2 0 0 1 -3 0
+danger Default 1 1 2 7 0 1 -3 7
+danger Default 1 1 3 0 0 0 1 1
+danger Default 1 1 3 7 0 0 1 8
+danger Default 1 1 4 0 0 0 1 2
+danger Default 1 1 4 7 0 0 1 9
+danger Default 1 3 0 0 0 0 1 0
+danger Default 1 3 0 7 0 0 1 7
+danger Default 1 3 1 0 0 1 -2 0
+danger Default 1 3 1 7 0 1 -2 7
+danger Default 1 3 2 0 0 1 -1 0
+danger Default 1 3 2 7 0 1 -1 7
+danger Default 1 3 3 0 0 0 3 1
+danger Default 1 3 3 7 0 0 3 8
+danger Default 1 3 4 0 0 0 3 2
+danger Default 1 3 4 7 0 0 3 9
+danger Default 1 6 0 0 0 0 4 0
+danger Default 1 6 0 7 0 0 4 7
+danger Default 1 6 1 0 0 0 1 0
+danger Default 1 6 1 7 0 0 1 7
+danger Default 1 6 2 0 0 0 2 0
+danger Default 1 6 2 7 0 0 2 7
+danger Default 1 6 3 0 0 0 6 1
+danger Default 1 6 3 7 0 0 6 8
+danger Default 1 6 4 0 0 0 6 2
+danger Default 1 6 4 7 0 0 6 9
+danger Default 1 7 0 0 0 0 5 0
+danger Default 1 7 0 7 0 0 5 7
+danger Default 1 7 1 0 0 0 2 0
+danger Default 1 7 1 7 0 0 2 7
+danger Default 1 7 2 0 0 0 3 0
+danger Default 1 7 2 7 0 0 3 7
+danger Default 1 7 3 0 0 0 7 1
+danger Default 1 7 3 7 0 0 7 8
+danger Default 1 7 4 0 0 0 7 2
+danger Default 1 7 4 7 0 0 7 9
+danger Default 1 10 0 0 0 0 8 0
+danger Default 1 10 0 7 0 0 8 7
+danger Default 1 10 1 0 0 0 5 0
+danger Default 1 10 1 7 0 0 5 7
+danger Default 1 10 2 0 0 0 6 0
+danger Default 1 10 2 7 0 0 6 7
+danger Default 1 10 3 0 0 0 10 1
+danger Default 1 10 3 7 0 0 10 8
+danger Default 1 10 4 0 0 0 10 2
+danger Default 1 10 4 7 0 0 10 9
+danger Default 1 20 0 0 0 0 18 0
+danger Default 1 20 0 7 0 0 18 7
+danger Default 1 20 1 0 0 0 15 0
+danger Default 1 20 1 7 0 0 15 7
+danger Default 1 20 2 0 0 0 16 0
+danger Default 1 20 2 7 0 0 16 7
+danger Default 1 20 3 0 0 0 20 1
+danger Default 1 20 3 7 0 0 20 8
+danger Default 1 20 4 0 0 0 20 2
+danger Default 1 20 4 7 0 0 20 9
+danger Default 2 1 0 0 1 1 -1 0
+danger Default 2 1 0 7 1 1 -1 7
+danger Default 2 1 1 0 1 1 -4 0
+danger Default 2 1 1 7 1 1 -4 7
+danger Default 2 1 2 0 1 1 -3 0
+danger Default 2 1 2 7 1 1 -3 7
+danger Default 2 1 3 0 0 0 1 1
+danger Default 2 1 3 7 1 0 1 8
+danger Default 2 1 4 0 0 0 1 2
+danger Default 2 1 4 7 1 0 1 9
+danger Default 2 3 0 0 1 0 1 0
+danger Default 2 3 0 7 1 0 1 7
+danger Default 2 3 1 0 1 1 -2 0
+danger Default 2 3 1 7 1 1 -2 7
+danger Default 2 3 2 0 1 1 -1 0
+danger Default 2 3 2 7 1 1 -1 7
+danger Default 2 3 3 0 0 0 3 1
+danger Default 2 3 3 7 1 0 3 8
+danger Default 2 3 4 0 0 0 3 2
+danger Default 2 3 4 7 1 0 3 9
+danger Default 2 6 0 0 0 0 4 0
+danger Default 2 6 0 7 0 0 4 7
+danger Default 2 6 1 0 1 0 1 0
+danger Default 2 6 1 7 1 0 1 7
+danger Default 2 6 2 0 1 0 2 0
+danger Default 2 6 2 7 1 0 2 7
+danger Default 2 6 3 0 0 0 6 1
+danger Default 2 6 3 7 1 0 6 8
+danger Default 2 6 4 0 0 0 6 2
+danger Default 2 6 4 7 1 0 6 9
+danger Default 2 7 0 0 0 0 5 0
+danger Default 2 7 0 7 0 0 5 7
+danger Default 2 7 1 0 1 0 2 0
+danger Default 2 7 1 7 1 0 2 7
+danger Default 2 7 2 0 1 0 3 0
+danger Default 2 7 2 7 1 0 3 7
+danger Default 2 7 3 0 0 0 7 1
+danger Default 2 7 3 7 1 0 7 8
+danger Default 2 7 4 0 0 0 7 2
+danger Default 2 7 4 7 1 0 7 9
+danger Default 2 10 0 0 0 0 8 0
+danger Default 2 10 0 7 0 0 8 7
+danger Default 2 10 1 0 0 0 5 0
+danger Default 2 10 1 7 0 0 5 7
+danger Default 2 10 2 0 0 0 6 0
+danger Default 2 10 2 7 0 0 6 7
+danger Default 2 10 3 0 0 0 10 1
+danger Default 2 10 3 7 1 0 10 8
+danger Default 2 10 4 0 0 0 10 2
+danger Default 2 10 4 7 1 0 10 9
+danger Default 2 20 0 0 0 0 18 0
+danger Default 2 20 0 7 0 0 18 7
+danger Default 2 20 1 0 0 0 15 0
+danger Default 2 20 1 7 0 0 15 7
+danger Default 2 20 2 0 0 0 16 0
+danger Default 2 20 2 7 0 0 16 7
+danger Default 2 20 3 0 0 0 20 1
+danger Default 2 20 3 7 1 0 20 8
+danger Default 2 20 4 0 0 0 20 2
+danger Default 2 20 4 7 1 0 20 9
+danger Default 3 1 0 0 1 1 -1 0
+danger Default 3 1 0 7 1 1 -1 7
+danger Default 3 1 1 0 1 1 -4 0
+danger Default 3 1 1 7 1 1 -4 7
+danger Default 3 1 2 0 1 1 -3 0
+danger Default 3 1 2 7 1 1 -3 7
+danger Default 3 1 3 0 0 0 1 1
+danger Default 3 1 3 7 1 0 1 8
+danger Default 3 1 4 0 0 0 1 2
+danger Default 3 1 4 7 1 0 1 9
+danger Default 3 3 0 0 1 0 1 0
+danger Default 3 3 0 7 1 0 1 7
+danger Default 3 3 1 0 1 1 -2 0
+danger Default 3 3 1 7 1 1 -2 7
+danger Default 3 3 2 0 1 1 -1 0
+danger Default 3 3 2 7 1 1 -1 7
+danger Default 3 3 3 0 0 0 3 1
+danger Default 3 3 3 7 1 0 3 8
+danger Default 3 3 4 0 0 0 3 2
+danger Default 3 3 4 7 1 0 3 9
+danger Default 3 6 0 0 0 0 4 0
+danger Default 3 6 0 7 0 0 4 7
+danger Default 3 6 1 0 1 0 1 0
+danger Default 3 6 1 7 1 0 1 7
+danger Default 3 6 2 0 1 0 2 0
+danger Default 3 6 2 7 1 0 2 7
+danger Default 3 6 3 0 0 0 6 1
+danger Default 3 6 3 7 1 0 6 8
+danger Default 3 6 4 0 0 0 6 2
+danger Default 3 6 4 7 1 0 6 9
+danger Default 3 7 0 0 0 0 7 0
+danger Default 3 7 0 7 0 0 7 7
+danger Default 3 7 1 0 0 0 7 0
+danger Default 3 7 1 7 0 0 7 7
+danger Default 3 7 2 0 0 0 7 0
+danger Default 3 7 2 7 0 0 7 7
+danger Default 3 7 3 0 0 0 7 0
+danger Default 3 7 3 7 0 0 7 7
+danger Default 3 7 4 0 0 0 7 0
+danger Default 3 7 4 7 0 0 7 7
+danger Default 3 10 0 0 0 0 8 0
+danger Default 3 10 0 7 0 0 8 7
+danger Default 3 10 1 0 0 0 7 0
+danger Default 3 10 1 7 0 0 7 7
+danger Default 3 10 2 0 0 0 7 0
+danger Default 3 10 2 7 0 0 7 7
+danger Default 3 10 3 0 0 0 10 1
+danger Default 3 10 3 7 0 0 10 8
+danger Default 3 10 4 0 0 0 10 2
+danger Default 3 10 4 7 0 0 10 9
+danger Default 3 20 0 0 0 0 18 0
+danger Default 3 20 0 7 0 0 18 7
+danger Default 3 20 1 0 0 0 15 0
+danger Default 3 20 1 7 0 0 15 7
+danger Default 3 20 2 0 0 0 16 0
+danger Default 3 20 2 7 0 0 16 7
+danger Default 3 20 3 0 0 0 20 1
+danger Default 3 20 3 7 0 0 20 8
+danger Default 3 20 4 0 0 0 20 2
+danger Default 3 20 4 7 0 0 20 9
+danger Default 4 1 0 0 1 1 -1 0
+danger Default 4 1 0 7 1 1 -1 7
+danger Default 4 1 1 0 1 1 -4 0
+danger Default 4 1 1 7 1 1 -4 7
+danger Default 4 1 2 0 1 1 -3 0
+danger Default 4 1 2 7 1 1 -3 7
+danger Default 4 1 3 0 0 0 1 0
+danger Default 4 1 3 7 0 0 1 7
+danger Default 4 1 4 0 0 0 1 2
+danger Default 4 1 4 7 1 0 1 9
+danger Default 4 3 0 0 1 0 1 0
+danger Default 4 3 0 7 1 0 1 7
+danger Default 4 3 1 0 1 1 -2 0
+danger Default 4 3 1 7 1 1 -2 7
+danger Default 4 3 2 0 1 1 -1 0
+danger Default 4 3 2 7 1 1 -1 7
+danger Default 4 3 3 0 0 0 3 0
+danger Default 4 3 3 7 0 0 3 7
+danger Default 4 3 4 0 0 0 3 2
+danger Default 4 3 4 7 1 0 3 9
+danger Default 4 6 0 0 0 0 4 0
+danger Default 4 6 0 7 0 0 4 7
+danger Default 4 6 1 0 1 0 1 0
+danger Default 4 6 1 7 1 0 1 7
+danger Default 4 6 2 0 1 0 2 0
+danger Default 4 6 2 7 1 0 2 7
+danger Default 4 6 3 0 0 0 6 0
+danger Default 4 6 3 7 0 0 6 7
+danger Default 4 6 4 0 0 0 6 2
+danger Default 4 6 4 7 1 0 6 9
+danger Default 4 7 0 0 0 0 5 0
+danger Default 4 7 0 7 0 0 5 7
+danger Default 4 7 1 0 1 0 2 0
+danger Default 4 7 1 7 1 0 2 7
+danger Default 4 7 2 0 1 0 3 0
+danger Default 4 7 2 7 1 0 3 7
+danger Default 4 7 3 0 0 0 7 0
+danger Default 4 7 3 7 0 0 7 7
+danger Default 4 7 4 0 0 0 7 2
+danger Default 4 7 4 7 1 0 7 9
+danger Default 4 10 0 0 0 0 8 0
+danger Default 4 10 0 7 0 0 8 7
+danger Default 4 10 1 0 0 0 5 0
+danger Default 4 10 1 7 0 0 5 7
+danger Default 4 10 2 0 0 0 6 0
+danger Default 4 10 2 7 0 0 6 7
+danger Default 4 10 3 0 0 0 10 0
+danger Default 4 10 3 7 0 0 10 7
+danger Default 4 10 4 0 0 0 10 2
+danger Default 4 10 4 7 1 0 10 9
+danger Default 4 20 0 0 0 0 18 0
+danger Default 4 20 0 7 0 0 18 7
+danger Default 4 20 1 0 0 0 15 0
+danger Default 4 20 1 7 0 0 15 7
+danger Default 4 20 2 0 0 0 16 0
+danger Default 4 20 2 7 0 0 16 7
+danger Default 4 20 3 0 0 0 20 0
+danger Default 4 20 3 7 0 0 20 7
+danger Default 4 20 4 0 0 0 20 2
+danger Default 4 20 4 7 1 0 20 9
+danger Default 5 1 0 0 1 1 -1 0
+danger Default 5 1 0 7 1 1 -1 7
+danger Default 5 1 1 0 1 1 -4 0
+danger Default 5 1 1 7 1 1 -4 7
+danger Default 5 1 2 0 1 1 -3 0
+danger Default 5 1 2 7 1 1 -3 7
+danger Default 5 1 3 0 0 0 1 1
+danger Default 5 1 3 7 1 0 1 8
+danger Default 5 1 4 0 0 0 1 2
+danger Default 5 1 4 7 1 0 1 9
+danger Default 5 3 0 0 1 0 1 0
+danger Default 5 3 0 7 1 0 1 7
+danger Default 5 3 1 0 1 1 -2 0
+danger Default 5 3 1 7 1 1 -2 7
+danger Default 5 3 2 0 1 1 -1 0
+danger Default 5 3 2 7 1 1 -1 7
+danger Default 5 3 3 0 0 0 3 1
+danger Default 5 3 3 7 1 0 3 8
+danger Default 5 3 4 0 0 0 3 2
+danger Default 5 3 4 7 1 0 3 9
+danger Default 5 6 0 0 0 0 4 0
+danger Default 5 6 0 7 0 0 4 7
+danger Default 5 6 1 0 1 0 1 0
+danger Default 5 6 1 7 1 0 1 7
+danger Default 5 6 2 0 1 0 2 0
+danger Default 5 6 2 7 1 0 2 7
+danger Default 5 6 3 0 0 0 6 1
+danger Default 5 6 3 7 1 0 6 8
+danger Default 5 6 4 0 0 0 6 2
+danger Default 5 6 4 7 1 0 6 9
+danger Default 5 7 0 0 0 0 5 0
+danger Default 5 7 0 7 0 0 5 7
+danger Default 5 7 1 0 1 0 2 0
+danger Default 5 7 1 7 1 0 2 7
+danger Default 5 7 2 0 1 0 3 0
+danger Default 5 7 2 7 1 0 3 7
+danger Default 5 7 3 0 0 0 7 1
+danger Default 5 7 3 7 1 0 7 8
+danger Default 5 7 4 0 0 0 7 2
+danger Default 5 7 4 7 1 0 7 9
+danger Default 5 10 0 0 0 0 8 0
+danger Default 5 10 0 7 0 0 8 7
+danger Default 5 10 1 0 0 0 5 0
+danger Default 5 10 1 7 0 0 5 7
+danger Default 5 10 2 0 0 0 6 0
+danger Default 5 10 2 7 0 0 6 7
+danger Default 5 10 3 0 0 0 10 1
+danger Default 5 10 3 7 1 0 10 8
+danger Default 5 10 4 0 0 0 10 2
+danger Default 5 10 4 7 1 0 10 9
+danger Default 5 20 0 0 0 0 18 0
+danger Default 5 20 0 7 0 0 18 7
+danger Default 5 20 1 0 0 0 15 0
+danger Default 5 20 1 7 0 0 15 7
+danger Default 5 20 2 0 0 0 16 0
+danger Default 5 20 2 7 0 0 16 7
+danger Default 5 20 3 0 0 0 20 1
+danger Default 5 20 3 7 1 0 20 8
+danger Default 5 20 4 0 0 0 20 2
+danger Default 5 20 4 7 1 0 20 9
+danger Cautious 0 1 0 0 1 1 -1 0
+danger Cautious 0 1 0 7 1 1 -1 7
+danger Cautious 0 1 1 0 1 1 -4 0
+danger Cautious 0 1 1 7 1 1 -4 7
+danger Cautious 0 1 2 0 1 1 -3 0
+danger Cautious 0 1 2 7 1 1 -3 7
+danger Cautious 0 1 3 0 0 0 1 1
+danger Cautious 0 1 3 7 1 0 1 8
+danger Cautious 0 1 4 0 0 0 1 2
+danger Cautious 0 1 4 7 1 0 1 9
+danger Cautious 0 3 0 0 1 0 1 0
+danger Cautious 0 3 0 7 1 0 1 7
+danger Cautious 0 3 1 0 1 1 -2 0
+danger Cautious 0 3 1 7 1 1 -2 7
+danger Cautious 0 3 2 0 1 1 -1 0
+danger Cautious 0 3 2 7 1 1 -1 7
+danger Cautious 0 3 3 0 0 0 3 1
+danger Cautious 0 3 3 7 1 0 3 8
+danger Cautious 0 3 4 0 0 0 3 2
+danger Cautious 0 3 4 7 1 0 3 9
+danger Cautious 0 6 0 0 1 0 4 0
+danger Cautious 0 6 0 7 1 0 4 7
+danger Cautious 0 6 1 0 1 0 1 0
+danger Cautious 0 6 1 7 1 0 1 7
+danger Cautious 0 6 2 0 1 0 2 0
+danger Cautious 0 6 2 7 1 0 2 7
+danger Cautious 0 6 3 0 0 0 6 1
+danger Cautious 0 6 3 7 1 0 6 8
+danger Cautious 0 6 4 0 0 0 6 2
+danger Cautious 0 6 4 7 1 0 6 9
+danger Cautious 0 7 0 0 0 0 5 0
+danger Cautious 0 7 0 7 0 0 5 7
+danger Cautious 0 7 1 0 1 0 2 0
+danger Cautious 0 7 1 7 1 0 2 7
+danger Cautious 0 7 2 0 1 0 3 0
+danger Cautious 0 7 2 7 1 0 3 7
+danger Cautious 0 7 3 0 0 0 7 1
+danger Cautious 0 7 3 7 1 0 7 8
+danger Cautious 0 7 4 0 0 0 7 2
+danger Cautious 0 7 4 7 1 0 7 9
+danger Cautious 0 10 0 0 0 0 8 0
+danger Cautious 0 10 0 7 0 0 8 7
+danger Cautious 0 10 1 0 0 0 5 0
+danger Cautious 0 10 1 7 0 0 5 7
+danger Cautious 0 10 2 0 0 0 6 0
+danger Cautious 0 10 2 7 0 0 6 7
+danger Cautious 0 10 3 0 0 0 10 1
+danger Cautious 0 10 3 7 1 0 10 8
+danger Cautious 0 10 4 0 0 0 10 2
+danger Cautious 0 10 4 7 1 0 10 9
+danger Cautious 0 20 0 0 0 0 18 0
+danger Cautious 0 20 0 7 0 0 18 7
+danger Cautious 0 20 1 0 0 0 15 0
+danger Cautious 0 20 1 7 0 0 15 7
+danger Cautious 0 20 2 0 0 0 16 0
+danger Cautious 0 20 2 7 0 0 16 7
+danger Cautious 0 20 3 0 0 0 20 1
+danger Cautious 0 20 3 7 1 0 20 8
+danger Cautious 0 20 4 0 0 0 20 2
+danger Cautious 0 20 4 7 1 0 20 9
+danger Cautious 1 1 0 0 0 1 -1 0
+danger Cautious 1 1 0 7 0 1 -1 7
+danger Cautious 1 1 1 0 0 1 -4 0
+danger Cautious 1 1 1 7 0 1 -4 7
+danger Cautious 1 1 2 0 0 1 -3 0
+danger Cautious 1 1 2 7 0 1 -3 7
+danger Cautious 1 1 3 0 0 0 1 1
+danger Cautious 1 1 3 7 0 0 1 8
+danger Cautious 1 1 4 0 0 0 1 2
+danger Cautious 1 1 4 7 0 0 1 9
+danger Cautious 1 3 0 0 0 0 1 0
+danger Cautious 1 3 0 7 0 0 1 7
+danger Cautious 1 3 1 0 0 1 -2 0
+danger Cautious 1 3 1 7 0 1 -2 7
+danger Cautious 1 3 2 0 0 1 -1 0
+danger Cautious 1 3 2 7 0 1 -1 7
+danger Cautious 1 3 3 0 0 0 3 1
+danger Cautious 1 3 3 7 0 0 3 8
+danger Cautious 1 3 4 0 0 0 3 2
+danger Cautious 1 3 4 7 0 0 3 9
+danger Cautious 1 6 0 0 0 0 4 0
+danger Cautious 1 6 0 7 0 0 4 7
+danger Cautious 1 6 1 0 0 0 1 0
+danger Cautious 1 6 1 7 0 0 1 7
+danger Cautious 1 6 2 0 0 0 2 0
+danger Cautious 1 6 2 7 0 0 2 7
+danger Cautious 1 6 3 0 0 0 6 1
+danger Cautious 1 6 3 7 0 0 6 8
+danger Cautious 1 6 4 0 0 0 6 2
+danger Cautious 1 6 4 7 0 0 6 9
+danger Cautious 1 7 0 0 0 0 5 0
+danger Cautious 1 7 0 7 0 0 5 7
+danger Cautious 1 7 1 0 0 0 2 0
+danger Cautious 1 7 1 7 0 0 2 7
+danger Cautious 1 7 2 0 0 0 3 0
+danger Cautious 1 7 2 7 0 0 3 7
+danger Cautious 1 7 3 0 0 0 7 1
+danger Cautious 1 7 3 7 0 0 7 8
+danger Cautious 1 7 4 0 0 0 7 2
+danger Cautious 1 7 4 7 0 0 7 9
+danger Cautious 1 10 0 0 0 0 8 0
+danger Cautious 1 10 0 7 0 0 8 7
+danger Cautious 1 10 1 0 0 0 5 0
+danger Cautious 1 10 1 7 0 0 5 7
+danger Cautious 1 10 2 0 0 0 6 0
+danger Cautious 1 10 2 7 0 0 6 7
+danger Cautious 1 10 3 0 0 0 10 1
+danger Cautious 1 10 3 7 0 0 10 8
+danger Cautious 1 10 4 0 0 0 10 2
+danger Cautious 1 10 4 7 0 0 10 9
+danger Cautious 1 20 0 0 0 0 18 0
+danger Cautious 1 20 0 7 0 0 18 7
+danger Cautious 1 20 1 0 0 0 15 0
+danger Cautious 1 20 1 7 0 0 15 7
+danger Cautious 1 20 2 0 0 0 16 0
+danger Cautious 1 20 2 7 0 0 16 7
+danger Cautious 1 20 3 0 0 0 20 1
+danger Cautious 1 20 3 7 0 0 20 8
+danger Cautious 1 20 4 0 0 0 20 2
+danger Cautious 1 20 4 7 0 0 20 9
+danger Cautious 2 1 0 0 1 1 -1 0
+danger Cautious 2 1 0 7 1 1 -1 7
+danger Cautious 2 1 1 0 1 1 -4 0
+danger Cautious 2 1 1 7 1 1 -4 7
+danger Cautious 2 1 2 0 1 1 -3 0
+danger Cautious 2 1 2 7 1 1 -3 7
+danger Cautious 2 1 3 0 0 0 1 1
+danger Cautious 2 1 3 7 1 0 1 8
+danger Cautious 2 1 4 0 0 0 1 2
+danger Cautious 2 1 4 7 1 0 1 9
+danger Cautious 2 3 0 0 1 0 1 0
+danger Cautious 2 3 0 7 1 0 1 7
+danger Cautious 2 3 1 0 1 1 -2 0
+danger Cautious 2 3 1 7 1 1 -2 7
+danger Cautious 2 3 2 0 1 1 -1 0
+danger Cautious 2 3 2 7 1 1 -1 7
+danger Cautious 2 3 3 0 0 0 3 1
+danger Cautious 2 3 3 7 1 0 3 8
+danger Cautious 2 3 4 0 0 0 3 2
+danger Cautious 2 3 4 7 1 0 3 9
+danger Cautious 2 6 0 0 1 0 4 0
+danger Cautious 2 6 0 7 1 0 4 7
+danger Cautious 2 6 1 0 1 0 1 0
+danger Cautious 2 6 1 7 1 0 1 7
+danger Cautious 2 6 2 0 1 0 2 0
+danger Cautious 2 6 2 7 1 0 2 7
+danger Cautious 2 6 3 0 0 0 6 1
+danger Cautious 2 6 3 7 1 0 6 8
+danger Cautious 2 6 4 0 0 0 6 2
+danger Cautious 2 6 4 7 1 0 6 9
+danger Cautious 2 7 0 0 0 0 5 0
+danger Cautious 2 7 0 7 0 0 5 7
+danger Cautious 2 7 1 0 1 0 2 0
+danger Cautious 2 7 1 7 1 0 2 7
+danger Cautious 2 7 2 0 1 0 3 0
+danger Cautious 2 7 2 7 1 0 3 7
+danger Cautious 2 7 3 0 0 0 7 1
+danger Cautious 2 7 3 7 1 0 7 8
+danger Cautious 2 7 4 0 0 0 7 2
+danger Cautious 2 7 4 7 1 0 7 9
+danger Cautious 2 10 0 0 0 0 8 0
+danger Cautious 2 10 0 7 0 0 8 7
+danger Cautious 2 10 1 0 0 0 5 0
+danger Cautious 2 10 1 7 0 0 5 7
+danger Cautious 2 10 2 0 0 0 6 0
+danger Cautious 2 10 2 7 0 0 6 7
+danger Cautious 2 10 3 0 0 0 10 1
+danger Cautious 2 10 3 7 1 0 10 8
+danger Cautious 2 10 4 0 0 0 10 2
+danger Cautious 2 10 4 7 1 0 10 9
+danger Cautious 2 20 0 0 0 0 18 0
+danger Cautious 2 20 0 7 0 0 18 7
+danger Cautious 2 20 1 0 0 0 15 0
+danger Cautious 2 20 1 7 0 0 15 7
+danger Cautious 2 20 2 0 0 0 16 0
+danger Cautious 2 20 2 7 0 0 16 7
+danger Cautious 2 20 3 0 0 0 20 1
+danger Cautious 2 20 3 7 1 0 20 8
+danger Cautious 2 20 4 0 0 0 20 2
+danger Cautious 2 20 4 7 1 0 20 9
+danger Cautious 3 1 0 0 1 1 -1 0
+danger Cautious 3 1 0 7 1 1 -1 7
+danger Cautious 3 1 1 0 1 1 -4 0
+danger Cautious 3 1 1 7 1 1 -4 7
+danger Cautious 3 1 2 0 1 1 -3 0
+danger Cautious 3 1 2 7 1 1 -3 7
+danger Cautious 3 1 3 0 0 0 1 1
+danger Cautious 3 1 3 7 1 0 1 8
+danger Cautious 3 1 4 0 0 0 1 2
+danger Cautious 3 1 4 7 1 0 1 9
+danger Cautious 3 3 0 0 1 0 1 0
+danger Cautious 3 3 0 7 1 0 1 7
+danger Cautious 3 3 1 0 1 1 -2 0
+danger Cautious 3 3 1 7 1 1 -2 7
+danger Cautious 3 3 2 0 1 1 -1 0
+danger Cautious 3 3 2 7 1 1 -1 7
+danger Cautious 3 3 3 0 0 0 3 1
+danger Cautious 3 3 3 7 1 0 3 8
+danger Cautious 3 3 4 0 0 0 3 2
+danger Cautious 3 3 4 7 1 0 3 9
+danger Cautious 3 6 0 0 1 0 4 0
+danger Cautious 3 6 0 7 1 0 4 7
+danger Cautious 3 6 1 0 1 0 1 0
+danger Cautious 3 6 1 7 1 0 1 7
+danger Cautious 3 6 2 0 1 0 2 0
+danger Cautious 3 6 2 7 1 0 2 7
+danger Cautious 3 6 3 0 0 0 6 1
+danger Cautious 3 6 3 7 1 0 6 8
+danger Cautious 3 6 4 0 0 0 6 2
+danger Cautious 3 6 4 7 1 0 6 9
+danger Cautious 3 7 0 0 0 0 7 0
+danger Cautious 3 7 0 7 0 0 7 7
+danger Cautious 3 7 1 0 0 0 7 0
+danger Cautious 3 7 1 7 0 0 7 7
+danger Cautious 3 7 2 0 0 0 7 0
+danger Cautious 3 7 2 7 0 0 7 7
+danger Cautious 3 7 3 0 0 0 7 0
+danger Cautious 3 7 3 7 0 0 7 7
+danger Cautious 3 7 4 0 0 0 7 0
+danger Cautious 3 7 4 7 0 0 7 7
+danger Cautious 3 10 0 0 0 0 8 0
+danger Cautious 3 10 0 7 0 0 8 7
+danger Cautious 3 10 1 0 0 0 7 0
+danger Cautious 3 10 1 7 0 0 7 7
+danger Cautious 3 10 2 0 0 0 7 0
+danger Cautious 3 10 2 7 0 0 7 7
+danger Cautious 3 10 3 0 0 0 10 1
+danger Cautious 3 10 3 7 0 0 10 8
+danger Cautious 3 10 4 0 0 0 10 2
+danger Cautious 3 10 4 7 0 0 10 9
+danger Cautious 3 20 0 0 0 0 18 0
+danger Cautious 3 20 0 7 0 0 18 7
+danger Cautious 3 20 1 0 0 0 15 0
+danger Cautious 3 20 1 7 0 0 15 7
+danger Cautious 3 20 2 0 0 0 16 0
+danger Cautious 3 20 2 7 0 0 16 7
+danger Cautious 3 20 3 0 0 0 20 1
+danger Cautious 3 20 3 7 0 0 20 8
+danger Cautious 3 20 4 0 0 0 20 2
+danger Cautious 3 20 4 7 0 0 20 9
+danger Cautious 4 1 0 0 1 1 -1 0
+danger Cautious 4 1 0 7 1 1 -1 7
+danger Cautious 4 1 1 0 1 1 -4 0
+danger Cautious 4 1 1 7 1 1 -4 7
+danger Cautious 4 1 2 0 1 1 -3 0
+danger Cautious 4 1 2 7 1 1 -3 7
+danger Cautious 4 1 3 0 0 0 1 0
+danger Cautious 4 1 3 7 0 0 1 7
+danger Cautious 4 1 4 0 0 0 1 2
+danger Cautious 4 1 4 7 1 0 1 9
+danger Cautious 4 3 0 0 1 0 1 0
+danger Cautious 4 3 0 7 1 0 1 7
+danger Cautious 4 3 1 0 1 1 -2 0
+danger Cautious 4 3 1 7 1 1 -2 7
+danger Cautious 4 3 2 0 1 1 -1 0
+danger Cautious 4 3 2 7 1 1 -1 7
+danger Cautious 4 3 3 0 0 0 3 0
+danger Cautious 4 3 3 7 0 0 3 7
+danger Cautious 4 3 4 0 0 0 3 2
+danger Cautious 4 3 4 7 1 0 3 9
+danger Cautious 4 6 0 0 1 0 4 0
+danger Cautious 4 6 0 7 1 0 4 7
+danger Cautious 4 6 1 0 1 0 1 0
+danger Cautious 4 6 1 7 1 0 1 7
+danger Cautious 4 6 2 0 1 0 2 0
+danger Cautious 4 6 2 7 1 0 2 7
+danger Cautious 4 6 3 0 0 0 6 0
+danger Cautious 4 6 3 7 0 0 6 7
+danger Cautious 4 6 4 0 0 0 6 2
+danger Cautious 4 6 4 7 1 0 6 9
+danger Cautious 4 7 0 0 0 0 5 0
+danger Cautious 4 7 0 7 0 0 5 7
+danger Cautious 4 7 1 0 1 0 2 0
+danger Cautious 4 7 1 7 1 0 2 7
+danger Cautious 4 7 2 0 1 0 3 0
+danger Cautious 4 7 2 7 1 0 3 7
+danger Cautious 4 7 3 0 0 0 7 0
+danger Cautious 4 7 3 7 0 0 7 7
+danger Cautious 4 7 4 0 0 0 7 2
+danger Cautious 4 7 4 7 1 0 7 9
+danger Cautious 4 10 0 0 0 0 8 0
+danger Cautious 4 10 0 7 0 0 8 7
+danger Cautious 4 10 1 0 0 0 5 0
+danger Cautious 4 10 1 7 0 0 5 7
+danger Cautious 4 10 2 0 0 0 6 0
+danger Cautious 4 10 2 7 0 0 6 7
+danger Cautious 4 10 3 0 0 0 10 0
+danger Cautious 4 10 3 7 0 0 10 7
+danger Cautious 4 10 4 0 0 0 10 2
+danger Cautious 4 10 4 7 1 0 10 9
+danger Cautious 4 20 0 0 0 0 18 0
+danger Cautious 4 20 0 7 0 0 18 7
+danger Cautious 4 20 1 0 0 0 15 0
+danger Cautious 4 20 1 7 0 0 15 7
+danger Cautious 4 20 2 0 0 0 16 0
+danger Cautious 4 20 2 7 0 0 16 7
+danger Cautious 4 20 3 0 0 0 20 0
+danger Cautious 4 20 3 7 0 0 20 7
+danger Cautious 4 20 4 0 0 0 20 2
+danger Cautious 4 20 4 7 1 0 20 9
+danger Cautious 5 1 0 0 1 1 -1 0
+danger Cautious 5 1 0 7 1 1 -1 7
+danger Cautious 5 1 1 0 1 1 -4 0
+danger Cautious 5 1 1 7 1 1 -4 7
+danger Cautious 5 1 2 0 1 1 -3 0
+danger Cautious 5 1 2 7 1 1 -3 7
+danger Cautious 5 1 3 0 0 0 1 1
+danger Cautious 5 1 3 7 1 0 1 8
+danger Cautious 5 1 4 0 0 0 1 2
+danger Cautious 5 1 4 7 1 0 1 9
+danger Cautious 5 3 0 0 1 0 1 0
+danger Cautious 5 3 0 7 1 0 1 7
+danger Cautious 5 3 1 0 1 1 -2 0
+danger Cautious 5 3 1 7 1 1 -2 7
+danger Cautious 5 3 2 0 1 1 -1 0
+danger Cautious 5 3 2 7 1 1 -1 7
+danger Cautious 5 3 3 0 0 0 3 1
+danger Cautious 5 3 3 7 1 0 3 8
+danger Cautious 5 3 4 0 0 0 3 2
+danger Cautious 5 3 4 7 1 0 3 9
+danger Cautious 5 6 0 0 1 0 4 0
+danger Cautious 5 6 0 7 1 0 4 7
+danger Cautious 5 6 1 0 1 0 1 0
+danger Cautious 5 6 1 7 1 0 1 7
+danger Cautious 5 6 2 0 1 0 2 0
+danger Cautious 5 6 2 7 1 0 2 7
+danger Cautious 5 6 3 0 0 0 6 1
+danger Cautious 5 6 3 7 1 0 6 8
+danger Cautious 5 6 4 0 0 0 6 2
+danger Cautious 5 6 4 7 1 0 6 9
+danger Cautious 5 7 0 0 0 0 5 0
+danger Cautious 5 7 0 7 0 0 5 7
+danger Cautious 5 7 1 0 1 0 2 0
+danger Cautious 5 7 1 7 1 0 2 7
+danger Cautious 5 7 2 0 1 0 3 0
+danger Cautious 5 7 2 7 1 0 3 7
+danger Cautious 5 7 3 0 0 0 7 1
+danger Cautious 5 7 3 7 1 0 7 8
+danger Cautious 5 7 4 0 0 0 7 2
+danger Cautious 5 7 4 7 1 0 7 9
+danger Cautious 5 10 0 0 0 0 8 0
+danger Cautious 5 10 0 7 0 0 8 7
+danger Cautious 5 10 1 0 0 0 5 0
+danger Cautious 5 10 1 7 0 0 5 7
+danger Cautious 5 10 2 0 0 0 6 0
+danger Cautious 5 10 2 7 0 0 6 7
+danger Cautious 5 10 3 0 0 0 10 1
+danger Cautious 5 10 3 7 1 0 10 8
+danger Cautious 5 10 4 0 0 0 10 2
+danger Cautious 5 10 4 7 1 0 10 9
+danger Cautious 5 20 0 0 0 0 18 0
+danger Cautious 5 20 0 7 0 0 18 7
+danger Cautious 5 20 1 0 0 0 15 0
+danger Cautious 5 20 1 7 0 0 15 7
+danger Cautious 5 20 2 0 0 0 16 0
+danger Cautious 5 20 2 7 0 0 16 7
+danger Cautious 5 20 3 0 0 0 20 1
+danger Cautious 5 20 3 7 1 0 20 8
+danger Cautious 5 20 4 0 0 0 20 2
+danger Cautious 5 20 4 7 1 0 20 9
+danger Experimental 0 1 0 0 1 1 -1 0
+danger Experimental 0 1 0 7 1 1 -1 7
+danger Experimental 0 1 1 0 1 1 -4 0
+danger Experimental 0 1 1 7 1 1 -4 7
+danger Experimental 0 1 2 0 1 1 -3 0
+danger Experimental 0 1 2 7 1 1 -3 7
+danger Experimental 0 1 3 0 0 0 1 1
+danger Experimental 0 1 3 7 1 0 1 8
+danger Experimental 0 1 4 0 0 0 1 2
+danger Experimental 0 1 4 7 1 0 1 9
+danger Experimental 0 3 0 0 1 0 1 0
+danger Experimental 0 3 0 7 1 0 1 7
+danger Experimental 0 3 1 0 1 1 -2 0
+danger Experimental 0 3 1 7 1 1 -2 7
+danger Experimental 0 3 2 0 1 1 -1 0
+danger Experimental 0 3 2 7 1 1 -1 7
+danger Experimental 0 3 3 0 0 0 3 1
+danger Experimental 0 3 3 7 1 0 3 8
+danger Experimental 0 3 4 0 0 0 3 2
+danger Experimental 0 3 4 7 1 0 3 9
+danger Experimental 0 6 0 0 1 0 4 0
+danger Experimental 0 6 0 7 1 0 4 7
+danger Experimental 0 6 1 0 1 0 1 0
+danger Experimental 0 6 1 7 1 0 1 7
+danger Experimental 0 6 2 0 1 0 2 0
+danger Experimental 0 6 2 7 1 0 2 7
+danger Experimental 0 6 3 0 0 0 6 1
+danger Experimental 0 6 3 7 1 0 6 8
+danger Experimental 0 6 4 0 0 0 6 2
+danger Experimental 0 6 4 7 1 0 6 9
+danger Experimental 0 7 0 0 1 0 5 0
+danger Experimental 0 7 0 7 1 0 5 7
+danger Experimental 0 7 1 0 1 0 2 0
+danger Experimental 0 7 1 7 1 0 2 7
+danger Experimental 0 7 2 0 1 0 3 0
+danger Experimental 0 7 2 7 1 0 3 7
+danger Experimental 0 7 3 0 0 0 7 1
+danger Experimental 0 7 3 7 1 0 7 8
+danger Experimental 0 7 4 0 0 0 7 2
+danger Experimental 0 7 4 7 1 0 7 9
+danger Experimental 0 10 0 0 1 0 8 0
+danger Experimental 0 10 0 7 1 0 8 7
+danger Experimental 0 10 1 0 1 0 5 0
+danger Experimental 0 10 1 7 1 0 5 7
+danger Experimental 0 10 2 0 1 0 6 0
+danger Experimental 0 10 2 7 1 0 6 7
+danger Experimental 0 10 3 0 0 0 10 1
+danger Experimental 0 10 3 7 1 0 10 8
+danger Experimental 0 10 4 0 0 0 10 2
+danger Experimental 0 10 4 7 1 0 10 9
+danger Experimental 0 20 0 0 0 0 18 0
+danger Experimental 0 20 0 7 0 0 18 7
+danger Experimental 0 20 1 0 0 0 15 0
+danger Experimental 0 20 1 7 0 0 15 7
+danger Experimental 0 20 2 0 0 0 16 0
+danger Experimental 0 20 2 7 0 0 16 7
+danger Experimental 0 20 3 0 0 0 20 1
+danger Experimental 0 20 3 7 1 0 20 8
+danger Experimental 0 20 4 0 0 0 20 2
+danger Experimental 0 20 4 7 1 0 20 9
+danger Experimental 1 1 0 0 0 1 -1 0
+danger Experimental 1 1 0 7 0 1 -1 7
+danger Experimental 1 1 1 0 0 1 -4 0
+danger Experimental 1 1 1 7 0 1 -4 7
+danger Experimental 1 1 2 0 0 1 -3 0
+danger Experimental 1 1 2 7 0 1 -3 7
+danger Experimental 1 1 3 0 0 0 1 1
+danger Experimental 1 1 3 7 0 0 1 8
+danger Experimental 1 1 4 0 0 0 1 2
+danger Experimental 1 1 4 7 0 0 1 9
+danger Experimental 1 3 0 0 0 0 1 0
+danger Experimental 1 3 0 7 0 0 1 7
+danger Experimental 1 3 1 0 0 1 -2 0
+danger Experimental 1 3 1 7 0 1 -2 7
+danger Experimental 1 3 2 0 0 1 -1 0
+danger Experimental 1 3 2 7 0 1 -1 7
+danger Experimental 1 3 3 0 0 0 3 1
+danger Experimental 1 3 3 7 0 0 3 8
+danger Experimental 1 3 4 0 0 0 3 2
+danger Experimental 1 3 4 7 0 0 3 9
+danger Experimental 1 6 0 0 0 0 4 0
+danger Experimental 1 6 0 7 0 0 4 7
+danger Experimental 1 6 1 0 0 0 1 0
+danger Experimental 1 6 1 7 0 0 1 7
+danger Experimental 1 6 2 0 0 0 2 0
+danger Experimental 1 6 2 7 0 0 2 7
+danger Experimental 1 6 3 0 0 0 6 1
+danger Experimental 1 6 3 7 0 0 6 8
+danger Experimental 1 6 4 0 0 0 6 2
+danger Experimental 1 6 4 7 0 0 6 9
+danger Experimental 1 7 0 0 0 0 5 0
+danger Experimental 1 7 0 7 0 0 5 7
+danger Experimental 1 7 1 0 0 0 2 0
+danger Experimental 1 7 1 7 0 0 2 7
+danger Experimental 1 7 2 0 0 0 3 0
+danger Experimental 1 7 2 7 0 0 3 7
+danger Experimental 1 7 3 0 0 0 7 1
+danger Experimental 1 7 3 7 0 0 7 8
+danger Experimental 1 7 4 0 0 0 7 2
+danger Experimental 1 7 4 7 0 0 7 9
+danger Experimental 1 10 0 0 0 0 8 0
+danger Experimental 1 10 0 7 0 0 8 7
+danger Experimental 1 10 1 0 0 0 5 0
+danger Experimental 1 10 1 7 0 0 5 7
+danger Experimental 1 10 2 0 0 0 6 0
+danger Experimental 1 10 2 7 0 0 6 7
+danger Experimental 1 10 3 0 0 0 10 1
+danger Experimental 1 10 3 7 0 0 10 8
+danger Experimental 1 10 4 0 0 0 10 2
+danger Experimental 1 10 4 7 0 0 10 9
+danger Experimental 1 20 0 0 0 0 18 0
+danger Experimental 1 20 0 7 0 0 18 7
+danger Experimental 1 20 1 0 0 0 15 0
+danger Experimental 1 20 1 7 0 0 15 7
+danger Experimental 1 20 2 0 0 0 16 0
+danger Experimental 1 20 2 7 0 0 16 7
+danger Experimental 1 20 3 0 0 0 20 1
+danger Experimental 1 20 3 7 0 0 20 8
+danger Experimental 1 20 4 0 0 0 20 2
+danger Experimental 1 20 4 7 0 0 20 9
+danger Experimental 2 1 0 0 1 1 -1 0
+danger Experimental 2 1 0 7 1 1 -1 7
+danger Experimental 2 1 1 0 1 1 -4 0
+danger Experimental 2 1 1 7 1 1 -4 7
+danger Experimental 2 1 2 0 1 1 -3 0
+danger Experimental 2 1 2 7 1 1 -3 7
+danger Experimental 2 1 3 0 0 0 1 1
+danger Experimental 2 1 3 7 1 0 1 8
+danger Experimental 2 1 4 0 0 0 1 2
+danger Experimental 2 1 4 7 1 0 1 9
+danger Experimental 2 3 0 0 1 0 1 0
+danger Experimental 2 3 0 7 1 0 1 7
+danger Experimental 2 3 1 0 1 1 -2 0
+danger Experimental 2 3 1 7 1 1 -2 7
+danger Experimental 2 3 2 0 1 1 -1 0
+danger Experimental 2 3 2 7 1 1 -1 7
+danger Experimental 2 3 3 0 0 0 3 1
+danger Experimental 2 3 3 7 1 0 3 8
+danger Experimental 2 3 4 0 0 0 3 2
+danger Experimental 2 3 4 7 1 0 3 9
+danger Experimental 2 6 0 0 1 0 4 0
+danger Experimental 2 6 0 7 1 0 4 7
+danger Experimental 2 6 1 0 1 0 1 0
+danger Experimental 2 6 1 7 1 0 1 7
+danger Experimental 2 6 2 0 1 0 2 0
+danger Experimental 2 6 2 7 1 0 2 7
+danger Experimental 2 6 3 0 0 0 6 1
+danger Experimental 2 6 3 7 1 0 6 8
+danger Experimental 2 6 4 0 0 0 6 2
+danger Experimental 2 6 4 7 1 0 6 9
+danger Experimental 2 7 0 0 1 0 5 0
+danger Experimental 2 7 0 7 1 0 5 7
+danger Experimental 2 7 1 0 1 0 2 0
+danger Experimental 2 7 1 7 1 0 2 7
+danger Experimental 2 7 2 0 1 0 3 0
+danger Experimental 2 7 2 7 1 0 3 7
+danger Experimental 2 7 3 0 0 0 7 1
+danger Experimental 2 7 3 7 1 0 7 8
+danger Experimental 2 7 4 0 0 0 7 2
+danger Experimental 2 7 4 7 1 0 7 9
+danger Experimental 2 10 0 0 1 0 8 0
+danger Experimental 2 10 0 7 1 0 8 7
+danger Experimental 2 10 1 0 1 0 5 0
+danger Experimental 2 10 1 7 1 0 5 7
+danger Experimental 2 10 2 0 1 0 6 0
+danger Experimental 2 10 2 7 1 0 6 7
+danger Experimental 2 10 3 0 0 0 10 1
+danger Experimental 2 10 3 7 1 0 10 8
+danger Experimental 2 10 4 0 0 0 10 2
+danger Experimental 2 10 4 7 1 0 10 9
+danger Experimental 2 20 0 0 0 0 18 0
+danger Experimental 2 20 0 7 0 0 18 7
+danger Experimental 2 20 1 0 0 0 15 0
+danger Experimental 2 20 1 7 0 0 15 7
+danger Experimental 2 20 2 0 0 0 16 0
+danger Experimental 2 20 2 7 0 0 16 7
+danger Experimental 2 20 3 0 0 0 20 1
+danger Experimental 2 20 3 7 1 0 20 8
+danger Experimental 2 20 4 0 0 0 20 2
+danger Experimental 2 20 4 7 1 0 20 9
+danger Experimental 3 1 0 0 1 1 -1 0
+danger Experimental 3 1 0 7 1 1 -1 7
+danger Experimental 3 1 1 0 1 1 -4 0
+danger Experimental 3 1 1 7 1 1 -4 7
+danger Experimental 3 1 2 0 1 1 -3 0
+danger Experimental 3 1 2 7 1 1 -3 7
+danger Experimental 3 1 3 0 0 0 1 1
+danger Experimental 3 1 3 7 1 0 1 8
+danger Experimental 3 1 4 0 0 0 1 2
+danger Experimental 3 1 4 7 1 0 1 9
+danger Experimental 3 3 0 0 1 0 1 0
+danger Experimental 3 3 0 7 1 0 1 7
+danger Experimental 3 3 1 0 1 1 -2 0
+danger Experimental 3 3 1 7 1 1 -2 7
+danger Experimental 3 3 2 0 1 1 -1 0
+danger Experimental 3 3 2 7 1 1 -1 7
+danger Experimental 3 3 3 0 0 0 3 1
+danger Experimental 3 3 3 7 1 0 3 8
+danger Experimental 3 3 4 0 0 0 3 2
+danger Experimental 3 3 4 7 1 0 3 9
+danger Experimental 3 6 0 0 1 0 4 0
+danger Experimental 3 6 0 7 1 0 4 7
+danger Experimental 3 6 1 0 1 0 1 0
+danger Experimental 3 6 1 7 1 0 1 7
+danger Experimental 3 6 2 0 1 0 2 0
+danger Experimental 3 6 2 7 1 0 2 7
+danger Experimental 3 6 3 0 0 0 6 1
+danger Experimental 3 6 3 7 1 0 6 8
+danger Experimental 3 6 4 0 0 0 6 2
+danger Experimental 3 6 4 7 1 0 6 9
+danger Experimental 3 7 0 0 0 0 7 0
+danger Experimental 3 7 0 7 0 0 7 7
+danger Experimental 3 7 1 0 0 0 7 0
+danger Experimental 3 7 1 7 0 0 7 7
+danger Experimental 3 7 2 0 0 0 7 0
+danger Experimental 3 7 2 7 0 0 7 7
+danger Experimental 3 7 3 0 0 0 7 0
+danger Experimental 3 7 3 7 0 0 7 7
+danger Experimental 3 7 4 0 0 0 7 0
+danger Experimental 3 7 4 7 0 0 7 7
+danger Experimental 3 10 0 0 0 0 8 0
+danger Experimental 3 10 0 7 0 0 8 7
+danger Experimental 3 10 1 0 0 0 7 0
+danger Experimental 3 10 1 7 0 0 7 7
+danger Experimental 3 10 2 0 0 0 7 0
+danger Experimental 3 10 2 7 0 0 7 7
+danger Experimental 3 10 3 0 0 0 10 1
+danger Experimental 3 10 3 7 0 0 10 8
+danger Experimental 3 10 4 0 0 0 10 2
+danger Experimental 3 10 4 7 0 0 10 9
+danger Experimental 3 20 0 0 0 0 18 0
+danger Experimental 3 20 0 7 0 0 18 7
+danger Experimental 3 20 1 0 0 0 15 0
+danger Experimental 3 20 1 7 0 0 15 7
+danger Experimental 3 20 2 0 0 0 16 0
+danger Experimental 3 20 2 7 0 0 16 7
+danger Experimental 3 20 3 0 0 0 20 1
+danger Experimental 3 20 3 7 0 0 20 8
+danger Experimental 3 20 4 0 0 0 20 2
+danger Experimental 3 20 4 7 0 0 20 9
+danger Experimental 4 1 0 0 1 1 -1 0
+danger Experimental 4 1 0 7 1 1 -1 7
+danger Experimental 4 1 1 0 1 1 -4 0
+danger Experimental 4 1 1 7 1 1 -4 7
+danger Experimental 4 1 2 0 1 1 -3 0
+danger Experimental 4 1 2 7 1 1 -3 7
+danger Experimental 4 1 3 0 0 0 1 0
+danger Experimental 4 1 3 7 0 0 1 7
+danger Experimental 4 1 4 0 0 0 1 2
+danger Experimental 4 1 4 7 1 0 1 9
+danger Experimental 4 3 0 0 1 0 1 0
+danger Experimental 4 3 0 7 1 0 1 7
+danger Experimental 4 3 1 0 1 1 -2 0
+danger Experimental 4 3 1 7 1 1 -2 7
+danger Experimental 4 3 2 0 1 1 -1 0
+danger Experimental 4 3 2 7 1 1 -1 7
+danger Experimental 4 3 3 0 0 0 3 0
+danger Experimental 4 3 3 7 0 0 3 7
+danger Experimental 4 3 4 0 0 0 3 2
+danger Experimental 4 3 4 7 1 0 3 9
+danger Experimental 4 6 0 0 1 0 4 0
+danger Experimental 4 6 0 7 1 0 4 7
+danger Experimental 4 6 1 0 1 0 1 0
+danger Experimental 4 6 1 7 1 0 1 7
+danger Experimental 4 6 2 0 1 0 2 0
+danger Experimental 4 6 2 7 1 0 2 7
+danger Experimental 4 6 3 0 0 0 6 0
+danger Experimental 4 6 3 7 0 0 6 7
+danger Experimental 4 6 4 0 0 0 6 2
+danger Experimental 4 6 4 7 1 0 6 9
+danger Experimental 4 7 0 0 1 0 5 0
+danger Experimental 4 7 0 7 1 0 5 7
+danger Experimental 4 7 1 0 1 0 2 0
+danger Experimental 4 7 1 7 1 0 2 7
+danger Experimental 4 7 2 0 1 0 3 0
+danger Experimental 4 7 2 7 1 0 3 7
+danger Experimental 4 7 3 0 0 0 7 0
+danger Experimental 4 7 3 7 0 0 7 7
+danger Experimental 4 7 4 0 0 0 7 2
+danger Experimental 4 7 4 7 1 0 7 9
+danger Experimental 4 10 0 0 1 0 8 0
+danger Experimental 4 10 0 7 1 0 8 7
+danger Experimental 4 10 1 0 1 0 5 0
+danger Experimental 4 10 1 7 1 0 5 7
+danger Experimental 4 10 2 0 1 0 6 0
+danger Experimental 4 10 2 7 1 0 6 7
+danger Experimental 4 10 3 0 0 0 10 0
+danger Experimental 4 10 3 7 0 0 10 7
+danger Experimental 4 10 4 0 0 0 10 2
+danger Experimental 4 10 4 7 1 0 10 9
+danger Experimental 4 20 0 0 0 0 18 0
+danger Experimental 4 20 0 7 0 0 18 7
+danger Experimental 4 20 1 0 0 0 15 0
+danger Experimental 4 20 1 7 0 0 15 7
+danger Experimental 4 20 2 0 0 0 16 0
+danger Experimental 4 20 2 7 0 0 16 7
+danger Experimental 4 20 3 0 0 0 20 0
+danger Experimental 4 20 3 7 0 0 20 7
+danger Experimental 4 20 4 0 0 0 20 2
+danger Experimental 4 20 4 7 1 0 20 9
+danger Experimental 5 1 0 0 1 1 -1 0
+danger Experimental 5 1 0 7 1 1 -1 7
+danger Experimental 5 1 1 0 1 1 -4 0
+danger Experimental 5 1 1 7 1 1 -4 7
+danger Experimental 5 1 2 0 1 1 -3 0
+danger Experimental 5 1 2 7 1 1 -3 7
+danger Experimental 5 1 3 0 0 0 1 1
+danger Experimental 5 1 3 7 1 0 1 8
+danger Experimental 5 1 4 0 0 0 1 2
+danger Experimental 5 1 4 7 1 0 1 9
+danger Experimental 5 3 0 0 1 0 1 0
+danger Experimental 5 3 0 7 1 0 1 7
+danger Experimental 5 3 1 0 1 1 -2 0
+danger Experimental 5 3 1 7 1 1 -2 7
+danger Experimental 5 3 2 0 1 1 -1 0
+danger Experimental 5 3 2 7 1 1 -1 7
+danger Experimental 5 3 3 0 0 0 3 1
+danger Experimental 5 3 3 7 1 0 3 8
+danger Experimental 5 3 4 0 0 0 3 2
+danger Experimental 5 3 4 7 1 0 3 9
+danger Experimental 5 6 0 0 1 0 4 0
+danger Experimental 5 6 0 7 1 0 4 7
+danger Experimental 5 6 1 0 1 0 1 0
+danger Experimental 5 6 1 7 1 0 1 7
+danger Experimental 5 6 2 0 1 0 2 0
+danger Experimental 5 6 2 7 1 0 2 7
+danger Experimental 5 6 3 0 0 0 6 1
+danger Experimental 5 6 3 7 1 0 6 8
+danger Experimental 5 6 4 0 0 0 6 2
+danger Experimental 5 6 4 7 1 0 6 9
+danger Experimental 5 7 0 0 1 0 5 0
+danger Experimental 5 7 0 7 1 0 5 7
+danger Experimental 5 7 1 0 1 0 2 0
+danger Experimental 5 7 1 7 1 0 2 7
+danger Experimental 5 7 2 0 1 0 3 0
+danger Experimental 5 7 2 7 1 0 3 7
+danger Experimental 5 7 3 0 0 0 7 1
+danger Experimental 5 7 3 7 1 0 7 8
+danger Experimental 5 7 4 0 0 0 7 2
+danger Experimental 5 7 4 7 1 0 7 9
+danger Experimental 5 10 0 0 1 0 8 0
+danger Experimental 5 10 0 7 1 0 8 7
+danger Experimental 5 10 1 0 1 0 5 0
+danger Experimental 5 10 1 7 1 0 5 7
+danger Experimental 5 10 2 0 1 0 6 0
+danger Experimental 5 10 2 7 1 0 6 7
+danger Experimental 5 10 3 0 0 0 10 1
+danger Experimental 5 10 3 7 1 0 10 8
+danger Experimental 5 10 4 0 0 0 10 2
+danger Experimental 5 10 4 7 1 0 10 9
+danger Experimental 5 20 0 0 0 0 18 0
+danger Experimental 5 20 0 7 0 0 18 7
+danger Experimental 5 20 1 0 0 0 15 0
+danger Experimental 5 20 1 7 0 0 15 7
+danger Experimental 5 20 2 0 0 0 16 0
+danger Experimental 5 20 2 7 0 0 16 7
+danger Experimental 5 20 3 0 0 0 20 1
+danger Experimental 5 20 3 7 1 0 20 8
+danger Experimental 5 20 4 0 0 0 20 2
+danger Experimental 5 20 4 7 1 0 20 9
+danger Reckless 0 1 0 0 1 1 -1 0
+danger Reckless 0 1 0 7 1 1 -1 7
+danger Reckless 0 1 1 0 1 1 -4 0
+danger Reckless 0 1 1 7 1 1 -4 7
+danger Reckless 0 1 2 0 1 1 -3 0
+danger Reckless 0 1 2 7 1 1 -3 7
+danger Reckless 0 1 3 0 0 0 1 1
+danger Reckless 0 1 3 7 1 0 1 8
+danger Reckless 0 1 4 0 0 0 1 2
+danger Reckless 0 1 4 7 1 0 1 9
+danger Reckless 0 3 0 0 1 0 1 0
+danger Reckless 0 3 0 7 1 0 1 7
+danger Reckless 0 3 1 0 1 1 -2 0
+danger Reckless 0 3 1 7 1 1 -2 7
+danger Reckless 0 3 2 0 1 1 -1 0
+danger Reckless 0 3 2 7 1 1 -1 7
+danger Reckless 0 3 3 0 0 0 3 1
+danger Reckless 0 3 3 7 1 0 3 8
+danger Reckless 0 3 4 0 0 0 3 2
+danger Reckless 0 3 4 7 1 0 3 9
+danger Reckless 0 6 0 0 0 0 4 0
+danger Reckless 0 6 0 7 0 0 4 7
+danger Reckless 0 6 1 0 1 0 1 0
+danger Reckless 0 6 1 7 1 0 1 7
+danger Reckless 0 6 2 0 1 0 2 0
+danger Reckless 0 6 2 7 1 0 2 7
+danger Reckless 0 6 3 0 0 0 6 1
+danger Reckless 0 6 3 7 1 0 6 8
+danger Reckless 0 6 4 0 0 0 6 2
+danger Reckless 0 6 4 7 1 0 6 9
+danger Reckless 0 7 0 0 0 0 5 0
+danger Reckless 0 7 0 7 0 0 5 7
+danger Reckless 0 7 1 0 1 0 2 0
+danger Reckless 0 7 1 7 1 0 2 7
+danger Reckless 0 7 2 0 1 0 3 0
+danger Reckless 0 7 2 7 1 0 3 7
+danger Reckless 0 7 3 0 0 0 7 1
+danger Reckless 0 7 3 7 1 0 7 8
+danger Reckless 0 7 4 0 0 0 7 2
+danger Reckless 0 7 4 7 1 0 7 9
+danger Reckless 0 10 0 0 0 0 8 0
+danger Reckless 0 10 0 7 0 0 8 7
+danger Reckless 0 10 1 0 0 0 5 0
+danger Reckless 0 10 1 7 0 0 5 7
+danger Reckless 0 10 2 0 0 0 6 0
+danger Reckless 0 10 2 7 0 0 6 7
+danger Reckless 0 10 3 0 0 0 10 1
+danger Reckless 0 10 3 7 1 0 10 8
+danger Reckless 0 10 4 0 0 0 10 2
+danger Reckless 0 10 4 7 1 0 10 9
+danger Reckless 0 20 0 0 0 0 18 0
+danger Reckless 0 20 0 7 0 0 18 7
+danger Reckless 0 20 1 0 0 0 15 0
+danger Reckless 0 20 1 7 0 0 15 7
+danger Reckless 0 20 2 0 0 0 16 0
+danger Reckless 0 20 2 7 0 0 16 7
+danger Reckless 0 20 3 0 0 0 20 1
+danger Reckless 0 20 3 7 1 0 20 8
+danger Reckless 0 20 4 0 0 0 20 2
+danger Reckless 0 20 4 7 1 0 20 9
+danger Reckless 1 1 0 0 0 1 -1 0
+danger Reckless 1 1 0 7 0 1 -1 7
+danger Reckless 1 1 1 0 0 1 -4 0
+danger Reckless 1 1 1 7 0 1 -4 7
+danger Reckless 1 1 2 0 0 1 -3 0
+danger Reckless 1 1 2 7 0 1 -3 7
+danger Reckless 1 1 3 0 0 0 1 1
+danger Reckless 1 1 3 7 0 0 1 8
+danger Reckless 1 1 4 0 0 0 1 2
+danger Reckless 1 1 4 7 0 0 1 9
+danger Reckless 1 3 0 0 0 0 1 0
+danger Reckless 1 3 0 7 0 0 1 7
+danger Reckless 1 3 1 0 0 1 -2 0
+danger Reckless 1 3 1 7 0 1 -2 7
+danger Reckless 1 3 2 0 0 1 -1 0
+danger Reckless 1 3 2 7 0 1 -1 7
+danger Reckless 1 3 3 0 0 0 3 1
+danger Reckless 1 3 3 7 0 0 3 8
+danger Reckless 1 3 4 0 0 0 3 2
+danger Reckless 1 3 4 7 0 0 3 9
+danger Reckless 1 6 0 0 0 0 4 0
+danger Reckless 1 6 0 7 0 0 4 7
+danger Reckless 1 6 1 0 0 0 1 0
+danger Reckless 1 6 1 7 0 0 1 7
+danger Reckless 1 6 2 0 0 0 2 0
+danger Reckless 1 6 2 7 0 0 2 7
+danger Reckless 1 6 3 0 0 0 6 1
+danger Reckless 1 6 3 7 0 0 6 8
+danger Reckless 1 6 4 0 0 0 6 2
+danger Reckless 1 6 4 7 0 0 6 9
+danger Reckless 1 7 0 0 0 0 5 0
+danger Reckless 1 7 0 7 0 0 5 7
+danger Reckless 1 7 1 0 0 0 2 0
+danger Reckless 1 7 1 7 0 0 2 7
+danger Reckless 1 7 2 0 0 0 3 0
+danger Reckless 1 7 2 7 0 0 3 7
+danger Reckless 1 7 3 0 0 0 7 1
+danger Reckless 1 7 3 7 0 0 7 8
+danger Reckless 1 7 4 0 0 0 7 2
+danger Reckless 1 7 4 7 0 0 7 9
+danger Reckless 1 10 0 0 0 0 8 0
+danger Reckless 1 10 0 7 0 0 8 7
+danger Reckless 1 10 1 0 0 0 5 0
+danger Reckless 1 10 1 7 0 0 5 7
+danger Reckless 1 10 2 0 0 0 6 0
+danger Reckless 1 10 2 7 0 0 6 7
+danger Reckless 1 10 3 0 0 0 10 1
+danger Reckless 1 10 3 7 0 0 10 8
+danger Reckless 1 10 4 0 0 0 10 2
+danger Reckless 1 10 4 7 0 0 10 9
+danger Reckless 1 20 0 0 0 0 18 0
+danger Reckless 1 20 0 7 0 0 18 7
+danger Reckless 1 20 1 0 0 0 15 0
+danger Reckless 1 20 1 7 0 0 15 7
+danger Reckless 1 20 2 0 0 0 16 0
+danger Reckless 1 20 2 7 0 0 16 7
+danger Reckless 1 20 3 0 0 0 20 1
+danger Reckless 1 20 3 7 0 0 20 8
+danger Reckless 1 20 4 0 0 0 20 2
+danger Reckless 1 20 4 7 0 0 20 9
+danger Reckless 2 1 0 0 1 1 -1 0
+danger Reckless 2 1 0 7 1 1 -1 7
+danger Reckless 2 1 1 0 1 1 -4 0
+danger Reckless 2 1 1 7 1 1 -4 7
+danger Reckless 2 1 2 0 1 1 -3 0
+danger Reckless 2 1 2 7 1 1 -3 7
+danger Reckless 2 1 3 0 0 0 1 1
+danger Reckless 2 1 3 7 1 0 1 8
+danger Reckless 2 1 4 0 0 0 1 2
+danger Reckless 2 1 4 7 1 0 1 9
+danger Reckless 2 3 0 0 1 0 1 0
+danger Reckless 2 3 0 7 1 0 1 7
+danger Reckless 2 3 1 0 1 1 -2 0
+danger Reckless 2 3 1 7 1 1 -2 7
+danger Reckless 2 3 2 0 1 1 -1 0
+danger Reckless 2 3 2 7 1 1 -1 7
+danger Reckless 2 3 3 0 0 0 3 1
+danger Reckless 2 3 3 7 1 0 3 8
+danger Reckless 2 3 4 0 0 0 3 2
+danger Reckless 2 3 4 7 1 0 3 9
+danger Reckless 2 6 0 0 0 0 4 0
+danger Reckless 2 6 0 7 0 0 4 7
+danger Reckless 2 6 1 0 1 0 1 0
+danger Reckless 2 6 1 7 1 0 1 7
+danger Reckless 2 6 2 0 1 0 2 0
+danger Reckless 2 6 2 7 1 0 2 7
+danger Reckless 2 6 3 0 0 0 6 1
+danger Reckless 2 6 3 7 1 0 6 8
+danger Reckless 2 6 4 0 0 0 6 2
+danger Reckless 2 6 4 7 1 0 6 9
+danger Reckless 2 7 0 0 0 0 5 0
+danger Reckless 2 7 0 7 0 0 5 7
+danger Reckless 2 7 1 0 1 0 2 0
+danger Reckless 2 7 1 7 1 0 2 7
+danger Reckless 2 7 2 0 1 0 3 0
+danger Reckless 2 7 2 7 1 0 3 7
+danger Reckless 2 7 3 0 0 0 7 1
+danger Reckless 2 7 3 7 1 0 7 8
+danger Reckless 2 7 4 0 0 0 7 2
+danger Reckless 2 7 4 7 1 0 7 9
+danger Reckless 2 10 0 0 0 0 8 0
+danger Reckless 2 10 0 7 0 0 8 7
+danger Reckless 2 10 1 0 0 0 5 0
+danger Reckless 2 10 1 7 0 0 5 7
+danger Reckless 2 10 2 0 0 0 6 0
+danger Reckless 2 10 2 7 0 0 6 7
+danger Reckless 2 10 3 0 0 0 10 1
+danger Reckless 2 10 3 7 1 0 10 8
+danger Reckless 2 10 4 0 0 0 10 2
+danger Reckless 2 10 4 7 1 0 10 9
+danger Reckless 2 20 0 0 0 0 18 0
+danger Reckless 2 20 0 7 0 0 18 7
+danger Reckless 2 20 1 0 0 0 15 0
+danger Reckless 2 20 1 7 0 0 15 7
+danger Reckless 2 20 2 0 0 0 16 0
+danger Reckless 2 20 2 7 0 0 16 7
+danger Reckless 2 20 3 0 0 0 20 1
+danger Reckless 2 20 3 7 1 0 20 8
+danger Reckless 2 20 4 0 0 0 20 2
+danger Reckless 2 20 4 7 1 0 20 9
+danger Reckless 3 1 0 0 1 1 -1 0
+danger Reckless 3 1 0 7 1 1 -1 7
+danger Reckless 3 1 1 0 1 1 -4 0
+danger Reckless 3 1 1 7 1 1 -4 7
+danger Reckless 3 1 2 0 1 1 -3 0
+danger Reckless 3 1 2 7 1 1 -3 7
+danger Reckless 3 1 3 0 0 0 1 1
+danger Reckless 3 1 3 7 1 0 1 8
+danger Reckless 3 1 4 0 0 0 1 2
+danger Reckless 3 1 4 7 1 0 1 9
+danger Reckless 3 3 0 0 1 0 1 0
+danger Reckless 3 3 0 7 1 0 1 7
+danger Reckless 3 3 1 0 1 1 -2 0
+danger Reckless 3 3 1 7 1 1 -2 7
+danger Reckless 3 3 2 0 1 1 -1 0
+danger Reckless 3 3 2 7 1 1 -1 7
+danger Reckless 3 3 3 0 0 0 3 1
+danger Reckless 3 3 3 7 1 0 3 8
+danger Reckless 3 3 4 0 0 0 3 2
+danger Reckless 3 3 4 7 1 0 3 9
+danger Reckless 3 6 0 0 0 0 4 0
+danger Reckless 3 6 0 7 0 0 4 7
+danger Reckless 3 6 1 0 1 0 1 0
+danger Reckless 3 6 1 7 1 0 1 7
+danger Reckless 3 6 2 0 1 0 2 0
+danger Reckless 3 6 2 7 1 0 2 7
+danger Reckless 3 6 3 0 0 0 6 1
+danger Reckless 3 6 3 7 1 0 6 8
+danger Reckless 3 6 4 0 0 0 6 2
+danger Reckless 3 6 4 7 1 0 6 9
+danger Reckless 3 7 0 0 0 0 7 0
+danger Reckless 3 7 0 7 0 0 7 7
+danger Reckless 3 7 1 0 0 0 7 0
+danger Reckless 3 7 1 7 0 0 7 7
+danger Reckless 3 7 2 0 0 0 7 0
+danger Reckless 3 7 2 7 0 0 7 7
+danger Reckless 3 7 3 0 0 0 7 0
+danger Reckless 3 7 3 7 0 0 7 7
+danger Reckless 3 7 4 0 0 0 7 0
+danger Reckless 3 7 4 7 0 0 7 7
+danger Reckless 3 10 0 0 0 0 8 0
+danger Reckless 3 10 0 7 0 0 8 7
+danger Reckless 3 10 1 0 0 0 7 0
+danger Reckless 3 10 1 7 0 0 7 7
+danger Reckless 3 10 2 0 0 0 7 0
+danger Reckless 3 10 2 7 0 0 7 7
+danger Reckless 3 10 3 0 0 0 10 1
+danger Reckless 3 10 3 7 0 0 10 8
+danger Reckless 3 10 4 0 0 0 10 2
+danger Reckless 3 10 4 7 0 0 10 9
+danger Reckless 3 20 0 0 0 0 18 0
+danger Reckless 3 20 0 7 0 0 18 7
+danger Reckless 3 20 1 0 0 0 15 0
+danger Reckless 3 20 1 7 0 0 15 7
+danger Reckless 3 20 2 0 0 0 16 0
+danger Reckless 3 20 2 7 0 0 16 7
+danger Reckless 3 20 3 0 0 0 20 1
+danger Reckless 3 20 3 7 0 0 20 8
+danger Reckless 3 20 4 0 0 0 20 2
+danger Reckless 3 20 4 7 0 0 20 9
+danger Reckless 4 1 0 0 1 1 -1 0
+danger Reckless 4 1 0 7 1 1 -1 7
+danger Reckless 4 1 1 0 1 1 -4 0
+danger Reckless 4 1 1 7 1 1 -4 7
+danger Reckless 4 1 2 0 1 1 -3 0
+danger Reckless 4 1 2 7 1 1 -3 7
+danger Reckless 4 1 3 0 0 0 1 0
+danger Reckless 4 1 3 7 0 0 1 7
+danger Reckless 4 1 4 0 0 0 1 2
+danger Reckless 4 1 4 7 1 0 1 9
+danger Reckless 4 3 0 0 1 0 1 0
+danger Reckless 4 3 0 7 1 0 1 7
+danger Reckless 4 3 1 0 1 1 -2 0
+danger Reckless 4 3 1 7 1 1 -2 7
+danger Reckless 4 3 2 0 1 1 -1 0
+danger Reckless 4 3 2 7 1 1 -1 7
+danger Reckless 4 3 3 0 0 0 3 0
+danger Reckless 4 3 3 7 0 0 3 7
+danger Reckless 4 3 4 0 0 0 3 2
+danger Reckless 4 3 4 7 1 0 3 9
+danger Reckless 4 6 0 0 0 0 4 0
+danger Reckless 4 6 0 7 0 0 4 7
+danger Reckless 4 6 1 0 1 0 1 0
+danger Reckless 4 6 1 7 1 0 1 7
+danger Reckless 4 6 2 0 1 0 2 0
+danger Reckless 4 6 2 7 1 0 2 7
+danger Reckless 4 6 3 0 0 0 6 0
+danger Reckless 4 6 3 7 0 0 6 7
+danger Reckless 4 6 4 0 0 0 6 2
+danger Reckless 4 6 4 7 1 0 6 9
+danger Reckless 4 7 0 0 0 0 5 0
+danger Reckless 4 7 0 7 0 0 5 7
+danger Reckless 4 7 1 0 1 0 2 0
+danger Reckless 4 7 1 7 1 0 2 7
+danger Reckless 4 7 2 0 1 0 3 0
+danger Reckless 4 7 2 7 1 0 3 7
+danger Reckless 4 7 3 0 0 0 7 0
+danger Reckless 4 7 3 7 0 0 7 7
+danger Reckless 4 7 4 0 0 0 7 2
+danger Reckless 4 7 4 7 1 0 7 9
+danger Reckless 4 10 0 0 0 0 8 0
+danger Reckless 4 10 0 7 0 0 8 7
+danger Reckless 4 10 1 0 0 0 5 0
+danger Reckless 4 10 1 7 0 0 5 7
+danger Reckless 4 10 2 0 0 0 6 0
+danger Reckless 4 10 2 7 0 0 6 7
+danger Reckless 4 10 3 0 0 0 10 0
+danger Reckless 4 10 3 7 0 0 10 7
+danger Reckless 4 10 4 0 0 0 10 2
+danger Reckless 4 10 4 7 1 0 10 9
+danger Reckless 4 20 0 0 0 0 18 0
+danger Reckless 4 20 0 7 0 0 18 7
+danger Reckless 4 20 1 0 0 0 15 0
+danger Reckless 4 20 1 7 0 0 15 7
+danger Reckless 4 20 2 0 0 0 16 0
+danger Reckless 4 20 2 7 0 0 16 7
+danger Reckless 4 20 3 0 0 0 20 0
+danger Reckless 4 20 3 7 0 0 20 7
+danger Reckless 4 20 4 0 0 0 20 2
+danger Reckless 4 20 4 7 1 0 20 9
+danger Reckless 5 1 0 0 1 1 -1 0
+danger Reckless 5 1 0 7 1 1 -1 7
+danger Reckless 5 1 1 0 1 1 -4 0
+danger Reckless 5 1 1 7 1 1 -4 7
+danger Reckless 5 1 2 0 1 1 -3 0
+danger Reckless 5 1 2 7 1 1 -3 7
+danger Reckless 5 1 3 0 0 0 1 1
+danger Reckless 5 1 3 7 1 0 1 8
+danger Reckless 5 1 4 0 0 0 1 2
+danger Reckless 5 1 4 7 1 0 1 9
+danger Reckless 5 3 0 0 1 0 1 0
+danger Reckless 5 3 0 7 1 0 1 7
+danger Reckless 5 3 1 0 1 1 -2 0
+danger Reckless 5 3 1 7 1 1 -2 7
+danger Reckless 5 3 2 0 1 1 -1 0
+danger Reckless 5 3 2 7 1 1 -1 7
+danger Reckless 5 3 3 0 0 0 3 1
+danger Reckless 5 3 3 7 1 0 3 8
+danger Reckless 5 3 4 0 0 0 3 2
+danger Reckless 5 3 4 7 1 0 3 9
+danger Reckless 5 6 0 0 0 0 4 0
+danger Reckless 5 6 0 7 0 0 4 7
+danger Reckless 5 6 1 0 1 0 1 0
+danger Reckless 5 6 1 7 1 0 1 7
+danger Reckless 5 6 2 0 1 0 2 0
+danger Reckless 5 6 2 7 1 0 2 7
+danger Reckless 5 6 3 0 0 0 6 1
+danger Reckless 5 6 3 7 1 0 6 8
+danger Reckless 5 6 4 0 0 0 6 2
+danger Reckless 5 6 4 7 1 0 6 9
+danger Reckless 5 7 0 0 0 0 5 0
+danger Reckless 5 7 0 7 0 0 5 7
+danger Reckless 5 7 1 0 1 0 2 0
+danger Reckless 5 7 1 7 1 0 2 7
+danger Reckless 5 7 2 0 1 0 3 0
+danger Reckless 5 7 2 7 1 0 3 7
+danger Reckless 5 7 3 0 0 0 7 1
+danger Reckless 5 7 3 7 1 0 7 8
+danger Reckless 5 7 4 0 0 0 7 2
+danger Reckless 5 7 4 7 1 0 7 9
+danger Reckless 5 10 0 0 0 0 8 0
+danger Reckless 5 10 0 7 0 0 8 7
+danger Reckless 5 10 1 0 0 0 5 0
+danger Reckless 5 10 1 7 0 0 5 7
+danger Reckless 5 10 2 0 0 0 6 0
+danger Reckless 5 10 2 7 0 0 6 7
+danger Reckless 5 10 3 0 0 0 10 1
+danger Reckless 5 10 3 7 1 0 10 8
+danger Reckless 5 10 4 0 0 0 10 2
+danger Reckless 5 10 4 7 1 0 10 9
+danger Reckless 5 20 0 0 0 0 18 0
+danger Reckless 5 20 0 7 0 0 18 7
+danger Reckless 5 20 1 0 0 0 15 0
+danger Reckless 5 20 1 7 0 0 15 7
+danger Reckless 5 20 2 0 0 0 16 0
+danger Reckless 5 20 2 7 0 0 16 7
+danger Reckless 5 20 3 0 0 0 20 1
+danger Reckless 5 20 3 7 1 0 20 8
+danger Reckless 5 20 4 0 0 0 20 2
+danger Reckless 5 20 4 7 1 0 20 9
+block Default 0 0
+block Default 1 0
+block Default 2 0
+block Default 3 0
+block Default 4 10
+block Default 5 1
+block Default 6 1
+block Default 7 0
+block Default 8 1
+block Default 9 1
+block Default 10 0
+block Default 11 0
+block Default 12 0
+block Default 13 1
+block Default 14 1
+block Default 15 0
+block Default 16 0
+block Default 17 1
+block Default 18 0
+block Default 19 1
+block Cautious 0 0
+block Cautious 1 0
+block Cautious 2 0
+block Cautious 3 0
+block Cautious 4 10
+block Cautious 5 1
+block Cautious 6 1
+block Cautious 7 0
+block Cautious 8 1
+block Cautious 9 1
+block Cautious 10 0
+block Cautious 11 0
+block Cautious 12 0
+block Cautious 13 1
+block Cautious 14 1
+block Cautious 15 0
+block Cautious 16 0
+block Cautious 17 1
+block Cautious 18 0
+block Cautious 19 1
+block Experimental 0 0
+block Experimental 1 0
+block Experimental 2 0
+block Experimental 3 0
+block Experimental 4 10
+block Experimental 5 1
+block Experimental 6 1
+block Experimental 7 0
+block Experimental 8 1
+block Experimental 9 1
+block Experimental 10 0
+block Experimental 11 0
+block Experimental 12 0
+block Experimental 13 1
+block Experimental 14 1
+block Experimental 15 1
+block Experimental 16 1
+block Experimental 17 1
+block Experimental 18 0
+block Experimental 19 1
+block Reckless 0 0
+block Reckless 1 0
+block Reckless 2 0
+block Reckless 3 0
+block Reckless 4 10
+block Reckless 5 1
+block Reckless 6 1
+block Reckless 7 0
+block Reckless 8 1
+block Reckless 9 1
+block Reckless 10 0
+block Reckless 11 0
+block Reckless 12 0
+block Reckless 13 1
+block Reckless 14 1
+block Reckless 15 0
+block Reckless 16 1
+block Reckless 17 1
+block Reckless 18 0
+block Reckless 19 1
+tally Default 0 0
+tally Default 1 1
+tally Default 2 1
+tally Default 3 00
+tally Default 4 12
+tally Default 5 0
+tally Default 6 0
+tally Default 7 1
+tally Cautious 0 0
+tally Cautious 1 1
+tally Cautious 2 1
+tally Cautious 3 00
+tally Cautious 4 12
+tally Cautious 5 0
+tally Cautious 6 0
+tally Cautious 7 1
+tally Experimental 0 0
+tally Experimental 1 1
+tally Experimental 2 1
+tally Experimental 3 00
+tally Experimental 4 12
+tally Experimental 5 0
+tally Experimental 6 0
+tally Experimental 7 1
+tally Reckless 0 0
+tally Reckless 1 1
+tally Reckless 2 1
+tally Reckless 3 00
+tally Reckless 4 12
+tally Reckless 5 0
+tally Reckless 6 0
+tally Reckless 7 1

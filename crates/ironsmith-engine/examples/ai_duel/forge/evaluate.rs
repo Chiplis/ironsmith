@@ -21,6 +21,8 @@ pub(super) struct Body {
     pub menace: bool,
     pub cant_block: bool,
     pub can_embalm: bool,
+    // Block-trigger traits that fighting_body reads for exchange.
+    pub traits: super::combat_predict::Traits,
 }
 
 impl Body {
@@ -211,6 +213,7 @@ pub(super) fn projected_body(
         shield: count(Counter::Shield) > 0,
         menace: has(Key::Menace),
         cant_block: has(Key::CantBlock),
+        traits: Default::default(),
         can_embalm: o.kind != ObjectKind::Token
             && abilities.iter().any(|a| {
                 let AbilityKind::Activated(act) = &a.kind else {

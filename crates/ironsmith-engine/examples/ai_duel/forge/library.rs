@@ -171,11 +171,7 @@ impl Scry {
         };
         if self.lands < self.settings.scry_lands.0
             && self.held == 0
-            && ((!card.is_land()
-                && !matches!(
-                    card.name.as_str(),
-                    "Mox Pearl" | "Mox Sapphire" | "Mox Jet" | "Mox Ruby" | "Mox Emerald"
-                ))
+            && ((!card.is_land() && !tribute::free_mana_artifact_with(card, true))
                 || !supplies_mana(card))
         {
             return true;
@@ -251,6 +247,10 @@ pub(crate) fn partition(g: &GameState, c: &PartitionContext, m: &mut Memory) -> 
 }
 
 pub(crate) fn order(g: &GameState, c: &OrderContext, m: &Memory) -> Vec<ObjectId> {
+    // Public prompts: damage assignment order and simultaneous triggers.
+    if let Some(ids) = super::triggers::order(g, c) {
+        return ids;
+    }
     let ids: Vec<_> = c.items.iter().map(|v| v.0).collect();
     if !c.private || ids.len() < 2 {
         return ids;
@@ -582,6 +582,9 @@ pub(super) fn dig_choice(
     {
         return None;
     }
+    if let Some(choice) = dig_for_creature(g, c) {
+        return choice;
+    }
     Plan::current(g, c.source?, m).dig?;
     let mut ids = vec![];
     for item in c.candidates.iter().filter(|item| item.legal) {
@@ -596,4 +599,59 @@ pub(super) fn dig_choice(
         ids.push(item.id);
     }
     evaluate::best(g, &ids, m)
+}
+
+fn effects<'a>(e: &'a ironsmith::Effect, out: &mut Vec<&'a ironsmith::Effect>, depth: u8) {
+    let e = cards::instruction(e);
+    if depth < 32
+        && let Some(seq) = e.downcast_ref::<ironsmith::effects::SequenceEffect>()
+    {
+        for child in &seq.effects {
+            effects(child, out, depth + 1);
+        }
+    } else {
+        out.push(e);
+    }
+}
+
+// DigAi.chooseSingleCard with DigForCreature: a dig that exiles the chosen
+// card face down and lets its controller cast it only as a creature (Vivien,
+// Champion of the Wilds). Take the best creature, otherwise the worst card,
+// which stays unplayable in exile.
+fn dig_for_creature(g: &GameState, c: &SelectObjectsContext) -> Option<Option<ObjectId>> {
+    let source = c.source?;
+    let entry = g
+        .stack
+        .iter()
+        .rev()
+        .find(|s| s.ability_id == Some(source) || s.object_id == source)?;
+    let program = entry.ability_effects.as_ref()?;
+    let mut all = vec![];
+    for e in program.segments.iter().flat_map(|s| &s.default_effects) {
+        effects(e, &mut all, 0);
+    }
+    let exiled = all.iter().any(|e| {
+        e.downcast_ref::<ironsmith::effects::ExileEffect>()
+            .is_some_and(|x| x.face_down)
+    });
+    let creatures_only = all.iter().any(|e| {
+        e.downcast_ref::<ironsmith::effects::GrantPlayTaggedEffect>()
+            .and_then(|x| x.filter.as_ref())
+            .is_some_and(|f| f.card_types == [CardType::Creature])
+    });
+    if !exiled || !creatures_only {
+        return None;
+    }
+    let ids: Vec<_> = c
+        .candidates
+        .iter()
+        .filter(|item| item.legal)
+        .map(|item| item.id)
+        .collect();
+    let best = ids
+        .iter()
+        .copied()
+        .filter(|&id| g.calculated_card_types(id).contains(&CardType::Creature))
+        .min_by_key(|&id| std::cmp::Reverse(evaluate::body(g, id).value));
+    Some(best.or_else(|| tribute::worst(g, &ids)))
 }

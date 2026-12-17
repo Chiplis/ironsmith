@@ -2,7 +2,6 @@ import { effectPixelRatio } from '../../../lib/graphics-quality.js';
 import * as THREE from 'three';
 import { createTablePerspective } from './table-perspective.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { playerBoardLights } from './player-board-lights.js';
 import { createZoneSanctuary } from './zone-sanctuary.js';
 import { placeForgeScenery } from './forge-scenery.js';
 
@@ -26,38 +25,6 @@ export function createForgeScene(host, quality = 'high') {
   daylight.position.set(-300, 450, 700);
 
   scene.add(daylight, daylight.target);
-  const seatLights = new Map();
-  let seatLayout = { width: 1, height: 1, seats: [] }, lightConfiguration = '';
-  function illuminatePlayers(signal) {
-    const specifications = playerBoardLights(seatLayout, signal.players, signal.perspective);
-    const configuration = JSON.stringify(specifications);
-    if (configuration === lightConfiguration) return;
-    lightConfiguration = configuration;
-    const previousLightCount = seatLights.size;
-    const active = new Set(specifications.map(spec => spec.owner));
-    for (const [owner, light] of seatLights) if (!active.has(owner)) {
-      scene.remove(light, light.target); light.dispose(); seatLights.delete(owner);
-    }
-    for (const spec of specifications) {
-      let light = seatLights.get(spec.owner);
-      if (!light) {
-        light = new THREE.SpotLight();
-        light.penumbra = 1; light.decay = 2;
-        seatLights.set(spec.owner, light); scene.add(light, light.target);
-      }
-      light.color.set(spec.color);
-      light.position.copy(projection.point(spec.x, spec.y)); light.position.z = spec.z;
-      light.target.position.copy(projection.point(spec.targetX, spec.targetY, spec.targetZ));
-      // Normalize at the tabletop in world space: the far edge is stretched by
-      // perspective and receives light at a shallower angle than the near edge.
-      const distance = light.position.distanceTo(light.target.position);
-      const incidence = (spec.z - spec.targetZ) / distance;
-      light.intensity = distance * distance * 1.3 / Math.max(.25, incidence);
-      light.distance = distance * 2.6; light.angle = spec.angle;
-    }
-    if (previousLightCount !== seatLights.size) shaderRevision++;
-    host.dataset.playerLights = specifications.map(spec => `${spec.owner}:${spec.color}`).join(',');
-  }
   const resources = new Set();
   let disposed = false, lost = false, width = 1, height = 1, pixelRatio = 0;
   let placements = [];
@@ -143,11 +110,10 @@ export function createForgeScene(host, quality = 'high') {
   renderer.domElement.addEventListener('webglcontextlost', onLost);
   renderer.domElement.addEventListener('webglcontextrestored', onRestored);
   host.dataset.renderer = 'webgl';
-  host.dataset.effects = 'player-lights';
+  host.dataset.effects = 'none';
   host.dataset.shadows = 'none';
   return {
     layout(layout, zones) {
-      seatLayout = layout;
       const nextPixelRatio = effectPixelRatio(layout.width, layout.height, window.devicePixelRatio || 1, quality);
       if (width !== layout.width || height !== layout.height || pixelRatio !== nextPixelRatio) {
         pixelRatio = nextPixelRatio;
@@ -157,7 +123,6 @@ export function createForgeScene(host, quality = 'high') {
         const terrain = projection.rect({left: -20, top: -20, right: width + 20, bottom: height + 20});
         floor.position.set((terrain.left + terrain.right) / 2, -(terrain.top + terrain.bottom) / 2, -60);
         floor.scale.set(terrain.right - terrain.left, terrain.bottom - terrain.top, 1);
-        lightConfiguration = '';
         daylight.position.set(width * .15, height * .25, 750);
         daylight.target.position.set(width * .55, -height * .65, -60);
       }
@@ -166,7 +131,7 @@ export function createForgeScene(host, quality = 'high') {
       sanctuary.layout(new Map([...zones].map(([key, zone]) => [key, { ...zone, rect: projection.rect(zone.rect, -22) }])));
       placements = placeForgeScenery(width, height, [...layout.obstacles, ...[...zones.values()].map(z => z.rect)]);
     },
-    signal(next) { illuminatePlayers(next); },
+    signal() {},
     interact() { return false; },
     draw() {
       if (lost || disposed) return;
@@ -194,7 +159,6 @@ export function createForgeScene(host, quality = 'high') {
       disposed = true;
       renderer.domElement.removeEventListener('webglcontextlost', onLost);
       renderer.domElement.removeEventListener('webglcontextrestored', onRestored);
-      seatLights.forEach(light => light.dispose());
       daylight.dispose();
       resources.forEach(resource => resource.dispose());
       renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove();

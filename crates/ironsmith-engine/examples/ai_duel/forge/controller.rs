@@ -255,7 +255,15 @@ impl DecisionMaker for ForgeController {
         blockers(g, c, &mut self.begin(g, c.player).memory)
     }
     fn decide_boolean(&mut self, g: &GameState, c: &BooleanContext) -> bool {
-        boolean(g, c, &mut self.begin(g, c.player).memory)
+        let memory = &mut self.begin(g, c.player).memory;
+        // IronSmith asks whether to pay an unless cost before it proposes
+        // the payment, so the willingness check belongs to this prompt.
+        if c.can_accept
+            && let Some(pay) = super::costs::unless(g, c, memory)
+        {
+            return pay;
+        }
+        boolean(g, c, memory)
     }
     fn decide_number(&mut self, g: &GameState, c: &NumberContext) -> u32 {
         if let Some(x) = self.trial.as_mut().and_then(|t| t.announce_x(g, c)) {
@@ -317,7 +325,7 @@ impl DecisionMaker for ForgeController {
         answer
     }
     fn decide_colors(&mut self, g: &GameState, c: &ColorsContext) -> Vec<ironsmith::Color> {
-        colors(g, c)
+        colors(g, c, &self.begin(g, c.player).memory)
             .or_else(|| fallback::colors(c))
             .unwrap_or_default()
     }
@@ -356,6 +364,7 @@ impl DecisionMaker for ForgeController {
         if let Some(trial) = &mut self.trial {
             trial.target_choices(g, c, &mut answer)
         }
+        super::mana_order::note_targets(&mut self.state(c.player).memory, c, &answer);
         answer
     }
 }

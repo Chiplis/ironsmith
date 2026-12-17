@@ -14,7 +14,8 @@ mod exile_payment_preview;
 mod resumable;
 pub use resumable::ManaAnalysisSession;
 pub(super) use resumable::{
-    analysis_failure, can_lend_checked_root, with_assumed_mana_for_presentation, with_checked_query,
+    analysis_failure, can_lend_checked_root, resuming_suspended_session,
+    with_assumed_mana_for_presentation, with_checked_query,
 };
 pub(crate) use resumable::{
     mana_payment_is_assumed, root_flag, root_simple_mana_analysis, with_bounded_payment_recheck,

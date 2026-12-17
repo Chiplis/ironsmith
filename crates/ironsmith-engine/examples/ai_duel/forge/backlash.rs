@@ -11,7 +11,8 @@ use std::cmp::Reverse;
 
 // Identify the attachment from the damage event and the amount passed
 // through to that event's source. The three combo pieces are the exact
-// named exceptions in SpecialCardAi.GuiltyConscience.
+// named exceptions in SpecialCardAi.GuiltyConscience, recognized by
+// their compiled damage-reflection triggers.
 pub(super) fn reflected(o: &Object) -> bool {
     o.aura_attach_filter.is_some()
         && o.abilities.iter().any(|a| {
@@ -45,12 +46,8 @@ pub(super) fn aura(g: &GameState, p: PlayerId, legal: &[Target]) -> Option<Objec
         }
         let Some(o) = g.object(id) else { continue };
         let owner = g.controller_of(o);
-        if owner == p
-            && matches!(
-                o.name.as_str(),
-                "Stuffy Doll" | "Boros Reckoner" | "Spitemare"
-            )
-        {
+        // GuiltyConscience names Stuffy Doll, Boros Reckoner and Spitemare.
+        if owner == p && spell::reflects(o) {
             return Some(id);
         }
         if !g.are_opponents(p, owner) {

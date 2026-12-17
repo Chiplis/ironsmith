@@ -161,6 +161,19 @@ fn rank(g: &GameState, p: PlayerId, a: &LegalAction, profile: Profile) -> Rank {
         return last;
     };
     let mut score = cost + i32::from(o.is_creature());
+    // AIPriorityModifier: Forge authors 9 on the cards that copy your next
+    // instant or sorcery or each one you cast (Doublecast, Sevinne).
+    if o.spell_effect
+        .as_deref()
+        .is_some_and(spell::delayed::copies_next)
+        || spell::delayed::copies_casts(o)
+    {
+        score += 9;
+    }
+    // EndOfTurnLeavePlay: use the abilities of a permanent before it leaves.
+    if g.battlefield.contains(&source) && permanent::leaves_at_end(o) {
+        score += 1;
+    }
     if o.has_subtype(ironsmith::Subtype::Equipment)
         && !g.battlefield.iter().any(|&id| {
             g.current_controller(id) == Some(p)
@@ -302,6 +315,9 @@ pub(super) fn payment_decision(
         cost.clone(),
     )
     .with_spend_policy(g.mana_spend_policy_for_cast(p, Some(id)));
+    if mana_order::declines(g, &request, &[]) {
+        return (None, true);
+    }
     probe_payment(g, p, cost, request, memory)
 }
 

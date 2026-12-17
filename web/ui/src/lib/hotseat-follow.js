@@ -95,3 +95,11 @@ export function hasNoLegalBlockers(decision) {
   return Array.isArray(decision?.blocker_options)
     && decision.blocker_options.every(option => Array.isArray(option.valid_blockers) && option.valid_blockers.length === 0);
 }
+
+// "off": the seat passes and answers its own choices (blue).
+// "on": the human plays it too; stops and priority hand the table over (orange).
+// "ai": a local duel AI takes over the seat (robot).
+export function seatControlMode(state, automatedSeats, playerId) {
+  if (state?.duel_ai_seat != null && samePlayerId(state.duel_ai_seat, playerId)) return "ai";
+  return automatedSeats?.has(Number(playerId)) ? "off" : "on";
+}

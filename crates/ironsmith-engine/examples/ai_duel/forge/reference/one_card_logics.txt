@@ -1,0 +1,519 @@
+G Default - 0 0- 0- 0- 0-
+G Default - 1 0- 0- 0- 0-
+G Default - 2 0- 0- 0- 0-
+G Default - 3 0- 0- 0- 0-
+G Default - 4 0- 0- 0- 0-
+G Default - 5 0- 0- 0- 0-
+G Default - 6 0- 0- 0- 0-
+G Default - 7 0- 0- 0- 0-
+G Default L 0 10L 10L 10L 10L
+G Default L 1 10L 10L 10L 10L
+G Default L 2 0- 0- 0- 0-
+G Default L 3 0- 0- 0- 0-
+G Default L 4 0- 0- 0- 0-
+G Default L 5 0- 0- 0- 0-
+G Default L 6 0- 0- 0- 0-
+G Default L 7 0- 0- 0- 0-
+G Default N 0 0- 0- 0- 0-
+G Default N 1 0- 0- 0- 0-
+G Default N 2 0- 0- 0- 0-
+G Default N 3 0- 0- 0- 0-
+G Default N 4 0- 0- 0- 0-
+G Default N 5 0- 0- 0- 0-
+G Default N 6 0- 0- 0- 0-
+G Default N 7 0- 0- 0- 0-
+G Default LN 0 10L 10L 10L 10L
+G Default LN 1 10L 10L 10L 10L
+G Default LN 2 0- 0- 0- 0-
+G Default LN 3 0- 0- 0- 0-
+G Default LN 4 0- 0- 0- 0-
+G Default LN 5 0- 0- 0- 0-
+G Default LN 6 0- 0- 0- 0-
+G Default LN 7 0- 0- 0- 0-
+K Default 3 1 20 0 0-/0- 0-/0- 0-/0- 0-/0-
+K Default 3 1 20 1 0-/0- 0-/114 0-/114 0-/114
+K Default 3 1 20 2 0-/0- 0-/0- 0-/0- 0-/0-
+K Default 3 1 3 0 0-/0- 0-/0- 0-/0- 0-/0-
+K Default 3 1 3 1 114/114 114/114 114/114 114/114
+K Default 3 1 3 2 0-/0- 0-/0- 0-/0- 0-/0-
+K Default 3 2 20 0 0-/0- 0-/0- 0-/0- 0-/0-
+K Default 3 2 20 1 0-/0- 114/114 114/114 114/114
+K Default 3 2 20 2 0-/0- 0-/0- 0-/0- 0-/0-
+K Default 3 2 3 0 0-/0- 0-/0- 0-/0- 0-/0-
+K Default 3 2 3 1 114/114 114/114 114/114 114/114
+K Default 3 2 3 2 0-/0- 0-/0- 0-/0- 0-/0-
+K Default 6 1 20 0 0-/0- 0-/0- 0-/0- 0-/0-
+K Default 6 1 20 1 0-/0- 0-/114 0-/114 0-/114
+K Default 6 1 20 2 0-/0- 0-/0- 0-/0- 0-/0-
+K Default 6 1 3 0 0-/0- 0-/0- 0-/0- 0-/0-
+K Default 6 1 3 1 114/114 114/114 114/114 114/114
+K Default 6 1 3 2 0-/0- 0-/0- 0-/0- 0-/0-
+K Default 6 2 20 0 0-/0- 0-/0- 0-/0- 0-/0-
+K Default 6 2 20 1 0-/0- 114/114 114/114 114/114
+K Default 6 2 20 2 0-/0- 0-/0- 0-/0- 0-/0-
+K Default 6 2 3 0 0-/0- 0-/0- 0-/0- 0-/0-
+K Default 6 2 3 1 114/114 114/114 114/114 114/114
+K Default 6 2 3 2 0-/0- 0-/0- 0-/0- 0-/0-
+B Default - 0 0- 0- 0- 0-
+B Default - 1 0- 0- 0- 0-
+B Default - 2 0- 0- 0- 0-
+B Default - 3 0- 0- 0- 0-
+B Default - 4 0- 0- 0- 0-
+B Default - 5 0- 0- 0- 0-
+B Default 3 0 0- 0- 0- 0-
+B Default 3 1 1- 1- 1- 1-
+B Default 3 2 1- 1- 1- 1-
+B Default 3 3 0- 0- 0- 0-
+B Default 3 4 1- 1- 1- 1-
+B Default 3 5 1- 1- 1- 1-
+B Default W 0 0- 0- 0- 0-
+B Default W 1 0- 0- 0- 0-
+B Default W 2 0- 0- 0- 0-
+B Default W 3 0- 0- 0- 0-
+B Default W 4 0- 0- 0- 0-
+B Default W 5 0- 0- 0- 0-
+B Default 3W 0 0- 0- 0- 0-
+B Default 3W 1 1- 1- 1- 1-
+B Default 3W 2 1- 1- 1- 1-
+B Default 3W 3 0- 0- 0- 0-
+B Default 3W 4 1- 1- 1- 1-
+B Default 3W 5 1- 1- 1- 1-
+U Default 0 0- 0- 0- 0-
+U Default 1 0- 0- 0- 0-
+U Default 2 0- 0- 0- 0-
+U Default 3 0- 0- 0- 0-
+U Default 4 1- 1- 1- 1-
+U Default 5 0- 0- 0- 0-
+U Default 6 0- 0- 0- 0-
+U Default 7 0- 0- 0- 0-
+U Default 8 0- 0- 0- 0-
+U Default 9 0- 0- 0- 0-
+U Default 10 0- 0- 0- 0-
+U Default 11 0- 0- 0- 0-
+D Default minds_desire 0 1- 1- 1- 1-
+D Default minds_desire 1 1- 1- 1- 1-
+D Default minds_desire 2 1- 1- 1- 1-
+D Default minds_desire 3 1- 1- 1- 1-
+D Default minds_desire 4 1- 1- 1- 1-
+D Default minds_desire 5 1- 1- 1- 1-
+D Default minds_desire 6 1- 1- 1- 1-
+D Default minds_desire 7 1- 1- 1- 1-
+D Default minds_desire 8 1- 1- 1- 1-
+D Default minds_desire 9 1- 1- 1- 1-
+D Default minds_desire 10 1- 1- 1- 1-
+D Default minds_desire 11 1- 1- 1- 1-
+D Default hazorets_undying_fury 0 0- 0- 0- 0-
+D Default hazorets_undying_fury 1 0- 0- 0- 0-
+D Default hazorets_undying_fury 2 0- 0- 0- 0-
+D Default hazorets_undying_fury 3 0- 0- 0- 0-
+D Default hazorets_undying_fury 4 0- 0- 0- 0-
+D Default hazorets_undying_fury 5 0- 0- 0- 0-
+D Default hazorets_undying_fury 6 0- 0- 0- 0-
+D Default hazorets_undying_fury 7 0- 0- 0- 0-
+D Default hazorets_undying_fury 8 0- 0- 0- 0-
+D Default hazorets_undying_fury 9 0- 0- 0- 0-
+D Default hazorets_undying_fury 10 0- 0- 0- 0-
+D Default hazorets_undying_fury 11 0- 0- 0- 0-
+D Default magus_of_the_mind 0 0- 0- 0- 0-
+D Default magus_of_the_mind 1 0- 0- 0- 0-
+D Default magus_of_the_mind 2 0- 0- 0- 0-
+D Default magus_of_the_mind 3 0- 0- 0- 0-
+D Default magus_of_the_mind 4 0- 0- 0- 0-
+D Default magus_of_the_mind 5 0- 0- 0- 0-
+D Default magus_of_the_mind 6 0- 0- 0- 0-
+D Default magus_of_the_mind 7 0- 0- 0- 0-
+D Default magus_of_the_mind 8 0- 0- 0- 0-
+D Default magus_of_the_mind 9 0- 0- 0- 0-
+D Default magus_of_the_mind 10 0- 0- 0- 0-
+D Default magus_of_the_mind 11 0- 0- 0- 0-
+G Cautious - 0 0- 0- 0- 0-
+G Cautious - 1 0- 0- 0- 0-
+G Cautious - 2 0- 0- 0- 0-
+G Cautious - 3 0- 0- 0- 0-
+G Cautious - 4 0- 0- 0- 0-
+G Cautious - 5 0- 0- 0- 0-
+G Cautious - 6 0- 0- 0- 0-
+G Cautious - 7 0- 0- 0- 0-
+G Cautious L 0 10L 10L 10L 10L
+G Cautious L 1 10L 10L 10L 10L
+G Cautious L 2 0- 0- 0- 0-
+G Cautious L 3 0- 0- 0- 0-
+G Cautious L 4 0- 0- 0- 0-
+G Cautious L 5 0- 0- 0- 0-
+G Cautious L 6 0- 0- 0- 0-
+G Cautious L 7 0- 0- 0- 0-
+G Cautious N 0 0- 0- 0- 0-
+G Cautious N 1 0- 0- 0- 0-
+G Cautious N 2 0- 0- 0- 0-
+G Cautious N 3 0- 0- 0- 0-
+G Cautious N 4 0- 0- 0- 0-
+G Cautious N 5 0- 0- 0- 0-
+G Cautious N 6 0- 0- 0- 0-
+G Cautious N 7 0- 0- 0- 0-
+G Cautious LN 0 10L 10L 10L 10L
+G Cautious LN 1 10L 10L 10L 10L
+G Cautious LN 2 0- 0- 0- 0-
+G Cautious LN 3 0- 0- 0- 0-
+G Cautious LN 4 0- 0- 0- 0-
+G Cautious LN 5 0- 0- 0- 0-
+G Cautious LN 6 0- 0- 0- 0-
+G Cautious LN 7 0- 0- 0- 0-
+K Cautious 3 1 20 0 0-/0- 0-/0- 0-/0- 0-/0-
+K Cautious 3 1 20 1 0-/0- 0-/114 0-/114 0-/0-
+K Cautious 3 1 20 2 0-/0- 0-/0- 0-/0- 0-/0-
+K Cautious 3 1 3 0 0-/0- 0-/0- 0-/0- 0-/0-
+K Cautious 3 1 3 1 114/114 114/114 114/114 114/114
+K Cautious 3 1 3 2 0-/0- 0-/0- 0-/0- 0-/0-
+K Cautious 3 2 20 0 0-/0- 0-/0- 0-/0- 0-/0-
+K Cautious 3 2 20 1 0-/0- 114/114 114/114 0-/0-
+K Cautious 3 2 20 2 0-/0- 0-/0- 0-/0- 0-/0-
+K Cautious 3 2 3 0 0-/0- 0-/0- 0-/0- 0-/0-
+K Cautious 3 2 3 1 114/114 114/114 114/114 114/114
+K Cautious 3 2 3 2 0-/0- 0-/0- 0-/0- 0-/0-
+K Cautious 6 1 20 0 0-/0- 0-/0- 0-/0- 0-/0-
+K Cautious 6 1 20 1 0-/0- 0-/114 0-/114 0-/0-
+K Cautious 6 1 20 2 0-/0- 0-/0- 0-/0- 0-/0-
+K Cautious 6 1 3 0 0-/0- 0-/0- 0-/0- 0-/0-
+K Cautious 6 1 3 1 114/114 114/114 114/114 114/114
+K Cautious 6 1 3 2 0-/0- 0-/0- 0-/0- 0-/0-
+K Cautious 6 2 20 0 0-/0- 0-/0- 0-/0- 0-/0-
+K Cautious 6 2 20 1 0-/0- 114/114 114/114 0-/0-
+K Cautious 6 2 20 2 0-/0- 0-/0- 0-/0- 0-/0-
+K Cautious 6 2 3 0 0-/0- 0-/0- 0-/0- 0-/0-
+K Cautious 6 2 3 1 114/114 114/114 114/114 114/114
+K Cautious 6 2 3 2 0-/0- 0-/0- 0-/0- 0-/0-
+B Cautious - 0 0- 0- 0- 0-
+B Cautious - 1 0- 0- 0- 0-
+B Cautious - 2 0- 0- 0- 0-
+B Cautious - 3 0- 0- 0- 0-
+B Cautious - 4 0- 0- 0- 0-
+B Cautious - 5 0- 0- 0- 0-
+B Cautious 3 0 0- 0- 0- 0-
+B Cautious 3 1 1- 1- 1- 1-
+B Cautious 3 2 1- 1- 1- 1-
+B Cautious 3 3 0- 0- 0- 0-
+B Cautious 3 4 1- 1- 1- 1-
+B Cautious 3 5 1- 1- 1- 1-
+B Cautious W 0 0- 0- 0- 0-
+B Cautious W 1 0- 0- 0- 0-
+B Cautious W 2 0- 0- 0- 0-
+B Cautious W 3 0- 0- 0- 0-
+B Cautious W 4 0- 0- 0- 0-
+B Cautious W 5 0- 0- 0- 0-
+B Cautious 3W 0 0- 0- 0- 0-
+B Cautious 3W 1 1- 1- 1- 1-
+B Cautious 3W 2 1- 1- 1- 1-
+B Cautious 3W 3 0- 0- 0- 0-
+B Cautious 3W 4 1- 1- 1- 1-
+B Cautious 3W 5 1- 1- 1- 1-
+U Cautious 0 0- 0- 0- 0-
+U Cautious 1 0- 0- 0- 0-
+U Cautious 2 0- 0- 0- 0-
+U Cautious 3 0- 0- 0- 0-
+U Cautious 4 1- 1- 1- 1-
+U Cautious 5 0- 0- 0- 0-
+U Cautious 6 0- 0- 0- 0-
+U Cautious 7 0- 0- 0- 0-
+U Cautious 8 0- 0- 0- 0-
+U Cautious 9 0- 0- 0- 0-
+U Cautious 10 0- 0- 0- 0-
+U Cautious 11 0- 0- 0- 0-
+D Cautious minds_desire 0 1- 1- 1- 1-
+D Cautious minds_desire 1 1- 1- 1- 1-
+D Cautious minds_desire 2 1- 1- 1- 1-
+D Cautious minds_desire 3 1- 1- 1- 1-
+D Cautious minds_desire 4 1- 1- 1- 1-
+D Cautious minds_desire 5 1- 1- 1- 1-
+D Cautious minds_desire 6 1- 1- 1- 1-
+D Cautious minds_desire 7 1- 1- 1- 1-
+D Cautious minds_desire 8 1- 1- 1- 1-
+D Cautious minds_desire 9 1- 1- 1- 1-
+D Cautious minds_desire 10 1- 1- 1- 1-
+D Cautious minds_desire 11 1- 1- 1- 1-
+D Cautious hazorets_undying_fury 0 0- 0- 0- 0-
+D Cautious hazorets_undying_fury 1 0- 0- 0- 0-
+D Cautious hazorets_undying_fury 2 0- 0- 0- 0-
+D Cautious hazorets_undying_fury 3 0- 0- 0- 0-
+D Cautious hazorets_undying_fury 4 0- 0- 0- 0-
+D Cautious hazorets_undying_fury 5 0- 0- 0- 0-
+D Cautious hazorets_undying_fury 6 0- 0- 0- 0-
+D Cautious hazorets_undying_fury 7 0- 0- 0- 0-
+D Cautious hazorets_undying_fury 8 0- 0- 0- 0-
+D Cautious hazorets_undying_fury 9 0- 0- 0- 0-
+D Cautious hazorets_undying_fury 10 0- 0- 0- 0-
+D Cautious hazorets_undying_fury 11 0- 0- 0- 0-
+D Cautious magus_of_the_mind 0 0- 0- 0- 0-
+D Cautious magus_of_the_mind 1 0- 0- 0- 0-
+D Cautious magus_of_the_mind 2 0- 0- 0- 0-
+D Cautious magus_of_the_mind 3 0- 0- 0- 0-
+D Cautious magus_of_the_mind 4 0- 0- 0- 0-
+D Cautious magus_of_the_mind 5 0- 0- 0- 0-
+D Cautious magus_of_the_mind 6 0- 0- 0- 0-
+D Cautious magus_of_the_mind 7 0- 0- 0- 0-
+D Cautious magus_of_the_mind 8 0- 0- 0- 0-
+D Cautious magus_of_the_mind 9 0- 0- 0- 0-
+D Cautious magus_of_the_mind 10 0- 0- 0- 0-
+D Cautious magus_of_the_mind 11 0- 0- 0- 0-
+G Reckless - 0 0- 0- 0- 0-
+G Reckless - 1 0- 0- 0- 0-
+G Reckless - 2 0- 0- 0- 0-
+G Reckless - 3 0- 0- 0- 0-
+G Reckless - 4 0- 0- 0- 0-
+G Reckless - 5 0- 0- 0- 0-
+G Reckless - 6 0- 0- 0- 0-
+G Reckless - 7 0- 0- 0- 0-
+G Reckless L 0 10L 10L 10L 10L
+G Reckless L 1 10L 10L 10L 10L
+G Reckless L 2 0- 0- 0- 0-
+G Reckless L 3 0- 0- 0- 0-
+G Reckless L 4 0- 0- 0- 0-
+G Reckless L 5 0- 0- 0- 0-
+G Reckless L 6 0- 0- 0- 0-
+G Reckless L 7 0- 0- 0- 0-
+G Reckless N 0 0- 0- 0- 0-
+G Reckless N 1 0- 0- 0- 0-
+G Reckless N 2 0- 0- 0- 0-
+G Reckless N 3 0- 0- 0- 0-
+G Reckless N 4 0- 0- 0- 0-
+G Reckless N 5 0- 0- 0- 0-
+G Reckless N 6 0- 0- 0- 0-
+G Reckless N 7 0- 0- 0- 0-
+G Reckless LN 0 10L 10L 10L 10L
+G Reckless LN 1 10L 10L 10L 10L
+G Reckless LN 2 0- 0- 0- 0-
+G Reckless LN 3 0- 0- 0- 0-
+G Reckless LN 4 0- 0- 0- 0-
+G Reckless LN 5 0- 0- 0- 0-
+G Reckless LN 6 0- 0- 0- 0-
+G Reckless LN 7 0- 0- 0- 0-
+K Reckless 3 1 20 0 0-/0- 0-/0- 0-/0- 0-/0-
+K Reckless 3 1 20 1 0-/0- 0-/114 0-/114 0-/114
+K Reckless 3 1 20 2 0-/0- 0-/0- 0-/0- 0-/0-
+K Reckless 3 1 3 0 0-/0- 0-/0- 0-/0- 0-/0-
+K Reckless 3 1 3 1 114/114 114/114 114/114 114/114
+K Reckless 3 1 3 2 0-/0- 0-/0- 0-/0- 0-/0-
+K Reckless 3 2 20 0 0-/0- 0-/0- 0-/0- 0-/0-
+K Reckless 3 2 20 1 0-/0- 114/114 114/114 114/114
+K Reckless 3 2 20 2 0-/0- 0-/0- 0-/0- 0-/0-
+K Reckless 3 2 3 0 0-/0- 0-/0- 0-/0- 0-/0-
+K Reckless 3 2 3 1 114/114 114/114 114/114 114/114
+K Reckless 3 2 3 2 0-/0- 0-/0- 0-/0- 0-/0-
+K Reckless 6 1 20 0 0-/0- 0-/0- 0-/0- 0-/0-
+K Reckless 6 1 20 1 0-/0- 0-/114 0-/114 0-/114
+K Reckless 6 1 20 2 0-/0- 0-/0- 0-/0- 0-/0-
+K Reckless 6 1 3 0 0-/0- 0-/0- 0-/0- 0-/0-
+K Reckless 6 1 3 1 114/114 114/114 114/114 114/114
+K Reckless 6 1 3 2 0-/0- 0-/0- 0-/0- 0-/0-
+K Reckless 6 2 20 0 0-/0- 0-/0- 0-/0- 0-/0-
+K Reckless 6 2 20 1 0-/0- 114/114 114/114 114/114
+K Reckless 6 2 20 2 0-/0- 0-/0- 0-/0- 0-/0-
+K Reckless 6 2 3 0 0-/0- 0-/0- 0-/0- 0-/0-
+K Reckless 6 2 3 1 114/114 114/114 114/114 114/114
+K Reckless 6 2 3 2 0-/0- 0-/0- 0-/0- 0-/0-
+B Reckless - 0 0- 0- 0- 0-
+B Reckless - 1 0- 0- 0- 0-
+B Reckless - 2 0- 0- 0- 0-
+B Reckless - 3 0- 0- 0- 0-
+B Reckless - 4 0- 0- 0- 0-
+B Reckless - 5 0- 0- 0- 0-
+B Reckless 3 0 0- 0- 0- 0-
+B Reckless 3 1 1- 1- 1- 1-
+B Reckless 3 2 1- 1- 1- 1-
+B Reckless 3 3 0- 0- 0- 0-
+B Reckless 3 4 1- 1- 1- 1-
+B Reckless 3 5 1- 1- 1- 1-
+B Reckless W 0 0- 0- 0- 0-
+B Reckless W 1 0- 0- 0- 0-
+B Reckless W 2 0- 0- 0- 0-
+B Reckless W 3 0- 0- 0- 0-
+B Reckless W 4 0- 0- 0- 0-
+B Reckless W 5 0- 0- 0- 0-
+B Reckless 3W 0 0- 0- 0- 0-
+B Reckless 3W 1 1- 1- 1- 1-
+B Reckless 3W 2 1- 1- 1- 1-
+B Reckless 3W 3 0- 0- 0- 0-
+B Reckless 3W 4 1- 1- 1- 1-
+B Reckless 3W 5 1- 1- 1- 1-
+U Reckless 0 0- 0- 0- 0-
+U Reckless 1 0- 0- 0- 0-
+U Reckless 2 0- 0- 0- 0-
+U Reckless 3 0- 0- 0- 0-
+U Reckless 4 1- 1- 1- 1-
+U Reckless 5 0- 0- 0- 0-
+U Reckless 6 0- 0- 0- 0-
+U Reckless 7 0- 0- 0- 0-
+U Reckless 8 0- 0- 0- 0-
+U Reckless 9 0- 0- 0- 0-
+U Reckless 10 0- 0- 0- 0-
+U Reckless 11 0- 0- 0- 0-
+D Reckless minds_desire 0 1- 1- 1- 1-
+D Reckless minds_desire 1 1- 1- 1- 1-
+D Reckless minds_desire 2 1- 1- 1- 1-
+D Reckless minds_desire 3 1- 1- 1- 1-
+D Reckless minds_desire 4 1- 1- 1- 1-
+D Reckless minds_desire 5 1- 1- 1- 1-
+D Reckless minds_desire 6 1- 1- 1- 1-
+D Reckless minds_desire 7 1- 1- 1- 1-
+D Reckless minds_desire 8 1- 1- 1- 1-
+D Reckless minds_desire 9 1- 1- 1- 1-
+D Reckless minds_desire 10 1- 1- 1- 1-
+D Reckless minds_desire 11 1- 1- 1- 1-
+D Reckless hazorets_undying_fury 0 0- 0- 0- 0-
+D Reckless hazorets_undying_fury 1 0- 0- 0- 0-
+D Reckless hazorets_undying_fury 2 0- 0- 0- 0-
+D Reckless hazorets_undying_fury 3 0- 0- 0- 0-
+D Reckless hazorets_undying_fury 4 0- 0- 0- 0-
+D Reckless hazorets_undying_fury 5 0- 0- 0- 0-
+D Reckless hazorets_undying_fury 6 0- 0- 0- 0-
+D Reckless hazorets_undying_fury 7 0- 0- 0- 0-
+D Reckless hazorets_undying_fury 8 0- 0- 0- 0-
+D Reckless hazorets_undying_fury 9 0- 0- 0- 0-
+D Reckless hazorets_undying_fury 10 0- 0- 0- 0-
+D Reckless hazorets_undying_fury 11 0- 0- 0- 0-
+D Reckless magus_of_the_mind 0 0- 0- 0- 0-
+D Reckless magus_of_the_mind 1 0- 0- 0- 0-
+D Reckless magus_of_the_mind 2 0- 0- 0- 0-
+D Reckless magus_of_the_mind 3 0- 0- 0- 0-
+D Reckless magus_of_the_mind 4 0- 0- 0- 0-
+D Reckless magus_of_the_mind 5 0- 0- 0- 0-
+D Reckless magus_of_the_mind 6 0- 0- 0- 0-
+D Reckless magus_of_the_mind 7 0- 0- 0- 0-
+D Reckless magus_of_the_mind 8 0- 0- 0- 0-
+D Reckless magus_of_the_mind 9 0- 0- 0- 0-
+D Reckless magus_of_the_mind 10 0- 0- 0- 0-
+D Reckless magus_of_the_mind 11 0- 0- 0- 0-
+G Experimental - 0 0- 0- 0- 0-
+G Experimental - 1 0- 0- 0- 0-
+G Experimental - 2 0- 0- 0- 0-
+G Experimental - 3 0- 0- 0- 0-
+G Experimental - 4 0- 0- 0- 0-
+G Experimental - 5 0- 0- 0- 0-
+G Experimental - 6 0- 0- 0- 0-
+G Experimental - 7 0- 0- 0- 0-
+G Experimental L 0 10L 10L 10L 10L
+G Experimental L 1 10L 10L 10L 10L
+G Experimental L 2 0- 0- 0- 0-
+G Experimental L 3 0- 0- 0- 0-
+G Experimental L 4 0- 0- 0- 0-
+G Experimental L 5 0- 0- 0- 0-
+G Experimental L 6 0- 0- 0- 0-
+G Experimental L 7 0- 0- 0- 0-
+G Experimental N 0 0- 0- 0- 0-
+G Experimental N 1 0- 0- 0- 0-
+G Experimental N 2 0- 0- 0- 0-
+G Experimental N 3 0- 0- 0- 0-
+G Experimental N 4 0- 0- 0- 0-
+G Experimental N 5 0- 0- 0- 0-
+G Experimental N 6 0- 0- 0- 0-
+G Experimental N 7 0- 0- 0- 0-
+G Experimental LN 0 10L 10L 10L 10L
+G Experimental LN 1 10L 10L 10L 10L
+G Experimental LN 2 0- 0- 0- 0-
+G Experimental LN 3 0- 0- 0- 0-
+G Experimental LN 4 0- 0- 0- 0-
+G Experimental LN 5 0- 0- 0- 0-
+G Experimental LN 6 0- 0- 0- 0-
+G Experimental LN 7 0- 0- 0- 0-
+K Experimental 3 1 20 0 0-/0- 0-/0- 0-/0- 0-/0-
+K Experimental 3 1 20 1 0-/114 0-/114 0-/0- 0-/0-
+K Experimental 3 1 20 2 0-/0- 0-/0- 0-/0- 0-/0-
+K Experimental 3 1 3 0 0-/0- 0-/0- 0-/0- 0-/0-
+K Experimental 3 1 3 1 114/114 114/114 114/114 114/114
+K Experimental 3 1 3 2 0-/0- 0-/0- 0-/0- 0-/0-
+K Experimental 3 2 20 0 0-/0- 0-/0- 0-/0- 0-/0-
+K Experimental 3 2 20 1 114/114 114/114 0-/0- 0-/0-
+K Experimental 3 2 20 2 0-/0- 0-/0- 0-/0- 0-/0-
+K Experimental 3 2 3 0 0-/0- 0-/0- 0-/0- 0-/0-
+K Experimental 3 2 3 1 114/114 114/114 114/114 114/114
+K Experimental 3 2 3 2 0-/0- 0-/0- 0-/0- 0-/0-
+K Experimental 6 1 20 0 0-/0- 0-/0- 0-/0- 0-/0-
+K Experimental 6 1 20 1 0-/114 0-/114 0-/0- 0-/0-
+K Experimental 6 1 20 2 0-/0- 0-/0- 0-/0- 0-/0-
+K Experimental 6 1 3 0 0-/0- 0-/0- 0-/0- 0-/0-
+K Experimental 6 1 3 1 114/114 114/114 114/114 114/114
+K Experimental 6 1 3 2 0-/0- 0-/0- 0-/0- 0-/0-
+K Experimental 6 2 20 0 0-/0- 0-/0- 0-/0- 0-/0-
+K Experimental 6 2 20 1 114/114 114/114 0-/0- 0-/0-
+K Experimental 6 2 20 2 0-/0- 0-/0- 0-/0- 0-/0-
+K Experimental 6 2 3 0 0-/0- 0-/0- 0-/0- 0-/0-
+K Experimental 6 2 3 1 114/114 114/114 114/114 114/114
+K Experimental 6 2 3 2 0-/0- 0-/0- 0-/0- 0-/0-
+B Experimental - 0 0- 0- 0- 0-
+B Experimental - 1 0- 0- 0- 0-
+B Experimental - 2 0- 0- 0- 0-
+B Experimental - 3 0- 0- 0- 0-
+B Experimental - 4 0- 0- 0- 0-
+B Experimental - 5 0- 0- 0- 0-
+B Experimental 3 0 0- 0- 0- 0-
+B Experimental 3 1 1- 1- 1- 1-
+B Experimental 3 2 1- 1- 1- 1-
+B Experimental 3 3 0- 0- 0- 0-
+B Experimental 3 4 1- 1- 1- 1-
+B Experimental 3 5 1- 1- 1- 1-
+B Experimental W 0 0- 0- 0- 0-
+B Experimental W 1 0- 0- 0- 0-
+B Experimental W 2 0- 0- 0- 0-
+B Experimental W 3 0- 0- 0- 0-
+B Experimental W 4 0- 0- 0- 0-
+B Experimental W 5 0- 0- 0- 0-
+B Experimental 3W 0 0- 0- 0- 0-
+B Experimental 3W 1 1- 1- 1- 1-
+B Experimental 3W 2 1- 1- 1- 1-
+B Experimental 3W 3 0- 0- 0- 0-
+B Experimental 3W 4 1- 1- 1- 1-
+B Experimental 3W 5 1- 1- 1- 1-
+U Experimental 0 0- 0- 0- 0-
+U Experimental 1 0- 0- 0- 0-
+U Experimental 2 0- 0- 0- 0-
+U Experimental 3 0- 0- 0- 0-
+U Experimental 4 1- 1- 1- 1-
+U Experimental 5 0- 0- 0- 0-
+U Experimental 6 0- 0- 0- 0-
+U Experimental 7 0- 0- 0- 0-
+U Experimental 8 0- 0- 0- 0-
+U Experimental 9 0- 0- 0- 0-
+U Experimental 10 0- 0- 0- 0-
+U Experimental 11 0- 0- 0- 0-
+D Experimental minds_desire 0 1- 1- 1- 1-
+D Experimental minds_desire 1 1- 1- 1- 1-
+D Experimental minds_desire 2 1- 1- 1- 1-
+D Experimental minds_desire 3 1- 1- 1- 1-
+D Experimental minds_desire 4 1- 1- 1- 1-
+D Experimental minds_desire 5 1- 1- 1- 1-
+D Experimental minds_desire 6 1- 1- 1- 1-
+D Experimental minds_desire 7 1- 1- 1- 1-
+D Experimental minds_desire 8 1- 1- 1- 1-
+D Experimental minds_desire 9 1- 1- 1- 1-
+D Experimental minds_desire 10 1- 1- 1- 1-
+D Experimental minds_desire 11 1- 1- 1- 1-
+D Experimental hazorets_undying_fury 0 0- 0- 0- 0-
+D Experimental hazorets_undying_fury 1 0- 0- 0- 0-
+D Experimental hazorets_undying_fury 2 0- 0- 0- 0-
+D Experimental hazorets_undying_fury 3 0- 0- 0- 0-
+D Experimental hazorets_undying_fury 4 0- 0- 0- 0-
+D Experimental hazorets_undying_fury 5 0- 0- 0- 0-
+D Experimental hazorets_undying_fury 6 0- 0- 0- 0-
+D Experimental hazorets_undying_fury 7 0- 0- 0- 0-
+D Experimental hazorets_undying_fury 8 0- 0- 0- 0-
+D Experimental hazorets_undying_fury 9 0- 0- 0- 0-
+D Experimental hazorets_undying_fury 10 0- 0- 0- 0-
+D Experimental hazorets_undying_fury 11 0- 0- 0- 0-
+D Experimental magus_of_the_mind 0 0- 0- 0- 0-
+D Experimental magus_of_the_mind 1 0- 0- 0- 0-
+D Experimental magus_of_the_mind 2 0- 0- 0- 0-
+D Experimental magus_of_the_mind 3 0- 0- 0- 0-
+D Experimental magus_of_the_mind 4 0- 0- 0- 0-
+D Experimental magus_of_the_mind 5 0- 0- 0- 0-
+D Experimental magus_of_the_mind 6 0- 0- 0- 0-
+D Experimental magus_of_the_mind 7 0- 0- 0- 0-
+D Experimental magus_of_the_mind 8 0- 0- 0- 0-
+D Experimental magus_of_the_mind 9 0- 0- 0- 0-
+D Experimental magus_of_the_mind 10 0- 0- 0- 0-
+D Experimental magus_of_the_mind 11 0- 0- 0- 0-
+M -
+M 1 1
+M 12 1 2
+M A 2
+M 1A 1 2
+M A2 2 2
+M 3A1 3 2 1

@@ -17,7 +17,7 @@ pub(super) enum Change {
     Transform,
 }
 
-fn can_survive(
+pub(super) fn can_survive(
     board: &GameState,
     g: &GameState,
     attacker: ObjectId,

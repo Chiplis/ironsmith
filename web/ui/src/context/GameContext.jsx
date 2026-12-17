@@ -1,4 +1,4 @@
-import { readGoldfishSeats, storeGoldfishSeats } from '@/lib/play-preferences.js';
+import { readAiSeat, readGoldfishSeats, readSeatAi, storeAiSeat, storeGoldfishSeats, storeSeatAi } from '@/lib/play-preferences.js';
 import PriorityPreferences from "@/components/priority/PriorityPreferences";
 import { sharedPriorityPolicy, sharedPriorityEdit, withSharedPriority } from "@/lib/shared-priority.js";
 import { createPriorityPolicy, groupedTriggerOrder, moveTriggerGroup } from "@/lib/priority-policy.js";
@@ -1961,6 +1961,44 @@ export function GameProvider({ children }) {
     }
   }), [game, runWasmInteraction, stopResolveAll, priorityStops, finalizeState, setStatus, stateRef]);
   const startResolveGroup = useCallback(() => priorityPolicy.startGroup(stateRef.current), [priorityPolicy, stateRef]);
+  // Who controls a local seat: "off" passes and answers by itself, "on" hands
+  // it to the human through stops/priority, "ai" lets a duel AI take over.
+  const [seatAi, setSeatAiRaw] = useState(readSeatAi);
+  const setSeatControl = useCallback(async (player, mode, ai = null) => runWasmInteraction(async () => {
+    const seat = Number(player);
+    if (!game || multiplayerActiveRef.current || !Number.isInteger(seat)) return false;
+    const current = stateRef.current;
+    const aiSeat = current?.duel_ai_seat;
+    try {
+      if (mode === "ai") {
+        const difficulty = ai || seatAi;
+        if ((current?.players || []).length !== 2) throw new Error("AI control needs a two-player game");
+        if (ai) { setSeatAiRaw(ai); storeSeatAi(ai); }
+        // The AI never answers for the seat the human is viewing.
+        if (samePlayerId(current?.perspective, seat)) {
+          const other = current.players.find(entry => !samePlayerId(entry.id, seat));
+          await game.setPerspective(Number(other.id));
+        }
+        await game.enableDuelAi(seat, difficulty);
+        storeAiSeat(seat);
+      } else {
+        if (aiSeat != null && samePlayerId(aiSeat, seat)) await game.disableDuelAi();
+        if (readAiSeat() === seat) storeAiSeat(null);
+        // The ref is read by the automation pass below, before React re-renders.
+        const next = new Set(automatedSeatsRef.current);
+        if (mode === "off") next.add(seat); else next.delete(seat);
+        automatedSeatsRef.current = next;
+        setAutomatedSeats(next);
+      }
+      stopResolveAll();
+      const next = await game.uiState();
+      await finalizeState(game, next, { message: mode === "ai" ? `AI controls player ${seat + 1}` : "" });
+      return true;
+    } catch (error) {
+      setStatus(`Seat control failed: ${error?.message || error}`, true);
+      return false;
+    }
+  }), [game, runWasmInteraction, stateRef, seatAi, stopResolveAll, finalizeState, setStatus]);
   const startResolveAll = useCallback(() => startPriorityYield("stack"), [startPriorityYield]);
   const togglePhasePassing = useCallback(() => startPriorityYield("turn"), [startPriorityYield]);
   const startPhaseAdvance = useCallback(() => {
@@ -2759,6 +2797,8 @@ export function GameProvider({ children }) {
       setFollowActivePlayer,
       automatedSeats,
       toggleAutomatedSeat,
+      seatAi,
+      setSeatControl,
       perspectiveHandoff,
       startResolveAll: userStartResolveAll,
       startResolveGroup,
@@ -2805,6 +2845,8 @@ export function GameProvider({ children }) {
       followActivePlayer,
       automatedSeats,
       toggleAutomatedSeat,
+      seatAi,
+      setSeatControl,
       setFollowActivePlayer,
       perspectiveHandoff,
       userStartResolveAll,

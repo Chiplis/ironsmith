@@ -67,6 +67,11 @@ impl<'a> Forecast<'a> {
                                         || g.object_has_static_ability_id(a.id, Key::Haste))))
                     })
                     .collect();
+                // Per-source damage floors and halved single poison.
+                for a in &mut army {
+                    a.body.traits.unblocked_cut =
+                        combat_predict::unblocked_cut(g, p, a.id, &a.body);
+                }
                 let multiple = combat::multiple_defenders(g, opp.id);
                 army.sort_by_key(|a| {
                     Reverse((a.body.power, if multiple { 0 } else { a.body.value }))
@@ -93,42 +98,118 @@ impl<'a> Forecast<'a> {
 
     // Try to free the most powerful creatures first. Once the next one
     // would expose lethal damage, keep it and the remaining blockers.
-    pub(super) fn hold_back(&self, c: &AttackersContext, memory: &mut Memory) -> Vec<ObjectId> {
-        // notNeededAsBlockers starts with the attackers already committed
-        // to combat. They cannot defend the next attack without vigilance.
+    // Returns the creatures to keep home and the notNeededAsBlockers list.
+    pub(super) fn hold_back(
+        &self,
+        c: &AttackersContext,
+        memory: &mut Memory,
+    ) -> (Vec<ObjectId>, Vec<ObjectId>) {
+        let potential: Vec<_> = c
+            .attacker_options
+            .iter()
+            .map(|o| {
+                (
+                    o.creature,
+                    o.must_attack || memory.attackers.contains(&o.creature),
+                )
+            })
+            .collect();
+        self.hold_back_with(&potential, memory)
+    }
+
+    // notNeededAsBlockers for (creature, already attacking) pairs. Returns
+    // the creatures to keep home and the creatures freed to attack, in
+    // Java's list order.
+    pub(super) fn hold_back_with(
+        &self,
+        potential: &[(ObjectId, bool)],
+        memory: &mut Memory,
+    ) -> (Vec<ObjectId>, Vec<ObjectId>) {
+        // notNeededAsBlockers starts with every potential attacker. The
+        // ones that could block an opposing attacker are taken out, and the
+        // attackers already committed to combat are appended: they cannot
+        // defend the next attack without vigilance. Vigilant creatures that
+        // could block are added back at the end.
         let mut excluded = vec![];
+        let mut committed = vec![];
         let mut available = vec![];
-        for option in &c.attacker_options {
-            let id = option.creature;
+        let mut vigilantes = vec![];
+        for &(id, attacking) in potential {
             let Some(b) = self.defenders.iter().find(|b| b.id == id) else {
                 continue;
             };
-            if b.body.vigilance {
-                continue;
-            }
-            if option.must_attack
-                || memory.attackers.contains(&id)
-                || !self
-                    .enemies
-                    .iter()
-                    .flatten()
-                    .any(|a| a.body.damage() > 0 && self.blocks(a, b))
+            let vigilant = b.body.vigilance;
+            if attacking {
+                if !vigilant {
+                    committed.push(id);
+                }
+            } else if self
+                .enemies
+                .iter()
+                .flatten()
+                .any(|a| a.body.damage() > 0 && self.blocks(a, b))
             {
-                excluded.push(id);
+                if vigilant {
+                    vigilantes.push(id);
+                } else {
+                    available.push(b);
+                }
             } else {
-                available.push(b);
+                excluded.push(id);
             }
         }
+        excluded.extend(committed);
         // Java's descending power sort is stable. Reversing the ascending
         // list swaps equal-power fliers and ground creatures.
         available.sort_by_key(|b| Reverse(b.body.power));
+        let mut held = vec![];
         for (i, b) in available.iter().enumerate() {
             excluded.push(b.id);
             if self.lethal(memory, &excluded) {
-                return available[i..].iter().map(|b| b.id).collect();
+                excluded.pop();
+                held = available[i..].iter().map(|b| b.id).collect();
+                break;
             }
         }
-        vec![]
+        excluded.extend(vigilantes);
+        // Remove the creatures that were only included for the forecast.
+        let mut freed: Vec<_> = excluded
+            .into_iter()
+            .filter(|id| {
+                potential
+                    .iter()
+                    .any(|&(x, attacking)| x == *id && !attacking)
+            })
+            .collect();
+        // notNeededAsBlockers 460-492: with no blocker needed, keep one
+        // back when an opposing exalted attack could bring us within 3 life.
+        // Rafiq of the Many's double strike doubles that attack.
+        if held.is_empty() && !freed.is_empty() {
+            let g = self.g;
+            for opp in opponents(g, self.p) {
+                let theirs = attack_rules::alone(g, opp.id);
+                // AiAttackController.oppList keeps battlefield order.
+                let lead = g.battlefield.iter().copied().find(|&id| {
+                    g.current_controller(id) == Some(opp.id)
+                        && !g.is_phased_out(id)
+                        && g.calculated_card_types(id).contains(&CardType::Creature)
+                });
+                let (true, Some(lead)) = (theirs.exalted > 0, lead) else {
+                    continue;
+                };
+                // ComputerUtilCombat.getAttack is the net combat damage,
+                // not doubled for the lead creature's own double strike.
+                let mut power = evaluate::combat_power(g, lead) + theirs.exalted;
+                if theirs.double_strike {
+                    power *= 2;
+                }
+                if g.players[self.p.index()].life - 3 <= power {
+                    held.push(freed.remove(0));
+                    break;
+                }
+            }
+        }
+        (held, freed)
     }
 
     pub(super) fn lethal(&self, memory: &mut Memory, excluded: &[ObjectId]) -> bool {
@@ -197,11 +278,14 @@ impl<'a> Forecast<'a> {
                 && memory.percent_roll() < trade_chance(player, memory.profile, &a.body, &b.body)
         };
         let margin = combat::trade_margin(player, memory.profile);
+        // lifeInDanger excepts Worship and Elderscale Wurm life floors.
+        let floor = combat_predict::life_floor_holds(g, self.p);
         let life_at_risk = |memory: &mut Memory, hits: [i32; 2]| {
-            hits[1] + player.poison_counters as i32 > 7
-                || (player.life.saturating_sub(hits[0])
-                    < memory.danger_threshold().min(player.life)
-                    && g.can_lose_life(self.p))
+            !floor
+                && (hits[1] + player.poison_counters as i32 > 7
+                    || (player.life.saturating_sub(hits[0])
+                        < memory.danger_threshold().min(player.life)
+                        && g.can_lose_life(self.p)))
         };
         let lethal = |hits: [i32; 2]| {
             (hits[0] >= player.life && g.can_lose_life(self.p))
@@ -224,7 +308,7 @@ impl<'a> Forecast<'a> {
             let mut blocked = Vec::new();
             hits = [0; 2];
             for a in army {
-                hits[usize::from(a.body.infect)] += a.body.damage();
+                hits[usize::from(a.body.infect)] += a.body.damage() - a.body.traits.unblocked_cut;
             }
             for &step in *steps {
                 match step {
@@ -336,7 +420,7 @@ impl<'a> Forecast<'a> {
                             .filter(|b| ids.contains(&b.id))
                             .map(|b| &b.body)
                             .collect();
-                        hits[usize::from(a.body.infect)] -= exchange(&a.body, &guards).saved;
+                        hits[usize::from(a.body.infect)] -= exchange(&a.body, &guards).relief;
                         blocked.push(a.id);
                     }
                     available.retain(|b| !ids.contains(&b.id));

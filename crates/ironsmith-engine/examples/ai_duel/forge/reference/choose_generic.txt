@@ -1,0 +1,6048 @@
+K 0 Default 0 1 1 60
+K 0 Default 1 1 1 85
+K 0 Default 2 1 1 8
+K 0 Default 3 1 1 34
+K 0 Default 4000 1 1 84
+K 0 Default 5000 1 1 34
+K 0 Default 31337 1 1 9
+K 0 Default 123456 1 1 23
+K 1 Default 0 1 0 60
+K 1 Default 1 1 0 85
+K 1 Default 2 1 0 8
+K 1 Default 3 1 0 34
+K 1 Default 4000 1 0 84
+K 1 Default 5000 1 0 34
+K 1 Default 31337 1 0 9
+K 1 Default 123456 1 0 23
+K 2 Default 0 1 0 60
+K 2 Default 1 1 0 85
+K 2 Default 2 1 0 8
+K 2 Default 3 1 0 34
+K 2 Default 4000 1 0 84
+K 2 Default 5000 1 0 34
+K 2 Default 31337 1 0 9
+K 2 Default 123456 1 0 23
+K 3 Default 0 1 0 60
+K 3 Default 1 1 0 85
+K 3 Default 2 1 0 8
+K 3 Default 3 1 0 34
+K 3 Default 4000 1 0 84
+K 3 Default 5000 1 0 34
+K 3 Default 31337 1 0 9
+K 3 Default 123456 1 0 23
+K 4 Default 0 1 1 60
+K 4 Default 1 1 1 85
+K 4 Default 2 1 1 8
+K 4 Default 3 1 1 34
+K 4 Default 4000 1 1 84
+K 4 Default 5000 1 1 34
+K 4 Default 31337 1 1 9
+K 4 Default 123456 1 1 23
+K 5 Default 0 0 0 60
+K 5 Default 1 0 0 85
+K 5 Default 2 0 0 8
+K 5 Default 3 0 0 34
+K 5 Default 4000 0 0 84
+K 5 Default 5000 0 0 34
+K 5 Default 31337 0 0 9
+K 5 Default 123456 0 0 23
+K 6 Default 0 0 0 60
+K 6 Default 1 0 0 85
+K 6 Default 2 0 0 8
+K 6 Default 3 0 0 34
+K 6 Default 4000 0 0 84
+K 6 Default 5000 0 0 34
+K 6 Default 31337 0 0 9
+K 6 Default 123456 0 0 23
+K 7 Default 0 0 0 60
+K 7 Default 1 0 0 85
+K 7 Default 2 0 0 8
+K 7 Default 3 0 0 34
+K 7 Default 4000 0 0 84
+K 7 Default 5000 0 0 34
+K 7 Default 31337 0 0 9
+K 7 Default 123456 0 0 23
+B - - Default 0 0 0 34
+B - - Default 1 0 0 34
+B - - Default 2 0 0 34
+B - A Default 0 0 0 34
+B - A Default 1 0 0 34
+B - A Default 2 0 0 34
+B - B Default 0 0 0 34
+B - B Default 1 0 0 34
+B - B Default 2 0 0 34
+B - E Default 0 0 0 34
+B - E Default 1 0 0 34
+B - E Default 2 0 0 34
+B - BB Default 0 0 0 34
+B - BB Default 1 0 0 34
+B - BB Default 2 0 0 34
+B - AE Default 0 0 0 34
+B - AE Default 1 0 0 34
+B - AE Default 2 0 0 34
+B - 2B Default 0 0 0 34
+B - 2B Default 1 0 0 34
+B - 2B Default 2 0 0 34
+B - EEB Default 0 0 0 34
+B - EEB Default 1 0 0 34
+B - EEB Default 2 0 0 34
+B - AAE Default 0 0 0 34
+B - AAE Default 1 0 0 34
+B - AAE Default 2 0 0 34
+B A - Default 0 0 0 34
+B A - Default 1 0 0 34
+B A - Default 2 0 0 34
+B A A Default 0 0 0 34
+B A A Default 1 0 0 34
+B A A Default 2 0 0 34
+B A B Default 0 0 0 34
+B A B Default 1 0 0 34
+B A B Default 2 0 0 34
+B A E Default 0 0 0 34
+B A E Default 1 0 0 34
+B A E Default 2 0 0 34
+B A BB Default 0 0 0 34
+B A BB Default 1 0 0 34
+B A BB Default 2 0 0 34
+B A AE Default 0 0 0 34
+B A AE Default 1 0 0 34
+B A AE Default 2 0 0 34
+B A 2B Default 0 0 0 34
+B A 2B Default 1 0 0 34
+B A 2B Default 2 0 0 34
+B A EEB Default 0 0 0 34
+B A EEB Default 1 0 0 34
+B A EEB Default 2 0 0 34
+B A AAE Default 0 0 0 34
+B A AAE Default 1 0 0 34
+B A AAE Default 2 0 0 34
+B B - Default 0 0 0 34
+B B - Default 1 0 0 34
+B B - Default 2 0 0 34
+B B A Default 0 0 0 34
+B B A Default 1 0 0 34
+B B A Default 2 0 0 34
+B B B Default 0 0 0 34
+B B B Default 1 0 0 34
+B B B Default 2 0 0 34
+B B E Default 0 0 0 34
+B B E Default 1 0 0 34
+B B E Default 2 0 0 34
+B B BB Default 0 0 0 34
+B B BB Default 1 0 0 34
+B B BB Default 2 0 0 34
+B B AE Default 0 0 0 34
+B B AE Default 1 0 0 34
+B B AE Default 2 0 0 34
+B B 2B Default 0 0 0 34
+B B 2B Default 1 0 0 34
+B B 2B Default 2 0 0 34
+B B EEB Default 0 0 0 34
+B B EEB Default 1 0 0 34
+B B EEB Default 2 0 0 34
+B B AAE Default 0 0 0 34
+B B AAE Default 1 0 0 34
+B B AAE Default 2 0 0 34
+B E - Default 0 0 0 34
+B E - Default 1 0 0 34
+B E - Default 2 0 0 34
+B E A Default 0 0 0 34
+B E A Default 1 0 0 34
+B E A Default 2 0 0 34
+B E B Default 0 0 0 34
+B E B Default 1 0 0 34
+B E B Default 2 0 0 34
+B E E Default 0 0 0 34
+B E E Default 1 0 0 34
+B E E Default 2 0 0 34
+B E BB Default 0 0 0 34
+B E BB Default 1 0 0 34
+B E BB Default 2 0 0 34
+B E AE Default 0 0 0 34
+B E AE Default 1 0 0 34
+B E AE Default 2 0 0 34
+B E 2B Default 0 0 0 34
+B E 2B Default 1 0 0 34
+B E 2B Default 2 0 0 34
+B E EEB Default 0 0 0 34
+B E EEB Default 1 0 0 34
+B E EEB Default 2 0 0 34
+B E AAE Default 0 0 0 34
+B E AAE Default 1 0 0 34
+B E AAE Default 2 0 0 34
+B AB - Default 0 0 0 34
+B AB - Default 1 0 0 34
+B AB - Default 2 0 0 34
+B AB A Default 0 0 0 34
+B AB A Default 1 0 0 34
+B AB A Default 2 0 0 34
+B AB B Default 0 0 0 34
+B AB B Default 1 0 0 34
+B AB B Default 2 0 0 34
+B AB E Default 0 0 0 34
+B AB E Default 1 0 0 34
+B AB E Default 2 0 0 34
+B AB BB Default 0 0 0 34
+B AB BB Default 1 0 0 34
+B AB BB Default 2 0 0 34
+B AB AE Default 0 0 0 34
+B AB AE Default 1 0 0 34
+B AB AE Default 2 0 0 34
+B AB 2B Default 0 0 0 34
+B AB 2B Default 1 0 0 34
+B AB 2B Default 2 0 0 34
+B AB EEB Default 0 0 0 34
+B AB EEB Default 1 0 0 34
+B AB EEB Default 2 0 0 34
+B AB AAE Default 0 0 0 34
+B AB AAE Default 1 0 0 34
+B AB AAE Default 2 0 0 34
+B 1E - Default 0 0 0 34
+B 1E - Default 1 0 0 34
+B 1E - Default 2 0 0 34
+B 1E A Default 0 0 0 34
+B 1E A Default 1 0 0 34
+B 1E A Default 2 0 0 34
+B 1E B Default 0 0 0 34
+B 1E B Default 1 0 0 34
+B 1E B Default 2 0 0 34
+B 1E E Default 0 0 0 34
+B 1E E Default 1 0 0 34
+B 1E E Default 2 0 0 34
+B 1E BB Default 0 0 0 34
+B 1E BB Default 1 0 0 34
+B 1E BB Default 2 0 0 34
+B 1E AE Default 0 0 0 34
+B 1E AE Default 1 0 0 34
+B 1E AE Default 2 0 0 34
+B 1E 2B Default 0 0 0 34
+B 1E 2B Default 1 0 0 34
+B 1E 2B Default 2 0 0 34
+B 1E EEB Default 0 0 0 34
+B 1E EEB Default 1 0 0 34
+B 1E EEB Default 2 0 0 34
+B 1E AAE Default 0 0 0 34
+B 1E AAE Default 1 0 0 34
+B 1E AAE Default 2 0 0 34
+B AEE - Default 0 0 0 34
+B AEE - Default 1 0 0 34
+B AEE - Default 2 0 0 34
+B AEE A Default 0 0 0 34
+B AEE A Default 1 0 0 34
+B AEE A Default 2 0 0 34
+B AEE B Default 0 0 0 34
+B AEE B Default 1 0 0 34
+B AEE B Default 2 0 0 34
+B AEE E Default 0 0 0 34
+B AEE E Default 1 0 0 34
+B AEE E Default 2 0 0 34
+B AEE BB Default 0 0 0 34
+B AEE BB Default 1 0 0 34
+B AEE BB Default 2 0 0 34
+B AEE AE Default 0 0 0 34
+B AEE AE Default 1 0 0 34
+B AEE AE Default 2 0 0 34
+B AEE 2B Default 0 0 0 34
+B AEE 2B Default 1 0 0 34
+B AEE 2B Default 2 0 0 34
+B AEE EEB Default 0 0 0 34
+B AEE EEB Default 1 0 0 34
+B AEE EEB Default 2 0 0 34
+B AEE AAE Default 0 0 0 34
+B AEE AAE Default 1 0 0 34
+B AEE AAE Default 2 0 0 34
+B 3 - Default 0 0 0 34
+B 3 - Default 1 0 0 34
+B 3 - Default 2 0 0 34
+B 3 A Default 0 0 0 34
+B 3 A Default 1 0 0 34
+B 3 A Default 2 0 0 34
+B 3 B Default 0 0 0 34
+B 3 B Default 1 0 0 34
+B 3 B Default 2 0 0 34
+B 3 E Default 0 0 0 34
+B 3 E Default 1 0 0 34
+B 3 E Default 2 0 0 34
+B 3 BB Default 0 0 0 34
+B 3 BB Default 1 0 0 34
+B 3 BB Default 2 0 0 34
+B 3 AE Default 0 0 0 34
+B 3 AE Default 1 0 0 34
+B 3 AE Default 2 0 0 34
+B 3 2B Default 0 0 0 34
+B 3 2B Default 1 0 0 34
+B 3 2B Default 2 0 0 34
+B 3 EEB Default 0 0 0 34
+B 3 EEB Default 1 0 0 34
+B 3 EEB Default 2 0 0 34
+B 3 AAE Default 0 0 0 34
+B 3 AAE Default 1 0 0 34
+B 3 AAE Default 2 0 0 34
+E 1 Default 0 0 60
+E 1 Default 1 0 85
+E 1 Default 2 0 8
+E 1 Default 3 0 34
+E 1 Default 4000 0 84
+E 1 Default 5000 0 34
+E 1 Default 31337 0 9
+E 1 Default 123456 0 23
+E 5 Default 0 0 60
+E 5 Default 1 0 85
+E 5 Default 2 0 8
+E 5 Default 3 0 34
+E 5 Default 4000 0 84
+E 5 Default 5000 0 34
+E 5 Default 31337 0 9
+E 5 Default 123456 0 23
+E 9 Default 0 0 60
+E 9 Default 1 0 85
+E 9 Default 2 0 8
+E 9 Default 3 0 34
+E 9 Default 4000 0 84
+E 9 Default 5000 0 34
+E 9 Default 31337 0 9
+E 9 Default 123456 0 23
+E 10 Default 0 1 48
+E 10 Default 1 1 88
+E 10 Default 2 1 72
+E 10 Default 3 1 60
+E 10 Default 4000 1 69
+E 10 Default 5000 0 68
+E 10 Default 31337 0 73
+E 10 Default 123456 0 47
+E 11 Default 0 1 48
+E 11 Default 1 1 88
+E 11 Default 2 1 72
+E 11 Default 3 1 60
+E 11 Default 4000 1 69
+E 11 Default 5000 0 68
+E 11 Default 31337 0 73
+E 11 Default 123456 0 47
+E 20 Default 0 1 48
+E 20 Default 1 1 88
+E 20 Default 2 1 72
+E 20 Default 3 1 60
+E 20 Default 4000 1 69
+E 20 Default 5000 0 68
+E 20 Default 31337 0 73
+E 20 Default 123456 0 47
+R 0 0 1 0 Default 0 1 48
+R 0 0 1 0 Default 1 1 88
+R 0 0 1 0 Default 2 1 72
+R 0 0 1 0 Default 3 1 60
+R 0 0 1 0 Default 4000 1 69
+R 0 0 1 0 Default 5000 0 68
+R 0 0 1 0 Default 31337 0 73
+R 0 0 1 0 Default 123456 0 47
+R 0 0 1 1 Default 0 1 48
+R 0 0 1 1 Default 1 1 88
+R 0 0 1 1 Default 2 1 72
+R 0 0 1 1 Default 3 1 60
+R 0 0 1 1 Default 4000 1 69
+R 0 0 1 1 Default 5000 0 68
+R 0 0 1 1 Default 31337 0 73
+R 0 0 1 1 Default 123456 0 47
+R 0 0 1 2 Default 0 1 48
+R 0 0 1 2 Default 1 1 88
+R 0 0 1 2 Default 2 1 72
+R 0 0 1 2 Default 3 1 60
+R 0 0 1 2 Default 4000 1 69
+R 0 0 1 2 Default 5000 0 68
+R 0 0 1 2 Default 31337 0 73
+R 0 0 1 2 Default 123456 0 47
+R 0 0 2 0 Default 0 1 48
+R 0 0 2 0 Default 1 1 88
+R 0 0 2 0 Default 2 1 72
+R 0 0 2 0 Default 3 1 60
+R 0 0 2 0 Default 4000 1 69
+R 0 0 2 0 Default 5000 0 68
+R 0 0 2 0 Default 31337 0 73
+R 0 0 2 0 Default 123456 0 47
+R 0 0 2 1 Default 0 1 48
+R 0 0 2 1 Default 1 1 88
+R 0 0 2 1 Default 2 1 72
+R 0 0 2 1 Default 3 1 60
+R 0 0 2 1 Default 4000 1 69
+R 0 0 2 1 Default 5000 0 68
+R 0 0 2 1 Default 31337 0 73
+R 0 0 2 1 Default 123456 0 47
+R 0 0 2 2 Default 0 1 48
+R 0 0 2 2 Default 1 1 88
+R 0 0 2 2 Default 2 1 72
+R 0 0 2 2 Default 3 1 60
+R 0 0 2 2 Default 4000 1 69
+R 0 0 2 2 Default 5000 0 68
+R 0 0 2 2 Default 31337 0 73
+R 0 0 2 2 Default 123456 0 47
+R 0 0 3 0 Default 0 1 48
+R 0 0 3 0 Default 1 1 88
+R 0 0 3 0 Default 2 1 72
+R 0 0 3 0 Default 3 1 60
+R 0 0 3 0 Default 4000 1 69
+R 0 0 3 0 Default 5000 0 68
+R 0 0 3 0 Default 31337 0 73
+R 0 0 3 0 Default 123456 0 47
+R 0 0 3 1 Default 0 1 48
+R 0 0 3 1 Default 1 1 88
+R 0 0 3 1 Default 2 1 72
+R 0 0 3 1 Default 3 1 60
+R 0 0 3 1 Default 4000 1 69
+R 0 0 3 1 Default 5000 0 68
+R 0 0 3 1 Default 31337 0 73
+R 0 0 3 1 Default 123456 0 47
+R 0 0 3 2 Default 0 1 48
+R 0 0 3 2 Default 1 1 88
+R 0 0 3 2 Default 2 1 72
+R 0 0 3 2 Default 3 1 60
+R 0 0 3 2 Default 4000 1 69
+R 0 0 3 2 Default 5000 0 68
+R 0 0 3 2 Default 31337 0 73
+R 0 0 3 2 Default 123456 0 47
+R 0 0 4 0 Default 0 1 48
+R 0 0 4 0 Default 1 1 88
+R 0 0 4 0 Default 2 1 72
+R 0 0 4 0 Default 3 1 60
+R 0 0 4 0 Default 4000 1 69
+R 0 0 4 0 Default 5000 0 68
+R 0 0 4 0 Default 31337 0 73
+R 0 0 4 0 Default 123456 0 47
+R 0 0 4 1 Default 0 1 48
+R 0 0 4 1 Default 1 1 88
+R 0 0 4 1 Default 2 1 72
+R 0 0 4 1 Default 3 1 60
+R 0 0 4 1 Default 4000 1 69
+R 0 0 4 1 Default 5000 0 68
+R 0 0 4 1 Default 31337 0 73
+R 0 0 4 1 Default 123456 0 47
+R 0 0 4 2 Default 0 1 48
+R 0 0 4 2 Default 1 1 88
+R 0 0 4 2 Default 2 1 72
+R 0 0 4 2 Default 3 1 60
+R 0 0 4 2 Default 4000 1 69
+R 0 0 4 2 Default 5000 0 68
+R 0 0 4 2 Default 31337 0 73
+R 0 0 4 2 Default 123456 0 47
+R 0 0 5 0 Default 0 1 48
+R 0 0 5 0 Default 1 1 88
+R 0 0 5 0 Default 2 1 72
+R 0 0 5 0 Default 3 1 60
+R 0 0 5 0 Default 4000 1 69
+R 0 0 5 0 Default 5000 0 68
+R 0 0 5 0 Default 31337 0 73
+R 0 0 5 0 Default 123456 0 47
+R 0 0 5 1 Default 0 1 48
+R 0 0 5 1 Default 1 1 88
+R 0 0 5 1 Default 2 1 72
+R 0 0 5 1 Default 3 1 60
+R 0 0 5 1 Default 4000 1 69
+R 0 0 5 1 Default 5000 0 68
+R 0 0 5 1 Default 31337 0 73
+R 0 0 5 1 Default 123456 0 47
+R 0 0 5 2 Default 0 1 48
+R 0 0 5 2 Default 1 1 88
+R 0 0 5 2 Default 2 1 72
+R 0 0 5 2 Default 3 1 60
+R 0 0 5 2 Default 4000 1 69
+R 0 0 5 2 Default 5000 0 68
+R 0 0 5 2 Default 31337 0 73
+R 0 0 5 2 Default 123456 0 47
+R 0 0 6 0 Default 0 1 48
+R 0 0 6 0 Default 1 1 88
+R 0 0 6 0 Default 2 1 72
+R 0 0 6 0 Default 3 1 60
+R 0 0 6 0 Default 4000 1 69
+R 0 0 6 0 Default 5000 0 68
+R 0 0 6 0 Default 31337 0 73
+R 0 0 6 0 Default 123456 0 47
+R 0 0 6 1 Default 0 1 48
+R 0 0 6 1 Default 1 1 88
+R 0 0 6 1 Default 2 1 72
+R 0 0 6 1 Default 3 1 60
+R 0 0 6 1 Default 4000 1 69
+R 0 0 6 1 Default 5000 0 68
+R 0 0 6 1 Default 31337 0 73
+R 0 0 6 1 Default 123456 0 47
+R 0 0 6 2 Default 0 1 48
+R 0 0 6 2 Default 1 1 88
+R 0 0 6 2 Default 2 1 72
+R 0 0 6 2 Default 3 1 60
+R 0 0 6 2 Default 4000 1 69
+R 0 0 6 2 Default 5000 0 68
+R 0 0 6 2 Default 31337 0 73
+R 0 0 6 2 Default 123456 0 47
+R 0 1 1 0 Default 0 1 48
+R 0 1 1 0 Default 1 1 88
+R 0 1 1 0 Default 2 1 72
+R 0 1 1 0 Default 3 1 60
+R 0 1 1 0 Default 4000 1 69
+R 0 1 1 0 Default 5000 0 68
+R 0 1 1 0 Default 31337 0 73
+R 0 1 1 0 Default 123456 0 47
+R 0 1 1 1 Default 0 1 48
+R 0 1 1 1 Default 1 1 88
+R 0 1 1 1 Default 2 1 72
+R 0 1 1 1 Default 3 1 60
+R 0 1 1 1 Default 4000 1 69
+R 0 1 1 1 Default 5000 0 68
+R 0 1 1 1 Default 31337 0 73
+R 0 1 1 1 Default 123456 0 47
+R 0 1 1 2 Default 0 1 48
+R 0 1 1 2 Default 1 1 88
+R 0 1 1 2 Default 2 1 72
+R 0 1 1 2 Default 3 1 60
+R 0 1 1 2 Default 4000 1 69
+R 0 1 1 2 Default 5000 0 68
+R 0 1 1 2 Default 31337 0 73
+R 0 1 1 2 Default 123456 0 47
+R 0 1 2 0 Default 0 1 48
+R 0 1 2 0 Default 1 1 88
+R 0 1 2 0 Default 2 1 72
+R 0 1 2 0 Default 3 1 60
+R 0 1 2 0 Default 4000 1 69
+R 0 1 2 0 Default 5000 0 68
+R 0 1 2 0 Default 31337 0 73
+R 0 1 2 0 Default 123456 0 47
+R 0 1 2 1 Default 0 1 48
+R 0 1 2 1 Default 1 1 88
+R 0 1 2 1 Default 2 1 72
+R 0 1 2 1 Default 3 1 60
+R 0 1 2 1 Default 4000 1 69
+R 0 1 2 1 Default 5000 0 68
+R 0 1 2 1 Default 31337 0 73
+R 0 1 2 1 Default 123456 0 47
+R 0 1 2 2 Default 0 1 48
+R 0 1 2 2 Default 1 1 88
+R 0 1 2 2 Default 2 1 72
+R 0 1 2 2 Default 3 1 60
+R 0 1 2 2 Default 4000 1 69
+R 0 1 2 2 Default 5000 0 68
+R 0 1 2 2 Default 31337 0 73
+R 0 1 2 2 Default 123456 0 47
+R 0 1 3 0 Default 0 1 48
+R 0 1 3 0 Default 1 1 88
+R 0 1 3 0 Default 2 1 72
+R 0 1 3 0 Default 3 1 60
+R 0 1 3 0 Default 4000 1 69
+R 0 1 3 0 Default 5000 0 68
+R 0 1 3 0 Default 31337 0 73
+R 0 1 3 0 Default 123456 0 47
+R 0 1 3 1 Default 0 1 48
+R 0 1 3 1 Default 1 1 88
+R 0 1 3 1 Default 2 1 72
+R 0 1 3 1 Default 3 1 60
+R 0 1 3 1 Default 4000 1 69
+R 0 1 3 1 Default 5000 0 68
+R 0 1 3 1 Default 31337 0 73
+R 0 1 3 1 Default 123456 0 47
+R 0 1 3 2 Default 0 1 48
+R 0 1 3 2 Default 1 1 88
+R 0 1 3 2 Default 2 1 72
+R 0 1 3 2 Default 3 1 60
+R 0 1 3 2 Default 4000 1 69
+R 0 1 3 2 Default 5000 0 68
+R 0 1 3 2 Default 31337 0 73
+R 0 1 3 2 Default 123456 0 47
+R 0 1 4 0 Default 0 1 48
+R 0 1 4 0 Default 1 1 88
+R 0 1 4 0 Default 2 1 72
+R 0 1 4 0 Default 3 1 60
+R 0 1 4 0 Default 4000 1 69
+R 0 1 4 0 Default 5000 0 68
+R 0 1 4 0 Default 31337 0 73
+R 0 1 4 0 Default 123456 0 47
+R 0 1 4 1 Default 0 1 48
+R 0 1 4 1 Default 1 1 88
+R 0 1 4 1 Default 2 1 72
+R 0 1 4 1 Default 3 1 60
+R 0 1 4 1 Default 4000 1 69
+R 0 1 4 1 Default 5000 0 68
+R 0 1 4 1 Default 31337 0 73
+R 0 1 4 1 Default 123456 0 47
+R 0 1 4 2 Default 0 1 48
+R 0 1 4 2 Default 1 1 88
+R 0 1 4 2 Default 2 1 72
+R 0 1 4 2 Default 3 1 60
+R 0 1 4 2 Default 4000 1 69
+R 0 1 4 2 Default 5000 0 68
+R 0 1 4 2 Default 31337 0 73
+R 0 1 4 2 Default 123456 0 47
+R 0 1 5 0 Default 0 1 48
+R 0 1 5 0 Default 1 1 88
+R 0 1 5 0 Default 2 1 72
+R 0 1 5 0 Default 3 1 60
+R 0 1 5 0 Default 4000 1 69
+R 0 1 5 0 Default 5000 0 68
+R 0 1 5 0 Default 31337 0 73
+R 0 1 5 0 Default 123456 0 47
+R 0 1 5 1 Default 0 1 48
+R 0 1 5 1 Default 1 1 88
+R 0 1 5 1 Default 2 1 72
+R 0 1 5 1 Default 3 1 60
+R 0 1 5 1 Default 4000 1 69
+R 0 1 5 1 Default 5000 0 68
+R 0 1 5 1 Default 31337 0 73
+R 0 1 5 1 Default 123456 0 47
+R 0 1 5 2 Default 0 1 48
+R 0 1 5 2 Default 1 1 88
+R 0 1 5 2 Default 2 1 72
+R 0 1 5 2 Default 3 1 60
+R 0 1 5 2 Default 4000 1 69
+R 0 1 5 2 Default 5000 0 68
+R 0 1 5 2 Default 31337 0 73
+R 0 1 5 2 Default 123456 0 47
+R 0 1 6 0 Default 0 1 48
+R 0 1 6 0 Default 1 1 88
+R 0 1 6 0 Default 2 1 72
+R 0 1 6 0 Default 3 1 60
+R 0 1 6 0 Default 4000 1 69
+R 0 1 6 0 Default 5000 0 68
+R 0 1 6 0 Default 31337 0 73
+R 0 1 6 0 Default 123456 0 47
+R 0 1 6 1 Default 0 1 48
+R 0 1 6 1 Default 1 1 88
+R 0 1 6 1 Default 2 1 72
+R 0 1 6 1 Default 3 1 60
+R 0 1 6 1 Default 4000 1 69
+R 0 1 6 1 Default 5000 0 68
+R 0 1 6 1 Default 31337 0 73
+R 0 1 6 1 Default 123456 0 47
+R 0 1 6 2 Default 0 1 48
+R 0 1 6 2 Default 1 1 88
+R 0 1 6 2 Default 2 1 72
+R 0 1 6 2 Default 3 1 60
+R 0 1 6 2 Default 4000 1 69
+R 0 1 6 2 Default 5000 0 68
+R 0 1 6 2 Default 31337 0 73
+R 0 1 6 2 Default 123456 0 47
+R 0 2 1 0 Default 0 1 48
+R 0 2 1 0 Default 1 1 88
+R 0 2 1 0 Default 2 1 72
+R 0 2 1 0 Default 3 1 60
+R 0 2 1 0 Default 4000 1 69
+R 0 2 1 0 Default 5000 0 68
+R 0 2 1 0 Default 31337 0 73
+R 0 2 1 0 Default 123456 0 47
+R 0 2 1 1 Default 0 1 48
+R 0 2 1 1 Default 1 1 88
+R 0 2 1 1 Default 2 1 72
+R 0 2 1 1 Default 3 1 60
+R 0 2 1 1 Default 4000 1 69
+R 0 2 1 1 Default 5000 0 68
+R 0 2 1 1 Default 31337 0 73
+R 0 2 1 1 Default 123456 0 47
+R 0 2 1 2 Default 0 1 48
+R 0 2 1 2 Default 1 1 88
+R 0 2 1 2 Default 2 1 72
+R 0 2 1 2 Default 3 1 60
+R 0 2 1 2 Default 4000 1 69
+R 0 2 1 2 Default 5000 0 68
+R 0 2 1 2 Default 31337 0 73
+R 0 2 1 2 Default 123456 0 47
+R 0 2 2 0 Default 0 1 48
+R 0 2 2 0 Default 1 1 88
+R 0 2 2 0 Default 2 1 72
+R 0 2 2 0 Default 3 1 60
+R 0 2 2 0 Default 4000 1 69
+R 0 2 2 0 Default 5000 0 68
+R 0 2 2 0 Default 31337 0 73
+R 0 2 2 0 Default 123456 0 47
+R 0 2 2 1 Default 0 1 48
+R 0 2 2 1 Default 1 1 88
+R 0 2 2 1 Default 2 1 72
+R 0 2 2 1 Default 3 1 60
+R 0 2 2 1 Default 4000 1 69
+R 0 2 2 1 Default 5000 0 68
+R 0 2 2 1 Default 31337 0 73
+R 0 2 2 1 Default 123456 0 47
+R 0 2 2 2 Default 0 1 48
+R 0 2 2 2 Default 1 1 88
+R 0 2 2 2 Default 2 1 72
+R 0 2 2 2 Default 3 1 60
+R 0 2 2 2 Default 4000 1 69
+R 0 2 2 2 Default 5000 0 68
+R 0 2 2 2 Default 31337 0 73
+R 0 2 2 2 Default 123456 0 47
+R 0 2 3 0 Default 0 1 48
+R 0 2 3 0 Default 1 1 88
+R 0 2 3 0 Default 2 1 72
+R 0 2 3 0 Default 3 1 60
+R 0 2 3 0 Default 4000 1 69
+R 0 2 3 0 Default 5000 0 68
+R 0 2 3 0 Default 31337 0 73
+R 0 2 3 0 Default 123456 0 47
+R 0 2 3 1 Default 0 1 48
+R 0 2 3 1 Default 1 1 88
+R 0 2 3 1 Default 2 1 72
+R 0 2 3 1 Default 3 1 60
+R 0 2 3 1 Default 4000 1 69
+R 0 2 3 1 Default 5000 0 68
+R 0 2 3 1 Default 31337 0 73
+R 0 2 3 1 Default 123456 0 47
+R 0 2 3 2 Default 0 1 48
+R 0 2 3 2 Default 1 1 88
+R 0 2 3 2 Default 2 1 72
+R 0 2 3 2 Default 3 1 60
+R 0 2 3 2 Default 4000 1 69
+R 0 2 3 2 Default 5000 0 68
+R 0 2 3 2 Default 31337 0 73
+R 0 2 3 2 Default 123456 0 47
+R 0 2 4 0 Default 0 1 48
+R 0 2 4 0 Default 1 1 88
+R 0 2 4 0 Default 2 1 72
+R 0 2 4 0 Default 3 1 60
+R 0 2 4 0 Default 4000 1 69
+R 0 2 4 0 Default 5000 0 68
+R 0 2 4 0 Default 31337 0 73
+R 0 2 4 0 Default 123456 0 47
+R 0 2 4 1 Default 0 1 48
+R 0 2 4 1 Default 1 1 88
+R 0 2 4 1 Default 2 1 72
+R 0 2 4 1 Default 3 1 60
+R 0 2 4 1 Default 4000 1 69
+R 0 2 4 1 Default 5000 0 68
+R 0 2 4 1 Default 31337 0 73
+R 0 2 4 1 Default 123456 0 47
+R 0 2 4 2 Default 0 1 48
+R 0 2 4 2 Default 1 1 88
+R 0 2 4 2 Default 2 1 72
+R 0 2 4 2 Default 3 1 60
+R 0 2 4 2 Default 4000 1 69
+R 0 2 4 2 Default 5000 0 68
+R 0 2 4 2 Default 31337 0 73
+R 0 2 4 2 Default 123456 0 47
+R 0 2 5 0 Default 0 1 48
+R 0 2 5 0 Default 1 1 88
+R 0 2 5 0 Default 2 1 72
+R 0 2 5 0 Default 3 1 60
+R 0 2 5 0 Default 4000 1 69
+R 0 2 5 0 Default 5000 0 68
+R 0 2 5 0 Default 31337 0 73
+R 0 2 5 0 Default 123456 0 47
+R 0 2 5 1 Default 0 1 48
+R 0 2 5 1 Default 1 1 88
+R 0 2 5 1 Default 2 1 72
+R 0 2 5 1 Default 3 1 60
+R 0 2 5 1 Default 4000 1 69
+R 0 2 5 1 Default 5000 0 68
+R 0 2 5 1 Default 31337 0 73
+R 0 2 5 1 Default 123456 0 47
+R 0 2 5 2 Default 0 1 48
+R 0 2 5 2 Default 1 1 88
+R 0 2 5 2 Default 2 1 72
+R 0 2 5 2 Default 3 1 60
+R 0 2 5 2 Default 4000 1 69
+R 0 2 5 2 Default 5000 0 68
+R 0 2 5 2 Default 31337 0 73
+R 0 2 5 2 Default 123456 0 47
+R 0 2 6 0 Default 0 1 48
+R 0 2 6 0 Default 1 1 88
+R 0 2 6 0 Default 2 1 72
+R 0 2 6 0 Default 3 1 60
+R 0 2 6 0 Default 4000 1 69
+R 0 2 6 0 Default 5000 0 68
+R 0 2 6 0 Default 31337 0 73
+R 0 2 6 0 Default 123456 0 47
+R 0 2 6 1 Default 0 1 48
+R 0 2 6 1 Default 1 1 88
+R 0 2 6 1 Default 2 1 72
+R 0 2 6 1 Default 3 1 60
+R 0 2 6 1 Default 4000 1 69
+R 0 2 6 1 Default 5000 0 68
+R 0 2 6 1 Default 31337 0 73
+R 0 2 6 1 Default 123456 0 47
+R 0 2 6 2 Default 0 1 48
+R 0 2 6 2 Default 1 1 88
+R 0 2 6 2 Default 2 1 72
+R 0 2 6 2 Default 3 1 60
+R 0 2 6 2 Default 4000 1 69
+R 0 2 6 2 Default 5000 0 68
+R 0 2 6 2 Default 31337 0 73
+R 0 2 6 2 Default 123456 0 47
+R 0 3 1 0 Default 0 1 48
+R 0 3 1 0 Default 1 1 88
+R 0 3 1 0 Default 2 1 72
+R 0 3 1 0 Default 3 1 60
+R 0 3 1 0 Default 4000 1 69
+R 0 3 1 0 Default 5000 0 68
+R 0 3 1 0 Default 31337 0 73
+R 0 3 1 0 Default 123456 0 47
+R 0 3 1 1 Default 0 1 48
+R 0 3 1 1 Default 1 1 88
+R 0 3 1 1 Default 2 1 72
+R 0 3 1 1 Default 3 1 60
+R 0 3 1 1 Default 4000 1 69
+R 0 3 1 1 Default 5000 0 68
+R 0 3 1 1 Default 31337 0 73
+R 0 3 1 1 Default 123456 0 47
+R 0 3 1 2 Default 0 1 48
+R 0 3 1 2 Default 1 1 88
+R 0 3 1 2 Default 2 1 72
+R 0 3 1 2 Default 3 1 60
+R 0 3 1 2 Default 4000 1 69
+R 0 3 1 2 Default 5000 0 68
+R 0 3 1 2 Default 31337 0 73
+R 0 3 1 2 Default 123456 0 47
+R 0 3 2 0 Default 0 1 48
+R 0 3 2 0 Default 1 1 88
+R 0 3 2 0 Default 2 1 72
+R 0 3 2 0 Default 3 1 60
+R 0 3 2 0 Default 4000 1 69
+R 0 3 2 0 Default 5000 0 68
+R 0 3 2 0 Default 31337 0 73
+R 0 3 2 0 Default 123456 0 47
+R 0 3 2 1 Default 0 1 48
+R 0 3 2 1 Default 1 1 88
+R 0 3 2 1 Default 2 1 72
+R 0 3 2 1 Default 3 1 60
+R 0 3 2 1 Default 4000 1 69
+R 0 3 2 1 Default 5000 0 68
+R 0 3 2 1 Default 31337 0 73
+R 0 3 2 1 Default 123456 0 47
+R 0 3 2 2 Default 0 1 48
+R 0 3 2 2 Default 1 1 88
+R 0 3 2 2 Default 2 1 72
+R 0 3 2 2 Default 3 1 60
+R 0 3 2 2 Default 4000 1 69
+R 0 3 2 2 Default 5000 0 68
+R 0 3 2 2 Default 31337 0 73
+R 0 3 2 2 Default 123456 0 47
+R 0 3 3 0 Default 0 1 48
+R 0 3 3 0 Default 1 1 88
+R 0 3 3 0 Default 2 1 72
+R 0 3 3 0 Default 3 1 60
+R 0 3 3 0 Default 4000 1 69
+R 0 3 3 0 Default 5000 0 68
+R 0 3 3 0 Default 31337 0 73
+R 0 3 3 0 Default 123456 0 47
+R 0 3 3 1 Default 0 1 48
+R 0 3 3 1 Default 1 1 88
+R 0 3 3 1 Default 2 1 72
+R 0 3 3 1 Default 3 1 60
+R 0 3 3 1 Default 4000 1 69
+R 0 3 3 1 Default 5000 0 68
+R 0 3 3 1 Default 31337 0 73
+R 0 3 3 1 Default 123456 0 47
+R 0 3 3 2 Default 0 1 48
+R 0 3 3 2 Default 1 1 88
+R 0 3 3 2 Default 2 1 72
+R 0 3 3 2 Default 3 1 60
+R 0 3 3 2 Default 4000 1 69
+R 0 3 3 2 Default 5000 0 68
+R 0 3 3 2 Default 31337 0 73
+R 0 3 3 2 Default 123456 0 47
+R 0 3 4 0 Default 0 1 48
+R 0 3 4 0 Default 1 1 88
+R 0 3 4 0 Default 2 1 72
+R 0 3 4 0 Default 3 1 60
+R 0 3 4 0 Default 4000 1 69
+R 0 3 4 0 Default 5000 0 68
+R 0 3 4 0 Default 31337 0 73
+R 0 3 4 0 Default 123456 0 47
+R 0 3 4 1 Default 0 1 48
+R 0 3 4 1 Default 1 1 88
+R 0 3 4 1 Default 2 1 72
+R 0 3 4 1 Default 3 1 60
+R 0 3 4 1 Default 4000 1 69
+R 0 3 4 1 Default 5000 0 68
+R 0 3 4 1 Default 31337 0 73
+R 0 3 4 1 Default 123456 0 47
+R 0 3 4 2 Default 0 1 48
+R 0 3 4 2 Default 1 1 88
+R 0 3 4 2 Default 2 1 72
+R 0 3 4 2 Default 3 1 60
+R 0 3 4 2 Default 4000 1 69
+R 0 3 4 2 Default 5000 0 68
+R 0 3 4 2 Default 31337 0 73
+R 0 3 4 2 Default 123456 0 47
+R 0 3 5 0 Default 0 1 48
+R 0 3 5 0 Default 1 1 88
+R 0 3 5 0 Default 2 1 72
+R 0 3 5 0 Default 3 1 60
+R 0 3 5 0 Default 4000 1 69
+R 0 3 5 0 Default 5000 0 68
+R 0 3 5 0 Default 31337 0 73
+R 0 3 5 0 Default 123456 0 47
+R 0 3 5 1 Default 0 1 48
+R 0 3 5 1 Default 1 1 88
+R 0 3 5 1 Default 2 1 72
+R 0 3 5 1 Default 3 1 60
+R 0 3 5 1 Default 4000 1 69
+R 0 3 5 1 Default 5000 0 68
+R 0 3 5 1 Default 31337 0 73
+R 0 3 5 1 Default 123456 0 47
+R 0 3 5 2 Default 0 1 48
+R 0 3 5 2 Default 1 1 88
+R 0 3 5 2 Default 2 1 72
+R 0 3 5 2 Default 3 1 60
+R 0 3 5 2 Default 4000 1 69
+R 0 3 5 2 Default 5000 0 68
+R 0 3 5 2 Default 31337 0 73
+R 0 3 5 2 Default 123456 0 47
+R 0 3 6 0 Default 0 1 48
+R 0 3 6 0 Default 1 1 88
+R 0 3 6 0 Default 2 1 72
+R 0 3 6 0 Default 3 1 60
+R 0 3 6 0 Default 4000 1 69
+R 0 3 6 0 Default 5000 0 68
+R 0 3 6 0 Default 31337 0 73
+R 0 3 6 0 Default 123456 0 47
+R 0 3 6 1 Default 0 1 48
+R 0 3 6 1 Default 1 1 88
+R 0 3 6 1 Default 2 1 72
+R 0 3 6 1 Default 3 1 60
+R 0 3 6 1 Default 4000 1 69
+R 0 3 6 1 Default 5000 0 68
+R 0 3 6 1 Default 31337 0 73
+R 0 3 6 1 Default 123456 0 47
+R 0 3 6 2 Default 0 1 48
+R 0 3 6 2 Default 1 1 88
+R 0 3 6 2 Default 2 1 72
+R 0 3 6 2 Default 3 1 60
+R 0 3 6 2 Default 4000 1 69
+R 0 3 6 2 Default 5000 0 68
+R 0 3 6 2 Default 31337 0 73
+R 0 3 6 2 Default 123456 0 47
+R 1 0 1 0 Default 0 1 48
+R 1 0 1 0 Default 1 1 88
+R 1 0 1 0 Default 2 1 72
+R 1 0 1 0 Default 3 1 60
+R 1 0 1 0 Default 4000 1 69
+R 1 0 1 0 Default 5000 0 68
+R 1 0 1 0 Default 31337 0 73
+R 1 0 1 0 Default 123456 0 47
+R 1 0 1 1 Default 0 1 48
+R 1 0 1 1 Default 1 1 88
+R 1 0 1 1 Default 2 1 72
+R 1 0 1 1 Default 3 1 60
+R 1 0 1 1 Default 4000 1 69
+R 1 0 1 1 Default 5000 0 68
+R 1 0 1 1 Default 31337 0 73
+R 1 0 1 1 Default 123456 0 47
+R 1 0 1 2 Default 0 1 48
+R 1 0 1 2 Default 1 1 88
+R 1 0 1 2 Default 2 1 72
+R 1 0 1 2 Default 3 1 60
+R 1 0 1 2 Default 4000 1 69
+R 1 0 1 2 Default 5000 0 68
+R 1 0 1 2 Default 31337 0 73
+R 1 0 1 2 Default 123456 0 47
+R 1 0 2 0 Default 0 1 48
+R 1 0 2 0 Default 1 1 88
+R 1 0 2 0 Default 2 1 72
+R 1 0 2 0 Default 3 1 60
+R 1 0 2 0 Default 4000 1 69
+R 1 0 2 0 Default 5000 0 68
+R 1 0 2 0 Default 31337 0 73
+R 1 0 2 0 Default 123456 0 47
+R 1 0 2 1 Default 0 1 48
+R 1 0 2 1 Default 1 1 88
+R 1 0 2 1 Default 2 1 72
+R 1 0 2 1 Default 3 1 60
+R 1 0 2 1 Default 4000 1 69
+R 1 0 2 1 Default 5000 0 68
+R 1 0 2 1 Default 31337 0 73
+R 1 0 2 1 Default 123456 0 47
+R 1 0 2 2 Default 0 1 48
+R 1 0 2 2 Default 1 1 88
+R 1 0 2 2 Default 2 1 72
+R 1 0 2 2 Default 3 1 60
+R 1 0 2 2 Default 4000 1 69
+R 1 0 2 2 Default 5000 0 68
+R 1 0 2 2 Default 31337 0 73
+R 1 0 2 2 Default 123456 0 47
+R 1 0 3 0 Default 0 1 48
+R 1 0 3 0 Default 1 1 88
+R 1 0 3 0 Default 2 1 72
+R 1 0 3 0 Default 3 1 60
+R 1 0 3 0 Default 4000 1 69
+R 1 0 3 0 Default 5000 0 68
+R 1 0 3 0 Default 31337 0 73
+R 1 0 3 0 Default 123456 0 47
+R 1 0 3 1 Default 0 1 48
+R 1 0 3 1 Default 1 1 88
+R 1 0 3 1 Default 2 1 72
+R 1 0 3 1 Default 3 1 60
+R 1 0 3 1 Default 4000 1 69
+R 1 0 3 1 Default 5000 0 68
+R 1 0 3 1 Default 31337 0 73
+R 1 0 3 1 Default 123456 0 47
+R 1 0 3 2 Default 0 1 48
+R 1 0 3 2 Default 1 1 88
+R 1 0 3 2 Default 2 1 72
+R 1 0 3 2 Default 3 1 60
+R 1 0 3 2 Default 4000 1 69
+R 1 0 3 2 Default 5000 0 68
+R 1 0 3 2 Default 31337 0 73
+R 1 0 3 2 Default 123456 0 47
+R 1 0 4 0 Default 0 1 48
+R 1 0 4 0 Default 1 1 88
+R 1 0 4 0 Default 2 1 72
+R 1 0 4 0 Default 3 1 60
+R 1 0 4 0 Default 4000 1 69
+R 1 0 4 0 Default 5000 0 68
+R 1 0 4 0 Default 31337 0 73
+R 1 0 4 0 Default 123456 0 47
+R 1 0 4 1 Default 0 1 48
+R 1 0 4 1 Default 1 1 88
+R 1 0 4 1 Default 2 1 72
+R 1 0 4 1 Default 3 1 60
+R 1 0 4 1 Default 4000 1 69
+R 1 0 4 1 Default 5000 0 68
+R 1 0 4 1 Default 31337 0 73
+R 1 0 4 1 Default 123456 0 47
+R 1 0 4 2 Default 0 1 48
+R 1 0 4 2 Default 1 1 88
+R 1 0 4 2 Default 2 1 72
+R 1 0 4 2 Default 3 1 60
+R 1 0 4 2 Default 4000 1 69
+R 1 0 4 2 Default 5000 0 68
+R 1 0 4 2 Default 31337 0 73
+R 1 0 4 2 Default 123456 0 47
+R 1 0 5 0 Default 0 1 48
+R 1 0 5 0 Default 1 1 88
+R 1 0 5 0 Default 2 1 72
+R 1 0 5 0 Default 3 1 60
+R 1 0 5 0 Default 4000 1 69
+R 1 0 5 0 Default 5000 0 68
+R 1 0 5 0 Default 31337 0 73
+R 1 0 5 0 Default 123456 0 47
+R 1 0 5 1 Default 0 1 48
+R 1 0 5 1 Default 1 1 88
+R 1 0 5 1 Default 2 1 72
+R 1 0 5 1 Default 3 1 60
+R 1 0 5 1 Default 4000 1 69
+R 1 0 5 1 Default 5000 0 68
+R 1 0 5 1 Default 31337 0 73
+R 1 0 5 1 Default 123456 0 47
+R 1 0 5 2 Default 0 1 48
+R 1 0 5 2 Default 1 1 88
+R 1 0 5 2 Default 2 1 72
+R 1 0 5 2 Default 3 1 60
+R 1 0 5 2 Default 4000 1 69
+R 1 0 5 2 Default 5000 0 68
+R 1 0 5 2 Default 31337 0 73
+R 1 0 5 2 Default 123456 0 47
+R 1 0 6 0 Default 0 1 48
+R 1 0 6 0 Default 1 1 88
+R 1 0 6 0 Default 2 1 72
+R 1 0 6 0 Default 3 1 60
+R 1 0 6 0 Default 4000 1 69
+R 1 0 6 0 Default 5000 0 68
+R 1 0 6 0 Default 31337 0 73
+R 1 0 6 0 Default 123456 0 47
+R 1 0 6 1 Default 0 1 48
+R 1 0 6 1 Default 1 1 88
+R 1 0 6 1 Default 2 1 72
+R 1 0 6 1 Default 3 1 60
+R 1 0 6 1 Default 4000 1 69
+R 1 0 6 1 Default 5000 0 68
+R 1 0 6 1 Default 31337 0 73
+R 1 0 6 1 Default 123456 0 47
+R 1 0 6 2 Default 0 1 48
+R 1 0 6 2 Default 1 1 88
+R 1 0 6 2 Default 2 1 72
+R 1 0 6 2 Default 3 1 60
+R 1 0 6 2 Default 4000 1 69
+R 1 0 6 2 Default 5000 0 68
+R 1 0 6 2 Default 31337 0 73
+R 1 0 6 2 Default 123456 0 47
+R 1 1 1 0 Default 0 1 48
+R 1 1 1 0 Default 1 1 88
+R 1 1 1 0 Default 2 1 72
+R 1 1 1 0 Default 3 1 60
+R 1 1 1 0 Default 4000 1 69
+R 1 1 1 0 Default 5000 0 68
+R 1 1 1 0 Default 31337 0 73
+R 1 1 1 0 Default 123456 0 47
+R 1 1 1 1 Default 0 1 48
+R 1 1 1 1 Default 1 1 88
+R 1 1 1 1 Default 2 1 72
+R 1 1 1 1 Default 3 1 60
+R 1 1 1 1 Default 4000 1 69
+R 1 1 1 1 Default 5000 0 68
+R 1 1 1 1 Default 31337 0 73
+R 1 1 1 1 Default 123456 0 47
+R 1 1 1 2 Default 0 1 48
+R 1 1 1 2 Default 1 1 88
+R 1 1 1 2 Default 2 1 72
+R 1 1 1 2 Default 3 1 60
+R 1 1 1 2 Default 4000 1 69
+R 1 1 1 2 Default 5000 0 68
+R 1 1 1 2 Default 31337 0 73
+R 1 1 1 2 Default 123456 0 47
+R 1 1 2 0 Default 0 1 48
+R 1 1 2 0 Default 1 1 88
+R 1 1 2 0 Default 2 1 72
+R 1 1 2 0 Default 3 1 60
+R 1 1 2 0 Default 4000 1 69
+R 1 1 2 0 Default 5000 0 68
+R 1 1 2 0 Default 31337 0 73
+R 1 1 2 0 Default 123456 0 47
+R 1 1 2 1 Default 0 1 48
+R 1 1 2 1 Default 1 1 88
+R 1 1 2 1 Default 2 1 72
+R 1 1 2 1 Default 3 1 60
+R 1 1 2 1 Default 4000 1 69
+R 1 1 2 1 Default 5000 0 68
+R 1 1 2 1 Default 31337 0 73
+R 1 1 2 1 Default 123456 0 47
+R 1 1 2 2 Default 0 1 48
+R 1 1 2 2 Default 1 1 88
+R 1 1 2 2 Default 2 1 72
+R 1 1 2 2 Default 3 1 60
+R 1 1 2 2 Default 4000 1 69
+R 1 1 2 2 Default 5000 0 68
+R 1 1 2 2 Default 31337 0 73
+R 1 1 2 2 Default 123456 0 47
+R 1 1 3 0 Default 0 1 48
+R 1 1 3 0 Default 1 1 88
+R 1 1 3 0 Default 2 1 72
+R 1 1 3 0 Default 3 1 60
+R 1 1 3 0 Default 4000 1 69
+R 1 1 3 0 Default 5000 0 68
+R 1 1 3 0 Default 31337 0 73
+R 1 1 3 0 Default 123456 0 47
+R 1 1 3 1 Default 0 1 48
+R 1 1 3 1 Default 1 1 88
+R 1 1 3 1 Default 2 1 72
+R 1 1 3 1 Default 3 1 60
+R 1 1 3 1 Default 4000 1 69
+R 1 1 3 1 Default 5000 0 68
+R 1 1 3 1 Default 31337 0 73
+R 1 1 3 1 Default 123456 0 47
+R 1 1 3 2 Default 0 1 48
+R 1 1 3 2 Default 1 1 88
+R 1 1 3 2 Default 2 1 72
+R 1 1 3 2 Default 3 1 60
+R 1 1 3 2 Default 4000 1 69
+R 1 1 3 2 Default 5000 0 68
+R 1 1 3 2 Default 31337 0 73
+R 1 1 3 2 Default 123456 0 47
+R 1 1 4 0 Default 0 1 48
+R 1 1 4 0 Default 1 1 88
+R 1 1 4 0 Default 2 1 72
+R 1 1 4 0 Default 3 1 60
+R 1 1 4 0 Default 4000 1 69
+R 1 1 4 0 Default 5000 0 68
+R 1 1 4 0 Default 31337 0 73
+R 1 1 4 0 Default 123456 0 47
+R 1 1 4 1 Default 0 1 48
+R 1 1 4 1 Default 1 1 88
+R 1 1 4 1 Default 2 1 72
+R 1 1 4 1 Default 3 1 60
+R 1 1 4 1 Default 4000 1 69
+R 1 1 4 1 Default 5000 0 68
+R 1 1 4 1 Default 31337 0 73
+R 1 1 4 1 Default 123456 0 47
+R 1 1 4 2 Default 0 1 48
+R 1 1 4 2 Default 1 1 88
+R 1 1 4 2 Default 2 1 72
+R 1 1 4 2 Default 3 1 60
+R 1 1 4 2 Default 4000 1 69
+R 1 1 4 2 Default 5000 0 68
+R 1 1 4 2 Default 31337 0 73
+R 1 1 4 2 Default 123456 0 47
+R 1 1 5 0 Default 0 1 48
+R 1 1 5 0 Default 1 1 88
+R 1 1 5 0 Default 2 1 72
+R 1 1 5 0 Default 3 1 60
+R 1 1 5 0 Default 4000 1 69
+R 1 1 5 0 Default 5000 0 68
+R 1 1 5 0 Default 31337 0 73
+R 1 1 5 0 Default 123456 0 47
+R 1 1 5 1 Default 0 1 48
+R 1 1 5 1 Default 1 1 88
+R 1 1 5 1 Default 2 1 72
+R 1 1 5 1 Default 3 1 60
+R 1 1 5 1 Default 4000 1 69
+R 1 1 5 1 Default 5000 0 68
+R 1 1 5 1 Default 31337 0 73
+R 1 1 5 1 Default 123456 0 47
+R 1 1 5 2 Default 0 1 48
+R 1 1 5 2 Default 1 1 88
+R 1 1 5 2 Default 2 1 72
+R 1 1 5 2 Default 3 1 60
+R 1 1 5 2 Default 4000 1 69
+R 1 1 5 2 Default 5000 0 68
+R 1 1 5 2 Default 31337 0 73
+R 1 1 5 2 Default 123456 0 47
+R 1 1 6 0 Default 0 1 48
+R 1 1 6 0 Default 1 1 88
+R 1 1 6 0 Default 2 1 72
+R 1 1 6 0 Default 3 1 60
+R 1 1 6 0 Default 4000 1 69
+R 1 1 6 0 Default 5000 0 68
+R 1 1 6 0 Default 31337 0 73
+R 1 1 6 0 Default 123456 0 47
+R 1 1 6 1 Default 0 1 48
+R 1 1 6 1 Default 1 1 88
+R 1 1 6 1 Default 2 1 72
+R 1 1 6 1 Default 3 1 60
+R 1 1 6 1 Default 4000 1 69
+R 1 1 6 1 Default 5000 0 68
+R 1 1 6 1 Default 31337 0 73
+R 1 1 6 1 Default 123456 0 47
+R 1 1 6 2 Default 0 1 48
+R 1 1 6 2 Default 1 1 88
+R 1 1 6 2 Default 2 1 72
+R 1 1 6 2 Default 3 1 60
+R 1 1 6 2 Default 4000 1 69
+R 1 1 6 2 Default 5000 0 68
+R 1 1 6 2 Default 31337 0 73
+R 1 1 6 2 Default 123456 0 47
+R 1 2 1 0 Default 0 1 48
+R 1 2 1 0 Default 1 1 88
+R 1 2 1 0 Default 2 1 72
+R 1 2 1 0 Default 3 1 60
+R 1 2 1 0 Default 4000 1 69
+R 1 2 1 0 Default 5000 0 68
+R 1 2 1 0 Default 31337 0 73
+R 1 2 1 0 Default 123456 0 47
+R 1 2 1 1 Default 0 1 48
+R 1 2 1 1 Default 1 1 88
+R 1 2 1 1 Default 2 1 72
+R 1 2 1 1 Default 3 1 60
+R 1 2 1 1 Default 4000 1 69
+R 1 2 1 1 Default 5000 0 68
+R 1 2 1 1 Default 31337 0 73
+R 1 2 1 1 Default 123456 0 47
+R 1 2 1 2 Default 0 1 48
+R 1 2 1 2 Default 1 1 88
+R 1 2 1 2 Default 2 1 72
+R 1 2 1 2 Default 3 1 60
+R 1 2 1 2 Default 4000 1 69
+R 1 2 1 2 Default 5000 0 68
+R 1 2 1 2 Default 31337 0 73
+R 1 2 1 2 Default 123456 0 47
+R 1 2 2 0 Default 0 1 48
+R 1 2 2 0 Default 1 1 88
+R 1 2 2 0 Default 2 1 72
+R 1 2 2 0 Default 3 1 60
+R 1 2 2 0 Default 4000 1 69
+R 1 2 2 0 Default 5000 0 68
+R 1 2 2 0 Default 31337 0 73
+R 1 2 2 0 Default 123456 0 47
+R 1 2 2 1 Default 0 1 48
+R 1 2 2 1 Default 1 1 88
+R 1 2 2 1 Default 2 1 72
+R 1 2 2 1 Default 3 1 60
+R 1 2 2 1 Default 4000 1 69
+R 1 2 2 1 Default 5000 0 68
+R 1 2 2 1 Default 31337 0 73
+R 1 2 2 1 Default 123456 0 47
+R 1 2 2 2 Default 0 1 48
+R 1 2 2 2 Default 1 1 88
+R 1 2 2 2 Default 2 1 72
+R 1 2 2 2 Default 3 1 60
+R 1 2 2 2 Default 4000 1 69
+R 1 2 2 2 Default 5000 0 68
+R 1 2 2 2 Default 31337 0 73
+R 1 2 2 2 Default 123456 0 47
+R 1 2 3 0 Default 0 1 48
+R 1 2 3 0 Default 1 1 88
+R 1 2 3 0 Default 2 1 72
+R 1 2 3 0 Default 3 1 60
+R 1 2 3 0 Default 4000 1 69
+R 1 2 3 0 Default 5000 0 68
+R 1 2 3 0 Default 31337 0 73
+R 1 2 3 0 Default 123456 0 47
+R 1 2 3 1 Default 0 1 48
+R 1 2 3 1 Default 1 1 88
+R 1 2 3 1 Default 2 1 72
+R 1 2 3 1 Default 3 1 60
+R 1 2 3 1 Default 4000 1 69
+R 1 2 3 1 Default 5000 0 68
+R 1 2 3 1 Default 31337 0 73
+R 1 2 3 1 Default 123456 0 47
+R 1 2 3 2 Default 0 1 48
+R 1 2 3 2 Default 1 1 88
+R 1 2 3 2 Default 2 1 72
+R 1 2 3 2 Default 3 1 60
+R 1 2 3 2 Default 4000 1 69
+R 1 2 3 2 Default 5000 0 68
+R 1 2 3 2 Default 31337 0 73
+R 1 2 3 2 Default 123456 0 47
+R 1 2 4 0 Default 0 1 48
+R 1 2 4 0 Default 1 1 88
+R 1 2 4 0 Default 2 1 72
+R 1 2 4 0 Default 3 1 60
+R 1 2 4 0 Default 4000 1 69
+R 1 2 4 0 Default 5000 0 68
+R 1 2 4 0 Default 31337 0 73
+R 1 2 4 0 Default 123456 0 47
+R 1 2 4 1 Default 0 1 48
+R 1 2 4 1 Default 1 1 88
+R 1 2 4 1 Default 2 1 72
+R 1 2 4 1 Default 3 1 60
+R 1 2 4 1 Default 4000 1 69
+R 1 2 4 1 Default 5000 0 68
+R 1 2 4 1 Default 31337 0 73
+R 1 2 4 1 Default 123456 0 47
+R 1 2 4 2 Default 0 1 48
+R 1 2 4 2 Default 1 1 88
+R 1 2 4 2 Default 2 1 72
+R 1 2 4 2 Default 3 1 60
+R 1 2 4 2 Default 4000 1 69
+R 1 2 4 2 Default 5000 0 68
+R 1 2 4 2 Default 31337 0 73
+R 1 2 4 2 Default 123456 0 47
+R 1 2 5 0 Default 0 1 48
+R 1 2 5 0 Default 1 1 88
+R 1 2 5 0 Default 2 1 72
+R 1 2 5 0 Default 3 1 60
+R 1 2 5 0 Default 4000 1 69
+R 1 2 5 0 Default 5000 0 68
+R 1 2 5 0 Default 31337 0 73
+R 1 2 5 0 Default 123456 0 47
+R 1 2 5 1 Default 0 1 48
+R 1 2 5 1 Default 1 1 88
+R 1 2 5 1 Default 2 1 72
+R 1 2 5 1 Default 3 1 60
+R 1 2 5 1 Default 4000 1 69
+R 1 2 5 1 Default 5000 0 68
+R 1 2 5 1 Default 31337 0 73
+R 1 2 5 1 Default 123456 0 47
+R 1 2 5 2 Default 0 1 48
+R 1 2 5 2 Default 1 1 88
+R 1 2 5 2 Default 2 1 72
+R 1 2 5 2 Default 3 1 60
+R 1 2 5 2 Default 4000 1 69
+R 1 2 5 2 Default 5000 0 68
+R 1 2 5 2 Default 31337 0 73
+R 1 2 5 2 Default 123456 0 47
+R 1 2 6 0 Default 0 1 48
+R 1 2 6 0 Default 1 1 88
+R 1 2 6 0 Default 2 1 72
+R 1 2 6 0 Default 3 1 60
+R 1 2 6 0 Default 4000 1 69
+R 1 2 6 0 Default 5000 0 68
+R 1 2 6 0 Default 31337 0 73
+R 1 2 6 0 Default 123456 0 47
+R 1 2 6 1 Default 0 1 48
+R 1 2 6 1 Default 1 1 88
+R 1 2 6 1 Default 2 1 72
+R 1 2 6 1 Default 3 1 60
+R 1 2 6 1 Default 4000 1 69
+R 1 2 6 1 Default 5000 0 68
+R 1 2 6 1 Default 31337 0 73
+R 1 2 6 1 Default 123456 0 47
+R 1 2 6 2 Default 0 1 48
+R 1 2 6 2 Default 1 1 88
+R 1 2 6 2 Default 2 1 72
+R 1 2 6 2 Default 3 1 60
+R 1 2 6 2 Default 4000 1 69
+R 1 2 6 2 Default 5000 0 68
+R 1 2 6 2 Default 31337 0 73
+R 1 2 6 2 Default 123456 0 47
+R 1 3 1 0 Default 0 1 48
+R 1 3 1 0 Default 1 1 88
+R 1 3 1 0 Default 2 1 72
+R 1 3 1 0 Default 3 1 60
+R 1 3 1 0 Default 4000 1 69
+R 1 3 1 0 Default 5000 0 68
+R 1 3 1 0 Default 31337 0 73
+R 1 3 1 0 Default 123456 0 47
+R 1 3 1 1 Default 0 1 48
+R 1 3 1 1 Default 1 1 88
+R 1 3 1 1 Default 2 1 72
+R 1 3 1 1 Default 3 1 60
+R 1 3 1 1 Default 4000 1 69
+R 1 3 1 1 Default 5000 0 68
+R 1 3 1 1 Default 31337 0 73
+R 1 3 1 1 Default 123456 0 47
+R 1 3 1 2 Default 0 1 48
+R 1 3 1 2 Default 1 1 88
+R 1 3 1 2 Default 2 1 72
+R 1 3 1 2 Default 3 1 60
+R 1 3 1 2 Default 4000 1 69
+R 1 3 1 2 Default 5000 0 68
+R 1 3 1 2 Default 31337 0 73
+R 1 3 1 2 Default 123456 0 47
+R 1 3 2 0 Default 0 1 48
+R 1 3 2 0 Default 1 1 88
+R 1 3 2 0 Default 2 1 72
+R 1 3 2 0 Default 3 1 60
+R 1 3 2 0 Default 4000 1 69
+R 1 3 2 0 Default 5000 0 68
+R 1 3 2 0 Default 31337 0 73
+R 1 3 2 0 Default 123456 0 47
+R 1 3 2 1 Default 0 1 48
+R 1 3 2 1 Default 1 1 88
+R 1 3 2 1 Default 2 1 72
+R 1 3 2 1 Default 3 1 60
+R 1 3 2 1 Default 4000 1 69
+R 1 3 2 1 Default 5000 0 68
+R 1 3 2 1 Default 31337 0 73
+R 1 3 2 1 Default 123456 0 47
+R 1 3 2 2 Default 0 1 48
+R 1 3 2 2 Default 1 1 88
+R 1 3 2 2 Default 2 1 72
+R 1 3 2 2 Default 3 1 60
+R 1 3 2 2 Default 4000 1 69
+R 1 3 2 2 Default 5000 0 68
+R 1 3 2 2 Default 31337 0 73
+R 1 3 2 2 Default 123456 0 47
+R 1 3 3 0 Default 0 1 48
+R 1 3 3 0 Default 1 1 88
+R 1 3 3 0 Default 2 1 72
+R 1 3 3 0 Default 3 1 60
+R 1 3 3 0 Default 4000 1 69
+R 1 3 3 0 Default 5000 0 68
+R 1 3 3 0 Default 31337 0 73
+R 1 3 3 0 Default 123456 0 47
+R 1 3 3 1 Default 0 1 48
+R 1 3 3 1 Default 1 1 88
+R 1 3 3 1 Default 2 1 72
+R 1 3 3 1 Default 3 1 60
+R 1 3 3 1 Default 4000 1 69
+R 1 3 3 1 Default 5000 0 68
+R 1 3 3 1 Default 31337 0 73
+R 1 3 3 1 Default 123456 0 47
+R 1 3 3 2 Default 0 1 48
+R 1 3 3 2 Default 1 1 88
+R 1 3 3 2 Default 2 1 72
+R 1 3 3 2 Default 3 1 60
+R 1 3 3 2 Default 4000 1 69
+R 1 3 3 2 Default 5000 0 68
+R 1 3 3 2 Default 31337 0 73
+R 1 3 3 2 Default 123456 0 47
+R 1 3 4 0 Default 0 1 48
+R 1 3 4 0 Default 1 1 88
+R 1 3 4 0 Default 2 1 72
+R 1 3 4 0 Default 3 1 60
+R 1 3 4 0 Default 4000 1 69
+R 1 3 4 0 Default 5000 0 68
+R 1 3 4 0 Default 31337 0 73
+R 1 3 4 0 Default 123456 0 47
+R 1 3 4 1 Default 0 1 48
+R 1 3 4 1 Default 1 1 88
+R 1 3 4 1 Default 2 1 72
+R 1 3 4 1 Default 3 1 60
+R 1 3 4 1 Default 4000 1 69
+R 1 3 4 1 Default 5000 0 68
+R 1 3 4 1 Default 31337 0 73
+R 1 3 4 1 Default 123456 0 47
+R 1 3 4 2 Default 0 1 48
+R 1 3 4 2 Default 1 1 88
+R 1 3 4 2 Default 2 1 72
+R 1 3 4 2 Default 3 1 60
+R 1 3 4 2 Default 4000 1 69
+R 1 3 4 2 Default 5000 0 68
+R 1 3 4 2 Default 31337 0 73
+R 1 3 4 2 Default 123456 0 47
+R 1 3 5 0 Default 0 1 48
+R 1 3 5 0 Default 1 1 88
+R 1 3 5 0 Default 2 1 72
+R 1 3 5 0 Default 3 1 60
+R 1 3 5 0 Default 4000 1 69
+R 1 3 5 0 Default 5000 0 68
+R 1 3 5 0 Default 31337 0 73
+R 1 3 5 0 Default 123456 0 47
+R 1 3 5 1 Default 0 1 48
+R 1 3 5 1 Default 1 1 88
+R 1 3 5 1 Default 2 1 72
+R 1 3 5 1 Default 3 1 60
+R 1 3 5 1 Default 4000 1 69
+R 1 3 5 1 Default 5000 0 68
+R 1 3 5 1 Default 31337 0 73
+R 1 3 5 1 Default 123456 0 47
+R 1 3 5 2 Default 0 1 48
+R 1 3 5 2 Default 1 1 88
+R 1 3 5 2 Default 2 1 72
+R 1 3 5 2 Default 3 1 60
+R 1 3 5 2 Default 4000 1 69
+R 1 3 5 2 Default 5000 0 68
+R 1 3 5 2 Default 31337 0 73
+R 1 3 5 2 Default 123456 0 47
+R 1 3 6 0 Default 0 1 48
+R 1 3 6 0 Default 1 1 88
+R 1 3 6 0 Default 2 1 72
+R 1 3 6 0 Default 3 1 60
+R 1 3 6 0 Default 4000 1 69
+R 1 3 6 0 Default 5000 0 68
+R 1 3 6 0 Default 31337 0 73
+R 1 3 6 0 Default 123456 0 47
+R 1 3 6 1 Default 0 1 48
+R 1 3 6 1 Default 1 1 88
+R 1 3 6 1 Default 2 1 72
+R 1 3 6 1 Default 3 1 60
+R 1 3 6 1 Default 4000 1 69
+R 1 3 6 1 Default 5000 0 68
+R 1 3 6 1 Default 31337 0 73
+R 1 3 6 1 Default 123456 0 47
+R 1 3 6 2 Default 0 1 48
+R 1 3 6 2 Default 1 1 88
+R 1 3 6 2 Default 2 1 72
+R 1 3 6 2 Default 3 1 60
+R 1 3 6 2 Default 4000 1 69
+R 1 3 6 2 Default 5000 0 68
+R 1 3 6 2 Default 31337 0 73
+R 1 3 6 2 Default 123456 0 47
+O 0 Default 0 0 60
+O 0 Default 1 0 85
+O 0 Default 2 0 8
+O 0 Default 3 0 34
+O 0 Default 4000 0 84
+O 0 Default 5000 0 34
+O 0 Default 31337 0 9
+O 0 Default 123456 0 23
+O 1 Default 0 1 60
+O 1 Default 1 1 85
+O 1 Default 2 1 8
+O 1 Default 3 1 34
+O 1 Default 4000 1 84
+O 1 Default 5000 1 34
+O 1 Default 31337 1 9
+O 1 Default 123456 1 23
+O 2 Default 0 1 60
+O 2 Default 1 1 85
+O 2 Default 2 1 8
+O 2 Default 3 1 34
+O 2 Default 4000 1 84
+O 2 Default 5000 1 34
+O 2 Default 31337 1 9
+O 2 Default 123456 1 23
+O 3 Default 0 1 60
+O 3 Default 1 1 85
+O 3 Default 2 1 8
+O 3 Default 3 1 34
+O 3 Default 4000 1 84
+O 3 Default 5000 1 34
+O 3 Default 31337 1 9
+O 3 Default 123456 1 23
+K 0 Cautious 0 1 1 60
+K 0 Cautious 1 1 1 85
+K 0 Cautious 2 1 1 8
+K 0 Cautious 3 1 1 34
+K 0 Cautious 4000 1 1 84
+K 0 Cautious 5000 1 1 34
+K 0 Cautious 31337 1 1 9
+K 0 Cautious 123456 1 1 23
+K 1 Cautious 0 1 0 60
+K 1 Cautious 1 1 0 85
+K 1 Cautious 2 1 0 8
+K 1 Cautious 3 1 0 34
+K 1 Cautious 4000 1 0 84
+K 1 Cautious 5000 1 0 34
+K 1 Cautious 31337 1 0 9
+K 1 Cautious 123456 1 0 23
+K 2 Cautious 0 1 0 60
+K 2 Cautious 1 1 0 85
+K 2 Cautious 2 1 0 8
+K 2 Cautious 3 1 0 34
+K 2 Cautious 4000 1 0 84
+K 2 Cautious 5000 1 0 34
+K 2 Cautious 31337 1 0 9
+K 2 Cautious 123456 1 0 23
+K 3 Cautious 0 1 0 60
+K 3 Cautious 1 1 0 85
+K 3 Cautious 2 1 0 8
+K 3 Cautious 3 1 0 34
+K 3 Cautious 4000 1 0 84
+K 3 Cautious 5000 1 0 34
+K 3 Cautious 31337 1 0 9
+K 3 Cautious 123456 1 0 23
+K 4 Cautious 0 1 1 60
+K 4 Cautious 1 1 1 85
+K 4 Cautious 2 1 1 8
+K 4 Cautious 3 1 1 34
+K 4 Cautious 4000 1 1 84
+K 4 Cautious 5000 1 1 34
+K 4 Cautious 31337 1 1 9
+K 4 Cautious 123456 1 1 23
+K 5 Cautious 0 0 0 60
+K 5 Cautious 1 0 0 85
+K 5 Cautious 2 0 0 8
+K 5 Cautious 3 0 0 34
+K 5 Cautious 4000 0 0 84
+K 5 Cautious 5000 0 0 34
+K 5 Cautious 31337 0 0 9
+K 5 Cautious 123456 0 0 23
+K 6 Cautious 0 0 0 60
+K 6 Cautious 1 0 0 85
+K 6 Cautious 2 0 0 8
+K 6 Cautious 3 0 0 34
+K 6 Cautious 4000 0 0 84
+K 6 Cautious 5000 0 0 34
+K 6 Cautious 31337 0 0 9
+K 6 Cautious 123456 0 0 23
+K 7 Cautious 0 0 0 60
+K 7 Cautious 1 0 0 85
+K 7 Cautious 2 0 0 8
+K 7 Cautious 3 0 0 34
+K 7 Cautious 4000 0 0 84
+K 7 Cautious 5000 0 0 34
+K 7 Cautious 31337 0 0 9
+K 7 Cautious 123456 0 0 23
+B - - Cautious 0 0 0 34
+B - - Cautious 1 0 0 34
+B - - Cautious 2 0 0 34
+B - A Cautious 0 0 0 34
+B - A Cautious 1 0 0 34
+B - A Cautious 2 0 0 34
+B - B Cautious 0 0 0 34
+B - B Cautious 1 0 0 34
+B - B Cautious 2 0 0 34
+B - E Cautious 0 0 0 34
+B - E Cautious 1 0 0 34
+B - E Cautious 2 0 0 34
+B - BB Cautious 0 0 0 34
+B - BB Cautious 1 0 0 34
+B - BB Cautious 2 0 0 34
+B - AE Cautious 0 0 0 34
+B - AE Cautious 1 0 0 34
+B - AE Cautious 2 0 0 34
+B - 2B Cautious 0 0 0 34
+B - 2B Cautious 1 0 0 34
+B - 2B Cautious 2 0 0 34
+B - EEB Cautious 0 0 0 34
+B - EEB Cautious 1 0 0 34
+B - EEB Cautious 2 0 0 34
+B - AAE Cautious 0 0 0 34
+B - AAE Cautious 1 0 0 34
+B - AAE Cautious 2 0 0 34
+B A - Cautious 0 0 0 34
+B A - Cautious 1 0 0 34
+B A - Cautious 2 0 0 34
+B A A Cautious 0 0 0 34
+B A A Cautious 1 0 0 34
+B A A Cautious 2 0 0 34
+B A B Cautious 0 0 0 34
+B A B Cautious 1 0 0 34
+B A B Cautious 2 0 0 34
+B A E Cautious 0 0 0 34
+B A E Cautious 1 0 0 34
+B A E Cautious 2 0 0 34
+B A BB Cautious 0 0 0 34
+B A BB Cautious 1 0 0 34
+B A BB Cautious 2 0 0 34
+B A AE Cautious 0 0 0 34
+B A AE Cautious 1 0 0 34
+B A AE Cautious 2 0 0 34
+B A 2B Cautious 0 0 0 34
+B A 2B Cautious 1 0 0 34
+B A 2B Cautious 2 0 0 34
+B A EEB Cautious 0 0 0 34
+B A EEB Cautious 1 0 0 34
+B A EEB Cautious 2 0 0 34
+B A AAE Cautious 0 0 0 34
+B A AAE Cautious 1 0 0 34
+B A AAE Cautious 2 0 0 34
+B B - Cautious 0 0 0 34
+B B - Cautious 1 0 0 34
+B B - Cautious 2 0 0 34
+B B A Cautious 0 0 0 34
+B B A Cautious 1 0 0 34
+B B A Cautious 2 0 0 34
+B B B Cautious 0 0 0 34
+B B B Cautious 1 0 0 34
+B B B Cautious 2 0 0 34
+B B E Cautious 0 0 0 34
+B B E Cautious 1 0 0 34
+B B E Cautious 2 0 0 34
+B B BB Cautious 0 0 0 34
+B B BB Cautious 1 0 0 34
+B B BB Cautious 2 0 0 34
+B B AE Cautious 0 0 0 34
+B B AE Cautious 1 0 0 34
+B B AE Cautious 2 0 0 34
+B B 2B Cautious 0 0 0 34
+B B 2B Cautious 1 0 0 34
+B B 2B Cautious 2 0 0 34
+B B EEB Cautious 0 0 0 34
+B B EEB Cautious 1 0 0 34
+B B EEB Cautious 2 0 0 34
+B B AAE Cautious 0 0 0 34
+B B AAE Cautious 1 0 0 34
+B B AAE Cautious 2 0 0 34
+B E - Cautious 0 0 0 34
+B E - Cautious 1 0 0 34
+B E - Cautious 2 0 0 34
+B E A Cautious 0 0 0 34
+B E A Cautious 1 0 0 34
+B E A Cautious 2 0 0 34
+B E B Cautious 0 0 0 34
+B E B Cautious 1 0 0 34
+B E B Cautious 2 0 0 34
+B E E Cautious 0 0 0 34
+B E E Cautious 1 0 0 34
+B E E Cautious 2 0 0 34
+B E BB Cautious 0 0 0 34
+B E BB Cautious 1 0 0 34
+B E BB Cautious 2 0 0 34
+B E AE Cautious 0 0 0 34
+B E AE Cautious 1 0 0 34
+B E AE Cautious 2 0 0 34
+B E 2B Cautious 0 0 0 34
+B E 2B Cautious 1 0 0 34
+B E 2B Cautious 2 0 0 34
+B E EEB Cautious 0 0 0 34
+B E EEB Cautious 1 0 0 34
+B E EEB Cautious 2 0 0 34
+B E AAE Cautious 0 0 0 34
+B E AAE Cautious 1 0 0 34
+B E AAE Cautious 2 0 0 34
+B AB - Cautious 0 0 0 34
+B AB - Cautious 1 0 0 34
+B AB - Cautious 2 0 0 34
+B AB A Cautious 0 0 0 34
+B AB A Cautious 1 0 0 34
+B AB A Cautious 2 0 0 34
+B AB B Cautious 0 0 0 34
+B AB B Cautious 1 0 0 34
+B AB B Cautious 2 0 0 34
+B AB E Cautious 0 0 0 34
+B AB E Cautious 1 0 0 34
+B AB E Cautious 2 0 0 34
+B AB BB Cautious 0 0 0 34
+B AB BB Cautious 1 0 0 34
+B AB BB Cautious 2 0 0 34
+B AB AE Cautious 0 0 0 34
+B AB AE Cautious 1 0 0 34
+B AB AE Cautious 2 0 0 34
+B AB 2B Cautious 0 0 0 34
+B AB 2B Cautious 1 0 0 34
+B AB 2B Cautious 2 0 0 34
+B AB EEB Cautious 0 0 0 34
+B AB EEB Cautious 1 0 0 34
+B AB EEB Cautious 2 0 0 34
+B AB AAE Cautious 0 0 0 34
+B AB AAE Cautious 1 0 0 34
+B AB AAE Cautious 2 0 0 34
+B 1E - Cautious 0 0 0 34
+B 1E - Cautious 1 0 0 34
+B 1E - Cautious 2 0 0 34
+B 1E A Cautious 0 0 0 34
+B 1E A Cautious 1 0 0 34
+B 1E A Cautious 2 0 0 34
+B 1E B Cautious 0 0 0 34
+B 1E B Cautious 1 0 0 34
+B 1E B Cautious 2 0 0 34
+B 1E E Cautious 0 0 0 34
+B 1E E Cautious 1 0 0 34
+B 1E E Cautious 2 0 0 34
+B 1E BB Cautious 0 0 0 34
+B 1E BB Cautious 1 0 0 34
+B 1E BB Cautious 2 0 0 34
+B 1E AE Cautious 0 0 0 34
+B 1E AE Cautious 1 0 0 34
+B 1E AE Cautious 2 0 0 34
+B 1E 2B Cautious 0 0 0 34
+B 1E 2B Cautious 1 0 0 34
+B 1E 2B Cautious 2 0 0 34
+B 1E EEB Cautious 0 0 0 34
+B 1E EEB Cautious 1 0 0 34
+B 1E EEB Cautious 2 0 0 34
+B 1E AAE Cautious 0 0 0 34
+B 1E AAE Cautious 1 0 0 34
+B 1E AAE Cautious 2 0 0 34
+B AEE - Cautious 0 0 0 34
+B AEE - Cautious 1 0 0 34
+B AEE - Cautious 2 0 0 34
+B AEE A Cautious 0 0 0 34
+B AEE A Cautious 1 0 0 34
+B AEE A Cautious 2 0 0 34
+B AEE B Cautious 0 0 0 34
+B AEE B Cautious 1 0 0 34
+B AEE B Cautious 2 0 0 34
+B AEE E Cautious 0 0 0 34
+B AEE E Cautious 1 0 0 34
+B AEE E Cautious 2 0 0 34
+B AEE BB Cautious 0 0 0 34
+B AEE BB Cautious 1 0 0 34
+B AEE BB Cautious 2 0 0 34
+B AEE AE Cautious 0 0 0 34
+B AEE AE Cautious 1 0 0 34
+B AEE AE Cautious 2 0 0 34
+B AEE 2B Cautious 0 0 0 34
+B AEE 2B Cautious 1 0 0 34
+B AEE 2B Cautious 2 0 0 34
+B AEE EEB Cautious 0 0 0 34
+B AEE EEB Cautious 1 0 0 34
+B AEE EEB Cautious 2 0 0 34
+B AEE AAE Cautious 0 0 0 34
+B AEE AAE Cautious 1 0 0 34
+B AEE AAE Cautious 2 0 0 34
+B 3 - Cautious 0 0 0 34
+B 3 - Cautious 1 0 0 34
+B 3 - Cautious 2 0 0 34
+B 3 A Cautious 0 0 0 34
+B 3 A Cautious 1 0 0 34
+B 3 A Cautious 2 0 0 34
+B 3 B Cautious 0 0 0 34
+B 3 B Cautious 1 0 0 34
+B 3 B Cautious 2 0 0 34
+B 3 E Cautious 0 0 0 34
+B 3 E Cautious 1 0 0 34
+B 3 E Cautious 2 0 0 34
+B 3 BB Cautious 0 0 0 34
+B 3 BB Cautious 1 0 0 34
+B 3 BB Cautious 2 0 0 34
+B 3 AE Cautious 0 0 0 34
+B 3 AE Cautious 1 0 0 34
+B 3 AE Cautious 2 0 0 34
+B 3 2B Cautious 0 0 0 34
+B 3 2B Cautious 1 0 0 34
+B 3 2B Cautious 2 0 0 34
+B 3 EEB Cautious 0 0 0 34
+B 3 EEB Cautious 1 0 0 34
+B 3 EEB Cautious 2 0 0 34
+B 3 AAE Cautious 0 0 0 34
+B 3 AAE Cautious 1 0 0 34
+B 3 AAE Cautious 2 0 0 34
+E 1 Cautious 0 0 60
+E 1 Cautious 1 0 85
+E 1 Cautious 2 0 8
+E 1 Cautious 3 0 34
+E 1 Cautious 4000 0 84
+E 1 Cautious 5000 0 34
+E 1 Cautious 31337 0 9
+E 1 Cautious 123456 0 23
+E 5 Cautious 0 0 60
+E 5 Cautious 1 0 85
+E 5 Cautious 2 0 8
+E 5 Cautious 3 0 34
+E 5 Cautious 4000 0 84
+E 5 Cautious 5000 0 34
+E 5 Cautious 31337 0 9
+E 5 Cautious 123456 0 23
+E 9 Cautious 0 0 60
+E 9 Cautious 1 0 85
+E 9 Cautious 2 0 8
+E 9 Cautious 3 0 34
+E 9 Cautious 4000 0 84
+E 9 Cautious 5000 0 34
+E 9 Cautious 31337 0 9
+E 9 Cautious 123456 0 23
+E 10 Cautious 0 1 48
+E 10 Cautious 1 1 88
+E 10 Cautious 2 1 72
+E 10 Cautious 3 1 60
+E 10 Cautious 4000 1 69
+E 10 Cautious 5000 0 68
+E 10 Cautious 31337 0 73
+E 10 Cautious 123456 0 47
+E 11 Cautious 0 1 48
+E 11 Cautious 1 1 88
+E 11 Cautious 2 1 72
+E 11 Cautious 3 1 60
+E 11 Cautious 4000 1 69
+E 11 Cautious 5000 0 68
+E 11 Cautious 31337 0 73
+E 11 Cautious 123456 0 47
+E 20 Cautious 0 1 48
+E 20 Cautious 1 1 88
+E 20 Cautious 2 1 72
+E 20 Cautious 3 1 60
+E 20 Cautious 4000 1 69
+E 20 Cautious 5000 0 68
+E 20 Cautious 31337 0 73
+E 20 Cautious 123456 0 47
+R 0 0 1 0 Cautious 0 1 48
+R 0 0 1 0 Cautious 1 1 88
+R 0 0 1 0 Cautious 2 1 72
+R 0 0 1 0 Cautious 3 1 60
+R 0 0 1 0 Cautious 4000 1 69
+R 0 0 1 0 Cautious 5000 0 68
+R 0 0 1 0 Cautious 31337 0 73
+R 0 0 1 0 Cautious 123456 0 47
+R 0 0 1 1 Cautious 0 1 48
+R 0 0 1 1 Cautious 1 1 88
+R 0 0 1 1 Cautious 2 1 72
+R 0 0 1 1 Cautious 3 1 60
+R 0 0 1 1 Cautious 4000 1 69
+R 0 0 1 1 Cautious 5000 0 68
+R 0 0 1 1 Cautious 31337 0 73
+R 0 0 1 1 Cautious 123456 0 47
+R 0 0 1 2 Cautious 0 1 48
+R 0 0 1 2 Cautious 1 1 88
+R 0 0 1 2 Cautious 2 1 72
+R 0 0 1 2 Cautious 3 1 60
+R 0 0 1 2 Cautious 4000 1 69
+R 0 0 1 2 Cautious 5000 0 68
+R 0 0 1 2 Cautious 31337 0 73
+R 0 0 1 2 Cautious 123456 0 47
+R 0 0 2 0 Cautious 0 1 48
+R 0 0 2 0 Cautious 1 1 88
+R 0 0 2 0 Cautious 2 1 72
+R 0 0 2 0 Cautious 3 1 60
+R 0 0 2 0 Cautious 4000 1 69
+R 0 0 2 0 Cautious 5000 0 68
+R 0 0 2 0 Cautious 31337 0 73
+R 0 0 2 0 Cautious 123456 0 47
+R 0 0 2 1 Cautious 0 1 48
+R 0 0 2 1 Cautious 1 1 88
+R 0 0 2 1 Cautious 2 1 72
+R 0 0 2 1 Cautious 3 1 60
+R 0 0 2 1 Cautious 4000 1 69
+R 0 0 2 1 Cautious 5000 0 68
+R 0 0 2 1 Cautious 31337 0 73
+R 0 0 2 1 Cautious 123456 0 47
+R 0 0 2 2 Cautious 0 1 48
+R 0 0 2 2 Cautious 1 1 88
+R 0 0 2 2 Cautious 2 1 72
+R 0 0 2 2 Cautious 3 1 60
+R 0 0 2 2 Cautious 4000 1 69
+R 0 0 2 2 Cautious 5000 0 68
+R 0 0 2 2 Cautious 31337 0 73
+R 0 0 2 2 Cautious 123456 0 47
+R 0 0 3 0 Cautious 0 1 48
+R 0 0 3 0 Cautious 1 1 88
+R 0 0 3 0 Cautious 2 1 72
+R 0 0 3 0 Cautious 3 1 60
+R 0 0 3 0 Cautious 4000 1 69
+R 0 0 3 0 Cautious 5000 0 68
+R 0 0 3 0 Cautious 31337 0 73
+R 0 0 3 0 Cautious 123456 0 47
+R 0 0 3 1 Cautious 0 1 48
+R 0 0 3 1 Cautious 1 1 88
+R 0 0 3 1 Cautious 2 1 72
+R 0 0 3 1 Cautious 3 1 60
+R 0 0 3 1 Cautious 4000 1 69
+R 0 0 3 1 Cautious 5000 0 68
+R 0 0 3 1 Cautious 31337 0 73
+R 0 0 3 1 Cautious 123456 0 47
+R 0 0 3 2 Cautious 0 1 48
+R 0 0 3 2 Cautious 1 1 88
+R 0 0 3 2 Cautious 2 1 72
+R 0 0 3 2 Cautious 3 1 60
+R 0 0 3 2 Cautious 4000 1 69
+R 0 0 3 2 Cautious 5000 0 68
+R 0 0 3 2 Cautious 31337 0 73
+R 0 0 3 2 Cautious 123456 0 47
+R 0 0 4 0 Cautious 0 1 48
+R 0 0 4 0 Cautious 1 1 88
+R 0 0 4 0 Cautious 2 1 72
+R 0 0 4 0 Cautious 3 1 60
+R 0 0 4 0 Cautious 4000 1 69
+R 0 0 4 0 Cautious 5000 0 68
+R 0 0 4 0 Cautious 31337 0 73
+R 0 0 4 0 Cautious 123456 0 47
+R 0 0 4 1 Cautious 0 1 48
+R 0 0 4 1 Cautious 1 1 88
+R 0 0 4 1 Cautious 2 1 72
+R 0 0 4 1 Cautious 3 1 60
+R 0 0 4 1 Cautious 4000 1 69
+R 0 0 4 1 Cautious 5000 0 68
+R 0 0 4 1 Cautious 31337 0 73
+R 0 0 4 1 Cautious 123456 0 47
+R 0 0 4 2 Cautious 0 1 48
+R 0 0 4 2 Cautious 1 1 88
+R 0 0 4 2 Cautious 2 1 72
+R 0 0 4 2 Cautious 3 1 60
+R 0 0 4 2 Cautious 4000 1 69
+R 0 0 4 2 Cautious 5000 0 68
+R 0 0 4 2 Cautious 31337 0 73
+R 0 0 4 2 Cautious 123456 0 47
+R 0 0 5 0 Cautious 0 1 48
+R 0 0 5 0 Cautious 1 1 88
+R 0 0 5 0 Cautious 2 1 72
+R 0 0 5 0 Cautious 3 1 60
+R 0 0 5 0 Cautious 4000 1 69
+R 0 0 5 0 Cautious 5000 0 68
+R 0 0 5 0 Cautious 31337 0 73
+R 0 0 5 0 Cautious 123456 0 47
+R 0 0 5 1 Cautious 0 1 48
+R 0 0 5 1 Cautious 1 1 88
+R 0 0 5 1 Cautious 2 1 72
+R 0 0 5 1 Cautious 3 1 60
+R 0 0 5 1 Cautious 4000 1 69
+R 0 0 5 1 Cautious 5000 0 68
+R 0 0 5 1 Cautious 31337 0 73
+R 0 0 5 1 Cautious 123456 0 47
+R 0 0 5 2 Cautious 0 1 48
+R 0 0 5 2 Cautious 1 1 88
+R 0 0 5 2 Cautious 2 1 72
+R 0 0 5 2 Cautious 3 1 60
+R 0 0 5 2 Cautious 4000 1 69
+R 0 0 5 2 Cautious 5000 0 68
+R 0 0 5 2 Cautious 31337 0 73
+R 0 0 5 2 Cautious 123456 0 47
+R 0 0 6 0 Cautious 0 1 48
+R 0 0 6 0 Cautious 1 1 88
+R 0 0 6 0 Cautious 2 1 72
+R 0 0 6 0 Cautious 3 1 60
+R 0 0 6 0 Cautious 4000 1 69
+R 0 0 6 0 Cautious 5000 0 68
+R 0 0 6 0 Cautious 31337 0 73
+R 0 0 6 0 Cautious 123456 0 47
+R 0 0 6 1 Cautious 0 1 48
+R 0 0 6 1 Cautious 1 1 88
+R 0 0 6 1 Cautious 2 1 72
+R 0 0 6 1 Cautious 3 1 60
+R 0 0 6 1 Cautious 4000 1 69
+R 0 0 6 1 Cautious 5000 0 68
+R 0 0 6 1 Cautious 31337 0 73
+R 0 0 6 1 Cautious 123456 0 47
+R 0 0 6 2 Cautious 0 1 48
+R 0 0 6 2 Cautious 1 1 88
+R 0 0 6 2 Cautious 2 1 72
+R 0 0 6 2 Cautious 3 1 60
+R 0 0 6 2 Cautious 4000 1 69
+R 0 0 6 2 Cautious 5000 0 68
+R 0 0 6 2 Cautious 31337 0 73
+R 0 0 6 2 Cautious 123456 0 47
+R 0 1 1 0 Cautious 0 1 48
+R 0 1 1 0 Cautious 1 1 88
+R 0 1 1 0 Cautious 2 1 72
+R 0 1 1 0 Cautious 3 1 60
+R 0 1 1 0 Cautious 4000 1 69
+R 0 1 1 0 Cautious 5000 0 68
+R 0 1 1 0 Cautious 31337 0 73
+R 0 1 1 0 Cautious 123456 0 47
+R 0 1 1 1 Cautious 0 1 48
+R 0 1 1 1 Cautious 1 1 88
+R 0 1 1 1 Cautious 2 1 72
+R 0 1 1 1 Cautious 3 1 60
+R 0 1 1 1 Cautious 4000 1 69
+R 0 1 1 1 Cautious 5000 0 68
+R 0 1 1 1 Cautious 31337 0 73
+R 0 1 1 1 Cautious 123456 0 47
+R 0 1 1 2 Cautious 0 1 48
+R 0 1 1 2 Cautious 1 1 88
+R 0 1 1 2 Cautious 2 1 72
+R 0 1 1 2 Cautious 3 1 60
+R 0 1 1 2 Cautious 4000 1 69
+R 0 1 1 2 Cautious 5000 0 68
+R 0 1 1 2 Cautious 31337 0 73
+R 0 1 1 2 Cautious 123456 0 47
+R 0 1 2 0 Cautious 0 1 48
+R 0 1 2 0 Cautious 1 1 88
+R 0 1 2 0 Cautious 2 1 72
+R 0 1 2 0 Cautious 3 1 60
+R 0 1 2 0 Cautious 4000 1 69
+R 0 1 2 0 Cautious 5000 0 68
+R 0 1 2 0 Cautious 31337 0 73
+R 0 1 2 0 Cautious 123456 0 47
+R 0 1 2 1 Cautious 0 1 48
+R 0 1 2 1 Cautious 1 1 88
+R 0 1 2 1 Cautious 2 1 72
+R 0 1 2 1 Cautious 3 1 60
+R 0 1 2 1 Cautious 4000 1 69
+R 0 1 2 1 Cautious 5000 0 68
+R 0 1 2 1 Cautious 31337 0 73
+R 0 1 2 1 Cautious 123456 0 47
+R 0 1 2 2 Cautious 0 1 48
+R 0 1 2 2 Cautious 1 1 88
+R 0 1 2 2 Cautious 2 1 72
+R 0 1 2 2 Cautious 3 1 60
+R 0 1 2 2 Cautious 4000 1 69
+R 0 1 2 2 Cautious 5000 0 68
+R 0 1 2 2 Cautious 31337 0 73
+R 0 1 2 2 Cautious 123456 0 47
+R 0 1 3 0 Cautious 0 1 48
+R 0 1 3 0 Cautious 1 1 88
+R 0 1 3 0 Cautious 2 1 72
+R 0 1 3 0 Cautious 3 1 60
+R 0 1 3 0 Cautious 4000 1 69
+R 0 1 3 0 Cautious 5000 0 68
+R 0 1 3 0 Cautious 31337 0 73
+R 0 1 3 0 Cautious 123456 0 47
+R 0 1 3 1 Cautious 0 1 48
+R 0 1 3 1 Cautious 1 1 88
+R 0 1 3 1 Cautious 2 1 72
+R 0 1 3 1 Cautious 3 1 60
+R 0 1 3 1 Cautious 4000 1 69
+R 0 1 3 1 Cautious 5000 0 68
+R 0 1 3 1 Cautious 31337 0 73
+R 0 1 3 1 Cautious 123456 0 47
+R 0 1 3 2 Cautious 0 1 48
+R 0 1 3 2 Cautious 1 1 88
+R 0 1 3 2 Cautious 2 1 72
+R 0 1 3 2 Cautious 3 1 60
+R 0 1 3 2 Cautious 4000 1 69
+R 0 1 3 2 Cautious 5000 0 68
+R 0 1 3 2 Cautious 31337 0 73
+R 0 1 3 2 Cautious 123456 0 47
+R 0 1 4 0 Cautious 0 1 48
+R 0 1 4 0 Cautious 1 1 88
+R 0 1 4 0 Cautious 2 1 72
+R 0 1 4 0 Cautious 3 1 60
+R 0 1 4 0 Cautious 4000 1 69
+R 0 1 4 0 Cautious 5000 0 68
+R 0 1 4 0 Cautious 31337 0 73
+R 0 1 4 0 Cautious 123456 0 47
+R 0 1 4 1 Cautious 0 1 48
+R 0 1 4 1 Cautious 1 1 88
+R 0 1 4 1 Cautious 2 1 72
+R 0 1 4 1 Cautious 3 1 60
+R 0 1 4 1 Cautious 4000 1 69
+R 0 1 4 1 Cautious 5000 0 68
+R 0 1 4 1 Cautious 31337 0 73
+R 0 1 4 1 Cautious 123456 0 47
+R 0 1 4 2 Cautious 0 1 48
+R 0 1 4 2 Cautious 1 1 88
+R 0 1 4 2 Cautious 2 1 72
+R 0 1 4 2 Cautious 3 1 60
+R 0 1 4 2 Cautious 4000 1 69
+R 0 1 4 2 Cautious 5000 0 68
+R 0 1 4 2 Cautious 31337 0 73
+R 0 1 4 2 Cautious 123456 0 47
+R 0 1 5 0 Cautious 0 1 48
+R 0 1 5 0 Cautious 1 1 88
+R 0 1 5 0 Cautious 2 1 72
+R 0 1 5 0 Cautious 3 1 60
+R 0 1 5 0 Cautious 4000 1 69
+R 0 1 5 0 Cautious 5000 0 68
+R 0 1 5 0 Cautious 31337 0 73
+R 0 1 5 0 Cautious 123456 0 47
+R 0 1 5 1 Cautious 0 1 48
+R 0 1 5 1 Cautious 1 1 88
+R 0 1 5 1 Cautious 2 1 72
+R 0 1 5 1 Cautious 3 1 60
+R 0 1 5 1 Cautious 4000 1 69
+R 0 1 5 1 Cautious 5000 0 68
+R 0 1 5 1 Cautious 31337 0 73
+R 0 1 5 1 Cautious 123456 0 47
+R 0 1 5 2 Cautious 0 1 48
+R 0 1 5 2 Cautious 1 1 88
+R 0 1 5 2 Cautious 2 1 72
+R 0 1 5 2 Cautious 3 1 60
+R 0 1 5 2 Cautious 4000 1 69
+R 0 1 5 2 Cautious 5000 0 68
+R 0 1 5 2 Cautious 31337 0 73
+R 0 1 5 2 Cautious 123456 0 47
+R 0 1 6 0 Cautious 0 1 48
+R 0 1 6 0 Cautious 1 1 88
+R 0 1 6 0 Cautious 2 1 72
+R 0 1 6 0 Cautious 3 1 60
+R 0 1 6 0 Cautious 4000 1 69
+R 0 1 6 0 Cautious 5000 0 68
+R 0 1 6 0 Cautious 31337 0 73
+R 0 1 6 0 Cautious 123456 0 47
+R 0 1 6 1 Cautious 0 1 48
+R 0 1 6 1 Cautious 1 1 88
+R 0 1 6 1 Cautious 2 1 72
+R 0 1 6 1 Cautious 3 1 60
+R 0 1 6 1 Cautious 4000 1 69
+R 0 1 6 1 Cautious 5000 0 68
+R 0 1 6 1 Cautious 31337 0 73
+R 0 1 6 1 Cautious 123456 0 47
+R 0 1 6 2 Cautious 0 1 48
+R 0 1 6 2 Cautious 1 1 88
+R 0 1 6 2 Cautious 2 1 72
+R 0 1 6 2 Cautious 3 1 60
+R 0 1 6 2 Cautious 4000 1 69
+R 0 1 6 2 Cautious 5000 0 68
+R 0 1 6 2 Cautious 31337 0 73
+R 0 1 6 2 Cautious 123456 0 47
+R 0 2 1 0 Cautious 0 1 48
+R 0 2 1 0 Cautious 1 1 88
+R 0 2 1 0 Cautious 2 1 72
+R 0 2 1 0 Cautious 3 1 60
+R 0 2 1 0 Cautious 4000 1 69
+R 0 2 1 0 Cautious 5000 0 68
+R 0 2 1 0 Cautious 31337 0 73
+R 0 2 1 0 Cautious 123456 0 47
+R 0 2 1 1 Cautious 0 1 48
+R 0 2 1 1 Cautious 1 1 88
+R 0 2 1 1 Cautious 2 1 72
+R 0 2 1 1 Cautious 3 1 60
+R 0 2 1 1 Cautious 4000 1 69
+R 0 2 1 1 Cautious 5000 0 68
+R 0 2 1 1 Cautious 31337 0 73
+R 0 2 1 1 Cautious 123456 0 47
+R 0 2 1 2 Cautious 0 1 48
+R 0 2 1 2 Cautious 1 1 88
+R 0 2 1 2 Cautious 2 1 72
+R 0 2 1 2 Cautious 3 1 60
+R 0 2 1 2 Cautious 4000 1 69
+R 0 2 1 2 Cautious 5000 0 68
+R 0 2 1 2 Cautious 31337 0 73
+R 0 2 1 2 Cautious 123456 0 47
+R 0 2 2 0 Cautious 0 1 48
+R 0 2 2 0 Cautious 1 1 88
+R 0 2 2 0 Cautious 2 1 72
+R 0 2 2 0 Cautious 3 1 60
+R 0 2 2 0 Cautious 4000 1 69
+R 0 2 2 0 Cautious 5000 0 68
+R 0 2 2 0 Cautious 31337 0 73
+R 0 2 2 0 Cautious 123456 0 47
+R 0 2 2 1 Cautious 0 1 48
+R 0 2 2 1 Cautious 1 1 88
+R 0 2 2 1 Cautious 2 1 72
+R 0 2 2 1 Cautious 3 1 60
+R 0 2 2 1 Cautious 4000 1 69
+R 0 2 2 1 Cautious 5000 0 68
+R 0 2 2 1 Cautious 31337 0 73
+R 0 2 2 1 Cautious 123456 0 47
+R 0 2 2 2 Cautious 0 1 48
+R 0 2 2 2 Cautious 1 1 88
+R 0 2 2 2 Cautious 2 1 72
+R 0 2 2 2 Cautious 3 1 60
+R 0 2 2 2 Cautious 4000 1 69
+R 0 2 2 2 Cautious 5000 0 68
+R 0 2 2 2 Cautious 31337 0 73
+R 0 2 2 2 Cautious 123456 0 47
+R 0 2 3 0 Cautious 0 1 48
+R 0 2 3 0 Cautious 1 1 88
+R 0 2 3 0 Cautious 2 1 72
+R 0 2 3 0 Cautious 3 1 60
+R 0 2 3 0 Cautious 4000 1 69
+R 0 2 3 0 Cautious 5000 0 68
+R 0 2 3 0 Cautious 31337 0 73
+R 0 2 3 0 Cautious 123456 0 47
+R 0 2 3 1 Cautious 0 1 48
+R 0 2 3 1 Cautious 1 1 88
+R 0 2 3 1 Cautious 2 1 72
+R 0 2 3 1 Cautious 3 1 60
+R 0 2 3 1 Cautious 4000 1 69
+R 0 2 3 1 Cautious 5000 0 68
+R 0 2 3 1 Cautious 31337 0 73
+R 0 2 3 1 Cautious 123456 0 47
+R 0 2 3 2 Cautious 0 1 48
+R 0 2 3 2 Cautious 1 1 88
+R 0 2 3 2 Cautious 2 1 72
+R 0 2 3 2 Cautious 3 1 60
+R 0 2 3 2 Cautious 4000 1 69
+R 0 2 3 2 Cautious 5000 0 68
+R 0 2 3 2 Cautious 31337 0 73
+R 0 2 3 2 Cautious 123456 0 47
+R 0 2 4 0 Cautious 0 1 48
+R 0 2 4 0 Cautious 1 1 88
+R 0 2 4 0 Cautious 2 1 72
+R 0 2 4 0 Cautious 3 1 60
+R 0 2 4 0 Cautious 4000 1 69
+R 0 2 4 0 Cautious 5000 0 68
+R 0 2 4 0 Cautious 31337 0 73
+R 0 2 4 0 Cautious 123456 0 47
+R 0 2 4 1 Cautious 0 1 48
+R 0 2 4 1 Cautious 1 1 88
+R 0 2 4 1 Cautious 2 1 72
+R 0 2 4 1 Cautious 3 1 60
+R 0 2 4 1 Cautious 4000 1 69
+R 0 2 4 1 Cautious 5000 0 68
+R 0 2 4 1 Cautious 31337 0 73
+R 0 2 4 1 Cautious 123456 0 47
+R 0 2 4 2 Cautious 0 1 48
+R 0 2 4 2 Cautious 1 1 88
+R 0 2 4 2 Cautious 2 1 72
+R 0 2 4 2 Cautious 3 1 60
+R 0 2 4 2 Cautious 4000 1 69
+R 0 2 4 2 Cautious 5000 0 68
+R 0 2 4 2 Cautious 31337 0 73
+R 0 2 4 2 Cautious 123456 0 47
+R 0 2 5 0 Cautious 0 1 48
+R 0 2 5 0 Cautious 1 1 88
+R 0 2 5 0 Cautious 2 1 72
+R 0 2 5 0 Cautious 3 1 60
+R 0 2 5 0 Cautious 4000 1 69
+R 0 2 5 0 Cautious 5000 0 68
+R 0 2 5 0 Cautious 31337 0 73
+R 0 2 5 0 Cautious 123456 0 47
+R 0 2 5 1 Cautious 0 1 48
+R 0 2 5 1 Cautious 1 1 88
+R 0 2 5 1 Cautious 2 1 72
+R 0 2 5 1 Cautious 3 1 60
+R 0 2 5 1 Cautious 4000 1 69
+R 0 2 5 1 Cautious 5000 0 68
+R 0 2 5 1 Cautious 31337 0 73
+R 0 2 5 1 Cautious 123456 0 47
+R 0 2 5 2 Cautious 0 1 48
+R 0 2 5 2 Cautious 1 1 88
+R 0 2 5 2 Cautious 2 1 72
+R 0 2 5 2 Cautious 3 1 60
+R 0 2 5 2 Cautious 4000 1 69
+R 0 2 5 2 Cautious 5000 0 68
+R 0 2 5 2 Cautious 31337 0 73
+R 0 2 5 2 Cautious 123456 0 47
+R 0 2 6 0 Cautious 0 1 48
+R 0 2 6 0 Cautious 1 1 88
+R 0 2 6 0 Cautious 2 1 72
+R 0 2 6 0 Cautious 3 1 60
+R 0 2 6 0 Cautious 4000 1 69
+R 0 2 6 0 Cautious 5000 0 68
+R 0 2 6 0 Cautious 31337 0 73
+R 0 2 6 0 Cautious 123456 0 47
+R 0 2 6 1 Cautious 0 1 48
+R 0 2 6 1 Cautious 1 1 88
+R 0 2 6 1 Cautious 2 1 72
+R 0 2 6 1 Cautious 3 1 60
+R 0 2 6 1 Cautious 4000 1 69
+R 0 2 6 1 Cautious 5000 0 68
+R 0 2 6 1 Cautious 31337 0 73
+R 0 2 6 1 Cautious 123456 0 47
+R 0 2 6 2 Cautious 0 1 48
+R 0 2 6 2 Cautious 1 1 88
+R 0 2 6 2 Cautious 2 1 72
+R 0 2 6 2 Cautious 3 1 60
+R 0 2 6 2 Cautious 4000 1 69
+R 0 2 6 2 Cautious 5000 0 68
+R 0 2 6 2 Cautious 31337 0 73
+R 0 2 6 2 Cautious 123456 0 47
+R 0 3 1 0 Cautious 0 1 48
+R 0 3 1 0 Cautious 1 1 88
+R 0 3 1 0 Cautious 2 1 72
+R 0 3 1 0 Cautious 3 1 60
+R 0 3 1 0 Cautious 4000 1 69
+R 0 3 1 0 Cautious 5000 0 68
+R 0 3 1 0 Cautious 31337 0 73
+R 0 3 1 0 Cautious 123456 0 47
+R 0 3 1 1 Cautious 0 1 48
+R 0 3 1 1 Cautious 1 1 88
+R 0 3 1 1 Cautious 2 1 72
+R 0 3 1 1 Cautious 3 1 60
+R 0 3 1 1 Cautious 4000 1 69
+R 0 3 1 1 Cautious 5000 0 68
+R 0 3 1 1 Cautious 31337 0 73
+R 0 3 1 1 Cautious 123456 0 47
+R 0 3 1 2 Cautious 0 1 48
+R 0 3 1 2 Cautious 1 1 88
+R 0 3 1 2 Cautious 2 1 72
+R 0 3 1 2 Cautious 3 1 60
+R 0 3 1 2 Cautious 4000 1 69
+R 0 3 1 2 Cautious 5000 0 68
+R 0 3 1 2 Cautious 31337 0 73
+R 0 3 1 2 Cautious 123456 0 47
+R 0 3 2 0 Cautious 0 1 48
+R 0 3 2 0 Cautious 1 1 88
+R 0 3 2 0 Cautious 2 1 72
+R 0 3 2 0 Cautious 3 1 60
+R 0 3 2 0 Cautious 4000 1 69
+R 0 3 2 0 Cautious 5000 0 68
+R 0 3 2 0 Cautious 31337 0 73
+R 0 3 2 0 Cautious 123456 0 47
+R 0 3 2 1 Cautious 0 1 48
+R 0 3 2 1 Cautious 1 1 88
+R 0 3 2 1 Cautious 2 1 72
+R 0 3 2 1 Cautious 3 1 60
+R 0 3 2 1 Cautious 4000 1 69
+R 0 3 2 1 Cautious 5000 0 68
+R 0 3 2 1 Cautious 31337 0 73
+R 0 3 2 1 Cautious 123456 0 47
+R 0 3 2 2 Cautious 0 1 48
+R 0 3 2 2 Cautious 1 1 88
+R 0 3 2 2 Cautious 2 1 72
+R 0 3 2 2 Cautious 3 1 60
+R 0 3 2 2 Cautious 4000 1 69
+R 0 3 2 2 Cautious 5000 0 68
+R 0 3 2 2 Cautious 31337 0 73
+R 0 3 2 2 Cautious 123456 0 47
+R 0 3 3 0 Cautious 0 1 48
+R 0 3 3 0 Cautious 1 1 88
+R 0 3 3 0 Cautious 2 1 72
+R 0 3 3 0 Cautious 3 1 60
+R 0 3 3 0 Cautious 4000 1 69
+R 0 3 3 0 Cautious 5000 0 68
+R 0 3 3 0 Cautious 31337 0 73
+R 0 3 3 0 Cautious 123456 0 47
+R 0 3 3 1 Cautious 0 1 48
+R 0 3 3 1 Cautious 1 1 88
+R 0 3 3 1 Cautious 2 1 72
+R 0 3 3 1 Cautious 3 1 60
+R 0 3 3 1 Cautious 4000 1 69
+R 0 3 3 1 Cautious 5000 0 68
+R 0 3 3 1 Cautious 31337 0 73
+R 0 3 3 1 Cautious 123456 0 47
+R 0 3 3 2 Cautious 0 1 48
+R 0 3 3 2 Cautious 1 1 88
+R 0 3 3 2 Cautious 2 1 72
+R 0 3 3 2 Cautious 3 1 60
+R 0 3 3 2 Cautious 4000 1 69
+R 0 3 3 2 Cautious 5000 0 68
+R 0 3 3 2 Cautious 31337 0 73
+R 0 3 3 2 Cautious 123456 0 47
+R 0 3 4 0 Cautious 0 1 48
+R 0 3 4 0 Cautious 1 1 88
+R 0 3 4 0 Cautious 2 1 72
+R 0 3 4 0 Cautious 3 1 60
+R 0 3 4 0 Cautious 4000 1 69
+R 0 3 4 0 Cautious 5000 0 68
+R 0 3 4 0 Cautious 31337 0 73
+R 0 3 4 0 Cautious 123456 0 47
+R 0 3 4 1 Cautious 0 1 48
+R 0 3 4 1 Cautious 1 1 88
+R 0 3 4 1 Cautious 2 1 72
+R 0 3 4 1 Cautious 3 1 60
+R 0 3 4 1 Cautious 4000 1 69
+R 0 3 4 1 Cautious 5000 0 68
+R 0 3 4 1 Cautious 31337 0 73
+R 0 3 4 1 Cautious 123456 0 47
+R 0 3 4 2 Cautious 0 1 48
+R 0 3 4 2 Cautious 1 1 88
+R 0 3 4 2 Cautious 2 1 72
+R 0 3 4 2 Cautious 3 1 60
+R 0 3 4 2 Cautious 4000 1 69
+R 0 3 4 2 Cautious 5000 0 68
+R 0 3 4 2 Cautious 31337 0 73
+R 0 3 4 2 Cautious 123456 0 47
+R 0 3 5 0 Cautious 0 1 48
+R 0 3 5 0 Cautious 1 1 88
+R 0 3 5 0 Cautious 2 1 72
+R 0 3 5 0 Cautious 3 1 60
+R 0 3 5 0 Cautious 4000 1 69
+R 0 3 5 0 Cautious 5000 0 68
+R 0 3 5 0 Cautious 31337 0 73
+R 0 3 5 0 Cautious 123456 0 47
+R 0 3 5 1 Cautious 0 1 48
+R 0 3 5 1 Cautious 1 1 88
+R 0 3 5 1 Cautious 2 1 72
+R 0 3 5 1 Cautious 3 1 60
+R 0 3 5 1 Cautious 4000 1 69
+R 0 3 5 1 Cautious 5000 0 68
+R 0 3 5 1 Cautious 31337 0 73
+R 0 3 5 1 Cautious 123456 0 47
+R 0 3 5 2 Cautious 0 1 48
+R 0 3 5 2 Cautious 1 1 88
+R 0 3 5 2 Cautious 2 1 72
+R 0 3 5 2 Cautious 3 1 60
+R 0 3 5 2 Cautious 4000 1 69
+R 0 3 5 2 Cautious 5000 0 68
+R 0 3 5 2 Cautious 31337 0 73
+R 0 3 5 2 Cautious 123456 0 47
+R 0 3 6 0 Cautious 0 1 48
+R 0 3 6 0 Cautious 1 1 88
+R 0 3 6 0 Cautious 2 1 72
+R 0 3 6 0 Cautious 3 1 60
+R 0 3 6 0 Cautious 4000 1 69
+R 0 3 6 0 Cautious 5000 0 68
+R 0 3 6 0 Cautious 31337 0 73
+R 0 3 6 0 Cautious 123456 0 47
+R 0 3 6 1 Cautious 0 1 48
+R 0 3 6 1 Cautious 1 1 88
+R 0 3 6 1 Cautious 2 1 72
+R 0 3 6 1 Cautious 3 1 60
+R 0 3 6 1 Cautious 4000 1 69
+R 0 3 6 1 Cautious 5000 0 68
+R 0 3 6 1 Cautious 31337 0 73
+R 0 3 6 1 Cautious 123456 0 47
+R 0 3 6 2 Cautious 0 1 48
+R 0 3 6 2 Cautious 1 1 88
+R 0 3 6 2 Cautious 2 1 72
+R 0 3 6 2 Cautious 3 1 60
+R 0 3 6 2 Cautious 4000 1 69
+R 0 3 6 2 Cautious 5000 0 68
+R 0 3 6 2 Cautious 31337 0 73
+R 0 3 6 2 Cautious 123456 0 47
+R 1 0 1 0 Cautious 0 1 48
+R 1 0 1 0 Cautious 1 1 88
+R 1 0 1 0 Cautious 2 1 72
+R 1 0 1 0 Cautious 3 1 60
+R 1 0 1 0 Cautious 4000 1 69
+R 1 0 1 0 Cautious 5000 0 68
+R 1 0 1 0 Cautious 31337 0 73
+R 1 0 1 0 Cautious 123456 0 47
+R 1 0 1 1 Cautious 0 1 48
+R 1 0 1 1 Cautious 1 1 88
+R 1 0 1 1 Cautious 2 1 72
+R 1 0 1 1 Cautious 3 1 60
+R 1 0 1 1 Cautious 4000 1 69
+R 1 0 1 1 Cautious 5000 0 68
+R 1 0 1 1 Cautious 31337 0 73
+R 1 0 1 1 Cautious 123456 0 47
+R 1 0 1 2 Cautious 0 1 48
+R 1 0 1 2 Cautious 1 1 88
+R 1 0 1 2 Cautious 2 1 72
+R 1 0 1 2 Cautious 3 1 60
+R 1 0 1 2 Cautious 4000 1 69
+R 1 0 1 2 Cautious 5000 0 68
+R 1 0 1 2 Cautious 31337 0 73
+R 1 0 1 2 Cautious 123456 0 47
+R 1 0 2 0 Cautious 0 1 48
+R 1 0 2 0 Cautious 1 1 88
+R 1 0 2 0 Cautious 2 1 72
+R 1 0 2 0 Cautious 3 1 60
+R 1 0 2 0 Cautious 4000 1 69
+R 1 0 2 0 Cautious 5000 0 68
+R 1 0 2 0 Cautious 31337 0 73
+R 1 0 2 0 Cautious 123456 0 47
+R 1 0 2 1 Cautious 0 1 48
+R 1 0 2 1 Cautious 1 1 88
+R 1 0 2 1 Cautious 2 1 72
+R 1 0 2 1 Cautious 3 1 60
+R 1 0 2 1 Cautious 4000 1 69
+R 1 0 2 1 Cautious 5000 0 68
+R 1 0 2 1 Cautious 31337 0 73
+R 1 0 2 1 Cautious 123456 0 47
+R 1 0 2 2 Cautious 0 1 48
+R 1 0 2 2 Cautious 1 1 88
+R 1 0 2 2 Cautious 2 1 72
+R 1 0 2 2 Cautious 3 1 60
+R 1 0 2 2 Cautious 4000 1 69
+R 1 0 2 2 Cautious 5000 0 68
+R 1 0 2 2 Cautious 31337 0 73
+R 1 0 2 2 Cautious 123456 0 47
+R 1 0 3 0 Cautious 0 1 48
+R 1 0 3 0 Cautious 1 1 88
+R 1 0 3 0 Cautious 2 1 72
+R 1 0 3 0 Cautious 3 1 60
+R 1 0 3 0 Cautious 4000 1 69
+R 1 0 3 0 Cautious 5000 0 68
+R 1 0 3 0 Cautious 31337 0 73
+R 1 0 3 0 Cautious 123456 0 47
+R 1 0 3 1 Cautious 0 1 48
+R 1 0 3 1 Cautious 1 1 88
+R 1 0 3 1 Cautious 2 1 72
+R 1 0 3 1 Cautious 3 1 60
+R 1 0 3 1 Cautious 4000 1 69
+R 1 0 3 1 Cautious 5000 0 68
+R 1 0 3 1 Cautious 31337 0 73
+R 1 0 3 1 Cautious 123456 0 47
+R 1 0 3 2 Cautious 0 1 48
+R 1 0 3 2 Cautious 1 1 88
+R 1 0 3 2 Cautious 2 1 72
+R 1 0 3 2 Cautious 3 1 60
+R 1 0 3 2 Cautious 4000 1 69
+R 1 0 3 2 Cautious 5000 0 68
+R 1 0 3 2 Cautious 31337 0 73
+R 1 0 3 2 Cautious 123456 0 47
+R 1 0 4 0 Cautious 0 1 48
+R 1 0 4 0 Cautious 1 1 88
+R 1 0 4 0 Cautious 2 1 72
+R 1 0 4 0 Cautious 3 1 60
+R 1 0 4 0 Cautious 4000 1 69
+R 1 0 4 0 Cautious 5000 0 68
+R 1 0 4 0 Cautious 31337 0 73
+R 1 0 4 0 Cautious 123456 0 47
+R 1 0 4 1 Cautious 0 1 48
+R 1 0 4 1 Cautious 1 1 88
+R 1 0 4 1 Cautious 2 1 72
+R 1 0 4 1 Cautious 3 1 60
+R 1 0 4 1 Cautious 4000 1 69
+R 1 0 4 1 Cautious 5000 0 68
+R 1 0 4 1 Cautious 31337 0 73
+R 1 0 4 1 Cautious 123456 0 47
+R 1 0 4 2 Cautious 0 1 48
+R 1 0 4 2 Cautious 1 1 88
+R 1 0 4 2 Cautious 2 1 72
+R 1 0 4 2 Cautious 3 1 60
+R 1 0 4 2 Cautious 4000 1 69
+R 1 0 4 2 Cautious 5000 0 68
+R 1 0 4 2 Cautious 31337 0 73
+R 1 0 4 2 Cautious 123456 0 47
+R 1 0 5 0 Cautious 0 1 48
+R 1 0 5 0 Cautious 1 1 88
+R 1 0 5 0 Cautious 2 1 72
+R 1 0 5 0 Cautious 3 1 60
+R 1 0 5 0 Cautious 4000 1 69
+R 1 0 5 0 Cautious 5000 0 68
+R 1 0 5 0 Cautious 31337 0 73
+R 1 0 5 0 Cautious 123456 0 47
+R 1 0 5 1 Cautious 0 1 48
+R 1 0 5 1 Cautious 1 1 88
+R 1 0 5 1 Cautious 2 1 72
+R 1 0 5 1 Cautious 3 1 60
+R 1 0 5 1 Cautious 4000 1 69
+R 1 0 5 1 Cautious 5000 0 68
+R 1 0 5 1 Cautious 31337 0 73
+R 1 0 5 1 Cautious 123456 0 47
+R 1 0 5 2 Cautious 0 1 48
+R 1 0 5 2 Cautious 1 1 88
+R 1 0 5 2 Cautious 2 1 72
+R 1 0 5 2 Cautious 3 1 60
+R 1 0 5 2 Cautious 4000 1 69
+R 1 0 5 2 Cautious 5000 0 68
+R 1 0 5 2 Cautious 31337 0 73
+R 1 0 5 2 Cautious 123456 0 47
+R 1 0 6 0 Cautious 0 1 48
+R 1 0 6 0 Cautious 1 1 88
+R 1 0 6 0 Cautious 2 1 72
+R 1 0 6 0 Cautious 3 1 60
+R 1 0 6 0 Cautious 4000 1 69
+R 1 0 6 0 Cautious 5000 0 68
+R 1 0 6 0 Cautious 31337 0 73
+R 1 0 6 0 Cautious 123456 0 47
+R 1 0 6 1 Cautious 0 1 48
+R 1 0 6 1 Cautious 1 1 88
+R 1 0 6 1 Cautious 2 1 72
+R 1 0 6 1 Cautious 3 1 60
+R 1 0 6 1 Cautious 4000 1 69
+R 1 0 6 1 Cautious 5000 0 68
+R 1 0 6 1 Cautious 31337 0 73
+R 1 0 6 1 Cautious 123456 0 47
+R 1 0 6 2 Cautious 0 1 48
+R 1 0 6 2 Cautious 1 1 88
+R 1 0 6 2 Cautious 2 1 72
+R 1 0 6 2 Cautious 3 1 60
+R 1 0 6 2 Cautious 4000 1 69
+R 1 0 6 2 Cautious 5000 0 68
+R 1 0 6 2 Cautious 31337 0 73
+R 1 0 6 2 Cautious 123456 0 47
+R 1 1 1 0 Cautious 0 1 48
+R 1 1 1 0 Cautious 1 1 88
+R 1 1 1 0 Cautious 2 1 72
+R 1 1 1 0 Cautious 3 1 60
+R 1 1 1 0 Cautious 4000 1 69
+R 1 1 1 0 Cautious 5000 0 68
+R 1 1 1 0 Cautious 31337 0 73
+R 1 1 1 0 Cautious 123456 0 47
+R 1 1 1 1 Cautious 0 1 48
+R 1 1 1 1 Cautious 1 1 88
+R 1 1 1 1 Cautious 2 1 72
+R 1 1 1 1 Cautious 3 1 60
+R 1 1 1 1 Cautious 4000 1 69
+R 1 1 1 1 Cautious 5000 0 68
+R 1 1 1 1 Cautious 31337 0 73
+R 1 1 1 1 Cautious 123456 0 47
+R 1 1 1 2 Cautious 0 1 48
+R 1 1 1 2 Cautious 1 1 88
+R 1 1 1 2 Cautious 2 1 72
+R 1 1 1 2 Cautious 3 1 60
+R 1 1 1 2 Cautious 4000 1 69
+R 1 1 1 2 Cautious 5000 0 68
+R 1 1 1 2 Cautious 31337 0 73
+R 1 1 1 2 Cautious 123456 0 47
+R 1 1 2 0 Cautious 0 1 48
+R 1 1 2 0 Cautious 1 1 88
+R 1 1 2 0 Cautious 2 1 72
+R 1 1 2 0 Cautious 3 1 60
+R 1 1 2 0 Cautious 4000 1 69
+R 1 1 2 0 Cautious 5000 0 68
+R 1 1 2 0 Cautious 31337 0 73
+R 1 1 2 0 Cautious 123456 0 47
+R 1 1 2 1 Cautious 0 1 48
+R 1 1 2 1 Cautious 1 1 88
+R 1 1 2 1 Cautious 2 1 72
+R 1 1 2 1 Cautious 3 1 60
+R 1 1 2 1 Cautious 4000 1 69
+R 1 1 2 1 Cautious 5000 0 68
+R 1 1 2 1 Cautious 31337 0 73
+R 1 1 2 1 Cautious 123456 0 47
+R 1 1 2 2 Cautious 0 1 48
+R 1 1 2 2 Cautious 1 1 88
+R 1 1 2 2 Cautious 2 1 72
+R 1 1 2 2 Cautious 3 1 60
+R 1 1 2 2 Cautious 4000 1 69
+R 1 1 2 2 Cautious 5000 0 68
+R 1 1 2 2 Cautious 31337 0 73
+R 1 1 2 2 Cautious 123456 0 47
+R 1 1 3 0 Cautious 0 1 48
+R 1 1 3 0 Cautious 1 1 88
+R 1 1 3 0 Cautious 2 1 72
+R 1 1 3 0 Cautious 3 1 60
+R 1 1 3 0 Cautious 4000 1 69
+R 1 1 3 0 Cautious 5000 0 68
+R 1 1 3 0 Cautious 31337 0 73
+R 1 1 3 0 Cautious 123456 0 47
+R 1 1 3 1 Cautious 0 1 48
+R 1 1 3 1 Cautious 1 1 88
+R 1 1 3 1 Cautious 2 1 72
+R 1 1 3 1 Cautious 3 1 60
+R 1 1 3 1 Cautious 4000 1 69
+R 1 1 3 1 Cautious 5000 0 68
+R 1 1 3 1 Cautious 31337 0 73
+R 1 1 3 1 Cautious 123456 0 47
+R 1 1 3 2 Cautious 0 1 48
+R 1 1 3 2 Cautious 1 1 88
+R 1 1 3 2 Cautious 2 1 72
+R 1 1 3 2 Cautious 3 1 60
+R 1 1 3 2 Cautious 4000 1 69
+R 1 1 3 2 Cautious 5000 0 68
+R 1 1 3 2 Cautious 31337 0 73
+R 1 1 3 2 Cautious 123456 0 47
+R 1 1 4 0 Cautious 0 1 48
+R 1 1 4 0 Cautious 1 1 88
+R 1 1 4 0 Cautious 2 1 72
+R 1 1 4 0 Cautious 3 1 60
+R 1 1 4 0 Cautious 4000 1 69
+R 1 1 4 0 Cautious 5000 0 68
+R 1 1 4 0 Cautious 31337 0 73
+R 1 1 4 0 Cautious 123456 0 47
+R 1 1 4 1 Cautious 0 1 48
+R 1 1 4 1 Cautious 1 1 88
+R 1 1 4 1 Cautious 2 1 72
+R 1 1 4 1 Cautious 3 1 60
+R 1 1 4 1 Cautious 4000 1 69
+R 1 1 4 1 Cautious 5000 0 68
+R 1 1 4 1 Cautious 31337 0 73
+R 1 1 4 1 Cautious 123456 0 47
+R 1 1 4 2 Cautious 0 1 48
+R 1 1 4 2 Cautious 1 1 88
+R 1 1 4 2 Cautious 2 1 72
+R 1 1 4 2 Cautious 3 1 60
+R 1 1 4 2 Cautious 4000 1 69
+R 1 1 4 2 Cautious 5000 0 68
+R 1 1 4 2 Cautious 31337 0 73
+R 1 1 4 2 Cautious 123456 0 47
+R 1 1 5 0 Cautious 0 1 48
+R 1 1 5 0 Cautious 1 1 88
+R 1 1 5 0 Cautious 2 1 72
+R 1 1 5 0 Cautious 3 1 60
+R 1 1 5 0 Cautious 4000 1 69
+R 1 1 5 0 Cautious 5000 0 68
+R 1 1 5 0 Cautious 31337 0 73
+R 1 1 5 0 Cautious 123456 0 47
+R 1 1 5 1 Cautious 0 1 48
+R 1 1 5 1 Cautious 1 1 88
+R 1 1 5 1 Cautious 2 1 72
+R 1 1 5 1 Cautious 3 1 60
+R 1 1 5 1 Cautious 4000 1 69
+R 1 1 5 1 Cautious 5000 0 68
+R 1 1 5 1 Cautious 31337 0 73
+R 1 1 5 1 Cautious 123456 0 47
+R 1 1 5 2 Cautious 0 1 48
+R 1 1 5 2 Cautious 1 1 88
+R 1 1 5 2 Cautious 2 1 72
+R 1 1 5 2 Cautious 3 1 60
+R 1 1 5 2 Cautious 4000 1 69
+R 1 1 5 2 Cautious 5000 0 68
+R 1 1 5 2 Cautious 31337 0 73
+R 1 1 5 2 Cautious 123456 0 47
+R 1 1 6 0 Cautious 0 1 48
+R 1 1 6 0 Cautious 1 1 88
+R 1 1 6 0 Cautious 2 1 72
+R 1 1 6 0 Cautious 3 1 60
+R 1 1 6 0 Cautious 4000 1 69
+R 1 1 6 0 Cautious 5000 0 68
+R 1 1 6 0 Cautious 31337 0 73
+R 1 1 6 0 Cautious 123456 0 47
+R 1 1 6 1 Cautious 0 1 48
+R 1 1 6 1 Cautious 1 1 88
+R 1 1 6 1 Cautious 2 1 72
+R 1 1 6 1 Cautious 3 1 60
+R 1 1 6 1 Cautious 4000 1 69
+R 1 1 6 1 Cautious 5000 0 68
+R 1 1 6 1 Cautious 31337 0 73
+R 1 1 6 1 Cautious 123456 0 47
+R 1 1 6 2 Cautious 0 1 48
+R 1 1 6 2 Cautious 1 1 88
+R 1 1 6 2 Cautious 2 1 72
+R 1 1 6 2 Cautious 3 1 60
+R 1 1 6 2 Cautious 4000 1 69
+R 1 1 6 2 Cautious 5000 0 68
+R 1 1 6 2 Cautious 31337 0 73
+R 1 1 6 2 Cautious 123456 0 47
+R 1 2 1 0 Cautious 0 1 48
+R 1 2 1 0 Cautious 1 1 88
+R 1 2 1 0 Cautious 2 1 72
+R 1 2 1 0 Cautious 3 1 60
+R 1 2 1 0 Cautious 4000 1 69
+R 1 2 1 0 Cautious 5000 0 68
+R 1 2 1 0 Cautious 31337 0 73
+R 1 2 1 0 Cautious 123456 0 47
+R 1 2 1 1 Cautious 0 1 48
+R 1 2 1 1 Cautious 1 1 88
+R 1 2 1 1 Cautious 2 1 72
+R 1 2 1 1 Cautious 3 1 60
+R 1 2 1 1 Cautious 4000 1 69
+R 1 2 1 1 Cautious 5000 0 68
+R 1 2 1 1 Cautious 31337 0 73
+R 1 2 1 1 Cautious 123456 0 47
+R 1 2 1 2 Cautious 0 1 48
+R 1 2 1 2 Cautious 1 1 88
+R 1 2 1 2 Cautious 2 1 72
+R 1 2 1 2 Cautious 3 1 60
+R 1 2 1 2 Cautious 4000 1 69
+R 1 2 1 2 Cautious 5000 0 68
+R 1 2 1 2 Cautious 31337 0 73
+R 1 2 1 2 Cautious 123456 0 47
+R 1 2 2 0 Cautious 0 1 48
+R 1 2 2 0 Cautious 1 1 88
+R 1 2 2 0 Cautious 2 1 72
+R 1 2 2 0 Cautious 3 1 60
+R 1 2 2 0 Cautious 4000 1 69
+R 1 2 2 0 Cautious 5000 0 68
+R 1 2 2 0 Cautious 31337 0 73
+R 1 2 2 0 Cautious 123456 0 47
+R 1 2 2 1 Cautious 0 1 48
+R 1 2 2 1 Cautious 1 1 88
+R 1 2 2 1 Cautious 2 1 72
+R 1 2 2 1 Cautious 3 1 60
+R 1 2 2 1 Cautious 4000 1 69
+R 1 2 2 1 Cautious 5000 0 68
+R 1 2 2 1 Cautious 31337 0 73
+R 1 2 2 1 Cautious 123456 0 47
+R 1 2 2 2 Cautious 0 1 48
+R 1 2 2 2 Cautious 1 1 88
+R 1 2 2 2 Cautious 2 1 72
+R 1 2 2 2 Cautious 3 1 60
+R 1 2 2 2 Cautious 4000 1 69
+R 1 2 2 2 Cautious 5000 0 68
+R 1 2 2 2 Cautious 31337 0 73
+R 1 2 2 2 Cautious 123456 0 47
+R 1 2 3 0 Cautious 0 1 48
+R 1 2 3 0 Cautious 1 1 88
+R 1 2 3 0 Cautious 2 1 72
+R 1 2 3 0 Cautious 3 1 60
+R 1 2 3 0 Cautious 4000 1 69
+R 1 2 3 0 Cautious 5000 0 68
+R 1 2 3 0 Cautious 31337 0 73
+R 1 2 3 0 Cautious 123456 0 47
+R 1 2 3 1 Cautious 0 1 48
+R 1 2 3 1 Cautious 1 1 88
+R 1 2 3 1 Cautious 2 1 72
+R 1 2 3 1 Cautious 3 1 60
+R 1 2 3 1 Cautious 4000 1 69
+R 1 2 3 1 Cautious 5000 0 68
+R 1 2 3 1 Cautious 31337 0 73
+R 1 2 3 1 Cautious 123456 0 47
+R 1 2 3 2 Cautious 0 1 48
+R 1 2 3 2 Cautious 1 1 88
+R 1 2 3 2 Cautious 2 1 72
+R 1 2 3 2 Cautious 3 1 60
+R 1 2 3 2 Cautious 4000 1 69
+R 1 2 3 2 Cautious 5000 0 68
+R 1 2 3 2 Cautious 31337 0 73
+R 1 2 3 2 Cautious 123456 0 47
+R 1 2 4 0 Cautious 0 1 48
+R 1 2 4 0 Cautious 1 1 88
+R 1 2 4 0 Cautious 2 1 72
+R 1 2 4 0 Cautious 3 1 60
+R 1 2 4 0 Cautious 4000 1 69
+R 1 2 4 0 Cautious 5000 0 68
+R 1 2 4 0 Cautious 31337 0 73
+R 1 2 4 0 Cautious 123456 0 47
+R 1 2 4 1 Cautious 0 1 48
+R 1 2 4 1 Cautious 1 1 88
+R 1 2 4 1 Cautious 2 1 72
+R 1 2 4 1 Cautious 3 1 60
+R 1 2 4 1 Cautious 4000 1 69
+R 1 2 4 1 Cautious 5000 0 68
+R 1 2 4 1 Cautious 31337 0 73
+R 1 2 4 1 Cautious 123456 0 47
+R 1 2 4 2 Cautious 0 1 48
+R 1 2 4 2 Cautious 1 1 88
+R 1 2 4 2 Cautious 2 1 72
+R 1 2 4 2 Cautious 3 1 60
+R 1 2 4 2 Cautious 4000 1 69
+R 1 2 4 2 Cautious 5000 0 68
+R 1 2 4 2 Cautious 31337 0 73
+R 1 2 4 2 Cautious 123456 0 47
+R 1 2 5 0 Cautious 0 1 48
+R 1 2 5 0 Cautious 1 1 88
+R 1 2 5 0 Cautious 2 1 72
+R 1 2 5 0 Cautious 3 1 60
+R 1 2 5 0 Cautious 4000 1 69
+R 1 2 5 0 Cautious 5000 0 68
+R 1 2 5 0 Cautious 31337 0 73
+R 1 2 5 0 Cautious 123456 0 47
+R 1 2 5 1 Cautious 0 1 48
+R 1 2 5 1 Cautious 1 1 88
+R 1 2 5 1 Cautious 2 1 72
+R 1 2 5 1 Cautious 3 1 60
+R 1 2 5 1 Cautious 4000 1 69
+R 1 2 5 1 Cautious 5000 0 68
+R 1 2 5 1 Cautious 31337 0 73
+R 1 2 5 1 Cautious 123456 0 47
+R 1 2 5 2 Cautious 0 1 48
+R 1 2 5 2 Cautious 1 1 88
+R 1 2 5 2 Cautious 2 1 72
+R 1 2 5 2 Cautious 3 1 60
+R 1 2 5 2 Cautious 4000 1 69
+R 1 2 5 2 Cautious 5000 0 68
+R 1 2 5 2 Cautious 31337 0 73
+R 1 2 5 2 Cautious 123456 0 47
+R 1 2 6 0 Cautious 0 1 48
+R 1 2 6 0 Cautious 1 1 88
+R 1 2 6 0 Cautious 2 1 72
+R 1 2 6 0 Cautious 3 1 60
+R 1 2 6 0 Cautious 4000 1 69
+R 1 2 6 0 Cautious 5000 0 68
+R 1 2 6 0 Cautious 31337 0 73
+R 1 2 6 0 Cautious 123456 0 47
+R 1 2 6 1 Cautious 0 1 48
+R 1 2 6 1 Cautious 1 1 88
+R 1 2 6 1 Cautious 2 1 72
+R 1 2 6 1 Cautious 3 1 60
+R 1 2 6 1 Cautious 4000 1 69
+R 1 2 6 1 Cautious 5000 0 68
+R 1 2 6 1 Cautious 31337 0 73
+R 1 2 6 1 Cautious 123456 0 47
+R 1 2 6 2 Cautious 0 1 48
+R 1 2 6 2 Cautious 1 1 88
+R 1 2 6 2 Cautious 2 1 72
+R 1 2 6 2 Cautious 3 1 60
+R 1 2 6 2 Cautious 4000 1 69
+R 1 2 6 2 Cautious 5000 0 68
+R 1 2 6 2 Cautious 31337 0 73
+R 1 2 6 2 Cautious 123456 0 47
+R 1 3 1 0 Cautious 0 1 48
+R 1 3 1 0 Cautious 1 1 88
+R 1 3 1 0 Cautious 2 1 72
+R 1 3 1 0 Cautious 3 1 60
+R 1 3 1 0 Cautious 4000 1 69
+R 1 3 1 0 Cautious 5000 0 68
+R 1 3 1 0 Cautious 31337 0 73
+R 1 3 1 0 Cautious 123456 0 47
+R 1 3 1 1 Cautious 0 1 48
+R 1 3 1 1 Cautious 1 1 88
+R 1 3 1 1 Cautious 2 1 72
+R 1 3 1 1 Cautious 3 1 60
+R 1 3 1 1 Cautious 4000 1 69
+R 1 3 1 1 Cautious 5000 0 68
+R 1 3 1 1 Cautious 31337 0 73
+R 1 3 1 1 Cautious 123456 0 47
+R 1 3 1 2 Cautious 0 1 48
+R 1 3 1 2 Cautious 1 1 88
+R 1 3 1 2 Cautious 2 1 72
+R 1 3 1 2 Cautious 3 1 60
+R 1 3 1 2 Cautious 4000 1 69
+R 1 3 1 2 Cautious 5000 0 68
+R 1 3 1 2 Cautious 31337 0 73
+R 1 3 1 2 Cautious 123456 0 47
+R 1 3 2 0 Cautious 0 1 48
+R 1 3 2 0 Cautious 1 1 88
+R 1 3 2 0 Cautious 2 1 72
+R 1 3 2 0 Cautious 3 1 60
+R 1 3 2 0 Cautious 4000 1 69
+R 1 3 2 0 Cautious 5000 0 68
+R 1 3 2 0 Cautious 31337 0 73
+R 1 3 2 0 Cautious 123456 0 47
+R 1 3 2 1 Cautious 0 1 48
+R 1 3 2 1 Cautious 1 1 88
+R 1 3 2 1 Cautious 2 1 72
+R 1 3 2 1 Cautious 3 1 60
+R 1 3 2 1 Cautious 4000 1 69
+R 1 3 2 1 Cautious 5000 0 68
+R 1 3 2 1 Cautious 31337 0 73
+R 1 3 2 1 Cautious 123456 0 47
+R 1 3 2 2 Cautious 0 1 48
+R 1 3 2 2 Cautious 1 1 88
+R 1 3 2 2 Cautious 2 1 72
+R 1 3 2 2 Cautious 3 1 60
+R 1 3 2 2 Cautious 4000 1 69
+R 1 3 2 2 Cautious 5000 0 68
+R 1 3 2 2 Cautious 31337 0 73
+R 1 3 2 2 Cautious 123456 0 47
+R 1 3 3 0 Cautious 0 1 48
+R 1 3 3 0 Cautious 1 1 88
+R 1 3 3 0 Cautious 2 1 72
+R 1 3 3 0 Cautious 3 1 60
+R 1 3 3 0 Cautious 4000 1 69
+R 1 3 3 0 Cautious 5000 0 68
+R 1 3 3 0 Cautious 31337 0 73
+R 1 3 3 0 Cautious 123456 0 47
+R 1 3 3 1 Cautious 0 1 48
+R 1 3 3 1 Cautious 1 1 88
+R 1 3 3 1 Cautious 2 1 72
+R 1 3 3 1 Cautious 3 1 60
+R 1 3 3 1 Cautious 4000 1 69
+R 1 3 3 1 Cautious 5000 0 68
+R 1 3 3 1 Cautious 31337 0 73
+R 1 3 3 1 Cautious 123456 0 47
+R 1 3 3 2 Cautious 0 1 48
+R 1 3 3 2 Cautious 1 1 88
+R 1 3 3 2 Cautious 2 1 72
+R 1 3 3 2 Cautious 3 1 60
+R 1 3 3 2 Cautious 4000 1 69
+R 1 3 3 2 Cautious 5000 0 68
+R 1 3 3 2 Cautious 31337 0 73
+R 1 3 3 2 Cautious 123456 0 47
+R 1 3 4 0 Cautious 0 1 48
+R 1 3 4 0 Cautious 1 1 88
+R 1 3 4 0 Cautious 2 1 72
+R 1 3 4 0 Cautious 3 1 60
+R 1 3 4 0 Cautious 4000 1 69
+R 1 3 4 0 Cautious 5000 0 68
+R 1 3 4 0 Cautious 31337 0 73
+R 1 3 4 0 Cautious 123456 0 47
+R 1 3 4 1 Cautious 0 1 48
+R 1 3 4 1 Cautious 1 1 88
+R 1 3 4 1 Cautious 2 1 72
+R 1 3 4 1 Cautious 3 1 60
+R 1 3 4 1 Cautious 4000 1 69
+R 1 3 4 1 Cautious 5000 0 68
+R 1 3 4 1 Cautious 31337 0 73
+R 1 3 4 1 Cautious 123456 0 47
+R 1 3 4 2 Cautious 0 1 48
+R 1 3 4 2 Cautious 1 1 88
+R 1 3 4 2 Cautious 2 1 72
+R 1 3 4 2 Cautious 3 1 60
+R 1 3 4 2 Cautious 4000 1 69
+R 1 3 4 2 Cautious 5000 0 68
+R 1 3 4 2 Cautious 31337 0 73
+R 1 3 4 2 Cautious 123456 0 47
+R 1 3 5 0 Cautious 0 1 48
+R 1 3 5 0 Cautious 1 1 88
+R 1 3 5 0 Cautious 2 1 72
+R 1 3 5 0 Cautious 3 1 60
+R 1 3 5 0 Cautious 4000 1 69
+R 1 3 5 0 Cautious 5000 0 68
+R 1 3 5 0 Cautious 31337 0 73
+R 1 3 5 0 Cautious 123456 0 47
+R 1 3 5 1 Cautious 0 1 48
+R 1 3 5 1 Cautious 1 1 88
+R 1 3 5 1 Cautious 2 1 72
+R 1 3 5 1 Cautious 3 1 60
+R 1 3 5 1 Cautious 4000 1 69
+R 1 3 5 1 Cautious 5000 0 68
+R 1 3 5 1 Cautious 31337 0 73
+R 1 3 5 1 Cautious 123456 0 47
+R 1 3 5 2 Cautious 0 1 48
+R 1 3 5 2 Cautious 1 1 88
+R 1 3 5 2 Cautious 2 1 72
+R 1 3 5 2 Cautious 3 1 60
+R 1 3 5 2 Cautious 4000 1 69
+R 1 3 5 2 Cautious 5000 0 68
+R 1 3 5 2 Cautious 31337 0 73
+R 1 3 5 2 Cautious 123456 0 47
+R 1 3 6 0 Cautious 0 1 48
+R 1 3 6 0 Cautious 1 1 88
+R 1 3 6 0 Cautious 2 1 72
+R 1 3 6 0 Cautious 3 1 60
+R 1 3 6 0 Cautious 4000 1 69
+R 1 3 6 0 Cautious 5000 0 68
+R 1 3 6 0 Cautious 31337 0 73
+R 1 3 6 0 Cautious 123456 0 47
+R 1 3 6 1 Cautious 0 1 48
+R 1 3 6 1 Cautious 1 1 88
+R 1 3 6 1 Cautious 2 1 72
+R 1 3 6 1 Cautious 3 1 60
+R 1 3 6 1 Cautious 4000 1 69
+R 1 3 6 1 Cautious 5000 0 68
+R 1 3 6 1 Cautious 31337 0 73
+R 1 3 6 1 Cautious 123456 0 47
+R 1 3 6 2 Cautious 0 1 48
+R 1 3 6 2 Cautious 1 1 88
+R 1 3 6 2 Cautious 2 1 72
+R 1 3 6 2 Cautious 3 1 60
+R 1 3 6 2 Cautious 4000 1 69
+R 1 3 6 2 Cautious 5000 0 68
+R 1 3 6 2 Cautious 31337 0 73
+R 1 3 6 2 Cautious 123456 0 47
+O 0 Cautious 0 0 60
+O 0 Cautious 1 0 85
+O 0 Cautious 2 0 8
+O 0 Cautious 3 0 34
+O 0 Cautious 4000 0 84
+O 0 Cautious 5000 0 34
+O 0 Cautious 31337 0 9
+O 0 Cautious 123456 0 23
+O 1 Cautious 0 1 60
+O 1 Cautious 1 1 85
+O 1 Cautious 2 1 8
+O 1 Cautious 3 1 34
+O 1 Cautious 4000 1 84
+O 1 Cautious 5000 1 34
+O 1 Cautious 31337 1 9
+O 1 Cautious 123456 1 23
+O 2 Cautious 0 1 60
+O 2 Cautious 1 1 85
+O 2 Cautious 2 1 8
+O 2 Cautious 3 1 34
+O 2 Cautious 4000 1 84
+O 2 Cautious 5000 1 34
+O 2 Cautious 31337 1 9
+O 2 Cautious 123456 1 23
+O 3 Cautious 0 1 60
+O 3 Cautious 1 1 85
+O 3 Cautious 2 1 8
+O 3 Cautious 3 1 34
+O 3 Cautious 4000 1 84
+O 3 Cautious 5000 1 34
+O 3 Cautious 31337 1 9
+O 3 Cautious 123456 1 23
+K 0 Reckless 0 1 1 60
+K 0 Reckless 1 1 1 85
+K 0 Reckless 2 1 1 8
+K 0 Reckless 3 1 1 34
+K 0 Reckless 4000 1 1 84
+K 0 Reckless 5000 1 1 34
+K 0 Reckless 31337 1 1 9
+K 0 Reckless 123456 1 1 23
+K 1 Reckless 0 1 0 60
+K 1 Reckless 1 1 0 85
+K 1 Reckless 2 1 0 8
+K 1 Reckless 3 1 0 34
+K 1 Reckless 4000 1 0 84
+K 1 Reckless 5000 1 0 34
+K 1 Reckless 31337 1 0 9
+K 1 Reckless 123456 1 0 23
+K 2 Reckless 0 1 0 60
+K 2 Reckless 1 1 0 85
+K 2 Reckless 2 1 0 8
+K 2 Reckless 3 1 0 34
+K 2 Reckless 4000 1 0 84
+K 2 Reckless 5000 1 0 34
+K 2 Reckless 31337 1 0 9
+K 2 Reckless 123456 1 0 23
+K 3 Reckless 0 1 0 60
+K 3 Reckless 1 1 0 85
+K 3 Reckless 2 1 0 8
+K 3 Reckless 3 1 0 34
+K 3 Reckless 4000 1 0 84
+K 3 Reckless 5000 1 0 34
+K 3 Reckless 31337 1 0 9
+K 3 Reckless 123456 1 0 23
+K 4 Reckless 0 1 1 60
+K 4 Reckless 1 1 1 85
+K 4 Reckless 2 1 1 8
+K 4 Reckless 3 1 1 34
+K 4 Reckless 4000 1 1 84
+K 4 Reckless 5000 1 1 34
+K 4 Reckless 31337 1 1 9
+K 4 Reckless 123456 1 1 23
+K 5 Reckless 0 0 0 60
+K 5 Reckless 1 0 0 85
+K 5 Reckless 2 0 0 8
+K 5 Reckless 3 0 0 34
+K 5 Reckless 4000 0 0 84
+K 5 Reckless 5000 0 0 34
+K 5 Reckless 31337 0 0 9
+K 5 Reckless 123456 0 0 23
+K 6 Reckless 0 0 0 60
+K 6 Reckless 1 0 0 85
+K 6 Reckless 2 0 0 8
+K 6 Reckless 3 0 0 34
+K 6 Reckless 4000 0 0 84
+K 6 Reckless 5000 0 0 34
+K 6 Reckless 31337 0 0 9
+K 6 Reckless 123456 0 0 23
+K 7 Reckless 0 0 0 60
+K 7 Reckless 1 0 0 85
+K 7 Reckless 2 0 0 8
+K 7 Reckless 3 0 0 34
+K 7 Reckless 4000 0 0 84
+K 7 Reckless 5000 0 0 34
+K 7 Reckless 31337 0 0 9
+K 7 Reckless 123456 0 0 23
+B - - Reckless 0 0 0 34
+B - - Reckless 1 0 0 34
+B - - Reckless 2 0 0 34
+B - A Reckless 0 0 0 34
+B - A Reckless 1 0 0 34
+B - A Reckless 2 0 0 34
+B - B Reckless 0 0 0 34
+B - B Reckless 1 0 0 34
+B - B Reckless 2 0 0 34
+B - E Reckless 0 0 0 34
+B - E Reckless 1 0 0 34
+B - E Reckless 2 0 0 34
+B - BB Reckless 0 0 0 34
+B - BB Reckless 1 0 0 34
+B - BB Reckless 2 0 0 34
+B - AE Reckless 0 0 0 34
+B - AE Reckless 1 0 0 34
+B - AE Reckless 2 0 0 34
+B - 2B Reckless 0 0 0 34
+B - 2B Reckless 1 0 0 34
+B - 2B Reckless 2 0 0 34
+B - EEB Reckless 0 0 0 34
+B - EEB Reckless 1 0 0 34
+B - EEB Reckless 2 0 0 34
+B - AAE Reckless 0 0 0 34
+B - AAE Reckless 1 0 0 34
+B - AAE Reckless 2 0 0 34
+B A - Reckless 0 0 0 34
+B A - Reckless 1 0 0 34
+B A - Reckless 2 0 0 34
+B A A Reckless 0 0 0 34
+B A A Reckless 1 0 0 34
+B A A Reckless 2 0 0 34
+B A B Reckless 0 0 0 34
+B A B Reckless 1 0 0 34
+B A B Reckless 2 0 0 34
+B A E Reckless 0 0 0 34
+B A E Reckless 1 0 0 34
+B A E Reckless 2 0 0 34
+B A BB Reckless 0 0 0 34
+B A BB Reckless 1 0 0 34
+B A BB Reckless 2 0 0 34
+B A AE Reckless 0 0 0 34
+B A AE Reckless 1 0 0 34
+B A AE Reckless 2 0 0 34
+B A 2B Reckless 0 0 0 34
+B A 2B Reckless 1 0 0 34
+B A 2B Reckless 2 0 0 34
+B A EEB Reckless 0 0 0 34
+B A EEB Reckless 1 0 0 34
+B A EEB Reckless 2 0 0 34
+B A AAE Reckless 0 0 0 34
+B A AAE Reckless 1 0 0 34
+B A AAE Reckless 2 0 0 34
+B B - Reckless 0 0 0 34
+B B - Reckless 1 0 0 34
+B B - Reckless 2 0 0 34
+B B A Reckless 0 0 0 34
+B B A Reckless 1 0 0 34
+B B A Reckless 2 0 0 34
+B B B Reckless 0 0 0 34
+B B B Reckless 1 0 0 34
+B B B Reckless 2 0 0 34
+B B E Reckless 0 0 0 34
+B B E Reckless 1 0 0 34
+B B E Reckless 2 0 0 34
+B B BB Reckless 0 0 0 34
+B B BB Reckless 1 0 0 34
+B B BB Reckless 2 0 0 34
+B B AE Reckless 0 0 0 34
+B B AE Reckless 1 0 0 34
+B B AE Reckless 2 0 0 34
+B B 2B Reckless 0 0 0 34
+B B 2B Reckless 1 0 0 34
+B B 2B Reckless 2 0 0 34
+B B EEB Reckless 0 0 0 34
+B B EEB Reckless 1 0 0 34
+B B EEB Reckless 2 0 0 34
+B B AAE Reckless 0 0 0 34
+B B AAE Reckless 1 0 0 34
+B B AAE Reckless 2 0 0 34
+B E - Reckless 0 0 0 34
+B E - Reckless 1 0 0 34
+B E - Reckless 2 0 0 34
+B E A Reckless 0 0 0 34
+B E A Reckless 1 0 0 34
+B E A Reckless 2 0 0 34
+B E B Reckless 0 0 0 34
+B E B Reckless 1 0 0 34
+B E B Reckless 2 0 0 34
+B E E Reckless 0 0 0 34
+B E E Reckless 1 0 0 34
+B E E Reckless 2 0 0 34
+B E BB Reckless 0 0 0 34
+B E BB Reckless 1 0 0 34
+B E BB Reckless 2 0 0 34
+B E AE Reckless 0 0 0 34
+B E AE Reckless 1 0 0 34
+B E AE Reckless 2 0 0 34
+B E 2B Reckless 0 0 0 34
+B E 2B Reckless 1 0 0 34
+B E 2B Reckless 2 0 0 34
+B E EEB Reckless 0 0 0 34
+B E EEB Reckless 1 0 0 34
+B E EEB Reckless 2 0 0 34
+B E AAE Reckless 0 0 0 34
+B E AAE Reckless 1 0 0 34
+B E AAE Reckless 2 0 0 34
+B AB - Reckless 0 0 0 34
+B AB - Reckless 1 0 0 34
+B AB - Reckless 2 0 0 34
+B AB A Reckless 0 0 0 34
+B AB A Reckless 1 0 0 34
+B AB A Reckless 2 0 0 34
+B AB B Reckless 0 0 0 34
+B AB B Reckless 1 0 0 34
+B AB B Reckless 2 0 0 34
+B AB E Reckless 0 0 0 34
+B AB E Reckless 1 0 0 34
+B AB E Reckless 2 0 0 34
+B AB BB Reckless 0 0 0 34
+B AB BB Reckless 1 0 0 34
+B AB BB Reckless 2 0 0 34
+B AB AE Reckless 0 0 0 34
+B AB AE Reckless 1 0 0 34
+B AB AE Reckless 2 0 0 34
+B AB 2B Reckless 0 0 0 34
+B AB 2B Reckless 1 0 0 34
+B AB 2B Reckless 2 0 0 34
+B AB EEB Reckless 0 0 0 34
+B AB EEB Reckless 1 0 0 34
+B AB EEB Reckless 2 0 0 34
+B AB AAE Reckless 0 0 0 34
+B AB AAE Reckless 1 0 0 34
+B AB AAE Reckless 2 0 0 34
+B 1E - Reckless 0 0 0 34
+B 1E - Reckless 1 0 0 34
+B 1E - Reckless 2 0 0 34
+B 1E A Reckless 0 0 0 34
+B 1E A Reckless 1 0 0 34
+B 1E A Reckless 2 0 0 34
+B 1E B Reckless 0 0 0 34
+B 1E B Reckless 1 0 0 34
+B 1E B Reckless 2 0 0 34
+B 1E E Reckless 0 0 0 34
+B 1E E Reckless 1 0 0 34
+B 1E E Reckless 2 0 0 34
+B 1E BB Reckless 0 0 0 34
+B 1E BB Reckless 1 0 0 34
+B 1E BB Reckless 2 0 0 34
+B 1E AE Reckless 0 0 0 34
+B 1E AE Reckless 1 0 0 34
+B 1E AE Reckless 2 0 0 34
+B 1E 2B Reckless 0 0 0 34
+B 1E 2B Reckless 1 0 0 34
+B 1E 2B Reckless 2 0 0 34
+B 1E EEB Reckless 0 0 0 34
+B 1E EEB Reckless 1 0 0 34
+B 1E EEB Reckless 2 0 0 34
+B 1E AAE Reckless 0 0 0 34
+B 1E AAE Reckless 1 0 0 34
+B 1E AAE Reckless 2 0 0 34
+B AEE - Reckless 0 0 0 34
+B AEE - Reckless 1 0 0 34
+B AEE - Reckless 2 0 0 34
+B AEE A Reckless 0 0 0 34
+B AEE A Reckless 1 0 0 34
+B AEE A Reckless 2 0 0 34
+B AEE B Reckless 0 0 0 34
+B AEE B Reckless 1 0 0 34
+B AEE B Reckless 2 0 0 34
+B AEE E Reckless 0 0 0 34
+B AEE E Reckless 1 0 0 34
+B AEE E Reckless 2 0 0 34
+B AEE BB Reckless 0 0 0 34
+B AEE BB Reckless 1 0 0 34
+B AEE BB Reckless 2 0 0 34
+B AEE AE Reckless 0 0 0 34
+B AEE AE Reckless 1 0 0 34
+B AEE AE Reckless 2 0 0 34
+B AEE 2B Reckless 0 0 0 34
+B AEE 2B Reckless 1 0 0 34
+B AEE 2B Reckless 2 0 0 34
+B AEE EEB Reckless 0 0 0 34
+B AEE EEB Reckless 1 0 0 34
+B AEE EEB Reckless 2 0 0 34
+B AEE AAE Reckless 0 0 0 34
+B AEE AAE Reckless 1 0 0 34
+B AEE AAE Reckless 2 0 0 34
+B 3 - Reckless 0 0 0 34
+B 3 - Reckless 1 0 0 34
+B 3 - Reckless 2 0 0 34
+B 3 A Reckless 0 0 0 34
+B 3 A Reckless 1 0 0 34
+B 3 A Reckless 2 0 0 34
+B 3 B Reckless 0 0 0 34
+B 3 B Reckless 1 0 0 34
+B 3 B Reckless 2 0 0 34
+B 3 E Reckless 0 0 0 34
+B 3 E Reckless 1 0 0 34
+B 3 E Reckless 2 0 0 34
+B 3 BB Reckless 0 0 0 34
+B 3 BB Reckless 1 0 0 34
+B 3 BB Reckless 2 0 0 34
+B 3 AE Reckless 0 0 0 34
+B 3 AE Reckless 1 0 0 34
+B 3 AE Reckless 2 0 0 34
+B 3 2B Reckless 0 0 0 34
+B 3 2B Reckless 1 0 0 34
+B 3 2B Reckless 2 0 0 34
+B 3 EEB Reckless 0 0 0 34
+B 3 EEB Reckless 1 0 0 34
+B 3 EEB Reckless 2 0 0 34
+B 3 AAE Reckless 0 0 0 34
+B 3 AAE Reckless 1 0 0 34
+B 3 AAE Reckless 2 0 0 34
+E 1 Reckless 0 0 60
+E 1 Reckless 1 0 85
+E 1 Reckless 2 0 8
+E 1 Reckless 3 0 34
+E 1 Reckless 4000 0 84
+E 1 Reckless 5000 0 34
+E 1 Reckless 31337 0 9
+E 1 Reckless 123456 0 23
+E 5 Reckless 0 0 60
+E 5 Reckless 1 0 85
+E 5 Reckless 2 0 8
+E 5 Reckless 3 0 34
+E 5 Reckless 4000 0 84
+E 5 Reckless 5000 0 34
+E 5 Reckless 31337 0 9
+E 5 Reckless 123456 0 23
+E 9 Reckless 0 0 60
+E 9 Reckless 1 0 85
+E 9 Reckless 2 0 8
+E 9 Reckless 3 0 34
+E 9 Reckless 4000 0 84
+E 9 Reckless 5000 0 34
+E 9 Reckless 31337 0 9
+E 9 Reckless 123456 0 23
+E 10 Reckless 0 1 48
+E 10 Reckless 1 1 88
+E 10 Reckless 2 1 72
+E 10 Reckless 3 1 60
+E 10 Reckless 4000 1 69
+E 10 Reckless 5000 0 68
+E 10 Reckless 31337 0 73
+E 10 Reckless 123456 0 47
+E 11 Reckless 0 1 48
+E 11 Reckless 1 1 88
+E 11 Reckless 2 1 72
+E 11 Reckless 3 1 60
+E 11 Reckless 4000 1 69
+E 11 Reckless 5000 0 68
+E 11 Reckless 31337 0 73
+E 11 Reckless 123456 0 47
+E 20 Reckless 0 1 48
+E 20 Reckless 1 1 88
+E 20 Reckless 2 1 72
+E 20 Reckless 3 1 60
+E 20 Reckless 4000 1 69
+E 20 Reckless 5000 0 68
+E 20 Reckless 31337 0 73
+E 20 Reckless 123456 0 47
+R 0 0 1 0 Reckless 0 1 48
+R 0 0 1 0 Reckless 1 1 88
+R 0 0 1 0 Reckless 2 1 72
+R 0 0 1 0 Reckless 3 1 60
+R 0 0 1 0 Reckless 4000 1 69
+R 0 0 1 0 Reckless 5000 0 68
+R 0 0 1 0 Reckless 31337 0 73
+R 0 0 1 0 Reckless 123456 0 47
+R 0 0 1 1 Reckless 0 1 48
+R 0 0 1 1 Reckless 1 1 88
+R 0 0 1 1 Reckless 2 1 72
+R 0 0 1 1 Reckless 3 1 60
+R 0 0 1 1 Reckless 4000 1 69
+R 0 0 1 1 Reckless 5000 0 68
+R 0 0 1 1 Reckless 31337 0 73
+R 0 0 1 1 Reckless 123456 0 47
+R 0 0 1 2 Reckless 0 1 48
+R 0 0 1 2 Reckless 1 1 88
+R 0 0 1 2 Reckless 2 1 72
+R 0 0 1 2 Reckless 3 1 60
+R 0 0 1 2 Reckless 4000 1 69
+R 0 0 1 2 Reckless 5000 0 68
+R 0 0 1 2 Reckless 31337 0 73
+R 0 0 1 2 Reckless 123456 0 47
+R 0 0 2 0 Reckless 0 1 48
+R 0 0 2 0 Reckless 1 1 88
+R 0 0 2 0 Reckless 2 1 72
+R 0 0 2 0 Reckless 3 1 60
+R 0 0 2 0 Reckless 4000 1 69
+R 0 0 2 0 Reckless 5000 0 68
+R 0 0 2 0 Reckless 31337 0 73
+R 0 0 2 0 Reckless 123456 0 47
+R 0 0 2 1 Reckless 0 1 48
+R 0 0 2 1 Reckless 1 1 88
+R 0 0 2 1 Reckless 2 1 72
+R 0 0 2 1 Reckless 3 1 60
+R 0 0 2 1 Reckless 4000 1 69
+R 0 0 2 1 Reckless 5000 0 68
+R 0 0 2 1 Reckless 31337 0 73
+R 0 0 2 1 Reckless 123456 0 47
+R 0 0 2 2 Reckless 0 1 48
+R 0 0 2 2 Reckless 1 1 88
+R 0 0 2 2 Reckless 2 1 72
+R 0 0 2 2 Reckless 3 1 60
+R 0 0 2 2 Reckless 4000 1 69
+R 0 0 2 2 Reckless 5000 0 68
+R 0 0 2 2 Reckless 31337 0 73
+R 0 0 2 2 Reckless 123456 0 47
+R 0 0 3 0 Reckless 0 1 48
+R 0 0 3 0 Reckless 1 1 88
+R 0 0 3 0 Reckless 2 1 72
+R 0 0 3 0 Reckless 3 1 60
+R 0 0 3 0 Reckless 4000 1 69
+R 0 0 3 0 Reckless 5000 0 68
+R 0 0 3 0 Reckless 31337 0 73
+R 0 0 3 0 Reckless 123456 0 47
+R 0 0 3 1 Reckless 0 1 48
+R 0 0 3 1 Reckless 1 1 88
+R 0 0 3 1 Reckless 2 1 72
+R 0 0 3 1 Reckless 3 1 60
+R 0 0 3 1 Reckless 4000 1 69
+R 0 0 3 1 Reckless 5000 0 68
+R 0 0 3 1 Reckless 31337 0 73
+R 0 0 3 1 Reckless 123456 0 47
+R 0 0 3 2 Reckless 0 1 48
+R 0 0 3 2 Reckless 1 1 88
+R 0 0 3 2 Reckless 2 1 72
+R 0 0 3 2 Reckless 3 1 60
+R 0 0 3 2 Reckless 4000 1 69
+R 0 0 3 2 Reckless 5000 0 68
+R 0 0 3 2 Reckless 31337 0 73
+R 0 0 3 2 Reckless 123456 0 47
+R 0 0 4 0 Reckless 0 1 48
+R 0 0 4 0 Reckless 1 1 88
+R 0 0 4 0 Reckless 2 1 72
+R 0 0 4 0 Reckless 3 1 60
+R 0 0 4 0 Reckless 4000 1 69
+R 0 0 4 0 Reckless 5000 0 68
+R 0 0 4 0 Reckless 31337 0 73
+R 0 0 4 0 Reckless 123456 0 47
+R 0 0 4 1 Reckless 0 1 48
+R 0 0 4 1 Reckless 1 1 88
+R 0 0 4 1 Reckless 2 1 72
+R 0 0 4 1 Reckless 3 1 60
+R 0 0 4 1 Reckless 4000 1 69
+R 0 0 4 1 Reckless 5000 0 68
+R 0 0 4 1 Reckless 31337 0 73
+R 0 0 4 1 Reckless 123456 0 47
+R 0 0 4 2 Reckless 0 1 48
+R 0 0 4 2 Reckless 1 1 88
+R 0 0 4 2 Reckless 2 1 72
+R 0 0 4 2 Reckless 3 1 60
+R 0 0 4 2 Reckless 4000 1 69
+R 0 0 4 2 Reckless 5000 0 68
+R 0 0 4 2 Reckless 31337 0 73
+R 0 0 4 2 Reckless 123456 0 47
+R 0 0 5 0 Reckless 0 1 48
+R 0 0 5 0 Reckless 1 1 88
+R 0 0 5 0 Reckless 2 1 72
+R 0 0 5 0 Reckless 3 1 60
+R 0 0 5 0 Reckless 4000 1 69
+R 0 0 5 0 Reckless 5000 0 68
+R 0 0 5 0 Reckless 31337 0 73
+R 0 0 5 0 Reckless 123456 0 47
+R 0 0 5 1 Reckless 0 1 48
+R 0 0 5 1 Reckless 1 1 88
+R 0 0 5 1 Reckless 2 1 72
+R 0 0 5 1 Reckless 3 1 60
+R 0 0 5 1 Reckless 4000 1 69
+R 0 0 5 1 Reckless 5000 0 68
+R 0 0 5 1 Reckless 31337 0 73
+R 0 0 5 1 Reckless 123456 0 47
+R 0 0 5 2 Reckless 0 1 48
+R 0 0 5 2 Reckless 1 1 88
+R 0 0 5 2 Reckless 2 1 72
+R 0 0 5 2 Reckless 3 1 60
+R 0 0 5 2 Reckless 4000 1 69
+R 0 0 5 2 Reckless 5000 0 68
+R 0 0 5 2 Reckless 31337 0 73
+R 0 0 5 2 Reckless 123456 0 47
+R 0 0 6 0 Reckless 0 1 48
+R 0 0 6 0 Reckless 1 1 88
+R 0 0 6 0 Reckless 2 1 72
+R 0 0 6 0 Reckless 3 1 60
+R 0 0 6 0 Reckless 4000 1 69
+R 0 0 6 0 Reckless 5000 0 68
+R 0 0 6 0 Reckless 31337 0 73
+R 0 0 6 0 Reckless 123456 0 47
+R 0 0 6 1 Reckless 0 1 48
+R 0 0 6 1 Reckless 1 1 88
+R 0 0 6 1 Reckless 2 1 72
+R 0 0 6 1 Reckless 3 1 60
+R 0 0 6 1 Reckless 4000 1 69
+R 0 0 6 1 Reckless 5000 0 68
+R 0 0 6 1 Reckless 31337 0 73
+R 0 0 6 1 Reckless 123456 0 47
+R 0 0 6 2 Reckless 0 1 48
+R 0 0 6 2 Reckless 1 1 88
+R 0 0 6 2 Reckless 2 1 72
+R 0 0 6 2 Reckless 3 1 60
+R 0 0 6 2 Reckless 4000 1 69
+R 0 0 6 2 Reckless 5000 0 68
+R 0 0 6 2 Reckless 31337 0 73
+R 0 0 6 2 Reckless 123456 0 47
+R 0 1 1 0 Reckless 0 1 48
+R 0 1 1 0 Reckless 1 1 88
+R 0 1 1 0 Reckless 2 1 72
+R 0 1 1 0 Reckless 3 1 60
+R 0 1 1 0 Reckless 4000 1 69
+R 0 1 1 0 Reckless 5000 0 68
+R 0 1 1 0 Reckless 31337 0 73
+R 0 1 1 0 Reckless 123456 0 47
+R 0 1 1 1 Reckless 0 1 48
+R 0 1 1 1 Reckless 1 1 88
+R 0 1 1 1 Reckless 2 1 72
+R 0 1 1 1 Reckless 3 1 60
+R 0 1 1 1 Reckless 4000 1 69
+R 0 1 1 1 Reckless 5000 0 68
+R 0 1 1 1 Reckless 31337 0 73
+R 0 1 1 1 Reckless 123456 0 47
+R 0 1 1 2 Reckless 0 1 48
+R 0 1 1 2 Reckless 1 1 88
+R 0 1 1 2 Reckless 2 1 72
+R 0 1 1 2 Reckless 3 1 60
+R 0 1 1 2 Reckless 4000 1 69
+R 0 1 1 2 Reckless 5000 0 68
+R 0 1 1 2 Reckless 31337 0 73
+R 0 1 1 2 Reckless 123456 0 47
+R 0 1 2 0 Reckless 0 1 48
+R 0 1 2 0 Reckless 1 1 88
+R 0 1 2 0 Reckless 2 1 72
+R 0 1 2 0 Reckless 3 1 60
+R 0 1 2 0 Reckless 4000 1 69
+R 0 1 2 0 Reckless 5000 0 68
+R 0 1 2 0 Reckless 31337 0 73
+R 0 1 2 0 Reckless 123456 0 47
+R 0 1 2 1 Reckless 0 1 48
+R 0 1 2 1 Reckless 1 1 88
+R 0 1 2 1 Reckless 2 1 72
+R 0 1 2 1 Reckless 3 1 60
+R 0 1 2 1 Reckless 4000 1 69
+R 0 1 2 1 Reckless 5000 0 68
+R 0 1 2 1 Reckless 31337 0 73
+R 0 1 2 1 Reckless 123456 0 47
+R 0 1 2 2 Reckless 0 1 48
+R 0 1 2 2 Reckless 1 1 88
+R 0 1 2 2 Reckless 2 1 72
+R 0 1 2 2 Reckless 3 1 60
+R 0 1 2 2 Reckless 4000 1 69
+R 0 1 2 2 Reckless 5000 0 68
+R 0 1 2 2 Reckless 31337 0 73
+R 0 1 2 2 Reckless 123456 0 47
+R 0 1 3 0 Reckless 0 1 48
+R 0 1 3 0 Reckless 1 1 88
+R 0 1 3 0 Reckless 2 1 72
+R 0 1 3 0 Reckless 3 1 60
+R 0 1 3 0 Reckless 4000 1 69
+R 0 1 3 0 Reckless 5000 0 68
+R 0 1 3 0 Reckless 31337 0 73
+R 0 1 3 0 Reckless 123456 0 47
+R 0 1 3 1 Reckless 0 1 48
+R 0 1 3 1 Reckless 1 1 88
+R 0 1 3 1 Reckless 2 1 72
+R 0 1 3 1 Reckless 3 1 60
+R 0 1 3 1 Reckless 4000 1 69
+R 0 1 3 1 Reckless 5000 0 68
+R 0 1 3 1 Reckless 31337 0 73
+R 0 1 3 1 Reckless 123456 0 47
+R 0 1 3 2 Reckless 0 1 48
+R 0 1 3 2 Reckless 1 1 88
+R 0 1 3 2 Reckless 2 1 72
+R 0 1 3 2 Reckless 3 1 60
+R 0 1 3 2 Reckless 4000 1 69
+R 0 1 3 2 Reckless 5000 0 68
+R 0 1 3 2 Reckless 31337 0 73
+R 0 1 3 2 Reckless 123456 0 47
+R 0 1 4 0 Reckless 0 1 48
+R 0 1 4 0 Reckless 1 1 88
+R 0 1 4 0 Reckless 2 1 72
+R 0 1 4 0 Reckless 3 1 60
+R 0 1 4 0 Reckless 4000 1 69
+R 0 1 4 0 Reckless 5000 0 68
+R 0 1 4 0 Reckless 31337 0 73
+R 0 1 4 0 Reckless 123456 0 47
+R 0 1 4 1 Reckless 0 1 48
+R 0 1 4 1 Reckless 1 1 88
+R 0 1 4 1 Reckless 2 1 72
+R 0 1 4 1 Reckless 3 1 60
+R 0 1 4 1 Reckless 4000 1 69
+R 0 1 4 1 Reckless 5000 0 68
+R 0 1 4 1 Reckless 31337 0 73
+R 0 1 4 1 Reckless 123456 0 47
+R 0 1 4 2 Reckless 0 1 48
+R 0 1 4 2 Reckless 1 1 88
+R 0 1 4 2 Reckless 2 1 72
+R 0 1 4 2 Reckless 3 1 60
+R 0 1 4 2 Reckless 4000 1 69
+R 0 1 4 2 Reckless 5000 0 68
+R 0 1 4 2 Reckless 31337 0 73
+R 0 1 4 2 Reckless 123456 0 47
+R 0 1 5 0 Reckless 0 1 48
+R 0 1 5 0 Reckless 1 1 88
+R 0 1 5 0 Reckless 2 1 72
+R 0 1 5 0 Reckless 3 1 60
+R 0 1 5 0 Reckless 4000 1 69
+R 0 1 5 0 Reckless 5000 0 68
+R 0 1 5 0 Reckless 31337 0 73
+R 0 1 5 0 Reckless 123456 0 47
+R 0 1 5 1 Reckless 0 1 48
+R 0 1 5 1 Reckless 1 1 88
+R 0 1 5 1 Reckless 2 1 72
+R 0 1 5 1 Reckless 3 1 60
+R 0 1 5 1 Reckless 4000 1 69
+R 0 1 5 1 Reckless 5000 0 68
+R 0 1 5 1 Reckless 31337 0 73
+R 0 1 5 1 Reckless 123456 0 47
+R 0 1 5 2 Reckless 0 1 48
+R 0 1 5 2 Reckless 1 1 88
+R 0 1 5 2 Reckless 2 1 72
+R 0 1 5 2 Reckless 3 1 60
+R 0 1 5 2 Reckless 4000 1 69
+R 0 1 5 2 Reckless 5000 0 68
+R 0 1 5 2 Reckless 31337 0 73
+R 0 1 5 2 Reckless 123456 0 47
+R 0 1 6 0 Reckless 0 1 48
+R 0 1 6 0 Reckless 1 1 88
+R 0 1 6 0 Reckless 2 1 72
+R 0 1 6 0 Reckless 3 1 60
+R 0 1 6 0 Reckless 4000 1 69
+R 0 1 6 0 Reckless 5000 0 68
+R 0 1 6 0 Reckless 31337 0 73
+R 0 1 6 0 Reckless 123456 0 47
+R 0 1 6 1 Reckless 0 1 48
+R 0 1 6 1 Reckless 1 1 88
+R 0 1 6 1 Reckless 2 1 72
+R 0 1 6 1 Reckless 3 1 60
+R 0 1 6 1 Reckless 4000 1 69
+R 0 1 6 1 Reckless 5000 0 68
+R 0 1 6 1 Reckless 31337 0 73
+R 0 1 6 1 Reckless 123456 0 47
+R 0 1 6 2 Reckless 0 1 48
+R 0 1 6 2 Reckless 1 1 88
+R 0 1 6 2 Reckless 2 1 72
+R 0 1 6 2 Reckless 3 1 60
+R 0 1 6 2 Reckless 4000 1 69
+R 0 1 6 2 Reckless 5000 0 68
+R 0 1 6 2 Reckless 31337 0 73
+R 0 1 6 2 Reckless 123456 0 47
+R 0 2 1 0 Reckless 0 1 48
+R 0 2 1 0 Reckless 1 1 88
+R 0 2 1 0 Reckless 2 1 72
+R 0 2 1 0 Reckless 3 1 60
+R 0 2 1 0 Reckless 4000 1 69
+R 0 2 1 0 Reckless 5000 0 68
+R 0 2 1 0 Reckless 31337 0 73
+R 0 2 1 0 Reckless 123456 0 47
+R 0 2 1 1 Reckless 0 1 48
+R 0 2 1 1 Reckless 1 1 88
+R 0 2 1 1 Reckless 2 1 72
+R 0 2 1 1 Reckless 3 1 60
+R 0 2 1 1 Reckless 4000 1 69
+R 0 2 1 1 Reckless 5000 0 68
+R 0 2 1 1 Reckless 31337 0 73
+R 0 2 1 1 Reckless 123456 0 47
+R 0 2 1 2 Reckless 0 1 48
+R 0 2 1 2 Reckless 1 1 88
+R 0 2 1 2 Reckless 2 1 72
+R 0 2 1 2 Reckless 3 1 60
+R 0 2 1 2 Reckless 4000 1 69
+R 0 2 1 2 Reckless 5000 0 68
+R 0 2 1 2 Reckless 31337 0 73
+R 0 2 1 2 Reckless 123456 0 47
+R 0 2 2 0 Reckless 0 1 48
+R 0 2 2 0 Reckless 1 1 88
+R 0 2 2 0 Reckless 2 1 72
+R 0 2 2 0 Reckless 3 1 60
+R 0 2 2 0 Reckless 4000 1 69
+R 0 2 2 0 Reckless 5000 0 68
+R 0 2 2 0 Reckless 31337 0 73
+R 0 2 2 0 Reckless 123456 0 47
+R 0 2 2 1 Reckless 0 1 48
+R 0 2 2 1 Reckless 1 1 88
+R 0 2 2 1 Reckless 2 1 72
+R 0 2 2 1 Reckless 3 1 60
+R 0 2 2 1 Reckless 4000 1 69
+R 0 2 2 1 Reckless 5000 0 68
+R 0 2 2 1 Reckless 31337 0 73
+R 0 2 2 1 Reckless 123456 0 47
+R 0 2 2 2 Reckless 0 1 48
+R 0 2 2 2 Reckless 1 1 88
+R 0 2 2 2 Reckless 2 1 72
+R 0 2 2 2 Reckless 3 1 60
+R 0 2 2 2 Reckless 4000 1 69
+R 0 2 2 2 Reckless 5000 0 68
+R 0 2 2 2 Reckless 31337 0 73
+R 0 2 2 2 Reckless 123456 0 47
+R 0 2 3 0 Reckless 0 1 48
+R 0 2 3 0 Reckless 1 1 88
+R 0 2 3 0 Reckless 2 1 72
+R 0 2 3 0 Reckless 3 1 60
+R 0 2 3 0 Reckless 4000 1 69
+R 0 2 3 0 Reckless 5000 0 68
+R 0 2 3 0 Reckless 31337 0 73
+R 0 2 3 0 Reckless 123456 0 47
+R 0 2 3 1 Reckless 0 1 48
+R 0 2 3 1 Reckless 1 1 88
+R 0 2 3 1 Reckless 2 1 72
+R 0 2 3 1 Reckless 3 1 60
+R 0 2 3 1 Reckless 4000 1 69
+R 0 2 3 1 Reckless 5000 0 68
+R 0 2 3 1 Reckless 31337 0 73
+R 0 2 3 1 Reckless 123456 0 47
+R 0 2 3 2 Reckless 0 1 48
+R 0 2 3 2 Reckless 1 1 88
+R 0 2 3 2 Reckless 2 1 72
+R 0 2 3 2 Reckless 3 1 60
+R 0 2 3 2 Reckless 4000 1 69
+R 0 2 3 2 Reckless 5000 0 68
+R 0 2 3 2 Reckless 31337 0 73
+R 0 2 3 2 Reckless 123456 0 47
+R 0 2 4 0 Reckless 0 1 48
+R 0 2 4 0 Reckless 1 1 88
+R 0 2 4 0 Reckless 2 1 72
+R 0 2 4 0 Reckless 3 1 60
+R 0 2 4 0 Reckless 4000 1 69
+R 0 2 4 0 Reckless 5000 0 68
+R 0 2 4 0 Reckless 31337 0 73
+R 0 2 4 0 Reckless 123456 0 47
+R 0 2 4 1 Reckless 0 1 48
+R 0 2 4 1 Reckless 1 1 88
+R 0 2 4 1 Reckless 2 1 72
+R 0 2 4 1 Reckless 3 1 60
+R 0 2 4 1 Reckless 4000 1 69
+R 0 2 4 1 Reckless 5000 0 68
+R 0 2 4 1 Reckless 31337 0 73
+R 0 2 4 1 Reckless 123456 0 47
+R 0 2 4 2 Reckless 0 1 48
+R 0 2 4 2 Reckless 1 1 88
+R 0 2 4 2 Reckless 2 1 72
+R 0 2 4 2 Reckless 3 1 60
+R 0 2 4 2 Reckless 4000 1 69
+R 0 2 4 2 Reckless 5000 0 68
+R 0 2 4 2 Reckless 31337 0 73
+R 0 2 4 2 Reckless 123456 0 47
+R 0 2 5 0 Reckless 0 1 48
+R 0 2 5 0 Reckless 1 1 88
+R 0 2 5 0 Reckless 2 1 72
+R 0 2 5 0 Reckless 3 1 60
+R 0 2 5 0 Reckless 4000 1 69
+R 0 2 5 0 Reckless 5000 0 68
+R 0 2 5 0 Reckless 31337 0 73
+R 0 2 5 0 Reckless 123456 0 47
+R 0 2 5 1 Reckless 0 1 48
+R 0 2 5 1 Reckless 1 1 88
+R 0 2 5 1 Reckless 2 1 72
+R 0 2 5 1 Reckless 3 1 60
+R 0 2 5 1 Reckless 4000 1 69
+R 0 2 5 1 Reckless 5000 0 68
+R 0 2 5 1 Reckless 31337 0 73
+R 0 2 5 1 Reckless 123456 0 47
+R 0 2 5 2 Reckless 0 1 48
+R 0 2 5 2 Reckless 1 1 88
+R 0 2 5 2 Reckless 2 1 72
+R 0 2 5 2 Reckless 3 1 60
+R 0 2 5 2 Reckless 4000 1 69
+R 0 2 5 2 Reckless 5000 0 68
+R 0 2 5 2 Reckless 31337 0 73
+R 0 2 5 2 Reckless 123456 0 47
+R 0 2 6 0 Reckless 0 1 48
+R 0 2 6 0 Reckless 1 1 88
+R 0 2 6 0 Reckless 2 1 72
+R 0 2 6 0 Reckless 3 1 60
+R 0 2 6 0 Reckless 4000 1 69
+R 0 2 6 0 Reckless 5000 0 68
+R 0 2 6 0 Reckless 31337 0 73
+R 0 2 6 0 Reckless 123456 0 47
+R 0 2 6 1 Reckless 0 1 48
+R 0 2 6 1 Reckless 1 1 88
+R 0 2 6 1 Reckless 2 1 72
+R 0 2 6 1 Reckless 3 1 60
+R 0 2 6 1 Reckless 4000 1 69
+R 0 2 6 1 Reckless 5000 0 68
+R 0 2 6 1 Reckless 31337 0 73
+R 0 2 6 1 Reckless 123456 0 47
+R 0 2 6 2 Reckless 0 1 48
+R 0 2 6 2 Reckless 1 1 88
+R 0 2 6 2 Reckless 2 1 72
+R 0 2 6 2 Reckless 3 1 60
+R 0 2 6 2 Reckless 4000 1 69
+R 0 2 6 2 Reckless 5000 0 68
+R 0 2 6 2 Reckless 31337 0 73
+R 0 2 6 2 Reckless 123456 0 47
+R 0 3 1 0 Reckless 0 1 48
+R 0 3 1 0 Reckless 1 1 88
+R 0 3 1 0 Reckless 2 1 72
+R 0 3 1 0 Reckless 3 1 60
+R 0 3 1 0 Reckless 4000 1 69
+R 0 3 1 0 Reckless 5000 0 68
+R 0 3 1 0 Reckless 31337 0 73
+R 0 3 1 0 Reckless 123456 0 47
+R 0 3 1 1 Reckless 0 1 48
+R 0 3 1 1 Reckless 1 1 88
+R 0 3 1 1 Reckless 2 1 72
+R 0 3 1 1 Reckless 3 1 60
+R 0 3 1 1 Reckless 4000 1 69
+R 0 3 1 1 Reckless 5000 0 68
+R 0 3 1 1 Reckless 31337 0 73
+R 0 3 1 1 Reckless 123456 0 47
+R 0 3 1 2 Reckless 0 1 48
+R 0 3 1 2 Reckless 1 1 88
+R 0 3 1 2 Reckless 2 1 72
+R 0 3 1 2 Reckless 3 1 60
+R 0 3 1 2 Reckless 4000 1 69
+R 0 3 1 2 Reckless 5000 0 68
+R 0 3 1 2 Reckless 31337 0 73
+R 0 3 1 2 Reckless 123456 0 47
+R 0 3 2 0 Reckless 0 1 48
+R 0 3 2 0 Reckless 1 1 88
+R 0 3 2 0 Reckless 2 1 72
+R 0 3 2 0 Reckless 3 1 60
+R 0 3 2 0 Reckless 4000 1 69
+R 0 3 2 0 Reckless 5000 0 68
+R 0 3 2 0 Reckless 31337 0 73
+R 0 3 2 0 Reckless 123456 0 47
+R 0 3 2 1 Reckless 0 1 48
+R 0 3 2 1 Reckless 1 1 88
+R 0 3 2 1 Reckless 2 1 72
+R 0 3 2 1 Reckless 3 1 60
+R 0 3 2 1 Reckless 4000 1 69
+R 0 3 2 1 Reckless 5000 0 68
+R 0 3 2 1 Reckless 31337 0 73
+R 0 3 2 1 Reckless 123456 0 47
+R 0 3 2 2 Reckless 0 1 48
+R 0 3 2 2 Reckless 1 1 88
+R 0 3 2 2 Reckless 2 1 72
+R 0 3 2 2 Reckless 3 1 60
+R 0 3 2 2 Reckless 4000 1 69
+R 0 3 2 2 Reckless 5000 0 68
+R 0 3 2 2 Reckless 31337 0 73
+R 0 3 2 2 Reckless 123456 0 47
+R 0 3 3 0 Reckless 0 1 48
+R 0 3 3 0 Reckless 1 1 88
+R 0 3 3 0 Reckless 2 1 72
+R 0 3 3 0 Reckless 3 1 60
+R 0 3 3 0 Reckless 4000 1 69
+R 0 3 3 0 Reckless 5000 0 68
+R 0 3 3 0 Reckless 31337 0 73
+R 0 3 3 0 Reckless 123456 0 47
+R 0 3 3 1 Reckless 0 1 48
+R 0 3 3 1 Reckless 1 1 88
+R 0 3 3 1 Reckless 2 1 72
+R 0 3 3 1 Reckless 3 1 60
+R 0 3 3 1 Reckless 4000 1 69
+R 0 3 3 1 Reckless 5000 0 68
+R 0 3 3 1 Reckless 31337 0 73
+R 0 3 3 1 Reckless 123456 0 47
+R 0 3 3 2 Reckless 0 1 48
+R 0 3 3 2 Reckless 1 1 88
+R 0 3 3 2 Reckless 2 1 72
+R 0 3 3 2 Reckless 3 1 60
+R 0 3 3 2 Reckless 4000 1 69
+R 0 3 3 2 Reckless 5000 0 68
+R 0 3 3 2 Reckless 31337 0 73
+R 0 3 3 2 Reckless 123456 0 47
+R 0 3 4 0 Reckless 0 1 48
+R 0 3 4 0 Reckless 1 1 88
+R 0 3 4 0 Reckless 2 1 72
+R 0 3 4 0 Reckless 3 1 60
+R 0 3 4 0 Reckless 4000 1 69
+R 0 3 4 0 Reckless 5000 0 68
+R 0 3 4 0 Reckless 31337 0 73
+R 0 3 4 0 Reckless 123456 0 47
+R 0 3 4 1 Reckless 0 1 48
+R 0 3 4 1 Reckless 1 1 88
+R 0 3 4 1 Reckless 2 1 72
+R 0 3 4 1 Reckless 3 1 60
+R 0 3 4 1 Reckless 4000 1 69
+R 0 3 4 1 Reckless 5000 0 68
+R 0 3 4 1 Reckless 31337 0 73
+R 0 3 4 1 Reckless 123456 0 47
+R 0 3 4 2 Reckless 0 1 48
+R 0 3 4 2 Reckless 1 1 88
+R 0 3 4 2 Reckless 2 1 72
+R 0 3 4 2 Reckless 3 1 60
+R 0 3 4 2 Reckless 4000 1 69
+R 0 3 4 2 Reckless 5000 0 68
+R 0 3 4 2 Reckless 31337 0 73
+R 0 3 4 2 Reckless 123456 0 47
+R 0 3 5 0 Reckless 0 1 48
+R 0 3 5 0 Reckless 1 1 88
+R 0 3 5 0 Reckless 2 1 72
+R 0 3 5 0 Reckless 3 1 60
+R 0 3 5 0 Reckless 4000 1 69
+R 0 3 5 0 Reckless 5000 0 68
+R 0 3 5 0 Reckless 31337 0 73
+R 0 3 5 0 Reckless 123456 0 47
+R 0 3 5 1 Reckless 0 1 48
+R 0 3 5 1 Reckless 1 1 88
+R 0 3 5 1 Reckless 2 1 72
+R 0 3 5 1 Reckless 3 1 60
+R 0 3 5 1 Reckless 4000 1 69
+R 0 3 5 1 Reckless 5000 0 68
+R 0 3 5 1 Reckless 31337 0 73
+R 0 3 5 1 Reckless 123456 0 47
+R 0 3 5 2 Reckless 0 1 48
+R 0 3 5 2 Reckless 1 1 88
+R 0 3 5 2 Reckless 2 1 72
+R 0 3 5 2 Reckless 3 1 60
+R 0 3 5 2 Reckless 4000 1 69
+R 0 3 5 2 Reckless 5000 0 68
+R 0 3 5 2 Reckless 31337 0 73
+R 0 3 5 2 Reckless 123456 0 47
+R 0 3 6 0 Reckless 0 1 48
+R 0 3 6 0 Reckless 1 1 88
+R 0 3 6 0 Reckless 2 1 72
+R 0 3 6 0 Reckless 3 1 60
+R 0 3 6 0 Reckless 4000 1 69
+R 0 3 6 0 Reckless 5000 0 68
+R 0 3 6 0 Reckless 31337 0 73
+R 0 3 6 0 Reckless 123456 0 47
+R 0 3 6 1 Reckless 0 1 48
+R 0 3 6 1 Reckless 1 1 88
+R 0 3 6 1 Reckless 2 1 72
+R 0 3 6 1 Reckless 3 1 60
+R 0 3 6 1 Reckless 4000 1 69
+R 0 3 6 1 Reckless 5000 0 68
+R 0 3 6 1 Reckless 31337 0 73
+R 0 3 6 1 Reckless 123456 0 47
+R 0 3 6 2 Reckless 0 1 48
+R 0 3 6 2 Reckless 1 1 88
+R 0 3 6 2 Reckless 2 1 72
+R 0 3 6 2 Reckless 3 1 60
+R 0 3 6 2 Reckless 4000 1 69
+R 0 3 6 2 Reckless 5000 0 68
+R 0 3 6 2 Reckless 31337 0 73
+R 0 3 6 2 Reckless 123456 0 47
+R 1 0 1 0 Reckless 0 1 48
+R 1 0 1 0 Reckless 1 1 88
+R 1 0 1 0 Reckless 2 1 72
+R 1 0 1 0 Reckless 3 1 60
+R 1 0 1 0 Reckless 4000 1 69
+R 1 0 1 0 Reckless 5000 0 68
+R 1 0 1 0 Reckless 31337 0 73
+R 1 0 1 0 Reckless 123456 0 47
+R 1 0 1 1 Reckless 0 1 48
+R 1 0 1 1 Reckless 1 1 88
+R 1 0 1 1 Reckless 2 1 72
+R 1 0 1 1 Reckless 3 1 60
+R 1 0 1 1 Reckless 4000 1 69
+R 1 0 1 1 Reckless 5000 0 68
+R 1 0 1 1 Reckless 31337 0 73
+R 1 0 1 1 Reckless 123456 0 47
+R 1 0 1 2 Reckless 0 1 48
+R 1 0 1 2 Reckless 1 1 88
+R 1 0 1 2 Reckless 2 1 72
+R 1 0 1 2 Reckless 3 1 60
+R 1 0 1 2 Reckless 4000 1 69
+R 1 0 1 2 Reckless 5000 0 68
+R 1 0 1 2 Reckless 31337 0 73
+R 1 0 1 2 Reckless 123456 0 47
+R 1 0 2 0 Reckless 0 1 48
+R 1 0 2 0 Reckless 1 1 88
+R 1 0 2 0 Reckless 2 1 72
+R 1 0 2 0 Reckless 3 1 60
+R 1 0 2 0 Reckless 4000 1 69
+R 1 0 2 0 Reckless 5000 0 68
+R 1 0 2 0 Reckless 31337 0 73
+R 1 0 2 0 Reckless 123456 0 47
+R 1 0 2 1 Reckless 0 1 48
+R 1 0 2 1 Reckless 1 1 88
+R 1 0 2 1 Reckless 2 1 72
+R 1 0 2 1 Reckless 3 1 60
+R 1 0 2 1 Reckless 4000 1 69
+R 1 0 2 1 Reckless 5000 0 68
+R 1 0 2 1 Reckless 31337 0 73
+R 1 0 2 1 Reckless 123456 0 47
+R 1 0 2 2 Reckless 0 1 48
+R 1 0 2 2 Reckless 1 1 88
+R 1 0 2 2 Reckless 2 1 72
+R 1 0 2 2 Reckless 3 1 60
+R 1 0 2 2 Reckless 4000 1 69
+R 1 0 2 2 Reckless 5000 0 68
+R 1 0 2 2 Reckless 31337 0 73
+R 1 0 2 2 Reckless 123456 0 47
+R 1 0 3 0 Reckless 0 1 48
+R 1 0 3 0 Reckless 1 1 88
+R 1 0 3 0 Reckless 2 1 72
+R 1 0 3 0 Reckless 3 1 60
+R 1 0 3 0 Reckless 4000 1 69
+R 1 0 3 0 Reckless 5000 0 68
+R 1 0 3 0 Reckless 31337 0 73
+R 1 0 3 0 Reckless 123456 0 47
+R 1 0 3 1 Reckless 0 1 48
+R 1 0 3 1 Reckless 1 1 88
+R 1 0 3 1 Reckless 2 1 72
+R 1 0 3 1 Reckless 3 1 60
+R 1 0 3 1 Reckless 4000 1 69
+R 1 0 3 1 Reckless 5000 0 68
+R 1 0 3 1 Reckless 31337 0 73
+R 1 0 3 1 Reckless 123456 0 47
+R 1 0 3 2 Reckless 0 1 48
+R 1 0 3 2 Reckless 1 1 88
+R 1 0 3 2 Reckless 2 1 72
+R 1 0 3 2 Reckless 3 1 60
+R 1 0 3 2 Reckless 4000 1 69
+R 1 0 3 2 Reckless 5000 0 68
+R 1 0 3 2 Reckless 31337 0 73
+R 1 0 3 2 Reckless 123456 0 47
+R 1 0 4 0 Reckless 0 1 48
+R 1 0 4 0 Reckless 1 1 88
+R 1 0 4 0 Reckless 2 1 72
+R 1 0 4 0 Reckless 3 1 60
+R 1 0 4 0 Reckless 4000 1 69
+R 1 0 4 0 Reckless 5000 0 68
+R 1 0 4 0 Reckless 31337 0 73
+R 1 0 4 0 Reckless 123456 0 47
+R 1 0 4 1 Reckless 0 1 48
+R 1 0 4 1 Reckless 1 1 88
+R 1 0 4 1 Reckless 2 1 72
+R 1 0 4 1 Reckless 3 1 60
+R 1 0 4 1 Reckless 4000 1 69
+R 1 0 4 1 Reckless 5000 0 68
+R 1 0 4 1 Reckless 31337 0 73
+R 1 0 4 1 Reckless 123456 0 47
+R 1 0 4 2 Reckless 0 1 48
+R 1 0 4 2 Reckless 1 1 88
+R 1 0 4 2 Reckless 2 1 72
+R 1 0 4 2 Reckless 3 1 60
+R 1 0 4 2 Reckless 4000 1 69
+R 1 0 4 2 Reckless 5000 0 68
+R 1 0 4 2 Reckless 31337 0 73
+R 1 0 4 2 Reckless 123456 0 47
+R 1 0 5 0 Reckless 0 1 48
+R 1 0 5 0 Reckless 1 1 88
+R 1 0 5 0 Reckless 2 1 72
+R 1 0 5 0 Reckless 3 1 60
+R 1 0 5 0 Reckless 4000 1 69
+R 1 0 5 0 Reckless 5000 0 68
+R 1 0 5 0 Reckless 31337 0 73
+R 1 0 5 0 Reckless 123456 0 47
+R 1 0 5 1 Reckless 0 1 48
+R 1 0 5 1 Reckless 1 1 88
+R 1 0 5 1 Reckless 2 1 72
+R 1 0 5 1 Reckless 3 1 60
+R 1 0 5 1 Reckless 4000 1 69
+R 1 0 5 1 Reckless 5000 0 68
+R 1 0 5 1 Reckless 31337 0 73
+R 1 0 5 1 Reckless 123456 0 47
+R 1 0 5 2 Reckless 0 1 48
+R 1 0 5 2 Reckless 1 1 88
+R 1 0 5 2 Reckless 2 1 72
+R 1 0 5 2 Reckless 3 1 60
+R 1 0 5 2 Reckless 4000 1 69
+R 1 0 5 2 Reckless 5000 0 68
+R 1 0 5 2 Reckless 31337 0 73
+R 1 0 5 2 Reckless 123456 0 47
+R 1 0 6 0 Reckless 0 1 48
+R 1 0 6 0 Reckless 1 1 88
+R 1 0 6 0 Reckless 2 1 72
+R 1 0 6 0 Reckless 3 1 60
+R 1 0 6 0 Reckless 4000 1 69
+R 1 0 6 0 Reckless 5000 0 68
+R 1 0 6 0 Reckless 31337 0 73
+R 1 0 6 0 Reckless 123456 0 47
+R 1 0 6 1 Reckless 0 1 48
+R 1 0 6 1 Reckless 1 1 88
+R 1 0 6 1 Reckless 2 1 72
+R 1 0 6 1 Reckless 3 1 60
+R 1 0 6 1 Reckless 4000 1 69
+R 1 0 6 1 Reckless 5000 0 68
+R 1 0 6 1 Reckless 31337 0 73
+R 1 0 6 1 Reckless 123456 0 47
+R 1 0 6 2 Reckless 0 1 48
+R 1 0 6 2 Reckless 1 1 88
+R 1 0 6 2 Reckless 2 1 72
+R 1 0 6 2 Reckless 3 1 60
+R 1 0 6 2 Reckless 4000 1 69
+R 1 0 6 2 Reckless 5000 0 68
+R 1 0 6 2 Reckless 31337 0 73
+R 1 0 6 2 Reckless 123456 0 47
+R 1 1 1 0 Reckless 0 1 48
+R 1 1 1 0 Reckless 1 1 88
+R 1 1 1 0 Reckless 2 1 72
+R 1 1 1 0 Reckless 3 1 60
+R 1 1 1 0 Reckless 4000 1 69
+R 1 1 1 0 Reckless 5000 0 68
+R 1 1 1 0 Reckless 31337 0 73
+R 1 1 1 0 Reckless 123456 0 47
+R 1 1 1 1 Reckless 0 1 48
+R 1 1 1 1 Reckless 1 1 88
+R 1 1 1 1 Reckless 2 1 72
+R 1 1 1 1 Reckless 3 1 60
+R 1 1 1 1 Reckless 4000 1 69
+R 1 1 1 1 Reckless 5000 0 68
+R 1 1 1 1 Reckless 31337 0 73
+R 1 1 1 1 Reckless 123456 0 47
+R 1 1 1 2 Reckless 0 1 48
+R 1 1 1 2 Reckless 1 1 88
+R 1 1 1 2 Reckless 2 1 72
+R 1 1 1 2 Reckless 3 1 60
+R 1 1 1 2 Reckless 4000 1 69
+R 1 1 1 2 Reckless 5000 0 68
+R 1 1 1 2 Reckless 31337 0 73
+R 1 1 1 2 Reckless 123456 0 47
+R 1 1 2 0 Reckless 0 1 48
+R 1 1 2 0 Reckless 1 1 88
+R 1 1 2 0 Reckless 2 1 72
+R 1 1 2 0 Reckless 3 1 60
+R 1 1 2 0 Reckless 4000 1 69
+R 1 1 2 0 Reckless 5000 0 68
+R 1 1 2 0 Reckless 31337 0 73
+R 1 1 2 0 Reckless 123456 0 47
+R 1 1 2 1 Reckless 0 1 48
+R 1 1 2 1 Reckless 1 1 88
+R 1 1 2 1 Reckless 2 1 72
+R 1 1 2 1 Reckless 3 1 60
+R 1 1 2 1 Reckless 4000 1 69
+R 1 1 2 1 Reckless 5000 0 68
+R 1 1 2 1 Reckless 31337 0 73
+R 1 1 2 1 Reckless 123456 0 47
+R 1 1 2 2 Reckless 0 1 48
+R 1 1 2 2 Reckless 1 1 88
+R 1 1 2 2 Reckless 2 1 72
+R 1 1 2 2 Reckless 3 1 60
+R 1 1 2 2 Reckless 4000 1 69
+R 1 1 2 2 Reckless 5000 0 68
+R 1 1 2 2 Reckless 31337 0 73
+R 1 1 2 2 Reckless 123456 0 47
+R 1 1 3 0 Reckless 0 1 48
+R 1 1 3 0 Reckless 1 1 88
+R 1 1 3 0 Reckless 2 1 72
+R 1 1 3 0 Reckless 3 1 60
+R 1 1 3 0 Reckless 4000 1 69
+R 1 1 3 0 Reckless 5000 0 68
+R 1 1 3 0 Reckless 31337 0 73
+R 1 1 3 0 Reckless 123456 0 47
+R 1 1 3 1 Reckless 0 1 48
+R 1 1 3 1 Reckless 1 1 88
+R 1 1 3 1 Reckless 2 1 72
+R 1 1 3 1 Reckless 3 1 60
+R 1 1 3 1 Reckless 4000 1 69
+R 1 1 3 1 Reckless 5000 0 68
+R 1 1 3 1 Reckless 31337 0 73
+R 1 1 3 1 Reckless 123456 0 47
+R 1 1 3 2 Reckless 0 1 48
+R 1 1 3 2 Reckless 1 1 88
+R 1 1 3 2 Reckless 2 1 72
+R 1 1 3 2 Reckless 3 1 60
+R 1 1 3 2 Reckless 4000 1 69
+R 1 1 3 2 Reckless 5000 0 68
+R 1 1 3 2 Reckless 31337 0 73
+R 1 1 3 2 Reckless 123456 0 47
+R 1 1 4 0 Reckless 0 1 48
+R 1 1 4 0 Reckless 1 1 88
+R 1 1 4 0 Reckless 2 1 72
+R 1 1 4 0 Reckless 3 1 60
+R 1 1 4 0 Reckless 4000 1 69
+R 1 1 4 0 Reckless 5000 0 68
+R 1 1 4 0 Reckless 31337 0 73
+R 1 1 4 0 Reckless 123456 0 47
+R 1 1 4 1 Reckless 0 1 48
+R 1 1 4 1 Reckless 1 1 88
+R 1 1 4 1 Reckless 2 1 72
+R 1 1 4 1 Reckless 3 1 60
+R 1 1 4 1 Reckless 4000 1 69
+R 1 1 4 1 Reckless 5000 0 68
+R 1 1 4 1 Reckless 31337 0 73
+R 1 1 4 1 Reckless 123456 0 47
+R 1 1 4 2 Reckless 0 1 48
+R 1 1 4 2 Reckless 1 1 88
+R 1 1 4 2 Reckless 2 1 72
+R 1 1 4 2 Reckless 3 1 60
+R 1 1 4 2 Reckless 4000 1 69
+R 1 1 4 2 Reckless 5000 0 68
+R 1 1 4 2 Reckless 31337 0 73
+R 1 1 4 2 Reckless 123456 0 47
+R 1 1 5 0 Reckless 0 1 48
+R 1 1 5 0 Reckless 1 1 88
+R 1 1 5 0 Reckless 2 1 72
+R 1 1 5 0 Reckless 3 1 60
+R 1 1 5 0 Reckless 4000 1 69
+R 1 1 5 0 Reckless 5000 0 68
+R 1 1 5 0 Reckless 31337 0 73
+R 1 1 5 0 Reckless 123456 0 47
+R 1 1 5 1 Reckless 0 1 48
+R 1 1 5 1 Reckless 1 1 88
+R 1 1 5 1 Reckless 2 1 72
+R 1 1 5 1 Reckless 3 1 60
+R 1 1 5 1 Reckless 4000 1 69
+R 1 1 5 1 Reckless 5000 0 68
+R 1 1 5 1 Reckless 31337 0 73
+R 1 1 5 1 Reckless 123456 0 47
+R 1 1 5 2 Reckless 0 1 48
+R 1 1 5 2 Reckless 1 1 88
+R 1 1 5 2 Reckless 2 1 72
+R 1 1 5 2 Reckless 3 1 60
+R 1 1 5 2 Reckless 4000 1 69
+R 1 1 5 2 Reckless 5000 0 68
+R 1 1 5 2 Reckless 31337 0 73
+R 1 1 5 2 Reckless 123456 0 47
+R 1 1 6 0 Reckless 0 1 48
+R 1 1 6 0 Reckless 1 1 88
+R 1 1 6 0 Reckless 2 1 72
+R 1 1 6 0 Reckless 3 1 60
+R 1 1 6 0 Reckless 4000 1 69
+R 1 1 6 0 Reckless 5000 0 68
+R 1 1 6 0 Reckless 31337 0 73
+R 1 1 6 0 Reckless 123456 0 47
+R 1 1 6 1 Reckless 0 1 48
+R 1 1 6 1 Reckless 1 1 88
+R 1 1 6 1 Reckless 2 1 72
+R 1 1 6 1 Reckless 3 1 60
+R 1 1 6 1 Reckless 4000 1 69
+R 1 1 6 1 Reckless 5000 0 68
+R 1 1 6 1 Reckless 31337 0 73
+R 1 1 6 1 Reckless 123456 0 47
+R 1 1 6 2 Reckless 0 1 48
+R 1 1 6 2 Reckless 1 1 88
+R 1 1 6 2 Reckless 2 1 72
+R 1 1 6 2 Reckless 3 1 60
+R 1 1 6 2 Reckless 4000 1 69
+R 1 1 6 2 Reckless 5000 0 68
+R 1 1 6 2 Reckless 31337 0 73
+R 1 1 6 2 Reckless 123456 0 47
+R 1 2 1 0 Reckless 0 1 48
+R 1 2 1 0 Reckless 1 1 88
+R 1 2 1 0 Reckless 2 1 72
+R 1 2 1 0 Reckless 3 1 60
+R 1 2 1 0 Reckless 4000 1 69
+R 1 2 1 0 Reckless 5000 0 68
+R 1 2 1 0 Reckless 31337 0 73
+R 1 2 1 0 Reckless 123456 0 47
+R 1 2 1 1 Reckless 0 1 48
+R 1 2 1 1 Reckless 1 1 88
+R 1 2 1 1 Reckless 2 1 72
+R 1 2 1 1 Reckless 3 1 60
+R 1 2 1 1 Reckless 4000 1 69
+R 1 2 1 1 Reckless 5000 0 68
+R 1 2 1 1 Reckless 31337 0 73
+R 1 2 1 1 Reckless 123456 0 47
+R 1 2 1 2 Reckless 0 1 48
+R 1 2 1 2 Reckless 1 1 88
+R 1 2 1 2 Reckless 2 1 72
+R 1 2 1 2 Reckless 3 1 60
+R 1 2 1 2 Reckless 4000 1 69
+R 1 2 1 2 Reckless 5000 0 68
+R 1 2 1 2 Reckless 31337 0 73
+R 1 2 1 2 Reckless 123456 0 47
+R 1 2 2 0 Reckless 0 1 48
+R 1 2 2 0 Reckless 1 1 88
+R 1 2 2 0 Reckless 2 1 72
+R 1 2 2 0 Reckless 3 1 60
+R 1 2 2 0 Reckless 4000 1 69
+R 1 2 2 0 Reckless 5000 0 68
+R 1 2 2 0 Reckless 31337 0 73
+R 1 2 2 0 Reckless 123456 0 47
+R 1 2 2 1 Reckless 0 1 48
+R 1 2 2 1 Reckless 1 1 88
+R 1 2 2 1 Reckless 2 1 72
+R 1 2 2 1 Reckless 3 1 60
+R 1 2 2 1 Reckless 4000 1 69
+R 1 2 2 1 Reckless 5000 0 68
+R 1 2 2 1 Reckless 31337 0 73
+R 1 2 2 1 Reckless 123456 0 47
+R 1 2 2 2 Reckless 0 1 48
+R 1 2 2 2 Reckless 1 1 88
+R 1 2 2 2 Reckless 2 1 72
+R 1 2 2 2 Reckless 3 1 60
+R 1 2 2 2 Reckless 4000 1 69
+R 1 2 2 2 Reckless 5000 0 68
+R 1 2 2 2 Reckless 31337 0 73
+R 1 2 2 2 Reckless 123456 0 47
+R 1 2 3 0 Reckless 0 1 48
+R 1 2 3 0 Reckless 1 1 88
+R 1 2 3 0 Reckless 2 1 72
+R 1 2 3 0 Reckless 3 1 60
+R 1 2 3 0 Reckless 4000 1 69
+R 1 2 3 0 Reckless 5000 0 68
+R 1 2 3 0 Reckless 31337 0 73
+R 1 2 3 0 Reckless 123456 0 47
+R 1 2 3 1 Reckless 0 1 48
+R 1 2 3 1 Reckless 1 1 88
+R 1 2 3 1 Reckless 2 1 72
+R 1 2 3 1 Reckless 3 1 60
+R 1 2 3 1 Reckless 4000 1 69
+R 1 2 3 1 Reckless 5000 0 68
+R 1 2 3 1 Reckless 31337 0 73
+R 1 2 3 1 Reckless 123456 0 47
+R 1 2 3 2 Reckless 0 1 48
+R 1 2 3 2 Reckless 1 1 88
+R 1 2 3 2 Reckless 2 1 72
+R 1 2 3 2 Reckless 3 1 60
+R 1 2 3 2 Reckless 4000 1 69
+R 1 2 3 2 Reckless 5000 0 68
+R 1 2 3 2 Reckless 31337 0 73
+R 1 2 3 2 Reckless 123456 0 47
+R 1 2 4 0 Reckless 0 1 48
+R 1 2 4 0 Reckless 1 1 88
+R 1 2 4 0 Reckless 2 1 72
+R 1 2 4 0 Reckless 3 1 60
+R 1 2 4 0 Reckless 4000 1 69
+R 1 2 4 0 Reckless 5000 0 68
+R 1 2 4 0 Reckless 31337 0 73
+R 1 2 4 0 Reckless 123456 0 47
+R 1 2 4 1 Reckless 0 1 48
+R 1 2 4 1 Reckless 1 1 88
+R 1 2 4 1 Reckless 2 1 72
+R 1 2 4 1 Reckless 3 1 60
+R 1 2 4 1 Reckless 4000 1 69
+R 1 2 4 1 Reckless 5000 0 68
+R 1 2 4 1 Reckless 31337 0 73
+R 1 2 4 1 Reckless 123456 0 47
+R 1 2 4 2 Reckless 0 1 48
+R 1 2 4 2 Reckless 1 1 88
+R 1 2 4 2 Reckless 2 1 72
+R 1 2 4 2 Reckless 3 1 60
+R 1 2 4 2 Reckless 4000 1 69
+R 1 2 4 2 Reckless 5000 0 68
+R 1 2 4 2 Reckless 31337 0 73
+R 1 2 4 2 Reckless 123456 0 47
+R 1 2 5 0 Reckless 0 1 48
+R 1 2 5 0 Reckless 1 1 88
+R 1 2 5 0 Reckless 2 1 72
+R 1 2 5 0 Reckless 3 1 60
+R 1 2 5 0 Reckless 4000 1 69
+R 1 2 5 0 Reckless 5000 0 68
+R 1 2 5 0 Reckless 31337 0 73
+R 1 2 5 0 Reckless 123456 0 47
+R 1 2 5 1 Reckless 0 1 48
+R 1 2 5 1 Reckless 1 1 88
+R 1 2 5 1 Reckless 2 1 72
+R 1 2 5 1 Reckless 3 1 60
+R 1 2 5 1 Reckless 4000 1 69
+R 1 2 5 1 Reckless 5000 0 68
+R 1 2 5 1 Reckless 31337 0 73
+R 1 2 5 1 Reckless 123456 0 47
+R 1 2 5 2 Reckless 0 1 48
+R 1 2 5 2 Reckless 1 1 88
+R 1 2 5 2 Reckless 2 1 72
+R 1 2 5 2 Reckless 3 1 60
+R 1 2 5 2 Reckless 4000 1 69
+R 1 2 5 2 Reckless 5000 0 68
+R 1 2 5 2 Reckless 31337 0 73
+R 1 2 5 2 Reckless 123456 0 47
+R 1 2 6 0 Reckless 0 1 48
+R 1 2 6 0 Reckless 1 1 88
+R 1 2 6 0 Reckless 2 1 72
+R 1 2 6 0 Reckless 3 1 60
+R 1 2 6 0 Reckless 4000 1 69
+R 1 2 6 0 Reckless 5000 0 68
+R 1 2 6 0 Reckless 31337 0 73
+R 1 2 6 0 Reckless 123456 0 47
+R 1 2 6 1 Reckless 0 1 48
+R 1 2 6 1 Reckless 1 1 88
+R 1 2 6 1 Reckless 2 1 72
+R 1 2 6 1 Reckless 3 1 60
+R 1 2 6 1 Reckless 4000 1 69
+R 1 2 6 1 Reckless 5000 0 68
+R 1 2 6 1 Reckless 31337 0 73
+R 1 2 6 1 Reckless 123456 0 47
+R 1 2 6 2 Reckless 0 1 48
+R 1 2 6 2 Reckless 1 1 88
+R 1 2 6 2 Reckless 2 1 72
+R 1 2 6 2 Reckless 3 1 60
+R 1 2 6 2 Reckless 4000 1 69
+R 1 2 6 2 Reckless 5000 0 68
+R 1 2 6 2 Reckless 31337 0 73
+R 1 2 6 2 Reckless 123456 0 47
+R 1 3 1 0 Reckless 0 1 48
+R 1 3 1 0 Reckless 1 1 88
+R 1 3 1 0 Reckless 2 1 72
+R 1 3 1 0 Reckless 3 1 60
+R 1 3 1 0 Reckless 4000 1 69
+R 1 3 1 0 Reckless 5000 0 68
+R 1 3 1 0 Reckless 31337 0 73
+R 1 3 1 0 Reckless 123456 0 47
+R 1 3 1 1 Reckless 0 1 48
+R 1 3 1 1 Reckless 1 1 88
+R 1 3 1 1 Reckless 2 1 72
+R 1 3 1 1 Reckless 3 1 60
+R 1 3 1 1 Reckless 4000 1 69
+R 1 3 1 1 Reckless 5000 0 68
+R 1 3 1 1 Reckless 31337 0 73
+R 1 3 1 1 Reckless 123456 0 47
+R 1 3 1 2 Reckless 0 1 48
+R 1 3 1 2 Reckless 1 1 88
+R 1 3 1 2 Reckless 2 1 72
+R 1 3 1 2 Reckless 3 1 60
+R 1 3 1 2 Reckless 4000 1 69
+R 1 3 1 2 Reckless 5000 0 68
+R 1 3 1 2 Reckless 31337 0 73
+R 1 3 1 2 Reckless 123456 0 47
+R 1 3 2 0 Reckless 0 1 48
+R 1 3 2 0 Reckless 1 1 88
+R 1 3 2 0 Reckless 2 1 72
+R 1 3 2 0 Reckless 3 1 60
+R 1 3 2 0 Reckless 4000 1 69
+R 1 3 2 0 Reckless 5000 0 68
+R 1 3 2 0 Reckless 31337 0 73
+R 1 3 2 0 Reckless 123456 0 47
+R 1 3 2 1 Reckless 0 1 48
+R 1 3 2 1 Reckless 1 1 88
+R 1 3 2 1 Reckless 2 1 72
+R 1 3 2 1 Reckless 3 1 60
+R 1 3 2 1 Reckless 4000 1 69
+R 1 3 2 1 Reckless 5000 0 68
+R 1 3 2 1 Reckless 31337 0 73
+R 1 3 2 1 Reckless 123456 0 47
+R 1 3 2 2 Reckless 0 1 48
+R 1 3 2 2 Reckless 1 1 88
+R 1 3 2 2 Reckless 2 1 72
+R 1 3 2 2 Reckless 3 1 60
+R 1 3 2 2 Reckless 4000 1 69
+R 1 3 2 2 Reckless 5000 0 68
+R 1 3 2 2 Reckless 31337 0 73
+R 1 3 2 2 Reckless 123456 0 47
+R 1 3 3 0 Reckless 0 1 48
+R 1 3 3 0 Reckless 1 1 88
+R 1 3 3 0 Reckless 2 1 72
+R 1 3 3 0 Reckless 3 1 60
+R 1 3 3 0 Reckless 4000 1 69
+R 1 3 3 0 Reckless 5000 0 68
+R 1 3 3 0 Reckless 31337 0 73
+R 1 3 3 0 Reckless 123456 0 47
+R 1 3 3 1 Reckless 0 1 48
+R 1 3 3 1 Reckless 1 1 88
+R 1 3 3 1 Reckless 2 1 72
+R 1 3 3 1 Reckless 3 1 60
+R 1 3 3 1 Reckless 4000 1 69
+R 1 3 3 1 Reckless 5000 0 68
+R 1 3 3 1 Reckless 31337 0 73
+R 1 3 3 1 Reckless 123456 0 47
+R 1 3 3 2 Reckless 0 1 48
+R 1 3 3 2 Reckless 1 1 88
+R 1 3 3 2 Reckless 2 1 72
+R 1 3 3 2 Reckless 3 1 60
+R 1 3 3 2 Reckless 4000 1 69
+R 1 3 3 2 Reckless 5000 0 68
+R 1 3 3 2 Reckless 31337 0 73
+R 1 3 3 2 Reckless 123456 0 47
+R 1 3 4 0 Reckless 0 1 48
+R 1 3 4 0 Reckless 1 1 88
+R 1 3 4 0 Reckless 2 1 72
+R 1 3 4 0 Reckless 3 1 60
+R 1 3 4 0 Reckless 4000 1 69
+R 1 3 4 0 Reckless 5000 0 68
+R 1 3 4 0 Reckless 31337 0 73
+R 1 3 4 0 Reckless 123456 0 47
+R 1 3 4 1 Reckless 0 1 48
+R 1 3 4 1 Reckless 1 1 88
+R 1 3 4 1 Reckless 2 1 72
+R 1 3 4 1 Reckless 3 1 60
+R 1 3 4 1 Reckless 4000 1 69
+R 1 3 4 1 Reckless 5000 0 68
+R 1 3 4 1 Reckless 31337 0 73
+R 1 3 4 1 Reckless 123456 0 47
+R 1 3 4 2 Reckless 0 1 48
+R 1 3 4 2 Reckless 1 1 88
+R 1 3 4 2 Reckless 2 1 72
+R 1 3 4 2 Reckless 3 1 60
+R 1 3 4 2 Reckless 4000 1 69
+R 1 3 4 2 Reckless 5000 0 68
+R 1 3 4 2 Reckless 31337 0 73
+R 1 3 4 2 Reckless 123456 0 47
+R 1 3 5 0 Reckless 0 1 48
+R 1 3 5 0 Reckless 1 1 88
+R 1 3 5 0 Reckless 2 1 72
+R 1 3 5 0 Reckless 3 1 60
+R 1 3 5 0 Reckless 4000 1 69
+R 1 3 5 0 Reckless 5000 0 68
+R 1 3 5 0 Reckless 31337 0 73
+R 1 3 5 0 Reckless 123456 0 47
+R 1 3 5 1 Reckless 0 1 48
+R 1 3 5 1 Reckless 1 1 88
+R 1 3 5 1 Reckless 2 1 72
+R 1 3 5 1 Reckless 3 1 60
+R 1 3 5 1 Reckless 4000 1 69
+R 1 3 5 1 Reckless 5000 0 68
+R 1 3 5 1 Reckless 31337 0 73
+R 1 3 5 1 Reckless 123456 0 47
+R 1 3 5 2 Reckless 0 1 48
+R 1 3 5 2 Reckless 1 1 88
+R 1 3 5 2 Reckless 2 1 72
+R 1 3 5 2 Reckless 3 1 60
+R 1 3 5 2 Reckless 4000 1 69
+R 1 3 5 2 Reckless 5000 0 68
+R 1 3 5 2 Reckless 31337 0 73
+R 1 3 5 2 Reckless 123456 0 47
+R 1 3 6 0 Reckless 0 1 48
+R 1 3 6 0 Reckless 1 1 88
+R 1 3 6 0 Reckless 2 1 72
+R 1 3 6 0 Reckless 3 1 60
+R 1 3 6 0 Reckless 4000 1 69
+R 1 3 6 0 Reckless 5000 0 68
+R 1 3 6 0 Reckless 31337 0 73
+R 1 3 6 0 Reckless 123456 0 47
+R 1 3 6 1 Reckless 0 1 48
+R 1 3 6 1 Reckless 1 1 88
+R 1 3 6 1 Reckless 2 1 72
+R 1 3 6 1 Reckless 3 1 60
+R 1 3 6 1 Reckless 4000 1 69
+R 1 3 6 1 Reckless 5000 0 68
+R 1 3 6 1 Reckless 31337 0 73
+R 1 3 6 1 Reckless 123456 0 47
+R 1 3 6 2 Reckless 0 1 48
+R 1 3 6 2 Reckless 1 1 88
+R 1 3 6 2 Reckless 2 1 72
+R 1 3 6 2 Reckless 3 1 60
+R 1 3 6 2 Reckless 4000 1 69
+R 1 3 6 2 Reckless 5000 0 68
+R 1 3 6 2 Reckless 31337 0 73
+R 1 3 6 2 Reckless 123456 0 47
+O 0 Reckless 0 0 60
+O 0 Reckless 1 0 85
+O 0 Reckless 2 0 8
+O 0 Reckless 3 0 34
+O 0 Reckless 4000 0 84
+O 0 Reckless 5000 0 34
+O 0 Reckless 31337 0 9
+O 0 Reckless 123456 0 23
+O 1 Reckless 0 1 60
+O 1 Reckless 1 1 85
+O 1 Reckless 2 1 8
+O 1 Reckless 3 1 34
+O 1 Reckless 4000 1 84
+O 1 Reckless 5000 1 34
+O 1 Reckless 31337 1 9
+O 1 Reckless 123456 1 23
+O 2 Reckless 0 1 60
+O 2 Reckless 1 1 85
+O 2 Reckless 2 1 8
+O 2 Reckless 3 1 34
+O 2 Reckless 4000 1 84
+O 2 Reckless 5000 1 34
+O 2 Reckless 31337 1 9
+O 2 Reckless 123456 1 23
+O 3 Reckless 0 1 60
+O 3 Reckless 1 1 85
+O 3 Reckless 2 1 8
+O 3 Reckless 3 1 34
+O 3 Reckless 4000 1 84
+O 3 Reckless 5000 1 34
+O 3 Reckless 31337 1 9
+O 3 Reckless 123456 1 23
+K 0 Experimental 0 1 1 60
+K 0 Experimental 1 1 1 85
+K 0 Experimental 2 1 1 8
+K 0 Experimental 3 1 1 34
+K 0 Experimental 4000 1 1 84
+K 0 Experimental 5000 1 1 34
+K 0 Experimental 31337 1 1 9
+K 0 Experimental 123456 1 1 23
+K 1 Experimental 0 1 0 60
+K 1 Experimental 1 1 0 85
+K 1 Experimental 2 1 0 8
+K 1 Experimental 3 1 0 34
+K 1 Experimental 4000 1 0 84
+K 1 Experimental 5000 1 0 34
+K 1 Experimental 31337 1 0 9
+K 1 Experimental 123456 1 0 23
+K 2 Experimental 0 1 0 60
+K 2 Experimental 1 1 0 85
+K 2 Experimental 2 1 0 8
+K 2 Experimental 3 1 0 34
+K 2 Experimental 4000 1 0 84
+K 2 Experimental 5000 1 0 34
+K 2 Experimental 31337 1 0 9
+K 2 Experimental 123456 1 0 23
+K 3 Experimental 0 1 0 60
+K 3 Experimental 1 1 0 85
+K 3 Experimental 2 1 0 8
+K 3 Experimental 3 1 0 34
+K 3 Experimental 4000 1 0 84
+K 3 Experimental 5000 1 0 34
+K 3 Experimental 31337 1 0 9
+K 3 Experimental 123456 1 0 23
+K 4 Experimental 0 1 1 60
+K 4 Experimental 1 1 1 85
+K 4 Experimental 2 1 1 8
+K 4 Experimental 3 1 1 34
+K 4 Experimental 4000 1 1 84
+K 4 Experimental 5000 1 1 34
+K 4 Experimental 31337 1 1 9
+K 4 Experimental 123456 1 1 23
+K 5 Experimental 0 0 0 60
+K 5 Experimental 1 0 0 85
+K 5 Experimental 2 0 0 8
+K 5 Experimental 3 0 0 34
+K 5 Experimental 4000 0 0 84
+K 5 Experimental 5000 0 0 34
+K 5 Experimental 31337 0 0 9
+K 5 Experimental 123456 0 0 23
+K 6 Experimental 0 0 0 60
+K 6 Experimental 1 0 0 85
+K 6 Experimental 2 0 0 8
+K 6 Experimental 3 0 0 34
+K 6 Experimental 4000 0 0 84
+K 6 Experimental 5000 0 0 34
+K 6 Experimental 31337 0 0 9
+K 6 Experimental 123456 0 0 23
+K 7 Experimental 0 0 0 60
+K 7 Experimental 1 0 0 85
+K 7 Experimental 2 0 0 8
+K 7 Experimental 3 0 0 34
+K 7 Experimental 4000 0 0 84
+K 7 Experimental 5000 0 0 34
+K 7 Experimental 31337 0 0 9
+K 7 Experimental 123456 0 0 23
+B - - Experimental 0 0 0 34
+B - - Experimental 1 0 0 34
+B - - Experimental 2 0 0 34
+B - A Experimental 0 0 0 34
+B - A Experimental 1 0 0 34
+B - A Experimental 2 0 0 34
+B - B Experimental 0 0 0 34
+B - B Experimental 1 0 0 34
+B - B Experimental 2 0 0 34
+B - E Experimental 0 0 0 34
+B - E Experimental 1 0 0 34
+B - E Experimental 2 0 0 34
+B - BB Experimental 0 0 0 34
+B - BB Experimental 1 0 0 34
+B - BB Experimental 2 0 0 34
+B - AE Experimental 0 0 0 34
+B - AE Experimental 1 0 0 34
+B - AE Experimental 2 0 0 34
+B - 2B Experimental 0 0 0 34
+B - 2B Experimental 1 0 0 34
+B - 2B Experimental 2 0 0 34
+B - EEB Experimental 0 0 0 34
+B - EEB Experimental 1 0 0 34
+B - EEB Experimental 2 0 0 34
+B - AAE Experimental 0 0 0 34
+B - AAE Experimental 1 0 0 34
+B - AAE Experimental 2 0 0 34
+B A - Experimental 0 0 0 34
+B A - Experimental 1 0 0 34
+B A - Experimental 2 0 0 34
+B A A Experimental 0 0 0 34
+B A A Experimental 1 0 0 34
+B A A Experimental 2 0 0 34
+B A B Experimental 0 0 0 34
+B A B Experimental 1 0 0 34
+B A B Experimental 2 0 0 34
+B A E Experimental 0 0 0 34
+B A E Experimental 1 0 0 34
+B A E Experimental 2 0 0 34
+B A BB Experimental 0 0 0 34
+B A BB Experimental 1 0 0 34
+B A BB Experimental 2 0 0 34
+B A AE Experimental 0 0 0 34
+B A AE Experimental 1 0 0 34
+B A AE Experimental 2 0 0 34
+B A 2B Experimental 0 0 0 34
+B A 2B Experimental 1 0 0 34
+B A 2B Experimental 2 0 0 34
+B A EEB Experimental 0 0 0 34
+B A EEB Experimental 1 0 0 34
+B A EEB Experimental 2 0 0 34
+B A AAE Experimental 0 0 0 34
+B A AAE Experimental 1 0 0 34
+B A AAE Experimental 2 0 0 34
+B B - Experimental 0 0 0 34
+B B - Experimental 1 0 0 34
+B B - Experimental 2 0 0 34
+B B A Experimental 0 0 0 34
+B B A Experimental 1 0 0 34
+B B A Experimental 2 0 0 34
+B B B Experimental 0 0 0 34
+B B B Experimental 1 0 0 34
+B B B Experimental 2 0 0 34
+B B E Experimental 0 0 0 34
+B B E Experimental 1 0 0 34
+B B E Experimental 2 0 0 34
+B B BB Experimental 0 0 0 34
+B B BB Experimental 1 0 0 34
+B B BB Experimental 2 0 0 34
+B B AE Experimental 0 0 0 34
+B B AE Experimental 1 0 0 34
+B B AE Experimental 2 0 0 34
+B B 2B Experimental 0 0 0 34
+B B 2B Experimental 1 0 0 34
+B B 2B Experimental 2 0 0 34
+B B EEB Experimental 0 0 0 34
+B B EEB Experimental 1 0 0 34
+B B EEB Experimental 2 0 0 34
+B B AAE Experimental 0 0 0 34
+B B AAE Experimental 1 0 0 34
+B B AAE Experimental 2 0 0 34
+B E - Experimental 0 0 0 34
+B E - Experimental 1 0 0 34
+B E - Experimental 2 0 0 34
+B E A Experimental 0 0 0 34
+B E A Experimental 1 0 0 34
+B E A Experimental 2 0 0 34
+B E B Experimental 0 0 0 34
+B E B Experimental 1 0 0 34
+B E B Experimental 2 0 0 34
+B E E Experimental 0 0 0 34
+B E E Experimental 1 0 0 34
+B E E Experimental 2 0 0 34
+B E BB Experimental 0 0 0 34
+B E BB Experimental 1 0 0 34
+B E BB Experimental 2 0 0 34
+B E AE Experimental 0 0 0 34
+B E AE Experimental 1 0 0 34
+B E AE Experimental 2 0 0 34
+B E 2B Experimental 0 0 0 34
+B E 2B Experimental 1 0 0 34
+B E 2B Experimental 2 0 0 34
+B E EEB Experimental 0 0 0 34
+B E EEB Experimental 1 0 0 34
+B E EEB Experimental 2 0 0 34
+B E AAE Experimental 0 0 0 34
+B E AAE Experimental 1 0 0 34
+B E AAE Experimental 2 0 0 34
+B AB - Experimental 0 0 0 34
+B AB - Experimental 1 0 0 34
+B AB - Experimental 2 0 0 34
+B AB A Experimental 0 0 0 34
+B AB A Experimental 1 0 0 34
+B AB A Experimental 2 0 0 34
+B AB B Experimental 0 0 0 34
+B AB B Experimental 1 0 0 34
+B AB B Experimental 2 0 0 34
+B AB E Experimental 0 0 0 34
+B AB E Experimental 1 0 0 34
+B AB E Experimental 2 0 0 34
+B AB BB Experimental 0 0 0 34
+B AB BB Experimental 1 0 0 34
+B AB BB Experimental 2 0 0 34
+B AB AE Experimental 0 0 0 34
+B AB AE Experimental 1 0 0 34
+B AB AE Experimental 2 0 0 34
+B AB 2B Experimental 0 0 0 34
+B AB 2B Experimental 1 0 0 34
+B AB 2B Experimental 2 0 0 34
+B AB EEB Experimental 0 0 0 34
+B AB EEB Experimental 1 0 0 34
+B AB EEB Experimental 2 0 0 34
+B AB AAE Experimental 0 0 0 34
+B AB AAE Experimental 1 0 0 34
+B AB AAE Experimental 2 0 0 34
+B 1E - Experimental 0 0 0 34
+B 1E - Experimental 1 0 0 34
+B 1E - Experimental 2 0 0 34
+B 1E A Experimental 0 0 0 34
+B 1E A Experimental 1 0 0 34
+B 1E A Experimental 2 0 0 34
+B 1E B Experimental 0 0 0 34
+B 1E B Experimental 1 0 0 34
+B 1E B Experimental 2 0 0 34
+B 1E E Experimental 0 0 0 34
+B 1E E Experimental 1 0 0 34
+B 1E E Experimental 2 0 0 34
+B 1E BB Experimental 0 0 0 34
+B 1E BB Experimental 1 0 0 34
+B 1E BB Experimental 2 0 0 34
+B 1E AE Experimental 0 0 0 34
+B 1E AE Experimental 1 0 0 34
+B 1E AE Experimental 2 0 0 34
+B 1E 2B Experimental 0 0 0 34
+B 1E 2B Experimental 1 0 0 34
+B 1E 2B Experimental 2 0 0 34
+B 1E EEB Experimental 0 0 0 34
+B 1E EEB Experimental 1 0 0 34
+B 1E EEB Experimental 2 0 0 34
+B 1E AAE Experimental 0 0 0 34
+B 1E AAE Experimental 1 0 0 34
+B 1E AAE Experimental 2 0 0 34
+B AEE - Experimental 0 0 0 34
+B AEE - Experimental 1 0 0 34
+B AEE - Experimental 2 0 0 34
+B AEE A Experimental 0 0 0 34
+B AEE A Experimental 1 0 0 34
+B AEE A Experimental 2 0 0 34
+B AEE B Experimental 0 0 0 34
+B AEE B Experimental 1 0 0 34
+B AEE B Experimental 2 0 0 34
+B AEE E Experimental 0 0 0 34
+B AEE E Experimental 1 0 0 34
+B AEE E Experimental 2 0 0 34
+B AEE BB Experimental 0 0 0 34
+B AEE BB Experimental 1 0 0 34
+B AEE BB Experimental 2 0 0 34
+B AEE AE Experimental 0 0 0 34
+B AEE AE Experimental 1 0 0 34
+B AEE AE Experimental 2 0 0 34
+B AEE 2B Experimental 0 0 0 34
+B AEE 2B Experimental 1 0 0 34
+B AEE 2B Experimental 2 0 0 34
+B AEE EEB Experimental 0 0 0 34
+B AEE EEB Experimental 1 0 0 34
+B AEE EEB Experimental 2 0 0 34
+B AEE AAE Experimental 0 0 0 34
+B AEE AAE Experimental 1 0 0 34
+B AEE AAE Experimental 2 0 0 34
+B 3 - Experimental 0 0 0 34
+B 3 - Experimental 1 0 0 34
+B 3 - Experimental 2 0 0 34
+B 3 A Experimental 0 0 0 34
+B 3 A Experimental 1 0 0 34
+B 3 A Experimental 2 0 0 34
+B 3 B Experimental 0 0 0 34
+B 3 B Experimental 1 0 0 34
+B 3 B Experimental 2 0 0 34
+B 3 E Experimental 0 0 0 34
+B 3 E Experimental 1 0 0 34
+B 3 E Experimental 2 0 0 34
+B 3 BB Experimental 0 0 0 34
+B 3 BB Experimental 1 0 0 34
+B 3 BB Experimental 2 0 0 34
+B 3 AE Experimental 0 0 0 34
+B 3 AE Experimental 1 0 0 34
+B 3 AE Experimental 2 0 0 34
+B 3 2B Experimental 0 0 0 34
+B 3 2B Experimental 1 0 0 34
+B 3 2B Experimental 2 0 0 34
+B 3 EEB Experimental 0 0 0 34
+B 3 EEB Experimental 1 0 0 34
+B 3 EEB Experimental 2 0 0 34
+B 3 AAE Experimental 0 0 0 34
+B 3 AAE Experimental 1 0 0 34
+B 3 AAE Experimental 2 0 0 34
+E 1 Experimental 0 0 60
+E 1 Experimental 1 0 85
+E 1 Experimental 2 0 8
+E 1 Experimental 3 0 34
+E 1 Experimental 4000 0 84
+E 1 Experimental 5000 0 34
+E 1 Experimental 31337 0 9
+E 1 Experimental 123456 0 23
+E 5 Experimental 0 0 60
+E 5 Experimental 1 0 85
+E 5 Experimental 2 0 8
+E 5 Experimental 3 0 34
+E 5 Experimental 4000 0 84
+E 5 Experimental 5000 0 34
+E 5 Experimental 31337 0 9
+E 5 Experimental 123456 0 23
+E 9 Experimental 0 0 60
+E 9 Experimental 1 0 85
+E 9 Experimental 2 0 8
+E 9 Experimental 3 0 34
+E 9 Experimental 4000 0 84
+E 9 Experimental 5000 0 34
+E 9 Experimental 31337 0 9
+E 9 Experimental 123456 0 23
+E 10 Experimental 0 1 48
+E 10 Experimental 1 1 88
+E 10 Experimental 2 1 72
+E 10 Experimental 3 1 60
+E 10 Experimental 4000 1 69
+E 10 Experimental 5000 0 68
+E 10 Experimental 31337 0 73
+E 10 Experimental 123456 0 47
+E 11 Experimental 0 1 48
+E 11 Experimental 1 1 88
+E 11 Experimental 2 1 72
+E 11 Experimental 3 1 60
+E 11 Experimental 4000 1 69
+E 11 Experimental 5000 0 68
+E 11 Experimental 31337 0 73
+E 11 Experimental 123456 0 47
+E 20 Experimental 0 1 48
+E 20 Experimental 1 1 88
+E 20 Experimental 2 1 72
+E 20 Experimental 3 1 60
+E 20 Experimental 4000 1 69
+E 20 Experimental 5000 0 68
+E 20 Experimental 31337 0 73
+E 20 Experimental 123456 0 47
+R 0 0 1 0 Experimental 0 1 48
+R 0 0 1 0 Experimental 1 1 88
+R 0 0 1 0 Experimental 2 1 72
+R 0 0 1 0 Experimental 3 1 60
+R 0 0 1 0 Experimental 4000 1 69
+R 0 0 1 0 Experimental 5000 0 68
+R 0 0 1 0 Experimental 31337 0 73
+R 0 0 1 0 Experimental 123456 0 47
+R 0 0 1 1 Experimental 0 1 48
+R 0 0 1 1 Experimental 1 1 88
+R 0 0 1 1 Experimental 2 1 72
+R 0 0 1 1 Experimental 3 1 60
+R 0 0 1 1 Experimental 4000 1 69
+R 0 0 1 1 Experimental 5000 0 68
+R 0 0 1 1 Experimental 31337 0 73
+R 0 0 1 1 Experimental 123456 0 47
+R 0 0 1 2 Experimental 0 1 48
+R 0 0 1 2 Experimental 1 1 88
+R 0 0 1 2 Experimental 2 1 72
+R 0 0 1 2 Experimental 3 1 60
+R 0 0 1 2 Experimental 4000 1 69
+R 0 0 1 2 Experimental 5000 0 68
+R 0 0 1 2 Experimental 31337 0 73
+R 0 0 1 2 Experimental 123456 0 47
+R 0 0 2 0 Experimental 0 1 48
+R 0 0 2 0 Experimental 1 1 88
+R 0 0 2 0 Experimental 2 1 72
+R 0 0 2 0 Experimental 3 1 60
+R 0 0 2 0 Experimental 4000 1 69
+R 0 0 2 0 Experimental 5000 0 68
+R 0 0 2 0 Experimental 31337 0 73
+R 0 0 2 0 Experimental 123456 0 47
+R 0 0 2 1 Experimental 0 1 48
+R 0 0 2 1 Experimental 1 1 88
+R 0 0 2 1 Experimental 2 1 72
+R 0 0 2 1 Experimental 3 1 60
+R 0 0 2 1 Experimental 4000 1 69
+R 0 0 2 1 Experimental 5000 0 68
+R 0 0 2 1 Experimental 31337 0 73
+R 0 0 2 1 Experimental 123456 0 47
+R 0 0 2 2 Experimental 0 1 48
+R 0 0 2 2 Experimental 1 1 88
+R 0 0 2 2 Experimental 2 1 72
+R 0 0 2 2 Experimental 3 1 60
+R 0 0 2 2 Experimental 4000 1 69
+R 0 0 2 2 Experimental 5000 0 68
+R 0 0 2 2 Experimental 31337 0 73
+R 0 0 2 2 Experimental 123456 0 47
+R 0 0 3 0 Experimental 0 1 48
+R 0 0 3 0 Experimental 1 1 88
+R 0 0 3 0 Experimental 2 1 72
+R 0 0 3 0 Experimental 3 1 60
+R 0 0 3 0 Experimental 4000 1 69
+R 0 0 3 0 Experimental 5000 0 68
+R 0 0 3 0 Experimental 31337 0 73
+R 0 0 3 0 Experimental 123456 0 47
+R 0 0 3 1 Experimental 0 1 48
+R 0 0 3 1 Experimental 1 1 88
+R 0 0 3 1 Experimental 2 1 72
+R 0 0 3 1 Experimental 3 1 60
+R 0 0 3 1 Experimental 4000 1 69
+R 0 0 3 1 Experimental 5000 0 68
+R 0 0 3 1 Experimental 31337 0 73
+R 0 0 3 1 Experimental 123456 0 47
+R 0 0 3 2 Experimental 0 1 48
+R 0 0 3 2 Experimental 1 1 88
+R 0 0 3 2 Experimental 2 1 72
+R 0 0 3 2 Experimental 3 1 60
+R 0 0 3 2 Experimental 4000 1 69
+R 0 0 3 2 Experimental 5000 0 68
+R 0 0 3 2 Experimental 31337 0 73
+R 0 0 3 2 Experimental 123456 0 47
+R 0 0 4 0 Experimental 0 1 48
+R 0 0 4 0 Experimental 1 1 88
+R 0 0 4 0 Experimental 2 1 72
+R 0 0 4 0 Experimental 3 1 60
+R 0 0 4 0 Experimental 4000 1 69
+R 0 0 4 0 Experimental 5000 0 68
+R 0 0 4 0 Experimental 31337 0 73
+R 0 0 4 0 Experimental 123456 0 47
+R 0 0 4 1 Experimental 0 1 48
+R 0 0 4 1 Experimental 1 1 88
+R 0 0 4 1 Experimental 2 1 72
+R 0 0 4 1 Experimental 3 1 60
+R 0 0 4 1 Experimental 4000 1 69
+R 0 0 4 1 Experimental 5000 0 68
+R 0 0 4 1 Experimental 31337 0 73
+R 0 0 4 1 Experimental 123456 0 47
+R 0 0 4 2 Experimental 0 1 48
+R 0 0 4 2 Experimental 1 1 88
+R 0 0 4 2 Experimental 2 1 72
+R 0 0 4 2 Experimental 3 1 60
+R 0 0 4 2 Experimental 4000 1 69
+R 0 0 4 2 Experimental 5000 0 68
+R 0 0 4 2 Experimental 31337 0 73
+R 0 0 4 2 Experimental 123456 0 47
+R 0 0 5 0 Experimental 0 1 48
+R 0 0 5 0 Experimental 1 1 88
+R 0 0 5 0 Experimental 2 1 72
+R 0 0 5 0 Experimental 3 1 60
+R 0 0 5 0 Experimental 4000 1 69
+R 0 0 5 0 Experimental 5000 0 68
+R 0 0 5 0 Experimental 31337 0 73
+R 0 0 5 0 Experimental 123456 0 47
+R 0 0 5 1 Experimental 0 1 48
+R 0 0 5 1 Experimental 1 1 88
+R 0 0 5 1 Experimental 2 1 72
+R 0 0 5 1 Experimental 3 1 60
+R 0 0 5 1 Experimental 4000 1 69
+R 0 0 5 1 Experimental 5000 0 68
+R 0 0 5 1 Experimental 31337 0 73
+R 0 0 5 1 Experimental 123456 0 47
+R 0 0 5 2 Experimental 0 1 48
+R 0 0 5 2 Experimental 1 1 88
+R 0 0 5 2 Experimental 2 1 72
+R 0 0 5 2 Experimental 3 1 60
+R 0 0 5 2 Experimental 4000 1 69
+R 0 0 5 2 Experimental 5000 0 68
+R 0 0 5 2 Experimental 31337 0 73
+R 0 0 5 2 Experimental 123456 0 47
+R 0 0 6 0 Experimental 0 1 48
+R 0 0 6 0 Experimental 1 1 88
+R 0 0 6 0 Experimental 2 1 72
+R 0 0 6 0 Experimental 3 1 60
+R 0 0 6 0 Experimental 4000 1 69
+R 0 0 6 0 Experimental 5000 0 68
+R 0 0 6 0 Experimental 31337 0 73
+R 0 0 6 0 Experimental 123456 0 47
+R 0 0 6 1 Experimental 0 1 48
+R 0 0 6 1 Experimental 1 1 88
+R 0 0 6 1 Experimental 2 1 72
+R 0 0 6 1 Experimental 3 1 60
+R 0 0 6 1 Experimental 4000 1 69
+R 0 0 6 1 Experimental 5000 0 68
+R 0 0 6 1 Experimental 31337 0 73
+R 0 0 6 1 Experimental 123456 0 47
+R 0 0 6 2 Experimental 0 1 48
+R 0 0 6 2 Experimental 1 1 88
+R 0 0 6 2 Experimental 2 1 72
+R 0 0 6 2 Experimental 3 1 60
+R 0 0 6 2 Experimental 4000 1 69
+R 0 0 6 2 Experimental 5000 0 68
+R 0 0 6 2 Experimental 31337 0 73
+R 0 0 6 2 Experimental 123456 0 47
+R 0 1 1 0 Experimental 0 1 48
+R 0 1 1 0 Experimental 1 1 88
+R 0 1 1 0 Experimental 2 1 72
+R 0 1 1 0 Experimental 3 1 60
+R 0 1 1 0 Experimental 4000 1 69
+R 0 1 1 0 Experimental 5000 0 68
+R 0 1 1 0 Experimental 31337 0 73
+R 0 1 1 0 Experimental 123456 0 47
+R 0 1 1 1 Experimental 0 1 48
+R 0 1 1 1 Experimental 1 1 88
+R 0 1 1 1 Experimental 2 1 72
+R 0 1 1 1 Experimental 3 1 60
+R 0 1 1 1 Experimental 4000 1 69
+R 0 1 1 1 Experimental 5000 0 68
+R 0 1 1 1 Experimental 31337 0 73
+R 0 1 1 1 Experimental 123456 0 47
+R 0 1 1 2 Experimental 0 1 48
+R 0 1 1 2 Experimental 1 1 88
+R 0 1 1 2 Experimental 2 1 72
+R 0 1 1 2 Experimental 3 1 60
+R 0 1 1 2 Experimental 4000 1 69
+R 0 1 1 2 Experimental 5000 0 68
+R 0 1 1 2 Experimental 31337 0 73
+R 0 1 1 2 Experimental 123456 0 47
+R 0 1 2 0 Experimental 0 1 48
+R 0 1 2 0 Experimental 1 1 88
+R 0 1 2 0 Experimental 2 1 72
+R 0 1 2 0 Experimental 3 1 60
+R 0 1 2 0 Experimental 4000 1 69
+R 0 1 2 0 Experimental 5000 0 68
+R 0 1 2 0 Experimental 31337 0 73
+R 0 1 2 0 Experimental 123456 0 47
+R 0 1 2 1 Experimental 0 1 48
+R 0 1 2 1 Experimental 1 1 88
+R 0 1 2 1 Experimental 2 1 72
+R 0 1 2 1 Experimental 3 1 60
+R 0 1 2 1 Experimental 4000 1 69
+R 0 1 2 1 Experimental 5000 0 68
+R 0 1 2 1 Experimental 31337 0 73
+R 0 1 2 1 Experimental 123456 0 47
+R 0 1 2 2 Experimental 0 1 48
+R 0 1 2 2 Experimental 1 1 88
+R 0 1 2 2 Experimental 2 1 72
+R 0 1 2 2 Experimental 3 1 60
+R 0 1 2 2 Experimental 4000 1 69
+R 0 1 2 2 Experimental 5000 0 68
+R 0 1 2 2 Experimental 31337 0 73
+R 0 1 2 2 Experimental 123456 0 47
+R 0 1 3 0 Experimental 0 1 48
+R 0 1 3 0 Experimental 1 1 88
+R 0 1 3 0 Experimental 2 1 72
+R 0 1 3 0 Experimental 3 1 60
+R 0 1 3 0 Experimental 4000 1 69
+R 0 1 3 0 Experimental 5000 0 68
+R 0 1 3 0 Experimental 31337 0 73
+R 0 1 3 0 Experimental 123456 0 47
+R 0 1 3 1 Experimental 0 1 48
+R 0 1 3 1 Experimental 1 1 88
+R 0 1 3 1 Experimental 2 1 72
+R 0 1 3 1 Experimental 3 1 60
+R 0 1 3 1 Experimental 4000 1 69
+R 0 1 3 1 Experimental 5000 0 68
+R 0 1 3 1 Experimental 31337 0 73
+R 0 1 3 1 Experimental 123456 0 47
+R 0 1 3 2 Experimental 0 1 48
+R 0 1 3 2 Experimental 1 1 88
+R 0 1 3 2 Experimental 2 1 72
+R 0 1 3 2 Experimental 3 1 60
+R 0 1 3 2 Experimental 4000 1 69
+R 0 1 3 2 Experimental 5000 0 68
+R 0 1 3 2 Experimental 31337 0 73
+R 0 1 3 2 Experimental 123456 0 47
+R 0 1 4 0 Experimental 0 1 48
+R 0 1 4 0 Experimental 1 1 88
+R 0 1 4 0 Experimental 2 1 72
+R 0 1 4 0 Experimental 3 1 60
+R 0 1 4 0 Experimental 4000 1 69
+R 0 1 4 0 Experimental 5000 0 68
+R 0 1 4 0 Experimental 31337 0 73
+R 0 1 4 0 Experimental 123456 0 47
+R 0 1 4 1 Experimental 0 1 48
+R 0 1 4 1 Experimental 1 1 88
+R 0 1 4 1 Experimental 2 1 72
+R 0 1 4 1 Experimental 3 1 60
+R 0 1 4 1 Experimental 4000 1 69
+R 0 1 4 1 Experimental 5000 0 68
+R 0 1 4 1 Experimental 31337 0 73
+R 0 1 4 1 Experimental 123456 0 47
+R 0 1 4 2 Experimental 0 1 48
+R 0 1 4 2 Experimental 1 1 88
+R 0 1 4 2 Experimental 2 1 72
+R 0 1 4 2 Experimental 3 1 60
+R 0 1 4 2 Experimental 4000 1 69
+R 0 1 4 2 Experimental 5000 0 68
+R 0 1 4 2 Experimental 31337 0 73
+R 0 1 4 2 Experimental 123456 0 47
+R 0 1 5 0 Experimental 0 1 48
+R 0 1 5 0 Experimental 1 1 88
+R 0 1 5 0 Experimental 2 1 72
+R 0 1 5 0 Experimental 3 1 60
+R 0 1 5 0 Experimental 4000 1 69
+R 0 1 5 0 Experimental 5000 0 68
+R 0 1 5 0 Experimental 31337 0 73
+R 0 1 5 0 Experimental 123456 0 47
+R 0 1 5 1 Experimental 0 1 48
+R 0 1 5 1 Experimental 1 1 88
+R 0 1 5 1 Experimental 2 1 72
+R 0 1 5 1 Experimental 3 1 60
+R 0 1 5 1 Experimental 4000 1 69
+R 0 1 5 1 Experimental 5000 0 68
+R 0 1 5 1 Experimental 31337 0 73
+R 0 1 5 1 Experimental 123456 0 47
+R 0 1 5 2 Experimental 0 1 48
+R 0 1 5 2 Experimental 1 1 88
+R 0 1 5 2 Experimental 2 1 72
+R 0 1 5 2 Experimental 3 1 60
+R 0 1 5 2 Experimental 4000 1 69
+R 0 1 5 2 Experimental 5000 0 68
+R 0 1 5 2 Experimental 31337 0 73
+R 0 1 5 2 Experimental 123456 0 47
+R 0 1 6 0 Experimental 0 1 48
+R 0 1 6 0 Experimental 1 1 88
+R 0 1 6 0 Experimental 2 1 72
+R 0 1 6 0 Experimental 3 1 60
+R 0 1 6 0 Experimental 4000 1 69
+R 0 1 6 0 Experimental 5000 0 68
+R 0 1 6 0 Experimental 31337 0 73
+R 0 1 6 0 Experimental 123456 0 47
+R 0 1 6 1 Experimental 0 1 48
+R 0 1 6 1 Experimental 1 1 88
+R 0 1 6 1 Experimental 2 1 72
+R 0 1 6 1 Experimental 3 1 60
+R 0 1 6 1 Experimental 4000 1 69
+R 0 1 6 1 Experimental 5000 0 68
+R 0 1 6 1 Experimental 31337 0 73
+R 0 1 6 1 Experimental 123456 0 47
+R 0 1 6 2 Experimental 0 1 48
+R 0 1 6 2 Experimental 1 1 88
+R 0 1 6 2 Experimental 2 1 72
+R 0 1 6 2 Experimental 3 1 60
+R 0 1 6 2 Experimental 4000 1 69
+R 0 1 6 2 Experimental 5000 0 68
+R 0 1 6 2 Experimental 31337 0 73
+R 0 1 6 2 Experimental 123456 0 47
+R 0 2 1 0 Experimental 0 1 48
+R 0 2 1 0 Experimental 1 1 88
+R 0 2 1 0 Experimental 2 1 72
+R 0 2 1 0 Experimental 3 1 60
+R 0 2 1 0 Experimental 4000 1 69
+R 0 2 1 0 Experimental 5000 0 68
+R 0 2 1 0 Experimental 31337 0 73
+R 0 2 1 0 Experimental 123456 0 47
+R 0 2 1 1 Experimental 0 1 48
+R 0 2 1 1 Experimental 1 1 88
+R 0 2 1 1 Experimental 2 1 72
+R 0 2 1 1 Experimental 3 1 60
+R 0 2 1 1 Experimental 4000 1 69
+R 0 2 1 1 Experimental 5000 0 68
+R 0 2 1 1 Experimental 31337 0 73
+R 0 2 1 1 Experimental 123456 0 47
+R 0 2 1 2 Experimental 0 1 48
+R 0 2 1 2 Experimental 1 1 88
+R 0 2 1 2 Experimental 2 1 72
+R 0 2 1 2 Experimental 3 1 60
+R 0 2 1 2 Experimental 4000 1 69
+R 0 2 1 2 Experimental 5000 0 68
+R 0 2 1 2 Experimental 31337 0 73
+R 0 2 1 2 Experimental 123456 0 47
+R 0 2 2 0 Experimental 0 1 48
+R 0 2 2 0 Experimental 1 1 88
+R 0 2 2 0 Experimental 2 1 72
+R 0 2 2 0 Experimental 3 1 60
+R 0 2 2 0 Experimental 4000 1 69
+R 0 2 2 0 Experimental 5000 0 68
+R 0 2 2 0 Experimental 31337 0 73
+R 0 2 2 0 Experimental 123456 0 47
+R 0 2 2 1 Experimental 0 1 48
+R 0 2 2 1 Experimental 1 1 88
+R 0 2 2 1 Experimental 2 1 72
+R 0 2 2 1 Experimental 3 1 60
+R 0 2 2 1 Experimental 4000 1 69
+R 0 2 2 1 Experimental 5000 0 68
+R 0 2 2 1 Experimental 31337 0 73
+R 0 2 2 1 Experimental 123456 0 47
+R 0 2 2 2 Experimental 0 1 48
+R 0 2 2 2 Experimental 1 1 88
+R 0 2 2 2 Experimental 2 1 72
+R 0 2 2 2 Experimental 3 1 60
+R 0 2 2 2 Experimental 4000 1 69
+R 0 2 2 2 Experimental 5000 0 68
+R 0 2 2 2 Experimental 31337 0 73
+R 0 2 2 2 Experimental 123456 0 47
+R 0 2 3 0 Experimental 0 1 48
+R 0 2 3 0 Experimental 1 1 88
+R 0 2 3 0 Experimental 2 1 72
+R 0 2 3 0 Experimental 3 1 60
+R 0 2 3 0 Experimental 4000 1 69
+R 0 2 3 0 Experimental 5000 0 68
+R 0 2 3 0 Experimental 31337 0 73
+R 0 2 3 0 Experimental 123456 0 47
+R 0 2 3 1 Experimental 0 1 48
+R 0 2 3 1 Experimental 1 1 88
+R 0 2 3 1 Experimental 2 1 72
+R 0 2 3 1 Experimental 3 1 60
+R 0 2 3 1 Experimental 4000 1 69
+R 0 2 3 1 Experimental 5000 0 68
+R 0 2 3 1 Experimental 31337 0 73
+R 0 2 3 1 Experimental 123456 0 47
+R 0 2 3 2 Experimental 0 1 48
+R 0 2 3 2 Experimental 1 1 88
+R 0 2 3 2 Experimental 2 1 72
+R 0 2 3 2 Experimental 3 1 60
+R 0 2 3 2 Experimental 4000 1 69
+R 0 2 3 2 Experimental 5000 0 68
+R 0 2 3 2 Experimental 31337 0 73
+R 0 2 3 2 Experimental 123456 0 47
+R 0 2 4 0 Experimental 0 1 48
+R 0 2 4 0 Experimental 1 1 88
+R 0 2 4 0 Experimental 2 1 72
+R 0 2 4 0 Experimental 3 1 60
+R 0 2 4 0 Experimental 4000 1 69
+R 0 2 4 0 Experimental 5000 0 68
+R 0 2 4 0 Experimental 31337 0 73
+R 0 2 4 0 Experimental 123456 0 47
+R 0 2 4 1 Experimental 0 1 48
+R 0 2 4 1 Experimental 1 1 88
+R 0 2 4 1 Experimental 2 1 72
+R 0 2 4 1 Experimental 3 1 60
+R 0 2 4 1 Experimental 4000 1 69
+R 0 2 4 1 Experimental 5000 0 68
+R 0 2 4 1 Experimental 31337 0 73
+R 0 2 4 1 Experimental 123456 0 47
+R 0 2 4 2 Experimental 0 1 48
+R 0 2 4 2 Experimental 1 1 88
+R 0 2 4 2 Experimental 2 1 72
+R 0 2 4 2 Experimental 3 1 60
+R 0 2 4 2 Experimental 4000 1 69
+R 0 2 4 2 Experimental 5000 0 68
+R 0 2 4 2 Experimental 31337 0 73
+R 0 2 4 2 Experimental 123456 0 47
+R 0 2 5 0 Experimental 0 1 48
+R 0 2 5 0 Experimental 1 1 88
+R 0 2 5 0 Experimental 2 1 72
+R 0 2 5 0 Experimental 3 1 60
+R 0 2 5 0 Experimental 4000 1 69
+R 0 2 5 0 Experimental 5000 0 68
+R 0 2 5 0 Experimental 31337 0 73
+R 0 2 5 0 Experimental 123456 0 47
+R 0 2 5 1 Experimental 0 1 48
+R 0 2 5 1 Experimental 1 1 88
+R 0 2 5 1 Experimental 2 1 72
+R 0 2 5 1 Experimental 3 1 60
+R 0 2 5 1 Experimental 4000 1 69
+R 0 2 5 1 Experimental 5000 0 68
+R 0 2 5 1 Experimental 31337 0 73
+R 0 2 5 1 Experimental 123456 0 47
+R 0 2 5 2 Experimental 0 1 48
+R 0 2 5 2 Experimental 1 1 88
+R 0 2 5 2 Experimental 2 1 72
+R 0 2 5 2 Experimental 3 1 60
+R 0 2 5 2 Experimental 4000 1 69
+R 0 2 5 2 Experimental 5000 0 68
+R 0 2 5 2 Experimental 31337 0 73
+R 0 2 5 2 Experimental 123456 0 47
+R 0 2 6 0 Experimental 0 1 48
+R 0 2 6 0 Experimental 1 1 88
+R 0 2 6 0 Experimental 2 1 72
+R 0 2 6 0 Experimental 3 1 60
+R 0 2 6 0 Experimental 4000 1 69
+R 0 2 6 0 Experimental 5000 0 68
+R 0 2 6 0 Experimental 31337 0 73
+R 0 2 6 0 Experimental 123456 0 47
+R 0 2 6 1 Experimental 0 1 48
+R 0 2 6 1 Experimental 1 1 88
+R 0 2 6 1 Experimental 2 1 72
+R 0 2 6 1 Experimental 3 1 60
+R 0 2 6 1 Experimental 4000 1 69
+R 0 2 6 1 Experimental 5000 0 68
+R 0 2 6 1 Experimental 31337 0 73
+R 0 2 6 1 Experimental 123456 0 47
+R 0 2 6 2 Experimental 0 1 48
+R 0 2 6 2 Experimental 1 1 88
+R 0 2 6 2 Experimental 2 1 72
+R 0 2 6 2 Experimental 3 1 60
+R 0 2 6 2 Experimental 4000 1 69
+R 0 2 6 2 Experimental 5000 0 68
+R 0 2 6 2 Experimental 31337 0 73
+R 0 2 6 2 Experimental 123456 0 47
+R 0 3 1 0 Experimental 0 1 48
+R 0 3 1 0 Experimental 1 1 88
+R 0 3 1 0 Experimental 2 1 72
+R 0 3 1 0 Experimental 3 1 60
+R 0 3 1 0 Experimental 4000 1 69
+R 0 3 1 0 Experimental 5000 0 68
+R 0 3 1 0 Experimental 31337 0 73
+R 0 3 1 0 Experimental 123456 0 47
+R 0 3 1 1 Experimental 0 1 48
+R 0 3 1 1 Experimental 1 1 88
+R 0 3 1 1 Experimental 2 1 72
+R 0 3 1 1 Experimental 3 1 60
+R 0 3 1 1 Experimental 4000 1 69
+R 0 3 1 1 Experimental 5000 0 68
+R 0 3 1 1 Experimental 31337 0 73
+R 0 3 1 1 Experimental 123456 0 47
+R 0 3 1 2 Experimental 0 1 48
+R 0 3 1 2 Experimental 1 1 88
+R 0 3 1 2 Experimental 2 1 72
+R 0 3 1 2 Experimental 3 1 60
+R 0 3 1 2 Experimental 4000 1 69
+R 0 3 1 2 Experimental 5000 0 68
+R 0 3 1 2 Experimental 31337 0 73
+R 0 3 1 2 Experimental 123456 0 47
+R 0 3 2 0 Experimental 0 1 48
+R 0 3 2 0 Experimental 1 1 88
+R 0 3 2 0 Experimental 2 1 72
+R 0 3 2 0 Experimental 3 1 60
+R 0 3 2 0 Experimental 4000 1 69
+R 0 3 2 0 Experimental 5000 0 68
+R 0 3 2 0 Experimental 31337 0 73
+R 0 3 2 0 Experimental 123456 0 47
+R 0 3 2 1 Experimental 0 1 48
+R 0 3 2 1 Experimental 1 1 88
+R 0 3 2 1 Experimental 2 1 72
+R 0 3 2 1 Experimental 3 1 60
+R 0 3 2 1 Experimental 4000 1 69
+R 0 3 2 1 Experimental 5000 0 68
+R 0 3 2 1 Experimental 31337 0 73
+R 0 3 2 1 Experimental 123456 0 47
+R 0 3 2 2 Experimental 0 1 48
+R 0 3 2 2 Experimental 1 1 88
+R 0 3 2 2 Experimental 2 1 72
+R 0 3 2 2 Experimental 3 1 60
+R 0 3 2 2 Experimental 4000 1 69
+R 0 3 2 2 Experimental 5000 0 68
+R 0 3 2 2 Experimental 31337 0 73
+R 0 3 2 2 Experimental 123456 0 47
+R 0 3 3 0 Experimental 0 1 48
+R 0 3 3 0 Experimental 1 1 88
+R 0 3 3 0 Experimental 2 1 72
+R 0 3 3 0 Experimental 3 1 60
+R 0 3 3 0 Experimental 4000 1 69
+R 0 3 3 0 Experimental 5000 0 68
+R 0 3 3 0 Experimental 31337 0 73
+R 0 3 3 0 Experimental 123456 0 47
+R 0 3 3 1 Experimental 0 1 48
+R 0 3 3 1 Experimental 1 1 88
+R 0 3 3 1 Experimental 2 1 72
+R 0 3 3 1 Experimental 3 1 60
+R 0 3 3 1 Experimental 4000 1 69
+R 0 3 3 1 Experimental 5000 0 68
+R 0 3 3 1 Experimental 31337 0 73
+R 0 3 3 1 Experimental 123456 0 47
+R 0 3 3 2 Experimental 0 1 48
+R 0 3 3 2 Experimental 1 1 88
+R 0 3 3 2 Experimental 2 1 72
+R 0 3 3 2 Experimental 3 1 60
+R 0 3 3 2 Experimental 4000 1 69
+R 0 3 3 2 Experimental 5000 0 68
+R 0 3 3 2 Experimental 31337 0 73
+R 0 3 3 2 Experimental 123456 0 47
+R 0 3 4 0 Experimental 0 1 48
+R 0 3 4 0 Experimental 1 1 88
+R 0 3 4 0 Experimental 2 1 72
+R 0 3 4 0 Experimental 3 1 60
+R 0 3 4 0 Experimental 4000 1 69
+R 0 3 4 0 Experimental 5000 0 68
+R 0 3 4 0 Experimental 31337 0 73
+R 0 3 4 0 Experimental 123456 0 47
+R 0 3 4 1 Experimental 0 1 48
+R 0 3 4 1 Experimental 1 1 88
+R 0 3 4 1 Experimental 2 1 72
+R 0 3 4 1 Experimental 3 1 60
+R 0 3 4 1 Experimental 4000 1 69
+R 0 3 4 1 Experimental 5000 0 68
+R 0 3 4 1 Experimental 31337 0 73
+R 0 3 4 1 Experimental 123456 0 47
+R 0 3 4 2 Experimental 0 1 48
+R 0 3 4 2 Experimental 1 1 88
+R 0 3 4 2 Experimental 2 1 72
+R 0 3 4 2 Experimental 3 1 60
+R 0 3 4 2 Experimental 4000 1 69
+R 0 3 4 2 Experimental 5000 0 68
+R 0 3 4 2 Experimental 31337 0 73
+R 0 3 4 2 Experimental 123456 0 47
+R 0 3 5 0 Experimental 0 1 48
+R 0 3 5 0 Experimental 1 1 88
+R 0 3 5 0 Experimental 2 1 72
+R 0 3 5 0 Experimental 3 1 60
+R 0 3 5 0 Experimental 4000 1 69
+R 0 3 5 0 Experimental 5000 0 68
+R 0 3 5 0 Experimental 31337 0 73
+R 0 3 5 0 Experimental 123456 0 47
+R 0 3 5 1 Experimental 0 1 48
+R 0 3 5 1 Experimental 1 1 88
+R 0 3 5 1 Experimental 2 1 72
+R 0 3 5 1 Experimental 3 1 60
+R 0 3 5 1 Experimental 4000 1 69
+R 0 3 5 1 Experimental 5000 0 68
+R 0 3 5 1 Experimental 31337 0 73
+R 0 3 5 1 Experimental 123456 0 47
+R 0 3 5 2 Experimental 0 1 48
+R 0 3 5 2 Experimental 1 1 88
+R 0 3 5 2 Experimental 2 1 72
+R 0 3 5 2 Experimental 3 1 60
+R 0 3 5 2 Experimental 4000 1 69
+R 0 3 5 2 Experimental 5000 0 68
+R 0 3 5 2 Experimental 31337 0 73
+R 0 3 5 2 Experimental 123456 0 47
+R 0 3 6 0 Experimental 0 1 48
+R 0 3 6 0 Experimental 1 1 88
+R 0 3 6 0 Experimental 2 1 72
+R 0 3 6 0 Experimental 3 1 60
+R 0 3 6 0 Experimental 4000 1 69
+R 0 3 6 0 Experimental 5000 0 68
+R 0 3 6 0 Experimental 31337 0 73
+R 0 3 6 0 Experimental 123456 0 47
+R 0 3 6 1 Experimental 0 1 48
+R 0 3 6 1 Experimental 1 1 88
+R 0 3 6 1 Experimental 2 1 72
+R 0 3 6 1 Experimental 3 1 60
+R 0 3 6 1 Experimental 4000 1 69
+R 0 3 6 1 Experimental 5000 0 68
+R 0 3 6 1 Experimental 31337 0 73
+R 0 3 6 1 Experimental 123456 0 47
+R 0 3 6 2 Experimental 0 1 48
+R 0 3 6 2 Experimental 1 1 88
+R 0 3 6 2 Experimental 2 1 72
+R 0 3 6 2 Experimental 3 1 60
+R 0 3 6 2 Experimental 4000 1 69
+R 0 3 6 2 Experimental 5000 0 68
+R 0 3 6 2 Experimental 31337 0 73
+R 0 3 6 2 Experimental 123456 0 47
+R 1 0 1 0 Experimental 0 1 48
+R 1 0 1 0 Experimental 1 1 88
+R 1 0 1 0 Experimental 2 1 72
+R 1 0 1 0 Experimental 3 1 60
+R 1 0 1 0 Experimental 4000 1 69
+R 1 0 1 0 Experimental 5000 0 68
+R 1 0 1 0 Experimental 31337 0 73
+R 1 0 1 0 Experimental 123456 0 47
+R 1 0 1 1 Experimental 0 1 48
+R 1 0 1 1 Experimental 1 1 88
+R 1 0 1 1 Experimental 2 1 72
+R 1 0 1 1 Experimental 3 1 60
+R 1 0 1 1 Experimental 4000 1 69
+R 1 0 1 1 Experimental 5000 0 68
+R 1 0 1 1 Experimental 31337 0 73
+R 1 0 1 1 Experimental 123456 0 47
+R 1 0 1 2 Experimental 0 1 48
+R 1 0 1 2 Experimental 1 1 88
+R 1 0 1 2 Experimental 2 1 72
+R 1 0 1 2 Experimental 3 1 60
+R 1 0 1 2 Experimental 4000 1 69
+R 1 0 1 2 Experimental 5000 0 68
+R 1 0 1 2 Experimental 31337 0 73
+R 1 0 1 2 Experimental 123456 0 47
+R 1 0 2 0 Experimental 0 1 48
+R 1 0 2 0 Experimental 1 1 88
+R 1 0 2 0 Experimental 2 1 72
+R 1 0 2 0 Experimental 3 1 60
+R 1 0 2 0 Experimental 4000 1 69
+R 1 0 2 0 Experimental 5000 0 68
+R 1 0 2 0 Experimental 31337 0 73
+R 1 0 2 0 Experimental 123456 0 47
+R 1 0 2 1 Experimental 0 1 48
+R 1 0 2 1 Experimental 1 1 88
+R 1 0 2 1 Experimental 2 1 72
+R 1 0 2 1 Experimental 3 1 60
+R 1 0 2 1 Experimental 4000 1 69
+R 1 0 2 1 Experimental 5000 0 68
+R 1 0 2 1 Experimental 31337 0 73
+R 1 0 2 1 Experimental 123456 0 47
+R 1 0 2 2 Experimental 0 1 48
+R 1 0 2 2 Experimental 1 1 88
+R 1 0 2 2 Experimental 2 1 72
+R 1 0 2 2 Experimental 3 1 60
+R 1 0 2 2 Experimental 4000 1 69
+R 1 0 2 2 Experimental 5000 0 68
+R 1 0 2 2 Experimental 31337 0 73
+R 1 0 2 2 Experimental 123456 0 47
+R 1 0 3 0 Experimental 0 1 48
+R 1 0 3 0 Experimental 1 1 88
+R 1 0 3 0 Experimental 2 1 72
+R 1 0 3 0 Experimental 3 1 60
+R 1 0 3 0 Experimental 4000 1 69
+R 1 0 3 0 Experimental 5000 0 68
+R 1 0 3 0 Experimental 31337 0 73
+R 1 0 3 0 Experimental 123456 0 47
+R 1 0 3 1 Experimental 0 1 48
+R 1 0 3 1 Experimental 1 1 88
+R 1 0 3 1 Experimental 2 1 72
+R 1 0 3 1 Experimental 3 1 60
+R 1 0 3 1 Experimental 4000 1 69
+R 1 0 3 1 Experimental 5000 0 68
+R 1 0 3 1 Experimental 31337 0 73
+R 1 0 3 1 Experimental 123456 0 47
+R 1 0 3 2 Experimental 0 1 48
+R 1 0 3 2 Experimental 1 1 88
+R 1 0 3 2 Experimental 2 1 72
+R 1 0 3 2 Experimental 3 1 60
+R 1 0 3 2 Experimental 4000 1 69
+R 1 0 3 2 Experimental 5000 0 68
+R 1 0 3 2 Experimental 31337 0 73
+R 1 0 3 2 Experimental 123456 0 47
+R 1 0 4 0 Experimental 0 1 48
+R 1 0 4 0 Experimental 1 1 88
+R 1 0 4 0 Experimental 2 1 72
+R 1 0 4 0 Experimental 3 1 60
+R 1 0 4 0 Experimental 4000 1 69
+R 1 0 4 0 Experimental 5000 0 68
+R 1 0 4 0 Experimental 31337 0 73
+R 1 0 4 0 Experimental 123456 0 47
+R 1 0 4 1 Experimental 0 1 48
+R 1 0 4 1 Experimental 1 1 88
+R 1 0 4 1 Experimental 2 1 72
+R 1 0 4 1 Experimental 3 1 60
+R 1 0 4 1 Experimental 4000 1 69
+R 1 0 4 1 Experimental 5000 0 68
+R 1 0 4 1 Experimental 31337 0 73
+R 1 0 4 1 Experimental 123456 0 47
+R 1 0 4 2 Experimental 0 1 48
+R 1 0 4 2 Experimental 1 1 88
+R 1 0 4 2 Experimental 2 1 72
+R 1 0 4 2 Experimental 3 1 60
+R 1 0 4 2 Experimental 4000 1 69
+R 1 0 4 2 Experimental 5000 0 68
+R 1 0 4 2 Experimental 31337 0 73
+R 1 0 4 2 Experimental 123456 0 47
+R 1 0 5 0 Experimental 0 1 48
+R 1 0 5 0 Experimental 1 1 88
+R 1 0 5 0 Experimental 2 1 72
+R 1 0 5 0 Experimental 3 1 60
+R 1 0 5 0 Experimental 4000 1 69
+R 1 0 5 0 Experimental 5000 0 68
+R 1 0 5 0 Experimental 31337 0 73
+R 1 0 5 0 Experimental 123456 0 47
+R 1 0 5 1 Experimental 0 1 48
+R 1 0 5 1 Experimental 1 1 88
+R 1 0 5 1 Experimental 2 1 72
+R 1 0 5 1 Experimental 3 1 60
+R 1 0 5 1 Experimental 4000 1 69
+R 1 0 5 1 Experimental 5000 0 68
+R 1 0 5 1 Experimental 31337 0 73
+R 1 0 5 1 Experimental 123456 0 47
+R 1 0 5 2 Experimental 0 1 48
+R 1 0 5 2 Experimental 1 1 88
+R 1 0 5 2 Experimental 2 1 72
+R 1 0 5 2 Experimental 3 1 60
+R 1 0 5 2 Experimental 4000 1 69
+R 1 0 5 2 Experimental 5000 0 68
+R 1 0 5 2 Experimental 31337 0 73
+R 1 0 5 2 Experimental 123456 0 47
+R 1 0 6 0 Experimental 0 1 48
+R 1 0 6 0 Experimental 1 1 88
+R 1 0 6 0 Experimental 2 1 72
+R 1 0 6 0 Experimental 3 1 60
+R 1 0 6 0 Experimental 4000 1 69
+R 1 0 6 0 Experimental 5000 0 68
+R 1 0 6 0 Experimental 31337 0 73
+R 1 0 6 0 Experimental 123456 0 47
+R 1 0 6 1 Experimental 0 1 48
+R 1 0 6 1 Experimental 1 1 88
+R 1 0 6 1 Experimental 2 1 72
+R 1 0 6 1 Experimental 3 1 60
+R 1 0 6 1 Experimental 4000 1 69
+R 1 0 6 1 Experimental 5000 0 68
+R 1 0 6 1 Experimental 31337 0 73
+R 1 0 6 1 Experimental 123456 0 47
+R 1 0 6 2 Experimental 0 1 48
+R 1 0 6 2 Experimental 1 1 88
+R 1 0 6 2 Experimental 2 1 72
+R 1 0 6 2 Experimental 3 1 60
+R 1 0 6 2 Experimental 4000 1 69
+R 1 0 6 2 Experimental 5000 0 68
+R 1 0 6 2 Experimental 31337 0 73
+R 1 0 6 2 Experimental 123456 0 47
+R 1 1 1 0 Experimental 0 1 48
+R 1 1 1 0 Experimental 1 1 88
+R 1 1 1 0 Experimental 2 1 72
+R 1 1 1 0 Experimental 3 1 60
+R 1 1 1 0 Experimental 4000 1 69
+R 1 1 1 0 Experimental 5000 0 68
+R 1 1 1 0 Experimental 31337 0 73
+R 1 1 1 0 Experimental 123456 0 47
+R 1 1 1 1 Experimental 0 1 48
+R 1 1 1 1 Experimental 1 1 88
+R 1 1 1 1 Experimental 2 1 72
+R 1 1 1 1 Experimental 3 1 60
+R 1 1 1 1 Experimental 4000 1 69
+R 1 1 1 1 Experimental 5000 0 68
+R 1 1 1 1 Experimental 31337 0 73
+R 1 1 1 1 Experimental 123456 0 47
+R 1 1 1 2 Experimental 0 1 48
+R 1 1 1 2 Experimental 1 1 88
+R 1 1 1 2 Experimental 2 1 72
+R 1 1 1 2 Experimental 3 1 60
+R 1 1 1 2 Experimental 4000 1 69
+R 1 1 1 2 Experimental 5000 0 68
+R 1 1 1 2 Experimental 31337 0 73
+R 1 1 1 2 Experimental 123456 0 47
+R 1 1 2 0 Experimental 0 1 48
+R 1 1 2 0 Experimental 1 1 88
+R 1 1 2 0 Experimental 2 1 72
+R 1 1 2 0 Experimental 3 1 60
+R 1 1 2 0 Experimental 4000 1 69
+R 1 1 2 0 Experimental 5000 0 68
+R 1 1 2 0 Experimental 31337 0 73
+R 1 1 2 0 Experimental 123456 0 47
+R 1 1 2 1 Experimental 0 1 48
+R 1 1 2 1 Experimental 1 1 88
+R 1 1 2 1 Experimental 2 1 72
+R 1 1 2 1 Experimental 3 1 60
+R 1 1 2 1 Experimental 4000 1 69
+R 1 1 2 1 Experimental 5000 0 68
+R 1 1 2 1 Experimental 31337 0 73
+R 1 1 2 1 Experimental 123456 0 47
+R 1 1 2 2 Experimental 0 1 48
+R 1 1 2 2 Experimental 1 1 88
+R 1 1 2 2 Experimental 2 1 72
+R 1 1 2 2 Experimental 3 1 60
+R 1 1 2 2 Experimental 4000 1 69
+R 1 1 2 2 Experimental 5000 0 68
+R 1 1 2 2 Experimental 31337 0 73
+R 1 1 2 2 Experimental 123456 0 47
+R 1 1 3 0 Experimental 0 1 48
+R 1 1 3 0 Experimental 1 1 88
+R 1 1 3 0 Experimental 2 1 72
+R 1 1 3 0 Experimental 3 1 60
+R 1 1 3 0 Experimental 4000 1 69
+R 1 1 3 0 Experimental 5000 0 68
+R 1 1 3 0 Experimental 31337 0 73
+R 1 1 3 0 Experimental 123456 0 47
+R 1 1 3 1 Experimental 0 1 48
+R 1 1 3 1 Experimental 1 1 88
+R 1 1 3 1 Experimental 2 1 72
+R 1 1 3 1 Experimental 3 1 60
+R 1 1 3 1 Experimental 4000 1 69
+R 1 1 3 1 Experimental 5000 0 68
+R 1 1 3 1 Experimental 31337 0 73
+R 1 1 3 1 Experimental 123456 0 47
+R 1 1 3 2 Experimental 0 1 48
+R 1 1 3 2 Experimental 1 1 88
+R 1 1 3 2 Experimental 2 1 72
+R 1 1 3 2 Experimental 3 1 60
+R 1 1 3 2 Experimental 4000 1 69
+R 1 1 3 2 Experimental 5000 0 68
+R 1 1 3 2 Experimental 31337 0 73
+R 1 1 3 2 Experimental 123456 0 47
+R 1 1 4 0 Experimental 0 1 48
+R 1 1 4 0 Experimental 1 1 88
+R 1 1 4 0 Experimental 2 1 72
+R 1 1 4 0 Experimental 3 1 60
+R 1 1 4 0 Experimental 4000 1 69
+R 1 1 4 0 Experimental 5000 0 68
+R 1 1 4 0 Experimental 31337 0 73
+R 1 1 4 0 Experimental 123456 0 47
+R 1 1 4 1 Experimental 0 1 48
+R 1 1 4 1 Experimental 1 1 88
+R 1 1 4 1 Experimental 2 1 72
+R 1 1 4 1 Experimental 3 1 60
+R 1 1 4 1 Experimental 4000 1 69
+R 1 1 4 1 Experimental 5000 0 68
+R 1 1 4 1 Experimental 31337 0 73
+R 1 1 4 1 Experimental 123456 0 47
+R 1 1 4 2 Experimental 0 1 48
+R 1 1 4 2 Experimental 1 1 88
+R 1 1 4 2 Experimental 2 1 72
+R 1 1 4 2 Experimental 3 1 60
+R 1 1 4 2 Experimental 4000 1 69
+R 1 1 4 2 Experimental 5000 0 68
+R 1 1 4 2 Experimental 31337 0 73
+R 1 1 4 2 Experimental 123456 0 47
+R 1 1 5 0 Experimental 0 1 48
+R 1 1 5 0 Experimental 1 1 88
+R 1 1 5 0 Experimental 2 1 72
+R 1 1 5 0 Experimental 3 1 60
+R 1 1 5 0 Experimental 4000 1 69
+R 1 1 5 0 Experimental 5000 0 68
+R 1 1 5 0 Experimental 31337 0 73
+R 1 1 5 0 Experimental 123456 0 47
+R 1 1 5 1 Experimental 0 1 48
+R 1 1 5 1 Experimental 1 1 88
+R 1 1 5 1 Experimental 2 1 72
+R 1 1 5 1 Experimental 3 1 60
+R 1 1 5 1 Experimental 4000 1 69
+R 1 1 5 1 Experimental 5000 0 68
+R 1 1 5 1 Experimental 31337 0 73
+R 1 1 5 1 Experimental 123456 0 47
+R 1 1 5 2 Experimental 0 1 48
+R 1 1 5 2 Experimental 1 1 88
+R 1 1 5 2 Experimental 2 1 72
+R 1 1 5 2 Experimental 3 1 60
+R 1 1 5 2 Experimental 4000 1 69
+R 1 1 5 2 Experimental 5000 0 68
+R 1 1 5 2 Experimental 31337 0 73
+R 1 1 5 2 Experimental 123456 0 47
+R 1 1 6 0 Experimental 0 1 48
+R 1 1 6 0 Experimental 1 1 88
+R 1 1 6 0 Experimental 2 1 72
+R 1 1 6 0 Experimental 3 1 60
+R 1 1 6 0 Experimental 4000 1 69
+R 1 1 6 0 Experimental 5000 0 68
+R 1 1 6 0 Experimental 31337 0 73
+R 1 1 6 0 Experimental 123456 0 47
+R 1 1 6 1 Experimental 0 1 48
+R 1 1 6 1 Experimental 1 1 88
+R 1 1 6 1 Experimental 2 1 72
+R 1 1 6 1 Experimental 3 1 60
+R 1 1 6 1 Experimental 4000 1 69
+R 1 1 6 1 Experimental 5000 0 68
+R 1 1 6 1 Experimental 31337 0 73
+R 1 1 6 1 Experimental 123456 0 47
+R 1 1 6 2 Experimental 0 1 48
+R 1 1 6 2 Experimental 1 1 88
+R 1 1 6 2 Experimental 2 1 72
+R 1 1 6 2 Experimental 3 1 60
+R 1 1 6 2 Experimental 4000 1 69
+R 1 1 6 2 Experimental 5000 0 68
+R 1 1 6 2 Experimental 31337 0 73
+R 1 1 6 2 Experimental 123456 0 47
+R 1 2 1 0 Experimental 0 1 48
+R 1 2 1 0 Experimental 1 1 88
+R 1 2 1 0 Experimental 2 1 72
+R 1 2 1 0 Experimental 3 1 60
+R 1 2 1 0 Experimental 4000 1 69
+R 1 2 1 0 Experimental 5000 0 68
+R 1 2 1 0 Experimental 31337 0 73
+R 1 2 1 0 Experimental 123456 0 47
+R 1 2 1 1 Experimental 0 1 48
+R 1 2 1 1 Experimental 1 1 88
+R 1 2 1 1 Experimental 2 1 72
+R 1 2 1 1 Experimental 3 1 60
+R 1 2 1 1 Experimental 4000 1 69
+R 1 2 1 1 Experimental 5000 0 68
+R 1 2 1 1 Experimental 31337 0 73
+R 1 2 1 1 Experimental 123456 0 47
+R 1 2 1 2 Experimental 0 1 48
+R 1 2 1 2 Experimental 1 1 88
+R 1 2 1 2 Experimental 2 1 72
+R 1 2 1 2 Experimental 3 1 60
+R 1 2 1 2 Experimental 4000 1 69
+R 1 2 1 2 Experimental 5000 0 68
+R 1 2 1 2 Experimental 31337 0 73
+R 1 2 1 2 Experimental 123456 0 47
+R 1 2 2 0 Experimental 0 1 48
+R 1 2 2 0 Experimental 1 1 88
+R 1 2 2 0 Experimental 2 1 72
+R 1 2 2 0 Experimental 3 1 60
+R 1 2 2 0 Experimental 4000 1 69
+R 1 2 2 0 Experimental 5000 0 68
+R 1 2 2 0 Experimental 31337 0 73
+R 1 2 2 0 Experimental 123456 0 47
+R 1 2 2 1 Experimental 0 1 48
+R 1 2 2 1 Experimental 1 1 88
+R 1 2 2 1 Experimental 2 1 72
+R 1 2 2 1 Experimental 3 1 60
+R 1 2 2 1 Experimental 4000 1 69
+R 1 2 2 1 Experimental 5000 0 68
+R 1 2 2 1 Experimental 31337 0 73
+R 1 2 2 1 Experimental 123456 0 47
+R 1 2 2 2 Experimental 0 1 48
+R 1 2 2 2 Experimental 1 1 88
+R 1 2 2 2 Experimental 2 1 72
+R 1 2 2 2 Experimental 3 1 60
+R 1 2 2 2 Experimental 4000 1 69
+R 1 2 2 2 Experimental 5000 0 68
+R 1 2 2 2 Experimental 31337 0 73
+R 1 2 2 2 Experimental 123456 0 47
+R 1 2 3 0 Experimental 0 1 48
+R 1 2 3 0 Experimental 1 1 88
+R 1 2 3 0 Experimental 2 1 72
+R 1 2 3 0 Experimental 3 1 60
+R 1 2 3 0 Experimental 4000 1 69
+R 1 2 3 0 Experimental 5000 0 68
+R 1 2 3 0 Experimental 31337 0 73
+R 1 2 3 0 Experimental 123456 0 47
+R 1 2 3 1 Experimental 0 1 48
+R 1 2 3 1 Experimental 1 1 88
+R 1 2 3 1 Experimental 2 1 72
+R 1 2 3 1 Experimental 3 1 60
+R 1 2 3 1 Experimental 4000 1 69
+R 1 2 3 1 Experimental 5000 0 68
+R 1 2 3 1 Experimental 31337 0 73
+R 1 2 3 1 Experimental 123456 0 47
+R 1 2 3 2 Experimental 0 1 48
+R 1 2 3 2 Experimental 1 1 88
+R 1 2 3 2 Experimental 2 1 72
+R 1 2 3 2 Experimental 3 1 60
+R 1 2 3 2 Experimental 4000 1 69
+R 1 2 3 2 Experimental 5000 0 68
+R 1 2 3 2 Experimental 31337 0 73
+R 1 2 3 2 Experimental 123456 0 47
+R 1 2 4 0 Experimental 0 1 48
+R 1 2 4 0 Experimental 1 1 88
+R 1 2 4 0 Experimental 2 1 72
+R 1 2 4 0 Experimental 3 1 60
+R 1 2 4 0 Experimental 4000 1 69
+R 1 2 4 0 Experimental 5000 0 68
+R 1 2 4 0 Experimental 31337 0 73
+R 1 2 4 0 Experimental 123456 0 47
+R 1 2 4 1 Experimental 0 1 48
+R 1 2 4 1 Experimental 1 1 88
+R 1 2 4 1 Experimental 2 1 72
+R 1 2 4 1 Experimental 3 1 60
+R 1 2 4 1 Experimental 4000 1 69
+R 1 2 4 1 Experimental 5000 0 68
+R 1 2 4 1 Experimental 31337 0 73
+R 1 2 4 1 Experimental 123456 0 47
+R 1 2 4 2 Experimental 0 1 48
+R 1 2 4 2 Experimental 1 1 88
+R 1 2 4 2 Experimental 2 1 72
+R 1 2 4 2 Experimental 3 1 60
+R 1 2 4 2 Experimental 4000 1 69
+R 1 2 4 2 Experimental 5000 0 68
+R 1 2 4 2 Experimental 31337 0 73
+R 1 2 4 2 Experimental 123456 0 47
+R 1 2 5 0 Experimental 0 1 48
+R 1 2 5 0 Experimental 1 1 88
+R 1 2 5 0 Experimental 2 1 72
+R 1 2 5 0 Experimental 3 1 60
+R 1 2 5 0 Experimental 4000 1 69
+R 1 2 5 0 Experimental 5000 0 68
+R 1 2 5 0 Experimental 31337 0 73
+R 1 2 5 0 Experimental 123456 0 47
+R 1 2 5 1 Experimental 0 1 48
+R 1 2 5 1 Experimental 1 1 88
+R 1 2 5 1 Experimental 2 1 72
+R 1 2 5 1 Experimental 3 1 60
+R 1 2 5 1 Experimental 4000 1 69
+R 1 2 5 1 Experimental 5000 0 68
+R 1 2 5 1 Experimental 31337 0 73
+R 1 2 5 1 Experimental 123456 0 47
+R 1 2 5 2 Experimental 0 1 48
+R 1 2 5 2 Experimental 1 1 88
+R 1 2 5 2 Experimental 2 1 72
+R 1 2 5 2 Experimental 3 1 60
+R 1 2 5 2 Experimental 4000 1 69
+R 1 2 5 2 Experimental 5000 0 68
+R 1 2 5 2 Experimental 31337 0 73
+R 1 2 5 2 Experimental 123456 0 47
+R 1 2 6 0 Experimental 0 1 48
+R 1 2 6 0 Experimental 1 1 88
+R 1 2 6 0 Experimental 2 1 72
+R 1 2 6 0 Experimental 3 1 60
+R 1 2 6 0 Experimental 4000 1 69
+R 1 2 6 0 Experimental 5000 0 68
+R 1 2 6 0 Experimental 31337 0 73
+R 1 2 6 0 Experimental 123456 0 47
+R 1 2 6 1 Experimental 0 1 48
+R 1 2 6 1 Experimental 1 1 88
+R 1 2 6 1 Experimental 2 1 72
+R 1 2 6 1 Experimental 3 1 60
+R 1 2 6 1 Experimental 4000 1 69
+R 1 2 6 1 Experimental 5000 0 68
+R 1 2 6 1 Experimental 31337 0 73
+R 1 2 6 1 Experimental 123456 0 47
+R 1 2 6 2 Experimental 0 1 48
+R 1 2 6 2 Experimental 1 1 88
+R 1 2 6 2 Experimental 2 1 72
+R 1 2 6 2 Experimental 3 1 60
+R 1 2 6 2 Experimental 4000 1 69
+R 1 2 6 2 Experimental 5000 0 68
+R 1 2 6 2 Experimental 31337 0 73
+R 1 2 6 2 Experimental 123456 0 47
+R 1 3 1 0 Experimental 0 1 48
+R 1 3 1 0 Experimental 1 1 88
+R 1 3 1 0 Experimental 2 1 72
+R 1 3 1 0 Experimental 3 1 60
+R 1 3 1 0 Experimental 4000 1 69
+R 1 3 1 0 Experimental 5000 0 68
+R 1 3 1 0 Experimental 31337 0 73
+R 1 3 1 0 Experimental 123456 0 47
+R 1 3 1 1 Experimental 0 1 48
+R 1 3 1 1 Experimental 1 1 88
+R 1 3 1 1 Experimental 2 1 72
+R 1 3 1 1 Experimental 3 1 60
+R 1 3 1 1 Experimental 4000 1 69
+R 1 3 1 1 Experimental 5000 0 68
+R 1 3 1 1 Experimental 31337 0 73
+R 1 3 1 1 Experimental 123456 0 47
+R 1 3 1 2 Experimental 0 1 48
+R 1 3 1 2 Experimental 1 1 88
+R 1 3 1 2 Experimental 2 1 72
+R 1 3 1 2 Experimental 3 1 60
+R 1 3 1 2 Experimental 4000 1 69
+R 1 3 1 2 Experimental 5000 0 68
+R 1 3 1 2 Experimental 31337 0 73
+R 1 3 1 2 Experimental 123456 0 47
+R 1 3 2 0 Experimental 0 1 48
+R 1 3 2 0 Experimental 1 1 88
+R 1 3 2 0 Experimental 2 1 72
+R 1 3 2 0 Experimental 3 1 60
+R 1 3 2 0 Experimental 4000 1 69
+R 1 3 2 0 Experimental 5000 0 68
+R 1 3 2 0 Experimental 31337 0 73
+R 1 3 2 0 Experimental 123456 0 47
+R 1 3 2 1 Experimental 0 1 48
+R 1 3 2 1 Experimental 1 1 88
+R 1 3 2 1 Experimental 2 1 72
+R 1 3 2 1 Experimental 3 1 60
+R 1 3 2 1 Experimental 4000 1 69
+R 1 3 2 1 Experimental 5000 0 68
+R 1 3 2 1 Experimental 31337 0 73
+R 1 3 2 1 Experimental 123456 0 47
+R 1 3 2 2 Experimental 0 1 48
+R 1 3 2 2 Experimental 1 1 88
+R 1 3 2 2 Experimental 2 1 72
+R 1 3 2 2 Experimental 3 1 60
+R 1 3 2 2 Experimental 4000 1 69
+R 1 3 2 2 Experimental 5000 0 68
+R 1 3 2 2 Experimental 31337 0 73
+R 1 3 2 2 Experimental 123456 0 47
+R 1 3 3 0 Experimental 0 1 48
+R 1 3 3 0 Experimental 1 1 88
+R 1 3 3 0 Experimental 2 1 72
+R 1 3 3 0 Experimental 3 1 60
+R 1 3 3 0 Experimental 4000 1 69
+R 1 3 3 0 Experimental 5000 0 68
+R 1 3 3 0 Experimental 31337 0 73
+R 1 3 3 0 Experimental 123456 0 47
+R 1 3 3 1 Experimental 0 1 48
+R 1 3 3 1 Experimental 1 1 88
+R 1 3 3 1 Experimental 2 1 72
+R 1 3 3 1 Experimental 3 1 60
+R 1 3 3 1 Experimental 4000 1 69
+R 1 3 3 1 Experimental 5000 0 68
+R 1 3 3 1 Experimental 31337 0 73
+R 1 3 3 1 Experimental 123456 0 47
+R 1 3 3 2 Experimental 0 1 48
+R 1 3 3 2 Experimental 1 1 88
+R 1 3 3 2 Experimental 2 1 72
+R 1 3 3 2 Experimental 3 1 60
+R 1 3 3 2 Experimental 4000 1 69
+R 1 3 3 2 Experimental 5000 0 68
+R 1 3 3 2 Experimental 31337 0 73
+R 1 3 3 2 Experimental 123456 0 47
+R 1 3 4 0 Experimental 0 1 48
+R 1 3 4 0 Experimental 1 1 88
+R 1 3 4 0 Experimental 2 1 72
+R 1 3 4 0 Experimental 3 1 60
+R 1 3 4 0 Experimental 4000 1 69
+R 1 3 4 0 Experimental 5000 0 68
+R 1 3 4 0 Experimental 31337 0 73
+R 1 3 4 0 Experimental 123456 0 47
+R 1 3 4 1 Experimental 0 1 48
+R 1 3 4 1 Experimental 1 1 88
+R 1 3 4 1 Experimental 2 1 72
+R 1 3 4 1 Experimental 3 1 60
+R 1 3 4 1 Experimental 4000 1 69
+R 1 3 4 1 Experimental 5000 0 68
+R 1 3 4 1 Experimental 31337 0 73
+R 1 3 4 1 Experimental 123456 0 47
+R 1 3 4 2 Experimental 0 1 48
+R 1 3 4 2 Experimental 1 1 88
+R 1 3 4 2 Experimental 2 1 72
+R 1 3 4 2 Experimental 3 1 60
+R 1 3 4 2 Experimental 4000 1 69
+R 1 3 4 2 Experimental 5000 0 68
+R 1 3 4 2 Experimental 31337 0 73
+R 1 3 4 2 Experimental 123456 0 47
+R 1 3 5 0 Experimental 0 1 48
+R 1 3 5 0 Experimental 1 1 88
+R 1 3 5 0 Experimental 2 1 72
+R 1 3 5 0 Experimental 3 1 60
+R 1 3 5 0 Experimental 4000 1 69
+R 1 3 5 0 Experimental 5000 0 68
+R 1 3 5 0 Experimental 31337 0 73
+R 1 3 5 0 Experimental 123456 0 47
+R 1 3 5 1 Experimental 0 1 48
+R 1 3 5 1 Experimental 1 1 88
+R 1 3 5 1 Experimental 2 1 72
+R 1 3 5 1 Experimental 3 1 60
+R 1 3 5 1 Experimental 4000 1 69
+R 1 3 5 1 Experimental 5000 0 68
+R 1 3 5 1 Experimental 31337 0 73
+R 1 3 5 1 Experimental 123456 0 47
+R 1 3 5 2 Experimental 0 1 48
+R 1 3 5 2 Experimental 1 1 88
+R 1 3 5 2 Experimental 2 1 72
+R 1 3 5 2 Experimental 3 1 60
+R 1 3 5 2 Experimental 4000 1 69
+R 1 3 5 2 Experimental 5000 0 68
+R 1 3 5 2 Experimental 31337 0 73
+R 1 3 5 2 Experimental 123456 0 47
+R 1 3 6 0 Experimental 0 1 48
+R 1 3 6 0 Experimental 1 1 88
+R 1 3 6 0 Experimental 2 1 72
+R 1 3 6 0 Experimental 3 1 60
+R 1 3 6 0 Experimental 4000 1 69
+R 1 3 6 0 Experimental 5000 0 68
+R 1 3 6 0 Experimental 31337 0 73
+R 1 3 6 0 Experimental 123456 0 47
+R 1 3 6 1 Experimental 0 1 48
+R 1 3 6 1 Experimental 1 1 88
+R 1 3 6 1 Experimental 2 1 72
+R 1 3 6 1 Experimental 3 1 60
+R 1 3 6 1 Experimental 4000 1 69
+R 1 3 6 1 Experimental 5000 0 68
+R 1 3 6 1 Experimental 31337 0 73
+R 1 3 6 1 Experimental 123456 0 47
+R 1 3 6 2 Experimental 0 1 48
+R 1 3 6 2 Experimental 1 1 88
+R 1 3 6 2 Experimental 2 1 72
+R 1 3 6 2 Experimental 3 1 60
+R 1 3 6 2 Experimental 4000 1 69
+R 1 3 6 2 Experimental 5000 0 68
+R 1 3 6 2 Experimental 31337 0 73
+R 1 3 6 2 Experimental 123456 0 47
+O 0 Experimental 0 0 60
+O 0 Experimental 1 0 85
+O 0 Experimental 2 0 8
+O 0 Experimental 3 0 34
+O 0 Experimental 4000 0 84
+O 0 Experimental 5000 0 34
+O 0 Experimental 31337 0 9
+O 0 Experimental 123456 0 23
+O 1 Experimental 0 1 60
+O 1 Experimental 1 1 85
+O 1 Experimental 2 1 8
+O 1 Experimental 3 1 34
+O 1 Experimental 4000 1 84
+O 1 Experimental 5000 1 34
+O 1 Experimental 31337 1 9
+O 1 Experimental 123456 1 23
+O 2 Experimental 0 1 60
+O 2 Experimental 1 1 85
+O 2 Experimental 2 1 8
+O 2 Experimental 3 1 34
+O 2 Experimental 4000 1 84
+O 2 Experimental 5000 1 34
+O 2 Experimental 31337 1 9
+O 2 Experimental 123456 1 23
+O 3 Experimental 0 1 60
+O 3 Experimental 1 1 85
+O 3 Experimental 2 1 8
+O 3 Experimental 3 1 34
+O 3 Experimental 4000 1 84
+O 3 Experimental 5000 1 34
+O 3 Experimental 31337 1 9
+O 3 Experimental 123456 1 23

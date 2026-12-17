@@ -43,6 +43,15 @@ function ActionSpinner() {
 // game is rebuilt with the chosen player count when it starts.
 const GOLDFISH_SEAT_COUNT = 4;
 const DEFAULT_DUEL_AI = "guide-long";
+// [engine difficulty, engine name, localized style]
+const DUEL_AI_OPTIONS = [
+  [DEFAULT_DUEL_AI, "IronSmith", null],
+  ["forge", "Forge", "Rules-based"],
+  ["forge-cautious", "Forge", "Cautious"],
+  ["forge-reckless", "Forge", "Reckless"],
+  ["forge-experimental", "Forge", "Experimental"],
+  ["forge-simulation", "Forge", "Simulation"],
+];
 const PLAYER_COUNT_MODES = {
   [MATCH_FORMAT_NORMAL]: [1, 2],
   [MATCH_FORMAT_COMMANDER]: [1, 2, 4],
@@ -490,12 +499,9 @@ export default function DeckLoadingView({ onTestDecks, onCancel, embedded = fals
                 <label className="flex items-center gap-2">
                   {ui("Opponent AI")}
                   <select className="rounded-sm bg-[var(--flat-inset)] px-2 py-1 text-[var(--flat-ink)]" value={aiDifficulty} onChange={event => setAiDifficulty(event.target.value)}>
-                    <option value={DEFAULT_DUEL_AI}>{ui("Neural")} · Guide Long</option>
-                    <option value="forge">Forge · {ui("Rules-based")}</option>
-                    <option value="forge-cautious">Forge · {ui("Cautious")}</option>
-                    <option value="forge-reckless">Forge · {ui("Reckless")}</option>
-                    <option value="forge-experimental">Forge · {ui("Experimental")}</option>
-                    <option value="forge-simulation">Forge · {ui("Simulation")}</option>
+                    {DUEL_AI_OPTIONS.map(([value, name, style]) => (
+                      <option key={value} value={value}>{style ? `${name} · ${ui(style)}` : name}</option>
+                    ))}
                   </select>
                 </label>
                 <label className="flex items-center gap-2">

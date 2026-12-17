@@ -22,6 +22,7 @@
 @import "./styles/zone-icons.css";
 @import "./styles/desktop-mana-strip.css";
 @import "./styles/action-lighting.css";
+@import "./styles/player-hud.css";
 @import "./styles/workspace.css";
 @import "./styles/build-workspace.css";
 @import "./components/layout/topbar-menu-tabs.css";

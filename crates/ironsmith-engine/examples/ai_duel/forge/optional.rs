@@ -89,6 +89,43 @@ pub(super) fn preserve(g: &GameState, p: PlayerId, id: ObjectId, o: &Object) -> 
     !affordable(g, p, id, &full) && potential(g, p).saturating_add(1) >= full.mana_value()
 }
 
+/// ChangeZoneAi.checkAiLogic for PriorityOptionalCost (Capsize): a bounce
+/// with buyback waits until the buyback is affordable, unless a second
+/// copy is in hand or we are in danger in our declare blockers step.
+/// Forge evaluates both conditions, so lifeInDanger draws its roll even
+/// with a second copy or an affordable buyback.
+pub(super) fn priority(
+    g: &GameState,
+    p: PlayerId,
+    id: ObjectId,
+    o: &Object,
+    memory: &mut Memory,
+) -> bool {
+    let Some(buyback) = o
+        .optional_costs
+        .iter()
+        .find(|opt| opt.kind == Kind::Buyback)
+    else {
+        return true;
+    };
+    let copies = g.players[p.index()]
+        .hand
+        .iter()
+        .filter(|&&x| g.object(x).is_some_and(|card| card.name == o.name))
+        .count();
+    let danger = g.turn.step == Some(Step::DeclareBlockers)
+        && g.combat.is_some()
+        && combat_predict::life_in_danger(g, p, memory);
+    if copies > 1 || danger {
+        return true;
+    }
+    let (Some(base), Some(extra)) = (o.mana_cost.as_deref(), buyback.cost.mana_cost()) else {
+        return false;
+    };
+    buyback.cost.costs().iter().all(|cost| cost.is_mana_cost())
+        && affordable(g, p, id, &base.combined_with(extra))
+}
+
 pub(super) fn select(g: &GameState, c: &SelectOptionsContext) -> Option<Vec<usize>> {
     if c.min > 0 || !c.description.starts_with("Choose optional costs for ") {
         return None;

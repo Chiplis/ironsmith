@@ -1,0 +1,2240 @@
+X Default 1 0 0 MissingPhaseRestrictions -1
+X Default 1 0 1 MissingPhaseRestrictions -1
+X Default 1 0 2 MissingPhaseRestrictions -1
+X Default 1 0 3 MissingPhaseRestrictions -1
+X Default 1 1 0 MissingPhaseRestrictions -1
+X Default 1 1 1 MissingPhaseRestrictions -1
+X Default 1 1 2 MissingPhaseRestrictions -1
+X Default 1 1 3 MissingPhaseRestrictions -1
+X Default 1 2 0 MissingPhaseRestrictions -1
+X Default 1 2 1 MissingPhaseRestrictions -1
+X Default 1 2 2 MissingPhaseRestrictions -1
+X Default 1 2 3 MissingPhaseRestrictions -1
+X Default 1 3 0 MissingPhaseRestrictions -1
+X Default 1 3 1 MissingPhaseRestrictions -1
+X Default 1 3 2 MissingPhaseRestrictions -1
+X Default 1 3 3 MissingPhaseRestrictions -1
+X Default 2 0 0 MissingPhaseRestrictions -1
+X Default 2 0 1 MissingPhaseRestrictions -1
+X Default 2 0 2 MissingPhaseRestrictions -1
+X Default 2 0 3 MissingPhaseRestrictions -1
+X Default 2 1 0 MissingPhaseRestrictions -1
+X Default 2 1 1 MissingPhaseRestrictions -1
+X Default 2 1 2 MissingPhaseRestrictions -1
+X Default 2 1 3 MissingPhaseRestrictions -1
+X Default 2 2 0 MissingPhaseRestrictions -1
+X Default 2 2 1 MissingPhaseRestrictions -1
+X Default 2 2 2 MissingPhaseRestrictions -1
+X Default 2 2 3 MissingPhaseRestrictions -1
+X Default 2 3 0 play 1
+X Default 2 3 1 play 1
+X Default 2 3 2 CantPlayAi -1
+X Default 2 3 3 play 1
+X Default 3 0 0 MissingPhaseRestrictions -1
+X Default 3 0 1 MissingPhaseRestrictions -1
+X Default 3 0 2 MissingPhaseRestrictions -1
+X Default 3 0 3 MissingPhaseRestrictions -1
+X Default 3 1 0 MissingPhaseRestrictions -1
+X Default 3 1 1 MissingPhaseRestrictions -1
+X Default 3 1 2 MissingPhaseRestrictions -1
+X Default 3 1 3 MissingPhaseRestrictions -1
+X Default 3 2 0 MissingPhaseRestrictions -1
+X Default 3 2 1 MissingPhaseRestrictions -1
+X Default 3 2 2 MissingPhaseRestrictions -1
+X Default 3 2 3 MissingPhaseRestrictions -1
+X Default 3 3 0 play 2
+X Default 3 3 1 play 2
+X Default 3 3 2 CantPlayAi -1
+X Default 3 3 3 play 2
+X Default 4 0 0 MissingPhaseRestrictions -1
+X Default 4 0 1 MissingPhaseRestrictions -1
+X Default 4 0 2 MissingPhaseRestrictions -1
+X Default 4 0 3 MissingPhaseRestrictions -1
+X Default 4 1 0 MissingPhaseRestrictions -1
+X Default 4 1 1 MissingPhaseRestrictions -1
+X Default 4 1 2 MissingPhaseRestrictions -1
+X Default 4 1 3 MissingPhaseRestrictions -1
+X Default 4 2 0 MissingPhaseRestrictions -1
+X Default 4 2 1 MissingPhaseRestrictions -1
+X Default 4 2 2 MissingPhaseRestrictions -1
+X Default 4 2 3 MissingPhaseRestrictions -1
+X Default 4 3 0 CantPlayAi -1
+X Default 4 3 1 play 3
+X Default 4 3 2 CantPlayAi -1
+X Default 4 3 3 play 3
+X Default 5 0 0 MissingPhaseRestrictions -1
+X Default 5 0 1 MissingPhaseRestrictions -1
+X Default 5 0 2 MissingPhaseRestrictions -1
+X Default 5 0 3 MissingPhaseRestrictions -1
+X Default 5 1 0 MissingPhaseRestrictions -1
+X Default 5 1 1 MissingPhaseRestrictions -1
+X Default 5 1 2 MissingPhaseRestrictions -1
+X Default 5 1 3 MissingPhaseRestrictions -1
+X Default 5 2 0 MissingPhaseRestrictions -1
+X Default 5 2 1 MissingPhaseRestrictions -1
+X Default 5 2 2 MissingPhaseRestrictions -1
+X Default 5 2 3 MissingPhaseRestrictions -1
+X Default 5 3 0 play 4
+X Default 5 3 1 CantPlayAi -1
+X Default 5 3 2 play 4
+X Default 5 3 3 play 4
+R Default monster - - 0 0 MissingPhaseRestrictions -1
+R Default monster - - 0 1 MissingPhaseRestrictions -1
+R Default monster - - 0 2 MissingPhaseRestrictions -1
+R Default monster - - 0 3 MissingPhaseRestrictions -1
+R Default monster - - 0 4 MissingPhaseRestrictions -1
+R Default monster - - 2 0 TargetingFailed -1
+R Default monster - - 2 1 TargetingFailed -1
+R Default monster - - 2 2 TargetingFailed -1
+R Default monster - - 2 3 TargetingFailed -1
+R Default monster - - 2 4 TargetingFailed -1
+R Default monster - 4 0 0 MissingPhaseRestrictions -1
+R Default monster - 4 0 1 MissingPhaseRestrictions -1
+R Default monster - 4 0 2 MissingPhaseRestrictions -1
+R Default monster - 4 0 3 MissingPhaseRestrictions -1
+R Default monster - 4 0 4 MissingPhaseRestrictions -1
+R Default monster - 4 2 0 TargetingFailed -1
+R Default monster - 4 2 1 TargetingFailed -1
+R Default monster - 4 2 2 TargetingFailed -1
+R Default monster - 4 2 3 TargetingFailed -1
+R Default monster - 4 2 4 TargetingFailed -1
+R Default monster - 25 0 0 MissingPhaseRestrictions -1
+R Default monster - 25 0 1 MissingPhaseRestrictions -1
+R Default monster - 25 0 2 MissingPhaseRestrictions -1
+R Default monster - 25 0 3 MissingPhaseRestrictions -1
+R Default monster - 25 0 4 MissingPhaseRestrictions -1
+R Default monster - 25 2 0 TargetingFailed -1
+R Default monster - 25 2 1 TargetingFailed -1
+R Default monster - 25 2 2 TargetingFailed -1
+R Default monster - 25 2 3 TargetingFailed -1
+R Default monster - 25 2 4 TargetingFailed -1
+R Default monster 1 - 0 0 MissingPhaseRestrictions -1
+R Default monster 1 - 0 1 MissingPhaseRestrictions -1
+R Default monster 1 - 0 2 MissingPhaseRestrictions -1
+R Default monster 1 - 0 3 MissingPhaseRestrictions -1
+R Default monster 1 - 0 4 MissingPhaseRestrictions -1
+R Default monster 1 - 2 0 play 0
+R Default monster 1 - 2 1 play 0
+R Default monster 1 - 2 2 play 0
+R Default monster 1 - 2 3 play 0
+R Default monster 1 - 2 4 play 0
+R Default monster 1 4 0 0 MissingPhaseRestrictions -1
+R Default monster 1 4 0 1 MissingPhaseRestrictions -1
+R Default monster 1 4 0 2 MissingPhaseRestrictions -1
+R Default monster 1 4 0 3 MissingPhaseRestrictions -1
+R Default monster 1 4 0 4 MissingPhaseRestrictions -1
+R Default monster 1 4 2 0 play 0
+R Default monster 1 4 2 1 play 0
+R Default monster 1 4 2 2 play 0
+R Default monster 1 4 2 3 play 0
+R Default monster 1 4 2 4 play 0
+R Default monster 1 25 0 0 MissingPhaseRestrictions -1
+R Default monster 1 25 0 1 MissingPhaseRestrictions -1
+R Default monster 1 25 0 2 MissingPhaseRestrictions -1
+R Default monster 1 25 0 3 MissingPhaseRestrictions -1
+R Default monster 1 25 0 4 MissingPhaseRestrictions -1
+R Default monster 1 25 2 0 play 0
+R Default monster 1 25 2 1 play 0
+R Default monster 1 25 2 2 play 0
+R Default monster 1 25 2 3 play 0
+R Default monster 1 25 2 4 play 0
+R Default monster 15 - 0 0 MissingPhaseRestrictions -1
+R Default monster 15 - 0 1 MissingPhaseRestrictions -1
+R Default monster 15 - 0 2 MissingPhaseRestrictions -1
+R Default monster 15 - 0 3 MissingPhaseRestrictions -1
+R Default monster 15 - 0 4 MissingPhaseRestrictions -1
+R Default monster 15 - 2 0 play 1
+R Default monster 15 - 2 1 play 1
+R Default monster 15 - 2 2 play 1
+R Default monster 15 - 2 3 play 1
+R Default monster 15 - 2 4 play 1
+R Default monster 15 4 0 0 MissingPhaseRestrictions -1
+R Default monster 15 4 0 1 MissingPhaseRestrictions -1
+R Default monster 15 4 0 2 MissingPhaseRestrictions -1
+R Default monster 15 4 0 3 MissingPhaseRestrictions -1
+R Default monster 15 4 0 4 MissingPhaseRestrictions -1
+R Default monster 15 4 2 0 play 1
+R Default monster 15 4 2 1 play 1
+R Default monster 15 4 2 2 play 1
+R Default monster 15 4 2 3 play 1
+R Default monster 15 4 2 4 play 1
+R Default monster 15 25 0 0 MissingPhaseRestrictions -1
+R Default monster 15 25 0 1 MissingPhaseRestrictions -1
+R Default monster 15 25 0 2 MissingPhaseRestrictions -1
+R Default monster 15 25 0 3 MissingPhaseRestrictions -1
+R Default monster 15 25 0 4 MissingPhaseRestrictions -1
+R Default monster 15 25 2 0 play 1
+R Default monster 15 25 2 1 play 1
+R Default monster 15 25 2 2 play 1
+R Default monster 15 25 2 3 play 1
+R Default monster 15 25 2 4 play 1
+R Default monster 0 - 0 0 MissingPhaseRestrictions -1
+R Default monster 0 - 0 1 MissingPhaseRestrictions -1
+R Default monster 0 - 0 2 MissingPhaseRestrictions -1
+R Default monster 0 - 0 3 MissingPhaseRestrictions -1
+R Default monster 0 - 0 4 MissingPhaseRestrictions -1
+R Default monster 0 - 2 0 play 0
+R Default monster 0 - 2 1 play 0
+R Default monster 0 - 2 2 play 0
+R Default monster 0 - 2 3 play 0
+R Default monster 0 - 2 4 play 0
+R Default monster 0 4 0 0 MissingPhaseRestrictions -1
+R Default monster 0 4 0 1 MissingPhaseRestrictions -1
+R Default monster 0 4 0 2 MissingPhaseRestrictions -1
+R Default monster 0 4 0 3 MissingPhaseRestrictions -1
+R Default monster 0 4 0 4 MissingPhaseRestrictions -1
+R Default monster 0 4 2 0 play 0
+R Default monster 0 4 2 1 play 0
+R Default monster 0 4 2 2 play 0
+R Default monster 0 4 2 3 play 0
+R Default monster 0 4 2 4 play 0
+R Default monster 0 25 0 0 MissingPhaseRestrictions -1
+R Default monster 0 25 0 1 MissingPhaseRestrictions -1
+R Default monster 0 25 0 2 MissingPhaseRestrictions -1
+R Default monster 0 25 0 3 MissingPhaseRestrictions -1
+R Default monster 0 25 0 4 MissingPhaseRestrictions -1
+R Default monster 0 25 2 0 play 0
+R Default monster 0 25 2 1 play 0
+R Default monster 0 25 2 2 play 0
+R Default monster 0 25 2 3 play 0
+R Default monster 0 25 2 4 play 0
+R Default cursed - - 0 0 MissingPhaseRestrictions -1
+R Default cursed - - 0 1 MissingPhaseRestrictions -1
+R Default cursed - - 0 2 MissingPhaseRestrictions -1
+R Default cursed - - 0 3 MissingPhaseRestrictions -1
+R Default cursed - - 0 4 MissingPhaseRestrictions -1
+R Default cursed - - 2 0 TargetingFailed -1
+R Default cursed - - 2 1 TargetingFailed -1
+R Default cursed - - 2 2 TargetingFailed -1
+R Default cursed - - 2 3 TargetingFailed -1
+R Default cursed - - 2 4 TargetingFailed -1
+R Default cursed - 4 0 0 MissingPhaseRestrictions -1
+R Default cursed - 4 0 1 MissingPhaseRestrictions -1
+R Default cursed - 4 0 2 MissingPhaseRestrictions -1
+R Default cursed - 4 0 3 MissingPhaseRestrictions -1
+R Default cursed - 4 0 4 MissingPhaseRestrictions -1
+R Default cursed - 4 2 0 play 0
+R Default cursed - 4 2 1 play 0
+R Default cursed - 4 2 2 play 0
+R Default cursed - 4 2 3 play 0
+R Default cursed - 4 2 4 play 0
+R Default cursed - 25 0 0 MissingPhaseRestrictions -1
+R Default cursed - 25 0 1 MissingPhaseRestrictions -1
+R Default cursed - 25 0 2 MissingPhaseRestrictions -1
+R Default cursed - 25 0 3 MissingPhaseRestrictions -1
+R Default cursed - 25 0 4 MissingPhaseRestrictions -1
+R Default cursed - 25 2 0 play 1
+R Default cursed - 25 2 1 play 1
+R Default cursed - 25 2 2 play 1
+R Default cursed - 25 2 3 play 1
+R Default cursed - 25 2 4 play 1
+R Default cursed 1 - 0 0 MissingPhaseRestrictions -1
+R Default cursed 1 - 0 1 MissingPhaseRestrictions -1
+R Default cursed 1 - 0 2 MissingPhaseRestrictions -1
+R Default cursed 1 - 0 3 MissingPhaseRestrictions -1
+R Default cursed 1 - 0 4 MissingPhaseRestrictions -1
+R Default cursed 1 - 2 0 TargetingFailed -1
+R Default cursed 1 - 2 1 TargetingFailed -1
+R Default cursed 1 - 2 2 TargetingFailed -1
+R Default cursed 1 - 2 3 TargetingFailed -1
+R Default cursed 1 - 2 4 TargetingFailed -1
+R Default cursed 1 4 0 0 MissingPhaseRestrictions -1
+R Default cursed 1 4 0 1 MissingPhaseRestrictions -1
+R Default cursed 1 4 0 2 MissingPhaseRestrictions -1
+R Default cursed 1 4 0 3 MissingPhaseRestrictions -1
+R Default cursed 1 4 0 4 MissingPhaseRestrictions -1
+R Default cursed 1 4 2 0 play 1
+R Default cursed 1 4 2 1 play 1
+R Default cursed 1 4 2 2 play 1
+R Default cursed 1 4 2 3 play 1
+R Default cursed 1 4 2 4 play 1
+R Default cursed 1 25 0 0 MissingPhaseRestrictions -1
+R Default cursed 1 25 0 1 MissingPhaseRestrictions -1
+R Default cursed 1 25 0 2 MissingPhaseRestrictions -1
+R Default cursed 1 25 0 3 MissingPhaseRestrictions -1
+R Default cursed 1 25 0 4 MissingPhaseRestrictions -1
+R Default cursed 1 25 2 0 play 2
+R Default cursed 1 25 2 1 play 2
+R Default cursed 1 25 2 2 play 2
+R Default cursed 1 25 2 3 play 2
+R Default cursed 1 25 2 4 play 2
+R Default cursed 15 - 0 0 MissingPhaseRestrictions -1
+R Default cursed 15 - 0 1 MissingPhaseRestrictions -1
+R Default cursed 15 - 0 2 MissingPhaseRestrictions -1
+R Default cursed 15 - 0 3 MissingPhaseRestrictions -1
+R Default cursed 15 - 0 4 MissingPhaseRestrictions -1
+R Default cursed 15 - 2 0 TargetingFailed -1
+R Default cursed 15 - 2 1 TargetingFailed -1
+R Default cursed 15 - 2 2 TargetingFailed -1
+R Default cursed 15 - 2 3 TargetingFailed -1
+R Default cursed 15 - 2 4 TargetingFailed -1
+R Default cursed 15 4 0 0 MissingPhaseRestrictions -1
+R Default cursed 15 4 0 1 MissingPhaseRestrictions -1
+R Default cursed 15 4 0 2 MissingPhaseRestrictions -1
+R Default cursed 15 4 0 3 MissingPhaseRestrictions -1
+R Default cursed 15 4 0 4 MissingPhaseRestrictions -1
+R Default cursed 15 4 2 0 play 2
+R Default cursed 15 4 2 1 play 2
+R Default cursed 15 4 2 2 play 2
+R Default cursed 15 4 2 3 play 2
+R Default cursed 15 4 2 4 play 2
+R Default cursed 15 25 0 0 MissingPhaseRestrictions -1
+R Default cursed 15 25 0 1 MissingPhaseRestrictions -1
+R Default cursed 15 25 0 2 MissingPhaseRestrictions -1
+R Default cursed 15 25 0 3 MissingPhaseRestrictions -1
+R Default cursed 15 25 0 4 MissingPhaseRestrictions -1
+R Default cursed 15 25 2 0 play 3
+R Default cursed 15 25 2 1 play 3
+R Default cursed 15 25 2 2 play 3
+R Default cursed 15 25 2 3 play 3
+R Default cursed 15 25 2 4 play 3
+R Default cursed 0 - 0 0 MissingPhaseRestrictions -1
+R Default cursed 0 - 0 1 MissingPhaseRestrictions -1
+R Default cursed 0 - 0 2 MissingPhaseRestrictions -1
+R Default cursed 0 - 0 3 MissingPhaseRestrictions -1
+R Default cursed 0 - 0 4 MissingPhaseRestrictions -1
+R Default cursed 0 - 2 0 TargetingFailed -1
+R Default cursed 0 - 2 1 TargetingFailed -1
+R Default cursed 0 - 2 2 TargetingFailed -1
+R Default cursed 0 - 2 3 TargetingFailed -1
+R Default cursed 0 - 2 4 TargetingFailed -1
+R Default cursed 0 4 0 0 MissingPhaseRestrictions -1
+R Default cursed 0 4 0 1 MissingPhaseRestrictions -1
+R Default cursed 0 4 0 2 MissingPhaseRestrictions -1
+R Default cursed 0 4 0 3 MissingPhaseRestrictions -1
+R Default cursed 0 4 0 4 MissingPhaseRestrictions -1
+R Default cursed 0 4 2 0 play 1
+R Default cursed 0 4 2 1 play 1
+R Default cursed 0 4 2 2 play 1
+R Default cursed 0 4 2 3 play 1
+R Default cursed 0 4 2 4 play 1
+R Default cursed 0 25 0 0 MissingPhaseRestrictions -1
+R Default cursed 0 25 0 1 MissingPhaseRestrictions -1
+R Default cursed 0 25 0 2 MissingPhaseRestrictions -1
+R Default cursed 0 25 0 3 MissingPhaseRestrictions -1
+R Default cursed 0 25 0 4 MissingPhaseRestrictions -1
+R Default cursed 0 25 2 0 play 2
+R Default cursed 0 25 2 1 play 2
+R Default cursed 0 25 2 2 play 2
+R Default cursed 0 25 2 3 play 2
+R Default cursed 0 25 2 4 play 2
+T Default player 0 0 MissingPhaseRestrictions -1
+T Default player 0 1 MissingPhaseRestrictions -1
+T Default player 0 2 MissingPhaseRestrictions -1
+T Default player 0 3 MissingPhaseRestrictions -1
+T Default player 0 4 MissingPhaseRestrictions -1
+T Default player 2 0 play 0
+T Default player 2 1 play 0
+T Default player 2 2 play 0
+T Default player 2 3 play 0
+T Default player 2 4 CantPlayAi -1
+T Default opponent 0 0 MissingPhaseRestrictions -1
+T Default opponent 0 1 MissingPhaseRestrictions -1
+T Default opponent 0 2 MissingPhaseRestrictions -1
+T Default opponent 0 3 MissingPhaseRestrictions -1
+T Default opponent 0 4 MissingPhaseRestrictions -1
+T Default opponent 2 0 play 1
+T Default opponent 2 1 play 1
+T Default opponent 2 2 play 1
+T Default opponent 2 3 play 1
+T Default opponent 2 4 CantPlayAi -1
+T Default foliage 1 0 play 0
+T Default foliage 1 1 play 0
+T Default foliage 1 2 play 0
+T Default foliage 1 3 play 0
+T Default foliage 1 4 CantPlayAi -1
+T Default foliage 2 0 play 0
+T Default foliage 2 1 play 0
+T Default foliage 2 2 play 0
+T Default foliage 2 3 play 0
+T Default foliage 2 4 CantPlayAi -1
+T Default foliage 12 0 play 0
+T Default foliage 12 1 play 0
+T Default foliage 12 2 play 0
+T Default foliage 12 3 play 0
+T Default foliage 12 4 CantPlayAi -1
+T Default foliage D5 0 play 0
+T Default foliage D5 1 play 0
+T Default foliage D5 2 play 0
+T Default foliage D5 3 play 0
+T Default foliage D5 4 CantPlayAi -1
+T Default foliage I1 0 play 1
+T Default foliage I1 1 play 1
+T Default foliage I1 2 play 1
+T Default foliage I1 3 play 1
+T Default foliage I1 4 CantPlayAi -1
+T Default foliage 3D 0 play 1
+T Default foliage 3D 1 play 1
+T Default foliage 3D 2 play 1
+T Default foliage 3D 3 play 1
+T Default foliage 3D 4 CantPlayAi -1
+T Default foliage 45 0 play 1
+T Default foliage 45 1 play 1
+T Default foliage 45 2 play 1
+T Default foliage 45 3 play 1
+T Default foliage 45 4 CantPlayAi -1
+A Default - 0 0
+A Default 4 0 0
+A Default W 0 0
+A Default W 1 1
+A Default 4W 0 0
+A Default 4W 1 1
+A Default WP 0 0
+A Default WP 1 1
+A Default WP 2 2
+N Default 0 0 0
+N Default 0 1 0
+N Default 1 0 1
+N Default 1 1 1
+N Default 2 0 0
+N Default 2 1 0
+M Default - 0 0 MissingPhaseRestrictions -1
+M Default - 0 1 MissingPhaseRestrictions -1
+M Default - 0 2 MissingPhaseRestrictions -1
+M Default - 0 3 MissingPhaseRestrictions -1
+M Default - 1 0 MissingPhaseRestrictions -1
+M Default - 1 1 MissingPhaseRestrictions -1
+M Default - 1 2 MissingPhaseRestrictions -1
+M Default - 1 3 MissingPhaseRestrictions -1
+M Default - 2 0 MissingPhaseRestrictions -1
+M Default - 2 1 MissingPhaseRestrictions -1
+M Default - 2 2 MissingPhaseRestrictions -1
+M Default - 2 3 MissingPhaseRestrictions -1
+M Default - 3 0 CantPlaySa -1
+M Default - 3 1 CantPlaySa -1
+M Default - 3 2 CantPlaySa -1
+M Default - 3 3 CantPlaySa -1
+M Default I 0 0 MissingPhaseRestrictions -1
+M Default I 0 1 MissingPhaseRestrictions -1
+M Default I 0 2 MissingPhaseRestrictions -1
+M Default I 0 3 MissingPhaseRestrictions -1
+M Default I 1 0 MissingPhaseRestrictions -1
+M Default I 1 1 MissingPhaseRestrictions -1
+M Default I 1 2 MissingPhaseRestrictions -1
+M Default I 1 3 MissingPhaseRestrictions -1
+M Default I 2 0 MissingPhaseRestrictions -1
+M Default I 2 1 MissingPhaseRestrictions -1
+M Default I 2 2 MissingPhaseRestrictions -1
+M Default I 2 3 MissingPhaseRestrictions -1
+M Default I 3 0 play 0
+M Default I 3 1 play 0
+M Default I 3 2 play 0
+M Default I 3 3 play 0
+M Default L 0 0 MissingPhaseRestrictions -1
+M Default L 0 1 MissingPhaseRestrictions -1
+M Default L 0 2 MissingPhaseRestrictions -1
+M Default L 0 3 MissingPhaseRestrictions -1
+M Default L 1 0 MissingPhaseRestrictions -1
+M Default L 1 1 MissingPhaseRestrictions -1
+M Default L 1 2 MissingPhaseRestrictions -1
+M Default L 1 3 MissingPhaseRestrictions -1
+M Default L 2 0 MissingPhaseRestrictions -1
+M Default L 2 1 MissingPhaseRestrictions -1
+M Default L 2 2 MissingPhaseRestrictions -1
+M Default L 2 3 MissingPhaseRestrictions -1
+M Default L 3 0 play 0
+M Default L 3 1 play 0
+M Default L 3 2 play 0
+M Default L 3 3 play 0
+M Default 2 0 0 MissingPhaseRestrictions -1
+M Default 2 0 1 MissingPhaseRestrictions -1
+M Default 2 0 2 MissingPhaseRestrictions -1
+M Default 2 0 3 MissingPhaseRestrictions -1
+M Default 2 1 0 MissingPhaseRestrictions -1
+M Default 2 1 1 MissingPhaseRestrictions -1
+M Default 2 1 2 MissingPhaseRestrictions -1
+M Default 2 1 3 MissingPhaseRestrictions -1
+M Default 2 2 0 MissingPhaseRestrictions -1
+M Default 2 2 1 MissingPhaseRestrictions -1
+M Default 2 2 2 MissingPhaseRestrictions -1
+M Default 2 2 3 MissingPhaseRestrictions -1
+M Default 2 3 0 play 0
+M Default 2 3 1 play 0
+M Default 2 3 2 play 0
+M Default 2 3 3 play 0
+M Default L2 0 0 MissingPhaseRestrictions -1
+M Default L2 0 1 MissingPhaseRestrictions -1
+M Default L2 0 2 MissingPhaseRestrictions -1
+M Default L2 0 3 MissingPhaseRestrictions -1
+M Default L2 1 0 MissingPhaseRestrictions -1
+M Default L2 1 1 MissingPhaseRestrictions -1
+M Default L2 1 2 MissingPhaseRestrictions -1
+M Default L2 1 3 MissingPhaseRestrictions -1
+M Default L2 2 0 MissingPhaseRestrictions -1
+M Default L2 2 1 MissingPhaseRestrictions -1
+M Default L2 2 2 MissingPhaseRestrictions -1
+M Default L2 2 3 MissingPhaseRestrictions -1
+M Default L2 3 0 play 1
+M Default L2 3 1 play 1
+M Default L2 3 2 play 1
+M Default L2 3 3 play 1
+M Default I5 0 0 MissingPhaseRestrictions -1
+M Default I5 0 1 MissingPhaseRestrictions -1
+M Default I5 0 2 MissingPhaseRestrictions -1
+M Default I5 0 3 MissingPhaseRestrictions -1
+M Default I5 1 0 MissingPhaseRestrictions -1
+M Default I5 1 1 MissingPhaseRestrictions -1
+M Default I5 1 2 MissingPhaseRestrictions -1
+M Default I5 1 3 MissingPhaseRestrictions -1
+M Default I5 2 0 MissingPhaseRestrictions -1
+M Default I5 2 1 MissingPhaseRestrictions -1
+M Default I5 2 2 MissingPhaseRestrictions -1
+M Default I5 2 3 MissingPhaseRestrictions -1
+M Default I5 3 0 play 1
+M Default I5 3 1 play 1
+M Default I5 3 2 play 1
+M Default I5 3 3 play 1
+M Default B4 0 0 MissingPhaseRestrictions -1
+M Default B4 0 1 MissingPhaseRestrictions -1
+M Default B4 0 2 MissingPhaseRestrictions -1
+M Default B4 0 3 MissingPhaseRestrictions -1
+M Default B4 1 0 MissingPhaseRestrictions -1
+M Default B4 1 1 MissingPhaseRestrictions -1
+M Default B4 1 2 MissingPhaseRestrictions -1
+M Default B4 1 3 MissingPhaseRestrictions -1
+M Default B4 2 0 MissingPhaseRestrictions -1
+M Default B4 2 1 MissingPhaseRestrictions -1
+M Default B4 2 2 MissingPhaseRestrictions -1
+M Default B4 2 3 MissingPhaseRestrictions -1
+M Default B4 3 0 play 1
+M Default B4 3 1 play 1
+M Default B4 3 2 play 1
+M Default B4 3 3 play 1
+M Default LE 0 0 MissingPhaseRestrictions -1
+M Default LE 0 1 MissingPhaseRestrictions -1
+M Default LE 0 2 MissingPhaseRestrictions -1
+M Default LE 0 3 MissingPhaseRestrictions -1
+M Default LE 1 0 MissingPhaseRestrictions -1
+M Default LE 1 1 MissingPhaseRestrictions -1
+M Default LE 1 2 MissingPhaseRestrictions -1
+M Default LE 1 3 MissingPhaseRestrictions -1
+M Default LE 2 0 MissingPhaseRestrictions -1
+M Default LE 2 1 MissingPhaseRestrictions -1
+M Default LE 2 2 MissingPhaseRestrictions -1
+M Default LE 2 3 MissingPhaseRestrictions -1
+M Default LE 3 0 play 1
+M Default LE 3 1 play 1
+M Default LE 3 2 play 1
+M Default LE 3 3 play 1
+M Default 0 0 0 MissingPhaseRestrictions -1
+M Default 0 0 1 MissingPhaseRestrictions -1
+M Default 0 0 2 MissingPhaseRestrictions -1
+M Default 0 0 3 MissingPhaseRestrictions -1
+M Default 0 1 0 MissingPhaseRestrictions -1
+M Default 0 1 1 MissingPhaseRestrictions -1
+M Default 0 1 2 MissingPhaseRestrictions -1
+M Default 0 1 3 MissingPhaseRestrictions -1
+M Default 0 2 0 MissingPhaseRestrictions -1
+M Default 0 2 1 MissingPhaseRestrictions -1
+M Default 0 2 2 MissingPhaseRestrictions -1
+M Default 0 2 3 MissingPhaseRestrictions -1
+M Default 0 3 0 play 0
+M Default 0 3 1 play 0
+M Default 0 3 2 play 0
+M Default 0 3 3 play 0
+M Default WI 0 0 MissingPhaseRestrictions -1
+M Default WI 0 1 MissingPhaseRestrictions -1
+M Default WI 0 2 MissingPhaseRestrictions -1
+M Default WI 0 3 MissingPhaseRestrictions -1
+M Default WI 1 0 MissingPhaseRestrictions -1
+M Default WI 1 1 MissingPhaseRestrictions -1
+M Default WI 1 2 MissingPhaseRestrictions -1
+M Default WI 1 3 MissingPhaseRestrictions -1
+M Default WI 2 0 MissingPhaseRestrictions -1
+M Default WI 2 1 MissingPhaseRestrictions -1
+M Default WI 2 2 MissingPhaseRestrictions -1
+M Default WI 2 3 MissingPhaseRestrictions -1
+M Default WI 3 0 play 0
+M Default WI 3 1 play 0
+M Default WI 3 2 play 0
+M Default WI 3 3 play 0
+O Default - -1
+O Default I -1
+O Default L 0
+O Default 2 0
+O Default L2 1
+O Default I5 1
+O Default B4 1
+O Default LE 1
+O Default 0 0
+O Default WI -1
+X Cautious 1 0 0 MissingPhaseRestrictions -1
+X Cautious 1 0 1 MissingPhaseRestrictions -1
+X Cautious 1 0 2 MissingPhaseRestrictions -1
+X Cautious 1 0 3 MissingPhaseRestrictions -1
+X Cautious 1 1 0 MissingPhaseRestrictions -1
+X Cautious 1 1 1 MissingPhaseRestrictions -1
+X Cautious 1 1 2 MissingPhaseRestrictions -1
+X Cautious 1 1 3 MissingPhaseRestrictions -1
+X Cautious 1 2 0 MissingPhaseRestrictions -1
+X Cautious 1 2 1 MissingPhaseRestrictions -1
+X Cautious 1 2 2 MissingPhaseRestrictions -1
+X Cautious 1 2 3 MissingPhaseRestrictions -1
+X Cautious 1 3 0 MissingPhaseRestrictions -1
+X Cautious 1 3 1 MissingPhaseRestrictions -1
+X Cautious 1 3 2 MissingPhaseRestrictions -1
+X Cautious 1 3 3 MissingPhaseRestrictions -1
+X Cautious 2 0 0 MissingPhaseRestrictions -1
+X Cautious 2 0 1 MissingPhaseRestrictions -1
+X Cautious 2 0 2 MissingPhaseRestrictions -1
+X Cautious 2 0 3 MissingPhaseRestrictions -1
+X Cautious 2 1 0 MissingPhaseRestrictions -1
+X Cautious 2 1 1 MissingPhaseRestrictions -1
+X Cautious 2 1 2 MissingPhaseRestrictions -1
+X Cautious 2 1 3 MissingPhaseRestrictions -1
+X Cautious 2 2 0 MissingPhaseRestrictions -1
+X Cautious 2 2 1 MissingPhaseRestrictions -1
+X Cautious 2 2 2 MissingPhaseRestrictions -1
+X Cautious 2 2 3 MissingPhaseRestrictions -1
+X Cautious 2 3 0 play 1
+X Cautious 2 3 1 play 1
+X Cautious 2 3 2 CantPlayAi -1
+X Cautious 2 3 3 play 1
+X Cautious 3 0 0 MissingPhaseRestrictions -1
+X Cautious 3 0 1 MissingPhaseRestrictions -1
+X Cautious 3 0 2 MissingPhaseRestrictions -1
+X Cautious 3 0 3 MissingPhaseRestrictions -1
+X Cautious 3 1 0 MissingPhaseRestrictions -1
+X Cautious 3 1 1 MissingPhaseRestrictions -1
+X Cautious 3 1 2 MissingPhaseRestrictions -1
+X Cautious 3 1 3 MissingPhaseRestrictions -1
+X Cautious 3 2 0 MissingPhaseRestrictions -1
+X Cautious 3 2 1 MissingPhaseRestrictions -1
+X Cautious 3 2 2 MissingPhaseRestrictions -1
+X Cautious 3 2 3 MissingPhaseRestrictions -1
+X Cautious 3 3 0 play 2
+X Cautious 3 3 1 play 2
+X Cautious 3 3 2 CantPlayAi -1
+X Cautious 3 3 3 play 2
+X Cautious 4 0 0 MissingPhaseRestrictions -1
+X Cautious 4 0 1 MissingPhaseRestrictions -1
+X Cautious 4 0 2 MissingPhaseRestrictions -1
+X Cautious 4 0 3 MissingPhaseRestrictions -1
+X Cautious 4 1 0 MissingPhaseRestrictions -1
+X Cautious 4 1 1 MissingPhaseRestrictions -1
+X Cautious 4 1 2 MissingPhaseRestrictions -1
+X Cautious 4 1 3 MissingPhaseRestrictions -1
+X Cautious 4 2 0 MissingPhaseRestrictions -1
+X Cautious 4 2 1 MissingPhaseRestrictions -1
+X Cautious 4 2 2 MissingPhaseRestrictions -1
+X Cautious 4 2 3 MissingPhaseRestrictions -1
+X Cautious 4 3 0 CantPlayAi -1
+X Cautious 4 3 1 play 3
+X Cautious 4 3 2 CantPlayAi -1
+X Cautious 4 3 3 play 3
+X Cautious 5 0 0 MissingPhaseRestrictions -1
+X Cautious 5 0 1 MissingPhaseRestrictions -1
+X Cautious 5 0 2 MissingPhaseRestrictions -1
+X Cautious 5 0 3 MissingPhaseRestrictions -1
+X Cautious 5 1 0 MissingPhaseRestrictions -1
+X Cautious 5 1 1 MissingPhaseRestrictions -1
+X Cautious 5 1 2 MissingPhaseRestrictions -1
+X Cautious 5 1 3 MissingPhaseRestrictions -1
+X Cautious 5 2 0 MissingPhaseRestrictions -1
+X Cautious 5 2 1 MissingPhaseRestrictions -1
+X Cautious 5 2 2 MissingPhaseRestrictions -1
+X Cautious 5 2 3 MissingPhaseRestrictions -1
+X Cautious 5 3 0 play 4
+X Cautious 5 3 1 CantPlayAi -1
+X Cautious 5 3 2 play 4
+X Cautious 5 3 3 play 4
+R Cautious monster - - 0 0 MissingPhaseRestrictions -1
+R Cautious monster - - 0 1 MissingPhaseRestrictions -1
+R Cautious monster - - 0 2 MissingPhaseRestrictions -1
+R Cautious monster - - 0 3 MissingPhaseRestrictions -1
+R Cautious monster - - 0 4 MissingPhaseRestrictions -1
+R Cautious monster - - 2 0 TargetingFailed -1
+R Cautious monster - - 2 1 TargetingFailed -1
+R Cautious monster - - 2 2 TargetingFailed -1
+R Cautious monster - - 2 3 TargetingFailed -1
+R Cautious monster - - 2 4 TargetingFailed -1
+R Cautious monster - 4 0 0 MissingPhaseRestrictions -1
+R Cautious monster - 4 0 1 MissingPhaseRestrictions -1
+R Cautious monster - 4 0 2 MissingPhaseRestrictions -1
+R Cautious monster - 4 0 3 MissingPhaseRestrictions -1
+R Cautious monster - 4 0 4 MissingPhaseRestrictions -1
+R Cautious monster - 4 2 0 TargetingFailed -1
+R Cautious monster - 4 2 1 TargetingFailed -1
+R Cautious monster - 4 2 2 TargetingFailed -1
+R Cautious monster - 4 2 3 TargetingFailed -1
+R Cautious monster - 4 2 4 TargetingFailed -1
+R Cautious monster - 25 0 0 MissingPhaseRestrictions -1
+R Cautious monster - 25 0 1 MissingPhaseRestrictions -1
+R Cautious monster - 25 0 2 MissingPhaseRestrictions -1
+R Cautious monster - 25 0 3 MissingPhaseRestrictions -1
+R Cautious monster - 25 0 4 MissingPhaseRestrictions -1
+R Cautious monster - 25 2 0 TargetingFailed -1
+R Cautious monster - 25 2 1 TargetingFailed -1
+R Cautious monster - 25 2 2 TargetingFailed -1
+R Cautious monster - 25 2 3 TargetingFailed -1
+R Cautious monster - 25 2 4 TargetingFailed -1
+R Cautious monster 1 - 0 0 MissingPhaseRestrictions -1
+R Cautious monster 1 - 0 1 MissingPhaseRestrictions -1
+R Cautious monster 1 - 0 2 MissingPhaseRestrictions -1
+R Cautious monster 1 - 0 3 MissingPhaseRestrictions -1
+R Cautious monster 1 - 0 4 MissingPhaseRestrictions -1
+R Cautious monster 1 - 2 0 play 0
+R Cautious monster 1 - 2 1 play 0
+R Cautious monster 1 - 2 2 play 0
+R Cautious monster 1 - 2 3 play 0
+R Cautious monster 1 - 2 4 play 0
+R Cautious monster 1 4 0 0 MissingPhaseRestrictions -1
+R Cautious monster 1 4 0 1 MissingPhaseRestrictions -1
+R Cautious monster 1 4 0 2 MissingPhaseRestrictions -1
+R Cautious monster 1 4 0 3 MissingPhaseRestrictions -1
+R Cautious monster 1 4 0 4 MissingPhaseRestrictions -1
+R Cautious monster 1 4 2 0 play 0
+R Cautious monster 1 4 2 1 play 0
+R Cautious monster 1 4 2 2 play 0
+R Cautious monster 1 4 2 3 play 0
+R Cautious monster 1 4 2 4 play 0
+R Cautious monster 1 25 0 0 MissingPhaseRestrictions -1
+R Cautious monster 1 25 0 1 MissingPhaseRestrictions -1
+R Cautious monster 1 25 0 2 MissingPhaseRestrictions -1
+R Cautious monster 1 25 0 3 MissingPhaseRestrictions -1
+R Cautious monster 1 25 0 4 MissingPhaseRestrictions -1
+R Cautious monster 1 25 2 0 play 0
+R Cautious monster 1 25 2 1 play 0
+R Cautious monster 1 25 2 2 play 0
+R Cautious monster 1 25 2 3 play 0
+R Cautious monster 1 25 2 4 play 0
+R Cautious monster 15 - 0 0 MissingPhaseRestrictions -1
+R Cautious monster 15 - 0 1 MissingPhaseRestrictions -1
+R Cautious monster 15 - 0 2 MissingPhaseRestrictions -1
+R Cautious monster 15 - 0 3 MissingPhaseRestrictions -1
+R Cautious monster 15 - 0 4 MissingPhaseRestrictions -1
+R Cautious monster 15 - 2 0 play 1
+R Cautious monster 15 - 2 1 play 1
+R Cautious monster 15 - 2 2 play 1
+R Cautious monster 15 - 2 3 play 1
+R Cautious monster 15 - 2 4 play 1
+R Cautious monster 15 4 0 0 MissingPhaseRestrictions -1
+R Cautious monster 15 4 0 1 MissingPhaseRestrictions -1
+R Cautious monster 15 4 0 2 MissingPhaseRestrictions -1
+R Cautious monster 15 4 0 3 MissingPhaseRestrictions -1
+R Cautious monster 15 4 0 4 MissingPhaseRestrictions -1
+R Cautious monster 15 4 2 0 play 1
+R Cautious monster 15 4 2 1 play 1
+R Cautious monster 15 4 2 2 play 1
+R Cautious monster 15 4 2 3 play 1
+R Cautious monster 15 4 2 4 play 1
+R Cautious monster 15 25 0 0 MissingPhaseRestrictions -1
+R Cautious monster 15 25 0 1 MissingPhaseRestrictions -1
+R Cautious monster 15 25 0 2 MissingPhaseRestrictions -1
+R Cautious monster 15 25 0 3 MissingPhaseRestrictions -1
+R Cautious monster 15 25 0 4 MissingPhaseRestrictions -1
+R Cautious monster 15 25 2 0 play 1
+R Cautious monster 15 25 2 1 play 1
+R Cautious monster 15 25 2 2 play 1
+R Cautious monster 15 25 2 3 play 1
+R Cautious monster 15 25 2 4 play 1
+R Cautious monster 0 - 0 0 MissingPhaseRestrictions -1
+R Cautious monster 0 - 0 1 MissingPhaseRestrictions -1
+R Cautious monster 0 - 0 2 MissingPhaseRestrictions -1
+R Cautious monster 0 - 0 3 MissingPhaseRestrictions -1
+R Cautious monster 0 - 0 4 MissingPhaseRestrictions -1
+R Cautious monster 0 - 2 0 play 0
+R Cautious monster 0 - 2 1 play 0
+R Cautious monster 0 - 2 2 play 0
+R Cautious monster 0 - 2 3 play 0
+R Cautious monster 0 - 2 4 play 0
+R Cautious monster 0 4 0 0 MissingPhaseRestrictions -1
+R Cautious monster 0 4 0 1 MissingPhaseRestrictions -1
+R Cautious monster 0 4 0 2 MissingPhaseRestrictions -1
+R Cautious monster 0 4 0 3 MissingPhaseRestrictions -1
+R Cautious monster 0 4 0 4 MissingPhaseRestrictions -1
+R Cautious monster 0 4 2 0 play 0
+R Cautious monster 0 4 2 1 play 0
+R Cautious monster 0 4 2 2 play 0
+R Cautious monster 0 4 2 3 play 0
+R Cautious monster 0 4 2 4 play 0
+R Cautious monster 0 25 0 0 MissingPhaseRestrictions -1
+R Cautious monster 0 25 0 1 MissingPhaseRestrictions -1
+R Cautious monster 0 25 0 2 MissingPhaseRestrictions -1
+R Cautious monster 0 25 0 3 MissingPhaseRestrictions -1
+R Cautious monster 0 25 0 4 MissingPhaseRestrictions -1
+R Cautious monster 0 25 2 0 play 0
+R Cautious monster 0 25 2 1 play 0
+R Cautious monster 0 25 2 2 play 0
+R Cautious monster 0 25 2 3 play 0
+R Cautious monster 0 25 2 4 play 0
+R Cautious cursed - - 0 0 MissingPhaseRestrictions -1
+R Cautious cursed - - 0 1 MissingPhaseRestrictions -1
+R Cautious cursed - - 0 2 MissingPhaseRestrictions -1
+R Cautious cursed - - 0 3 MissingPhaseRestrictions -1
+R Cautious cursed - - 0 4 MissingPhaseRestrictions -1
+R Cautious cursed - - 2 0 TargetingFailed -1
+R Cautious cursed - - 2 1 TargetingFailed -1
+R Cautious cursed - - 2 2 TargetingFailed -1
+R Cautious cursed - - 2 3 TargetingFailed -1
+R Cautious cursed - - 2 4 TargetingFailed -1
+R Cautious cursed - 4 0 0 MissingPhaseRestrictions -1
+R Cautious cursed - 4 0 1 MissingPhaseRestrictions -1
+R Cautious cursed - 4 0 2 MissingPhaseRestrictions -1
+R Cautious cursed - 4 0 3 MissingPhaseRestrictions -1
+R Cautious cursed - 4 0 4 MissingPhaseRestrictions -1
+R Cautious cursed - 4 2 0 play 0
+R Cautious cursed - 4 2 1 play 0
+R Cautious cursed - 4 2 2 play 0
+R Cautious cursed - 4 2 3 play 0
+R Cautious cursed - 4 2 4 play 0
+R Cautious cursed - 25 0 0 MissingPhaseRestrictions -1
+R Cautious cursed - 25 0 1 MissingPhaseRestrictions -1
+R Cautious cursed - 25 0 2 MissingPhaseRestrictions -1
+R Cautious cursed - 25 0 3 MissingPhaseRestrictions -1
+R Cautious cursed - 25 0 4 MissingPhaseRestrictions -1
+R Cautious cursed - 25 2 0 play 1
+R Cautious cursed - 25 2 1 play 1
+R Cautious cursed - 25 2 2 play 1
+R Cautious cursed - 25 2 3 play 1
+R Cautious cursed - 25 2 4 play 1
+R Cautious cursed 1 - 0 0 MissingPhaseRestrictions -1
+R Cautious cursed 1 - 0 1 MissingPhaseRestrictions -1
+R Cautious cursed 1 - 0 2 MissingPhaseRestrictions -1
+R Cautious cursed 1 - 0 3 MissingPhaseRestrictions -1
+R Cautious cursed 1 - 0 4 MissingPhaseRestrictions -1
+R Cautious cursed 1 - 2 0 TargetingFailed -1
+R Cautious cursed 1 - 2 1 TargetingFailed -1
+R Cautious cursed 1 - 2 2 TargetingFailed -1
+R Cautious cursed 1 - 2 3 TargetingFailed -1
+R Cautious cursed 1 - 2 4 TargetingFailed -1
+R Cautious cursed 1 4 0 0 MissingPhaseRestrictions -1
+R Cautious cursed 1 4 0 1 MissingPhaseRestrictions -1
+R Cautious cursed 1 4 0 2 MissingPhaseRestrictions -1
+R Cautious cursed 1 4 0 3 MissingPhaseRestrictions -1
+R Cautious cursed 1 4 0 4 MissingPhaseRestrictions -1
+R Cautious cursed 1 4 2 0 play 1
+R Cautious cursed 1 4 2 1 play 1
+R Cautious cursed 1 4 2 2 play 1
+R Cautious cursed 1 4 2 3 play 1
+R Cautious cursed 1 4 2 4 play 1
+R Cautious cursed 1 25 0 0 MissingPhaseRestrictions -1
+R Cautious cursed 1 25 0 1 MissingPhaseRestrictions -1
+R Cautious cursed 1 25 0 2 MissingPhaseRestrictions -1
+R Cautious cursed 1 25 0 3 MissingPhaseRestrictions -1
+R Cautious cursed 1 25 0 4 MissingPhaseRestrictions -1
+R Cautious cursed 1 25 2 0 play 2
+R Cautious cursed 1 25 2 1 play 2
+R Cautious cursed 1 25 2 2 play 2
+R Cautious cursed 1 25 2 3 play 2
+R Cautious cursed 1 25 2 4 play 2
+R Cautious cursed 15 - 0 0 MissingPhaseRestrictions -1
+R Cautious cursed 15 - 0 1 MissingPhaseRestrictions -1
+R Cautious cursed 15 - 0 2 MissingPhaseRestrictions -1
+R Cautious cursed 15 - 0 3 MissingPhaseRestrictions -1
+R Cautious cursed 15 - 0 4 MissingPhaseRestrictions -1
+R Cautious cursed 15 - 2 0 TargetingFailed -1
+R Cautious cursed 15 - 2 1 TargetingFailed -1
+R Cautious cursed 15 - 2 2 TargetingFailed -1
+R Cautious cursed 15 - 2 3 TargetingFailed -1
+R Cautious cursed 15 - 2 4 TargetingFailed -1
+R Cautious cursed 15 4 0 0 MissingPhaseRestrictions -1
+R Cautious cursed 15 4 0 1 MissingPhaseRestrictions -1
+R Cautious cursed 15 4 0 2 MissingPhaseRestrictions -1
+R Cautious cursed 15 4 0 3 MissingPhaseRestrictions -1
+R Cautious cursed 15 4 0 4 MissingPhaseRestrictions -1
+R Cautious cursed 15 4 2 0 play 2
+R Cautious cursed 15 4 2 1 play 2
+R Cautious cursed 15 4 2 2 play 2
+R Cautious cursed 15 4 2 3 play 2
+R Cautious cursed 15 4 2 4 play 2
+R Cautious cursed 15 25 0 0 MissingPhaseRestrictions -1
+R Cautious cursed 15 25 0 1 MissingPhaseRestrictions -1
+R Cautious cursed 15 25 0 2 MissingPhaseRestrictions -1
+R Cautious cursed 15 25 0 3 MissingPhaseRestrictions -1
+R Cautious cursed 15 25 0 4 MissingPhaseRestrictions -1
+R Cautious cursed 15 25 2 0 play 3
+R Cautious cursed 15 25 2 1 play 3
+R Cautious cursed 15 25 2 2 play 3
+R Cautious cursed 15 25 2 3 play 3
+R Cautious cursed 15 25 2 4 play 3
+R Cautious cursed 0 - 0 0 MissingPhaseRestrictions -1
+R Cautious cursed 0 - 0 1 MissingPhaseRestrictions -1
+R Cautious cursed 0 - 0 2 MissingPhaseRestrictions -1
+R Cautious cursed 0 - 0 3 MissingPhaseRestrictions -1
+R Cautious cursed 0 - 0 4 MissingPhaseRestrictions -1
+R Cautious cursed 0 - 2 0 TargetingFailed -1
+R Cautious cursed 0 - 2 1 TargetingFailed -1
+R Cautious cursed 0 - 2 2 TargetingFailed -1
+R Cautious cursed 0 - 2 3 TargetingFailed -1
+R Cautious cursed 0 - 2 4 TargetingFailed -1
+R Cautious cursed 0 4 0 0 MissingPhaseRestrictions -1
+R Cautious cursed 0 4 0 1 MissingPhaseRestrictions -1
+R Cautious cursed 0 4 0 2 MissingPhaseRestrictions -1
+R Cautious cursed 0 4 0 3 MissingPhaseRestrictions -1
+R Cautious cursed 0 4 0 4 MissingPhaseRestrictions -1
+R Cautious cursed 0 4 2 0 play 1
+R Cautious cursed 0 4 2 1 play 1
+R Cautious cursed 0 4 2 2 play 1
+R Cautious cursed 0 4 2 3 play 1
+R Cautious cursed 0 4 2 4 play 1
+R Cautious cursed 0 25 0 0 MissingPhaseRestrictions -1
+R Cautious cursed 0 25 0 1 MissingPhaseRestrictions -1
+R Cautious cursed 0 25 0 2 MissingPhaseRestrictions -1
+R Cautious cursed 0 25 0 3 MissingPhaseRestrictions -1
+R Cautious cursed 0 25 0 4 MissingPhaseRestrictions -1
+R Cautious cursed 0 25 2 0 play 2
+R Cautious cursed 0 25 2 1 play 2
+R Cautious cursed 0 25 2 2 play 2
+R Cautious cursed 0 25 2 3 play 2
+R Cautious cursed 0 25 2 4 play 2
+T Cautious player 0 0 MissingPhaseRestrictions -1
+T Cautious player 0 1 MissingPhaseRestrictions -1
+T Cautious player 0 2 MissingPhaseRestrictions -1
+T Cautious player 0 3 MissingPhaseRestrictions -1
+T Cautious player 0 4 MissingPhaseRestrictions -1
+T Cautious player 2 0 play 0
+T Cautious player 2 1 play 0
+T Cautious player 2 2 play 0
+T Cautious player 2 3 play 0
+T Cautious player 2 4 CantPlayAi -1
+T Cautious opponent 0 0 MissingPhaseRestrictions -1
+T Cautious opponent 0 1 MissingPhaseRestrictions -1
+T Cautious opponent 0 2 MissingPhaseRestrictions -1
+T Cautious opponent 0 3 MissingPhaseRestrictions -1
+T Cautious opponent 0 4 MissingPhaseRestrictions -1
+T Cautious opponent 2 0 play 1
+T Cautious opponent 2 1 play 1
+T Cautious opponent 2 2 play 1
+T Cautious opponent 2 3 play 1
+T Cautious opponent 2 4 CantPlayAi -1
+T Cautious foliage 1 0 play 0
+T Cautious foliage 1 1 play 0
+T Cautious foliage 1 2 play 0
+T Cautious foliage 1 3 play 0
+T Cautious foliage 1 4 CantPlayAi -1
+T Cautious foliage 2 0 play 0
+T Cautious foliage 2 1 play 0
+T Cautious foliage 2 2 play 0
+T Cautious foliage 2 3 play 0
+T Cautious foliage 2 4 CantPlayAi -1
+T Cautious foliage 12 0 play 0
+T Cautious foliage 12 1 play 0
+T Cautious foliage 12 2 play 0
+T Cautious foliage 12 3 play 0
+T Cautious foliage 12 4 CantPlayAi -1
+T Cautious foliage D5 0 play 0
+T Cautious foliage D5 1 play 0
+T Cautious foliage D5 2 play 0
+T Cautious foliage D5 3 play 0
+T Cautious foliage D5 4 CantPlayAi -1
+T Cautious foliage I1 0 play 1
+T Cautious foliage I1 1 play 1
+T Cautious foliage I1 2 play 1
+T Cautious foliage I1 3 play 1
+T Cautious foliage I1 4 CantPlayAi -1
+T Cautious foliage 3D 0 play 1
+T Cautious foliage 3D 1 play 1
+T Cautious foliage 3D 2 play 1
+T Cautious foliage 3D 3 play 1
+T Cautious foliage 3D 4 CantPlayAi -1
+T Cautious foliage 45 0 play 1
+T Cautious foliage 45 1 play 1
+T Cautious foliage 45 2 play 1
+T Cautious foliage 45 3 play 1
+T Cautious foliage 45 4 CantPlayAi -1
+A Cautious - 0 0
+A Cautious 4 0 0
+A Cautious W 0 0
+A Cautious W 1 1
+A Cautious 4W 0 0
+A Cautious 4W 1 1
+A Cautious WP 0 0
+A Cautious WP 1 1
+A Cautious WP 2 2
+N Cautious 0 0 0
+N Cautious 0 1 0
+N Cautious 1 0 1
+N Cautious 1 1 1
+N Cautious 2 0 0
+N Cautious 2 1 0
+M Cautious - 0 0 MissingPhaseRestrictions -1
+M Cautious - 0 1 MissingPhaseRestrictions -1
+M Cautious - 0 2 MissingPhaseRestrictions -1
+M Cautious - 0 3 MissingPhaseRestrictions -1
+M Cautious - 1 0 MissingPhaseRestrictions -1
+M Cautious - 1 1 MissingPhaseRestrictions -1
+M Cautious - 1 2 MissingPhaseRestrictions -1
+M Cautious - 1 3 MissingPhaseRestrictions -1
+M Cautious - 2 0 MissingPhaseRestrictions -1
+M Cautious - 2 1 MissingPhaseRestrictions -1
+M Cautious - 2 2 MissingPhaseRestrictions -1
+M Cautious - 2 3 MissingPhaseRestrictions -1
+M Cautious - 3 0 CantPlaySa -1
+M Cautious - 3 1 CantPlaySa -1
+M Cautious - 3 2 CantPlaySa -1
+M Cautious - 3 3 CantPlaySa -1
+M Cautious I 0 0 MissingPhaseRestrictions -1
+M Cautious I 0 1 MissingPhaseRestrictions -1
+M Cautious I 0 2 MissingPhaseRestrictions -1
+M Cautious I 0 3 MissingPhaseRestrictions -1
+M Cautious I 1 0 MissingPhaseRestrictions -1
+M Cautious I 1 1 MissingPhaseRestrictions -1
+M Cautious I 1 2 MissingPhaseRestrictions -1
+M Cautious I 1 3 MissingPhaseRestrictions -1
+M Cautious I 2 0 MissingPhaseRestrictions -1
+M Cautious I 2 1 MissingPhaseRestrictions -1
+M Cautious I 2 2 MissingPhaseRestrictions -1
+M Cautious I 2 3 MissingPhaseRestrictions -1
+M Cautious I 3 0 play 0
+M Cautious I 3 1 play 0
+M Cautious I 3 2 play 0
+M Cautious I 3 3 play 0
+M Cautious L 0 0 MissingPhaseRestrictions -1
+M Cautious L 0 1 MissingPhaseRestrictions -1
+M Cautious L 0 2 MissingPhaseRestrictions -1
+M Cautious L 0 3 MissingPhaseRestrictions -1
+M Cautious L 1 0 MissingPhaseRestrictions -1
+M Cautious L 1 1 MissingPhaseRestrictions -1
+M Cautious L 1 2 MissingPhaseRestrictions -1
+M Cautious L 1 3 MissingPhaseRestrictions -1
+M Cautious L 2 0 MissingPhaseRestrictions -1
+M Cautious L 2 1 MissingPhaseRestrictions -1
+M Cautious L 2 2 MissingPhaseRestrictions -1
+M Cautious L 2 3 MissingPhaseRestrictions -1
+M Cautious L 3 0 play 0
+M Cautious L 3 1 play 0
+M Cautious L 3 2 play 0
+M Cautious L 3 3 play 0
+M Cautious 2 0 0 MissingPhaseRestrictions -1
+M Cautious 2 0 1 MissingPhaseRestrictions -1
+M Cautious 2 0 2 MissingPhaseRestrictions -1
+M Cautious 2 0 3 MissingPhaseRestrictions -1
+M Cautious 2 1 0 MissingPhaseRestrictions -1
+M Cautious 2 1 1 MissingPhaseRestrictions -1
+M Cautious 2 1 2 MissingPhaseRestrictions -1
+M Cautious 2 1 3 MissingPhaseRestrictions -1
+M Cautious 2 2 0 MissingPhaseRestrictions -1
+M Cautious 2 2 1 MissingPhaseRestrictions -1
+M Cautious 2 2 2 MissingPhaseRestrictions -1
+M Cautious 2 2 3 MissingPhaseRestrictions -1
+M Cautious 2 3 0 play 0
+M Cautious 2 3 1 play 0
+M Cautious 2 3 2 play 0
+M Cautious 2 3 3 play 0
+M Cautious L2 0 0 MissingPhaseRestrictions -1
+M Cautious L2 0 1 MissingPhaseRestrictions -1
+M Cautious L2 0 2 MissingPhaseRestrictions -1
+M Cautious L2 0 3 MissingPhaseRestrictions -1
+M Cautious L2 1 0 MissingPhaseRestrictions -1
+M Cautious L2 1 1 MissingPhaseRestrictions -1
+M Cautious L2 1 2 MissingPhaseRestrictions -1
+M Cautious L2 1 3 MissingPhaseRestrictions -1
+M Cautious L2 2 0 MissingPhaseRestrictions -1
+M Cautious L2 2 1 MissingPhaseRestrictions -1
+M Cautious L2 2 2 MissingPhaseRestrictions -1
+M Cautious L2 2 3 MissingPhaseRestrictions -1
+M Cautious L2 3 0 play 1
+M Cautious L2 3 1 play 1
+M Cautious L2 3 2 play 1
+M Cautious L2 3 3 play 1
+M Cautious I5 0 0 MissingPhaseRestrictions -1
+M Cautious I5 0 1 MissingPhaseRestrictions -1
+M Cautious I5 0 2 MissingPhaseRestrictions -1
+M Cautious I5 0 3 MissingPhaseRestrictions -1
+M Cautious I5 1 0 MissingPhaseRestrictions -1
+M Cautious I5 1 1 MissingPhaseRestrictions -1
+M Cautious I5 1 2 MissingPhaseRestrictions -1
+M Cautious I5 1 3 MissingPhaseRestrictions -1
+M Cautious I5 2 0 MissingPhaseRestrictions -1
+M Cautious I5 2 1 MissingPhaseRestrictions -1
+M Cautious I5 2 2 MissingPhaseRestrictions -1
+M Cautious I5 2 3 MissingPhaseRestrictions -1
+M Cautious I5 3 0 play 1
+M Cautious I5 3 1 play 1
+M Cautious I5 3 2 play 1
+M Cautious I5 3 3 play 1
+M Cautious B4 0 0 MissingPhaseRestrictions -1
+M Cautious B4 0 1 MissingPhaseRestrictions -1
+M Cautious B4 0 2 MissingPhaseRestrictions -1
+M Cautious B4 0 3 MissingPhaseRestrictions -1
+M Cautious B4 1 0 MissingPhaseRestrictions -1
+M Cautious B4 1 1 MissingPhaseRestrictions -1
+M Cautious B4 1 2 MissingPhaseRestrictions -1
+M Cautious B4 1 3 MissingPhaseRestrictions -1
+M Cautious B4 2 0 MissingPhaseRestrictions -1
+M Cautious B4 2 1 MissingPhaseRestrictions -1
+M Cautious B4 2 2 MissingPhaseRestrictions -1
+M Cautious B4 2 3 MissingPhaseRestrictions -1
+M Cautious B4 3 0 play 1
+M Cautious B4 3 1 play 1
+M Cautious B4 3 2 play 1
+M Cautious B4 3 3 play 1
+M Cautious LE 0 0 MissingPhaseRestrictions -1
+M Cautious LE 0 1 MissingPhaseRestrictions -1
+M Cautious LE 0 2 MissingPhaseRestrictions -1
+M Cautious LE 0 3 MissingPhaseRestrictions -1
+M Cautious LE 1 0 MissingPhaseRestrictions -1
+M Cautious LE 1 1 MissingPhaseRestrictions -1
+M Cautious LE 1 2 MissingPhaseRestrictions -1
+M Cautious LE 1 3 MissingPhaseRestrictions -1
+M Cautious LE 2 0 MissingPhaseRestrictions -1
+M Cautious LE 2 1 MissingPhaseRestrictions -1
+M Cautious LE 2 2 MissingPhaseRestrictions -1
+M Cautious LE 2 3 MissingPhaseRestrictions -1
+M Cautious LE 3 0 play 1
+M Cautious LE 3 1 play 1
+M Cautious LE 3 2 play 1
+M Cautious LE 3 3 play 1
+M Cautious 0 0 0 MissingPhaseRestrictions -1
+M Cautious 0 0 1 MissingPhaseRestrictions -1
+M Cautious 0 0 2 MissingPhaseRestrictions -1
+M Cautious 0 0 3 MissingPhaseRestrictions -1
+M Cautious 0 1 0 MissingPhaseRestrictions -1
+M Cautious 0 1 1 MissingPhaseRestrictions -1
+M Cautious 0 1 2 MissingPhaseRestrictions -1
+M Cautious 0 1 3 MissingPhaseRestrictions -1
+M Cautious 0 2 0 MissingPhaseRestrictions -1
+M Cautious 0 2 1 MissingPhaseRestrictions -1
+M Cautious 0 2 2 MissingPhaseRestrictions -1
+M Cautious 0 2 3 MissingPhaseRestrictions -1
+M Cautious 0 3 0 play 0
+M Cautious 0 3 1 play 0
+M Cautious 0 3 2 play 0
+M Cautious 0 3 3 play 0
+M Cautious WI 0 0 MissingPhaseRestrictions -1
+M Cautious WI 0 1 MissingPhaseRestrictions -1
+M Cautious WI 0 2 MissingPhaseRestrictions -1
+M Cautious WI 0 3 MissingPhaseRestrictions -1
+M Cautious WI 1 0 MissingPhaseRestrictions -1
+M Cautious WI 1 1 MissingPhaseRestrictions -1
+M Cautious WI 1 2 MissingPhaseRestrictions -1
+M Cautious WI 1 3 MissingPhaseRestrictions -1
+M Cautious WI 2 0 MissingPhaseRestrictions -1
+M Cautious WI 2 1 MissingPhaseRestrictions -1
+M Cautious WI 2 2 MissingPhaseRestrictions -1
+M Cautious WI 2 3 MissingPhaseRestrictions -1
+M Cautious WI 3 0 play 0
+M Cautious WI 3 1 play 0
+M Cautious WI 3 2 play 0
+M Cautious WI 3 3 play 0
+O Cautious - -1
+O Cautious I -1
+O Cautious L 0
+O Cautious 2 0
+O Cautious L2 1
+O Cautious I5 1
+O Cautious B4 1
+O Cautious LE 1
+O Cautious 0 0
+O Cautious WI -1
+X Reckless 1 0 0 MissingPhaseRestrictions -1
+X Reckless 1 0 1 MissingPhaseRestrictions -1
+X Reckless 1 0 2 MissingPhaseRestrictions -1
+X Reckless 1 0 3 MissingPhaseRestrictions -1
+X Reckless 1 1 0 MissingPhaseRestrictions -1
+X Reckless 1 1 1 MissingPhaseRestrictions -1
+X Reckless 1 1 2 MissingPhaseRestrictions -1
+X Reckless 1 1 3 MissingPhaseRestrictions -1
+X Reckless 1 2 0 MissingPhaseRestrictions -1
+X Reckless 1 2 1 MissingPhaseRestrictions -1
+X Reckless 1 2 2 MissingPhaseRestrictions -1
+X Reckless 1 2 3 MissingPhaseRestrictions -1
+X Reckless 1 3 0 MissingPhaseRestrictions -1
+X Reckless 1 3 1 MissingPhaseRestrictions -1
+X Reckless 1 3 2 MissingPhaseRestrictions -1
+X Reckless 1 3 3 MissingPhaseRestrictions -1
+X Reckless 2 0 0 MissingPhaseRestrictions -1
+X Reckless 2 0 1 MissingPhaseRestrictions -1
+X Reckless 2 0 2 MissingPhaseRestrictions -1
+X Reckless 2 0 3 MissingPhaseRestrictions -1
+X Reckless 2 1 0 MissingPhaseRestrictions -1
+X Reckless 2 1 1 MissingPhaseRestrictions -1
+X Reckless 2 1 2 MissingPhaseRestrictions -1
+X Reckless 2 1 3 MissingPhaseRestrictions -1
+X Reckless 2 2 0 MissingPhaseRestrictions -1
+X Reckless 2 2 1 MissingPhaseRestrictions -1
+X Reckless 2 2 2 MissingPhaseRestrictions -1
+X Reckless 2 2 3 MissingPhaseRestrictions -1
+X Reckless 2 3 0 play 1
+X Reckless 2 3 1 play 1
+X Reckless 2 3 2 CantPlayAi -1
+X Reckless 2 3 3 play 1
+X Reckless 3 0 0 MissingPhaseRestrictions -1
+X Reckless 3 0 1 MissingPhaseRestrictions -1
+X Reckless 3 0 2 MissingPhaseRestrictions -1
+X Reckless 3 0 3 MissingPhaseRestrictions -1
+X Reckless 3 1 0 MissingPhaseRestrictions -1
+X Reckless 3 1 1 MissingPhaseRestrictions -1
+X Reckless 3 1 2 MissingPhaseRestrictions -1
+X Reckless 3 1 3 MissingPhaseRestrictions -1
+X Reckless 3 2 0 MissingPhaseRestrictions -1
+X Reckless 3 2 1 MissingPhaseRestrictions -1
+X Reckless 3 2 2 MissingPhaseRestrictions -1
+X Reckless 3 2 3 MissingPhaseRestrictions -1
+X Reckless 3 3 0 play 2
+X Reckless 3 3 1 play 2
+X Reckless 3 3 2 CantPlayAi -1
+X Reckless 3 3 3 play 2
+X Reckless 4 0 0 MissingPhaseRestrictions -1
+X Reckless 4 0 1 MissingPhaseRestrictions -1
+X Reckless 4 0 2 MissingPhaseRestrictions -1
+X Reckless 4 0 3 MissingPhaseRestrictions -1
+X Reckless 4 1 0 MissingPhaseRestrictions -1
+X Reckless 4 1 1 MissingPhaseRestrictions -1
+X Reckless 4 1 2 MissingPhaseRestrictions -1
+X Reckless 4 1 3 MissingPhaseRestrictions -1
+X Reckless 4 2 0 MissingPhaseRestrictions -1
+X Reckless 4 2 1 MissingPhaseRestrictions -1
+X Reckless 4 2 2 MissingPhaseRestrictions -1
+X Reckless 4 2 3 MissingPhaseRestrictions -1
+X Reckless 4 3 0 CantPlayAi -1
+X Reckless 4 3 1 play 3
+X Reckless 4 3 2 CantPlayAi -1
+X Reckless 4 3 3 play 3
+X Reckless 5 0 0 MissingPhaseRestrictions -1
+X Reckless 5 0 1 MissingPhaseRestrictions -1
+X Reckless 5 0 2 MissingPhaseRestrictions -1
+X Reckless 5 0 3 MissingPhaseRestrictions -1
+X Reckless 5 1 0 MissingPhaseRestrictions -1
+X Reckless 5 1 1 MissingPhaseRestrictions -1
+X Reckless 5 1 2 MissingPhaseRestrictions -1
+X Reckless 5 1 3 MissingPhaseRestrictions -1
+X Reckless 5 2 0 MissingPhaseRestrictions -1
+X Reckless 5 2 1 MissingPhaseRestrictions -1
+X Reckless 5 2 2 MissingPhaseRestrictions -1
+X Reckless 5 2 3 MissingPhaseRestrictions -1
+X Reckless 5 3 0 play 4
+X Reckless 5 3 1 CantPlayAi -1
+X Reckless 5 3 2 play 4
+X Reckless 5 3 3 play 4
+R Reckless monster - - 0 0 MissingPhaseRestrictions -1
+R Reckless monster - - 0 1 MissingPhaseRestrictions -1
+R Reckless monster - - 0 2 MissingPhaseRestrictions -1
+R Reckless monster - - 0 3 MissingPhaseRestrictions -1
+R Reckless monster - - 0 4 MissingPhaseRestrictions -1
+R Reckless monster - - 2 0 TargetingFailed -1
+R Reckless monster - - 2 1 TargetingFailed -1
+R Reckless monster - - 2 2 TargetingFailed -1
+R Reckless monster - - 2 3 TargetingFailed -1
+R Reckless monster - - 2 4 TargetingFailed -1
+R Reckless monster - 4 0 0 MissingPhaseRestrictions -1
+R Reckless monster - 4 0 1 MissingPhaseRestrictions -1
+R Reckless monster - 4 0 2 MissingPhaseRestrictions -1
+R Reckless monster - 4 0 3 MissingPhaseRestrictions -1
+R Reckless monster - 4 0 4 MissingPhaseRestrictions -1
+R Reckless monster - 4 2 0 TargetingFailed -1
+R Reckless monster - 4 2 1 TargetingFailed -1
+R Reckless monster - 4 2 2 TargetingFailed -1
+R Reckless monster - 4 2 3 TargetingFailed -1
+R Reckless monster - 4 2 4 TargetingFailed -1
+R Reckless monster - 25 0 0 MissingPhaseRestrictions -1
+R Reckless monster - 25 0 1 MissingPhaseRestrictions -1
+R Reckless monster - 25 0 2 MissingPhaseRestrictions -1
+R Reckless monster - 25 0 3 MissingPhaseRestrictions -1
+R Reckless monster - 25 0 4 MissingPhaseRestrictions -1
+R Reckless monster - 25 2 0 TargetingFailed -1
+R Reckless monster - 25 2 1 TargetingFailed -1
+R Reckless monster - 25 2 2 TargetingFailed -1
+R Reckless monster - 25 2 3 TargetingFailed -1
+R Reckless monster - 25 2 4 TargetingFailed -1
+R Reckless monster 1 - 0 0 MissingPhaseRestrictions -1
+R Reckless monster 1 - 0 1 MissingPhaseRestrictions -1
+R Reckless monster 1 - 0 2 MissingPhaseRestrictions -1
+R Reckless monster 1 - 0 3 MissingPhaseRestrictions -1
+R Reckless monster 1 - 0 4 MissingPhaseRestrictions -1
+R Reckless monster 1 - 2 0 play 0
+R Reckless monster 1 - 2 1 play 0
+R Reckless monster 1 - 2 2 play 0
+R Reckless monster 1 - 2 3 play 0
+R Reckless monster 1 - 2 4 play 0
+R Reckless monster 1 4 0 0 MissingPhaseRestrictions -1
+R Reckless monster 1 4 0 1 MissingPhaseRestrictions -1
+R Reckless monster 1 4 0 2 MissingPhaseRestrictions -1
+R Reckless monster 1 4 0 3 MissingPhaseRestrictions -1
+R Reckless monster 1 4 0 4 MissingPhaseRestrictions -1
+R Reckless monster 1 4 2 0 play 0
+R Reckless monster 1 4 2 1 play 0
+R Reckless monster 1 4 2 2 play 0
+R Reckless monster 1 4 2 3 play 0
+R Reckless monster 1 4 2 4 play 0
+R Reckless monster 1 25 0 0 MissingPhaseRestrictions -1
+R Reckless monster 1 25 0 1 MissingPhaseRestrictions -1
+R Reckless monster 1 25 0 2 MissingPhaseRestrictions -1
+R Reckless monster 1 25 0 3 MissingPhaseRestrictions -1
+R Reckless monster 1 25 0 4 MissingPhaseRestrictions -1
+R Reckless monster 1 25 2 0 play 0
+R Reckless monster 1 25 2 1 play 0
+R Reckless monster 1 25 2 2 play 0
+R Reckless monster 1 25 2 3 play 0
+R Reckless monster 1 25 2 4 play 0
+R Reckless monster 15 - 0 0 MissingPhaseRestrictions -1
+R Reckless monster 15 - 0 1 MissingPhaseRestrictions -1
+R Reckless monster 15 - 0 2 MissingPhaseRestrictions -1
+R Reckless monster 15 - 0 3 MissingPhaseRestrictions -1
+R Reckless monster 15 - 0 4 MissingPhaseRestrictions -1
+R Reckless monster 15 - 2 0 play 1
+R Reckless monster 15 - 2 1 play 1
+R Reckless monster 15 - 2 2 play 1
+R Reckless monster 15 - 2 3 play 1
+R Reckless monster 15 - 2 4 play 1
+R Reckless monster 15 4 0 0 MissingPhaseRestrictions -1
+R Reckless monster 15 4 0 1 MissingPhaseRestrictions -1
+R Reckless monster 15 4 0 2 MissingPhaseRestrictions -1
+R Reckless monster 15 4 0 3 MissingPhaseRestrictions -1
+R Reckless monster 15 4 0 4 MissingPhaseRestrictions -1
+R Reckless monster 15 4 2 0 play 1
+R Reckless monster 15 4 2 1 play 1
+R Reckless monster 15 4 2 2 play 1
+R Reckless monster 15 4 2 3 play 1
+R Reckless monster 15 4 2 4 play 1
+R Reckless monster 15 25 0 0 MissingPhaseRestrictions -1
+R Reckless monster 15 25 0 1 MissingPhaseRestrictions -1
+R Reckless monster 15 25 0 2 MissingPhaseRestrictions -1
+R Reckless monster 15 25 0 3 MissingPhaseRestrictions -1
+R Reckless monster 15 25 0 4 MissingPhaseRestrictions -1
+R Reckless monster 15 25 2 0 play 1
+R Reckless monster 15 25 2 1 play 1
+R Reckless monster 15 25 2 2 play 1
+R Reckless monster 15 25 2 3 play 1
+R Reckless monster 15 25 2 4 play 1
+R Reckless monster 0 - 0 0 MissingPhaseRestrictions -1
+R Reckless monster 0 - 0 1 MissingPhaseRestrictions -1
+R Reckless monster 0 - 0 2 MissingPhaseRestrictions -1
+R Reckless monster 0 - 0 3 MissingPhaseRestrictions -1
+R Reckless monster 0 - 0 4 MissingPhaseRestrictions -1
+R Reckless monster 0 - 2 0 play 0
+R Reckless monster 0 - 2 1 play 0
+R Reckless monster 0 - 2 2 play 0
+R Reckless monster 0 - 2 3 play 0
+R Reckless monster 0 - 2 4 play 0
+R Reckless monster 0 4 0 0 MissingPhaseRestrictions -1
+R Reckless monster 0 4 0 1 MissingPhaseRestrictions -1
+R Reckless monster 0 4 0 2 MissingPhaseRestrictions -1
+R Reckless monster 0 4 0 3 MissingPhaseRestrictions -1
+R Reckless monster 0 4 0 4 MissingPhaseRestrictions -1
+R Reckless monster 0 4 2 0 play 0
+R Reckless monster 0 4 2 1 play 0
+R Reckless monster 0 4 2 2 play 0
+R Reckless monster 0 4 2 3 play 0
+R Reckless monster 0 4 2 4 play 0
+R Reckless monster 0 25 0 0 MissingPhaseRestrictions -1
+R Reckless monster 0 25 0 1 MissingPhaseRestrictions -1
+R Reckless monster 0 25 0 2 MissingPhaseRestrictions -1
+R Reckless monster 0 25 0 3 MissingPhaseRestrictions -1
+R Reckless monster 0 25 0 4 MissingPhaseRestrictions -1
+R Reckless monster 0 25 2 0 play 0
+R Reckless monster 0 25 2 1 play 0
+R Reckless monster 0 25 2 2 play 0
+R Reckless monster 0 25 2 3 play 0
+R Reckless monster 0 25 2 4 play 0
+R Reckless cursed - - 0 0 MissingPhaseRestrictions -1
+R Reckless cursed - - 0 1 MissingPhaseRestrictions -1
+R Reckless cursed - - 0 2 MissingPhaseRestrictions -1
+R Reckless cursed - - 0 3 MissingPhaseRestrictions -1
+R Reckless cursed - - 0 4 MissingPhaseRestrictions -1
+R Reckless cursed - - 2 0 TargetingFailed -1
+R Reckless cursed - - 2 1 TargetingFailed -1
+R Reckless cursed - - 2 2 TargetingFailed -1
+R Reckless cursed - - 2 3 TargetingFailed -1
+R Reckless cursed - - 2 4 TargetingFailed -1
+R Reckless cursed - 4 0 0 MissingPhaseRestrictions -1
+R Reckless cursed - 4 0 1 MissingPhaseRestrictions -1
+R Reckless cursed - 4 0 2 MissingPhaseRestrictions -1
+R Reckless cursed - 4 0 3 MissingPhaseRestrictions -1
+R Reckless cursed - 4 0 4 MissingPhaseRestrictions -1
+R Reckless cursed - 4 2 0 play 0
+R Reckless cursed - 4 2 1 play 0
+R Reckless cursed - 4 2 2 play 0
+R Reckless cursed - 4 2 3 play 0
+R Reckless cursed - 4 2 4 play 0
+R Reckless cursed - 25 0 0 MissingPhaseRestrictions -1
+R Reckless cursed - 25 0 1 MissingPhaseRestrictions -1
+R Reckless cursed - 25 0 2 MissingPhaseRestrictions -1
+R Reckless cursed - 25 0 3 MissingPhaseRestrictions -1
+R Reckless cursed - 25 0 4 MissingPhaseRestrictions -1
+R Reckless cursed - 25 2 0 play 1
+R Reckless cursed - 25 2 1 play 1
+R Reckless cursed - 25 2 2 play 1
+R Reckless cursed - 25 2 3 play 1
+R Reckless cursed - 25 2 4 play 1
+R Reckless cursed 1 - 0 0 MissingPhaseRestrictions -1
+R Reckless cursed 1 - 0 1 MissingPhaseRestrictions -1
+R Reckless cursed 1 - 0 2 MissingPhaseRestrictions -1
+R Reckless cursed 1 - 0 3 MissingPhaseRestrictions -1
+R Reckless cursed 1 - 0 4 MissingPhaseRestrictions -1
+R Reckless cursed 1 - 2 0 TargetingFailed -1
+R Reckless cursed 1 - 2 1 TargetingFailed -1
+R Reckless cursed 1 - 2 2 TargetingFailed -1
+R Reckless cursed 1 - 2 3 TargetingFailed -1
+R Reckless cursed 1 - 2 4 TargetingFailed -1
+R Reckless cursed 1 4 0 0 MissingPhaseRestrictions -1
+R Reckless cursed 1 4 0 1 MissingPhaseRestrictions -1
+R Reckless cursed 1 4 0 2 MissingPhaseRestrictions -1
+R Reckless cursed 1 4 0 3 MissingPhaseRestrictions -1
+R Reckless cursed 1 4 0 4 MissingPhaseRestrictions -1
+R Reckless cursed 1 4 2 0 play 1
+R Reckless cursed 1 4 2 1 play 1
+R Reckless cursed 1 4 2 2 play 1
+R Reckless cursed 1 4 2 3 play 1
+R Reckless cursed 1 4 2 4 play 1
+R Reckless cursed 1 25 0 0 MissingPhaseRestrictions -1
+R Reckless cursed 1 25 0 1 MissingPhaseRestrictions -1
+R Reckless cursed 1 25 0 2 MissingPhaseRestrictions -1
+R Reckless cursed 1 25 0 3 MissingPhaseRestrictions -1
+R Reckless cursed 1 25 0 4 MissingPhaseRestrictions -1
+R Reckless cursed 1 25 2 0 play 2
+R Reckless cursed 1 25 2 1 play 2
+R Reckless cursed 1 25 2 2 play 2
+R Reckless cursed 1 25 2 3 play 2
+R Reckless cursed 1 25 2 4 play 2
+R Reckless cursed 15 - 0 0 MissingPhaseRestrictions -1
+R Reckless cursed 15 - 0 1 MissingPhaseRestrictions -1
+R Reckless cursed 15 - 0 2 MissingPhaseRestrictions -1
+R Reckless cursed 15 - 0 3 MissingPhaseRestrictions -1
+R Reckless cursed 15 - 0 4 MissingPhaseRestrictions -1
+R Reckless cursed 15 - 2 0 TargetingFailed -1
+R Reckless cursed 15 - 2 1 TargetingFailed -1
+R Reckless cursed 15 - 2 2 TargetingFailed -1
+R Reckless cursed 15 - 2 3 TargetingFailed -1
+R Reckless cursed 15 - 2 4 TargetingFailed -1
+R Reckless cursed 15 4 0 0 MissingPhaseRestrictions -1
+R Reckless cursed 15 4 0 1 MissingPhaseRestrictions -1
+R Reckless cursed 15 4 0 2 MissingPhaseRestrictions -1
+R Reckless cursed 15 4 0 3 MissingPhaseRestrictions -1
+R Reckless cursed 15 4 0 4 MissingPhaseRestrictions -1
+R Reckless cursed 15 4 2 0 play 2
+R Reckless cursed 15 4 2 1 play 2
+R Reckless cursed 15 4 2 2 play 2
+R Reckless cursed 15 4 2 3 play 2
+R Reckless cursed 15 4 2 4 play 2
+R Reckless cursed 15 25 0 0 MissingPhaseRestrictions -1
+R Reckless cursed 15 25 0 1 MissingPhaseRestrictions -1
+R Reckless cursed 15 25 0 2 MissingPhaseRestrictions -1
+R Reckless cursed 15 25 0 3 MissingPhaseRestrictions -1
+R Reckless cursed 15 25 0 4 MissingPhaseRestrictions -1
+R Reckless cursed 15 25 2 0 play 3
+R Reckless cursed 15 25 2 1 play 3
+R Reckless cursed 15 25 2 2 play 3
+R Reckless cursed 15 25 2 3 play 3
+R Reckless cursed 15 25 2 4 play 3
+R Reckless cursed 0 - 0 0 MissingPhaseRestrictions -1
+R Reckless cursed 0 - 0 1 MissingPhaseRestrictions -1
+R Reckless cursed 0 - 0 2 MissingPhaseRestrictions -1
+R Reckless cursed 0 - 0 3 MissingPhaseRestrictions -1
+R Reckless cursed 0 - 0 4 MissingPhaseRestrictions -1
+R Reckless cursed 0 - 2 0 TargetingFailed -1
+R Reckless cursed 0 - 2 1 TargetingFailed -1
+R Reckless cursed 0 - 2 2 TargetingFailed -1
+R Reckless cursed 0 - 2 3 TargetingFailed -1
+R Reckless cursed 0 - 2 4 TargetingFailed -1
+R Reckless cursed 0 4 0 0 MissingPhaseRestrictions -1
+R Reckless cursed 0 4 0 1 MissingPhaseRestrictions -1
+R Reckless cursed 0 4 0 2 MissingPhaseRestrictions -1
+R Reckless cursed 0 4 0 3 MissingPhaseRestrictions -1
+R Reckless cursed 0 4 0 4 MissingPhaseRestrictions -1
+R Reckless cursed 0 4 2 0 play 1
+R Reckless cursed 0 4 2 1 play 1
+R Reckless cursed 0 4 2 2 play 1
+R Reckless cursed 0 4 2 3 play 1
+R Reckless cursed 0 4 2 4 play 1
+R Reckless cursed 0 25 0 0 MissingPhaseRestrictions -1
+R Reckless cursed 0 25 0 1 MissingPhaseRestrictions -1
+R Reckless cursed 0 25 0 2 MissingPhaseRestrictions -1
+R Reckless cursed 0 25 0 3 MissingPhaseRestrictions -1
+R Reckless cursed 0 25 0 4 MissingPhaseRestrictions -1
+R Reckless cursed 0 25 2 0 play 2
+R Reckless cursed 0 25 2 1 play 2
+R Reckless cursed 0 25 2 2 play 2
+R Reckless cursed 0 25 2 3 play 2
+R Reckless cursed 0 25 2 4 play 2
+T Reckless player 0 0 MissingPhaseRestrictions -1
+T Reckless player 0 1 MissingPhaseRestrictions -1
+T Reckless player 0 2 MissingPhaseRestrictions -1
+T Reckless player 0 3 MissingPhaseRestrictions -1
+T Reckless player 0 4 MissingPhaseRestrictions -1
+T Reckless player 2 0 play 0
+T Reckless player 2 1 play 0
+T Reckless player 2 2 play 0
+T Reckless player 2 3 play 0
+T Reckless player 2 4 CantPlayAi -1
+T Reckless opponent 0 0 MissingPhaseRestrictions -1
+T Reckless opponent 0 1 MissingPhaseRestrictions -1
+T Reckless opponent 0 2 MissingPhaseRestrictions -1
+T Reckless opponent 0 3 MissingPhaseRestrictions -1
+T Reckless opponent 0 4 MissingPhaseRestrictions -1
+T Reckless opponent 2 0 play 1
+T Reckless opponent 2 1 play 1
+T Reckless opponent 2 2 play 1
+T Reckless opponent 2 3 play 1
+T Reckless opponent 2 4 CantPlayAi -1
+T Reckless foliage 1 0 play 0
+T Reckless foliage 1 1 play 0
+T Reckless foliage 1 2 play 0
+T Reckless foliage 1 3 play 0
+T Reckless foliage 1 4 CantPlayAi -1
+T Reckless foliage 2 0 play 0
+T Reckless foliage 2 1 play 0
+T Reckless foliage 2 2 play 0
+T Reckless foliage 2 3 play 0
+T Reckless foliage 2 4 CantPlayAi -1
+T Reckless foliage 12 0 play 0
+T Reckless foliage 12 1 play 0
+T Reckless foliage 12 2 play 0
+T Reckless foliage 12 3 play 0
+T Reckless foliage 12 4 CantPlayAi -1
+T Reckless foliage D5 0 play 0
+T Reckless foliage D5 1 play 0
+T Reckless foliage D5 2 play 0
+T Reckless foliage D5 3 play 0
+T Reckless foliage D5 4 CantPlayAi -1
+T Reckless foliage I1 0 play 1
+T Reckless foliage I1 1 play 1
+T Reckless foliage I1 2 play 1
+T Reckless foliage I1 3 play 1
+T Reckless foliage I1 4 CantPlayAi -1
+T Reckless foliage 3D 0 play 1
+T Reckless foliage 3D 1 play 1
+T Reckless foliage 3D 2 play 1
+T Reckless foliage 3D 3 play 1
+T Reckless foliage 3D 4 CantPlayAi -1
+T Reckless foliage 45 0 play 1
+T Reckless foliage 45 1 play 1
+T Reckless foliage 45 2 play 1
+T Reckless foliage 45 3 play 1
+T Reckless foliage 45 4 CantPlayAi -1
+A Reckless - 0 0
+A Reckless 4 0 0
+A Reckless W 0 0
+A Reckless W 1 1
+A Reckless 4W 0 0
+A Reckless 4W 1 1
+A Reckless WP 0 0
+A Reckless WP 1 1
+A Reckless WP 2 2
+N Reckless 0 0 0
+N Reckless 0 1 0
+N Reckless 1 0 1
+N Reckless 1 1 1
+N Reckless 2 0 0
+N Reckless 2 1 0
+M Reckless - 0 0 MissingPhaseRestrictions -1
+M Reckless - 0 1 MissingPhaseRestrictions -1
+M Reckless - 0 2 MissingPhaseRestrictions -1
+M Reckless - 0 3 MissingPhaseRestrictions -1
+M Reckless - 1 0 MissingPhaseRestrictions -1
+M Reckless - 1 1 MissingPhaseRestrictions -1
+M Reckless - 1 2 MissingPhaseRestrictions -1
+M Reckless - 1 3 MissingPhaseRestrictions -1
+M Reckless - 2 0 MissingPhaseRestrictions -1
+M Reckless - 2 1 MissingPhaseRestrictions -1
+M Reckless - 2 2 MissingPhaseRestrictions -1
+M Reckless - 2 3 MissingPhaseRestrictions -1
+M Reckless - 3 0 CantPlaySa -1
+M Reckless - 3 1 CantPlaySa -1
+M Reckless - 3 2 CantPlaySa -1
+M Reckless - 3 3 CantPlaySa -1
+M Reckless I 0 0 MissingPhaseRestrictions -1
+M Reckless I 0 1 MissingPhaseRestrictions -1
+M Reckless I 0 2 MissingPhaseRestrictions -1
+M Reckless I 0 3 MissingPhaseRestrictions -1
+M Reckless I 1 0 MissingPhaseRestrictions -1
+M Reckless I 1 1 MissingPhaseRestrictions -1
+M Reckless I 1 2 MissingPhaseRestrictions -1
+M Reckless I 1 3 MissingPhaseRestrictions -1
+M Reckless I 2 0 MissingPhaseRestrictions -1
+M Reckless I 2 1 MissingPhaseRestrictions -1
+M Reckless I 2 2 MissingPhaseRestrictions -1
+M Reckless I 2 3 MissingPhaseRestrictions -1
+M Reckless I 3 0 play 0
+M Reckless I 3 1 play 0
+M Reckless I 3 2 play 0
+M Reckless I 3 3 play 0
+M Reckless L 0 0 MissingPhaseRestrictions -1
+M Reckless L 0 1 MissingPhaseRestrictions -1
+M Reckless L 0 2 MissingPhaseRestrictions -1
+M Reckless L 0 3 MissingPhaseRestrictions -1
+M Reckless L 1 0 MissingPhaseRestrictions -1
+M Reckless L 1 1 MissingPhaseRestrictions -1
+M Reckless L 1 2 MissingPhaseRestrictions -1
+M Reckless L 1 3 MissingPhaseRestrictions -1
+M Reckless L 2 0 MissingPhaseRestrictions -1
+M Reckless L 2 1 MissingPhaseRestrictions -1
+M Reckless L 2 2 MissingPhaseRestrictions -1
+M Reckless L 2 3 MissingPhaseRestrictions -1
+M Reckless L 3 0 play 0
+M Reckless L 3 1 play 0
+M Reckless L 3 2 play 0
+M Reckless L 3 3 play 0
+M Reckless 2 0 0 MissingPhaseRestrictions -1
+M Reckless 2 0 1 MissingPhaseRestrictions -1
+M Reckless 2 0 2 MissingPhaseRestrictions -1
+M Reckless 2 0 3 MissingPhaseRestrictions -1
+M Reckless 2 1 0 MissingPhaseRestrictions -1
+M Reckless 2 1 1 MissingPhaseRestrictions -1
+M Reckless 2 1 2 MissingPhaseRestrictions -1
+M Reckless 2 1 3 MissingPhaseRestrictions -1
+M Reckless 2 2 0 MissingPhaseRestrictions -1
+M Reckless 2 2 1 MissingPhaseRestrictions -1
+M Reckless 2 2 2 MissingPhaseRestrictions -1
+M Reckless 2 2 3 MissingPhaseRestrictions -1
+M Reckless 2 3 0 play 0
+M Reckless 2 3 1 play 0
+M Reckless 2 3 2 play 0
+M Reckless 2 3 3 play 0
+M Reckless L2 0 0 MissingPhaseRestrictions -1
+M Reckless L2 0 1 MissingPhaseRestrictions -1
+M Reckless L2 0 2 MissingPhaseRestrictions -1
+M Reckless L2 0 3 MissingPhaseRestrictions -1
+M Reckless L2 1 0 MissingPhaseRestrictions -1
+M Reckless L2 1 1 MissingPhaseRestrictions -1
+M Reckless L2 1 2 MissingPhaseRestrictions -1
+M Reckless L2 1 3 MissingPhaseRestrictions -1
+M Reckless L2 2 0 MissingPhaseRestrictions -1
+M Reckless L2 2 1 MissingPhaseRestrictions -1
+M Reckless L2 2 2 MissingPhaseRestrictions -1
+M Reckless L2 2 3 MissingPhaseRestrictions -1
+M Reckless L2 3 0 play 1
+M Reckless L2 3 1 play 1
+M Reckless L2 3 2 play 1
+M Reckless L2 3 3 play 1
+M Reckless I5 0 0 MissingPhaseRestrictions -1
+M Reckless I5 0 1 MissingPhaseRestrictions -1
+M Reckless I5 0 2 MissingPhaseRestrictions -1
+M Reckless I5 0 3 MissingPhaseRestrictions -1
+M Reckless I5 1 0 MissingPhaseRestrictions -1
+M Reckless I5 1 1 MissingPhaseRestrictions -1
+M Reckless I5 1 2 MissingPhaseRestrictions -1
+M Reckless I5 1 3 MissingPhaseRestrictions -1
+M Reckless I5 2 0 MissingPhaseRestrictions -1
+M Reckless I5 2 1 MissingPhaseRestrictions -1
+M Reckless I5 2 2 MissingPhaseRestrictions -1
+M Reckless I5 2 3 MissingPhaseRestrictions -1
+M Reckless I5 3 0 play 1
+M Reckless I5 3 1 play 1
+M Reckless I5 3 2 play 1
+M Reckless I5 3 3 play 1
+M Reckless B4 0 0 MissingPhaseRestrictions -1
+M Reckless B4 0 1 MissingPhaseRestrictions -1
+M Reckless B4 0 2 MissingPhaseRestrictions -1
+M Reckless B4 0 3 MissingPhaseRestrictions -1
+M Reckless B4 1 0 MissingPhaseRestrictions -1
+M Reckless B4 1 1 MissingPhaseRestrictions -1
+M Reckless B4 1 2 MissingPhaseRestrictions -1
+M Reckless B4 1 3 MissingPhaseRestrictions -1
+M Reckless B4 2 0 MissingPhaseRestrictions -1
+M Reckless B4 2 1 MissingPhaseRestrictions -1
+M Reckless B4 2 2 MissingPhaseRestrictions -1
+M Reckless B4 2 3 MissingPhaseRestrictions -1
+M Reckless B4 3 0 play 1
+M Reckless B4 3 1 play 1
+M Reckless B4 3 2 play 1
+M Reckless B4 3 3 play 1
+M Reckless LE 0 0 MissingPhaseRestrictions -1
+M Reckless LE 0 1 MissingPhaseRestrictions -1
+M Reckless LE 0 2 MissingPhaseRestrictions -1
+M Reckless LE 0 3 MissingPhaseRestrictions -1
+M Reckless LE 1 0 MissingPhaseRestrictions -1
+M Reckless LE 1 1 MissingPhaseRestrictions -1
+M Reckless LE 1 2 MissingPhaseRestrictions -1
+M Reckless LE 1 3 MissingPhaseRestrictions -1
+M Reckless LE 2 0 MissingPhaseRestrictions -1
+M Reckless LE 2 1 MissingPhaseRestrictions -1
+M Reckless LE 2 2 MissingPhaseRestrictions -1
+M Reckless LE 2 3 MissingPhaseRestrictions -1
+M Reckless LE 3 0 play 1
+M Reckless LE 3 1 play 1
+M Reckless LE 3 2 play 1
+M Reckless LE 3 3 play 1
+M Reckless 0 0 0 MissingPhaseRestrictions -1
+M Reckless 0 0 1 MissingPhaseRestrictions -1
+M Reckless 0 0 2 MissingPhaseRestrictions -1
+M Reckless 0 0 3 MissingPhaseRestrictions -1
+M Reckless 0 1 0 MissingPhaseRestrictions -1
+M Reckless 0 1 1 MissingPhaseRestrictions -1
+M Reckless 0 1 2 MissingPhaseRestrictions -1
+M Reckless 0 1 3 MissingPhaseRestrictions -1
+M Reckless 0 2 0 MissingPhaseRestrictions -1
+M Reckless 0 2 1 MissingPhaseRestrictions -1
+M Reckless 0 2 2 MissingPhaseRestrictions -1
+M Reckless 0 2 3 MissingPhaseRestrictions -1
+M Reckless 0 3 0 play 0
+M Reckless 0 3 1 play 0
+M Reckless 0 3 2 play 0
+M Reckless 0 3 3 play 0
+M Reckless WI 0 0 MissingPhaseRestrictions -1
+M Reckless WI 0 1 MissingPhaseRestrictions -1
+M Reckless WI 0 2 MissingPhaseRestrictions -1
+M Reckless WI 0 3 MissingPhaseRestrictions -1
+M Reckless WI 1 0 MissingPhaseRestrictions -1
+M Reckless WI 1 1 MissingPhaseRestrictions -1
+M Reckless WI 1 2 MissingPhaseRestrictions -1
+M Reckless WI 1 3 MissingPhaseRestrictions -1
+M Reckless WI 2 0 MissingPhaseRestrictions -1
+M Reckless WI 2 1 MissingPhaseRestrictions -1
+M Reckless WI 2 2 MissingPhaseRestrictions -1
+M Reckless WI 2 3 MissingPhaseRestrictions -1
+M Reckless WI 3 0 play 0
+M Reckless WI 3 1 play 0
+M Reckless WI 3 2 play 0
+M Reckless WI 3 3 play 0
+O Reckless - -1
+O Reckless I -1
+O Reckless L 0
+O Reckless 2 0
+O Reckless L2 1
+O Reckless I5 1
+O Reckless B4 1
+O Reckless LE 1
+O Reckless 0 0
+O Reckless WI -1
+X Experimental 1 0 0 MissingPhaseRestrictions -1
+X Experimental 1 0 1 MissingPhaseRestrictions -1
+X Experimental 1 0 2 MissingPhaseRestrictions -1
+X Experimental 1 0 3 MissingPhaseRestrictions -1
+X Experimental 1 1 0 MissingPhaseRestrictions -1
+X Experimental 1 1 1 MissingPhaseRestrictions -1
+X Experimental 1 1 2 MissingPhaseRestrictions -1
+X Experimental 1 1 3 MissingPhaseRestrictions -1
+X Experimental 1 2 0 MissingPhaseRestrictions -1
+X Experimental 1 2 1 MissingPhaseRestrictions -1
+X Experimental 1 2 2 MissingPhaseRestrictions -1
+X Experimental 1 2 3 MissingPhaseRestrictions -1
+X Experimental 1 3 0 MissingPhaseRestrictions -1
+X Experimental 1 3 1 MissingPhaseRestrictions -1
+X Experimental 1 3 2 MissingPhaseRestrictions -1
+X Experimental 1 3 3 MissingPhaseRestrictions -1
+X Experimental 2 0 0 MissingPhaseRestrictions -1
+X Experimental 2 0 1 MissingPhaseRestrictions -1
+X Experimental 2 0 2 MissingPhaseRestrictions -1
+X Experimental 2 0 3 MissingPhaseRestrictions -1
+X Experimental 2 1 0 MissingPhaseRestrictions -1
+X Experimental 2 1 1 MissingPhaseRestrictions -1
+X Experimental 2 1 2 MissingPhaseRestrictions -1
+X Experimental 2 1 3 MissingPhaseRestrictions -1
+X Experimental 2 2 0 MissingPhaseRestrictions -1
+X Experimental 2 2 1 MissingPhaseRestrictions -1
+X Experimental 2 2 2 MissingPhaseRestrictions -1
+X Experimental 2 2 3 MissingPhaseRestrictions -1
+X Experimental 2 3 0 play 1
+X Experimental 2 3 1 play 1
+X Experimental 2 3 2 play 1
+X Experimental 2 3 3 play 1
+X Experimental 3 0 0 MissingPhaseRestrictions -1
+X Experimental 3 0 1 MissingPhaseRestrictions -1
+X Experimental 3 0 2 MissingPhaseRestrictions -1
+X Experimental 3 0 3 MissingPhaseRestrictions -1
+X Experimental 3 1 0 MissingPhaseRestrictions -1
+X Experimental 3 1 1 MissingPhaseRestrictions -1
+X Experimental 3 1 2 MissingPhaseRestrictions -1
+X Experimental 3 1 3 MissingPhaseRestrictions -1
+X Experimental 3 2 0 MissingPhaseRestrictions -1
+X Experimental 3 2 1 MissingPhaseRestrictions -1
+X Experimental 3 2 2 MissingPhaseRestrictions -1
+X Experimental 3 2 3 MissingPhaseRestrictions -1
+X Experimental 3 3 0 play 2
+X Experimental 3 3 1 play 2
+X Experimental 3 3 2 play 2
+X Experimental 3 3 3 play 2
+X Experimental 4 0 0 MissingPhaseRestrictions -1
+X Experimental 4 0 1 MissingPhaseRestrictions -1
+X Experimental 4 0 2 MissingPhaseRestrictions -1
+X Experimental 4 0 3 MissingPhaseRestrictions -1
+X Experimental 4 1 0 MissingPhaseRestrictions -1
+X Experimental 4 1 1 MissingPhaseRestrictions -1
+X Experimental 4 1 2 MissingPhaseRestrictions -1
+X Experimental 4 1 3 MissingPhaseRestrictions -1
+X Experimental 4 2 0 MissingPhaseRestrictions -1
+X Experimental 4 2 1 MissingPhaseRestrictions -1
+X Experimental 4 2 2 MissingPhaseRestrictions -1
+X Experimental 4 2 3 MissingPhaseRestrictions -1
+X Experimental 4 3 0 play 3
+X Experimental 4 3 1 play 3
+X Experimental 4 3 2 play 3
+X Experimental 4 3 3 play 3
+X Experimental 5 0 0 MissingPhaseRestrictions -1
+X Experimental 5 0 1 MissingPhaseRestrictions -1
+X Experimental 5 0 2 MissingPhaseRestrictions -1
+X Experimental 5 0 3 MissingPhaseRestrictions -1
+X Experimental 5 1 0 MissingPhaseRestrictions -1
+X Experimental 5 1 1 MissingPhaseRestrictions -1
+X Experimental 5 1 2 MissingPhaseRestrictions -1
+X Experimental 5 1 3 MissingPhaseRestrictions -1
+X Experimental 5 2 0 MissingPhaseRestrictions -1
+X Experimental 5 2 1 MissingPhaseRestrictions -1
+X Experimental 5 2 2 MissingPhaseRestrictions -1
+X Experimental 5 2 3 MissingPhaseRestrictions -1
+X Experimental 5 3 0 play 4
+X Experimental 5 3 1 play 4
+X Experimental 5 3 2 play 4
+X Experimental 5 3 3 play 4
+R Experimental monster - - 0 0 MissingPhaseRestrictions -1
+R Experimental monster - - 0 1 MissingPhaseRestrictions -1
+R Experimental monster - - 0 2 MissingPhaseRestrictions -1
+R Experimental monster - - 0 3 MissingPhaseRestrictions -1
+R Experimental monster - - 0 4 MissingPhaseRestrictions -1
+R Experimental monster - - 2 0 TargetingFailed -1
+R Experimental monster - - 2 1 TargetingFailed -1
+R Experimental monster - - 2 2 TargetingFailed -1
+R Experimental monster - - 2 3 TargetingFailed -1
+R Experimental monster - - 2 4 TargetingFailed -1
+R Experimental monster - 4 0 0 MissingPhaseRestrictions -1
+R Experimental monster - 4 0 1 MissingPhaseRestrictions -1
+R Experimental monster - 4 0 2 MissingPhaseRestrictions -1
+R Experimental monster - 4 0 3 MissingPhaseRestrictions -1
+R Experimental monster - 4 0 4 MissingPhaseRestrictions -1
+R Experimental monster - 4 2 0 TargetingFailed -1
+R Experimental monster - 4 2 1 TargetingFailed -1
+R Experimental monster - 4 2 2 TargetingFailed -1
+R Experimental monster - 4 2 3 TargetingFailed -1
+R Experimental monster - 4 2 4 TargetingFailed -1
+R Experimental monster - 25 0 0 MissingPhaseRestrictions -1
+R Experimental monster - 25 0 1 MissingPhaseRestrictions -1
+R Experimental monster - 25 0 2 MissingPhaseRestrictions -1
+R Experimental monster - 25 0 3 MissingPhaseRestrictions -1
+R Experimental monster - 25 0 4 MissingPhaseRestrictions -1
+R Experimental monster - 25 2 0 TargetingFailed -1
+R Experimental monster - 25 2 1 TargetingFailed -1
+R Experimental monster - 25 2 2 TargetingFailed -1
+R Experimental monster - 25 2 3 TargetingFailed -1
+R Experimental monster - 25 2 4 TargetingFailed -1
+R Experimental monster 1 - 0 0 MissingPhaseRestrictions -1
+R Experimental monster 1 - 0 1 MissingPhaseRestrictions -1
+R Experimental monster 1 - 0 2 MissingPhaseRestrictions -1
+R Experimental monster 1 - 0 3 MissingPhaseRestrictions -1
+R Experimental monster 1 - 0 4 MissingPhaseRestrictions -1
+R Experimental monster 1 - 2 0 play 0
+R Experimental monster 1 - 2 1 play 0
+R Experimental monster 1 - 2 2 play 0
+R Experimental monster 1 - 2 3 play 0
+R Experimental monster 1 - 2 4 play 0
+R Experimental monster 1 4 0 0 MissingPhaseRestrictions -1
+R Experimental monster 1 4 0 1 MissingPhaseRestrictions -1
+R Experimental monster 1 4 0 2 MissingPhaseRestrictions -1
+R Experimental monster 1 4 0 3 MissingPhaseRestrictions -1
+R Experimental monster 1 4 0 4 MissingPhaseRestrictions -1
+R Experimental monster 1 4 2 0 play 0
+R Experimental monster 1 4 2 1 play 0
+R Experimental monster 1 4 2 2 play 0
+R Experimental monster 1 4 2 3 play 0
+R Experimental monster 1 4 2 4 play 0
+R Experimental monster 1 25 0 0 MissingPhaseRestrictions -1
+R Experimental monster 1 25 0 1 MissingPhaseRestrictions -1
+R Experimental monster 1 25 0 2 MissingPhaseRestrictions -1
+R Experimental monster 1 25 0 3 MissingPhaseRestrictions -1
+R Experimental monster 1 25 0 4 MissingPhaseRestrictions -1
+R Experimental monster 1 25 2 0 play 0
+R Experimental monster 1 25 2 1 play 0
+R Experimental monster 1 25 2 2 play 0
+R Experimental monster 1 25 2 3 play 0
+R Experimental monster 1 25 2 4 play 0
+R Experimental monster 15 - 0 0 MissingPhaseRestrictions -1
+R Experimental monster 15 - 0 1 MissingPhaseRestrictions -1
+R Experimental monster 15 - 0 2 MissingPhaseRestrictions -1
+R Experimental monster 15 - 0 3 MissingPhaseRestrictions -1
+R Experimental monster 15 - 0 4 MissingPhaseRestrictions -1
+R Experimental monster 15 - 2 0 play 1
+R Experimental monster 15 - 2 1 play 1
+R Experimental monster 15 - 2 2 play 1
+R Experimental monster 15 - 2 3 play 1
+R Experimental monster 15 - 2 4 play 1
+R Experimental monster 15 4 0 0 MissingPhaseRestrictions -1
+R Experimental monster 15 4 0 1 MissingPhaseRestrictions -1
+R Experimental monster 15 4 0 2 MissingPhaseRestrictions -1
+R Experimental monster 15 4 0 3 MissingPhaseRestrictions -1
+R Experimental monster 15 4 0 4 MissingPhaseRestrictions -1
+R Experimental monster 15 4 2 0 play 1
+R Experimental monster 15 4 2 1 play 1
+R Experimental monster 15 4 2 2 play 1
+R Experimental monster 15 4 2 3 play 1
+R Experimental monster 15 4 2 4 play 1
+R Experimental monster 15 25 0 0 MissingPhaseRestrictions -1
+R Experimental monster 15 25 0 1 MissingPhaseRestrictions -1
+R Experimental monster 15 25 0 2 MissingPhaseRestrictions -1
+R Experimental monster 15 25 0 3 MissingPhaseRestrictions -1
+R Experimental monster 15 25 0 4 MissingPhaseRestrictions -1
+R Experimental monster 15 25 2 0 play 1
+R Experimental monster 15 25 2 1 play 1
+R Experimental monster 15 25 2 2 play 1
+R Experimental monster 15 25 2 3 play 1
+R Experimental monster 15 25 2 4 play 1
+R Experimental monster 0 - 0 0 MissingPhaseRestrictions -1
+R Experimental monster 0 - 0 1 MissingPhaseRestrictions -1
+R Experimental monster 0 - 0 2 MissingPhaseRestrictions -1
+R Experimental monster 0 - 0 3 MissingPhaseRestrictions -1
+R Experimental monster 0 - 0 4 MissingPhaseRestrictions -1
+R Experimental monster 0 - 2 0 play 0
+R Experimental monster 0 - 2 1 play 0
+R Experimental monster 0 - 2 2 play 0
+R Experimental monster 0 - 2 3 play 0
+R Experimental monster 0 - 2 4 play 0
+R Experimental monster 0 4 0 0 MissingPhaseRestrictions -1
+R Experimental monster 0 4 0 1 MissingPhaseRestrictions -1
+R Experimental monster 0 4 0 2 MissingPhaseRestrictions -1
+R Experimental monster 0 4 0 3 MissingPhaseRestrictions -1
+R Experimental monster 0 4 0 4 MissingPhaseRestrictions -1
+R Experimental monster 0 4 2 0 play 0
+R Experimental monster 0 4 2 1 play 0
+R Experimental monster 0 4 2 2 play 0
+R Experimental monster 0 4 2 3 play 0
+R Experimental monster 0 4 2 4 play 0
+R Experimental monster 0 25 0 0 MissingPhaseRestrictions -1
+R Experimental monster 0 25 0 1 MissingPhaseRestrictions -1
+R Experimental monster 0 25 0 2 MissingPhaseRestrictions -1
+R Experimental monster 0 25 0 3 MissingPhaseRestrictions -1
+R Experimental monster 0 25 0 4 MissingPhaseRestrictions -1
+R Experimental monster 0 25 2 0 play 0
+R Experimental monster 0 25 2 1 play 0
+R Experimental monster 0 25 2 2 play 0
+R Experimental monster 0 25 2 3 play 0
+R Experimental monster 0 25 2 4 play 0
+R Experimental cursed - - 0 0 MissingPhaseRestrictions -1
+R Experimental cursed - - 0 1 MissingPhaseRestrictions -1
+R Experimental cursed - - 0 2 MissingPhaseRestrictions -1
+R Experimental cursed - - 0 3 MissingPhaseRestrictions -1
+R Experimental cursed - - 0 4 MissingPhaseRestrictions -1
+R Experimental cursed - - 2 0 TargetingFailed -1
+R Experimental cursed - - 2 1 TargetingFailed -1
+R Experimental cursed - - 2 2 TargetingFailed -1
+R Experimental cursed - - 2 3 TargetingFailed -1
+R Experimental cursed - - 2 4 TargetingFailed -1
+R Experimental cursed - 4 0 0 MissingPhaseRestrictions -1
+R Experimental cursed - 4 0 1 MissingPhaseRestrictions -1
+R Experimental cursed - 4 0 2 MissingPhaseRestrictions -1
+R Experimental cursed - 4 0 3 MissingPhaseRestrictions -1
+R Experimental cursed - 4 0 4 MissingPhaseRestrictions -1
+R Experimental cursed - 4 2 0 play 0
+R Experimental cursed - 4 2 1 play 0
+R Experimental cursed - 4 2 2 play 0
+R Experimental cursed - 4 2 3 play 0
+R Experimental cursed - 4 2 4 play 0
+R Experimental cursed - 25 0 0 MissingPhaseRestrictions -1
+R Experimental cursed - 25 0 1 MissingPhaseRestrictions -1
+R Experimental cursed - 25 0 2 MissingPhaseRestrictions -1
+R Experimental cursed - 25 0 3 MissingPhaseRestrictions -1
+R Experimental cursed - 25 0 4 MissingPhaseRestrictions -1
+R Experimental cursed - 25 2 0 play 1
+R Experimental cursed - 25 2 1 play 1
+R Experimental cursed - 25 2 2 play 1
+R Experimental cursed - 25 2 3 play 1
+R Experimental cursed - 25 2 4 play 1
+R Experimental cursed 1 - 0 0 MissingPhaseRestrictions -1
+R Experimental cursed 1 - 0 1 MissingPhaseRestrictions -1
+R Experimental cursed 1 - 0 2 MissingPhaseRestrictions -1
+R Experimental cursed 1 - 0 3 MissingPhaseRestrictions -1
+R Experimental cursed 1 - 0 4 MissingPhaseRestrictions -1
+R Experimental cursed 1 - 2 0 TargetingFailed -1
+R Experimental cursed 1 - 2 1 TargetingFailed -1
+R Experimental cursed 1 - 2 2 TargetingFailed -1
+R Experimental cursed 1 - 2 3 TargetingFailed -1
+R Experimental cursed 1 - 2 4 TargetingFailed -1
+R Experimental cursed 1 4 0 0 MissingPhaseRestrictions -1
+R Experimental cursed 1 4 0 1 MissingPhaseRestrictions -1
+R Experimental cursed 1 4 0 2 MissingPhaseRestrictions -1
+R Experimental cursed 1 4 0 3 MissingPhaseRestrictions -1
+R Experimental cursed 1 4 0 4 MissingPhaseRestrictions -1
+R Experimental cursed 1 4 2 0 play 1
+R Experimental cursed 1 4 2 1 play 1
+R Experimental cursed 1 4 2 2 play 1
+R Experimental cursed 1 4 2 3 play 1
+R Experimental cursed 1 4 2 4 play 1
+R Experimental cursed 1 25 0 0 MissingPhaseRestrictions -1
+R Experimental cursed 1 25 0 1 MissingPhaseRestrictions -1
+R Experimental cursed 1 25 0 2 MissingPhaseRestrictions -1
+R Experimental cursed 1 25 0 3 MissingPhaseRestrictions -1
+R Experimental cursed 1 25 0 4 MissingPhaseRestrictions -1
+R Experimental cursed 1 25 2 0 play 2
+R Experimental cursed 1 25 2 1 play 2
+R Experimental cursed 1 25 2 2 play 2
+R Experimental cursed 1 25 2 3 play 2
+R Experimental cursed 1 25 2 4 play 2
+R Experimental cursed 15 - 0 0 MissingPhaseRestrictions -1
+R Experimental cursed 15 - 0 1 MissingPhaseRestrictions -1
+R Experimental cursed 15 - 0 2 MissingPhaseRestrictions -1
+R Experimental cursed 15 - 0 3 MissingPhaseRestrictions -1
+R Experimental cursed 15 - 0 4 MissingPhaseRestrictions -1
+R Experimental cursed 15 - 2 0 TargetingFailed -1
+R Experimental cursed 15 - 2 1 TargetingFailed -1
+R Experimental cursed 15 - 2 2 TargetingFailed -1
+R Experimental cursed 15 - 2 3 TargetingFailed -1
+R Experimental cursed 15 - 2 4 TargetingFailed -1
+R Experimental cursed 15 4 0 0 MissingPhaseRestrictions -1
+R Experimental cursed 15 4 0 1 MissingPhaseRestrictions -1
+R Experimental cursed 15 4 0 2 MissingPhaseRestrictions -1
+R Experimental cursed 15 4 0 3 MissingPhaseRestrictions -1
+R Experimental cursed 15 4 0 4 MissingPhaseRestrictions -1
+R Experimental cursed 15 4 2 0 play 2
+R Experimental cursed 15 4 2 1 play 2
+R Experimental cursed 15 4 2 2 play 2
+R Experimental cursed 15 4 2 3 play 2
+R Experimental cursed 15 4 2 4 play 2
+R Experimental cursed 15 25 0 0 MissingPhaseRestrictions -1
+R Experimental cursed 15 25 0 1 MissingPhaseRestrictions -1
+R Experimental cursed 15 25 0 2 MissingPhaseRestrictions -1
+R Experimental cursed 15 25 0 3 MissingPhaseRestrictions -1
+R Experimental cursed 15 25 0 4 MissingPhaseRestrictions -1
+R Experimental cursed 15 25 2 0 play 3
+R Experimental cursed 15 25 2 1 play 3
+R Experimental cursed 15 25 2 2 play 3
+R Experimental cursed 15 25 2 3 play 3
+R Experimental cursed 15 25 2 4 play 3
+R Experimental cursed 0 - 0 0 MissingPhaseRestrictions -1
+R Experimental cursed 0 - 0 1 MissingPhaseRestrictions -1
+R Experimental cursed 0 - 0 2 MissingPhaseRestrictions -1
+R Experimental cursed 0 - 0 3 MissingPhaseRestrictions -1
+R Experimental cursed 0 - 0 4 MissingPhaseRestrictions -1
+R Experimental cursed 0 - 2 0 TargetingFailed -1
+R Experimental cursed 0 - 2 1 TargetingFailed -1
+R Experimental cursed 0 - 2 2 TargetingFailed -1
+R Experimental cursed 0 - 2 3 TargetingFailed -1
+R Experimental cursed 0 - 2 4 TargetingFailed -1
+R Experimental cursed 0 4 0 0 MissingPhaseRestrictions -1
+R Experimental cursed 0 4 0 1 MissingPhaseRestrictions -1
+R Experimental cursed 0 4 0 2 MissingPhaseRestrictions -1
+R Experimental cursed 0 4 0 3 MissingPhaseRestrictions -1
+R Experimental cursed 0 4 0 4 MissingPhaseRestrictions -1
+R Experimental cursed 0 4 2 0 play 1
+R Experimental cursed 0 4 2 1 play 1
+R Experimental cursed 0 4 2 2 play 1
+R Experimental cursed 0 4 2 3 play 1
+R Experimental cursed 0 4 2 4 play 1
+R Experimental cursed 0 25 0 0 MissingPhaseRestrictions -1
+R Experimental cursed 0 25 0 1 MissingPhaseRestrictions -1
+R Experimental cursed 0 25 0 2 MissingPhaseRestrictions -1
+R Experimental cursed 0 25 0 3 MissingPhaseRestrictions -1
+R Experimental cursed 0 25 0 4 MissingPhaseRestrictions -1
+R Experimental cursed 0 25 2 0 play 2
+R Experimental cursed 0 25 2 1 play 2
+R Experimental cursed 0 25 2 2 play 2
+R Experimental cursed 0 25 2 3 play 2
+R Experimental cursed 0 25 2 4 play 2
+T Experimental player 0 0 MissingPhaseRestrictions -1
+T Experimental player 0 1 MissingPhaseRestrictions -1
+T Experimental player 0 2 MissingPhaseRestrictions -1
+T Experimental player 0 3 MissingPhaseRestrictions -1
+T Experimental player 0 4 MissingPhaseRestrictions -1
+T Experimental player 2 0 play 0
+T Experimental player 2 1 play 0
+T Experimental player 2 2 play 0
+T Experimental player 2 3 play 0
+T Experimental player 2 4 play 0
+T Experimental opponent 0 0 MissingPhaseRestrictions -1
+T Experimental opponent 0 1 MissingPhaseRestrictions -1
+T Experimental opponent 0 2 MissingPhaseRestrictions -1
+T Experimental opponent 0 3 MissingPhaseRestrictions -1
+T Experimental opponent 0 4 MissingPhaseRestrictions -1
+T Experimental opponent 2 0 play 1
+T Experimental opponent 2 1 play 1
+T Experimental opponent 2 2 play 1
+T Experimental opponent 2 3 play 1
+T Experimental opponent 2 4 play 1
+T Experimental foliage 1 0 play 0
+T Experimental foliage 1 1 play 0
+T Experimental foliage 1 2 play 0
+T Experimental foliage 1 3 play 0
+T Experimental foliage 1 4 play 0
+T Experimental foliage 2 0 play 0
+T Experimental foliage 2 1 play 0
+T Experimental foliage 2 2 play 0
+T Experimental foliage 2 3 play 0
+T Experimental foliage 2 4 play 0
+T Experimental foliage 12 0 play 0
+T Experimental foliage 12 1 play 0
+T Experimental foliage 12 2 play 0
+T Experimental foliage 12 3 play 0
+T Experimental foliage 12 4 play 0
+T Experimental foliage D5 0 play 0
+T Experimental foliage D5 1 play 0
+T Experimental foliage D5 2 play 0
+T Experimental foliage D5 3 play 0
+T Experimental foliage D5 4 play 0
+T Experimental foliage I1 0 play 1
+T Experimental foliage I1 1 play 1
+T Experimental foliage I1 2 play 1
+T Experimental foliage I1 3 play 1
+T Experimental foliage I1 4 play 1
+T Experimental foliage 3D 0 play 1
+T Experimental foliage 3D 1 play 1
+T Experimental foliage 3D 2 play 1
+T Experimental foliage 3D 3 play 1
+T Experimental foliage 3D 4 play 1
+T Experimental foliage 45 0 play 1
+T Experimental foliage 45 1 play 1
+T Experimental foliage 45 2 play 1
+T Experimental foliage 45 3 play 1
+T Experimental foliage 45 4 play 1
+A Experimental - 0 0
+A Experimental 4 0 0
+A Experimental W 0 0
+A Experimental W 1 1
+A Experimental 4W 0 0
+A Experimental 4W 1 1
+A Experimental WP 0 0
+A Experimental WP 1 1
+A Experimental WP 2 2
+N Experimental 0 0 0
+N Experimental 0 1 0
+N Experimental 1 0 1
+N Experimental 1 1 1
+N Experimental 2 0 0
+N Experimental 2 1 0
+M Experimental - 0 0 MissingPhaseRestrictions -1
+M Experimental - 0 1 MissingPhaseRestrictions -1
+M Experimental - 0 2 MissingPhaseRestrictions -1
+M Experimental - 0 3 MissingPhaseRestrictions -1
+M Experimental - 1 0 MissingPhaseRestrictions -1
+M Experimental - 1 1 MissingPhaseRestrictions -1
+M Experimental - 1 2 MissingPhaseRestrictions -1
+M Experimental - 1 3 MissingPhaseRestrictions -1
+M Experimental - 2 0 MissingPhaseRestrictions -1
+M Experimental - 2 1 MissingPhaseRestrictions -1
+M Experimental - 2 2 MissingPhaseRestrictions -1
+M Experimental - 2 3 MissingPhaseRestrictions -1
+M Experimental - 3 0 CantPlaySa -1
+M Experimental - 3 1 CantPlaySa -1
+M Experimental - 3 2 CantPlaySa -1
+M Experimental - 3 3 CantPlaySa -1
+M Experimental I 0 0 MissingPhaseRestrictions -1
+M Experimental I 0 1 MissingPhaseRestrictions -1
+M Experimental I 0 2 MissingPhaseRestrictions -1
+M Experimental I 0 3 MissingPhaseRestrictions -1
+M Experimental I 1 0 MissingPhaseRestrictions -1
+M Experimental I 1 1 MissingPhaseRestrictions -1
+M Experimental I 1 2 MissingPhaseRestrictions -1
+M Experimental I 1 3 MissingPhaseRestrictions -1
+M Experimental I 2 0 MissingPhaseRestrictions -1
+M Experimental I 2 1 MissingPhaseRestrictions -1
+M Experimental I 2 2 MissingPhaseRestrictions -1
+M Experimental I 2 3 MissingPhaseRestrictions -1
+M Experimental I 3 0 play 0
+M Experimental I 3 1 play 0
+M Experimental I 3 2 play 0
+M Experimental I 3 3 play 0
+M Experimental L 0 0 MissingPhaseRestrictions -1
+M Experimental L 0 1 MissingPhaseRestrictions -1
+M Experimental L 0 2 MissingPhaseRestrictions -1
+M Experimental L 0 3 MissingPhaseRestrictions -1
+M Experimental L 1 0 MissingPhaseRestrictions -1
+M Experimental L 1 1 MissingPhaseRestrictions -1
+M Experimental L 1 2 MissingPhaseRestrictions -1
+M Experimental L 1 3 MissingPhaseRestrictions -1
+M Experimental L 2 0 MissingPhaseRestrictions -1
+M Experimental L 2 1 MissingPhaseRestrictions -1
+M Experimental L 2 2 MissingPhaseRestrictions -1
+M Experimental L 2 3 MissingPhaseRestrictions -1
+M Experimental L 3 0 play 0
+M Experimental L 3 1 play 0
+M Experimental L 3 2 play 0
+M Experimental L 3 3 play 0
+M Experimental 2 0 0 MissingPhaseRestrictions -1
+M Experimental 2 0 1 MissingPhaseRestrictions -1
+M Experimental 2 0 2 MissingPhaseRestrictions -1
+M Experimental 2 0 3 MissingPhaseRestrictions -1
+M Experimental 2 1 0 MissingPhaseRestrictions -1
+M Experimental 2 1 1 MissingPhaseRestrictions -1
+M Experimental 2 1 2 MissingPhaseRestrictions -1
+M Experimental 2 1 3 MissingPhaseRestrictions -1
+M Experimental 2 2 0 MissingPhaseRestrictions -1
+M Experimental 2 2 1 MissingPhaseRestrictions -1
+M Experimental 2 2 2 MissingPhaseRestrictions -1
+M Experimental 2 2 3 MissingPhaseRestrictions -1
+M Experimental 2 3 0 play 0
+M Experimental 2 3 1 play 0
+M Experimental 2 3 2 play 0
+M Experimental 2 3 3 play 0
+M Experimental L2 0 0 MissingPhaseRestrictions -1
+M Experimental L2 0 1 MissingPhaseRestrictions -1
+M Experimental L2 0 2 MissingPhaseRestrictions -1
+M Experimental L2 0 3 MissingPhaseRestrictions -1
+M Experimental L2 1 0 MissingPhaseRestrictions -1
+M Experimental L2 1 1 MissingPhaseRestrictions -1
+M Experimental L2 1 2 MissingPhaseRestrictions -1
+M Experimental L2 1 3 MissingPhaseRestrictions -1
+M Experimental L2 2 0 MissingPhaseRestrictions -1
+M Experimental L2 2 1 MissingPhaseRestrictions -1
+M Experimental L2 2 2 MissingPhaseRestrictions -1
+M Experimental L2 2 3 MissingPhaseRestrictions -1
+M Experimental L2 3 0 play 1
+M Experimental L2 3 1 play 1
+M Experimental L2 3 2 play 1
+M Experimental L2 3 3 play 1
+M Experimental I5 0 0 MissingPhaseRestrictions -1
+M Experimental I5 0 1 MissingPhaseRestrictions -1
+M Experimental I5 0 2 MissingPhaseRestrictions -1
+M Experimental I5 0 3 MissingPhaseRestrictions -1
+M Experimental I5 1 0 MissingPhaseRestrictions -1
+M Experimental I5 1 1 MissingPhaseRestrictions -1
+M Experimental I5 1 2 MissingPhaseRestrictions -1
+M Experimental I5 1 3 MissingPhaseRestrictions -1
+M Experimental I5 2 0 MissingPhaseRestrictions -1
+M Experimental I5 2 1 MissingPhaseRestrictions -1
+M Experimental I5 2 2 MissingPhaseRestrictions -1
+M Experimental I5 2 3 MissingPhaseRestrictions -1
+M Experimental I5 3 0 play 1
+M Experimental I5 3 1 play 1
+M Experimental I5 3 2 play 1
+M Experimental I5 3 3 play 1
+M Experimental B4 0 0 MissingPhaseRestrictions -1
+M Experimental B4 0 1 MissingPhaseRestrictions -1
+M Experimental B4 0 2 MissingPhaseRestrictions -1
+M Experimental B4 0 3 MissingPhaseRestrictions -1
+M Experimental B4 1 0 MissingPhaseRestrictions -1
+M Experimental B4 1 1 MissingPhaseRestrictions -1
+M Experimental B4 1 2 MissingPhaseRestrictions -1
+M Experimental B4 1 3 MissingPhaseRestrictions -1
+M Experimental B4 2 0 MissingPhaseRestrictions -1
+M Experimental B4 2 1 MissingPhaseRestrictions -1
+M Experimental B4 2 2 MissingPhaseRestrictions -1
+M Experimental B4 2 3 MissingPhaseRestrictions -1
+M Experimental B4 3 0 play 1
+M Experimental B4 3 1 play 1
+M Experimental B4 3 2 play 1
+M Experimental B4 3 3 play 1
+M Experimental LE 0 0 MissingPhaseRestrictions -1
+M Experimental LE 0 1 MissingPhaseRestrictions -1
+M Experimental LE 0 2 MissingPhaseRestrictions -1
+M Experimental LE 0 3 MissingPhaseRestrictions -1
+M Experimental LE 1 0 MissingPhaseRestrictions -1
+M Experimental LE 1 1 MissingPhaseRestrictions -1
+M Experimental LE 1 2 MissingPhaseRestrictions -1
+M Experimental LE 1 3 MissingPhaseRestrictions -1
+M Experimental LE 2 0 MissingPhaseRestrictions -1
+M Experimental LE 2 1 MissingPhaseRestrictions -1
+M Experimental LE 2 2 MissingPhaseRestrictions -1
+M Experimental LE 2 3 MissingPhaseRestrictions -1
+M Experimental LE 3 0 play 1
+M Experimental LE 3 1 play 1
+M Experimental LE 3 2 play 1
+M Experimental LE 3 3 play 1
+M Experimental 0 0 0 MissingPhaseRestrictions -1
+M Experimental 0 0 1 MissingPhaseRestrictions -1
+M Experimental 0 0 2 MissingPhaseRestrictions -1
+M Experimental 0 0 3 MissingPhaseRestrictions -1
+M Experimental 0 1 0 MissingPhaseRestrictions -1
+M Experimental 0 1 1 MissingPhaseRestrictions -1
+M Experimental 0 1 2 MissingPhaseRestrictions -1
+M Experimental 0 1 3 MissingPhaseRestrictions -1
+M Experimental 0 2 0 MissingPhaseRestrictions -1
+M Experimental 0 2 1 MissingPhaseRestrictions -1
+M Experimental 0 2 2 MissingPhaseRestrictions -1
+M Experimental 0 2 3 MissingPhaseRestrictions -1
+M Experimental 0 3 0 play 0
+M Experimental 0 3 1 play 0
+M Experimental 0 3 2 play 0
+M Experimental 0 3 3 play 0
+M Experimental WI 0 0 MissingPhaseRestrictions -1
+M Experimental WI 0 1 MissingPhaseRestrictions -1
+M Experimental WI 0 2 MissingPhaseRestrictions -1
+M Experimental WI 0 3 MissingPhaseRestrictions -1
+M Experimental WI 1 0 MissingPhaseRestrictions -1
+M Experimental WI 1 1 MissingPhaseRestrictions -1
+M Experimental WI 1 2 MissingPhaseRestrictions -1
+M Experimental WI 1 3 MissingPhaseRestrictions -1
+M Experimental WI 2 0 MissingPhaseRestrictions -1
+M Experimental WI 2 1 MissingPhaseRestrictions -1
+M Experimental WI 2 2 MissingPhaseRestrictions -1
+M Experimental WI 2 3 MissingPhaseRestrictions -1
+M Experimental WI 3 0 play 0
+M Experimental WI 3 1 play 0
+M Experimental WI 3 2 play 0
+M Experimental WI 3 3 play 0
+O Experimental - -1
+O Experimental I -1
+O Experimental L 0
+O Experimental 2 0
+O Experimental L2 1
+O Experimental I5 1
+O Experimental B4 1
+O Experimental LE 1
+O Experimental 0 0
+O Experimental WI -1

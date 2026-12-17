@@ -1259,6 +1259,7 @@ function handleCall(msg) {
     const wasmStartedAt = nowMs();
     const result = await fn.apply(game, args);
     if (method === "enableDuelAi" && msg.runtimeBranch == null) duelAiEnabled = true;
+    if (method === "disableDuelAi" && msg.runtimeBranch == null) duelAiEnabled = false;
     if (previousViewIdentity !== null && previousViewIdentity !== game.priorityAnalysisIdentity()) {
       priorityAnalysis.invalidate();
       paymentOptionsAnalysis.cancel(); paymentRankingAnalysis.cancel();

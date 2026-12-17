@@ -155,3 +155,41 @@ pub(in crate::forge) fn dying(g: &GameState, id: ObjectId, profile: Profile, ans
     (!permission && on_board(g, id, answer))
         || (g.turn.phase == Phase::Combat && blink::endangered(g, id))
 }
+
+// The Laboratory Maniac checks in DrawAi, AiController.chooseNumber and
+// ComputerUtil's vote logic: a permanent of the player replaces a draw
+// from an empty library with that player winning the game.
+pub(in crate::forge) fn wins_from_empty_library(g: &GameState, who: PlayerId) -> bool {
+    use ironsmith::effect::{Condition, ValueComparisonOperator};
+    use ironsmith::{PlayerFilter, Value};
+    g.battlefield.iter().any(|&id| {
+        !g.is_phased_out(id)
+            && g.current_controller(id) == Some(who)
+            && g.object(id).is_some_and(|o| {
+                o.abilities.iter().any(|a| {
+                    let AbilityKind::Static(s) = &a.kind else {
+                        return false;
+                    };
+                    let Some(ironsmith_core::StaticAbilityPayload::ConditionalDrawReplacement {
+                        condition,
+                        replacement_effects,
+                        ..
+                    }) = s.compiled_model().map(|m| &m.payload)
+                    else {
+                        return false;
+                    };
+                    matches!(
+                        condition,
+                        Condition::ValueComparison {
+                            left: Value::CardsInLibrary(PlayerFilter::You),
+                            operator: ValueComparisonOperator::Equal,
+                            right: Value::Fixed(0),
+                        }
+                    ) && replacement_effects.iter().any(|e| {
+                        e.downcast_ref::<ironsmith::effects::WinTheGameEffect>()
+                            .is_some_and(|w| w.player == PlayerFilter::You)
+                    })
+                })
+            })
+    })
+}

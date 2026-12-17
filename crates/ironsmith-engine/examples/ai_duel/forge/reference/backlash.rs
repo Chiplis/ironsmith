@@ -49,12 +49,25 @@ fn java_conditional_damage_and_attachments() {
                     ),
                 )
                 .mana_cost(mana(3));
-                let def = if matches!(ch, b'I' | b'D') {
-                    card.indestructible()
-                } else {
-                    card
-                }
-                .build();
+                // The Java fixture names the three cards. IronSmith
+                // recognizes them by their damage-reflection triggers.
+                let reflect = |to: &str| {
+                    let (size, extra) = if ch == b'D' {
+                        ("0/1", "Indestructible\n")
+                    } else {
+                        ("3/3", "")
+                    };
+                    compile(
+                        name,
+                        &format!("Mana cost: {{3}}\nType: Creature\nPower/Toughness: {size}\n{extra}Whenever {name} is dealt damage, it deals that much damage to {to}."),
+                    )
+                };
+                let def = match ch {
+                    b'D' => reflect("the chosen player"),
+                    b'R' | b'S' => reflect("any target"),
+                    b'I' => card.indestructible().build(),
+                    _ => card.build(),
+                };
                 board.push(g.create_object_from_definition(
                     &def,
                     PlayerId::from_index(seat as u8),

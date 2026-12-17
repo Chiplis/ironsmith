@@ -12,6 +12,8 @@ pub(super) struct PriorityAnalysisJob {
     /// A candidate ran out of search budget with a meaningful action still
     /// neither proven nor ruled out.
     unresolved: bool,
+    /// Those actions: offered as payment unknown, never as unaffordable.
+    unknown_actions: Vec<LegalAction>,
     role: PriorityShardRole,
 }
 
@@ -47,6 +49,7 @@ enum PriorityShardRole {
         reported_actions: usize,
         reported_presentation: usize,
         reported_unresolved: bool,
+        reported_unknown: usize,
         /// Sources completed since the last report.
         settled: Vec<u64>,
     },
@@ -58,6 +61,8 @@ enum PriorityShardRole {
 struct PriorityShardReport {
     proven: Vec<(Option<u64>, PriorityActionRef)>,
     presented: Vec<(Option<u64>, PriorityActionRef)>,
+    #[serde(default)]
+    unknown: Vec<(Option<u64>, PriorityActionRef)>,
     /// Sources whose every candidate completed: their unproven offers retire.
     settled: Vec<u64>,
     unresolved: bool,
@@ -84,7 +89,7 @@ impl PriorityAnalysisJob {
 
     /// A helper's news since its last report; None when there is none to send.
     fn take_shard_report(&mut self, finished: bool) -> Option<PriorityShardReport> {
-        let PriorityShardRole::Helper { reported_actions, reported_presentation, reported_unresolved, settled } = &mut self.role else {
+        let PriorityShardRole::Helper { reported_actions, reported_presentation, reported_unresolved, reported_unknown, settled } = &mut self.role else {
             return None;
         };
         let entry = |action: &LegalAction| (
@@ -94,15 +99,17 @@ impl PriorityAnalysisJob {
         let report = PriorityShardReport {
             proven: self.actions[*reported_actions..].iter().map(entry).collect(),
             presented: self.presentation_actions[*reported_presentation..].iter().map(entry).collect(),
+            unknown: self.unknown_actions[*reported_unknown..].iter().map(entry).collect(),
             settled: std::mem::take(settled),
             unresolved: self.unresolved,
             finished,
         };
-        let news = finished || !report.proven.is_empty() || !report.presented.is_empty()
+        let news = finished || !report.proven.is_empty() || !report.presented.is_empty() || !report.unknown.is_empty()
             || !report.settled.is_empty() || report.unresolved != *reported_unresolved;
         *reported_actions = self.actions.len();
         *reported_presentation = self.presentation_actions.len();
         *reported_unresolved = self.unresolved;
+        *reported_unknown = self.unknown_actions.len();
         news.then_some(report)
     }
 
@@ -142,6 +149,10 @@ impl PriorityAnalysisJob {
         for (source, reference) in &report.proven {
             if let Some(action) = resolve(*source, reference, reclaimed)?
                 && !self.actions.contains(&action) { self.actions.push(action); }
+        }
+        for (source, reference) in &report.unknown {
+            if let Some(action) = resolve(*source, reference, reclaimed)?
+                && !self.unknown_actions.contains(&action) { self.unknown_actions.push(action); }
         }
         let mut taken_back: Vec<_> = reclaimed.difference(&already_reclaimed).copied().collect();
         taken_back.sort_unstable();
@@ -278,12 +289,16 @@ impl WasmGame {
             // unaffordable. The source's actions stay offered as unproven
             // (never highlighted as payable), the stop is kept so the player
             // can still try one, and the rest of the menu can complete.
-            if job.presentation_actions.iter().any(|action| {
+            let unknown: Vec<_> = job.presentation_actions.iter().filter(|action| {
                 ironsmith::decision::legal_action_source(action) == candidate.source
                     && priority_action_is_meaningful(action)
                     && !job.actions.contains(action)
-            }) {
+            }).cloned().collect();
+            if !unknown.is_empty() {
                 job.unresolved = true;
+                for action in unknown {
+                    if !job.unknown_actions.contains(&action) { job.unknown_actions.push(action); }
+                }
             }
         } else {
             // Rotate unresolved cards: one search cannot consume every slice.
@@ -339,6 +354,8 @@ impl WasmGame {
         ).map_err(ironsmith::effects::ExecutionError::ContinuousDiscovery)?;
         ctx.presentation_actions = job.presentation_actions.clone();
         ctx.payment_unresolved = job.unresolved;
+        ctx.payment_unknown_actions = job.unknown_actions.iter()
+            .filter(|action| !job.actions.contains(action)).cloned().collect();
         ctx.analysis_complete = finished;
         ctx.payment_proven_actions = Some(job.actions.clone());
         self.pending_decision = Some(DecisionContext::Priority(ctx));
@@ -669,6 +686,7 @@ impl WasmGame {
                 reported_actions: actions.len(),
                 reported_presentation: presentation_actions.len(),
                 reported_unresolved: false,
+                reported_unknown: 0,
                 settled: Vec::new(),
             }
         };
@@ -682,6 +700,7 @@ impl WasmGame {
             presentation_actions,
             provisional_actions,
             unresolved: false,
+            unknown_actions: Vec::new(),
             role,
         }));
         true
@@ -1172,6 +1191,7 @@ mod priority_analysis_tests {
                 provisional_actions: Vec::new(),
                 presentation_actions: Vec::new(),
                 unresolved: false,
+                unknown_actions: Vec::new(),
                 role: PriorityShardRole::Whole,
             }));
             let mut failed = false;

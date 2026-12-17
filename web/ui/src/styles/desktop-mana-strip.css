@@ -32,6 +32,8 @@
     height:calc(var(--phase-strip-height) + 2 * var(--phase-strip-pad));
     background:var(--phase-strip-surface);
     mask-image:linear-gradient(transparent, black 32%, black 68%, transparent);
+    /* The band itself is hidden: only the phase steps show over the board. */
+    opacity:0;
     pointer-events:none;
   }
   .desktop-mana-payment {

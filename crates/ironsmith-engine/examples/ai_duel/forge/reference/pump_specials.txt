@@ -1,0 +1,1680 @@
+S Default 0 0 0 0
+S Default 0 0 1 0
+S Default 0 0 2 0
+S Default 0 0 3 0
+S Default 0 1 0 0
+S Default 0 1 1 0
+S Default 0 1 2 0
+S Default 0 1 3 0
+S Default 0 2 0 0
+S Default 0 2 1 0
+S Default 0 2 2 0
+S Default 0 2 3 0
+S Default 0 3 0 0
+S Default 0 3 1 0
+S Default 0 3 2 0
+S Default 0 3 3 0
+S Default 1 0 0 1
+S Default 1 0 1 1
+S Default 1 0 2 1
+S Default 1 0 3 1
+S Default 1 1 0 1
+S Default 1 1 1 1
+S Default 1 1 2 1
+S Default 1 1 3 1
+S Default 1 2 0 1
+S Default 1 2 1 1
+S Default 1 2 2 1
+S Default 1 2 3 1
+S Default 1 3 0 1
+S Default 1 3 1 1
+S Default 1 3 2 1
+S Default 1 3 3 1
+S Default 2 0 0 1
+S Default 2 0 1 1
+S Default 2 0 2 1
+S Default 2 0 3 1
+S Default 2 1 0 1
+S Default 2 1 1 1
+S Default 2 1 2 1
+S Default 2 1 3 1
+S Default 2 2 0 1
+S Default 2 2 1 1
+S Default 2 2 2 1
+S Default 2 2 3 1
+S Default 2 3 0 1
+S Default 2 3 1 1
+S Default 2 3 2 1
+S Default 2 3 3 1
+S Default 3 0 0 0
+S Default 3 0 1 0
+S Default 3 0 2 0
+S Default 3 0 3 0
+S Default 3 1 0 0
+S Default 3 1 1 0
+S Default 3 1 2 0
+S Default 3 1 3 0
+S Default 3 2 0 0
+S Default 3 2 1 0
+S Default 3 2 2 0
+S Default 3 2 3 0
+S Default 3 3 0 0
+S Default 3 3 1 0
+S Default 3 3 2 0
+S Default 3 3 3 0
+S Default 4 0 0 0
+S Default 4 0 1 0
+S Default 4 0 2 0
+S Default 4 0 3 0
+S Default 4 1 0 0
+S Default 4 1 1 0
+S Default 4 1 2 0
+S Default 4 1 3 0
+S Default 4 2 0 0
+S Default 4 2 1 0
+S Default 4 2 2 0
+S Default 4 2 3 0
+S Default 4 3 0 0
+S Default 4 3 1 0
+S Default 4 3 2 0
+S Default 4 3 3 0
+S Default 5 1 0 0
+S Default 5 1 1 0
+S Default 5 1 2 0
+S Default 5 1 3 0
+S Default 5 2 0 0
+S Default 5 2 1 0
+S Default 5 2 2 0
+S Default 5 2 3 0
+S Default 5 3 0 0
+S Default 5 3 1 0
+S Default 5 3 2 0
+S Default 5 3 3 0
+K Default 0 0 0 1 0
+K Default 0 0 1 1 0
+K Default 0 0 2 1 0
+K Default 0 0 3 1 0
+K Default 0 1 0 0 -1
+K Default 0 1 1 0 -1
+K Default 0 1 2 0 -1
+K Default 0 1 3 0 -1
+K Default 0 2 0 1 0
+K Default 0 2 1 1 0
+K Default 0 2 2 1 0
+K Default 0 2 3 1 0
+K Default 1 0 0 0 -1
+K Default 1 0 1 0 -1
+K Default 1 0 2 0 -1
+K Default 1 0 3 0 -1
+K Default 1 1 0 1 0
+K Default 1 1 1 1 0
+K Default 1 1 2 1 0
+K Default 1 1 3 1 0
+K Default 1 2 0 0 -1
+K Default 1 2 1 0 -1
+K Default 1 2 2 0 -1
+K Default 1 2 3 0 -1
+K Default 2 0 0 1 0
+K Default 2 0 1 1 0
+K Default 2 0 2 1 0
+K Default 2 0 3 1 0
+K Default 2 1 0 1 0
+K Default 2 1 1 1 0
+K Default 2 1 2 1 0
+K Default 2 1 3 1 0
+K Default 2 2 0 1 0
+K Default 2 2 1 1 0
+K Default 2 2 2 1 0
+K Default 2 2 3 1 0
+K Default 3 0 0 0 -1
+K Default 3 0 1 0 -1
+K Default 3 0 2 0 -1
+K Default 3 0 3 0 -1
+K Default 3 1 0 0 -1
+K Default 3 1 1 0 -1
+K Default 3 1 2 0 -1
+K Default 3 1 3 0 -1
+K Default 3 2 0 0 -1
+K Default 3 2 1 0 -1
+K Default 3 2 2 0 -1
+K Default 3 2 3 0 -1
+F Default 0 0 0 0 0 -1
+F Default 0 0 0 1 0 -1
+F Default 0 0 0 2 0 -1
+F Default 0 0 0 3 0 -1
+F Default 0 0 1 0 0 -1
+F Default 0 0 1 1 0 -1
+F Default 0 0 1 2 0 -1
+F Default 0 0 1 3 0 -1
+F Default 0 0 2 0 0 -1
+F Default 0 0 2 1 0 -1
+F Default 0 0 2 2 0 -1
+F Default 0 0 2 3 0 -1
+F Default 0 0 3 0 0 -1
+F Default 0 0 3 1 0 -1
+F Default 0 0 3 2 0 -1
+F Default 0 0 3 3 0 -1
+F Default 0 1 0 0 0 -1
+F Default 0 1 0 1 0 -1
+F Default 0 1 0 2 0 -1
+F Default 0 1 0 3 0 -1
+F Default 0 1 1 0 0 -1
+F Default 0 1 1 1 0 -1
+F Default 0 1 1 2 0 -1
+F Default 0 1 1 3 0 -1
+F Default 0 1 2 0 0 -1
+F Default 0 1 2 1 0 -1
+F Default 0 1 2 2 0 -1
+F Default 0 1 2 3 0 -1
+F Default 0 1 3 0 0 -1
+F Default 0 1 3 1 0 -1
+F Default 0 1 3 2 0 -1
+F Default 0 1 3 3 0 -1
+F Default 0 2 0 0 0 -1
+F Default 0 2 0 1 0 -1
+F Default 0 2 0 2 0 -1
+F Default 0 2 0 3 0 -1
+F Default 0 2 1 0 1 1
+F Default 0 2 1 1 1 1
+F Default 0 2 1 2 1 1
+F Default 0 2 1 3 1 1
+F Default 0 2 2 0 1 1
+F Default 0 2 2 1 1 1
+F Default 0 2 2 2 1 1
+F Default 0 2 2 3 1 1
+F Default 0 2 3 0 1 1
+F Default 0 2 3 1 1 1
+F Default 0 2 3 2 1 1
+F Default 0 2 3 3 1 1
+F Default 0 3 0 0 0 -1
+F Default 0 3 0 1 0 -1
+F Default 0 3 0 2 0 -1
+F Default 0 3 0 3 0 -1
+F Default 0 3 1 0 0 -1
+F Default 0 3 1 1 0 -1
+F Default 0 3 1 2 0 -1
+F Default 0 3 1 3 0 -1
+F Default 0 3 2 0 0 -1
+F Default 0 3 2 1 0 -1
+F Default 0 3 2 2 0 -1
+F Default 0 3 2 3 0 -1
+F Default 0 3 3 0 0 -1
+F Default 0 3 3 1 0 -1
+F Default 0 3 3 2 0 -1
+F Default 0 3 3 3 0 -1
+F Default 0 4 1 0 0 -1
+F Default 0 4 1 1 0 -1
+F Default 0 4 1 2 0 -1
+F Default 0 4 1 3 0 -1
+F Default 0 4 2 0 0 -1
+F Default 0 4 2 1 0 -1
+F Default 0 4 2 2 0 -1
+F Default 0 4 2 3 0 -1
+F Default 0 4 3 0 0 -1
+F Default 0 4 3 1 0 -1
+F Default 0 4 3 2 0 -1
+F Default 0 4 3 3 0 -1
+F Default 1 0 0 0 0 -1
+F Default 1 0 0 1 0 -1
+F Default 1 0 0 2 0 -1
+F Default 1 0 0 3 0 -1
+F Default 1 0 1 0 0 -1
+F Default 1 0 1 1 0 -1
+F Default 1 0 1 2 0 -1
+F Default 1 0 1 3 0 -1
+F Default 1 0 2 0 0 -1
+F Default 1 0 2 1 0 -1
+F Default 1 0 2 2 0 -1
+F Default 1 0 2 3 0 -1
+F Default 1 0 3 0 0 -1
+F Default 1 0 3 1 0 -1
+F Default 1 0 3 2 0 -1
+F Default 1 0 3 3 0 -1
+F Default 1 1 0 0 0 -1
+F Default 1 1 0 1 0 -1
+F Default 1 1 0 2 0 -1
+F Default 1 1 0 3 0 -1
+F Default 1 1 1 0 0 -1
+F Default 1 1 1 1 0 -1
+F Default 1 1 1 2 0 -1
+F Default 1 1 1 3 0 -1
+F Default 1 1 2 0 0 -1
+F Default 1 1 2 1 0 -1
+F Default 1 1 2 2 0 -1
+F Default 1 1 2 3 0 -1
+F Default 1 1 3 0 0 -1
+F Default 1 1 3 1 0 -1
+F Default 1 1 3 2 0 -1
+F Default 1 1 3 3 0 -1
+F Default 1 2 0 0 0 -1
+F Default 1 2 0 1 0 -1
+F Default 1 2 0 2 0 -1
+F Default 1 2 0 3 0 -1
+F Default 1 2 1 0 0 -1
+F Default 1 2 1 1 0 -1
+F Default 1 2 1 2 0 -1
+F Default 1 2 1 3 0 -1
+F Default 1 2 2 0 0 -1
+F Default 1 2 2 1 0 -1
+F Default 1 2 2 2 0 -1
+F Default 1 2 2 3 0 -1
+F Default 1 2 3 0 0 -1
+F Default 1 2 3 1 0 -1
+F Default 1 2 3 2 0 -1
+F Default 1 2 3 3 0 -1
+F Default 1 3 0 0 0 -1
+F Default 1 3 0 1 0 -1
+F Default 1 3 0 2 0 -1
+F Default 1 3 0 3 0 -1
+F Default 1 3 1 0 0 -1
+F Default 1 3 1 1 0 -1
+F Default 1 3 1 2 0 -1
+F Default 1 3 1 3 0 -1
+F Default 1 3 2 0 0 -1
+F Default 1 3 2 1 0 -1
+F Default 1 3 2 2 0 -1
+F Default 1 3 2 3 0 -1
+F Default 1 3 3 0 0 -1
+F Default 1 3 3 1 0 -1
+F Default 1 3 3 2 0 -1
+F Default 1 3 3 3 0 -1
+F Default 1 4 1 0 0 -1
+F Default 1 4 1 1 0 -1
+F Default 1 4 1 2 0 -1
+F Default 1 4 1 3 0 -1
+F Default 1 4 2 0 0 -1
+F Default 1 4 2 1 0 -1
+F Default 1 4 2 2 0 -1
+F Default 1 4 2 3 0 -1
+F Default 1 4 3 0 0 -1
+F Default 1 4 3 1 0 -1
+F Default 1 4 3 2 0 -1
+F Default 1 4 3 3 0 -1
+T Default 0 0 0 0 0
+T Default 0 0 0 1 0
+T Default 0 0 0 2 0
+T Default 0 0 0 3 0
+T Default 0 0 1 0 1
+T Default 0 0 1 1 1
+T Default 0 0 1 2 1
+T Default 0 0 1 3 1
+T Default 0 1 0 0 0
+T Default 0 1 0 1 0
+T Default 0 1 0 2 0
+T Default 0 1 0 3 0
+T Default 0 1 1 0 0
+T Default 0 1 1 1 1
+T Default 0 1 1 2 0
+T Default 0 1 1 3 1
+T Default 0 2 0 0 0
+T Default 0 2 0 1 0
+T Default 0 2 0 2 0
+T Default 0 2 0 3 0
+T Default 0 2 1 0 0
+T Default 0 2 1 1 0
+T Default 0 2 1 2 0
+T Default 0 2 1 3 0
+T Default 1 0 0 0 0
+T Default 1 0 0 1 0
+T Default 1 0 0 2 0
+T Default 1 0 0 3 0
+T Default 1 0 1 0 0
+T Default 1 0 1 1 0
+T Default 1 0 1 2 0
+T Default 1 0 1 3 0
+T Default 1 1 0 0 1
+T Default 1 1 0 1 1
+T Default 1 1 0 2 1
+T Default 1 1 0 3 1
+T Default 1 1 1 0 1
+T Default 1 1 1 1 1
+T Default 1 1 1 2 1
+T Default 1 1 1 3 1
+T Default 1 2 0 0 0
+T Default 1 2 0 1 0
+T Default 1 2 0 2 0
+T Default 1 2 0 3 0
+T Default 1 2 1 0 0
+T Default 1 2 1 1 0
+T Default 1 2 1 2 0
+T Default 1 2 1 3 0
+T Default 2 0 0 0 0
+T Default 2 0 0 1 0
+T Default 2 0 0 2 0
+T Default 2 0 0 3 0
+T Default 2 0 1 0 0
+T Default 2 0 1 1 0
+T Default 2 0 1 2 0
+T Default 2 0 1 3 0
+T Default 2 1 0 0 0
+T Default 2 1 0 1 0
+T Default 2 1 0 2 0
+T Default 2 1 0 3 0
+T Default 2 1 1 0 0
+T Default 2 1 1 1 0
+T Default 2 1 1 2 0
+T Default 2 1 1 3 0
+T Default 2 2 0 0 0
+T Default 2 2 0 1 0
+T Default 2 2 0 2 0
+T Default 2 2 0 3 0
+T Default 2 2 1 0 0
+T Default 2 2 1 1 0
+T Default 2 2 1 2 0
+T Default 2 2 1 3 0
+T Default 3 0 0 0 0
+T Default 3 0 0 1 0
+T Default 3 0 0 2 0
+T Default 3 0 0 3 0
+T Default 3 0 1 0 0
+T Default 3 0 1 1 0
+T Default 3 0 1 2 0
+T Default 3 0 1 3 0
+T Default 3 1 0 0 0
+T Default 3 1 0 1 0
+T Default 3 1 0 2 0
+T Default 3 1 0 3 0
+T Default 3 1 1 0 0
+T Default 3 1 1 1 0
+T Default 3 1 1 2 0
+T Default 3 1 1 3 0
+T Default 3 2 0 0 0
+T Default 3 2 0 1 0
+T Default 3 2 0 2 0
+T Default 3 2 0 3 0
+T Default 3 2 1 0 0
+T Default 3 2 1 1 0
+T Default 3 2 1 2 0
+T Default 3 2 1 3 0
+D Default 0 - 0 -1
+D Default 0 a2 1 0
+D Default 0 a2a2 1 0
+D Default 0 a2b5 1 1
+D Default 0 a3a3b5 1 0
+D Default 0 b5a3a3 1 1
+D Default 0 a1a1a1b4 1 0
+D Default 0 c6a2a2a2 1 1
+D Default 0 b4c1c1 1 1
+D Default 1 - 0 -1
+D Default 1 a2 0 -1
+D Default 1 a2a2 0 -1
+D Default 1 a2b5 0 -1
+D Default 1 a3a3b5 0 -1
+D Default 1 b5a3a3 0 -1
+D Default 1 a1a1a1b4 0 -1
+D Default 1 c6a2a2a2 0 -1
+D Default 1 b4c1c1 0 -1
+S Cautious 0 0 0 0
+S Cautious 0 0 1 0
+S Cautious 0 0 2 0
+S Cautious 0 0 3 0
+S Cautious 0 1 0 0
+S Cautious 0 1 1 0
+S Cautious 0 1 2 0
+S Cautious 0 1 3 0
+S Cautious 0 2 0 0
+S Cautious 0 2 1 0
+S Cautious 0 2 2 0
+S Cautious 0 2 3 0
+S Cautious 0 3 0 0
+S Cautious 0 3 1 0
+S Cautious 0 3 2 0
+S Cautious 0 3 3 0
+S Cautious 1 0 0 1
+S Cautious 1 0 1 1
+S Cautious 1 0 2 1
+S Cautious 1 0 3 1
+S Cautious 1 1 0 1
+S Cautious 1 1 1 1
+S Cautious 1 1 2 1
+S Cautious 1 1 3 1
+S Cautious 1 2 0 1
+S Cautious 1 2 1 1
+S Cautious 1 2 2 1
+S Cautious 1 2 3 1
+S Cautious 1 3 0 1
+S Cautious 1 3 1 1
+S Cautious 1 3 2 1
+S Cautious 1 3 3 1
+S Cautious 2 0 0 1
+S Cautious 2 0 1 1
+S Cautious 2 0 2 1
+S Cautious 2 0 3 1
+S Cautious 2 1 0 1
+S Cautious 2 1 1 1
+S Cautious 2 1 2 1
+S Cautious 2 1 3 1
+S Cautious 2 2 0 1
+S Cautious 2 2 1 1
+S Cautious 2 2 2 1
+S Cautious 2 2 3 1
+S Cautious 2 3 0 1
+S Cautious 2 3 1 1
+S Cautious 2 3 2 1
+S Cautious 2 3 3 1
+S Cautious 3 0 0 0
+S Cautious 3 0 1 0
+S Cautious 3 0 2 0
+S Cautious 3 0 3 0
+S Cautious 3 1 0 0
+S Cautious 3 1 1 0
+S Cautious 3 1 2 0
+S Cautious 3 1 3 0
+S Cautious 3 2 0 0
+S Cautious 3 2 1 0
+S Cautious 3 2 2 0
+S Cautious 3 2 3 0
+S Cautious 3 3 0 0
+S Cautious 3 3 1 0
+S Cautious 3 3 2 0
+S Cautious 3 3 3 0
+S Cautious 4 0 0 0
+S Cautious 4 0 1 0
+S Cautious 4 0 2 0
+S Cautious 4 0 3 0
+S Cautious 4 1 0 0
+S Cautious 4 1 1 0
+S Cautious 4 1 2 0
+S Cautious 4 1 3 0
+S Cautious 4 2 0 0
+S Cautious 4 2 1 0
+S Cautious 4 2 2 0
+S Cautious 4 2 3 0
+S Cautious 4 3 0 0
+S Cautious 4 3 1 0
+S Cautious 4 3 2 0
+S Cautious 4 3 3 0
+S Cautious 5 1 0 0
+S Cautious 5 1 1 0
+S Cautious 5 1 2 0
+S Cautious 5 1 3 0
+S Cautious 5 2 0 0
+S Cautious 5 2 1 0
+S Cautious 5 2 2 0
+S Cautious 5 2 3 0
+S Cautious 5 3 0 0
+S Cautious 5 3 1 0
+S Cautious 5 3 2 0
+S Cautious 5 3 3 0
+K Cautious 0 0 0 1 0
+K Cautious 0 0 1 1 0
+K Cautious 0 0 2 1 0
+K Cautious 0 0 3 1 0
+K Cautious 0 1 0 0 -1
+K Cautious 0 1 1 0 -1
+K Cautious 0 1 2 0 -1
+K Cautious 0 1 3 0 -1
+K Cautious 0 2 0 1 0
+K Cautious 0 2 1 1 0
+K Cautious 0 2 2 1 0
+K Cautious 0 2 3 1 0
+K Cautious 1 0 0 0 -1
+K Cautious 1 0 1 0 -1
+K Cautious 1 0 2 0 -1
+K Cautious 1 0 3 0 -1
+K Cautious 1 1 0 1 0
+K Cautious 1 1 1 1 0
+K Cautious 1 1 2 1 0
+K Cautious 1 1 3 1 0
+K Cautious 1 2 0 0 -1
+K Cautious 1 2 1 0 -1
+K Cautious 1 2 2 0 -1
+K Cautious 1 2 3 0 -1
+K Cautious 2 0 0 1 0
+K Cautious 2 0 1 1 0
+K Cautious 2 0 2 1 0
+K Cautious 2 0 3 1 0
+K Cautious 2 1 0 1 0
+K Cautious 2 1 1 1 0
+K Cautious 2 1 2 1 0
+K Cautious 2 1 3 1 0
+K Cautious 2 2 0 1 0
+K Cautious 2 2 1 1 0
+K Cautious 2 2 2 1 0
+K Cautious 2 2 3 1 0
+K Cautious 3 0 0 0 -1
+K Cautious 3 0 1 0 -1
+K Cautious 3 0 2 0 -1
+K Cautious 3 0 3 0 -1
+K Cautious 3 1 0 0 -1
+K Cautious 3 1 1 0 -1
+K Cautious 3 1 2 0 -1
+K Cautious 3 1 3 0 -1
+K Cautious 3 2 0 0 -1
+K Cautious 3 2 1 0 -1
+K Cautious 3 2 2 0 -1
+K Cautious 3 2 3 0 -1
+F Cautious 0 0 0 0 0 -1
+F Cautious 0 0 0 1 0 -1
+F Cautious 0 0 0 2 0 -1
+F Cautious 0 0 0 3 0 -1
+F Cautious 0 0 1 0 0 -1
+F Cautious 0 0 1 1 0 -1
+F Cautious 0 0 1 2 0 -1
+F Cautious 0 0 1 3 0 -1
+F Cautious 0 0 2 0 0 -1
+F Cautious 0 0 2 1 0 -1
+F Cautious 0 0 2 2 0 -1
+F Cautious 0 0 2 3 0 -1
+F Cautious 0 0 3 0 0 -1
+F Cautious 0 0 3 1 0 -1
+F Cautious 0 0 3 2 0 -1
+F Cautious 0 0 3 3 0 -1
+F Cautious 0 1 0 0 0 -1
+F Cautious 0 1 0 1 0 -1
+F Cautious 0 1 0 2 0 -1
+F Cautious 0 1 0 3 0 -1
+F Cautious 0 1 1 0 0 -1
+F Cautious 0 1 1 1 0 -1
+F Cautious 0 1 1 2 0 -1
+F Cautious 0 1 1 3 0 -1
+F Cautious 0 1 2 0 0 -1
+F Cautious 0 1 2 1 0 -1
+F Cautious 0 1 2 2 0 -1
+F Cautious 0 1 2 3 0 -1
+F Cautious 0 1 3 0 0 -1
+F Cautious 0 1 3 1 0 -1
+F Cautious 0 1 3 2 0 -1
+F Cautious 0 1 3 3 0 -1
+F Cautious 0 2 0 0 0 -1
+F Cautious 0 2 0 1 0 -1
+F Cautious 0 2 0 2 0 -1
+F Cautious 0 2 0 3 0 -1
+F Cautious 0 2 1 0 1 1
+F Cautious 0 2 1 1 1 1
+F Cautious 0 2 1 2 1 1
+F Cautious 0 2 1 3 1 1
+F Cautious 0 2 2 0 1 1
+F Cautious 0 2 2 1 1 1
+F Cautious 0 2 2 2 1 1
+F Cautious 0 2 2 3 1 1
+F Cautious 0 2 3 0 1 1
+F Cautious 0 2 3 1 1 1
+F Cautious 0 2 3 2 1 1
+F Cautious 0 2 3 3 1 1
+F Cautious 0 3 0 0 0 -1
+F Cautious 0 3 0 1 0 -1
+F Cautious 0 3 0 2 0 -1
+F Cautious 0 3 0 3 0 -1
+F Cautious 0 3 1 0 0 -1
+F Cautious 0 3 1 1 0 -1
+F Cautious 0 3 1 2 0 -1
+F Cautious 0 3 1 3 0 -1
+F Cautious 0 3 2 0 0 -1
+F Cautious 0 3 2 1 0 -1
+F Cautious 0 3 2 2 0 -1
+F Cautious 0 3 2 3 0 -1
+F Cautious 0 3 3 0 0 -1
+F Cautious 0 3 3 1 0 -1
+F Cautious 0 3 3 2 0 -1
+F Cautious 0 3 3 3 0 -1
+F Cautious 0 4 1 0 0 -1
+F Cautious 0 4 1 1 0 -1
+F Cautious 0 4 1 2 0 -1
+F Cautious 0 4 1 3 0 -1
+F Cautious 0 4 2 0 0 -1
+F Cautious 0 4 2 1 0 -1
+F Cautious 0 4 2 2 0 -1
+F Cautious 0 4 2 3 0 -1
+F Cautious 0 4 3 0 0 -1
+F Cautious 0 4 3 1 0 -1
+F Cautious 0 4 3 2 0 -1
+F Cautious 0 4 3 3 0 -1
+F Cautious 1 0 0 0 0 -1
+F Cautious 1 0 0 1 0 -1
+F Cautious 1 0 0 2 0 -1
+F Cautious 1 0 0 3 0 -1
+F Cautious 1 0 1 0 0 -1
+F Cautious 1 0 1 1 0 -1
+F Cautious 1 0 1 2 0 -1
+F Cautious 1 0 1 3 0 -1
+F Cautious 1 0 2 0 0 -1
+F Cautious 1 0 2 1 0 -1
+F Cautious 1 0 2 2 0 -1
+F Cautious 1 0 2 3 0 -1
+F Cautious 1 0 3 0 0 -1
+F Cautious 1 0 3 1 0 -1
+F Cautious 1 0 3 2 0 -1
+F Cautious 1 0 3 3 0 -1
+F Cautious 1 1 0 0 0 -1
+F Cautious 1 1 0 1 0 -1
+F Cautious 1 1 0 2 0 -1
+F Cautious 1 1 0 3 0 -1
+F Cautious 1 1 1 0 0 -1
+F Cautious 1 1 1 1 0 -1
+F Cautious 1 1 1 2 0 -1
+F Cautious 1 1 1 3 0 -1
+F Cautious 1 1 2 0 0 -1
+F Cautious 1 1 2 1 0 -1
+F Cautious 1 1 2 2 0 -1
+F Cautious 1 1 2 3 0 -1
+F Cautious 1 1 3 0 0 -1
+F Cautious 1 1 3 1 0 -1
+F Cautious 1 1 3 2 0 -1
+F Cautious 1 1 3 3 0 -1
+F Cautious 1 2 0 0 0 -1
+F Cautious 1 2 0 1 0 -1
+F Cautious 1 2 0 2 0 -1
+F Cautious 1 2 0 3 0 -1
+F Cautious 1 2 1 0 0 -1
+F Cautious 1 2 1 1 0 -1
+F Cautious 1 2 1 2 0 -1
+F Cautious 1 2 1 3 0 -1
+F Cautious 1 2 2 0 0 -1
+F Cautious 1 2 2 1 0 -1
+F Cautious 1 2 2 2 0 -1
+F Cautious 1 2 2 3 0 -1
+F Cautious 1 2 3 0 0 -1
+F Cautious 1 2 3 1 0 -1
+F Cautious 1 2 3 2 0 -1
+F Cautious 1 2 3 3 0 -1
+F Cautious 1 3 0 0 0 -1
+F Cautious 1 3 0 1 0 -1
+F Cautious 1 3 0 2 0 -1
+F Cautious 1 3 0 3 0 -1
+F Cautious 1 3 1 0 0 -1
+F Cautious 1 3 1 1 0 -1
+F Cautious 1 3 1 2 0 -1
+F Cautious 1 3 1 3 0 -1
+F Cautious 1 3 2 0 0 -1
+F Cautious 1 3 2 1 0 -1
+F Cautious 1 3 2 2 0 -1
+F Cautious 1 3 2 3 0 -1
+F Cautious 1 3 3 0 0 -1
+F Cautious 1 3 3 1 0 -1
+F Cautious 1 3 3 2 0 -1
+F Cautious 1 3 3 3 0 -1
+F Cautious 1 4 1 0 0 -1
+F Cautious 1 4 1 1 0 -1
+F Cautious 1 4 1 2 0 -1
+F Cautious 1 4 1 3 0 -1
+F Cautious 1 4 2 0 0 -1
+F Cautious 1 4 2 1 0 -1
+F Cautious 1 4 2 2 0 -1
+F Cautious 1 4 2 3 0 -1
+F Cautious 1 4 3 0 0 -1
+F Cautious 1 4 3 1 0 -1
+F Cautious 1 4 3 2 0 -1
+F Cautious 1 4 3 3 0 -1
+T Cautious 0 0 0 0 0
+T Cautious 0 0 0 1 0
+T Cautious 0 0 0 2 0
+T Cautious 0 0 0 3 0
+T Cautious 0 0 1 0 1
+T Cautious 0 0 1 1 1
+T Cautious 0 0 1 2 1
+T Cautious 0 0 1 3 1
+T Cautious 0 1 0 0 0
+T Cautious 0 1 0 1 0
+T Cautious 0 1 0 2 0
+T Cautious 0 1 0 3 0
+T Cautious 0 1 1 0 1
+T Cautious 0 1 1 1 0
+T Cautious 0 1 1 2 1
+T Cautious 0 1 1 3 1
+T Cautious 0 2 0 0 0
+T Cautious 0 2 0 1 0
+T Cautious 0 2 0 2 0
+T Cautious 0 2 0 3 0
+T Cautious 0 2 1 0 0
+T Cautious 0 2 1 1 0
+T Cautious 0 2 1 2 0
+T Cautious 0 2 1 3 0
+T Cautious 1 0 0 0 0
+T Cautious 1 0 0 1 0
+T Cautious 1 0 0 2 0
+T Cautious 1 0 0 3 0
+T Cautious 1 0 1 0 0
+T Cautious 1 0 1 1 0
+T Cautious 1 0 1 2 0
+T Cautious 1 0 1 3 0
+T Cautious 1 1 0 0 1
+T Cautious 1 1 0 1 1
+T Cautious 1 1 0 2 1
+T Cautious 1 1 0 3 1
+T Cautious 1 1 1 0 1
+T Cautious 1 1 1 1 1
+T Cautious 1 1 1 2 1
+T Cautious 1 1 1 3 1
+T Cautious 1 2 0 0 0
+T Cautious 1 2 0 1 0
+T Cautious 1 2 0 2 0
+T Cautious 1 2 0 3 0
+T Cautious 1 2 1 0 0
+T Cautious 1 2 1 1 0
+T Cautious 1 2 1 2 0
+T Cautious 1 2 1 3 0
+T Cautious 2 0 0 0 0
+T Cautious 2 0 0 1 0
+T Cautious 2 0 0 2 0
+T Cautious 2 0 0 3 0
+T Cautious 2 0 1 0 0
+T Cautious 2 0 1 1 0
+T Cautious 2 0 1 2 0
+T Cautious 2 0 1 3 0
+T Cautious 2 1 0 0 0
+T Cautious 2 1 0 1 0
+T Cautious 2 1 0 2 0
+T Cautious 2 1 0 3 0
+T Cautious 2 1 1 0 0
+T Cautious 2 1 1 1 0
+T Cautious 2 1 1 2 0
+T Cautious 2 1 1 3 0
+T Cautious 2 2 0 0 0
+T Cautious 2 2 0 1 0
+T Cautious 2 2 0 2 0
+T Cautious 2 2 0 3 0
+T Cautious 2 2 1 0 0
+T Cautious 2 2 1 1 0
+T Cautious 2 2 1 2 0
+T Cautious 2 2 1 3 0
+T Cautious 3 0 0 0 0
+T Cautious 3 0 0 1 0
+T Cautious 3 0 0 2 0
+T Cautious 3 0 0 3 0
+T Cautious 3 0 1 0 0
+T Cautious 3 0 1 1 0
+T Cautious 3 0 1 2 0
+T Cautious 3 0 1 3 0
+T Cautious 3 1 0 0 0
+T Cautious 3 1 0 1 0
+T Cautious 3 1 0 2 0
+T Cautious 3 1 0 3 0
+T Cautious 3 1 1 0 0
+T Cautious 3 1 1 1 0
+T Cautious 3 1 1 2 0
+T Cautious 3 1 1 3 0
+T Cautious 3 2 0 0 0
+T Cautious 3 2 0 1 0
+T Cautious 3 2 0 2 0
+T Cautious 3 2 0 3 0
+T Cautious 3 2 1 0 0
+T Cautious 3 2 1 1 0
+T Cautious 3 2 1 2 0
+T Cautious 3 2 1 3 0
+D Cautious 0 - 0 -1
+D Cautious 0 a2 1 0
+D Cautious 0 a2a2 1 0
+D Cautious 0 a2b5 1 1
+D Cautious 0 a3a3b5 1 0
+D Cautious 0 b5a3a3 1 1
+D Cautious 0 a1a1a1b4 1 0
+D Cautious 0 c6a2a2a2 1 1
+D Cautious 0 b4c1c1 1 1
+D Cautious 1 - 0 -1
+D Cautious 1 a2 0 -1
+D Cautious 1 a2a2 0 -1
+D Cautious 1 a2b5 0 -1
+D Cautious 1 a3a3b5 0 -1
+D Cautious 1 b5a3a3 0 -1
+D Cautious 1 a1a1a1b4 0 -1
+D Cautious 1 c6a2a2a2 0 -1
+D Cautious 1 b4c1c1 0 -1
+S Experimental 0 0 0 0
+S Experimental 0 0 1 0
+S Experimental 0 0 2 0
+S Experimental 0 0 3 0
+S Experimental 0 1 0 0
+S Experimental 0 1 1 0
+S Experimental 0 1 2 0
+S Experimental 0 1 3 0
+S Experimental 0 2 0 0
+S Experimental 0 2 1 0
+S Experimental 0 2 2 0
+S Experimental 0 2 3 0
+S Experimental 0 3 0 0
+S Experimental 0 3 1 0
+S Experimental 0 3 2 0
+S Experimental 0 3 3 0
+S Experimental 1 0 0 1
+S Experimental 1 0 1 1
+S Experimental 1 0 2 1
+S Experimental 1 0 3 1
+S Experimental 1 1 0 1
+S Experimental 1 1 1 1
+S Experimental 1 1 2 1
+S Experimental 1 1 3 1
+S Experimental 1 2 0 1
+S Experimental 1 2 1 1
+S Experimental 1 2 2 1
+S Experimental 1 2 3 1
+S Experimental 1 3 0 1
+S Experimental 1 3 1 1
+S Experimental 1 3 2 1
+S Experimental 1 3 3 1
+S Experimental 2 0 0 1
+S Experimental 2 0 1 1
+S Experimental 2 0 2 1
+S Experimental 2 0 3 1
+S Experimental 2 1 0 1
+S Experimental 2 1 1 1
+S Experimental 2 1 2 1
+S Experimental 2 1 3 1
+S Experimental 2 2 0 1
+S Experimental 2 2 1 1
+S Experimental 2 2 2 1
+S Experimental 2 2 3 1
+S Experimental 2 3 0 1
+S Experimental 2 3 1 1
+S Experimental 2 3 2 1
+S Experimental 2 3 3 1
+S Experimental 3 0 0 0
+S Experimental 3 0 1 0
+S Experimental 3 0 2 0
+S Experimental 3 0 3 0
+S Experimental 3 1 0 0
+S Experimental 3 1 1 0
+S Experimental 3 1 2 0
+S Experimental 3 1 3 0
+S Experimental 3 2 0 0
+S Experimental 3 2 1 0
+S Experimental 3 2 2 0
+S Experimental 3 2 3 0
+S Experimental 3 3 0 0
+S Experimental 3 3 1 0
+S Experimental 3 3 2 0
+S Experimental 3 3 3 0
+S Experimental 4 0 0 0
+S Experimental 4 0 1 0
+S Experimental 4 0 2 0
+S Experimental 4 0 3 0
+S Experimental 4 1 0 0
+S Experimental 4 1 1 0
+S Experimental 4 1 2 0
+S Experimental 4 1 3 0
+S Experimental 4 2 0 0
+S Experimental 4 2 1 0
+S Experimental 4 2 2 0
+S Experimental 4 2 3 0
+S Experimental 4 3 0 0
+S Experimental 4 3 1 0
+S Experimental 4 3 2 0
+S Experimental 4 3 3 0
+S Experimental 5 1 0 0
+S Experimental 5 1 1 0
+S Experimental 5 1 2 0
+S Experimental 5 1 3 0
+S Experimental 5 2 0 0
+S Experimental 5 2 1 0
+S Experimental 5 2 2 0
+S Experimental 5 2 3 0
+S Experimental 5 3 0 0
+S Experimental 5 3 1 0
+S Experimental 5 3 2 0
+S Experimental 5 3 3 0
+K Experimental 0 0 0 1 0
+K Experimental 0 0 1 1 0
+K Experimental 0 0 2 1 0
+K Experimental 0 0 3 1 0
+K Experimental 0 1 0 0 -1
+K Experimental 0 1 1 0 -1
+K Experimental 0 1 2 0 -1
+K Experimental 0 1 3 1 0
+K Experimental 0 2 0 1 0
+K Experimental 0 2 1 1 0
+K Experimental 0 2 2 1 0
+K Experimental 0 2 3 1 0
+K Experimental 1 0 0 0 -1
+K Experimental 1 0 1 0 -1
+K Experimental 1 0 2 0 -1
+K Experimental 1 0 3 0 -1
+K Experimental 1 1 0 1 0
+K Experimental 1 1 1 1 0
+K Experimental 1 1 2 1 0
+K Experimental 1 1 3 1 0
+K Experimental 1 2 0 0 -1
+K Experimental 1 2 1 0 -1
+K Experimental 1 2 2 0 -1
+K Experimental 1 2 3 0 -1
+K Experimental 2 0 0 1 0
+K Experimental 2 0 1 1 0
+K Experimental 2 0 2 1 0
+K Experimental 2 0 3 1 0
+K Experimental 2 1 0 1 0
+K Experimental 2 1 1 1 0
+K Experimental 2 1 2 1 0
+K Experimental 2 1 3 1 0
+K Experimental 2 2 0 1 0
+K Experimental 2 2 1 1 0
+K Experimental 2 2 2 1 0
+K Experimental 2 2 3 1 0
+K Experimental 3 0 0 0 -1
+K Experimental 3 0 1 0 -1
+K Experimental 3 0 2 0 -1
+K Experimental 3 0 3 0 -1
+K Experimental 3 1 0 0 -1
+K Experimental 3 1 1 0 -1
+K Experimental 3 1 2 0 -1
+K Experimental 3 1 3 0 -1
+K Experimental 3 2 0 0 -1
+K Experimental 3 2 1 0 -1
+K Experimental 3 2 2 0 -1
+K Experimental 3 2 3 0 -1
+F Experimental 0 0 0 0 0 -1
+F Experimental 0 0 0 1 0 -1
+F Experimental 0 0 0 2 0 -1
+F Experimental 0 0 0 3 0 -1
+F Experimental 0 0 1 0 0 -1
+F Experimental 0 0 1 1 0 -1
+F Experimental 0 0 1 2 0 -1
+F Experimental 0 0 1 3 0 -1
+F Experimental 0 0 2 0 0 -1
+F Experimental 0 0 2 1 0 -1
+F Experimental 0 0 2 2 0 -1
+F Experimental 0 0 2 3 0 -1
+F Experimental 0 0 3 0 0 -1
+F Experimental 0 0 3 1 0 -1
+F Experimental 0 0 3 2 0 -1
+F Experimental 0 0 3 3 0 -1
+F Experimental 0 1 0 0 0 -1
+F Experimental 0 1 0 1 0 -1
+F Experimental 0 1 0 2 0 -1
+F Experimental 0 1 0 3 0 -1
+F Experimental 0 1 1 0 0 -1
+F Experimental 0 1 1 1 0 -1
+F Experimental 0 1 1 2 0 -1
+F Experimental 0 1 1 3 0 -1
+F Experimental 0 1 2 0 0 -1
+F Experimental 0 1 2 1 0 -1
+F Experimental 0 1 2 2 0 -1
+F Experimental 0 1 2 3 0 -1
+F Experimental 0 1 3 0 0 -1
+F Experimental 0 1 3 1 0 -1
+F Experimental 0 1 3 2 0 -1
+F Experimental 0 1 3 3 0 -1
+F Experimental 0 2 0 0 0 -1
+F Experimental 0 2 0 1 0 -1
+F Experimental 0 2 0 2 0 -1
+F Experimental 0 2 0 3 0 -1
+F Experimental 0 2 1 0 1 1
+F Experimental 0 2 1 1 1 1
+F Experimental 0 2 1 2 1 1
+F Experimental 0 2 1 3 1 1
+F Experimental 0 2 2 0 1 1
+F Experimental 0 2 2 1 1 1
+F Experimental 0 2 2 2 1 1
+F Experimental 0 2 2 3 1 1
+F Experimental 0 2 3 0 1 1
+F Experimental 0 2 3 1 1 1
+F Experimental 0 2 3 2 1 1
+F Experimental 0 2 3 3 1 1
+F Experimental 0 3 0 0 0 -1
+F Experimental 0 3 0 1 0 -1
+F Experimental 0 3 0 2 0 -1
+F Experimental 0 3 0 3 0 -1
+F Experimental 0 3 1 0 0 -1
+F Experimental 0 3 1 1 0 -1
+F Experimental 0 3 1 2 0 -1
+F Experimental 0 3 1 3 0 -1
+F Experimental 0 3 2 0 0 -1
+F Experimental 0 3 2 1 0 -1
+F Experimental 0 3 2 2 0 -1
+F Experimental 0 3 2 3 0 -1
+F Experimental 0 3 3 0 0 -1
+F Experimental 0 3 3 1 0 -1
+F Experimental 0 3 3 2 0 -1
+F Experimental 0 3 3 3 0 -1
+F Experimental 0 4 1 0 0 -1
+F Experimental 0 4 1 1 0 -1
+F Experimental 0 4 1 2 0 -1
+F Experimental 0 4 1 3 0 -1
+F Experimental 0 4 2 0 0 -1
+F Experimental 0 4 2 1 0 -1
+F Experimental 0 4 2 2 0 -1
+F Experimental 0 4 2 3 0 -1
+F Experimental 0 4 3 0 0 -1
+F Experimental 0 4 3 1 0 -1
+F Experimental 0 4 3 2 0 -1
+F Experimental 0 4 3 3 0 -1
+F Experimental 1 0 0 0 0 -1
+F Experimental 1 0 0 1 0 -1
+F Experimental 1 0 0 2 0 -1
+F Experimental 1 0 0 3 0 -1
+F Experimental 1 0 1 0 0 -1
+F Experimental 1 0 1 1 0 -1
+F Experimental 1 0 1 2 0 -1
+F Experimental 1 0 1 3 0 -1
+F Experimental 1 0 2 0 0 -1
+F Experimental 1 0 2 1 0 -1
+F Experimental 1 0 2 2 0 -1
+F Experimental 1 0 2 3 0 -1
+F Experimental 1 0 3 0 0 -1
+F Experimental 1 0 3 1 0 -1
+F Experimental 1 0 3 2 0 -1
+F Experimental 1 0 3 3 0 -1
+F Experimental 1 1 0 0 0 -1
+F Experimental 1 1 0 1 0 -1
+F Experimental 1 1 0 2 0 -1
+F Experimental 1 1 0 3 0 -1
+F Experimental 1 1 1 0 0 -1
+F Experimental 1 1 1 1 0 -1
+F Experimental 1 1 1 2 0 -1
+F Experimental 1 1 1 3 0 -1
+F Experimental 1 1 2 0 0 -1
+F Experimental 1 1 2 1 0 -1
+F Experimental 1 1 2 2 0 -1
+F Experimental 1 1 2 3 0 -1
+F Experimental 1 1 3 0 0 -1
+F Experimental 1 1 3 1 0 -1
+F Experimental 1 1 3 2 0 -1
+F Experimental 1 1 3 3 0 -1
+F Experimental 1 2 0 0 0 -1
+F Experimental 1 2 0 1 0 -1
+F Experimental 1 2 0 2 0 -1
+F Experimental 1 2 0 3 0 -1
+F Experimental 1 2 1 0 0 -1
+F Experimental 1 2 1 1 0 -1
+F Experimental 1 2 1 2 0 -1
+F Experimental 1 2 1 3 0 -1
+F Experimental 1 2 2 0 0 -1
+F Experimental 1 2 2 1 0 -1
+F Experimental 1 2 2 2 0 -1
+F Experimental 1 2 2 3 0 -1
+F Experimental 1 2 3 0 0 -1
+F Experimental 1 2 3 1 0 -1
+F Experimental 1 2 3 2 0 -1
+F Experimental 1 2 3 3 0 -1
+F Experimental 1 3 0 0 0 -1
+F Experimental 1 3 0 1 0 -1
+F Experimental 1 3 0 2 0 -1
+F Experimental 1 3 0 3 0 -1
+F Experimental 1 3 1 0 0 -1
+F Experimental 1 3 1 1 0 -1
+F Experimental 1 3 1 2 0 -1
+F Experimental 1 3 1 3 0 -1
+F Experimental 1 3 2 0 0 -1
+F Experimental 1 3 2 1 0 -1
+F Experimental 1 3 2 2 0 -1
+F Experimental 1 3 2 3 0 -1
+F Experimental 1 3 3 0 0 -1
+F Experimental 1 3 3 1 0 -1
+F Experimental 1 3 3 2 0 -1
+F Experimental 1 3 3 3 0 -1
+F Experimental 1 4 1 0 0 -1
+F Experimental 1 4 1 1 0 -1
+F Experimental 1 4 1 2 0 -1
+F Experimental 1 4 1 3 0 -1
+F Experimental 1 4 2 0 0 -1
+F Experimental 1 4 2 1 0 -1
+F Experimental 1 4 2 2 0 -1
+F Experimental 1 4 2 3 0 -1
+F Experimental 1 4 3 0 0 -1
+F Experimental 1 4 3 1 0 -1
+F Experimental 1 4 3 2 0 -1
+F Experimental 1 4 3 3 0 -1
+T Experimental 0 0 0 0 0
+T Experimental 0 0 0 1 0
+T Experimental 0 0 0 2 0
+T Experimental 0 0 0 3 0
+T Experimental 0 0 1 0 1
+T Experimental 0 0 1 1 1
+T Experimental 0 0 1 2 1
+T Experimental 0 0 1 3 1
+T Experimental 0 1 0 0 0
+T Experimental 0 1 0 1 0
+T Experimental 0 1 0 2 0
+T Experimental 0 1 0 3 0
+T Experimental 0 1 1 0 1
+T Experimental 0 1 1 1 0
+T Experimental 0 1 1 2 0
+T Experimental 0 1 1 3 1
+T Experimental 0 2 0 0 0
+T Experimental 0 2 0 1 0
+T Experimental 0 2 0 2 0
+T Experimental 0 2 0 3 0
+T Experimental 0 2 1 0 0
+T Experimental 0 2 1 1 0
+T Experimental 0 2 1 2 0
+T Experimental 0 2 1 3 0
+T Experimental 1 0 0 0 0
+T Experimental 1 0 0 1 0
+T Experimental 1 0 0 2 0
+T Experimental 1 0 0 3 0
+T Experimental 1 0 1 0 0
+T Experimental 1 0 1 1 0
+T Experimental 1 0 1 2 0
+T Experimental 1 0 1 3 0
+T Experimental 1 1 0 0 1
+T Experimental 1 1 0 1 1
+T Experimental 1 1 0 2 1
+T Experimental 1 1 0 3 1
+T Experimental 1 1 1 0 1
+T Experimental 1 1 1 1 1
+T Experimental 1 1 1 2 1
+T Experimental 1 1 1 3 1
+T Experimental 1 2 0 0 0
+T Experimental 1 2 0 1 0
+T Experimental 1 2 0 2 0
+T Experimental 1 2 0 3 0
+T Experimental 1 2 1 0 0
+T Experimental 1 2 1 1 0
+T Experimental 1 2 1 2 0
+T Experimental 1 2 1 3 0
+T Experimental 2 0 0 0 0
+T Experimental 2 0 0 1 0
+T Experimental 2 0 0 2 0
+T Experimental 2 0 0 3 0
+T Experimental 2 0 1 0 0
+T Experimental 2 0 1 1 0
+T Experimental 2 0 1 2 0
+T Experimental 2 0 1 3 0
+T Experimental 2 1 0 0 0
+T Experimental 2 1 0 1 0
+T Experimental 2 1 0 2 0
+T Experimental 2 1 0 3 0
+T Experimental 2 1 1 0 0
+T Experimental 2 1 1 1 0
+T Experimental 2 1 1 2 0
+T Experimental 2 1 1 3 0
+T Experimental 2 2 0 0 0
+T Experimental 2 2 0 1 0
+T Experimental 2 2 0 2 0
+T Experimental 2 2 0 3 0
+T Experimental 2 2 1 0 0
+T Experimental 2 2 1 1 0
+T Experimental 2 2 1 2 0
+T Experimental 2 2 1 3 0
+T Experimental 3 0 0 0 0
+T Experimental 3 0 0 1 0
+T Experimental 3 0 0 2 0
+T Experimental 3 0 0 3 0
+T Experimental 3 0 1 0 0
+T Experimental 3 0 1 1 0
+T Experimental 3 0 1 2 0
+T Experimental 3 0 1 3 0
+T Experimental 3 1 0 0 0
+T Experimental 3 1 0 1 0
+T Experimental 3 1 0 2 0
+T Experimental 3 1 0 3 0
+T Experimental 3 1 1 0 0
+T Experimental 3 1 1 1 0
+T Experimental 3 1 1 2 0
+T Experimental 3 1 1 3 0
+T Experimental 3 2 0 0 0
+T Experimental 3 2 0 1 0
+T Experimental 3 2 0 2 0
+T Experimental 3 2 0 3 0
+T Experimental 3 2 1 0 0
+T Experimental 3 2 1 1 0
+T Experimental 3 2 1 2 0
+T Experimental 3 2 1 3 0
+D Experimental 0 - 0 -1
+D Experimental 0 a2 1 0
+D Experimental 0 a2a2 1 0
+D Experimental 0 a2b5 1 1
+D Experimental 0 a3a3b5 1 0
+D Experimental 0 b5a3a3 1 1
+D Experimental 0 a1a1a1b4 1 0
+D Experimental 0 c6a2a2a2 1 1
+D Experimental 0 b4c1c1 1 1
+D Experimental 1 - 0 -1
+D Experimental 1 a2 0 -1
+D Experimental 1 a2a2 0 -1
+D Experimental 1 a2b5 0 -1
+D Experimental 1 a3a3b5 0 -1
+D Experimental 1 b5a3a3 0 -1
+D Experimental 1 a1a1a1b4 0 -1
+D Experimental 1 c6a2a2a2 0 -1
+D Experimental 1 b4c1c1 0 -1
+S Reckless 0 0 0 0
+S Reckless 0 0 1 0
+S Reckless 0 0 2 0
+S Reckless 0 0 3 0
+S Reckless 0 1 0 0
+S Reckless 0 1 1 0
+S Reckless 0 1 2 0
+S Reckless 0 1 3 0
+S Reckless 0 2 0 0
+S Reckless 0 2 1 0
+S Reckless 0 2 2 0
+S Reckless 0 2 3 0
+S Reckless 0 3 0 0
+S Reckless 0 3 1 0
+S Reckless 0 3 2 0
+S Reckless 0 3 3 0
+S Reckless 1 0 0 1
+S Reckless 1 0 1 1
+S Reckless 1 0 2 1
+S Reckless 1 0 3 1
+S Reckless 1 1 0 1
+S Reckless 1 1 1 1
+S Reckless 1 1 2 1
+S Reckless 1 1 3 1
+S Reckless 1 2 0 1
+S Reckless 1 2 1 1
+S Reckless 1 2 2 1
+S Reckless 1 2 3 1
+S Reckless 1 3 0 1
+S Reckless 1 3 1 1
+S Reckless 1 3 2 1
+S Reckless 1 3 3 1
+S Reckless 2 0 0 1
+S Reckless 2 0 1 1
+S Reckless 2 0 2 1
+S Reckless 2 0 3 1
+S Reckless 2 1 0 1
+S Reckless 2 1 1 1
+S Reckless 2 1 2 1
+S Reckless 2 1 3 1
+S Reckless 2 2 0 1
+S Reckless 2 2 1 1
+S Reckless 2 2 2 1
+S Reckless 2 2 3 1
+S Reckless 2 3 0 1
+S Reckless 2 3 1 1
+S Reckless 2 3 2 1
+S Reckless 2 3 3 1
+S Reckless 3 0 0 0
+S Reckless 3 0 1 0
+S Reckless 3 0 2 0
+S Reckless 3 0 3 0
+S Reckless 3 1 0 0
+S Reckless 3 1 1 0
+S Reckless 3 1 2 0
+S Reckless 3 1 3 0
+S Reckless 3 2 0 0
+S Reckless 3 2 1 0
+S Reckless 3 2 2 0
+S Reckless 3 2 3 0
+S Reckless 3 3 0 0
+S Reckless 3 3 1 0
+S Reckless 3 3 2 0
+S Reckless 3 3 3 0
+S Reckless 4 0 0 0
+S Reckless 4 0 1 0
+S Reckless 4 0 2 0
+S Reckless 4 0 3 0
+S Reckless 4 1 0 0
+S Reckless 4 1 1 0
+S Reckless 4 1 2 0
+S Reckless 4 1 3 0
+S Reckless 4 2 0 0
+S Reckless 4 2 1 0
+S Reckless 4 2 2 0
+S Reckless 4 2 3 0
+S Reckless 4 3 0 0
+S Reckless 4 3 1 0
+S Reckless 4 3 2 0
+S Reckless 4 3 3 0
+S Reckless 5 1 0 0
+S Reckless 5 1 1 0
+S Reckless 5 1 2 0
+S Reckless 5 1 3 0
+S Reckless 5 2 0 0
+S Reckless 5 2 1 0
+S Reckless 5 2 2 0
+S Reckless 5 2 3 0
+S Reckless 5 3 0 0
+S Reckless 5 3 1 0
+S Reckless 5 3 2 0
+S Reckless 5 3 3 0
+K Reckless 0 0 0 1 0
+K Reckless 0 0 1 1 0
+K Reckless 0 0 2 1 0
+K Reckless 0 0 3 1 0
+K Reckless 0 1 0 0 -1
+K Reckless 0 1 1 0 -1
+K Reckless 0 1 2 0 -1
+K Reckless 0 1 3 0 -1
+K Reckless 0 2 0 1 0
+K Reckless 0 2 1 1 0
+K Reckless 0 2 2 1 0
+K Reckless 0 2 3 1 0
+K Reckless 1 0 0 0 -1
+K Reckless 1 0 1 0 -1
+K Reckless 1 0 2 0 -1
+K Reckless 1 0 3 0 -1
+K Reckless 1 1 0 1 0
+K Reckless 1 1 1 1 0
+K Reckless 1 1 2 1 0
+K Reckless 1 1 3 1 0
+K Reckless 1 2 0 0 -1
+K Reckless 1 2 1 0 -1
+K Reckless 1 2 2 0 -1
+K Reckless 1 2 3 0 -1
+K Reckless 2 0 0 1 0
+K Reckless 2 0 1 1 0
+K Reckless 2 0 2 1 0
+K Reckless 2 0 3 1 0
+K Reckless 2 1 0 1 0
+K Reckless 2 1 1 1 0
+K Reckless 2 1 2 1 0
+K Reckless 2 1 3 1 0
+K Reckless 2 2 0 1 0
+K Reckless 2 2 1 1 0
+K Reckless 2 2 2 1 0
+K Reckless 2 2 3 1 0
+K Reckless 3 0 0 0 -1
+K Reckless 3 0 1 0 -1
+K Reckless 3 0 2 0 -1
+K Reckless 3 0 3 0 -1
+K Reckless 3 1 0 0 -1
+K Reckless 3 1 1 0 -1
+K Reckless 3 1 2 0 -1
+K Reckless 3 1 3 0 -1
+K Reckless 3 2 0 0 -1
+K Reckless 3 2 1 0 -1
+K Reckless 3 2 2 0 -1
+K Reckless 3 2 3 0 -1
+F Reckless 0 0 0 0 0 -1
+F Reckless 0 0 0 1 0 -1
+F Reckless 0 0 0 2 0 -1
+F Reckless 0 0 0 3 0 -1
+F Reckless 0 0 1 0 0 -1
+F Reckless 0 0 1 1 0 -1
+F Reckless 0 0 1 2 0 -1
+F Reckless 0 0 1 3 0 -1
+F Reckless 0 0 2 0 0 -1
+F Reckless 0 0 2 1 0 -1
+F Reckless 0 0 2 2 0 -1
+F Reckless 0 0 2 3 0 -1
+F Reckless 0 0 3 0 0 -1
+F Reckless 0 0 3 1 0 -1
+F Reckless 0 0 3 2 0 -1
+F Reckless 0 0 3 3 0 -1
+F Reckless 0 1 0 0 0 -1
+F Reckless 0 1 0 1 0 -1
+F Reckless 0 1 0 2 0 -1
+F Reckless 0 1 0 3 0 -1
+F Reckless 0 1 1 0 0 -1
+F Reckless 0 1 1 1 0 -1
+F Reckless 0 1 1 2 0 -1
+F Reckless 0 1 1 3 0 -1
+F Reckless 0 1 2 0 0 -1
+F Reckless 0 1 2 1 0 -1
+F Reckless 0 1 2 2 0 -1
+F Reckless 0 1 2 3 0 -1
+F Reckless 0 1 3 0 0 -1
+F Reckless 0 1 3 1 0 -1
+F Reckless 0 1 3 2 0 -1
+F Reckless 0 1 3 3 0 -1
+F Reckless 0 2 0 0 0 -1
+F Reckless 0 2 0 1 0 -1
+F Reckless 0 2 0 2 0 -1
+F Reckless 0 2 0 3 0 -1
+F Reckless 0 2 1 0 1 1
+F Reckless 0 2 1 1 1 1
+F Reckless 0 2 1 2 1 1
+F Reckless 0 2 1 3 1 1
+F Reckless 0 2 2 0 1 1
+F Reckless 0 2 2 1 1 1
+F Reckless 0 2 2 2 1 1
+F Reckless 0 2 2 3 1 1
+F Reckless 0 2 3 0 1 1
+F Reckless 0 2 3 1 1 1
+F Reckless 0 2 3 2 1 1
+F Reckless 0 2 3 3 1 1
+F Reckless 0 3 0 0 0 -1
+F Reckless 0 3 0 1 0 -1
+F Reckless 0 3 0 2 0 -1
+F Reckless 0 3 0 3 0 -1
+F Reckless 0 3 1 0 0 -1
+F Reckless 0 3 1 1 0 -1
+F Reckless 0 3 1 2 0 -1
+F Reckless 0 3 1 3 0 -1
+F Reckless 0 3 2 0 0 -1
+F Reckless 0 3 2 1 0 -1
+F Reckless 0 3 2 2 0 -1
+F Reckless 0 3 2 3 0 -1
+F Reckless 0 3 3 0 0 -1
+F Reckless 0 3 3 1 0 -1
+F Reckless 0 3 3 2 0 -1
+F Reckless 0 3 3 3 0 -1
+F Reckless 0 4 1 0 0 -1
+F Reckless 0 4 1 1 0 -1
+F Reckless 0 4 1 2 0 -1
+F Reckless 0 4 1 3 0 -1
+F Reckless 0 4 2 0 0 -1
+F Reckless 0 4 2 1 0 -1
+F Reckless 0 4 2 2 0 -1
+F Reckless 0 4 2 3 0 -1
+F Reckless 0 4 3 0 0 -1
+F Reckless 0 4 3 1 0 -1
+F Reckless 0 4 3 2 0 -1
+F Reckless 0 4 3 3 0 -1
+F Reckless 1 0 0 0 0 -1
+F Reckless 1 0 0 1 0 -1
+F Reckless 1 0 0 2 0 -1
+F Reckless 1 0 0 3 0 -1
+F Reckless 1 0 1 0 0 -1
+F Reckless 1 0 1 1 0 -1
+F Reckless 1 0 1 2 0 -1
+F Reckless 1 0 1 3 0 -1
+F Reckless 1 0 2 0 0 -1
+F Reckless 1 0 2 1 0 -1
+F Reckless 1 0 2 2 0 -1
+F Reckless 1 0 2 3 0 -1
+F Reckless 1 0 3 0 0 -1
+F Reckless 1 0 3 1 0 -1
+F Reckless 1 0 3 2 0 -1
+F Reckless 1 0 3 3 0 -1
+F Reckless 1 1 0 0 0 -1
+F Reckless 1 1 0 1 0 -1
+F Reckless 1 1 0 2 0 -1
+F Reckless 1 1 0 3 0 -1
+F Reckless 1 1 1 0 0 -1
+F Reckless 1 1 1 1 0 -1
+F Reckless 1 1 1 2 0 -1
+F Reckless 1 1 1 3 0 -1
+F Reckless 1 1 2 0 0 -1
+F Reckless 1 1 2 1 0 -1
+F Reckless 1 1 2 2 0 -1
+F Reckless 1 1 2 3 0 -1
+F Reckless 1 1 3 0 0 -1
+F Reckless 1 1 3 1 0 -1
+F Reckless 1 1 3 2 0 -1
+F Reckless 1 1 3 3 0 -1
+F Reckless 1 2 0 0 0 -1
+F Reckless 1 2 0 1 0 -1
+F Reckless 1 2 0 2 0 -1
+F Reckless 1 2 0 3 0 -1
+F Reckless 1 2 1 0 0 -1
+F Reckless 1 2 1 1 0 -1
+F Reckless 1 2 1 2 0 -1
+F Reckless 1 2 1 3 0 -1
+F Reckless 1 2 2 0 0 -1
+F Reckless 1 2 2 1 0 -1
+F Reckless 1 2 2 2 0 -1
+F Reckless 1 2 2 3 0 -1
+F Reckless 1 2 3 0 0 -1
+F Reckless 1 2 3 1 0 -1
+F Reckless 1 2 3 2 0 -1
+F Reckless 1 2 3 3 0 -1
+F Reckless 1 3 0 0 0 -1
+F Reckless 1 3 0 1 0 -1
+F Reckless 1 3 0 2 0 -1
+F Reckless 1 3 0 3 0 -1
+F Reckless 1 3 1 0 0 -1
+F Reckless 1 3 1 1 0 -1
+F Reckless 1 3 1 2 0 -1
+F Reckless 1 3 1 3 0 -1
+F Reckless 1 3 2 0 0 -1
+F Reckless 1 3 2 1 0 -1
+F Reckless 1 3 2 2 0 -1
+F Reckless 1 3 2 3 0 -1
+F Reckless 1 3 3 0 0 -1
+F Reckless 1 3 3 1 0 -1
+F Reckless 1 3 3 2 0 -1
+F Reckless 1 3 3 3 0 -1
+F Reckless 1 4 1 0 0 -1
+F Reckless 1 4 1 1 0 -1
+F Reckless 1 4 1 2 0 -1
+F Reckless 1 4 1 3 0 -1
+F Reckless 1 4 2 0 0 -1
+F Reckless 1 4 2 1 0 -1
+F Reckless 1 4 2 2 0 -1
+F Reckless 1 4 2 3 0 -1
+F Reckless 1 4 3 0 0 -1
+F Reckless 1 4 3 1 0 -1
+F Reckless 1 4 3 2 0 -1
+F Reckless 1 4 3 3 0 -1
+T Reckless 0 0 0 0 0
+T Reckless 0 0 0 1 0
+T Reckless 0 0 0 2 0
+T Reckless 0 0 0 3 0
+T Reckless 0 0 1 0 1
+T Reckless 0 0 1 1 1
+T Reckless 0 0 1 2 1
+T Reckless 0 0 1 3 1
+T Reckless 0 1 0 0 0
+T Reckless 0 1 0 1 0
+T Reckless 0 1 0 2 0
+T Reckless 0 1 0 3 0
+T Reckless 0 1 1 0 1
+T Reckless 0 1 1 1 0
+T Reckless 0 1 1 2 1
+T Reckless 0 1 1 3 0
+T Reckless 0 2 0 0 0
+T Reckless 0 2 0 1 0
+T Reckless 0 2 0 2 0
+T Reckless 0 2 0 3 0
+T Reckless 0 2 1 0 0
+T Reckless 0 2 1 1 0
+T Reckless 0 2 1 2 0
+T Reckless 0 2 1 3 0
+T Reckless 1 0 0 0 0
+T Reckless 1 0 0 1 0
+T Reckless 1 0 0 2 0
+T Reckless 1 0 0 3 0
+T Reckless 1 0 1 0 0
+T Reckless 1 0 1 1 0
+T Reckless 1 0 1 2 0
+T Reckless 1 0 1 3 0
+T Reckless 1 1 0 0 1
+T Reckless 1 1 0 1 1
+T Reckless 1 1 0 2 1
+T Reckless 1 1 0 3 1
+T Reckless 1 1 1 0 1
+T Reckless 1 1 1 1 1
+T Reckless 1 1 1 2 1
+T Reckless 1 1 1 3 1
+T Reckless 1 2 0 0 0
+T Reckless 1 2 0 1 0
+T Reckless 1 2 0 2 0
+T Reckless 1 2 0 3 0
+T Reckless 1 2 1 0 0
+T Reckless 1 2 1 1 0
+T Reckless 1 2 1 2 0
+T Reckless 1 2 1 3 0
+T Reckless 2 0 0 0 0
+T Reckless 2 0 0 1 0
+T Reckless 2 0 0 2 0
+T Reckless 2 0 0 3 0
+T Reckless 2 0 1 0 0
+T Reckless 2 0 1 1 0
+T Reckless 2 0 1 2 0
+T Reckless 2 0 1 3 0
+T Reckless 2 1 0 0 0
+T Reckless 2 1 0 1 0
+T Reckless 2 1 0 2 0
+T Reckless 2 1 0 3 0
+T Reckless 2 1 1 0 0
+T Reckless 2 1 1 1 0
+T Reckless 2 1 1 2 0
+T Reckless 2 1 1 3 0
+T Reckless 2 2 0 0 0
+T Reckless 2 2 0 1 0
+T Reckless 2 2 0 2 0
+T Reckless 2 2 0 3 0
+T Reckless 2 2 1 0 0
+T Reckless 2 2 1 1 0
+T Reckless 2 2 1 2 0
+T Reckless 2 2 1 3 0
+T Reckless 3 0 0 0 0
+T Reckless 3 0 0 1 0
+T Reckless 3 0 0 2 0
+T Reckless 3 0 0 3 0
+T Reckless 3 0 1 0 0
+T Reckless 3 0 1 1 0
+T Reckless 3 0 1 2 0
+T Reckless 3 0 1 3 0
+T Reckless 3 1 0 0 0
+T Reckless 3 1 0 1 0
+T Reckless 3 1 0 2 0
+T Reckless 3 1 0 3 0
+T Reckless 3 1 1 0 0
+T Reckless 3 1 1 1 0
+T Reckless 3 1 1 2 0
+T Reckless 3 1 1 3 0
+T Reckless 3 2 0 0 0
+T Reckless 3 2 0 1 0
+T Reckless 3 2 0 2 0
+T Reckless 3 2 0 3 0
+T Reckless 3 2 1 0 0
+T Reckless 3 2 1 1 0
+T Reckless 3 2 1 2 0
+T Reckless 3 2 1 3 0
+D Reckless 0 - 0 -1
+D Reckless 0 a2 1 0
+D Reckless 0 a2a2 1 0
+D Reckless 0 a2b5 1 1
+D Reckless 0 a3a3b5 1 0
+D Reckless 0 b5a3a3 1 1
+D Reckless 0 a1a1a1b4 1 0
+D Reckless 0 c6a2a2a2 1 1
+D Reckless 0 b4c1c1 1 1
+D Reckless 1 - 0 -1
+D Reckless 1 a2 0 -1
+D Reckless 1 a2a2 0 -1
+D Reckless 1 a2b5 0 -1
+D Reckless 1 a3a3b5 0 -1
+D Reckless 1 b5a3a3 0 -1
+D Reckless 1 a1a1a1b4 0 -1
+D Reckless 1 c6a2a2a2 0 -1
+D Reckless 1 b4c1c1 0 -1
+V - - 0 -1
+V - 1 0 0
+V - 4 0 0
+V - 14 0 1
+V - L 0 0
+V - 4B 0 0
+V - I 0 0
+V 1 - 1 -1
+V 1 1 1 0
+V 1 4 1 0
+V 1 14 1 1
+V 1 L 1 0
+V 1 4B 1 0
+V 1 I 1 0
+V 5 - 1 -1
+V 5 1 1 0
+V 5 4 1 0
+V 5 14 1 1
+V 5 L 1 0
+V 5 4B 1 0
+V 5 I 1 0
+V 15 - 1 -1
+V 15 1 1 0
+V 15 4 1 0
+V 15 14 1 1
+V 15 L 1 0
+V 15 4B 1 0
+V 15 I 1 0
+V L - 1 -1
+V L 1 1 0
+V L 4 1 0
+V L 14 1 1
+V L L 1 0
+V L 4B 1 0
+V L I 1 0
+V 1L - 1 -1
+V 1L 1 1 0
+V 1L 4 1 0
+V 1L 14 1 1
+V 1L L 1 0
+V 1L 4B 1 0
+V 1L I 1 0
+V B - 1 -1
+V B 1 1 0
+V B 4 1 0
+V B 14 1 1
+V B L 1 0
+V B 4B 1 0
+V B I 1 0
+V BL - 1 -1
+V BL 1 1 0
+V BL 4 1 0
+V BL 14 1 1
+V BL L 1 0
+V BL 4B 1 0
+V BL I 1 0

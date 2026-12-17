@@ -124,7 +124,8 @@ function buildPlayableMaps(state, player) {
       || action.kind === "begin_with_gemstone_caverns";
 
     if (isHandCard && isHandInteraction) {
-      if (state.decision.analysis_complete === true && action.payment_proven === false) continue;
+      // An abandoned payment search is unknown, not unaffordable: keep the card (white glow).
+      if (state.decision.analysis_complete === true && action.payment_proven === false && !action.payment_unknown) continue;
       if (!handPlayable.has(objId)) handPlayable.set(objId, []);
       handPlayable.get(objId).push(action);
       continue;
@@ -925,9 +926,9 @@ export default function HandZone({
       // decision dock. Cards squeeze together inside it (see
       // computeManabrewSpread) instead of growing the row.
       const reserve = handSideReserve(viewportWidth);
-      // The right edge stays where the dock expects it; the left edge moves
-      // out to the navigation when that leaves more room than the reserve.
-      const left = navigationRight == null ? reserve : Math.min(reserve, navigationRight + HAND_NAVIGATION_GAP);
+      // The right edge stays where the dock expects it; the left edge starts
+      // just past the navigation (Lobby, Build), which never moves.
+      const left = navigationRight == null ? reserve : navigationRight + HAND_NAVIGATION_GAP;
       const right = viewportWidth - reserve;
       const packWidth = Math.min(
         dimensions.spreadWidth,

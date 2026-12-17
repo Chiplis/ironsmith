@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createPriorityPolicy } from '../src/lib/priority-policy.js';
-import { readGoldfishSeats, storeGoldfishSeats } from '../src/lib/play-preferences.js';
+import { readAiSeat, readGoldfishSeats, readSeatAi, storeAiSeat, storeGoldfishSeats, storeSeatAi } from '../src/lib/play-preferences.js';
+import { seatControlMode } from '../src/lib/hotseat-follow.js';
 const memory = () => {
  const values = new Map();
  return { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) };
@@ -39,4 +40,25 @@ test('invalid or unavailable storage preserves defaults and usable controls', ()
   assert.deepEqual([...readGoldfishSeats(storage)], [1]);
   assert.doesNotThrow(()=>storeGoldfishSeats(new Set(), storage));
  }
+});
+
+test('IronSmith plays the opponent by default until another seat mode is chosen', () => {
+ const storage = memory();
+ assert.equal(readAiSeat(storage), 1);
+ assert.equal(readSeatAi(storage), 'guide-long');
+ storeSeatAi('forge', storage);
+ assert.equal(readSeatAi(storage), 'forge');
+ storeSeatAi('unknown', storage);
+ assert.equal(readSeatAi(storage), 'guide-long');
+ storeAiSeat(null, storage);
+ assert.equal(readAiSeat(storage), null);
+ storeAiSeat(0, storage);
+ assert.equal(readAiSeat(storage), 0);
+});
+
+test('seat control mode reads the AI seat before the goldfish seats', () => {
+ const automated = new Set([1]);
+ assert.equal(seatControlMode({ duel_ai_seat: 1 }, automated, 1), 'ai');
+ assert.equal(seatControlMode({ duel_ai_seat: null }, automated, 1), 'off');
+ assert.equal(seatControlMode({ duel_ai_seat: 1 }, automated, 0), 'on');
 });

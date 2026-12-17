@@ -1,0 +1,7090 @@
+Default menace 0 20 2 2 2 0
+Default menace 0 20 2 2 3 0
+Default menace 0 20 2 2 4 0
+Default menace 0 20 2 2 5 0
+Default menace 0 20 2 3 3 3
+Default menace 0 20 2 3 4 3
+Default menace 0 20 2 3 5 3
+Default menace 0 20 2 4 4 3
+Default menace 0 20 2 4 5 3
+Default menace 0 20 2 5 5 3
+Default menace 0 20 3 2 2 0
+Default menace 0 20 3 2 3 0
+Default menace 0 20 3 2 4 0
+Default menace 0 20 3 2 5 0
+Default menace 0 20 3 3 3 0
+Default menace 0 20 3 3 4 0
+Default menace 0 20 3 3 5 0
+Default menace 0 20 3 4 4 3
+Default menace 0 20 3 4 5 3
+Default menace 0 20 3 5 5 3
+Default menace 0 20 4 2 2 0
+Default menace 0 20 4 2 3 0
+Default menace 0 20 4 2 4 0
+Default menace 0 20 4 2 5 0
+Default menace 0 20 4 3 3 0
+Default menace 0 20 4 3 4 0
+Default menace 0 20 4 3 5 0
+Default menace 0 20 4 4 4 0
+Default menace 0 20 4 4 5 0
+Default menace 0 20 4 5 5 3
+Default menace 0 4 2 2 2 3
+Default menace 0 4 2 2 3 3
+Default menace 0 4 2 2 4 3
+Default menace 0 4 2 2 5 3
+Default menace 0 4 2 3 3 3
+Default menace 0 4 2 3 4 3
+Default menace 0 4 2 3 5 3
+Default menace 0 4 2 4 4 3
+Default menace 0 4 2 4 5 3
+Default menace 0 4 2 5 5 3
+Default menace 0 4 3 2 2 3
+Default menace 0 4 3 2 3 3
+Default menace 0 4 3 2 4 3
+Default menace 0 4 3 2 5 3
+Default menace 0 4 3 3 3 3
+Default menace 0 4 3 3 4 3
+Default menace 0 4 3 3 5 3
+Default menace 0 4 3 4 4 3
+Default menace 0 4 3 4 5 3
+Default menace 0 4 3 5 5 3
+Default menace 0 4 4 2 2 3
+Default menace 0 4 4 2 3 3
+Default menace 0 4 4 2 4 3
+Default menace 0 4 4 2 5 3
+Default menace 0 4 4 3 3 3
+Default menace 0 4 4 3 4 3
+Default menace 0 4 4 3 5 3
+Default menace 0 4 4 4 4 3
+Default menace 0 4 4 4 5 3
+Default menace 0 4 4 5 5 3
+Default chump 0 2 3 0 1 0
+Default chump 0 2 3 0 2 3
+Default chump 0 2 3 0 3 3
+Default chump 0 2 3 1 1 0
+Default chump 0 2 3 1 2 3
+Default chump 0 2 3 1 3 7
+Default chump 0 2 5 0 1 0
+Default chump 0 2 5 0 2 3
+Default chump 0 2 5 0 3 3
+Default chump 0 2 5 1 1 0
+Default chump 0 2 5 1 2 3
+Default chump 0 2 5 1 3 7
+Default chump 0 4 3 0 1 0
+Default chump 0 4 3 0 2 3
+Default chump 0 4 3 0 3 3
+Default chump 0 4 3 1 1 0
+Default chump 0 4 3 1 2 3
+Default chump 0 4 3 1 3 7
+Default chump 0 4 5 0 1 0
+Default chump 0 4 5 0 2 3
+Default chump 0 4 5 0 3 3
+Default chump 0 4 5 1 1 0
+Default chump 0 4 5 1 2 3
+Default chump 0 4 5 1 3 7
+Default chump 0 6 3 0 1 0
+Default chump 0 6 3 0 2 3
+Default chump 0 6 3 0 3 3
+Default chump 0 6 3 1 1 0
+Default chump 0 6 3 1 2 3
+Default chump 0 6 3 1 3 3
+Default chump 0 6 5 0 1 0
+Default chump 0 6 5 0 2 3
+Default chump 0 6 5 0 3 3
+Default chump 0 6 5 1 1 0
+Default chump 0 6 5 1 2 3
+Default chump 0 6 5 1 3 7
+Default chump 0 20 3 0 1 0
+Default chump 0 20 3 0 2 0
+Default chump 0 20 3 0 3 0
+Default chump 0 20 3 1 1 0
+Default chump 0 20 3 1 2 0
+Default chump 0 20 3 1 3 0
+Default chump 0 20 5 0 1 0
+Default chump 0 20 5 0 2 0
+Default chump 0 20 5 0 3 0
+Default chump 0 20 5 1 1 0
+Default chump 0 20 5 1 2 0
+Default chump 0 20 5 1 3 0
+Default cadence 0 1 0 3 0 0
+Default cadence 0 1 0 4 0 0
+Default cadence 0 1 1 3 1 0
+Default cadence 0 1 1 4 0 2
+Default cadence 0 1 2 3 1 2
+Default cadence 0 1 2 4 1 2
+Default cadence 0 1 3 3 1 2
+Default cadence 0 1 3 4 1 2
+Default cadence 0 2 0 3 0 0
+Default cadence 0 2 0 4 0 0
+Default cadence 0 2 1 3 0 0
+Default cadence 0 2 1 4 0 0
+Default cadence 0 2 2 3 1 0
+Default cadence 0 2 2 4 0 2
+Default cadence 0 2 3 3 1 0
+Default cadence 0 2 3 4 0 2
+Default lure 0 1 1 1
+Default lure 0 1 2 1
+Default lure 0 1 3 3
+Default lure 0 1 4 1
+Default lure 0 1 5 3
+Default lure 0 1 6 3
+Default lure 0 1 7 7
+Default lure 0 3 1 1
+Default lure 0 3 2 1
+Default lure 0 3 3 3
+Default lure 0 3 4 1
+Default lure 0 3 5 3
+Default lure 0 3 6 3
+Default lure 0 3 7 7
+Default lure 0 5 1 1
+Default lure 0 5 2 1
+Default lure 0 5 3 3
+Default lure 0 5 4 1
+Default lure 0 5 5 3
+Default lure 0 5 6 3
+Default lure 0 5 7 7
+Default menace 1 20 2 2 2 0
+Default menace 1 20 2 2 3 0
+Default menace 1 20 2 2 4 0
+Default menace 1 20 2 2 5 0
+Default menace 1 20 2 3 3 3
+Default menace 1 20 2 3 4 3
+Default menace 1 20 2 3 5 3
+Default menace 1 20 2 4 4 3
+Default menace 1 20 2 4 5 3
+Default menace 1 20 2 5 5 3
+Default menace 1 20 3 2 2 0
+Default menace 1 20 3 2 3 0
+Default menace 1 20 3 2 4 0
+Default menace 1 20 3 2 5 0
+Default menace 1 20 3 3 3 0
+Default menace 1 20 3 3 4 0
+Default menace 1 20 3 3 5 0
+Default menace 1 20 3 4 4 3
+Default menace 1 20 3 4 5 3
+Default menace 1 20 3 5 5 3
+Default menace 1 20 4 2 2 0
+Default menace 1 20 4 2 3 0
+Default menace 1 20 4 2 4 0
+Default menace 1 20 4 2 5 0
+Default menace 1 20 4 3 3 0
+Default menace 1 20 4 3 4 0
+Default menace 1 20 4 3 5 0
+Default menace 1 20 4 4 4 0
+Default menace 1 20 4 4 5 0
+Default menace 1 20 4 5 5 3
+Default menace 1 4 2 2 2 3
+Default menace 1 4 2 2 3 3
+Default menace 1 4 2 2 4 3
+Default menace 1 4 2 2 5 3
+Default menace 1 4 2 3 3 3
+Default menace 1 4 2 3 4 3
+Default menace 1 4 2 3 5 3
+Default menace 1 4 2 4 4 3
+Default menace 1 4 2 4 5 3
+Default menace 1 4 2 5 5 3
+Default menace 1 4 3 2 2 3
+Default menace 1 4 3 2 3 3
+Default menace 1 4 3 2 4 3
+Default menace 1 4 3 2 5 3
+Default menace 1 4 3 3 3 3
+Default menace 1 4 3 3 4 3
+Default menace 1 4 3 3 5 3
+Default menace 1 4 3 4 4 3
+Default menace 1 4 3 4 5 3
+Default menace 1 4 3 5 5 3
+Default menace 1 4 4 2 2 3
+Default menace 1 4 4 2 3 3
+Default menace 1 4 4 2 4 3
+Default menace 1 4 4 2 5 3
+Default menace 1 4 4 3 3 3
+Default menace 1 4 4 3 4 3
+Default menace 1 4 4 3 5 3
+Default menace 1 4 4 4 4 3
+Default menace 1 4 4 4 5 3
+Default menace 1 4 4 5 5 3
+Default chump 1 2 3 0 1 0
+Default chump 1 2 3 0 2 3
+Default chump 1 2 3 0 3 3
+Default chump 1 2 3 1 1 0
+Default chump 1 2 3 1 2 3
+Default chump 1 2 3 1 3 7
+Default chump 1 2 5 0 1 0
+Default chump 1 2 5 0 2 3
+Default chump 1 2 5 0 3 3
+Default chump 1 2 5 1 1 0
+Default chump 1 2 5 1 2 3
+Default chump 1 2 5 1 3 7
+Default chump 1 4 3 0 1 0
+Default chump 1 4 3 0 2 3
+Default chump 1 4 3 0 3 3
+Default chump 1 4 3 1 1 0
+Default chump 1 4 3 1 2 3
+Default chump 1 4 3 1 3 7
+Default chump 1 4 5 0 1 0
+Default chump 1 4 5 0 2 3
+Default chump 1 4 5 0 3 3
+Default chump 1 4 5 1 1 0
+Default chump 1 4 5 1 2 3
+Default chump 1 4 5 1 3 7
+Default chump 1 6 3 0 1 0
+Default chump 1 6 3 0 2 3
+Default chump 1 6 3 0 3 3
+Default chump 1 6 3 1 1 0
+Default chump 1 6 3 1 2 3
+Default chump 1 6 3 1 3 3
+Default chump 1 6 5 0 1 0
+Default chump 1 6 5 0 2 3
+Default chump 1 6 5 0 3 3
+Default chump 1 6 5 1 1 0
+Default chump 1 6 5 1 2 3
+Default chump 1 6 5 1 3 7
+Default chump 1 20 3 0 1 0
+Default chump 1 20 3 0 2 0
+Default chump 1 20 3 0 3 0
+Default chump 1 20 3 1 1 0
+Default chump 1 20 3 1 2 0
+Default chump 1 20 3 1 3 0
+Default chump 1 20 5 0 1 0
+Default chump 1 20 5 0 2 0
+Default chump 1 20 5 0 3 0
+Default chump 1 20 5 1 1 0
+Default chump 1 20 5 1 2 0
+Default chump 1 20 5 1 3 0
+Default cadence 1 1 0 3 0 0
+Default cadence 1 1 0 4 0 0
+Default cadence 1 1 1 3 1 0
+Default cadence 1 1 1 4 0 2
+Default cadence 1 1 2 3 1 2
+Default cadence 1 1 2 4 1 2
+Default cadence 1 1 3 3 1 2
+Default cadence 1 1 3 4 1 2
+Default cadence 1 2 0 3 0 0
+Default cadence 1 2 0 4 0 0
+Default cadence 1 2 1 3 0 0
+Default cadence 1 2 1 4 0 0
+Default cadence 1 2 2 3 1 0
+Default cadence 1 2 2 4 0 2
+Default cadence 1 2 3 3 1 0
+Default cadence 1 2 3 4 0 2
+Default lure 1 1 1 1
+Default lure 1 1 2 1
+Default lure 1 1 3 3
+Default lure 1 1 4 1
+Default lure 1 1 5 3
+Default lure 1 1 6 3
+Default lure 1 1 7 7
+Default lure 1 3 1 1
+Default lure 1 3 2 1
+Default lure 1 3 3 3
+Default lure 1 3 4 1
+Default lure 1 3 5 3
+Default lure 1 3 6 3
+Default lure 1 3 7 7
+Default lure 1 5 1 1
+Default lure 1 5 2 1
+Default lure 1 5 3 3
+Default lure 1 5 4 1
+Default lure 1 5 5 3
+Default lure 1 5 6 3
+Default lure 1 5 7 7
+Default menace 2 20 2 2 2 0
+Default menace 2 20 2 2 3 0
+Default menace 2 20 2 2 4 0
+Default menace 2 20 2 2 5 0
+Default menace 2 20 2 3 3 3
+Default menace 2 20 2 3 4 3
+Default menace 2 20 2 3 5 3
+Default menace 2 20 2 4 4 3
+Default menace 2 20 2 4 5 3
+Default menace 2 20 2 5 5 3
+Default menace 2 20 3 2 2 0
+Default menace 2 20 3 2 3 0
+Default menace 2 20 3 2 4 0
+Default menace 2 20 3 2 5 0
+Default menace 2 20 3 3 3 0
+Default menace 2 20 3 3 4 0
+Default menace 2 20 3 3 5 0
+Default menace 2 20 3 4 4 3
+Default menace 2 20 3 4 5 3
+Default menace 2 20 3 5 5 3
+Default menace 2 20 4 2 2 0
+Default menace 2 20 4 2 3 0
+Default menace 2 20 4 2 4 0
+Default menace 2 20 4 2 5 0
+Default menace 2 20 4 3 3 0
+Default menace 2 20 4 3 4 0
+Default menace 2 20 4 3 5 0
+Default menace 2 20 4 4 4 0
+Default menace 2 20 4 4 5 0
+Default menace 2 20 4 5 5 3
+Default menace 2 4 2 2 2 3
+Default menace 2 4 2 2 3 3
+Default menace 2 4 2 2 4 3
+Default menace 2 4 2 2 5 3
+Default menace 2 4 2 3 3 3
+Default menace 2 4 2 3 4 3
+Default menace 2 4 2 3 5 3
+Default menace 2 4 2 4 4 3
+Default menace 2 4 2 4 5 3
+Default menace 2 4 2 5 5 3
+Default menace 2 4 3 2 2 3
+Default menace 2 4 3 2 3 3
+Default menace 2 4 3 2 4 3
+Default menace 2 4 3 2 5 3
+Default menace 2 4 3 3 3 3
+Default menace 2 4 3 3 4 3
+Default menace 2 4 3 3 5 3
+Default menace 2 4 3 4 4 3
+Default menace 2 4 3 4 5 3
+Default menace 2 4 3 5 5 3
+Default menace 2 4 4 2 2 3
+Default menace 2 4 4 2 3 3
+Default menace 2 4 4 2 4 3
+Default menace 2 4 4 2 5 3
+Default menace 2 4 4 3 3 3
+Default menace 2 4 4 3 4 3
+Default menace 2 4 4 3 5 3
+Default menace 2 4 4 4 4 3
+Default menace 2 4 4 4 5 3
+Default menace 2 4 4 5 5 3
+Default chump 2 2 3 0 1 0
+Default chump 2 2 3 0 2 3
+Default chump 2 2 3 0 3 3
+Default chump 2 2 3 1 1 0
+Default chump 2 2 3 1 2 3
+Default chump 2 2 3 1 3 7
+Default chump 2 2 5 0 1 0
+Default chump 2 2 5 0 2 3
+Default chump 2 2 5 0 3 3
+Default chump 2 2 5 1 1 0
+Default chump 2 2 5 1 2 3
+Default chump 2 2 5 1 3 7
+Default chump 2 4 3 0 1 0
+Default chump 2 4 3 0 2 3
+Default chump 2 4 3 0 3 3
+Default chump 2 4 3 1 1 0
+Default chump 2 4 3 1 2 3
+Default chump 2 4 3 1 3 7
+Default chump 2 4 5 0 1 0
+Default chump 2 4 5 0 2 3
+Default chump 2 4 5 0 3 3
+Default chump 2 4 5 1 1 0
+Default chump 2 4 5 1 2 3
+Default chump 2 4 5 1 3 7
+Default chump 2 6 3 0 1 0
+Default chump 2 6 3 0 2 3
+Default chump 2 6 3 0 3 3
+Default chump 2 6 3 1 1 0
+Default chump 2 6 3 1 2 3
+Default chump 2 6 3 1 3 3
+Default chump 2 6 5 0 1 0
+Default chump 2 6 5 0 2 3
+Default chump 2 6 5 0 3 3
+Default chump 2 6 5 1 1 0
+Default chump 2 6 5 1 2 3
+Default chump 2 6 5 1 3 7
+Default chump 2 20 3 0 1 0
+Default chump 2 20 3 0 2 0
+Default chump 2 20 3 0 3 0
+Default chump 2 20 3 1 1 0
+Default chump 2 20 3 1 2 0
+Default chump 2 20 3 1 3 0
+Default chump 2 20 5 0 1 0
+Default chump 2 20 5 0 2 0
+Default chump 2 20 5 0 3 0
+Default chump 2 20 5 1 1 0
+Default chump 2 20 5 1 2 0
+Default chump 2 20 5 1 3 0
+Default cadence 2 1 0 3 0 0
+Default cadence 2 1 0 4 0 0
+Default cadence 2 1 1 3 1 0
+Default cadence 2 1 1 4 0 2
+Default cadence 2 1 2 3 1 2
+Default cadence 2 1 2 4 1 2
+Default cadence 2 1 3 3 1 2
+Default cadence 2 1 3 4 1 2
+Default cadence 2 2 0 3 0 0
+Default cadence 2 2 0 4 0 0
+Default cadence 2 2 1 3 0 0
+Default cadence 2 2 1 4 0 0
+Default cadence 2 2 2 3 1 0
+Default cadence 2 2 2 4 0 2
+Default cadence 2 2 3 3 1 0
+Default cadence 2 2 3 4 0 2
+Default lure 2 1 1 1
+Default lure 2 1 2 1
+Default lure 2 1 3 3
+Default lure 2 1 4 1
+Default lure 2 1 5 3
+Default lure 2 1 6 3
+Default lure 2 1 7 7
+Default lure 2 3 1 1
+Default lure 2 3 2 1
+Default lure 2 3 3 3
+Default lure 2 3 4 1
+Default lure 2 3 5 3
+Default lure 2 3 6 3
+Default lure 2 3 7 7
+Default lure 2 5 1 1
+Default lure 2 5 2 1
+Default lure 2 5 3 3
+Default lure 2 5 4 1
+Default lure 2 5 5 3
+Default lure 2 5 6 3
+Default lure 2 5 7 7
+Default menace 3 20 2 2 2 0
+Default menace 3 20 2 2 3 0
+Default menace 3 20 2 2 4 0
+Default menace 3 20 2 2 5 0
+Default menace 3 20 2 3 3 3
+Default menace 3 20 2 3 4 3
+Default menace 3 20 2 3 5 3
+Default menace 3 20 2 4 4 3
+Default menace 3 20 2 4 5 3
+Default menace 3 20 2 5 5 3
+Default menace 3 20 3 2 2 0
+Default menace 3 20 3 2 3 0
+Default menace 3 20 3 2 4 0
+Default menace 3 20 3 2 5 0
+Default menace 3 20 3 3 3 0
+Default menace 3 20 3 3 4 0
+Default menace 3 20 3 3 5 0
+Default menace 3 20 3 4 4 3
+Default menace 3 20 3 4 5 3
+Default menace 3 20 3 5 5 3
+Default menace 3 20 4 2 2 0
+Default menace 3 20 4 2 3 0
+Default menace 3 20 4 2 4 0
+Default menace 3 20 4 2 5 0
+Default menace 3 20 4 3 3 0
+Default menace 3 20 4 3 4 0
+Default menace 3 20 4 3 5 0
+Default menace 3 20 4 4 4 0
+Default menace 3 20 4 4 5 0
+Default menace 3 20 4 5 5 3
+Default menace 3 4 2 2 2 3
+Default menace 3 4 2 2 3 3
+Default menace 3 4 2 2 4 3
+Default menace 3 4 2 2 5 3
+Default menace 3 4 2 3 3 3
+Default menace 3 4 2 3 4 3
+Default menace 3 4 2 3 5 3
+Default menace 3 4 2 4 4 3
+Default menace 3 4 2 4 5 3
+Default menace 3 4 2 5 5 3
+Default menace 3 4 3 2 2 3
+Default menace 3 4 3 2 3 3
+Default menace 3 4 3 2 4 3
+Default menace 3 4 3 2 5 3
+Default menace 3 4 3 3 3 3
+Default menace 3 4 3 3 4 3
+Default menace 3 4 3 3 5 3
+Default menace 3 4 3 4 4 3
+Default menace 3 4 3 4 5 3
+Default menace 3 4 3 5 5 3
+Default menace 3 4 4 2 2 3
+Default menace 3 4 4 2 3 3
+Default menace 3 4 4 2 4 3
+Default menace 3 4 4 2 5 3
+Default menace 3 4 4 3 3 3
+Default menace 3 4 4 3 4 3
+Default menace 3 4 4 3 5 3
+Default menace 3 4 4 4 4 3
+Default menace 3 4 4 4 5 3
+Default menace 3 4 4 5 5 3
+Default chump 3 2 3 0 1 0
+Default chump 3 2 3 0 2 3
+Default chump 3 2 3 0 3 3
+Default chump 3 2 3 1 1 0
+Default chump 3 2 3 1 2 3
+Default chump 3 2 3 1 3 7
+Default chump 3 2 5 0 1 0
+Default chump 3 2 5 0 2 3
+Default chump 3 2 5 0 3 3
+Default chump 3 2 5 1 1 0
+Default chump 3 2 5 1 2 3
+Default chump 3 2 5 1 3 7
+Default chump 3 4 3 0 1 0
+Default chump 3 4 3 0 2 3
+Default chump 3 4 3 0 3 3
+Default chump 3 4 3 1 1 0
+Default chump 3 4 3 1 2 3
+Default chump 3 4 3 1 3 7
+Default chump 3 4 5 0 1 0
+Default chump 3 4 5 0 2 3
+Default chump 3 4 5 0 3 3
+Default chump 3 4 5 1 1 0
+Default chump 3 4 5 1 2 3
+Default chump 3 4 5 1 3 7
+Default chump 3 6 3 0 1 0
+Default chump 3 6 3 0 2 3
+Default chump 3 6 3 0 3 3
+Default chump 3 6 3 1 1 0
+Default chump 3 6 3 1 2 3
+Default chump 3 6 3 1 3 3
+Default chump 3 6 5 0 1 0
+Default chump 3 6 5 0 2 3
+Default chump 3 6 5 0 3 3
+Default chump 3 6 5 1 1 0
+Default chump 3 6 5 1 2 3
+Default chump 3 6 5 1 3 7
+Default chump 3 20 3 0 1 0
+Default chump 3 20 3 0 2 0
+Default chump 3 20 3 0 3 0
+Default chump 3 20 3 1 1 0
+Default chump 3 20 3 1 2 0
+Default chump 3 20 3 1 3 0
+Default chump 3 20 5 0 1 0
+Default chump 3 20 5 0 2 0
+Default chump 3 20 5 0 3 0
+Default chump 3 20 5 1 1 0
+Default chump 3 20 5 1 2 0
+Default chump 3 20 5 1 3 0
+Default cadence 3 1 0 3 0 0
+Default cadence 3 1 0 4 0 0
+Default cadence 3 1 1 3 1 0
+Default cadence 3 1 1 4 0 2
+Default cadence 3 1 2 3 1 2
+Default cadence 3 1 2 4 1 2
+Default cadence 3 1 3 3 1 2
+Default cadence 3 1 3 4 1 2
+Default cadence 3 2 0 3 0 0
+Default cadence 3 2 0 4 0 0
+Default cadence 3 2 1 3 0 0
+Default cadence 3 2 1 4 0 0
+Default cadence 3 2 2 3 1 0
+Default cadence 3 2 2 4 0 2
+Default cadence 3 2 3 3 1 0
+Default cadence 3 2 3 4 0 2
+Default lure 3 1 1 1
+Default lure 3 1 2 1
+Default lure 3 1 3 3
+Default lure 3 1 4 1
+Default lure 3 1 5 3
+Default lure 3 1 6 3
+Default lure 3 1 7 7
+Default lure 3 3 1 1
+Default lure 3 3 2 1
+Default lure 3 3 3 3
+Default lure 3 3 4 1
+Default lure 3 3 5 3
+Default lure 3 3 6 3
+Default lure 3 3 7 7
+Default lure 3 5 1 1
+Default lure 3 5 2 1
+Default lure 3 5 3 3
+Default lure 3 5 4 1
+Default lure 3 5 5 3
+Default lure 3 5 6 3
+Default lure 3 5 7 7
+Cautious menace 0 20 2 2 2 0
+Cautious menace 0 20 2 2 3 0
+Cautious menace 0 20 2 2 4 0
+Cautious menace 0 20 2 2 5 0
+Cautious menace 0 20 2 3 3 3
+Cautious menace 0 20 2 3 4 3
+Cautious menace 0 20 2 3 5 3
+Cautious menace 0 20 2 4 4 3
+Cautious menace 0 20 2 4 5 3
+Cautious menace 0 20 2 5 5 3
+Cautious menace 0 20 3 2 2 0
+Cautious menace 0 20 3 2 3 0
+Cautious menace 0 20 3 2 4 0
+Cautious menace 0 20 3 2 5 0
+Cautious menace 0 20 3 3 3 0
+Cautious menace 0 20 3 3 4 0
+Cautious menace 0 20 3 3 5 0
+Cautious menace 0 20 3 4 4 3
+Cautious menace 0 20 3 4 5 3
+Cautious menace 0 20 3 5 5 3
+Cautious menace 0 20 4 2 2 0
+Cautious menace 0 20 4 2 3 0
+Cautious menace 0 20 4 2 4 0
+Cautious menace 0 20 4 2 5 0
+Cautious menace 0 20 4 3 3 0
+Cautious menace 0 20 4 3 4 0
+Cautious menace 0 20 4 3 5 0
+Cautious menace 0 20 4 4 4 0
+Cautious menace 0 20 4 4 5 0
+Cautious menace 0 20 4 5 5 3
+Cautious menace 0 4 2 2 2 3
+Cautious menace 0 4 2 2 3 3
+Cautious menace 0 4 2 2 4 3
+Cautious menace 0 4 2 2 5 3
+Cautious menace 0 4 2 3 3 3
+Cautious menace 0 4 2 3 4 3
+Cautious menace 0 4 2 3 5 3
+Cautious menace 0 4 2 4 4 3
+Cautious menace 0 4 2 4 5 3
+Cautious menace 0 4 2 5 5 3
+Cautious menace 0 4 3 2 2 3
+Cautious menace 0 4 3 2 3 3
+Cautious menace 0 4 3 2 4 3
+Cautious menace 0 4 3 2 5 3
+Cautious menace 0 4 3 3 3 3
+Cautious menace 0 4 3 3 4 3
+Cautious menace 0 4 3 3 5 3
+Cautious menace 0 4 3 4 4 3
+Cautious menace 0 4 3 4 5 3
+Cautious menace 0 4 3 5 5 3
+Cautious menace 0 4 4 2 2 3
+Cautious menace 0 4 4 2 3 3
+Cautious menace 0 4 4 2 4 3
+Cautious menace 0 4 4 2 5 3
+Cautious menace 0 4 4 3 3 3
+Cautious menace 0 4 4 3 4 3
+Cautious menace 0 4 4 3 5 3
+Cautious menace 0 4 4 4 4 3
+Cautious menace 0 4 4 4 5 3
+Cautious menace 0 4 4 5 5 3
+Cautious chump 0 2 3 0 1 0
+Cautious chump 0 2 3 0 2 3
+Cautious chump 0 2 3 0 3 3
+Cautious chump 0 2 3 1 1 0
+Cautious chump 0 2 3 1 2 3
+Cautious chump 0 2 3 1 3 7
+Cautious chump 0 2 5 0 1 0
+Cautious chump 0 2 5 0 2 3
+Cautious chump 0 2 5 0 3 3
+Cautious chump 0 2 5 1 1 0
+Cautious chump 0 2 5 1 2 3
+Cautious chump 0 2 5 1 3 7
+Cautious chump 0 4 3 0 1 0
+Cautious chump 0 4 3 0 2 3
+Cautious chump 0 4 3 0 3 3
+Cautious chump 0 4 3 1 1 0
+Cautious chump 0 4 3 1 2 3
+Cautious chump 0 4 3 1 3 7
+Cautious chump 0 4 5 0 1 0
+Cautious chump 0 4 5 0 2 3
+Cautious chump 0 4 5 0 3 3
+Cautious chump 0 4 5 1 1 0
+Cautious chump 0 4 5 1 2 3
+Cautious chump 0 4 5 1 3 7
+Cautious chump 0 6 3 0 1 0
+Cautious chump 0 6 3 0 2 3
+Cautious chump 0 6 3 0 3 3
+Cautious chump 0 6 3 1 1 0
+Cautious chump 0 6 3 1 2 3
+Cautious chump 0 6 3 1 3 3
+Cautious chump 0 6 5 0 1 0
+Cautious chump 0 6 5 0 2 3
+Cautious chump 0 6 5 0 3 3
+Cautious chump 0 6 5 1 1 0
+Cautious chump 0 6 5 1 2 3
+Cautious chump 0 6 5 1 3 7
+Cautious chump 0 20 3 0 1 0
+Cautious chump 0 20 3 0 2 0
+Cautious chump 0 20 3 0 3 0
+Cautious chump 0 20 3 1 1 0
+Cautious chump 0 20 3 1 2 0
+Cautious chump 0 20 3 1 3 0
+Cautious chump 0 20 5 0 1 0
+Cautious chump 0 20 5 0 2 0
+Cautious chump 0 20 5 0 3 0
+Cautious chump 0 20 5 1 1 0
+Cautious chump 0 20 5 1 2 0
+Cautious chump 0 20 5 1 3 0
+Cautious cadence 0 1 0 3 0 0
+Cautious cadence 0 1 0 4 0 0
+Cautious cadence 0 1 1 3 1 0
+Cautious cadence 0 1 1 4 0 2
+Cautious cadence 0 1 2 3 1 2
+Cautious cadence 0 1 2 4 1 2
+Cautious cadence 0 1 3 3 1 2
+Cautious cadence 0 1 3 4 1 2
+Cautious cadence 0 2 0 3 0 0
+Cautious cadence 0 2 0 4 0 0
+Cautious cadence 0 2 1 3 0 0
+Cautious cadence 0 2 1 4 0 0
+Cautious cadence 0 2 2 3 1 0
+Cautious cadence 0 2 2 4 0 2
+Cautious cadence 0 2 3 3 1 0
+Cautious cadence 0 2 3 4 0 2
+Cautious lure 0 1 1 1
+Cautious lure 0 1 2 1
+Cautious lure 0 1 3 3
+Cautious lure 0 1 4 1
+Cautious lure 0 1 5 3
+Cautious lure 0 1 6 3
+Cautious lure 0 1 7 7
+Cautious lure 0 3 1 1
+Cautious lure 0 3 2 1
+Cautious lure 0 3 3 3
+Cautious lure 0 3 4 1
+Cautious lure 0 3 5 3
+Cautious lure 0 3 6 3
+Cautious lure 0 3 7 7
+Cautious lure 0 5 1 1
+Cautious lure 0 5 2 1
+Cautious lure 0 5 3 3
+Cautious lure 0 5 4 1
+Cautious lure 0 5 5 3
+Cautious lure 0 5 6 3
+Cautious lure 0 5 7 7
+Cautious menace 1 20 2 2 2 0
+Cautious menace 1 20 2 2 3 0
+Cautious menace 1 20 2 2 4 0
+Cautious menace 1 20 2 2 5 0
+Cautious menace 1 20 2 3 3 3
+Cautious menace 1 20 2 3 4 3
+Cautious menace 1 20 2 3 5 3
+Cautious menace 1 20 2 4 4 3
+Cautious menace 1 20 2 4 5 3
+Cautious menace 1 20 2 5 5 3
+Cautious menace 1 20 3 2 2 0
+Cautious menace 1 20 3 2 3 0
+Cautious menace 1 20 3 2 4 0
+Cautious menace 1 20 3 2 5 0
+Cautious menace 1 20 3 3 3 0
+Cautious menace 1 20 3 3 4 0
+Cautious menace 1 20 3 3 5 0
+Cautious menace 1 20 3 4 4 3
+Cautious menace 1 20 3 4 5 3
+Cautious menace 1 20 3 5 5 3
+Cautious menace 1 20 4 2 2 0
+Cautious menace 1 20 4 2 3 0
+Cautious menace 1 20 4 2 4 0
+Cautious menace 1 20 4 2 5 0
+Cautious menace 1 20 4 3 3 0
+Cautious menace 1 20 4 3 4 0
+Cautious menace 1 20 4 3 5 0
+Cautious menace 1 20 4 4 4 0
+Cautious menace 1 20 4 4 5 0
+Cautious menace 1 20 4 5 5 3
+Cautious menace 1 4 2 2 2 3
+Cautious menace 1 4 2 2 3 3
+Cautious menace 1 4 2 2 4 3
+Cautious menace 1 4 2 2 5 3
+Cautious menace 1 4 2 3 3 3
+Cautious menace 1 4 2 3 4 3
+Cautious menace 1 4 2 3 5 3
+Cautious menace 1 4 2 4 4 3
+Cautious menace 1 4 2 4 5 3
+Cautious menace 1 4 2 5 5 3
+Cautious menace 1 4 3 2 2 3
+Cautious menace 1 4 3 2 3 3
+Cautious menace 1 4 3 2 4 3
+Cautious menace 1 4 3 2 5 3
+Cautious menace 1 4 3 3 3 3
+Cautious menace 1 4 3 3 4 3
+Cautious menace 1 4 3 3 5 3
+Cautious menace 1 4 3 4 4 3
+Cautious menace 1 4 3 4 5 3
+Cautious menace 1 4 3 5 5 3
+Cautious menace 1 4 4 2 2 3
+Cautious menace 1 4 4 2 3 3
+Cautious menace 1 4 4 2 4 3
+Cautious menace 1 4 4 2 5 3
+Cautious menace 1 4 4 3 3 3
+Cautious menace 1 4 4 3 4 3
+Cautious menace 1 4 4 3 5 3
+Cautious menace 1 4 4 4 4 3
+Cautious menace 1 4 4 4 5 3
+Cautious menace 1 4 4 5 5 3
+Cautious chump 1 2 3 0 1 0
+Cautious chump 1 2 3 0 2 3
+Cautious chump 1 2 3 0 3 3
+Cautious chump 1 2 3 1 1 0
+Cautious chump 1 2 3 1 2 3
+Cautious chump 1 2 3 1 3 7
+Cautious chump 1 2 5 0 1 0
+Cautious chump 1 2 5 0 2 3
+Cautious chump 1 2 5 0 3 3
+Cautious chump 1 2 5 1 1 0
+Cautious chump 1 2 5 1 2 3
+Cautious chump 1 2 5 1 3 7
+Cautious chump 1 4 3 0 1 0
+Cautious chump 1 4 3 0 2 3
+Cautious chump 1 4 3 0 3 3
+Cautious chump 1 4 3 1 1 0
+Cautious chump 1 4 3 1 2 3
+Cautious chump 1 4 3 1 3 7
+Cautious chump 1 4 5 0 1 0
+Cautious chump 1 4 5 0 2 3
+Cautious chump 1 4 5 0 3 3
+Cautious chump 1 4 5 1 1 0
+Cautious chump 1 4 5 1 2 3
+Cautious chump 1 4 5 1 3 7
+Cautious chump 1 6 3 0 1 0
+Cautious chump 1 6 3 0 2 3
+Cautious chump 1 6 3 0 3 3
+Cautious chump 1 6 3 1 1 0
+Cautious chump 1 6 3 1 2 3
+Cautious chump 1 6 3 1 3 3
+Cautious chump 1 6 5 0 1 0
+Cautious chump 1 6 5 0 2 3
+Cautious chump 1 6 5 0 3 3
+Cautious chump 1 6 5 1 1 0
+Cautious chump 1 6 5 1 2 3
+Cautious chump 1 6 5 1 3 7
+Cautious chump 1 20 3 0 1 0
+Cautious chump 1 20 3 0 2 0
+Cautious chump 1 20 3 0 3 0
+Cautious chump 1 20 3 1 1 0
+Cautious chump 1 20 3 1 2 0
+Cautious chump 1 20 3 1 3 0
+Cautious chump 1 20 5 0 1 0
+Cautious chump 1 20 5 0 2 0
+Cautious chump 1 20 5 0 3 0
+Cautious chump 1 20 5 1 1 0
+Cautious chump 1 20 5 1 2 0
+Cautious chump 1 20 5 1 3 0
+Cautious cadence 1 1 0 3 0 0
+Cautious cadence 1 1 0 4 0 0
+Cautious cadence 1 1 1 3 1 0
+Cautious cadence 1 1 1 4 0 2
+Cautious cadence 1 1 2 3 1 2
+Cautious cadence 1 1 2 4 1 2
+Cautious cadence 1 1 3 3 1 2
+Cautious cadence 1 1 3 4 1 2
+Cautious cadence 1 2 0 3 0 0
+Cautious cadence 1 2 0 4 0 0
+Cautious cadence 1 2 1 3 0 0
+Cautious cadence 1 2 1 4 0 0
+Cautious cadence 1 2 2 3 1 0
+Cautious cadence 1 2 2 4 0 2
+Cautious cadence 1 2 3 3 1 0
+Cautious cadence 1 2 3 4 0 2
+Cautious lure 1 1 1 1
+Cautious lure 1 1 2 1
+Cautious lure 1 1 3 3
+Cautious lure 1 1 4 1
+Cautious lure 1 1 5 3
+Cautious lure 1 1 6 3
+Cautious lure 1 1 7 7
+Cautious lure 1 3 1 1
+Cautious lure 1 3 2 1
+Cautious lure 1 3 3 3
+Cautious lure 1 3 4 1
+Cautious lure 1 3 5 3
+Cautious lure 1 3 6 3
+Cautious lure 1 3 7 7
+Cautious lure 1 5 1 1
+Cautious lure 1 5 2 1
+Cautious lure 1 5 3 3
+Cautious lure 1 5 4 1
+Cautious lure 1 5 5 3
+Cautious lure 1 5 6 3
+Cautious lure 1 5 7 7
+Cautious menace 2 20 2 2 2 0
+Cautious menace 2 20 2 2 3 0
+Cautious menace 2 20 2 2 4 0
+Cautious menace 2 20 2 2 5 0
+Cautious menace 2 20 2 3 3 3
+Cautious menace 2 20 2 3 4 3
+Cautious menace 2 20 2 3 5 3
+Cautious menace 2 20 2 4 4 3
+Cautious menace 2 20 2 4 5 3
+Cautious menace 2 20 2 5 5 3
+Cautious menace 2 20 3 2 2 0
+Cautious menace 2 20 3 2 3 0
+Cautious menace 2 20 3 2 4 0
+Cautious menace 2 20 3 2 5 0
+Cautious menace 2 20 3 3 3 0
+Cautious menace 2 20 3 3 4 0
+Cautious menace 2 20 3 3 5 0
+Cautious menace 2 20 3 4 4 3
+Cautious menace 2 20 3 4 5 3
+Cautious menace 2 20 3 5 5 3
+Cautious menace 2 20 4 2 2 0
+Cautious menace 2 20 4 2 3 0
+Cautious menace 2 20 4 2 4 0
+Cautious menace 2 20 4 2 5 0
+Cautious menace 2 20 4 3 3 0
+Cautious menace 2 20 4 3 4 0
+Cautious menace 2 20 4 3 5 0
+Cautious menace 2 20 4 4 4 0
+Cautious menace 2 20 4 4 5 0
+Cautious menace 2 20 4 5 5 3
+Cautious menace 2 4 2 2 2 3
+Cautious menace 2 4 2 2 3 3
+Cautious menace 2 4 2 2 4 3
+Cautious menace 2 4 2 2 5 3
+Cautious menace 2 4 2 3 3 3
+Cautious menace 2 4 2 3 4 3
+Cautious menace 2 4 2 3 5 3
+Cautious menace 2 4 2 4 4 3
+Cautious menace 2 4 2 4 5 3
+Cautious menace 2 4 2 5 5 3
+Cautious menace 2 4 3 2 2 3
+Cautious menace 2 4 3 2 3 3
+Cautious menace 2 4 3 2 4 3
+Cautious menace 2 4 3 2 5 3
+Cautious menace 2 4 3 3 3 3
+Cautious menace 2 4 3 3 4 3
+Cautious menace 2 4 3 3 5 3
+Cautious menace 2 4 3 4 4 3
+Cautious menace 2 4 3 4 5 3
+Cautious menace 2 4 3 5 5 3
+Cautious menace 2 4 4 2 2 3
+Cautious menace 2 4 4 2 3 3
+Cautious menace 2 4 4 2 4 3
+Cautious menace 2 4 4 2 5 3
+Cautious menace 2 4 4 3 3 3
+Cautious menace 2 4 4 3 4 3
+Cautious menace 2 4 4 3 5 3
+Cautious menace 2 4 4 4 4 3
+Cautious menace 2 4 4 4 5 3
+Cautious menace 2 4 4 5 5 3
+Cautious chump 2 2 3 0 1 0
+Cautious chump 2 2 3 0 2 3
+Cautious chump 2 2 3 0 3 3
+Cautious chump 2 2 3 1 1 0
+Cautious chump 2 2 3 1 2 3
+Cautious chump 2 2 3 1 3 7
+Cautious chump 2 2 5 0 1 0
+Cautious chump 2 2 5 0 2 3
+Cautious chump 2 2 5 0 3 3
+Cautious chump 2 2 5 1 1 0
+Cautious chump 2 2 5 1 2 3
+Cautious chump 2 2 5 1 3 7
+Cautious chump 2 4 3 0 1 0
+Cautious chump 2 4 3 0 2 3
+Cautious chump 2 4 3 0 3 3
+Cautious chump 2 4 3 1 1 0
+Cautious chump 2 4 3 1 2 3
+Cautious chump 2 4 3 1 3 7
+Cautious chump 2 4 5 0 1 0
+Cautious chump 2 4 5 0 2 3
+Cautious chump 2 4 5 0 3 3
+Cautious chump 2 4 5 1 1 0
+Cautious chump 2 4 5 1 2 3
+Cautious chump 2 4 5 1 3 7
+Cautious chump 2 6 3 0 1 0
+Cautious chump 2 6 3 0 2 3
+Cautious chump 2 6 3 0 3 3
+Cautious chump 2 6 3 1 1 0
+Cautious chump 2 6 3 1 2 3
+Cautious chump 2 6 3 1 3 3
+Cautious chump 2 6 5 0 1 0
+Cautious chump 2 6 5 0 2 3
+Cautious chump 2 6 5 0 3 3
+Cautious chump 2 6 5 1 1 0
+Cautious chump 2 6 5 1 2 3
+Cautious chump 2 6 5 1 3 7
+Cautious chump 2 20 3 0 1 0
+Cautious chump 2 20 3 0 2 0
+Cautious chump 2 20 3 0 3 0
+Cautious chump 2 20 3 1 1 0
+Cautious chump 2 20 3 1 2 0
+Cautious chump 2 20 3 1 3 0
+Cautious chump 2 20 5 0 1 0
+Cautious chump 2 20 5 0 2 0
+Cautious chump 2 20 5 0 3 0
+Cautious chump 2 20 5 1 1 0
+Cautious chump 2 20 5 1 2 0
+Cautious chump 2 20 5 1 3 0
+Cautious cadence 2 1 0 3 0 0
+Cautious cadence 2 1 0 4 0 0
+Cautious cadence 2 1 1 3 1 0
+Cautious cadence 2 1 1 4 0 2
+Cautious cadence 2 1 2 3 1 2
+Cautious cadence 2 1 2 4 1 2
+Cautious cadence 2 1 3 3 1 2
+Cautious cadence 2 1 3 4 1 2
+Cautious cadence 2 2 0 3 0 0
+Cautious cadence 2 2 0 4 0 0
+Cautious cadence 2 2 1 3 0 0
+Cautious cadence 2 2 1 4 0 0
+Cautious cadence 2 2 2 3 1 0
+Cautious cadence 2 2 2 4 0 2
+Cautious cadence 2 2 3 3 1 0
+Cautious cadence 2 2 3 4 0 2
+Cautious lure 2 1 1 1
+Cautious lure 2 1 2 1
+Cautious lure 2 1 3 3
+Cautious lure 2 1 4 1
+Cautious lure 2 1 5 3
+Cautious lure 2 1 6 3
+Cautious lure 2 1 7 7
+Cautious lure 2 3 1 1
+Cautious lure 2 3 2 1
+Cautious lure 2 3 3 3
+Cautious lure 2 3 4 1
+Cautious lure 2 3 5 3
+Cautious lure 2 3 6 3
+Cautious lure 2 3 7 7
+Cautious lure 2 5 1 1
+Cautious lure 2 5 2 1
+Cautious lure 2 5 3 3
+Cautious lure 2 5 4 1
+Cautious lure 2 5 5 3
+Cautious lure 2 5 6 3
+Cautious lure 2 5 7 7
+Cautious menace 3 20 2 2 2 0
+Cautious menace 3 20 2 2 3 0
+Cautious menace 3 20 2 2 4 0
+Cautious menace 3 20 2 2 5 0
+Cautious menace 3 20 2 3 3 3
+Cautious menace 3 20 2 3 4 3
+Cautious menace 3 20 2 3 5 3
+Cautious menace 3 20 2 4 4 3
+Cautious menace 3 20 2 4 5 3
+Cautious menace 3 20 2 5 5 3
+Cautious menace 3 20 3 2 2 0
+Cautious menace 3 20 3 2 3 0
+Cautious menace 3 20 3 2 4 0
+Cautious menace 3 20 3 2 5 0
+Cautious menace 3 20 3 3 3 0
+Cautious menace 3 20 3 3 4 0
+Cautious menace 3 20 3 3 5 0
+Cautious menace 3 20 3 4 4 3
+Cautious menace 3 20 3 4 5 3
+Cautious menace 3 20 3 5 5 3
+Cautious menace 3 20 4 2 2 0
+Cautious menace 3 20 4 2 3 0
+Cautious menace 3 20 4 2 4 0
+Cautious menace 3 20 4 2 5 0
+Cautious menace 3 20 4 3 3 0
+Cautious menace 3 20 4 3 4 0
+Cautious menace 3 20 4 3 5 0
+Cautious menace 3 20 4 4 4 0
+Cautious menace 3 20 4 4 5 0
+Cautious menace 3 20 4 5 5 3
+Cautious menace 3 4 2 2 2 3
+Cautious menace 3 4 2 2 3 3
+Cautious menace 3 4 2 2 4 3
+Cautious menace 3 4 2 2 5 3
+Cautious menace 3 4 2 3 3 3
+Cautious menace 3 4 2 3 4 3
+Cautious menace 3 4 2 3 5 3
+Cautious menace 3 4 2 4 4 3
+Cautious menace 3 4 2 4 5 3
+Cautious menace 3 4 2 5 5 3
+Cautious menace 3 4 3 2 2 3
+Cautious menace 3 4 3 2 3 3
+Cautious menace 3 4 3 2 4 3
+Cautious menace 3 4 3 2 5 3
+Cautious menace 3 4 3 3 3 3
+Cautious menace 3 4 3 3 4 3
+Cautious menace 3 4 3 3 5 3
+Cautious menace 3 4 3 4 4 3
+Cautious menace 3 4 3 4 5 3
+Cautious menace 3 4 3 5 5 3
+Cautious menace 3 4 4 2 2 3
+Cautious menace 3 4 4 2 3 3
+Cautious menace 3 4 4 2 4 3
+Cautious menace 3 4 4 2 5 3
+Cautious menace 3 4 4 3 3 3
+Cautious menace 3 4 4 3 4 3
+Cautious menace 3 4 4 3 5 3
+Cautious menace 3 4 4 4 4 3
+Cautious menace 3 4 4 4 5 3
+Cautious menace 3 4 4 5 5 3
+Cautious chump 3 2 3 0 1 0
+Cautious chump 3 2 3 0 2 3
+Cautious chump 3 2 3 0 3 3
+Cautious chump 3 2 3 1 1 0
+Cautious chump 3 2 3 1 2 3
+Cautious chump 3 2 3 1 3 7
+Cautious chump 3 2 5 0 1 0
+Cautious chump 3 2 5 0 2 3
+Cautious chump 3 2 5 0 3 3
+Cautious chump 3 2 5 1 1 0
+Cautious chump 3 2 5 1 2 3
+Cautious chump 3 2 5 1 3 7
+Cautious chump 3 4 3 0 1 0
+Cautious chump 3 4 3 0 2 3
+Cautious chump 3 4 3 0 3 3
+Cautious chump 3 4 3 1 1 0
+Cautious chump 3 4 3 1 2 3
+Cautious chump 3 4 3 1 3 7
+Cautious chump 3 4 5 0 1 0
+Cautious chump 3 4 5 0 2 3
+Cautious chump 3 4 5 0 3 3
+Cautious chump 3 4 5 1 1 0
+Cautious chump 3 4 5 1 2 3
+Cautious chump 3 4 5 1 3 7
+Cautious chump 3 6 3 0 1 0
+Cautious chump 3 6 3 0 2 3
+Cautious chump 3 6 3 0 3 3
+Cautious chump 3 6 3 1 1 0
+Cautious chump 3 6 3 1 2 3
+Cautious chump 3 6 3 1 3 3
+Cautious chump 3 6 5 0 1 0
+Cautious chump 3 6 5 0 2 3
+Cautious chump 3 6 5 0 3 3
+Cautious chump 3 6 5 1 1 0
+Cautious chump 3 6 5 1 2 3
+Cautious chump 3 6 5 1 3 7
+Cautious chump 3 20 3 0 1 0
+Cautious chump 3 20 3 0 2 0
+Cautious chump 3 20 3 0 3 0
+Cautious chump 3 20 3 1 1 0
+Cautious chump 3 20 3 1 2 0
+Cautious chump 3 20 3 1 3 0
+Cautious chump 3 20 5 0 1 0
+Cautious chump 3 20 5 0 2 0
+Cautious chump 3 20 5 0 3 0
+Cautious chump 3 20 5 1 1 0
+Cautious chump 3 20 5 1 2 0
+Cautious chump 3 20 5 1 3 0
+Cautious cadence 3 1 0 3 0 0
+Cautious cadence 3 1 0 4 0 0
+Cautious cadence 3 1 1 3 1 0
+Cautious cadence 3 1 1 4 0 2
+Cautious cadence 3 1 2 3 1 2
+Cautious cadence 3 1 2 4 1 2
+Cautious cadence 3 1 3 3 1 2
+Cautious cadence 3 1 3 4 1 2
+Cautious cadence 3 2 0 3 0 0
+Cautious cadence 3 2 0 4 0 0
+Cautious cadence 3 2 1 3 0 0
+Cautious cadence 3 2 1 4 0 0
+Cautious cadence 3 2 2 3 1 0
+Cautious cadence 3 2 2 4 0 2
+Cautious cadence 3 2 3 3 1 0
+Cautious cadence 3 2 3 4 0 2
+Cautious lure 3 1 1 1
+Cautious lure 3 1 2 1
+Cautious lure 3 1 3 3
+Cautious lure 3 1 4 1
+Cautious lure 3 1 5 3
+Cautious lure 3 1 6 3
+Cautious lure 3 1 7 7
+Cautious lure 3 3 1 1
+Cautious lure 3 3 2 1
+Cautious lure 3 3 3 3
+Cautious lure 3 3 4 1
+Cautious lure 3 3 5 3
+Cautious lure 3 3 6 3
+Cautious lure 3 3 7 7
+Cautious lure 3 5 1 1
+Cautious lure 3 5 2 1
+Cautious lure 3 5 3 3
+Cautious lure 3 5 4 1
+Cautious lure 3 5 5 3
+Cautious lure 3 5 6 3
+Cautious lure 3 5 7 7
+Reckless menace 0 20 2 2 2 0
+Reckless menace 0 20 2 2 3 0
+Reckless menace 0 20 2 2 4 0
+Reckless menace 0 20 2 2 5 0
+Reckless menace 0 20 2 3 3 3
+Reckless menace 0 20 2 3 4 3
+Reckless menace 0 20 2 3 5 3
+Reckless menace 0 20 2 4 4 3
+Reckless menace 0 20 2 4 5 3
+Reckless menace 0 20 2 5 5 3
+Reckless menace 0 20 3 2 2 0
+Reckless menace 0 20 3 2 3 0
+Reckless menace 0 20 3 2 4 0
+Reckless menace 0 20 3 2 5 0
+Reckless menace 0 20 3 3 3 0
+Reckless menace 0 20 3 3 4 0
+Reckless menace 0 20 3 3 5 0
+Reckless menace 0 20 3 4 4 3
+Reckless menace 0 20 3 4 5 3
+Reckless menace 0 20 3 5 5 3
+Reckless menace 0 20 4 2 2 0
+Reckless menace 0 20 4 2 3 0
+Reckless menace 0 20 4 2 4 0
+Reckless menace 0 20 4 2 5 0
+Reckless menace 0 20 4 3 3 0
+Reckless menace 0 20 4 3 4 0
+Reckless menace 0 20 4 3 5 0
+Reckless menace 0 20 4 4 4 0
+Reckless menace 0 20 4 4 5 0
+Reckless menace 0 20 4 5 5 3
+Reckless menace 0 4 2 2 2 3
+Reckless menace 0 4 2 2 3 3
+Reckless menace 0 4 2 2 4 3
+Reckless menace 0 4 2 2 5 3
+Reckless menace 0 4 2 3 3 3
+Reckless menace 0 4 2 3 4 3
+Reckless menace 0 4 2 3 5 3
+Reckless menace 0 4 2 4 4 3
+Reckless menace 0 4 2 4 5 3
+Reckless menace 0 4 2 5 5 3
+Reckless menace 0 4 3 2 2 3
+Reckless menace 0 4 3 2 3 3
+Reckless menace 0 4 3 2 4 3
+Reckless menace 0 4 3 2 5 3
+Reckless menace 0 4 3 3 3 3
+Reckless menace 0 4 3 3 4 3
+Reckless menace 0 4 3 3 5 3
+Reckless menace 0 4 3 4 4 3
+Reckless menace 0 4 3 4 5 3
+Reckless menace 0 4 3 5 5 3
+Reckless menace 0 4 4 2 2 3
+Reckless menace 0 4 4 2 3 3
+Reckless menace 0 4 4 2 4 3
+Reckless menace 0 4 4 2 5 3
+Reckless menace 0 4 4 3 3 3
+Reckless menace 0 4 4 3 4 3
+Reckless menace 0 4 4 3 5 3
+Reckless menace 0 4 4 4 4 3
+Reckless menace 0 4 4 4 5 3
+Reckless menace 0 4 4 5 5 3
+Reckless chump 0 2 3 0 1 0
+Reckless chump 0 2 3 0 2 3
+Reckless chump 0 2 3 0 3 3
+Reckless chump 0 2 3 1 1 0
+Reckless chump 0 2 3 1 2 3
+Reckless chump 0 2 3 1 3 7
+Reckless chump 0 2 5 0 1 0
+Reckless chump 0 2 5 0 2 3
+Reckless chump 0 2 5 0 3 3
+Reckless chump 0 2 5 1 1 0
+Reckless chump 0 2 5 1 2 3
+Reckless chump 0 2 5 1 3 7
+Reckless chump 0 4 3 0 1 0
+Reckless chump 0 4 3 0 2 3
+Reckless chump 0 4 3 0 3 3
+Reckless chump 0 4 3 1 1 0
+Reckless chump 0 4 3 1 2 3
+Reckless chump 0 4 3 1 3 7
+Reckless chump 0 4 5 0 1 0
+Reckless chump 0 4 5 0 2 3
+Reckless chump 0 4 5 0 3 3
+Reckless chump 0 4 5 1 1 0
+Reckless chump 0 4 5 1 2 3
+Reckless chump 0 4 5 1 3 7
+Reckless chump 0 6 3 0 1 0
+Reckless chump 0 6 3 0 2 3
+Reckless chump 0 6 3 0 3 3
+Reckless chump 0 6 3 1 1 0
+Reckless chump 0 6 3 1 2 3
+Reckless chump 0 6 3 1 3 3
+Reckless chump 0 6 5 0 1 0
+Reckless chump 0 6 5 0 2 3
+Reckless chump 0 6 5 0 3 3
+Reckless chump 0 6 5 1 1 0
+Reckless chump 0 6 5 1 2 3
+Reckless chump 0 6 5 1 3 7
+Reckless chump 0 20 3 0 1 0
+Reckless chump 0 20 3 0 2 0
+Reckless chump 0 20 3 0 3 0
+Reckless chump 0 20 3 1 1 0
+Reckless chump 0 20 3 1 2 0
+Reckless chump 0 20 3 1 3 0
+Reckless chump 0 20 5 0 1 0
+Reckless chump 0 20 5 0 2 0
+Reckless chump 0 20 5 0 3 0
+Reckless chump 0 20 5 1 1 0
+Reckless chump 0 20 5 1 2 0
+Reckless chump 0 20 5 1 3 0
+Reckless cadence 0 1 0 3 0 0
+Reckless cadence 0 1 0 4 0 0
+Reckless cadence 0 1 1 3 1 0
+Reckless cadence 0 1 1 4 0 2
+Reckless cadence 0 1 2 3 1 2
+Reckless cadence 0 1 2 4 1 2
+Reckless cadence 0 1 3 3 1 2
+Reckless cadence 0 1 3 4 1 2
+Reckless cadence 0 2 0 3 0 0
+Reckless cadence 0 2 0 4 0 0
+Reckless cadence 0 2 1 3 0 0
+Reckless cadence 0 2 1 4 0 0
+Reckless cadence 0 2 2 3 1 0
+Reckless cadence 0 2 2 4 0 2
+Reckless cadence 0 2 3 3 1 0
+Reckless cadence 0 2 3 4 0 2
+Reckless lure 0 1 1 1
+Reckless lure 0 1 2 1
+Reckless lure 0 1 3 3
+Reckless lure 0 1 4 1
+Reckless lure 0 1 5 3
+Reckless lure 0 1 6 3
+Reckless lure 0 1 7 7
+Reckless lure 0 3 1 1
+Reckless lure 0 3 2 1
+Reckless lure 0 3 3 3
+Reckless lure 0 3 4 1
+Reckless lure 0 3 5 3
+Reckless lure 0 3 6 3
+Reckless lure 0 3 7 7
+Reckless lure 0 5 1 1
+Reckless lure 0 5 2 1
+Reckless lure 0 5 3 3
+Reckless lure 0 5 4 1
+Reckless lure 0 5 5 3
+Reckless lure 0 5 6 3
+Reckless lure 0 5 7 7
+Reckless menace 1 20 2 2 2 0
+Reckless menace 1 20 2 2 3 0
+Reckless menace 1 20 2 2 4 0
+Reckless menace 1 20 2 2 5 0
+Reckless menace 1 20 2 3 3 3
+Reckless menace 1 20 2 3 4 3
+Reckless menace 1 20 2 3 5 3
+Reckless menace 1 20 2 4 4 3
+Reckless menace 1 20 2 4 5 3
+Reckless menace 1 20 2 5 5 3
+Reckless menace 1 20 3 2 2 0
+Reckless menace 1 20 3 2 3 0
+Reckless menace 1 20 3 2 4 0
+Reckless menace 1 20 3 2 5 0
+Reckless menace 1 20 3 3 3 0
+Reckless menace 1 20 3 3 4 0
+Reckless menace 1 20 3 3 5 0
+Reckless menace 1 20 3 4 4 3
+Reckless menace 1 20 3 4 5 3
+Reckless menace 1 20 3 5 5 3
+Reckless menace 1 20 4 2 2 0
+Reckless menace 1 20 4 2 3 0
+Reckless menace 1 20 4 2 4 0
+Reckless menace 1 20 4 2 5 0
+Reckless menace 1 20 4 3 3 0
+Reckless menace 1 20 4 3 4 0
+Reckless menace 1 20 4 3 5 0
+Reckless menace 1 20 4 4 4 0
+Reckless menace 1 20 4 4 5 0
+Reckless menace 1 20 4 5 5 3
+Reckless menace 1 4 2 2 2 3
+Reckless menace 1 4 2 2 3 3
+Reckless menace 1 4 2 2 4 3
+Reckless menace 1 4 2 2 5 3
+Reckless menace 1 4 2 3 3 3
+Reckless menace 1 4 2 3 4 3
+Reckless menace 1 4 2 3 5 3
+Reckless menace 1 4 2 4 4 3
+Reckless menace 1 4 2 4 5 3
+Reckless menace 1 4 2 5 5 3
+Reckless menace 1 4 3 2 2 3
+Reckless menace 1 4 3 2 3 3
+Reckless menace 1 4 3 2 4 3
+Reckless menace 1 4 3 2 5 3
+Reckless menace 1 4 3 3 3 3
+Reckless menace 1 4 3 3 4 3
+Reckless menace 1 4 3 3 5 3
+Reckless menace 1 4 3 4 4 3
+Reckless menace 1 4 3 4 5 3
+Reckless menace 1 4 3 5 5 3
+Reckless menace 1 4 4 2 2 3
+Reckless menace 1 4 4 2 3 3
+Reckless menace 1 4 4 2 4 3
+Reckless menace 1 4 4 2 5 3
+Reckless menace 1 4 4 3 3 3
+Reckless menace 1 4 4 3 4 3
+Reckless menace 1 4 4 3 5 3
+Reckless menace 1 4 4 4 4 3
+Reckless menace 1 4 4 4 5 3
+Reckless menace 1 4 4 5 5 3
+Reckless chump 1 2 3 0 1 0
+Reckless chump 1 2 3 0 2 3
+Reckless chump 1 2 3 0 3 3
+Reckless chump 1 2 3 1 1 0
+Reckless chump 1 2 3 1 2 3
+Reckless chump 1 2 3 1 3 7
+Reckless chump 1 2 5 0 1 0
+Reckless chump 1 2 5 0 2 3
+Reckless chump 1 2 5 0 3 3
+Reckless chump 1 2 5 1 1 0
+Reckless chump 1 2 5 1 2 3
+Reckless chump 1 2 5 1 3 7
+Reckless chump 1 4 3 0 1 0
+Reckless chump 1 4 3 0 2 3
+Reckless chump 1 4 3 0 3 3
+Reckless chump 1 4 3 1 1 0
+Reckless chump 1 4 3 1 2 3
+Reckless chump 1 4 3 1 3 7
+Reckless chump 1 4 5 0 1 0
+Reckless chump 1 4 5 0 2 3
+Reckless chump 1 4 5 0 3 3
+Reckless chump 1 4 5 1 1 0
+Reckless chump 1 4 5 1 2 3
+Reckless chump 1 4 5 1 3 7
+Reckless chump 1 6 3 0 1 0
+Reckless chump 1 6 3 0 2 3
+Reckless chump 1 6 3 0 3 3
+Reckless chump 1 6 3 1 1 0
+Reckless chump 1 6 3 1 2 3
+Reckless chump 1 6 3 1 3 3
+Reckless chump 1 6 5 0 1 0
+Reckless chump 1 6 5 0 2 3
+Reckless chump 1 6 5 0 3 3
+Reckless chump 1 6 5 1 1 0
+Reckless chump 1 6 5 1 2 3
+Reckless chump 1 6 5 1 3 7
+Reckless chump 1 20 3 0 1 0
+Reckless chump 1 20 3 0 2 0
+Reckless chump 1 20 3 0 3 0
+Reckless chump 1 20 3 1 1 0
+Reckless chump 1 20 3 1 2 0
+Reckless chump 1 20 3 1 3 0
+Reckless chump 1 20 5 0 1 0
+Reckless chump 1 20 5 0 2 0
+Reckless chump 1 20 5 0 3 0
+Reckless chump 1 20 5 1 1 0
+Reckless chump 1 20 5 1 2 0
+Reckless chump 1 20 5 1 3 0
+Reckless cadence 1 1 0 3 0 0
+Reckless cadence 1 1 0 4 0 0
+Reckless cadence 1 1 1 3 1 0
+Reckless cadence 1 1 1 4 0 2
+Reckless cadence 1 1 2 3 1 2
+Reckless cadence 1 1 2 4 1 2
+Reckless cadence 1 1 3 3 1 2
+Reckless cadence 1 1 3 4 1 2
+Reckless cadence 1 2 0 3 0 0
+Reckless cadence 1 2 0 4 0 0
+Reckless cadence 1 2 1 3 0 0
+Reckless cadence 1 2 1 4 0 0
+Reckless cadence 1 2 2 3 1 0
+Reckless cadence 1 2 2 4 0 2
+Reckless cadence 1 2 3 3 1 0
+Reckless cadence 1 2 3 4 0 2
+Reckless lure 1 1 1 1
+Reckless lure 1 1 2 1
+Reckless lure 1 1 3 3
+Reckless lure 1 1 4 1
+Reckless lure 1 1 5 3
+Reckless lure 1 1 6 3
+Reckless lure 1 1 7 7
+Reckless lure 1 3 1 1
+Reckless lure 1 3 2 1
+Reckless lure 1 3 3 3
+Reckless lure 1 3 4 1
+Reckless lure 1 3 5 3
+Reckless lure 1 3 6 3
+Reckless lure 1 3 7 7
+Reckless lure 1 5 1 1
+Reckless lure 1 5 2 1
+Reckless lure 1 5 3 3
+Reckless lure 1 5 4 1
+Reckless lure 1 5 5 3
+Reckless lure 1 5 6 3
+Reckless lure 1 5 7 7
+Reckless menace 2 20 2 2 2 0
+Reckless menace 2 20 2 2 3 0
+Reckless menace 2 20 2 2 4 0
+Reckless menace 2 20 2 2 5 0
+Reckless menace 2 20 2 3 3 3
+Reckless menace 2 20 2 3 4 3
+Reckless menace 2 20 2 3 5 3
+Reckless menace 2 20 2 4 4 3
+Reckless menace 2 20 2 4 5 3
+Reckless menace 2 20 2 5 5 3
+Reckless menace 2 20 3 2 2 0
+Reckless menace 2 20 3 2 3 0
+Reckless menace 2 20 3 2 4 0
+Reckless menace 2 20 3 2 5 0
+Reckless menace 2 20 3 3 3 0
+Reckless menace 2 20 3 3 4 0
+Reckless menace 2 20 3 3 5 0
+Reckless menace 2 20 3 4 4 3
+Reckless menace 2 20 3 4 5 3
+Reckless menace 2 20 3 5 5 3
+Reckless menace 2 20 4 2 2 0
+Reckless menace 2 20 4 2 3 0
+Reckless menace 2 20 4 2 4 0
+Reckless menace 2 20 4 2 5 0
+Reckless menace 2 20 4 3 3 0
+Reckless menace 2 20 4 3 4 0
+Reckless menace 2 20 4 3 5 0
+Reckless menace 2 20 4 4 4 0
+Reckless menace 2 20 4 4 5 0
+Reckless menace 2 20 4 5 5 3
+Reckless menace 2 4 2 2 2 3
+Reckless menace 2 4 2 2 3 3
+Reckless menace 2 4 2 2 4 3
+Reckless menace 2 4 2 2 5 3
+Reckless menace 2 4 2 3 3 3
+Reckless menace 2 4 2 3 4 3
+Reckless menace 2 4 2 3 5 3
+Reckless menace 2 4 2 4 4 3
+Reckless menace 2 4 2 4 5 3
+Reckless menace 2 4 2 5 5 3
+Reckless menace 2 4 3 2 2 3
+Reckless menace 2 4 3 2 3 3
+Reckless menace 2 4 3 2 4 3
+Reckless menace 2 4 3 2 5 3
+Reckless menace 2 4 3 3 3 3
+Reckless menace 2 4 3 3 4 3
+Reckless menace 2 4 3 3 5 3
+Reckless menace 2 4 3 4 4 3
+Reckless menace 2 4 3 4 5 3
+Reckless menace 2 4 3 5 5 3
+Reckless menace 2 4 4 2 2 3
+Reckless menace 2 4 4 2 3 3
+Reckless menace 2 4 4 2 4 3
+Reckless menace 2 4 4 2 5 3
+Reckless menace 2 4 4 3 3 3
+Reckless menace 2 4 4 3 4 3
+Reckless menace 2 4 4 3 5 3
+Reckless menace 2 4 4 4 4 3
+Reckless menace 2 4 4 4 5 3
+Reckless menace 2 4 4 5 5 3
+Reckless chump 2 2 3 0 1 0
+Reckless chump 2 2 3 0 2 3
+Reckless chump 2 2 3 0 3 3
+Reckless chump 2 2 3 1 1 0
+Reckless chump 2 2 3 1 2 3
+Reckless chump 2 2 3 1 3 7
+Reckless chump 2 2 5 0 1 0
+Reckless chump 2 2 5 0 2 3
+Reckless chump 2 2 5 0 3 3
+Reckless chump 2 2 5 1 1 0
+Reckless chump 2 2 5 1 2 3
+Reckless chump 2 2 5 1 3 7
+Reckless chump 2 4 3 0 1 0
+Reckless chump 2 4 3 0 2 3
+Reckless chump 2 4 3 0 3 3
+Reckless chump 2 4 3 1 1 0
+Reckless chump 2 4 3 1 2 3
+Reckless chump 2 4 3 1 3 7
+Reckless chump 2 4 5 0 1 0
+Reckless chump 2 4 5 0 2 3
+Reckless chump 2 4 5 0 3 3
+Reckless chump 2 4 5 1 1 0
+Reckless chump 2 4 5 1 2 3
+Reckless chump 2 4 5 1 3 7
+Reckless chump 2 6 3 0 1 0
+Reckless chump 2 6 3 0 2 3
+Reckless chump 2 6 3 0 3 3
+Reckless chump 2 6 3 1 1 0
+Reckless chump 2 6 3 1 2 3
+Reckless chump 2 6 3 1 3 3
+Reckless chump 2 6 5 0 1 0
+Reckless chump 2 6 5 0 2 3
+Reckless chump 2 6 5 0 3 3
+Reckless chump 2 6 5 1 1 0
+Reckless chump 2 6 5 1 2 3
+Reckless chump 2 6 5 1 3 7
+Reckless chump 2 20 3 0 1 0
+Reckless chump 2 20 3 0 2 0
+Reckless chump 2 20 3 0 3 0
+Reckless chump 2 20 3 1 1 0
+Reckless chump 2 20 3 1 2 0
+Reckless chump 2 20 3 1 3 0
+Reckless chump 2 20 5 0 1 0
+Reckless chump 2 20 5 0 2 0
+Reckless chump 2 20 5 0 3 0
+Reckless chump 2 20 5 1 1 0
+Reckless chump 2 20 5 1 2 0
+Reckless chump 2 20 5 1 3 0
+Reckless cadence 2 1 0 3 0 0
+Reckless cadence 2 1 0 4 0 0
+Reckless cadence 2 1 1 3 1 0
+Reckless cadence 2 1 1 4 0 2
+Reckless cadence 2 1 2 3 1 2
+Reckless cadence 2 1 2 4 1 2
+Reckless cadence 2 1 3 3 1 2
+Reckless cadence 2 1 3 4 1 2
+Reckless cadence 2 2 0 3 0 0
+Reckless cadence 2 2 0 4 0 0
+Reckless cadence 2 2 1 3 0 0
+Reckless cadence 2 2 1 4 0 0
+Reckless cadence 2 2 2 3 1 0
+Reckless cadence 2 2 2 4 0 2
+Reckless cadence 2 2 3 3 1 0
+Reckless cadence 2 2 3 4 0 2
+Reckless lure 2 1 1 1
+Reckless lure 2 1 2 1
+Reckless lure 2 1 3 3
+Reckless lure 2 1 4 1
+Reckless lure 2 1 5 3
+Reckless lure 2 1 6 3
+Reckless lure 2 1 7 7
+Reckless lure 2 3 1 1
+Reckless lure 2 3 2 1
+Reckless lure 2 3 3 3
+Reckless lure 2 3 4 1
+Reckless lure 2 3 5 3
+Reckless lure 2 3 6 3
+Reckless lure 2 3 7 7
+Reckless lure 2 5 1 1
+Reckless lure 2 5 2 1
+Reckless lure 2 5 3 3
+Reckless lure 2 5 4 1
+Reckless lure 2 5 5 3
+Reckless lure 2 5 6 3
+Reckless lure 2 5 7 7
+Reckless menace 3 20 2 2 2 0
+Reckless menace 3 20 2 2 3 0
+Reckless menace 3 20 2 2 4 0
+Reckless menace 3 20 2 2 5 0
+Reckless menace 3 20 2 3 3 3
+Reckless menace 3 20 2 3 4 3
+Reckless menace 3 20 2 3 5 3
+Reckless menace 3 20 2 4 4 3
+Reckless menace 3 20 2 4 5 3
+Reckless menace 3 20 2 5 5 3
+Reckless menace 3 20 3 2 2 0
+Reckless menace 3 20 3 2 3 0
+Reckless menace 3 20 3 2 4 0
+Reckless menace 3 20 3 2 5 0
+Reckless menace 3 20 3 3 3 0
+Reckless menace 3 20 3 3 4 0
+Reckless menace 3 20 3 3 5 0
+Reckless menace 3 20 3 4 4 3
+Reckless menace 3 20 3 4 5 3
+Reckless menace 3 20 3 5 5 3
+Reckless menace 3 20 4 2 2 0
+Reckless menace 3 20 4 2 3 0
+Reckless menace 3 20 4 2 4 0
+Reckless menace 3 20 4 2 5 0
+Reckless menace 3 20 4 3 3 0
+Reckless menace 3 20 4 3 4 0
+Reckless menace 3 20 4 3 5 0
+Reckless menace 3 20 4 4 4 0
+Reckless menace 3 20 4 4 5 0
+Reckless menace 3 20 4 5 5 3
+Reckless menace 3 4 2 2 2 3
+Reckless menace 3 4 2 2 3 3
+Reckless menace 3 4 2 2 4 3
+Reckless menace 3 4 2 2 5 3
+Reckless menace 3 4 2 3 3 3
+Reckless menace 3 4 2 3 4 3
+Reckless menace 3 4 2 3 5 3
+Reckless menace 3 4 2 4 4 3
+Reckless menace 3 4 2 4 5 3
+Reckless menace 3 4 2 5 5 3
+Reckless menace 3 4 3 2 2 3
+Reckless menace 3 4 3 2 3 3
+Reckless menace 3 4 3 2 4 3
+Reckless menace 3 4 3 2 5 3
+Reckless menace 3 4 3 3 3 3
+Reckless menace 3 4 3 3 4 3
+Reckless menace 3 4 3 3 5 3
+Reckless menace 3 4 3 4 4 3
+Reckless menace 3 4 3 4 5 3
+Reckless menace 3 4 3 5 5 3
+Reckless menace 3 4 4 2 2 3
+Reckless menace 3 4 4 2 3 3
+Reckless menace 3 4 4 2 4 3
+Reckless menace 3 4 4 2 5 3
+Reckless menace 3 4 4 3 3 3
+Reckless menace 3 4 4 3 4 3
+Reckless menace 3 4 4 3 5 3
+Reckless menace 3 4 4 4 4 3
+Reckless menace 3 4 4 4 5 3
+Reckless menace 3 4 4 5 5 3
+Reckless chump 3 2 3 0 1 0
+Reckless chump 3 2 3 0 2 3
+Reckless chump 3 2 3 0 3 3
+Reckless chump 3 2 3 1 1 0
+Reckless chump 3 2 3 1 2 3
+Reckless chump 3 2 3 1 3 7
+Reckless chump 3 2 5 0 1 0
+Reckless chump 3 2 5 0 2 3
+Reckless chump 3 2 5 0 3 3
+Reckless chump 3 2 5 1 1 0
+Reckless chump 3 2 5 1 2 3
+Reckless chump 3 2 5 1 3 7
+Reckless chump 3 4 3 0 1 0
+Reckless chump 3 4 3 0 2 3
+Reckless chump 3 4 3 0 3 3
+Reckless chump 3 4 3 1 1 0
+Reckless chump 3 4 3 1 2 3
+Reckless chump 3 4 3 1 3 7
+Reckless chump 3 4 5 0 1 0
+Reckless chump 3 4 5 0 2 3
+Reckless chump 3 4 5 0 3 3
+Reckless chump 3 4 5 1 1 0
+Reckless chump 3 4 5 1 2 3
+Reckless chump 3 4 5 1 3 7
+Reckless chump 3 6 3 0 1 0
+Reckless chump 3 6 3 0 2 3
+Reckless chump 3 6 3 0 3 3
+Reckless chump 3 6 3 1 1 0
+Reckless chump 3 6 3 1 2 3
+Reckless chump 3 6 3 1 3 3
+Reckless chump 3 6 5 0 1 0
+Reckless chump 3 6 5 0 2 3
+Reckless chump 3 6 5 0 3 3
+Reckless chump 3 6 5 1 1 0
+Reckless chump 3 6 5 1 2 3
+Reckless chump 3 6 5 1 3 7
+Reckless chump 3 20 3 0 1 0
+Reckless chump 3 20 3 0 2 0
+Reckless chump 3 20 3 0 3 0
+Reckless chump 3 20 3 1 1 0
+Reckless chump 3 20 3 1 2 0
+Reckless chump 3 20 3 1 3 0
+Reckless chump 3 20 5 0 1 0
+Reckless chump 3 20 5 0 2 0
+Reckless chump 3 20 5 0 3 0
+Reckless chump 3 20 5 1 1 0
+Reckless chump 3 20 5 1 2 0
+Reckless chump 3 20 5 1 3 0
+Reckless cadence 3 1 0 3 0 0
+Reckless cadence 3 1 0 4 0 0
+Reckless cadence 3 1 1 3 1 0
+Reckless cadence 3 1 1 4 0 2
+Reckless cadence 3 1 2 3 1 2
+Reckless cadence 3 1 2 4 1 2
+Reckless cadence 3 1 3 3 1 2
+Reckless cadence 3 1 3 4 1 2
+Reckless cadence 3 2 0 3 0 0
+Reckless cadence 3 2 0 4 0 0
+Reckless cadence 3 2 1 3 0 0
+Reckless cadence 3 2 1 4 0 0
+Reckless cadence 3 2 2 3 1 0
+Reckless cadence 3 2 2 4 0 2
+Reckless cadence 3 2 3 3 1 0
+Reckless cadence 3 2 3 4 0 2
+Reckless lure 3 1 1 1
+Reckless lure 3 1 2 1
+Reckless lure 3 1 3 3
+Reckless lure 3 1 4 1
+Reckless lure 3 1 5 3
+Reckless lure 3 1 6 3
+Reckless lure 3 1 7 7
+Reckless lure 3 3 1 1
+Reckless lure 3 3 2 1
+Reckless lure 3 3 3 3
+Reckless lure 3 3 4 1
+Reckless lure 3 3 5 3
+Reckless lure 3 3 6 3
+Reckless lure 3 3 7 7
+Reckless lure 3 5 1 1
+Reckless lure 3 5 2 1
+Reckless lure 3 5 3 3
+Reckless lure 3 5 4 1
+Reckless lure 3 5 5 3
+Reckless lure 3 5 6 3
+Reckless lure 3 5 7 7
+Experimental menace 0 20 2 2 2 0
+Experimental menace 0 20 2 2 3 0
+Experimental menace 0 20 2 2 4 0
+Experimental menace 0 20 2 2 5 0
+Experimental menace 0 20 2 3 3 3
+Experimental menace 0 20 2 3 4 3
+Experimental menace 0 20 2 3 5 3
+Experimental menace 0 20 2 4 4 3
+Experimental menace 0 20 2 4 5 3
+Experimental menace 0 20 2 5 5 3
+Experimental menace 0 20 3 2 2 0
+Experimental menace 0 20 3 2 3 0
+Experimental menace 0 20 3 2 4 0
+Experimental menace 0 20 3 2 5 0
+Experimental menace 0 20 3 3 3 0
+Experimental menace 0 20 3 3 4 0
+Experimental menace 0 20 3 3 5 0
+Experimental menace 0 20 3 4 4 3
+Experimental menace 0 20 3 4 5 3
+Experimental menace 0 20 3 5 5 3
+Experimental menace 0 20 4 2 2 0
+Experimental menace 0 20 4 2 3 0
+Experimental menace 0 20 4 2 4 0
+Experimental menace 0 20 4 2 5 0
+Experimental menace 0 20 4 3 3 0
+Experimental menace 0 20 4 3 4 0
+Experimental menace 0 20 4 3 5 0
+Experimental menace 0 20 4 4 4 0
+Experimental menace 0 20 4 4 5 0
+Experimental menace 0 20 4 5 5 3
+Experimental menace 0 4 2 2 2 3
+Experimental menace 0 4 2 2 3 3
+Experimental menace 0 4 2 2 4 3
+Experimental menace 0 4 2 2 5 3
+Experimental menace 0 4 2 3 3 3
+Experimental menace 0 4 2 3 4 3
+Experimental menace 0 4 2 3 5 3
+Experimental menace 0 4 2 4 4 3
+Experimental menace 0 4 2 4 5 3
+Experimental menace 0 4 2 5 5 3
+Experimental menace 0 4 3 2 2 3
+Experimental menace 0 4 3 2 3 3
+Experimental menace 0 4 3 2 4 3
+Experimental menace 0 4 3 2 5 3
+Experimental menace 0 4 3 3 3 3
+Experimental menace 0 4 3 3 4 3
+Experimental menace 0 4 3 3 5 3
+Experimental menace 0 4 3 4 4 3
+Experimental menace 0 4 3 4 5 3
+Experimental menace 0 4 3 5 5 3
+Experimental menace 0 4 4 2 2 3
+Experimental menace 0 4 4 2 3 3
+Experimental menace 0 4 4 2 4 3
+Experimental menace 0 4 4 2 5 3
+Experimental menace 0 4 4 3 3 3
+Experimental menace 0 4 4 3 4 3
+Experimental menace 0 4 4 3 5 3
+Experimental menace 0 4 4 4 4 3
+Experimental menace 0 4 4 4 5 3
+Experimental menace 0 4 4 5 5 3
+Experimental chump 0 2 3 0 1 0
+Experimental chump 0 2 3 0 2 3
+Experimental chump 0 2 3 0 3 3
+Experimental chump 0 2 3 1 1 0
+Experimental chump 0 2 3 1 2 3
+Experimental chump 0 2 3 1 3 7
+Experimental chump 0 2 5 0 1 0
+Experimental chump 0 2 5 0 2 3
+Experimental chump 0 2 5 0 3 3
+Experimental chump 0 2 5 1 1 0
+Experimental chump 0 2 5 1 2 3
+Experimental chump 0 2 5 1 3 7
+Experimental chump 0 4 3 0 1 0
+Experimental chump 0 4 3 0 2 3
+Experimental chump 0 4 3 0 3 3
+Experimental chump 0 4 3 1 1 0
+Experimental chump 0 4 3 1 2 3
+Experimental chump 0 4 3 1 3 7
+Experimental chump 0 4 5 0 1 0
+Experimental chump 0 4 5 0 2 3
+Experimental chump 0 4 5 0 3 3
+Experimental chump 0 4 5 1 1 0
+Experimental chump 0 4 5 1 2 3
+Experimental chump 0 4 5 1 3 7
+Experimental chump 0 6 3 0 1 0
+Experimental chump 0 6 3 0 2 3
+Experimental chump 0 6 3 0 3 0
+Experimental chump 0 6 3 1 1 0
+Experimental chump 0 6 3 1 2 3
+Experimental chump 0 6 3 1 3 0
+Experimental chump 0 6 5 0 1 0
+Experimental chump 0 6 5 0 2 3
+Experimental chump 0 6 5 0 3 3
+Experimental chump 0 6 5 1 1 0
+Experimental chump 0 6 5 1 2 3
+Experimental chump 0 6 5 1 3 7
+Experimental chump 0 20 3 0 1 0
+Experimental chump 0 20 3 0 2 0
+Experimental chump 0 20 3 0 3 0
+Experimental chump 0 20 3 1 1 0
+Experimental chump 0 20 3 1 2 0
+Experimental chump 0 20 3 1 3 0
+Experimental chump 0 20 5 0 1 0
+Experimental chump 0 20 5 0 2 0
+Experimental chump 0 20 5 0 3 0
+Experimental chump 0 20 5 1 1 0
+Experimental chump 0 20 5 1 2 0
+Experimental chump 0 20 5 1 3 0
+Experimental cadence 0 1 0 3 0 0
+Experimental cadence 0 1 0 4 0 0
+Experimental cadence 0 1 1 3 1 0
+Experimental cadence 0 1 1 4 0 2
+Experimental cadence 0 1 2 3 1 2
+Experimental cadence 0 1 2 4 1 2
+Experimental cadence 0 1 3 3 1 2
+Experimental cadence 0 1 3 4 1 2
+Experimental cadence 0 2 0 3 0 0
+Experimental cadence 0 2 0 4 0 0
+Experimental cadence 0 2 1 3 0 0
+Experimental cadence 0 2 1 4 0 0
+Experimental cadence 0 2 2 3 1 0
+Experimental cadence 0 2 2 4 0 2
+Experimental cadence 0 2 3 3 1 0
+Experimental cadence 0 2 3 4 0 2
+Experimental lure 0 1 1 1
+Experimental lure 0 1 2 1
+Experimental lure 0 1 3 3
+Experimental lure 0 1 4 1
+Experimental lure 0 1 5 3
+Experimental lure 0 1 6 3
+Experimental lure 0 1 7 7
+Experimental lure 0 3 1 1
+Experimental lure 0 3 2 1
+Experimental lure 0 3 3 3
+Experimental lure 0 3 4 1
+Experimental lure 0 3 5 3
+Experimental lure 0 3 6 3
+Experimental lure 0 3 7 7
+Experimental lure 0 5 1 1
+Experimental lure 0 5 2 1
+Experimental lure 0 5 3 3
+Experimental lure 0 5 4 1
+Experimental lure 0 5 5 3
+Experimental lure 0 5 6 3
+Experimental lure 0 5 7 7
+Experimental menace 1 20 2 2 2 0
+Experimental menace 1 20 2 2 3 0
+Experimental menace 1 20 2 2 4 0
+Experimental menace 1 20 2 2 5 0
+Experimental menace 1 20 2 3 3 3
+Experimental menace 1 20 2 3 4 3
+Experimental menace 1 20 2 3 5 3
+Experimental menace 1 20 2 4 4 3
+Experimental menace 1 20 2 4 5 3
+Experimental menace 1 20 2 5 5 3
+Experimental menace 1 20 3 2 2 0
+Experimental menace 1 20 3 2 3 0
+Experimental menace 1 20 3 2 4 0
+Experimental menace 1 20 3 2 5 0
+Experimental menace 1 20 3 3 3 0
+Experimental menace 1 20 3 3 4 0
+Experimental menace 1 20 3 3 5 0
+Experimental menace 1 20 3 4 4 3
+Experimental menace 1 20 3 4 5 3
+Experimental menace 1 20 3 5 5 3
+Experimental menace 1 20 4 2 2 0
+Experimental menace 1 20 4 2 3 0
+Experimental menace 1 20 4 2 4 0
+Experimental menace 1 20 4 2 5 0
+Experimental menace 1 20 4 3 3 0
+Experimental menace 1 20 4 3 4 0
+Experimental menace 1 20 4 3 5 0
+Experimental menace 1 20 4 4 4 0
+Experimental menace 1 20 4 4 5 0
+Experimental menace 1 20 4 5 5 3
+Experimental menace 1 4 2 2 2 3
+Experimental menace 1 4 2 2 3 3
+Experimental menace 1 4 2 2 4 3
+Experimental menace 1 4 2 2 5 3
+Experimental menace 1 4 2 3 3 3
+Experimental menace 1 4 2 3 4 3
+Experimental menace 1 4 2 3 5 3
+Experimental menace 1 4 2 4 4 3
+Experimental menace 1 4 2 4 5 3
+Experimental menace 1 4 2 5 5 3
+Experimental menace 1 4 3 2 2 3
+Experimental menace 1 4 3 2 3 3
+Experimental menace 1 4 3 2 4 3
+Experimental menace 1 4 3 2 5 3
+Experimental menace 1 4 3 3 3 3
+Experimental menace 1 4 3 3 4 3
+Experimental menace 1 4 3 3 5 3
+Experimental menace 1 4 3 4 4 3
+Experimental menace 1 4 3 4 5 3
+Experimental menace 1 4 3 5 5 3
+Experimental menace 1 4 4 2 2 3
+Experimental menace 1 4 4 2 3 3
+Experimental menace 1 4 4 2 4 3
+Experimental menace 1 4 4 2 5 3
+Experimental menace 1 4 4 3 3 3
+Experimental menace 1 4 4 3 4 3
+Experimental menace 1 4 4 3 5 3
+Experimental menace 1 4 4 4 4 3
+Experimental menace 1 4 4 4 5 3
+Experimental menace 1 4 4 5 5 3
+Experimental chump 1 2 3 0 1 0
+Experimental chump 1 2 3 0 2 3
+Experimental chump 1 2 3 0 3 3
+Experimental chump 1 2 3 1 1 0
+Experimental chump 1 2 3 1 2 3
+Experimental chump 1 2 3 1 3 7
+Experimental chump 1 2 5 0 1 0
+Experimental chump 1 2 5 0 2 3
+Experimental chump 1 2 5 0 3 3
+Experimental chump 1 2 5 1 1 0
+Experimental chump 1 2 5 1 2 3
+Experimental chump 1 2 5 1 3 7
+Experimental chump 1 4 3 0 1 0
+Experimental chump 1 4 3 0 2 3
+Experimental chump 1 4 3 0 3 3
+Experimental chump 1 4 3 1 1 0
+Experimental chump 1 4 3 1 2 3
+Experimental chump 1 4 3 1 3 7
+Experimental chump 1 4 5 0 1 0
+Experimental chump 1 4 5 0 2 3
+Experimental chump 1 4 5 0 3 3
+Experimental chump 1 4 5 1 1 0
+Experimental chump 1 4 5 1 2 3
+Experimental chump 1 4 5 1 3 7
+Experimental chump 1 6 3 0 1 0
+Experimental chump 1 6 3 0 2 3
+Experimental chump 1 6 3 0 3 3
+Experimental chump 1 6 3 1 1 0
+Experimental chump 1 6 3 1 2 3
+Experimental chump 1 6 3 1 3 7
+Experimental chump 1 6 5 0 1 0
+Experimental chump 1 6 5 0 2 3
+Experimental chump 1 6 5 0 3 3
+Experimental chump 1 6 5 1 1 0
+Experimental chump 1 6 5 1 2 3
+Experimental chump 1 6 5 1 3 7
+Experimental chump 1 20 3 0 1 0
+Experimental chump 1 20 3 0 2 0
+Experimental chump 1 20 3 0 3 0
+Experimental chump 1 20 3 1 1 0
+Experimental chump 1 20 3 1 2 0
+Experimental chump 1 20 3 1 3 0
+Experimental chump 1 20 5 0 1 0
+Experimental chump 1 20 5 0 2 0
+Experimental chump 1 20 5 0 3 0
+Experimental chump 1 20 5 1 1 0
+Experimental chump 1 20 5 1 2 0
+Experimental chump 1 20 5 1 3 0
+Experimental cadence 1 1 0 3 0 0
+Experimental cadence 1 1 0 4 0 0
+Experimental cadence 1 1 1 3 1 0
+Experimental cadence 1 1 1 4 0 2
+Experimental cadence 1 1 2 3 1 2
+Experimental cadence 1 1 2 4 1 2
+Experimental cadence 1 1 3 3 1 2
+Experimental cadence 1 1 3 4 1 2
+Experimental cadence 1 2 0 3 0 0
+Experimental cadence 1 2 0 4 0 0
+Experimental cadence 1 2 1 3 0 0
+Experimental cadence 1 2 1 4 0 0
+Experimental cadence 1 2 2 3 1 0
+Experimental cadence 1 2 2 4 0 2
+Experimental cadence 1 2 3 3 1 0
+Experimental cadence 1 2 3 4 0 2
+Experimental lure 1 1 1 1
+Experimental lure 1 1 2 1
+Experimental lure 1 1 3 3
+Experimental lure 1 1 4 1
+Experimental lure 1 1 5 3
+Experimental lure 1 1 6 3
+Experimental lure 1 1 7 7
+Experimental lure 1 3 1 1
+Experimental lure 1 3 2 1
+Experimental lure 1 3 3 3
+Experimental lure 1 3 4 1
+Experimental lure 1 3 5 3
+Experimental lure 1 3 6 3
+Experimental lure 1 3 7 7
+Experimental lure 1 5 1 1
+Experimental lure 1 5 2 1
+Experimental lure 1 5 3 3
+Experimental lure 1 5 4 1
+Experimental lure 1 5 5 3
+Experimental lure 1 5 6 3
+Experimental lure 1 5 7 7
+Experimental menace 2 20 2 2 2 0
+Experimental menace 2 20 2 2 3 0
+Experimental menace 2 20 2 2 4 0
+Experimental menace 2 20 2 2 5 0
+Experimental menace 2 20 2 3 3 3
+Experimental menace 2 20 2 3 4 3
+Experimental menace 2 20 2 3 5 3
+Experimental menace 2 20 2 4 4 3
+Experimental menace 2 20 2 4 5 3
+Experimental menace 2 20 2 5 5 3
+Experimental menace 2 20 3 2 2 0
+Experimental menace 2 20 3 2 3 0
+Experimental menace 2 20 3 2 4 0
+Experimental menace 2 20 3 2 5 0
+Experimental menace 2 20 3 3 3 0
+Experimental menace 2 20 3 3 4 0
+Experimental menace 2 20 3 3 5 0
+Experimental menace 2 20 3 4 4 3
+Experimental menace 2 20 3 4 5 3
+Experimental menace 2 20 3 5 5 3
+Experimental menace 2 20 4 2 2 0
+Experimental menace 2 20 4 2 3 0
+Experimental menace 2 20 4 2 4 0
+Experimental menace 2 20 4 2 5 0
+Experimental menace 2 20 4 3 3 0
+Experimental menace 2 20 4 3 4 0
+Experimental menace 2 20 4 3 5 0
+Experimental menace 2 20 4 4 4 0
+Experimental menace 2 20 4 4 5 0
+Experimental menace 2 20 4 5 5 3
+Experimental menace 2 4 2 2 2 3
+Experimental menace 2 4 2 2 3 3
+Experimental menace 2 4 2 2 4 3
+Experimental menace 2 4 2 2 5 3
+Experimental menace 2 4 2 3 3 3
+Experimental menace 2 4 2 3 4 3
+Experimental menace 2 4 2 3 5 3
+Experimental menace 2 4 2 4 4 3
+Experimental menace 2 4 2 4 5 3
+Experimental menace 2 4 2 5 5 3
+Experimental menace 2 4 3 2 2 3
+Experimental menace 2 4 3 2 3 3
+Experimental menace 2 4 3 2 4 3
+Experimental menace 2 4 3 2 5 3
+Experimental menace 2 4 3 3 3 3
+Experimental menace 2 4 3 3 4 3
+Experimental menace 2 4 3 3 5 3
+Experimental menace 2 4 3 4 4 3
+Experimental menace 2 4 3 4 5 3
+Experimental menace 2 4 3 5 5 3
+Experimental menace 2 4 4 2 2 3
+Experimental menace 2 4 4 2 3 3
+Experimental menace 2 4 4 2 4 3
+Experimental menace 2 4 4 2 5 3
+Experimental menace 2 4 4 3 3 3
+Experimental menace 2 4 4 3 4 3
+Experimental menace 2 4 4 3 5 3
+Experimental menace 2 4 4 4 4 3
+Experimental menace 2 4 4 4 5 3
+Experimental menace 2 4 4 5 5 3
+Experimental chump 2 2 3 0 1 0
+Experimental chump 2 2 3 0 2 3
+Experimental chump 2 2 3 0 3 3
+Experimental chump 2 2 3 1 1 0
+Experimental chump 2 2 3 1 2 3
+Experimental chump 2 2 3 1 3 7
+Experimental chump 2 2 5 0 1 0
+Experimental chump 2 2 5 0 2 3
+Experimental chump 2 2 5 0 3 3
+Experimental chump 2 2 5 1 1 0
+Experimental chump 2 2 5 1 2 3
+Experimental chump 2 2 5 1 3 7
+Experimental chump 2 4 3 0 1 0
+Experimental chump 2 4 3 0 2 3
+Experimental chump 2 4 3 0 3 3
+Experimental chump 2 4 3 1 1 0
+Experimental chump 2 4 3 1 2 3
+Experimental chump 2 4 3 1 3 7
+Experimental chump 2 4 5 0 1 0
+Experimental chump 2 4 5 0 2 3
+Experimental chump 2 4 5 0 3 3
+Experimental chump 2 4 5 1 1 0
+Experimental chump 2 4 5 1 2 3
+Experimental chump 2 4 5 1 3 7
+Experimental chump 2 6 3 0 1 0
+Experimental chump 2 6 3 0 2 3
+Experimental chump 2 6 3 0 3 3
+Experimental chump 2 6 3 1 1 0
+Experimental chump 2 6 3 1 2 3
+Experimental chump 2 6 3 1 3 7
+Experimental chump 2 6 5 0 1 0
+Experimental chump 2 6 5 0 2 3
+Experimental chump 2 6 5 0 3 3
+Experimental chump 2 6 5 1 1 0
+Experimental chump 2 6 5 1 2 3
+Experimental chump 2 6 5 1 3 7
+Experimental chump 2 20 3 0 1 0
+Experimental chump 2 20 3 0 2 0
+Experimental chump 2 20 3 0 3 0
+Experimental chump 2 20 3 1 1 0
+Experimental chump 2 20 3 1 2 0
+Experimental chump 2 20 3 1 3 0
+Experimental chump 2 20 5 0 1 0
+Experimental chump 2 20 5 0 2 0
+Experimental chump 2 20 5 0 3 0
+Experimental chump 2 20 5 1 1 0
+Experimental chump 2 20 5 1 2 0
+Experimental chump 2 20 5 1 3 0
+Experimental cadence 2 1 0 3 0 0
+Experimental cadence 2 1 0 4 0 0
+Experimental cadence 2 1 1 3 1 0
+Experimental cadence 2 1 1 4 0 2
+Experimental cadence 2 1 2 3 1 2
+Experimental cadence 2 1 2 4 1 2
+Experimental cadence 2 1 3 3 1 2
+Experimental cadence 2 1 3 4 1 2
+Experimental cadence 2 2 0 3 0 0
+Experimental cadence 2 2 0 4 0 0
+Experimental cadence 2 2 1 3 0 0
+Experimental cadence 2 2 1 4 0 0
+Experimental cadence 2 2 2 3 1 0
+Experimental cadence 2 2 2 4 0 2
+Experimental cadence 2 2 3 3 1 0
+Experimental cadence 2 2 3 4 0 2
+Experimental lure 2 1 1 1
+Experimental lure 2 1 2 1
+Experimental lure 2 1 3 3
+Experimental lure 2 1 4 1
+Experimental lure 2 1 5 3
+Experimental lure 2 1 6 3
+Experimental lure 2 1 7 7
+Experimental lure 2 3 1 1
+Experimental lure 2 3 2 1
+Experimental lure 2 3 3 3
+Experimental lure 2 3 4 1
+Experimental lure 2 3 5 3
+Experimental lure 2 3 6 3
+Experimental lure 2 3 7 7
+Experimental lure 2 5 1 1
+Experimental lure 2 5 2 1
+Experimental lure 2 5 3 3
+Experimental lure 2 5 4 1
+Experimental lure 2 5 5 3
+Experimental lure 2 5 6 3
+Experimental lure 2 5 7 7
+Experimental menace 3 20 2 2 2 0
+Experimental menace 3 20 2 2 3 0
+Experimental menace 3 20 2 2 4 0
+Experimental menace 3 20 2 2 5 0
+Experimental menace 3 20 2 3 3 3
+Experimental menace 3 20 2 3 4 3
+Experimental menace 3 20 2 3 5 3
+Experimental menace 3 20 2 4 4 3
+Experimental menace 3 20 2 4 5 3
+Experimental menace 3 20 2 5 5 3
+Experimental menace 3 20 3 2 2 0
+Experimental menace 3 20 3 2 3 0
+Experimental menace 3 20 3 2 4 0
+Experimental menace 3 20 3 2 5 0
+Experimental menace 3 20 3 3 3 0
+Experimental menace 3 20 3 3 4 0
+Experimental menace 3 20 3 3 5 0
+Experimental menace 3 20 3 4 4 3
+Experimental menace 3 20 3 4 5 3
+Experimental menace 3 20 3 5 5 3
+Experimental menace 3 20 4 2 2 0
+Experimental menace 3 20 4 2 3 0
+Experimental menace 3 20 4 2 4 0
+Experimental menace 3 20 4 2 5 0
+Experimental menace 3 20 4 3 3 0
+Experimental menace 3 20 4 3 4 0
+Experimental menace 3 20 4 3 5 0
+Experimental menace 3 20 4 4 4 0
+Experimental menace 3 20 4 4 5 0
+Experimental menace 3 20 4 5 5 3
+Experimental menace 3 4 2 2 2 3
+Experimental menace 3 4 2 2 3 3
+Experimental menace 3 4 2 2 4 3
+Experimental menace 3 4 2 2 5 3
+Experimental menace 3 4 2 3 3 3
+Experimental menace 3 4 2 3 4 3
+Experimental menace 3 4 2 3 5 3
+Experimental menace 3 4 2 4 4 3
+Experimental menace 3 4 2 4 5 3
+Experimental menace 3 4 2 5 5 3
+Experimental menace 3 4 3 2 2 3
+Experimental menace 3 4 3 2 3 3
+Experimental menace 3 4 3 2 4 3
+Experimental menace 3 4 3 2 5 3
+Experimental menace 3 4 3 3 3 3
+Experimental menace 3 4 3 3 4 3
+Experimental menace 3 4 3 3 5 3
+Experimental menace 3 4 3 4 4 3
+Experimental menace 3 4 3 4 5 3
+Experimental menace 3 4 3 5 5 3
+Experimental menace 3 4 4 2 2 3
+Experimental menace 3 4 4 2 3 3
+Experimental menace 3 4 4 2 4 3
+Experimental menace 3 4 4 2 5 3
+Experimental menace 3 4 4 3 3 3
+Experimental menace 3 4 4 3 4 3
+Experimental menace 3 4 4 3 5 3
+Experimental menace 3 4 4 4 4 3
+Experimental menace 3 4 4 4 5 3
+Experimental menace 3 4 4 5 5 3
+Experimental chump 3 2 3 0 1 0
+Experimental chump 3 2 3 0 2 3
+Experimental chump 3 2 3 0 3 3
+Experimental chump 3 2 3 1 1 0
+Experimental chump 3 2 3 1 2 3
+Experimental chump 3 2 3 1 3 7
+Experimental chump 3 2 5 0 1 0
+Experimental chump 3 2 5 0 2 3
+Experimental chump 3 2 5 0 3 3
+Experimental chump 3 2 5 1 1 0
+Experimental chump 3 2 5 1 2 3
+Experimental chump 3 2 5 1 3 7
+Experimental chump 3 4 3 0 1 0
+Experimental chump 3 4 3 0 2 3
+Experimental chump 3 4 3 0 3 3
+Experimental chump 3 4 3 1 1 0
+Experimental chump 3 4 3 1 2 3
+Experimental chump 3 4 3 1 3 3
+Experimental chump 3 4 5 0 1 0
+Experimental chump 3 4 5 0 2 3
+Experimental chump 3 4 5 0 3 3
+Experimental chump 3 4 5 1 1 0
+Experimental chump 3 4 5 1 2 3
+Experimental chump 3 4 5 1 3 7
+Experimental chump 3 6 3 0 1 0
+Experimental chump 3 6 3 0 2 3
+Experimental chump 3 6 3 0 3 3
+Experimental chump 3 6 3 1 1 0
+Experimental chump 3 6 3 1 2 3
+Experimental chump 3 6 3 1 3 3
+Experimental chump 3 6 5 0 1 0
+Experimental chump 3 6 5 0 2 3
+Experimental chump 3 6 5 0 3 3
+Experimental chump 3 6 5 1 1 0
+Experimental chump 3 6 5 1 2 3
+Experimental chump 3 6 5 1 3 3
+Experimental chump 3 20 3 0 1 0
+Experimental chump 3 20 3 0 2 0
+Experimental chump 3 20 3 0 3 0
+Experimental chump 3 20 3 1 1 0
+Experimental chump 3 20 3 1 2 0
+Experimental chump 3 20 3 1 3 0
+Experimental chump 3 20 5 0 1 0
+Experimental chump 3 20 5 0 2 0
+Experimental chump 3 20 5 0 3 0
+Experimental chump 3 20 5 1 1 0
+Experimental chump 3 20 5 1 2 0
+Experimental chump 3 20 5 1 3 0
+Experimental cadence 3 1 0 3 0 0
+Experimental cadence 3 1 0 4 0 0
+Experimental cadence 3 1 1 3 1 0
+Experimental cadence 3 1 1 4 0 2
+Experimental cadence 3 1 2 3 1 2
+Experimental cadence 3 1 2 4 1 2
+Experimental cadence 3 1 3 3 1 2
+Experimental cadence 3 1 3 4 1 2
+Experimental cadence 3 2 0 3 0 0
+Experimental cadence 3 2 0 4 0 0
+Experimental cadence 3 2 1 3 0 0
+Experimental cadence 3 2 1 4 0 0
+Experimental cadence 3 2 2 3 1 0
+Experimental cadence 3 2 2 4 0 2
+Experimental cadence 3 2 3 3 1 0
+Experimental cadence 3 2 3 4 0 2
+Experimental lure 3 1 1 1
+Experimental lure 3 1 2 1
+Experimental lure 3 1 3 3
+Experimental lure 3 1 4 1
+Experimental lure 3 1 5 3
+Experimental lure 3 1 6 3
+Experimental lure 3 1 7 7
+Experimental lure 3 3 1 1
+Experimental lure 3 3 2 1
+Experimental lure 3 3 3 3
+Experimental lure 3 3 4 1
+Experimental lure 3 3 5 3
+Experimental lure 3 3 6 3
+Experimental lure 3 3 7 7
+Experimental lure 3 5 1 1
+Experimental lure 3 5 2 1
+Experimental lure 3 5 3 3
+Experimental lure 3 5 4 1
+Experimental lure 3 5 5 3
+Experimental lure 3 5 6 3
+Experimental lure 3 5 7 7
+blockers 0 1 0 1 2 2 1 0
+attackers 1 0 1 2 2 1 0
+blockers 0 1 0 1 3 2 1 0
+attackers 1 0 1 3 2 1 0
+blockers 0 1 0 1 4 1 0 2
+attackers 1 0 1 4 1 0 2
+blockers 0 1 0 1 5 2 1 0
+attackers 1 0 1 5 2 1 0
+blockers 0 1 0 2 1 1 2 0
+attackers 1 0 2 1 1 2 0
+blockers 0 1 0 2 3 2 0 1
+attackers 1 0 2 3 2 0 1
+blockers 0 1 0 2 4 1 0 2
+attackers 1 0 2 4 1 0 2
+blockers 0 1 0 2 5 1 2 0
+attackers 1 0 2 5 1 2 0
+blockers 0 1 0 3 1 1 2 0
+attackers 1 0 3 1 1 2 0
+blockers 0 1 0 3 2 1 0 2
+attackers 1 0 3 2 1 0 2
+blockers 0 1 0 3 4 1 0 2
+attackers 1 0 3 4 1 0 2
+blockers 0 1 0 3 5 1 2 0
+attackers 1 0 3 5 1 2 0
+blockers 0 1 0 4 1 2 0 1
+attackers 1 0 4 1 2 0 1
+blockers 0 1 0 4 2 2 0 1
+attackers 1 0 4 2 2 0 1
+blockers 0 1 0 4 3 2 0 1
+attackers 1 0 4 3 2 0 1
+blockers 0 1 0 4 5 2 0 1
+attackers 1 0 4 5 2 0 1
+blockers 0 1 0 5 1 1 2 0
+attackers 1 0 5 1 1 2 0
+blockers 0 1 0 5 2 2 1 0
+attackers 1 0 5 2 2 1 0
+blockers 0 1 0 5 3 2 1 0
+attackers 1 0 5 3 2 1 0
+blockers 0 1 0 5 4 1 0 2
+attackers 1 0 5 4 1 0 2
+blockers 0 1 1 0 2 2 0 1
+attackers 1 1 0 2 2 0 1
+blockers 0 1 1 0 3 2 0 1
+attackers 1 1 0 3 2 0 1
+blockers 0 1 1 0 4 0 1 2
+attackers 1 1 0 4 0 1 2
+blockers 0 1 1 0 5 2 0 1
+attackers 1 1 0 5 2 0 1
+blockers 0 1 1 2 0 1 0 2
+attackers 1 1 2 0 1 0 2
+blockers 0 1 1 2 3 2 0 1
+attackers 1 1 2 3 2 0 1
+blockers 0 1 1 2 4 1 0 2
+attackers 1 1 2 4 1 0 2
+blockers 0 1 1 2 5 1 2 0
+attackers 1 1 2 5 1 2 0
+blockers 0 1 1 3 0 1 0 2
+attackers 1 1 3 0 1 0 2
+blockers 0 1 1 3 2 1 0 2
+attackers 1 1 3 2 1 0 2
+blockers 0 1 1 3 4 1 0 2
+attackers 1 1 3 4 1 0 2
+blockers 0 1 1 3 5 1 2 0
+attackers 1 1 3 5 1 2 0
+blockers 0 1 1 4 0 0 2 1
+attackers 1 1 4 0 0 2 1
+blockers 0 1 1 4 2 2 0 1
+attackers 1 1 4 2 2 0 1
+blockers 0 1 1 4 3 2 0 1
+attackers 1 1 4 3 2 0 1
+blockers 0 1 1 4 5 2 0 1
+attackers 1 1 4 5 2 0 1
+blockers 0 1 1 5 0 1 0 2
+attackers 1 1 5 0 1 0 2
+blockers 0 1 1 5 2 2 1 0
+attackers 1 1 5 2 2 1 0
+blockers 0 1 1 5 3 2 1 0
+attackers 1 1 5 3 2 1 0
+blockers 0 1 1 5 4 1 0 2
+attackers 1 1 5 4 1 0 2
+blockers 0 1 2 0 1 0 2 1
+attackers 1 2 0 1 0 2 1
+blockers 0 1 2 0 3 2 1 0
+attackers 1 2 0 3 2 1 0
+blockers 0 1 2 0 4 0 1 2
+attackers 1 2 0 4 0 1 2
+blockers 0 1 2 0 5 0 2 1
+attackers 1 2 0 5 0 2 1
+blockers 0 1 2 1 0 0 1 2
+attackers 1 2 1 0 0 1 2
+blockers 0 1 2 1 3 2 1 0
+attackers 1 2 1 3 2 1 0
+blockers 0 1 2 1 4 0 1 2
+attackers 1 2 1 4 0 1 2
+blockers 0 1 2 1 5 0 2 1
+attackers 1 2 1 5 0 2 1
+blockers 0 1 2 3 0 1 2 0
+attackers 1 2 3 0 1 2 0
+blockers 0 1 2 3 1 1 2 0
+attackers 1 2 3 1 1 2 0
+blockers 0 1 2 3 4 1 2 0
+attackers 1 2 3 4 1 2 0
+blockers 0 1 2 3 5 1 2 0
+attackers 1 2 3 5 1 2 0
+blockers 0 1 2 4 0 0 2 1
+attackers 1 2 4 0 0 2 1
+blockers 0 1 2 4 1 0 2 1
+attackers 1 2 4 1 0 2 1
+blockers 0 1 2 4 3 2 1 0
+attackers 1 2 4 3 2 1 0
+blockers 0 1 2 4 5 0 2 1
+attackers 1 2 4 5 0 2 1
+blockers 0 1 2 5 0 0 1 2
+attackers 1 2 5 0 0 1 2
+blockers 0 1 2 5 1 0 1 2
+attackers 1 2 5 1 0 1 2
+blockers 0 1 2 5 3 2 1 0
+attackers 1 2 5 3 2 1 0
+blockers 0 1 2 5 4 0 1 2
+attackers 1 2 5 4 0 1 2
+blockers 0 1 3 0 1 0 2 1
+attackers 1 3 0 1 0 2 1
+blockers 0 1 3 0 2 0 1 2
+attackers 1 3 0 2 0 1 2
+blockers 0 1 3 0 4 0 1 2
+attackers 1 3 0 4 0 1 2
+blockers 0 1 3 0 5 0 2 1
+attackers 1 3 0 5 0 2 1
+blockers 0 1 3 1 0 0 1 2
+attackers 1 3 1 0 0 1 2
+blockers 0 1 3 1 2 0 1 2
+attackers 1 3 1 2 0 1 2
+blockers 0 1 3 1 4 0 1 2
+attackers 1 3 1 4 0 1 2
+blockers 0 1 3 1 5 0 2 1
+attackers 1 3 1 5 0 2 1
+blockers 0 1 3 2 0 0 2 1
+attackers 1 3 2 0 0 2 1
+blockers 0 1 3 2 1 0 2 1
+attackers 1 3 2 1 0 2 1
+blockers 0 1 3 2 4 0 2 1
+attackers 1 3 2 4 0 2 1
+blockers 0 1 3 2 5 0 2 1
+attackers 1 3 2 5 0 2 1
+blockers 0 1 3 4 0 0 2 1
+attackers 1 3 4 0 0 2 1
+blockers 0 1 3 4 1 0 2 1
+attackers 1 3 4 1 0 2 1
+blockers 0 1 3 4 2 0 1 2
+attackers 1 3 4 2 0 1 2
+blockers 0 1 3 4 5 0 2 1
+attackers 1 3 4 5 0 2 1
+blockers 0 1 3 5 0 0 1 2
+attackers 1 3 5 0 0 1 2
+blockers 0 1 3 5 1 0 1 2
+attackers 1 3 5 1 0 1 2
+blockers 0 1 3 5 2 0 1 2
+attackers 1 3 5 2 0 1 2
+blockers 0 1 3 5 4 0 1 2
+attackers 1 3 5 4 0 1 2
+blockers 0 1 4 0 1 2 1 0
+attackers 1 4 0 1 2 1 0
+blockers 0 1 4 0 2 2 1 0
+attackers 1 4 0 2 2 1 0
+blockers 0 1 4 0 3 2 1 0
+attackers 1 4 0 3 2 1 0
+blockers 0 1 4 0 5 2 1 0
+attackers 1 4 0 5 2 1 0
+blockers 0 1 4 1 0 1 2 0
+attackers 1 4 1 0 1 2 0
+blockers 0 1 4 1 2 2 1 0
+attackers 1 4 1 2 2 1 0
+blockers 0 1 4 1 3 2 1 0
+attackers 1 4 1 3 2 1 0
+blockers 0 1 4 1 5 2 1 0
+attackers 1 4 1 5 2 1 0
+blockers 0 1 4 2 0 1 2 0
+attackers 1 4 2 0 1 2 0
+blockers 0 1 4 2 1 1 2 0
+attackers 1 4 2 1 1 2 0
+blockers 0 1 4 2 3 2 0 1
+attackers 1 4 2 3 2 0 1
+blockers 0 1 4 2 5 1 2 0
+attackers 1 4 2 5 1 2 0
+blockers 0 1 4 3 0 1 2 0
+attackers 1 4 3 0 1 2 0
+blockers 0 1 4 3 1 1 2 0
+attackers 1 4 3 1 1 2 0
+blockers 0 1 4 3 2 1 0 2
+attackers 1 4 3 2 1 0 2
+blockers 0 1 4 3 5 1 2 0
+attackers 1 4 3 5 1 2 0
+blockers 0 1 4 5 0 1 2 0
+attackers 1 4 5 0 1 2 0
+blockers 0 1 4 5 1 1 2 0
+attackers 1 4 5 1 1 2 0
+blockers 0 1 4 5 2 2 1 0
+attackers 1 4 5 2 2 1 0
+blockers 0 1 4 5 3 2 1 0
+attackers 1 4 5 3 2 1 0
+blockers 0 1 5 0 1 0 2 1
+attackers 1 5 0 1 0 2 1
+blockers 0 1 5 0 2 2 0 1
+attackers 1 5 0 2 2 0 1
+blockers 0 1 5 0 3 2 0 1
+attackers 1 5 0 3 2 0 1
+blockers 0 1 5 0 4 0 1 2
+attackers 1 5 0 4 0 1 2
+blockers 0 1 5 1 0 0 1 2
+attackers 1 5 1 0 0 1 2
+blockers 0 1 5 1 2 2 0 1
+attackers 1 5 1 2 2 0 1
+blockers 0 1 5 1 3 2 0 1
+attackers 1 5 1 3 2 0 1
+blockers 0 1 5 1 4 0 1 2
+attackers 1 5 1 4 0 1 2
+blockers 0 1 5 2 0 1 0 2
+attackers 1 5 2 0 1 0 2
+blockers 0 1 5 2 1 1 0 2
+attackers 1 5 2 1 1 0 2
+blockers 0 1 5 2 3 2 0 1
+attackers 1 5 2 3 2 0 1
+blockers 0 1 5 2 4 1 0 2
+attackers 1 5 2 4 1 0 2
+blockers 0 1 5 3 0 1 0 2
+attackers 1 5 3 0 1 0 2
+blockers 0 1 5 3 1 1 0 2
+attackers 1 5 3 1 1 0 2
+blockers 0 1 5 3 2 1 0 2
+attackers 1 5 3 2 1 0 2
+blockers 0 1 5 3 4 1 0 2
+attackers 1 5 3 4 1 0 2
+blockers 0 1 5 4 0 0 2 1
+attackers 1 5 4 0 0 2 1
+blockers 0 1 5 4 1 0 2 1
+attackers 1 5 4 1 0 2 1
+blockers 0 1 5 4 2 2 0 1
+attackers 1 5 4 2 2 0 1
+blockers 0 1 5 4 3 2 0 1
+attackers 1 5 4 3 2 0 1
+blockers 0 2 0 1 2 0 1 2
+attackers 2 0 1 2 0 1 2
+blockers 0 2 0 1 3 0 1 2
+attackers 2 0 1 3 0 1 2
+blockers 0 2 0 1 4 0 1 2
+attackers 2 0 1 4 0 1 2
+blockers 0 2 0 1 5 0 2 1
+attackers 2 0 1 5 0 2 1
+blockers 0 2 0 2 1 0 2 1
+attackers 2 0 2 1 0 2 1
+blockers 0 2 0 2 3 0 2 1
+attackers 2 0 2 3 0 2 1
+blockers 0 2 0 2 4 0 2 1
+attackers 2 0 2 4 0 2 1
+blockers 0 2 0 2 5 0 2 1
+attackers 2 0 2 5 0 2 1
+blockers 0 2 0 3 1 0 2 1
+attackers 2 0 3 1 0 2 1
+blockers 0 2 0 3 2 0 1 2
+attackers 2 0 3 2 0 1 2
+blockers 0 2 0 3 4 0 2 1
+attackers 2 0 3 4 0 2 1
+blockers 0 2 0 3 5 0 2 1
+attackers 2 0 3 5 0 2 1
+blockers 0 2 0 4 1 0 2 1
+attackers 2 0 4 1 0 2 1
+blockers 0 2 0 4 2 0 1 2
+attackers 2 0 4 2 0 1 2
+blockers 0 2 0 4 3 0 1 2
+attackers 2 0 4 3 0 1 2
+blockers 0 2 0 4 5 0 2 1
+attackers 2 0 4 5 0 2 1
+blockers 0 2 0 5 1 0 1 2
+attackers 2 0 5 1 0 1 2
+blockers 0 2 0 5 2 0 1 2
+attackers 2 0 5 2 0 1 2
+blockers 0 2 0 5 3 0 1 2
+attackers 2 0 5 3 0 1 2
+blockers 0 2 0 5 4 0 1 2
+attackers 2 0 5 4 0 1 2
+blockers 0 2 1 0 2 1 0 2
+attackers 2 1 0 2 1 0 2
+blockers 0 2 1 0 3 1 0 2
+attackers 2 1 0 3 1 0 2
+blockers 0 2 1 0 4 1 0 2
+attackers 2 1 0 4 1 0 2
+blockers 0 2 1 0 5 1 2 0
+attackers 2 1 0 5 1 2 0
+blockers 0 2 1 2 0 2 0 1
+attackers 2 1 2 0 2 0 1
+blockers 0 2 1 2 3 2 1 0
+attackers 2 1 2 3 2 1 0
+blockers 0 2 1 2 4 1 0 2
+attackers 2 1 2 4 1 0 2
+blockers 0 2 1 2 5 1 2 0
+attackers 2 1 2 5 1 2 0
+blockers 0 2 1 3 0 2 0 1
+attackers 2 1 3 0 2 0 1
+blockers 0 2 1 3 2 1 2 0
+attackers 2 1 3 2 1 2 0
+blockers 0 2 1 3 4 1 0 2
+attackers 2 1 3 4 1 0 2
+blockers 0 2 1 3 5 1 2 0
+attackers 2 1 3 5 1 2 0
+blockers 0 2 1 4 0 2 0 1
+attackers 2 1 4 0 2 0 1
+blockers 0 2 1 4 2 2 0 1
+attackers 2 1 4 2 2 0 1
+blockers 0 2 1 4 3 2 0 1
+attackers 2 1 4 3 2 0 1
+blockers 0 2 1 4 5 2 0 1
+attackers 2 1 4 5 2 0 1
+blockers 0 2 1 5 0 2 1 0
+attackers 2 1 5 0 2 1 0
+blockers 0 2 1 5 2 2 1 0
+attackers 2 1 5 2 2 1 0
+blockers 0 2 1 5 3 2 1 0
+attackers 2 1 5 3 2 1 0
+blockers 0 2 1 5 4 1 0 2
+attackers 2 1 5 4 1 0 2
+blockers 0 2 2 0 1 1 2 0
+attackers 2 2 0 1 1 2 0
+blockers 0 2 2 0 3 1 2 0
+attackers 2 2 0 3 1 2 0
+blockers 0 2 2 0 4 1 2 0
+attackers 2 2 0 4 1 2 0
+blockers 0 2 2 0 5 1 2 0
+attackers 2 2 0 5 1 2 0
+blockers 0 2 2 1 0 2 1 0
+attackers 2 2 1 0 2 1 0
+blockers 0 2 2 1 3 2 0 1
+attackers 2 2 1 3 2 0 1
+blockers 0 2 2 1 4 0 1 2
+attackers 2 2 1 4 0 1 2
+blockers 0 2 2 1 5 0 2 1
+attackers 2 2 1 5 0 2 1
+blockers 0 2 2 3 0 2 1 0
+attackers 2 2 3 0 2 1 0
+blockers 0 2 2 3 1 1 0 2
+attackers 2 2 3 1 1 0 2
+blockers 0 2 2 3 4 1 0 2
+attackers 2 2 3 4 1 0 2
+blockers 0 2 2 3 5 1 0 2
+attackers 2 2 3 5 1 0 2
+blockers 0 2 2 4 0 2 1 0
+attackers 2 2 4 0 2 1 0
+blockers 0 2 2 4 1 0 2 1
+attackers 2 2 4 1 0 2 1
+blockers 0 2 2 4 3 2 0 1
+attackers 2 2 4 3 2 0 1
+blockers 0 2 2 4 5 0 2 1
+attackers 2 2 4 5 0 2 1
+blockers 0 2 2 5 0 2 1 0
+attackers 2 2 5 0 2 1 0
+blockers 0 2 2 5 1 0 1 2
+attackers 2 2 5 1 0 1 2
+blockers 0 2 2 5 3 2 0 1
+attackers 2 2 5 3 2 0 1
+blockers 0 2 2 5 4 0 1 2
+attackers 2 2 5 4 0 1 2
+blockers 0 2 3 0 1 1 2 0
+attackers 2 3 0 1 1 2 0
+blockers 0 2 3 0 2 1 0 2
+attackers 2 3 0 2 1 0 2
+blockers 0 2 3 0 4 1 2 0
+attackers 2 3 0 4 1 2 0
+blockers 0 2 3 0 5 1 2 0
+attackers 2 3 0 5 1 2 0
+blockers 0 2 3 1 0 2 1 0
+attackers 2 3 1 0 2 1 0
+blockers 0 2 3 1 2 0 2 1
+attackers 2 3 1 2 0 2 1
+blockers 0 2 3 1 4 0 1 2
+attackers 2 3 1 4 0 1 2
+blockers 0 2 3 1 5 0 2 1
+attackers 2 3 1 5 0 2 1
+blockers 0 2 3 2 0 2 0 1
+attackers 2 3 2 0 2 0 1
+blockers 0 2 3 2 1 0 1 2
+attackers 2 3 2 1 0 1 2
+blockers 0 2 3 2 4 0 1 2
+attackers 2 3 2 4 0 1 2
+blockers 0 2 3 2 5 0 1 2
+attackers 2 3 2 5 0 1 2
+blockers 0 2 3 4 0 2 1 0
+attackers 2 3 4 0 2 1 0
+blockers 0 2 3 4 1 0 2 1
+attackers 2 3 4 1 0 2 1
+blockers 0 2 3 4 2 0 2 1
+attackers 2 3 4 2 0 2 1
+blockers 0 2 3 4 5 0 2 1
+attackers 2 3 4 5 0 2 1
+blockers 0 2 3 5 0 2 1 0
+attackers 2 3 5 0 2 1 0
+blockers 0 2 3 5 1 0 1 2
+attackers 2 3 5 1 0 1 2
+blockers 0 2 3 5 2 0 2 1
+attackers 2 3 5 2 0 2 1
+blockers 0 2 3 5 4 0 1 2
+attackers 2 3 5 4 0 1 2
+blockers 0 2 4 0 1 1 2 0
+attackers 2 4 0 1 1 2 0
+blockers 0 2 4 0 2 1 0 2
+attackers 2 4 0 2 1 0 2
+blockers 0 2 4 0 3 1 0 2
+attackers 2 4 0 3 1 0 2
+blockers 0 2 4 0 5 1 2 0
+attackers 2 4 0 5 1 2 0
+blockers 0 2 4 1 0 2 1 0
+attackers 2 4 1 0 2 1 0
+blockers 0 2 4 1 2 2 1 0
+attackers 2 4 1 2 2 1 0
+blockers 0 2 4 1 3 2 1 0
+attackers 2 4 1 3 2 1 0
+blockers 0 2 4 1 5 2 1 0
+attackers 2 4 1 5 2 1 0
+blockers 0 2 4 2 0 2 0 1
+attackers 2 4 2 0 2 0 1
+blockers 0 2 4 2 1 1 2 0
+attackers 2 4 2 1 1 2 0
+blockers 0 2 4 2 3 2 1 0
+attackers 2 4 2 3 2 1 0
+blockers 0 2 4 2 5 1 2 0
+attackers 2 4 2 5 1 2 0
+blockers 0 2 4 3 0 2 0 1
+attackers 2 4 3 0 2 0 1
+blockers 0 2 4 3 1 1 2 0
+attackers 2 4 3 1 1 2 0
+blockers 0 2 4 3 2 1 2 0
+attackers 2 4 3 2 1 2 0
+blockers 0 2 4 3 5 1 2 0
+attackers 2 4 3 5 1 2 0
+blockers 0 2 4 5 0 2 1 0
+attackers 2 4 5 0 2 1 0
+blockers 0 2 4 5 1 1 2 0
+attackers 2 4 5 1 1 2 0
+blockers 0 2 4 5 2 2 1 0
+attackers 2 4 5 2 2 1 0
+blockers 0 2 4 5 3 2 1 0
+attackers 2 4 5 3 2 1 0
+blockers 0 2 5 0 1 1 0 2
+attackers 2 5 0 1 1 0 2
+blockers 0 2 5 0 2 1 0 2
+attackers 2 5 0 2 1 0 2
+blockers 0 2 5 0 3 1 0 2
+attackers 2 5 0 3 1 0 2
+blockers 0 2 5 0 4 1 0 2
+attackers 2 5 0 4 1 0 2
+blockers 0 2 5 1 0 2 0 1
+attackers 2 5 1 0 2 0 1
+blockers 0 2 5 1 2 2 0 1
+attackers 2 5 1 2 2 0 1
+blockers 0 2 5 1 3 2 0 1
+attackers 2 5 1 3 2 0 1
+blockers 0 2 5 1 4 0 1 2
+attackers 2 5 1 4 0 1 2
+blockers 0 2 5 2 0 2 0 1
+attackers 2 5 2 0 2 0 1
+blockers 0 2 5 2 1 1 0 2
+attackers 2 5 2 1 1 0 2
+blockers 0 2 5 2 3 2 1 0
+attackers 2 5 2 3 2 1 0
+blockers 0 2 5 2 4 1 0 2
+attackers 2 5 2 4 1 0 2
+blockers 0 2 5 3 0 2 0 1
+attackers 2 5 3 0 2 0 1
+blockers 0 2 5 3 1 1 0 2
+attackers 2 5 3 1 1 0 2
+blockers 0 2 5 3 2 1 2 0
+attackers 2 5 3 2 1 2 0
+blockers 0 2 5 3 4 1 0 2
+attackers 2 5 3 4 1 0 2
+blockers 0 2 5 4 0 2 0 1
+attackers 2 5 4 0 2 0 1
+blockers 0 2 5 4 1 0 2 1
+attackers 2 5 4 1 0 2 1
+blockers 0 2 5 4 2 2 0 1
+attackers 2 5 4 2 2 0 1
+blockers 0 2 5 4 3 2 0 1
+attackers 2 5 4 3 2 0 1
+blockers 0 3 0 1 2 1 0 2
+attackers 3 0 1 2 1 0 2
+blockers 0 3 0 1 3 1 0 2
+attackers 3 0 1 3 1 0 2
+blockers 0 3 0 1 4 1 0 2
+attackers 3 0 1 4 1 0 2
+blockers 0 3 0 1 5 1 2 0
+attackers 3 0 1 5 1 2 0
+blockers 0 3 0 2 1 2 0 1
+attackers 3 0 2 1 2 0 1
+blockers 0 3 0 2 3 0 2 1
+attackers 3 0 2 3 0 2 1
+blockers 0 3 0 2 4 0 1 2
+attackers 3 0 2 4 0 1 2
+blockers 0 3 0 2 5 0 1 2
+attackers 3 0 2 5 0 1 2
+blockers 0 3 0 3 1 2 0 1
+attackers 3 0 3 1 2 0 1
+blockers 0 3 0 3 2 0 1 2
+attackers 3 0 3 2 0 1 2
+blockers 0 3 0 3 4 0 1 2
+attackers 3 0 3 4 0 1 2
+blockers 0 3 0 3 5 0 1 2
+attackers 3 0 3 5 0 1 2
+blockers 0 3 0 4 1 2 0 1
+attackers 3 0 4 1 2 0 1
+blockers 0 3 0 4 2 0 2 1
+attackers 3 0 4 2 0 2 1
+blockers 0 3 0 4 3 0 2 1
+attackers 3 0 4 3 0 2 1
+blockers 0 3 0 4 5 0 2 1
+attackers 3 0 4 5 0 2 1
+blockers 0 3 0 5 1 2 1 0
+attackers 3 0 5 1 2 1 0
+blockers 0 3 0 5 2 0 2 1
+attackers 3 0 5 2 0 2 1
+blockers 0 3 0 5 3 0 2 1
+attackers 3 0 5 3 0 2 1
+blockers 0 3 0 5 4 0 1 2
+attackers 3 0 5 4 0 1 2
+blockers 0 3 1 0 2 0 1 2
+attackers 3 1 0 2 0 1 2
+blockers 0 3 1 0 3 0 1 2
+attackers 3 1 0 3 0 1 2
+blockers 0 3 1 0 4 0 1 2
+attackers 3 1 0 4 0 1 2
+blockers 0 3 1 0 5 0 2 1
+attackers 3 1 0 5 0 2 1
+blockers 0 3 1 2 0 0 2 1
+attackers 3 1 2 0 0 2 1
+blockers 0 3 1 2 3 0 2 1
+attackers 3 1 2 3 0 2 1
+blockers 0 3 1 2 4 0 2 1
+attackers 3 1 2 4 0 2 1
+blockers 0 3 1 2 5 0 2 1
+attackers 3 1 2 5 0 2 1
+blockers 0 3 1 3 0 0 2 1
+attackers 3 1 3 0 0 2 1
+blockers 0 3 1 3 2 0 1 2
+attackers 3 1 3 2 0 1 2
+blockers 0 3 1 3 4 0 2 1
+attackers 3 1 3 4 0 2 1
+blockers 0 3 1 3 5 0 2 1
+attackers 3 1 3 5 0 2 1
+blockers 0 3 1 4 0 0 2 1
+attackers 3 1 4 0 0 2 1
+blockers 0 3 1 4 2 0 1 2
+attackers 3 1 4 2 0 1 2
+blockers 0 3 1 4 3 0 1 2
+attackers 3 1 4 3 0 1 2
+blockers 0 3 1 4 5 0 2 1
+attackers 3 1 4 5 0 2 1
+blockers 0 3 1 5 0 0 1 2
+attackers 3 1 5 0 0 1 2
+blockers 0 3 1 5 2 0 1 2
+attackers 3 1 5 2 0 1 2
+blockers 0 3 1 5 3 0 1 2
+attackers 3 1 5 3 0 1 2
+blockers 0 3 1 5 4 0 1 2
+attackers 3 1 5 4 0 1 2
+blockers 0 3 2 0 1 2 1 0
+attackers 3 2 0 1 2 1 0
+blockers 0 3 2 0 3 1 2 0
+attackers 3 2 0 3 1 2 0
+blockers 0 3 2 0 4 1 0 2
+attackers 3 2 0 4 1 0 2
+blockers 0 3 2 0 5 1 0 2
+attackers 3 2 0 5 1 0 2
+blockers 0 3 2 1 0 1 2 0
+attackers 3 2 1 0 1 2 0
+blockers 0 3 2 1 3 1 2 0
+attackers 3 2 1 3 1 2 0
+blockers 0 3 2 1 4 1 2 0
+attackers 3 2 1 4 1 2 0
+blockers 0 3 2 1 5 1 2 0
+attackers 3 2 1 5 1 2 0
+blockers 0 3 2 3 0 2 1 0
+attackers 3 2 3 0 2 1 0
+blockers 0 3 2 3 1 2 1 0
+attackers 3 2 3 1 2 1 0
+blockers 0 3 2 3 4 1 0 2
+attackers 3 2 3 4 1 0 2
+blockers 0 3 2 3 5 1 0 2
+attackers 3 2 3 5 1 0 2
+blockers 0 3 2 4 0 2 0 1
+attackers 3 2 4 0 2 0 1
+blockers 0 3 2 4 1 2 1 0
+attackers 3 2 4 1 2 1 0
+blockers 0 3 2 4 3 2 0 1
+attackers 3 2 4 3 2 0 1
+blockers 0 3 2 4 5 0 2 1
+attackers 3 2 4 5 0 2 1
+blockers 0 3 2 5 0 2 0 1
+attackers 3 2 5 0 2 0 1
+blockers 0 3 2 5 1 2 1 0
+attackers 3 2 5 1 2 1 0
+blockers 0 3 2 5 3 2 0 1
+attackers 3 2 5 3 2 0 1
+blockers 0 3 2 5 4 0 1 2
+attackers 3 2 5 4 0 1 2
+blockers 0 3 3 0 1 2 1 0
+attackers 3 3 0 1 2 1 0
+blockers 0 3 3 0 2 1 0 2
+attackers 3 3 0 2 1 0 2
+blockers 0 3 3 0 4 1 0 2
+attackers 3 3 0 4 1 0 2
+blockers 0 3 3 0 5 1 0 2
+attackers 3 3 0 5 1 0 2
+blockers 0 3 3 1 0 1 2 0
+attackers 3 3 1 0 1 2 0
+blockers 0 3 3 1 2 1 0 2
+attackers 3 3 1 2 1 0 2
+blockers 0 3 3 1 4 1 2 0
+attackers 3 3 1 4 1 2 0
+blockers 0 3 3 1 5 1 2 0
+attackers 3 3 1 5 1 2 0
+blockers 0 3 3 2 0 2 0 1
+attackers 3 3 2 0 2 0 1
+blockers 0 3 3 2 1 2 0 1
+attackers 3 3 2 1 2 0 1
+blockers 0 3 3 2 4 0 1 2
+attackers 3 3 2 4 0 1 2
+blockers 0 3 3 2 5 0 1 2
+attackers 3 3 2 5 0 1 2
+blockers 0 3 3 4 0 2 0 1
+attackers 3 3 4 0 2 0 1
+blockers 0 3 3 4 1 2 1 0
+attackers 3 3 4 1 2 1 0
+blockers 0 3 3 4 2 0 2 1
+attackers 3 3 4 2 0 2 1
+blockers 0 3 3 4 5 0 2 1
+attackers 3 3 4 5 0 2 1
+blockers 0 3 3 5 0 2 0 1
+attackers 3 3 5 0 2 0 1
+blockers 0 3 3 5 1 2 1 0
+attackers 3 3 5 1 2 1 0
+blockers 0 3 3 5 2 0 2 1
+attackers 3 3 5 2 0 2 1
+blockers 0 3 3 5 4 0 1 2
+attackers 3 3 5 4 0 1 2
+blockers 0 3 4 0 1 2 1 0
+attackers 3 4 0 1 2 1 0
+blockers 0 3 4 0 2 1 2 0
+attackers 3 4 0 2 1 2 0
+blockers 0 3 4 0 3 1 2 0
+attackers 3 4 0 3 1 2 0
+blockers 0 3 4 0 5 1 2 0
+attackers 3 4 0 5 1 2 0
+blockers 0 3 4 1 0 1 2 0
+attackers 3 4 1 0 1 2 0
+blockers 0 3 4 1 2 1 0 2
+attackers 3 4 1 2 1 0 2
+blockers 0 3 4 1 3 1 0 2
+attackers 3 4 1 3 1 0 2
+blockers 0 3 4 1 5 1 2 0
+attackers 3 4 1 5 1 2 0
+blockers 0 3 4 2 0 2 1 0
+attackers 3 4 2 0 2 1 0
+blockers 0 3 4 2 1 2 0 1
+attackers 3 4 2 1 2 0 1
+blockers 0 3 4 2 3 2 1 0
+attackers 3 4 2 3 2 1 0
+blockers 0 3 4 2 5 1 2 0
+attackers 3 4 2 5 1 2 0
+blockers 0 3 4 3 0 2 1 0
+attackers 3 4 3 0 2 1 0
+blockers 0 3 4 3 1 2 0 1
+attackers 3 4 3 1 2 0 1
+blockers 0 3 4 3 2 1 2 0
+attackers 3 4 3 2 1 2 0
+blockers 0 3 4 3 5 1 2 0
+attackers 3 4 3 5 1 2 0
+blockers 0 3 4 5 0 2 1 0
+attackers 3 4 5 0 2 1 0
+blockers 0 3 4 5 1 2 1 0
+attackers 3 4 5 1 2 1 0
+blockers 0 3 4 5 2 2 1 0
+attackers 3 4 5 2 2 1 0
+blockers 0 3 4 5 3 2 1 0
+attackers 3 4 5 3 2 1 0
+blockers 0 3 5 0 1 2 0 1
+attackers 3 5 0 1 2 0 1
+blockers 0 3 5 0 2 1 2 0
+attackers 3 5 0 2 1 2 0
+blockers 0 3 5 0 3 1 2 0
+attackers 3 5 0 3 1 2 0
+blockers 0 3 5 0 4 1 0 2
+attackers 3 5 0 4 1 0 2
+blockers 0 3 5 1 0 1 0 2
+attackers 3 5 1 0 1 0 2
+blockers 0 3 5 1 2 1 0 2
+attackers 3 5 1 2 1 0 2
+blockers 0 3 5 1 3 1 0 2
+attackers 3 5 1 3 1 0 2
+blockers 0 3 5 1 4 1 0 2
+attackers 3 5 1 4 1 0 2
+blockers 0 3 5 2 0 2 1 0
+attackers 3 5 2 0 2 1 0
+blockers 0 3 5 2 1 2 0 1
+attackers 3 5 2 1 2 0 1
+blockers 0 3 5 2 3 2 1 0
+attackers 3 5 2 3 2 1 0
+blockers 0 3 5 2 4 1 0 2
+attackers 3 5 2 4 1 0 2
+blockers 0 3 5 3 0 2 1 0
+attackers 3 5 3 0 2 1 0
+blockers 0 3 5 3 1 2 0 1
+attackers 3 5 3 1 2 0 1
+blockers 0 3 5 3 2 1 2 0
+attackers 3 5 3 2 1 2 0
+blockers 0 3 5 3 4 1 0 2
+attackers 3 5 3 4 1 0 2
+blockers 0 3 5 4 0 2 0 1
+attackers 3 5 4 0 2 0 1
+blockers 0 3 5 4 1 2 0 1
+attackers 3 5 4 1 2 0 1
+blockers 0 3 5 4 2 2 0 1
+attackers 3 5 4 2 2 0 1
+blockers 0 3 5 4 3 2 0 1
+attackers 3 5 4 3 2 0 1
+blockers 0 4 0 1 2 1 2 0
+attackers 4 0 1 2 1 2 0
+blockers 0 4 0 1 3 1 2 0
+attackers 4 0 1 3 1 2 0
+blockers 0 4 0 1 4 1 0 2
+attackers 4 0 1 4 1 0 2
+blockers 0 4 0 1 5 1 2 0
+attackers 4 0 1 5 1 2 0
+blockers 0 4 0 2 1 2 1 0
+attackers 4 0 2 1 2 1 0
+blockers 0 4 0 2 3 0 2 1
+attackers 4 0 2 3 0 2 1
+blockers 0 4 0 2 4 0 1 2
+attackers 4 0 2 4 0 1 2
+blockers 0 4 0 2 5 0 1 2
+attackers 4 0 2 5 0 1 2
+blockers 0 4 0 3 1 2 1 0
+attackers 4 0 3 1 2 1 0
+blockers 0 4 0 3 2 0 1 2
+attackers 4 0 3 2 0 1 2
+blockers 0 4 0 3 4 0 1 2
+attackers 4 0 3 4 0 1 2
+blockers 0 4 0 3 5 0 1 2
+attackers 4 0 3 5 0 1 2
+blockers 0 4 0 4 1 2 0 1
+attackers 4 0 4 1 2 0 1
+blockers 0 4 0 4 2 0 2 1
+attackers 4 0 4 2 0 2 1
+blockers 0 4 0 4 3 0 2 1
+attackers 4 0 4 3 0 2 1
+blockers 0 4 0 4 5 0 2 1
+attackers 4 0 4 5 0 2 1
+blockers 0 4 0 5 1 2 1 0
+attackers 4 0 5 1 2 1 0
+blockers 0 4 0 5 2 0 2 1
+attackers 4 0 5 2 0 2 1
+blockers 0 4 0 5 3 0 2 1
+attackers 4 0 5 3 0 2 1
+blockers 0 4 0 5 4 0 1 2
+attackers 4 0 5 4 0 1 2
+blockers 0 4 1 0 2 0 2 1
+attackers 4 1 0 2 0 2 1
+blockers 0 4 1 0 3 0 2 1
+attackers 4 1 0 3 0 2 1
+blockers 0 4 1 0 4 0 1 2
+attackers 4 1 0 4 0 1 2
+blockers 0 4 1 0 5 0 2 1
+attackers 4 1 0 5 0 2 1
+blockers 0 4 1 2 0 0 1 2
+attackers 4 1 2 0 0 1 2
+blockers 0 4 1 2 3 0 2 1
+attackers 4 1 2 3 0 2 1
+blockers 0 4 1 2 4 0 1 2
+attackers 4 1 2 4 0 1 2
+blockers 0 4 1 2 5 0 1 2
+attackers 4 1 2 5 0 1 2
+blockers 0 4 1 3 0 0 1 2
+attackers 4 1 3 0 0 1 2
+blockers 0 4 1 3 2 0 1 2
+attackers 4 1 3 2 0 1 2
+blockers 0 4 1 3 4 0 1 2
+attackers 4 1 3 4 0 1 2
+blockers 0 4 1 3 5 0 1 2
+attackers 4 1 3 5 0 1 2
+blockers 0 4 1 4 0 0 2 1
+attackers 4 1 4 0 0 2 1
+blockers 0 4 1 4 2 0 2 1
+attackers 4 1 4 2 0 2 1
+blockers 0 4 1 4 3 0 2 1
+attackers 4 1 4 3 0 2 1
+blockers 0 4 1 4 5 0 2 1
+attackers 4 1 4 5 0 2 1
+blockers 0 4 1 5 0 0 1 2
+attackers 4 1 5 0 0 1 2
+blockers 0 4 1 5 2 0 2 1
+attackers 4 1 5 2 0 2 1
+blockers 0 4 1 5 3 0 2 1
+attackers 4 1 5 3 0 2 1
+blockers 0 4 1 5 4 0 1 2
+attackers 4 1 5 4 0 1 2
+blockers 0 4 2 0 1 2 0 1
+attackers 4 2 0 1 2 0 1
+blockers 0 4 2 0 3 1 2 0
+attackers 4 2 0 3 1 2 0
+blockers 0 4 2 0 4 1 0 2
+attackers 4 2 0 4 1 0 2
+blockers 0 4 2 0 5 1 0 2
+attackers 4 2 0 5 1 0 2
+blockers 0 4 2 1 0 1 0 2
+attackers 4 2 1 0 1 0 2
+blockers 0 4 2 1 3 1 2 0
+attackers 4 2 1 3 1 2 0
+blockers 0 4 2 1 4 1 0 2
+attackers 4 2 1 4 1 0 2
+blockers 0 4 2 1 5 1 0 2
+attackers 4 2 1 5 1 0 2
+blockers 0 4 2 3 0 2 1 0
+attackers 4 2 3 0 2 1 0
+blockers 0 4 2 3 1 2 1 0
+attackers 4 2 3 1 2 1 0
+blockers 0 4 2 3 4 2 1 0
+attackers 4 2 3 4 2 1 0
+blockers 0 4 2 3 5 1 0 2
+attackers 4 2 3 5 1 0 2
+blockers 0 4 2 4 0 2 0 1
+attackers 4 2 4 0 2 0 1
+blockers 0 4 2 4 1 2 0 1
+attackers 4 2 4 1 2 0 1
+blockers 0 4 2 4 3 1 2 0
+attackers 4 2 4 3 1 2 0
+blockers 0 4 2 4 5 1 2 0
+attackers 4 2 4 5 1 2 0
+blockers 0 4 2 5 0 2 0 1
+attackers 4 2 5 0 2 0 1
+blockers 0 4 2 5 1 2 0 1
+attackers 4 2 5 1 2 0 1
+blockers 0 4 2 5 3 2 0 1
+attackers 4 2 5 3 2 0 1
+blockers 0 4 2 5 4 2 1 0
+attackers 4 2 5 4 2 1 0
+blockers 0 4 3 0 1 2 0 1
+attackers 4 3 0 1 2 0 1
+blockers 0 4 3 0 2 1 0 2
+attackers 4 3 0 2 1 0 2
+blockers 0 4 3 0 4 1 0 2
+attackers 4 3 0 4 1 0 2
+blockers 0 4 3 0 5 1 0 2
+attackers 4 3 0 5 1 0 2
+blockers 0 4 3 1 0 1 0 2
+attackers 4 3 1 0 1 0 2
+blockers 0 4 3 1 2 1 0 2
+attackers 4 3 1 2 1 0 2
+blockers 0 4 3 1 4 1 0 2
+attackers 4 3 1 4 1 0 2
+blockers 0 4 3 1 5 1 0 2
+attackers 4 3 1 5 1 0 2
+blockers 0 4 3 2 0 2 0 1
+attackers 4 3 2 0 2 0 1
+blockers 0 4 3 2 1 2 0 1
+attackers 4 3 2 1 2 0 1
+blockers 0 4 3 2 4 2 0 1
+attackers 4 3 2 4 2 0 1
+blockers 0 4 3 2 5 0 1 2
+attackers 4 3 2 5 0 1 2
+blockers 0 4 3 4 0 2 0 1
+attackers 4 3 4 0 2 0 1
+blockers 0 4 3 4 1 2 0 1
+attackers 4 3 4 1 2 0 1
+blockers 0 4 3 4 2 1 0 2
+attackers 4 3 4 2 1 0 2
+blockers 0 4 3 4 5 1 2 0
+attackers 4 3 4 5 1 2 0
+blockers 0 4 3 5 0 2 0 1
+attackers 4 3 5 0 2 0 1
+blockers 0 4 3 5 1 2 0 1
+attackers 4 3 5 1 2 0 1
+blockers 0 4 3 5 2 0 2 1
+attackers 4 3 5 2 0 2 1
+blockers 0 4 3 5 4 2 1 0
+attackers 4 3 5 4 2 1 0
+blockers 0 4 4 0 1 2 1 0
+attackers 4 4 0 1 2 1 0
+blockers 0 4 4 0 2 1 2 0
+attackers 4 4 0 2 1 2 0
+blockers 0 4 4 0 3 1 2 0
+attackers 4 4 0 3 1 2 0
+blockers 0 4 4 0 5 1 2 0
+attackers 4 4 0 5 1 2 0
+blockers 0 4 4 1 0 1 2 0
+attackers 4 4 1 0 1 2 0
+blockers 0 4 4 1 2 1 2 0
+attackers 4 4 1 2 1 2 0
+blockers 0 4 4 1 3 1 2 0
+attackers 4 4 1 3 1 2 0
+blockers 0 4 4 1 5 1 2 0
+attackers 4 4 1 5 1 2 0
+blockers 0 4 4 2 0 2 1 0
+attackers 4 4 2 0 2 1 0
+blockers 0 4 4 2 1 2 1 0
+attackers 4 4 2 1 2 1 0
+blockers 0 4 4 2 3 0 2 1
+attackers 4 4 2 3 0 2 1
+blockers 0 4 4 2 5 0 2 1
+attackers 4 4 2 5 0 2 1
+blockers 0 4 4 3 0 2 1 0
+attackers 4 4 3 0 2 1 0
+blockers 0 4 4 3 1 2 1 0
+attackers 4 4 3 1 2 1 0
+blockers 0 4 4 3 2 0 1 2
+attackers 4 4 3 2 0 1 2
+blockers 0 4 4 3 5 0 2 1
+attackers 4 4 3 5 0 2 1
+blockers 0 4 4 5 0 2 1 0
+attackers 4 4 5 0 2 1 0
+blockers 0 4 4 5 1 2 1 0
+attackers 4 4 5 1 2 1 0
+blockers 0 4 4 5 2 0 1 2
+attackers 4 4 5 2 0 1 2
+blockers 0 4 4 5 3 0 1 2
+attackers 4 4 5 3 0 1 2
+blockers 0 4 5 0 1 2 0 1
+attackers 4 5 0 1 2 0 1
+blockers 0 4 5 0 2 1 2 0
+attackers 4 5 0 2 1 2 0
+blockers 0 4 5 0 3 1 2 0
+attackers 4 5 0 3 1 2 0
+blockers 0 4 5 0 4 1 0 2
+attackers 4 5 0 4 1 0 2
+blockers 0 4 5 1 0 1 0 2
+attackers 4 5 1 0 1 0 2
+blockers 0 4 5 1 2 1 2 0
+attackers 4 5 1 2 1 2 0
+blockers 0 4 5 1 3 1 2 0
+attackers 4 5 1 3 1 2 0
+blockers 0 4 5 1 4 1 0 2
+attackers 4 5 1 4 1 0 2
+blockers 0 4 5 2 0 2 1 0
+attackers 4 5 2 0 2 1 0
+blockers 0 4 5 2 1 2 1 0
+attackers 4 5 2 1 2 1 0
+blockers 0 4 5 2 3 2 1 0
+attackers 4 5 2 3 2 1 0
+blockers 0 4 5 2 4 2 0 1
+attackers 4 5 2 4 2 0 1
+blockers 0 4 5 3 0 2 1 0
+attackers 4 5 3 0 2 1 0
+blockers 0 4 5 3 1 2 1 0
+attackers 4 5 3 1 2 1 0
+blockers 0 4 5 3 2 1 2 0
+attackers 4 5 3 2 1 2 0
+blockers 0 4 5 3 4 2 0 1
+attackers 4 5 3 4 2 0 1
+blockers 0 4 5 4 0 2 0 1
+attackers 4 5 4 0 2 0 1
+blockers 0 4 5 4 1 2 0 1
+attackers 4 5 4 1 2 0 1
+blockers 0 4 5 4 2 1 0 2
+attackers 4 5 4 2 1 0 2
+blockers 0 4 5 4 3 1 0 2
+attackers 4 5 4 3 1 0 2
+blockers 0 5 0 1 2 1 0 2
+attackers 5 0 1 2 1 0 2
+blockers 0 5 0 1 3 1 0 2
+attackers 5 0 1 3 1 0 2
+blockers 0 5 0 1 4 1 0 2
+attackers 5 0 1 4 1 0 2
+blockers 0 5 0 1 5 1 0 2
+attackers 5 0 1 5 1 0 2
+blockers 0 5 0 2 1 2 0 1
+attackers 5 0 2 1 2 0 1
+blockers 0 5 0 2 3 0 2 1
+attackers 5 0 2 3 0 2 1
+blockers 0 5 0 2 4 0 1 2
+attackers 5 0 2 4 0 1 2
+blockers 0 5 0 2 5 0 1 2
+attackers 5 0 2 5 0 1 2
+blockers 0 5 0 3 1 2 0 1
+attackers 5 0 3 1 2 0 1
+blockers 0 5 0 3 2 0 1 2
+attackers 5 0 3 2 0 1 2
+blockers 0 5 0 3 4 0 1 2
+attackers 5 0 3 4 0 1 2
+blockers 0 5 0 3 5 0 1 2
+attackers 5 0 3 5 0 1 2
+blockers 0 5 0 4 1 2 0 1
+attackers 5 0 4 1 2 0 1
+blockers 0 5 0 4 2 0 2 1
+attackers 5 0 4 2 0 2 1
+blockers 0 5 0 4 3 0 2 1
+attackers 5 0 4 3 0 2 1
+blockers 0 5 0 4 5 0 2 1
+attackers 5 0 4 5 0 2 1
+blockers 0 5 0 5 1 2 0 1
+attackers 5 0 5 1 2 0 1
+blockers 0 5 0 5 2 0 2 1
+attackers 5 0 5 2 0 2 1
+blockers 0 5 0 5 3 0 2 1
+attackers 5 0 5 3 0 2 1
+blockers 0 5 0 5 4 0 1 2
+attackers 5 0 5 4 0 1 2
+blockers 0 5 1 0 2 0 1 2
+attackers 5 1 0 2 0 1 2
+blockers 0 5 1 0 3 0 1 2
+attackers 5 1 0 3 0 1 2
+blockers 0 5 1 0 4 0 1 2
+attackers 5 1 0 4 0 1 2
+blockers 0 5 1 0 5 0 1 2
+attackers 5 1 0 5 0 1 2
+blockers 0 5 1 2 0 0 2 1
+attackers 5 1 2 0 0 2 1
+blockers 0 5 1 2 3 0 2 1
+attackers 5 1 2 3 0 2 1
+blockers 0 5 1 2 4 0 1 2
+attackers 5 1 2 4 0 1 2
+blockers 0 5 1 2 5 0 1 2
+attackers 5 1 2 5 0 1 2
+blockers 0 5 1 3 0 0 2 1
+attackers 5 1 3 0 0 2 1
+blockers 0 5 1 3 2 0 1 2
+attackers 5 1 3 2 0 1 2
+blockers 0 5 1 3 4 0 1 2
+attackers 5 1 3 4 0 1 2
+blockers 0 5 1 3 5 0 1 2
+attackers 5 1 3 5 0 1 2
+blockers 0 5 1 4 0 0 2 1
+attackers 5 1 4 0 0 2 1
+blockers 0 5 1 4 2 0 2 1
+attackers 5 1 4 2 0 2 1
+blockers 0 5 1 4 3 0 2 1
+attackers 5 1 4 3 0 2 1
+blockers 0 5 1 4 5 0 2 1
+attackers 5 1 4 5 0 2 1
+blockers 0 5 1 5 0 0 2 1
+attackers 5 1 5 0 0 2 1
+blockers 0 5 1 5 2 0 2 1
+attackers 5 1 5 2 0 2 1
+blockers 0 5 1 5 3 0 2 1
+attackers 5 1 5 3 0 2 1
+blockers 0 5 1 5 4 0 1 2
+attackers 5 1 5 4 0 1 2
+blockers 0 5 2 0 1 2 1 0
+attackers 5 2 0 1 2 1 0
+blockers 0 5 2 0 3 1 2 0
+attackers 5 2 0 3 1 2 0
+blockers 0 5 2 0 4 1 0 2
+attackers 5 2 0 4 1 0 2
+blockers 0 5 2 0 5 1 0 2
+attackers 5 2 0 5 1 0 2
+blockers 0 5 2 1 0 1 2 0
+attackers 5 2 1 0 1 2 0
+blockers 0 5 2 1 3 1 2 0
+attackers 5 2 1 3 1 2 0
+blockers 0 5 2 1 4 1 0 2
+attackers 5 2 1 4 1 0 2
+blockers 0 5 2 1 5 1 0 2
+attackers 5 2 1 5 1 0 2
+blockers 0 5 2 3 0 2 1 0
+attackers 5 2 3 0 2 1 0
+blockers 0 5 2 3 1 2 1 0
+attackers 5 2 3 1 2 1 0
+blockers 0 5 2 3 4 2 1 0
+attackers 5 2 3 4 2 1 0
+blockers 0 5 2 3 5 1 0 2
+attackers 5 2 3 5 1 0 2
+blockers 0 5 2 4 0 2 0 1
+attackers 5 2 4 0 2 0 1
+blockers 0 5 2 4 1 2 0 1
+attackers 5 2 4 1 2 0 1
+blockers 0 5 2 4 3 1 2 0
+attackers 5 2 4 3 1 2 0
+blockers 0 5 2 4 5 1 0 2
+attackers 5 2 4 5 1 0 2
+blockers 0 5 2 5 0 2 0 1
+attackers 5 2 5 0 2 0 1
+blockers 0 5 2 5 1 2 0 1
+attackers 5 2 5 1 2 0 1
+blockers 0 5 2 5 3 2 0 1
+attackers 5 2 5 3 2 0 1
+blockers 0 5 2 5 4 2 0 1
+attackers 5 2 5 4 2 0 1
+blockers 0 5 3 0 1 2 1 0
+attackers 5 3 0 1 2 1 0
+blockers 0 5 3 0 2 1 0 2
+attackers 5 3 0 2 1 0 2
+blockers 0 5 3 0 4 1 0 2
+attackers 5 3 0 4 1 0 2
+blockers 0 5 3 0 5 1 0 2
+attackers 5 3 0 5 1 0 2
+blockers 0 5 3 1 0 1 2 0
+attackers 5 3 1 0 1 2 0
+blockers 0 5 3 1 2 1 0 2
+attackers 5 3 1 2 1 0 2
+blockers 0 5 3 1 4 1 0 2
+attackers 5 3 1 4 1 0 2
+blockers 0 5 3 1 5 1 0 2
+attackers 5 3 1 5 1 0 2
+blockers 0 5 3 2 0 2 0 1
+attackers 5 3 2 0 2 0 1
+blockers 0 5 3 2 1 2 0 1
+attackers 5 3 2 1 2 0 1
+blockers 0 5 3 2 4 2 0 1
+attackers 5 3 2 4 2 0 1
+blockers 0 5 3 2 5 0 1 2
+attackers 5 3 2 5 0 1 2
+blockers 0 5 3 4 0 2 0 1
+attackers 5 3 4 0 2 0 1
+blockers 0 5 3 4 1 2 0 1
+attackers 5 3 4 1 2 0 1
+blockers 0 5 3 4 2 1 0 2
+attackers 5 3 4 2 1 0 2
+blockers 0 5 3 4 5 1 0 2
+attackers 5 3 4 5 1 0 2
+blockers 0 5 3 5 0 2 0 1
+attackers 5 3 5 0 2 0 1
+blockers 0 5 3 5 1 2 0 1
+attackers 5 3 5 1 2 0 1
+blockers 0 5 3 5 2 0 2 1
+attackers 5 3 5 2 0 2 1
+blockers 0 5 3 5 4 2 0 1
+attackers 5 3 5 4 2 0 1
+blockers 0 5 4 0 1 2 1 0
+attackers 5 4 0 1 2 1 0
+blockers 0 5 4 0 2 1 2 0
+attackers 5 4 0 2 1 2 0
+blockers 0 5 4 0 3 1 2 0
+attackers 5 4 0 3 1 2 0
+blockers 0 5 4 0 5 1 2 0
+attackers 5 4 0 5 1 2 0
+blockers 0 5 4 1 0 1 2 0
+attackers 5 4 1 0 1 2 0
+blockers 0 5 4 1 2 1 2 0
+attackers 5 4 1 2 1 2 0
+blockers 0 5 4 1 3 1 2 0
+attackers 5 4 1 3 1 2 0
+blockers 0 5 4 1 5 1 2 0
+attackers 5 4 1 5 1 2 0
+blockers 0 5 4 2 0 2 1 0
+attackers 5 4 2 0 2 1 0
+blockers 0 5 4 2 1 2 1 0
+attackers 5 4 2 1 2 1 0
+blockers 0 5 4 2 3 0 2 1
+attackers 5 4 2 3 0 2 1
+blockers 0 5 4 2 5 0 1 2
+attackers 5 4 2 5 0 1 2
+blockers 0 5 4 3 0 2 1 0
+attackers 5 4 3 0 2 1 0
+blockers 0 5 4 3 1 2 1 0
+attackers 5 4 3 1 2 1 0
+blockers 0 5 4 3 2 0 1 2
+attackers 5 4 3 2 0 1 2
+blockers 0 5 4 3 5 0 1 2
+attackers 5 4 3 5 0 1 2
+blockers 0 5 4 5 0 2 1 0
+attackers 5 4 5 0 2 1 0
+blockers 0 5 4 5 1 2 1 0
+attackers 5 4 5 1 2 1 0
+blockers 0 5 4 5 2 0 2 1
+attackers 5 4 5 2 0 2 1
+blockers 0 5 4 5 3 0 2 1
+attackers 5 4 5 3 0 2 1
+blockers 0 5 5 0 1 2 1 0
+attackers 5 5 0 1 2 1 0
+blockers 0 5 5 0 2 1 2 0
+attackers 5 5 0 2 1 2 0
+blockers 0 5 5 0 3 1 2 0
+attackers 5 5 0 3 1 2 0
+blockers 0 5 5 0 4 1 0 2
+attackers 5 5 0 4 1 0 2
+blockers 0 5 5 1 0 1 2 0
+attackers 5 5 1 0 1 2 0
+blockers 0 5 5 1 2 1 2 0
+attackers 5 5 1 2 1 2 0
+blockers 0 5 5 1 3 1 2 0
+attackers 5 5 1 3 1 2 0
+blockers 0 5 5 1 4 1 0 2
+attackers 5 5 1 4 1 0 2
+blockers 0 5 5 2 0 2 1 0
+attackers 5 5 2 0 2 1 0
+blockers 0 5 5 2 1 2 1 0
+attackers 5 5 2 1 2 1 0
+blockers 0 5 5 2 3 2 1 0
+attackers 5 5 2 3 2 1 0
+blockers 0 5 5 2 4 2 1 0
+attackers 5 5 2 4 2 1 0
+blockers 0 5 5 3 0 2 1 0
+attackers 5 5 3 0 2 1 0
+blockers 0 5 5 3 1 2 1 0
+attackers 5 5 3 1 2 1 0
+blockers 0 5 5 3 2 1 2 0
+attackers 5 5 3 2 1 2 0
+blockers 0 5 5 3 4 2 1 0
+attackers 5 5 3 4 2 1 0
+blockers 0 5 5 4 0 2 0 1
+attackers 5 5 4 0 2 0 1
+blockers 0 5 5 4 1 2 0 1
+attackers 5 5 4 1 2 0 1
+blockers 0 5 5 4 2 1 2 0
+attackers 5 5 4 2 1 2 0
+blockers 0 5 5 4 3 1 2 0
+attackers 5 5 4 3 1 2 0
+blockers 0 6 0 1 2 1 0 2
+attackers 6 0 1 2 1 0 2
+blockers 0 6 0 1 3 1 0 2
+attackers 6 0 1 3 1 0 2
+blockers 0 6 0 1 4 1 0 2
+attackers 6 0 1 4 1 0 2
+blockers 0 6 0 1 5 1 0 2
+attackers 6 0 1 5 1 0 2
+blockers 0 6 0 2 1 2 0 1
+attackers 6 0 2 1 2 0 1
+blockers 0 6 0 2 3 0 2 1
+attackers 6 0 2 3 0 2 1
+blockers 0 6 0 2 4 0 2 1
+attackers 6 0 2 4 0 2 1
+blockers 0 6 0 2 5 0 1 2
+attackers 6 0 2 5 0 1 2
+blockers 0 6 0 3 1 2 0 1
+attackers 6 0 3 1 2 0 1
+blockers 0 6 0 3 2 0 1 2
+attackers 6 0 3 2 0 1 2
+blockers 0 6 0 3 4 0 2 1
+attackers 6 0 3 4 0 2 1
+blockers 0 6 0 3 5 0 1 2
+attackers 6 0 3 5 0 1 2
+blockers 0 6 0 4 1 2 0 1
+attackers 6 0 4 1 2 0 1
+blockers 0 6 0 4 2 0 1 2
+attackers 6 0 4 2 0 1 2
+blockers 0 6 0 4 3 0 1 2
+attackers 6 0 4 3 0 1 2
+blockers 0 6 0 4 5 0 1 2
+attackers 6 0 4 5 0 1 2
+blockers 0 6 0 5 1 2 0 1
+attackers 6 0 5 1 2 0 1
+blockers 0 6 0 5 2 0 2 1
+attackers 6 0 5 2 0 2 1
+blockers 0 6 0 5 3 0 2 1
+attackers 6 0 5 3 0 2 1
+blockers 0 6 0 5 4 0 2 1
+attackers 6 0 5 4 0 2 1
+blockers 0 6 1 0 2 0 1 2
+attackers 6 1 0 2 0 1 2
+blockers 0 6 1 0 3 0 1 2
+attackers 6 1 0 3 0 1 2
+blockers 0 6 1 0 4 0 1 2
+attackers 6 1 0 4 0 1 2
+blockers 0 6 1 0 5 0 1 2
+attackers 6 1 0 5 0 1 2
+blockers 0 6 1 2 0 0 2 1
+attackers 6 1 2 0 0 2 1
+blockers 0 6 1 2 3 0 2 1
+attackers 6 1 2 3 0 2 1
+blockers 0 6 1 2 4 0 1 2
+attackers 6 1 2 4 0 1 2
+blockers 0 6 1 2 5 0 1 2
+attackers 6 1 2 5 0 1 2
+blockers 0 6 1 3 0 0 2 1
+attackers 6 1 3 0 0 2 1
+blockers 0 6 1 3 2 0 1 2
+attackers 6 1 3 2 0 1 2
+blockers 0 6 1 3 4 0 1 2
+attackers 6 1 3 4 0 1 2
+blockers 0 6 1 3 5 0 1 2
+attackers 6 1 3 5 0 1 2
+blockers 0 6 1 4 0 0 2 1
+attackers 6 1 4 0 0 2 1
+blockers 0 6 1 4 2 0 2 1
+attackers 6 1 4 2 0 2 1
+blockers 0 6 1 4 3 0 2 1
+attackers 6 1 4 3 0 2 1
+blockers 0 6 1 4 5 0 2 1
+attackers 6 1 4 5 0 2 1
+blockers 0 6 1 5 0 0 2 1
+attackers 6 1 5 0 0 2 1
+blockers 0 6 1 5 2 0 2 1
+attackers 6 1 5 2 0 2 1
+blockers 0 6 1 5 3 0 2 1
+attackers 6 1 5 3 0 2 1
+blockers 0 6 1 5 4 0 1 2
+attackers 6 1 5 4 0 1 2
+blockers 0 6 2 0 1 2 1 0
+attackers 6 2 0 1 2 1 0
+blockers 0 6 2 0 3 1 2 0
+attackers 6 2 0 3 1 2 0
+blockers 0 6 2 0 4 1 2 0
+attackers 6 2 0 4 1 2 0
+blockers 0 6 2 0 5 1 0 2
+attackers 6 2 0 5 1 0 2
+blockers 0 6 2 1 0 1 2 0
+attackers 6 2 1 0 1 2 0
+blockers 0 6 2 1 3 1 2 0
+attackers 6 2 1 3 1 2 0
+blockers 0 6 2 1 4 1 0 2
+attackers 6 2 1 4 1 0 2
+blockers 0 6 2 1 5 1 0 2
+attackers 6 2 1 5 1 0 2
+blockers 0 6 2 3 0 2 1 0
+attackers 6 2 3 0 2 1 0
+blockers 0 6 2 3 1 2 1 0
+attackers 6 2 3 1 2 1 0
+blockers 0 6 2 3 4 2 1 0
+attackers 6 2 3 4 2 1 0
+blockers 0 6 2 3 5 1 0 2
+attackers 6 2 3 5 1 0 2
+blockers 0 6 2 4 0 2 1 0
+attackers 6 2 4 0 2 1 0
+blockers 0 6 2 4 1 2 0 1
+attackers 6 2 4 1 2 0 1
+blockers 0 6 2 4 3 1 2 0
+attackers 6 2 4 3 1 2 0
+blockers 0 6 2 4 5 1 0 2
+attackers 6 2 4 5 1 0 2
+blockers 0 6 2 5 0 2 0 1
+attackers 6 2 5 0 2 0 1
+blockers 0 6 2 5 1 2 0 1
+attackers 6 2 5 1 2 0 1
+blockers 0 6 2 5 3 2 0 1
+attackers 6 2 5 3 2 0 1
+blockers 0 6 2 5 4 2 0 1
+attackers 6 2 5 4 2 0 1
+blockers 0 6 3 0 1 2 1 0
+attackers 6 3 0 1 2 1 0
+blockers 0 6 3 0 2 1 0 2
+attackers 6 3 0 2 1 0 2
+blockers 0 6 3 0 4 1 2 0
+attackers 6 3 0 4 1 2 0
+blockers 0 6 3 0 5 1 0 2
+attackers 6 3 0 5 1 0 2
+blockers 0 6 3 1 0 1 2 0
+attackers 6 3 1 0 1 2 0
+blockers 0 6 3 1 2 1 0 2
+attackers 6 3 1 2 1 0 2
+blockers 0 6 3 1 4 1 0 2
+attackers 6 3 1 4 1 0 2
+blockers 0 6 3 1 5 1 0 2
+attackers 6 3 1 5 1 0 2
+blockers 0 6 3 2 0 2 0 1
+attackers 6 3 2 0 2 0 1
+blockers 0 6 3 2 1 2 0 1
+attackers 6 3 2 1 2 0 1
+blockers 0 6 3 2 4 2 0 1
+attackers 6 3 2 4 2 0 1
+blockers 0 6 3 2 5 0 1 2
+attackers 6 3 2 5 0 1 2
+blockers 0 6 3 4 0 2 1 0
+attackers 6 3 4 0 2 1 0
+blockers 0 6 3 4 1 2 0 1
+attackers 6 3 4 1 2 0 1
+blockers 0 6 3 4 2 1 0 2
+attackers 6 3 4 2 1 0 2
+blockers 0 6 3 4 5 1 0 2
+attackers 6 3 4 5 1 0 2
+blockers 0 6 3 5 0 2 0 1
+attackers 6 3 5 0 2 0 1
+blockers 0 6 3 5 1 2 0 1
+attackers 6 3 5 1 2 0 1
+blockers 0 6 3 5 2 0 2 1
+attackers 6 3 5 2 0 2 1
+blockers 0 6 3 5 4 2 0 1
+attackers 6 3 5 4 2 0 1
+blockers 0 6 4 0 1 2 1 0
+attackers 6 4 0 1 2 1 0
+blockers 0 6 4 0 2 1 0 2
+attackers 6 4 0 2 1 0 2
+blockers 0 6 4 0 3 1 0 2
+attackers 6 4 0 3 1 0 2
+blockers 0 6 4 0 5 1 0 2
+attackers 6 4 0 5 1 0 2
+blockers 0 6 4 1 0 1 2 0
+attackers 6 4 1 0 1 2 0
+blockers 0 6 4 1 2 1 2 0
+attackers 6 4 1 2 1 2 0
+blockers 0 6 4 1 3 1 2 0
+attackers 6 4 1 3 1 2 0
+blockers 0 6 4 1 5 1 2 0
+attackers 6 4 1 5 1 2 0
+blockers 0 6 4 2 0 2 0 1
+attackers 6 4 2 0 2 0 1
+blockers 0 6 4 2 1 2 1 0
+attackers 6 4 2 1 2 1 0
+blockers 0 6 4 2 3 0 2 1
+attackers 6 4 2 3 0 2 1
+blockers 0 6 4 2 5 0 1 2
+attackers 6 4 2 5 0 1 2
+blockers 0 6 4 3 0 2 0 1
+attackers 6 4 3 0 2 0 1
+blockers 0 6 4 3 1 2 1 0
+attackers 6 4 3 1 2 1 0
+blockers 0 6 4 3 2 0 1 2
+attackers 6 4 3 2 0 1 2
+blockers 0 6 4 3 5 0 1 2
+attackers 6 4 3 5 0 1 2
+blockers 0 6 4 5 0 2 0 1
+attackers 6 4 5 0 2 0 1
+blockers 0 6 4 5 1 2 1 0
+attackers 6 4 5 1 2 1 0
+blockers 0 6 4 5 2 0 2 1
+attackers 6 4 5 2 0 2 1
+blockers 0 6 4 5 3 0 2 1
+attackers 6 4 5 3 0 2 1
+blockers 0 6 5 0 1 2 1 0
+attackers 6 5 0 1 2 1 0
+blockers 0 6 5 0 2 1 2 0
+attackers 6 5 0 2 1 2 0
+blockers 0 6 5 0 3 1 2 0
+attackers 6 5 0 3 1 2 0
+blockers 0 6 5 0 4 1 2 0
+attackers 6 5 0 4 1 2 0
+blockers 0 6 5 1 0 1 2 0
+attackers 6 5 1 0 1 2 0
+blockers 0 6 5 1 2 1 2 0
+attackers 6 5 1 2 1 2 0
+blockers 0 6 5 1 3 1 2 0
+attackers 6 5 1 3 1 2 0
+blockers 0 6 5 1 4 1 0 2
+attackers 6 5 1 4 1 0 2
+blockers 0 6 5 2 0 2 1 0
+attackers 6 5 2 0 2 1 0
+blockers 0 6 5 2 1 2 1 0
+attackers 6 5 2 1 2 1 0
+blockers 0 6 5 2 3 2 1 0
+attackers 6 5 2 3 2 1 0
+blockers 0 6 5 2 4 2 1 0
+attackers 6 5 2 4 2 1 0
+blockers 0 6 5 3 0 2 1 0
+attackers 6 5 3 0 2 1 0
+blockers 0 6 5 3 1 2 1 0
+attackers 6 5 3 1 2 1 0
+blockers 0 6 5 3 2 1 2 0
+attackers 6 5 3 2 1 2 0
+blockers 0 6 5 3 4 2 1 0
+attackers 6 5 3 4 2 1 0
+blockers 0 6 5 4 0 2 1 0
+attackers 6 5 4 0 2 1 0
+blockers 0 6 5 4 1 2 0 1
+attackers 6 5 4 1 2 0 1
+blockers 0 6 5 4 2 1 2 0
+attackers 6 5 4 2 1 2 0
+blockers 0 6 5 4 3 1 2 0
+attackers 6 5 4 3 1 2 0
+blockers 0 7 0 1 2 1 0 2
+attackers 7 0 1 2 1 0 2
+blockers 0 7 0 1 3 1 0 2
+attackers 7 0 1 3 1 0 2
+blockers 0 7 0 1 4 1 0 2
+attackers 7 0 1 4 1 0 2
+blockers 0 7 0 1 5 1 0 2
+attackers 7 0 1 5 1 0 2
+blockers 0 7 0 2 1 2 0 1
+attackers 7 0 2 1 2 0 1
+blockers 0 7 0 2 3 0 2 1
+attackers 7 0 2 3 0 2 1
+blockers 0 7 0 2 4 0 2 1
+attackers 7 0 2 4 0 2 1
+blockers 0 7 0 2 5 0 1 2
+attackers 7 0 2 5 0 1 2
+blockers 0 7 0 3 1 2 0 1
+attackers 7 0 3 1 2 0 1
+blockers 0 7 0 3 2 0 1 2
+attackers 7 0 3 2 0 1 2
+blockers 0 7 0 3 4 0 2 1
+attackers 7 0 3 4 0 2 1
+blockers 0 7 0 3 5 0 1 2
+attackers 7 0 3 5 0 1 2
+blockers 0 7 0 4 1 2 0 1
+attackers 7 0 4 1 2 0 1
+blockers 0 7 0 4 2 0 1 2
+attackers 7 0 4 2 0 1 2
+blockers 0 7 0 4 3 0 1 2
+attackers 7 0 4 3 0 1 2
+blockers 0 7 0 4 5 0 1 2
+attackers 7 0 4 5 0 1 2
+blockers 0 7 0 5 1 2 0 1
+attackers 7 0 5 1 2 0 1
+blockers 0 7 0 5 2 0 2 1
+attackers 7 0 5 2 0 2 1
+blockers 0 7 0 5 3 0 2 1
+attackers 7 0 5 3 0 2 1
+blockers 0 7 0 5 4 0 2 1
+attackers 7 0 5 4 0 2 1
+blockers 0 7 1 0 2 0 1 2
+attackers 7 1 0 2 0 1 2
+blockers 0 7 1 0 3 0 1 2
+attackers 7 1 0 3 0 1 2
+blockers 0 7 1 0 4 0 1 2
+attackers 7 1 0 4 0 1 2
+blockers 0 7 1 0 5 0 1 2
+attackers 7 1 0 5 0 1 2
+blockers 0 7 1 2 0 0 2 1
+attackers 7 1 2 0 0 2 1
+blockers 0 7 1 2 3 0 2 1
+attackers 7 1 2 3 0 2 1
+blockers 0 7 1 2 4 0 2 1
+attackers 7 1 2 4 0 2 1
+blockers 0 7 1 2 5 0 1 2
+attackers 7 1 2 5 0 1 2
+blockers 0 7 1 3 0 0 2 1
+attackers 7 1 3 0 0 2 1
+blockers 0 7 1 3 2 0 1 2
+attackers 7 1 3 2 0 1 2
+blockers 0 7 1 3 4 0 2 1
+attackers 7 1 3 4 0 2 1
+blockers 0 7 1 3 5 0 1 2
+attackers 7 1 3 5 0 1 2
+blockers 0 7 1 4 0 0 2 1
+attackers 7 1 4 0 0 2 1
+blockers 0 7 1 4 2 0 1 2
+attackers 7 1 4 2 0 1 2
+blockers 0 7 1 4 3 0 1 2
+attackers 7 1 4 3 0 1 2
+blockers 0 7 1 4 5 0 1 2
+attackers 7 1 4 5 0 1 2
+blockers 0 7 1 5 0 0 2 1
+attackers 7 1 5 0 0 2 1
+blockers 0 7 1 5 2 0 2 1
+attackers 7 1 5 2 0 2 1
+blockers 0 7 1 5 3 0 2 1
+attackers 7 1 5 3 0 2 1
+blockers 0 7 1 5 4 0 2 1
+attackers 7 1 5 4 0 2 1
+blockers 0 7 2 0 1 2 1 0
+attackers 7 2 0 1 2 1 0
+blockers 0 7 2 0 3 1 2 0
+attackers 7 2 0 3 1 2 0
+blockers 0 7 2 0 4 1 2 0
+attackers 7 2 0 4 1 2 0
+blockers 0 7 2 0 5 1 0 2
+attackers 7 2 0 5 1 0 2
+blockers 0 7 2 1 0 1 2 0
+attackers 7 2 1 0 1 2 0
+blockers 0 7 2 1 3 1 2 0
+attackers 7 2 1 3 1 2 0
+blockers 0 7 2 1 4 1 2 0
+attackers 7 2 1 4 1 2 0
+blockers 0 7 2 1 5 1 0 2
+attackers 7 2 1 5 1 0 2
+blockers 0 7 2 3 0 2 1 0
+attackers 7 2 3 0 2 1 0
+blockers 0 7 2 3 1 2 1 0
+attackers 7 2 3 1 2 1 0
+blockers 0 7 2 3 4 2 1 0
+attackers 7 2 3 4 2 1 0
+blockers 0 7 2 3 5 1 0 2
+attackers 7 2 3 5 1 0 2
+blockers 0 7 2 4 0 2 1 0
+attackers 7 2 4 0 2 1 0
+blockers 0 7 2 4 1 2 1 0
+attackers 7 2 4 1 2 1 0
+blockers 0 7 2 4 3 1 2 0
+attackers 7 2 4 3 1 2 0
+blockers 0 7 2 4 5 1 0 2
+attackers 7 2 4 5 1 0 2
+blockers 0 7 2 5 0 2 0 1
+attackers 7 2 5 0 2 0 1
+blockers 0 7 2 5 1 2 0 1
+attackers 7 2 5 1 2 0 1
+blockers 0 7 2 5 3 2 0 1
+attackers 7 2 5 3 2 0 1
+blockers 0 7 2 5 4 2 0 1
+attackers 7 2 5 4 2 0 1
+blockers 0 7 3 0 1 2 1 0
+attackers 7 3 0 1 2 1 0
+blockers 0 7 3 0 2 1 0 2
+attackers 7 3 0 2 1 0 2
+blockers 0 7 3 0 4 1 2 0
+attackers 7 3 0 4 1 2 0
+blockers 0 7 3 0 5 1 0 2
+attackers 7 3 0 5 1 0 2
+blockers 0 7 3 1 0 1 2 0
+attackers 7 3 1 0 1 2 0
+blockers 0 7 3 1 2 1 0 2
+attackers 7 3 1 2 1 0 2
+blockers 0 7 3 1 4 1 2 0
+attackers 7 3 1 4 1 2 0
+blockers 0 7 3 1 5 1 0 2
+attackers 7 3 1 5 1 0 2
+blockers 0 7 3 2 0 2 0 1
+attackers 7 3 2 0 2 0 1
+blockers 0 7 3 2 1 2 0 1
+attackers 7 3 2 1 2 0 1
+blockers 0 7 3 2 4 2 0 1
+attackers 7 3 2 4 2 0 1
+blockers 0 7 3 2 5 0 1 2
+attackers 7 3 2 5 0 1 2
+blockers 0 7 3 4 0 2 1 0
+attackers 7 3 4 0 2 1 0
+blockers 0 7 3 4 1 2 1 0
+attackers 7 3 4 1 2 1 0
+blockers 0 7 3 4 2 1 0 2
+attackers 7 3 4 2 1 0 2
+blockers 0 7 3 4 5 1 0 2
+attackers 7 3 4 5 1 0 2
+blockers 0 7 3 5 0 2 0 1
+attackers 7 3 5 0 2 0 1
+blockers 0 7 3 5 1 2 0 1
+attackers 7 3 5 1 2 0 1
+blockers 0 7 3 5 2 0 2 1
+attackers 7 3 5 2 0 2 1
+blockers 0 7 3 5 4 2 0 1
+attackers 7 3 5 4 2 0 1
+blockers 0 7 4 0 1 2 1 0
+attackers 7 4 0 1 2 1 0
+blockers 0 7 4 0 2 1 0 2
+attackers 7 4 0 2 1 0 2
+blockers 0 7 4 0 3 1 0 2
+attackers 7 4 0 3 1 0 2
+blockers 0 7 4 0 5 1 0 2
+attackers 7 4 0 5 1 0 2
+blockers 0 7 4 1 0 1 2 0
+attackers 7 4 1 0 1 2 0
+blockers 0 7 4 1 2 1 0 2
+attackers 7 4 1 2 1 0 2
+blockers 0 7 4 1 3 1 0 2
+attackers 7 4 1 3 1 0 2
+blockers 0 7 4 1 5 1 0 2
+attackers 7 4 1 5 1 0 2
+blockers 0 7 4 2 0 2 0 1
+attackers 7 4 2 0 2 0 1
+blockers 0 7 4 2 1 2 0 1
+attackers 7 4 2 1 2 0 1
+blockers 0 7 4 2 3 0 2 1
+attackers 7 4 2 3 0 2 1
+blockers 0 7 4 2 5 0 1 2
+attackers 7 4 2 5 0 1 2
+blockers 0 7 4 3 0 2 0 1
+attackers 7 4 3 0 2 0 1
+blockers 0 7 4 3 1 2 0 1
+attackers 7 4 3 1 2 0 1
+blockers 0 7 4 3 2 0 1 2
+attackers 7 4 3 2 0 1 2
+blockers 0 7 4 3 5 0 1 2
+attackers 7 4 3 5 0 1 2
+blockers 0 7 4 5 0 2 0 1
+attackers 7 4 5 0 2 0 1
+blockers 0 7 4 5 1 2 0 1
+attackers 7 4 5 1 2 0 1
+blockers 0 7 4 5 2 0 2 1
+attackers 7 4 5 2 0 2 1
+blockers 0 7 4 5 3 0 2 1
+attackers 7 4 5 3 0 2 1
+blockers 0 7 5 0 1 2 1 0
+attackers 7 5 0 1 2 1 0
+blockers 0 7 5 0 2 1 2 0
+attackers 7 5 0 2 1 2 0
+blockers 0 7 5 0 3 1 2 0
+attackers 7 5 0 3 1 2 0
+blockers 0 7 5 0 4 1 2 0
+attackers 7 5 0 4 1 2 0
+blockers 0 7 5 1 0 1 2 0
+attackers 7 5 1 0 1 2 0
+blockers 0 7 5 1 2 1 2 0
+attackers 7 5 1 2 1 2 0
+blockers 0 7 5 1 3 1 2 0
+attackers 7 5 1 3 1 2 0
+blockers 0 7 5 1 4 1 2 0
+attackers 7 5 1 4 1 2 0
+blockers 0 7 5 2 0 2 1 0
+attackers 7 5 2 0 2 1 0
+blockers 0 7 5 2 1 2 1 0
+attackers 7 5 2 1 2 1 0
+blockers 0 7 5 2 3 2 1 0
+attackers 7 5 2 3 2 1 0
+blockers 0 7 5 2 4 2 1 0
+attackers 7 5 2 4 2 1 0
+blockers 0 7 5 3 0 2 1 0
+attackers 7 5 3 0 2 1 0
+blockers 0 7 5 3 1 2 1 0
+attackers 7 5 3 1 2 1 0
+blockers 0 7 5 3 2 1 2 0
+attackers 7 5 3 2 1 2 0
+blockers 0 7 5 3 4 2 1 0
+attackers 7 5 3 4 2 1 0
+blockers 0 7 5 4 0 2 1 0
+attackers 7 5 4 0 2 1 0
+blockers 0 7 5 4 1 2 1 0
+attackers 7 5 4 1 2 1 0
+blockers 0 7 5 4 2 1 2 0
+attackers 7 5 4 2 1 2 0
+blockers 0 7 5 4 3 1 2 0
+attackers 7 5 4 3 1 2 0
+blockers 1 1 0 1 2 1 0 2
+blockers 1 1 0 1 3 1 0 2
+blockers 1 1 0 1 4 1 0 2
+blockers 1 1 0 1 5 1 2 0
+blockers 1 1 0 2 1 2 0 1
+blockers 1 1 0 2 3 0 2 1
+blockers 1 1 0 2 4 0 2 1
+blockers 1 1 0 2 5 0 2 1
+blockers 1 1 0 3 1 2 0 1
+blockers 1 1 0 3 2 0 1 2
+blockers 1 1 0 3 4 0 2 1
+blockers 1 1 0 3 5 0 2 1
+blockers 1 1 0 4 1 2 0 1
+blockers 1 1 0 4 2 0 1 2
+blockers 1 1 0 4 3 0 1 2
+blockers 1 1 0 4 5 0 2 1
+blockers 1 1 0 5 1 2 1 0
+blockers 1 1 0 5 2 0 1 2
+blockers 1 1 0 5 3 0 1 2
+blockers 1 1 0 5 4 0 1 2
+blockers 1 1 1 0 2 0 1 2
+blockers 1 1 1 0 3 0 1 2
+blockers 1 1 1 0 4 0 1 2
+blockers 1 1 1 0 5 0 2 1
+blockers 1 1 1 2 0 0 2 1
+blockers 1 1 1 2 3 0 2 1
+blockers 1 1 1 2 4 0 2 1
+blockers 1 1 1 2 5 0 2 1
+blockers 1 1 1 3 0 0 2 1
+blockers 1 1 1 3 2 0 1 2
+blockers 1 1 1 3 4 0 2 1
+blockers 1 1 1 3 5 0 2 1
+blockers 1 1 1 4 0 0 2 1
+blockers 1 1 1 4 2 0 1 2
+blockers 1 1 1 4 3 0 1 2
+blockers 1 1 1 4 5 0 2 1
+blockers 1 1 1 5 0 0 1 2
+blockers 1 1 1 5 2 0 1 2
+blockers 1 1 1 5 3 0 1 2
+blockers 1 1 1 5 4 0 1 2
+blockers 1 1 2 0 1 2 1 0
+blockers 1 1 2 0 3 1 2 0
+blockers 1 1 2 0 4 1 2 0
+blockers 1 1 2 0 5 1 2 0
+blockers 1 1 2 1 0 1 2 0
+blockers 1 1 2 1 3 1 2 0
+blockers 1 1 2 1 4 1 2 0
+blockers 1 1 2 1 5 1 2 0
+blockers 1 1 2 3 0 2 1 0
+blockers 1 1 2 3 1 2 1 0
+blockers 1 1 2 3 4 2 1 0
+blockers 1 1 2 3 5 1 2 0
+blockers 1 1 2 4 0 2 1 0
+blockers 1 1 2 4 1 2 1 0
+blockers 1 1 2 4 3 1 2 0
+blockers 1 1 2 4 5 1 2 0
+blockers 1 1 2 5 0 2 1 0
+blockers 1 1 2 5 1 2 1 0
+blockers 1 1 2 5 3 2 1 0
+blockers 1 1 2 5 4 2 1 0
+blockers 1 1 3 0 1 2 1 0
+blockers 1 1 3 0 2 1 0 2
+blockers 1 1 3 0 4 1 2 0
+blockers 1 1 3 0 5 1 2 0
+blockers 1 1 3 1 0 1 2 0
+blockers 1 1 3 1 2 1 0 2
+blockers 1 1 3 1 4 1 2 0
+blockers 1 1 3 1 5 1 2 0
+blockers 1 1 3 2 0 2 0 1
+blockers 1 1 3 2 1 2 0 1
+blockers 1 1 3 2 4 2 0 1
+blockers 1 1 3 2 5 0 2 1
+blockers 1 1 3 4 0 2 1 0
+blockers 1 1 3 4 1 2 1 0
+blockers 1 1 3 4 2 1 0 2
+blockers 1 1 3 4 5 1 2 0
+blockers 1 1 3 5 0 2 1 0
+blockers 1 1 3 5 1 2 1 0
+blockers 1 1 3 5 2 0 1 2
+blockers 1 1 3 5 4 2 1 0
+blockers 1 1 4 0 1 2 1 0
+blockers 1 1 4 0 2 1 0 2
+blockers 1 1 4 0 3 1 0 2
+blockers 1 1 4 0 5 1 2 0
+blockers 1 1 4 1 0 1 2 0
+blockers 1 1 4 1 2 1 0 2
+blockers 1 1 4 1 3 1 0 2
+blockers 1 1 4 1 5 1 2 0
+blockers 1 1 4 2 0 2 0 1
+blockers 1 1 4 2 1 2 0 1
+blockers 1 1 4 2 3 0 2 1
+blockers 1 1 4 2 5 0 2 1
+blockers 1 1 4 3 0 2 0 1
+blockers 1 1 4 3 1 2 0 1
+blockers 1 1 4 3 2 0 1 2
+blockers 1 1 4 3 5 0 2 1
+blockers 1 1 4 5 0 2 1 0
+blockers 1 1 4 5 1 2 1 0
+blockers 1 1 4 5 2 0 1 2
+blockers 1 1 4 5 3 0 1 2
+blockers 1 1 5 0 1 2 0 1
+blockers 1 1 5 0 2 1 0 2
+blockers 1 1 5 0 3 1 0 2
+blockers 1 1 5 0 4 1 0 2
+blockers 1 1 5 1 0 1 0 2
+blockers 1 1 5 1 2 1 0 2
+blockers 1 1 5 1 3 1 0 2
+blockers 1 1 5 1 4 1 0 2
+blockers 1 1 5 2 0 2 0 1
+blockers 1 1 5 2 1 2 0 1
+blockers 1 1 5 2 3 2 0 1
+blockers 1 1 5 2 4 2 0 1
+blockers 1 1 5 3 0 2 0 1
+blockers 1 1 5 3 1 2 0 1
+blockers 1 1 5 3 2 1 0 2
+blockers 1 1 5 3 4 2 0 1
+blockers 1 1 5 4 0 2 0 1
+blockers 1 1 5 4 1 2 0 1
+blockers 1 1 5 4 2 1 0 2
+blockers 1 1 5 4 3 1 0 2
+blockers 1 2 0 1 2 1 0 2
+blockers 1 2 0 1 3 1 0 2
+blockers 1 2 0 1 4 1 0 2
+blockers 1 2 0 1 5 1 0 2
+blockers 1 2 0 2 1 2 0 1
+blockers 1 2 0 2 3 0 2 1
+blockers 1 2 0 2 4 0 2 1
+blockers 1 2 0 2 5 0 1 2
+blockers 1 2 0 3 1 2 0 1
+blockers 1 2 0 3 2 0 1 2
+blockers 1 2 0 3 4 0 2 1
+blockers 1 2 0 3 5 0 1 2
+blockers 1 2 0 4 1 2 0 1
+blockers 1 2 0 4 2 0 1 2
+blockers 1 2 0 4 3 0 1 2
+blockers 1 2 0 4 5 0 1 2
+blockers 1 2 0 5 1 2 0 1
+blockers 1 2 0 5 2 0 2 1
+blockers 1 2 0 5 3 0 2 1
+blockers 1 2 0 5 4 0 2 1
+blockers 1 2 1 0 2 0 1 2
+blockers 1 2 1 0 3 0 1 2
+blockers 1 2 1 0 4 0 1 2
+blockers 1 2 1 0 5 0 1 2
+blockers 1 2 1 2 0 0 2 1
+blockers 1 2 1 2 3 0 2 1
+blockers 1 2 1 2 4 0 2 1
+blockers 1 2 1 2 5 0 1 2
+blockers 1 2 1 3 0 0 2 1
+blockers 1 2 1 3 2 0 1 2
+blockers 1 2 1 3 4 0 2 1
+blockers 1 2 1 3 5 0 1 2
+blockers 1 2 1 4 0 0 2 1
+blockers 1 2 1 4 2 0 1 2
+blockers 1 2 1 4 3 0 1 2
+blockers 1 2 1 4 5 0 1 2
+blockers 1 2 1 5 0 0 2 1
+blockers 1 2 1 5 2 0 2 1
+blockers 1 2 1 5 3 0 2 1
+blockers 1 2 1 5 4 0 2 1
+blockers 1 2 2 0 1 2 1 0
+blockers 1 2 2 0 3 1 2 0
+blockers 1 2 2 0 4 1 2 0
+blockers 1 2 2 0 5 1 0 2
+blockers 1 2 2 1 0 1 2 0
+blockers 1 2 2 1 3 1 2 0
+blockers 1 2 2 1 4 1 2 0
+blockers 1 2 2 1 5 1 0 2
+blockers 1 2 2 3 0 2 1 0
+blockers 1 2 2 3 1 2 1 0
+blockers 1 2 2 3 4 2 1 0
+blockers 1 2 2 3 5 1 0 2
+blockers 1 2 2 4 0 2 1 0
+blockers 1 2 2 4 1 2 1 0
+blockers 1 2 2 4 3 1 2 0
+blockers 1 2 2 4 5 1 0 2
+blockers 1 2 2 5 0 2 0 1
+blockers 1 2 2 5 1 2 0 1
+blockers 1 2 2 5 3 2 0 1
+blockers 1 2 2 5 4 2 0 1
+blockers 1 2 3 0 1 2 1 0
+blockers 1 2 3 0 2 1 0 2
+blockers 1 2 3 0 4 1 2 0
+blockers 1 2 3 0 5 1 0 2
+blockers 1 2 3 1 0 1 2 0
+blockers 1 2 3 1 2 1 0 2
+blockers 1 2 3 1 4 1 2 0
+blockers 1 2 3 1 5 1 0 2
+blockers 1 2 3 2 0 2 0 1
+blockers 1 2 3 2 1 2 0 1
+blockers 1 2 3 2 4 2 0 1
+blockers 1 2 3 2 5 0 1 2
+blockers 1 2 3 4 0 2 1 0
+blockers 1 2 3 4 1 2 1 0
+blockers 1 2 3 4 2 1 0 2
+blockers 1 2 3 4 5 1 0 2
+blockers 1 2 3 5 0 2 0 1
+blockers 1 2 3 5 1 2 0 1
+blockers 1 2 3 5 2 0 2 1
+blockers 1 2 3 5 4 2 0 1
+blockers 1 2 4 0 1 2 1 0
+blockers 1 2 4 0 2 1 0 2
+blockers 1 2 4 0 3 1 0 2
+blockers 1 2 4 0 5 1 0 2
+blockers 1 2 4 1 0 1 2 0
+blockers 1 2 4 1 2 1 0 2
+blockers 1 2 4 1 3 1 0 2
+blockers 1 2 4 1 5 1 0 2
+blockers 1 2 4 2 0 2 0 1
+blockers 1 2 4 2 1 2 0 1
+blockers 1 2 4 2 3 0 2 1
+blockers 1 2 4 2 5 0 1 2
+blockers 1 2 4 3 0 2 0 1
+blockers 1 2 4 3 1 2 0 1
+blockers 1 2 4 3 2 0 1 2
+blockers 1 2 4 3 5 0 1 2
+blockers 1 2 4 5 0 2 0 1
+blockers 1 2 4 5 1 2 0 1
+blockers 1 2 4 5 2 0 2 1
+blockers 1 2 4 5 3 0 2 1
+blockers 1 2 5 0 1 2 1 0
+blockers 1 2 5 0 2 1 2 0
+blockers 1 2 5 0 3 1 2 0
+blockers 1 2 5 0 4 1 2 0
+blockers 1 2 5 1 0 1 2 0
+blockers 1 2 5 1 2 1 2 0
+blockers 1 2 5 1 3 1 2 0
+blockers 1 2 5 1 4 1 2 0
+blockers 1 2 5 2 0 2 1 0
+blockers 1 2 5 2 1 2 1 0
+blockers 1 2 5 2 3 2 1 0
+blockers 1 2 5 2 4 2 1 0
+blockers 1 2 5 3 0 2 1 0
+blockers 1 2 5 3 1 2 1 0
+blockers 1 2 5 3 2 1 2 0
+blockers 1 2 5 3 4 2 1 0
+blockers 1 2 5 4 0 2 1 0
+blockers 1 2 5 4 1 2 1 0
+blockers 1 2 5 4 2 1 2 0
+blockers 1 2 5 4 3 1 2 0
+blockers 1 3 0 1 2 1 0 2
+blockers 1 3 0 1 3 1 0 2
+blockers 1 3 0 1 4 1 0 2
+blockers 1 3 0 1 5 1 0 2
+blockers 1 3 0 2 1 2 0 1
+blockers 1 3 0 2 3 0 2 1
+blockers 1 3 0 2 4 0 2 1
+blockers 1 3 0 2 5 0 1 2
+blockers 1 3 0 3 1 2 0 1
+blockers 1 3 0 3 2 0 1 2
+blockers 1 3 0 3 4 0 2 1
+blockers 1 3 0 3 5 0 1 2
+blockers 1 3 0 4 1 2 0 1
+blockers 1 3 0 4 2 0 1 2
+blockers 1 3 0 4 3 0 1 2
+blockers 1 3 0 4 5 0 1 2
+blockers 1 3 0 5 1 2 0 1
+blockers 1 3 0 5 2 0 2 1
+blockers 1 3 0 5 3 0 2 1
+blockers 1 3 0 5 4 0 2 1
+blockers 1 3 1 0 2 0 1 2
+blockers 1 3 1 0 3 0 1 2
+blockers 1 3 1 0 4 0 1 2
+blockers 1 3 1 0 5 0 1 2
+blockers 1 3 1 2 0 0 2 1
+blockers 1 3 1 2 3 0 2 1
+blockers 1 3 1 2 4 0 2 1
+blockers 1 3 1 2 5 0 1 2
+blockers 1 3 1 3 0 0 2 1
+blockers 1 3 1 3 2 0 1 2
+blockers 1 3 1 3 4 0 2 1
+blockers 1 3 1 3 5 0 1 2
+blockers 1 3 1 4 0 0 2 1
+blockers 1 3 1 4 2 0 1 2
+blockers 1 3 1 4 3 0 1 2
+blockers 1 3 1 4 5 0 1 2
+blockers 1 3 1 5 0 0 2 1
+blockers 1 3 1 5 2 0 2 1
+blockers 1 3 1 5 3 0 2 1
+blockers 1 3 1 5 4 0 2 1
+blockers 1 3 2 0 1 2 1 0
+blockers 1 3 2 0 3 1 2 0
+blockers 1 3 2 0 4 1 2 0
+blockers 1 3 2 0 5 1 0 2
+blockers 1 3 2 1 0 1 2 0
+blockers 1 3 2 1 3 1 2 0
+blockers 1 3 2 1 4 1 2 0
+blockers 1 3 2 1 5 1 0 2
+blockers 1 3 2 3 0 2 1 0
+blockers 1 3 2 3 1 2 1 0
+blockers 1 3 2 3 4 2 1 0
+blockers 1 3 2 3 5 1 0 2
+blockers 1 3 2 4 0 2 1 0
+blockers 1 3 2 4 1 2 1 0
+blockers 1 3 2 4 3 1 2 0
+blockers 1 3 2 4 5 1 0 2
+blockers 1 3 2 5 0 2 0 1
+blockers 1 3 2 5 1 2 0 1
+blockers 1 3 2 5 3 2 0 1
+blockers 1 3 2 5 4 2 0 1
+blockers 1 3 3 0 1 2 1 0
+blockers 1 3 3 0 2 1 0 2
+blockers 1 3 3 0 4 1 2 0
+blockers 1 3 3 0 5 1 0 2
+blockers 1 3 3 1 0 1 2 0
+blockers 1 3 3 1 2 1 0 2
+blockers 1 3 3 1 4 1 2 0
+blockers 1 3 3 1 5 1 0 2
+blockers 1 3 3 2 0 2 0 1
+blockers 1 3 3 2 1 2 0 1
+blockers 1 3 3 2 4 2 0 1
+blockers 1 3 3 2 5 0 1 2
+blockers 1 3 3 4 0 2 1 0
+blockers 1 3 3 4 1 2 1 0
+blockers 1 3 3 4 2 1 0 2
+blockers 1 3 3 4 5 1 0 2
+blockers 1 3 3 5 0 2 0 1
+blockers 1 3 3 5 1 2 0 1
+blockers 1 3 3 5 2 0 2 1
+blockers 1 3 3 5 4 2 0 1
+blockers 1 3 4 0 1 2 1 0
+blockers 1 3 4 0 2 1 0 2
+blockers 1 3 4 0 3 1 0 2
+blockers 1 3 4 0 5 1 0 2
+blockers 1 3 4 1 0 1 2 0
+blockers 1 3 4 1 2 1 0 2
+blockers 1 3 4 1 3 1 0 2
+blockers 1 3 4 1 5 1 0 2
+blockers 1 3 4 2 0 2 0 1
+blockers 1 3 4 2 1 2 0 1
+blockers 1 3 4 2 3 0 2 1
+blockers 1 3 4 2 5 0 1 2
+blockers 1 3 4 3 0 2 0 1
+blockers 1 3 4 3 1 2 0 1
+blockers 1 3 4 3 2 0 1 2
+blockers 1 3 4 3 5 0 1 2
+blockers 1 3 4 5 0 2 0 1
+blockers 1 3 4 5 1 2 0 1
+blockers 1 3 4 5 2 0 2 1
+blockers 1 3 4 5 3 0 2 1
+blockers 1 3 5 0 1 2 1 0
+blockers 1 3 5 0 2 1 2 0
+blockers 1 3 5 0 3 1 2 0
+blockers 1 3 5 0 4 1 2 0
+blockers 1 3 5 1 0 1 2 0
+blockers 1 3 5 1 2 1 2 0
+blockers 1 3 5 1 3 1 2 0
+blockers 1 3 5 1 4 1 2 0
+blockers 1 3 5 2 0 2 1 0
+blockers 1 3 5 2 1 2 1 0
+blockers 1 3 5 2 3 2 1 0
+blockers 1 3 5 2 4 2 1 0
+blockers 1 3 5 3 0 2 1 0
+blockers 1 3 5 3 1 2 1 0
+blockers 1 3 5 3 2 1 2 0
+blockers 1 3 5 3 4 2 1 0
+blockers 1 3 5 4 0 2 1 0
+blockers 1 3 5 4 1 2 1 0
+blockers 1 3 5 4 2 1 2 0
+blockers 1 3 5 4 3 1 2 0
+blockers 1 4 0 1 2 1 0 2
+blockers 1 4 0 1 3 1 0 2
+blockers 1 4 0 1 4 1 0 2
+blockers 1 4 0 1 5 1 0 2
+blockers 1 4 0 2 1 2 0 1
+blockers 1 4 0 2 3 0 2 1
+blockers 1 4 0 2 4 0 2 1
+blockers 1 4 0 2 5 0 1 2
+blockers 1 4 0 3 1 2 0 1
+blockers 1 4 0 3 2 0 1 2
+blockers 1 4 0 3 4 0 2 1
+blockers 1 4 0 3 5 0 1 2
+blockers 1 4 0 4 1 2 0 1
+blockers 1 4 0 4 2 0 1 2
+blockers 1 4 0 4 3 0 1 2
+blockers 1 4 0 4 5 0 1 2
+blockers 1 4 0 5 1 2 0 1
+blockers 1 4 0 5 2 0 2 1
+blockers 1 4 0 5 3 0 2 1
+blockers 1 4 0 5 4 0 2 1
+blockers 1 4 1 0 2 0 1 2
+blockers 1 4 1 0 3 0 1 2
+blockers 1 4 1 0 4 0 1 2
+blockers 1 4 1 0 5 0 1 2
+blockers 1 4 1 2 0 0 2 1
+blockers 1 4 1 2 3 0 2 1
+blockers 1 4 1 2 4 0 2 1
+blockers 1 4 1 2 5 0 1 2
+blockers 1 4 1 3 0 0 2 1
+blockers 1 4 1 3 2 0 1 2
+blockers 1 4 1 3 4 0 2 1
+blockers 1 4 1 3 5 0 1 2
+blockers 1 4 1 4 0 0 2 1
+blockers 1 4 1 4 2 0 1 2
+blockers 1 4 1 4 3 0 1 2
+blockers 1 4 1 4 5 0 1 2
+blockers 1 4 1 5 0 0 2 1
+blockers 1 4 1 5 2 0 2 1
+blockers 1 4 1 5 3 0 2 1
+blockers 1 4 1 5 4 0 2 1
+blockers 1 4 2 0 1 2 1 0
+blockers 1 4 2 0 3 1 2 0
+blockers 1 4 2 0 4 1 2 0
+blockers 1 4 2 0 5 1 0 2
+blockers 1 4 2 1 0 1 2 0
+blockers 1 4 2 1 3 1 2 0
+blockers 1 4 2 1 4 1 2 0
+blockers 1 4 2 1 5 1 0 2
+blockers 1 4 2 3 0 2 1 0
+blockers 1 4 2 3 1 2 1 0
+blockers 1 4 2 3 4 2 1 0
+blockers 1 4 2 3 5 1 0 2
+blockers 1 4 2 4 0 2 1 0
+blockers 1 4 2 4 1 2 1 0
+blockers 1 4 2 4 3 1 2 0
+blockers 1 4 2 4 5 1 0 2
+blockers 1 4 2 5 0 2 0 1
+blockers 1 4 2 5 1 2 0 1
+blockers 1 4 2 5 3 2 0 1
+blockers 1 4 2 5 4 2 0 1
+blockers 1 4 3 0 1 2 1 0
+blockers 1 4 3 0 2 1 0 2
+blockers 1 4 3 0 4 1 2 0
+blockers 1 4 3 0 5 1 0 2
+blockers 1 4 3 1 0 1 2 0
+blockers 1 4 3 1 2 1 0 2
+blockers 1 4 3 1 4 1 2 0
+blockers 1 4 3 1 5 1 0 2
+blockers 1 4 3 2 0 2 0 1
+blockers 1 4 3 2 1 2 0 1
+blockers 1 4 3 2 4 2 0 1
+blockers 1 4 3 2 5 0 1 2
+blockers 1 4 3 4 0 2 1 0
+blockers 1 4 3 4 1 2 1 0
+blockers 1 4 3 4 2 1 0 2
+blockers 1 4 3 4 5 1 0 2
+blockers 1 4 3 5 0 2 0 1
+blockers 1 4 3 5 1 2 0 1
+blockers 1 4 3 5 2 0 2 1
+blockers 1 4 3 5 4 2 0 1
+blockers 1 4 4 0 1 2 1 0
+blockers 1 4 4 0 2 1 0 2
+blockers 1 4 4 0 3 1 0 2
+blockers 1 4 4 0 5 1 0 2
+blockers 1 4 4 1 0 1 2 0
+blockers 1 4 4 1 2 1 0 2
+blockers 1 4 4 1 3 1 0 2
+blockers 1 4 4 1 5 1 0 2
+blockers 1 4 4 2 0 2 0 1
+blockers 1 4 4 2 1 2 0 1
+blockers 1 4 4 2 3 0 2 1
+blockers 1 4 4 2 5 0 1 2
+blockers 1 4 4 3 0 2 0 1
+blockers 1 4 4 3 1 2 0 1
+blockers 1 4 4 3 2 0 1 2
+blockers 1 4 4 3 5 0 1 2
+blockers 1 4 4 5 0 2 0 1
+blockers 1 4 4 5 1 2 0 1
+blockers 1 4 4 5 2 0 2 1
+blockers 1 4 4 5 3 0 2 1
+blockers 1 4 5 0 1 2 1 0
+blockers 1 4 5 0 2 1 2 0
+blockers 1 4 5 0 3 1 2 0
+blockers 1 4 5 0 4 1 2 0
+blockers 1 4 5 1 0 1 2 0
+blockers 1 4 5 1 2 1 2 0
+blockers 1 4 5 1 3 1 2 0
+blockers 1 4 5 1 4 1 2 0
+blockers 1 4 5 2 0 2 1 0
+blockers 1 4 5 2 1 2 1 0
+blockers 1 4 5 2 3 2 1 0
+blockers 1 4 5 2 4 2 1 0
+blockers 1 4 5 3 0 2 1 0
+blockers 1 4 5 3 1 2 1 0
+blockers 1 4 5 3 2 1 2 0
+blockers 1 4 5 3 4 2 1 0
+blockers 1 4 5 4 0 2 1 0
+blockers 1 4 5 4 1 2 1 0
+blockers 1 4 5 4 2 1 2 0
+blockers 1 4 5 4 3 1 2 0
+blockers 1 5 0 1 2 1 0 2
+blockers 1 5 0 1 3 1 0 2
+blockers 1 5 0 1 4 1 0 2
+blockers 1 5 0 1 5 1 0 2
+blockers 1 5 0 2 1 2 0 1
+blockers 1 5 0 2 3 0 2 1
+blockers 1 5 0 2 4 0 2 1
+blockers 1 5 0 2 5 0 1 2
+blockers 1 5 0 3 1 2 0 1
+blockers 1 5 0 3 2 0 1 2
+blockers 1 5 0 3 4 0 2 1
+blockers 1 5 0 3 5 0 1 2
+blockers 1 5 0 4 1 2 0 1
+blockers 1 5 0 4 2 0 1 2
+blockers 1 5 0 4 3 0 1 2
+blockers 1 5 0 4 5 0 1 2
+blockers 1 5 0 5 1 2 0 1
+blockers 1 5 0 5 2 0 2 1
+blockers 1 5 0 5 3 0 2 1
+blockers 1 5 0 5 4 0 2 1
+blockers 1 5 1 0 2 0 1 2
+blockers 1 5 1 0 3 0 1 2
+blockers 1 5 1 0 4 0 1 2
+blockers 1 5 1 0 5 0 1 2
+blockers 1 5 1 2 0 0 2 1
+blockers 1 5 1 2 3 0 2 1
+blockers 1 5 1 2 4 0 2 1
+blockers 1 5 1 2 5 0 1 2
+blockers 1 5 1 3 0 0 2 1
+blockers 1 5 1 3 2 0 1 2
+blockers 1 5 1 3 4 0 2 1
+blockers 1 5 1 3 5 0 1 2
+blockers 1 5 1 4 0 0 2 1
+blockers 1 5 1 4 2 0 1 2
+blockers 1 5 1 4 3 0 1 2
+blockers 1 5 1 4 5 0 1 2
+blockers 1 5 1 5 0 0 2 1
+blockers 1 5 1 5 2 0 2 1
+blockers 1 5 1 5 3 0 2 1
+blockers 1 5 1 5 4 0 2 1
+blockers 1 5 2 0 1 2 1 0
+blockers 1 5 2 0 3 1 2 0
+blockers 1 5 2 0 4 1 2 0
+blockers 1 5 2 0 5 1 0 2
+blockers 1 5 2 1 0 1 2 0
+blockers 1 5 2 1 3 1 2 0
+blockers 1 5 2 1 4 1 2 0
+blockers 1 5 2 1 5 1 0 2
+blockers 1 5 2 3 0 2 1 0
+blockers 1 5 2 3 1 2 1 0
+blockers 1 5 2 3 4 2 1 0
+blockers 1 5 2 3 5 1 0 2
+blockers 1 5 2 4 0 2 1 0
+blockers 1 5 2 4 1 2 1 0
+blockers 1 5 2 4 3 1 2 0
+blockers 1 5 2 4 5 1 0 2
+blockers 1 5 2 5 0 2 0 1
+blockers 1 5 2 5 1 2 0 1
+blockers 1 5 2 5 3 2 0 1
+blockers 1 5 2 5 4 2 0 1
+blockers 1 5 3 0 1 2 1 0
+blockers 1 5 3 0 2 1 0 2
+blockers 1 5 3 0 4 1 2 0
+blockers 1 5 3 0 5 1 0 2
+blockers 1 5 3 1 0 1 2 0
+blockers 1 5 3 1 2 1 0 2
+blockers 1 5 3 1 4 1 2 0
+blockers 1 5 3 1 5 1 0 2
+blockers 1 5 3 2 0 2 0 1
+blockers 1 5 3 2 1 2 0 1
+blockers 1 5 3 2 4 2 0 1
+blockers 1 5 3 2 5 0 1 2
+blockers 1 5 3 4 0 2 1 0
+blockers 1 5 3 4 1 2 1 0
+blockers 1 5 3 4 2 1 0 2
+blockers 1 5 3 4 5 1 0 2
+blockers 1 5 3 5 0 2 0 1
+blockers 1 5 3 5 1 2 0 1
+blockers 1 5 3 5 2 0 2 1
+blockers 1 5 3 5 4 2 0 1
+blockers 1 5 4 0 1 2 1 0
+blockers 1 5 4 0 2 1 0 2
+blockers 1 5 4 0 3 1 0 2
+blockers 1 5 4 0 5 1 0 2
+blockers 1 5 4 1 0 1 2 0
+blockers 1 5 4 1 2 1 0 2
+blockers 1 5 4 1 3 1 0 2
+blockers 1 5 4 1 5 1 0 2
+blockers 1 5 4 2 0 2 0 1
+blockers 1 5 4 2 1 2 0 1
+blockers 1 5 4 2 3 0 2 1
+blockers 1 5 4 2 5 0 1 2
+blockers 1 5 4 3 0 2 0 1
+blockers 1 5 4 3 1 2 0 1
+blockers 1 5 4 3 2 0 1 2
+blockers 1 5 4 3 5 0 1 2
+blockers 1 5 4 5 0 2 0 1
+blockers 1 5 4 5 1 2 0 1
+blockers 1 5 4 5 2 0 2 1
+blockers 1 5 4 5 3 0 2 1
+blockers 1 5 5 0 1 2 1 0
+blockers 1 5 5 0 2 1 2 0
+blockers 1 5 5 0 3 1 2 0
+blockers 1 5 5 0 4 1 2 0
+blockers 1 5 5 1 0 1 2 0
+blockers 1 5 5 1 2 1 2 0
+blockers 1 5 5 1 3 1 2 0
+blockers 1 5 5 1 4 1 2 0
+blockers 1 5 5 2 0 2 1 0
+blockers 1 5 5 2 1 2 1 0
+blockers 1 5 5 2 3 2 1 0
+blockers 1 5 5 2 4 2 1 0
+blockers 1 5 5 3 0 2 1 0
+blockers 1 5 5 3 1 2 1 0
+blockers 1 5 5 3 2 1 2 0
+blockers 1 5 5 3 4 2 1 0
+blockers 1 5 5 4 0 2 1 0
+blockers 1 5 5 4 1 2 1 0
+blockers 1 5 5 4 2 1 2 0
+blockers 1 5 5 4 3 1 2 0
+blockers 1 6 0 1 2 1 0 2
+blockers 1 6 0 1 3 1 0 2
+blockers 1 6 0 1 4 1 0 2
+blockers 1 6 0 1 5 1 0 2
+blockers 1 6 0 2 1 2 0 1
+blockers 1 6 0 2 3 0 2 1
+blockers 1 6 0 2 4 0 2 1
+blockers 1 6 0 2 5 0 1 2
+blockers 1 6 0 3 1 2 0 1
+blockers 1 6 0 3 2 0 1 2
+blockers 1 6 0 3 4 0 2 1
+blockers 1 6 0 3 5 0 1 2
+blockers 1 6 0 4 1 2 0 1
+blockers 1 6 0 4 2 0 1 2
+blockers 1 6 0 4 3 0 1 2
+blockers 1 6 0 4 5 0 1 2
+blockers 1 6 0 5 1 2 0 1
+blockers 1 6 0 5 2 0 2 1
+blockers 1 6 0 5 3 0 2 1
+blockers 1 6 0 5 4 0 2 1
+blockers 1 6 1 0 2 0 1 2
+blockers 1 6 1 0 3 0 1 2
+blockers 1 6 1 0 4 0 1 2
+blockers 1 6 1 0 5 0 1 2
+blockers 1 6 1 2 0 0 2 1
+blockers 1 6 1 2 3 0 2 1
+blockers 1 6 1 2 4 0 2 1
+blockers 1 6 1 2 5 0 1 2
+blockers 1 6 1 3 0 0 2 1
+blockers 1 6 1 3 2 0 1 2
+blockers 1 6 1 3 4 0 2 1
+blockers 1 6 1 3 5 0 1 2
+blockers 1 6 1 4 0 0 2 1
+blockers 1 6 1 4 2 0 1 2
+blockers 1 6 1 4 3 0 1 2
+blockers 1 6 1 4 5 0 1 2
+blockers 1 6 1 5 0 0 2 1
+blockers 1 6 1 5 2 0 2 1
+blockers 1 6 1 5 3 0 2 1
+blockers 1 6 1 5 4 0 2 1
+blockers 1 6 2 0 1 2 1 0
+blockers 1 6 2 0 3 1 2 0
+blockers 1 6 2 0 4 1 2 0
+blockers 1 6 2 0 5 1 0 2
+blockers 1 6 2 1 0 1 2 0
+blockers 1 6 2 1 3 1 2 0
+blockers 1 6 2 1 4 1 2 0
+blockers 1 6 2 1 5 1 0 2
+blockers 1 6 2 3 0 2 1 0
+blockers 1 6 2 3 1 2 1 0
+blockers 1 6 2 3 4 2 1 0
+blockers 1 6 2 3 5 1 0 2
+blockers 1 6 2 4 0 2 1 0
+blockers 1 6 2 4 1 2 1 0
+blockers 1 6 2 4 3 1 2 0
+blockers 1 6 2 4 5 1 0 2
+blockers 1 6 2 5 0 2 0 1
+blockers 1 6 2 5 1 2 0 1
+blockers 1 6 2 5 3 2 0 1
+blockers 1 6 2 5 4 2 0 1
+blockers 1 6 3 0 1 2 1 0
+blockers 1 6 3 0 2 1 0 2
+blockers 1 6 3 0 4 1 2 0
+blockers 1 6 3 0 5 1 0 2
+blockers 1 6 3 1 0 1 2 0
+blockers 1 6 3 1 2 1 0 2
+blockers 1 6 3 1 4 1 2 0
+blockers 1 6 3 1 5 1 0 2
+blockers 1 6 3 2 0 2 0 1
+blockers 1 6 3 2 1 2 0 1
+blockers 1 6 3 2 4 2 0 1
+blockers 1 6 3 2 5 0 1 2
+blockers 1 6 3 4 0 2 1 0
+blockers 1 6 3 4 1 2 1 0
+blockers 1 6 3 4 2 1 0 2
+blockers 1 6 3 4 5 1 0 2
+blockers 1 6 3 5 0 2 0 1
+blockers 1 6 3 5 1 2 0 1
+blockers 1 6 3 5 2 0 2 1
+blockers 1 6 3 5 4 2 0 1
+blockers 1 6 4 0 1 2 1 0
+blockers 1 6 4 0 2 1 0 2
+blockers 1 6 4 0 3 1 0 2
+blockers 1 6 4 0 5 1 0 2
+blockers 1 6 4 1 0 1 2 0
+blockers 1 6 4 1 2 1 0 2
+blockers 1 6 4 1 3 1 0 2
+blockers 1 6 4 1 5 1 0 2
+blockers 1 6 4 2 0 2 0 1
+blockers 1 6 4 2 1 2 0 1
+blockers 1 6 4 2 3 0 2 1
+blockers 1 6 4 2 5 0 1 2
+blockers 1 6 4 3 0 2 0 1
+blockers 1 6 4 3 1 2 0 1
+blockers 1 6 4 3 2 0 1 2
+blockers 1 6 4 3 5 0 1 2
+blockers 1 6 4 5 0 2 0 1
+blockers 1 6 4 5 1 2 0 1
+blockers 1 6 4 5 2 0 2 1
+blockers 1 6 4 5 3 0 2 1
+blockers 1 6 5 0 1 2 1 0
+blockers 1 6 5 0 2 1 2 0
+blockers 1 6 5 0 3 1 2 0
+blockers 1 6 5 0 4 1 2 0
+blockers 1 6 5 1 0 1 2 0
+blockers 1 6 5 1 2 1 2 0
+blockers 1 6 5 1 3 1 2 0
+blockers 1 6 5 1 4 1 2 0
+blockers 1 6 5 2 0 2 1 0
+blockers 1 6 5 2 1 2 1 0
+blockers 1 6 5 2 3 2 1 0
+blockers 1 6 5 2 4 2 1 0
+blockers 1 6 5 3 0 2 1 0
+blockers 1 6 5 3 1 2 1 0
+blockers 1 6 5 3 2 1 2 0
+blockers 1 6 5 3 4 2 1 0
+blockers 1 6 5 4 0 2 1 0
+blockers 1 6 5 4 1 2 1 0
+blockers 1 6 5 4 2 1 2 0
+blockers 1 6 5 4 3 1 2 0
+blockers 1 7 0 1 2 1 0 2
+blockers 1 7 0 1 3 1 0 2
+blockers 1 7 0 1 4 1 0 2
+blockers 1 7 0 1 5 1 0 2
+blockers 1 7 0 2 1 2 0 1
+blockers 1 7 0 2 3 0 2 1
+blockers 1 7 0 2 4 0 2 1
+blockers 1 7 0 2 5 0 1 2
+blockers 1 7 0 3 1 2 0 1
+blockers 1 7 0 3 2 0 1 2
+blockers 1 7 0 3 4 0 2 1
+blockers 1 7 0 3 5 0 1 2
+blockers 1 7 0 4 1 2 0 1
+blockers 1 7 0 4 2 0 1 2
+blockers 1 7 0 4 3 0 1 2
+blockers 1 7 0 4 5 0 1 2
+blockers 1 7 0 5 1 2 0 1
+blockers 1 7 0 5 2 0 2 1
+blockers 1 7 0 5 3 0 2 1
+blockers 1 7 0 5 4 0 2 1
+blockers 1 7 1 0 2 0 1 2
+blockers 1 7 1 0 3 0 1 2
+blockers 1 7 1 0 4 0 1 2
+blockers 1 7 1 0 5 0 1 2
+blockers 1 7 1 2 0 0 2 1
+blockers 1 7 1 2 3 0 2 1
+blockers 1 7 1 2 4 0 2 1
+blockers 1 7 1 2 5 0 1 2
+blockers 1 7 1 3 0 0 2 1
+blockers 1 7 1 3 2 0 1 2
+blockers 1 7 1 3 4 0 2 1
+blockers 1 7 1 3 5 0 1 2
+blockers 1 7 1 4 0 0 2 1
+blockers 1 7 1 4 2 0 1 2
+blockers 1 7 1 4 3 0 1 2
+blockers 1 7 1 4 5 0 1 2
+blockers 1 7 1 5 0 0 2 1
+blockers 1 7 1 5 2 0 2 1
+blockers 1 7 1 5 3 0 2 1
+blockers 1 7 1 5 4 0 2 1
+blockers 1 7 2 0 1 2 1 0
+blockers 1 7 2 0 3 1 2 0
+blockers 1 7 2 0 4 1 2 0
+blockers 1 7 2 0 5 1 0 2
+blockers 1 7 2 1 0 1 2 0
+blockers 1 7 2 1 3 1 2 0
+blockers 1 7 2 1 4 1 2 0
+blockers 1 7 2 1 5 1 0 2
+blockers 1 7 2 3 0 2 1 0
+blockers 1 7 2 3 1 2 1 0
+blockers 1 7 2 3 4 2 1 0
+blockers 1 7 2 3 5 1 0 2
+blockers 1 7 2 4 0 2 1 0
+blockers 1 7 2 4 1 2 1 0
+blockers 1 7 2 4 3 1 2 0
+blockers 1 7 2 4 5 1 0 2
+blockers 1 7 2 5 0 2 0 1
+blockers 1 7 2 5 1 2 0 1
+blockers 1 7 2 5 3 2 0 1
+blockers 1 7 2 5 4 2 0 1
+blockers 1 7 3 0 1 2 1 0
+blockers 1 7 3 0 2 1 0 2
+blockers 1 7 3 0 4 1 2 0
+blockers 1 7 3 0 5 1 0 2
+blockers 1 7 3 1 0 1 2 0
+blockers 1 7 3 1 2 1 0 2
+blockers 1 7 3 1 4 1 2 0
+blockers 1 7 3 1 5 1 0 2
+blockers 1 7 3 2 0 2 0 1
+blockers 1 7 3 2 1 2 0 1
+blockers 1 7 3 2 4 2 0 1
+blockers 1 7 3 2 5 0 1 2
+blockers 1 7 3 4 0 2 1 0
+blockers 1 7 3 4 1 2 1 0
+blockers 1 7 3 4 2 1 0 2
+blockers 1 7 3 4 5 1 0 2
+blockers 1 7 3 5 0 2 0 1
+blockers 1 7 3 5 1 2 0 1
+blockers 1 7 3 5 2 0 2 1
+blockers 1 7 3 5 4 2 0 1
+blockers 1 7 4 0 1 2 1 0
+blockers 1 7 4 0 2 1 0 2
+blockers 1 7 4 0 3 1 0 2
+blockers 1 7 4 0 5 1 0 2
+blockers 1 7 4 1 0 1 2 0
+blockers 1 7 4 1 2 1 0 2
+blockers 1 7 4 1 3 1 0 2
+blockers 1 7 4 1 5 1 0 2
+blockers 1 7 4 2 0 2 0 1
+blockers 1 7 4 2 1 2 0 1
+blockers 1 7 4 2 3 0 2 1
+blockers 1 7 4 2 5 0 1 2
+blockers 1 7 4 3 0 2 0 1
+blockers 1 7 4 3 1 2 0 1
+blockers 1 7 4 3 2 0 1 2
+blockers 1 7 4 3 5 0 1 2
+blockers 1 7 4 5 0 2 0 1
+blockers 1 7 4 5 1 2 0 1
+blockers 1 7 4 5 2 0 2 1
+blockers 1 7 4 5 3 0 2 1
+blockers 1 7 5 0 1 2 1 0
+blockers 1 7 5 0 2 1 2 0
+blockers 1 7 5 0 3 1 2 0
+blockers 1 7 5 0 4 1 2 0
+blockers 1 7 5 1 0 1 2 0
+blockers 1 7 5 1 2 1 2 0
+blockers 1 7 5 1 3 1 2 0
+blockers 1 7 5 1 4 1 2 0
+blockers 1 7 5 2 0 2 1 0
+blockers 1 7 5 2 1 2 1 0
+blockers 1 7 5 2 3 2 1 0
+blockers 1 7 5 2 4 2 1 0
+blockers 1 7 5 3 0 2 1 0
+blockers 1 7 5 3 1 2 1 0
+blockers 1 7 5 3 2 1 2 0
+blockers 1 7 5 3 4 2 1 0
+blockers 1 7 5 4 0 2 1 0
+blockers 1 7 5 4 1 2 1 0
+blockers 1 7 5 4 2 1 2 0
+blockers 1 7 5 4 3 1 2 0
+triggers 3 0 0 0 1
+triggers 3 0 1 0 1
+triggers 3 1 0 1 0
+triggers 3 1 1 1 0
+triggers 3 2 0 0 1
+triggers 3 2 1 0 1
+triggers 5 0 0 2 0
+triggers 5 0 1 2 0
+triggers 5 1 0 2 0
+triggers 5 1 1 2 0
+triggers 5 2 0 2 0
+triggers 5 2 1 2 0
+triggers 6 0 0 2 1
+triggers 6 0 1 2 1
+triggers 6 1 0 1 2
+triggers 6 1 1 1 2
+triggers 6 2 0 2 1
+triggers 6 2 1 2 1
+triggers 7 0 0 2 0 1
+triggers 7 0 1 2 0 1
+triggers 7 1 0 1 2 0
+triggers 7 1 1 1 2 0
+triggers 7 2 0 2 0 1
+triggers 7 2 1 2 0 1
+triggers 9 0 0 0 3
+triggers 9 0 1 0 3
+triggers 9 1 0 0 3
+triggers 9 1 1 0 3
+triggers 9 2 0 0 3
+triggers 9 2 1 0 3
+triggers 10 0 0 3 1
+triggers 10 0 1 3 1
+triggers 10 1 0 1 3
+triggers 10 1 1 1 3
+triggers 10 2 0 3 1
+triggers 10 2 1 3 1
+triggers 11 0 0 0 3 1
+triggers 11 0 1 0 3 1
+triggers 11 1 0 1 0 3
+triggers 11 1 1 1 0 3
+triggers 11 2 0 0 3 1
+triggers 11 2 1 0 3 1
+triggers 12 0 0 2 3
+triggers 12 0 1 2 3
+triggers 12 1 0 2 3
+triggers 12 1 1 2 3
+triggers 12 2 0 2 3
+triggers 12 2 1 2 3
+triggers 13 0 0 2 0 3
+triggers 13 0 1 2 0 3
+triggers 13 1 0 2 0 3
+triggers 13 1 1 2 0 3
+triggers 13 2 0 2 0 3
+triggers 13 2 1 2 0 3
+triggers 14 0 0 2 3 1
+triggers 14 0 1 2 3 1
+triggers 14 1 0 1 2 3
+triggers 14 1 1 1 2 3
+triggers 14 2 0 2 3 1
+triggers 14 2 1 2 3 1
+triggers 15 0 0 2 0 3 1
+triggers 15 0 1 2 0 3 1
+triggers 15 1 0 1 2 0 3
+triggers 15 1 1 1 2 0 3
+triggers 15 2 0 2 0 3 1
+triggers 15 2 1 2 0 3 1
+triggers 17 0 0 0 4
+triggers 17 0 1 0 4
+triggers 17 1 0 0 4
+triggers 17 1 1 0 4
+triggers 17 2 0 0 4
+triggers 17 2 1 0 4
+triggers 18 0 0 4 1
+triggers 18 0 1 4 1
+triggers 18 1 0 1 4
+triggers 18 1 1 1 4
+triggers 18 2 0 4 1
+triggers 18 2 1 4 1
+triggers 19 0 0 0 4 1
+triggers 19 0 1 0 4 1
+triggers 19 1 0 1 0 4
+triggers 19 1 1 1 0 4
+triggers 19 2 0 0 4 1
+triggers 19 2 1 0 4 1
+triggers 20 0 0 2 4
+triggers 20 0 1 2 4
+triggers 20 1 0 2 4
+triggers 20 1 1 2 4
+triggers 20 2 0 2 4
+triggers 20 2 1 2 4
+triggers 21 0 0 2 0 4
+triggers 21 0 1 2 0 4
+triggers 21 1 0 2 0 4
+triggers 21 1 1 2 0 4
+triggers 21 2 0 2 0 4
+triggers 21 2 1 2 0 4
+triggers 22 0 0 2 4 1
+triggers 22 0 1 2 4 1
+triggers 22 1 0 1 2 4
+triggers 22 1 1 1 2 4
+triggers 22 2 0 2 4 1
+triggers 22 2 1 2 4 1
+triggers 23 0 0 2 0 4 1
+triggers 23 0 1 2 0 4 1
+triggers 23 1 0 1 2 0 4
+triggers 23 1 1 1 2 0 4
+triggers 23 2 0 2 0 4 1
+triggers 23 2 1 2 0 4 1
+triggers 24 0 0 4 3
+triggers 24 0 1 4 3
+triggers 24 1 0 4 3
+triggers 24 1 1 4 3
+triggers 24 2 0 4 3
+triggers 24 2 1 4 3
+triggers 25 0 0 0 4 3
+triggers 25 0 1 0 4 3
+triggers 25 1 0 0 4 3
+triggers 25 1 1 0 4 3
+triggers 25 2 0 0 4 3
+triggers 25 2 1 0 4 3
+triggers 26 0 0 4 3 1
+triggers 26 0 1 4 3 1
+triggers 26 1 0 1 4 3
+triggers 26 1 1 1 4 3
+triggers 26 2 0 4 3 1
+triggers 26 2 1 4 3 1
+triggers 27 0 0 0 4 3 1
+triggers 27 0 1 0 4 3 1
+triggers 27 1 0 1 0 4 3
+triggers 27 1 1 1 0 4 3
+triggers 27 2 0 0 4 3 1
+triggers 27 2 1 0 4 3 1
+triggers 28 0 0 2 4 3
+triggers 28 0 1 2 4 3
+triggers 28 1 0 2 4 3
+triggers 28 1 1 2 4 3
+triggers 28 2 0 2 4 3
+triggers 28 2 1 2 4 3
+triggers 29 0 0 2 0 4 3
+triggers 29 0 1 2 0 4 3
+triggers 29 1 0 2 0 4 3
+triggers 29 1 1 2 0 4 3
+triggers 29 2 0 2 0 4 3
+triggers 29 2 1 2 0 4 3
+triggers 30 0 0 2 4 3 1
+triggers 30 0 1 2 4 3 1
+triggers 30 1 0 1 2 4 3
+triggers 30 1 1 1 2 4 3
+triggers 30 2 0 2 4 3 1
+triggers 30 2 1 2 4 3 1
+triggers 33 0 0 0 5
+triggers 33 0 1 0 5
+triggers 33 1 0 0 5
+triggers 33 1 1 0 5
+triggers 33 2 0 0 5
+triggers 33 2 1 0 5
+triggers 34 0 0 5 1
+triggers 34 0 1 5 1
+triggers 34 1 0 1 5
+triggers 34 1 1 1 5
+triggers 34 2 0 5 1
+triggers 34 2 1 5 1
+triggers 35 0 0 0 5 1
+triggers 35 0 1 0 5 1
+triggers 35 1 0 1 0 5
+triggers 35 1 1 1 0 5
+triggers 35 2 0 0 5 1
+triggers 35 2 1 0 5 1
+triggers 36 0 0 2 5
+triggers 36 0 1 2 5
+triggers 36 1 0 2 5
+triggers 36 1 1 2 5
+triggers 36 2 0 2 5
+triggers 36 2 1 2 5
+triggers 37 0 0 2 0 5
+triggers 37 0 1 2 0 5
+triggers 37 1 0 2 0 5
+triggers 37 1 1 2 0 5
+triggers 37 2 0 2 0 5
+triggers 37 2 1 2 0 5
+triggers 38 0 0 2 5 1
+triggers 38 0 1 2 5 1
+triggers 38 1 0 1 2 5
+triggers 38 1 1 1 2 5
+triggers 38 2 0 2 5 1
+triggers 38 2 1 2 5 1
+triggers 39 0 0 2 0 5 1
+triggers 39 0 1 2 0 5 1
+triggers 39 1 0 1 2 0 5
+triggers 39 1 1 1 2 0 5
+triggers 39 2 0 2 0 5 1
+triggers 39 2 1 2 0 5 1
+triggers 40 0 0 5 3
+triggers 40 0 1 5 3
+triggers 40 1 0 5 3
+triggers 40 1 1 5 3
+triggers 40 2 0 5 3
+triggers 40 2 1 5 3
+triggers 41 0 0 0 5 3
+triggers 41 0 1 0 5 3
+triggers 41 1 0 0 5 3
+triggers 41 1 1 0 5 3
+triggers 41 2 0 0 5 3
+triggers 41 2 1 0 5 3
+triggers 42 0 0 5 3 1
+triggers 42 0 1 5 3 1
+triggers 42 1 0 1 5 3
+triggers 42 1 1 1 5 3
+triggers 42 2 0 5 3 1
+triggers 42 2 1 5 3 1
+triggers 43 0 0 0 5 3 1
+triggers 43 0 1 0 5 3 1
+triggers 43 1 0 1 0 5 3
+triggers 43 1 1 1 0 5 3
+triggers 43 2 0 0 5 3 1
+triggers 43 2 1 0 5 3 1
+triggers 44 0 0 2 5 3
+triggers 44 0 1 2 5 3
+triggers 44 1 0 2 5 3
+triggers 44 1 1 2 5 3
+triggers 44 2 0 2 5 3
+triggers 44 2 1 2 5 3
+triggers 45 0 0 2 0 5 3
+triggers 45 0 1 2 0 5 3
+triggers 45 1 0 2 0 5 3
+triggers 45 1 1 2 0 5 3
+triggers 45 2 0 2 0 5 3
+triggers 45 2 1 2 0 5 3
+triggers 46 0 0 2 5 3 1
+triggers 46 0 1 2 5 3 1
+triggers 46 1 0 1 2 5 3
+triggers 46 1 1 1 2 5 3
+triggers 46 2 0 2 5 3 1
+triggers 46 2 1 2 5 3 1
+triggers 48 0 0 5 4
+triggers 48 0 1 5 4
+triggers 48 1 0 5 4
+triggers 48 1 1 5 4
+triggers 48 2 0 5 4
+triggers 48 2 1 5 4
+triggers 49 0 0 0 5 4
+triggers 49 0 1 0 5 4
+triggers 49 1 0 0 5 4
+triggers 49 1 1 0 5 4
+triggers 49 2 0 0 5 4
+triggers 49 2 1 0 5 4
+triggers 50 0 0 5 4 1
+triggers 50 0 1 5 4 1
+triggers 50 1 0 1 5 4
+triggers 50 1 1 1 5 4
+triggers 50 2 0 5 4 1
+triggers 50 2 1 5 4 1
+triggers 51 0 0 0 5 4 1
+triggers 51 0 1 0 5 4 1
+triggers 51 1 0 1 0 5 4
+triggers 51 1 1 1 0 5 4
+triggers 51 2 0 0 5 4 1
+triggers 51 2 1 0 5 4 1
+triggers 52 0 0 2 5 4
+triggers 52 0 1 2 5 4
+triggers 52 1 0 2 5 4
+triggers 52 1 1 2 5 4
+triggers 52 2 0 2 5 4
+triggers 52 2 1 2 5 4
+triggers 53 0 0 2 0 5 4
+triggers 53 0 1 2 0 5 4
+triggers 53 1 0 2 0 5 4
+triggers 53 1 1 2 0 5 4
+triggers 53 2 0 2 0 5 4
+triggers 53 2 1 2 0 5 4
+triggers 54 0 0 2 5 4 1
+triggers 54 0 1 2 5 4 1
+triggers 54 1 0 1 2 5 4
+triggers 54 1 1 1 2 5 4
+triggers 54 2 0 2 5 4 1
+triggers 54 2 1 2 5 4 1
+triggers 56 0 0 5 4 3
+triggers 56 0 1 5 4 3
+triggers 56 1 0 5 4 3
+triggers 56 1 1 5 4 3
+triggers 56 2 0 5 4 3
+triggers 56 2 1 5 4 3
+triggers 57 0 0 0 5 4 3
+triggers 57 0 1 0 5 4 3
+triggers 57 1 0 0 5 4 3
+triggers 57 1 1 0 5 4 3
+triggers 57 2 0 0 5 4 3
+triggers 57 2 1 0 5 4 3
+triggers 58 0 0 5 4 3 1
+triggers 58 0 1 5 4 3 1
+triggers 58 1 0 1 5 4 3
+triggers 58 1 1 1 5 4 3
+triggers 58 2 0 5 4 3 1
+triggers 58 2 1 5 4 3 1
+triggers 60 0 0 2 5 4 3
+triggers 60 0 1 2 5 4 3
+triggers 60 1 0 2 5 4 3
+triggers 60 1 1 2 5 4 3
+triggers 60 2 0 2 5 4 3
+triggers 60 2 1 2 5 4 3
+triggers 65 0 0 0 6
+triggers 65 0 1 0 6
+triggers 65 1 0 0 6
+triggers 65 1 1 0 6
+triggers 65 2 0 0 6
+triggers 65 2 1 0 6
+triggers 66 0 0 6 1
+triggers 66 0 1 6 1
+triggers 66 1 0 1 6
+triggers 66 1 1 1 6
+triggers 66 2 0 6 1
+triggers 66 2 1 6 1
+triggers 67 0 0 0 6 1
+triggers 67 0 1 0 6 1
+triggers 67 1 0 1 0 6
+triggers 67 1 1 1 0 6
+triggers 67 2 0 0 6 1
+triggers 67 2 1 0 6 1
+triggers 68 0 0 2 6
+triggers 68 0 1 2 6
+triggers 68 1 0 2 6
+triggers 68 1 1 2 6
+triggers 68 2 0 2 6
+triggers 68 2 1 2 6
+triggers 69 0 0 2 0 6
+triggers 69 0 1 2 0 6
+triggers 69 1 0 2 0 6
+triggers 69 1 1 2 0 6
+triggers 69 2 0 2 0 6
+triggers 69 2 1 2 0 6
+triggers 70 0 0 2 6 1
+triggers 70 0 1 2 6 1
+triggers 70 1 0 1 2 6
+triggers 70 1 1 1 2 6
+triggers 70 2 0 2 6 1
+triggers 70 2 1 2 6 1
+triggers 71 0 0 2 0 6 1
+triggers 71 0 1 2 0 6 1
+triggers 71 1 0 1 2 0 6
+triggers 71 1 1 1 2 0 6
+triggers 71 2 0 2 0 6 1
+triggers 71 2 1 2 0 6 1
+triggers 72 0 0 3 6
+triggers 72 0 1 3 6
+triggers 72 1 0 3 6
+triggers 72 1 1 3 6
+triggers 72 2 0 3 6
+triggers 72 2 1 3 6
+triggers 73 0 0 0 3 6
+triggers 73 0 1 0 3 6
+triggers 73 1 0 0 3 6
+triggers 73 1 1 0 3 6
+triggers 73 2 0 0 3 6
+triggers 73 2 1 0 3 6
+triggers 74 0 0 3 6 1
+triggers 74 0 1 3 6 1
+triggers 74 1 0 1 3 6
+triggers 74 1 1 1 3 6
+triggers 74 2 0 3 6 1
+triggers 74 2 1 3 6 1
+triggers 75 0 0 0 3 6 1
+triggers 75 0 1 0 3 6 1
+triggers 75 1 0 1 0 3 6
+triggers 75 1 1 1 0 3 6
+triggers 75 2 0 0 3 6 1
+triggers 75 2 1 0 3 6 1
+triggers 76 0 0 2 3 6
+triggers 76 0 1 2 3 6
+triggers 76 1 0 2 3 6
+triggers 76 1 1 2 3 6
+triggers 76 2 0 2 3 6
+triggers 76 2 1 2 3 6
+triggers 77 0 0 2 0 3 6
+triggers 77 0 1 2 0 3 6
+triggers 77 1 0 2 0 3 6
+triggers 77 1 1 2 0 3 6
+triggers 77 2 0 2 0 3 6
+triggers 77 2 1 2 0 3 6
+triggers 78 0 0 2 3 6 1
+triggers 78 0 1 2 3 6 1
+triggers 78 1 0 1 2 3 6
+triggers 78 1 1 1 2 3 6
+triggers 78 2 0 2 3 6 1
+triggers 78 2 1 2 3 6 1
+triggers 80 0 0 4 6
+triggers 80 0 1 4 6
+triggers 80 1 0 4 6
+triggers 80 1 1 4 6
+triggers 80 2 0 4 6
+triggers 80 2 1 4 6
+triggers 81 0 0 0 4 6
+triggers 81 0 1 0 4 6
+triggers 81 1 0 0 4 6
+triggers 81 1 1 0 4 6
+triggers 81 2 0 0 4 6
+triggers 81 2 1 0 4 6
+triggers 82 0 0 4 6 1
+triggers 82 0 1 4 6 1
+triggers 82 1 0 1 4 6
+triggers 82 1 1 1 4 6
+triggers 82 2 0 4 6 1
+triggers 82 2 1 4 6 1
+triggers 83 0 0 0 4 6 1
+triggers 83 0 1 0 4 6 1
+triggers 83 1 0 1 0 4 6
+triggers 83 1 1 1 0 4 6
+triggers 83 2 0 0 4 6 1
+triggers 83 2 1 0 4 6 1
+triggers 84 0 0 2 4 6
+triggers 84 0 1 2 4 6
+triggers 84 1 0 2 4 6
+triggers 84 1 1 2 4 6
+triggers 84 2 0 2 4 6
+triggers 84 2 1 2 4 6
+triggers 85 0 0 2 0 4 6
+triggers 85 0 1 2 0 4 6
+triggers 85 1 0 2 0 4 6
+triggers 85 1 1 2 0 4 6
+triggers 85 2 0 2 0 4 6
+triggers 85 2 1 2 0 4 6
+triggers 86 0 0 2 4 6 1
+triggers 86 0 1 2 4 6 1
+triggers 86 1 0 1 2 4 6
+triggers 86 1 1 1 2 4 6
+triggers 86 2 0 2 4 6 1
+triggers 86 2 1 2 4 6 1
+triggers 88 0 0 4 3 6
+triggers 88 0 1 4 3 6
+triggers 88 1 0 4 3 6
+triggers 88 1 1 4 3 6
+triggers 88 2 0 4 3 6
+triggers 88 2 1 4 3 6
+triggers 89 0 0 0 4 3 6
+triggers 89 0 1 0 4 3 6
+triggers 89 1 0 0 4 3 6
+triggers 89 1 1 0 4 3 6
+triggers 89 2 0 0 4 3 6
+triggers 89 2 1 0 4 3 6
+triggers 90 0 0 4 3 6 1
+triggers 90 0 1 4 3 6 1
+triggers 90 1 0 1 4 3 6
+triggers 90 1 1 1 4 3 6
+triggers 90 2 0 4 3 6 1
+triggers 90 2 1 4 3 6 1
+triggers 92 0 0 2 4 3 6
+triggers 92 0 1 2 4 3 6
+triggers 92 1 0 2 4 3 6
+triggers 92 1 1 2 4 3 6
+triggers 92 2 0 2 4 3 6
+triggers 92 2 1 2 4 3 6
+triggers 96 0 0 5 6
+triggers 96 0 1 5 6
+triggers 96 1 0 5 6
+triggers 96 1 1 5 6
+triggers 96 2 0 5 6
+triggers 96 2 1 5 6
+triggers 97 0 0 0 5 6
+triggers 97 0 1 0 5 6
+triggers 97 1 0 0 5 6
+triggers 97 1 1 0 5 6
+triggers 97 2 0 0 5 6
+triggers 97 2 1 0 5 6
+triggers 98 0 0 5 6 1
+triggers 98 0 1 5 6 1
+triggers 98 1 0 1 5 6
+triggers 98 1 1 1 5 6
+triggers 98 2 0 5 6 1
+triggers 98 2 1 5 6 1
+triggers 99 0 0 0 5 6 1
+triggers 99 0 1 0 5 6 1
+triggers 99 1 0 1 0 5 6
+triggers 99 1 1 1 0 5 6
+triggers 99 2 0 0 5 6 1
+triggers 99 2 1 0 5 6 1
+triggers 100 0 0 2 5 6
+triggers 100 0 1 2 5 6
+triggers 100 1 0 2 5 6
+triggers 100 1 1 2 5 6
+triggers 100 2 0 2 5 6
+triggers 100 2 1 2 5 6
+triggers 101 0 0 2 0 5 6
+triggers 101 0 1 2 0 5 6
+triggers 101 1 0 2 0 5 6
+triggers 101 1 1 2 0 5 6
+triggers 101 2 0 2 0 5 6
+triggers 101 2 1 2 0 5 6
+triggers 102 0 0 2 5 6 1
+triggers 102 0 1 2 5 6 1
+triggers 102 1 0 1 2 5 6
+triggers 102 1 1 1 2 5 6
+triggers 102 2 0 2 5 6 1
+triggers 102 2 1 2 5 6 1
+triggers 104 0 0 5 3 6
+triggers 104 0 1 5 3 6
+triggers 104 1 0 5 3 6
+triggers 104 1 1 5 3 6
+triggers 104 2 0 5 3 6
+triggers 104 2 1 5 3 6
+triggers 105 0 0 0 5 3 6
+triggers 105 0 1 0 5 3 6
+triggers 105 1 0 0 5 3 6
+triggers 105 1 1 0 5 3 6
+triggers 105 2 0 0 5 3 6
+triggers 105 2 1 0 5 3 6
+triggers 106 0 0 5 3 6 1
+triggers 106 0 1 5 3 6 1
+triggers 106 1 0 1 5 3 6
+triggers 106 1 1 1 5 3 6
+triggers 106 2 0 5 3 6 1
+triggers 106 2 1 5 3 6 1
+triggers 108 0 0 2 5 3 6
+triggers 108 0 1 2 5 3 6
+triggers 108 1 0 2 5 3 6
+triggers 108 1 1 2 5 3 6
+triggers 108 2 0 2 5 3 6
+triggers 108 2 1 2 5 3 6
+triggers 112 0 0 5 4 6
+triggers 112 0 1 5 4 6
+triggers 112 1 0 5 4 6
+triggers 112 1 1 5 4 6
+triggers 112 2 0 5 4 6
+triggers 112 2 1 5 4 6
+triggers 113 0 0 0 5 4 6
+triggers 113 0 1 0 5 4 6
+triggers 113 1 0 0 5 4 6
+triggers 113 1 1 0 5 4 6
+triggers 113 2 0 0 5 4 6
+triggers 113 2 1 0 5 4 6
+triggers 114 0 0 5 4 6 1
+triggers 114 0 1 5 4 6 1
+triggers 114 1 0 1 5 4 6
+triggers 114 1 1 1 5 4 6
+triggers 114 2 0 5 4 6 1
+triggers 114 2 1 5 4 6 1
+triggers 116 0 0 2 5 4 6
+triggers 116 0 1 2 5 4 6
+triggers 116 1 0 2 5 4 6
+triggers 116 1 1 2 5 4 6
+triggers 116 2 0 2 5 4 6
+triggers 116 2 1 2 5 4 6
+triggers 120 0 0 5 4 3 6
+triggers 120 0 1 5 4 3 6
+triggers 120 1 0 5 4 3 6
+triggers 120 1 1 5 4 3 6
+triggers 120 2 0 5 4 3 6
+triggers 120 2 1 5 4 3 6
+triggers 129 0 0 0 7
+triggers 129 0 1 0 7
+triggers 129 1 0 0 7
+triggers 129 1 1 0 7
+triggers 129 2 0 0 7
+triggers 129 2 1 0 7
+triggers 130 0 0 7 1
+triggers 130 0 1 7 1
+triggers 130 1 0 1 7
+triggers 130 1 1 1 7
+triggers 130 2 0 7 1
+triggers 130 2 1 7 1
+triggers 131 0 0 0 7 1
+triggers 131 0 1 0 7 1
+triggers 131 1 0 1 0 7
+triggers 131 1 1 1 0 7
+triggers 131 2 0 0 7 1
+triggers 131 2 1 0 7 1
+triggers 132 0 0 2 7
+triggers 132 0 1 2 7
+triggers 132 1 0 2 7
+triggers 132 1 1 2 7
+triggers 132 2 0 2 7
+triggers 132 2 1 2 7
+triggers 133 0 0 2 0 7
+triggers 133 0 1 2 0 7
+triggers 133 1 0 2 0 7
+triggers 133 1 1 2 0 7
+triggers 133 2 0 2 0 7
+triggers 133 2 1 2 0 7
+triggers 134 0 0 2 7 1
+triggers 134 0 1 2 7 1
+triggers 134 1 0 1 2 7
+triggers 134 1 1 1 2 7
+triggers 134 2 0 2 7 1
+triggers 134 2 1 2 7 1
+triggers 135 0 0 2 0 7 1
+triggers 135 0 1 2 0 7 1
+triggers 135 1 0 1 2 0 7
+triggers 135 1 1 1 2 0 7
+triggers 135 2 0 2 0 7 1
+triggers 135 2 1 2 0 7 1
+triggers 136 0 0 3 7
+triggers 136 0 1 3 7
+triggers 136 1 0 3 7
+triggers 136 1 1 3 7
+triggers 136 2 0 3 7
+triggers 136 2 1 3 7
+triggers 137 0 0 0 3 7
+triggers 137 0 1 0 3 7
+triggers 137 1 0 0 3 7
+triggers 137 1 1 0 3 7
+triggers 137 2 0 0 3 7
+triggers 137 2 1 0 3 7
+triggers 138 0 0 3 7 1
+triggers 138 0 1 3 7 1
+triggers 138 1 0 1 3 7
+triggers 138 1 1 1 3 7
+triggers 138 2 0 3 7 1
+triggers 138 2 1 3 7 1
+triggers 139 0 0 0 3 7 1
+triggers 139 0 1 0 3 7 1
+triggers 139 1 0 1 0 3 7
+triggers 139 1 1 1 0 3 7
+triggers 139 2 0 0 3 7 1
+triggers 139 2 1 0 3 7 1
+triggers 140 0 0 2 3 7
+triggers 140 0 1 2 3 7
+triggers 140 1 0 2 3 7
+triggers 140 1 1 2 3 7
+triggers 140 2 0 2 3 7
+triggers 140 2 1 2 3 7
+triggers 141 0 0 2 0 3 7
+triggers 141 0 1 2 0 3 7
+triggers 141 1 0 2 0 3 7
+triggers 141 1 1 2 0 3 7
+triggers 141 2 0 2 0 3 7
+triggers 141 2 1 2 0 3 7
+triggers 142 0 0 2 3 7 1
+triggers 142 0 1 2 3 7 1
+triggers 142 1 0 1 2 3 7
+triggers 142 1 1 1 2 3 7
+triggers 142 2 0 2 3 7 1
+triggers 142 2 1 2 3 7 1
+triggers 144 0 0 4 7
+triggers 144 0 1 4 7
+triggers 144 1 0 4 7
+triggers 144 1 1 4 7
+triggers 144 2 0 4 7
+triggers 144 2 1 4 7
+triggers 145 0 0 0 4 7
+triggers 145 0 1 0 4 7
+triggers 145 1 0 0 4 7
+triggers 145 1 1 0 4 7
+triggers 145 2 0 0 4 7
+triggers 145 2 1 0 4 7
+triggers 146 0 0 4 7 1
+triggers 146 0 1 4 7 1
+triggers 146 1 0 1 4 7
+triggers 146 1 1 1 4 7
+triggers 146 2 0 4 7 1
+triggers 146 2 1 4 7 1
+triggers 147 0 0 0 4 7 1
+triggers 147 0 1 0 4 7 1
+triggers 147 1 0 1 0 4 7
+triggers 147 1 1 1 0 4 7
+triggers 147 2 0 0 4 7 1
+triggers 147 2 1 0 4 7 1
+triggers 148 0 0 2 4 7
+triggers 148 0 1 2 4 7
+triggers 148 1 0 2 4 7
+triggers 148 1 1 2 4 7
+triggers 148 2 0 2 4 7
+triggers 148 2 1 2 4 7
+triggers 149 0 0 2 0 4 7
+triggers 149 0 1 2 0 4 7
+triggers 149 1 0 2 0 4 7
+triggers 149 1 1 2 0 4 7
+triggers 149 2 0 2 0 4 7
+triggers 149 2 1 2 0 4 7
+triggers 150 0 0 2 4 7 1
+triggers 150 0 1 2 4 7 1
+triggers 150 1 0 1 2 4 7
+triggers 150 1 1 1 2 4 7
+triggers 150 2 0 2 4 7 1
+triggers 150 2 1 2 4 7 1
+triggers 152 0 0 4 3 7
+triggers 152 0 1 4 3 7
+triggers 152 1 0 4 3 7
+triggers 152 1 1 4 3 7
+triggers 152 2 0 4 3 7
+triggers 152 2 1 4 3 7
+triggers 153 0 0 0 4 3 7
+triggers 153 0 1 0 4 3 7
+triggers 153 1 0 0 4 3 7
+triggers 153 1 1 0 4 3 7
+triggers 153 2 0 0 4 3 7
+triggers 153 2 1 0 4 3 7
+triggers 154 0 0 4 3 7 1
+triggers 154 0 1 4 3 7 1
+triggers 154 1 0 1 4 3 7
+triggers 154 1 1 1 4 3 7
+triggers 154 2 0 4 3 7 1
+triggers 154 2 1 4 3 7 1
+triggers 156 0 0 2 4 3 7
+triggers 156 0 1 2 4 3 7
+triggers 156 1 0 2 4 3 7
+triggers 156 1 1 2 4 3 7
+triggers 156 2 0 2 4 3 7
+triggers 156 2 1 2 4 3 7
+triggers 160 0 0 5 7
+triggers 160 0 1 5 7
+triggers 160 1 0 5 7
+triggers 160 1 1 5 7
+triggers 160 2 0 5 7
+triggers 160 2 1 5 7
+triggers 161 0 0 0 5 7
+triggers 161 0 1 0 5 7
+triggers 161 1 0 0 5 7
+triggers 161 1 1 0 5 7
+triggers 161 2 0 0 5 7
+triggers 161 2 1 0 5 7
+triggers 162 0 0 5 7 1
+triggers 162 0 1 5 7 1
+triggers 162 1 0 1 5 7
+triggers 162 1 1 1 5 7
+triggers 162 2 0 5 7 1
+triggers 162 2 1 5 7 1
+triggers 163 0 0 0 5 7 1
+triggers 163 0 1 0 5 7 1
+triggers 163 1 0 1 0 5 7
+triggers 163 1 1 1 0 5 7
+triggers 163 2 0 0 5 7 1
+triggers 163 2 1 0 5 7 1
+triggers 164 0 0 2 5 7
+triggers 164 0 1 2 5 7
+triggers 164 1 0 2 5 7
+triggers 164 1 1 2 5 7
+triggers 164 2 0 2 5 7
+triggers 164 2 1 2 5 7
+triggers 165 0 0 2 0 5 7
+triggers 165 0 1 2 0 5 7
+triggers 165 1 0 2 0 5 7
+triggers 165 1 1 2 0 5 7
+triggers 165 2 0 2 0 5 7
+triggers 165 2 1 2 0 5 7
+triggers 166 0 0 2 5 7 1
+triggers 166 0 1 2 5 7 1
+triggers 166 1 0 1 2 5 7
+triggers 166 1 1 1 2 5 7
+triggers 166 2 0 2 5 7 1
+triggers 166 2 1 2 5 7 1
+triggers 168 0 0 5 3 7
+triggers 168 0 1 5 3 7
+triggers 168 1 0 5 3 7
+triggers 168 1 1 5 3 7
+triggers 168 2 0 5 3 7
+triggers 168 2 1 5 3 7
+triggers 169 0 0 0 5 3 7
+triggers 169 0 1 0 5 3 7
+triggers 169 1 0 0 5 3 7
+triggers 169 1 1 0 5 3 7
+triggers 169 2 0 0 5 3 7
+triggers 169 2 1 0 5 3 7
+triggers 170 0 0 5 3 7 1
+triggers 170 0 1 5 3 7 1
+triggers 170 1 0 1 5 3 7
+triggers 170 1 1 1 5 3 7
+triggers 170 2 0 5 3 7 1
+triggers 170 2 1 5 3 7 1
+triggers 172 0 0 2 5 3 7
+triggers 172 0 1 2 5 3 7
+triggers 172 1 0 2 5 3 7
+triggers 172 1 1 2 5 3 7
+triggers 172 2 0 2 5 3 7
+triggers 172 2 1 2 5 3 7
+triggers 176 0 0 5 4 7
+triggers 176 0 1 5 4 7
+triggers 176 1 0 5 4 7
+triggers 176 1 1 5 4 7
+triggers 176 2 0 5 4 7
+triggers 176 2 1 5 4 7
+triggers 177 0 0 0 5 4 7
+triggers 177 0 1 0 5 4 7
+triggers 177 1 0 0 5 4 7
+triggers 177 1 1 0 5 4 7
+triggers 177 2 0 0 5 4 7
+triggers 177 2 1 0 5 4 7
+triggers 178 0 0 5 4 7 1
+triggers 178 0 1 5 4 7 1
+triggers 178 1 0 1 5 4 7
+triggers 178 1 1 1 5 4 7
+triggers 178 2 0 5 4 7 1
+triggers 178 2 1 5 4 7 1
+triggers 180 0 0 2 5 4 7
+triggers 180 0 1 2 5 4 7
+triggers 180 1 0 2 5 4 7
+triggers 180 1 1 2 5 4 7
+triggers 180 2 0 2 5 4 7
+triggers 180 2 1 2 5 4 7
+triggers 184 0 0 5 4 3 7
+triggers 184 0 1 5 4 3 7
+triggers 184 1 0 5 4 3 7
+triggers 184 1 1 5 4 3 7
+triggers 184 2 0 5 4 3 7
+triggers 184 2 1 5 4 3 7
+triggers 192 0 0 7 6
+triggers 192 0 1 7 6
+triggers 192 1 0 7 6
+triggers 192 1 1 7 6
+triggers 192 2 0 7 6
+triggers 192 2 1 7 6
+triggers 193 0 0 0 7 6
+triggers 193 0 1 0 7 6
+triggers 193 1 0 0 7 6
+triggers 193 1 1 0 7 6
+triggers 193 2 0 0 7 6
+triggers 193 2 1 0 7 6
+triggers 194 0 0 7 6 1
+triggers 194 0 1 7 6 1
+triggers 194 1 0 1 7 6
+triggers 194 1 1 1 7 6
+triggers 194 2 0 7 6 1
+triggers 194 2 1 7 6 1
+triggers 195 0 0 0 7 6 1
+triggers 195 0 1 0 7 6 1
+triggers 195 1 0 1 0 7 6
+triggers 195 1 1 1 0 7 6
+triggers 195 2 0 0 7 6 1
+triggers 195 2 1 0 7 6 1
+triggers 196 0 0 2 7 6
+triggers 196 0 1 2 7 6
+triggers 196 1 0 2 7 6
+triggers 196 1 1 2 7 6
+triggers 196 2 0 2 7 6
+triggers 196 2 1 2 7 6
+triggers 197 0 0 2 0 7 6
+triggers 197 0 1 2 0 7 6
+triggers 197 1 0 2 0 7 6
+triggers 197 1 1 2 0 7 6
+triggers 197 2 0 2 0 7 6
+triggers 197 2 1 2 0 7 6
+triggers 198 0 0 2 7 6 1
+triggers 198 0 1 2 7 6 1
+triggers 198 1 0 1 2 7 6
+triggers 198 1 1 1 2 7 6
+triggers 198 2 0 2 7 6 1
+triggers 198 2 1 2 7 6 1
+triggers 200 0 0 3 7 6
+triggers 200 0 1 3 7 6
+triggers 200 1 0 3 7 6
+triggers 200 1 1 3 7 6
+triggers 200 2 0 3 7 6
+triggers 200 2 1 3 7 6
+triggers 201 0 0 0 3 7 6
+triggers 201 0 1 0 3 7 6
+triggers 201 1 0 0 3 7 6
+triggers 201 1 1 0 3 7 6
+triggers 201 2 0 0 3 7 6
+triggers 201 2 1 0 3 7 6
+triggers 202 0 0 3 7 6 1
+triggers 202 0 1 3 7 6 1
+triggers 202 1 0 1 3 7 6
+triggers 202 1 1 1 3 7 6
+triggers 202 2 0 3 7 6 1
+triggers 202 2 1 3 7 6 1
+triggers 204 0 0 2 3 7 6
+triggers 204 0 1 2 3 7 6
+triggers 204 1 0 2 3 7 6
+triggers 204 1 1 2 3 7 6
+triggers 204 2 0 2 3 7 6
+triggers 204 2 1 2 3 7 6
+triggers 208 0 0 4 7 6
+triggers 208 0 1 4 7 6
+triggers 208 1 0 4 7 6
+triggers 208 1 1 4 7 6
+triggers 208 2 0 4 7 6
+triggers 208 2 1 4 7 6
+triggers 209 0 0 0 4 7 6
+triggers 209 0 1 0 4 7 6
+triggers 209 1 0 0 4 7 6
+triggers 209 1 1 0 4 7 6
+triggers 209 2 0 0 4 7 6
+triggers 209 2 1 0 4 7 6
+triggers 210 0 0 4 7 6 1
+triggers 210 0 1 4 7 6 1
+triggers 210 1 0 1 4 7 6
+triggers 210 1 1 1 4 7 6
+triggers 210 2 0 4 7 6 1
+triggers 210 2 1 4 7 6 1
+triggers 212 0 0 2 4 7 6
+triggers 212 0 1 2 4 7 6
+triggers 212 1 0 2 4 7 6
+triggers 212 1 1 2 4 7 6
+triggers 212 2 0 2 4 7 6
+triggers 212 2 1 2 4 7 6
+triggers 216 0 0 4 3 7 6
+triggers 216 0 1 4 3 7 6
+triggers 216 1 0 4 3 7 6
+triggers 216 1 1 4 3 7 6
+triggers 216 2 0 4 3 7 6
+triggers 216 2 1 4 3 7 6
+triggers 224 0 0 5 7 6
+triggers 224 0 1 5 7 6
+triggers 224 1 0 5 7 6
+triggers 224 1 1 5 7 6
+triggers 224 2 0 5 7 6
+triggers 224 2 1 5 7 6
+triggers 225 0 0 0 5 7 6
+triggers 225 0 1 0 5 7 6
+triggers 225 1 0 0 5 7 6
+triggers 225 1 1 0 5 7 6
+triggers 225 2 0 0 5 7 6
+triggers 225 2 1 0 5 7 6
+triggers 226 0 0 5 7 6 1
+triggers 226 0 1 5 7 6 1
+triggers 226 1 0 1 5 7 6
+triggers 226 1 1 1 5 7 6
+triggers 226 2 0 5 7 6 1
+triggers 226 2 1 5 7 6 1
+triggers 228 0 0 2 5 7 6
+triggers 228 0 1 2 5 7 6
+triggers 228 1 0 2 5 7 6
+triggers 228 1 1 2 5 7 6
+triggers 228 2 0 2 5 7 6
+triggers 228 2 1 2 5 7 6
+triggers 232 0 0 5 3 7 6
+triggers 232 0 1 5 3 7 6
+triggers 232 1 0 5 3 7 6
+triggers 232 1 1 5 3 7 6
+triggers 232 2 0 5 3 7 6
+triggers 232 2 1 5 3 7 6
+triggers 240 0 0 5 4 7 6
+triggers 240 0 1 5 4 7 6
+triggers 240 1 0 5 4 7 6
+triggers 240 1 1 5 4 7 6
+triggers 240 2 0 5 4 7 6
+triggers 240 2 1 5 4 7 6
+triggers 257 0 0 0 8
+triggers 257 0 1 0 8
+triggers 257 1 0 0 8
+triggers 257 1 1 0 8
+triggers 257 2 0 0 8
+triggers 257 2 1 0 8
+triggers 258 0 0 8 1
+triggers 258 0 1 8 1
+triggers 258 1 0 1 8
+triggers 258 1 1 1 8
+triggers 258 2 0 8 1
+triggers 258 2 1 8 1
+triggers 259 0 0 0 8 1
+triggers 259 0 1 0 8 1
+triggers 259 1 0 1 0 8
+triggers 259 1 1 1 0 8
+triggers 259 2 0 0 8 1
+triggers 259 2 1 0 8 1
+triggers 260 0 0 2 8
+triggers 260 0 1 2 8
+triggers 260 1 0 2 8
+triggers 260 1 1 2 8
+triggers 260 2 0 2 8
+triggers 260 2 1 2 8
+triggers 261 0 0 2 0 8
+triggers 261 0 1 2 0 8
+triggers 261 1 0 2 0 8
+triggers 261 1 1 2 0 8
+triggers 261 2 0 2 0 8
+triggers 261 2 1 2 0 8
+triggers 262 0 0 2 8 1
+triggers 262 0 1 2 8 1
+triggers 262 1 0 1 2 8
+triggers 262 1 1 1 2 8
+triggers 262 2 0 2 8 1
+triggers 262 2 1 2 8 1
+triggers 263 0 0 2 0 8 1
+triggers 263 0 1 2 0 8 1
+triggers 263 1 0 1 2 0 8
+triggers 263 1 1 1 2 0 8
+triggers 263 2 0 2 0 8 1
+triggers 263 2 1 2 0 8 1
+triggers 264 0 0 3 8
+triggers 264 0 1 3 8
+triggers 264 1 0 3 8
+triggers 264 1 1 3 8
+triggers 264 2 0 3 8
+triggers 264 2 1 3 8
+triggers 265 0 0 0 3 8
+triggers 265 0 1 0 3 8
+triggers 265 1 0 0 3 8
+triggers 265 1 1 0 3 8
+triggers 265 2 0 0 3 8
+triggers 265 2 1 0 3 8
+triggers 266 0 0 3 8 1
+triggers 266 0 1 3 8 1
+triggers 266 1 0 1 3 8
+triggers 266 1 1 1 3 8
+triggers 266 2 0 3 8 1
+triggers 266 2 1 3 8 1
+triggers 267 0 0 0 3 8 1
+triggers 267 0 1 0 3 8 1
+triggers 267 1 0 1 0 3 8
+triggers 267 1 1 1 0 3 8
+triggers 267 2 0 0 3 8 1
+triggers 267 2 1 0 3 8 1
+triggers 268 0 0 2 3 8
+triggers 268 0 1 2 3 8
+triggers 268 1 0 2 3 8
+triggers 268 1 1 2 3 8
+triggers 268 2 0 2 3 8
+triggers 268 2 1 2 3 8
+triggers 269 0 0 2 0 3 8
+triggers 269 0 1 2 0 3 8
+triggers 269 1 0 2 0 3 8
+triggers 269 1 1 2 0 3 8
+triggers 269 2 0 2 0 3 8
+triggers 269 2 1 2 0 3 8
+triggers 270 0 0 2 3 8 1
+triggers 270 0 1 2 3 8 1
+triggers 270 1 0 1 2 3 8
+triggers 270 1 1 1 2 3 8
+triggers 270 2 0 2 3 8 1
+triggers 270 2 1 2 3 8 1
+triggers 272 0 0 4 8
+triggers 272 0 1 4 8
+triggers 272 1 0 4 8
+triggers 272 1 1 4 8
+triggers 272 2 0 4 8
+triggers 272 2 1 4 8
+triggers 273 0 0 0 4 8
+triggers 273 0 1 0 4 8
+triggers 273 1 0 0 4 8
+triggers 273 1 1 0 4 8
+triggers 273 2 0 0 4 8
+triggers 273 2 1 0 4 8
+triggers 274 0 0 4 8 1
+triggers 274 0 1 4 8 1
+triggers 274 1 0 1 4 8
+triggers 274 1 1 1 4 8
+triggers 274 2 0 4 8 1
+triggers 274 2 1 4 8 1
+triggers 275 0 0 0 4 8 1
+triggers 275 0 1 0 4 8 1
+triggers 275 1 0 1 0 4 8
+triggers 275 1 1 1 0 4 8
+triggers 275 2 0 0 4 8 1
+triggers 275 2 1 0 4 8 1
+triggers 276 0 0 2 4 8
+triggers 276 0 1 2 4 8
+triggers 276 1 0 2 4 8
+triggers 276 1 1 2 4 8
+triggers 276 2 0 2 4 8
+triggers 276 2 1 2 4 8
+triggers 277 0 0 2 0 4 8
+triggers 277 0 1 2 0 4 8
+triggers 277 1 0 2 0 4 8
+triggers 277 1 1 2 0 4 8
+triggers 277 2 0 2 0 4 8
+triggers 277 2 1 2 0 4 8
+triggers 278 0 0 2 4 8 1
+triggers 278 0 1 2 4 8 1
+triggers 278 1 0 1 2 4 8
+triggers 278 1 1 1 2 4 8
+triggers 278 2 0 2 4 8 1
+triggers 278 2 1 2 4 8 1
+triggers 280 0 0 4 3 8
+triggers 280 0 1 4 3 8
+triggers 280 1 0 4 3 8
+triggers 280 1 1 4 3 8
+triggers 280 2 0 4 3 8
+triggers 280 2 1 4 3 8
+triggers 281 0 0 0 4 3 8
+triggers 281 0 1 0 4 3 8
+triggers 281 1 0 0 4 3 8
+triggers 281 1 1 0 4 3 8
+triggers 281 2 0 0 4 3 8
+triggers 281 2 1 0 4 3 8
+triggers 282 0 0 4 3 8 1
+triggers 282 0 1 4 3 8 1
+triggers 282 1 0 1 4 3 8
+triggers 282 1 1 1 4 3 8
+triggers 282 2 0 4 3 8 1
+triggers 282 2 1 4 3 8 1
+triggers 284 0 0 2 4 3 8
+triggers 284 0 1 2 4 3 8
+triggers 284 1 0 2 4 3 8
+triggers 284 1 1 2 4 3 8
+triggers 284 2 0 2 4 3 8
+triggers 284 2 1 2 4 3 8
+triggers 288 0 0 5 8
+triggers 288 0 1 5 8
+triggers 288 1 0 5 8
+triggers 288 1 1 5 8
+triggers 288 2 0 5 8
+triggers 288 2 1 5 8
+triggers 289 0 0 0 5 8
+triggers 289 0 1 0 5 8
+triggers 289 1 0 0 5 8
+triggers 289 1 1 0 5 8
+triggers 289 2 0 0 5 8
+triggers 289 2 1 0 5 8
+triggers 290 0 0 5 8 1
+triggers 290 0 1 5 8 1
+triggers 290 1 0 1 5 8
+triggers 290 1 1 1 5 8
+triggers 290 2 0 5 8 1
+triggers 290 2 1 5 8 1
+triggers 291 0 0 0 5 8 1
+triggers 291 0 1 0 5 8 1
+triggers 291 1 0 1 0 5 8
+triggers 291 1 1 1 0 5 8
+triggers 291 2 0 0 5 8 1
+triggers 291 2 1 0 5 8 1
+triggers 292 0 0 2 5 8
+triggers 292 0 1 2 5 8
+triggers 292 1 0 2 5 8
+triggers 292 1 1 2 5 8
+triggers 292 2 0 2 5 8
+triggers 292 2 1 2 5 8
+triggers 293 0 0 2 0 5 8
+triggers 293 0 1 2 0 5 8
+triggers 293 1 0 2 0 5 8
+triggers 293 1 1 2 0 5 8
+triggers 293 2 0 2 0 5 8
+triggers 293 2 1 2 0 5 8
+triggers 294 0 0 2 5 8 1
+triggers 294 0 1 2 5 8 1
+triggers 294 1 0 1 2 5 8
+triggers 294 1 1 1 2 5 8
+triggers 294 2 0 2 5 8 1
+triggers 294 2 1 2 5 8 1
+triggers 296 0 0 5 3 8
+triggers 296 0 1 5 3 8
+triggers 296 1 0 5 3 8
+triggers 296 1 1 5 3 8
+triggers 296 2 0 5 3 8
+triggers 296 2 1 5 3 8
+triggers 297 0 0 0 5 3 8
+triggers 297 0 1 0 5 3 8
+triggers 297 1 0 0 5 3 8
+triggers 297 1 1 0 5 3 8
+triggers 297 2 0 0 5 3 8
+triggers 297 2 1 0 5 3 8
+triggers 298 0 0 5 3 8 1
+triggers 298 0 1 5 3 8 1
+triggers 298 1 0 1 5 3 8
+triggers 298 1 1 1 5 3 8
+triggers 298 2 0 5 3 8 1
+triggers 298 2 1 5 3 8 1
+triggers 300 0 0 2 5 3 8
+triggers 300 0 1 2 5 3 8
+triggers 300 1 0 2 5 3 8
+triggers 300 1 1 2 5 3 8
+triggers 300 2 0 2 5 3 8
+triggers 300 2 1 2 5 3 8
+triggers 304 0 0 5 4 8
+triggers 304 0 1 5 4 8
+triggers 304 1 0 5 4 8
+triggers 304 1 1 5 4 8
+triggers 304 2 0 5 4 8
+triggers 304 2 1 5 4 8
+triggers 305 0 0 0 5 4 8
+triggers 305 0 1 0 5 4 8
+triggers 305 1 0 0 5 4 8
+triggers 305 1 1 0 5 4 8
+triggers 305 2 0 0 5 4 8
+triggers 305 2 1 0 5 4 8
+triggers 306 0 0 5 4 8 1
+triggers 306 0 1 5 4 8 1
+triggers 306 1 0 1 5 4 8
+triggers 306 1 1 1 5 4 8
+triggers 306 2 0 5 4 8 1
+triggers 306 2 1 5 4 8 1
+triggers 308 0 0 2 5 4 8
+triggers 308 0 1 2 5 4 8
+triggers 308 1 0 2 5 4 8
+triggers 308 1 1 2 5 4 8
+triggers 308 2 0 2 5 4 8
+triggers 308 2 1 2 5 4 8
+triggers 312 0 0 5 4 3 8
+triggers 312 0 1 5 4 3 8
+triggers 312 1 0 5 4 3 8
+triggers 312 1 1 5 4 3 8
+triggers 312 2 0 5 4 3 8
+triggers 312 2 1 5 4 3 8
+triggers 320 0 0 8 6
+triggers 320 0 1 8 6
+triggers 320 1 0 8 6
+triggers 320 1 1 8 6
+triggers 320 2 0 8 6
+triggers 320 2 1 8 6
+triggers 321 0 0 0 8 6
+triggers 321 0 1 0 8 6
+triggers 321 1 0 0 8 6
+triggers 321 1 1 0 8 6
+triggers 321 2 0 0 8 6
+triggers 321 2 1 0 8 6
+triggers 322 0 0 8 6 1
+triggers 322 0 1 8 6 1
+triggers 322 1 0 1 8 6
+triggers 322 1 1 1 8 6
+triggers 322 2 0 8 6 1
+triggers 322 2 1 8 6 1
+triggers 323 0 0 0 8 6 1
+triggers 323 0 1 0 8 6 1
+triggers 323 1 0 1 0 8 6
+triggers 323 1 1 1 0 8 6
+triggers 323 2 0 0 8 6 1
+triggers 323 2 1 0 8 6 1
+triggers 324 0 0 2 8 6
+triggers 324 0 1 2 8 6
+triggers 324 1 0 2 8 6
+triggers 324 1 1 2 8 6
+triggers 324 2 0 2 8 6
+triggers 324 2 1 2 8 6
+triggers 325 0 0 2 0 8 6
+triggers 325 0 1 2 0 8 6
+triggers 325 1 0 2 0 8 6
+triggers 325 1 1 2 0 8 6
+triggers 325 2 0 2 0 8 6
+triggers 325 2 1 2 0 8 6
+triggers 326 0 0 2 8 6 1
+triggers 326 0 1 2 8 6 1
+triggers 326 1 0 1 2 8 6
+triggers 326 1 1 1 2 8 6
+triggers 326 2 0 2 8 6 1
+triggers 326 2 1 2 8 6 1
+triggers 328 0 0 3 8 6
+triggers 328 0 1 3 8 6
+triggers 328 1 0 3 8 6
+triggers 328 1 1 3 8 6
+triggers 328 2 0 3 8 6
+triggers 328 2 1 3 8 6
+triggers 329 0 0 0 3 8 6
+triggers 329 0 1 0 3 8 6
+triggers 329 1 0 0 3 8 6
+triggers 329 1 1 0 3 8 6
+triggers 329 2 0 0 3 8 6
+triggers 329 2 1 0 3 8 6
+triggers 330 0 0 3 8 6 1
+triggers 330 0 1 3 8 6 1
+triggers 330 1 0 1 3 8 6
+triggers 330 1 1 1 3 8 6
+triggers 330 2 0 3 8 6 1
+triggers 330 2 1 3 8 6 1
+triggers 332 0 0 2 3 8 6
+triggers 332 0 1 2 3 8 6
+triggers 332 1 0 2 3 8 6
+triggers 332 1 1 2 3 8 6
+triggers 332 2 0 2 3 8 6
+triggers 332 2 1 2 3 8 6
+triggers 336 0 0 4 8 6
+triggers 336 0 1 4 8 6
+triggers 336 1 0 4 8 6
+triggers 336 1 1 4 8 6
+triggers 336 2 0 4 8 6
+triggers 336 2 1 4 8 6
+triggers 337 0 0 0 4 8 6
+triggers 337 0 1 0 4 8 6
+triggers 337 1 0 0 4 8 6
+triggers 337 1 1 0 4 8 6
+triggers 337 2 0 0 4 8 6
+triggers 337 2 1 0 4 8 6
+triggers 338 0 0 4 8 6 1
+triggers 338 0 1 4 8 6 1
+triggers 338 1 0 1 4 8 6
+triggers 338 1 1 1 4 8 6
+triggers 338 2 0 4 8 6 1
+triggers 338 2 1 4 8 6 1
+triggers 340 0 0 2 4 8 6
+triggers 340 0 1 2 4 8 6
+triggers 340 1 0 2 4 8 6
+triggers 340 1 1 2 4 8 6
+triggers 340 2 0 2 4 8 6
+triggers 340 2 1 2 4 8 6
+triggers 344 0 0 4 3 8 6
+triggers 344 0 1 4 3 8 6
+triggers 344 1 0 4 3 8 6
+triggers 344 1 1 4 3 8 6
+triggers 344 2 0 4 3 8 6
+triggers 344 2 1 4 3 8 6
+triggers 352 0 0 5 8 6
+triggers 352 0 1 5 8 6
+triggers 352 1 0 5 8 6
+triggers 352 1 1 5 8 6
+triggers 352 2 0 5 8 6
+triggers 352 2 1 5 8 6
+triggers 353 0 0 0 5 8 6
+triggers 353 0 1 0 5 8 6
+triggers 353 1 0 0 5 8 6
+triggers 353 1 1 0 5 8 6
+triggers 353 2 0 0 5 8 6
+triggers 353 2 1 0 5 8 6
+triggers 354 0 0 5 8 6 1
+triggers 354 0 1 5 8 6 1
+triggers 354 1 0 1 5 8 6
+triggers 354 1 1 1 5 8 6
+triggers 354 2 0 5 8 6 1
+triggers 354 2 1 5 8 6 1
+triggers 356 0 0 2 5 8 6
+triggers 356 0 1 2 5 8 6
+triggers 356 1 0 2 5 8 6
+triggers 356 1 1 2 5 8 6
+triggers 356 2 0 2 5 8 6
+triggers 356 2 1 2 5 8 6
+triggers 360 0 0 5 3 8 6
+triggers 360 0 1 5 3 8 6
+triggers 360 1 0 5 3 8 6
+triggers 360 1 1 5 3 8 6
+triggers 360 2 0 5 3 8 6
+triggers 360 2 1 5 3 8 6
+triggers 368 0 0 5 4 8 6
+triggers 368 0 1 5 4 8 6
+triggers 368 1 0 5 4 8 6
+triggers 368 1 1 5 4 8 6
+triggers 368 2 0 5 4 8 6
+triggers 368 2 1 5 4 8 6
+triggers 384 0 0 8 7
+triggers 384 0 1 8 7
+triggers 384 1 0 8 7
+triggers 384 1 1 8 7
+triggers 384 2 0 8 7
+triggers 384 2 1 8 7
+triggers 385 0 0 0 8 7
+triggers 385 0 1 0 8 7
+triggers 385 1 0 0 8 7
+triggers 385 1 1 0 8 7
+triggers 385 2 0 0 8 7
+triggers 385 2 1 0 8 7
+triggers 386 0 0 8 7 1
+triggers 386 0 1 8 7 1
+triggers 386 1 0 1 8 7
+triggers 386 1 1 1 8 7
+triggers 386 2 0 8 7 1
+triggers 386 2 1 8 7 1
+triggers 387 0 0 0 8 7 1
+triggers 387 0 1 0 8 7 1
+triggers 387 1 0 1 0 8 7
+triggers 387 1 1 1 0 8 7
+triggers 387 2 0 0 8 7 1
+triggers 387 2 1 0 8 7 1
+triggers 388 0 0 2 8 7
+triggers 388 0 1 2 8 7
+triggers 388 1 0 2 8 7
+triggers 388 1 1 2 8 7
+triggers 388 2 0 2 8 7
+triggers 388 2 1 2 8 7
+triggers 389 0 0 2 0 8 7
+triggers 389 0 1 2 0 8 7
+triggers 389 1 0 2 0 8 7
+triggers 389 1 1 2 0 8 7
+triggers 389 2 0 2 0 8 7
+triggers 389 2 1 2 0 8 7
+triggers 390 0 0 2 8 7 1
+triggers 390 0 1 2 8 7 1
+triggers 390 1 0 1 2 8 7
+triggers 390 1 1 1 2 8 7
+triggers 390 2 0 2 8 7 1
+triggers 390 2 1 2 8 7 1
+triggers 392 0 0 3 8 7
+triggers 392 0 1 3 8 7
+triggers 392 1 0 3 8 7
+triggers 392 1 1 3 8 7
+triggers 392 2 0 3 8 7
+triggers 392 2 1 3 8 7
+triggers 393 0 0 0 3 8 7
+triggers 393 0 1 0 3 8 7
+triggers 393 1 0 0 3 8 7
+triggers 393 1 1 0 3 8 7
+triggers 393 2 0 0 3 8 7
+triggers 393 2 1 0 3 8 7
+triggers 394 0 0 3 8 7 1
+triggers 394 0 1 3 8 7 1
+triggers 394 1 0 1 3 8 7
+triggers 394 1 1 1 3 8 7
+triggers 394 2 0 3 8 7 1
+triggers 394 2 1 3 8 7 1
+triggers 396 0 0 2 3 8 7
+triggers 396 0 1 2 3 8 7
+triggers 396 1 0 2 3 8 7
+triggers 396 1 1 2 3 8 7
+triggers 396 2 0 2 3 8 7
+triggers 396 2 1 2 3 8 7
+triggers 400 0 0 4 8 7
+triggers 400 0 1 4 8 7
+triggers 400 1 0 4 8 7
+triggers 400 1 1 4 8 7
+triggers 400 2 0 4 8 7
+triggers 400 2 1 4 8 7
+triggers 401 0 0 0 4 8 7
+triggers 401 0 1 0 4 8 7
+triggers 401 1 0 0 4 8 7
+triggers 401 1 1 0 4 8 7
+triggers 401 2 0 0 4 8 7
+triggers 401 2 1 0 4 8 7
+triggers 402 0 0 4 8 7 1
+triggers 402 0 1 4 8 7 1
+triggers 402 1 0 1 4 8 7
+triggers 402 1 1 1 4 8 7
+triggers 402 2 0 4 8 7 1
+triggers 402 2 1 4 8 7 1
+triggers 404 0 0 2 4 8 7
+triggers 404 0 1 2 4 8 7
+triggers 404 1 0 2 4 8 7
+triggers 404 1 1 2 4 8 7
+triggers 404 2 0 2 4 8 7
+triggers 404 2 1 2 4 8 7
+triggers 408 0 0 4 3 8 7
+triggers 408 0 1 4 3 8 7
+triggers 408 1 0 4 3 8 7
+triggers 408 1 1 4 3 8 7
+triggers 408 2 0 4 3 8 7
+triggers 408 2 1 4 3 8 7
+triggers 416 0 0 5 8 7
+triggers 416 0 1 5 8 7
+triggers 416 1 0 5 8 7
+triggers 416 1 1 5 8 7
+triggers 416 2 0 5 8 7
+triggers 416 2 1 5 8 7
+triggers 417 0 0 0 5 8 7
+triggers 417 0 1 0 5 8 7
+triggers 417 1 0 0 5 8 7
+triggers 417 1 1 0 5 8 7
+triggers 417 2 0 0 5 8 7
+triggers 417 2 1 0 5 8 7
+triggers 418 0 0 5 8 7 1
+triggers 418 0 1 5 8 7 1
+triggers 418 1 0 1 5 8 7
+triggers 418 1 1 1 5 8 7
+triggers 418 2 0 5 8 7 1
+triggers 418 2 1 5 8 7 1
+triggers 420 0 0 2 5 8 7
+triggers 420 0 1 2 5 8 7
+triggers 420 1 0 2 5 8 7
+triggers 420 1 1 2 5 8 7
+triggers 420 2 0 2 5 8 7
+triggers 420 2 1 2 5 8 7
+triggers 424 0 0 5 3 8 7
+triggers 424 0 1 5 3 8 7
+triggers 424 1 0 5 3 8 7
+triggers 424 1 1 5 3 8 7
+triggers 424 2 0 5 3 8 7
+triggers 424 2 1 5 3 8 7
+triggers 432 0 0 5 4 8 7
+triggers 432 0 1 5 4 8 7
+triggers 432 1 0 5 4 8 7
+triggers 432 1 1 5 4 8 7
+triggers 432 2 0 5 4 8 7
+triggers 432 2 1 5 4 8 7
+triggers 448 0 0 8 7 6
+triggers 448 0 1 8 7 6
+triggers 448 1 0 8 7 6
+triggers 448 1 1 8 7 6
+triggers 448 2 0 8 7 6
+triggers 448 2 1 8 7 6
+triggers 449 0 0 0 8 7 6
+triggers 449 0 1 0 8 7 6
+triggers 449 1 0 0 8 7 6
+triggers 449 1 1 0 8 7 6
+triggers 449 2 0 0 8 7 6
+triggers 449 2 1 0 8 7 6
+triggers 450 0 0 8 7 6 1
+triggers 450 0 1 8 7 6 1
+triggers 450 1 0 1 8 7 6
+triggers 450 1 1 1 8 7 6
+triggers 450 2 0 8 7 6 1
+triggers 450 2 1 8 7 6 1
+triggers 452 0 0 2 8 7 6
+triggers 452 0 1 2 8 7 6
+triggers 452 1 0 2 8 7 6
+triggers 452 1 1 2 8 7 6
+triggers 452 2 0 2 8 7 6
+triggers 452 2 1 2 8 7 6
+triggers 456 0 0 3 8 7 6
+triggers 456 0 1 3 8 7 6
+triggers 456 1 0 3 8 7 6
+triggers 456 1 1 3 8 7 6
+triggers 456 2 0 3 8 7 6
+triggers 456 2 1 3 8 7 6
+triggers 464 0 0 4 8 7 6
+triggers 464 0 1 4 8 7 6
+triggers 464 1 0 4 8 7 6
+triggers 464 1 1 4 8 7 6
+triggers 464 2 0 4 8 7 6
+triggers 464 2 1 4 8 7 6
+triggers 480 0 0 5 8 7 6
+triggers 480 0 1 5 8 7 6
+triggers 480 1 0 5 8 7 6
+triggers 480 1 1 5 8 7 6
+triggers 480 2 0 5 8 7 6
+triggers 480 2 1 5 8 7 6
+triggers 513 0 0 9 0
+triggers 513 0 1 9 0
+triggers 513 1 0 9 0
+triggers 513 1 1 9 0
+triggers 513 2 0 9 0
+triggers 513 2 1 9 0
+triggers 514 0 0 9 1
+triggers 514 0 1 9 1
+triggers 514 1 0 9 1
+triggers 514 1 1 9 1
+triggers 514 2 0 9 1
+triggers 514 2 1 9 1
+triggers 515 0 0 9 0 1
+triggers 515 0 1 9 0 1
+triggers 515 1 0 9 1 0
+triggers 515 1 1 9 1 0
+triggers 515 2 0 9 0 1
+triggers 515 2 1 9 0 1
+triggers 516 0 0 9 2
+triggers 516 0 1 9 2
+triggers 516 1 0 9 2
+triggers 516 1 1 9 2
+triggers 516 2 0 9 2
+triggers 516 2 1 9 2
+triggers 517 0 0 9 2 0
+triggers 517 0 1 9 2 0
+triggers 517 1 0 9 2 0
+triggers 517 1 1 9 2 0
+triggers 517 2 0 9 2 0
+triggers 517 2 1 9 2 0
+triggers 518 0 0 9 2 1
+triggers 518 0 1 9 2 1
+triggers 518 1 0 9 1 2
+triggers 518 1 1 9 1 2
+triggers 518 2 0 9 2 1
+triggers 518 2 1 9 2 1
+triggers 519 0 0 9 2 0 1
+triggers 519 0 1 9 2 0 1
+triggers 519 1 0 9 1 2 0
+triggers 519 1 1 9 1 2 0
+triggers 519 2 0 9 2 0 1
+triggers 519 2 1 9 2 0 1
+triggers 520 0 0 9 3
+triggers 520 0 1 9 3
+triggers 520 1 0 9 3
+triggers 520 1 1 9 3
+triggers 520 2 0 9 3
+triggers 520 2 1 9 3
+triggers 521 0 0 9 0 3
+triggers 521 0 1 9 0 3
+triggers 521 1 0 9 0 3
+triggers 521 1 1 9 0 3
+triggers 521 2 0 9 0 3
+triggers 521 2 1 9 0 3
+triggers 522 0 0 9 3 1
+triggers 522 0 1 9 3 1
+triggers 522 1 0 9 1 3
+triggers 522 1 1 9 1 3
+triggers 522 2 0 9 3 1
+triggers 522 2 1 9 3 1
+triggers 523 0 0 9 0 3 1
+triggers 523 0 1 9 0 3 1
+triggers 523 1 0 9 1 0 3
+triggers 523 1 1 9 1 0 3
+triggers 523 2 0 9 0 3 1
+triggers 523 2 1 9 0 3 1
+triggers 524 0 0 9 2 3
+triggers 524 0 1 9 2 3
+triggers 524 1 0 9 2 3
+triggers 524 1 1 9 2 3
+triggers 524 2 0 9 2 3
+triggers 524 2 1 9 2 3
+triggers 525 0 0 9 2 0 3
+triggers 525 0 1 9 2 0 3
+triggers 525 1 0 9 2 0 3
+triggers 525 1 1 9 2 0 3
+triggers 525 2 0 9 2 0 3
+triggers 525 2 1 9 2 0 3
+triggers 526 0 0 9 2 3 1
+triggers 526 0 1 9 2 3 1
+triggers 526 1 0 9 1 2 3
+triggers 526 1 1 9 1 2 3
+triggers 526 2 0 9 2 3 1
+triggers 526 2 1 9 2 3 1
+triggers 528 0 0 9 4
+triggers 528 0 1 9 4
+triggers 528 1 0 9 4
+triggers 528 1 1 9 4
+triggers 528 2 0 9 4
+triggers 528 2 1 9 4
+triggers 529 0 0 9 0 4
+triggers 529 0 1 9 0 4
+triggers 529 1 0 9 0 4
+triggers 529 1 1 9 0 4
+triggers 529 2 0 9 0 4
+triggers 529 2 1 9 0 4
+triggers 530 0 0 9 4 1
+triggers 530 0 1 9 4 1
+triggers 530 1 0 9 1 4
+triggers 530 1 1 9 1 4
+triggers 530 2 0 9 4 1
+triggers 530 2 1 9 4 1
+triggers 531 0 0 9 0 4 1
+triggers 531 0 1 9 0 4 1
+triggers 531 1 0 9 1 0 4
+triggers 531 1 1 9 1 0 4
+triggers 531 2 0 9 0 4 1
+triggers 531 2 1 9 0 4 1
+triggers 532 0 0 9 2 4
+triggers 532 0 1 9 2 4
+triggers 532 1 0 9 2 4
+triggers 532 1 1 9 2 4
+triggers 532 2 0 9 2 4
+triggers 532 2 1 9 2 4
+triggers 533 0 0 9 2 0 4
+triggers 533 0 1 9 2 0 4
+triggers 533 1 0 9 2 0 4
+triggers 533 1 1 9 2 0 4
+triggers 533 2 0 9 2 0 4
+triggers 533 2 1 9 2 0 4
+triggers 534 0 0 9 2 4 1
+triggers 534 0 1 9 2 4 1
+triggers 534 1 0 9 1 2 4
+triggers 534 1 1 9 1 2 4
+triggers 534 2 0 9 2 4 1
+triggers 534 2 1 9 2 4 1
+triggers 536 0 0 9 4 3
+triggers 536 0 1 9 4 3
+triggers 536 1 0 9 4 3
+triggers 536 1 1 9 4 3
+triggers 536 2 0 9 4 3
+triggers 536 2 1 9 4 3
+triggers 537 0 0 9 0 4 3
+triggers 537 0 1 9 0 4 3
+triggers 537 1 0 9 0 4 3
+triggers 537 1 1 9 0 4 3
+triggers 537 2 0 9 0 4 3
+triggers 537 2 1 9 0 4 3
+triggers 538 0 0 9 4 3 1
+triggers 538 0 1 9 4 3 1
+triggers 538 1 0 9 1 4 3
+triggers 538 1 1 9 1 4 3
+triggers 538 2 0 9 4 3 1
+triggers 538 2 1 9 4 3 1
+triggers 540 0 0 9 2 4 3
+triggers 540 0 1 9 2 4 3
+triggers 540 1 0 9 2 4 3
+triggers 540 1 1 9 2 4 3
+triggers 540 2 0 9 2 4 3
+triggers 540 2 1 9 2 4 3
+triggers 544 0 0 9 5
+triggers 544 0 1 9 5
+triggers 544 1 0 9 5
+triggers 544 1 1 9 5
+triggers 544 2 0 9 5
+triggers 544 2 1 9 5
+triggers 545 0 0 9 0 5
+triggers 545 0 1 9 0 5
+triggers 545 1 0 9 0 5
+triggers 545 1 1 9 0 5
+triggers 545 2 0 9 0 5
+triggers 545 2 1 9 0 5
+triggers 546 0 0 9 5 1
+triggers 546 0 1 9 5 1
+triggers 546 1 0 9 1 5
+triggers 546 1 1 9 1 5
+triggers 546 2 0 9 5 1
+triggers 546 2 1 9 5 1
+triggers 547 0 0 9 0 5 1
+triggers 547 0 1 9 0 5 1
+triggers 547 1 0 9 1 0 5
+triggers 547 1 1 9 1 0 5
+triggers 547 2 0 9 0 5 1
+triggers 547 2 1 9 0 5 1
+triggers 548 0 0 9 2 5
+triggers 548 0 1 9 2 5
+triggers 548 1 0 9 2 5
+triggers 548 1 1 9 2 5
+triggers 548 2 0 9 2 5
+triggers 548 2 1 9 2 5
+triggers 549 0 0 9 2 0 5
+triggers 549 0 1 9 2 0 5
+triggers 549 1 0 9 2 0 5
+triggers 549 1 1 9 2 0 5
+triggers 549 2 0 9 2 0 5
+triggers 549 2 1 9 2 0 5
+triggers 550 0 0 9 2 5 1
+triggers 550 0 1 9 2 5 1
+triggers 550 1 0 9 1 2 5
+triggers 550 1 1 9 1 2 5
+triggers 550 2 0 9 2 5 1
+triggers 550 2 1 9 2 5 1
+triggers 552 0 0 9 5 3
+triggers 552 0 1 9 5 3
+triggers 552 1 0 9 5 3
+triggers 552 1 1 9 5 3
+triggers 552 2 0 9 5 3
+triggers 552 2 1 9 5 3
+triggers 553 0 0 9 0 5 3
+triggers 553 0 1 9 0 5 3
+triggers 553 1 0 9 0 5 3
+triggers 553 1 1 9 0 5 3
+triggers 553 2 0 9 0 5 3
+triggers 553 2 1 9 0 5 3
+triggers 554 0 0 9 5 3 1
+triggers 554 0 1 9 5 3 1
+triggers 554 1 0 9 1 5 3
+triggers 554 1 1 9 1 5 3
+triggers 554 2 0 9 5 3 1
+triggers 554 2 1 9 5 3 1
+triggers 556 0 0 9 2 5 3
+triggers 556 0 1 9 2 5 3
+triggers 556 1 0 9 2 5 3
+triggers 556 1 1 9 2 5 3
+triggers 556 2 0 9 2 5 3
+triggers 556 2 1 9 2 5 3
+triggers 560 0 0 9 5 4
+triggers 560 0 1 9 5 4
+triggers 560 1 0 9 5 4
+triggers 560 1 1 9 5 4
+triggers 560 2 0 9 5 4
+triggers 560 2 1 9 5 4
+triggers 561 0 0 9 0 5 4
+triggers 561 0 1 9 0 5 4
+triggers 561 1 0 9 0 5 4
+triggers 561 1 1 9 0 5 4
+triggers 561 2 0 9 0 5 4
+triggers 561 2 1 9 0 5 4
+triggers 562 0 0 9 5 4 1
+triggers 562 0 1 9 5 4 1
+triggers 562 1 0 9 1 5 4
+triggers 562 1 1 9 1 5 4
+triggers 562 2 0 9 5 4 1
+triggers 562 2 1 9 5 4 1
+triggers 564 0 0 9 2 5 4
+triggers 564 0 1 9 2 5 4
+triggers 564 1 0 9 2 5 4
+triggers 564 1 1 9 2 5 4
+triggers 564 2 0 9 2 5 4
+triggers 564 2 1 9 2 5 4
+triggers 568 0 0 9 5 4 3
+triggers 568 0 1 9 5 4 3
+triggers 568 1 0 9 5 4 3
+triggers 568 1 1 9 5 4 3
+triggers 568 2 0 9 5 4 3
+triggers 568 2 1 9 5 4 3
+triggers 576 0 0 9 6
+triggers 576 0 1 9 6
+triggers 576 1 0 9 6
+triggers 576 1 1 9 6
+triggers 576 2 0 9 6
+triggers 576 2 1 9 6
+triggers 577 0 0 9 0 6
+triggers 577 0 1 9 0 6
+triggers 577 1 0 9 0 6
+triggers 577 1 1 9 0 6
+triggers 577 2 0 9 0 6
+triggers 577 2 1 9 0 6
+triggers 578 0 0 9 6 1
+triggers 578 0 1 9 6 1
+triggers 578 1 0 9 1 6
+triggers 578 1 1 9 1 6
+triggers 578 2 0 9 6 1
+triggers 578 2 1 9 6 1
+triggers 579 0 0 9 0 6 1
+triggers 579 0 1 9 0 6 1
+triggers 579 1 0 9 1 0 6
+triggers 579 1 1 9 1 0 6
+triggers 579 2 0 9 0 6 1
+triggers 579 2 1 9 0 6 1
+triggers 580 0 0 9 2 6
+triggers 580 0 1 9 2 6
+triggers 580 1 0 9 2 6
+triggers 580 1 1 9 2 6
+triggers 580 2 0 9 2 6
+triggers 580 2 1 9 2 6
+triggers 581 0 0 9 2 0 6
+triggers 581 0 1 9 2 0 6
+triggers 581 1 0 9 2 0 6
+triggers 581 1 1 9 2 0 6
+triggers 581 2 0 9 2 0 6
+triggers 581 2 1 9 2 0 6
+triggers 582 0 0 9 2 6 1
+triggers 582 0 1 9 2 6 1
+triggers 582 1 0 9 1 2 6
+triggers 582 1 1 9 1 2 6
+triggers 582 2 0 9 2 6 1
+triggers 582 2 1 9 2 6 1
+triggers 584 0 0 9 3 6
+triggers 584 0 1 9 3 6
+triggers 584 1 0 9 3 6
+triggers 584 1 1 9 3 6
+triggers 584 2 0 9 3 6
+triggers 584 2 1 9 3 6
+triggers 585 0 0 9 0 3 6
+triggers 585 0 1 9 0 3 6
+triggers 585 1 0 9 0 3 6
+triggers 585 1 1 9 0 3 6
+triggers 585 2 0 9 0 3 6
+triggers 585 2 1 9 0 3 6
+triggers 586 0 0 9 3 6 1
+triggers 586 0 1 9 3 6 1
+triggers 586 1 0 9 1 3 6
+triggers 586 1 1 9 1 3 6
+triggers 586 2 0 9 3 6 1
+triggers 586 2 1 9 3 6 1
+triggers 588 0 0 9 2 3 6
+triggers 588 0 1 9 2 3 6
+triggers 588 1 0 9 2 3 6
+triggers 588 1 1 9 2 3 6
+triggers 588 2 0 9 2 3 6
+triggers 588 2 1 9 2 3 6
+triggers 592 0 0 9 4 6
+triggers 592 0 1 9 4 6
+triggers 592 1 0 9 4 6
+triggers 592 1 1 9 4 6
+triggers 592 2 0 9 4 6
+triggers 592 2 1 9 4 6
+triggers 593 0 0 9 0 4 6
+triggers 593 0 1 9 0 4 6
+triggers 593 1 0 9 0 4 6
+triggers 593 1 1 9 0 4 6
+triggers 593 2 0 9 0 4 6
+triggers 593 2 1 9 0 4 6
+triggers 594 0 0 9 4 6 1
+triggers 594 0 1 9 4 6 1
+triggers 594 1 0 9 1 4 6
+triggers 594 1 1 9 1 4 6
+triggers 594 2 0 9 4 6 1
+triggers 594 2 1 9 4 6 1
+triggers 596 0 0 9 2 4 6
+triggers 596 0 1 9 2 4 6
+triggers 596 1 0 9 2 4 6
+triggers 596 1 1 9 2 4 6
+triggers 596 2 0 9 2 4 6
+triggers 596 2 1 9 2 4 6
+triggers 600 0 0 9 4 3 6
+triggers 600 0 1 9 4 3 6
+triggers 600 1 0 9 4 3 6
+triggers 600 1 1 9 4 3 6
+triggers 600 2 0 9 4 3 6
+triggers 600 2 1 9 4 3 6
+triggers 608 0 0 9 5 6
+triggers 608 0 1 9 5 6
+triggers 608 1 0 9 5 6
+triggers 608 1 1 9 5 6
+triggers 608 2 0 9 5 6
+triggers 608 2 1 9 5 6
+triggers 609 0 0 9 0 5 6
+triggers 609 0 1 9 0 5 6
+triggers 609 1 0 9 0 5 6
+triggers 609 1 1 9 0 5 6
+triggers 609 2 0 9 0 5 6
+triggers 609 2 1 9 0 5 6
+triggers 610 0 0 9 5 6 1
+triggers 610 0 1 9 5 6 1
+triggers 610 1 0 9 1 5 6
+triggers 610 1 1 9 1 5 6
+triggers 610 2 0 9 5 6 1
+triggers 610 2 1 9 5 6 1
+triggers 612 0 0 9 2 5 6
+triggers 612 0 1 9 2 5 6
+triggers 612 1 0 9 2 5 6
+triggers 612 1 1 9 2 5 6
+triggers 612 2 0 9 2 5 6
+triggers 612 2 1 9 2 5 6
+triggers 616 0 0 9 5 3 6
+triggers 616 0 1 9 5 3 6
+triggers 616 1 0 9 5 3 6
+triggers 616 1 1 9 5 3 6
+triggers 616 2 0 9 5 3 6
+triggers 616 2 1 9 5 3 6
+triggers 624 0 0 9 5 4 6
+triggers 624 0 1 9 5 4 6
+triggers 624 1 0 9 5 4 6
+triggers 624 1 1 9 5 4 6
+triggers 624 2 0 9 5 4 6
+triggers 624 2 1 9 5 4 6
+triggers 640 0 0 9 7
+triggers 640 0 1 9 7
+triggers 640 1 0 9 7
+triggers 640 1 1 9 7
+triggers 640 2 0 9 7
+triggers 640 2 1 9 7
+triggers 641 0 0 9 0 7
+triggers 641 0 1 9 0 7
+triggers 641 1 0 9 0 7
+triggers 641 1 1 9 0 7
+triggers 641 2 0 9 0 7
+triggers 641 2 1 9 0 7
+triggers 642 0 0 9 7 1
+triggers 642 0 1 9 7 1
+triggers 642 1 0 9 1 7
+triggers 642 1 1 9 1 7
+triggers 642 2 0 9 7 1
+triggers 642 2 1 9 7 1
+triggers 643 0 0 9 0 7 1
+triggers 643 0 1 9 0 7 1
+triggers 643 1 0 9 1 0 7
+triggers 643 1 1 9 1 0 7
+triggers 643 2 0 9 0 7 1
+triggers 643 2 1 9 0 7 1
+triggers 644 0 0 9 2 7
+triggers 644 0 1 9 2 7
+triggers 644 1 0 9 2 7
+triggers 644 1 1 9 2 7
+triggers 644 2 0 9 2 7
+triggers 644 2 1 9 2 7
+triggers 645 0 0 9 2 0 7
+triggers 645 0 1 9 2 0 7
+triggers 645 1 0 9 2 0 7
+triggers 645 1 1 9 2 0 7
+triggers 645 2 0 9 2 0 7
+triggers 645 2 1 9 2 0 7
+triggers 646 0 0 9 2 7 1
+triggers 646 0 1 9 2 7 1
+triggers 646 1 0 9 1 2 7
+triggers 646 1 1 9 1 2 7
+triggers 646 2 0 9 2 7 1
+triggers 646 2 1 9 2 7 1
+triggers 648 0 0 9 3 7
+triggers 648 0 1 9 3 7
+triggers 648 1 0 9 3 7
+triggers 648 1 1 9 3 7
+triggers 648 2 0 9 3 7
+triggers 648 2 1 9 3 7
+triggers 649 0 0 9 0 3 7
+triggers 649 0 1 9 0 3 7
+triggers 649 1 0 9 0 3 7
+triggers 649 1 1 9 0 3 7
+triggers 649 2 0 9 0 3 7
+triggers 649 2 1 9 0 3 7
+triggers 650 0 0 9 3 7 1
+triggers 650 0 1 9 3 7 1
+triggers 650 1 0 9 1 3 7
+triggers 650 1 1 9 1 3 7
+triggers 650 2 0 9 3 7 1
+triggers 650 2 1 9 3 7 1
+triggers 652 0 0 9 2 3 7
+triggers 652 0 1 9 2 3 7
+triggers 652 1 0 9 2 3 7
+triggers 652 1 1 9 2 3 7
+triggers 652 2 0 9 2 3 7
+triggers 652 2 1 9 2 3 7
+triggers 656 0 0 9 4 7
+triggers 656 0 1 9 4 7
+triggers 656 1 0 9 4 7
+triggers 656 1 1 9 4 7
+triggers 656 2 0 9 4 7
+triggers 656 2 1 9 4 7
+triggers 657 0 0 9 0 4 7
+triggers 657 0 1 9 0 4 7
+triggers 657 1 0 9 0 4 7
+triggers 657 1 1 9 0 4 7
+triggers 657 2 0 9 0 4 7
+triggers 657 2 1 9 0 4 7
+triggers 658 0 0 9 4 7 1
+triggers 658 0 1 9 4 7 1
+triggers 658 1 0 9 1 4 7
+triggers 658 1 1 9 1 4 7
+triggers 658 2 0 9 4 7 1
+triggers 658 2 1 9 4 7 1
+triggers 660 0 0 9 2 4 7
+triggers 660 0 1 9 2 4 7
+triggers 660 1 0 9 2 4 7
+triggers 660 1 1 9 2 4 7
+triggers 660 2 0 9 2 4 7
+triggers 660 2 1 9 2 4 7
+triggers 664 0 0 9 4 3 7
+triggers 664 0 1 9 4 3 7
+triggers 664 1 0 9 4 3 7
+triggers 664 1 1 9 4 3 7
+triggers 664 2 0 9 4 3 7
+triggers 664 2 1 9 4 3 7
+triggers 672 0 0 9 5 7
+triggers 672 0 1 9 5 7
+triggers 672 1 0 9 5 7
+triggers 672 1 1 9 5 7
+triggers 672 2 0 9 5 7
+triggers 672 2 1 9 5 7
+triggers 673 0 0 9 0 5 7
+triggers 673 0 1 9 0 5 7
+triggers 673 1 0 9 0 5 7
+triggers 673 1 1 9 0 5 7
+triggers 673 2 0 9 0 5 7
+triggers 673 2 1 9 0 5 7
+triggers 674 0 0 9 5 7 1
+triggers 674 0 1 9 5 7 1
+triggers 674 1 0 9 1 5 7
+triggers 674 1 1 9 1 5 7
+triggers 674 2 0 9 5 7 1
+triggers 674 2 1 9 5 7 1
+triggers 676 0 0 9 2 5 7
+triggers 676 0 1 9 2 5 7
+triggers 676 1 0 9 2 5 7
+triggers 676 1 1 9 2 5 7
+triggers 676 2 0 9 2 5 7
+triggers 676 2 1 9 2 5 7
+triggers 680 0 0 9 5 3 7
+triggers 680 0 1 9 5 3 7
+triggers 680 1 0 9 5 3 7
+triggers 680 1 1 9 5 3 7
+triggers 680 2 0 9 5 3 7
+triggers 680 2 1 9 5 3 7
+triggers 688 0 0 9 5 4 7
+triggers 688 0 1 9 5 4 7
+triggers 688 1 0 9 5 4 7
+triggers 688 1 1 9 5 4 7
+triggers 688 2 0 9 5 4 7
+triggers 688 2 1 9 5 4 7
+triggers 704 0 0 9 7 6
+triggers 704 0 1 9 7 6
+triggers 704 1 0 9 7 6
+triggers 704 1 1 9 7 6
+triggers 704 2 0 9 7 6
+triggers 704 2 1 9 7 6
+triggers 705 0 0 9 0 7 6
+triggers 705 0 1 9 0 7 6
+triggers 705 1 0 9 0 7 6
+triggers 705 1 1 9 0 7 6
+triggers 705 2 0 9 0 7 6
+triggers 705 2 1 9 0 7 6
+triggers 706 0 0 9 7 6 1
+triggers 706 0 1 9 7 6 1
+triggers 706 1 0 9 1 7 6
+triggers 706 1 1 9 1 7 6
+triggers 706 2 0 9 7 6 1
+triggers 706 2 1 9 7 6 1
+triggers 708 0 0 9 2 7 6
+triggers 708 0 1 9 2 7 6
+triggers 708 1 0 9 2 7 6
+triggers 708 1 1 9 2 7 6
+triggers 708 2 0 9 2 7 6
+triggers 708 2 1 9 2 7 6
+triggers 712 0 0 9 3 7 6
+triggers 712 0 1 9 3 7 6
+triggers 712 1 0 9 3 7 6
+triggers 712 1 1 9 3 7 6
+triggers 712 2 0 9 3 7 6
+triggers 712 2 1 9 3 7 6
+triggers 720 0 0 9 4 7 6
+triggers 720 0 1 9 4 7 6
+triggers 720 1 0 9 4 7 6
+triggers 720 1 1 9 4 7 6
+triggers 720 2 0 9 4 7 6
+triggers 720 2 1 9 4 7 6
+triggers 736 0 0 9 5 7 6
+triggers 736 0 1 9 5 7 6
+triggers 736 1 0 9 5 7 6
+triggers 736 1 1 9 5 7 6
+triggers 736 2 0 9 5 7 6
+triggers 736 2 1 9 5 7 6
+triggers 768 0 0 9 8
+triggers 768 0 1 9 8
+triggers 768 1 0 9 8
+triggers 768 1 1 9 8
+triggers 768 2 0 9 8
+triggers 768 2 1 9 8
+triggers 769 0 0 9 0 8
+triggers 769 0 1 9 0 8
+triggers 769 1 0 9 0 8
+triggers 769 1 1 9 0 8
+triggers 769 2 0 9 0 8
+triggers 769 2 1 9 0 8
+triggers 770 0 0 9 8 1
+triggers 770 0 1 9 8 1
+triggers 770 1 0 9 1 8
+triggers 770 1 1 9 1 8
+triggers 770 2 0 9 8 1
+triggers 770 2 1 9 8 1
+triggers 771 0 0 9 0 8 1
+triggers 771 0 1 9 0 8 1
+triggers 771 1 0 9 1 0 8
+triggers 771 1 1 9 1 0 8
+triggers 771 2 0 9 0 8 1
+triggers 771 2 1 9 0 8 1
+triggers 772 0 0 9 2 8
+triggers 772 0 1 9 2 8
+triggers 772 1 0 9 2 8
+triggers 772 1 1 9 2 8
+triggers 772 2 0 9 2 8
+triggers 772 2 1 9 2 8
+triggers 773 0 0 9 2 0 8
+triggers 773 0 1 9 2 0 8
+triggers 773 1 0 9 2 0 8
+triggers 773 1 1 9 2 0 8
+triggers 773 2 0 9 2 0 8
+triggers 773 2 1 9 2 0 8
+triggers 774 0 0 9 2 8 1
+triggers 774 0 1 9 2 8 1
+triggers 774 1 0 9 1 2 8
+triggers 774 1 1 9 1 2 8
+triggers 774 2 0 9 2 8 1
+triggers 774 2 1 9 2 8 1
+triggers 776 0 0 9 3 8
+triggers 776 0 1 9 3 8
+triggers 776 1 0 9 3 8
+triggers 776 1 1 9 3 8
+triggers 776 2 0 9 3 8
+triggers 776 2 1 9 3 8
+triggers 777 0 0 9 0 3 8
+triggers 777 0 1 9 0 3 8
+triggers 777 1 0 9 0 3 8
+triggers 777 1 1 9 0 3 8
+triggers 777 2 0 9 0 3 8
+triggers 777 2 1 9 0 3 8
+triggers 778 0 0 9 3 8 1
+triggers 778 0 1 9 3 8 1
+triggers 778 1 0 9 1 3 8
+triggers 778 1 1 9 1 3 8
+triggers 778 2 0 9 3 8 1
+triggers 778 2 1 9 3 8 1
+triggers 780 0 0 9 2 3 8
+triggers 780 0 1 9 2 3 8
+triggers 780 1 0 9 2 3 8
+triggers 780 1 1 9 2 3 8
+triggers 780 2 0 9 2 3 8
+triggers 780 2 1 9 2 3 8
+triggers 784 0 0 9 4 8
+triggers 784 0 1 9 4 8
+triggers 784 1 0 9 4 8
+triggers 784 1 1 9 4 8
+triggers 784 2 0 9 4 8
+triggers 784 2 1 9 4 8
+triggers 785 0 0 9 0 4 8
+triggers 785 0 1 9 0 4 8
+triggers 785 1 0 9 0 4 8
+triggers 785 1 1 9 0 4 8
+triggers 785 2 0 9 0 4 8
+triggers 785 2 1 9 0 4 8
+triggers 786 0 0 9 4 8 1
+triggers 786 0 1 9 4 8 1
+triggers 786 1 0 9 1 4 8
+triggers 786 1 1 9 1 4 8
+triggers 786 2 0 9 4 8 1
+triggers 786 2 1 9 4 8 1
+triggers 788 0 0 9 2 4 8
+triggers 788 0 1 9 2 4 8
+triggers 788 1 0 9 2 4 8
+triggers 788 1 1 9 2 4 8
+triggers 788 2 0 9 2 4 8
+triggers 788 2 1 9 2 4 8
+triggers 792 0 0 9 4 3 8
+triggers 792 0 1 9 4 3 8
+triggers 792 1 0 9 4 3 8
+triggers 792 1 1 9 4 3 8
+triggers 792 2 0 9 4 3 8
+triggers 792 2 1 9 4 3 8
+triggers 800 0 0 9 5 8
+triggers 800 0 1 9 5 8
+triggers 800 1 0 9 5 8
+triggers 800 1 1 9 5 8
+triggers 800 2 0 9 5 8
+triggers 800 2 1 9 5 8
+triggers 801 0 0 9 0 5 8
+triggers 801 0 1 9 0 5 8
+triggers 801 1 0 9 0 5 8
+triggers 801 1 1 9 0 5 8
+triggers 801 2 0 9 0 5 8
+triggers 801 2 1 9 0 5 8
+triggers 802 0 0 9 5 8 1
+triggers 802 0 1 9 5 8 1
+triggers 802 1 0 9 1 5 8
+triggers 802 1 1 9 1 5 8
+triggers 802 2 0 9 5 8 1
+triggers 802 2 1 9 5 8 1
+triggers 804 0 0 9 2 5 8
+triggers 804 0 1 9 2 5 8
+triggers 804 1 0 9 2 5 8
+triggers 804 1 1 9 2 5 8
+triggers 804 2 0 9 2 5 8
+triggers 804 2 1 9 2 5 8
+triggers 808 0 0 9 5 3 8
+triggers 808 0 1 9 5 3 8
+triggers 808 1 0 9 5 3 8
+triggers 808 1 1 9 5 3 8
+triggers 808 2 0 9 5 3 8
+triggers 808 2 1 9 5 3 8
+triggers 816 0 0 9 5 4 8
+triggers 816 0 1 9 5 4 8
+triggers 816 1 0 9 5 4 8
+triggers 816 1 1 9 5 4 8
+triggers 816 2 0 9 5 4 8
+triggers 816 2 1 9 5 4 8
+triggers 832 0 0 9 8 6
+triggers 832 0 1 9 8 6
+triggers 832 1 0 9 8 6
+triggers 832 1 1 9 8 6
+triggers 832 2 0 9 8 6
+triggers 832 2 1 9 8 6
+triggers 833 0 0 9 0 8 6
+triggers 833 0 1 9 0 8 6
+triggers 833 1 0 9 0 8 6
+triggers 833 1 1 9 0 8 6
+triggers 833 2 0 9 0 8 6
+triggers 833 2 1 9 0 8 6
+triggers 834 0 0 9 8 6 1
+triggers 834 0 1 9 8 6 1
+triggers 834 1 0 9 1 8 6
+triggers 834 1 1 9 1 8 6
+triggers 834 2 0 9 8 6 1
+triggers 834 2 1 9 8 6 1
+triggers 836 0 0 9 2 8 6
+triggers 836 0 1 9 2 8 6
+triggers 836 1 0 9 2 8 6
+triggers 836 1 1 9 2 8 6
+triggers 836 2 0 9 2 8 6
+triggers 836 2 1 9 2 8 6
+triggers 840 0 0 9 3 8 6
+triggers 840 0 1 9 3 8 6
+triggers 840 1 0 9 3 8 6
+triggers 840 1 1 9 3 8 6
+triggers 840 2 0 9 3 8 6
+triggers 840 2 1 9 3 8 6
+triggers 848 0 0 9 4 8 6
+triggers 848 0 1 9 4 8 6
+triggers 848 1 0 9 4 8 6
+triggers 848 1 1 9 4 8 6
+triggers 848 2 0 9 4 8 6
+triggers 848 2 1 9 4 8 6
+triggers 864 0 0 9 5 8 6
+triggers 864 0 1 9 5 8 6
+triggers 864 1 0 9 5 8 6
+triggers 864 1 1 9 5 8 6
+triggers 864 2 0 9 5 8 6
+triggers 864 2 1 9 5 8 6
+triggers 896 0 0 9 8 7
+triggers 896 0 1 9 8 7
+triggers 896 1 0 9 8 7
+triggers 896 1 1 9 8 7
+triggers 896 2 0 9 8 7
+triggers 896 2 1 9 8 7
+triggers 897 0 0 9 0 8 7
+triggers 897 0 1 9 0 8 7
+triggers 897 1 0 9 0 8 7
+triggers 897 1 1 9 0 8 7
+triggers 897 2 0 9 0 8 7
+triggers 897 2 1 9 0 8 7
+triggers 898 0 0 9 8 7 1
+triggers 898 0 1 9 8 7 1
+triggers 898 1 0 9 1 8 7
+triggers 898 1 1 9 1 8 7
+triggers 898 2 0 9 8 7 1
+triggers 898 2 1 9 8 7 1
+triggers 900 0 0 9 2 8 7
+triggers 900 0 1 9 2 8 7
+triggers 900 1 0 9 2 8 7
+triggers 900 1 1 9 2 8 7
+triggers 900 2 0 9 2 8 7
+triggers 900 2 1 9 2 8 7
+triggers 904 0 0 9 3 8 7
+triggers 904 0 1 9 3 8 7
+triggers 904 1 0 9 3 8 7
+triggers 904 1 1 9 3 8 7
+triggers 904 2 0 9 3 8 7
+triggers 904 2 1 9 3 8 7
+triggers 912 0 0 9 4 8 7
+triggers 912 0 1 9 4 8 7
+triggers 912 1 0 9 4 8 7
+triggers 912 1 1 9 4 8 7
+triggers 912 2 0 9 4 8 7
+triggers 912 2 1 9 4 8 7
+triggers 928 0 0 9 5 8 7
+triggers 928 0 1 9 5 8 7
+triggers 928 1 0 9 5 8 7
+triggers 928 1 1 9 5 8 7
+triggers 928 2 0 9 5 8 7
+triggers 928 2 1 9 5 8 7
+triggers 960 0 0 9 8 7 6
+triggers 960 0 1 9 8 7 6
+triggers 960 1 0 9 8 7 6
+triggers 960 1 1 9 8 7 6
+triggers 960 2 0 9 8 7 6
+triggers 960 2 1 9 8 7 6

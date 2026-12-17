@@ -2395,7 +2395,16 @@ fn compute_legal_actions_checked(
     perf.lands_ms = lands_started_at.elapsed_ms();
 
     // Evaluate alternative prices first, while retaining the established menu
-    // order (normal before alternative) when the results are displayed.
+    // order (normal before alternative) when the results are displayed. Once
+    // a sliced analysis has suspended, an alternative that could not be
+    // settled in a whole slice (a bestow price nothing can pay, say) must not
+    // keep the normal cast waiting behind it: normal casts go first.
+    let hand_casts_first = super::mana::resuming_suspended_session();
+    let hand_casts_started_at = PerfTimer::start();
+    if hand_casts_first {
+        add_hand_normal_cast_actions(&mut actions, &hand_summaries, &cast_ctx);
+    }
+    let mut hand_casts_ms = hand_casts_started_at.elapsed_ms();
     let hand_alternatives_started_at = PerfTimer::start();
     let mut hand_alternatives = Vec::new();
     add_hand_alternative_cast_actions(
@@ -2409,9 +2418,12 @@ fn compute_legal_actions_checked(
     );
     perf.hand_alternatives_ms = hand_alternatives_started_at.elapsed_ms();
 
-    let hand_casts_started_at = PerfTimer::start();
-    add_hand_normal_cast_actions(&mut actions, &hand_summaries, &cast_ctx);
-    perf.hand_casts_ms = hand_casts_started_at.elapsed_ms();
+    if !hand_casts_first {
+        let hand_casts_started_at = PerfTimer::start();
+        add_hand_normal_cast_actions(&mut actions, &hand_summaries, &cast_ctx);
+        hand_casts_ms = hand_casts_started_at.elapsed_ms();
+    }
+    perf.hand_casts_ms = hand_casts_ms;
 
     let hand_special_actions_started_at = PerfTimer::start();
     add_hand_special_actions(game, &mut actions, player, &hand_summaries, hand_has_active_grants)?;

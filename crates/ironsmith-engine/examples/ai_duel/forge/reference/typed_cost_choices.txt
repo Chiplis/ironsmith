@@ -1,0 +1,2376 @@
+crew 23s -
+crew 23t34n 1
+crew 43s33t32t01t 0
+crew 23n31n 1
+crew 23t23s23s 2,1
+crew 02t11s21s41t32s 1,2
+crew 31n01t11n24n14s 0
+crew 42n03n 0
+crew 01t04n14n01n -
+crew 13n44n 1
+crew 21t03s02n -
+crew 11n43n34s11t 2
+crew 23n23n 1,0
+crew 31s 0
+crew 24t42n 1
+crew 34n31s 1
+crew 03n14s04s -
+crew 14t42s34n21n 1
+crew 24n -
+crew 12n23n42s33n 0,1
+crew 13s42s 1
+crew 23t -
+crew 34s 0
+crew 44n44n11t02n 1
+crew 42n02t04n21n41s 4
+crew 32n 0
+crew 44n31t01n31s 3
+crew 11s11t14n22n03n 0,3
+crew 43s42n04n03n12s 1
+crew 31t24n13s12t03t 2,1
+crew 34n32n34s 1
+crew 42t11s43t -
+crew 14t33n11n31t23n 2,4
+crew 31n 0
+crew 14n11t -
+crew 02s41n03t11n23t 1
+crew 21t12n32t31n24n 3
+crew 01n32t11n -
+crew 04t13t41t43n 3
+crew 13s21t32s02t 2
+crew 12n43t23t24s 0,3
+crew 33t -
+crew 13s -
+crew 34s02s44s 0
+crew 33t -
+crew 03s41n 1
+crew 01n42s24n14t32n 4
+crew 44t11t -
+crew 43n04n14s 0
+crew 01n02n22n21n13t 3,2
+crew 04n -
+crew 41n11n32n 2
+crew 12s03n22s 0,2
+crew 24t42t32n42s 2
+crew 22n14t13s31t33s 2,0
+crew 23n -
+crew 42s41s04s42n11n 1
+crew 01t -
+crew 24t22n -
+crew 41n24t42n03n24s 0
+crew 22n01t11n33t24n 2,0
+crew 43t44s44n 2
+crew 31t -
+crew 43s21n12n13n22t 2,1
+crew 04s43n22n 1
+crew 24t34n41t22s 1
+crew 04n43n 1
+crew 02n41n42s02n 1
+crew 23t13n22n11t 1,2
+crew 11n34s23n03s 0,2
+crew 44t12s -
+crew 03n02t -
+crew 31t22n32n43n 2
+crew 32n33s 0
+crew 44n11n14n43n01t 3
+crew 14n03n31n21n13n 3,4
+crew 43s22s11s 2,1
+crew 43t11t13t -
+crew 42t24n -
+crew 31n21n31t 0
+crew 31s33t 0
+crew 04n23s44n24n 1,3
+crew 44n14n 0
+crew 22n42n42n32s 3
+crew 13s44n14n11s34t 3,0,2
+crew 43n41s33n 1
+crew 44s31n 1
+crew 04t -
+crew 32n23t02n 0
+crew 22n01n01s -
+crew 43n22n31n14n21s 4,1
+crew 04n34s03n21n14n 3,4
+crew 42s31s24n32t 1
+crew 04t -
+crew 43n12s 0
+crew 44s12n24n13s 1,3,2
+crew 44n24n 0
+crew 34n23n11s42n 2,1
+crew 21s -
+crew 02s34n04t 1
+crew 02n21n22n42n 1,2
+crew 14n02t -
+crew 22n32t -
+crew 44t42n33n03n 2
+crew 33n02n 0
+crew 21s -
+crew 04s11s31n13n34n 2
+crew 22s02n -
+crew 33n11n21t12n04n 0
+crew 33s43t44s01n31t 0
+crew 22t14n12n12n44t 3,2,1
+crew 42n23t43n13n03n 0
+crew 02s04s43n02t 2
+crew 03n03t23n -
+crew 12t22n11n32t 2,1
+crew 33t32n33n13t14t 1
+crew 01t12n04n03t -
+crew 21n04n41n03n41s 4
+crew 24n23s33n 1,0
+crew 01s04t -
+crew 12n41n 1
+crew 31s44s34s14s23n 0
+crew 11s01n01n43t -
+crew 03n11n32s33t 2
+crew 13n22s13n 2,0,1
+crew 12n01s -
+crew 23n12s23s22s41n 1,3
+crew 02s13n31s 2
+crew 31t33s43n33n 3
+crew 22n24s 0,1
+crew 33t31n43n 1
+crew 24t11n24n43t12n 1,4,2
+crew 22t42n34t32n02t 3
+crew 22s -
+crew 42t -
+crew 22n01t31n 2
+crew 42n 0
+crew 01n12n33t31n 3
+crew 13s31n32s 1
+crew 11n -
+crew 04n41n33n 1
+crew 21n -
+crew 04t44n44n 2
+crew 21t43t12s43s42n 4
+crew 44n34n11n24s 2,3
+crew 23t12n -
+crew 32n42s 0
+crew 41n22t11t 0
+crew 03n44n34t23t 1
+crew 41n14n43n 0
+crew 14n22n23t33n 1,0
+crew 23n31t44n13t13s 4,0
+crew 23n -
+crew 22n31n41n02n 1
+crew 03n01s44t -
+crew 11n -
+crew 24n31s12s31s24t 3
+crew 24n -
+crew 04s -
+crew 43n03s 0
+tap 1 24n12s02n01s23n 2
+untap 1 24n12s02n01s23n -
+return 1 24n12s02n01s23n 2
+tap 1 41s03n 1
+untap 1 41s03n -
+return 1 41s03n 1
+tap 1 02s32n11n34s 0
+untap 1 02s32n11n34s -
+return 1 02s32n11n34s 0
+tap 1 13n22s01n31n 2
+untap 1 13n22s01n31n -
+return 1 13n22s01n31n 2
+tap 1 14n 0
+untap 1 14n -
+return 1 14n 0
+tap 1 01n 0
+untap 1 01n -
+return 1 01n 0
+tap 1 12s 0
+untap 1 12s -
+return 1 12s 0
+tap 1 43n34n 1
+untap 1 43n34n -
+return 1 43n34n 1
+tap 1 11t -
+untap 1 11t 0
+return 1 11t 0
+tap 1 43s03n12t 1
+untap 1 43s03n12t 2
+return 1 43s03n12t 1
+tap 1 01s 0
+untap 1 01s -
+return 1 01s 0
+tap 1 14n12t01t31n11n 0
+untap 1 14n12t01t31n11n 1
+return 1 14n12t01t31n11n 2
+tap 1 34n13n01n 2
+untap 1 34n13n01n -
+return 1 34n13n01n 2
+tap 1 11n12t11n04n 3
+untap 1 11n12t11n04n 1
+return 1 11n12t11n04n 3
+tap 1 43t34t13n23s 2
+untap 1 43t34t13n23s 0
+return 1 43t34t13n23s 2
+tap 1 34s11s11s34s13n 1
+untap 1 34s11s11s34s13n -
+return 1 34s11s11s34s13n 1
+tap 1 44t -
+untap 1 44t 0
+return 1 44t 0
+tap 1 43n13s33n 1
+untap 1 43n13s33n -
+return 1 43n13s33n 1
+tap 1 11s04s24n03n03s 1
+untap 1 11s04s24n03n03s -
+return 1 11s04s24n03n03s 1
+tap 1 01n13s 0
+untap 1 01n13s -
+return 1 01n13s 0
+tap 1 12s 0
+untap 1 12s -
+return 1 12s 0
+tap 1 22n01t 0
+untap 1 22n01t 1
+return 1 22n01t 1
+tap 1 32s21s13n21t 2
+untap 1 32s21s13n21t 3
+return 1 32s21s13n21t 2
+tap 1 02s42s23t11s 0
+untap 1 02s42s23t11s 2
+return 1 02s42s23t11s 0
+tap 1 11s24t12s21s42n 0
+untap 1 11s24t12s21s42n 1
+return 1 11s24t12s21s42n 0
+tap 1 02s13t14s34n 0
+untap 1 02s13t14s34n 1
+return 1 02s13t14s34n 0
+tap 1 24s 0
+untap 1 24s -
+return 1 24s 0
+tap 1 12t -
+untap 1 12t 0
+return 1 12t 0
+tap 1 32n23t 0
+untap 1 32n23t 1
+return 1 32n23t 1
+tap 1 41s23n23t12n 3
+untap 1 41s23n23t12n 2
+return 1 41s23n23t12n 3
+tap 1 31n14n01t 1
+untap 1 31n14n01t 2
+return 1 31n14n01t 2
+tap 1 41t -
+untap 1 41t 0
+return 1 41t 0
+tap 1 02n32n04n 0
+untap 1 02n32n04n -
+return 1 02n32n04n 0
+tap 1 44t -
+untap 1 44t 0
+return 1 44t 0
+tap 1 33s44t04t 0
+untap 1 33s44t04t 1
+return 1 33s44t04t 2
+tap 1 43n43s31n04s13n 3
+untap 1 43n43s31n04s13n -
+return 1 43n43s31n04s13n 3
+tap 1 12t -
+untap 1 12t 0
+return 1 12t 0
+tap 1 22s13s44n 1
+untap 1 22s13s44n -
+return 1 22s13s44n 1
+tap 1 34n14s24t12n22n 1
+untap 1 34n14s24t12n22n 2
+return 1 34n14s24t12n22n 1
+tap 1 32n31t43t42t31t 0
+untap 1 32n31t43t42t31t 2
+return 1 32n31t43t42t31t 0
+tap 1 32n 0
+untap 1 32n -
+return 1 32n 0
+tap 1 32n11n 1
+untap 1 32n11n -
+return 1 32n11n 1
+tap 1 12t22s 1
+untap 1 12t22s 0
+return 1 12t22s 0
+tap 1 01n 0
+untap 1 01n -
+return 1 01n 0
+tap 1 42n13n03s 2
+untap 1 42n13n03s -
+return 1 42n13n03s 2
+tap 1 22t12n 1
+untap 1 22t12n 0
+return 1 22t12n 1
+tap 1 23t -
+untap 1 23t 0
+return 1 23t 0
+tap 1 12t14t -
+untap 1 12t14t 0
+return 1 12t14t 0
+tap 1 33n42n42n 0
+untap 1 33n42n42n -
+return 1 33n42n42n 0
+tap 1 43n12n33n 1
+untap 1 43n12n33n -
+return 1 43n12n33n 1
+tap 1 12n44s 0
+untap 1 12n44s -
+return 1 12n44s 0
+tap 1 23t32s42n 1
+untap 1 23t32s42n 0
+return 1 23t32s42n 0
+tap 1 33s 0
+untap 1 33s -
+return 1 33s 0
+tap 1 22n02n24s11t23t 1
+untap 1 22n02n24s11t23t 4
+return 1 22n02n24s11t23t 1
+tap 1 33s31s03t13t 0
+untap 1 33s31s03t13t 3
+return 1 33s31s03t13t 2
+tap 1 11t14n 1
+untap 1 11t14n 0
+return 1 11t14n 0
+tap 1 04n44t22s 0
+untap 1 04n44t22s 1
+return 1 04n44t22s 0
+tap 1 34s14s42n 1
+untap 1 34s14s42n -
+return 1 34s14s42n 1
+tap 1 22s32s14n12t04s 4
+untap 1 22s32s14n12t04s 3
+return 1 22s32s14n12t04s 4
+tap 1 22n02n33n34n43n 1
+untap 1 22n02n33n34n43n -
+return 1 22n02n33n34n43n 1
+tap 2 33s44n24n24n 2,3
+untap 2 33s44n24n24n -
+return 2 33s44n24n24n 2,3
+tap 2 43n43n43t23n11n 4,3
+untap 2 43n43n43t23n11n -
+return 2 43n43n43t23n11n 4,3
+tap 2 01n42s13t 0,1
+untap 2 01n42s13t -
+return 2 01n42s13t 0,2
+tap 2 01s34n 0,1
+untap 2 01s34n -
+return 2 01s34n 0,1
+tap 2 34n -
+untap 2 34n -
+return 2 34n -
+tap 2 01s42s33t 0,1
+untap 2 01s42s33t -
+return 2 01s42s33t 0,2
+tap 2 03n21t22t34s 0,3
+untap 2 03n21t22t34s 1,2
+return 2 03n21t22t34s 0,1
+tap 2 14s24n02n42n 2,0
+untap 2 14s24n02n42n -
+return 2 14s24n02n42n 2,0
+tap 2 41t -
+untap 2 41t -
+return 2 41t -
+tap 2 02t14n -
+untap 2 02t14n -
+return 2 02t14n 0,1
+tap 2 42n31n31n24n31t 3,1
+untap 2 42n31n31n24n31t -
+return 2 42n31n31n24n31t 3,1
+tap 2 11n44t21t32n 0,3
+untap 2 11n44t21t32n 1,2
+return 2 11n44t21t32n 0,2
+tap 2 34t22t -
+untap 2 34t22t 0,1
+return 2 34t22t 1,0
+tap 2 41n03n22n 1,2
+untap 2 41n03n22n -
+return 2 41n03n22n 1,2
+tap 2 32n33n 0,1
+untap 2 32n33n -
+return 2 32n33n 0,1
+tap 2 13n -
+untap 2 13n -
+return 2 13n -
+tap 2 42t04t -
+untap 2 42t04t 0,1
+return 2 42t04t 1,0
+tap 2 31t01n43n31s 1,3
+untap 2 31t01n43n31s -
+return 2 31t01n43n31s 1,0
+tap 2 02s -
+untap 2 02s -
+return 2 02s -
+tap 2 32n31n02n23n22t 2,3
+untap 2 32n31n02n23n22t -
+return 2 32n31n02n23n22t 2,3
+tap 2 23t43s -
+untap 2 23t43s -
+return 2 23t43s 0,1
+tap 2 41n04t -
+untap 2 41n04t -
+return 2 41n04t 1,0
+tap 2 12s44n 0,1
+untap 2 12s44n -
+return 2 12s44n 0,1
+tap 2 11t21n -
+untap 2 11t21n -
+return 2 11t21n 0,1
+tap 2 33s12s24n 1,2
+untap 2 33s12s24n -
+return 2 33s12s24n 1,2
+tap 2 03s14s 0,1
+untap 2 03s14s -
+return 2 03s14s 0,1
+tap 2 43s32n 1,0
+untap 2 43s32n -
+return 2 43s32n 1,0
+tap 2 34s11n 1,0
+untap 2 34s11n -
+return 2 34s11n 1,0
+tap 2 23n13n13n 1,2
+untap 2 23n13n13n -
+return 2 23n13n13n 1,2
+tap 2 02s -
+untap 2 02s -
+return 2 02s -
+tap 2 34t -
+untap 2 34t -
+return 2 34t -
+tap 2 13s04n12n 1,0
+untap 2 13s04n12n -
+return 2 13s04n12n 1,0
+tap 2 24n -
+untap 2 24n -
+return 2 24n -
+tap 2 23n21n21t33t 0,1
+untap 2 23n21n21t33t 3,2
+return 2 23n21n21t33t 0,1
+tap 2 02n03t21s 0,2
+untap 2 02n03t21s -
+return 2 02n03t21s 0,1
+tap 2 43t24s01t22s 1,3
+untap 2 43t24s01t22s 0,2
+return 2 43t24s01t22s 2,1
+tap 2 34s04n41n31n14n 1,4
+untap 2 34s04n41n31n14n -
+return 2 34s04n41n31n14n 1,4
+tap 2 01n33n31n 0,1
+untap 2 01n33n31n -
+return 2 01n33n31n 0,1
+tap 2 41t21n02n 2,1
+untap 2 41t21n02n -
+return 2 41t21n02n 2,1
+tap 2 21s24n41t33s 0,1
+untap 2 21s24n41t33s -
+return 2 21s24n41t33s 0,1
+tap 2 43n01t03s 2,0
+untap 2 43n01t03s -
+return 2 43n01t03s 1,2
+tap 2 32n11n24n44n 1,2
+untap 2 32n11n24n44n -
+return 2 32n11n24n44n 1,2
+tap 2 31t -
+untap 2 31t -
+return 2 31t -
+tap 2 02t21t41n -
+untap 2 02t21t41n 1,0
+return 2 02t21t41n 0,1
+tap 2 12s32n12s22t04s 4,0
+untap 2 12s32n12s22t04s -
+return 2 12s32n12s22t04s 4,0
+tap 2 33n14n04s32s01n 2,4
+untap 2 33n14n04s32s01n -
+return 2 33n14n04s32s01n 2,4
+tap 2 21n33n33t34n43n 0,1
+untap 2 21n33n33t34n43n -
+return 2 21n33n33t34n43n 0,1
+tap 2 13n01n 1,0
+untap 2 13n01n -
+return 2 13n01n 1,0
+tap 2 14n21n 0,1
+untap 2 14n21n -
+return 2 14n21n 0,1
+tap 2 14n -
+untap 2 14n -
+return 2 14n -
+tap 2 41t32n -
+untap 2 41t32n -
+return 2 41t32n 1,0
+tap 2 34n -
+untap 2 34n -
+return 2 34n -
+tap 2 21n04t22t -
+untap 2 21n04t22t 2,1
+return 2 21n04t22t 1,0
+tap 2 04s -
+untap 2 04s -
+return 2 04s -
+tap 2 01s04s23t 0,1
+untap 2 01s04s23t -
+return 2 01s04s23t 0,1
+tap 2 11n21n 0,1
+untap 2 11n21n -
+return 2 11n21n 0,1
+tap 2 41n24s14t24t24n 1,4
+untap 2 41n24s14t24t24n 3,2
+return 2 41n24s14t24t24n 2,1
+tap 2 33n03n 1,0
+untap 2 33n03n -
+return 2 33n03n 1,0
+tap 2 24t21n34n 1,2
+untap 2 24t21n34n -
+return 2 24t21n34n 0,1
+tap 2 44n42s 0,1
+untap 2 44n42s -
+return 2 44n42s 0,1
+exile 0 33n03n01n21n44n 1
+tuck 0 33n03n01n21n44n 1
+reveal 0 33n03n01n21n44n 0
+exile 1 03n13n 0
+tuck 1 03n13n 0
+reveal 1 03n13n 0
+exile 2 03n 0
+tuck 2 03n 0
+reveal 2 03n 0
+exile 0 14n 0
+tuck 0 14n 0
+reveal 0 14n 0
+exile 0 31n 0
+tuck 0 31n 0
+reveal 0 31n 0
+exile 0 03n13n33n22n 0
+tuck 0 03n13n33n22n 0
+reveal 0 03n13n33n22n 0
+exile 3 21n23n14n01n24n 3
+tuck 3 21n23n14n01n24n 3
+reveal 3 21n23n14n01n24n 3
+exile 0 14n04n 1
+tuck 0 14n04n 1
+reveal 0 14n04n 0
+exile 1 04n34n21n 0
+tuck 1 04n34n21n 0
+reveal 1 04n34n21n 0
+exile 0 33n 0
+tuck 0 33n 0
+reveal 0 33n 0
+exile 0 34n24n 1
+tuck 0 34n24n 1
+reveal 0 34n24n 0
+exile 3 43n32n01n24n33n 2
+tuck 3 43n32n01n24n33n 2
+reveal 3 43n32n01n24n33n 2
+exile 1 24n33n 0
+tuck 1 24n33n 0
+reveal 1 24n33n 0
+exile 3 02n32n 0
+tuck 3 02n32n 0
+reveal 3 02n32n 0
+exile 2 41n03n42n02n 1
+tuck 2 41n03n42n02n 1
+reveal 2 41n03n42n02n 0
+exile 2 02n11n32n43n 0
+tuck 2 02n11n32n43n 0
+reveal 2 02n11n32n43n 0
+exile 3 41n33n13n43n43n 2
+tuck 3 41n33n13n43n43n 2
+reveal 3 41n33n13n43n43n 2
+exile 1 14n 0
+tuck 1 14n 0
+reveal 1 14n 0
+exile 1 41n34n44n04n13n 3
+tuck 1 41n34n44n04n13n 3
+reveal 1 41n34n44n04n13n 0
+exile 3 34n44n 0
+tuck 3 34n44n 0
+reveal 3 34n44n 0
+exile 3 43n24n41n34n 1
+tuck 3 43n24n41n34n 1
+reveal 3 43n24n41n34n 1
+exile 0 44n32n14n 2
+tuck 0 44n32n14n 2
+reveal 0 44n32n14n 0
+exile 3 31n04n03n04n 1
+tuck 3 31n04n03n04n 1
+reveal 3 31n04n03n04n 2
+exile 1 23n32n11n23n 2
+tuck 1 23n32n11n23n 2
+reveal 1 23n32n11n23n 0
+exile 0 14n24n01n23n01n 2
+tuck 0 14n24n01n23n01n 2
+reveal 0 14n24n01n23n01n 0
+exile 0 32n 0
+tuck 0 32n 0
+reveal 0 32n 0
+exile 1 03n22n13n02n14n 0
+tuck 1 03n22n13n02n14n 0
+reveal 1 03n22n13n02n14n 0
+exile 1 34n 0
+tuck 1 34n 0
+reveal 1 34n 0
+exile 2 42n32n14n24n 2
+tuck 2 42n32n14n24n 2
+reveal 2 42n32n14n24n 0
+exile 2 34n 0
+tuck 2 34n 0
+reveal 2 34n 0
+exile 3 33n14n 1
+tuck 3 33n14n 1
+reveal 3 33n14n 1
+exile 2 03n12n13n 0
+tuck 2 03n12n13n 0
+reveal 2 03n12n13n 0
+exile 0 22n04n11n44n 1
+tuck 0 22n04n11n44n 1
+reveal 0 22n04n11n44n 0
+exile 2 41n31n31n 1
+tuck 2 41n31n31n 1
+reveal 2 41n31n31n 0
+exile 1 41n21n42n 1
+tuck 1 41n21n42n 1
+reveal 1 41n21n42n 0
+exile 2 42n14n13n 1
+tuck 2 42n14n13n 1
+reveal 2 42n14n13n 0
+exile 3 32n01n34n02n24n 1
+tuck 3 32n01n34n02n24n 1
+reveal 3 32n01n34n02n24n 1
+exile 3 31n44n21n 2
+tuck 3 31n44n21n 2
+reveal 3 31n44n21n 2
+exile 3 01n43n01n14n 0
+tuck 3 01n43n01n14n 0
+reveal 3 01n43n01n14n 0
+exile 3 02n21n34n44n 0
+tuck 3 02n21n34n44n 0
+reveal 3 02n21n34n44n 0
+exile 3 01n44n32n21n23n 0
+tuck 3 01n44n32n21n23n 0
+reveal 3 01n44n32n21n23n 0
+exile 2 14n01n44n03n 1
+tuck 2 14n01n44n03n 1
+reveal 2 14n01n44n03n 0
+exile 0 03n 0
+tuck 0 03n 0
+reveal 0 03n 0
+exile 0 42n13n44n 1
+tuck 0 42n13n44n 1
+reveal 0 42n13n44n 0
+exile 0 43n 0
+tuck 0 43n 0
+reveal 0 43n 0
+exile 2 22n43n22n43n 0
+tuck 2 22n43n22n43n 0
+reveal 2 22n43n22n43n 0
+exile 0 42n02n23n 1
+tuck 0 42n02n23n 1
+reveal 0 42n02n23n 0
+exile 3 22n41n23n44n04n 4
+tuck 3 22n41n23n44n04n 4
+reveal 3 22n41n23n44n04n 4
+exile 2 24n24n 0
+tuck 2 24n24n 0
+reveal 2 24n24n 0
+exile 3 32n 0
+tuck 3 32n 0
+reveal 3 32n 0
+exile 1 33n21n 1
+tuck 1 33n21n 1
+reveal 1 33n21n 0
+exile 3 33n32n 0
+tuck 3 33n32n 0
+reveal 3 33n32n 1
+exile 0 34n04n44n43n 1
+tuck 0 34n04n44n43n 1
+reveal 0 34n04n44n43n 0
+exile 3 14n01n 1
+tuck 3 14n01n 1
+reveal 3 14n01n 1
+exile 2 21n 0
+tuck 2 21n 0
+reveal 2 21n 0
+exile 2 04n44n22n01n 0
+tuck 2 04n44n22n01n 0
+reveal 2 04n44n22n01n 0
+exile 0 14n24n 0
+tuck 0 14n24n 0
+reveal 0 14n24n 0
+exile 2 43n44n24n01n21n 3
+tuck 2 43n44n24n01n21n 3
+reveal 2 43n44n24n01n21n 0
+exile 3 22n21n 0
+tuck 3 22n21n 0
+reveal 3 22n21n 1
+exile 0 34n14n23n14n 1
+tuck 0 34n14n23n14n 1
+reveal 0 34n14n23n14n 0
+exile 0 11n13n22n22n 0
+tuck 0 11n13n22n22n 0
+reveal 0 11n13n22n22n 0
+exile 3 02n 0
+tuck 3 02n 0
+reveal 3 02n 0
+exile 1 24n 0
+tuck 1 24n 0
+reveal 1 24n 0
+exile 0 34n24n12n 2
+tuck 0 34n24n12n 2
+reveal 0 34n24n12n 0
+exile 3 42n13n 1
+tuck 3 42n13n 1
+reveal 3 42n13n 1
+exile 1 13n11n11n44n 0
+tuck 1 13n11n11n44n 0
+reveal 1 13n11n11n44n 0
+exile 2 13n42n42n12n 0
+tuck 2 13n42n42n12n 0
+reveal 2 13n42n42n12n 0
+exile 0 13n 0
+tuck 0 13n 0
+reveal 0 13n 0
+exile 0 14n21n34n 0
+tuck 0 14n21n34n 0
+reveal 0 14n21n34n 0
+exile 1 44n22n14n 2
+tuck 1 44n22n14n 2
+reveal 1 44n22n14n 0
+exile 1 13n32n24n 0
+tuck 1 13n32n24n 0
+reveal 1 13n32n24n 0
+exile 2 22n 0
+tuck 2 22n 0
+reveal 2 22n 0
+exile 3 24n44n41n33n11n 4
+tuck 3 24n44n41n33n11n 4
+reveal 3 24n44n41n33n11n 4
+exile 1 31n14n 1
+tuck 1 31n14n 1
+reveal 1 31n14n 0
+exile 1 41n11n12n22n21n 1
+tuck 1 41n11n12n22n21n 1
+reveal 1 41n11n12n22n21n 0
+exile 3 22n43n 0
+tuck 3 22n43n 0
+reveal 3 22n43n 0
+exile 1 24n13n41n23n21n 1
+tuck 1 24n13n41n23n21n 1
+reveal 1 24n13n41n23n21n 0
+exile 0 14n02n11n 1
+tuck 0 14n02n11n 1
+reveal 0 14n02n11n 0
+exile 0 04n21n01n24n 0
+tuck 0 04n21n01n24n 0
+reveal 0 04n21n01n24n 0
+exile 0 23n24n21n 0
+tuck 0 23n24n21n 0
+reveal 0 23n24n21n 0
+counter tayam 13u0f1 0:Flying:1
+counter conduit 13u0f1 0:Flying:1
+counter hexavus 13u0f1 0:Flying:1
+counter plain 13u0f1 0:Flying:1
+counter typed 13u0f1 -
+counter single 13u0f1 -
+counter tayam 13u0x134p0f123p0t224u1f1 1:Flying:1,2:TRAINING:1,3:P1P1:1
+counter conduit 13u0x134p0f123p0t224u1f1 3:P1P1:1
+counter hexavus 13u0x134p0f123p0t224u1f1 3:P1P1:1
+counter plain 13u0x134p0f123p0t224u1f1 1:Flying:1,3:P1P1:1
+counter typed 13u0x134p0f123p0t224u1f1 3:P1P1:2
+counter single 13u0x134p0f123p0t224u1f1 3:P1P1:1
+counter tayam 13n2t1 0:TRAINING:1
+counter conduit 13n2t1 0:TRAINING:1
+counter hexavus 13n2t1 0:TRAINING:1
+counter plain 13n2t1 0:TRAINING:1
+counter typed 13n2t1 0:P1P1:2
+counter single 13n2t1 0:P1P1:1
+counter tayam 24u2f112u2v2 0:P1P1:2,1:P1P1:2
+counter conduit 24u2f112u2v2 0:P1P1:1
+counter hexavus 24u2f112u2v2 0:P1P1:1
+counter plain 24u2f112u2v2 0:P1P1:2
+counter typed 24u2f112u2v2 0:P1P1:2
+counter single 24u2f112u2v2 0:P1P1:1
+counter tayam 13u1x114n2m113p1x1 0:P1P1:1,1:M1M1:1
+counter conduit 13u1x114n2m113p1x1 0:P1P1:1
+counter hexavus 13u1x114n2m113p1x1 0:P1P1:1
+counter plain 13u1x114n2m113p1x1 0:P1P1:1,1:M1M1:1
+counter typed 13u1x114n2m113p1x1 0:P1P1:2
+counter single 13u1x114n2m113p1x1 0:P1P1:1
+counter tayam 24n2a212n1f133p1f2 0:AWAKENING:2,1:Flying:1
+counter conduit 24n2a212n1f133p1f2 0:AWAKENING:1
+counter hexavus 24n2a212n1f133p1f2 0:AWAKENING:1
+counter plain 24n2a212n1f133p1f2 0:AWAKENING:2
+counter typed 24n2a212n1f133p1f2 0:P1P1:2
+counter single 24n2a212n1f133p1f2 0:P1P1:1
+counter tayam 32u2x224n0f214u0f1 0:P1P1:2,1:Flying:1
+counter conduit 32u2x224n0f214u0f1 0:P1P1:1
+counter hexavus 32u2x224n0f214u0f1 0:P1P1:1
+counter plain 32u2x224n0f214u0f1 0:P1P1:2
+counter typed 32u2x224n0f214u0f1 0:P1P1:2
+counter single 32u2x224n0f214u0f1 0:P1P1:1
+counter tayam 32u1x222n1t233p2v1 0:P1P1:1,1:TRAINING:1,2:Vigilance:1
+counter conduit 32u1x222n1t233p2v1 0:P1P1:1
+counter hexavus 32u1x222n1t233p2v1 0:P1P1:1
+counter plain 32u1x222n1t233p2v1 0:P1P1:1,1:TRAINING:1
+counter typed 32u1x222n1t233p2v1 0:P1P1:2
+counter single 32u1x222n1t233p2v1 0:P1P1:1
+counter tayam 33p2t212n2v133n0f214u1a1 0:TRAINING:1,1:Vigilance:1,3:P1P1:1
+counter conduit 33p2t212n2v133n0f214u1a1 3:P1P1:1
+counter hexavus 33p2t212n2v133n0f214u1a1 3:P1P1:1
+counter plain 33p2t212n2v133n0f214u1a1 0:TRAINING:1,3:P1P1:1
+counter typed 33p2t212n2v133n0f214u1a1 0:P1P1:1,3:P1P1:1
+counter single 33p2t212n2v133n0f214u1a1 0:P1P1:1
+counter tayam 12p1a212n2x2 0:AWAKENING:2
+counter conduit 12p1a212n2x2 0:AWAKENING:1
+counter hexavus 12p1a212n2x2 0:AWAKENING:1
+counter plain 12p1a212n2x2 0:AWAKENING:2
+counter typed 12p1a212n2x2 0:P1P1:1,1:P1P1:1
+counter single 12p1a212n2x2 0:P1P1:1
+counter tayam 22u2t132u1a123n1t2 0:P1P1:2,1:P1P1:1
+counter conduit 22u2t132u1a123n1t2 1:P1P1:1
+counter hexavus 22u2t132u1a123n1t2 1:P1P1:1
+counter plain 22u2t132u1a123n1t2 0:P1P1:2,1:P1P1:1
+counter typed 22u2t132u1a123n1t2 0:P1P1:2,1:P1P1:1
+counter single 22u2t132u1a123n1t2 0:P1P1:1
+counter tayam 12u2f1 0:Flying:1,0:P1P1:2
+counter conduit 12u2f1 0:P1P1:1
+counter hexavus 12u2f1 0:P1P1:1
+counter plain 12u2f1 0:P1P1:2
+counter typed 12u2f1 0:P1P1:2
+counter single 12u2f1 0:P1P1:1
+counter tayam 32p1a122p0v234p1t133n0f1 0:AWAKENING:1,1:Vigilance:2
+counter conduit 32p1a122p0v234p1t133n0f1 0:AWAKENING:1
+counter hexavus 32p1a122p0v234p1t133n0f1 0:AWAKENING:1
+counter plain 32p1a122p0v234p1t133n0f1 0:AWAKENING:1,1:Vigilance:1
+counter typed 32p1a122p0v234p1t133n0f1 0:P1P1:1,2:P1P1:1
+counter single 32p1a122p0v234p1t133n0f1 0:P1P1:1
+counter tayam 13p2x1 -
+counter conduit 13p2x1 0:P1P1:1
+counter hexavus 13p2x1 -
+counter plain 13p2x1 -
+counter typed 13p2x1 0:P1P1:2
+counter single 13p2x1 0:P1P1:1
+counter tayam 23p1x124p1m233u0a214u1x2 1:M1M1:2,3:P1P1:1
+counter conduit 23p1x124p1m233u0a214u1x2 1:M1M1:1
+counter hexavus 23p1x124p1m233u0a214u1x2 1:M1M1:1
+counter plain 23p1x124p1m233u0a214u1x2 1:M1M1:2
+counter typed 23p1x124p1m233u0a214u1x2 0:P1P1:1,3:P1P1:1
+counter single 23p1x124p1m233u0a214u1x2 0:P1P1:1
+counter tayam 32p2a114u2x232n0v132n1m1 1:P1P1:2,2:Vigilance:1
+counter conduit 32p2a114u2x232n0v132n1m1 1:P1P1:1
+counter hexavus 32p2a114u2x232n0v132n1m1 1:P1P1:1
+counter plain 32p2a114u2x232n0v132n1m1 1:P1P1:2
+counter typed 32p2a114u2x232n0v132n1m1 1:P1P1:2
+counter single 32p2a114u2x232n0v132n1m1 0:P1P1:1
+counter tayam 12p1a212n1m234p2v122p2v1 1:M1M1:1,2:Vigilance:1,3:Vigilance:1
+counter conduit 12p1a212n1m234p2v122p2v1 1:M1M1:1
+counter hexavus 12p1a212n1m234p2v122p2v1 1:M1M1:1
+counter plain 12p1a212n1m234p2v122p2v1 1:M1M1:2
+counter typed 12p1a212n1m234p2v122p2v1 0:P1P1:1,1:P1P1:1
+counter single 12p1a212n1m234p2v122p2v1 0:P1P1:1
+counter tayam 33p1t223u1m122u1v232n2t2 1:P1P1:1,2:P1P1:1,2:Vigilance:1
+counter conduit 33p1t223u1m122u1v232n2t2 1:P1P1:1
+counter hexavus 33p1t223u1m122u1v232n2t2 1:P1P1:1
+counter plain 33p1t223u1m122u1v232n2t2 1:P1P1:1,2:P1P1:1
+counter typed 33p1t223u1m122u1v232n2t2 1:P1P1:1,2:P1P1:1
+counter single 33p1t223u1m122u1v232n2t2 0:P1P1:1
+counter tayam 32n0v224p1v123u1m1 0:Vigilance:2,2:P1P1:1
+counter conduit 32n0v224p1v123u1m1 2:P1P1:1
+counter hexavus 32n0v224p1v123u1m1 2:P1P1:1
+counter plain 32n0v224p1v123u1m1 2:M1M1:1,2:P1P1:1
+counter typed 32n0v224p1v123u1m1 1:P1P1:1,2:P1P1:1
+counter single 32n0v224p1v123u1m1 1:P1P1:1
+counter tayam 32p1f1 0:Flying:1
+counter conduit 32p1f1 0:Flying:1
+counter hexavus 32p1f1 0:Flying:1
+counter plain 32p1f1 0:Flying:1
+counter typed 32p1f1 0:P1P1:1
+counter single 32p1f1 0:P1P1:1
+counter tayam 34p0v213u0t134u0a1 0:Vigilance:2,1:TRAINING:1
+counter conduit 34p0v213u0t134u0a1 0:Vigilance:1
+counter hexavus 34p0v213u0t134u0a1 0:Vigilance:1
+counter plain 34p0v213u0t134u0a1 0:Vigilance:2
+counter typed 34p0v213u0t134u0a1 -
+counter single 34p0v213u0t134u0a1 -
+counter tayam 33u1t222p2x2 0:P1P1:1,0:TRAINING:2
+counter conduit 33u1t222p2x2 0:P1P1:1
+counter hexavus 33u1t222p2x2 0:P1P1:1
+counter plain 33u1t222p2x2 0:P1P1:1,0:TRAINING:1
+counter typed 33u1t222p2x2 0:P1P1:2
+counter single 33u1t222p2x2 0:P1P1:1
+counter tayam 23n1x1 -
+counter conduit 23n1x1 0:P1P1:1
+counter hexavus 23n1x1 -
+counter plain 23n1x1 -
+counter typed 23n1x1 0:P1P1:1
+counter single 23n1x1 0:P1P1:1
+counter tayam 12n1a212u2a2 0:AWAKENING:1,1:P1P1:2
+counter conduit 12n1a212u2a2 1:P1P1:1
+counter hexavus 12n1a212u2a2 1:P1P1:1
+counter plain 12n1a212u2a2 1:P1P1:2
+counter typed 12n1a212u2a2 1:P1P1:2
+counter single 12n1a212u2a2 0:P1P1:1
+counter tayam 23n1v213p0v2 0:Vigilance:2,1:Vigilance:1
+counter conduit 23n1v213p0v2 0:Vigilance:1
+counter hexavus 23n1v213p0v2 0:Vigilance:1
+counter plain 23n1v213p0v2 0:Vigilance:2
+counter typed 23n1v213p0v2 0:P1P1:1
+counter single 23n1v213p0v2 0:P1P1:1
+counter tayam 24n1m2 0:M1M1:2
+counter conduit 24n1m2 0:M1M1:1
+counter hexavus 24n1m2 0:M1M1:1
+counter plain 24n1m2 0:M1M1:2
+counter typed 24n1m2 0:P1P1:1
+counter single 24n1m2 0:P1P1:1
+counter tayam 32u2m133p2t123p0t2 0:M1M1:1,0:P1P1:2
+counter conduit 32u2m133p2t123p0t2 0:P1P1:1
+counter hexavus 32u2m133p2t123p0t2 0:P1P1:1
+counter plain 32u2m133p2t123p0t2 0:P1P1:2
+counter typed 32u2m133p2t123p0t2 0:P1P1:2
+counter single 32u2m133p2t123p0t2 0:P1P1:1
+counter tayam 34n2x232p0a212n1f1 1:AWAKENING:2,2:Flying:1
+counter conduit 34n2x232p0a212n1f1 1:AWAKENING:1
+counter hexavus 34n2x232p0a212n1f1 1:AWAKENING:1
+counter plain 34n2x232p0a212n1f1 1:AWAKENING:2
+counter typed 34n2x232p0a212n1f1 0:P1P1:2
+counter single 34n2x232p0a212n1f1 0:P1P1:1
+counter tayam 14n1x133n2t232n2t122p2a1 1:TRAINING:2,2:TRAINING:1
+counter conduit 14n1x133n2t232n2t122p2a1 1:TRAINING:1
+counter hexavus 14n1x133n2t232n2t122p2a1 1:TRAINING:1
+counter plain 14n1x133n2t232n2t122p2a1 1:TRAINING:2
+counter typed 14n1x133n2t232n2t122p2a1 0:P1P1:1,1:P1P1:1
+counter single 14n1x133n2t232n2t122p2a1 0:P1P1:1
+counter tayam 33u2x214u0a1 0:P1P1:2,1:AWAKENING:1
+counter conduit 33u2x214u0a1 0:P1P1:1
+counter hexavus 33u2x214u0a1 0:P1P1:1
+counter plain 33u2x214u0a1 0:P1P1:2
+counter typed 33u2x214u0a1 0:P1P1:2
+counter single 33u2x214u0a1 0:P1P1:1
+counter tayam 33u1a224p0f122u1m224n1f2 0:P1P1:1,2:M1M1:1,2:P1P1:1
+counter conduit 33u1a224p0f122u1m224n1f2 0:P1P1:1
+counter hexavus 33u1a224p0f122u1m224n1f2 0:P1P1:1
+counter plain 33u1a224p0f122u1m224n1f2 0:P1P1:1,2:P1P1:1
+counter typed 33u1a224p0f122u1m224n1f2 0:P1P1:1,2:P1P1:1
+counter single 33u1a224p0f122u1m224n1f2 0:P1P1:1
+counter tayam 32u2x1 0:P1P1:2
+counter conduit 32u2x1 0:P1P1:1
+counter hexavus 32u2x1 0:P1P1:1
+counter plain 32u2x1 0:P1P1:2
+counter typed 32u2x1 0:P1P1:2
+counter single 32u2x1 0:P1P1:1
+counter tayam 32p2f113p2v133u2x1 1:Vigilance:1,2:P1P1:2
+counter conduit 32p2f113p2v133u2x1 2:P1P1:1
+counter hexavus 32p2f113p2v133u2x1 2:P1P1:1
+counter plain 32p2f113p2v133u2x1 2:P1P1:2
+counter typed 32p2f113p2v133u2x1 2:P1P1:2
+counter single 32p2f113p2v133u2x1 0:P1P1:1
+counter tayam 32n1m233p0f223n2v233u0f2 0:M1M1:1,2:Vigilance:2
+counter conduit 32n1m233p0f223n2v233u0f2 0:M1M1:1
+counter hexavus 32n1m233p0f223n2v233u0f2 0:M1M1:1
+counter plain 32n1m233p0f223n2v233u0f2 0:M1M1:2
+counter typed 32n1m233p0f223n2v233u0f2 0:P1P1:1,2:P1P1:1
+counter single 32n1m233p0f223n2v233u0f2 0:P1P1:1
+counter tayam 12u1f223n2x222n0m1 0:Flying:1,0:P1P1:1,2:M1M1:1
+counter conduit 12u1f223n2x222n0m1 0:P1P1:1
+counter hexavus 12u1f223n2x222n0m1 0:P1P1:1
+counter plain 12u1f223n2x222n0m1 0:P1P1:1,2:M1M1:1
+counter typed 12u1f223n2x222n0m1 0:P1P1:2
+counter single 12u1f223n2x222n0m1 0:P1P1:1
+counter tayam 33p1v123u0a1 0:Vigilance:1,1:AWAKENING:1
+counter conduit 33p1v123u0a1 0:Vigilance:1
+counter hexavus 33p1v123u0a1 0:Vigilance:1
+counter plain 33p1v123u0a1 0:Vigilance:1,1:AWAKENING:1
+counter typed 33p1v123u0a1 0:P1P1:1
+counter single 33p1v123u0a1 0:P1P1:1
+counter tayam 33u0v214u1x2 0:Vigilance:2,1:P1P1:1
+counter conduit 33u0v214u1x2 1:P1P1:1
+counter hexavus 33u0v214u1x2 1:P1P1:1
+counter plain 33u0v214u1x2 0:Vigilance:1,1:P1P1:1
+counter typed 33u0v214u1x2 1:P1P1:2
+counter single 33u0v214u1x2 1:P1P1:1
+counter tayam 34u0a112u0x133p0x124p0m1 0:AWAKENING:1,3:M1M1:1
+counter conduit 34u0a112u0x133p0x124p0m1 3:M1M1:1
+counter hexavus 34u0a112u0x133p0x124p0m1 3:M1M1:1
+counter plain 34u0a112u0x133p0x124p0m1 0:AWAKENING:1,3:M1M1:1
+counter typed 34u0a112u0x133p0x124p0m1 -
+counter single 34u0a112u0x133p0x124p0m1 -
+counter tayam 32u2m132n1f2 0:M1M1:1,0:P1P1:2
+counter conduit 32u2m132n1f2 0:P1P1:1
+counter hexavus 32u2m132n1f2 0:P1P1:1
+counter plain 32u2m132n1f2 0:P1P1:2
+counter typed 32u2m132n1f2 0:P1P1:2
+counter single 32u2m132n1f2 0:P1P1:1
+counter tayam 22n1t214p0t124u1x1 0:TRAINING:2,2:P1P1:1
+counter conduit 22n1t214p0t124u1x1 2:P1P1:1
+counter hexavus 22n1t214p0t124u1x1 2:P1P1:1
+counter plain 22n1t214p0t124u1x1 0:TRAINING:1,2:P1P1:1
+counter typed 22n1t214p0t124u1x1 0:P1P1:1,2:P1P1:1
+counter single 22n1t214p0t124u1x1 0:P1P1:1
+counter tayam 14p2f212n2a124n2a224u2m2 3:M1M1:1,3:P1P1:2
+counter conduit 14p2f212n2a124n2a224u2m2 3:P1P1:1
+counter hexavus 14p2f212n2a124n2a224u2m2 3:P1P1:1
+counter plain 14p2f212n2a124n2a224u2m2 3:P1P1:2
+counter typed 14p2f212n2a124n2a224u2m2 3:P1P1:2
+counter single 14p2f212n2a124n2a224u2m2 0:P1P1:1
+counter tayam 32u0m114p1a133u2v123n1a2 2:P1P1:2,2:Vigilance:1
+counter conduit 32u0m114p1a133u2v123n1a2 2:P1P1:1
+counter hexavus 32u0m114p1a133u2v123n1a2 2:P1P1:1
+counter plain 32u0m114p1a133u2v123n1a2 2:P1P1:2
+counter typed 32u0m114p1a133u2v123n1a2 2:P1P1:2
+counter single 32u0m114p1a133u2v123n1a2 1:P1P1:1
+counter tayam 12p1t233p0v133p0v2 1:Vigilance:1,2:Vigilance:2
+counter conduit 12p1t233p0v133p0v2 0:TRAINING:1
+counter hexavus 12p1t233p0v133p0v2 0:TRAINING:1
+counter plain 12p1t233p0v133p0v2 0:TRAINING:2
+counter typed 12p1t233p0v133p0v2 0:P1P1:1
+counter single 12p1t233p0v133p0v2 0:P1P1:1
+counter tayam 13n1x134n2f1 1:Flying:1
+counter conduit 13n1x134n2f1 1:Flying:1
+counter hexavus 13n1x134n2f1 1:Flying:1
+counter plain 13n1x134n2f1 1:Flying:1
+counter typed 13n1x134n2f1 0:P1P1:1,1:P1P1:1
+counter single 13n1x134n2f1 0:P1P1:1
+counter tayam 13u0a223p2f223n2f2 0:AWAKENING:2,1:Flying:1
+counter conduit 13u0a223p2f223n2f2 0:AWAKENING:1
+counter hexavus 13u0a223p2f223n2f2 0:AWAKENING:1
+counter plain 13u0a223p2f223n2f2 0:AWAKENING:2
+counter typed 13u0a223p2f223n2f2 1:P1P1:2
+counter single 13u0a223p2f223n2f2 1:P1P1:1
+counter tayam 24u1x122n2v212u2t1 0:P1P1:1,2:P1P1:2
+counter conduit 24u1x122n2v212u2t1 0:P1P1:1
+counter hexavus 24u1x122n2v212u2t1 0:P1P1:1
+counter plain 24u1x122n2v212u2t1 0:P1P1:1,2:P1P1:2
+counter typed 24u1x122n2v212u2t1 0:P1P1:1,2:P1P1:2
+counter single 24u1x122n2v212u2t1 0:P1P1:1
+counter tayam 22u2m214u2v122n0x1 0:P1P1:2,1:P1P1:2
+counter conduit 22u2m214u2v122n0x1 0:P1P1:1
+counter hexavus 22u2m214u2v122n0x1 0:P1P1:1
+counter plain 22u2m214u2v122n0x1 0:P1P1:2
+counter typed 22u2m214u2v122n0x1 0:P1P1:2
+counter single 22u2m214u2v122n0x1 0:P1P1:1
+counter tayam 33n1a233u0t222u2x133n2a1 0:AWAKENING:1,2:P1P1:2
+counter conduit 33n1a233u0t222u2x133n2a1 2:P1P1:1
+counter hexavus 33n1a233u0t222u2x133n2a1 2:P1P1:1
+counter plain 33n1a233u0t222u2x133n2a1 2:P1P1:2
+counter typed 33n1a233u0t222u2x133n2a1 2:P1P1:2
+counter single 33n1a233u0t222u2x133n2a1 0:P1P1:1
+counter tayam 22p2m223n0f113p2t113u2a1 0:M1M1:2,3:P1P1:1
+counter conduit 22p2m223n0f113p2t113u2a1 0:M1M1:1
+counter hexavus 22p2m223n0f113p2t113u2a1 0:M1M1:1
+counter plain 22p2m223n0f113p2t113u2a1 0:M1M1:2
+counter typed 22p2m223n0f113p2t113u2a1 3:P1P1:2
+counter single 22p2m223n0f113p2t113u2a1 0:P1P1:1
+counter tayam 22u2a123u1x222p2v1 0:P1P1:2,1:P1P1:1
+counter conduit 22u2a123u1x222p2v1 1:P1P1:1
+counter hexavus 22u2a123u1x222p2v1 1:P1P1:1
+counter plain 22u2a123u1x222p2v1 0:P1P1:2,1:P1P1:1
+counter typed 22u2a123u1x222p2v1 0:P1P1:2,1:P1P1:1
+counter single 22u2a123u1x222p2v1 0:P1P1:1
+counter tayam 34p2v124p1x212u2t2 0:Vigilance:1,2:P1P1:2
+counter conduit 34p2v124p1x212u2t2 2:P1P1:1
+counter hexavus 34p2v124p1x212u2t2 2:P1P1:1
+counter plain 34p2v124p1x212u2t2 2:P1P1:2
+counter typed 34p2v124p1x212u2t2 2:P1P1:2
+counter single 34p2v124p1x212u2t2 0:P1P1:1
+counter tayam 14p2m214n1a134u0x1 0:M1M1:2,1:AWAKENING:1
+counter conduit 14p2m214n1a134u0x1 0:M1M1:1
+counter hexavus 14p2m214n1a134u0x1 0:M1M1:1
+counter plain 14p2m214n1a134u0x1 0:M1M1:2
+counter typed 14p2m214n1a134u0x1 0:P1P1:2
+counter single 14p2m214n1a134u0x1 0:P1P1:1
+counter tayam 33u0v214n2t134p0t2 0:Vigilance:2,1:TRAINING:1
+counter conduit 33u0v214n2t134p0t2 0:Vigilance:1
+counter hexavus 33u0v214n2t134p0t2 0:Vigilance:1
+counter plain 33u0v214n2t134p0t2 0:Vigilance:2
+counter typed 33u0v214n2t134p0t2 1:P1P1:2
+counter single 33u0v214n2t134p0t2 1:P1P1:1
+counter tayam 12p1v113n1a213p0v1 0:Vigilance:1,1:AWAKENING:1,2:Vigilance:1
+counter conduit 12p1v113n1a213p0v1 0:Vigilance:1
+counter hexavus 12p1v113n1a213p0v1 0:Vigilance:1
+counter plain 12p1v113n1a213p0v1 0:Vigilance:1,1:AWAKENING:1
+counter typed 12p1v113n1a213p0v1 0:P1P1:1,1:P1P1:1
+counter single 12p1v113n1a213p0v1 0:P1P1:1
+counter tayam 22n0x234p1v132u2f1 1:Vigilance:1,2:P1P1:2
+counter conduit 22n0x234p1v132u2f1 2:P1P1:1
+counter hexavus 22n0x234p1v132u2f1 2:P1P1:1
+counter plain 22n0x234p1v132u2f1 2:P1P1:2
+counter typed 22n0x234p1v132u2f1 2:P1P1:2
+counter single 22n0x234p1v132u2f1 1:P1P1:1
+counter tayam 13u2a234u0m212p2v1 0:P1P1:2,2:Vigilance:1
+counter conduit 13u2a234u0m212p2v1 0:P1P1:1
+counter hexavus 13u2a234u0m212p2v1 0:P1P1:1
+counter plain 13u2a234u0m212p2v1 0:P1P1:2
+counter typed 13u2a234u0m212p2v1 0:P1P1:2
+counter single 13u2a234u0m212p2v1 0:P1P1:1
+counter tayam 14p2a1 0:AWAKENING:1
+counter conduit 14p2a1 0:AWAKENING:1
+counter hexavus 14p2a1 0:AWAKENING:1
+counter plain 14p2a1 0:AWAKENING:1
+counter typed 14p2a1 0:P1P1:2
+counter single 14p2a1 0:P1P1:1
+counter tayam 33p1x113p0x2 -
+counter conduit 33p1x113p0x2 0:P1P1:1
+counter hexavus 33p1x113p0x2 -
+counter plain 33p1x113p0x2 -
+counter typed 33p1x113p0x2 0:P1P1:1
+counter single 33p1x113p0x2 0:P1P1:1
+counter tayam 12u1m1 0:M1M1:1,0:P1P1:1
+counter conduit 12u1m1 0:P1P1:1
+counter hexavus 12u1m1 0:P1P1:1
+counter plain 12u1m1 0:M1M1:1,0:P1P1:1
+counter typed 12u1m1 0:P1P1:2
+counter single 12u1m1 0:P1P1:1
+counter tayam 22n1t222p1m132p2m234p2a2 1:M1M1:1,2:M1M1:2
+counter conduit 22n1t222p1m132p2m234p2a2 1:M1M1:1
+counter hexavus 22n1t222p1m132p2m234p2a2 1:M1M1:1
+counter plain 22n1t222p1m132p2m234p2a2 1:M1M1:1,2:M1M1:2
+counter typed 22n1t222p1m132p2m234p2a2 0:P1P1:1,1:P1P1:1
+counter single 22n1t222p1m132p2m234p2a2 0:P1P1:1
+counter tayam 33p0m123u2x1 0:M1M1:1,1:P1P1:2
+counter conduit 33p0m123u2x1 0:M1M1:1
+counter hexavus 33p0m123u2x1 0:M1M1:1
+counter plain 33p0m123u2x1 0:M1M1:1,1:P1P1:1
+counter typed 33p0m123u2x1 1:P1P1:2
+counter single 33p0m123u2x1 1:P1P1:1
+counter tayam 14u0f132p2t1 0:Flying:1,1:TRAINING:1
+counter conduit 14u0f132p2t1 0:Flying:1
+counter hexavus 14u0f132p2t1 0:Flying:1
+counter plain 14u0f132p2t1 0:Flying:1,1:TRAINING:1
+counter typed 14u0f132p2t1 1:P1P1:2
+counter single 14u0f132p2t1 1:P1P1:1
+counter tayam 33u0x214u0f1 1:Flying:1
+counter conduit 33u0x214u0f1 1:Flying:1
+counter hexavus 33u0x214u0f1 1:Flying:1
+counter plain 33u0x214u0f1 1:Flying:1
+counter typed 33u0x214u0f1 -
+counter single 33u0x214u0f1 -
+counter tayam 24n2t1 0:TRAINING:1
+counter conduit 24n2t1 0:TRAINING:1
+counter hexavus 24n2t1 0:TRAINING:1
+counter plain 24n2t1 0:TRAINING:1
+counter typed 24n2t1 0:P1P1:2
+counter single 24n2t1 0:P1P1:1
+counter tayam 13p1m232n2t133p2t233u2m2 0:M1M1:2,3:P1P1:1
+counter conduit 13p1m232n2t133p2t233u2m2 0:M1M1:1
+counter hexavus 13p1m232n2t133p2t233u2m2 0:M1M1:1
+counter plain 13p1m232n2t133p2t233u2m2 0:M1M1:2
+counter typed 13p1m232n2t133p2t233u2m2 3:P1P1:2
+counter single 13p1m232n2t133p2t233u2m2 0:P1P1:1
+counter tayam 32p0f213p0t133n2t1 0:Flying:2,1:TRAINING:1
+counter conduit 32p0f213p0t133n2t1 0:Flying:1
+counter hexavus 32p0f213p0t133n2t1 0:Flying:1
+counter plain 32p0f213p0t133n2t1 0:Flying:2
+counter typed 32p0f213p0t133n2t1 2:P1P1:2
+counter single 32p0f213p0t133n2t1 2:P1P1:1
+counter tayam 22p0t2 0:TRAINING:2
+counter conduit 22p0t2 0:TRAINING:1
+counter hexavus 22p0t2 0:TRAINING:1
+counter plain 22p0t2 0:TRAINING:2
+counter typed 22p0t2 -
+counter single 22p0t2 -
+counter tayam 33p0t133u0f1 0:TRAINING:1,1:Flying:1
+counter conduit 33p0t133u0f1 0:TRAINING:1
+counter hexavus 33p0t133u0f1 0:TRAINING:1
+counter plain 33p0t133u0f1 0:TRAINING:1,1:Flying:1
+counter typed 33p0t133u0f1 -
+counter single 33p0t133u0f1 -
+counter tayam 12n2a213n1f134u0f1 0:AWAKENING:2,1:Flying:1
+counter conduit 12n2a213n1f134u0f1 0:AWAKENING:1
+counter hexavus 12n2a213n1f134u0f1 0:AWAKENING:1
+counter plain 12n2a213n1f134u0f1 0:AWAKENING:2
+counter typed 12n2a213n1f134u0f1 0:P1P1:2
+counter single 12n2a213n1f134u0f1 0:P1P1:1
+counter tayam 33u0x1 -
+counter conduit 33u0x1 -
+counter hexavus 33u0x1 -
+counter plain 33u0x1 -
+counter typed 33u0x1 -
+counter single 33u0x1 -
+counter tayam 12u1t112u1t113n1v1 0:P1P1:1,1:P1P1:1,2:Vigilance:1
+counter conduit 12u1t112u1t113n1v1 0:P1P1:1
+counter hexavus 12u1t112u1t113n1v1 0:P1P1:1
+counter plain 12u1t112u1t113n1v1 0:P1P1:1,1:P1P1:1
+counter typed 12u1t112u1t113n1v1 0:P1P1:1,1:P1P1:1
+counter single 12u1t112u1t113n1v1 0:P1P1:1
+counter tayam 12n2t124n1x1 0:TRAINING:1
+counter conduit 12n2t124n1x1 0:TRAINING:1
+counter hexavus 12n2t124n1x1 0:TRAINING:1
+counter plain 12n2t124n1x1 0:TRAINING:1
+counter typed 12n2t124n1x1 0:P1P1:2
+counter single 12n2t124n1x1 0:P1P1:1
+counter tayam 32n0a223n2f113u1t133u2x1 2:P1P1:1,3:P1P1:2
+counter conduit 32n0a223n2f113u1t133u2x1 2:P1P1:1
+counter hexavus 32n0a223n2f113u1t133u2x1 2:P1P1:1
+counter plain 32n0a223n2f113u1t133u2x1 2:P1P1:1,3:P1P1:2
+counter typed 32n0a223n2f113u1t133u2x1 2:P1P1:1,3:P1P1:2
+counter single 32n0a223n2f113u1t133u2x1 1:P1P1:1
+counter tayam 23u1v1 0:P1P1:1,0:Vigilance:1
+counter conduit 23u1v1 0:P1P1:1
+counter hexavus 23u1v1 0:P1P1:1
+counter plain 23u1v1 0:P1P1:1,0:Vigilance:1
+counter typed 23u1v1 0:P1P1:2
+counter single 23u1v1 0:P1P1:1
+counter tayam 34n0v1 0:Vigilance:1
+counter conduit 34n0v1 0:Vigilance:1
+counter hexavus 34n0v1 0:Vigilance:1
+counter plain 34n0v1 0:Vigilance:1
+counter typed 34n0v1 -
+counter single 34n0v1 -
+counter tayam 12n2f1 0:Flying:1
+counter conduit 12n2f1 0:Flying:1
+counter hexavus 12n2f1 0:Flying:1
+counter plain 12n2f1 0:Flying:1
+counter typed 12n2f1 0:P1P1:2
+counter single 12n2f1 0:P1P1:1
+counter tayam 24n1a2 0:AWAKENING:2
+counter conduit 24n1a2 0:AWAKENING:1
+counter hexavus 24n1a2 0:AWAKENING:1
+counter plain 24n1a2 0:AWAKENING:2
+counter typed 24n1a2 0:P1P1:1
+counter single 24n1a2 0:P1P1:1
+counter tayam 34n1a1 0:AWAKENING:1
+counter conduit 34n1a1 0:AWAKENING:1
+counter hexavus 34n1a1 0:AWAKENING:1
+counter plain 34n1a1 0:AWAKENING:1
+counter typed 34n1a1 0:P1P1:1
+counter single 34n1a1 0:P1P1:1
+counter tayam 22u0m212u0v2 0:M1M1:1,1:Vigilance:2
+counter conduit 22u0m212u0v2 0:M1M1:1
+counter hexavus 22u0m212u0v2 0:M1M1:1
+counter plain 22u0m212u0v2 0:M1M1:2
+counter typed 22u0m212u0v2 -
+counter single 22u0m212u0v2 -
+counter tayam 23u0v222p2f232u0f122p2f2 0:Vigilance:2,1:Flying:1
+counter conduit 23u0v222p2f232u0f122p2f2 0:Vigilance:1
+counter hexavus 23u0v222p2f232u0f122p2f2 0:Vigilance:1
+counter plain 23u0v222p2f232u0f122p2f2 0:Vigilance:2
+counter typed 23u0v222p2f232u0f122p2f2 1:P1P1:2
+counter single 23u0v222p2f232u0f122p2f2 1:P1P1:1
+counter tayam 32u0m114p0v213n2x112p1m1 1:Vigilance:2,3:M1M1:1
+counter conduit 32u0m114p0v213n2x112p1m1 3:M1M1:1
+counter hexavus 32u0m114p0v213n2x112p1m1 3:M1M1:1
+counter plain 32u0m114p0v213n2x112p1m1 0:M1M1:1,3:M1M1:1
+counter typed 32u0m114p0v213n2x112p1m1 2:P1P1:2
+counter single 32u0m114p0v213n2x112p1m1 2:P1P1:1
+counter tayam 23u0v232u0m232u2a233u0m1 0:Vigilance:1,2:P1P1:2
+counter conduit 23u0v232u0m232u2a233u0m1 2:P1P1:1
+counter hexavus 23u0v232u0m232u2a233u0m1 2:P1P1:1
+counter plain 23u0v232u0m232u2a233u0m1 2:P1P1:2
+counter typed 23u0v232u0m232u2a233u0m1 2:P1P1:2
+counter single 23u0v232u0m232u2a233u0m1 2:P1P1:1
+counter tayam 13p1a234p0x224n0m2 0:AWAKENING:1,2:M1M1:2
+counter conduit 13p1a234p0x224n0m2 2:M1M1:1
+counter hexavus 13p1a234p0x224n0m2 2:M1M1:1
+counter plain 13p1a234p0x224n0m2 2:M1M1:2
+counter typed 13p1a234p0x224n0m2 0:P1P1:1
+counter single 13p1a234p0x224n0m2 0:P1P1:1
+counter tayam 23n0a112p0f212n1x1 0:AWAKENING:1,1:Flying:2
+counter conduit 23n0a112p0f212n1x1 0:AWAKENING:1
+counter hexavus 23n0a112p0f212n1x1 0:AWAKENING:1
+counter plain 23n0a112p0f212n1x1 0:AWAKENING:1,1:Flying:1
+counter typed 23n0a112p0f212n1x1 2:P1P1:1
+counter single 23n0a112p0f212n1x1 2:P1P1:1
+counter tayam 34u0x223p0t132u0x1 1:TRAINING:1
+counter conduit 34u0x223p0t132u0x1 1:TRAINING:1
+counter hexavus 34u0x223p0t132u0x1 1:TRAINING:1
+counter plain 34u0x223p0t132u0x1 1:TRAINING:1
+counter typed 34u0x223p0t132u0x1 -
+counter single 34u0x223p0t132u0x1 -
+counter tayam 13n1m224u0f1 0:M1M1:2,1:Flying:1
+counter conduit 13n1m224u0f1 0:M1M1:1
+counter hexavus 13n1m224u0f1 0:M1M1:1
+counter plain 13n1m224u0f1 0:M1M1:2
+counter typed 13n1m224u0f1 0:P1P1:1
+counter single 13n1m224u0f1 0:P1P1:1
+counter tayam 13p1v113p0t1 0:Vigilance:1,1:TRAINING:1
+counter conduit 13p1v113p0t1 0:Vigilance:1
+counter hexavus 13p1v113p0t1 0:Vigilance:1
+counter plain 13p1v113p0t1 0:Vigilance:1,1:TRAINING:1
+counter typed 13p1v113p0t1 0:P1P1:1
+counter single 13p1v113p0t1 0:P1P1:1
+counter tayam 22n0v213p0v124n2t1 0:Vigilance:2,1:Vigilance:1
+counter conduit 22n0v213p0v124n2t1 0:Vigilance:1
+counter hexavus 22n0v213p0v124n2t1 0:Vigilance:1
+counter plain 22n0v213p0v124n2t1 0:Vigilance:2
+counter typed 22n0v213p0v124n2t1 2:P1P1:2
+counter single 22n0v213p0v124n2t1 2:P1P1:1
+counter tayam 32p2a1 0:AWAKENING:1
+counter conduit 32p2a1 0:AWAKENING:1
+counter hexavus 32p2a1 0:AWAKENING:1
+counter plain 32p2a1 0:AWAKENING:1
+counter typed 32p2a1 0:P1P1:2
+counter single 32p2a1 0:P1P1:1
+counter tayam 33u2x134n2v122u2f1 0:P1P1:2,2:P1P1:2
+counter conduit 33u2x134n2v122u2f1 0:P1P1:1
+counter hexavus 33u2x134n2v122u2f1 0:P1P1:1
+counter plain 33u2x134n2v122u2f1 0:P1P1:2
+counter typed 33u2x134n2v122u2f1 0:P1P1:2
+counter single 33u2x134n2v122u2f1 0:P1P1:1
+counter tayam 33p0f122p1m224u2f1 1:M1M1:2,2:P1P1:1
+counter conduit 33p0f122p1m224u2f1 1:M1M1:1
+counter hexavus 33p0f122p1m224u2f1 1:M1M1:1
+counter plain 33p0f122p1m224u2f1 1:M1M1:2
+counter typed 33p0f122p1m224u2f1 2:P1P1:2
+counter single 33p0f122p1m224u2f1 1:P1P1:1
+counter tayam 32p0t133n0m112n0t124u0t1 0:TRAINING:1,1:M1M1:1,2:TRAINING:1
+counter conduit 32p0t133n0m112n0t124u0t1 1:M1M1:1
+counter hexavus 32p0t133n0m112n0t124u0t1 1:M1M1:1
+counter plain 32p0t133n0m112n0t124u0t1 0:TRAINING:1,1:M1M1:1
+counter typed 32p0t133n0m112n0t124u0t1 -
+counter single 32p0t133n0m112n0t124u0t1 -
+counter tayam 13n0a232n1x122u1f122p1a1 0:AWAKENING:2,2:P1P1:1
+counter conduit 13n0a232n1x122u1f122p1a1 2:P1P1:1
+counter hexavus 13n0a232n1x122u1f122p1a1 2:P1P1:1
+counter plain 13n0a232n1x122u1f122p1a1 0:AWAKENING:1,2:P1P1:1
+counter typed 13n0a232n1x122u1f122p1a1 1:P1P1:1,2:P1P1:1
+counter single 13n0a232n1x122u1f122p1a1 1:P1P1:1
+counter tayam 32n2x2 -
+counter conduit 32n2x2 0:P1P1:1
+counter hexavus 32n2x2 -
+counter plain 32n2x2 -
+counter typed 32n2x2 0:P1P1:2
+counter single 32n2x2 0:P1P1:1
+counter tayam 14u0f124u2v113u1f234p0a2 1:P1P1:2,2:P1P1:1
+counter conduit 14u0f124u2v113u1f234p0a2 2:P1P1:1
+counter hexavus 14u0f124u2v113u1f234p0a2 2:P1P1:1
+counter plain 14u0f124u2v113u1f234p0a2 1:P1P1:2,2:P1P1:1
+counter typed 14u0f124u2v113u1f234p0a2 1:P1P1:2,2:P1P1:1
+counter single 14u0f124u2v113u1f234p0a2 1:P1P1:1
+counter tayam 12p0v212u2m214u0x2 0:Vigilance:1,1:P1P1:2
+counter conduit 12p0v212u2m214u0x2 1:P1P1:1
+counter hexavus 12p0v212u2m214u0x2 1:P1P1:1
+counter plain 12p0v212u2m214u0x2 1:P1P1:2
+counter typed 12p0v212u2m214u0x2 1:P1P1:2
+counter single 12p0v212u2m214u0x2 1:P1P1:1
+counter tayam 22u1f123u0v2 0:P1P1:1,1:Vigilance:2
+counter conduit 22u1f123u0v2 0:P1P1:1
+counter hexavus 22u1f123u0v2 0:P1P1:1
+counter plain 22u1f123u0v2 0:Flying:1,0:P1P1:1
+counter typed 22u1f123u0v2 0:P1P1:2
+counter single 22u1f123u0v2 0:P1P1:1
+counter tayam 23p2a222u0x214n2f212p2m1 0:AWAKENING:2,3:M1M1:1
+counter conduit 23p2a222u0x214n2f212p2m1 3:M1M1:1
+counter hexavus 23p2a222u0x214n2f212p2m1 3:M1M1:1
+counter plain 23p2a222u0x214n2f212p2m1 0:AWAKENING:1,3:M1M1:1
+counter typed 23p2a222u0x214n2f212p2m1 0:P1P1:2
+counter single 23p2a222u0x214n2f212p2m1 0:P1P1:1
+counter tayam 22u1x222n1a124p0x2 0:P1P1:1,1:AWAKENING:1
+counter conduit 22u1x222n1a124p0x2 0:P1P1:1
+counter hexavus 22u1x222n1a124p0x2 0:P1P1:1
+counter plain 22u1x222n1a124p0x2 0:P1P1:1,1:AWAKENING:1
+counter typed 22u1x222n1a124p0x2 0:P1P1:2
+counter single 22u1x222n1a124p0x2 0:P1P1:1
+counter tayam 12p2t1 0:TRAINING:1
+counter conduit 12p2t1 0:TRAINING:1
+counter hexavus 12p2t1 0:TRAINING:1
+counter plain 12p2t1 0:TRAINING:1
+counter typed 12p2t1 0:P1P1:2
+counter single 12p2t1 0:P1P1:1
+counter tayam 12n2x232n2a234p1x222p1x2 1:AWAKENING:2
+counter conduit 12n2x232n2a234p1x222p1x2 1:AWAKENING:1
+counter hexavus 12n2x232n2a234p1x222p1x2 1:AWAKENING:1
+counter plain 12n2x232n2a234p1x222p1x2 1:AWAKENING:2
+counter typed 12n2x232n2a234p1x222p1x2 0:P1P1:2
+counter single 12n2x232n2a234p1x222p1x2 0:P1P1:1
+counter tayam 14u2f1 0:Flying:1,0:P1P1:2
+counter conduit 14u2f1 0:P1P1:1
+counter hexavus 14u2f1 0:P1P1:1
+counter plain 14u2f1 0:P1P1:2
+counter typed 14u2f1 0:P1P1:2
+counter single 14u2f1 0:P1P1:1
+counter tayam 33p0m2 0:M1M1:2
+counter conduit 33p0m2 0:M1M1:1
+counter hexavus 33p0m2 0:M1M1:1
+counter plain 33p0m2 0:M1M1:2
+counter typed 33p0m2 -
+counter single 33p0m2 -
+counter tayam 13n0t233p2v2 0:TRAINING:1,1:Vigilance:2
+counter conduit 13n0t233p2v2 0:TRAINING:1
+counter hexavus 13n0t233p2v2 0:TRAINING:1
+counter plain 13n0t233p2v2 0:TRAINING:2
+counter typed 13n0t233p2v2 1:P1P1:2
+counter single 13n0t233p2v2 1:P1P1:1
+counter tayam 22n2a2 0:AWAKENING:2
+counter conduit 22n2a2 0:AWAKENING:1
+counter hexavus 22n2a2 0:AWAKENING:1
+counter plain 22n2a2 0:AWAKENING:2
+counter typed 22n2a2 0:P1P1:2
+counter single 22n2a2 0:P1P1:1
+counter tayam 13p0v214u2x124u0m212p2t2 0:Vigilance:1,1:P1P1:2
+counter conduit 13p0v214u2x124u0m212p2t2 1:P1P1:1
+counter hexavus 13p0v214u2x124u0m212p2t2 1:P1P1:1
+counter plain 13p0v214u2x124u0m212p2t2 1:P1P1:2
+counter typed 13p0v214u2x124u0m212p2t2 1:P1P1:2
+counter single 13p0v214u2x124u0m212p2t2 1:P1P1:1
+counter tayam 33p2x1 -
+counter conduit 33p2x1 0:P1P1:1
+counter hexavus 33p2x1 -
+counter plain 33p2x1 -
+counter typed 33p2x1 0:P1P1:2
+counter single 33p2x1 0:P1P1:1
+counter tayam 12u1f114n2t2 0:Flying:1,0:P1P1:1,1:TRAINING:1
+counter conduit 12u1f114n2t2 0:P1P1:1
+counter hexavus 12u1f114n2t2 0:P1P1:1
+counter plain 12u1f114n2t2 0:Flying:1,0:P1P1:1
+counter typed 12u1f114n2t2 0:P1P1:2
+counter single 12u1f114n2t2 0:P1P1:1
+counter tayam 32n0v132u1t2 0:Vigilance:1,1:P1P1:1,1:TRAINING:1
+counter conduit 32n0v132u1t2 1:P1P1:1
+counter hexavus 32n0v132u1t2 1:P1P1:1
+counter plain 32n0v132u1t2 0:Vigilance:1,1:P1P1:1
+counter typed 32n0v132u1t2 1:P1P1:2
+counter single 32n0v132u1t2 1:P1P1:1
+counter tayam 14u2x124u1x133n0x1 0:P1P1:2,1:P1P1:1
+counter conduit 14u2x124u1x133n0x1 1:P1P1:1
+counter hexavus 14u2x124u1x133n0x1 1:P1P1:1
+counter plain 14u2x124u1x133n0x1 0:P1P1:2,1:P1P1:1
+counter typed 14u2x124u1x133n0x1 0:P1P1:2,1:P1P1:1
+counter single 14u2x124u1x133n0x1 0:P1P1:1
+counter tayam 14u0f213p0m222u1f132p2m1 1:M1M1:2,3:M1M1:1
+counter conduit 14u0f213p0m222u1f132p2m1 3:M1M1:1
+counter hexavus 14u0f213p0m222u1f132p2m1 3:M1M1:1
+counter plain 14u0f213p0m222u1f132p2m1 1:M1M1:2,3:M1M1:1
+counter typed 14u0f213p0m222u1f132p2m1 2:P1P1:2
+counter single 14u0f213p0m222u1f132p2m1 2:P1P1:1
+counter tayam 23u0t112u2f223p1v1 1:P1P1:2,2:Vigilance:1
+counter conduit 23u0t112u2f223p1v1 1:P1P1:1
+counter hexavus 23u0t112u2f223p1v1 1:P1P1:1
+counter plain 23u0t112u2f223p1v1 1:P1P1:2
+counter typed 23u0t112u2f223p1v1 1:P1P1:2
+counter single 23u0t112u2f223p1v1 1:P1P1:1
+counter tayam 24n1v223p0f1 0:Vigilance:2,1:Flying:1
+counter conduit 24n1v223p0f1 0:Vigilance:1
+counter hexavus 24n1v223p0f1 0:Vigilance:1
+counter plain 24n1v223p0f1 0:Vigilance:2
+counter typed 24n1v223p0f1 0:P1P1:1
+counter single 24n1v223p0f1 0:P1P1:1
+counter tayam 23u1v213n1t232n2x234n1t1 0:P1P1:1,0:Vigilance:2
+counter conduit 23u1v213n1t232n2x234n1t1 0:P1P1:1
+counter hexavus 23u1v213n1t232n2x234n1t1 0:P1P1:1
+counter plain 23u1v213n1t232n2x234n1t1 0:P1P1:1,0:Vigilance:1
+counter typed 23u1v213n1t232n2x234n1t1 0:P1P1:2
+counter single 23u1v213n1t232n2x234n1t1 0:P1P1:1
+counter tayam 32p1m214u0x234p1t132n0t1 0:M1M1:2,2:TRAINING:1
+counter conduit 32p1m214u0x234p1t132n0t1 0:M1M1:1
+counter hexavus 32p1m214u0x234p1t132n0t1 0:M1M1:1
+counter plain 32p1m214u0x234p1t132n0t1 0:M1M1:2
+counter typed 32p1m214u0x234p1t132n0t1 0:P1P1:1,2:P1P1:1
+counter single 32p1m214u0x234p1t132n0t1 0:P1P1:1
+counter tayam 13n0t224u0x124u1t2 0:TRAINING:2,2:P1P1:1
+counter conduit 13n0t224u0x124u1t2 2:P1P1:1
+counter hexavus 13n0t224u0x124u1t2 2:P1P1:1
+counter plain 13n0t224u0x124u1t2 0:TRAINING:1,2:P1P1:1
+counter typed 13n0t224u0x124u1t2 2:P1P1:2
+counter single 13n0t224u0x124u1t2 2:P1P1:1
+counter tayam 22u1x113u2m122p0f213u2a2 0:P1P1:1,1:P1P1:2
+counter conduit 22u1x113u2m122p0f213u2a2 0:P1P1:1
+counter hexavus 22u1x113u2m122p0f213u2a2 0:P1P1:1
+counter plain 22u1x113u2m122p0f213u2a2 0:P1P1:1,1:P1P1:2
+counter typed 22u1x113u2m122p0f213u2a2 0:P1P1:1,1:P1P1:2
+counter single 22u1x113u2m122p0f213u2a2 0:P1P1:1
+counter tayam 22n0v213u0t113u1x1 0:Vigilance:2,2:P1P1:1
+counter conduit 22n0v213u0t113u1x1 2:P1P1:1
+counter hexavus 22n0v213u0t113u1x1 2:P1P1:1
+counter plain 22n0v213u0t113u1x1 0:Vigilance:1,2:P1P1:1
+counter typed 22n0v213u0t113u1x1 2:P1P1:2
+counter single 22n0v213u0t113u1x1 2:P1P1:1
+counter tayam 32n0m112p2v114u0f2 0:M1M1:1,1:Vigilance:1,2:Flying:1
+counter conduit 32n0m112p2v114u0f2 0:M1M1:1
+counter hexavus 32n0m112p2v114u0f2 0:M1M1:1
+counter plain 32n0m112p2v114u0f2 0:M1M1:1,1:Vigilance:1
+counter typed 32n0m112p2v114u0f2 1:P1P1:2
+counter single 32n0m112p2v114u0f2 1:P1P1:1
+counter tayam 12n2m1 0:M1M1:1
+counter conduit 12n2m1 0:M1M1:1
+counter hexavus 12n2m1 0:M1M1:1
+counter plain 12n2m1 0:M1M1:1
+counter typed 12n2m1 0:P1P1:2
+counter single 12n2m1 0:P1P1:1
+splice Default 0 2 0 1 -
+splice Default 0 2 0 2 -
+splice Default 0 2 0 3 -
+splice Default 0 2 0 4 -
+splice Default 0 2 0 5 -
+splice Default 0 2 0 6 -
+splice Default 0 2 0 7 -
+splice Default 0 2 1 1 -
+splice Default 0 2 1 2 -
+splice Default 0 2 1 3 -
+splice Default 0 2 1 4 -
+splice Default 0 2 1 5 -
+splice Default 0 2 1 6 -
+splice Default 0 2 1 7 -
+splice Default 0 3 0 1 -
+splice Default 0 3 0 2 -
+splice Default 0 3 0 3 -
+splice Default 0 3 0 4 -
+splice Default 0 3 0 5 -
+splice Default 0 3 0 6 -
+splice Default 0 3 0 7 -
+splice Default 0 3 1 1 -
+splice Default 0 3 1 2 -
+splice Default 0 3 1 3 -
+splice Default 0 3 1 4 -
+splice Default 0 3 1 5 -
+splice Default 0 3 1 6 -
+splice Default 0 3 1 7 -
+splice Default 0 4 0 1 0
+splice Default 0 4 0 2 1
+splice Default 0 4 0 3 0
+splice Default 0 4 0 4 -
+splice Default 0 4 0 5 0
+splice Default 0 4 0 6 1
+splice Default 0 4 0 7 0
+splice Default 0 4 1 1 -
+splice Default 0 4 1 2 -
+splice Default 0 4 1 3 -
+splice Default 0 4 1 4 -
+splice Default 0 4 1 5 -
+splice Default 0 4 1 6 -
+splice Default 0 4 1 7 -
+splice Default 0 5 0 1 0
+splice Default 0 5 0 2 1
+splice Default 0 5 0 3 0
+splice Default 0 5 0 4 2
+splice Default 0 5 0 5 2
+splice Default 0 5 0 6 2
+splice Default 0 5 0 7 2
+splice Default 0 5 1 1 0
+splice Default 0 5 1 2 1
+splice Default 0 5 1 3 0
+splice Default 0 5 1 4 -
+splice Default 0 5 1 5 0
+splice Default 0 5 1 6 1
+splice Default 0 5 1 7 0
+splice Default 1 2 0 1 -
+splice Default 1 2 0 2 -
+splice Default 1 2 0 3 -
+splice Default 1 2 0 4 -
+splice Default 1 2 0 5 -
+splice Default 1 2 0 6 -
+splice Default 1 2 0 7 -
+splice Default 1 2 1 1 -
+splice Default 1 2 1 2 -
+splice Default 1 2 1 3 -
+splice Default 1 2 1 4 -
+splice Default 1 2 1 5 -
+splice Default 1 2 1 6 -
+splice Default 1 2 1 7 -
+splice Default 1 3 0 1 -
+splice Default 1 3 0 2 -
+splice Default 1 3 0 3 -
+splice Default 1 3 0 4 -
+splice Default 1 3 0 5 -
+splice Default 1 3 0 6 -
+splice Default 1 3 0 7 -
+splice Default 1 3 1 1 -
+splice Default 1 3 1 2 -
+splice Default 1 3 1 3 -
+splice Default 1 3 1 4 -
+splice Default 1 3 1 5 -
+splice Default 1 3 1 6 -
+splice Default 1 3 1 7 -
+splice Default 1 4 0 1 0
+splice Default 1 4 0 2 1
+splice Default 1 4 0 3 0
+splice Default 1 4 0 4 -
+splice Default 1 4 0 5 0
+splice Default 1 4 0 6 1
+splice Default 1 4 0 7 0
+splice Default 1 4 1 1 -
+splice Default 1 4 1 2 -
+splice Default 1 4 1 3 -
+splice Default 1 4 1 4 -
+splice Default 1 4 1 5 -
+splice Default 1 4 1 6 -
+splice Default 1 4 1 7 -
+splice Default 1 5 0 1 0
+splice Default 1 5 0 2 1
+splice Default 1 5 0 3 0
+splice Default 1 5 0 4 2
+splice Default 1 5 0 5 2
+splice Default 1 5 0 6 2
+splice Default 1 5 0 7 2
+splice Default 1 5 1 1 0
+splice Default 1 5 1 2 1
+splice Default 1 5 1 3 0
+splice Default 1 5 1 4 -
+splice Default 1 5 1 5 0
+splice Default 1 5 1 6 1
+splice Default 1 5 1 7 0
+splice Default 2 2 0 1 -
+splice Default 2 2 0 2 -
+splice Default 2 2 0 3 -
+splice Default 2 2 0 4 -
+splice Default 2 2 0 5 -
+splice Default 2 2 0 6 -
+splice Default 2 2 0 7 -
+splice Default 2 2 1 1 -
+splice Default 2 2 1 2 -
+splice Default 2 2 1 3 -
+splice Default 2 2 1 4 -
+splice Default 2 2 1 5 -
+splice Default 2 2 1 6 -
+splice Default 2 2 1 7 -
+splice Default 2 3 0 1 -
+splice Default 2 3 0 2 -
+splice Default 2 3 0 3 -
+splice Default 2 3 0 4 -
+splice Default 2 3 0 5 -
+splice Default 2 3 0 6 -
+splice Default 2 3 0 7 -
+splice Default 2 3 1 1 -
+splice Default 2 3 1 2 -
+splice Default 2 3 1 3 -
+splice Default 2 3 1 4 -
+splice Default 2 3 1 5 -
+splice Default 2 3 1 6 -
+splice Default 2 3 1 7 -
+splice Default 2 4 0 1 0
+splice Default 2 4 0 2 1
+splice Default 2 4 0 3 0
+splice Default 2 4 0 4 -
+splice Default 2 4 0 5 0
+splice Default 2 4 0 6 1
+splice Default 2 4 0 7 0
+splice Default 2 4 1 1 -
+splice Default 2 4 1 2 -
+splice Default 2 4 1 3 -
+splice Default 2 4 1 4 -
+splice Default 2 4 1 5 -
+splice Default 2 4 1 6 -
+splice Default 2 4 1 7 -
+splice Default 2 5 0 1 0
+splice Default 2 5 0 2 1
+splice Default 2 5 0 3 0
+splice Default 2 5 0 4 2
+splice Default 2 5 0 5 2
+splice Default 2 5 0 6 2
+splice Default 2 5 0 7 2
+splice Default 2 5 1 1 0
+splice Default 2 5 1 2 1
+splice Default 2 5 1 3 0
+splice Default 2 5 1 4 -
+splice Default 2 5 1 5 0
+splice Default 2 5 1 6 1
+splice Default 2 5 1 7 0
+splice Default 3 2 0 1 -
+splice Default 3 2 0 2 -
+splice Default 3 2 0 3 -
+splice Default 3 2 0 4 -
+splice Default 3 2 0 5 -
+splice Default 3 2 0 6 -
+splice Default 3 2 0 7 -
+splice Default 3 2 1 1 -
+splice Default 3 2 1 2 -
+splice Default 3 2 1 3 -
+splice Default 3 2 1 4 -
+splice Default 3 2 1 5 -
+splice Default 3 2 1 6 -
+splice Default 3 2 1 7 -
+splice Default 3 3 0 1 -
+splice Default 3 3 0 2 -
+splice Default 3 3 0 3 -
+splice Default 3 3 0 4 -
+splice Default 3 3 0 5 -
+splice Default 3 3 0 6 -
+splice Default 3 3 0 7 -
+splice Default 3 3 1 1 -
+splice Default 3 3 1 2 -
+splice Default 3 3 1 3 -
+splice Default 3 3 1 4 -
+splice Default 3 3 1 5 -
+splice Default 3 3 1 6 -
+splice Default 3 3 1 7 -
+splice Default 3 4 0 1 0
+splice Default 3 4 0 2 1
+splice Default 3 4 0 3 0
+splice Default 3 4 0 4 -
+splice Default 3 4 0 5 0
+splice Default 3 4 0 6 1
+splice Default 3 4 0 7 0
+splice Default 3 4 1 1 -
+splice Default 3 4 1 2 -
+splice Default 3 4 1 3 -
+splice Default 3 4 1 4 -
+splice Default 3 4 1 5 -
+splice Default 3 4 1 6 -
+splice Default 3 4 1 7 -
+splice Default 3 5 0 1 0
+splice Default 3 5 0 2 1
+splice Default 3 5 0 3 0
+splice Default 3 5 0 4 2
+splice Default 3 5 0 5 2
+splice Default 3 5 0 6 2
+splice Default 3 5 0 7 2
+splice Default 3 5 1 1 0
+splice Default 3 5 1 2 1
+splice Default 3 5 1 3 0
+splice Default 3 5 1 4 -
+splice Default 3 5 1 5 0
+splice Default 3 5 1 6 1
+splice Default 3 5 1 7 0
+splice Cautious 0 2 0 1 -
+splice Cautious 0 2 0 2 -
+splice Cautious 0 2 0 3 -
+splice Cautious 0 2 0 4 -
+splice Cautious 0 2 0 5 -
+splice Cautious 0 2 0 6 -
+splice Cautious 0 2 0 7 -
+splice Cautious 0 2 1 1 -
+splice Cautious 0 2 1 2 -
+splice Cautious 0 2 1 3 -
+splice Cautious 0 2 1 4 -
+splice Cautious 0 2 1 5 -
+splice Cautious 0 2 1 6 -
+splice Cautious 0 2 1 7 -
+splice Cautious 0 3 0 1 -
+splice Cautious 0 3 0 2 -
+splice Cautious 0 3 0 3 -
+splice Cautious 0 3 0 4 -
+splice Cautious 0 3 0 5 -
+splice Cautious 0 3 0 6 -
+splice Cautious 0 3 0 7 -
+splice Cautious 0 3 1 1 -
+splice Cautious 0 3 1 2 -
+splice Cautious 0 3 1 3 -
+splice Cautious 0 3 1 4 -
+splice Cautious 0 3 1 5 -
+splice Cautious 0 3 1 6 -
+splice Cautious 0 3 1 7 -
+splice Cautious 0 4 0 1 0
+splice Cautious 0 4 0 2 1
+splice Cautious 0 4 0 3 0
+splice Cautious 0 4 0 4 -
+splice Cautious 0 4 0 5 0
+splice Cautious 0 4 0 6 1
+splice Cautious 0 4 0 7 0
+splice Cautious 0 4 1 1 -
+splice Cautious 0 4 1 2 -
+splice Cautious 0 4 1 3 -
+splice Cautious 0 4 1 4 -
+splice Cautious 0 4 1 5 -
+splice Cautious 0 4 1 6 -
+splice Cautious 0 4 1 7 -
+splice Cautious 0 5 0 1 0
+splice Cautious 0 5 0 2 1
+splice Cautious 0 5 0 3 0
+splice Cautious 0 5 0 4 2
+splice Cautious 0 5 0 5 2
+splice Cautious 0 5 0 6 2
+splice Cautious 0 5 0 7 2
+splice Cautious 0 5 1 1 0
+splice Cautious 0 5 1 2 1
+splice Cautious 0 5 1 3 0
+splice Cautious 0 5 1 4 -
+splice Cautious 0 5 1 5 0
+splice Cautious 0 5 1 6 1
+splice Cautious 0 5 1 7 0
+splice Cautious 1 2 0 1 -
+splice Cautious 1 2 0 2 -
+splice Cautious 1 2 0 3 -
+splice Cautious 1 2 0 4 -
+splice Cautious 1 2 0 5 -
+splice Cautious 1 2 0 6 -
+splice Cautious 1 2 0 7 -
+splice Cautious 1 2 1 1 -
+splice Cautious 1 2 1 2 -
+splice Cautious 1 2 1 3 -
+splice Cautious 1 2 1 4 -
+splice Cautious 1 2 1 5 -
+splice Cautious 1 2 1 6 -
+splice Cautious 1 2 1 7 -
+splice Cautious 1 3 0 1 -
+splice Cautious 1 3 0 2 -
+splice Cautious 1 3 0 3 -
+splice Cautious 1 3 0 4 -
+splice Cautious 1 3 0 5 -
+splice Cautious 1 3 0 6 -
+splice Cautious 1 3 0 7 -
+splice Cautious 1 3 1 1 -
+splice Cautious 1 3 1 2 -
+splice Cautious 1 3 1 3 -
+splice Cautious 1 3 1 4 -
+splice Cautious 1 3 1 5 -
+splice Cautious 1 3 1 6 -
+splice Cautious 1 3 1 7 -
+splice Cautious 1 4 0 1 0
+splice Cautious 1 4 0 2 1
+splice Cautious 1 4 0 3 0
+splice Cautious 1 4 0 4 -
+splice Cautious 1 4 0 5 0
+splice Cautious 1 4 0 6 1
+splice Cautious 1 4 0 7 0
+splice Cautious 1 4 1 1 -
+splice Cautious 1 4 1 2 -
+splice Cautious 1 4 1 3 -
+splice Cautious 1 4 1 4 -
+splice Cautious 1 4 1 5 -
+splice Cautious 1 4 1 6 -
+splice Cautious 1 4 1 7 -
+splice Cautious 1 5 0 1 0
+splice Cautious 1 5 0 2 1
+splice Cautious 1 5 0 3 0
+splice Cautious 1 5 0 4 2
+splice Cautious 1 5 0 5 2
+splice Cautious 1 5 0 6 2
+splice Cautious 1 5 0 7 2
+splice Cautious 1 5 1 1 0
+splice Cautious 1 5 1 2 1
+splice Cautious 1 5 1 3 0
+splice Cautious 1 5 1 4 -
+splice Cautious 1 5 1 5 0
+splice Cautious 1 5 1 6 1
+splice Cautious 1 5 1 7 0
+splice Cautious 2 2 0 1 -
+splice Cautious 2 2 0 2 -
+splice Cautious 2 2 0 3 -
+splice Cautious 2 2 0 4 -
+splice Cautious 2 2 0 5 -
+splice Cautious 2 2 0 6 -
+splice Cautious 2 2 0 7 -
+splice Cautious 2 2 1 1 -
+splice Cautious 2 2 1 2 -
+splice Cautious 2 2 1 3 -
+splice Cautious 2 2 1 4 -
+splice Cautious 2 2 1 5 -
+splice Cautious 2 2 1 6 -
+splice Cautious 2 2 1 7 -
+splice Cautious 2 3 0 1 -
+splice Cautious 2 3 0 2 -
+splice Cautious 2 3 0 3 -
+splice Cautious 2 3 0 4 -
+splice Cautious 2 3 0 5 -
+splice Cautious 2 3 0 6 -
+splice Cautious 2 3 0 7 -
+splice Cautious 2 3 1 1 -
+splice Cautious 2 3 1 2 -
+splice Cautious 2 3 1 3 -
+splice Cautious 2 3 1 4 -
+splice Cautious 2 3 1 5 -
+splice Cautious 2 3 1 6 -
+splice Cautious 2 3 1 7 -
+splice Cautious 2 4 0 1 0
+splice Cautious 2 4 0 2 1
+splice Cautious 2 4 0 3 0
+splice Cautious 2 4 0 4 -
+splice Cautious 2 4 0 5 0
+splice Cautious 2 4 0 6 1
+splice Cautious 2 4 0 7 0
+splice Cautious 2 4 1 1 -
+splice Cautious 2 4 1 2 -
+splice Cautious 2 4 1 3 -
+splice Cautious 2 4 1 4 -
+splice Cautious 2 4 1 5 -
+splice Cautious 2 4 1 6 -
+splice Cautious 2 4 1 7 -
+splice Cautious 2 5 0 1 0
+splice Cautious 2 5 0 2 1
+splice Cautious 2 5 0 3 0
+splice Cautious 2 5 0 4 2
+splice Cautious 2 5 0 5 2
+splice Cautious 2 5 0 6 2
+splice Cautious 2 5 0 7 2
+splice Cautious 2 5 1 1 0
+splice Cautious 2 5 1 2 1
+splice Cautious 2 5 1 3 0
+splice Cautious 2 5 1 4 -
+splice Cautious 2 5 1 5 0
+splice Cautious 2 5 1 6 1
+splice Cautious 2 5 1 7 0
+splice Cautious 3 2 0 1 -
+splice Cautious 3 2 0 2 -
+splice Cautious 3 2 0 3 -
+splice Cautious 3 2 0 4 -
+splice Cautious 3 2 0 5 -
+splice Cautious 3 2 0 6 -
+splice Cautious 3 2 0 7 -
+splice Cautious 3 2 1 1 -
+splice Cautious 3 2 1 2 -
+splice Cautious 3 2 1 3 -
+splice Cautious 3 2 1 4 -
+splice Cautious 3 2 1 5 -
+splice Cautious 3 2 1 6 -
+splice Cautious 3 2 1 7 -
+splice Cautious 3 3 0 1 -
+splice Cautious 3 3 0 2 -
+splice Cautious 3 3 0 3 -
+splice Cautious 3 3 0 4 -
+splice Cautious 3 3 0 5 -
+splice Cautious 3 3 0 6 -
+splice Cautious 3 3 0 7 -
+splice Cautious 3 3 1 1 -
+splice Cautious 3 3 1 2 -
+splice Cautious 3 3 1 3 -
+splice Cautious 3 3 1 4 -
+splice Cautious 3 3 1 5 -
+splice Cautious 3 3 1 6 -
+splice Cautious 3 3 1 7 -
+splice Cautious 3 4 0 1 0
+splice Cautious 3 4 0 2 1
+splice Cautious 3 4 0 3 0
+splice Cautious 3 4 0 4 -
+splice Cautious 3 4 0 5 0
+splice Cautious 3 4 0 6 1
+splice Cautious 3 4 0 7 0
+splice Cautious 3 4 1 1 -
+splice Cautious 3 4 1 2 -
+splice Cautious 3 4 1 3 -
+splice Cautious 3 4 1 4 -
+splice Cautious 3 4 1 5 -
+splice Cautious 3 4 1 6 -
+splice Cautious 3 4 1 7 -
+splice Cautious 3 5 0 1 0
+splice Cautious 3 5 0 2 1
+splice Cautious 3 5 0 3 0
+splice Cautious 3 5 0 4 2
+splice Cautious 3 5 0 5 2
+splice Cautious 3 5 0 6 2
+splice Cautious 3 5 0 7 2
+splice Cautious 3 5 1 1 0
+splice Cautious 3 5 1 2 1
+splice Cautious 3 5 1 3 0
+splice Cautious 3 5 1 4 -
+splice Cautious 3 5 1 5 0
+splice Cautious 3 5 1 6 1
+splice Cautious 3 5 1 7 0
+splice Reckless 0 2 0 1 -
+splice Reckless 0 2 0 2 -
+splice Reckless 0 2 0 3 -
+splice Reckless 0 2 0 4 -
+splice Reckless 0 2 0 5 -
+splice Reckless 0 2 0 6 -
+splice Reckless 0 2 0 7 -
+splice Reckless 0 2 1 1 -
+splice Reckless 0 2 1 2 -
+splice Reckless 0 2 1 3 -
+splice Reckless 0 2 1 4 -
+splice Reckless 0 2 1 5 -
+splice Reckless 0 2 1 6 -
+splice Reckless 0 2 1 7 -
+splice Reckless 0 3 0 1 -
+splice Reckless 0 3 0 2 -
+splice Reckless 0 3 0 3 -
+splice Reckless 0 3 0 4 -
+splice Reckless 0 3 0 5 -
+splice Reckless 0 3 0 6 -
+splice Reckless 0 3 0 7 -
+splice Reckless 0 3 1 1 -
+splice Reckless 0 3 1 2 -
+splice Reckless 0 3 1 3 -
+splice Reckless 0 3 1 4 -
+splice Reckless 0 3 1 5 -
+splice Reckless 0 3 1 6 -
+splice Reckless 0 3 1 7 -
+splice Reckless 0 4 0 1 0
+splice Reckless 0 4 0 2 1
+splice Reckless 0 4 0 3 0
+splice Reckless 0 4 0 4 -
+splice Reckless 0 4 0 5 0
+splice Reckless 0 4 0 6 1
+splice Reckless 0 4 0 7 0
+splice Reckless 0 4 1 1 -
+splice Reckless 0 4 1 2 -
+splice Reckless 0 4 1 3 -
+splice Reckless 0 4 1 4 -
+splice Reckless 0 4 1 5 -
+splice Reckless 0 4 1 6 -
+splice Reckless 0 4 1 7 -
+splice Reckless 0 5 0 1 0
+splice Reckless 0 5 0 2 1
+splice Reckless 0 5 0 3 0
+splice Reckless 0 5 0 4 2
+splice Reckless 0 5 0 5 2
+splice Reckless 0 5 0 6 2
+splice Reckless 0 5 0 7 2
+splice Reckless 0 5 1 1 0
+splice Reckless 0 5 1 2 1
+splice Reckless 0 5 1 3 0
+splice Reckless 0 5 1 4 -
+splice Reckless 0 5 1 5 0
+splice Reckless 0 5 1 6 1
+splice Reckless 0 5 1 7 0
+splice Reckless 1 2 0 1 -
+splice Reckless 1 2 0 2 -
+splice Reckless 1 2 0 3 -
+splice Reckless 1 2 0 4 -
+splice Reckless 1 2 0 5 -
+splice Reckless 1 2 0 6 -
+splice Reckless 1 2 0 7 -
+splice Reckless 1 2 1 1 -
+splice Reckless 1 2 1 2 -
+splice Reckless 1 2 1 3 -
+splice Reckless 1 2 1 4 -
+splice Reckless 1 2 1 5 -
+splice Reckless 1 2 1 6 -
+splice Reckless 1 2 1 7 -
+splice Reckless 1 3 0 1 -
+splice Reckless 1 3 0 2 -
+splice Reckless 1 3 0 3 -
+splice Reckless 1 3 0 4 -
+splice Reckless 1 3 0 5 -
+splice Reckless 1 3 0 6 -
+splice Reckless 1 3 0 7 -
+splice Reckless 1 3 1 1 -
+splice Reckless 1 3 1 2 -
+splice Reckless 1 3 1 3 -
+splice Reckless 1 3 1 4 -
+splice Reckless 1 3 1 5 -
+splice Reckless 1 3 1 6 -
+splice Reckless 1 3 1 7 -
+splice Reckless 1 4 0 1 0
+splice Reckless 1 4 0 2 1
+splice Reckless 1 4 0 3 0
+splice Reckless 1 4 0 4 -
+splice Reckless 1 4 0 5 0
+splice Reckless 1 4 0 6 1
+splice Reckless 1 4 0 7 0
+splice Reckless 1 4 1 1 -
+splice Reckless 1 4 1 2 -
+splice Reckless 1 4 1 3 -
+splice Reckless 1 4 1 4 -
+splice Reckless 1 4 1 5 -
+splice Reckless 1 4 1 6 -
+splice Reckless 1 4 1 7 -
+splice Reckless 1 5 0 1 0
+splice Reckless 1 5 0 2 1
+splice Reckless 1 5 0 3 0
+splice Reckless 1 5 0 4 2
+splice Reckless 1 5 0 5 2
+splice Reckless 1 5 0 6 2
+splice Reckless 1 5 0 7 2
+splice Reckless 1 5 1 1 0
+splice Reckless 1 5 1 2 1
+splice Reckless 1 5 1 3 0
+splice Reckless 1 5 1 4 -
+splice Reckless 1 5 1 5 0
+splice Reckless 1 5 1 6 1
+splice Reckless 1 5 1 7 0
+splice Reckless 2 2 0 1 -
+splice Reckless 2 2 0 2 -
+splice Reckless 2 2 0 3 -
+splice Reckless 2 2 0 4 -
+splice Reckless 2 2 0 5 -
+splice Reckless 2 2 0 6 -
+splice Reckless 2 2 0 7 -
+splice Reckless 2 2 1 1 -
+splice Reckless 2 2 1 2 -
+splice Reckless 2 2 1 3 -
+splice Reckless 2 2 1 4 -
+splice Reckless 2 2 1 5 -
+splice Reckless 2 2 1 6 -
+splice Reckless 2 2 1 7 -
+splice Reckless 2 3 0 1 -
+splice Reckless 2 3 0 2 -
+splice Reckless 2 3 0 3 -
+splice Reckless 2 3 0 4 -
+splice Reckless 2 3 0 5 -
+splice Reckless 2 3 0 6 -
+splice Reckless 2 3 0 7 -
+splice Reckless 2 3 1 1 -
+splice Reckless 2 3 1 2 -
+splice Reckless 2 3 1 3 -
+splice Reckless 2 3 1 4 -
+splice Reckless 2 3 1 5 -
+splice Reckless 2 3 1 6 -
+splice Reckless 2 3 1 7 -
+splice Reckless 2 4 0 1 0
+splice Reckless 2 4 0 2 1
+splice Reckless 2 4 0 3 0
+splice Reckless 2 4 0 4 -
+splice Reckless 2 4 0 5 0
+splice Reckless 2 4 0 6 1
+splice Reckless 2 4 0 7 0
+splice Reckless 2 4 1 1 -
+splice Reckless 2 4 1 2 -
+splice Reckless 2 4 1 3 -
+splice Reckless 2 4 1 4 -
+splice Reckless 2 4 1 5 -
+splice Reckless 2 4 1 6 -
+splice Reckless 2 4 1 7 -
+splice Reckless 2 5 0 1 0
+splice Reckless 2 5 0 2 1
+splice Reckless 2 5 0 3 0
+splice Reckless 2 5 0 4 2
+splice Reckless 2 5 0 5 2
+splice Reckless 2 5 0 6 2
+splice Reckless 2 5 0 7 2
+splice Reckless 2 5 1 1 0
+splice Reckless 2 5 1 2 1
+splice Reckless 2 5 1 3 0
+splice Reckless 2 5 1 4 -
+splice Reckless 2 5 1 5 0
+splice Reckless 2 5 1 6 1
+splice Reckless 2 5 1 7 0
+splice Reckless 3 2 0 1 -
+splice Reckless 3 2 0 2 -
+splice Reckless 3 2 0 3 -
+splice Reckless 3 2 0 4 -
+splice Reckless 3 2 0 5 -
+splice Reckless 3 2 0 6 -
+splice Reckless 3 2 0 7 -
+splice Reckless 3 2 1 1 -
+splice Reckless 3 2 1 2 -
+splice Reckless 3 2 1 3 -
+splice Reckless 3 2 1 4 -
+splice Reckless 3 2 1 5 -
+splice Reckless 3 2 1 6 -
+splice Reckless 3 2 1 7 -
+splice Reckless 3 3 0 1 -
+splice Reckless 3 3 0 2 -
+splice Reckless 3 3 0 3 -
+splice Reckless 3 3 0 4 -
+splice Reckless 3 3 0 5 -
+splice Reckless 3 3 0 6 -
+splice Reckless 3 3 0 7 -
+splice Reckless 3 3 1 1 -
+splice Reckless 3 3 1 2 -
+splice Reckless 3 3 1 3 -
+splice Reckless 3 3 1 4 -
+splice Reckless 3 3 1 5 -
+splice Reckless 3 3 1 6 -
+splice Reckless 3 3 1 7 -
+splice Reckless 3 4 0 1 0
+splice Reckless 3 4 0 2 1
+splice Reckless 3 4 0 3 0
+splice Reckless 3 4 0 4 -
+splice Reckless 3 4 0 5 0
+splice Reckless 3 4 0 6 1
+splice Reckless 3 4 0 7 0
+splice Reckless 3 4 1 1 -
+splice Reckless 3 4 1 2 -
+splice Reckless 3 4 1 3 -
+splice Reckless 3 4 1 4 -
+splice Reckless 3 4 1 5 -
+splice Reckless 3 4 1 6 -
+splice Reckless 3 4 1 7 -
+splice Reckless 3 5 0 1 0
+splice Reckless 3 5 0 2 1
+splice Reckless 3 5 0 3 0
+splice Reckless 3 5 0 4 2
+splice Reckless 3 5 0 5 2
+splice Reckless 3 5 0 6 2
+splice Reckless 3 5 0 7 2
+splice Reckless 3 5 1 1 0
+splice Reckless 3 5 1 2 1
+splice Reckless 3 5 1 3 0
+splice Reckless 3 5 1 4 -
+splice Reckless 3 5 1 5 0
+splice Reckless 3 5 1 6 1
+splice Reckless 3 5 1 7 0
+splice Experimental 0 2 0 1 -
+splice Experimental 0 2 0 2 -
+splice Experimental 0 2 0 3 -
+splice Experimental 0 2 0 4 -
+splice Experimental 0 2 0 5 -
+splice Experimental 0 2 0 6 -
+splice Experimental 0 2 0 7 -
+splice Experimental 0 2 1 1 -
+splice Experimental 0 2 1 2 -
+splice Experimental 0 2 1 3 -
+splice Experimental 0 2 1 4 -
+splice Experimental 0 2 1 5 -
+splice Experimental 0 2 1 6 -
+splice Experimental 0 2 1 7 -
+splice Experimental 0 3 0 1 -
+splice Experimental 0 3 0 2 -
+splice Experimental 0 3 0 3 -
+splice Experimental 0 3 0 4 -
+splice Experimental 0 3 0 5 -
+splice Experimental 0 3 0 6 -
+splice Experimental 0 3 0 7 -
+splice Experimental 0 3 1 1 -
+splice Experimental 0 3 1 2 -
+splice Experimental 0 3 1 3 -
+splice Experimental 0 3 1 4 -
+splice Experimental 0 3 1 5 -
+splice Experimental 0 3 1 6 -
+splice Experimental 0 3 1 7 -
+splice Experimental 0 4 0 1 0
+splice Experimental 0 4 0 2 1
+splice Experimental 0 4 0 3 0
+splice Experimental 0 4 0 4 -
+splice Experimental 0 4 0 5 0
+splice Experimental 0 4 0 6 1
+splice Experimental 0 4 0 7 0
+splice Experimental 0 4 1 1 -
+splice Experimental 0 4 1 2 -
+splice Experimental 0 4 1 3 -
+splice Experimental 0 4 1 4 -
+splice Experimental 0 4 1 5 -
+splice Experimental 0 4 1 6 -
+splice Experimental 0 4 1 7 -
+splice Experimental 0 5 0 1 0
+splice Experimental 0 5 0 2 1
+splice Experimental 0 5 0 3 0
+splice Experimental 0 5 0 4 2
+splice Experimental 0 5 0 5 2
+splice Experimental 0 5 0 6 2
+splice Experimental 0 5 0 7 2
+splice Experimental 0 5 1 1 0
+splice Experimental 0 5 1 2 1
+splice Experimental 0 5 1 3 0
+splice Experimental 0 5 1 4 -
+splice Experimental 0 5 1 5 0
+splice Experimental 0 5 1 6 1
+splice Experimental 0 5 1 7 0
+splice Experimental 1 2 0 1 -
+splice Experimental 1 2 0 2 -
+splice Experimental 1 2 0 3 -
+splice Experimental 1 2 0 4 -
+splice Experimental 1 2 0 5 -
+splice Experimental 1 2 0 6 -
+splice Experimental 1 2 0 7 -
+splice Experimental 1 2 1 1 -
+splice Experimental 1 2 1 2 -
+splice Experimental 1 2 1 3 -
+splice Experimental 1 2 1 4 -
+splice Experimental 1 2 1 5 -
+splice Experimental 1 2 1 6 -
+splice Experimental 1 2 1 7 -
+splice Experimental 1 3 0 1 -
+splice Experimental 1 3 0 2 -
+splice Experimental 1 3 0 3 -
+splice Experimental 1 3 0 4 -
+splice Experimental 1 3 0 5 -
+splice Experimental 1 3 0 6 -
+splice Experimental 1 3 0 7 -
+splice Experimental 1 3 1 1 -
+splice Experimental 1 3 1 2 -
+splice Experimental 1 3 1 3 -
+splice Experimental 1 3 1 4 -
+splice Experimental 1 3 1 5 -
+splice Experimental 1 3 1 6 -
+splice Experimental 1 3 1 7 -
+splice Experimental 1 4 0 1 0
+splice Experimental 1 4 0 2 1
+splice Experimental 1 4 0 3 0
+splice Experimental 1 4 0 4 -
+splice Experimental 1 4 0 5 0
+splice Experimental 1 4 0 6 1
+splice Experimental 1 4 0 7 0
+splice Experimental 1 4 1 1 -
+splice Experimental 1 4 1 2 -
+splice Experimental 1 4 1 3 -
+splice Experimental 1 4 1 4 -
+splice Experimental 1 4 1 5 -
+splice Experimental 1 4 1 6 -
+splice Experimental 1 4 1 7 -
+splice Experimental 1 5 0 1 0
+splice Experimental 1 5 0 2 1
+splice Experimental 1 5 0 3 0
+splice Experimental 1 5 0 4 2
+splice Experimental 1 5 0 5 2
+splice Experimental 1 5 0 6 2
+splice Experimental 1 5 0 7 2
+splice Experimental 1 5 1 1 0
+splice Experimental 1 5 1 2 1
+splice Experimental 1 5 1 3 0
+splice Experimental 1 5 1 4 -
+splice Experimental 1 5 1 5 0
+splice Experimental 1 5 1 6 1
+splice Experimental 1 5 1 7 0
+splice Experimental 2 2 0 1 -
+splice Experimental 2 2 0 2 -
+splice Experimental 2 2 0 3 -
+splice Experimental 2 2 0 4 -
+splice Experimental 2 2 0 5 -
+splice Experimental 2 2 0 6 -
+splice Experimental 2 2 0 7 -
+splice Experimental 2 2 1 1 -
+splice Experimental 2 2 1 2 -
+splice Experimental 2 2 1 3 -
+splice Experimental 2 2 1 4 -
+splice Experimental 2 2 1 5 -
+splice Experimental 2 2 1 6 -
+splice Experimental 2 2 1 7 -
+splice Experimental 2 3 0 1 -
+splice Experimental 2 3 0 2 -
+splice Experimental 2 3 0 3 -
+splice Experimental 2 3 0 4 -
+splice Experimental 2 3 0 5 -
+splice Experimental 2 3 0 6 -
+splice Experimental 2 3 0 7 -
+splice Experimental 2 3 1 1 -
+splice Experimental 2 3 1 2 -
+splice Experimental 2 3 1 3 -
+splice Experimental 2 3 1 4 -
+splice Experimental 2 3 1 5 -
+splice Experimental 2 3 1 6 -
+splice Experimental 2 3 1 7 -
+splice Experimental 2 4 0 1 0
+splice Experimental 2 4 0 2 1
+splice Experimental 2 4 0 3 0
+splice Experimental 2 4 0 4 -
+splice Experimental 2 4 0 5 0
+splice Experimental 2 4 0 6 1
+splice Experimental 2 4 0 7 0
+splice Experimental 2 4 1 1 -
+splice Experimental 2 4 1 2 -
+splice Experimental 2 4 1 3 -
+splice Experimental 2 4 1 4 -
+splice Experimental 2 4 1 5 -
+splice Experimental 2 4 1 6 -
+splice Experimental 2 4 1 7 -
+splice Experimental 2 5 0 1 0
+splice Experimental 2 5 0 2 1
+splice Experimental 2 5 0 3 0
+splice Experimental 2 5 0 4 2
+splice Experimental 2 5 0 5 2
+splice Experimental 2 5 0 6 2
+splice Experimental 2 5 0 7 2
+splice Experimental 2 5 1 1 0
+splice Experimental 2 5 1 2 1
+splice Experimental 2 5 1 3 0
+splice Experimental 2 5 1 4 -
+splice Experimental 2 5 1 5 0
+splice Experimental 2 5 1 6 1
+splice Experimental 2 5 1 7 0
+splice Experimental 3 2 0 1 -
+splice Experimental 3 2 0 2 -
+splice Experimental 3 2 0 3 -
+splice Experimental 3 2 0 4 -
+splice Experimental 3 2 0 5 -
+splice Experimental 3 2 0 6 -
+splice Experimental 3 2 0 7 -
+splice Experimental 3 2 1 1 -
+splice Experimental 3 2 1 2 -
+splice Experimental 3 2 1 3 -
+splice Experimental 3 2 1 4 -
+splice Experimental 3 2 1 5 -
+splice Experimental 3 2 1 6 -
+splice Experimental 3 2 1 7 -
+splice Experimental 3 3 0 1 -
+splice Experimental 3 3 0 2 -
+splice Experimental 3 3 0 3 -
+splice Experimental 3 3 0 4 -
+splice Experimental 3 3 0 5 -
+splice Experimental 3 3 0 6 -
+splice Experimental 3 3 0 7 -
+splice Experimental 3 3 1 1 -
+splice Experimental 3 3 1 2 -
+splice Experimental 3 3 1 3 -
+splice Experimental 3 3 1 4 -
+splice Experimental 3 3 1 5 -
+splice Experimental 3 3 1 6 -
+splice Experimental 3 3 1 7 -
+splice Experimental 3 4 0 1 0
+splice Experimental 3 4 0 2 1
+splice Experimental 3 4 0 3 0
+splice Experimental 3 4 0 4 -
+splice Experimental 3 4 0 5 0
+splice Experimental 3 4 0 6 1
+splice Experimental 3 4 0 7 0
+splice Experimental 3 4 1 1 -
+splice Experimental 3 4 1 2 -
+splice Experimental 3 4 1 3 -
+splice Experimental 3 4 1 4 -
+splice Experimental 3 4 1 5 -
+splice Experimental 3 4 1 6 -
+splice Experimental 3 4 1 7 -
+splice Experimental 3 5 0 1 0
+splice Experimental 3 5 0 2 1
+splice Experimental 3 5 0 3 0
+splice Experimental 3 5 0 4 2
+splice Experimental 3 5 0 5 2
+splice Experimental 3 5 0 6 2
+splice Experimental 3 5 0 7 2
+splice Experimental 3 5 1 1 0
+splice Experimental 3 5 1 2 1
+splice Experimental 3 5 1 3 0
+splice Experimental 3 5 1 4 -
+splice Experimental 3 5 1 5 0
+splice Experimental 3 5 1 6 1
+splice Experimental 3 5 1 7 0

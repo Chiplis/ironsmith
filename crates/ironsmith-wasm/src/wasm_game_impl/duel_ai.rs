@@ -47,6 +47,13 @@ impl WasmGame {
         Ok(())
     }
 
+    /// Hand the AI seat back to local control mid-game.
+    #[wasm_bindgen(js_name = disableDuelAi)]
+    pub fn disable_duel_ai(&mut self) {
+        self.duel_ai = None;
+        self.cached_snapshot = None;
+    }
+
     /// Aggregate diagnostics only. No cards or sampled states cross the bridge.
     #[wasm_bindgen(js_name = duelAiSearchCounts)]
     pub fn duel_ai_search_counts(&self) -> Vec<u32> {

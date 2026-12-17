@@ -297,3 +297,79 @@ pub(super) fn evidence(g: &GameState, c: &SelectObjectsContext) -> Option<Vec<Ob
     fallback::objects(g, &check)?;
     Some(chosen)
 }
+
+/// Reality Smasher: a trigger on becoming a target that counters the spell
+/// unless its controller discards a card. ComputerUtil.getCardPreference
+/// then pays with the worst card instead of declining.
+pub(super) fn discard_ward(g: &GameState, source: ObjectId) -> bool {
+    use ironsmith::effects::{CounterEffect, UnlessPaysEffect};
+    use ironsmith_core::trigger_model::TriggerKind as T;
+    fn ward(e: &ironsmith::Effect, depth: u8) -> bool {
+        if depth > 16 {
+            return false;
+        }
+        let e = cards::instruction(e);
+        if let Some(u) = e.downcast_ref::<UnlessPaysEffect>() {
+            return u.effects.iter().any(|e| {
+                cards::instruction(e)
+                    .downcast_ref::<CounterEffect>()
+                    .is_some()
+            }) && costs::parts(&u.cost)
+                .is_some_and(|p| p.iter().any(|x| matches!(x, costs::Part::Discard(..))));
+        }
+        let mut found = false;
+        e.visit_child_effects(&mut |child| found = found || ward(child, depth + 1));
+        found
+    }
+    g.current_abilities(source)
+        .unwrap_or_default()
+        .iter()
+        .any(|a| {
+            let AbilityKind::Triggered(t) = &a.kind else {
+                return false;
+            };
+            matches!(
+                t.trigger.compiled_model().map(|m| &m.kind),
+                Some(
+                    T::BecomesTargeted
+                        | T::BecomesTargetedObject { .. }
+                        | T::BecomesTargetedBySpell { .. }
+                        | T::BecomesTargetedByStackObject { .. }
+                        | T::BecomesTargetedObjectByStackObject { .. }
+                )
+            ) && t
+                .effects
+                .segments
+                .iter()
+                .flat_map(|s| &s.default_effects)
+                .any(|e| ward(e, 0))
+        })
+}
+
+/// checkDiscardCost for a discard-ward source: every discard finds a card.
+pub(super) fn ward_discard_ok(
+    g: &GameState,
+    p: PlayerId,
+    source: ObjectId,
+    parts: &[costs::Part],
+) -> bool {
+    let n: u32 = parts
+        .iter()
+        .map(|x| match x {
+            costs::Part::Discard(n, None) => *n,
+            _ => 0,
+        })
+        .sum();
+    discard_ward(g, source) && g.players[p.index()].hand.len() >= n as usize
+}
+
+/// The worst card of the list when a discard-ward source asks.
+pub(super) fn ward_discard(
+    g: &GameState,
+    source: Option<ObjectId>,
+    ids: &[ObjectId],
+) -> Option<ObjectId> {
+    discard_ward(g, source?)
+        .then(|| tribute::worst(g, ids))
+        .flatten()
+}

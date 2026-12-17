@@ -1,0 +1,656 @@
+Experimental 0 B 2 Ping,Bolt 4 0 Bolt:opponent
+Experimental 0 B 2 Ping,Bolt 4 4 Bolt:opponent
+Experimental 0 B 2 Ping,Bolt 3 3 Bolt:e0
+Experimental 0 B 2 Ping,Bolt 2 4 Bolt:e0
+Experimental 0 B 2 Ping,Flame 4 0 pass
+Experimental 0 B 2 Ping,Flame 4 4 pass
+Experimental 0 B 2 Ping,Flame 3 3 pass
+Experimental 0 B 2 Ping,Flame 2 4 Flame:e0
+Experimental 0 B 2 Flame,Bolt 4 0 Bolt:opponent
+Experimental 0 B 2 Flame,Bolt 4 4 Bolt:opponent
+Experimental 0 B 2 Flame,Bolt 3 3 Bolt:e0
+Experimental 0 B 2 Flame,Bolt 2 4 Flame:e0
+Experimental 0 B 2 Ping,Bolt,Bear 4 0 Bolt:opponent
+Experimental 0 B 2 Ping,Bolt,Bear 4 4 Bolt:opponent
+Experimental 0 B 2 Ping,Bolt,Bear 3 3 Bolt:e0
+Experimental 0 B 2 Ping,Bolt,Bear 2 4 Bolt:e0
+Experimental 0 B 2 Ping,Flame,Growth 4 0 pass
+Experimental 0 B 2 Ping,Flame,Growth 4 4 pass
+Experimental 0 B 2 Ping,Flame,Growth 3 3 pass
+Experimental 0 B 2 Ping,Flame,Growth 2 4 Flame:e0
+Experimental 0 B 2 Edict,Bolt 4 0 Edict:opponent
+Experimental 0 B 2 Edict,Bolt 4 4 Edict:opponent
+Experimental 0 B 2 Edict,Bolt 3 3 Edict:opponent
+Experimental 0 B 2 Edict,Bolt 2 4 Bolt:e0
+Experimental 0 B 3 Ping,Bolt 4 0 Bolt:opponent
+Experimental 0 B 3 Ping,Bolt 4 4 Bolt:opponent
+Experimental 0 B 3 Ping,Bolt 3 3 Bolt:e0
+Experimental 0 B 3 Ping,Bolt 2 4 Bolt:e0
+Experimental 0 B 3 Ping,Flame 4 0 pass
+Experimental 0 B 3 Ping,Flame 4 4 pass
+Experimental 0 B 3 Ping,Flame 3 3 pass
+Experimental 0 B 3 Ping,Flame 2 4 Flame:e0
+Experimental 0 B 3 Flame,Bolt 4 0 Bolt:opponent
+Experimental 0 B 3 Flame,Bolt 4 4 Bolt:opponent
+Experimental 0 B 3 Flame,Bolt 3 3 Bolt:e0
+Experimental 0 B 3 Flame,Bolt 2 4 Flame:e0
+Experimental 0 B 3 Ping,Bolt,Bear 4 0 Bolt:opponent
+Experimental 0 B 3 Ping,Bolt,Bear 4 4 Bolt:opponent
+Experimental 0 B 3 Ping,Bolt,Bear 3 3 Bolt:e0
+Experimental 0 B 3 Ping,Bolt,Bear 2 4 Bolt:e0
+Experimental 0 B 3 Ping,Flame,Growth 4 0 pass
+Experimental 0 B 3 Ping,Flame,Growth 4 4 pass
+Experimental 0 B 3 Ping,Flame,Growth 3 3 pass
+Experimental 0 B 3 Ping,Flame,Growth 2 4 Flame:e0
+Experimental 0 B 3 Edict,Bolt 4 0 Edict:opponent
+Experimental 0 B 3 Edict,Bolt 4 4 Edict:opponent
+Experimental 0 B 3 Edict,Bolt 3 3 Edict:opponent
+Experimental 0 B 3 Edict,Bolt 2 4 Bolt:e0
+Experimental 0 P false 0 3 2/1 Brute:-
+Experimental 0 P false 0 3 2/2 Brute:-
+Experimental 0 P false 0 5 2/1 Brute:-
+Experimental 0 P false 0 5 2/2 Brute:-
+Experimental 0 P false 1 3 2/1 Brute:-
+Experimental 0 P false 1 3 2/2 Brute:-
+Experimental 0 P false 1 5 2/1 Brute:-
+Experimental 0 P false 1 5 2/2 Brute:-
+Experimental 0 P false 3 3 2/1 Brute:-
+Experimental 0 P false 3 3 2/2 Brute:-
+Experimental 0 P false 3 5 2/1 Brute:-
+Experimental 0 P false 3 5 2/2 Brute:-
+Experimental 0 P true 0 3 2/1 Brute:-
+Experimental 0 P true 0 3 2/2 Brute:-
+Experimental 0 P true 0 5 2/1 Herald:-
+Experimental 0 P true 0 5 2/2 Brute:-
+Experimental 0 P true 1 3 2/1 Brute:-
+Experimental 0 P true 1 3 2/2 Brute:-
+Experimental 0 P true 1 5 2/1 Herald:-
+Experimental 0 P true 1 5 2/2 Brute:-
+Experimental 0 P true 3 3 2/1 Brute:-
+Experimental 0 P true 3 3 2/2 Brute:-
+Experimental 0 P true 3 5 2/1 Herald:-
+Experimental 0 P true 3 5 2/2 Brute:-
+Experimental 0 C Cub 3/3 Cascader:-
+Experimental 0 C Cub 4/4 Cascader:-
+Experimental 0 C Forest,Cub 3/3 Cascader:-
+Experimental 0 C Forest,Cub 4/4 Cascader:-
+Experimental 0 C Giant,Cub 3/3 Cascader:-
+Experimental 0 C Giant,Cub 4/4 Cascader:-
+Experimental 0 C Forest,Forest 3/3 Brute:-
+Experimental 0 C Forest,Forest 4/4 Brute:-
+Experimental 0 C Bolt 3/3 Cascader:-
+Experimental 0 C Bolt 4/4 Cascader:-
+Experimental 1 B 2 Ping,Bolt 4 0 Bolt:opponent
+Experimental 1 B 2 Ping,Bolt 4 4 Bolt:opponent
+Experimental 1 B 2 Ping,Bolt 3 3 Bolt:e0
+Experimental 1 B 2 Ping,Bolt 2 4 Bolt:e0
+Experimental 1 B 2 Ping,Flame 4 0 pass
+Experimental 1 B 2 Ping,Flame 4 4 pass
+Experimental 1 B 2 Ping,Flame 3 3 pass
+Experimental 1 B 2 Ping,Flame 2 4 Flame:e0
+Experimental 1 B 2 Flame,Bolt 4 0 Bolt:opponent
+Experimental 1 B 2 Flame,Bolt 4 4 Bolt:opponent
+Experimental 1 B 2 Flame,Bolt 3 3 Bolt:e0
+Experimental 1 B 2 Flame,Bolt 2 4 Flame:e0
+Experimental 1 B 2 Ping,Bolt,Bear 4 0 Bolt:opponent
+Experimental 1 B 2 Ping,Bolt,Bear 4 4 Bolt:opponent
+Experimental 1 B 2 Ping,Bolt,Bear 3 3 Bolt:e0
+Experimental 1 B 2 Ping,Bolt,Bear 2 4 Bolt:e0
+Experimental 1 B 2 Ping,Flame,Growth 4 0 pass
+Experimental 1 B 2 Ping,Flame,Growth 4 4 pass
+Experimental 1 B 2 Ping,Flame,Growth 3 3 pass
+Experimental 1 B 2 Ping,Flame,Growth 2 4 Flame:e0
+Experimental 1 B 2 Edict,Bolt 4 0 Edict:opponent
+Experimental 1 B 2 Edict,Bolt 4 4 Edict:opponent
+Experimental 1 B 2 Edict,Bolt 3 3 Edict:opponent
+Experimental 1 B 2 Edict,Bolt 2 4 Bolt:e0
+Experimental 1 B 3 Ping,Bolt 4 0 Bolt:opponent
+Experimental 1 B 3 Ping,Bolt 4 4 Bolt:opponent
+Experimental 1 B 3 Ping,Bolt 3 3 Bolt:e0
+Experimental 1 B 3 Ping,Bolt 2 4 Bolt:e0
+Experimental 1 B 3 Ping,Flame 4 0 pass
+Experimental 1 B 3 Ping,Flame 4 4 pass
+Experimental 1 B 3 Ping,Flame 3 3 pass
+Experimental 1 B 3 Ping,Flame 2 4 Flame:e0
+Experimental 1 B 3 Flame,Bolt 4 0 Bolt:opponent
+Experimental 1 B 3 Flame,Bolt 4 4 Bolt:opponent
+Experimental 1 B 3 Flame,Bolt 3 3 Bolt:e0
+Experimental 1 B 3 Flame,Bolt 2 4 Flame:e0
+Experimental 1 B 3 Ping,Bolt,Bear 4 0 Bolt:opponent
+Experimental 1 B 3 Ping,Bolt,Bear 4 4 Bolt:opponent
+Experimental 1 B 3 Ping,Bolt,Bear 3 3 Bolt:e0
+Experimental 1 B 3 Ping,Bolt,Bear 2 4 Bolt:e0
+Experimental 1 B 3 Ping,Flame,Growth 4 0 pass
+Experimental 1 B 3 Ping,Flame,Growth 4 4 pass
+Experimental 1 B 3 Ping,Flame,Growth 3 3 pass
+Experimental 1 B 3 Ping,Flame,Growth 2 4 Flame:e0
+Experimental 1 B 3 Edict,Bolt 4 0 Edict:opponent
+Experimental 1 B 3 Edict,Bolt 4 4 Edict:opponent
+Experimental 1 B 3 Edict,Bolt 3 3 Edict:opponent
+Experimental 1 B 3 Edict,Bolt 2 4 Bolt:e0
+Experimental 1 P false 0 3 2/1 Brute:-
+Experimental 1 P false 0 3 2/2 Brute:-
+Experimental 1 P false 0 5 2/1 Brute:-
+Experimental 1 P false 0 5 2/2 Brute:-
+Experimental 1 P false 1 3 2/1 Brute:-
+Experimental 1 P false 1 3 2/2 Brute:-
+Experimental 1 P false 1 5 2/1 Brute:-
+Experimental 1 P false 1 5 2/2 Brute:-
+Experimental 1 P false 3 3 2/1 Brute:-
+Experimental 1 P false 3 3 2/2 Brute:-
+Experimental 1 P false 3 5 2/1 Brute:-
+Experimental 1 P false 3 5 2/2 Brute:-
+Experimental 1 P true 0 3 2/1 Brute:-
+Experimental 1 P true 0 3 2/2 Brute:-
+Experimental 1 P true 0 5 2/1 Herald:-
+Experimental 1 P true 0 5 2/2 Brute:-
+Experimental 1 P true 1 3 2/1 Brute:-
+Experimental 1 P true 1 3 2/2 Brute:-
+Experimental 1 P true 1 5 2/1 Herald:-
+Experimental 1 P true 1 5 2/2 Brute:-
+Experimental 1 P true 3 3 2/1 Brute:-
+Experimental 1 P true 3 3 2/2 Brute:-
+Experimental 1 P true 3 5 2/1 Herald:-
+Experimental 1 P true 3 5 2/2 Brute:-
+Experimental 1 C Cub 3/3 Cascader:-
+Experimental 1 C Cub 4/4 Cascader:-
+Experimental 1 C Forest,Cub 3/3 Cascader:-
+Experimental 1 C Forest,Cub 4/4 Cascader:-
+Experimental 1 C Giant,Cub 3/3 Cascader:-
+Experimental 1 C Giant,Cub 4/4 Cascader:-
+Experimental 1 C Forest,Forest 3/3 Brute:-
+Experimental 1 C Forest,Forest 4/4 Brute:-
+Experimental 1 C Bolt 3/3 Cascader:-
+Experimental 1 C Bolt 4/4 Cascader:-
+Experimental 2 B 2 Ping,Bolt 4 0 Bolt:opponent
+Experimental 2 B 2 Ping,Bolt 4 4 Bolt:opponent
+Experimental 2 B 2 Ping,Bolt 3 3 Bolt:e0
+Experimental 2 B 2 Ping,Bolt 2 4 Bolt:e0
+Experimental 2 B 2 Ping,Flame 4 0 pass
+Experimental 2 B 2 Ping,Flame 4 4 pass
+Experimental 2 B 2 Ping,Flame 3 3 pass
+Experimental 2 B 2 Ping,Flame 2 4 Flame:e0
+Experimental 2 B 2 Flame,Bolt 4 0 Bolt:opponent
+Experimental 2 B 2 Flame,Bolt 4 4 Bolt:opponent
+Experimental 2 B 2 Flame,Bolt 3 3 Bolt:e0
+Experimental 2 B 2 Flame,Bolt 2 4 Flame:e0
+Experimental 2 B 2 Ping,Bolt,Bear 4 0 Bolt:opponent
+Experimental 2 B 2 Ping,Bolt,Bear 4 4 Bolt:opponent
+Experimental 2 B 2 Ping,Bolt,Bear 3 3 Bolt:e0
+Experimental 2 B 2 Ping,Bolt,Bear 2 4 Bolt:e0
+Experimental 2 B 2 Ping,Flame,Growth 4 0 pass
+Experimental 2 B 2 Ping,Flame,Growth 4 4 pass
+Experimental 2 B 2 Ping,Flame,Growth 3 3 pass
+Experimental 2 B 2 Ping,Flame,Growth 2 4 Flame:e0
+Experimental 2 B 2 Edict,Bolt 4 0 Edict:opponent
+Experimental 2 B 2 Edict,Bolt 4 4 Edict:opponent
+Experimental 2 B 2 Edict,Bolt 3 3 Edict:opponent
+Experimental 2 B 2 Edict,Bolt 2 4 Bolt:e0
+Experimental 2 B 3 Ping,Bolt 4 0 Bolt:opponent
+Experimental 2 B 3 Ping,Bolt 4 4 Bolt:opponent
+Experimental 2 B 3 Ping,Bolt 3 3 Bolt:e0
+Experimental 2 B 3 Ping,Bolt 2 4 Bolt:e0
+Experimental 2 B 3 Ping,Flame 4 0 pass
+Experimental 2 B 3 Ping,Flame 4 4 pass
+Experimental 2 B 3 Ping,Flame 3 3 pass
+Experimental 2 B 3 Ping,Flame 2 4 Flame:e0
+Experimental 2 B 3 Flame,Bolt 4 0 Bolt:opponent
+Experimental 2 B 3 Flame,Bolt 4 4 Bolt:opponent
+Experimental 2 B 3 Flame,Bolt 3 3 Bolt:e0
+Experimental 2 B 3 Flame,Bolt 2 4 Flame:e0
+Experimental 2 B 3 Ping,Bolt,Bear 4 0 Bolt:opponent
+Experimental 2 B 3 Ping,Bolt,Bear 4 4 Bolt:opponent
+Experimental 2 B 3 Ping,Bolt,Bear 3 3 Bolt:e0
+Experimental 2 B 3 Ping,Bolt,Bear 2 4 Bolt:e0
+Experimental 2 B 3 Ping,Flame,Growth 4 0 pass
+Experimental 2 B 3 Ping,Flame,Growth 4 4 pass
+Experimental 2 B 3 Ping,Flame,Growth 3 3 pass
+Experimental 2 B 3 Ping,Flame,Growth 2 4 Flame:e0
+Experimental 2 B 3 Edict,Bolt 4 0 Edict:opponent
+Experimental 2 B 3 Edict,Bolt 4 4 Edict:opponent
+Experimental 2 B 3 Edict,Bolt 3 3 Edict:opponent
+Experimental 2 B 3 Edict,Bolt 2 4 Bolt:e0
+Experimental 2 P false 0 3 2/1 Brute:-
+Experimental 2 P false 0 3 2/2 Brute:-
+Experimental 2 P false 0 5 2/1 Brute:-
+Experimental 2 P false 0 5 2/2 Brute:-
+Experimental 2 P false 1 3 2/1 Brute:-
+Experimental 2 P false 1 3 2/2 Brute:-
+Experimental 2 P false 1 5 2/1 Brute:-
+Experimental 2 P false 1 5 2/2 Brute:-
+Experimental 2 P false 3 3 2/1 Brute:-
+Experimental 2 P false 3 3 2/2 Brute:-
+Experimental 2 P false 3 5 2/1 Brute:-
+Experimental 2 P false 3 5 2/2 Brute:-
+Experimental 2 P true 0 3 2/1 Brute:-
+Experimental 2 P true 0 3 2/2 Brute:-
+Experimental 2 P true 0 5 2/1 Herald:-
+Experimental 2 P true 0 5 2/2 Brute:-
+Experimental 2 P true 1 3 2/1 Brute:-
+Experimental 2 P true 1 3 2/2 Brute:-
+Experimental 2 P true 1 5 2/1 Herald:-
+Experimental 2 P true 1 5 2/2 Brute:-
+Experimental 2 P true 3 3 2/1 Brute:-
+Experimental 2 P true 3 3 2/2 Brute:-
+Experimental 2 P true 3 5 2/1 Herald:-
+Experimental 2 P true 3 5 2/2 Brute:-
+Experimental 2 C Cub 3/3 Cascader:-
+Experimental 2 C Cub 4/4 Cascader:-
+Experimental 2 C Forest,Cub 3/3 Cascader:-
+Experimental 2 C Forest,Cub 4/4 Cascader:-
+Experimental 2 C Giant,Cub 3/3 Cascader:-
+Experimental 2 C Giant,Cub 4/4 Cascader:-
+Experimental 2 C Forest,Forest 3/3 Brute:-
+Experimental 2 C Forest,Forest 4/4 Brute:-
+Experimental 2 C Bolt 3/3 Cascader:-
+Experimental 2 C Bolt 4/4 Cascader:-
+Experimental 3 B 2 Ping,Bolt 4 0 Bolt:opponent
+Experimental 3 B 2 Ping,Bolt 4 4 Bolt:opponent
+Experimental 3 B 2 Ping,Bolt 3 3 Bolt:e0
+Experimental 3 B 2 Ping,Bolt 2 4 Bolt:e0
+Experimental 3 B 2 Ping,Flame 4 0 pass
+Experimental 3 B 2 Ping,Flame 4 4 pass
+Experimental 3 B 2 Ping,Flame 3 3 pass
+Experimental 3 B 2 Ping,Flame 2 4 Flame:e0
+Experimental 3 B 2 Flame,Bolt 4 0 Bolt:opponent
+Experimental 3 B 2 Flame,Bolt 4 4 Bolt:opponent
+Experimental 3 B 2 Flame,Bolt 3 3 Bolt:e0
+Experimental 3 B 2 Flame,Bolt 2 4 Flame:e0
+Experimental 3 B 2 Ping,Bolt,Bear 4 0 Bolt:opponent
+Experimental 3 B 2 Ping,Bolt,Bear 4 4 Bolt:opponent
+Experimental 3 B 2 Ping,Bolt,Bear 3 3 Bolt:e0
+Experimental 3 B 2 Ping,Bolt,Bear 2 4 Bolt:e0
+Experimental 3 B 2 Ping,Flame,Growth 4 0 pass
+Experimental 3 B 2 Ping,Flame,Growth 4 4 pass
+Experimental 3 B 2 Ping,Flame,Growth 3 3 pass
+Experimental 3 B 2 Ping,Flame,Growth 2 4 Flame:e0
+Experimental 3 B 2 Edict,Bolt 4 0 Edict:opponent
+Experimental 3 B 2 Edict,Bolt 4 4 Edict:opponent
+Experimental 3 B 2 Edict,Bolt 3 3 Edict:opponent
+Experimental 3 B 2 Edict,Bolt 2 4 Bolt:e0
+Experimental 3 B 3 Ping,Bolt 4 0 Bolt:opponent
+Experimental 3 B 3 Ping,Bolt 4 4 Bolt:opponent
+Experimental 3 B 3 Ping,Bolt 3 3 Bolt:e0
+Experimental 3 B 3 Ping,Bolt 2 4 Bolt:e0
+Experimental 3 B 3 Ping,Flame 4 0 pass
+Experimental 3 B 3 Ping,Flame 4 4 pass
+Experimental 3 B 3 Ping,Flame 3 3 pass
+Experimental 3 B 3 Ping,Flame 2 4 Flame:e0
+Experimental 3 B 3 Flame,Bolt 4 0 Bolt:opponent
+Experimental 3 B 3 Flame,Bolt 4 4 Bolt:opponent
+Experimental 3 B 3 Flame,Bolt 3 3 Bolt:e0
+Experimental 3 B 3 Flame,Bolt 2 4 Flame:e0
+Experimental 3 B 3 Ping,Bolt,Bear 4 0 Bolt:opponent
+Experimental 3 B 3 Ping,Bolt,Bear 4 4 Bolt:opponent
+Experimental 3 B 3 Ping,Bolt,Bear 3 3 Bolt:e0
+Experimental 3 B 3 Ping,Bolt,Bear 2 4 Bolt:e0
+Experimental 3 B 3 Ping,Flame,Growth 4 0 pass
+Experimental 3 B 3 Ping,Flame,Growth 4 4 pass
+Experimental 3 B 3 Ping,Flame,Growth 3 3 pass
+Experimental 3 B 3 Ping,Flame,Growth 2 4 Flame:e0
+Experimental 3 B 3 Edict,Bolt 4 0 Edict:opponent
+Experimental 3 B 3 Edict,Bolt 4 4 Edict:opponent
+Experimental 3 B 3 Edict,Bolt 3 3 Edict:opponent
+Experimental 3 B 3 Edict,Bolt 2 4 Bolt:e0
+Experimental 3 P false 0 3 2/1 Brute:-
+Experimental 3 P false 0 3 2/2 Brute:-
+Experimental 3 P false 0 5 2/1 Brute:-
+Experimental 3 P false 0 5 2/2 Brute:-
+Experimental 3 P false 1 3 2/1 Brute:-
+Experimental 3 P false 1 3 2/2 Brute:-
+Experimental 3 P false 1 5 2/1 Brute:-
+Experimental 3 P false 1 5 2/2 Brute:-
+Experimental 3 P false 3 3 2/1 Brute:-
+Experimental 3 P false 3 3 2/2 Brute:-
+Experimental 3 P false 3 5 2/1 Brute:-
+Experimental 3 P false 3 5 2/2 Brute:-
+Experimental 3 P true 0 3 2/1 Brute:-
+Experimental 3 P true 0 3 2/2 Brute:-
+Experimental 3 P true 0 5 2/1 Herald:-
+Experimental 3 P true 0 5 2/2 Brute:-
+Experimental 3 P true 1 3 2/1 Brute:-
+Experimental 3 P true 1 3 2/2 Brute:-
+Experimental 3 P true 1 5 2/1 Herald:-
+Experimental 3 P true 1 5 2/2 Brute:-
+Experimental 3 P true 3 3 2/1 Brute:-
+Experimental 3 P true 3 3 2/2 Brute:-
+Experimental 3 P true 3 5 2/1 Herald:-
+Experimental 3 P true 3 5 2/2 Brute:-
+Experimental 3 C Cub 3/3 Cascader:-
+Experimental 3 C Cub 4/4 Cascader:-
+Experimental 3 C Forest,Cub 3/3 Cascader:-
+Experimental 3 C Forest,Cub 4/4 Cascader:-
+Experimental 3 C Giant,Cub 3/3 Cascader:-
+Experimental 3 C Giant,Cub 4/4 Cascader:-
+Experimental 3 C Forest,Forest 3/3 Brute:-
+Experimental 3 C Forest,Forest 4/4 Brute:-
+Experimental 3 C Bolt 3/3 Cascader:-
+Experimental 3 C Bolt 4/4 Cascader:-
+Default 0 B 2 Ping,Bolt 4 0 Bolt:opponent
+Default 0 B 2 Ping,Bolt 4 4 Bolt:opponent
+Default 0 B 2 Ping,Bolt 3 3 Bolt:e0
+Default 0 B 2 Ping,Bolt 2 4 Bolt:e0
+Default 0 B 2 Ping,Flame 4 0 pass
+Default 0 B 2 Ping,Flame 4 4 pass
+Default 0 B 2 Ping,Flame 3 3 pass
+Default 0 B 2 Ping,Flame 2 4 Flame:e0
+Default 0 B 2 Flame,Bolt 4 0 Bolt:opponent
+Default 0 B 2 Flame,Bolt 4 4 Bolt:opponent
+Default 0 B 2 Flame,Bolt 3 3 Bolt:e0
+Default 0 B 2 Flame,Bolt 2 4 Flame:e0
+Default 0 B 2 Ping,Bolt,Bear 4 0 Bolt:opponent
+Default 0 B 2 Ping,Bolt,Bear 4 4 Bolt:opponent
+Default 0 B 2 Ping,Bolt,Bear 3 3 Bolt:e0
+Default 0 B 2 Ping,Bolt,Bear 2 4 Bolt:e0
+Default 0 B 2 Ping,Flame,Growth 4 0 pass
+Default 0 B 2 Ping,Flame,Growth 4 4 pass
+Default 0 B 2 Ping,Flame,Growth 3 3 pass
+Default 0 B 2 Ping,Flame,Growth 2 4 Flame:e0
+Default 0 B 2 Edict,Bolt 4 0 Edict:opponent
+Default 0 B 2 Edict,Bolt 4 4 Edict:opponent
+Default 0 B 2 Edict,Bolt 3 3 Edict:opponent
+Default 0 B 2 Edict,Bolt 2 4 Bolt:e0
+Default 0 B 3 Ping,Bolt 4 0 Bolt:opponent
+Default 0 B 3 Ping,Bolt 4 4 Bolt:opponent
+Default 0 B 3 Ping,Bolt 3 3 Bolt:e0
+Default 0 B 3 Ping,Bolt 2 4 Bolt:e0
+Default 0 B 3 Ping,Flame 4 0 pass
+Default 0 B 3 Ping,Flame 4 4 pass
+Default 0 B 3 Ping,Flame 3 3 pass
+Default 0 B 3 Ping,Flame 2 4 Flame:e0
+Default 0 B 3 Flame,Bolt 4 0 Bolt:opponent
+Default 0 B 3 Flame,Bolt 4 4 Bolt:opponent
+Default 0 B 3 Flame,Bolt 3 3 Bolt:e0
+Default 0 B 3 Flame,Bolt 2 4 Flame:e0
+Default 0 B 3 Ping,Bolt,Bear 4 0 Bolt:opponent
+Default 0 B 3 Ping,Bolt,Bear 4 4 Bolt:opponent
+Default 0 B 3 Ping,Bolt,Bear 3 3 Bolt:e0
+Default 0 B 3 Ping,Bolt,Bear 2 4 Bolt:e0
+Default 0 B 3 Ping,Flame,Growth 4 0 pass
+Default 0 B 3 Ping,Flame,Growth 4 4 pass
+Default 0 B 3 Ping,Flame,Growth 3 3 pass
+Default 0 B 3 Ping,Flame,Growth 2 4 Flame:e0
+Default 0 B 3 Edict,Bolt 4 0 Edict:opponent
+Default 0 B 3 Edict,Bolt 4 4 Edict:opponent
+Default 0 B 3 Edict,Bolt 3 3 Edict:opponent
+Default 0 B 3 Edict,Bolt 2 4 Bolt:e0
+Default 0 P false 0 3 2/1 Brute:-
+Default 0 P false 0 3 2/2 Brute:-
+Default 0 P false 0 5 2/1 Brute:-
+Default 0 P false 0 5 2/2 Brute:-
+Default 0 P false 1 3 2/1 Brute:-
+Default 0 P false 1 3 2/2 Brute:-
+Default 0 P false 1 5 2/1 Brute:-
+Default 0 P false 1 5 2/2 Brute:-
+Default 0 P false 3 3 2/1 Brute:-
+Default 0 P false 3 3 2/2 Brute:-
+Default 0 P false 3 5 2/1 Brute:-
+Default 0 P false 3 5 2/2 Brute:-
+Default 0 P true 0 3 2/1 Brute:-
+Default 0 P true 0 3 2/2 Brute:-
+Default 0 P true 0 5 2/1 Herald:-
+Default 0 P true 0 5 2/2 Brute:-
+Default 0 P true 1 3 2/1 Brute:-
+Default 0 P true 1 3 2/2 Brute:-
+Default 0 P true 1 5 2/1 Herald:-
+Default 0 P true 1 5 2/2 Brute:-
+Default 0 P true 3 3 2/1 Brute:-
+Default 0 P true 3 3 2/2 Brute:-
+Default 0 P true 3 5 2/1 Herald:-
+Default 0 P true 3 5 2/2 Brute:-
+Default 0 C Cub 3/3 Cascader:-
+Default 0 C Cub 4/4 Cascader:-
+Default 0 C Forest,Cub 3/3 Cascader:-
+Default 0 C Forest,Cub 4/4 Cascader:-
+Default 0 C Giant,Cub 3/3 Cascader:-
+Default 0 C Giant,Cub 4/4 Cascader:-
+Default 0 C Forest,Forest 3/3 Brute:-
+Default 0 C Forest,Forest 4/4 Brute:-
+Default 0 C Bolt 3/3 Cascader:-
+Default 0 C Bolt 4/4 Cascader:-
+Default 1 B 2 Ping,Bolt 4 0 Bolt:opponent
+Default 1 B 2 Ping,Bolt 4 4 Bolt:opponent
+Default 1 B 2 Ping,Bolt 3 3 Bolt:e0
+Default 1 B 2 Ping,Bolt 2 4 Bolt:e0
+Default 1 B 2 Ping,Flame 4 0 pass
+Default 1 B 2 Ping,Flame 4 4 pass
+Default 1 B 2 Ping,Flame 3 3 pass
+Default 1 B 2 Ping,Flame 2 4 Flame:e0
+Default 1 B 2 Flame,Bolt 4 0 Bolt:opponent
+Default 1 B 2 Flame,Bolt 4 4 Bolt:opponent
+Default 1 B 2 Flame,Bolt 3 3 Bolt:e0
+Default 1 B 2 Flame,Bolt 2 4 Flame:e0
+Default 1 B 2 Ping,Bolt,Bear 4 0 Bolt:opponent
+Default 1 B 2 Ping,Bolt,Bear 4 4 Bolt:opponent
+Default 1 B 2 Ping,Bolt,Bear 3 3 Bolt:e0
+Default 1 B 2 Ping,Bolt,Bear 2 4 Bolt:e0
+Default 1 B 2 Ping,Flame,Growth 4 0 pass
+Default 1 B 2 Ping,Flame,Growth 4 4 pass
+Default 1 B 2 Ping,Flame,Growth 3 3 pass
+Default 1 B 2 Ping,Flame,Growth 2 4 Flame:e0
+Default 1 B 2 Edict,Bolt 4 0 Edict:opponent
+Default 1 B 2 Edict,Bolt 4 4 Edict:opponent
+Default 1 B 2 Edict,Bolt 3 3 Edict:opponent
+Default 1 B 2 Edict,Bolt 2 4 Bolt:e0
+Default 1 B 3 Ping,Bolt 4 0 Bolt:opponent
+Default 1 B 3 Ping,Bolt 4 4 Bolt:opponent
+Default 1 B 3 Ping,Bolt 3 3 Bolt:e0
+Default 1 B 3 Ping,Bolt 2 4 Bolt:e0
+Default 1 B 3 Ping,Flame 4 0 pass
+Default 1 B 3 Ping,Flame 4 4 pass
+Default 1 B 3 Ping,Flame 3 3 pass
+Default 1 B 3 Ping,Flame 2 4 Flame:e0
+Default 1 B 3 Flame,Bolt 4 0 Bolt:opponent
+Default 1 B 3 Flame,Bolt 4 4 Bolt:opponent
+Default 1 B 3 Flame,Bolt 3 3 Bolt:e0
+Default 1 B 3 Flame,Bolt 2 4 Flame:e0
+Default 1 B 3 Ping,Bolt,Bear 4 0 Bolt:opponent
+Default 1 B 3 Ping,Bolt,Bear 4 4 Bolt:opponent
+Default 1 B 3 Ping,Bolt,Bear 3 3 Bolt:e0
+Default 1 B 3 Ping,Bolt,Bear 2 4 Bolt:e0
+Default 1 B 3 Ping,Flame,Growth 4 0 pass
+Default 1 B 3 Ping,Flame,Growth 4 4 pass
+Default 1 B 3 Ping,Flame,Growth 3 3 pass
+Default 1 B 3 Ping,Flame,Growth 2 4 Flame:e0
+Default 1 B 3 Edict,Bolt 4 0 Edict:opponent
+Default 1 B 3 Edict,Bolt 4 4 Edict:opponent
+Default 1 B 3 Edict,Bolt 3 3 Edict:opponent
+Default 1 B 3 Edict,Bolt 2 4 Bolt:e0
+Default 1 P false 0 3 2/1 Brute:-
+Default 1 P false 0 3 2/2 Brute:-
+Default 1 P false 0 5 2/1 Brute:-
+Default 1 P false 0 5 2/2 Brute:-
+Default 1 P false 1 3 2/1 Brute:-
+Default 1 P false 1 3 2/2 Brute:-
+Default 1 P false 1 5 2/1 Brute:-
+Default 1 P false 1 5 2/2 Brute:-
+Default 1 P false 3 3 2/1 Brute:-
+Default 1 P false 3 3 2/2 Brute:-
+Default 1 P false 3 5 2/1 Brute:-
+Default 1 P false 3 5 2/2 Brute:-
+Default 1 P true 0 3 2/1 Brute:-
+Default 1 P true 0 3 2/2 Brute:-
+Default 1 P true 0 5 2/1 Herald:-
+Default 1 P true 0 5 2/2 Brute:-
+Default 1 P true 1 3 2/1 Brute:-
+Default 1 P true 1 3 2/2 Brute:-
+Default 1 P true 1 5 2/1 Herald:-
+Default 1 P true 1 5 2/2 Brute:-
+Default 1 P true 3 3 2/1 Brute:-
+Default 1 P true 3 3 2/2 Brute:-
+Default 1 P true 3 5 2/1 Herald:-
+Default 1 P true 3 5 2/2 Brute:-
+Default 1 C Cub 3/3 Cascader:-
+Default 1 C Cub 4/4 Cascader:-
+Default 1 C Forest,Cub 3/3 Cascader:-
+Default 1 C Forest,Cub 4/4 Cascader:-
+Default 1 C Giant,Cub 3/3 Cascader:-
+Default 1 C Giant,Cub 4/4 Cascader:-
+Default 1 C Forest,Forest 3/3 Brute:-
+Default 1 C Forest,Forest 4/4 Brute:-
+Default 1 C Bolt 3/3 Cascader:-
+Default 1 C Bolt 4/4 Cascader:-
+Default 2 B 2 Ping,Bolt 4 0 Bolt:opponent
+Default 2 B 2 Ping,Bolt 4 4 Bolt:opponent
+Default 2 B 2 Ping,Bolt 3 3 Bolt:e0
+Default 2 B 2 Ping,Bolt 2 4 Bolt:e0
+Default 2 B 2 Ping,Flame 4 0 pass
+Default 2 B 2 Ping,Flame 4 4 pass
+Default 2 B 2 Ping,Flame 3 3 pass
+Default 2 B 2 Ping,Flame 2 4 Flame:e0
+Default 2 B 2 Flame,Bolt 4 0 Bolt:opponent
+Default 2 B 2 Flame,Bolt 4 4 Bolt:opponent
+Default 2 B 2 Flame,Bolt 3 3 Bolt:e0
+Default 2 B 2 Flame,Bolt 2 4 Flame:e0
+Default 2 B 2 Ping,Bolt,Bear 4 0 Bolt:opponent
+Default 2 B 2 Ping,Bolt,Bear 4 4 Bolt:opponent
+Default 2 B 2 Ping,Bolt,Bear 3 3 Bolt:e0
+Default 2 B 2 Ping,Bolt,Bear 2 4 Bolt:e0
+Default 2 B 2 Ping,Flame,Growth 4 0 pass
+Default 2 B 2 Ping,Flame,Growth 4 4 pass
+Default 2 B 2 Ping,Flame,Growth 3 3 pass
+Default 2 B 2 Ping,Flame,Growth 2 4 Flame:e0
+Default 2 B 2 Edict,Bolt 4 0 Edict:opponent
+Default 2 B 2 Edict,Bolt 4 4 Edict:opponent
+Default 2 B 2 Edict,Bolt 3 3 Edict:opponent
+Default 2 B 2 Edict,Bolt 2 4 Bolt:e0
+Default 2 B 3 Ping,Bolt 4 0 Bolt:opponent
+Default 2 B 3 Ping,Bolt 4 4 Bolt:opponent
+Default 2 B 3 Ping,Bolt 3 3 Bolt:e0
+Default 2 B 3 Ping,Bolt 2 4 Bolt:e0
+Default 2 B 3 Ping,Flame 4 0 pass
+Default 2 B 3 Ping,Flame 4 4 pass
+Default 2 B 3 Ping,Flame 3 3 pass
+Default 2 B 3 Ping,Flame 2 4 Flame:e0
+Default 2 B 3 Flame,Bolt 4 0 Bolt:opponent
+Default 2 B 3 Flame,Bolt 4 4 Bolt:opponent
+Default 2 B 3 Flame,Bolt 3 3 Bolt:e0
+Default 2 B 3 Flame,Bolt 2 4 Flame:e0
+Default 2 B 3 Ping,Bolt,Bear 4 0 Bolt:opponent
+Default 2 B 3 Ping,Bolt,Bear 4 4 Bolt:opponent
+Default 2 B 3 Ping,Bolt,Bear 3 3 Bolt:e0
+Default 2 B 3 Ping,Bolt,Bear 2 4 Bolt:e0
+Default 2 B 3 Ping,Flame,Growth 4 0 pass
+Default 2 B 3 Ping,Flame,Growth 4 4 pass
+Default 2 B 3 Ping,Flame,Growth 3 3 pass
+Default 2 B 3 Ping,Flame,Growth 2 4 Flame:e0
+Default 2 B 3 Edict,Bolt 4 0 Edict:opponent
+Default 2 B 3 Edict,Bolt 4 4 Edict:opponent
+Default 2 B 3 Edict,Bolt 3 3 Edict:opponent
+Default 2 B 3 Edict,Bolt 2 4 Bolt:e0
+Default 2 P false 0 3 2/1 Brute:-
+Default 2 P false 0 3 2/2 Brute:-
+Default 2 P false 0 5 2/1 Brute:-
+Default 2 P false 0 5 2/2 Brute:-
+Default 2 P false 1 3 2/1 Brute:-
+Default 2 P false 1 3 2/2 Brute:-
+Default 2 P false 1 5 2/1 Brute:-
+Default 2 P false 1 5 2/2 Brute:-
+Default 2 P false 3 3 2/1 Brute:-
+Default 2 P false 3 3 2/2 Brute:-
+Default 2 P false 3 5 2/1 Brute:-
+Default 2 P false 3 5 2/2 Brute:-
+Default 2 P true 0 3 2/1 Brute:-
+Default 2 P true 0 3 2/2 Brute:-
+Default 2 P true 0 5 2/1 Herald:-
+Default 2 P true 0 5 2/2 Brute:-
+Default 2 P true 1 3 2/1 Brute:-
+Default 2 P true 1 3 2/2 Brute:-
+Default 2 P true 1 5 2/1 Herald:-
+Default 2 P true 1 5 2/2 Brute:-
+Default 2 P true 3 3 2/1 Brute:-
+Default 2 P true 3 3 2/2 Brute:-
+Default 2 P true 3 5 2/1 Herald:-
+Default 2 P true 3 5 2/2 Brute:-
+Default 2 C Cub 3/3 Cascader:-
+Default 2 C Cub 4/4 Cascader:-
+Default 2 C Forest,Cub 3/3 Cascader:-
+Default 2 C Forest,Cub 4/4 Cascader:-
+Default 2 C Giant,Cub 3/3 Cascader:-
+Default 2 C Giant,Cub 4/4 Cascader:-
+Default 2 C Forest,Forest 3/3 Brute:-
+Default 2 C Forest,Forest 4/4 Brute:-
+Default 2 C Bolt 3/3 Cascader:-
+Default 2 C Bolt 4/4 Cascader:-
+Default 3 B 2 Ping,Bolt 4 0 Bolt:opponent
+Default 3 B 2 Ping,Bolt 4 4 Bolt:opponent
+Default 3 B 2 Ping,Bolt 3 3 Bolt:e0
+Default 3 B 2 Ping,Bolt 2 4 Bolt:e0
+Default 3 B 2 Ping,Flame 4 0 pass
+Default 3 B 2 Ping,Flame 4 4 pass
+Default 3 B 2 Ping,Flame 3 3 pass
+Default 3 B 2 Ping,Flame 2 4 Flame:e0
+Default 3 B 2 Flame,Bolt 4 0 Bolt:opponent
+Default 3 B 2 Flame,Bolt 4 4 Bolt:opponent
+Default 3 B 2 Flame,Bolt 3 3 Bolt:e0
+Default 3 B 2 Flame,Bolt 2 4 Flame:e0
+Default 3 B 2 Ping,Bolt,Bear 4 0 Bolt:opponent
+Default 3 B 2 Ping,Bolt,Bear 4 4 Bolt:opponent
+Default 3 B 2 Ping,Bolt,Bear 3 3 Bolt:e0
+Default 3 B 2 Ping,Bolt,Bear 2 4 Bolt:e0
+Default 3 B 2 Ping,Flame,Growth 4 0 pass
+Default 3 B 2 Ping,Flame,Growth 4 4 pass
+Default 3 B 2 Ping,Flame,Growth 3 3 pass
+Default 3 B 2 Ping,Flame,Growth 2 4 Flame:e0
+Default 3 B 2 Edict,Bolt 4 0 Edict:opponent
+Default 3 B 2 Edict,Bolt 4 4 Edict:opponent
+Default 3 B 2 Edict,Bolt 3 3 Edict:opponent
+Default 3 B 2 Edict,Bolt 2 4 Bolt:e0
+Default 3 B 3 Ping,Bolt 4 0 Bolt:opponent
+Default 3 B 3 Ping,Bolt 4 4 Bolt:opponent
+Default 3 B 3 Ping,Bolt 3 3 Bolt:e0
+Default 3 B 3 Ping,Bolt 2 4 Bolt:e0
+Default 3 B 3 Ping,Flame 4 0 pass
+Default 3 B 3 Ping,Flame 4 4 pass
+Default 3 B 3 Ping,Flame 3 3 pass
+Default 3 B 3 Ping,Flame 2 4 Flame:e0
+Default 3 B 3 Flame,Bolt 4 0 Bolt:opponent
+Default 3 B 3 Flame,Bolt 4 4 Bolt:opponent
+Default 3 B 3 Flame,Bolt 3 3 Bolt:e0
+Default 3 B 3 Flame,Bolt 2 4 Flame:e0
+Default 3 B 3 Ping,Bolt,Bear 4 0 Bolt:opponent
+Default 3 B 3 Ping,Bolt,Bear 4 4 Bolt:opponent
+Default 3 B 3 Ping,Bolt,Bear 3 3 Bolt:e0
+Default 3 B 3 Ping,Bolt,Bear 2 4 Bolt:e0
+Default 3 B 3 Ping,Flame,Growth 4 0 pass
+Default 3 B 3 Ping,Flame,Growth 4 4 pass
+Default 3 B 3 Ping,Flame,Growth 3 3 pass
+Default 3 B 3 Ping,Flame,Growth 2 4 Flame:e0
+Default 3 B 3 Edict,Bolt 4 0 Edict:opponent
+Default 3 B 3 Edict,Bolt 4 4 Edict:opponent
+Default 3 B 3 Edict,Bolt 3 3 Edict:opponent
+Default 3 B 3 Edict,Bolt 2 4 Bolt:e0
+Default 3 P false 0 3 2/1 Brute:-
+Default 3 P false 0 3 2/2 Brute:-
+Default 3 P false 0 5 2/1 Brute:-
+Default 3 P false 0 5 2/2 Brute:-
+Default 3 P false 1 3 2/1 Brute:-
+Default 3 P false 1 3 2/2 Brute:-
+Default 3 P false 1 5 2/1 Brute:-
+Default 3 P false 1 5 2/2 Brute:-
+Default 3 P false 3 3 2/1 Brute:-
+Default 3 P false 3 3 2/2 Brute:-
+Default 3 P false 3 5 2/1 Brute:-
+Default 3 P false 3 5 2/2 Brute:-
+Default 3 P true 0 3 2/1 Brute:-
+Default 3 P true 0 3 2/2 Brute:-
+Default 3 P true 0 5 2/1 Herald:-
+Default 3 P true 0 5 2/2 Brute:-
+Default 3 P true 1 3 2/1 Brute:-
+Default 3 P true 1 3 2/2 Brute:-
+Default 3 P true 1 5 2/1 Herald:-
+Default 3 P true 1 5 2/2 Brute:-
+Default 3 P true 3 3 2/1 Brute:-
+Default 3 P true 3 3 2/2 Brute:-
+Default 3 P true 3 5 2/1 Herald:-
+Default 3 P true 3 5 2/2 Brute:-
+Default 3 C Cub 3/3 Cascader:-
+Default 3 C Cub 4/4 Cascader:-
+Default 3 C Forest,Cub 3/3 Cascader:-
+Default 3 C Forest,Cub 4/4 Cascader:-
+Default 3 C Giant,Cub 3/3 Cascader:-
+Default 3 C Giant,Cub 4/4 Cascader:-
+Default 3 C Forest,Forest 3/3 Brute:-
+Default 3 C Forest,Forest 4/4 Brute:-
+Default 3 C Bolt 3/3 Cascader:-
+Default 3 C Bolt 4/4 Cascader:-

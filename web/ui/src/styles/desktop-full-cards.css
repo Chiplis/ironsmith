@@ -114,23 +114,13 @@
     height: auto !important;
     min-height: 38px !important;
     flex-direction: row !important;
-    /* wrap-reverse stacks any overflow line above the first one, so the
-       identity row stays on the bottom edge. */
-    flex-wrap: wrap-reverse !important;
+    /* Lobby and Build hold a fixed slot right after the name, so the bar
+       never wraps; the hand measures where it ends and clears it. */
+    flex-wrap: nowrap !important;
     align-items: center !important;
     align-content: flex-start !important;
     gap: 6px !important;
     padding: 0 8px 0 9px !important;
-  }
-
-  /* Below wide screens the card tools (Build card, Add card, Custom cards)
-     would run into the hand: they move to a line of their own above life,
-     name and Lobby. */
-  @media (max-width: 1919px) {
-    .table-shell[data-focused-hud="true"] .table-shared-player-header {
-      max-width: 340px !important;
-      padding-top: 4px !important;
-    }
   }
 
   .table-shell[data-focused-hud="true"] .table-shared-player-header [data-my-zone-header-content] {

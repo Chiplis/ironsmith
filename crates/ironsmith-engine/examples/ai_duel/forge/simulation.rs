@@ -311,6 +311,10 @@ impl Trial {
                     self.record = source
                         .and_then(|id| g.object(id))
                         .map(|o| (o.stable_id.object_id(), first.choices.clone()));
+                    let host = source
+                        .and_then(|id| stable(g, id))
+                        .zip(ability_key(&first.action));
+                    with_effect_cache(|cache| cache.host = host);
                 }
                 self.continuation = Some(Vec::new());
                 return self.path.pop_front();
@@ -320,6 +324,139 @@ impl Trial {
             self.continuation = Some(candidates(g, c));
         }
         None
+    }
+}
+
+// SimulationController.effectCache. A search records the score change of
+// a single-target announcement that did not improve the board, keyed by the
+// original host, the ability and the original target. A later announcement
+// of the same ability skips that target while its card score is unchanged,
+// even deeper in the search. Objects created in a trial have no original.
+#[derive(Default)]
+pub(super) struct EffectCache {
+    originals: std::collections::HashSet<ObjectId>,
+    entries: Vec<CachedEffect>,
+    // SimulationController.currentHostAndTarget for the running trial.
+    host: Option<(ObjectId, String)>,
+    target: Option<(ObjectId, ObjectId, i32)>,
+}
+
+struct CachedEffect {
+    host: ObjectId,
+    ability: String,
+    target: ObjectId,
+    target_score: i32,
+}
+
+thread_local! {
+    static EFFECT_CACHE: std::cell::RefCell<Option<EffectCache>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+fn stable(g: &GameState, id: ObjectId) -> Option<ObjectId> {
+    g.object(id).map(|o| o.stable_id.object_id())
+}
+
+// sa.toString() distinguishes alternative costs and the activated ability.
+fn ability_key(action: &LegalAction) -> Option<String> {
+    match action {
+        LegalAction::CastSpell {
+            from_zone,
+            casting_method,
+            ..
+        } => Some(format!("cast {from_zone:?} {casting_method:?}")),
+        LegalAction::ActivateAbility { ability_index, .. } => {
+            Some(format!("ability {ability_index}"))
+        }
+        _ => None,
+    }
+}
+
+// Each search owns a cache, like a SimulationController. Trials run one
+// at a time on this thread, so the running announcement is kept here too.
+struct CacheScope(Option<EffectCache>);
+
+impl CacheScope {
+    fn enter(g: &GameState) -> Self {
+        let cache = EffectCache {
+            originals: g
+                .players
+                .iter()
+                .flat_map(|p| p.hand.iter().chain(&p.library).chain(&p.graveyard))
+                .chain(&g.battlefield)
+                .chain(&g.exile)
+                .chain(&g.command_zone)
+                .chain(g.stack.iter().map(|s| &s.object_id))
+                .filter_map(|&id| stable(g, id))
+                .collect(),
+            ..Default::default()
+        };
+        Self(EFFECT_CACHE.with(|c| c.borrow_mut().replace(cache)))
+    }
+}
+
+impl Drop for CacheScope {
+    fn drop(&mut self) {
+        let previous = self.0.take();
+        EFFECT_CACHE.with(|c| *c.borrow_mut() = previous);
+    }
+}
+
+pub(super) fn with_effect_cache<R>(f: impl FnOnce(&mut EffectCache) -> R) -> Option<R> {
+    EFFECT_CACHE.with(|c| c.borrow_mut().as_mut().map(f))
+}
+
+impl EffectCache {
+    fn begin_trial(&mut self) {
+        self.host = None;
+        self.target = None;
+    }
+
+    // SimulationController.setHostAndTarget, with the card score at the
+    // announcement standing in for Forge's stale object if the target dies.
+    pub(super) fn announce_target(&mut self, g: &GameState, target: Option<ObjectId>) {
+        self.target = target.and_then(|id| Some((id, stable(g, id)?, permanent(g, id))));
+    }
+
+    // SimulationController.shouldSkipTarget compares the current card
+    // score of the target with its score after the cached resolution.
+    pub(super) fn skips(&self, g: &GameState, target: ObjectId) -> bool {
+        let Some((host, ability)) = &self.host else {
+            return false;
+        };
+        let Some(target_id) = stable(g, target) else {
+            return false;
+        };
+        if !self.originals.contains(host) || !self.originals.contains(&target_id) {
+            return false;
+        }
+        let score = permanent(g, target);
+        self.entries.iter().any(|e| {
+            e.host == *host
+                && e.target == target_id
+                && e.ability == *ability
+                && e.target_score == score
+        })
+    }
+
+    pub(super) fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+
+    // The resolved target as SimulationController.possiblyCacheResult
+    // evaluates it, or None when the announcement cannot be cached.
+    fn resolved(&self, g: &GameState) -> Option<(ObjectId, String, ObjectId, i32)> {
+        let (host, ability) = self.host.clone()?;
+        let (id, target, before) = self.target?;
+        if !self.originals.contains(&host) || !self.originals.contains(&target) {
+            return None;
+        }
+        let score = if stable(g, id) == Some(target) {
+            permanent(g, id)
+        } else {
+            before
+        };
+        Some((host, ability, target, score))
     }
 }
 
@@ -392,7 +529,7 @@ struct Checkpoint {
     priority: Box<PriorityLoopState>,
     chooser: ForgeController,
     played: usize,
-    nonshrinking_steps: usize,
+    segments: usize,
 }
 type Prefix = std::rc::Rc<Checkpoint>;
 
@@ -403,7 +540,14 @@ struct Outcome {
     alternatives: Vec<Announcement>,
     target_groups: Option<Box<announcement::TargetGroups>>,
     announcement: Option<Announcement>,
+    resolved: Option<(ObjectId, String, ObjectId, i32)>,
 }
+
+// GameSimulator.resolveStack resolves until the stack is empty, checking
+// state-based actions and adding new triggers after every resolution.
+// Forge has no limit. A branch that runs this many priority segments,
+// carried across reused positions, is a loop and cannot be scored.
+const MAX_SEGMENTS: usize = 512;
 
 impl Window<'_> {
     fn play(&self, path: &[Play], prefix: Option<&Prefix>) -> Option<Outcome> {
@@ -436,13 +580,9 @@ impl Window<'_> {
             )
         };
         let mut resume = prefix.cloned();
-        // A large batch of simultaneous triggers can take one segment per
-        // object. Let the stack drain. Only spend the loop budget when a
-        // segment refills it or fails to reduce the number still to resolve.
-        // Keep the budget across checkpoints so a cycle cannot reset it.
-        let mut nonshrinking_steps = prefix.map_or(0, |s| s.nonshrinking_steps);
-        while nonshrinking_steps < 32 {
-            let before = game.stack.len();
+        with_effect_cache(EffectCache::begin_trial);
+        let mut segments = prefix.map_or(0, |s| s.segments);
+        while segments < MAX_SEGMENTS {
             let progress = ironsmith::game_loop::run_priority_segment_with(
                 &mut game,
                 &mut queue,
@@ -462,6 +602,7 @@ impl Window<'_> {
                     }
                     return Some(Outcome {
                         prefix: None,
+                        resolved: None,
                         score: projection::result(result, self.player)?,
                         more: vec![],
                         alternatives: std::mem::take(&mut trial.alternatives),
@@ -477,8 +618,10 @@ impl Window<'_> {
                     let announcement = trial.record.take().map(|(_, a)| a);
                     let alternatives = std::mem::take(&mut trial.alternatives);
                     let target_groups = trial.target_groups.take();
+                    let resolved = with_effect_cache(|cache| cache.resolved(&game)).flatten();
                     return Some(Outcome {
                         prefix: resume,
+                        resolved,
                         score: projection::score(
                             &mut game,
                             &mut queue,
@@ -493,7 +636,7 @@ impl Window<'_> {
                     });
                 }
                 ExecutionProgress::Complete(()) => {
-                    nonshrinking_steps += usize::from(game.stack.len() >= before);
+                    segments += 1;
                     if !path.is_empty()
                         && path.len() <= MAX_DEPTH
                         && trial.path.is_empty()
@@ -508,7 +651,7 @@ impl Window<'_> {
                             priority: cursor.clone()?,
                             chooser: saved,
                             played: path.len(),
-                            nonshrinking_steps,
+                            segments,
                         }));
                     }
                 }
@@ -669,6 +812,7 @@ fn search(
     actions: Vec<LegalAction>,
     counts: &mut [u32; 3],
 ) -> Option<(Score, Play, std::collections::VecDeque<Planned>)> {
+    let _cache = CacheScope::enter(window.game);
     let mut schedule = std::collections::VecDeque::new();
     let mut best = base;
     let mut selected: Play = LegalAction::PassPriority.into();
@@ -707,12 +851,30 @@ fn search(
             target_groups,
             announcement,
             prefix,
+            resolved,
         }) = window.play(&line.path, start.as_ref())
         else {
             continue;
         };
         if let Some(choices) = announcement {
             line.path.last_mut()?.choices = choices;
+        }
+        // SimulationController.possiblyCacheResult keeps only target
+        // announcements that did not improve on the score before them.
+        let initial = line.before.last().map_or(base, |b| b.0);
+        let delta = i64::from(score.value) - i64::from(initial.value);
+        if let Some((host, ability, target, target_score)) = resolved
+            && delta <= 0
+            && line.path.last()?.choices.caches_target()
+        {
+            with_effect_cache(|cache| {
+                cache.entries.push(CachedEffect {
+                    host,
+                    ability,
+                    target,
+                    target_score,
+                })
+            });
         }
         valid = true;
         counts[1] = counts[1].saturating_add(1);

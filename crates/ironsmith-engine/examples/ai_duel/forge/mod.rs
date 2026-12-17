@@ -3,6 +3,10 @@
 //! This policy sees only the acting hand, public facts, and offered choices.
 //! See NOTICE.md for attribution and the reference revision.
 mod ambush;
+mod animate;
+mod aristocrat;
+mod attack_hazards;
+mod attack_rules;
 mod attribute;
 mod backlash;
 mod balance;
@@ -12,17 +16,26 @@ mod binary;
 mod blink;
 mod chain;
 mod chance;
+mod choose_card;
 mod charge;
 mod choices;
+mod color_choice;
 mod combat;
+mod combat_predict;
 mod consult;
+mod copy;
+mod counters_all;
 mod controller;
+mod cost_choice;
+mod costs;
 mod counter_choice;
 mod debuff;
 mod deck;
 mod discard;
 mod donate;
 mod earth;
+mod effect;
+mod endure;
 mod energy;
 mod enlist;
 use spell::entrance;
@@ -40,12 +53,17 @@ mod land_removal;
 mod level;
 mod library;
 pub(crate) use library::{order, partition};
+mod life;
 mod lotus;
+mod mill;
+mod opening;
 mod loyalty;
 pub(crate) use lotus::reserve;
 mod magnet;
+mod mana_order;
 mod merge;
 mod multiplayer;
+mod name_exceptions;
 mod nyx;
 mod optional;
 mod ordering;
@@ -54,16 +72,23 @@ mod pending;
 mod permanent;
 mod piles;
 mod planar;
+mod pongify;
+mod play;
 pub use controller::ForgeController;
 use multiplayer::{opponents, weakest};
 mod process;
 mod production;
 mod profile;
 mod proliferate;
+mod punishers;
 pub(crate) use proliferate::proliferate;
+mod replacement;
+mod ritual;
+mod scry;
 mod sideboard;
 mod siege;
 mod simulation;
+mod small;
 pub(crate) use simulation::{DeckStats, pick};
 mod special;
 mod spell;
@@ -72,6 +97,8 @@ mod survival;
 mod tokens;
 mod tribe;
 mod tribute;
+mod upgrade;
+mod triggers;
 mod trick;
 mod voting;
 mod who;
@@ -121,14 +148,20 @@ pub(crate) struct Memory {
     activations: Vec<(ObjectId, usize)>,
     attackers: Vec<ObjectId>,
     exert_aggressive: bool,
+    // Bands announced by reinforceWithBanding for the last declaration.
+    bands: Vec<Vec<ObjectId>>,
     enlisting: Vec<ObjectId>,
     predicted_attack: Vec<(ObjectId, bool)>,
     held: Vec<ObjectId>,
+    // AiCardMemory ANIMATED_THIS_TURN.
+    animated: Vec<ObjectId>,
     fog: Option<fog::Reservation>,
     trick_mana: Vec<ObjectId>,
     sacrifice: Vec<ObjectId>,
     pending: Option<pending::Pending>,
     repeat_draw: Option<(ObjectId, u32)>,
+    // Targets chosen for a spell or ability, read when paying its cost.
+    pub(crate) chosen_targets: Option<(ObjectId, Vec<ObjectId>)>,
 }
 
 impl Memory {
@@ -322,6 +355,7 @@ impl Memory {
         self.enlisting.clear();
         self.predicted_attack.clear();
         self.held.clear();
+        self.animated.clear();
         self.trick_mana.clear();
         self.fog = None;
         self.pending = None;
@@ -377,6 +411,10 @@ fn redraw(g: &GameState, p: PlayerId, mut lands: usize, memory: &Memory) -> bool
                 mana += 1
             }
         }
+    }
+    // A Living End in hand lowers the score below the hand size.
+    if opening::holds_living_end(g, p) {
+        return opening::score_hand(g, p, memory.redraws, lands, memory.profile) <= 0;
     }
     mulligan(
         memory.profile,
@@ -603,6 +641,7 @@ pub(crate) fn priority(
                     .is_none_or(|proven| proven.contains(a)))
     };
     let mut actions: Vec<_> = c.actions.iter().filter(allowed).collect();
+    actions.retain(|a| !punishers::refuses(g, p, a));
     let has = |a: &LegalAction| actions.contains(&a);
     memory.intent = None;
     memory.predicted_attack.clear();
@@ -638,10 +677,11 @@ pub(crate) fn priority(
         }
         return Some(KeepOpeningHand);
     }
-    if let Some(a) = actions
-        .iter()
-        .find(|a| matches!(a, UsePregameAction { .. } | BeginGame | ContinuePregame))
-    {
+    // AiController.chooseSaToActivateFromOpeningHand.
+    if let Some(a) = opening::opening_actions(g, p, &actions).into_iter().next() {
+        return Some(a);
+    }
+    if let Some(a) = actions.iter().find(|a| matches!(a, BeginGame | ContinuePregame)) {
         return Some((**a).clone());
     }
     let copy_only = suggestion.is_none() && has(&PassPriority) && ordering::copy_only(g, p);
@@ -662,6 +702,9 @@ pub(crate) fn priority(
             continue;
         };
         let Some(o) = g.object(land_id) else { continue };
+        if opening::redundant_legend(g, p, o) {
+            continue;
+        }
         let choices = lands.get_or_insert_with(|| Lands::new(g, p));
         let score = choices.rank(o);
         if land.is_none_or(|(best, _, _)| score > best) {
@@ -690,12 +733,25 @@ pub(crate) fn priority(
     let mut best = 0;
     let mut chosen = None;
     let mut intent = None;
+    let living_end = if suggestion.is_none() {
+        opening::LivingEnd::new(g, p, memory)
+    } else {
+        None
+    };
     for &a in &actions {
         if chosen.is_some() {
             break;
         }
         if suggestion.as_ref().is_some_and(|forced| forced != a) {
             continue;
+        }
+        match living_end.as_ref().and_then(|mode| mode.decide(g, p, a)) {
+            Some(true) => {
+                chosen = Some(a.clone());
+                continue;
+            }
+            Some(false) => continue,
+            None => (),
         }
         let mut plan = None;
         let score = match *a {
@@ -785,6 +841,7 @@ pub(crate) fn priority(
                 let f = cards::ability_features(&ability);
                 if (ability.is_mana_ability() || matches!(a, ActivateManaAbility { .. }))
                     && !nyx::matches(act)
+                    && !ritual::considered(g, source, act)
                 {
                     continue;
                 }
@@ -797,13 +854,15 @@ pub(crate) fn priority(
                         .iter()
                         .any(|cost| cost.life_amount().is_some_and(|n| n > 0)))
                     || times >= 8
-                    || f.get("activated.cost.life")
-                        .is_some_and(|&n| n >= g.players[p.index()].life as f32)
+                    || costs::life_total(act).is_some_and(|n| !costs::life_ok(g, p, n, 1))
                 {
                     continue;
                 }
                 let (score, choice) =
                     spell::program_score(g, p, source, &act.effects, false, Some(act), memory);
+                if score > 0 && !costs::activation(g, p, source, act, &choice, times, memory) {
+                    continue;
+                }
                 if choice.reorder_top && times > 0 {
                     continue;
                 }
@@ -890,6 +949,7 @@ pub(crate) fn priority(
     {
         memory.search_origin = Some((*stable, std::sync::Arc::new(simulation::observation(g, p))));
     }
+    punishers::announce(g, p, chosen.as_ref(), &mut intent);
     memory.intent = intent;
     if let Some(
         ActivateAbility {

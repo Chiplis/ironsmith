@@ -599,7 +599,8 @@ impl DecisionMaker for Agent<'_> {
         c: &ironsmith::decisions::context::ColorsContext,
     ) -> Vec<ironsmith::color::Color> {
         if matches!(self.seats[c.player.index()], Seat::Forge(_)) {
-            return self.checked(crate::forge::colors(g, c), "forge colors");
+            let answer = crate::forge::colors(g, c, self.forge_state(c.player));
+            return self.checked(answer, "forge colors");
         }
         if crate::storm::plan(self, c.player) != crate::storm::Plan::Off
             && let Some(colors) = crate::storm::colors(g, c)

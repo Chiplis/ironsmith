@@ -4,7 +4,7 @@ use super::evaluate::Body;
 use super::*;
 use ironsmith::{
     ChooseSpec, Effect, PlayerFilter, Value,
-    effects::{DealDamageEffect, ExecuteWithSourceEffect},
+    effects::{DealDamageBySourcesEffect, DealDamageEffect, ExecuteWithSourceEffect},
 };
 use std::cmp::Reverse;
 
@@ -20,7 +20,21 @@ pub(super) fn instruction<'a>(mut e: &'a Effect, by_power: &mut bool) -> &'a Eff
         };
         e = inner;
     }
+    *by_power |= band_damage(e);
     e
+}
+
+// AILogic$ PowerDmg with up to two damagers (Band Together, Allies at
+// Last): the chosen creatures each deal damage equal to their power to a
+// single target.
+fn band_damage(e: &Effect) -> bool {
+    e.downcast_ref::<DealDamageBySourcesEffect>().is_some_and(|d| {
+        matches!(d.amount.unhinted(), Value::SourcePower)
+            && d.target.is_target()
+            && d.sources
+                .iter()
+                .all(|s| matches!(s.base(), ChooseSpec::Tagged(_)))
+    })
 }
 
 fn power_damage(e: &Effect) -> bool {
@@ -117,6 +131,53 @@ pub(super) fn pair(
                 if swapped {
                     targets.reverse();
                 }
+                return Some(targets);
+            }
+        }
+    }
+    None
+}
+
+// The TargetMax$ 2 branch of FightAi.canFight for AILogic$ PowerDmg.
+// Each candidate other than the most powerful creature adds that
+// creature's power to the bonus, which Java never resets between pairs,
+// and the most powerful creature is the second damager. With a minimum
+// of two targets the most powerful creature cannot be the first one.
+pub(super) fn band(
+    g: &GameState,
+    p: PlayerId,
+    first: &[Target],
+    second: &[Target],
+    mut bonus: i32,
+    at_least_two: bool,
+) -> Option<Vec<Target>> {
+    let mut mine = army(g, p, first);
+    if mine.is_empty() {
+        return None;
+    }
+    let mut theirs: Vec<_> = opponents(g, p)
+        .flat_map(|who| army(g, who.id, second))
+        .collect();
+    mine.sort_by_key(|f| Reverse(f.body.value));
+    theirs.sort_by_key(|f| Reverse(f.body.value));
+    let strongest = mine
+        .iter()
+        .enumerate()
+        .max_by_key(|(i, f)| (f.body.power, Reverse(*i)))
+        .map(|(i, _)| i)?;
+    for enemy in &theirs {
+        for (i, fighter) in mine.iter().enumerate() {
+            if i != strongest {
+                bonus = bonus.saturating_add(mine[strongest].body.power);
+            } else if at_least_two {
+                continue;
+            }
+            if fighter.kills(enemy, bonus) {
+                let mut targets = vec![Target::Object(fighter.id)];
+                if i != strongest {
+                    targets.push(Target::Object(mine[strongest].id));
+                }
+                targets.push(Target::Object(enemy.id));
                 return Some(targets);
             }
         }

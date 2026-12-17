@@ -100,9 +100,8 @@ export async function buildCatalogRandomGame({
   // A small catalog may run short of supported decks; mirror seats are valid.
   for (let i = 0; selected.length < target; i++) selected.push(selected[i]);
   if (asMatch) {
-    // A real match start (pregame, commanders in the command zone) rather than
-    // a seeded mid-game position; formats with commanders need the engine's
-    // own setup, which a board position cannot give them.
+    // A real match start (seven-card hands, mulligans, commanders in the
+    // command zone) rather than a seeded mid-game position.
     const names = selected.map((_, i) => playerNames[i] || `Player ${i + 1}`);
     return {
       version: PUZZLE_VERSION,
@@ -112,7 +111,8 @@ export async function buildCatalogRandomGame({
         startingLife,
         decks: selected.map(({ deck }) => expandCards(deck.mainboard)),
         sideboards: selected.map(() => []),
-        commanders: selected.map(({ deck }) => expandCards(deck.commander)),
+        ...(selected.some(({ deck }) => deck.commander?.length)
+          ? { commanders: selected.map(({ deck }) => expandCards(deck.commander)) } : {}),
       },
     };
   }

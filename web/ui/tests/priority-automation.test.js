@@ -22,6 +22,19 @@ test("unfunded timing candidates do not keep auto-pass held after analysis finis
   assert.equal(priorityHoldReason({ ...options, decision: { ...options.decision, analysis_complete: false } }), "checking playable actions");
 });
 
+test("a cast whose payment search was abandoned still holds auto-pass and stays in the hand", async () => {
+  const { handCardPriorityActions } = await import("../src/lib/hand-priority-action.js");
+  const unknown = { kind: "cast_spell", object_id: 7, payment_proven: false, payment_unknown: true };
+  const decision = { kind: "priority", player: 0, analysis_complete: true, actions: [{ kind: "pass_priority" }, unknown] };
+  assert.equal(priorityHoldReason({
+    autoPassEnabled: true, holdRule: "if_actions", decision,
+    currentState: { perspective: 0, phase: "FirstMain", stack_size: 0 },
+  }), "playable actions available");
+  assert.deepEqual(handCardPriorityActions(decision, 7), [unknown]);
+  const unaffordable = { ...unknown, payment_unknown: undefined };
+  assert.deepEqual(handCardPriorityActions({ ...decision, actions: [unaffordable] }, 7), []);
+});
+
 test("local priority with a stack item always holds for manual resolve", () => {
   const holdReason = priorityHoldReason({
     autoPassEnabled: true,

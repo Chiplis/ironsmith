@@ -321,6 +321,8 @@ pub struct ManaAnalysisSession {
     last_slice_nodes: usize,
     /// A priority-menu session: affordability is a negative-only bound.
     bound_payments: bool,
+    /// This slice resumes a session that an earlier slice left suspended.
+    resumed_after_suspension: bool,
 }
 
 thread_local! {
@@ -384,6 +386,7 @@ impl ManaAnalysisSession {
         let budget = budget.max(1);
         self.remaining = budget;
         self.pending = false;
+        self.resumed_after_suspension = self.suspensions > 0;
         SESSION.with(|slot| {
             assert!(slot.borrow().is_none(), "nested mana analysis session");
             *slot.borrow_mut() = Some(std::mem::take(self));
@@ -823,6 +826,13 @@ pub(crate) fn with_bounded_payment_recheck<T>(bounded: bool, check: impl FnOnce(
     }
     let _restore = Restore(BOUNDED_RECHECK.with(|flag| flag.replace(bounded || flag.get())));
     check()
+}
+
+/// Whether this slice resumes a session that an earlier slice left
+/// suspended. A query that could not finish in a whole slice is evaluated
+/// after the cheaper ones it would otherwise keep waiting.
+pub(crate) fn resuming_suspended_session() -> bool {
+    SESSION.with(|slot| slot.borrow().as_ref().is_some_and(|session| session.resumed_after_suspension))
 }
 
 /// Whether a priority-menu session is running on this thread. Its

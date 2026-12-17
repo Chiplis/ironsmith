@@ -86,7 +86,7 @@ fn java_companion_choices() {
         count[1] += 1;
         place(f[3], Zone::Hand);
         place(&"L".repeat(n(2)), Zone::Battlefield);
-        let mut ai = ForgeController::new(n(4) as u64);
+        let mut memory = Memory::new(n(4) as u64);
         g.turn.turn_number = 7;
         g.turn.phase = if n(1) == 0 {
             Phase::FirstMain
@@ -98,12 +98,16 @@ fn java_companion_choices() {
         let action = LegalAction::SpecialAction(SpecialAction::Companion { card_id });
         let prompt =
             PriorityContext::new(&g, p, vec![action.clone(), LegalAction::PassPriority]).unwrap();
+        // CompanionReference asks the handler alone (canPlayWithSubs). The
+        // full picker would also probe payment for unaffordable hand cards,
+        // advancing the random stream, so evaluate the action as a selected play.
+        memory.suggestion = Some(action.clone().into());
         assert_eq!(
-            ai.decide_priority(&g, &prompt) == action,
+            priority(&g, &prompt, || n(2), &mut memory, &[]) == Some(action),
             n(5) != 0,
             "{line}"
         );
-        assert_eq!(ai.next_random(100), n(6) as u64, "{line}");
+        assert_eq!(memory.roll(100), n(6) as u64, "{line}");
     }
     assert_eq!(count, [16, 216]);
 }

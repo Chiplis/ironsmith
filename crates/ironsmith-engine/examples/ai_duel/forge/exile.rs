@@ -5,7 +5,8 @@ use super::*;
 use ironsmith::Supertype;
 use std::cmp::Reverse;
 
-fn worst_land(g: &GameState, lands: &[ObjectId]) -> Option<ObjectId> {
+// ComputerUtilCard.getWorstLand.
+pub(super) fn worst_land(g: &GameState, lands: &[ObjectId]) -> Option<ObjectId> {
     lands.iter().copied().min_by_key(|&id| {
         let mut score = 2 * i32::from(g.is_tapped(id))
             + i32::from(g.current_has_supertype(id, Supertype::Basic))

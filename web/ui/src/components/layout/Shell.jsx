@@ -1,3 +1,4 @@
+import { readAiSeat, readGoldfishSeats, readSeatAi } from "@/lib/play-preferences.js";
 import { isCustomShowcase, loadCustomShowcase, prepareCustomShowcase } from '@/lib/custom-showcase';
 import { recordPlayedDeck } from "@/lib/recent-decks";
 import useUiText from "@/i18n/useUiText";
@@ -972,7 +973,11 @@ export default function Shell({ hidden }) {
       </TableErrorBoundary>
       <LogDrawer open={logOpen} onOpenChange={setLogOpen} />
       {!multiplayer.matchStarted ? <PerspectiveHandoffBanner /> : null}
-      <KeyboardShortcutsOverlay />
+      <KeyboardShortcutsOverlay onOpenLobby={() => {
+        setDeckLoadingMode(false);
+        setPuzzleSetupMode(false);
+        setLobbyOpen(true);
+      }} />
       <FullCardsManaRail />
       {lobbyOpen ? (
         <LobbyOverlay
@@ -1038,17 +1043,31 @@ async function resetStartingBoard(game, names, startingLife, fixed, semanticThre
   await markStartupFoils(game);
 }
 
-// Commander tables start as real matches; other formats load a seeded board.
+// Random tables start as real matches (seven cards, mulligans); a payload
+// without a match is a seeded board position.
 async function applyStartingBoard(game, payload) {
   if (!payload?.match) return applyPuzzleToGame(game, payload);
-  if (typeof game.startMatch !== "function") throw new Error("This engine cannot start a Commander match");
+  if (typeof game.startMatch !== "function") throw new Error("This engine cannot start a match");
   await game.startMatch({
     ...payload.match,
     seed: Math.floor(Math.random() * Number.MAX_SAFE_INTEGER),
   });
   if (typeof game.setPerspective === "function") {
     const state = await game.uiState();
-    await game.setPerspective(state.active_player);
+    // Duels hand the opponent to the AI (IronSmith unless another was chosen).
+    const aiSeat = (state.players || []).length === 2 && typeof game.enableDuelAi === "function"
+      ? readAiSeat() : null;
+    const ai = aiSeat != null && state.players.some(player => Number(player.id) === aiSeat) ? aiSeat : null;
+    // Sit at the starting player's seat unless it passes by itself or is the AI's.
+    const automated = readGoldfishSeats();
+    const seats = [state.active_player, ...(state.players || []).map(player => player.id)];
+    const seat = seats.find(id => id != null && Number(id) !== ai && !automated.has(Number(id)))
+      ?? seats.find(id => id != null && Number(id) !== ai) ?? state.active_player;
+    await game.setPerspective(Number(seat));
+    if (ai != null) {
+      try { await game.enableDuelAi(ai, readSeatAi()); }
+      catch (error) { console.warn("[IronSmith] AI opponent unavailable", error); }
+    }
   }
 }
 

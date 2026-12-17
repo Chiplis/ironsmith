@@ -8,7 +8,7 @@ export function handCardPriorityActions(decision, objectId) {
   if (decision?.kind !== 'priority' || objectId == null) return [];
   return (decision.actions || []).filter(action => String(action.object_id) === String(objectId)
     && (playKinds.has(action.kind) || activateKinds.has(action.kind))
-    && (decision.analysis_complete !== true || action.payment_proven !== false));
+    && (decision.analysis_complete !== true || action.payment_proven !== false || action.payment_unknown === true));
 }
 
 const pseudoHandZones = ['library_cards', 'graveyard_cards', 'exile_cards', 'command_cards', 'ante_cards'];

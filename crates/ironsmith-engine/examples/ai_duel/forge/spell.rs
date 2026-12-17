@@ -5,14 +5,51 @@
 use super::*;
 #[path = "entrance.rs"]
 pub(super) mod entrance;
+#[path = "change_zone.rs"]
+pub(super) mod change_zone;
+#[path = "change_zone_all.rs"]
+pub(super) mod change_zone_all;
 #[path = "exchange.rs"]
 mod exchange;
 #[path = "source.rs"]
 pub(super) mod source;
+#[path = "pump.rs"]
+mod pump;
+#[path = "protect.rs"]
+pub(super) mod protect;
+#[path = "prevent.rs"]
+pub(super) mod prevent;
+#[path = "pump_all.rs"]
+pub(super) mod pump_all;
+#[path = "pump_logic.rs"]
+pub(super) mod pump_logic;
+#[path = "one_card.rs"]
+pub(super) mod one_card;
 #[path = "threat.rs"]
 pub(super) mod threat;
 #[path = "timing.rs"]
 mod timing;
+#[path = "destroy.rs"]
+pub(super) mod destroy;
+#[path = "damage.rs"]
+mod damage;
+#[path = "draw.rs"]
+mod draw;
+#[path = "tap.rs"]
+mod tap;
+#[path = "untap.rs"]
+pub(super) mod untap;
+#[path = "attach.rs"]
+mod attach;
+#[path = "sacrifice.rs"]
+pub(super) mod sacrifice;
+#[path = "delayed.rs"]
+pub(super) mod delayed;
+pub(super) use damage::reflects;
+#[cfg(test)]
+pub(super) use damage::waits_for_end_step;
+#[cfg(test)]
+pub(super) use damage::logic::{monstrous, recognized as damage_logic};
 use ironsmith::{
     ChooseSpec, Effect,
     effects::{DealDamageEffect, PutCountersEffect},
@@ -106,6 +143,8 @@ pub(super) struct Plan {
     tap_or_untap: bool,
     pub(super) blight: bool,
     pub(super) distributed_counters: bool,
+    // DamageDealAi's divided allocation, recorded with its targets.
+    pub(super) division: Vec<(Target, u32)>,
     pub(super) reorder_top: bool,
     pub(super) dig: Option<library::Dig>,
     pub(super) shuffle: bool,
@@ -194,8 +233,9 @@ fn role(e: &Effect) -> Role {
         K::TapEffect
         | K::DetainEffect
         | K::GoadEffect
-        | K::SuspectEffect
-        | K::RemoveFromCombatEffect => Tap,
+        | K::SuspectEffect => Tap,
+        // RemoveFromCombatAi never plays the effect voluntarily.
+        K::RemoveFromCombatEffect => Other,
         K::SacrificePlayerEffect
         | K::SacrificeTargetEffect
         | K::EachPlayerSacrificesEffect
@@ -791,6 +831,9 @@ impl Role {
                 if self == Bounce && ours && threatened(g, p, id) {
                     return v + 400;
                 }
+                if self == Bounce && ours {
+                    return change_zone::unpreferred(g, id, v);
+                }
                 if ours == hostile {
                     return -3000 - v;
                 }
@@ -890,6 +933,18 @@ fn leading_effect(program: &ResolutionProgram) -> Option<&Effect> {
         .find_map(|e| first(e, 0))
 }
 
+/// ComputerUtilCard.shouldPumpCard at instant speed, for small.rs.
+pub(super) fn should_pump(
+    g: &GameState,
+    p: PlayerId,
+    id: ObjectId,
+    unit: ObjectId,
+    plan: &Plan,
+    memory: &mut Memory,
+) -> bool {
+    timing::Timing { g, p, id, instant: true }.pump(memory, unit, plan)
+}
+
 pub(super) fn program_score(
     g: &GameState,
     p: PlayerId,
@@ -900,11 +955,141 @@ pub(super) fn program_score(
     memory: &mut Memory,
 ) -> (i32, Plan) {
     let mut plan = Plan::from_program(program);
+    // Single-card logics: BeforeCombat, SurpriseBlock, PriorityOptionalCost, OwnMain2.
+    if let Some(score) =
+        one_card::score(g, p, id, program, instant, activation, &mut plan, memory)
+    {
+        return (score, plan);
+    }
+    // BecomesBlockedAi, MustBlockAi, BranchCounter, RestartGameAi and VentureAi.
+    if let Some(score) = small::score(g, p, id, program, activation, &mut plan, memory) {
+        return (score, plan);
+    }
+    // RollDiceAi's cost gate for activated rolls.
+    if let Some(willing) = activation.and_then(|act| chance::roll_by_cost(g, p, act)) {
+        return (if willing { 450 } else { 0 }, plan);
+    }
+    // DiscardAi with the DiscardUncastableAndExcess logic.
+    if activation.is_none()
+        && discard::Excess::read(program).is_some()
+        && let Some(score) = discard::score(g, p, id, program, &mut plan, memory)
+    {
+        return (score, plan);
+    }
+    // SpecialAiLogic.doPongifyLogic, the Polymorph logic, and ChangeZoneAi's
+    // SacAndUpgrade and SacAndRetFromGrave logics choose their own targets.
+    if let Some(score) = pongify::score(g, p, id, program, &mut plan)
+        .or_else(|| upgrade::score(g, p, id, program, activation, &mut plan))
+    {
+        return (score, plan);
+    }
+    // ChangeZoneAllAi for graveyard, exile and hand origins.
+    if let Some(score) = change_zone_all::score(g, p, id, program, activation, &mut plan, memory) {
+        return (score, plan);
+    }
+    // SpecialAiLogic's Aristocrat logics for PumpAi and CountersPutAi.
+    if let Some(act) = activation
+        && let Some(willing) = aristocrat::activate(g, p, id, act, &mut plan, memory)
+    {
+        return (if willing { 600 } else { 0 }, plan);
+    }
+    // PumpAi card logics (SwitchPT, Main1IfAble, PumpForTrample, SameName)
+    // and the MoveCounter logic of CountersPutAi. Before pump.rs.
+    if let Some(score) = pump_logic::score(g, p, id, program, activation, &mut plan, memory) {
+        return (score, plan);
+    }
+    // ProtectAi and ProtectAllAi, including the mass ProtectionAll veto.
+    if let Some(score) = protect::score(g, p, id, program, activation, &mut plan, memory) {
+        return (score, plan);
+    }
+    // DamagePreventAi, RegenerateAi and PhasesAi (Role::Save).
+    if let Some(score) = prevent::score(g, p, id, program, activation, &mut plan, memory) {
+        return (score, plan);
+    }
+    // DelayedTriggerAi and ImmediateTriggerAi.
+    if let Some(score) = delayed::score(g, p, id, program, activation, &mut plan, memory) {
+        return (score, plan);
+    }
+    // PlayAi: play a card exiled with the source.
+    if let Some(score) = play::score(g, p, id, program, activation) {
+        return (score, plan);
+    }
+    // CountersPutAllAi, the charge counter logics and EndureAi.
+    if let Some(score) = counters_all::score(g, p, id, program, activation, &mut plan, memory)
+        .or_else(|| activation.and_then(|act| charge::best_cmc_activation(g, p, id, act, memory)))
+        .or_else(|| activation.and_then(|act| endure::activate(g, p, id, act, &mut plan, memory)))
+    {
+        return (score, plan);
+    }
+    // SacrificeAi, SacrificeAllAi and DestroyAllAi's RaidingParty.
+    if let Some(score) = sacrifice::score(g, p, id, program, &mut plan) {
+        return (score, plan);
+    }
+    // UntapAi, UntapAllAi and RemoveFromCombatAi.
+    if let Some(score) = untap::score(g, p, id, program, activation, &mut plan, memory) {
+        return (score, plan);
+    }
+    // DamageDealAi card logics (XLifeDrain, ProcRaid, Triskelion, ...).
+    if let Some(score) =
+        damage::logic::score(g, p, id, program, activation, &mut plan, memory)
+    {
+        return (score, plan);
+    }
+    // EffectAi: restrictions, replacements and emblems from Effect$ scripts.
+    if let Some(score) = effect::score(g, p, id, program, instant, activation, &mut plan, memory) {
+        return (score, plan);
+    }
+    if tokens::manifests_from_hand(program) {
+        return (
+            tokens::manifest_from_hand(g, p, activation, instant, memory),
+            plan,
+        );
+    }
+    // CopyPermanentAi and targeted CloneAi.
+    if let Some(score) = copy::score(g, p, id, program, &mut plan) {
+        return (score, plan);
+    }
+    if let Some(score) = activation
+        .and_then(|act| counter_choice::activation(g, p, id, act, &mut plan, memory))
+    {
+        return (score, plan);
+    }
+    // ManaAi: rituals, counter batteries and ActivateOnce mana abilities.
+    if (plan.primary == Role::Ritual || activation.is_some_and(|a| ritual::considered(g, id, a)))
+        && let Some(score) = ritual::spell(g, p, id, program, activation, &mut plan, memory)
+    {
+        return (score, plan);
+    }
     if plan.kind == Some(K::RetargetStackObjectEffect) {
         return (
             magnet::score(g, p, id, program, activation, &mut plan),
             plan,
         );
+    }
+    // PumpAllAi: mass pumps and curses.
+    if let Some(score) = pump_all::score(g, p, id, program, instant, activation, &mut plan, memory)
+    {
+        return (score, plan);
+    }
+    if let Some(score) =
+        change_zone::score(g, p, id, program, instant, activation, &mut plan, memory)
+    {
+        return (score, plan);
+    }
+    // ScryAi, SurveilAi and DigAi selections that library::Dig leaves alone.
+    if let Some(score) = scry::score(g, p, id, program, instant, activation, &mut plan, memory) {
+        return (score, plan);
+    }
+    if activation.is_none()
+        && let Some(score) = draw::spell(g, p, id, program, &mut plan, memory)
+    {
+        return (score, plan);
+    }
+    if let Some(score) = life::score(g, p, id, program, instant, activation, &mut plan, memory) {
+        return (score, plan);
+    }
+    if let Some(score) = tap::score(g, p, id, program, activation, &mut plan, memory) {
+        return (score, plan);
     }
     let leading = leading_effect(program);
     if let Some(change) = plan.reselect {
@@ -924,6 +1109,24 @@ pub(super) fn program_score(
                 plan,
             );
         }
+    }
+    if let Some(act) = activation
+        && let Some(score) = damage::activation(
+            g,
+            p,
+            id,
+            program,
+            act,
+            &timing::Timing {
+                g,
+                p,
+                id,
+                instant: true,
+            },
+            memory,
+        )
+    {
+        return (score, plan);
     }
     if let Some(act) = activation
         && let Some(score) = (timing::Timing {
@@ -1036,6 +1239,10 @@ pub(super) fn program_score(
     if let Some(willing) = balance::willing(g, p, program, memory) {
         return (if willing { 450 } else { 0 }, plan);
     }
+    // ChooseCardAi.checkAiLogic for a recognized AILogic.
+    if let Some(willing) = choose_card::willing(g, p, program, memory) {
+        return (if willing { 450 } else { 0 }, plan);
+    }
     if let Some(willing) = standalone(g, p, program, memory) {
         return (if willing { 450 } else { 0 }, plan);
     }
@@ -1087,6 +1294,12 @@ pub(super) fn program_score(
             },
             plan,
         );
+    }
+    // Role::Animate: AnimateAi for an activated animation into a creature.
+    if let Some(act) = activation
+        && let Some(score) = animate::score(g, p, id, act, &mut plan, memory)
+    {
+        return (score, plan);
     }
     if activation.is_some_and(pending::vat_copy) {
         return (
@@ -1175,6 +1388,9 @@ pub(super) fn program_score(
     {
         return (score, plan);
     }
+    if let Some(score) = destroy::score(g, p, id, program, instant, activation, &mut plan, memory) {
+        return (score, plan);
+    }
     if plan.blight && plan.primary == Role::Shrink && plan.targets.is_empty() {
         return (450, plan);
     }
@@ -1184,9 +1400,9 @@ pub(super) fn program_score(
         return (score, plan);
     }
     if plan.kind == Some(K::CreateTokenEffect)
-        && plan.targets.is_empty()
         && plan.modes.is_empty()
-        && let Some(score) = tokens::score(g, p, program, activation, instant, memory)
+        && let Some(score) =
+            tokens::score(g, p, id, program, activation, instant, &mut plan, memory)
     {
         return (score, plan);
     }
@@ -1245,6 +1461,13 @@ pub(super) fn program_score(
     }
     if let Some(accept) = plan.strategy.consider(g, p) {
         return (if accept && g.stack.is_empty() { 800 } else { 0 }, plan);
+    }
+    // MillAi, for the mill shapes it recognizes, on the program and
+    // activation actually being evaluated.
+    if plan.kind == Some(K::MillEffect)
+        && let Some(score) = mill::score(g, p, id, program, activation, &mut plan, memory)
+    {
+        return (score, plan);
     }
     if !plan.modes.is_empty() {
         // The compiler expresses TapOrUntap as an actual modal choice.
@@ -1407,6 +1630,17 @@ fn score(
     if mode.is_some() && !plan.targets.is_empty() && reqs.is_empty() {
         return 0;
     }
+    // PumpAi.pumpTgtAI: keyword curses, -X/-X curses and the highest
+    // power selections.
+    if mode.is_none()
+        && let [req] = reqs.as_slice()
+        && req.chooser.is_none()
+        && req.max_targets == Some(1)
+        && let Some(value) =
+            pump::targeted(g, p, id, program, plan, &req.legal_targets, instant, memory)
+    {
+        return value;
+    }
     if r == Steal
         && matches!(
             plan.kind,
@@ -1563,6 +1797,25 @@ fn score(
     if plan.fight && reqs.len() < 2 {
         return 0;
     }
+    if plan.by_power
+        && let [first, second] = reqs.as_slice()
+        && first.max_targets == Some(2)
+        && second.min_targets == 1
+    {
+        plan.announcement.targets = fight::band(
+            g,
+            p,
+            &first.legal_targets,
+            &second.legal_targets,
+            plan.boost.unwrap_or_default().0,
+            first.min_targets == 2,
+        );
+        return if plan.announcement.targets.is_some() {
+            750
+        } else {
+            0
+        };
+    }
     if (plan.fight || plan.by_power)
         && let [first, second] = reqs.as_slice()
         && first.min_targets == 1
@@ -1572,7 +1825,7 @@ fn score(
             let n = plan.amount.unwrap_or(0);
             (n, n)
         } else {
-            plan.boost.unwrap_or_default()
+            name_exceptions::fight_bonus(g, p, id, program, plan.boost.unwrap_or_default())
         };
         plan.announcement.targets = fight::pair(
             g,
@@ -1640,6 +1893,7 @@ fn score(
             copy.kind,
             Some(K::CopySpellEffect | K::CopySpellForEachTargetEffect)
         ) || copy.primary == Ritual
+            || leading_effect(effects).is_some_and(reads_mana_spent)
             || (copy.mass
                 && matches!(copy.primary, Destroy | Bounce | Exile | Tap)
                 && (top.controller == p || top.targets.is_empty()))
@@ -1693,11 +1947,18 @@ fn score(
         plan.announcement.targets = Some(saved.into_iter().map(Target::Object).collect());
         return 1100;
     }
-    if r == Pump
+    if r == Pump && !responding && !pump::size_x(g, p, id, program, plan, memory) {
+        return 0;
+    }
+    // A keyword-only pump reaches the same shouldPumpCard combat checks.
+    let keyword_trick = r == Save
+        && plan.grant.is_some()
+        && plan.boost.is_none()
+        && g.turn.step == Some(Step::DeclareBlockers);
+    if (r == Pump && plan.boost.is_some() || keyword_trick)
         && instant
         && !responding
         && !plan.mass
-        && plan.boost.is_some()
         && let [req] = reqs.as_slice()
         && req.chooser.is_none()
     {
@@ -1736,6 +1997,9 @@ fn score(
         };
         plan.announcement.targets = Some(vec![target]);
         return 1000 + value;
+    }
+    if let Some(score) = damage::targeted(g, p, id, program, plan, &reqs, mode, &timing, memory) {
+        return score;
     }
     if plan.x_damage
         && let Some(x) = payable_x(g, p, id, 99, Some(memory))
@@ -2114,23 +2378,7 @@ fn score(
         Draw | Dig if instant && !ending => 0,
         Draw | Dig | Tutor => 450,
         ExtraTurn => 1100,
-        Ritual => {
-            let mana = crate::interaction::mana_up(g, p.index()) as i32;
-            if own
-                && !responding
-                && g.object(id).is_some_and(|o| mana_value(o) <= mana)
-                && player.hand.iter().any(|&x| {
-                    x != id
-                        && g.object(x).is_some_and(|o| {
-                            !o.is_land() && mana_value(o) > mana && mana_value(o) <= mana + 3
-                        })
-                })
-            {
-                550
-            } else {
-                0
-            }
-        }
+        Ritual => ritual::spell(g, p, id, program, None, plan, memory).unwrap_or(0),
         Ramp => 510,
         Token | Grow | Animate | Return => {
             if responding {
@@ -2144,6 +2392,27 @@ fn score(
         _ if responding => 0,
         _ => 100 + best,
     }
+}
+
+// CopySpellAbilityAi refuses a spell whose root ability has
+// ConditionManaSpent, or whose host has AINoCopy: mana spent to cast the
+// original isn't copied. Only the leading effect counts, so a spell that
+// checks mana spent in a later clause (Seed Spark, Dryad's Caress) is still
+// copied. The conditions are "if {G} was spent" style gates (Firespout,
+// Dawnglow Infusion); AINoCopy is recognized as a root value of the total
+// mana spent (Memory Deluge's X). A count of one kind of mana, such as
+// Graven Lore's {S}, isn't refused. The instruction model has no value
+// visitor, so the variant names are read as mana_order.rs does.
+fn reads_mana_spent(effect: &Effect) -> bool {
+    const READS: [&str; 4] = [
+        "ManaSpentToCastThisSpell",
+        "ManaSpentToCastThisSpellAtLeast",
+        "ColoredManaSpentToCastThisSpellAtLeast",
+        "SnowManaOfAnySpellColorSpentToCastThisSpell",
+    ];
+    format!("{effect:?}")
+        .split(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+        .any(|word| READS.contains(&word))
 }
 
 // AttachAi distinguishes curses from beneficial attachments. The compiler
@@ -2249,11 +2518,17 @@ pub(super) fn cast(
             plan.announcement.targets = Some(vec![Target::Object(target)]);
             return (250 + body(g, target).value, plan);
         }
-        let Some((best, target)) = targets
-            .into_iter()
-            .map(|t| (role.target(g, p, t, 0), t))
-            .min_by_key(|&(v, _)| std::cmp::Reverse(v))
-        else {
+        let chosen = match attach::aura(g, p, o, role, &targets, memory) {
+            Some(choice) => choice.map(|t| match t {
+                Target::Object(x) => (value(g, p, x).max(1), t),
+                Target::Player(_) => (230, t),
+            }),
+            None => targets
+                .into_iter()
+                .map(|t| (role.target(g, p, t, 0), t))
+                .min_by_key(|&(v, _)| std::cmp::Reverse(v)),
+        };
+        let Some((best, target)) = chosen else {
             return (0, plan);
         };
         let flash = o.has_static_ability_id(Key::Flash)
@@ -2285,12 +2560,21 @@ pub(super) fn cast(
                 || g.turn.active_player != p
                 || !g.stack.is_empty()
                 || !matches!(g.turn.phase, Phase::FirstMain | Phase::NextMain));
-        if o.is_creature() && !permanent::creature(g, p, id, o, before_combat, memory) {
+        let gate = permanent::phase(g, p, id, o, method, memory);
+        if gate == Some(false)
+            || gate.is_none()
+                && o.is_creature()
+                && !permanent::creature(g, p, id, o, before_combat, memory)
+        {
             return (0, Plan::default());
         }
-        let defer = !flash
+        let Some(pay_x) = permanent::api(g, p, id, o, method) else {
+            return (0, Plan::default());
+        };
+        let defer = gate.is_none()
+            && !flash
             && before
-            && mv > 0
+            && (mv > 0 || o.mana_cost.as_ref().is_some_and(|m| m.has_x()))
             && !before_combat
             && g.players[p.index()].mana_pool.total() == 0;
         return (
@@ -2299,12 +2583,18 @@ pub(super) fn cast(
             } else {
                 200 + 20 * mv + if combat_bonus { 300 } else { 0 }
             },
-            Plan::default(),
+            Plan {
+                pay_x,
+                ..Plan::default()
+            },
         );
     }
     let Some(program) = &o.spell_effect else {
         return (if instant { 0 } else { 100 + mv }, Plan::default());
     };
+    if !costs::spell(g, p, id, o, program, memory) {
+        return (0, Plan::default());
+    }
     let (mut score, plan) = program_score(g, p, id, program, instant, None, memory);
     // An alternate cost exiling another card from hand and paying life
     // trades an extra card for tempo. Infer the MinCMC.3 strategy from

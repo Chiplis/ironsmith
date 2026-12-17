@@ -1,0 +1,1376 @@
+G Default 0 RH 0
+G Default 0 RT 1
+G Default 0 RG 1
+G Default 0 RL 1
+G Default 0 RN 1
+G Default 0 RV 1
+G Default 0 HR 0
+G Default 0 HT 1
+G Default 0 HG 1
+G Default 0 HL 1
+G Default 0 HN 1
+G Default 0 HV 1
+G Default 0 TR 0
+G Default 0 TH 0
+G Default 0 TG 0
+G Default 0 TL 0
+G Default 0 TN 0
+G Default 0 TV 1
+G Default 0 GR 0
+G Default 0 GH 0
+G Default 0 GT 0
+G Default 0 GL 0
+G Default 0 GN 0
+G Default 0 GV 1
+G Default 0 LR 0
+G Default 0 LH 0
+G Default 0 LT 1
+G Default 0 LG 1
+G Default 0 LN 0
+G Default 0 LV 1
+G Default 0 NR 0
+G Default 0 NH 0
+G Default 0 NT 1
+G Default 0 NG 1
+G Default 0 NL 0
+G Default 0 NV 1
+G Default 0 VR 0
+G Default 0 VH 0
+G Default 0 VT 0
+G Default 0 VG 0
+G Default 0 VL 0
+G Default 0 VN 0
+G Default 0 RTL 1
+G Default 0 LTR 1
+G Default 0 RLV 2
+G Default 0 VLR 0
+G Default 0 HRL 2
+G Default 0 LHR 0
+G Default 0 GTR 0
+G Default 0 RGT 1
+G Default 0 NLR 0
+G Default 0 RNL 1
+G Default 0 HRN 2
+G Default 0 TLVR 2
+G Default 0 RHGN 2
+D Default 0 0 0 0 0
+D Default 0 0 0 1 0
+D Default 0 0 1 0 1
+D Default 0 0 1 1 1
+D Default 0 5 0 0 0
+D Default 0 5 0 1 0
+D Default 0 5 1 0 1
+D Default 0 5 1 1 1
+D Default 0 8 0 0 0
+D Default 0 8 0 1 0
+D Default 0 8 1 0 1
+D Default 0 8 1 1 1
+D Default 0 9 0 0 1
+D Default 0 9 0 1 1
+D Default 0 9 1 0 1
+D Default 0 9 1 1 1
+D Default 0 40 0 0 1
+D Default 0 40 0 1 1
+D Default 0 40 1 0 1
+D Default 0 40 1 1 1
+O Default 0 0 1
+O Default 0 1 0
+O Default 0 5 0
+W Default 0 DO 0
+W Default 0 OD 0
+W Default 0 DM 1
+W Default 0 MD 0
+W Default 0 OM 1
+W Default 0 MO 0
+W Default 0 DMO 1
+W Default 0 ODM 2
+G Default 1 RH 0
+G Default 1 RT 1
+G Default 1 RG 1
+G Default 1 RL 1
+G Default 1 RN 1
+G Default 1 RV 1
+G Default 1 HR 0
+G Default 1 HT 1
+G Default 1 HG 1
+G Default 1 HL 1
+G Default 1 HN 1
+G Default 1 HV 1
+G Default 1 TR 0
+G Default 1 TH 0
+G Default 1 TG 0
+G Default 1 TL 0
+G Default 1 TN 0
+G Default 1 TV 1
+G Default 1 GR 0
+G Default 1 GH 0
+G Default 1 GT 0
+G Default 1 GL 0
+G Default 1 GN 0
+G Default 1 GV 1
+G Default 1 LR 0
+G Default 1 LH 0
+G Default 1 LT 1
+G Default 1 LG 1
+G Default 1 LN 0
+G Default 1 LV 1
+G Default 1 NR 0
+G Default 1 NH 0
+G Default 1 NT 1
+G Default 1 NG 1
+G Default 1 NL 0
+G Default 1 NV 1
+G Default 1 VR 0
+G Default 1 VH 0
+G Default 1 VT 0
+G Default 1 VG 0
+G Default 1 VL 0
+G Default 1 VN 0
+G Default 1 RTL 1
+G Default 1 LTR 1
+G Default 1 RLV 2
+G Default 1 VLR 0
+G Default 1 HRL 2
+G Default 1 LHR 0
+G Default 1 GTR 0
+G Default 1 RGT 1
+G Default 1 NLR 0
+G Default 1 RNL 1
+G Default 1 HRN 2
+G Default 1 TLVR 2
+G Default 1 RHGN 2
+D Default 1 0 0 0 0
+D Default 1 0 0 1 0
+D Default 1 0 1 0 1
+D Default 1 0 1 1 1
+D Default 1 5 0 0 0
+D Default 1 5 0 1 0
+D Default 1 5 1 0 1
+D Default 1 5 1 1 1
+D Default 1 8 0 0 0
+D Default 1 8 0 1 0
+D Default 1 8 1 0 1
+D Default 1 8 1 1 1
+D Default 1 9 0 0 1
+D Default 1 9 0 1 1
+D Default 1 9 1 0 1
+D Default 1 9 1 1 1
+D Default 1 40 0 0 1
+D Default 1 40 0 1 1
+D Default 1 40 1 0 1
+D Default 1 40 1 1 1
+O Default 1 0 1
+O Default 1 1 0
+O Default 1 5 0
+W Default 1 DO 0
+W Default 1 OD 0
+W Default 1 DM 1
+W Default 1 MD 0
+W Default 1 OM 1
+W Default 1 MO 0
+W Default 1 DMO 1
+W Default 1 ODM 2
+G Default 2 RH 0
+G Default 2 RT 1
+G Default 2 RG 1
+G Default 2 RL 1
+G Default 2 RN 1
+G Default 2 RV 1
+G Default 2 HR 0
+G Default 2 HT 1
+G Default 2 HG 1
+G Default 2 HL 1
+G Default 2 HN 1
+G Default 2 HV 1
+G Default 2 TR 0
+G Default 2 TH 0
+G Default 2 TG 0
+G Default 2 TL 0
+G Default 2 TN 0
+G Default 2 TV 1
+G Default 2 GR 0
+G Default 2 GH 0
+G Default 2 GT 0
+G Default 2 GL 0
+G Default 2 GN 0
+G Default 2 GV 1
+G Default 2 LR 0
+G Default 2 LH 0
+G Default 2 LT 1
+G Default 2 LG 1
+G Default 2 LN 0
+G Default 2 LV 1
+G Default 2 NR 0
+G Default 2 NH 0
+G Default 2 NT 1
+G Default 2 NG 1
+G Default 2 NL 0
+G Default 2 NV 1
+G Default 2 VR 0
+G Default 2 VH 0
+G Default 2 VT 0
+G Default 2 VG 0
+G Default 2 VL 0
+G Default 2 VN 0
+G Default 2 RTL 1
+G Default 2 LTR 1
+G Default 2 RLV 2
+G Default 2 VLR 0
+G Default 2 HRL 2
+G Default 2 LHR 0
+G Default 2 GTR 0
+G Default 2 RGT 1
+G Default 2 NLR 0
+G Default 2 RNL 1
+G Default 2 HRN 2
+G Default 2 TLVR 2
+G Default 2 RHGN 2
+D Default 2 0 0 0 0
+D Default 2 0 0 1 0
+D Default 2 0 1 0 1
+D Default 2 0 1 1 1
+D Default 2 5 0 0 0
+D Default 2 5 0 1 0
+D Default 2 5 1 0 1
+D Default 2 5 1 1 1
+D Default 2 8 0 0 0
+D Default 2 8 0 1 0
+D Default 2 8 1 0 1
+D Default 2 8 1 1 1
+D Default 2 9 0 0 1
+D Default 2 9 0 1 1
+D Default 2 9 1 0 1
+D Default 2 9 1 1 1
+D Default 2 40 0 0 1
+D Default 2 40 0 1 1
+D Default 2 40 1 0 1
+D Default 2 40 1 1 1
+O Default 2 0 1
+O Default 2 1 0
+O Default 2 5 0
+W Default 2 DO 0
+W Default 2 OD 0
+W Default 2 DM 1
+W Default 2 MD 0
+W Default 2 OM 1
+W Default 2 MO 0
+W Default 2 DMO 1
+W Default 2 ODM 2
+G Default 3 RH 0
+G Default 3 RT 1
+G Default 3 RG 1
+G Default 3 RL 1
+G Default 3 RN 1
+G Default 3 RV 1
+G Default 3 HR 0
+G Default 3 HT 1
+G Default 3 HG 1
+G Default 3 HL 1
+G Default 3 HN 1
+G Default 3 HV 1
+G Default 3 TR 0
+G Default 3 TH 0
+G Default 3 TG 0
+G Default 3 TL 0
+G Default 3 TN 0
+G Default 3 TV 1
+G Default 3 GR 0
+G Default 3 GH 0
+G Default 3 GT 0
+G Default 3 GL 0
+G Default 3 GN 0
+G Default 3 GV 1
+G Default 3 LR 0
+G Default 3 LH 0
+G Default 3 LT 1
+G Default 3 LG 1
+G Default 3 LN 0
+G Default 3 LV 1
+G Default 3 NR 0
+G Default 3 NH 0
+G Default 3 NT 1
+G Default 3 NG 1
+G Default 3 NL 0
+G Default 3 NV 1
+G Default 3 VR 0
+G Default 3 VH 0
+G Default 3 VT 0
+G Default 3 VG 0
+G Default 3 VL 0
+G Default 3 VN 0
+G Default 3 RTL 1
+G Default 3 LTR 1
+G Default 3 RLV 2
+G Default 3 VLR 0
+G Default 3 HRL 2
+G Default 3 LHR 0
+G Default 3 GTR 0
+G Default 3 RGT 1
+G Default 3 NLR 0
+G Default 3 RNL 1
+G Default 3 HRN 2
+G Default 3 TLVR 2
+G Default 3 RHGN 2
+D Default 3 0 0 0 0
+D Default 3 0 0 1 0
+D Default 3 0 1 0 1
+D Default 3 0 1 1 1
+D Default 3 5 0 0 0
+D Default 3 5 0 1 0
+D Default 3 5 1 0 1
+D Default 3 5 1 1 1
+D Default 3 8 0 0 0
+D Default 3 8 0 1 0
+D Default 3 8 1 0 1
+D Default 3 8 1 1 1
+D Default 3 9 0 0 1
+D Default 3 9 0 1 1
+D Default 3 9 1 0 1
+D Default 3 9 1 1 1
+D Default 3 40 0 0 1
+D Default 3 40 0 1 1
+D Default 3 40 1 0 1
+D Default 3 40 1 1 1
+O Default 3 0 1
+O Default 3 1 0
+O Default 3 5 0
+W Default 3 DO 0
+W Default 3 OD 0
+W Default 3 DM 1
+W Default 3 MD 0
+W Default 3 OM 1
+W Default 3 MO 0
+W Default 3 DMO 1
+W Default 3 ODM 2
+G Cautious 0 RH 0
+G Cautious 0 RT 1
+G Cautious 0 RG 1
+G Cautious 0 RL 1
+G Cautious 0 RN 1
+G Cautious 0 RV 1
+G Cautious 0 HR 0
+G Cautious 0 HT 1
+G Cautious 0 HG 1
+G Cautious 0 HL 1
+G Cautious 0 HN 1
+G Cautious 0 HV 1
+G Cautious 0 TR 0
+G Cautious 0 TH 0
+G Cautious 0 TG 0
+G Cautious 0 TL 0
+G Cautious 0 TN 0
+G Cautious 0 TV 1
+G Cautious 0 GR 0
+G Cautious 0 GH 0
+G Cautious 0 GT 0
+G Cautious 0 GL 0
+G Cautious 0 GN 0
+G Cautious 0 GV 1
+G Cautious 0 LR 0
+G Cautious 0 LH 0
+G Cautious 0 LT 1
+G Cautious 0 LG 1
+G Cautious 0 LN 0
+G Cautious 0 LV 1
+G Cautious 0 NR 0
+G Cautious 0 NH 0
+G Cautious 0 NT 1
+G Cautious 0 NG 1
+G Cautious 0 NL 0
+G Cautious 0 NV 1
+G Cautious 0 VR 0
+G Cautious 0 VH 0
+G Cautious 0 VT 0
+G Cautious 0 VG 0
+G Cautious 0 VL 0
+G Cautious 0 VN 0
+G Cautious 0 RTL 1
+G Cautious 0 LTR 1
+G Cautious 0 RLV 2
+G Cautious 0 VLR 0
+G Cautious 0 HRL 2
+G Cautious 0 LHR 0
+G Cautious 0 GTR 0
+G Cautious 0 RGT 1
+G Cautious 0 NLR 0
+G Cautious 0 RNL 1
+G Cautious 0 HRN 2
+G Cautious 0 TLVR 2
+G Cautious 0 RHGN 2
+D Cautious 0 0 0 0 0
+D Cautious 0 0 0 1 0
+D Cautious 0 0 1 0 1
+D Cautious 0 0 1 1 1
+D Cautious 0 5 0 0 0
+D Cautious 0 5 0 1 0
+D Cautious 0 5 1 0 1
+D Cautious 0 5 1 1 1
+D Cautious 0 8 0 0 0
+D Cautious 0 8 0 1 0
+D Cautious 0 8 1 0 1
+D Cautious 0 8 1 1 1
+D Cautious 0 9 0 0 1
+D Cautious 0 9 0 1 1
+D Cautious 0 9 1 0 1
+D Cautious 0 9 1 1 1
+D Cautious 0 40 0 0 1
+D Cautious 0 40 0 1 1
+D Cautious 0 40 1 0 1
+D Cautious 0 40 1 1 1
+O Cautious 0 0 1
+O Cautious 0 1 0
+O Cautious 0 5 0
+W Cautious 0 DO 0
+W Cautious 0 OD 0
+W Cautious 0 DM 1
+W Cautious 0 MD 0
+W Cautious 0 OM 1
+W Cautious 0 MO 0
+W Cautious 0 DMO 1
+W Cautious 0 ODM 2
+G Cautious 1 RH 0
+G Cautious 1 RT 1
+G Cautious 1 RG 1
+G Cautious 1 RL 1
+G Cautious 1 RN 1
+G Cautious 1 RV 1
+G Cautious 1 HR 0
+G Cautious 1 HT 1
+G Cautious 1 HG 1
+G Cautious 1 HL 1
+G Cautious 1 HN 1
+G Cautious 1 HV 1
+G Cautious 1 TR 0
+G Cautious 1 TH 0
+G Cautious 1 TG 0
+G Cautious 1 TL 0
+G Cautious 1 TN 0
+G Cautious 1 TV 1
+G Cautious 1 GR 0
+G Cautious 1 GH 0
+G Cautious 1 GT 0
+G Cautious 1 GL 0
+G Cautious 1 GN 0
+G Cautious 1 GV 1
+G Cautious 1 LR 0
+G Cautious 1 LH 0
+G Cautious 1 LT 1
+G Cautious 1 LG 1
+G Cautious 1 LN 0
+G Cautious 1 LV 1
+G Cautious 1 NR 0
+G Cautious 1 NH 0
+G Cautious 1 NT 1
+G Cautious 1 NG 1
+G Cautious 1 NL 0
+G Cautious 1 NV 1
+G Cautious 1 VR 0
+G Cautious 1 VH 0
+G Cautious 1 VT 0
+G Cautious 1 VG 0
+G Cautious 1 VL 0
+G Cautious 1 VN 0
+G Cautious 1 RTL 1
+G Cautious 1 LTR 1
+G Cautious 1 RLV 2
+G Cautious 1 VLR 0
+G Cautious 1 HRL 2
+G Cautious 1 LHR 0
+G Cautious 1 GTR 0
+G Cautious 1 RGT 1
+G Cautious 1 NLR 0
+G Cautious 1 RNL 1
+G Cautious 1 HRN 2
+G Cautious 1 TLVR 2
+G Cautious 1 RHGN 2
+D Cautious 1 0 0 0 0
+D Cautious 1 0 0 1 0
+D Cautious 1 0 1 0 1
+D Cautious 1 0 1 1 1
+D Cautious 1 5 0 0 0
+D Cautious 1 5 0 1 0
+D Cautious 1 5 1 0 1
+D Cautious 1 5 1 1 1
+D Cautious 1 8 0 0 0
+D Cautious 1 8 0 1 0
+D Cautious 1 8 1 0 1
+D Cautious 1 8 1 1 1
+D Cautious 1 9 0 0 1
+D Cautious 1 9 0 1 1
+D Cautious 1 9 1 0 1
+D Cautious 1 9 1 1 1
+D Cautious 1 40 0 0 1
+D Cautious 1 40 0 1 1
+D Cautious 1 40 1 0 1
+D Cautious 1 40 1 1 1
+O Cautious 1 0 1
+O Cautious 1 1 0
+O Cautious 1 5 0
+W Cautious 1 DO 0
+W Cautious 1 OD 0
+W Cautious 1 DM 1
+W Cautious 1 MD 0
+W Cautious 1 OM 1
+W Cautious 1 MO 0
+W Cautious 1 DMO 1
+W Cautious 1 ODM 2
+G Cautious 2 RH 0
+G Cautious 2 RT 1
+G Cautious 2 RG 1
+G Cautious 2 RL 1
+G Cautious 2 RN 1
+G Cautious 2 RV 1
+G Cautious 2 HR 0
+G Cautious 2 HT 1
+G Cautious 2 HG 1
+G Cautious 2 HL 1
+G Cautious 2 HN 1
+G Cautious 2 HV 1
+G Cautious 2 TR 0
+G Cautious 2 TH 0
+G Cautious 2 TG 0
+G Cautious 2 TL 0
+G Cautious 2 TN 0
+G Cautious 2 TV 1
+G Cautious 2 GR 0
+G Cautious 2 GH 0
+G Cautious 2 GT 0
+G Cautious 2 GL 0
+G Cautious 2 GN 0
+G Cautious 2 GV 1
+G Cautious 2 LR 0
+G Cautious 2 LH 0
+G Cautious 2 LT 1
+G Cautious 2 LG 1
+G Cautious 2 LN 0
+G Cautious 2 LV 1
+G Cautious 2 NR 0
+G Cautious 2 NH 0
+G Cautious 2 NT 1
+G Cautious 2 NG 1
+G Cautious 2 NL 0
+G Cautious 2 NV 1
+G Cautious 2 VR 0
+G Cautious 2 VH 0
+G Cautious 2 VT 0
+G Cautious 2 VG 0
+G Cautious 2 VL 0
+G Cautious 2 VN 0
+G Cautious 2 RTL 1
+G Cautious 2 LTR 1
+G Cautious 2 RLV 2
+G Cautious 2 VLR 0
+G Cautious 2 HRL 2
+G Cautious 2 LHR 0
+G Cautious 2 GTR 0
+G Cautious 2 RGT 1
+G Cautious 2 NLR 0
+G Cautious 2 RNL 1
+G Cautious 2 HRN 2
+G Cautious 2 TLVR 2
+G Cautious 2 RHGN 2
+D Cautious 2 0 0 0 0
+D Cautious 2 0 0 1 0
+D Cautious 2 0 1 0 1
+D Cautious 2 0 1 1 1
+D Cautious 2 5 0 0 0
+D Cautious 2 5 0 1 0
+D Cautious 2 5 1 0 1
+D Cautious 2 5 1 1 1
+D Cautious 2 8 0 0 0
+D Cautious 2 8 0 1 0
+D Cautious 2 8 1 0 1
+D Cautious 2 8 1 1 1
+D Cautious 2 9 0 0 1
+D Cautious 2 9 0 1 1
+D Cautious 2 9 1 0 1
+D Cautious 2 9 1 1 1
+D Cautious 2 40 0 0 1
+D Cautious 2 40 0 1 1
+D Cautious 2 40 1 0 1
+D Cautious 2 40 1 1 1
+O Cautious 2 0 1
+O Cautious 2 1 0
+O Cautious 2 5 0
+W Cautious 2 DO 0
+W Cautious 2 OD 0
+W Cautious 2 DM 1
+W Cautious 2 MD 0
+W Cautious 2 OM 1
+W Cautious 2 MO 0
+W Cautious 2 DMO 1
+W Cautious 2 ODM 2
+G Cautious 3 RH 0
+G Cautious 3 RT 1
+G Cautious 3 RG 1
+G Cautious 3 RL 1
+G Cautious 3 RN 1
+G Cautious 3 RV 1
+G Cautious 3 HR 0
+G Cautious 3 HT 1
+G Cautious 3 HG 1
+G Cautious 3 HL 1
+G Cautious 3 HN 1
+G Cautious 3 HV 1
+G Cautious 3 TR 0
+G Cautious 3 TH 0
+G Cautious 3 TG 0
+G Cautious 3 TL 0
+G Cautious 3 TN 0
+G Cautious 3 TV 1
+G Cautious 3 GR 0
+G Cautious 3 GH 0
+G Cautious 3 GT 0
+G Cautious 3 GL 0
+G Cautious 3 GN 0
+G Cautious 3 GV 1
+G Cautious 3 LR 0
+G Cautious 3 LH 0
+G Cautious 3 LT 1
+G Cautious 3 LG 1
+G Cautious 3 LN 0
+G Cautious 3 LV 1
+G Cautious 3 NR 0
+G Cautious 3 NH 0
+G Cautious 3 NT 1
+G Cautious 3 NG 1
+G Cautious 3 NL 0
+G Cautious 3 NV 1
+G Cautious 3 VR 0
+G Cautious 3 VH 0
+G Cautious 3 VT 0
+G Cautious 3 VG 0
+G Cautious 3 VL 0
+G Cautious 3 VN 0
+G Cautious 3 RTL 1
+G Cautious 3 LTR 1
+G Cautious 3 RLV 2
+G Cautious 3 VLR 0
+G Cautious 3 HRL 2
+G Cautious 3 LHR 0
+G Cautious 3 GTR 0
+G Cautious 3 RGT 1
+G Cautious 3 NLR 0
+G Cautious 3 RNL 1
+G Cautious 3 HRN 2
+G Cautious 3 TLVR 2
+G Cautious 3 RHGN 2
+D Cautious 3 0 0 0 0
+D Cautious 3 0 0 1 0
+D Cautious 3 0 1 0 1
+D Cautious 3 0 1 1 1
+D Cautious 3 5 0 0 0
+D Cautious 3 5 0 1 0
+D Cautious 3 5 1 0 1
+D Cautious 3 5 1 1 1
+D Cautious 3 8 0 0 0
+D Cautious 3 8 0 1 0
+D Cautious 3 8 1 0 1
+D Cautious 3 8 1 1 1
+D Cautious 3 9 0 0 1
+D Cautious 3 9 0 1 1
+D Cautious 3 9 1 0 1
+D Cautious 3 9 1 1 1
+D Cautious 3 40 0 0 1
+D Cautious 3 40 0 1 1
+D Cautious 3 40 1 0 1
+D Cautious 3 40 1 1 1
+O Cautious 3 0 1
+O Cautious 3 1 0
+O Cautious 3 5 0
+W Cautious 3 DO 0
+W Cautious 3 OD 0
+W Cautious 3 DM 1
+W Cautious 3 MD 0
+W Cautious 3 OM 1
+W Cautious 3 MO 0
+W Cautious 3 DMO 1
+W Cautious 3 ODM 2
+G Reckless 0 RH 0
+G Reckless 0 RT 1
+G Reckless 0 RG 1
+G Reckless 0 RL 1
+G Reckless 0 RN 1
+G Reckless 0 RV 1
+G Reckless 0 HR 0
+G Reckless 0 HT 1
+G Reckless 0 HG 1
+G Reckless 0 HL 1
+G Reckless 0 HN 1
+G Reckless 0 HV 1
+G Reckless 0 TR 0
+G Reckless 0 TH 0
+G Reckless 0 TG 0
+G Reckless 0 TL 0
+G Reckless 0 TN 0
+G Reckless 0 TV 1
+G Reckless 0 GR 0
+G Reckless 0 GH 0
+G Reckless 0 GT 0
+G Reckless 0 GL 0
+G Reckless 0 GN 0
+G Reckless 0 GV 1
+G Reckless 0 LR 0
+G Reckless 0 LH 0
+G Reckless 0 LT 1
+G Reckless 0 LG 1
+G Reckless 0 LN 0
+G Reckless 0 LV 1
+G Reckless 0 NR 0
+G Reckless 0 NH 0
+G Reckless 0 NT 1
+G Reckless 0 NG 1
+G Reckless 0 NL 0
+G Reckless 0 NV 1
+G Reckless 0 VR 0
+G Reckless 0 VH 0
+G Reckless 0 VT 0
+G Reckless 0 VG 0
+G Reckless 0 VL 0
+G Reckless 0 VN 0
+G Reckless 0 RTL 1
+G Reckless 0 LTR 1
+G Reckless 0 RLV 2
+G Reckless 0 VLR 0
+G Reckless 0 HRL 2
+G Reckless 0 LHR 0
+G Reckless 0 GTR 0
+G Reckless 0 RGT 1
+G Reckless 0 NLR 0
+G Reckless 0 RNL 1
+G Reckless 0 HRN 2
+G Reckless 0 TLVR 2
+G Reckless 0 RHGN 2
+D Reckless 0 0 0 0 0
+D Reckless 0 0 0 1 0
+D Reckless 0 0 1 0 1
+D Reckless 0 0 1 1 1
+D Reckless 0 5 0 0 0
+D Reckless 0 5 0 1 0
+D Reckless 0 5 1 0 1
+D Reckless 0 5 1 1 1
+D Reckless 0 8 0 0 0
+D Reckless 0 8 0 1 0
+D Reckless 0 8 1 0 1
+D Reckless 0 8 1 1 1
+D Reckless 0 9 0 0 1
+D Reckless 0 9 0 1 1
+D Reckless 0 9 1 0 1
+D Reckless 0 9 1 1 1
+D Reckless 0 40 0 0 1
+D Reckless 0 40 0 1 1
+D Reckless 0 40 1 0 1
+D Reckless 0 40 1 1 1
+O Reckless 0 0 1
+O Reckless 0 1 0
+O Reckless 0 5 0
+W Reckless 0 DO 0
+W Reckless 0 OD 0
+W Reckless 0 DM 1
+W Reckless 0 MD 0
+W Reckless 0 OM 1
+W Reckless 0 MO 0
+W Reckless 0 DMO 1
+W Reckless 0 ODM 2
+G Reckless 1 RH 0
+G Reckless 1 RT 1
+G Reckless 1 RG 1
+G Reckless 1 RL 1
+G Reckless 1 RN 1
+G Reckless 1 RV 1
+G Reckless 1 HR 0
+G Reckless 1 HT 1
+G Reckless 1 HG 1
+G Reckless 1 HL 1
+G Reckless 1 HN 1
+G Reckless 1 HV 1
+G Reckless 1 TR 0
+G Reckless 1 TH 0
+G Reckless 1 TG 0
+G Reckless 1 TL 0
+G Reckless 1 TN 0
+G Reckless 1 TV 1
+G Reckless 1 GR 0
+G Reckless 1 GH 0
+G Reckless 1 GT 0
+G Reckless 1 GL 0
+G Reckless 1 GN 0
+G Reckless 1 GV 1
+G Reckless 1 LR 0
+G Reckless 1 LH 0
+G Reckless 1 LT 1
+G Reckless 1 LG 1
+G Reckless 1 LN 0
+G Reckless 1 LV 1
+G Reckless 1 NR 0
+G Reckless 1 NH 0
+G Reckless 1 NT 1
+G Reckless 1 NG 1
+G Reckless 1 NL 0
+G Reckless 1 NV 1
+G Reckless 1 VR 0
+G Reckless 1 VH 0
+G Reckless 1 VT 0
+G Reckless 1 VG 0
+G Reckless 1 VL 0
+G Reckless 1 VN 0
+G Reckless 1 RTL 1
+G Reckless 1 LTR 1
+G Reckless 1 RLV 2
+G Reckless 1 VLR 0
+G Reckless 1 HRL 2
+G Reckless 1 LHR 0
+G Reckless 1 GTR 0
+G Reckless 1 RGT 1
+G Reckless 1 NLR 0
+G Reckless 1 RNL 1
+G Reckless 1 HRN 2
+G Reckless 1 TLVR 2
+G Reckless 1 RHGN 2
+D Reckless 1 0 0 0 0
+D Reckless 1 0 0 1 0
+D Reckless 1 0 1 0 1
+D Reckless 1 0 1 1 1
+D Reckless 1 5 0 0 0
+D Reckless 1 5 0 1 0
+D Reckless 1 5 1 0 1
+D Reckless 1 5 1 1 1
+D Reckless 1 8 0 0 0
+D Reckless 1 8 0 1 0
+D Reckless 1 8 1 0 1
+D Reckless 1 8 1 1 1
+D Reckless 1 9 0 0 1
+D Reckless 1 9 0 1 1
+D Reckless 1 9 1 0 1
+D Reckless 1 9 1 1 1
+D Reckless 1 40 0 0 1
+D Reckless 1 40 0 1 1
+D Reckless 1 40 1 0 1
+D Reckless 1 40 1 1 1
+O Reckless 1 0 1
+O Reckless 1 1 0
+O Reckless 1 5 0
+W Reckless 1 DO 0
+W Reckless 1 OD 0
+W Reckless 1 DM 1
+W Reckless 1 MD 0
+W Reckless 1 OM 1
+W Reckless 1 MO 0
+W Reckless 1 DMO 1
+W Reckless 1 ODM 2
+G Reckless 2 RH 0
+G Reckless 2 RT 1
+G Reckless 2 RG 1
+G Reckless 2 RL 1
+G Reckless 2 RN 1
+G Reckless 2 RV 1
+G Reckless 2 HR 0
+G Reckless 2 HT 1
+G Reckless 2 HG 1
+G Reckless 2 HL 1
+G Reckless 2 HN 1
+G Reckless 2 HV 1
+G Reckless 2 TR 0
+G Reckless 2 TH 0
+G Reckless 2 TG 0
+G Reckless 2 TL 0
+G Reckless 2 TN 0
+G Reckless 2 TV 1
+G Reckless 2 GR 0
+G Reckless 2 GH 0
+G Reckless 2 GT 0
+G Reckless 2 GL 0
+G Reckless 2 GN 0
+G Reckless 2 GV 1
+G Reckless 2 LR 0
+G Reckless 2 LH 0
+G Reckless 2 LT 1
+G Reckless 2 LG 1
+G Reckless 2 LN 0
+G Reckless 2 LV 1
+G Reckless 2 NR 0
+G Reckless 2 NH 0
+G Reckless 2 NT 1
+G Reckless 2 NG 1
+G Reckless 2 NL 0
+G Reckless 2 NV 1
+G Reckless 2 VR 0
+G Reckless 2 VH 0
+G Reckless 2 VT 0
+G Reckless 2 VG 0
+G Reckless 2 VL 0
+G Reckless 2 VN 0
+G Reckless 2 RTL 1
+G Reckless 2 LTR 1
+G Reckless 2 RLV 2
+G Reckless 2 VLR 0
+G Reckless 2 HRL 2
+G Reckless 2 LHR 0
+G Reckless 2 GTR 0
+G Reckless 2 RGT 1
+G Reckless 2 NLR 0
+G Reckless 2 RNL 1
+G Reckless 2 HRN 2
+G Reckless 2 TLVR 2
+G Reckless 2 RHGN 2
+D Reckless 2 0 0 0 0
+D Reckless 2 0 0 1 0
+D Reckless 2 0 1 0 1
+D Reckless 2 0 1 1 1
+D Reckless 2 5 0 0 0
+D Reckless 2 5 0 1 0
+D Reckless 2 5 1 0 1
+D Reckless 2 5 1 1 1
+D Reckless 2 8 0 0 0
+D Reckless 2 8 0 1 0
+D Reckless 2 8 1 0 1
+D Reckless 2 8 1 1 1
+D Reckless 2 9 0 0 1
+D Reckless 2 9 0 1 1
+D Reckless 2 9 1 0 1
+D Reckless 2 9 1 1 1
+D Reckless 2 40 0 0 1
+D Reckless 2 40 0 1 1
+D Reckless 2 40 1 0 1
+D Reckless 2 40 1 1 1
+O Reckless 2 0 1
+O Reckless 2 1 0
+O Reckless 2 5 0
+W Reckless 2 DO 0
+W Reckless 2 OD 0
+W Reckless 2 DM 1
+W Reckless 2 MD 0
+W Reckless 2 OM 1
+W Reckless 2 MO 0
+W Reckless 2 DMO 1
+W Reckless 2 ODM 2
+G Reckless 3 RH 0
+G Reckless 3 RT 1
+G Reckless 3 RG 1
+G Reckless 3 RL 1
+G Reckless 3 RN 1
+G Reckless 3 RV 1
+G Reckless 3 HR 0
+G Reckless 3 HT 1
+G Reckless 3 HG 1
+G Reckless 3 HL 1
+G Reckless 3 HN 1
+G Reckless 3 HV 1
+G Reckless 3 TR 0
+G Reckless 3 TH 0
+G Reckless 3 TG 0
+G Reckless 3 TL 0
+G Reckless 3 TN 0
+G Reckless 3 TV 1
+G Reckless 3 GR 0
+G Reckless 3 GH 0
+G Reckless 3 GT 0
+G Reckless 3 GL 0
+G Reckless 3 GN 0
+G Reckless 3 GV 1
+G Reckless 3 LR 0
+G Reckless 3 LH 0
+G Reckless 3 LT 1
+G Reckless 3 LG 1
+G Reckless 3 LN 0
+G Reckless 3 LV 1
+G Reckless 3 NR 0
+G Reckless 3 NH 0
+G Reckless 3 NT 1
+G Reckless 3 NG 1
+G Reckless 3 NL 0
+G Reckless 3 NV 1
+G Reckless 3 VR 0
+G Reckless 3 VH 0
+G Reckless 3 VT 0
+G Reckless 3 VG 0
+G Reckless 3 VL 0
+G Reckless 3 VN 0
+G Reckless 3 RTL 1
+G Reckless 3 LTR 1
+G Reckless 3 RLV 2
+G Reckless 3 VLR 0
+G Reckless 3 HRL 2
+G Reckless 3 LHR 0
+G Reckless 3 GTR 0
+G Reckless 3 RGT 1
+G Reckless 3 NLR 0
+G Reckless 3 RNL 1
+G Reckless 3 HRN 2
+G Reckless 3 TLVR 2
+G Reckless 3 RHGN 2
+D Reckless 3 0 0 0 0
+D Reckless 3 0 0 1 0
+D Reckless 3 0 1 0 1
+D Reckless 3 0 1 1 1
+D Reckless 3 5 0 0 0
+D Reckless 3 5 0 1 0
+D Reckless 3 5 1 0 1
+D Reckless 3 5 1 1 1
+D Reckless 3 8 0 0 0
+D Reckless 3 8 0 1 0
+D Reckless 3 8 1 0 1
+D Reckless 3 8 1 1 1
+D Reckless 3 9 0 0 1
+D Reckless 3 9 0 1 1
+D Reckless 3 9 1 0 1
+D Reckless 3 9 1 1 1
+D Reckless 3 40 0 0 1
+D Reckless 3 40 0 1 1
+D Reckless 3 40 1 0 1
+D Reckless 3 40 1 1 1
+O Reckless 3 0 1
+O Reckless 3 1 0
+O Reckless 3 5 0
+W Reckless 3 DO 0
+W Reckless 3 OD 0
+W Reckless 3 DM 1
+W Reckless 3 MD 0
+W Reckless 3 OM 1
+W Reckless 3 MO 0
+W Reckless 3 DMO 1
+W Reckless 3 ODM 2
+G Experimental 0 RH 0
+G Experimental 0 RT 1
+G Experimental 0 RG 1
+G Experimental 0 RL 1
+G Experimental 0 RN 1
+G Experimental 0 RV 1
+G Experimental 0 HR 0
+G Experimental 0 HT 1
+G Experimental 0 HG 1
+G Experimental 0 HL 1
+G Experimental 0 HN 1
+G Experimental 0 HV 1
+G Experimental 0 TR 0
+G Experimental 0 TH 0
+G Experimental 0 TG 0
+G Experimental 0 TL 0
+G Experimental 0 TN 0
+G Experimental 0 TV 1
+G Experimental 0 GR 0
+G Experimental 0 GH 0
+G Experimental 0 GT 0
+G Experimental 0 GL 0
+G Experimental 0 GN 0
+G Experimental 0 GV 1
+G Experimental 0 LR 0
+G Experimental 0 LH 0
+G Experimental 0 LT 1
+G Experimental 0 LG 1
+G Experimental 0 LN 0
+G Experimental 0 LV 1
+G Experimental 0 NR 0
+G Experimental 0 NH 0
+G Experimental 0 NT 1
+G Experimental 0 NG 1
+G Experimental 0 NL 0
+G Experimental 0 NV 1
+G Experimental 0 VR 0
+G Experimental 0 VH 0
+G Experimental 0 VT 0
+G Experimental 0 VG 0
+G Experimental 0 VL 0
+G Experimental 0 VN 0
+G Experimental 0 RTL 1
+G Experimental 0 LTR 1
+G Experimental 0 RLV 2
+G Experimental 0 VLR 0
+G Experimental 0 HRL 2
+G Experimental 0 LHR 0
+G Experimental 0 GTR 0
+G Experimental 0 RGT 1
+G Experimental 0 NLR 0
+G Experimental 0 RNL 1
+G Experimental 0 HRN 2
+G Experimental 0 TLVR 2
+G Experimental 0 RHGN 2
+D Experimental 0 0 0 0 0
+D Experimental 0 0 0 1 0
+D Experimental 0 0 1 0 1
+D Experimental 0 0 1 1 1
+D Experimental 0 5 0 0 0
+D Experimental 0 5 0 1 0
+D Experimental 0 5 1 0 1
+D Experimental 0 5 1 1 1
+D Experimental 0 8 0 0 0
+D Experimental 0 8 0 1 0
+D Experimental 0 8 1 0 1
+D Experimental 0 8 1 1 1
+D Experimental 0 9 0 0 1
+D Experimental 0 9 0 1 1
+D Experimental 0 9 1 0 1
+D Experimental 0 9 1 1 1
+D Experimental 0 40 0 0 1
+D Experimental 0 40 0 1 1
+D Experimental 0 40 1 0 1
+D Experimental 0 40 1 1 1
+O Experimental 0 0 1
+O Experimental 0 1 0
+O Experimental 0 5 0
+W Experimental 0 DO 0
+W Experimental 0 OD 0
+W Experimental 0 DM 1
+W Experimental 0 MD 0
+W Experimental 0 OM 1
+W Experimental 0 MO 0
+W Experimental 0 DMO 1
+W Experimental 0 ODM 2
+G Experimental 1 RH 0
+G Experimental 1 RT 1
+G Experimental 1 RG 1
+G Experimental 1 RL 1
+G Experimental 1 RN 1
+G Experimental 1 RV 1
+G Experimental 1 HR 0
+G Experimental 1 HT 1
+G Experimental 1 HG 1
+G Experimental 1 HL 1
+G Experimental 1 HN 1
+G Experimental 1 HV 1
+G Experimental 1 TR 0
+G Experimental 1 TH 0
+G Experimental 1 TG 0
+G Experimental 1 TL 0
+G Experimental 1 TN 0
+G Experimental 1 TV 1
+G Experimental 1 GR 0
+G Experimental 1 GH 0
+G Experimental 1 GT 0
+G Experimental 1 GL 0
+G Experimental 1 GN 0
+G Experimental 1 GV 1
+G Experimental 1 LR 0
+G Experimental 1 LH 0
+G Experimental 1 LT 1
+G Experimental 1 LG 1
+G Experimental 1 LN 0
+G Experimental 1 LV 1
+G Experimental 1 NR 0
+G Experimental 1 NH 0
+G Experimental 1 NT 1
+G Experimental 1 NG 1
+G Experimental 1 NL 0
+G Experimental 1 NV 1
+G Experimental 1 VR 0
+G Experimental 1 VH 0
+G Experimental 1 VT 0
+G Experimental 1 VG 0
+G Experimental 1 VL 0
+G Experimental 1 VN 0
+G Experimental 1 RTL 1
+G Experimental 1 LTR 1
+G Experimental 1 RLV 2
+G Experimental 1 VLR 0
+G Experimental 1 HRL 2
+G Experimental 1 LHR 0
+G Experimental 1 GTR 0
+G Experimental 1 RGT 1
+G Experimental 1 NLR 0
+G Experimental 1 RNL 1
+G Experimental 1 HRN 2
+G Experimental 1 TLVR 2
+G Experimental 1 RHGN 2
+D Experimental 1 0 0 0 0
+D Experimental 1 0 0 1 0
+D Experimental 1 0 1 0 1
+D Experimental 1 0 1 1 1
+D Experimental 1 5 0 0 0
+D Experimental 1 5 0 1 0
+D Experimental 1 5 1 0 1
+D Experimental 1 5 1 1 1
+D Experimental 1 8 0 0 0
+D Experimental 1 8 0 1 0
+D Experimental 1 8 1 0 1
+D Experimental 1 8 1 1 1
+D Experimental 1 9 0 0 1
+D Experimental 1 9 0 1 1
+D Experimental 1 9 1 0 1
+D Experimental 1 9 1 1 1
+D Experimental 1 40 0 0 1
+D Experimental 1 40 0 1 1
+D Experimental 1 40 1 0 1
+D Experimental 1 40 1 1 1
+O Experimental 1 0 1
+O Experimental 1 1 0
+O Experimental 1 5 0
+W Experimental 1 DO 0
+W Experimental 1 OD 0
+W Experimental 1 DM 1
+W Experimental 1 MD 0
+W Experimental 1 OM 1
+W Experimental 1 MO 0
+W Experimental 1 DMO 1
+W Experimental 1 ODM 2
+G Experimental 2 RH 0
+G Experimental 2 RT 1
+G Experimental 2 RG 1
+G Experimental 2 RL 1
+G Experimental 2 RN 1
+G Experimental 2 RV 1
+G Experimental 2 HR 0
+G Experimental 2 HT 1
+G Experimental 2 HG 1
+G Experimental 2 HL 1
+G Experimental 2 HN 1
+G Experimental 2 HV 1
+G Experimental 2 TR 0
+G Experimental 2 TH 0
+G Experimental 2 TG 0
+G Experimental 2 TL 0
+G Experimental 2 TN 0
+G Experimental 2 TV 1
+G Experimental 2 GR 0
+G Experimental 2 GH 0
+G Experimental 2 GT 0
+G Experimental 2 GL 0
+G Experimental 2 GN 0
+G Experimental 2 GV 1
+G Experimental 2 LR 0
+G Experimental 2 LH 0
+G Experimental 2 LT 1
+G Experimental 2 LG 1
+G Experimental 2 LN 0
+G Experimental 2 LV 1
+G Experimental 2 NR 0
+G Experimental 2 NH 0
+G Experimental 2 NT 1
+G Experimental 2 NG 1
+G Experimental 2 NL 0
+G Experimental 2 NV 1
+G Experimental 2 VR 0
+G Experimental 2 VH 0
+G Experimental 2 VT 0
+G Experimental 2 VG 0
+G Experimental 2 VL 0
+G Experimental 2 VN 0
+G Experimental 2 RTL 1
+G Experimental 2 LTR 1
+G Experimental 2 RLV 2
+G Experimental 2 VLR 0
+G Experimental 2 HRL 2
+G Experimental 2 LHR 0
+G Experimental 2 GTR 0
+G Experimental 2 RGT 1
+G Experimental 2 NLR 0
+G Experimental 2 RNL 1
+G Experimental 2 HRN 2
+G Experimental 2 TLVR 2
+G Experimental 2 RHGN 2
+D Experimental 2 0 0 0 0
+D Experimental 2 0 0 1 0
+D Experimental 2 0 1 0 1
+D Experimental 2 0 1 1 1
+D Experimental 2 5 0 0 0
+D Experimental 2 5 0 1 0
+D Experimental 2 5 1 0 1
+D Experimental 2 5 1 1 1
+D Experimental 2 8 0 0 0
+D Experimental 2 8 0 1 0
+D Experimental 2 8 1 0 1
+D Experimental 2 8 1 1 1
+D Experimental 2 9 0 0 1
+D Experimental 2 9 0 1 1
+D Experimental 2 9 1 0 1
+D Experimental 2 9 1 1 1
+D Experimental 2 40 0 0 1
+D Experimental 2 40 0 1 1
+D Experimental 2 40 1 0 1
+D Experimental 2 40 1 1 1
+O Experimental 2 0 1
+O Experimental 2 1 0
+O Experimental 2 5 0
+W Experimental 2 DO 0
+W Experimental 2 OD 0
+W Experimental 2 DM 1
+W Experimental 2 MD 0
+W Experimental 2 OM 1
+W Experimental 2 MO 0
+W Experimental 2 DMO 1
+W Experimental 2 ODM 2
+G Experimental 3 RH 0
+G Experimental 3 RT 1
+G Experimental 3 RG 1
+G Experimental 3 RL 1
+G Experimental 3 RN 1
+G Experimental 3 RV 1
+G Experimental 3 HR 0
+G Experimental 3 HT 1
+G Experimental 3 HG 1
+G Experimental 3 HL 1
+G Experimental 3 HN 1
+G Experimental 3 HV 1
+G Experimental 3 TR 0
+G Experimental 3 TH 0
+G Experimental 3 TG 0
+G Experimental 3 TL 0
+G Experimental 3 TN 0
+G Experimental 3 TV 1
+G Experimental 3 GR 0
+G Experimental 3 GH 0
+G Experimental 3 GT 0
+G Experimental 3 GL 0
+G Experimental 3 GN 0
+G Experimental 3 GV 1
+G Experimental 3 LR 0
+G Experimental 3 LH 0
+G Experimental 3 LT 1
+G Experimental 3 LG 1
+G Experimental 3 LN 0
+G Experimental 3 LV 1
+G Experimental 3 NR 0
+G Experimental 3 NH 0
+G Experimental 3 NT 1
+G Experimental 3 NG 1
+G Experimental 3 NL 0
+G Experimental 3 NV 1
+G Experimental 3 VR 0
+G Experimental 3 VH 0
+G Experimental 3 VT 0
+G Experimental 3 VG 0
+G Experimental 3 VL 0
+G Experimental 3 VN 0
+G Experimental 3 RTL 1
+G Experimental 3 LTR 1
+G Experimental 3 RLV 2
+G Experimental 3 VLR 0
+G Experimental 3 HRL 2
+G Experimental 3 LHR 0
+G Experimental 3 GTR 0
+G Experimental 3 RGT 1
+G Experimental 3 NLR 0
+G Experimental 3 RNL 1
+G Experimental 3 HRN 2
+G Experimental 3 TLVR 2
+G Experimental 3 RHGN 2
+D Experimental 3 0 0 0 0
+D Experimental 3 0 0 1 0
+D Experimental 3 0 1 0 1
+D Experimental 3 0 1 1 1
+D Experimental 3 5 0 0 0
+D Experimental 3 5 0 1 0
+D Experimental 3 5 1 0 1
+D Experimental 3 5 1 1 1
+D Experimental 3 8 0 0 0
+D Experimental 3 8 0 1 0
+D Experimental 3 8 1 0 1
+D Experimental 3 8 1 1 1
+D Experimental 3 9 0 0 1
+D Experimental 3 9 0 1 1
+D Experimental 3 9 1 0 1
+D Experimental 3 9 1 1 1
+D Experimental 3 40 0 0 1
+D Experimental 3 40 0 1 1
+D Experimental 3 40 1 0 1
+D Experimental 3 40 1 1 1
+O Experimental 3 0 1
+O Experimental 3 1 0
+O Experimental 3 5 0
+W Experimental 3 DO 0
+W Experimental 3 OD 0
+W Experimental 3 DM 1
+W Experimental 3 MD 0
+W Experimental 3 OM 1
+W Experimental 3 MO 0
+W Experimental 3 DMO 1
+W Experimental 3 ODM 2

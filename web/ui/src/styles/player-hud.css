@@ -1,0 +1,60 @@
+/* Player HUD: the player colour lives on the HUD rather than as a glow on the
+   board. Each life total sits in a solid box of its player's colour, and a
+   player's name box fills with that colour while they are a legal target.
+   No glows: the turn "sun" behind the life total, the turn halo and the
+   targeting box-shadow are all removed. */
+
+/* Life total and name are 20% larger. zoom scales the padding and the box
+   with the digits, at every responsive size the older rules set. */
+.player-identity-box .battlefield-life,
+.player-identity-box .battlefield-name {
+  zoom: 1.2;
+}
+
+.player-identity-box .battlefield-life {
+  background: var(--player-accent, #4da3ff) !important;
+  color: #0b0c10 !important;
+  -webkit-text-fill-color: #0b0c10;
+  text-shadow: none !important;
+  filter: none !important;
+  animation: none !important;
+  border-radius: 2px;
+  padding: 2px 7px !important;
+}
+/* The shield backing and the animated turn sun behind the digits. */
+.player-identity-box .battlefield-life::before,
+.player-identity-box .battlefield-life::after,
+[data-action-lighting] :is(.battlefield-life.turn-lit, [data-active-turn="true"] .mobile-mtga-hud-life)::after {
+  display: none !important;
+}
+[data-active-turn="true"] .mobile-mtga-hud-life,
+.mobile-mtga-avatar--active-turn {
+  text-shadow: none !important;
+  filter: none !important;
+  animation: none !important;
+}
+
+/* Targeting: the name box transitions to a solid player-colour fill. */
+.player-identity-box .battlefield-name {
+  border-radius: 2px;
+  padding: 1px 6px;
+  transition: background-color 220ms ease, color 220ms ease;
+}
+.player-identity-box.player-target-box .battlefield-name {
+  background: var(--player-accent, #4da3ff) !important;
+  color: #0b0c10 !important;
+  -webkit-text-fill-color: #0b0c10;
+  text-shadow: none !important;
+}
+.player-identity-box.player-target-box .battlefield-name * {
+  color: inherit !important;
+  -webkit-text-fill-color: inherit;
+  text-shadow: none !important;
+}
+[data-player-target].player-target-box,
+[data-player-target].player-target-box:is(:hover, :focus-visible, [data-cast-hovered="true"]) {
+  box-shadow: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .player-identity-box .battlefield-name { transition: none; }
+}

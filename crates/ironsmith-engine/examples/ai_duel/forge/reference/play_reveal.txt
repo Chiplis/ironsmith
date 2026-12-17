@@ -1,0 +1,6208 @@
+S Default 0 0 - 0 0 0 0 -
+S Default 1 0 - 0 0 0 0 -
+S Default 2 0 - 0 0 0 0 -
+S Default 3 0 - 0 0 0 0 -
+S Default 0 0 - 0 0 1 0 -
+S Default 1 0 - 0 0 1 0 -
+S Default 2 0 - 0 0 1 0 -
+S Default 3 0 - 0 0 1 0 -
+S Default 0 1 - 0 0 0 0 -
+S Default 1 1 - 0 0 0 0 -
+S Default 2 1 - 0 0 0 0 -
+S Default 3 1 - 0 0 0 0 -
+S Default 0 1 - 0 0 1 0 -
+S Default 1 1 - 0 0 1 0 -
+S Default 2 1 - 0 0 1 0 -
+S Default 3 1 - 0 0 1 0 -
+S Default 0 2 - 0 0 0 0 -
+S Default 1 2 - 0 0 0 0 -
+S Default 2 2 - 0 0 0 0 -
+S Default 3 2 - 0 0 0 0 -
+S Default 0 2 - 0 0 1 0 -
+S Default 1 2 - 0 0 1 0 -
+S Default 2 2 - 0 0 1 0 -
+S Default 3 2 - 0 0 1 0 -
+S Default 0 3 - 0 0 0 0 -
+S Default 1 3 - 0 0 0 0 -
+S Default 2 3 - 0 0 0 0 -
+S Default 3 3 - 0 0 0 0 -
+S Default 0 3 - 0 0 1 0 -
+S Default 1 3 - 0 0 1 0 -
+S Default 2 3 - 0 0 1 0 -
+S Default 3 3 - 0 0 1 0 -
+S Default 0 0 - 1 0 0 0 -
+S Default 1 0 - 1 0 0 0 -
+S Default 2 0 - 1 0 0 0 -
+S Default 3 0 - 1 0 0 0 -
+S Default 0 0 - 1 0 1 0 -
+S Default 1 0 - 1 0 1 0 -
+S Default 2 0 - 1 0 1 0 -
+S Default 3 0 - 1 0 1 0 -
+S Default 0 1 - 1 0 0 0 -
+S Default 1 1 - 1 0 0 0 -
+S Default 2 1 - 1 0 0 0 -
+S Default 3 1 - 1 0 0 0 -
+S Default 0 1 - 1 0 1 0 -
+S Default 1 1 - 1 0 1 0 -
+S Default 2 1 - 1 0 1 0 -
+S Default 3 1 - 1 0 1 0 -
+S Default 0 2 - 1 0 0 0 -
+S Default 1 2 - 1 0 0 0 -
+S Default 2 2 - 1 0 0 0 -
+S Default 3 2 - 1 0 0 0 -
+S Default 0 2 - 1 0 1 0 -
+S Default 1 2 - 1 0 1 0 -
+S Default 2 2 - 1 0 1 0 -
+S Default 3 2 - 1 0 1 0 -
+S Default 0 3 - 1 0 0 0 -
+S Default 1 3 - 1 0 0 0 -
+S Default 2 3 - 1 0 0 0 -
+S Default 3 3 - 1 0 0 0 -
+S Default 0 3 - 1 0 1 0 -
+S Default 1 3 - 1 0 1 0 -
+S Default 2 3 - 1 0 1 0 -
+S Default 3 3 - 1 0 1 0 -
+S Default 0 0 B 0 0 0 0 -
+S Default 1 0 B 0 0 0 0 -
+S Default 2 0 B 0 0 0 0 -
+S Default 3 0 B 0 0 0 0 -
+S Default 0 0 B 0 0 1 1 Lightning_Bolt
+S Default 1 0 B 0 0 1 1 Lightning_Bolt
+S Default 2 0 B 0 0 1 1 Lightning_Bolt
+S Default 3 0 B 0 0 1 1 Lightning_Bolt
+S Default 0 1 B 0 0 0 0 -
+S Default 1 1 B 0 0 0 0 -
+S Default 2 1 B 0 0 0 0 -
+S Default 3 1 B 0 0 0 0 -
+S Default 0 1 B 0 0 1 1 Lightning_Bolt
+S Default 1 1 B 0 0 1 1 Lightning_Bolt
+S Default 2 1 B 0 0 1 1 Lightning_Bolt
+S Default 3 1 B 0 0 1 1 Lightning_Bolt
+S Default 0 2 B 0 0 0 0 -
+S Default 1 2 B 0 0 0 0 -
+S Default 2 2 B 0 0 0 0 -
+S Default 3 2 B 0 0 0 0 -
+S Default 0 2 B 0 0 1 1 Lightning_Bolt
+S Default 1 2 B 0 0 1 1 Lightning_Bolt
+S Default 2 2 B 0 0 1 1 Lightning_Bolt
+S Default 3 2 B 0 0 1 1 Lightning_Bolt
+S Default 0 3 B 0 0 0 0 -
+S Default 1 3 B 0 0 0 0 -
+S Default 2 3 B 0 0 0 0 -
+S Default 3 3 B 0 0 0 0 -
+S Default 0 3 B 0 0 1 1 Lightning_Bolt
+S Default 1 3 B 0 0 1 1 Lightning_Bolt
+S Default 2 3 B 0 0 1 1 Lightning_Bolt
+S Default 3 3 B 0 0 1 1 Lightning_Bolt
+S Default 0 0 B 1 0 0 1 Lightning_Bolt
+S Default 1 0 B 1 0 0 1 Lightning_Bolt
+S Default 2 0 B 1 0 0 0 -
+S Default 3 0 B 1 0 0 0 -
+S Default 0 0 B 1 0 1 1 Lightning_Bolt
+S Default 1 0 B 1 0 1 1 Lightning_Bolt
+S Default 2 0 B 1 0 1 1 Lightning_Bolt
+S Default 3 0 B 1 0 1 1 Lightning_Bolt
+S Default 0 1 B 1 0 0 0 -
+S Default 1 1 B 1 0 0 0 -
+S Default 2 1 B 1 0 0 0 -
+S Default 3 1 B 1 0 0 0 -
+S Default 0 1 B 1 0 1 1 Lightning_Bolt
+S Default 1 1 B 1 0 1 1 Lightning_Bolt
+S Default 2 1 B 1 0 1 1 Lightning_Bolt
+S Default 3 1 B 1 0 1 1 Lightning_Bolt
+S Default 0 2 B 1 0 0 0 -
+S Default 1 2 B 1 0 0 0 -
+S Default 2 2 B 1 0 0 0 -
+S Default 3 2 B 1 0 0 0 -
+S Default 0 2 B 1 0 1 1 Lightning_Bolt
+S Default 1 2 B 1 0 1 1 Lightning_Bolt
+S Default 2 2 B 1 0 1 1 Lightning_Bolt
+S Default 3 2 B 1 0 1 1 Lightning_Bolt
+S Default 0 3 B 1 0 0 0 -
+S Default 1 3 B 1 0 0 1 Lightning_Bolt
+S Default 2 3 B 1 0 0 0 -
+S Default 3 3 B 1 0 0 0 -
+S Default 0 3 B 1 0 1 1 Lightning_Bolt
+S Default 1 3 B 1 0 1 1 Lightning_Bolt
+S Default 2 3 B 1 0 1 1 Lightning_Bolt
+S Default 3 3 B 1 0 1 1 Lightning_Bolt
+S Default 0 0 C 0 0 0 0 -
+S Default 1 0 C 0 0 0 0 -
+S Default 2 0 C 0 0 0 0 -
+S Default 3 0 C 0 0 0 0 -
+S Default 0 0 C 0 0 1 1 Counterspell
+S Default 1 0 C 0 0 1 1 Counterspell
+S Default 2 0 C 0 0 1 1 Counterspell
+S Default 3 0 C 0 0 1 1 Counterspell
+S Default 0 1 C 0 0 0 0 -
+S Default 1 1 C 0 0 0 0 -
+S Default 2 1 C 0 0 0 0 -
+S Default 3 1 C 0 0 0 0 -
+S Default 0 1 C 0 0 1 1 Counterspell
+S Default 1 1 C 0 0 1 1 Counterspell
+S Default 2 1 C 0 0 1 1 Counterspell
+S Default 3 1 C 0 0 1 1 Counterspell
+S Default 0 2 C 0 0 0 0 -
+S Default 1 2 C 0 0 0 0 -
+S Default 2 2 C 0 0 0 0 -
+S Default 3 2 C 0 0 0 0 -
+S Default 0 2 C 0 0 1 1 Counterspell
+S Default 1 2 C 0 0 1 1 Counterspell
+S Default 2 2 C 0 0 1 1 Counterspell
+S Default 3 2 C 0 0 1 1 Counterspell
+S Default 0 3 C 0 0 0 0 -
+S Default 1 3 C 0 0 0 0 -
+S Default 2 3 C 0 0 0 0 -
+S Default 3 3 C 0 0 0 0 -
+S Default 0 3 C 0 0 1 1 Counterspell
+S Default 1 3 C 0 0 1 1 Counterspell
+S Default 2 3 C 0 0 1 1 Counterspell
+S Default 3 3 C 0 0 1 1 Counterspell
+S Default 0 0 C 1 0 0 0 -
+S Default 1 0 C 1 0 0 0 -
+S Default 2 0 C 1 0 0 0 -
+S Default 3 0 C 1 0 0 0 -
+S Default 0 0 C 1 0 1 1 Counterspell
+S Default 1 0 C 1 0 1 1 Counterspell
+S Default 2 0 C 1 0 1 1 Counterspell
+S Default 3 0 C 1 0 1 1 Counterspell
+S Default 0 1 C 1 0 0 0 -
+S Default 1 1 C 1 0 0 0 -
+S Default 2 1 C 1 0 0 0 -
+S Default 3 1 C 1 0 0 0 -
+S Default 0 1 C 1 0 1 1 Counterspell
+S Default 1 1 C 1 0 1 1 Counterspell
+S Default 2 1 C 1 0 1 1 Counterspell
+S Default 3 1 C 1 0 1 1 Counterspell
+S Default 0 2 C 1 0 0 0 -
+S Default 1 2 C 1 0 0 0 -
+S Default 2 2 C 1 0 0 0 -
+S Default 3 2 C 1 0 0 0 -
+S Default 0 2 C 1 0 1 1 Counterspell
+S Default 1 2 C 1 0 1 1 Counterspell
+S Default 2 2 C 1 0 1 1 Counterspell
+S Default 3 2 C 1 0 1 1 Counterspell
+S Default 0 3 C 1 0 0 0 -
+S Default 1 3 C 1 0 0 0 -
+S Default 2 3 C 1 0 0 0 -
+S Default 3 3 C 1 0 0 0 -
+S Default 0 3 C 1 0 1 1 Counterspell
+S Default 1 3 C 1 0 1 1 Counterspell
+S Default 2 3 C 1 0 1 1 Counterspell
+S Default 3 3 C 1 0 1 1 Counterspell
+S Default 0 0 BC 0 0 0 0 -
+S Default 1 0 BC 0 0 0 0 -
+S Default 2 0 BC 0 0 0 0 -
+S Default 3 0 BC 0 0 0 0 -
+S Default 0 0 BC 0 0 1 1 Counterspell
+S Default 1 0 BC 0 0 1 1 Counterspell
+S Default 2 0 BC 0 0 1 1 Counterspell
+S Default 3 0 BC 0 0 1 1 Counterspell
+S Default 0 1 BC 0 0 0 0 -
+S Default 1 1 BC 0 0 0 0 -
+S Default 2 1 BC 0 0 0 0 -
+S Default 3 1 BC 0 0 0 0 -
+S Default 0 1 BC 0 0 1 1 Counterspell
+S Default 1 1 BC 0 0 1 1 Counterspell
+S Default 2 1 BC 0 0 1 1 Counterspell
+S Default 3 1 BC 0 0 1 1 Counterspell
+S Default 0 2 BC 0 0 0 0 -
+S Default 1 2 BC 0 0 0 0 -
+S Default 2 2 BC 0 0 0 0 -
+S Default 3 2 BC 0 0 0 0 -
+S Default 0 2 BC 0 0 1 1 Counterspell
+S Default 1 2 BC 0 0 1 1 Counterspell
+S Default 2 2 BC 0 0 1 1 Counterspell
+S Default 3 2 BC 0 0 1 1 Counterspell
+S Default 0 3 BC 0 0 0 0 -
+S Default 1 3 BC 0 0 0 0 -
+S Default 2 3 BC 0 0 0 0 -
+S Default 3 3 BC 0 0 0 0 -
+S Default 0 3 BC 0 0 1 1 Counterspell
+S Default 1 3 BC 0 0 1 1 Counterspell
+S Default 2 3 BC 0 0 1 1 Counterspell
+S Default 3 3 BC 0 0 1 1 Counterspell
+S Default 0 0 BC 1 0 0 1 Lightning_Bolt
+S Default 1 0 BC 1 0 0 1 Lightning_Bolt
+S Default 2 0 BC 1 0 0 0 -
+S Default 3 0 BC 1 0 0 0 -
+S Default 0 0 BC 1 0 1 1 Lightning_Bolt
+S Default 1 0 BC 1 0 1 1 Lightning_Bolt
+S Default 2 0 BC 1 0 1 1 Counterspell
+S Default 3 0 BC 1 0 1 1 Counterspell
+S Default 0 1 BC 1 0 0 0 -
+S Default 1 1 BC 1 0 0 0 -
+S Default 2 1 BC 1 0 0 0 -
+S Default 3 1 BC 1 0 0 0 -
+S Default 0 1 BC 1 0 1 1 Counterspell
+S Default 1 1 BC 1 0 1 1 Counterspell
+S Default 2 1 BC 1 0 1 1 Counterspell
+S Default 3 1 BC 1 0 1 1 Counterspell
+S Default 0 2 BC 1 0 0 0 -
+S Default 1 2 BC 1 0 0 0 -
+S Default 2 2 BC 1 0 0 0 -
+S Default 3 2 BC 1 0 0 0 -
+S Default 0 2 BC 1 0 1 1 Counterspell
+S Default 1 2 BC 1 0 1 1 Counterspell
+S Default 2 2 BC 1 0 1 1 Counterspell
+S Default 3 2 BC 1 0 1 1 Counterspell
+S Default 0 3 BC 1 0 0 0 -
+S Default 1 3 BC 1 0 0 1 Lightning_Bolt
+S Default 2 3 BC 1 0 0 0 -
+S Default 3 3 BC 1 0 0 0 -
+S Default 0 3 BC 1 0 1 1 Counterspell
+S Default 1 3 BC 1 0 1 1 Lightning_Bolt
+S Default 2 3 BC 1 0 1 1 Counterspell
+S Default 3 3 BC 1 0 1 1 Counterspell
+S Default 0 0 - 0 1 0 0 -
+S Default 1 0 - 0 1 0 0 -
+S Default 2 0 - 0 1 0 0 -
+S Default 3 0 - 0 1 0 0 -
+S Default 0 0 - 0 1 1 0 -
+S Default 1 0 - 0 1 1 0 -
+S Default 2 0 - 0 1 1 0 -
+S Default 3 0 - 0 1 1 0 -
+S Default 0 1 - 0 1 0 0 -
+S Default 1 1 - 0 1 0 0 -
+S Default 2 1 - 0 1 0 0 -
+S Default 3 1 - 0 1 0 0 -
+S Default 0 1 - 0 1 1 0 -
+S Default 1 1 - 0 1 1 0 -
+S Default 2 1 - 0 1 1 0 -
+S Default 3 1 - 0 1 1 0 -
+S Default 0 2 - 0 1 0 0 -
+S Default 1 2 - 0 1 0 0 -
+S Default 2 2 - 0 1 0 0 -
+S Default 3 2 - 0 1 0 0 -
+S Default 0 2 - 0 1 1 0 -
+S Default 1 2 - 0 1 1 0 -
+S Default 2 2 - 0 1 1 0 -
+S Default 3 2 - 0 1 1 0 -
+S Default 0 3 - 0 1 0 0 -
+S Default 1 3 - 0 1 0 0 -
+S Default 2 3 - 0 1 0 0 -
+S Default 3 3 - 0 1 0 0 -
+S Default 0 3 - 0 1 1 0 -
+S Default 1 3 - 0 1 1 0 -
+S Default 2 3 - 0 1 1 0 -
+S Default 3 3 - 0 1 1 0 -
+S Default 0 0 - 1 1 0 0 -
+S Default 1 0 - 1 1 0 0 -
+S Default 2 0 - 1 1 0 0 -
+S Default 3 0 - 1 1 0 0 -
+S Default 0 0 - 1 1 1 0 -
+S Default 1 0 - 1 1 1 0 -
+S Default 2 0 - 1 1 1 0 -
+S Default 3 0 - 1 1 1 0 -
+S Default 0 1 - 1 1 0 0 -
+S Default 1 1 - 1 1 0 0 -
+S Default 2 1 - 1 1 0 0 -
+S Default 3 1 - 1 1 0 0 -
+S Default 0 1 - 1 1 1 0 -
+S Default 1 1 - 1 1 1 0 -
+S Default 2 1 - 1 1 1 0 -
+S Default 3 1 - 1 1 1 0 -
+S Default 0 2 - 1 1 0 0 -
+S Default 1 2 - 1 1 0 0 -
+S Default 2 2 - 1 1 0 0 -
+S Default 3 2 - 1 1 0 0 -
+S Default 0 2 - 1 1 1 0 -
+S Default 1 2 - 1 1 1 0 -
+S Default 2 2 - 1 1 1 0 -
+S Default 3 2 - 1 1 1 0 -
+S Default 0 3 - 1 1 0 0 -
+S Default 1 3 - 1 1 0 0 -
+S Default 2 3 - 1 1 0 0 -
+S Default 3 3 - 1 1 0 0 -
+S Default 0 3 - 1 1 1 0 -
+S Default 1 3 - 1 1 1 0 -
+S Default 2 3 - 1 1 1 0 -
+S Default 3 3 - 1 1 1 0 -
+S Default 0 0 B 0 1 0 0 -
+S Default 1 0 B 0 1 0 0 -
+S Default 2 0 B 0 1 0 0 -
+S Default 3 0 B 0 1 0 0 -
+S Default 0 0 B 0 1 1 1 Lightning_Bolt
+S Default 1 0 B 0 1 1 1 Lightning_Bolt
+S Default 2 0 B 0 1 1 1 Lightning_Bolt
+S Default 3 0 B 0 1 1 1 Lightning_Bolt
+S Default 0 1 B 0 1 0 0 -
+S Default 1 1 B 0 1 0 0 -
+S Default 2 1 B 0 1 0 0 -
+S Default 3 1 B 0 1 0 0 -
+S Default 0 1 B 0 1 1 1 Lightning_Bolt
+S Default 1 1 B 0 1 1 1 Lightning_Bolt
+S Default 2 1 B 0 1 1 1 Lightning_Bolt
+S Default 3 1 B 0 1 1 1 Lightning_Bolt
+S Default 0 2 B 0 1 0 0 -
+S Default 1 2 B 0 1 0 0 -
+S Default 2 2 B 0 1 0 0 -
+S Default 3 2 B 0 1 0 0 -
+S Default 0 2 B 0 1 1 1 Lightning_Bolt
+S Default 1 2 B 0 1 1 1 Lightning_Bolt
+S Default 2 2 B 0 1 1 1 Lightning_Bolt
+S Default 3 2 B 0 1 1 1 Lightning_Bolt
+S Default 0 3 B 0 1 0 0 -
+S Default 1 3 B 0 1 0 0 -
+S Default 2 3 B 0 1 0 0 -
+S Default 3 3 B 0 1 0 0 -
+S Default 0 3 B 0 1 1 1 Lightning_Bolt
+S Default 1 3 B 0 1 1 1 Lightning_Bolt
+S Default 2 3 B 0 1 1 1 Lightning_Bolt
+S Default 3 3 B 0 1 1 1 Lightning_Bolt
+S Default 0 0 B 1 1 0 1 Lightning_Bolt
+S Default 1 0 B 1 1 0 1 Lightning_Bolt
+S Default 2 0 B 1 1 0 0 -
+S Default 3 0 B 1 1 0 0 -
+S Default 0 0 B 1 1 1 1 Lightning_Bolt
+S Default 1 0 B 1 1 1 1 Lightning_Bolt
+S Default 2 0 B 1 1 1 1 Lightning_Bolt
+S Default 3 0 B 1 1 1 1 Lightning_Bolt
+S Default 0 1 B 1 1 0 0 -
+S Default 1 1 B 1 1 0 0 -
+S Default 2 1 B 1 1 0 0 -
+S Default 3 1 B 1 1 0 0 -
+S Default 0 1 B 1 1 1 1 Lightning_Bolt
+S Default 1 1 B 1 1 1 1 Lightning_Bolt
+S Default 2 1 B 1 1 1 1 Lightning_Bolt
+S Default 3 1 B 1 1 1 1 Lightning_Bolt
+S Default 0 2 B 1 1 0 0 -
+S Default 1 2 B 1 1 0 0 -
+S Default 2 2 B 1 1 0 0 -
+S Default 3 2 B 1 1 0 0 -
+S Default 0 2 B 1 1 1 1 Lightning_Bolt
+S Default 1 2 B 1 1 1 1 Lightning_Bolt
+S Default 2 2 B 1 1 1 1 Lightning_Bolt
+S Default 3 2 B 1 1 1 1 Lightning_Bolt
+S Default 0 3 B 1 1 0 0 -
+S Default 1 3 B 1 1 0 1 Lightning_Bolt
+S Default 2 3 B 1 1 0 0 -
+S Default 3 3 B 1 1 0 0 -
+S Default 0 3 B 1 1 1 1 Lightning_Bolt
+S Default 1 3 B 1 1 1 1 Lightning_Bolt
+S Default 2 3 B 1 1 1 1 Lightning_Bolt
+S Default 3 3 B 1 1 1 1 Lightning_Bolt
+S Default 0 0 C 0 1 0 1 Counterspell
+S Default 1 0 C 0 1 0 0 -
+S Default 2 0 C 0 1 0 1 Counterspell
+S Default 3 0 C 0 1 0 1 Counterspell
+S Default 0 0 C 0 1 1 1 Counterspell
+S Default 1 0 C 0 1 1 1 Counterspell
+S Default 2 0 C 0 1 1 1 Counterspell
+S Default 3 0 C 0 1 1 1 Counterspell
+S Default 0 1 C 0 1 0 1 Counterspell
+S Default 1 1 C 0 1 0 0 -
+S Default 2 1 C 0 1 0 1 Counterspell
+S Default 3 1 C 0 1 0 1 Counterspell
+S Default 0 1 C 0 1 1 1 Counterspell
+S Default 1 1 C 0 1 1 1 Counterspell
+S Default 2 1 C 0 1 1 1 Counterspell
+S Default 3 1 C 0 1 1 1 Counterspell
+S Default 0 2 C 0 1 0 1 Counterspell
+S Default 1 2 C 0 1 0 0 -
+S Default 2 2 C 0 1 0 1 Counterspell
+S Default 3 2 C 0 1 0 1 Counterspell
+S Default 0 2 C 0 1 1 1 Counterspell
+S Default 1 2 C 0 1 1 1 Counterspell
+S Default 2 2 C 0 1 1 1 Counterspell
+S Default 3 2 C 0 1 1 1 Counterspell
+S Default 0 3 C 0 1 0 1 Counterspell
+S Default 1 3 C 0 1 0 0 -
+S Default 2 3 C 0 1 0 1 Counterspell
+S Default 3 3 C 0 1 0 1 Counterspell
+S Default 0 3 C 0 1 1 1 Counterspell
+S Default 1 3 C 0 1 1 1 Counterspell
+S Default 2 3 C 0 1 1 1 Counterspell
+S Default 3 3 C 0 1 1 1 Counterspell
+S Default 0 0 C 1 1 0 1 Counterspell
+S Default 1 0 C 1 1 0 0 -
+S Default 2 0 C 1 1 0 1 Counterspell
+S Default 3 0 C 1 1 0 1 Counterspell
+S Default 0 0 C 1 1 1 1 Counterspell
+S Default 1 0 C 1 1 1 1 Counterspell
+S Default 2 0 C 1 1 1 1 Counterspell
+S Default 3 0 C 1 1 1 1 Counterspell
+S Default 0 1 C 1 1 0 1 Counterspell
+S Default 1 1 C 1 1 0 0 -
+S Default 2 1 C 1 1 0 1 Counterspell
+S Default 3 1 C 1 1 0 1 Counterspell
+S Default 0 1 C 1 1 1 1 Counterspell
+S Default 1 1 C 1 1 1 1 Counterspell
+S Default 2 1 C 1 1 1 1 Counterspell
+S Default 3 1 C 1 1 1 1 Counterspell
+S Default 0 2 C 1 1 0 1 Counterspell
+S Default 1 2 C 1 1 0 0 -
+S Default 2 2 C 1 1 0 1 Counterspell
+S Default 3 2 C 1 1 0 1 Counterspell
+S Default 0 2 C 1 1 1 1 Counterspell
+S Default 1 2 C 1 1 1 1 Counterspell
+S Default 2 2 C 1 1 1 1 Counterspell
+S Default 3 2 C 1 1 1 1 Counterspell
+S Default 0 3 C 1 1 0 1 Counterspell
+S Default 1 3 C 1 1 0 0 -
+S Default 2 3 C 1 1 0 1 Counterspell
+S Default 3 3 C 1 1 0 1 Counterspell
+S Default 0 3 C 1 1 1 1 Counterspell
+S Default 1 3 C 1 1 1 1 Counterspell
+S Default 2 3 C 1 1 1 1 Counterspell
+S Default 3 3 C 1 1 1 1 Counterspell
+S Default 0 0 BC 0 1 0 1 Counterspell
+S Default 1 0 BC 0 1 0 0 -
+S Default 2 0 BC 0 1 0 1 Counterspell
+S Default 3 0 BC 0 1 0 1 Counterspell
+S Default 0 0 BC 0 1 1 1 Counterspell
+S Default 1 0 BC 0 1 1 1 Counterspell
+S Default 2 0 BC 0 1 1 1 Counterspell
+S Default 3 0 BC 0 1 1 1 Counterspell
+S Default 0 1 BC 0 1 0 1 Counterspell
+S Default 1 1 BC 0 1 0 0 -
+S Default 2 1 BC 0 1 0 1 Counterspell
+S Default 3 1 BC 0 1 0 1 Counterspell
+S Default 0 1 BC 0 1 1 1 Counterspell
+S Default 1 1 BC 0 1 1 1 Counterspell
+S Default 2 1 BC 0 1 1 1 Counterspell
+S Default 3 1 BC 0 1 1 1 Counterspell
+S Default 0 2 BC 0 1 0 1 Counterspell
+S Default 1 2 BC 0 1 0 0 -
+S Default 2 2 BC 0 1 0 1 Counterspell
+S Default 3 2 BC 0 1 0 1 Counterspell
+S Default 0 2 BC 0 1 1 1 Counterspell
+S Default 1 2 BC 0 1 1 1 Counterspell
+S Default 2 2 BC 0 1 1 1 Counterspell
+S Default 3 2 BC 0 1 1 1 Counterspell
+S Default 0 3 BC 0 1 0 1 Counterspell
+S Default 1 3 BC 0 1 0 0 -
+S Default 2 3 BC 0 1 0 1 Counterspell
+S Default 3 3 BC 0 1 0 1 Counterspell
+S Default 0 3 BC 0 1 1 1 Counterspell
+S Default 1 3 BC 0 1 1 1 Counterspell
+S Default 2 3 BC 0 1 1 1 Counterspell
+S Default 3 3 BC 0 1 1 1 Counterspell
+S Default 0 0 BC 1 1 0 1 Counterspell
+S Default 1 0 BC 1 1 0 1 Lightning_Bolt
+S Default 2 0 BC 1 1 0 1 Counterspell
+S Default 3 0 BC 1 1 0 1 Counterspell
+S Default 0 0 BC 1 1 1 1 Counterspell
+S Default 1 0 BC 1 1 1 1 Lightning_Bolt
+S Default 2 0 BC 1 1 1 1 Counterspell
+S Default 3 0 BC 1 1 1 1 Counterspell
+S Default 0 1 BC 1 1 0 1 Counterspell
+S Default 1 1 BC 1 1 0 1 Counterspell
+S Default 2 1 BC 1 1 0 1 Counterspell
+S Default 3 1 BC 1 1 0 1 Counterspell
+S Default 0 1 BC 1 1 1 1 Counterspell
+S Default 1 1 BC 1 1 1 1 Counterspell
+S Default 2 1 BC 1 1 1 1 Counterspell
+S Default 3 1 BC 1 1 1 1 Counterspell
+S Default 0 2 BC 1 1 0 1 Counterspell
+S Default 1 2 BC 1 1 0 1 Counterspell
+S Default 2 2 BC 1 1 0 1 Counterspell
+S Default 3 2 BC 1 1 0 1 Counterspell
+S Default 0 2 BC 1 1 1 1 Counterspell
+S Default 1 2 BC 1 1 1 1 Counterspell
+S Default 2 2 BC 1 1 1 1 Counterspell
+S Default 3 2 BC 1 1 1 1 Counterspell
+S Default 0 3 BC 1 1 0 1 Counterspell
+S Default 1 3 BC 1 1 0 1 Lightning_Bolt
+S Default 2 3 BC 1 1 0 1 Counterspell
+S Default 3 3 BC 1 1 0 1 Counterspell
+S Default 0 3 BC 1 1 1 1 Counterspell
+S Default 1 3 BC 1 1 1 1 Lightning_Bolt
+S Default 2 3 BC 1 1 1 1 Counterspell
+S Default 3 3 BC 1 1 1 1 Counterspell
+D Default 0 0 L 0 0
+D Default 1 0 L 0 0
+D Default 2 0 L 0 0
+D Default 3 0 L 0 0
+D Default 0 1 L 0 0
+D Default 1 1 L 0 0
+D Default 2 1 L 0 0
+D Default 3 1 L 0 0
+D Default 0 2 L 0 0
+D Default 1 2 L 0 0
+D Default 2 2 L 0 0
+D Default 3 2 L 0 0
+D Default 0 3 L 0 0
+D Default 1 3 L 0 0
+D Default 2 3 L 0 0
+D Default 3 3 L 0 0
+D Default 0 0 L 1 0
+D Default 1 0 L 1 0
+D Default 2 0 L 1 0
+D Default 3 0 L 1 0
+D Default 0 1 L 1 0
+D Default 1 1 L 1 0
+D Default 2 1 L 1 0
+D Default 3 1 L 1 0
+D Default 0 2 L 1 0
+D Default 1 2 L 1 0
+D Default 2 2 L 1 0
+D Default 3 2 L 1 0
+D Default 0 3 L 1 0
+D Default 1 3 L 1 0
+D Default 2 3 L 1 0
+D Default 3 3 L 1 0
+D Default 0 0 2 0 0
+D Default 1 0 2 0 0
+D Default 2 0 2 0 0
+D Default 3 0 2 0 0
+D Default 0 1 2 0 1
+D Default 1 1 2 0 1
+D Default 2 1 2 0 1
+D Default 3 1 2 0 1
+D Default 0 2 2 0 1
+D Default 1 2 2 0 1
+D Default 2 2 2 0 1
+D Default 3 2 2 0 1
+D Default 0 3 2 0 1
+D Default 1 3 2 0 1
+D Default 2 3 2 0 1
+D Default 3 3 2 0 1
+D Default 0 0 2 1 0
+D Default 1 0 2 1 0
+D Default 2 0 2 1 0
+D Default 3 0 2 1 0
+D Default 0 1 2 1 1
+D Default 1 1 2 1 1
+D Default 2 1 2 1 1
+D Default 3 1 2 1 1
+D Default 0 2 2 1 1
+D Default 1 2 2 1 1
+D Default 2 2 2 1 1
+D Default 3 2 2 1 1
+D Default 0 3 2 1 1
+D Default 1 3 2 1 1
+D Default 2 3 2 1 1
+D Default 3 3 2 1 1
+D Default 0 0 M 0 0
+D Default 1 0 M 0 0
+D Default 2 0 M 0 0
+D Default 3 0 M 0 0
+D Default 0 1 M 0 0
+D Default 1 1 M 0 0
+D Default 2 1 M 0 0
+D Default 3 1 M 0 0
+D Default 0 2 M 0 0
+D Default 1 2 M 0 0
+D Default 2 2 M 0 0
+D Default 3 2 M 0 0
+D Default 0 3 M 0 0
+D Default 1 3 M 0 0
+D Default 2 3 M 0 0
+D Default 3 3 M 0 0
+D Default 0 0 M 1 1
+D Default 1 0 M 1 1
+D Default 2 0 M 1 1
+D Default 3 0 M 1 1
+D Default 0 1 M 1 1
+D Default 1 1 M 1 1
+D Default 2 1 M 1 1
+D Default 3 1 M 1 1
+D Default 0 2 M 1 1
+D Default 1 2 M 1 1
+D Default 2 2 M 1 1
+D Default 3 2 M 1 1
+D Default 0 3 M 1 1
+D Default 1 3 M 1 1
+D Default 2 3 M 1 1
+D Default 3 3 M 1 1
+D Default 0 0 B 0 1
+D Default 1 0 B 0 1
+D Default 2 0 B 0 1
+D Default 3 0 B 0 1
+D Default 0 1 B 0 1
+D Default 1 1 B 0 1
+D Default 2 1 B 0 1
+D Default 3 1 B 0 1
+D Default 0 2 B 0 1
+D Default 1 2 B 0 1
+D Default 2 2 B 0 1
+D Default 3 2 B 0 1
+D Default 0 3 B 0 1
+D Default 1 3 B 0 1
+D Default 2 3 B 0 1
+D Default 3 3 B 0 1
+D Default 0 0 B 1 1
+D Default 1 0 B 1 1
+D Default 2 0 B 1 1
+D Default 3 0 B 1 1
+D Default 0 1 B 1 1
+D Default 1 1 B 1 1
+D Default 2 1 B 1 1
+D Default 3 1 B 1 1
+D Default 0 2 B 1 1
+D Default 1 2 B 1 1
+D Default 2 2 B 1 1
+D Default 3 2 B 1 1
+D Default 0 3 B 1 1
+D Default 1 3 B 1 1
+D Default 2 3 B 1 1
+D Default 3 3 B 1 1
+M Default 0 0 0 0 0 0
+M Default 1 0 0 0 0 0
+M Default 2 0 0 0 0 0
+M Default 3 0 0 0 0 0
+M Default 0 1 0 0 0 0
+M Default 1 1 0 0 0 0
+M Default 2 1 0 0 0 0
+M Default 3 1 0 0 0 0
+M Default 0 2 0 0 0 0
+M Default 1 2 0 0 0 0
+M Default 2 2 0 0 0 0
+M Default 3 2 0 0 0 0
+M Default 0 3 0 0 0 0
+M Default 1 3 0 0 0 0
+M Default 2 3 0 0 0 0
+M Default 3 3 0 0 0 0
+M Default 0 0 0 0 1 0
+M Default 1 0 0 0 1 0
+M Default 2 0 0 0 1 0
+M Default 3 0 0 0 1 0
+M Default 0 1 0 0 1 0
+M Default 1 1 0 0 1 0
+M Default 2 1 0 0 1 0
+M Default 3 1 0 0 1 0
+M Default 0 2 0 0 1 0
+M Default 1 2 0 0 1 0
+M Default 2 2 0 0 1 0
+M Default 3 2 0 0 1 0
+M Default 0 3 0 0 1 0
+M Default 1 3 0 0 1 0
+M Default 2 3 0 0 1 0
+M Default 3 3 0 0 1 0
+M Default 0 0 0 1 0 0
+M Default 1 0 0 1 0 0
+M Default 2 0 0 1 0 0
+M Default 3 0 0 1 0 0
+M Default 0 1 0 1 0 0
+M Default 1 1 0 1 0 0
+M Default 2 1 0 1 0 0
+M Default 3 1 0 1 0 0
+M Default 0 2 0 1 0 0
+M Default 1 2 0 1 0 0
+M Default 2 2 0 1 0 0
+M Default 3 2 0 1 0 0
+M Default 0 3 0 1 0 0
+M Default 1 3 0 1 0 0
+M Default 2 3 0 1 0 0
+M Default 3 3 0 1 0 0
+M Default 0 0 0 1 1 1
+M Default 1 0 0 1 1 1
+M Default 2 0 0 1 1 1
+M Default 3 0 0 1 1 1
+M Default 0 1 0 1 1 1
+M Default 1 1 0 1 1 1
+M Default 2 1 0 1 1 1
+M Default 3 1 0 1 1 1
+M Default 0 2 0 1 1 1
+M Default 1 2 0 1 1 1
+M Default 2 2 0 1 1 1
+M Default 3 2 0 1 1 1
+M Default 0 3 0 1 1 1
+M Default 1 3 0 1 1 1
+M Default 2 3 0 1 1 1
+M Default 3 3 0 1 1 1
+M Default 0 0 0 2 0 0
+M Default 1 0 0 2 0 0
+M Default 2 0 0 2 0 0
+M Default 3 0 0 2 0 0
+M Default 0 1 0 2 0 0
+M Default 1 1 0 2 0 0
+M Default 2 1 0 2 0 0
+M Default 3 1 0 2 0 0
+M Default 0 2 0 2 0 0
+M Default 1 2 0 2 0 0
+M Default 2 2 0 2 0 0
+M Default 3 2 0 2 0 0
+M Default 0 3 0 2 0 0
+M Default 1 3 0 2 0 0
+M Default 2 3 0 2 0 0
+M Default 3 3 0 2 0 0
+M Default 0 0 0 2 1 1
+M Default 1 0 0 2 1 1
+M Default 2 0 0 2 1 1
+M Default 3 0 0 2 1 1
+M Default 0 1 0 2 1 1
+M Default 1 1 0 2 1 1
+M Default 2 1 0 2 1 1
+M Default 3 1 0 2 1 1
+M Default 0 2 0 2 1 1
+M Default 1 2 0 2 1 1
+M Default 2 2 0 2 1 1
+M Default 3 2 0 2 1 1
+M Default 0 3 0 2 1 1
+M Default 1 3 0 2 1 1
+M Default 2 3 0 2 1 1
+M Default 3 3 0 2 1 1
+M Default 0 0 0 3 0 0
+M Default 1 0 0 3 0 0
+M Default 2 0 0 3 0 0
+M Default 3 0 0 3 0 0
+M Default 0 1 0 3 0 0
+M Default 1 1 0 3 0 0
+M Default 2 1 0 3 0 0
+M Default 3 1 0 3 0 0
+M Default 0 2 0 3 0 0
+M Default 1 2 0 3 0 0
+M Default 2 2 0 3 0 0
+M Default 3 2 0 3 0 0
+M Default 0 3 0 3 0 0
+M Default 1 3 0 3 0 0
+M Default 2 3 0 3 0 0
+M Default 3 3 0 3 0 0
+M Default 0 0 0 3 1 1
+M Default 1 0 0 3 1 1
+M Default 2 0 0 3 1 1
+M Default 3 0 0 3 1 1
+M Default 0 1 0 3 1 1
+M Default 1 1 0 3 1 1
+M Default 2 1 0 3 1 1
+M Default 3 1 0 3 1 1
+M Default 0 2 0 3 1 1
+M Default 1 2 0 3 1 1
+M Default 2 2 0 3 1 1
+M Default 3 2 0 3 1 1
+M Default 0 3 0 3 1 1
+M Default 1 3 0 3 1 1
+M Default 2 3 0 3 1 1
+M Default 3 3 0 3 1 1
+M Default 0 0 1 0 0 0
+M Default 1 0 1 0 0 0
+M Default 2 0 1 0 0 0
+M Default 3 0 1 0 0 0
+M Default 0 1 1 0 0 0
+M Default 1 1 1 0 0 0
+M Default 2 1 1 0 0 0
+M Default 3 1 1 0 0 0
+M Default 0 2 1 0 0 0
+M Default 1 2 1 0 0 0
+M Default 2 2 1 0 0 0
+M Default 3 2 1 0 0 0
+M Default 0 3 1 0 0 0
+M Default 1 3 1 0 0 0
+M Default 2 3 1 0 0 0
+M Default 3 3 1 0 0 0
+M Default 0 0 1 0 1 0
+M Default 1 0 1 0 1 0
+M Default 2 0 1 0 1 0
+M Default 3 0 1 0 1 0
+M Default 0 1 1 0 1 0
+M Default 1 1 1 0 1 0
+M Default 2 1 1 0 1 0
+M Default 3 1 1 0 1 0
+M Default 0 2 1 0 1 0
+M Default 1 2 1 0 1 0
+M Default 2 2 1 0 1 0
+M Default 3 2 1 0 1 0
+M Default 0 3 1 0 1 0
+M Default 1 3 1 0 1 0
+M Default 2 3 1 0 1 0
+M Default 3 3 1 0 1 0
+M Default 0 0 1 1 0 0
+M Default 1 0 1 1 0 0
+M Default 2 0 1 1 0 0
+M Default 3 0 1 1 0 0
+M Default 0 1 1 1 0 0
+M Default 1 1 1 1 0 0
+M Default 2 1 1 1 0 0
+M Default 3 1 1 1 0 0
+M Default 0 2 1 1 0 0
+M Default 1 2 1 1 0 0
+M Default 2 2 1 1 0 0
+M Default 3 2 1 1 0 0
+M Default 0 3 1 1 0 0
+M Default 1 3 1 1 0 0
+M Default 2 3 1 1 0 0
+M Default 3 3 1 1 0 0
+M Default 0 0 1 1 1 0
+M Default 1 0 1 1 1 0
+M Default 2 0 1 1 1 0
+M Default 3 0 1 1 1 0
+M Default 0 1 1 1 1 0
+M Default 1 1 1 1 1 0
+M Default 2 1 1 1 1 0
+M Default 3 1 1 1 1 0
+M Default 0 2 1 1 1 0
+M Default 1 2 1 1 1 0
+M Default 2 2 1 1 1 0
+M Default 3 2 1 1 1 0
+M Default 0 3 1 1 1 0
+M Default 1 3 1 1 1 0
+M Default 2 3 1 1 1 0
+M Default 3 3 1 1 1 0
+M Default 0 0 1 2 0 0
+M Default 1 0 1 2 0 0
+M Default 2 0 1 2 0 0
+M Default 3 0 1 2 0 0
+M Default 0 1 1 2 0 0
+M Default 1 1 1 2 0 0
+M Default 2 1 1 2 0 0
+M Default 3 1 1 2 0 0
+M Default 0 2 1 2 0 0
+M Default 1 2 1 2 0 0
+M Default 2 2 1 2 0 0
+M Default 3 2 1 2 0 0
+M Default 0 3 1 2 0 0
+M Default 1 3 1 2 0 0
+M Default 2 3 1 2 0 0
+M Default 3 3 1 2 0 0
+M Default 0 0 1 2 1 1
+M Default 1 0 1 2 1 1
+M Default 2 0 1 2 1 1
+M Default 3 0 1 2 1 1
+M Default 0 1 1 2 1 1
+M Default 1 1 1 2 1 1
+M Default 2 1 1 2 1 1
+M Default 3 1 1 2 1 1
+M Default 0 2 1 2 1 1
+M Default 1 2 1 2 1 1
+M Default 2 2 1 2 1 1
+M Default 3 2 1 2 1 1
+M Default 0 3 1 2 1 1
+M Default 1 3 1 2 1 1
+M Default 2 3 1 2 1 1
+M Default 3 3 1 2 1 1
+M Default 0 0 1 3 0 0
+M Default 1 0 1 3 0 0
+M Default 2 0 1 3 0 0
+M Default 3 0 1 3 0 0
+M Default 0 1 1 3 0 0
+M Default 1 1 1 3 0 0
+M Default 2 1 1 3 0 0
+M Default 3 1 1 3 0 0
+M Default 0 2 1 3 0 0
+M Default 1 2 1 3 0 0
+M Default 2 2 1 3 0 0
+M Default 3 2 1 3 0 0
+M Default 0 3 1 3 0 0
+M Default 1 3 1 3 0 0
+M Default 2 3 1 3 0 0
+M Default 3 3 1 3 0 0
+M Default 0 0 1 3 1 1
+M Default 1 0 1 3 1 1
+M Default 2 0 1 3 1 1
+M Default 3 0 1 3 1 1
+M Default 0 1 1 3 1 1
+M Default 1 1 1 3 1 1
+M Default 2 1 1 3 1 1
+M Default 3 1 1 3 1 1
+M Default 0 2 1 3 1 1
+M Default 1 2 1 3 1 1
+M Default 2 2 1 3 1 1
+M Default 3 2 1 3 1 1
+M Default 0 3 1 3 1 1
+M Default 1 3 1 3 1 1
+M Default 2 3 1 3 1 1
+M Default 3 3 1 3 1 1
+M Default 0 0 2 0 0 0
+M Default 1 0 2 0 0 0
+M Default 2 0 2 0 0 0
+M Default 3 0 2 0 0 0
+M Default 0 1 2 0 0 0
+M Default 1 1 2 0 0 0
+M Default 2 1 2 0 0 0
+M Default 3 1 2 0 0 0
+M Default 0 2 2 0 0 0
+M Default 1 2 2 0 0 0
+M Default 2 2 2 0 0 0
+M Default 3 2 2 0 0 0
+M Default 0 3 2 0 0 0
+M Default 1 3 2 0 0 0
+M Default 2 3 2 0 0 0
+M Default 3 3 2 0 0 0
+M Default 0 0 2 0 1 0
+M Default 1 0 2 0 1 0
+M Default 2 0 2 0 1 0
+M Default 3 0 2 0 1 0
+M Default 0 1 2 0 1 0
+M Default 1 1 2 0 1 0
+M Default 2 1 2 0 1 0
+M Default 3 1 2 0 1 0
+M Default 0 2 2 0 1 0
+M Default 1 2 2 0 1 0
+M Default 2 2 2 0 1 0
+M Default 3 2 2 0 1 0
+M Default 0 3 2 0 1 0
+M Default 1 3 2 0 1 0
+M Default 2 3 2 0 1 0
+M Default 3 3 2 0 1 0
+M Default 0 0 2 1 0 0
+M Default 1 0 2 1 0 0
+M Default 2 0 2 1 0 0
+M Default 3 0 2 1 0 0
+M Default 0 1 2 1 0 0
+M Default 1 1 2 1 0 0
+M Default 2 1 2 1 0 0
+M Default 3 1 2 1 0 0
+M Default 0 2 2 1 0 0
+M Default 1 2 2 1 0 0
+M Default 2 2 2 1 0 0
+M Default 3 2 2 1 0 0
+M Default 0 3 2 1 0 0
+M Default 1 3 2 1 0 0
+M Default 2 3 2 1 0 0
+M Default 3 3 2 1 0 0
+M Default 0 0 2 1 1 0
+M Default 1 0 2 1 1 0
+M Default 2 0 2 1 1 0
+M Default 3 0 2 1 1 0
+M Default 0 1 2 1 1 0
+M Default 1 1 2 1 1 0
+M Default 2 1 2 1 1 0
+M Default 3 1 2 1 1 0
+M Default 0 2 2 1 1 0
+M Default 1 2 2 1 1 0
+M Default 2 2 2 1 1 0
+M Default 3 2 2 1 1 0
+M Default 0 3 2 1 1 0
+M Default 1 3 2 1 1 0
+M Default 2 3 2 1 1 0
+M Default 3 3 2 1 1 0
+M Default 0 0 2 2 0 0
+M Default 1 0 2 2 0 0
+M Default 2 0 2 2 0 0
+M Default 3 0 2 2 0 0
+M Default 0 1 2 2 0 0
+M Default 1 1 2 2 0 0
+M Default 2 1 2 2 0 0
+M Default 3 1 2 2 0 0
+M Default 0 2 2 2 0 0
+M Default 1 2 2 2 0 0
+M Default 2 2 2 2 0 0
+M Default 3 2 2 2 0 0
+M Default 0 3 2 2 0 0
+M Default 1 3 2 2 0 0
+M Default 2 3 2 2 0 0
+M Default 3 3 2 2 0 0
+M Default 0 0 2 2 1 0
+M Default 1 0 2 2 1 0
+M Default 2 0 2 2 1 0
+M Default 3 0 2 2 1 0
+M Default 0 1 2 2 1 0
+M Default 1 1 2 2 1 0
+M Default 2 1 2 2 1 0
+M Default 3 1 2 2 1 0
+M Default 0 2 2 2 1 0
+M Default 1 2 2 2 1 0
+M Default 2 2 2 2 1 0
+M Default 3 2 2 2 1 0
+M Default 0 3 2 2 1 0
+M Default 1 3 2 2 1 0
+M Default 2 3 2 2 1 0
+M Default 3 3 2 2 1 0
+M Default 0 0 2 3 0 0
+M Default 1 0 2 3 0 0
+M Default 2 0 2 3 0 0
+M Default 3 0 2 3 0 0
+M Default 0 1 2 3 0 0
+M Default 1 1 2 3 0 0
+M Default 2 1 2 3 0 0
+M Default 3 1 2 3 0 0
+M Default 0 2 2 3 0 0
+M Default 1 2 2 3 0 0
+M Default 2 2 2 3 0 0
+M Default 3 2 2 3 0 0
+M Default 0 3 2 3 0 0
+M Default 1 3 2 3 0 0
+M Default 2 3 2 3 0 0
+M Default 3 3 2 3 0 0
+M Default 0 0 2 3 1 1
+M Default 1 0 2 3 1 1
+M Default 2 0 2 3 1 1
+M Default 3 0 2 3 1 1
+M Default 0 1 2 3 1 1
+M Default 1 1 2 3 1 1
+M Default 2 1 2 3 1 1
+M Default 3 1 2 3 1 1
+M Default 0 2 2 3 1 1
+M Default 1 2 2 3 1 1
+M Default 2 2 2 3 1 1
+M Default 3 2 2 3 1 1
+M Default 0 3 2 3 1 1
+M Default 1 3 2 3 1 1
+M Default 2 3 2 3 1 1
+M Default 3 3 2 3 1 1
+V Default 0 0 B 1
+V Default 1 0 B 1
+V Default 2 0 B 1
+V Default 3 0 B 1
+V Default 0 1 B 1
+V Default 1 1 B 1
+V Default 2 1 B 1
+V Default 3 1 B 1
+V Default 0 2 B 1
+V Default 1 2 B 1
+V Default 2 2 B 1
+V Default 3 2 B 1
+V Default 0 3 B 1
+V Default 1 3 B 1
+V Default 2 3 B 1
+V Default 3 3 B 1
+V Default 0 0 T 1
+V Default 1 0 T 1
+V Default 2 0 T 1
+V Default 3 0 T 1
+V Default 0 1 T 1
+V Default 1 1 T 1
+V Default 2 1 T 1
+V Default 3 1 T 1
+V Default 0 2 T 1
+V Default 1 2 T 1
+V Default 2 2 T 1
+V Default 3 2 T 1
+V Default 0 3 T 1
+V Default 1 3 T 1
+V Default 2 3 T 1
+V Default 3 3 T 1
+V Default 0 0 C 1
+V Default 1 0 C 1
+V Default 2 0 C 1
+V Default 3 0 C 1
+V Default 0 1 C 1
+V Default 1 1 C 1
+V Default 2 1 C 1
+V Default 3 1 C 1
+V Default 0 2 C 1
+V Default 1 2 C 1
+V Default 2 2 C 1
+V Default 3 2 C 1
+V Default 0 3 C 1
+V Default 1 3 C 1
+V Default 2 3 C 1
+V Default 3 3 C 1
+V Default 0 0 L 0
+V Default 1 0 L 0
+V Default 2 0 L 0
+V Default 3 0 L 0
+V Default 0 1 L 0
+V Default 1 1 L 0
+V Default 2 1 L 0
+V Default 3 1 L 0
+V Default 0 2 L 0
+V Default 1 2 L 0
+V Default 2 2 L 0
+V Default 3 2 L 0
+V Default 0 3 L 0
+V Default 1 3 L 0
+V Default 2 3 L 0
+V Default 3 3 L 0
+V Default 0 0 2 0
+V Default 1 0 2 0
+V Default 2 0 2 0
+V Default 3 0 2 0
+V Default 0 1 2 0
+V Default 1 1 2 0
+V Default 2 1 2 0
+V Default 3 1 2 0
+V Default 0 2 2 0
+V Default 1 2 2 0
+V Default 2 2 2 0
+V Default 3 2 2 0
+V Default 0 3 2 0
+V Default 1 3 2 0
+V Default 2 3 2 0
+V Default 3 3 2 0
+H Default 0 0 - 0 0 0
+H Default 1 0 - 0 0 0
+H Default 2 0 - 0 0 0
+H Default 3 0 - 0 0 0
+H Default 0 1 - 0 0 0
+H Default 1 1 - 0 0 0
+H Default 2 1 - 0 0 0
+H Default 3 1 - 0 0 0
+H Default 0 2 - 0 0 0
+H Default 1 2 - 0 0 0
+H Default 2 2 - 0 0 0
+H Default 3 2 - 0 0 0
+H Default 0 3 - 0 0 0
+H Default 1 3 - 0 0 0
+H Default 2 3 - 0 0 0
+H Default 3 3 - 0 0 0
+H Default 0 0 - 1 0 0
+H Default 1 0 - 1 0 0
+H Default 2 0 - 1 0 0
+H Default 3 0 - 1 0 0
+H Default 0 1 - 1 0 0
+H Default 1 1 - 1 0 0
+H Default 2 1 - 1 0 0
+H Default 3 1 - 1 0 0
+H Default 0 2 - 1 0 0
+H Default 1 2 - 1 0 0
+H Default 2 2 - 1 0 0
+H Default 3 2 - 1 0 0
+H Default 0 3 - 1 0 0
+H Default 1 3 - 1 0 0
+H Default 2 3 - 1 0 0
+H Default 3 3 - 1 0 0
+H Default 0 0 L 0 0 0
+H Default 1 0 L 0 0 0
+H Default 2 0 L 0 0 0
+H Default 3 0 L 0 0 0
+H Default 0 1 L 0 0 0
+H Default 1 1 L 0 0 0
+H Default 2 1 L 0 0 0
+H Default 3 1 L 0 0 0
+H Default 0 2 L 0 0 0
+H Default 1 2 L 0 0 0
+H Default 2 2 L 0 0 0
+H Default 3 2 L 0 0 0
+H Default 0 3 L 0 0 0
+H Default 1 3 L 0 0 0
+H Default 2 3 L 0 0 0
+H Default 3 3 L 0 0 0
+H Default 0 0 L 1 0 0
+H Default 1 0 L 1 0 0
+H Default 2 0 L 1 0 0
+H Default 3 0 L 1 0 0
+H Default 0 1 L 1 0 0
+H Default 1 1 L 1 0 0
+H Default 2 1 L 1 0 0
+H Default 3 1 L 1 0 0
+H Default 0 2 L 1 0 0
+H Default 1 2 L 1 0 0
+H Default 2 2 L 1 0 0
+H Default 3 2 L 1 0 0
+H Default 0 3 L 1 0 0
+H Default 1 3 L 1 0 0
+H Default 2 3 L 1 0 0
+H Default 3 3 L 1 0 0
+H Default 0 0 2 0 0 0
+H Default 1 0 2 0 0 0
+H Default 2 0 2 0 0 0
+H Default 3 0 2 0 0 0
+H Default 0 1 2 0 0 0
+H Default 1 1 2 0 0 0
+H Default 2 1 2 0 0 0
+H Default 3 1 2 0 0 0
+H Default 0 2 2 0 0 0
+H Default 1 2 2 0 0 0
+H Default 2 2 2 0 0 0
+H Default 3 2 2 0 0 0
+H Default 0 3 2 0 0 0
+H Default 1 3 2 0 0 0
+H Default 2 3 2 0 0 0
+H Default 3 3 2 0 0 0
+H Default 0 0 2 1 0 1
+H Default 1 0 2 1 0 1
+H Default 2 0 2 1 0 1
+H Default 3 0 2 1 0 1
+H Default 0 1 2 1 0 1
+H Default 1 1 2 1 0 1
+H Default 2 1 2 1 0 1
+H Default 3 1 2 1 0 1
+H Default 0 2 2 1 0 1
+H Default 1 2 2 1 0 1
+H Default 2 2 2 1 0 1
+H Default 3 2 2 1 0 1
+H Default 0 3 2 1 0 1
+H Default 1 3 2 1 0 1
+H Default 2 3 2 1 0 1
+H Default 3 3 2 1 0 1
+H Default 0 0 B 0 0 0
+H Default 1 0 B 0 0 0
+H Default 2 0 B 0 0 0
+H Default 3 0 B 0 0 0
+H Default 0 1 B 0 0 0
+H Default 1 1 B 0 0 0
+H Default 2 1 B 0 0 0
+H Default 3 1 B 0 0 0
+H Default 0 2 B 0 0 0
+H Default 1 2 B 0 0 0
+H Default 2 2 B 0 0 0
+H Default 3 2 B 0 0 0
+H Default 0 3 B 0 0 0
+H Default 1 3 B 0 0 0
+H Default 2 3 B 0 0 0
+H Default 3 3 B 0 0 0
+H Default 0 0 B 1 0 0
+H Default 1 0 B 1 0 0
+H Default 2 0 B 1 0 0
+H Default 3 0 B 1 0 0
+H Default 0 1 B 1 0 0
+H Default 1 1 B 1 0 0
+H Default 2 1 B 1 0 0
+H Default 3 1 B 1 0 0
+H Default 0 2 B 1 0 0
+H Default 1 2 B 1 0 0
+H Default 2 2 B 1 0 0
+H Default 3 2 B 1 0 0
+H Default 0 3 B 1 0 0
+H Default 1 3 B 1 0 0
+H Default 2 3 B 1 0 0
+H Default 3 3 B 1 0 0
+H Default 0 0 - 0 1 0
+H Default 1 0 - 0 1 0
+H Default 2 0 - 0 1 0
+H Default 3 0 - 0 1 0
+H Default 0 1 - 0 1 0
+H Default 1 1 - 0 1 0
+H Default 2 1 - 0 1 0
+H Default 3 1 - 0 1 0
+H Default 0 2 - 0 1 0
+H Default 1 2 - 0 1 0
+H Default 2 2 - 0 1 0
+H Default 3 2 - 0 1 0
+H Default 0 3 - 0 1 0
+H Default 1 3 - 0 1 0
+H Default 2 3 - 0 1 0
+H Default 3 3 - 0 1 0
+H Default 0 0 - 1 1 0
+H Default 1 0 - 1 1 0
+H Default 2 0 - 1 1 0
+H Default 3 0 - 1 1 0
+H Default 0 1 - 1 1 0
+H Default 1 1 - 1 1 0
+H Default 2 1 - 1 1 0
+H Default 3 1 - 1 1 0
+H Default 0 2 - 1 1 0
+H Default 1 2 - 1 1 0
+H Default 2 2 - 1 1 0
+H Default 3 2 - 1 1 0
+H Default 0 3 - 1 1 0
+H Default 1 3 - 1 1 0
+H Default 2 3 - 1 1 0
+H Default 3 3 - 1 1 0
+H Default 0 0 L 0 1 0
+H Default 1 0 L 0 1 0
+H Default 2 0 L 0 1 0
+H Default 3 0 L 0 1 0
+H Default 0 1 L 0 1 0
+H Default 1 1 L 0 1 0
+H Default 2 1 L 0 1 0
+H Default 3 1 L 0 1 0
+H Default 0 2 L 0 1 0
+H Default 1 2 L 0 1 0
+H Default 2 2 L 0 1 0
+H Default 3 2 L 0 1 0
+H Default 0 3 L 0 1 0
+H Default 1 3 L 0 1 0
+H Default 2 3 L 0 1 0
+H Default 3 3 L 0 1 0
+H Default 0 0 L 1 1 0
+H Default 1 0 L 1 1 0
+H Default 2 0 L 1 1 0
+H Default 3 0 L 1 1 0
+H Default 0 1 L 1 1 0
+H Default 1 1 L 1 1 0
+H Default 2 1 L 1 1 0
+H Default 3 1 L 1 1 0
+H Default 0 2 L 1 1 0
+H Default 1 2 L 1 1 0
+H Default 2 2 L 1 1 0
+H Default 3 2 L 1 1 0
+H Default 0 3 L 1 1 0
+H Default 1 3 L 1 1 0
+H Default 2 3 L 1 1 0
+H Default 3 3 L 1 1 0
+H Default 0 0 2 0 1 0
+H Default 1 0 2 0 1 0
+H Default 2 0 2 0 1 0
+H Default 3 0 2 0 1 0
+H Default 0 1 2 0 1 0
+H Default 1 1 2 0 1 0
+H Default 2 1 2 0 1 0
+H Default 3 1 2 0 1 0
+H Default 0 2 2 0 1 0
+H Default 1 2 2 0 1 0
+H Default 2 2 2 0 1 0
+H Default 3 2 2 0 1 0
+H Default 0 3 2 0 1 0
+H Default 1 3 2 0 1 0
+H Default 2 3 2 0 1 0
+H Default 3 3 2 0 1 0
+H Default 0 0 2 1 1 0
+H Default 1 0 2 1 1 0
+H Default 2 0 2 1 1 0
+H Default 3 0 2 1 1 0
+H Default 0 1 2 1 1 0
+H Default 1 1 2 1 1 0
+H Default 2 1 2 1 1 0
+H Default 3 1 2 1 1 0
+H Default 0 2 2 1 1 0
+H Default 1 2 2 1 1 0
+H Default 2 2 2 1 1 0
+H Default 3 2 2 1 1 0
+H Default 0 3 2 1 1 0
+H Default 1 3 2 1 1 0
+H Default 2 3 2 1 1 0
+H Default 3 3 2 1 1 0
+H Default 0 0 B 0 1 0
+H Default 1 0 B 0 1 0
+H Default 2 0 B 0 1 0
+H Default 3 0 B 0 1 0
+H Default 0 1 B 0 1 0
+H Default 1 1 B 0 1 0
+H Default 2 1 B 0 1 0
+H Default 3 1 B 0 1 0
+H Default 0 2 B 0 1 0
+H Default 1 2 B 0 1 0
+H Default 2 2 B 0 1 0
+H Default 3 2 B 0 1 0
+H Default 0 3 B 0 1 0
+H Default 1 3 B 0 1 0
+H Default 2 3 B 0 1 0
+H Default 3 3 B 0 1 0
+H Default 0 0 B 1 1 0
+H Default 1 0 B 1 1 0
+H Default 2 0 B 1 1 0
+H Default 3 0 B 1 1 0
+H Default 0 1 B 1 1 0
+H Default 1 1 B 1 1 0
+H Default 2 1 B 1 1 0
+H Default 3 1 B 1 1 0
+H Default 0 2 B 1 1 0
+H Default 1 2 B 1 1 0
+H Default 2 2 B 1 1 0
+H Default 3 2 B 1 1 0
+H Default 0 3 B 1 1 0
+H Default 1 3 B 1 1 0
+H Default 2 3 B 1 1 0
+H Default 3 3 B 1 1 0
+I Default 0 0 - 0 0 0 -
+I Default 1 0 - 0 0 0 -
+I Default 2 0 - 0 0 0 -
+I Default 3 0 - 0 0 0 -
+I Default 0 1 - 0 0 0 -
+I Default 1 1 - 0 0 0 -
+I Default 2 1 - 0 0 0 -
+I Default 3 1 - 0 0 0 -
+I Default 0 2 - 0 0 0 -
+I Default 1 2 - 0 0 0 -
+I Default 2 2 - 0 0 0 -
+I Default 3 2 - 0 0 0 -
+I Default 0 3 - 0 0 0 -
+I Default 1 3 - 0 0 0 -
+I Default 2 3 - 0 0 0 -
+I Default 3 3 - 0 0 0 -
+I Default 0 0 - 1 0 0 -
+I Default 1 0 - 1 0 0 -
+I Default 2 0 - 1 0 0 -
+I Default 3 0 - 1 0 0 -
+I Default 0 1 - 1 0 0 -
+I Default 1 1 - 1 0 0 -
+I Default 2 1 - 1 0 0 -
+I Default 3 1 - 1 0 0 -
+I Default 0 2 - 1 0 0 -
+I Default 1 2 - 1 0 0 -
+I Default 2 2 - 1 0 0 -
+I Default 3 2 - 1 0 0 -
+I Default 0 3 - 1 0 0 -
+I Default 1 3 - 1 0 0 -
+I Default 2 3 - 1 0 0 -
+I Default 3 3 - 1 0 0 -
+I Default 0 0 B 0 0 1 Lightning_Bolt
+I Default 1 0 B 0 0 1 Lightning_Bolt
+I Default 2 0 B 0 0 1 Lightning_Bolt
+I Default 3 0 B 0 0 1 Lightning_Bolt
+I Default 0 1 B 0 0 1 Lightning_Bolt
+I Default 1 1 B 0 0 1 Lightning_Bolt
+I Default 2 1 B 0 0 1 Lightning_Bolt
+I Default 3 1 B 0 0 1 Lightning_Bolt
+I Default 0 2 B 0 0 1 Lightning_Bolt
+I Default 1 2 B 0 0 1 Lightning_Bolt
+I Default 2 2 B 0 0 1 Lightning_Bolt
+I Default 3 2 B 0 0 1 Lightning_Bolt
+I Default 0 3 B 0 0 1 Lightning_Bolt
+I Default 1 3 B 0 0 1 Lightning_Bolt
+I Default 2 3 B 0 0 1 Lightning_Bolt
+I Default 3 3 B 0 0 1 Lightning_Bolt
+I Default 0 0 B 1 0 1 Lightning_Bolt
+I Default 1 0 B 1 0 1 Lightning_Bolt
+I Default 2 0 B 1 0 1 Lightning_Bolt
+I Default 3 0 B 1 0 1 Lightning_Bolt
+I Default 0 1 B 1 0 1 Lightning_Bolt
+I Default 1 1 B 1 0 1 Lightning_Bolt
+I Default 2 1 B 1 0 1 Lightning_Bolt
+I Default 3 1 B 1 0 1 Lightning_Bolt
+I Default 0 2 B 1 0 1 Lightning_Bolt
+I Default 1 2 B 1 0 1 Lightning_Bolt
+I Default 2 2 B 1 0 1 Lightning_Bolt
+I Default 3 2 B 1 0 1 Lightning_Bolt
+I Default 0 3 B 1 0 1 Lightning_Bolt
+I Default 1 3 B 1 0 1 Lightning_Bolt
+I Default 2 3 B 1 0 1 Lightning_Bolt
+I Default 3 3 B 1 0 1 Lightning_Bolt
+I Default 0 0 C 0 0 1 -
+I Default 1 0 C 0 0 1 -
+I Default 2 0 C 0 0 1 -
+I Default 3 0 C 0 0 1 -
+I Default 0 1 C 0 0 1 -
+I Default 1 1 C 0 0 1 -
+I Default 2 1 C 0 0 1 -
+I Default 3 1 C 0 0 1 -
+I Default 0 2 C 0 0 1 -
+I Default 1 2 C 0 0 1 -
+I Default 2 2 C 0 0 1 -
+I Default 3 2 C 0 0 1 -
+I Default 0 3 C 0 0 1 -
+I Default 1 3 C 0 0 1 -
+I Default 2 3 C 0 0 1 -
+I Default 3 3 C 0 0 1 -
+I Default 0 0 C 1 0 1 -
+I Default 1 0 C 1 0 1 -
+I Default 2 0 C 1 0 1 -
+I Default 3 0 C 1 0 1 -
+I Default 0 1 C 1 0 1 -
+I Default 1 1 C 1 0 1 -
+I Default 2 1 C 1 0 1 -
+I Default 3 1 C 1 0 1 -
+I Default 0 2 C 1 0 1 -
+I Default 1 2 C 1 0 1 -
+I Default 2 2 C 1 0 1 -
+I Default 3 2 C 1 0 1 -
+I Default 0 3 C 1 0 1 -
+I Default 1 3 C 1 0 1 -
+I Default 2 3 C 1 0 1 -
+I Default 3 3 C 1 0 1 -
+I Default 0 0 - 0 1 0 -
+I Default 1 0 - 0 1 0 -
+I Default 2 0 - 0 1 0 -
+I Default 3 0 - 0 1 0 -
+I Default 0 1 - 0 1 0 -
+I Default 1 1 - 0 1 0 -
+I Default 2 1 - 0 1 0 -
+I Default 3 1 - 0 1 0 -
+I Default 0 2 - 0 1 0 -
+I Default 1 2 - 0 1 0 -
+I Default 2 2 - 0 1 0 -
+I Default 3 2 - 0 1 0 -
+I Default 0 3 - 0 1 0 -
+I Default 1 3 - 0 1 0 -
+I Default 2 3 - 0 1 0 -
+I Default 3 3 - 0 1 0 -
+I Default 0 0 - 1 1 0 -
+I Default 1 0 - 1 1 0 -
+I Default 2 0 - 1 1 0 -
+I Default 3 0 - 1 1 0 -
+I Default 0 1 - 1 1 0 -
+I Default 1 1 - 1 1 0 -
+I Default 2 1 - 1 1 0 -
+I Default 3 1 - 1 1 0 -
+I Default 0 2 - 1 1 0 -
+I Default 1 2 - 1 1 0 -
+I Default 2 2 - 1 1 0 -
+I Default 3 2 - 1 1 0 -
+I Default 0 3 - 1 1 0 -
+I Default 1 3 - 1 1 0 -
+I Default 2 3 - 1 1 0 -
+I Default 3 3 - 1 1 0 -
+I Default 0 0 B 0 1 0 Lightning_Bolt
+I Default 1 0 B 0 1 0 Lightning_Bolt
+I Default 2 0 B 0 1 0 Lightning_Bolt
+I Default 3 0 B 0 1 0 Lightning_Bolt
+I Default 0 1 B 0 1 0 Lightning_Bolt
+I Default 1 1 B 0 1 0 Lightning_Bolt
+I Default 2 1 B 0 1 0 Lightning_Bolt
+I Default 3 1 B 0 1 0 Lightning_Bolt
+I Default 0 2 B 0 1 0 Lightning_Bolt
+I Default 1 2 B 0 1 0 Lightning_Bolt
+I Default 2 2 B 0 1 0 Lightning_Bolt
+I Default 3 2 B 0 1 0 Lightning_Bolt
+I Default 0 3 B 0 1 0 Lightning_Bolt
+I Default 1 3 B 0 1 0 Lightning_Bolt
+I Default 2 3 B 0 1 0 Lightning_Bolt
+I Default 3 3 B 0 1 0 Lightning_Bolt
+I Default 0 0 B 1 1 0 Lightning_Bolt
+I Default 1 0 B 1 1 0 Lightning_Bolt
+I Default 2 0 B 1 1 0 Lightning_Bolt
+I Default 3 0 B 1 1 0 Lightning_Bolt
+I Default 0 1 B 1 1 0 Lightning_Bolt
+I Default 1 1 B 1 1 0 Lightning_Bolt
+I Default 2 1 B 1 1 0 Lightning_Bolt
+I Default 3 1 B 1 1 0 Lightning_Bolt
+I Default 0 2 B 1 1 0 Lightning_Bolt
+I Default 1 2 B 1 1 0 Lightning_Bolt
+I Default 2 2 B 1 1 0 Lightning_Bolt
+I Default 3 2 B 1 1 0 Lightning_Bolt
+I Default 0 3 B 1 1 0 Lightning_Bolt
+I Default 1 3 B 1 1 0 Lightning_Bolt
+I Default 2 3 B 1 1 0 Lightning_Bolt
+I Default 3 3 B 1 1 0 Lightning_Bolt
+I Default 0 0 C 0 1 0 Counterspell
+I Default 1 0 C 0 1 0 Counterspell
+I Default 2 0 C 0 1 0 Counterspell
+I Default 3 0 C 0 1 0 Counterspell
+I Default 0 1 C 0 1 0 Counterspell
+I Default 1 1 C 0 1 0 Counterspell
+I Default 2 1 C 0 1 0 Counterspell
+I Default 3 1 C 0 1 0 Counterspell
+I Default 0 2 C 0 1 0 Counterspell
+I Default 1 2 C 0 1 0 Counterspell
+I Default 2 2 C 0 1 0 Counterspell
+I Default 3 2 C 0 1 0 Counterspell
+I Default 0 3 C 0 1 0 Counterspell
+I Default 1 3 C 0 1 0 Counterspell
+I Default 2 3 C 0 1 0 Counterspell
+I Default 3 3 C 0 1 0 Counterspell
+I Default 0 0 C 1 1 0 Counterspell
+I Default 1 0 C 1 1 0 Counterspell
+I Default 2 0 C 1 1 0 Counterspell
+I Default 3 0 C 1 1 0 Counterspell
+I Default 0 1 C 1 1 0 Counterspell
+I Default 1 1 C 1 1 0 Counterspell
+I Default 2 1 C 1 1 0 Counterspell
+I Default 3 1 C 1 1 0 Counterspell
+I Default 0 2 C 1 1 0 Counterspell
+I Default 1 2 C 1 1 0 Counterspell
+I Default 2 2 C 1 1 0 Counterspell
+I Default 3 2 C 1 1 0 Counterspell
+I Default 0 3 C 1 1 0 Counterspell
+I Default 1 3 C 1 1 0 Counterspell
+I Default 2 3 C 1 1 0 Counterspell
+I Default 3 3 C 1 1 0 Counterspell
+S Cautious 0 0 - 0 0 0 0 -
+S Cautious 1 0 - 0 0 0 0 -
+S Cautious 2 0 - 0 0 0 0 -
+S Cautious 3 0 - 0 0 0 0 -
+S Cautious 0 0 - 0 0 1 0 -
+S Cautious 1 0 - 0 0 1 0 -
+S Cautious 2 0 - 0 0 1 0 -
+S Cautious 3 0 - 0 0 1 0 -
+S Cautious 0 1 - 0 0 0 0 -
+S Cautious 1 1 - 0 0 0 0 -
+S Cautious 2 1 - 0 0 0 0 -
+S Cautious 3 1 - 0 0 0 0 -
+S Cautious 0 1 - 0 0 1 0 -
+S Cautious 1 1 - 0 0 1 0 -
+S Cautious 2 1 - 0 0 1 0 -
+S Cautious 3 1 - 0 0 1 0 -
+S Cautious 0 2 - 0 0 0 0 -
+S Cautious 1 2 - 0 0 0 0 -
+S Cautious 2 2 - 0 0 0 0 -
+S Cautious 3 2 - 0 0 0 0 -
+S Cautious 0 2 - 0 0 1 0 -
+S Cautious 1 2 - 0 0 1 0 -
+S Cautious 2 2 - 0 0 1 0 -
+S Cautious 3 2 - 0 0 1 0 -
+S Cautious 0 3 - 0 0 0 0 -
+S Cautious 1 3 - 0 0 0 0 -
+S Cautious 2 3 - 0 0 0 0 -
+S Cautious 3 3 - 0 0 0 0 -
+S Cautious 0 3 - 0 0 1 0 -
+S Cautious 1 3 - 0 0 1 0 -
+S Cautious 2 3 - 0 0 1 0 -
+S Cautious 3 3 - 0 0 1 0 -
+S Cautious 0 0 - 1 0 0 0 -
+S Cautious 1 0 - 1 0 0 0 -
+S Cautious 2 0 - 1 0 0 0 -
+S Cautious 3 0 - 1 0 0 0 -
+S Cautious 0 0 - 1 0 1 0 -
+S Cautious 1 0 - 1 0 1 0 -
+S Cautious 2 0 - 1 0 1 0 -
+S Cautious 3 0 - 1 0 1 0 -
+S Cautious 0 1 - 1 0 0 0 -
+S Cautious 1 1 - 1 0 0 0 -
+S Cautious 2 1 - 1 0 0 0 -
+S Cautious 3 1 - 1 0 0 0 -
+S Cautious 0 1 - 1 0 1 0 -
+S Cautious 1 1 - 1 0 1 0 -
+S Cautious 2 1 - 1 0 1 0 -
+S Cautious 3 1 - 1 0 1 0 -
+S Cautious 0 2 - 1 0 0 0 -
+S Cautious 1 2 - 1 0 0 0 -
+S Cautious 2 2 - 1 0 0 0 -
+S Cautious 3 2 - 1 0 0 0 -
+S Cautious 0 2 - 1 0 1 0 -
+S Cautious 1 2 - 1 0 1 0 -
+S Cautious 2 2 - 1 0 1 0 -
+S Cautious 3 2 - 1 0 1 0 -
+S Cautious 0 3 - 1 0 0 0 -
+S Cautious 1 3 - 1 0 0 0 -
+S Cautious 2 3 - 1 0 0 0 -
+S Cautious 3 3 - 1 0 0 0 -
+S Cautious 0 3 - 1 0 1 0 -
+S Cautious 1 3 - 1 0 1 0 -
+S Cautious 2 3 - 1 0 1 0 -
+S Cautious 3 3 - 1 0 1 0 -
+S Cautious 0 0 B 0 0 0 0 -
+S Cautious 1 0 B 0 0 0 0 -
+S Cautious 2 0 B 0 0 0 0 -
+S Cautious 3 0 B 0 0 0 0 -
+S Cautious 0 0 B 0 0 1 1 Lightning_Bolt
+S Cautious 1 0 B 0 0 1 1 Lightning_Bolt
+S Cautious 2 0 B 0 0 1 1 Lightning_Bolt
+S Cautious 3 0 B 0 0 1 1 Lightning_Bolt
+S Cautious 0 1 B 0 0 0 0 -
+S Cautious 1 1 B 0 0 0 0 -
+S Cautious 2 1 B 0 0 0 0 -
+S Cautious 3 1 B 0 0 0 0 -
+S Cautious 0 1 B 0 0 1 1 Lightning_Bolt
+S Cautious 1 1 B 0 0 1 1 Lightning_Bolt
+S Cautious 2 1 B 0 0 1 1 Lightning_Bolt
+S Cautious 3 1 B 0 0 1 1 Lightning_Bolt
+S Cautious 0 2 B 0 0 0 0 -
+S Cautious 1 2 B 0 0 0 0 -
+S Cautious 2 2 B 0 0 0 0 -
+S Cautious 3 2 B 0 0 0 0 -
+S Cautious 0 2 B 0 0 1 1 Lightning_Bolt
+S Cautious 1 2 B 0 0 1 1 Lightning_Bolt
+S Cautious 2 2 B 0 0 1 1 Lightning_Bolt
+S Cautious 3 2 B 0 0 1 1 Lightning_Bolt
+S Cautious 0 3 B 0 0 0 0 -
+S Cautious 1 3 B 0 0 0 0 -
+S Cautious 2 3 B 0 0 0 0 -
+S Cautious 3 3 B 0 0 0 0 -
+S Cautious 0 3 B 0 0 1 1 Lightning_Bolt
+S Cautious 1 3 B 0 0 1 1 Lightning_Bolt
+S Cautious 2 3 B 0 0 1 1 Lightning_Bolt
+S Cautious 3 3 B 0 0 1 1 Lightning_Bolt
+S Cautious 0 0 B 1 0 0 1 Lightning_Bolt
+S Cautious 1 0 B 1 0 0 0 -
+S Cautious 2 0 B 1 0 0 0 -
+S Cautious 3 0 B 1 0 0 1 Lightning_Bolt
+S Cautious 0 0 B 1 0 1 1 Lightning_Bolt
+S Cautious 1 0 B 1 0 1 1 Lightning_Bolt
+S Cautious 2 0 B 1 0 1 1 Lightning_Bolt
+S Cautious 3 0 B 1 0 1 1 Lightning_Bolt
+S Cautious 0 1 B 1 0 0 0 -
+S Cautious 1 1 B 1 0 0 0 -
+S Cautious 2 1 B 1 0 0 0 -
+S Cautious 3 1 B 1 0 0 0 -
+S Cautious 0 1 B 1 0 1 1 Lightning_Bolt
+S Cautious 1 1 B 1 0 1 1 Lightning_Bolt
+S Cautious 2 1 B 1 0 1 1 Lightning_Bolt
+S Cautious 3 1 B 1 0 1 1 Lightning_Bolt
+S Cautious 0 2 B 1 0 0 0 -
+S Cautious 1 2 B 1 0 0 0 -
+S Cautious 2 2 B 1 0 0 0 -
+S Cautious 3 2 B 1 0 0 0 -
+S Cautious 0 2 B 1 0 1 1 Lightning_Bolt
+S Cautious 1 2 B 1 0 1 1 Lightning_Bolt
+S Cautious 2 2 B 1 0 1 1 Lightning_Bolt
+S Cautious 3 2 B 1 0 1 1 Lightning_Bolt
+S Cautious 0 3 B 1 0 0 0 -
+S Cautious 1 3 B 1 0 0 0 -
+S Cautious 2 3 B 1 0 0 0 -
+S Cautious 3 3 B 1 0 0 1 Lightning_Bolt
+S Cautious 0 3 B 1 0 1 1 Lightning_Bolt
+S Cautious 1 3 B 1 0 1 1 Lightning_Bolt
+S Cautious 2 3 B 1 0 1 1 Lightning_Bolt
+S Cautious 3 3 B 1 0 1 1 Lightning_Bolt
+S Cautious 0 0 C 0 0 0 0 -
+S Cautious 1 0 C 0 0 0 0 -
+S Cautious 2 0 C 0 0 0 0 -
+S Cautious 3 0 C 0 0 0 0 -
+S Cautious 0 0 C 0 0 1 1 Counterspell
+S Cautious 1 0 C 0 0 1 1 Counterspell
+S Cautious 2 0 C 0 0 1 1 Counterspell
+S Cautious 3 0 C 0 0 1 1 Counterspell
+S Cautious 0 1 C 0 0 0 0 -
+S Cautious 1 1 C 0 0 0 0 -
+S Cautious 2 1 C 0 0 0 0 -
+S Cautious 3 1 C 0 0 0 0 -
+S Cautious 0 1 C 0 0 1 1 Counterspell
+S Cautious 1 1 C 0 0 1 1 Counterspell
+S Cautious 2 1 C 0 0 1 1 Counterspell
+S Cautious 3 1 C 0 0 1 1 Counterspell
+S Cautious 0 2 C 0 0 0 0 -
+S Cautious 1 2 C 0 0 0 0 -
+S Cautious 2 2 C 0 0 0 0 -
+S Cautious 3 2 C 0 0 0 0 -
+S Cautious 0 2 C 0 0 1 1 Counterspell
+S Cautious 1 2 C 0 0 1 1 Counterspell
+S Cautious 2 2 C 0 0 1 1 Counterspell
+S Cautious 3 2 C 0 0 1 1 Counterspell
+S Cautious 0 3 C 0 0 0 0 -
+S Cautious 1 3 C 0 0 0 0 -
+S Cautious 2 3 C 0 0 0 0 -
+S Cautious 3 3 C 0 0 0 0 -
+S Cautious 0 3 C 0 0 1 1 Counterspell
+S Cautious 1 3 C 0 0 1 1 Counterspell
+S Cautious 2 3 C 0 0 1 1 Counterspell
+S Cautious 3 3 C 0 0 1 1 Counterspell
+S Cautious 0 0 C 1 0 0 0 -
+S Cautious 1 0 C 1 0 0 0 -
+S Cautious 2 0 C 1 0 0 0 -
+S Cautious 3 0 C 1 0 0 0 -
+S Cautious 0 0 C 1 0 1 1 Counterspell
+S Cautious 1 0 C 1 0 1 1 Counterspell
+S Cautious 2 0 C 1 0 1 1 Counterspell
+S Cautious 3 0 C 1 0 1 1 Counterspell
+S Cautious 0 1 C 1 0 0 0 -
+S Cautious 1 1 C 1 0 0 0 -
+S Cautious 2 1 C 1 0 0 0 -
+S Cautious 3 1 C 1 0 0 0 -
+S Cautious 0 1 C 1 0 1 1 Counterspell
+S Cautious 1 1 C 1 0 1 1 Counterspell
+S Cautious 2 1 C 1 0 1 1 Counterspell
+S Cautious 3 1 C 1 0 1 1 Counterspell
+S Cautious 0 2 C 1 0 0 0 -
+S Cautious 1 2 C 1 0 0 0 -
+S Cautious 2 2 C 1 0 0 0 -
+S Cautious 3 2 C 1 0 0 0 -
+S Cautious 0 2 C 1 0 1 1 Counterspell
+S Cautious 1 2 C 1 0 1 1 Counterspell
+S Cautious 2 2 C 1 0 1 1 Counterspell
+S Cautious 3 2 C 1 0 1 1 Counterspell
+S Cautious 0 3 C 1 0 0 0 -
+S Cautious 1 3 C 1 0 0 0 -
+S Cautious 2 3 C 1 0 0 0 -
+S Cautious 3 3 C 1 0 0 0 -
+S Cautious 0 3 C 1 0 1 1 Counterspell
+S Cautious 1 3 C 1 0 1 1 Counterspell
+S Cautious 2 3 C 1 0 1 1 Counterspell
+S Cautious 3 3 C 1 0 1 1 Counterspell
+S Cautious 0 0 BC 0 0 0 0 -
+S Cautious 1 0 BC 0 0 0 0 -
+S Cautious 2 0 BC 0 0 0 0 -
+S Cautious 3 0 BC 0 0 0 0 -
+S Cautious 0 0 BC 0 0 1 1 Counterspell
+S Cautious 1 0 BC 0 0 1 1 Counterspell
+S Cautious 2 0 BC 0 0 1 1 Counterspell
+S Cautious 3 0 BC 0 0 1 1 Counterspell
+S Cautious 0 1 BC 0 0 0 0 -
+S Cautious 1 1 BC 0 0 0 0 -
+S Cautious 2 1 BC 0 0 0 0 -
+S Cautious 3 1 BC 0 0 0 0 -
+S Cautious 0 1 BC 0 0 1 1 Counterspell
+S Cautious 1 1 BC 0 0 1 1 Counterspell
+S Cautious 2 1 BC 0 0 1 1 Counterspell
+S Cautious 3 1 BC 0 0 1 1 Counterspell
+S Cautious 0 2 BC 0 0 0 0 -
+S Cautious 1 2 BC 0 0 0 0 -
+S Cautious 2 2 BC 0 0 0 0 -
+S Cautious 3 2 BC 0 0 0 0 -
+S Cautious 0 2 BC 0 0 1 1 Counterspell
+S Cautious 1 2 BC 0 0 1 1 Counterspell
+S Cautious 2 2 BC 0 0 1 1 Counterspell
+S Cautious 3 2 BC 0 0 1 1 Counterspell
+S Cautious 0 3 BC 0 0 0 0 -
+S Cautious 1 3 BC 0 0 0 0 -
+S Cautious 2 3 BC 0 0 0 0 -
+S Cautious 3 3 BC 0 0 0 0 -
+S Cautious 0 3 BC 0 0 1 1 Counterspell
+S Cautious 1 3 BC 0 0 1 1 Counterspell
+S Cautious 2 3 BC 0 0 1 1 Counterspell
+S Cautious 3 3 BC 0 0 1 1 Counterspell
+S Cautious 0 0 BC 1 0 0 1 Lightning_Bolt
+S Cautious 1 0 BC 1 0 0 0 -
+S Cautious 2 0 BC 1 0 0 0 -
+S Cautious 3 0 BC 1 0 0 1 Lightning_Bolt
+S Cautious 0 0 BC 1 0 1 1 Lightning_Bolt
+S Cautious 1 0 BC 1 0 1 1 Counterspell
+S Cautious 2 0 BC 1 0 1 1 Counterspell
+S Cautious 3 0 BC 1 0 1 1 Lightning_Bolt
+S Cautious 0 1 BC 1 0 0 0 -
+S Cautious 1 1 BC 1 0 0 0 -
+S Cautious 2 1 BC 1 0 0 0 -
+S Cautious 3 1 BC 1 0 0 0 -
+S Cautious 0 1 BC 1 0 1 1 Counterspell
+S Cautious 1 1 BC 1 0 1 1 Counterspell
+S Cautious 2 1 BC 1 0 1 1 Counterspell
+S Cautious 3 1 BC 1 0 1 1 Counterspell
+S Cautious 0 2 BC 1 0 0 0 -
+S Cautious 1 2 BC 1 0 0 0 -
+S Cautious 2 2 BC 1 0 0 0 -
+S Cautious 3 2 BC 1 0 0 0 -
+S Cautious 0 2 BC 1 0 1 1 Counterspell
+S Cautious 1 2 BC 1 0 1 1 Counterspell
+S Cautious 2 2 BC 1 0 1 1 Counterspell
+S Cautious 3 2 BC 1 0 1 1 Counterspell
+S Cautious 0 3 BC 1 0 0 0 -
+S Cautious 1 3 BC 1 0 0 0 -
+S Cautious 2 3 BC 1 0 0 0 -
+S Cautious 3 3 BC 1 0 0 1 Lightning_Bolt
+S Cautious 0 3 BC 1 0 1 1 Counterspell
+S Cautious 1 3 BC 1 0 1 1 Counterspell
+S Cautious 2 3 BC 1 0 1 1 Counterspell
+S Cautious 3 3 BC 1 0 1 1 Lightning_Bolt
+S Cautious 0 0 - 0 1 0 0 -
+S Cautious 1 0 - 0 1 0 0 -
+S Cautious 2 0 - 0 1 0 0 -
+S Cautious 3 0 - 0 1 0 0 -
+S Cautious 0 0 - 0 1 1 0 -
+S Cautious 1 0 - 0 1 1 0 -
+S Cautious 2 0 - 0 1 1 0 -
+S Cautious 3 0 - 0 1 1 0 -
+S Cautious 0 1 - 0 1 0 0 -
+S Cautious 1 1 - 0 1 0 0 -
+S Cautious 2 1 - 0 1 0 0 -
+S Cautious 3 1 - 0 1 0 0 -
+S Cautious 0 1 - 0 1 1 0 -
+S Cautious 1 1 - 0 1 1 0 -
+S Cautious 2 1 - 0 1 1 0 -
+S Cautious 3 1 - 0 1 1 0 -
+S Cautious 0 2 - 0 1 0 0 -
+S Cautious 1 2 - 0 1 0 0 -
+S Cautious 2 2 - 0 1 0 0 -
+S Cautious 3 2 - 0 1 0 0 -
+S Cautious 0 2 - 0 1 1 0 -
+S Cautious 1 2 - 0 1 1 0 -
+S Cautious 2 2 - 0 1 1 0 -
+S Cautious 3 2 - 0 1 1 0 -
+S Cautious 0 3 - 0 1 0 0 -
+S Cautious 1 3 - 0 1 0 0 -
+S Cautious 2 3 - 0 1 0 0 -
+S Cautious 3 3 - 0 1 0 0 -
+S Cautious 0 3 - 0 1 1 0 -
+S Cautious 1 3 - 0 1 1 0 -
+S Cautious 2 3 - 0 1 1 0 -
+S Cautious 3 3 - 0 1 1 0 -
+S Cautious 0 0 - 1 1 0 0 -
+S Cautious 1 0 - 1 1 0 0 -
+S Cautious 2 0 - 1 1 0 0 -
+S Cautious 3 0 - 1 1 0 0 -
+S Cautious 0 0 - 1 1 1 0 -
+S Cautious 1 0 - 1 1 1 0 -
+S Cautious 2 0 - 1 1 1 0 -
+S Cautious 3 0 - 1 1 1 0 -
+S Cautious 0 1 - 1 1 0 0 -
+S Cautious 1 1 - 1 1 0 0 -
+S Cautious 2 1 - 1 1 0 0 -
+S Cautious 3 1 - 1 1 0 0 -
+S Cautious 0 1 - 1 1 1 0 -
+S Cautious 1 1 - 1 1 1 0 -
+S Cautious 2 1 - 1 1 1 0 -
+S Cautious 3 1 - 1 1 1 0 -
+S Cautious 0 2 - 1 1 0 0 -
+S Cautious 1 2 - 1 1 0 0 -
+S Cautious 2 2 - 1 1 0 0 -
+S Cautious 3 2 - 1 1 0 0 -
+S Cautious 0 2 - 1 1 1 0 -
+S Cautious 1 2 - 1 1 1 0 -
+S Cautious 2 2 - 1 1 1 0 -
+S Cautious 3 2 - 1 1 1 0 -
+S Cautious 0 3 - 1 1 0 0 -
+S Cautious 1 3 - 1 1 0 0 -
+S Cautious 2 3 - 1 1 0 0 -
+S Cautious 3 3 - 1 1 0 0 -
+S Cautious 0 3 - 1 1 1 0 -
+S Cautious 1 3 - 1 1 1 0 -
+S Cautious 2 3 - 1 1 1 0 -
+S Cautious 3 3 - 1 1 1 0 -
+S Cautious 0 0 B 0 1 0 0 -
+S Cautious 1 0 B 0 1 0 0 -
+S Cautious 2 0 B 0 1 0 0 -
+S Cautious 3 0 B 0 1 0 0 -
+S Cautious 0 0 B 0 1 1 1 Lightning_Bolt
+S Cautious 1 0 B 0 1 1 1 Lightning_Bolt
+S Cautious 2 0 B 0 1 1 1 Lightning_Bolt
+S Cautious 3 0 B 0 1 1 1 Lightning_Bolt
+S Cautious 0 1 B 0 1 0 0 -
+S Cautious 1 1 B 0 1 0 0 -
+S Cautious 2 1 B 0 1 0 0 -
+S Cautious 3 1 B 0 1 0 0 -
+S Cautious 0 1 B 0 1 1 1 Lightning_Bolt
+S Cautious 1 1 B 0 1 1 1 Lightning_Bolt
+S Cautious 2 1 B 0 1 1 1 Lightning_Bolt
+S Cautious 3 1 B 0 1 1 1 Lightning_Bolt
+S Cautious 0 2 B 0 1 0 0 -
+S Cautious 1 2 B 0 1 0 0 -
+S Cautious 2 2 B 0 1 0 0 -
+S Cautious 3 2 B 0 1 0 0 -
+S Cautious 0 2 B 0 1 1 1 Lightning_Bolt
+S Cautious 1 2 B 0 1 1 1 Lightning_Bolt
+S Cautious 2 2 B 0 1 1 1 Lightning_Bolt
+S Cautious 3 2 B 0 1 1 1 Lightning_Bolt
+S Cautious 0 3 B 0 1 0 0 -
+S Cautious 1 3 B 0 1 0 0 -
+S Cautious 2 3 B 0 1 0 0 -
+S Cautious 3 3 B 0 1 0 0 -
+S Cautious 0 3 B 0 1 1 1 Lightning_Bolt
+S Cautious 1 3 B 0 1 1 1 Lightning_Bolt
+S Cautious 2 3 B 0 1 1 1 Lightning_Bolt
+S Cautious 3 3 B 0 1 1 1 Lightning_Bolt
+S Cautious 0 0 B 1 1 0 1 Lightning_Bolt
+S Cautious 1 0 B 1 1 0 0 -
+S Cautious 2 0 B 1 1 0 0 -
+S Cautious 3 0 B 1 1 0 1 Lightning_Bolt
+S Cautious 0 0 B 1 1 1 1 Lightning_Bolt
+S Cautious 1 0 B 1 1 1 1 Lightning_Bolt
+S Cautious 2 0 B 1 1 1 1 Lightning_Bolt
+S Cautious 3 0 B 1 1 1 1 Lightning_Bolt
+S Cautious 0 1 B 1 1 0 0 -
+S Cautious 1 1 B 1 1 0 0 -
+S Cautious 2 1 B 1 1 0 0 -
+S Cautious 3 1 B 1 1 0 0 -
+S Cautious 0 1 B 1 1 1 1 Lightning_Bolt
+S Cautious 1 1 B 1 1 1 1 Lightning_Bolt
+S Cautious 2 1 B 1 1 1 1 Lightning_Bolt
+S Cautious 3 1 B 1 1 1 1 Lightning_Bolt
+S Cautious 0 2 B 1 1 0 0 -
+S Cautious 1 2 B 1 1 0 0 -
+S Cautious 2 2 B 1 1 0 0 -
+S Cautious 3 2 B 1 1 0 0 -
+S Cautious 0 2 B 1 1 1 1 Lightning_Bolt
+S Cautious 1 2 B 1 1 1 1 Lightning_Bolt
+S Cautious 2 2 B 1 1 1 1 Lightning_Bolt
+S Cautious 3 2 B 1 1 1 1 Lightning_Bolt
+S Cautious 0 3 B 1 1 0 0 -
+S Cautious 1 3 B 1 1 0 0 -
+S Cautious 2 3 B 1 1 0 0 -
+S Cautious 3 3 B 1 1 0 1 Lightning_Bolt
+S Cautious 0 3 B 1 1 1 1 Lightning_Bolt
+S Cautious 1 3 B 1 1 1 1 Lightning_Bolt
+S Cautious 2 3 B 1 1 1 1 Lightning_Bolt
+S Cautious 3 3 B 1 1 1 1 Lightning_Bolt
+S Cautious 0 0 C 0 1 0 0 -
+S Cautious 1 0 C 0 1 0 0 -
+S Cautious 2 0 C 0 1 0 1 Counterspell
+S Cautious 3 0 C 0 1 0 1 Counterspell
+S Cautious 0 0 C 0 1 1 1 Counterspell
+S Cautious 1 0 C 0 1 1 1 Counterspell
+S Cautious 2 0 C 0 1 1 1 Counterspell
+S Cautious 3 0 C 0 1 1 1 Counterspell
+S Cautious 0 1 C 0 1 0 0 -
+S Cautious 1 1 C 0 1 0 0 -
+S Cautious 2 1 C 0 1 0 1 Counterspell
+S Cautious 3 1 C 0 1 0 1 Counterspell
+S Cautious 0 1 C 0 1 1 1 Counterspell
+S Cautious 1 1 C 0 1 1 1 Counterspell
+S Cautious 2 1 C 0 1 1 1 Counterspell
+S Cautious 3 1 C 0 1 1 1 Counterspell
+S Cautious 0 2 C 0 1 0 0 -
+S Cautious 1 2 C 0 1 0 0 -
+S Cautious 2 2 C 0 1 0 1 Counterspell
+S Cautious 3 2 C 0 1 0 1 Counterspell
+S Cautious 0 2 C 0 1 1 1 Counterspell
+S Cautious 1 2 C 0 1 1 1 Counterspell
+S Cautious 2 2 C 0 1 1 1 Counterspell
+S Cautious 3 2 C 0 1 1 1 Counterspell
+S Cautious 0 3 C 0 1 0 0 -
+S Cautious 1 3 C 0 1 0 0 -
+S Cautious 2 3 C 0 1 0 1 Counterspell
+S Cautious 3 3 C 0 1 0 1 Counterspell
+S Cautious 0 3 C 0 1 1 1 Counterspell
+S Cautious 1 3 C 0 1 1 1 Counterspell
+S Cautious 2 3 C 0 1 1 1 Counterspell
+S Cautious 3 3 C 0 1 1 1 Counterspell
+S Cautious 0 0 C 1 1 0 0 -
+S Cautious 1 0 C 1 1 0 0 -
+S Cautious 2 0 C 1 1 0 1 Counterspell
+S Cautious 3 0 C 1 1 0 1 Counterspell
+S Cautious 0 0 C 1 1 1 1 Counterspell
+S Cautious 1 0 C 1 1 1 1 Counterspell
+S Cautious 2 0 C 1 1 1 1 Counterspell
+S Cautious 3 0 C 1 1 1 1 Counterspell
+S Cautious 0 1 C 1 1 0 0 -
+S Cautious 1 1 C 1 1 0 0 -
+S Cautious 2 1 C 1 1 0 1 Counterspell
+S Cautious 3 1 C 1 1 0 1 Counterspell
+S Cautious 0 1 C 1 1 1 1 Counterspell
+S Cautious 1 1 C 1 1 1 1 Counterspell
+S Cautious 2 1 C 1 1 1 1 Counterspell
+S Cautious 3 1 C 1 1 1 1 Counterspell
+S Cautious 0 2 C 1 1 0 0 -
+S Cautious 1 2 C 1 1 0 0 -
+S Cautious 2 2 C 1 1 0 1 Counterspell
+S Cautious 3 2 C 1 1 0 1 Counterspell
+S Cautious 0 2 C 1 1 1 1 Counterspell
+S Cautious 1 2 C 1 1 1 1 Counterspell
+S Cautious 2 2 C 1 1 1 1 Counterspell
+S Cautious 3 2 C 1 1 1 1 Counterspell
+S Cautious 0 3 C 1 1 0 0 -
+S Cautious 1 3 C 1 1 0 0 -
+S Cautious 2 3 C 1 1 0 1 Counterspell
+S Cautious 3 3 C 1 1 0 1 Counterspell
+S Cautious 0 3 C 1 1 1 1 Counterspell
+S Cautious 1 3 C 1 1 1 1 Counterspell
+S Cautious 2 3 C 1 1 1 1 Counterspell
+S Cautious 3 3 C 1 1 1 1 Counterspell
+S Cautious 0 0 BC 0 1 0 1 Counterspell
+S Cautious 1 0 BC 0 1 0 0 -
+S Cautious 2 0 BC 0 1 0 0 -
+S Cautious 3 0 BC 0 1 0 0 -
+S Cautious 0 0 BC 0 1 1 1 Counterspell
+S Cautious 1 0 BC 0 1 1 1 Counterspell
+S Cautious 2 0 BC 0 1 1 1 Counterspell
+S Cautious 3 0 BC 0 1 1 1 Counterspell
+S Cautious 0 1 BC 0 1 0 1 Counterspell
+S Cautious 1 1 BC 0 1 0 0 -
+S Cautious 2 1 BC 0 1 0 0 -
+S Cautious 3 1 BC 0 1 0 0 -
+S Cautious 0 1 BC 0 1 1 1 Counterspell
+S Cautious 1 1 BC 0 1 1 1 Counterspell
+S Cautious 2 1 BC 0 1 1 1 Counterspell
+S Cautious 3 1 BC 0 1 1 1 Counterspell
+S Cautious 0 2 BC 0 1 0 1 Counterspell
+S Cautious 1 2 BC 0 1 0 0 -
+S Cautious 2 2 BC 0 1 0 0 -
+S Cautious 3 2 BC 0 1 0 0 -
+S Cautious 0 2 BC 0 1 1 1 Counterspell
+S Cautious 1 2 BC 0 1 1 1 Counterspell
+S Cautious 2 2 BC 0 1 1 1 Counterspell
+S Cautious 3 2 BC 0 1 1 1 Counterspell
+S Cautious 0 3 BC 0 1 0 1 Counterspell
+S Cautious 1 3 BC 0 1 0 0 -
+S Cautious 2 3 BC 0 1 0 0 -
+S Cautious 3 3 BC 0 1 0 0 -
+S Cautious 0 3 BC 0 1 1 1 Counterspell
+S Cautious 1 3 BC 0 1 1 1 Counterspell
+S Cautious 2 3 BC 0 1 1 1 Counterspell
+S Cautious 3 3 BC 0 1 1 1 Counterspell
+S Cautious 0 0 BC 1 1 0 1 Lightning_Bolt
+S Cautious 1 0 BC 1 1 0 1 Counterspell
+S Cautious 2 0 BC 1 1 0 0 -
+S Cautious 3 0 BC 1 1 0 1 Lightning_Bolt
+S Cautious 0 0 BC 1 1 1 1 Lightning_Bolt
+S Cautious 1 0 BC 1 1 1 1 Counterspell
+S Cautious 2 0 BC 1 1 1 1 Counterspell
+S Cautious 3 0 BC 1 1 1 1 Lightning_Bolt
+S Cautious 0 1 BC 1 1 0 0 -
+S Cautious 1 1 BC 1 1 0 1 Counterspell
+S Cautious 2 1 BC 1 1 0 0 -
+S Cautious 3 1 BC 1 1 0 0 -
+S Cautious 0 1 BC 1 1 1 1 Counterspell
+S Cautious 1 1 BC 1 1 1 1 Counterspell
+S Cautious 2 1 BC 1 1 1 1 Counterspell
+S Cautious 3 1 BC 1 1 1 1 Counterspell
+S Cautious 0 2 BC 1 1 0 0 -
+S Cautious 1 2 BC 1 1 0 1 Counterspell
+S Cautious 2 2 BC 1 1 0 0 -
+S Cautious 3 2 BC 1 1 0 0 -
+S Cautious 0 2 BC 1 1 1 1 Counterspell
+S Cautious 1 2 BC 1 1 1 1 Counterspell
+S Cautious 2 2 BC 1 1 1 1 Counterspell
+S Cautious 3 2 BC 1 1 1 1 Counterspell
+S Cautious 0 3 BC 1 1 0 0 -
+S Cautious 1 3 BC 1 1 0 1 Counterspell
+S Cautious 2 3 BC 1 1 0 0 -
+S Cautious 3 3 BC 1 1 0 1 Lightning_Bolt
+S Cautious 0 3 BC 1 1 1 1 Counterspell
+S Cautious 1 3 BC 1 1 1 1 Counterspell
+S Cautious 2 3 BC 1 1 1 1 Counterspell
+S Cautious 3 3 BC 1 1 1 1 Lightning_Bolt
+D Cautious 0 0 L 0 0
+D Cautious 1 0 L 0 0
+D Cautious 2 0 L 0 0
+D Cautious 3 0 L 0 0
+D Cautious 0 1 L 0 0
+D Cautious 1 1 L 0 0
+D Cautious 2 1 L 0 0
+D Cautious 3 1 L 0 0
+D Cautious 0 2 L 0 0
+D Cautious 1 2 L 0 0
+D Cautious 2 2 L 0 0
+D Cautious 3 2 L 0 0
+D Cautious 0 3 L 0 0
+D Cautious 1 3 L 0 0
+D Cautious 2 3 L 0 0
+D Cautious 3 3 L 0 0
+D Cautious 0 0 L 1 0
+D Cautious 1 0 L 1 0
+D Cautious 2 0 L 1 0
+D Cautious 3 0 L 1 0
+D Cautious 0 1 L 1 0
+D Cautious 1 1 L 1 0
+D Cautious 2 1 L 1 0
+D Cautious 3 1 L 1 0
+D Cautious 0 2 L 1 0
+D Cautious 1 2 L 1 0
+D Cautious 2 2 L 1 0
+D Cautious 3 2 L 1 0
+D Cautious 0 3 L 1 0
+D Cautious 1 3 L 1 0
+D Cautious 2 3 L 1 0
+D Cautious 3 3 L 1 0
+D Cautious 0 0 2 0 0
+D Cautious 1 0 2 0 0
+D Cautious 2 0 2 0 0
+D Cautious 3 0 2 0 0
+D Cautious 0 1 2 0 1
+D Cautious 1 1 2 0 1
+D Cautious 2 1 2 0 1
+D Cautious 3 1 2 0 1
+D Cautious 0 2 2 0 1
+D Cautious 1 2 2 0 1
+D Cautious 2 2 2 0 1
+D Cautious 3 2 2 0 1
+D Cautious 0 3 2 0 1
+D Cautious 1 3 2 0 1
+D Cautious 2 3 2 0 1
+D Cautious 3 3 2 0 1
+D Cautious 0 0 2 1 0
+D Cautious 1 0 2 1 0
+D Cautious 2 0 2 1 0
+D Cautious 3 0 2 1 0
+D Cautious 0 1 2 1 1
+D Cautious 1 1 2 1 1
+D Cautious 2 1 2 1 1
+D Cautious 3 1 2 1 1
+D Cautious 0 2 2 1 1
+D Cautious 1 2 2 1 1
+D Cautious 2 2 2 1 1
+D Cautious 3 2 2 1 1
+D Cautious 0 3 2 1 1
+D Cautious 1 3 2 1 1
+D Cautious 2 3 2 1 1
+D Cautious 3 3 2 1 1
+D Cautious 0 0 M 0 0
+D Cautious 1 0 M 0 0
+D Cautious 2 0 M 0 0
+D Cautious 3 0 M 0 0
+D Cautious 0 1 M 0 0
+D Cautious 1 1 M 0 0
+D Cautious 2 1 M 0 0
+D Cautious 3 1 M 0 0
+D Cautious 0 2 M 0 0
+D Cautious 1 2 M 0 0
+D Cautious 2 2 M 0 0
+D Cautious 3 2 M 0 0
+D Cautious 0 3 M 0 0
+D Cautious 1 3 M 0 0
+D Cautious 2 3 M 0 0
+D Cautious 3 3 M 0 0
+D Cautious 0 0 M 1 1
+D Cautious 1 0 M 1 1
+D Cautious 2 0 M 1 1
+D Cautious 3 0 M 1 1
+D Cautious 0 1 M 1 1
+D Cautious 1 1 M 1 1
+D Cautious 2 1 M 1 1
+D Cautious 3 1 M 1 1
+D Cautious 0 2 M 1 1
+D Cautious 1 2 M 1 1
+D Cautious 2 2 M 1 1
+D Cautious 3 2 M 1 1
+D Cautious 0 3 M 1 1
+D Cautious 1 3 M 1 1
+D Cautious 2 3 M 1 1
+D Cautious 3 3 M 1 1
+D Cautious 0 0 B 0 1
+D Cautious 1 0 B 0 1
+D Cautious 2 0 B 0 1
+D Cautious 3 0 B 0 1
+D Cautious 0 1 B 0 1
+D Cautious 1 1 B 0 1
+D Cautious 2 1 B 0 1
+D Cautious 3 1 B 0 1
+D Cautious 0 2 B 0 1
+D Cautious 1 2 B 0 1
+D Cautious 2 2 B 0 1
+D Cautious 3 2 B 0 1
+D Cautious 0 3 B 0 1
+D Cautious 1 3 B 0 1
+D Cautious 2 3 B 0 1
+D Cautious 3 3 B 0 1
+D Cautious 0 0 B 1 1
+D Cautious 1 0 B 1 1
+D Cautious 2 0 B 1 1
+D Cautious 3 0 B 1 1
+D Cautious 0 1 B 1 1
+D Cautious 1 1 B 1 1
+D Cautious 2 1 B 1 1
+D Cautious 3 1 B 1 1
+D Cautious 0 2 B 1 1
+D Cautious 1 2 B 1 1
+D Cautious 2 2 B 1 1
+D Cautious 3 2 B 1 1
+D Cautious 0 3 B 1 1
+D Cautious 1 3 B 1 1
+D Cautious 2 3 B 1 1
+D Cautious 3 3 B 1 1
+M Cautious 0 0 0 0 0 0
+M Cautious 1 0 0 0 0 0
+M Cautious 2 0 0 0 0 0
+M Cautious 3 0 0 0 0 0
+M Cautious 0 1 0 0 0 0
+M Cautious 1 1 0 0 0 0
+M Cautious 2 1 0 0 0 0
+M Cautious 3 1 0 0 0 0
+M Cautious 0 2 0 0 0 0
+M Cautious 1 2 0 0 0 0
+M Cautious 2 2 0 0 0 0
+M Cautious 3 2 0 0 0 0
+M Cautious 0 3 0 0 0 0
+M Cautious 1 3 0 0 0 0
+M Cautious 2 3 0 0 0 0
+M Cautious 3 3 0 0 0 0
+M Cautious 0 0 0 0 1 0
+M Cautious 1 0 0 0 1 0
+M Cautious 2 0 0 0 1 0
+M Cautious 3 0 0 0 1 0
+M Cautious 0 1 0 0 1 0
+M Cautious 1 1 0 0 1 0
+M Cautious 2 1 0 0 1 0
+M Cautious 3 1 0 0 1 0
+M Cautious 0 2 0 0 1 0
+M Cautious 1 2 0 0 1 0
+M Cautious 2 2 0 0 1 0
+M Cautious 3 2 0 0 1 0
+M Cautious 0 3 0 0 1 0
+M Cautious 1 3 0 0 1 0
+M Cautious 2 3 0 0 1 0
+M Cautious 3 3 0 0 1 0
+M Cautious 0 0 0 1 0 0
+M Cautious 1 0 0 1 0 0
+M Cautious 2 0 0 1 0 0
+M Cautious 3 0 0 1 0 0
+M Cautious 0 1 0 1 0 0
+M Cautious 1 1 0 1 0 0
+M Cautious 2 1 0 1 0 0
+M Cautious 3 1 0 1 0 0
+M Cautious 0 2 0 1 0 0
+M Cautious 1 2 0 1 0 0
+M Cautious 2 2 0 1 0 0
+M Cautious 3 2 0 1 0 0
+M Cautious 0 3 0 1 0 0
+M Cautious 1 3 0 1 0 0
+M Cautious 2 3 0 1 0 0
+M Cautious 3 3 0 1 0 0
+M Cautious 0 0 0 1 1 1
+M Cautious 1 0 0 1 1 1
+M Cautious 2 0 0 1 1 1
+M Cautious 3 0 0 1 1 1
+M Cautious 0 1 0 1 1 1
+M Cautious 1 1 0 1 1 1
+M Cautious 2 1 0 1 1 1
+M Cautious 3 1 0 1 1 1
+M Cautious 0 2 0 1 1 1
+M Cautious 1 2 0 1 1 1
+M Cautious 2 2 0 1 1 1
+M Cautious 3 2 0 1 1 1
+M Cautious 0 3 0 1 1 1
+M Cautious 1 3 0 1 1 1
+M Cautious 2 3 0 1 1 1
+M Cautious 3 3 0 1 1 1
+M Cautious 0 0 0 2 0 0
+M Cautious 1 0 0 2 0 0
+M Cautious 2 0 0 2 0 0
+M Cautious 3 0 0 2 0 0
+M Cautious 0 1 0 2 0 0
+M Cautious 1 1 0 2 0 0
+M Cautious 2 1 0 2 0 0
+M Cautious 3 1 0 2 0 0
+M Cautious 0 2 0 2 0 0
+M Cautious 1 2 0 2 0 0
+M Cautious 2 2 0 2 0 0
+M Cautious 3 2 0 2 0 0
+M Cautious 0 3 0 2 0 0
+M Cautious 1 3 0 2 0 0
+M Cautious 2 3 0 2 0 0
+M Cautious 3 3 0 2 0 0
+M Cautious 0 0 0 2 1 1
+M Cautious 1 0 0 2 1 1
+M Cautious 2 0 0 2 1 1
+M Cautious 3 0 0 2 1 1
+M Cautious 0 1 0 2 1 1
+M Cautious 1 1 0 2 1 1
+M Cautious 2 1 0 2 1 1
+M Cautious 3 1 0 2 1 1
+M Cautious 0 2 0 2 1 1
+M Cautious 1 2 0 2 1 1
+M Cautious 2 2 0 2 1 1
+M Cautious 3 2 0 2 1 1
+M Cautious 0 3 0 2 1 1
+M Cautious 1 3 0 2 1 1
+M Cautious 2 3 0 2 1 1
+M Cautious 3 3 0 2 1 1
+M Cautious 0 0 0 3 0 0
+M Cautious 1 0 0 3 0 0
+M Cautious 2 0 0 3 0 0
+M Cautious 3 0 0 3 0 0
+M Cautious 0 1 0 3 0 0
+M Cautious 1 1 0 3 0 0
+M Cautious 2 1 0 3 0 0
+M Cautious 3 1 0 3 0 0
+M Cautious 0 2 0 3 0 0
+M Cautious 1 2 0 3 0 0
+M Cautious 2 2 0 3 0 0
+M Cautious 3 2 0 3 0 0
+M Cautious 0 3 0 3 0 0
+M Cautious 1 3 0 3 0 0
+M Cautious 2 3 0 3 0 0
+M Cautious 3 3 0 3 0 0
+M Cautious 0 0 0 3 1 1
+M Cautious 1 0 0 3 1 1
+M Cautious 2 0 0 3 1 1
+M Cautious 3 0 0 3 1 1
+M Cautious 0 1 0 3 1 1
+M Cautious 1 1 0 3 1 1
+M Cautious 2 1 0 3 1 1
+M Cautious 3 1 0 3 1 1
+M Cautious 0 2 0 3 1 1
+M Cautious 1 2 0 3 1 1
+M Cautious 2 2 0 3 1 1
+M Cautious 3 2 0 3 1 1
+M Cautious 0 3 0 3 1 1
+M Cautious 1 3 0 3 1 1
+M Cautious 2 3 0 3 1 1
+M Cautious 3 3 0 3 1 1
+M Cautious 0 0 1 0 0 0
+M Cautious 1 0 1 0 0 0
+M Cautious 2 0 1 0 0 0
+M Cautious 3 0 1 0 0 0
+M Cautious 0 1 1 0 0 0
+M Cautious 1 1 1 0 0 0
+M Cautious 2 1 1 0 0 0
+M Cautious 3 1 1 0 0 0
+M Cautious 0 2 1 0 0 0
+M Cautious 1 2 1 0 0 0
+M Cautious 2 2 1 0 0 0
+M Cautious 3 2 1 0 0 0
+M Cautious 0 3 1 0 0 0
+M Cautious 1 3 1 0 0 0
+M Cautious 2 3 1 0 0 0
+M Cautious 3 3 1 0 0 0
+M Cautious 0 0 1 0 1 0
+M Cautious 1 0 1 0 1 0
+M Cautious 2 0 1 0 1 0
+M Cautious 3 0 1 0 1 0
+M Cautious 0 1 1 0 1 0
+M Cautious 1 1 1 0 1 0
+M Cautious 2 1 1 0 1 0
+M Cautious 3 1 1 0 1 0
+M Cautious 0 2 1 0 1 0
+M Cautious 1 2 1 0 1 0
+M Cautious 2 2 1 0 1 0
+M Cautious 3 2 1 0 1 0
+M Cautious 0 3 1 0 1 0
+M Cautious 1 3 1 0 1 0
+M Cautious 2 3 1 0 1 0
+M Cautious 3 3 1 0 1 0
+M Cautious 0 0 1 1 0 0
+M Cautious 1 0 1 1 0 0
+M Cautious 2 0 1 1 0 0
+M Cautious 3 0 1 1 0 0
+M Cautious 0 1 1 1 0 0
+M Cautious 1 1 1 1 0 0
+M Cautious 2 1 1 1 0 0
+M Cautious 3 1 1 1 0 0
+M Cautious 0 2 1 1 0 0
+M Cautious 1 2 1 1 0 0
+M Cautious 2 2 1 1 0 0
+M Cautious 3 2 1 1 0 0
+M Cautious 0 3 1 1 0 0
+M Cautious 1 3 1 1 0 0
+M Cautious 2 3 1 1 0 0
+M Cautious 3 3 1 1 0 0
+M Cautious 0 0 1 1 1 0
+M Cautious 1 0 1 1 1 0
+M Cautious 2 0 1 1 1 0
+M Cautious 3 0 1 1 1 0
+M Cautious 0 1 1 1 1 0
+M Cautious 1 1 1 1 1 0
+M Cautious 2 1 1 1 1 0
+M Cautious 3 1 1 1 1 0
+M Cautious 0 2 1 1 1 0
+M Cautious 1 2 1 1 1 0
+M Cautious 2 2 1 1 1 0
+M Cautious 3 2 1 1 1 0
+M Cautious 0 3 1 1 1 0
+M Cautious 1 3 1 1 1 0
+M Cautious 2 3 1 1 1 0
+M Cautious 3 3 1 1 1 0
+M Cautious 0 0 1 2 0 0
+M Cautious 1 0 1 2 0 0
+M Cautious 2 0 1 2 0 0
+M Cautious 3 0 1 2 0 0
+M Cautious 0 1 1 2 0 0
+M Cautious 1 1 1 2 0 0
+M Cautious 2 1 1 2 0 0
+M Cautious 3 1 1 2 0 0
+M Cautious 0 2 1 2 0 0
+M Cautious 1 2 1 2 0 0
+M Cautious 2 2 1 2 0 0
+M Cautious 3 2 1 2 0 0
+M Cautious 0 3 1 2 0 0
+M Cautious 1 3 1 2 0 0
+M Cautious 2 3 1 2 0 0
+M Cautious 3 3 1 2 0 0
+M Cautious 0 0 1 2 1 1
+M Cautious 1 0 1 2 1 1
+M Cautious 2 0 1 2 1 1
+M Cautious 3 0 1 2 1 1
+M Cautious 0 1 1 2 1 1
+M Cautious 1 1 1 2 1 1
+M Cautious 2 1 1 2 1 1
+M Cautious 3 1 1 2 1 1
+M Cautious 0 2 1 2 1 1
+M Cautious 1 2 1 2 1 1
+M Cautious 2 2 1 2 1 1
+M Cautious 3 2 1 2 1 1
+M Cautious 0 3 1 2 1 1
+M Cautious 1 3 1 2 1 1
+M Cautious 2 3 1 2 1 1
+M Cautious 3 3 1 2 1 1
+M Cautious 0 0 1 3 0 0
+M Cautious 1 0 1 3 0 0
+M Cautious 2 0 1 3 0 0
+M Cautious 3 0 1 3 0 0
+M Cautious 0 1 1 3 0 0
+M Cautious 1 1 1 3 0 0
+M Cautious 2 1 1 3 0 0
+M Cautious 3 1 1 3 0 0
+M Cautious 0 2 1 3 0 0
+M Cautious 1 2 1 3 0 0
+M Cautious 2 2 1 3 0 0
+M Cautious 3 2 1 3 0 0
+M Cautious 0 3 1 3 0 0
+M Cautious 1 3 1 3 0 0
+M Cautious 2 3 1 3 0 0
+M Cautious 3 3 1 3 0 0
+M Cautious 0 0 1 3 1 1
+M Cautious 1 0 1 3 1 1
+M Cautious 2 0 1 3 1 1
+M Cautious 3 0 1 3 1 1
+M Cautious 0 1 1 3 1 1
+M Cautious 1 1 1 3 1 1
+M Cautious 2 1 1 3 1 1
+M Cautious 3 1 1 3 1 1
+M Cautious 0 2 1 3 1 1
+M Cautious 1 2 1 3 1 1
+M Cautious 2 2 1 3 1 1
+M Cautious 3 2 1 3 1 1
+M Cautious 0 3 1 3 1 1
+M Cautious 1 3 1 3 1 1
+M Cautious 2 3 1 3 1 1
+M Cautious 3 3 1 3 1 1
+M Cautious 0 0 2 0 0 0
+M Cautious 1 0 2 0 0 0
+M Cautious 2 0 2 0 0 0
+M Cautious 3 0 2 0 0 0
+M Cautious 0 1 2 0 0 0
+M Cautious 1 1 2 0 0 0
+M Cautious 2 1 2 0 0 0
+M Cautious 3 1 2 0 0 0
+M Cautious 0 2 2 0 0 0
+M Cautious 1 2 2 0 0 0
+M Cautious 2 2 2 0 0 0
+M Cautious 3 2 2 0 0 0
+M Cautious 0 3 2 0 0 0
+M Cautious 1 3 2 0 0 0
+M Cautious 2 3 2 0 0 0
+M Cautious 3 3 2 0 0 0
+M Cautious 0 0 2 0 1 0
+M Cautious 1 0 2 0 1 0
+M Cautious 2 0 2 0 1 0
+M Cautious 3 0 2 0 1 0
+M Cautious 0 1 2 0 1 0
+M Cautious 1 1 2 0 1 0
+M Cautious 2 1 2 0 1 0
+M Cautious 3 1 2 0 1 0
+M Cautious 0 2 2 0 1 0
+M Cautious 1 2 2 0 1 0
+M Cautious 2 2 2 0 1 0
+M Cautious 3 2 2 0 1 0
+M Cautious 0 3 2 0 1 0
+M Cautious 1 3 2 0 1 0
+M Cautious 2 3 2 0 1 0
+M Cautious 3 3 2 0 1 0
+M Cautious 0 0 2 1 0 0
+M Cautious 1 0 2 1 0 0
+M Cautious 2 0 2 1 0 0
+M Cautious 3 0 2 1 0 0
+M Cautious 0 1 2 1 0 0
+M Cautious 1 1 2 1 0 0
+M Cautious 2 1 2 1 0 0
+M Cautious 3 1 2 1 0 0
+M Cautious 0 2 2 1 0 0
+M Cautious 1 2 2 1 0 0
+M Cautious 2 2 2 1 0 0
+M Cautious 3 2 2 1 0 0
+M Cautious 0 3 2 1 0 0
+M Cautious 1 3 2 1 0 0
+M Cautious 2 3 2 1 0 0
+M Cautious 3 3 2 1 0 0
+M Cautious 0 0 2 1 1 0
+M Cautious 1 0 2 1 1 0
+M Cautious 2 0 2 1 1 0
+M Cautious 3 0 2 1 1 0
+M Cautious 0 1 2 1 1 0
+M Cautious 1 1 2 1 1 0
+M Cautious 2 1 2 1 1 0
+M Cautious 3 1 2 1 1 0
+M Cautious 0 2 2 1 1 0
+M Cautious 1 2 2 1 1 0
+M Cautious 2 2 2 1 1 0
+M Cautious 3 2 2 1 1 0
+M Cautious 0 3 2 1 1 0
+M Cautious 1 3 2 1 1 0
+M Cautious 2 3 2 1 1 0
+M Cautious 3 3 2 1 1 0
+M Cautious 0 0 2 2 0 0
+M Cautious 1 0 2 2 0 0
+M Cautious 2 0 2 2 0 0
+M Cautious 3 0 2 2 0 0
+M Cautious 0 1 2 2 0 0
+M Cautious 1 1 2 2 0 0
+M Cautious 2 1 2 2 0 0
+M Cautious 3 1 2 2 0 0
+M Cautious 0 2 2 2 0 0
+M Cautious 1 2 2 2 0 0
+M Cautious 2 2 2 2 0 0
+M Cautious 3 2 2 2 0 0
+M Cautious 0 3 2 2 0 0
+M Cautious 1 3 2 2 0 0
+M Cautious 2 3 2 2 0 0
+M Cautious 3 3 2 2 0 0
+M Cautious 0 0 2 2 1 0
+M Cautious 1 0 2 2 1 0
+M Cautious 2 0 2 2 1 0
+M Cautious 3 0 2 2 1 0
+M Cautious 0 1 2 2 1 0
+M Cautious 1 1 2 2 1 0
+M Cautious 2 1 2 2 1 0
+M Cautious 3 1 2 2 1 0
+M Cautious 0 2 2 2 1 0
+M Cautious 1 2 2 2 1 0
+M Cautious 2 2 2 2 1 0
+M Cautious 3 2 2 2 1 0
+M Cautious 0 3 2 2 1 0
+M Cautious 1 3 2 2 1 0
+M Cautious 2 3 2 2 1 0
+M Cautious 3 3 2 2 1 0
+M Cautious 0 0 2 3 0 0
+M Cautious 1 0 2 3 0 0
+M Cautious 2 0 2 3 0 0
+M Cautious 3 0 2 3 0 0
+M Cautious 0 1 2 3 0 0
+M Cautious 1 1 2 3 0 0
+M Cautious 2 1 2 3 0 0
+M Cautious 3 1 2 3 0 0
+M Cautious 0 2 2 3 0 0
+M Cautious 1 2 2 3 0 0
+M Cautious 2 2 2 3 0 0
+M Cautious 3 2 2 3 0 0
+M Cautious 0 3 2 3 0 0
+M Cautious 1 3 2 3 0 0
+M Cautious 2 3 2 3 0 0
+M Cautious 3 3 2 3 0 0
+M Cautious 0 0 2 3 1 1
+M Cautious 1 0 2 3 1 1
+M Cautious 2 0 2 3 1 1
+M Cautious 3 0 2 3 1 1
+M Cautious 0 1 2 3 1 1
+M Cautious 1 1 2 3 1 1
+M Cautious 2 1 2 3 1 1
+M Cautious 3 1 2 3 1 1
+M Cautious 0 2 2 3 1 1
+M Cautious 1 2 2 3 1 1
+M Cautious 2 2 2 3 1 1
+M Cautious 3 2 2 3 1 1
+M Cautious 0 3 2 3 1 1
+M Cautious 1 3 2 3 1 1
+M Cautious 2 3 2 3 1 1
+M Cautious 3 3 2 3 1 1
+V Cautious 0 0 B 1
+V Cautious 1 0 B 1
+V Cautious 2 0 B 1
+V Cautious 3 0 B 1
+V Cautious 0 1 B 1
+V Cautious 1 1 B 1
+V Cautious 2 1 B 1
+V Cautious 3 1 B 1
+V Cautious 0 2 B 1
+V Cautious 1 2 B 1
+V Cautious 2 2 B 1
+V Cautious 3 2 B 1
+V Cautious 0 3 B 1
+V Cautious 1 3 B 1
+V Cautious 2 3 B 1
+V Cautious 3 3 B 1
+V Cautious 0 0 T 1
+V Cautious 1 0 T 1
+V Cautious 2 0 T 1
+V Cautious 3 0 T 1
+V Cautious 0 1 T 1
+V Cautious 1 1 T 1
+V Cautious 2 1 T 1
+V Cautious 3 1 T 1
+V Cautious 0 2 T 1
+V Cautious 1 2 T 1
+V Cautious 2 2 T 1
+V Cautious 3 2 T 1
+V Cautious 0 3 T 1
+V Cautious 1 3 T 1
+V Cautious 2 3 T 1
+V Cautious 3 3 T 1
+V Cautious 0 0 C 1
+V Cautious 1 0 C 1
+V Cautious 2 0 C 1
+V Cautious 3 0 C 1
+V Cautious 0 1 C 1
+V Cautious 1 1 C 1
+V Cautious 2 1 C 1
+V Cautious 3 1 C 1
+V Cautious 0 2 C 1
+V Cautious 1 2 C 1
+V Cautious 2 2 C 1
+V Cautious 3 2 C 1
+V Cautious 0 3 C 1
+V Cautious 1 3 C 1
+V Cautious 2 3 C 1
+V Cautious 3 3 C 1
+V Cautious 0 0 L 0
+V Cautious 1 0 L 0
+V Cautious 2 0 L 0
+V Cautious 3 0 L 0
+V Cautious 0 1 L 0
+V Cautious 1 1 L 0
+V Cautious 2 1 L 0
+V Cautious 3 1 L 0
+V Cautious 0 2 L 0
+V Cautious 1 2 L 0
+V Cautious 2 2 L 0
+V Cautious 3 2 L 0
+V Cautious 0 3 L 0
+V Cautious 1 3 L 0
+V Cautious 2 3 L 0
+V Cautious 3 3 L 0
+V Cautious 0 0 2 0
+V Cautious 1 0 2 0
+V Cautious 2 0 2 0
+V Cautious 3 0 2 0
+V Cautious 0 1 2 0
+V Cautious 1 1 2 0
+V Cautious 2 1 2 0
+V Cautious 3 1 2 0
+V Cautious 0 2 2 0
+V Cautious 1 2 2 0
+V Cautious 2 2 2 0
+V Cautious 3 2 2 0
+V Cautious 0 3 2 0
+V Cautious 1 3 2 0
+V Cautious 2 3 2 0
+V Cautious 3 3 2 0
+H Cautious 0 0 - 0 0 0
+H Cautious 1 0 - 0 0 0
+H Cautious 2 0 - 0 0 0
+H Cautious 3 0 - 0 0 0
+H Cautious 0 1 - 0 0 0
+H Cautious 1 1 - 0 0 0
+H Cautious 2 1 - 0 0 0
+H Cautious 3 1 - 0 0 0
+H Cautious 0 2 - 0 0 0
+H Cautious 1 2 - 0 0 0
+H Cautious 2 2 - 0 0 0
+H Cautious 3 2 - 0 0 0
+H Cautious 0 3 - 0 0 0
+H Cautious 1 3 - 0 0 0
+H Cautious 2 3 - 0 0 0
+H Cautious 3 3 - 0 0 0
+H Cautious 0 0 - 1 0 0
+H Cautious 1 0 - 1 0 0
+H Cautious 2 0 - 1 0 0
+H Cautious 3 0 - 1 0 0
+H Cautious 0 1 - 1 0 0
+H Cautious 1 1 - 1 0 0
+H Cautious 2 1 - 1 0 0
+H Cautious 3 1 - 1 0 0
+H Cautious 0 2 - 1 0 0
+H Cautious 1 2 - 1 0 0
+H Cautious 2 2 - 1 0 0
+H Cautious 3 2 - 1 0 0
+H Cautious 0 3 - 1 0 0
+H Cautious 1 3 - 1 0 0
+H Cautious 2 3 - 1 0 0
+H Cautious 3 3 - 1 0 0
+H Cautious 0 0 L 0 0 0
+H Cautious 1 0 L 0 0 0
+H Cautious 2 0 L 0 0 0
+H Cautious 3 0 L 0 0 0
+H Cautious 0 1 L 0 0 0
+H Cautious 1 1 L 0 0 0
+H Cautious 2 1 L 0 0 0
+H Cautious 3 1 L 0 0 0
+H Cautious 0 2 L 0 0 0
+H Cautious 1 2 L 0 0 0
+H Cautious 2 2 L 0 0 0
+H Cautious 3 2 L 0 0 0
+H Cautious 0 3 L 0 0 0
+H Cautious 1 3 L 0 0 0
+H Cautious 2 3 L 0 0 0
+H Cautious 3 3 L 0 0 0
+H Cautious 0 0 L 1 0 0
+H Cautious 1 0 L 1 0 0
+H Cautious 2 0 L 1 0 0
+H Cautious 3 0 L 1 0 0
+H Cautious 0 1 L 1 0 0
+H Cautious 1 1 L 1 0 0
+H Cautious 2 1 L 1 0 0
+H Cautious 3 1 L 1 0 0
+H Cautious 0 2 L 1 0 0
+H Cautious 1 2 L 1 0 0
+H Cautious 2 2 L 1 0 0
+H Cautious 3 2 L 1 0 0
+H Cautious 0 3 L 1 0 0
+H Cautious 1 3 L 1 0 0
+H Cautious 2 3 L 1 0 0
+H Cautious 3 3 L 1 0 0
+H Cautious 0 0 2 0 0 0
+H Cautious 1 0 2 0 0 0
+H Cautious 2 0 2 0 0 0
+H Cautious 3 0 2 0 0 0
+H Cautious 0 1 2 0 0 0
+H Cautious 1 1 2 0 0 0
+H Cautious 2 1 2 0 0 0
+H Cautious 3 1 2 0 0 0
+H Cautious 0 2 2 0 0 0
+H Cautious 1 2 2 0 0 0
+H Cautious 2 2 2 0 0 0
+H Cautious 3 2 2 0 0 0
+H Cautious 0 3 2 0 0 0
+H Cautious 1 3 2 0 0 0
+H Cautious 2 3 2 0 0 0
+H Cautious 3 3 2 0 0 0
+H Cautious 0 0 2 1 0 1
+H Cautious 1 0 2 1 0 1
+H Cautious 2 0 2 1 0 1
+H Cautious 3 0 2 1 0 1
+H Cautious 0 1 2 1 0 1
+H Cautious 1 1 2 1 0 1
+H Cautious 2 1 2 1 0 1
+H Cautious 3 1 2 1 0 1
+H Cautious 0 2 2 1 0 1
+H Cautious 1 2 2 1 0 1
+H Cautious 2 2 2 1 0 1
+H Cautious 3 2 2 1 0 1
+H Cautious 0 3 2 1 0 1
+H Cautious 1 3 2 1 0 1
+H Cautious 2 3 2 1 0 1
+H Cautious 3 3 2 1 0 1
+H Cautious 0 0 B 0 0 0
+H Cautious 1 0 B 0 0 0
+H Cautious 2 0 B 0 0 0
+H Cautious 3 0 B 0 0 0
+H Cautious 0 1 B 0 0 0
+H Cautious 1 1 B 0 0 0
+H Cautious 2 1 B 0 0 0
+H Cautious 3 1 B 0 0 0
+H Cautious 0 2 B 0 0 0
+H Cautious 1 2 B 0 0 0
+H Cautious 2 2 B 0 0 0
+H Cautious 3 2 B 0 0 0
+H Cautious 0 3 B 0 0 0
+H Cautious 1 3 B 0 0 0
+H Cautious 2 3 B 0 0 0
+H Cautious 3 3 B 0 0 0
+H Cautious 0 0 B 1 0 0
+H Cautious 1 0 B 1 0 0
+H Cautious 2 0 B 1 0 0
+H Cautious 3 0 B 1 0 0
+H Cautious 0 1 B 1 0 0
+H Cautious 1 1 B 1 0 0
+H Cautious 2 1 B 1 0 0
+H Cautious 3 1 B 1 0 0
+H Cautious 0 2 B 1 0 0
+H Cautious 1 2 B 1 0 0
+H Cautious 2 2 B 1 0 0
+H Cautious 3 2 B 1 0 0
+H Cautious 0 3 B 1 0 0
+H Cautious 1 3 B 1 0 0
+H Cautious 2 3 B 1 0 0
+H Cautious 3 3 B 1 0 0
+H Cautious 0 0 - 0 1 0
+H Cautious 1 0 - 0 1 0
+H Cautious 2 0 - 0 1 0
+H Cautious 3 0 - 0 1 0
+H Cautious 0 1 - 0 1 0
+H Cautious 1 1 - 0 1 0
+H Cautious 2 1 - 0 1 0
+H Cautious 3 1 - 0 1 0
+H Cautious 0 2 - 0 1 0
+H Cautious 1 2 - 0 1 0
+H Cautious 2 2 - 0 1 0
+H Cautious 3 2 - 0 1 0
+H Cautious 0 3 - 0 1 0
+H Cautious 1 3 - 0 1 0
+H Cautious 2 3 - 0 1 0
+H Cautious 3 3 - 0 1 0
+H Cautious 0 0 - 1 1 0
+H Cautious 1 0 - 1 1 0
+H Cautious 2 0 - 1 1 0
+H Cautious 3 0 - 1 1 0
+H Cautious 0 1 - 1 1 0
+H Cautious 1 1 - 1 1 0
+H Cautious 2 1 - 1 1 0
+H Cautious 3 1 - 1 1 0
+H Cautious 0 2 - 1 1 0
+H Cautious 1 2 - 1 1 0
+H Cautious 2 2 - 1 1 0
+H Cautious 3 2 - 1 1 0
+H Cautious 0 3 - 1 1 0
+H Cautious 1 3 - 1 1 0
+H Cautious 2 3 - 1 1 0
+H Cautious 3 3 - 1 1 0
+H Cautious 0 0 L 0 1 0
+H Cautious 1 0 L 0 1 0
+H Cautious 2 0 L 0 1 0
+H Cautious 3 0 L 0 1 0
+H Cautious 0 1 L 0 1 0
+H Cautious 1 1 L 0 1 0
+H Cautious 2 1 L 0 1 0
+H Cautious 3 1 L 0 1 0
+H Cautious 0 2 L 0 1 0
+H Cautious 1 2 L 0 1 0
+H Cautious 2 2 L 0 1 0
+H Cautious 3 2 L 0 1 0
+H Cautious 0 3 L 0 1 0
+H Cautious 1 3 L 0 1 0
+H Cautious 2 3 L 0 1 0
+H Cautious 3 3 L 0 1 0
+H Cautious 0 0 L 1 1 0
+H Cautious 1 0 L 1 1 0
+H Cautious 2 0 L 1 1 0
+H Cautious 3 0 L 1 1 0
+H Cautious 0 1 L 1 1 0
+H Cautious 1 1 L 1 1 0
+H Cautious 2 1 L 1 1 0
+H Cautious 3 1 L 1 1 0
+H Cautious 0 2 L 1 1 0
+H Cautious 1 2 L 1 1 0
+H Cautious 2 2 L 1 1 0
+H Cautious 3 2 L 1 1 0
+H Cautious 0 3 L 1 1 0
+H Cautious 1 3 L 1 1 0
+H Cautious 2 3 L 1 1 0
+H Cautious 3 3 L 1 1 0
+H Cautious 0 0 2 0 1 0
+H Cautious 1 0 2 0 1 0
+H Cautious 2 0 2 0 1 0
+H Cautious 3 0 2 0 1 0
+H Cautious 0 1 2 0 1 0
+H Cautious 1 1 2 0 1 0
+H Cautious 2 1 2 0 1 0
+H Cautious 3 1 2 0 1 0
+H Cautious 0 2 2 0 1 0
+H Cautious 1 2 2 0 1 0
+H Cautious 2 2 2 0 1 0
+H Cautious 3 2 2 0 1 0
+H Cautious 0 3 2 0 1 0
+H Cautious 1 3 2 0 1 0
+H Cautious 2 3 2 0 1 0
+H Cautious 3 3 2 0 1 0
+H Cautious 0 0 2 1 1 0
+H Cautious 1 0 2 1 1 0
+H Cautious 2 0 2 1 1 0
+H Cautious 3 0 2 1 1 0
+H Cautious 0 1 2 1 1 0
+H Cautious 1 1 2 1 1 0
+H Cautious 2 1 2 1 1 0
+H Cautious 3 1 2 1 1 0
+H Cautious 0 2 2 1 1 0
+H Cautious 1 2 2 1 1 0
+H Cautious 2 2 2 1 1 0
+H Cautious 3 2 2 1 1 0
+H Cautious 0 3 2 1 1 0
+H Cautious 1 3 2 1 1 0
+H Cautious 2 3 2 1 1 0
+H Cautious 3 3 2 1 1 0
+H Cautious 0 0 B 0 1 0
+H Cautious 1 0 B 0 1 0
+H Cautious 2 0 B 0 1 0
+H Cautious 3 0 B 0 1 0
+H Cautious 0 1 B 0 1 0
+H Cautious 1 1 B 0 1 0
+H Cautious 2 1 B 0 1 0
+H Cautious 3 1 B 0 1 0
+H Cautious 0 2 B 0 1 0
+H Cautious 1 2 B 0 1 0
+H Cautious 2 2 B 0 1 0
+H Cautious 3 2 B 0 1 0
+H Cautious 0 3 B 0 1 0
+H Cautious 1 3 B 0 1 0
+H Cautious 2 3 B 0 1 0
+H Cautious 3 3 B 0 1 0
+H Cautious 0 0 B 1 1 0
+H Cautious 1 0 B 1 1 0
+H Cautious 2 0 B 1 1 0
+H Cautious 3 0 B 1 1 0
+H Cautious 0 1 B 1 1 0
+H Cautious 1 1 B 1 1 0
+H Cautious 2 1 B 1 1 0
+H Cautious 3 1 B 1 1 0
+H Cautious 0 2 B 1 1 0
+H Cautious 1 2 B 1 1 0
+H Cautious 2 2 B 1 1 0
+H Cautious 3 2 B 1 1 0
+H Cautious 0 3 B 1 1 0
+H Cautious 1 3 B 1 1 0
+H Cautious 2 3 B 1 1 0
+H Cautious 3 3 B 1 1 0
+I Cautious 0 0 - 0 0 0 -
+I Cautious 1 0 - 0 0 0 -
+I Cautious 2 0 - 0 0 0 -
+I Cautious 3 0 - 0 0 0 -
+I Cautious 0 1 - 0 0 0 -
+I Cautious 1 1 - 0 0 0 -
+I Cautious 2 1 - 0 0 0 -
+I Cautious 3 1 - 0 0 0 -
+I Cautious 0 2 - 0 0 0 -
+I Cautious 1 2 - 0 0 0 -
+I Cautious 2 2 - 0 0 0 -
+I Cautious 3 2 - 0 0 0 -
+I Cautious 0 3 - 0 0 0 -
+I Cautious 1 3 - 0 0 0 -
+I Cautious 2 3 - 0 0 0 -
+I Cautious 3 3 - 0 0 0 -
+I Cautious 0 0 - 1 0 0 -
+I Cautious 1 0 - 1 0 0 -
+I Cautious 2 0 - 1 0 0 -
+I Cautious 3 0 - 1 0 0 -
+I Cautious 0 1 - 1 0 0 -
+I Cautious 1 1 - 1 0 0 -
+I Cautious 2 1 - 1 0 0 -
+I Cautious 3 1 - 1 0 0 -
+I Cautious 0 2 - 1 0 0 -
+I Cautious 1 2 - 1 0 0 -
+I Cautious 2 2 - 1 0 0 -
+I Cautious 3 2 - 1 0 0 -
+I Cautious 0 3 - 1 0 0 -
+I Cautious 1 3 - 1 0 0 -
+I Cautious 2 3 - 1 0 0 -
+I Cautious 3 3 - 1 0 0 -
+I Cautious 0 0 B 0 0 1 Lightning_Bolt
+I Cautious 1 0 B 0 0 1 Lightning_Bolt
+I Cautious 2 0 B 0 0 1 Lightning_Bolt
+I Cautious 3 0 B 0 0 1 Lightning_Bolt
+I Cautious 0 1 B 0 0 1 Lightning_Bolt
+I Cautious 1 1 B 0 0 1 Lightning_Bolt
+I Cautious 2 1 B 0 0 1 Lightning_Bolt
+I Cautious 3 1 B 0 0 1 Lightning_Bolt
+I Cautious 0 2 B 0 0 1 Lightning_Bolt
+I Cautious 1 2 B 0 0 1 Lightning_Bolt
+I Cautious 2 2 B 0 0 1 Lightning_Bolt
+I Cautious 3 2 B 0 0 1 Lightning_Bolt
+I Cautious 0 3 B 0 0 1 Lightning_Bolt
+I Cautious 1 3 B 0 0 1 Lightning_Bolt
+I Cautious 2 3 B 0 0 1 Lightning_Bolt
+I Cautious 3 3 B 0 0 1 Lightning_Bolt
+I Cautious 0 0 B 1 0 1 Lightning_Bolt
+I Cautious 1 0 B 1 0 1 Lightning_Bolt
+I Cautious 2 0 B 1 0 1 Lightning_Bolt
+I Cautious 3 0 B 1 0 1 Lightning_Bolt
+I Cautious 0 1 B 1 0 1 Lightning_Bolt
+I Cautious 1 1 B 1 0 1 Lightning_Bolt
+I Cautious 2 1 B 1 0 1 Lightning_Bolt
+I Cautious 3 1 B 1 0 1 Lightning_Bolt
+I Cautious 0 2 B 1 0 1 Lightning_Bolt
+I Cautious 1 2 B 1 0 1 Lightning_Bolt
+I Cautious 2 2 B 1 0 1 Lightning_Bolt
+I Cautious 3 2 B 1 0 1 Lightning_Bolt
+I Cautious 0 3 B 1 0 1 Lightning_Bolt
+I Cautious 1 3 B 1 0 1 Lightning_Bolt
+I Cautious 2 3 B 1 0 1 Lightning_Bolt
+I Cautious 3 3 B 1 0 1 Lightning_Bolt
+I Cautious 0 0 C 0 0 1 -
+I Cautious 1 0 C 0 0 1 -
+I Cautious 2 0 C 0 0 1 -
+I Cautious 3 0 C 0 0 1 -
+I Cautious 0 1 C 0 0 1 -
+I Cautious 1 1 C 0 0 1 -
+I Cautious 2 1 C 0 0 1 -
+I Cautious 3 1 C 0 0 1 -
+I Cautious 0 2 C 0 0 1 -
+I Cautious 1 2 C 0 0 1 -
+I Cautious 2 2 C 0 0 1 -
+I Cautious 3 2 C 0 0 1 -
+I Cautious 0 3 C 0 0 1 -
+I Cautious 1 3 C 0 0 1 -
+I Cautious 2 3 C 0 0 1 -
+I Cautious 3 3 C 0 0 1 -
+I Cautious 0 0 C 1 0 1 -
+I Cautious 1 0 C 1 0 1 -
+I Cautious 2 0 C 1 0 1 -
+I Cautious 3 0 C 1 0 1 -
+I Cautious 0 1 C 1 0 1 -
+I Cautious 1 1 C 1 0 1 -
+I Cautious 2 1 C 1 0 1 -
+I Cautious 3 1 C 1 0 1 -
+I Cautious 0 2 C 1 0 1 -
+I Cautious 1 2 C 1 0 1 -
+I Cautious 2 2 C 1 0 1 -
+I Cautious 3 2 C 1 0 1 -
+I Cautious 0 3 C 1 0 1 -
+I Cautious 1 3 C 1 0 1 -
+I Cautious 2 3 C 1 0 1 -
+I Cautious 3 3 C 1 0 1 -
+I Cautious 0 0 - 0 1 0 -
+I Cautious 1 0 - 0 1 0 -
+I Cautious 2 0 - 0 1 0 -
+I Cautious 3 0 - 0 1 0 -
+I Cautious 0 1 - 0 1 0 -
+I Cautious 1 1 - 0 1 0 -
+I Cautious 2 1 - 0 1 0 -
+I Cautious 3 1 - 0 1 0 -
+I Cautious 0 2 - 0 1 0 -
+I Cautious 1 2 - 0 1 0 -
+I Cautious 2 2 - 0 1 0 -
+I Cautious 3 2 - 0 1 0 -
+I Cautious 0 3 - 0 1 0 -
+I Cautious 1 3 - 0 1 0 -
+I Cautious 2 3 - 0 1 0 -
+I Cautious 3 3 - 0 1 0 -
+I Cautious 0 0 - 1 1 0 -
+I Cautious 1 0 - 1 1 0 -
+I Cautious 2 0 - 1 1 0 -
+I Cautious 3 0 - 1 1 0 -
+I Cautious 0 1 - 1 1 0 -
+I Cautious 1 1 - 1 1 0 -
+I Cautious 2 1 - 1 1 0 -
+I Cautious 3 1 - 1 1 0 -
+I Cautious 0 2 - 1 1 0 -
+I Cautious 1 2 - 1 1 0 -
+I Cautious 2 2 - 1 1 0 -
+I Cautious 3 2 - 1 1 0 -
+I Cautious 0 3 - 1 1 0 -
+I Cautious 1 3 - 1 1 0 -
+I Cautious 2 3 - 1 1 0 -
+I Cautious 3 3 - 1 1 0 -
+I Cautious 0 0 B 0 1 0 Lightning_Bolt
+I Cautious 1 0 B 0 1 0 Lightning_Bolt
+I Cautious 2 0 B 0 1 0 Lightning_Bolt
+I Cautious 3 0 B 0 1 0 Lightning_Bolt
+I Cautious 0 1 B 0 1 0 Lightning_Bolt
+I Cautious 1 1 B 0 1 0 Lightning_Bolt
+I Cautious 2 1 B 0 1 0 Lightning_Bolt
+I Cautious 3 1 B 0 1 0 Lightning_Bolt
+I Cautious 0 2 B 0 1 0 Lightning_Bolt
+I Cautious 1 2 B 0 1 0 Lightning_Bolt
+I Cautious 2 2 B 0 1 0 Lightning_Bolt
+I Cautious 3 2 B 0 1 0 Lightning_Bolt
+I Cautious 0 3 B 0 1 0 Lightning_Bolt
+I Cautious 1 3 B 0 1 0 Lightning_Bolt
+I Cautious 2 3 B 0 1 0 Lightning_Bolt
+I Cautious 3 3 B 0 1 0 Lightning_Bolt
+I Cautious 0 0 B 1 1 0 Lightning_Bolt
+I Cautious 1 0 B 1 1 0 Lightning_Bolt
+I Cautious 2 0 B 1 1 0 Lightning_Bolt
+I Cautious 3 0 B 1 1 0 Lightning_Bolt
+I Cautious 0 1 B 1 1 0 Lightning_Bolt
+I Cautious 1 1 B 1 1 0 Lightning_Bolt
+I Cautious 2 1 B 1 1 0 Lightning_Bolt
+I Cautious 3 1 B 1 1 0 Lightning_Bolt
+I Cautious 0 2 B 1 1 0 Lightning_Bolt
+I Cautious 1 2 B 1 1 0 Lightning_Bolt
+I Cautious 2 2 B 1 1 0 Lightning_Bolt
+I Cautious 3 2 B 1 1 0 Lightning_Bolt
+I Cautious 0 3 B 1 1 0 Lightning_Bolt
+I Cautious 1 3 B 1 1 0 Lightning_Bolt
+I Cautious 2 3 B 1 1 0 Lightning_Bolt
+I Cautious 3 3 B 1 1 0 Lightning_Bolt
+I Cautious 0 0 C 0 1 0 Counterspell
+I Cautious 1 0 C 0 1 0 Counterspell
+I Cautious 2 0 C 0 1 0 Counterspell
+I Cautious 3 0 C 0 1 0 Counterspell
+I Cautious 0 1 C 0 1 0 Counterspell
+I Cautious 1 1 C 0 1 0 Counterspell
+I Cautious 2 1 C 0 1 0 Counterspell
+I Cautious 3 1 C 0 1 0 Counterspell
+I Cautious 0 2 C 0 1 0 Counterspell
+I Cautious 1 2 C 0 1 0 Counterspell
+I Cautious 2 2 C 0 1 0 Counterspell
+I Cautious 3 2 C 0 1 0 Counterspell
+I Cautious 0 3 C 0 1 0 Counterspell
+I Cautious 1 3 C 0 1 0 Counterspell
+I Cautious 2 3 C 0 1 0 Counterspell
+I Cautious 3 3 C 0 1 0 Counterspell
+I Cautious 0 0 C 1 1 0 Counterspell
+I Cautious 1 0 C 1 1 0 Counterspell
+I Cautious 2 0 C 1 1 0 Counterspell
+I Cautious 3 0 C 1 1 0 Counterspell
+I Cautious 0 1 C 1 1 0 Counterspell
+I Cautious 1 1 C 1 1 0 Counterspell
+I Cautious 2 1 C 1 1 0 Counterspell
+I Cautious 3 1 C 1 1 0 Counterspell
+I Cautious 0 2 C 1 1 0 Counterspell
+I Cautious 1 2 C 1 1 0 Counterspell
+I Cautious 2 2 C 1 1 0 Counterspell
+I Cautious 3 2 C 1 1 0 Counterspell
+I Cautious 0 3 C 1 1 0 Counterspell
+I Cautious 1 3 C 1 1 0 Counterspell
+I Cautious 2 3 C 1 1 0 Counterspell
+I Cautious 3 3 C 1 1 0 Counterspell
+S Reckless 0 0 - 0 0 0 0 -
+S Reckless 1 0 - 0 0 0 0 -
+S Reckless 2 0 - 0 0 0 0 -
+S Reckless 3 0 - 0 0 0 0 -
+S Reckless 0 0 - 0 0 1 0 -
+S Reckless 1 0 - 0 0 1 0 -
+S Reckless 2 0 - 0 0 1 0 -
+S Reckless 3 0 - 0 0 1 0 -
+S Reckless 0 1 - 0 0 0 0 -
+S Reckless 1 1 - 0 0 0 0 -
+S Reckless 2 1 - 0 0 0 0 -
+S Reckless 3 1 - 0 0 0 0 -
+S Reckless 0 1 - 0 0 1 0 -
+S Reckless 1 1 - 0 0 1 0 -
+S Reckless 2 1 - 0 0 1 0 -
+S Reckless 3 1 - 0 0 1 0 -
+S Reckless 0 2 - 0 0 0 0 -
+S Reckless 1 2 - 0 0 0 0 -
+S Reckless 2 2 - 0 0 0 0 -
+S Reckless 3 2 - 0 0 0 0 -
+S Reckless 0 2 - 0 0 1 0 -
+S Reckless 1 2 - 0 0 1 0 -
+S Reckless 2 2 - 0 0 1 0 -
+S Reckless 3 2 - 0 0 1 0 -
+S Reckless 0 3 - 0 0 0 0 -
+S Reckless 1 3 - 0 0 0 0 -
+S Reckless 2 3 - 0 0 0 0 -
+S Reckless 3 3 - 0 0 0 0 -
+S Reckless 0 3 - 0 0 1 0 -
+S Reckless 1 3 - 0 0 1 0 -
+S Reckless 2 3 - 0 0 1 0 -
+S Reckless 3 3 - 0 0 1 0 -
+S Reckless 0 0 - 1 0 0 0 -
+S Reckless 1 0 - 1 0 0 0 -
+S Reckless 2 0 - 1 0 0 0 -
+S Reckless 3 0 - 1 0 0 0 -
+S Reckless 0 0 - 1 0 1 0 -
+S Reckless 1 0 - 1 0 1 0 -
+S Reckless 2 0 - 1 0 1 0 -
+S Reckless 3 0 - 1 0 1 0 -
+S Reckless 0 1 - 1 0 0 0 -
+S Reckless 1 1 - 1 0 0 0 -
+S Reckless 2 1 - 1 0 0 0 -
+S Reckless 3 1 - 1 0 0 0 -
+S Reckless 0 1 - 1 0 1 0 -
+S Reckless 1 1 - 1 0 1 0 -
+S Reckless 2 1 - 1 0 1 0 -
+S Reckless 3 1 - 1 0 1 0 -
+S Reckless 0 2 - 1 0 0 0 -
+S Reckless 1 2 - 1 0 0 0 -
+S Reckless 2 2 - 1 0 0 0 -
+S Reckless 3 2 - 1 0 0 0 -
+S Reckless 0 2 - 1 0 1 0 -
+S Reckless 1 2 - 1 0 1 0 -
+S Reckless 2 2 - 1 0 1 0 -
+S Reckless 3 2 - 1 0 1 0 -
+S Reckless 0 3 - 1 0 0 0 -
+S Reckless 1 3 - 1 0 0 0 -
+S Reckless 2 3 - 1 0 0 0 -
+S Reckless 3 3 - 1 0 0 0 -
+S Reckless 0 3 - 1 0 1 0 -
+S Reckless 1 3 - 1 0 1 0 -
+S Reckless 2 3 - 1 0 1 0 -
+S Reckless 3 3 - 1 0 1 0 -
+S Reckless 0 0 B 0 0 0 0 -
+S Reckless 1 0 B 0 0 0 0 -
+S Reckless 2 0 B 0 0 0 0 -
+S Reckless 3 0 B 0 0 0 0 -
+S Reckless 0 0 B 0 0 1 1 Lightning_Bolt
+S Reckless 1 0 B 0 0 1 1 Lightning_Bolt
+S Reckless 2 0 B 0 0 1 1 Lightning_Bolt
+S Reckless 3 0 B 0 0 1 1 Lightning_Bolt
+S Reckless 0 1 B 0 0 0 0 -
+S Reckless 1 1 B 0 0 0 0 -
+S Reckless 2 1 B 0 0 0 0 -
+S Reckless 3 1 B 0 0 0 0 -
+S Reckless 0 1 B 0 0 1 1 Lightning_Bolt
+S Reckless 1 1 B 0 0 1 1 Lightning_Bolt
+S Reckless 2 1 B 0 0 1 1 Lightning_Bolt
+S Reckless 3 1 B 0 0 1 1 Lightning_Bolt
+S Reckless 0 2 B 0 0 0 0 -
+S Reckless 1 2 B 0 0 0 0 -
+S Reckless 2 2 B 0 0 0 0 -
+S Reckless 3 2 B 0 0 0 0 -
+S Reckless 0 2 B 0 0 1 1 Lightning_Bolt
+S Reckless 1 2 B 0 0 1 1 Lightning_Bolt
+S Reckless 2 2 B 0 0 1 1 Lightning_Bolt
+S Reckless 3 2 B 0 0 1 1 Lightning_Bolt
+S Reckless 0 3 B 0 0 0 0 -
+S Reckless 1 3 B 0 0 0 0 -
+S Reckless 2 3 B 0 0 0 0 -
+S Reckless 3 3 B 0 0 0 0 -
+S Reckless 0 3 B 0 0 1 1 Lightning_Bolt
+S Reckless 1 3 B 0 0 1 1 Lightning_Bolt
+S Reckless 2 3 B 0 0 1 1 Lightning_Bolt
+S Reckless 3 3 B 0 0 1 1 Lightning_Bolt
+S Reckless 0 0 B 1 0 0 1 Lightning_Bolt
+S Reckless 1 0 B 1 0 0 1 Lightning_Bolt
+S Reckless 2 0 B 1 0 0 0 -
+S Reckless 3 0 B 1 0 0 1 Lightning_Bolt
+S Reckless 0 0 B 1 0 1 1 Lightning_Bolt
+S Reckless 1 0 B 1 0 1 1 Lightning_Bolt
+S Reckless 2 0 B 1 0 1 1 Lightning_Bolt
+S Reckless 3 0 B 1 0 1 1 Lightning_Bolt
+S Reckless 0 1 B 1 0 0 0 -
+S Reckless 1 1 B 1 0 0 0 -
+S Reckless 2 1 B 1 0 0 0 -
+S Reckless 3 1 B 1 0 0 1 Lightning_Bolt
+S Reckless 0 1 B 1 0 1 1 Lightning_Bolt
+S Reckless 1 1 B 1 0 1 1 Lightning_Bolt
+S Reckless 2 1 B 1 0 1 1 Lightning_Bolt
+S Reckless 3 1 B 1 0 1 1 Lightning_Bolt
+S Reckless 0 2 B 1 0 0 0 -
+S Reckless 1 2 B 1 0 0 0 -
+S Reckless 2 2 B 1 0 0 0 -
+S Reckless 3 2 B 1 0 0 1 Lightning_Bolt
+S Reckless 0 2 B 1 0 1 1 Lightning_Bolt
+S Reckless 1 2 B 1 0 1 1 Lightning_Bolt
+S Reckless 2 2 B 1 0 1 1 Lightning_Bolt
+S Reckless 3 2 B 1 0 1 1 Lightning_Bolt
+S Reckless 0 3 B 1 0 0 1 Lightning_Bolt
+S Reckless 1 3 B 1 0 0 1 Lightning_Bolt
+S Reckless 2 3 B 1 0 0 0 -
+S Reckless 3 3 B 1 0 0 1 Lightning_Bolt
+S Reckless 0 3 B 1 0 1 1 Lightning_Bolt
+S Reckless 1 3 B 1 0 1 1 Lightning_Bolt
+S Reckless 2 3 B 1 0 1 1 Lightning_Bolt
+S Reckless 3 3 B 1 0 1 1 Lightning_Bolt
+S Reckless 0 0 C 0 0 0 0 -
+S Reckless 1 0 C 0 0 0 0 -
+S Reckless 2 0 C 0 0 0 0 -
+S Reckless 3 0 C 0 0 0 0 -
+S Reckless 0 0 C 0 0 1 1 Counterspell
+S Reckless 1 0 C 0 0 1 1 Counterspell
+S Reckless 2 0 C 0 0 1 1 Counterspell
+S Reckless 3 0 C 0 0 1 1 Counterspell
+S Reckless 0 1 C 0 0 0 0 -
+S Reckless 1 1 C 0 0 0 0 -
+S Reckless 2 1 C 0 0 0 0 -
+S Reckless 3 1 C 0 0 0 0 -
+S Reckless 0 1 C 0 0 1 1 Counterspell
+S Reckless 1 1 C 0 0 1 1 Counterspell
+S Reckless 2 1 C 0 0 1 1 Counterspell
+S Reckless 3 1 C 0 0 1 1 Counterspell
+S Reckless 0 2 C 0 0 0 0 -
+S Reckless 1 2 C 0 0 0 0 -
+S Reckless 2 2 C 0 0 0 0 -
+S Reckless 3 2 C 0 0 0 0 -
+S Reckless 0 2 C 0 0 1 1 Counterspell
+S Reckless 1 2 C 0 0 1 1 Counterspell
+S Reckless 2 2 C 0 0 1 1 Counterspell
+S Reckless 3 2 C 0 0 1 1 Counterspell
+S Reckless 0 3 C 0 0 0 0 -
+S Reckless 1 3 C 0 0 0 0 -
+S Reckless 2 3 C 0 0 0 0 -
+S Reckless 3 3 C 0 0 0 0 -
+S Reckless 0 3 C 0 0 1 1 Counterspell
+S Reckless 1 3 C 0 0 1 1 Counterspell
+S Reckless 2 3 C 0 0 1 1 Counterspell
+S Reckless 3 3 C 0 0 1 1 Counterspell
+S Reckless 0 0 C 1 0 0 0 -
+S Reckless 1 0 C 1 0 0 0 -
+S Reckless 2 0 C 1 0 0 0 -
+S Reckless 3 0 C 1 0 0 0 -
+S Reckless 0 0 C 1 0 1 1 Counterspell
+S Reckless 1 0 C 1 0 1 1 Counterspell
+S Reckless 2 0 C 1 0 1 1 Counterspell
+S Reckless 3 0 C 1 0 1 1 Counterspell
+S Reckless 0 1 C 1 0 0 0 -
+S Reckless 1 1 C 1 0 0 0 -
+S Reckless 2 1 C 1 0 0 0 -
+S Reckless 3 1 C 1 0 0 0 -
+S Reckless 0 1 C 1 0 1 1 Counterspell
+S Reckless 1 1 C 1 0 1 1 Counterspell
+S Reckless 2 1 C 1 0 1 1 Counterspell
+S Reckless 3 1 C 1 0 1 1 Counterspell
+S Reckless 0 2 C 1 0 0 0 -
+S Reckless 1 2 C 1 0 0 0 -
+S Reckless 2 2 C 1 0 0 0 -
+S Reckless 3 2 C 1 0 0 0 -
+S Reckless 0 2 C 1 0 1 1 Counterspell
+S Reckless 1 2 C 1 0 1 1 Counterspell
+S Reckless 2 2 C 1 0 1 1 Counterspell
+S Reckless 3 2 C 1 0 1 1 Counterspell
+S Reckless 0 3 C 1 0 0 0 -
+S Reckless 1 3 C 1 0 0 0 -
+S Reckless 2 3 C 1 0 0 0 -
+S Reckless 3 3 C 1 0 0 0 -
+S Reckless 0 3 C 1 0 1 1 Counterspell
+S Reckless 1 3 C 1 0 1 1 Counterspell
+S Reckless 2 3 C 1 0 1 1 Counterspell
+S Reckless 3 3 C 1 0 1 1 Counterspell
+S Reckless 0 0 BC 0 0 0 0 -
+S Reckless 1 0 BC 0 0 0 0 -
+S Reckless 2 0 BC 0 0 0 0 -
+S Reckless 3 0 BC 0 0 0 0 -
+S Reckless 0 0 BC 0 0 1 1 Counterspell
+S Reckless 1 0 BC 0 0 1 1 Counterspell
+S Reckless 2 0 BC 0 0 1 1 Counterspell
+S Reckless 3 0 BC 0 0 1 1 Counterspell
+S Reckless 0 1 BC 0 0 0 0 -
+S Reckless 1 1 BC 0 0 0 0 -
+S Reckless 2 1 BC 0 0 0 0 -
+S Reckless 3 1 BC 0 0 0 0 -
+S Reckless 0 1 BC 0 0 1 1 Counterspell
+S Reckless 1 1 BC 0 0 1 1 Counterspell
+S Reckless 2 1 BC 0 0 1 1 Counterspell
+S Reckless 3 1 BC 0 0 1 1 Counterspell
+S Reckless 0 2 BC 0 0 0 0 -
+S Reckless 1 2 BC 0 0 0 0 -
+S Reckless 2 2 BC 0 0 0 0 -
+S Reckless 3 2 BC 0 0 0 0 -
+S Reckless 0 2 BC 0 0 1 1 Counterspell
+S Reckless 1 2 BC 0 0 1 1 Counterspell
+S Reckless 2 2 BC 0 0 1 1 Counterspell
+S Reckless 3 2 BC 0 0 1 1 Counterspell
+S Reckless 0 3 BC 0 0 0 0 -
+S Reckless 1 3 BC 0 0 0 0 -
+S Reckless 2 3 BC 0 0 0 0 -
+S Reckless 3 3 BC 0 0 0 0 -
+S Reckless 0 3 BC 0 0 1 1 Counterspell
+S Reckless 1 3 BC 0 0 1 1 Counterspell
+S Reckless 2 3 BC 0 0 1 1 Counterspell
+S Reckless 3 3 BC 0 0 1 1 Counterspell
+S Reckless 0 0 BC 1 0 0 1 Lightning_Bolt
+S Reckless 1 0 BC 1 0 0 1 Lightning_Bolt
+S Reckless 2 0 BC 1 0 0 0 -
+S Reckless 3 0 BC 1 0 0 1 Lightning_Bolt
+S Reckless 0 0 BC 1 0 1 1 Lightning_Bolt
+S Reckless 1 0 BC 1 0 1 1 Lightning_Bolt
+S Reckless 2 0 BC 1 0 1 1 Counterspell
+S Reckless 3 0 BC 1 0 1 1 Lightning_Bolt
+S Reckless 0 1 BC 1 0 0 0 -
+S Reckless 1 1 BC 1 0 0 0 -
+S Reckless 2 1 BC 1 0 0 0 -
+S Reckless 3 1 BC 1 0 0 1 Lightning_Bolt
+S Reckless 0 1 BC 1 0 1 1 Counterspell
+S Reckless 1 1 BC 1 0 1 1 Counterspell
+S Reckless 2 1 BC 1 0 1 1 Counterspell
+S Reckless 3 1 BC 1 0 1 1 Lightning_Bolt
+S Reckless 0 2 BC 1 0 0 0 -
+S Reckless 1 2 BC 1 0 0 0 -
+S Reckless 2 2 BC 1 0 0 0 -
+S Reckless 3 2 BC 1 0 0 1 Lightning_Bolt
+S Reckless 0 2 BC 1 0 1 1 Counterspell
+S Reckless 1 2 BC 1 0 1 1 Counterspell
+S Reckless 2 2 BC 1 0 1 1 Counterspell
+S Reckless 3 2 BC 1 0 1 1 Lightning_Bolt
+S Reckless 0 3 BC 1 0 0 1 Lightning_Bolt
+S Reckless 1 3 BC 1 0 0 1 Lightning_Bolt
+S Reckless 2 3 BC 1 0 0 0 -
+S Reckless 3 3 BC 1 0 0 1 Lightning_Bolt
+S Reckless 0 3 BC 1 0 1 1 Lightning_Bolt
+S Reckless 1 3 BC 1 0 1 1 Lightning_Bolt
+S Reckless 2 3 BC 1 0 1 1 Counterspell
+S Reckless 3 3 BC 1 0 1 1 Lightning_Bolt
+S Reckless 0 0 - 0 1 0 0 -
+S Reckless 1 0 - 0 1 0 0 -
+S Reckless 2 0 - 0 1 0 0 -
+S Reckless 3 0 - 0 1 0 0 -
+S Reckless 0 0 - 0 1 1 0 -
+S Reckless 1 0 - 0 1 1 0 -
+S Reckless 2 0 - 0 1 1 0 -
+S Reckless 3 0 - 0 1 1 0 -
+S Reckless 0 1 - 0 1 0 0 -
+S Reckless 1 1 - 0 1 0 0 -
+S Reckless 2 1 - 0 1 0 0 -
+S Reckless 3 1 - 0 1 0 0 -
+S Reckless 0 1 - 0 1 1 0 -
+S Reckless 1 1 - 0 1 1 0 -
+S Reckless 2 1 - 0 1 1 0 -
+S Reckless 3 1 - 0 1 1 0 -
+S Reckless 0 2 - 0 1 0 0 -
+S Reckless 1 2 - 0 1 0 0 -
+S Reckless 2 2 - 0 1 0 0 -
+S Reckless 3 2 - 0 1 0 0 -
+S Reckless 0 2 - 0 1 1 0 -
+S Reckless 1 2 - 0 1 1 0 -
+S Reckless 2 2 - 0 1 1 0 -
+S Reckless 3 2 - 0 1 1 0 -
+S Reckless 0 3 - 0 1 0 0 -
+S Reckless 1 3 - 0 1 0 0 -
+S Reckless 2 3 - 0 1 0 0 -
+S Reckless 3 3 - 0 1 0 0 -
+S Reckless 0 3 - 0 1 1 0 -
+S Reckless 1 3 - 0 1 1 0 -
+S Reckless 2 3 - 0 1 1 0 -
+S Reckless 3 3 - 0 1 1 0 -
+S Reckless 0 0 - 1 1 0 0 -
+S Reckless 1 0 - 1 1 0 0 -
+S Reckless 2 0 - 1 1 0 0 -
+S Reckless 3 0 - 1 1 0 0 -
+S Reckless 0 0 - 1 1 1 0 -
+S Reckless 1 0 - 1 1 1 0 -
+S Reckless 2 0 - 1 1 1 0 -
+S Reckless 3 0 - 1 1 1 0 -
+S Reckless 0 1 - 1 1 0 0 -
+S Reckless 1 1 - 1 1 0 0 -
+S Reckless 2 1 - 1 1 0 0 -
+S Reckless 3 1 - 1 1 0 0 -
+S Reckless 0 1 - 1 1 1 0 -
+S Reckless 1 1 - 1 1 1 0 -
+S Reckless 2 1 - 1 1 1 0 -
+S Reckless 3 1 - 1 1 1 0 -
+S Reckless 0 2 - 1 1 0 0 -
+S Reckless 1 2 - 1 1 0 0 -
+S Reckless 2 2 - 1 1 0 0 -
+S Reckless 3 2 - 1 1 0 0 -
+S Reckless 0 2 - 1 1 1 0 -
+S Reckless 1 2 - 1 1 1 0 -
+S Reckless 2 2 - 1 1 1 0 -
+S Reckless 3 2 - 1 1 1 0 -
+S Reckless 0 3 - 1 1 0 0 -
+S Reckless 1 3 - 1 1 0 0 -
+S Reckless 2 3 - 1 1 0 0 -
+S Reckless 3 3 - 1 1 0 0 -
+S Reckless 0 3 - 1 1 1 0 -
+S Reckless 1 3 - 1 1 1 0 -
+S Reckless 2 3 - 1 1 1 0 -
+S Reckless 3 3 - 1 1 1 0 -
+S Reckless 0 0 B 0 1 0 0 -
+S Reckless 1 0 B 0 1 0 0 -
+S Reckless 2 0 B 0 1 0 0 -
+S Reckless 3 0 B 0 1 0 0 -
+S Reckless 0 0 B 0 1 1 1 Lightning_Bolt
+S Reckless 1 0 B 0 1 1 1 Lightning_Bolt
+S Reckless 2 0 B 0 1 1 1 Lightning_Bolt
+S Reckless 3 0 B 0 1 1 1 Lightning_Bolt
+S Reckless 0 1 B 0 1 0 0 -
+S Reckless 1 1 B 0 1 0 0 -
+S Reckless 2 1 B 0 1 0 0 -
+S Reckless 3 1 B 0 1 0 0 -
+S Reckless 0 1 B 0 1 1 1 Lightning_Bolt
+S Reckless 1 1 B 0 1 1 1 Lightning_Bolt
+S Reckless 2 1 B 0 1 1 1 Lightning_Bolt
+S Reckless 3 1 B 0 1 1 1 Lightning_Bolt
+S Reckless 0 2 B 0 1 0 0 -
+S Reckless 1 2 B 0 1 0 0 -
+S Reckless 2 2 B 0 1 0 0 -
+S Reckless 3 2 B 0 1 0 0 -
+S Reckless 0 2 B 0 1 1 1 Lightning_Bolt
+S Reckless 1 2 B 0 1 1 1 Lightning_Bolt
+S Reckless 2 2 B 0 1 1 1 Lightning_Bolt
+S Reckless 3 2 B 0 1 1 1 Lightning_Bolt
+S Reckless 0 3 B 0 1 0 0 -
+S Reckless 1 3 B 0 1 0 0 -
+S Reckless 2 3 B 0 1 0 0 -
+S Reckless 3 3 B 0 1 0 0 -
+S Reckless 0 3 B 0 1 1 1 Lightning_Bolt
+S Reckless 1 3 B 0 1 1 1 Lightning_Bolt
+S Reckless 2 3 B 0 1 1 1 Lightning_Bolt
+S Reckless 3 3 B 0 1 1 1 Lightning_Bolt
+S Reckless 0 0 B 1 1 0 1 Lightning_Bolt
+S Reckless 1 0 B 1 1 0 1 Lightning_Bolt
+S Reckless 2 0 B 1 1 0 0 -
+S Reckless 3 0 B 1 1 0 1 Lightning_Bolt
+S Reckless 0 0 B 1 1 1 1 Lightning_Bolt
+S Reckless 1 0 B 1 1 1 1 Lightning_Bolt
+S Reckless 2 0 B 1 1 1 1 Lightning_Bolt
+S Reckless 3 0 B 1 1 1 1 Lightning_Bolt
+S Reckless 0 1 B 1 1 0 0 -
+S Reckless 1 1 B 1 1 0 0 -
+S Reckless 2 1 B 1 1 0 0 -
+S Reckless 3 1 B 1 1 0 1 Lightning_Bolt
+S Reckless 0 1 B 1 1 1 1 Lightning_Bolt
+S Reckless 1 1 B 1 1 1 1 Lightning_Bolt
+S Reckless 2 1 B 1 1 1 1 Lightning_Bolt
+S Reckless 3 1 B 1 1 1 1 Lightning_Bolt
+S Reckless 0 2 B 1 1 0 0 -
+S Reckless 1 2 B 1 1 0 0 -
+S Reckless 2 2 B 1 1 0 0 -
+S Reckless 3 2 B 1 1 0 1 Lightning_Bolt
+S Reckless 0 2 B 1 1 1 1 Lightning_Bolt
+S Reckless 1 2 B 1 1 1 1 Lightning_Bolt
+S Reckless 2 2 B 1 1 1 1 Lightning_Bolt
+S Reckless 3 2 B 1 1 1 1 Lightning_Bolt
+S Reckless 0 3 B 1 1 0 1 Lightning_Bolt
+S Reckless 1 3 B 1 1 0 1 Lightning_Bolt
+S Reckless 2 3 B 1 1 0 0 -
+S Reckless 3 3 B 1 1 0 1 Lightning_Bolt
+S Reckless 0 3 B 1 1 1 1 Lightning_Bolt
+S Reckless 1 3 B 1 1 1 1 Lightning_Bolt
+S Reckless 2 3 B 1 1 1 1 Lightning_Bolt
+S Reckless 3 3 B 1 1 1 1 Lightning_Bolt
+S Reckless 0 0 C 0 1 0 1 Counterspell
+S Reckless 1 0 C 0 1 0 1 Counterspell
+S Reckless 2 0 C 0 1 0 1 Counterspell
+S Reckless 3 0 C 0 1 0 1 Counterspell
+S Reckless 0 0 C 0 1 1 1 Counterspell
+S Reckless 1 0 C 0 1 1 1 Counterspell
+S Reckless 2 0 C 0 1 1 1 Counterspell
+S Reckless 3 0 C 0 1 1 1 Counterspell
+S Reckless 0 1 C 0 1 0 1 Counterspell
+S Reckless 1 1 C 0 1 0 1 Counterspell
+S Reckless 2 1 C 0 1 0 1 Counterspell
+S Reckless 3 1 C 0 1 0 1 Counterspell
+S Reckless 0 1 C 0 1 1 1 Counterspell
+S Reckless 1 1 C 0 1 1 1 Counterspell
+S Reckless 2 1 C 0 1 1 1 Counterspell
+S Reckless 3 1 C 0 1 1 1 Counterspell
+S Reckless 0 2 C 0 1 0 1 Counterspell
+S Reckless 1 2 C 0 1 0 1 Counterspell
+S Reckless 2 2 C 0 1 0 1 Counterspell
+S Reckless 3 2 C 0 1 0 1 Counterspell
+S Reckless 0 2 C 0 1 1 1 Counterspell
+S Reckless 1 2 C 0 1 1 1 Counterspell
+S Reckless 2 2 C 0 1 1 1 Counterspell
+S Reckless 3 2 C 0 1 1 1 Counterspell
+S Reckless 0 3 C 0 1 0 1 Counterspell
+S Reckless 1 3 C 0 1 0 1 Counterspell
+S Reckless 2 3 C 0 1 0 1 Counterspell
+S Reckless 3 3 C 0 1 0 1 Counterspell
+S Reckless 0 3 C 0 1 1 1 Counterspell
+S Reckless 1 3 C 0 1 1 1 Counterspell
+S Reckless 2 3 C 0 1 1 1 Counterspell
+S Reckless 3 3 C 0 1 1 1 Counterspell
+S Reckless 0 0 C 1 1 0 1 Counterspell
+S Reckless 1 0 C 1 1 0 1 Counterspell
+S Reckless 2 0 C 1 1 0 1 Counterspell
+S Reckless 3 0 C 1 1 0 1 Counterspell
+S Reckless 0 0 C 1 1 1 1 Counterspell
+S Reckless 1 0 C 1 1 1 1 Counterspell
+S Reckless 2 0 C 1 1 1 1 Counterspell
+S Reckless 3 0 C 1 1 1 1 Counterspell
+S Reckless 0 1 C 1 1 0 1 Counterspell
+S Reckless 1 1 C 1 1 0 1 Counterspell
+S Reckless 2 1 C 1 1 0 1 Counterspell
+S Reckless 3 1 C 1 1 0 1 Counterspell
+S Reckless 0 1 C 1 1 1 1 Counterspell
+S Reckless 1 1 C 1 1 1 1 Counterspell
+S Reckless 2 1 C 1 1 1 1 Counterspell
+S Reckless 3 1 C 1 1 1 1 Counterspell
+S Reckless 0 2 C 1 1 0 1 Counterspell
+S Reckless 1 2 C 1 1 0 1 Counterspell
+S Reckless 2 2 C 1 1 0 1 Counterspell
+S Reckless 3 2 C 1 1 0 1 Counterspell
+S Reckless 0 2 C 1 1 1 1 Counterspell
+S Reckless 1 2 C 1 1 1 1 Counterspell
+S Reckless 2 2 C 1 1 1 1 Counterspell
+S Reckless 3 2 C 1 1 1 1 Counterspell
+S Reckless 0 3 C 1 1 0 1 Counterspell
+S Reckless 1 3 C 1 1 0 1 Counterspell
+S Reckless 2 3 C 1 1 0 1 Counterspell
+S Reckless 3 3 C 1 1 0 1 Counterspell
+S Reckless 0 3 C 1 1 1 1 Counterspell
+S Reckless 1 3 C 1 1 1 1 Counterspell
+S Reckless 2 3 C 1 1 1 1 Counterspell
+S Reckless 3 3 C 1 1 1 1 Counterspell
+S Reckless 0 0 BC 0 1 0 1 Counterspell
+S Reckless 1 0 BC 0 1 0 1 Counterspell
+S Reckless 2 0 BC 0 1 0 1 Counterspell
+S Reckless 3 0 BC 0 1 0 1 Counterspell
+S Reckless 0 0 BC 0 1 1 1 Counterspell
+S Reckless 1 0 BC 0 1 1 1 Counterspell
+S Reckless 2 0 BC 0 1 1 1 Counterspell
+S Reckless 3 0 BC 0 1 1 1 Counterspell
+S Reckless 0 1 BC 0 1 0 1 Counterspell
+S Reckless 1 1 BC 0 1 0 1 Counterspell
+S Reckless 2 1 BC 0 1 0 1 Counterspell
+S Reckless 3 1 BC 0 1 0 1 Counterspell
+S Reckless 0 1 BC 0 1 1 1 Counterspell
+S Reckless 1 1 BC 0 1 1 1 Counterspell
+S Reckless 2 1 BC 0 1 1 1 Counterspell
+S Reckless 3 1 BC 0 1 1 1 Counterspell
+S Reckless 0 2 BC 0 1 0 1 Counterspell
+S Reckless 1 2 BC 0 1 0 1 Counterspell
+S Reckless 2 2 BC 0 1 0 1 Counterspell
+S Reckless 3 2 BC 0 1 0 1 Counterspell
+S Reckless 0 2 BC 0 1 1 1 Counterspell
+S Reckless 1 2 BC 0 1 1 1 Counterspell
+S Reckless 2 2 BC 0 1 1 1 Counterspell
+S Reckless 3 2 BC 0 1 1 1 Counterspell
+S Reckless 0 3 BC 0 1 0 1 Counterspell
+S Reckless 1 3 BC 0 1 0 1 Counterspell
+S Reckless 2 3 BC 0 1 0 1 Counterspell
+S Reckless 3 3 BC 0 1 0 1 Counterspell
+S Reckless 0 3 BC 0 1 1 1 Counterspell
+S Reckless 1 3 BC 0 1 1 1 Counterspell
+S Reckless 2 3 BC 0 1 1 1 Counterspell
+S Reckless 3 3 BC 0 1 1 1 Counterspell
+S Reckless 0 0 BC 1 1 0 1 Counterspell
+S Reckless 1 0 BC 1 1 0 1 Counterspell
+S Reckless 2 0 BC 1 1 0 1 Counterspell
+S Reckless 3 0 BC 1 1 0 1 Counterspell
+S Reckless 0 0 BC 1 1 1 1 Counterspell
+S Reckless 1 0 BC 1 1 1 1 Counterspell
+S Reckless 2 0 BC 1 1 1 1 Counterspell
+S Reckless 3 0 BC 1 1 1 1 Counterspell
+S Reckless 0 1 BC 1 1 0 1 Counterspell
+S Reckless 1 1 BC 1 1 0 1 Counterspell
+S Reckless 2 1 BC 1 1 0 1 Counterspell
+S Reckless 3 1 BC 1 1 0 1 Counterspell
+S Reckless 0 1 BC 1 1 1 1 Counterspell
+S Reckless 1 1 BC 1 1 1 1 Counterspell
+S Reckless 2 1 BC 1 1 1 1 Counterspell
+S Reckless 3 1 BC 1 1 1 1 Counterspell
+S Reckless 0 2 BC 1 1 0 1 Counterspell
+S Reckless 1 2 BC 1 1 0 1 Counterspell
+S Reckless 2 2 BC 1 1 0 1 Counterspell
+S Reckless 3 2 BC 1 1 0 1 Counterspell
+S Reckless 0 2 BC 1 1 1 1 Counterspell
+S Reckless 1 2 BC 1 1 1 1 Counterspell
+S Reckless 2 2 BC 1 1 1 1 Counterspell
+S Reckless 3 2 BC 1 1 1 1 Counterspell
+S Reckless 0 3 BC 1 1 0 1 Counterspell
+S Reckless 1 3 BC 1 1 0 1 Counterspell
+S Reckless 2 3 BC 1 1 0 1 Counterspell
+S Reckless 3 3 BC 1 1 0 1 Counterspell
+S Reckless 0 3 BC 1 1 1 1 Counterspell
+S Reckless 1 3 BC 1 1 1 1 Counterspell
+S Reckless 2 3 BC 1 1 1 1 Counterspell
+S Reckless 3 3 BC 1 1 1 1 Counterspell
+D Reckless 0 0 L 0 0
+D Reckless 1 0 L 0 0
+D Reckless 2 0 L 0 0
+D Reckless 3 0 L 0 0
+D Reckless 0 1 L 0 0
+D Reckless 1 1 L 0 0
+D Reckless 2 1 L 0 0
+D Reckless 3 1 L 0 0
+D Reckless 0 2 L 0 0
+D Reckless 1 2 L 0 0
+D Reckless 2 2 L 0 0
+D Reckless 3 2 L 0 0
+D Reckless 0 3 L 0 0
+D Reckless 1 3 L 0 0
+D Reckless 2 3 L 0 0
+D Reckless 3 3 L 0 0
+D Reckless 0 0 L 1 0
+D Reckless 1 0 L 1 0
+D Reckless 2 0 L 1 0
+D Reckless 3 0 L 1 0
+D Reckless 0 1 L 1 0
+D Reckless 1 1 L 1 0
+D Reckless 2 1 L 1 0
+D Reckless 3 1 L 1 0
+D Reckless 0 2 L 1 0
+D Reckless 1 2 L 1 0
+D Reckless 2 2 L 1 0
+D Reckless 3 2 L 1 0
+D Reckless 0 3 L 1 0
+D Reckless 1 3 L 1 0
+D Reckless 2 3 L 1 0
+D Reckless 3 3 L 1 0
+D Reckless 0 0 2 0 0
+D Reckless 1 0 2 0 0
+D Reckless 2 0 2 0 0
+D Reckless 3 0 2 0 0
+D Reckless 0 1 2 0 1
+D Reckless 1 1 2 0 1
+D Reckless 2 1 2 0 1
+D Reckless 3 1 2 0 1
+D Reckless 0 2 2 0 1
+D Reckless 1 2 2 0 1
+D Reckless 2 2 2 0 1
+D Reckless 3 2 2 0 1
+D Reckless 0 3 2 0 1
+D Reckless 1 3 2 0 1
+D Reckless 2 3 2 0 1
+D Reckless 3 3 2 0 1
+D Reckless 0 0 2 1 0
+D Reckless 1 0 2 1 0
+D Reckless 2 0 2 1 0
+D Reckless 3 0 2 1 0
+D Reckless 0 1 2 1 1
+D Reckless 1 1 2 1 1
+D Reckless 2 1 2 1 1
+D Reckless 3 1 2 1 1
+D Reckless 0 2 2 1 1
+D Reckless 1 2 2 1 1
+D Reckless 2 2 2 1 1
+D Reckless 3 2 2 1 1
+D Reckless 0 3 2 1 1
+D Reckless 1 3 2 1 1
+D Reckless 2 3 2 1 1
+D Reckless 3 3 2 1 1
+D Reckless 0 0 M 0 0
+D Reckless 1 0 M 0 0
+D Reckless 2 0 M 0 0
+D Reckless 3 0 M 0 0
+D Reckless 0 1 M 0 0
+D Reckless 1 1 M 0 0
+D Reckless 2 1 M 0 0
+D Reckless 3 1 M 0 0
+D Reckless 0 2 M 0 0
+D Reckless 1 2 M 0 0
+D Reckless 2 2 M 0 0
+D Reckless 3 2 M 0 0
+D Reckless 0 3 M 0 0
+D Reckless 1 3 M 0 0
+D Reckless 2 3 M 0 0
+D Reckless 3 3 M 0 0
+D Reckless 0 0 M 1 1
+D Reckless 1 0 M 1 1
+D Reckless 2 0 M 1 1
+D Reckless 3 0 M 1 1
+D Reckless 0 1 M 1 1
+D Reckless 1 1 M 1 1
+D Reckless 2 1 M 1 1
+D Reckless 3 1 M 1 1
+D Reckless 0 2 M 1 1
+D Reckless 1 2 M 1 1
+D Reckless 2 2 M 1 1
+D Reckless 3 2 M 1 1
+D Reckless 0 3 M 1 1
+D Reckless 1 3 M 1 1
+D Reckless 2 3 M 1 1
+D Reckless 3 3 M 1 1
+D Reckless 0 0 B 0 1
+D Reckless 1 0 B 0 1
+D Reckless 2 0 B 0 1
+D Reckless 3 0 B 0 1
+D Reckless 0 1 B 0 1
+D Reckless 1 1 B 0 1
+D Reckless 2 1 B 0 1
+D Reckless 3 1 B 0 1
+D Reckless 0 2 B 0 1
+D Reckless 1 2 B 0 1
+D Reckless 2 2 B 0 1
+D Reckless 3 2 B 0 1
+D Reckless 0 3 B 0 1
+D Reckless 1 3 B 0 1
+D Reckless 2 3 B 0 1
+D Reckless 3 3 B 0 1
+D Reckless 0 0 B 1 1
+D Reckless 1 0 B 1 1
+D Reckless 2 0 B 1 1
+D Reckless 3 0 B 1 1
+D Reckless 0 1 B 1 1
+D Reckless 1 1 B 1 1
+D Reckless 2 1 B 1 1
+D Reckless 3 1 B 1 1
+D Reckless 0 2 B 1 1
+D Reckless 1 2 B 1 1
+D Reckless 2 2 B 1 1
+D Reckless 3 2 B 1 1
+D Reckless 0 3 B 1 1
+D Reckless 1 3 B 1 1
+D Reckless 2 3 B 1 1
+D Reckless 3 3 B 1 1
+M Reckless 0 0 0 0 0 0
+M Reckless 1 0 0 0 0 0
+M Reckless 2 0 0 0 0 0
+M Reckless 3 0 0 0 0 0
+M Reckless 0 1 0 0 0 0
+M Reckless 1 1 0 0 0 0
+M Reckless 2 1 0 0 0 0
+M Reckless 3 1 0 0 0 0
+M Reckless 0 2 0 0 0 0
+M Reckless 1 2 0 0 0 0
+M Reckless 2 2 0 0 0 0
+M Reckless 3 2 0 0 0 0
+M Reckless 0 3 0 0 0 0
+M Reckless 1 3 0 0 0 0
+M Reckless 2 3 0 0 0 0
+M Reckless 3 3 0 0 0 0
+M Reckless 0 0 0 0 1 0
+M Reckless 1 0 0 0 1 0
+M Reckless 2 0 0 0 1 0
+M Reckless 3 0 0 0 1 0
+M Reckless 0 1 0 0 1 0
+M Reckless 1 1 0 0 1 0
+M Reckless 2 1 0 0 1 0
+M Reckless 3 1 0 0 1 0
+M Reckless 0 2 0 0 1 0
+M Reckless 1 2 0 0 1 0
+M Reckless 2 2 0 0 1 0
+M Reckless 3 2 0 0 1 0
+M Reckless 0 3 0 0 1 0
+M Reckless 1 3 0 0 1 0
+M Reckless 2 3 0 0 1 0
+M Reckless 3 3 0 0 1 0
+M Reckless 0 0 0 1 0 0
+M Reckless 1 0 0 1 0 0
+M Reckless 2 0 0 1 0 0
+M Reckless 3 0 0 1 0 0
+M Reckless 0 1 0 1 0 0
+M Reckless 1 1 0 1 0 0
+M Reckless 2 1 0 1 0 0
+M Reckless 3 1 0 1 0 0
+M Reckless 0 2 0 1 0 0
+M Reckless 1 2 0 1 0 0
+M Reckless 2 2 0 1 0 0
+M Reckless 3 2 0 1 0 0
+M Reckless 0 3 0 1 0 0
+M Reckless 1 3 0 1 0 0
+M Reckless 2 3 0 1 0 0
+M Reckless 3 3 0 1 0 0
+M Reckless 0 0 0 1 1 1
+M Reckless 1 0 0 1 1 1
+M Reckless 2 0 0 1 1 1
+M Reckless 3 0 0 1 1 1
+M Reckless 0 1 0 1 1 1
+M Reckless 1 1 0 1 1 1
+M Reckless 2 1 0 1 1 1
+M Reckless 3 1 0 1 1 1
+M Reckless 0 2 0 1 1 1
+M Reckless 1 2 0 1 1 1
+M Reckless 2 2 0 1 1 1
+M Reckless 3 2 0 1 1 1
+M Reckless 0 3 0 1 1 1
+M Reckless 1 3 0 1 1 1
+M Reckless 2 3 0 1 1 1
+M Reckless 3 3 0 1 1 1
+M Reckless 0 0 0 2 0 0
+M Reckless 1 0 0 2 0 0
+M Reckless 2 0 0 2 0 0
+M Reckless 3 0 0 2 0 0
+M Reckless 0 1 0 2 0 0
+M Reckless 1 1 0 2 0 0
+M Reckless 2 1 0 2 0 0
+M Reckless 3 1 0 2 0 0
+M Reckless 0 2 0 2 0 0
+M Reckless 1 2 0 2 0 0
+M Reckless 2 2 0 2 0 0
+M Reckless 3 2 0 2 0 0
+M Reckless 0 3 0 2 0 0
+M Reckless 1 3 0 2 0 0
+M Reckless 2 3 0 2 0 0
+M Reckless 3 3 0 2 0 0
+M Reckless 0 0 0 2 1 1
+M Reckless 1 0 0 2 1 1
+M Reckless 2 0 0 2 1 1
+M Reckless 3 0 0 2 1 1
+M Reckless 0 1 0 2 1 1
+M Reckless 1 1 0 2 1 1
+M Reckless 2 1 0 2 1 1
+M Reckless 3 1 0 2 1 1
+M Reckless 0 2 0 2 1 1
+M Reckless 1 2 0 2 1 1
+M Reckless 2 2 0 2 1 1
+M Reckless 3 2 0 2 1 1
+M Reckless 0 3 0 2 1 1
+M Reckless 1 3 0 2 1 1
+M Reckless 2 3 0 2 1 1
+M Reckless 3 3 0 2 1 1
+M Reckless 0 0 0 3 0 0
+M Reckless 1 0 0 3 0 0
+M Reckless 2 0 0 3 0 0
+M Reckless 3 0 0 3 0 0
+M Reckless 0 1 0 3 0 0
+M Reckless 1 1 0 3 0 0
+M Reckless 2 1 0 3 0 0
+M Reckless 3 1 0 3 0 0
+M Reckless 0 2 0 3 0 0
+M Reckless 1 2 0 3 0 0
+M Reckless 2 2 0 3 0 0
+M Reckless 3 2 0 3 0 0
+M Reckless 0 3 0 3 0 0
+M Reckless 1 3 0 3 0 0
+M Reckless 2 3 0 3 0 0
+M Reckless 3 3 0 3 0 0
+M Reckless 0 0 0 3 1 1
+M Reckless 1 0 0 3 1 1
+M Reckless 2 0 0 3 1 1
+M Reckless 3 0 0 3 1 1
+M Reckless 0 1 0 3 1 1
+M Reckless 1 1 0 3 1 1
+M Reckless 2 1 0 3 1 1
+M Reckless 3 1 0 3 1 1
+M Reckless 0 2 0 3 1 1
+M Reckless 1 2 0 3 1 1
+M Reckless 2 2 0 3 1 1
+M Reckless 3 2 0 3 1 1
+M Reckless 0 3 0 3 1 1
+M Reckless 1 3 0 3 1 1
+M Reckless 2 3 0 3 1 1
+M Reckless 3 3 0 3 1 1
+M Reckless 0 0 1 0 0 0
+M Reckless 1 0 1 0 0 0
+M Reckless 2 0 1 0 0 0
+M Reckless 3 0 1 0 0 0
+M Reckless 0 1 1 0 0 0
+M Reckless 1 1 1 0 0 0
+M Reckless 2 1 1 0 0 0
+M Reckless 3 1 1 0 0 0
+M Reckless 0 2 1 0 0 0
+M Reckless 1 2 1 0 0 0
+M Reckless 2 2 1 0 0 0
+M Reckless 3 2 1 0 0 0
+M Reckless 0 3 1 0 0 0
+M Reckless 1 3 1 0 0 0
+M Reckless 2 3 1 0 0 0
+M Reckless 3 3 1 0 0 0
+M Reckless 0 0 1 0 1 0
+M Reckless 1 0 1 0 1 0
+M Reckless 2 0 1 0 1 0
+M Reckless 3 0 1 0 1 0
+M Reckless 0 1 1 0 1 0
+M Reckless 1 1 1 0 1 0
+M Reckless 2 1 1 0 1 0
+M Reckless 3 1 1 0 1 0
+M Reckless 0 2 1 0 1 0
+M Reckless 1 2 1 0 1 0
+M Reckless 2 2 1 0 1 0
+M Reckless 3 2 1 0 1 0
+M Reckless 0 3 1 0 1 0
+M Reckless 1 3 1 0 1 0
+M Reckless 2 3 1 0 1 0
+M Reckless 3 3 1 0 1 0
+M Reckless 0 0 1 1 0 0
+M Reckless 1 0 1 1 0 0
+M Reckless 2 0 1 1 0 0
+M Reckless 3 0 1 1 0 0
+M Reckless 0 1 1 1 0 0
+M Reckless 1 1 1 1 0 0
+M Reckless 2 1 1 1 0 0
+M Reckless 3 1 1 1 0 0
+M Reckless 0 2 1 1 0 0
+M Reckless 1 2 1 1 0 0
+M Reckless 2 2 1 1 0 0
+M Reckless 3 2 1 1 0 0
+M Reckless 0 3 1 1 0 0
+M Reckless 1 3 1 1 0 0
+M Reckless 2 3 1 1 0 0
+M Reckless 3 3 1 1 0 0
+M Reckless 0 0 1 1 1 0
+M Reckless 1 0 1 1 1 0
+M Reckless 2 0 1 1 1 0
+M Reckless 3 0 1 1 1 0
+M Reckless 0 1 1 1 1 0
+M Reckless 1 1 1 1 1 0
+M Reckless 2 1 1 1 1 0
+M Reckless 3 1 1 1 1 0
+M Reckless 0 2 1 1 1 0
+M Reckless 1 2 1 1 1 0
+M Reckless 2 2 1 1 1 0
+M Reckless 3 2 1 1 1 0
+M Reckless 0 3 1 1 1 0
+M Reckless 1 3 1 1 1 0
+M Reckless 2 3 1 1 1 0
+M Reckless 3 3 1 1 1 0
+M Reckless 0 0 1 2 0 0
+M Reckless 1 0 1 2 0 0
+M Reckless 2 0 1 2 0 0
+M Reckless 3 0 1 2 0 0
+M Reckless 0 1 1 2 0 0
+M Reckless 1 1 1 2 0 0
+M Reckless 2 1 1 2 0 0
+M Reckless 3 1 1 2 0 0
+M Reckless 0 2 1 2 0 0
+M Reckless 1 2 1 2 0 0
+M Reckless 2 2 1 2 0 0
+M Reckless 3 2 1 2 0 0
+M Reckless 0 3 1 2 0 0
+M Reckless 1 3 1 2 0 0
+M Reckless 2 3 1 2 0 0
+M Reckless 3 3 1 2 0 0
+M Reckless 0 0 1 2 1 1
+M Reckless 1 0 1 2 1 1
+M Reckless 2 0 1 2 1 1
+M Reckless 3 0 1 2 1 1
+M Reckless 0 1 1 2 1 1
+M Reckless 1 1 1 2 1 1
+M Reckless 2 1 1 2 1 1
+M Reckless 3 1 1 2 1 1
+M Reckless 0 2 1 2 1 1
+M Reckless 1 2 1 2 1 1
+M Reckless 2 2 1 2 1 1
+M Reckless 3 2 1 2 1 1
+M Reckless 0 3 1 2 1 1
+M Reckless 1 3 1 2 1 1
+M Reckless 2 3 1 2 1 1
+M Reckless 3 3 1 2 1 1
+M Reckless 0 0 1 3 0 0
+M Reckless 1 0 1 3 0 0
+M Reckless 2 0 1 3 0 0
+M Reckless 3 0 1 3 0 0
+M Reckless 0 1 1 3 0 0
+M Reckless 1 1 1 3 0 0
+M Reckless 2 1 1 3 0 0
+M Reckless 3 1 1 3 0 0
+M Reckless 0 2 1 3 0 0
+M Reckless 1 2 1 3 0 0
+M Reckless 2 2 1 3 0 0
+M Reckless 3 2 1 3 0 0
+M Reckless 0 3 1 3 0 0
+M Reckless 1 3 1 3 0 0
+M Reckless 2 3 1 3 0 0
+M Reckless 3 3 1 3 0 0
+M Reckless 0 0 1 3 1 1
+M Reckless 1 0 1 3 1 1
+M Reckless 2 0 1 3 1 1
+M Reckless 3 0 1 3 1 1
+M Reckless 0 1 1 3 1 1
+M Reckless 1 1 1 3 1 1
+M Reckless 2 1 1 3 1 1
+M Reckless 3 1 1 3 1 1
+M Reckless 0 2 1 3 1 1
+M Reckless 1 2 1 3 1 1
+M Reckless 2 2 1 3 1 1
+M Reckless 3 2 1 3 1 1
+M Reckless 0 3 1 3 1 1
+M Reckless 1 3 1 3 1 1
+M Reckless 2 3 1 3 1 1
+M Reckless 3 3 1 3 1 1
+M Reckless 0 0 2 0 0 0
+M Reckless 1 0 2 0 0 0
+M Reckless 2 0 2 0 0 0
+M Reckless 3 0 2 0 0 0
+M Reckless 0 1 2 0 0 0
+M Reckless 1 1 2 0 0 0
+M Reckless 2 1 2 0 0 0
+M Reckless 3 1 2 0 0 0
+M Reckless 0 2 2 0 0 0
+M Reckless 1 2 2 0 0 0
+M Reckless 2 2 2 0 0 0
+M Reckless 3 2 2 0 0 0
+M Reckless 0 3 2 0 0 0
+M Reckless 1 3 2 0 0 0
+M Reckless 2 3 2 0 0 0
+M Reckless 3 3 2 0 0 0
+M Reckless 0 0 2 0 1 0
+M Reckless 1 0 2 0 1 0
+M Reckless 2 0 2 0 1 0
+M Reckless 3 0 2 0 1 0
+M Reckless 0 1 2 0 1 0
+M Reckless 1 1 2 0 1 0
+M Reckless 2 1 2 0 1 0
+M Reckless 3 1 2 0 1 0
+M Reckless 0 2 2 0 1 0
+M Reckless 1 2 2 0 1 0
+M Reckless 2 2 2 0 1 0
+M Reckless 3 2 2 0 1 0
+M Reckless 0 3 2 0 1 0
+M Reckless 1 3 2 0 1 0
+M Reckless 2 3 2 0 1 0
+M Reckless 3 3 2 0 1 0
+M Reckless 0 0 2 1 0 0
+M Reckless 1 0 2 1 0 0
+M Reckless 2 0 2 1 0 0
+M Reckless 3 0 2 1 0 0
+M Reckless 0 1 2 1 0 0
+M Reckless 1 1 2 1 0 0
+M Reckless 2 1 2 1 0 0
+M Reckless 3 1 2 1 0 0
+M Reckless 0 2 2 1 0 0
+M Reckless 1 2 2 1 0 0
+M Reckless 2 2 2 1 0 0
+M Reckless 3 2 2 1 0 0
+M Reckless 0 3 2 1 0 0
+M Reckless 1 3 2 1 0 0
+M Reckless 2 3 2 1 0 0
+M Reckless 3 3 2 1 0 0
+M Reckless 0 0 2 1 1 0
+M Reckless 1 0 2 1 1 0
+M Reckless 2 0 2 1 1 0
+M Reckless 3 0 2 1 1 0
+M Reckless 0 1 2 1 1 0
+M Reckless 1 1 2 1 1 0
+M Reckless 2 1 2 1 1 0
+M Reckless 3 1 2 1 1 0
+M Reckless 0 2 2 1 1 0
+M Reckless 1 2 2 1 1 0
+M Reckless 2 2 2 1 1 0
+M Reckless 3 2 2 1 1 0
+M Reckless 0 3 2 1 1 0
+M Reckless 1 3 2 1 1 0
+M Reckless 2 3 2 1 1 0
+M Reckless 3 3 2 1 1 0
+M Reckless 0 0 2 2 0 0
+M Reckless 1 0 2 2 0 0
+M Reckless 2 0 2 2 0 0
+M Reckless 3 0 2 2 0 0
+M Reckless 0 1 2 2 0 0
+M Reckless 1 1 2 2 0 0
+M Reckless 2 1 2 2 0 0
+M Reckless 3 1 2 2 0 0
+M Reckless 0 2 2 2 0 0
+M Reckless 1 2 2 2 0 0
+M Reckless 2 2 2 2 0 0
+M Reckless 3 2 2 2 0 0
+M Reckless 0 3 2 2 0 0
+M Reckless 1 3 2 2 0 0
+M Reckless 2 3 2 2 0 0
+M Reckless 3 3 2 2 0 0
+M Reckless 0 0 2 2 1 0
+M Reckless 1 0 2 2 1 0
+M Reckless 2 0 2 2 1 0
+M Reckless 3 0 2 2 1 0
+M Reckless 0 1 2 2 1 0
+M Reckless 1 1 2 2 1 0
+M Reckless 2 1 2 2 1 0
+M Reckless 3 1 2 2 1 0
+M Reckless 0 2 2 2 1 0
+M Reckless 1 2 2 2 1 0
+M Reckless 2 2 2 2 1 0
+M Reckless 3 2 2 2 1 0
+M Reckless 0 3 2 2 1 0
+M Reckless 1 3 2 2 1 0
+M Reckless 2 3 2 2 1 0
+M Reckless 3 3 2 2 1 0
+M Reckless 0 0 2 3 0 0
+M Reckless 1 0 2 3 0 0
+M Reckless 2 0 2 3 0 0
+M Reckless 3 0 2 3 0 0
+M Reckless 0 1 2 3 0 0
+M Reckless 1 1 2 3 0 0
+M Reckless 2 1 2 3 0 0
+M Reckless 3 1 2 3 0 0
+M Reckless 0 2 2 3 0 0
+M Reckless 1 2 2 3 0 0
+M Reckless 2 2 2 3 0 0
+M Reckless 3 2 2 3 0 0
+M Reckless 0 3 2 3 0 0
+M Reckless 1 3 2 3 0 0
+M Reckless 2 3 2 3 0 0
+M Reckless 3 3 2 3 0 0
+M Reckless 0 0 2 3 1 1
+M Reckless 1 0 2 3 1 1
+M Reckless 2 0 2 3 1 1
+M Reckless 3 0 2 3 1 1
+M Reckless 0 1 2 3 1 1
+M Reckless 1 1 2 3 1 1
+M Reckless 2 1 2 3 1 1
+M Reckless 3 1 2 3 1 1
+M Reckless 0 2 2 3 1 1
+M Reckless 1 2 2 3 1 1
+M Reckless 2 2 2 3 1 1
+M Reckless 3 2 2 3 1 1
+M Reckless 0 3 2 3 1 1
+M Reckless 1 3 2 3 1 1
+M Reckless 2 3 2 3 1 1
+M Reckless 3 3 2 3 1 1
+V Reckless 0 0 B 1
+V Reckless 1 0 B 1
+V Reckless 2 0 B 1
+V Reckless 3 0 B 1
+V Reckless 0 1 B 1
+V Reckless 1 1 B 1
+V Reckless 2 1 B 1
+V Reckless 3 1 B 1
+V Reckless 0 2 B 1
+V Reckless 1 2 B 1
+V Reckless 2 2 B 1
+V Reckless 3 2 B 1
+V Reckless 0 3 B 1
+V Reckless 1 3 B 1
+V Reckless 2 3 B 1
+V Reckless 3 3 B 1
+V Reckless 0 0 T 1
+V Reckless 1 0 T 1
+V Reckless 2 0 T 1
+V Reckless 3 0 T 1
+V Reckless 0 1 T 1
+V Reckless 1 1 T 1
+V Reckless 2 1 T 1
+V Reckless 3 1 T 1
+V Reckless 0 2 T 1
+V Reckless 1 2 T 1
+V Reckless 2 2 T 1
+V Reckless 3 2 T 1
+V Reckless 0 3 T 1
+V Reckless 1 3 T 1
+V Reckless 2 3 T 1
+V Reckless 3 3 T 1
+V Reckless 0 0 C 1
+V Reckless 1 0 C 1
+V Reckless 2 0 C 1
+V Reckless 3 0 C 1
+V Reckless 0 1 C 1
+V Reckless 1 1 C 1
+V Reckless 2 1 C 1
+V Reckless 3 1 C 1
+V Reckless 0 2 C 1
+V Reckless 1 2 C 1
+V Reckless 2 2 C 1
+V Reckless 3 2 C 1
+V Reckless 0 3 C 1
+V Reckless 1 3 C 1
+V Reckless 2 3 C 1
+V Reckless 3 3 C 1
+V Reckless 0 0 L 0
+V Reckless 1 0 L 0
+V Reckless 2 0 L 0
+V Reckless 3 0 L 0
+V Reckless 0 1 L 0
+V Reckless 1 1 L 0
+V Reckless 2 1 L 0
+V Reckless 3 1 L 0
+V Reckless 0 2 L 0
+V Reckless 1 2 L 0
+V Reckless 2 2 L 0
+V Reckless 3 2 L 0
+V Reckless 0 3 L 0
+V Reckless 1 3 L 0
+V Reckless 2 3 L 0
+V Reckless 3 3 L 0
+V Reckless 0 0 2 0
+V Reckless 1 0 2 0
+V Reckless 2 0 2 0
+V Reckless 3 0 2 0
+V Reckless 0 1 2 0
+V Reckless 1 1 2 0
+V Reckless 2 1 2 0
+V Reckless 3 1 2 0
+V Reckless 0 2 2 0
+V Reckless 1 2 2 0
+V Reckless 2 2 2 0
+V Reckless 3 2 2 0
+V Reckless 0 3 2 0
+V Reckless 1 3 2 0
+V Reckless 2 3 2 0
+V Reckless 3 3 2 0
+H Reckless 0 0 - 0 0 0
+H Reckless 1 0 - 0 0 0
+H Reckless 2 0 - 0 0 0
+H Reckless 3 0 - 0 0 0
+H Reckless 0 1 - 0 0 0
+H Reckless 1 1 - 0 0 0
+H Reckless 2 1 - 0 0 0
+H Reckless 3 1 - 0 0 0
+H Reckless 0 2 - 0 0 0
+H Reckless 1 2 - 0 0 0
+H Reckless 2 2 - 0 0 0
+H Reckless 3 2 - 0 0 0
+H Reckless 0 3 - 0 0 0
+H Reckless 1 3 - 0 0 0
+H Reckless 2 3 - 0 0 0
+H Reckless 3 3 - 0 0 0
+H Reckless 0 0 - 1 0 0
+H Reckless 1 0 - 1 0 0
+H Reckless 2 0 - 1 0 0
+H Reckless 3 0 - 1 0 0
+H Reckless 0 1 - 1 0 0
+H Reckless 1 1 - 1 0 0
+H Reckless 2 1 - 1 0 0
+H Reckless 3 1 - 1 0 0
+H Reckless 0 2 - 1 0 0
+H Reckless 1 2 - 1 0 0
+H Reckless 2 2 - 1 0 0
+H Reckless 3 2 - 1 0 0
+H Reckless 0 3 - 1 0 0
+H Reckless 1 3 - 1 0 0
+H Reckless 2 3 - 1 0 0
+H Reckless 3 3 - 1 0 0
+H Reckless 0 0 L 0 0 0
+H Reckless 1 0 L 0 0 0
+H Reckless 2 0 L 0 0 0
+H Reckless 3 0 L 0 0 0
+H Reckless 0 1 L 0 0 0
+H Reckless 1 1 L 0 0 0
+H Reckless 2 1 L 0 0 0
+H Reckless 3 1 L 0 0 0
+H Reckless 0 2 L 0 0 0
+H Reckless 1 2 L 0 0 0
+H Reckless 2 2 L 0 0 0
+H Reckless 3 2 L 0 0 0
+H Reckless 0 3 L 0 0 0
+H Reckless 1 3 L 0 0 0
+H Reckless 2 3 L 0 0 0
+H Reckless 3 3 L 0 0 0
+H Reckless 0 0 L 1 0 0
+H Reckless 1 0 L 1 0 0
+H Reckless 2 0 L 1 0 0
+H Reckless 3 0 L 1 0 0
+H Reckless 0 1 L 1 0 0
+H Reckless 1 1 L 1 0 0
+H Reckless 2 1 L 1 0 0
+H Reckless 3 1 L 1 0 0
+H Reckless 0 2 L 1 0 0
+H Reckless 1 2 L 1 0 0
+H Reckless 2 2 L 1 0 0
+H Reckless 3 2 L 1 0 0
+H Reckless 0 3 L 1 0 0
+H Reckless 1 3 L 1 0 0
+H Reckless 2 3 L 1 0 0
+H Reckless 3 3 L 1 0 0
+H Reckless 0 0 2 0 0 0
+H Reckless 1 0 2 0 0 0
+H Reckless 2 0 2 0 0 0
+H Reckless 3 0 2 0 0 0
+H Reckless 0 1 2 0 0 0
+H Reckless 1 1 2 0 0 0
+H Reckless 2 1 2 0 0 0
+H Reckless 3 1 2 0 0 0
+H Reckless 0 2 2 0 0 0
+H Reckless 1 2 2 0 0 0
+H Reckless 2 2 2 0 0 0
+H Reckless 3 2 2 0 0 0
+H Reckless 0 3 2 0 0 0
+H Reckless 1 3 2 0 0 0
+H Reckless 2 3 2 0 0 0
+H Reckless 3 3 2 0 0 0
+H Reckless 0 0 2 1 0 1
+H Reckless 1 0 2 1 0 1
+H Reckless 2 0 2 1 0 1
+H Reckless 3 0 2 1 0 1
+H Reckless 0 1 2 1 0 1
+H Reckless 1 1 2 1 0 1
+H Reckless 2 1 2 1 0 1
+H Reckless 3 1 2 1 0 1
+H Reckless 0 2 2 1 0 1
+H Reckless 1 2 2 1 0 1
+H Reckless 2 2 2 1 0 1
+H Reckless 3 2 2 1 0 1
+H Reckless 0 3 2 1 0 1
+H Reckless 1 3 2 1 0 1
+H Reckless 2 3 2 1 0 1
+H Reckless 3 3 2 1 0 1
+H Reckless 0 0 B 0 0 0
+H Reckless 1 0 B 0 0 0
+H Reckless 2 0 B 0 0 0
+H Reckless 3 0 B 0 0 0
+H Reckless 0 1 B 0 0 0
+H Reckless 1 1 B 0 0 0
+H Reckless 2 1 B 0 0 0
+H Reckless 3 1 B 0 0 0
+H Reckless 0 2 B 0 0 0
+H Reckless 1 2 B 0 0 0
+H Reckless 2 2 B 0 0 0
+H Reckless 3 2 B 0 0 0
+H Reckless 0 3 B 0 0 0
+H Reckless 1 3 B 0 0 0
+H Reckless 2 3 B 0 0 0
+H Reckless 3 3 B 0 0 0
+H Reckless 0 0 B 1 0 0
+H Reckless 1 0 B 1 0 0
+H Reckless 2 0 B 1 0 0
+H Reckless 3 0 B 1 0 0
+H Reckless 0 1 B 1 0 0
+H Reckless 1 1 B 1 0 0
+H Reckless 2 1 B 1 0 0
+H Reckless 3 1 B 1 0 0
+H Reckless 0 2 B 1 0 0
+H Reckless 1 2 B 1 0 0
+H Reckless 2 2 B 1 0 0
+H Reckless 3 2 B 1 0 0
+H Reckless 0 3 B 1 0 0
+H Reckless 1 3 B 1 0 0
+H Reckless 2 3 B 1 0 0
+H Reckless 3 3 B 1 0 0
+H Reckless 0 0 - 0 1 0
+H Reckless 1 0 - 0 1 0
+H Reckless 2 0 - 0 1 0
+H Reckless 3 0 - 0 1 0
+H Reckless 0 1 - 0 1 0
+H Reckless 1 1 - 0 1 0
+H Reckless 2 1 - 0 1 0
+H Reckless 3 1 - 0 1 0
+H Reckless 0 2 - 0 1 0
+H Reckless 1 2 - 0 1 0
+H Reckless 2 2 - 0 1 0
+H Reckless 3 2 - 0 1 0
+H Reckless 0 3 - 0 1 0
+H Reckless 1 3 - 0 1 0
+H Reckless 2 3 - 0 1 0
+H Reckless 3 3 - 0 1 0
+H Reckless 0 0 - 1 1 0
+H Reckless 1 0 - 1 1 0
+H Reckless 2 0 - 1 1 0
+H Reckless 3 0 - 1 1 0
+H Reckless 0 1 - 1 1 0
+H Reckless 1 1 - 1 1 0
+H Reckless 2 1 - 1 1 0
+H Reckless 3 1 - 1 1 0
+H Reckless 0 2 - 1 1 0
+H Reckless 1 2 - 1 1 0
+H Reckless 2 2 - 1 1 0
+H Reckless 3 2 - 1 1 0
+H Reckless 0 3 - 1 1 0
+H Reckless 1 3 - 1 1 0
+H Reckless 2 3 - 1 1 0
+H Reckless 3 3 - 1 1 0
+H Reckless 0 0 L 0 1 0
+H Reckless 1 0 L 0 1 0
+H Reckless 2 0 L 0 1 0
+H Reckless 3 0 L 0 1 0
+H Reckless 0 1 L 0 1 0
+H Reckless 1 1 L 0 1 0
+H Reckless 2 1 L 0 1 0
+H Reckless 3 1 L 0 1 0
+H Reckless 0 2 L 0 1 0
+H Reckless 1 2 L 0 1 0
+H Reckless 2 2 L 0 1 0
+H Reckless 3 2 L 0 1 0
+H Reckless 0 3 L 0 1 0
+H Reckless 1 3 L 0 1 0
+H Reckless 2 3 L 0 1 0
+H Reckless 3 3 L 0 1 0
+H Reckless 0 0 L 1 1 0
+H Reckless 1 0 L 1 1 0
+H Reckless 2 0 L 1 1 0
+H Reckless 3 0 L 1 1 0
+H Reckless 0 1 L 1 1 0
+H Reckless 1 1 L 1 1 0
+H Reckless 2 1 L 1 1 0
+H Reckless 3 1 L 1 1 0
+H Reckless 0 2 L 1 1 0
+H Reckless 1 2 L 1 1 0
+H Reckless 2 2 L 1 1 0
+H Reckless 3 2 L 1 1 0
+H Reckless 0 3 L 1 1 0
+H Reckless 1 3 L 1 1 0
+H Reckless 2 3 L 1 1 0
+H Reckless 3 3 L 1 1 0
+H Reckless 0 0 2 0 1 0
+H Reckless 1 0 2 0 1 0
+H Reckless 2 0 2 0 1 0
+H Reckless 3 0 2 0 1 0
+H Reckless 0 1 2 0 1 0
+H Reckless 1 1 2 0 1 0
+H Reckless 2 1 2 0 1 0
+H Reckless 3 1 2 0 1 0
+H Reckless 0 2 2 0 1 0
+H Reckless 1 2 2 0 1 0
+H Reckless 2 2 2 0 1 0
+H Reckless 3 2 2 0 1 0
+H Reckless 0 3 2 0 1 0
+H Reckless 1 3 2 0 1 0
+H Reckless 2 3 2 0 1 0
+H Reckless 3 3 2 0 1 0
+H Reckless 0 0 2 1 1 0
+H Reckless 1 0 2 1 1 0
+H Reckless 2 0 2 1 1 0
+H Reckless 3 0 2 1 1 0
+H Reckless 0 1 2 1 1 0
+H Reckless 1 1 2 1 1 0
+H Reckless 2 1 2 1 1 0
+H Reckless 3 1 2 1 1 0
+H Reckless 0 2 2 1 1 0
+H Reckless 1 2 2 1 1 0
+H Reckless 2 2 2 1 1 0
+H Reckless 3 2 2 1 1 0
+H Reckless 0 3 2 1 1 0
+H Reckless 1 3 2 1 1 0
+H Reckless 2 3 2 1 1 0
+H Reckless 3 3 2 1 1 0
+H Reckless 0 0 B 0 1 0
+H Reckless 1 0 B 0 1 0
+H Reckless 2 0 B 0 1 0
+H Reckless 3 0 B 0 1 0
+H Reckless 0 1 B 0 1 0
+H Reckless 1 1 B 0 1 0
+H Reckless 2 1 B 0 1 0
+H Reckless 3 1 B 0 1 0
+H Reckless 0 2 B 0 1 0
+H Reckless 1 2 B 0 1 0
+H Reckless 2 2 B 0 1 0
+H Reckless 3 2 B 0 1 0
+H Reckless 0 3 B 0 1 0
+H Reckless 1 3 B 0 1 0
+H Reckless 2 3 B 0 1 0
+H Reckless 3 3 B 0 1 0
+H Reckless 0 0 B 1 1 0
+H Reckless 1 0 B 1 1 0
+H Reckless 2 0 B 1 1 0
+H Reckless 3 0 B 1 1 0
+H Reckless 0 1 B 1 1 0
+H Reckless 1 1 B 1 1 0
+H Reckless 2 1 B 1 1 0
+H Reckless 3 1 B 1 1 0
+H Reckless 0 2 B 1 1 0
+H Reckless 1 2 B 1 1 0
+H Reckless 2 2 B 1 1 0
+H Reckless 3 2 B 1 1 0
+H Reckless 0 3 B 1 1 0
+H Reckless 1 3 B 1 1 0
+H Reckless 2 3 B 1 1 0
+H Reckless 3 3 B 1 1 0
+I Reckless 0 0 - 0 0 0 -
+I Reckless 1 0 - 0 0 0 -
+I Reckless 2 0 - 0 0 0 -
+I Reckless 3 0 - 0 0 0 -
+I Reckless 0 1 - 0 0 0 -
+I Reckless 1 1 - 0 0 0 -
+I Reckless 2 1 - 0 0 0 -
+I Reckless 3 1 - 0 0 0 -
+I Reckless 0 2 - 0 0 0 -
+I Reckless 1 2 - 0 0 0 -
+I Reckless 2 2 - 0 0 0 -
+I Reckless 3 2 - 0 0 0 -
+I Reckless 0 3 - 0 0 0 -
+I Reckless 1 3 - 0 0 0 -
+I Reckless 2 3 - 0 0 0 -
+I Reckless 3 3 - 0 0 0 -
+I Reckless 0 0 - 1 0 0 -
+I Reckless 1 0 - 1 0 0 -
+I Reckless 2 0 - 1 0 0 -
+I Reckless 3 0 - 1 0 0 -
+I Reckless 0 1 - 1 0 0 -
+I Reckless 1 1 - 1 0 0 -
+I Reckless 2 1 - 1 0 0 -
+I Reckless 3 1 - 1 0 0 -
+I Reckless 0 2 - 1 0 0 -
+I Reckless 1 2 - 1 0 0 -
+I Reckless 2 2 - 1 0 0 -
+I Reckless 3 2 - 1 0 0 -
+I Reckless 0 3 - 1 0 0 -
+I Reckless 1 3 - 1 0 0 -
+I Reckless 2 3 - 1 0 0 -
+I Reckless 3 3 - 1 0 0 -
+I Reckless 0 0 B 0 0 1 Lightning_Bolt
+I Reckless 1 0 B 0 0 1 Lightning_Bolt
+I Reckless 2 0 B 0 0 1 Lightning_Bolt
+I Reckless 3 0 B 0 0 1 Lightning_Bolt
+I Reckless 0 1 B 0 0 1 Lightning_Bolt
+I Reckless 1 1 B 0 0 1 Lightning_Bolt
+I Reckless 2 1 B 0 0 1 Lightning_Bolt
+I Reckless 3 1 B 0 0 1 Lightning_Bolt
+I Reckless 0 2 B 0 0 1 Lightning_Bolt
+I Reckless 1 2 B 0 0 1 Lightning_Bolt
+I Reckless 2 2 B 0 0 1 Lightning_Bolt
+I Reckless 3 2 B 0 0 1 Lightning_Bolt
+I Reckless 0 3 B 0 0 1 Lightning_Bolt
+I Reckless 1 3 B 0 0 1 Lightning_Bolt
+I Reckless 2 3 B 0 0 1 Lightning_Bolt
+I Reckless 3 3 B 0 0 1 Lightning_Bolt
+I Reckless 0 0 B 1 0 1 Lightning_Bolt
+I Reckless 1 0 B 1 0 1 Lightning_Bolt
+I Reckless 2 0 B 1 0 1 Lightning_Bolt
+I Reckless 3 0 B 1 0 1 Lightning_Bolt
+I Reckless 0 1 B 1 0 1 Lightning_Bolt
+I Reckless 1 1 B 1 0 1 Lightning_Bolt
+I Reckless 2 1 B 1 0 1 Lightning_Bolt
+I Reckless 3 1 B 1 0 1 Lightning_Bolt
+I Reckless 0 2 B 1 0 1 Lightning_Bolt
+I Reckless 1 2 B 1 0 1 Lightning_Bolt
+I Reckless 2 2 B 1 0 1 Lightning_Bolt
+I Reckless 3 2 B 1 0 1 Lightning_Bolt
+I Reckless 0 3 B 1 0 1 Lightning_Bolt
+I Reckless 1 3 B 1 0 1 Lightning_Bolt
+I Reckless 2 3 B 1 0 1 Lightning_Bolt
+I Reckless 3 3 B 1 0 1 Lightning_Bolt
+I Reckless 0 0 C 0 0 1 -
+I Reckless 1 0 C 0 0 1 -
+I Reckless 2 0 C 0 0 1 -
+I Reckless 3 0 C 0 0 1 -
+I Reckless 0 1 C 0 0 1 -
+I Reckless 1 1 C 0 0 1 -
+I Reckless 2 1 C 0 0 1 -
+I Reckless 3 1 C 0 0 1 -
+I Reckless 0 2 C 0 0 1 -
+I Reckless 1 2 C 0 0 1 -
+I Reckless 2 2 C 0 0 1 -
+I Reckless 3 2 C 0 0 1 -
+I Reckless 0 3 C 0 0 1 -
+I Reckless 1 3 C 0 0 1 -
+I Reckless 2 3 C 0 0 1 -
+I Reckless 3 3 C 0 0 1 -
+I Reckless 0 0 C 1 0 1 -
+I Reckless 1 0 C 1 0 1 -
+I Reckless 2 0 C 1 0 1 -
+I Reckless 3 0 C 1 0 1 -
+I Reckless 0 1 C 1 0 1 -
+I Reckless 1 1 C 1 0 1 -
+I Reckless 2 1 C 1 0 1 -
+I Reckless 3 1 C 1 0 1 -
+I Reckless 0 2 C 1 0 1 -
+I Reckless 1 2 C 1 0 1 -
+I Reckless 2 2 C 1 0 1 -
+I Reckless 3 2 C 1 0 1 -
+I Reckless 0 3 C 1 0 1 -
+I Reckless 1 3 C 1 0 1 -
+I Reckless 2 3 C 1 0 1 -
+I Reckless 3 3 C 1 0 1 -
+I Reckless 0 0 - 0 1 0 -
+I Reckless 1 0 - 0 1 0 -
+I Reckless 2 0 - 0 1 0 -
+I Reckless 3 0 - 0 1 0 -
+I Reckless 0 1 - 0 1 0 -
+I Reckless 1 1 - 0 1 0 -
+I Reckless 2 1 - 0 1 0 -
+I Reckless 3 1 - 0 1 0 -
+I Reckless 0 2 - 0 1 0 -
+I Reckless 1 2 - 0 1 0 -
+I Reckless 2 2 - 0 1 0 -
+I Reckless 3 2 - 0 1 0 -
+I Reckless 0 3 - 0 1 0 -
+I Reckless 1 3 - 0 1 0 -
+I Reckless 2 3 - 0 1 0 -
+I Reckless 3 3 - 0 1 0 -
+I Reckless 0 0 - 1 1 0 -
+I Reckless 1 0 - 1 1 0 -
+I Reckless 2 0 - 1 1 0 -
+I Reckless 3 0 - 1 1 0 -
+I Reckless 0 1 - 1 1 0 -
+I Reckless 1 1 - 1 1 0 -
+I Reckless 2 1 - 1 1 0 -
+I Reckless 3 1 - 1 1 0 -
+I Reckless 0 2 - 1 1 0 -
+I Reckless 1 2 - 1 1 0 -
+I Reckless 2 2 - 1 1 0 -
+I Reckless 3 2 - 1 1 0 -
+I Reckless 0 3 - 1 1 0 -
+I Reckless 1 3 - 1 1 0 -
+I Reckless 2 3 - 1 1 0 -
+I Reckless 3 3 - 1 1 0 -
+I Reckless 0 0 B 0 1 0 Lightning_Bolt
+I Reckless 1 0 B 0 1 0 Lightning_Bolt
+I Reckless 2 0 B 0 1 0 Lightning_Bolt
+I Reckless 3 0 B 0 1 0 Lightning_Bolt
+I Reckless 0 1 B 0 1 0 Lightning_Bolt
+I Reckless 1 1 B 0 1 0 Lightning_Bolt
+I Reckless 2 1 B 0 1 0 Lightning_Bolt
+I Reckless 3 1 B 0 1 0 Lightning_Bolt
+I Reckless 0 2 B 0 1 0 Lightning_Bolt
+I Reckless 1 2 B 0 1 0 Lightning_Bolt
+I Reckless 2 2 B 0 1 0 Lightning_Bolt
+I Reckless 3 2 B 0 1 0 Lightning_Bolt
+I Reckless 0 3 B 0 1 0 Lightning_Bolt
+I Reckless 1 3 B 0 1 0 Lightning_Bolt
+I Reckless 2 3 B 0 1 0 Lightning_Bolt
+I Reckless 3 3 B 0 1 0 Lightning_Bolt
+I Reckless 0 0 B 1 1 0 Lightning_Bolt
+I Reckless 1 0 B 1 1 0 Lightning_Bolt
+I Reckless 2 0 B 1 1 0 Lightning_Bolt
+I Reckless 3 0 B 1 1 0 Lightning_Bolt
+I Reckless 0 1 B 1 1 0 Lightning_Bolt
+I Reckless 1 1 B 1 1 0 Lightning_Bolt
+I Reckless 2 1 B 1 1 0 Lightning_Bolt
+I Reckless 3 1 B 1 1 0 Lightning_Bolt
+I Reckless 0 2 B 1 1 0 Lightning_Bolt
+I Reckless 1 2 B 1 1 0 Lightning_Bolt
+I Reckless 2 2 B 1 1 0 Lightning_Bolt
+I Reckless 3 2 B 1 1 0 Lightning_Bolt
+I Reckless 0 3 B 1 1 0 Lightning_Bolt
+I Reckless 1 3 B 1 1 0 Lightning_Bolt
+I Reckless 2 3 B 1 1 0 Lightning_Bolt
+I Reckless 3 3 B 1 1 0 Lightning_Bolt
+I Reckless 0 0 C 0 1 0 Counterspell
+I Reckless 1 0 C 0 1 0 Counterspell
+I Reckless 2 0 C 0 1 0 Counterspell
+I Reckless 3 0 C 0 1 0 Counterspell
+I Reckless 0 1 C 0 1 0 Counterspell
+I Reckless 1 1 C 0 1 0 Counterspell
+I Reckless 2 1 C 0 1 0 Counterspell
+I Reckless 3 1 C 0 1 0 Counterspell
+I Reckless 0 2 C 0 1 0 Counterspell
+I Reckless 1 2 C 0 1 0 Counterspell
+I Reckless 2 2 C 0 1 0 Counterspell
+I Reckless 3 2 C 0 1 0 Counterspell
+I Reckless 0 3 C 0 1 0 Counterspell
+I Reckless 1 3 C 0 1 0 Counterspell
+I Reckless 2 3 C 0 1 0 Counterspell
+I Reckless 3 3 C 0 1 0 Counterspell
+I Reckless 0 0 C 1 1 0 Counterspell
+I Reckless 1 0 C 1 1 0 Counterspell
+I Reckless 2 0 C 1 1 0 Counterspell
+I Reckless 3 0 C 1 1 0 Counterspell
+I Reckless 0 1 C 1 1 0 Counterspell
+I Reckless 1 1 C 1 1 0 Counterspell
+I Reckless 2 1 C 1 1 0 Counterspell
+I Reckless 3 1 C 1 1 0 Counterspell
+I Reckless 0 2 C 1 1 0 Counterspell
+I Reckless 1 2 C 1 1 0 Counterspell
+I Reckless 2 2 C 1 1 0 Counterspell
+I Reckless 3 2 C 1 1 0 Counterspell
+I Reckless 0 3 C 1 1 0 Counterspell
+I Reckless 1 3 C 1 1 0 Counterspell
+I Reckless 2 3 C 1 1 0 Counterspell
+I Reckless 3 3 C 1 1 0 Counterspell
+S Experimental 0 0 - 0 0 0 0 -
+S Experimental 1 0 - 0 0 0 0 -
+S Experimental 2 0 - 0 0 0 0 -
+S Experimental 3 0 - 0 0 0 0 -
+S Experimental 0 0 - 0 0 1 0 -
+S Experimental 1 0 - 0 0 1 0 -
+S Experimental 2 0 - 0 0 1 0 -
+S Experimental 3 0 - 0 0 1 0 -
+S Experimental 0 1 - 0 0 0 0 -
+S Experimental 1 1 - 0 0 0 0 -
+S Experimental 2 1 - 0 0 0 0 -
+S Experimental 3 1 - 0 0 0 0 -
+S Experimental 0 1 - 0 0 1 0 -
+S Experimental 1 1 - 0 0 1 0 -
+S Experimental 2 1 - 0 0 1 0 -
+S Experimental 3 1 - 0 0 1 0 -
+S Experimental 0 2 - 0 0 0 0 -
+S Experimental 1 2 - 0 0 0 0 -
+S Experimental 2 2 - 0 0 0 0 -
+S Experimental 3 2 - 0 0 0 0 -
+S Experimental 0 2 - 0 0 1 0 -
+S Experimental 1 2 - 0 0 1 0 -
+S Experimental 2 2 - 0 0 1 0 -
+S Experimental 3 2 - 0 0 1 0 -
+S Experimental 0 3 - 0 0 0 0 -
+S Experimental 1 3 - 0 0 0 0 -
+S Experimental 2 3 - 0 0 0 0 -
+S Experimental 3 3 - 0 0 0 0 -
+S Experimental 0 3 - 0 0 1 0 -
+S Experimental 1 3 - 0 0 1 0 -
+S Experimental 2 3 - 0 0 1 0 -
+S Experimental 3 3 - 0 0 1 0 -
+S Experimental 0 0 - 1 0 0 0 -
+S Experimental 1 0 - 1 0 0 0 -
+S Experimental 2 0 - 1 0 0 0 -
+S Experimental 3 0 - 1 0 0 0 -
+S Experimental 0 0 - 1 0 1 0 -
+S Experimental 1 0 - 1 0 1 0 -
+S Experimental 2 0 - 1 0 1 0 -
+S Experimental 3 0 - 1 0 1 0 -
+S Experimental 0 1 - 1 0 0 0 -
+S Experimental 1 1 - 1 0 0 0 -
+S Experimental 2 1 - 1 0 0 0 -
+S Experimental 3 1 - 1 0 0 0 -
+S Experimental 0 1 - 1 0 1 0 -
+S Experimental 1 1 - 1 0 1 0 -
+S Experimental 2 1 - 1 0 1 0 -
+S Experimental 3 1 - 1 0 1 0 -
+S Experimental 0 2 - 1 0 0 0 -
+S Experimental 1 2 - 1 0 0 0 -
+S Experimental 2 2 - 1 0 0 0 -
+S Experimental 3 2 - 1 0 0 0 -
+S Experimental 0 2 - 1 0 1 0 -
+S Experimental 1 2 - 1 0 1 0 -
+S Experimental 2 2 - 1 0 1 0 -
+S Experimental 3 2 - 1 0 1 0 -
+S Experimental 0 3 - 1 0 0 0 -
+S Experimental 1 3 - 1 0 0 0 -
+S Experimental 2 3 - 1 0 0 0 -
+S Experimental 3 3 - 1 0 0 0 -
+S Experimental 0 3 - 1 0 1 0 -
+S Experimental 1 3 - 1 0 1 0 -
+S Experimental 2 3 - 1 0 1 0 -
+S Experimental 3 3 - 1 0 1 0 -
+S Experimental 0 0 B 0 0 0 0 -
+S Experimental 1 0 B 0 0 0 0 -
+S Experimental 2 0 B 0 0 0 0 -
+S Experimental 3 0 B 0 0 0 0 -
+S Experimental 0 0 B 0 0 1 1 Lightning_Bolt
+S Experimental 1 0 B 0 0 1 1 Lightning_Bolt
+S Experimental 2 0 B 0 0 1 1 Lightning_Bolt
+S Experimental 3 0 B 0 0 1 1 Lightning_Bolt
+S Experimental 0 1 B 0 0 0 0 -
+S Experimental 1 1 B 0 0 0 0 -
+S Experimental 2 1 B 0 0 0 0 -
+S Experimental 3 1 B 0 0 0 0 -
+S Experimental 0 1 B 0 0 1 1 Lightning_Bolt
+S Experimental 1 1 B 0 0 1 1 Lightning_Bolt
+S Experimental 2 1 B 0 0 1 1 Lightning_Bolt
+S Experimental 3 1 B 0 0 1 1 Lightning_Bolt
+S Experimental 0 2 B 0 0 0 0 -
+S Experimental 1 2 B 0 0 0 0 -
+S Experimental 2 2 B 0 0 0 0 -
+S Experimental 3 2 B 0 0 0 0 -
+S Experimental 0 2 B 0 0 1 1 Lightning_Bolt
+S Experimental 1 2 B 0 0 1 1 Lightning_Bolt
+S Experimental 2 2 B 0 0 1 1 Lightning_Bolt
+S Experimental 3 2 B 0 0 1 1 Lightning_Bolt
+S Experimental 0 3 B 0 0 0 0 -
+S Experimental 1 3 B 0 0 0 0 -
+S Experimental 2 3 B 0 0 0 0 -
+S Experimental 3 3 B 0 0 0 0 -
+S Experimental 0 3 B 0 0 1 1 Lightning_Bolt
+S Experimental 1 3 B 0 0 1 1 Lightning_Bolt
+S Experimental 2 3 B 0 0 1 1 Lightning_Bolt
+S Experimental 3 3 B 0 0 1 1 Lightning_Bolt
+S Experimental 0 0 B 1 0 0 0 -
+S Experimental 1 0 B 1 0 0 1 Lightning_Bolt
+S Experimental 2 0 B 1 0 0 0 -
+S Experimental 3 0 B 1 0 0 1 Lightning_Bolt
+S Experimental 0 0 B 1 0 1 1 Lightning_Bolt
+S Experimental 1 0 B 1 0 1 1 Lightning_Bolt
+S Experimental 2 0 B 1 0 1 1 Lightning_Bolt
+S Experimental 3 0 B 1 0 1 1 Lightning_Bolt
+S Experimental 0 1 B 1 0 0 0 -
+S Experimental 1 1 B 1 0 0 0 -
+S Experimental 2 1 B 1 0 0 0 -
+S Experimental 3 1 B 1 0 0 0 -
+S Experimental 0 1 B 1 0 1 1 Lightning_Bolt
+S Experimental 1 1 B 1 0 1 1 Lightning_Bolt
+S Experimental 2 1 B 1 0 1 1 Lightning_Bolt
+S Experimental 3 1 B 1 0 1 1 Lightning_Bolt
+S Experimental 0 2 B 1 0 0 0 -
+S Experimental 1 2 B 1 0 0 0 -
+S Experimental 2 2 B 1 0 0 0 -
+S Experimental 3 2 B 1 0 0 0 -
+S Experimental 0 2 B 1 0 1 1 Lightning_Bolt
+S Experimental 1 2 B 1 0 1 1 Lightning_Bolt
+S Experimental 2 2 B 1 0 1 1 Lightning_Bolt
+S Experimental 3 2 B 1 0 1 1 Lightning_Bolt
+S Experimental 0 3 B 1 0 0 0 -
+S Experimental 1 3 B 1 0 0 0 -
+S Experimental 2 3 B 1 0 0 0 -
+S Experimental 3 3 B 1 0 0 1 Lightning_Bolt
+S Experimental 0 3 B 1 0 1 1 Lightning_Bolt
+S Experimental 1 3 B 1 0 1 1 Lightning_Bolt
+S Experimental 2 3 B 1 0 1 1 Lightning_Bolt
+S Experimental 3 3 B 1 0 1 1 Lightning_Bolt
+S Experimental 0 0 C 0 0 0 0 -
+S Experimental 1 0 C 0 0 0 0 -
+S Experimental 2 0 C 0 0 0 0 -
+S Experimental 3 0 C 0 0 0 0 -
+S Experimental 0 0 C 0 0 1 1 Counterspell
+S Experimental 1 0 C 0 0 1 1 Counterspell
+S Experimental 2 0 C 0 0 1 1 Counterspell
+S Experimental 3 0 C 0 0 1 1 Counterspell
+S Experimental 0 1 C 0 0 0 0 -
+S Experimental 1 1 C 0 0 0 0 -
+S Experimental 2 1 C 0 0 0 0 -
+S Experimental 3 1 C 0 0 0 0 -
+S Experimental 0 1 C 0 0 1 1 Counterspell
+S Experimental 1 1 C 0 0 1 1 Counterspell
+S Experimental 2 1 C 0 0 1 1 Counterspell
+S Experimental 3 1 C 0 0 1 1 Counterspell
+S Experimental 0 2 C 0 0 0 0 -
+S Experimental 1 2 C 0 0 0 0 -
+S Experimental 2 2 C 0 0 0 0 -
+S Experimental 3 2 C 0 0 0 0 -
+S Experimental 0 2 C 0 0 1 1 Counterspell
+S Experimental 1 2 C 0 0 1 1 Counterspell
+S Experimental 2 2 C 0 0 1 1 Counterspell
+S Experimental 3 2 C 0 0 1 1 Counterspell
+S Experimental 0 3 C 0 0 0 0 -
+S Experimental 1 3 C 0 0 0 0 -
+S Experimental 2 3 C 0 0 0 0 -
+S Experimental 3 3 C 0 0 0 0 -
+S Experimental 0 3 C 0 0 1 1 Counterspell
+S Experimental 1 3 C 0 0 1 1 Counterspell
+S Experimental 2 3 C 0 0 1 1 Counterspell
+S Experimental 3 3 C 0 0 1 1 Counterspell
+S Experimental 0 0 C 1 0 0 0 -
+S Experimental 1 0 C 1 0 0 0 -
+S Experimental 2 0 C 1 0 0 0 -
+S Experimental 3 0 C 1 0 0 0 -
+S Experimental 0 0 C 1 0 1 1 Counterspell
+S Experimental 1 0 C 1 0 1 1 Counterspell
+S Experimental 2 0 C 1 0 1 1 Counterspell
+S Experimental 3 0 C 1 0 1 1 Counterspell
+S Experimental 0 1 C 1 0 0 0 -
+S Experimental 1 1 C 1 0 0 0 -
+S Experimental 2 1 C 1 0 0 0 -
+S Experimental 3 1 C 1 0 0 0 -
+S Experimental 0 1 C 1 0 1 1 Counterspell
+S Experimental 1 1 C 1 0 1 1 Counterspell
+S Experimental 2 1 C 1 0 1 1 Counterspell
+S Experimental 3 1 C 1 0 1 1 Counterspell
+S Experimental 0 2 C 1 0 0 0 -
+S Experimental 1 2 C 1 0 0 0 -
+S Experimental 2 2 C 1 0 0 0 -
+S Experimental 3 2 C 1 0 0 0 -
+S Experimental 0 2 C 1 0 1 1 Counterspell
+S Experimental 1 2 C 1 0 1 1 Counterspell
+S Experimental 2 2 C 1 0 1 1 Counterspell
+S Experimental 3 2 C 1 0 1 1 Counterspell
+S Experimental 0 3 C 1 0 0 0 -
+S Experimental 1 3 C 1 0 0 0 -
+S Experimental 2 3 C 1 0 0 0 -
+S Experimental 3 3 C 1 0 0 0 -
+S Experimental 0 3 C 1 0 1 1 Counterspell
+S Experimental 1 3 C 1 0 1 1 Counterspell
+S Experimental 2 3 C 1 0 1 1 Counterspell
+S Experimental 3 3 C 1 0 1 1 Counterspell
+S Experimental 0 0 BC 0 0 0 0 -
+S Experimental 1 0 BC 0 0 0 0 -
+S Experimental 2 0 BC 0 0 0 0 -
+S Experimental 3 0 BC 0 0 0 0 -
+S Experimental 0 0 BC 0 0 1 1 Counterspell
+S Experimental 1 0 BC 0 0 1 1 Counterspell
+S Experimental 2 0 BC 0 0 1 1 Counterspell
+S Experimental 3 0 BC 0 0 1 1 Counterspell
+S Experimental 0 1 BC 0 0 0 0 -
+S Experimental 1 1 BC 0 0 0 0 -
+S Experimental 2 1 BC 0 0 0 0 -
+S Experimental 3 1 BC 0 0 0 0 -
+S Experimental 0 1 BC 0 0 1 1 Counterspell
+S Experimental 1 1 BC 0 0 1 1 Counterspell
+S Experimental 2 1 BC 0 0 1 1 Counterspell
+S Experimental 3 1 BC 0 0 1 1 Counterspell
+S Experimental 0 2 BC 0 0 0 0 -
+S Experimental 1 2 BC 0 0 0 0 -
+S Experimental 2 2 BC 0 0 0 0 -
+S Experimental 3 2 BC 0 0 0 0 -
+S Experimental 0 2 BC 0 0 1 1 Counterspell
+S Experimental 1 2 BC 0 0 1 1 Counterspell
+S Experimental 2 2 BC 0 0 1 1 Counterspell
+S Experimental 3 2 BC 0 0 1 1 Counterspell
+S Experimental 0 3 BC 0 0 0 0 -
+S Experimental 1 3 BC 0 0 0 0 -
+S Experimental 2 3 BC 0 0 0 0 -
+S Experimental 3 3 BC 0 0 0 0 -
+S Experimental 0 3 BC 0 0 1 1 Counterspell
+S Experimental 1 3 BC 0 0 1 1 Counterspell
+S Experimental 2 3 BC 0 0 1 1 Counterspell
+S Experimental 3 3 BC 0 0 1 1 Counterspell
+S Experimental 0 0 BC 1 0 0 0 -
+S Experimental 1 0 BC 1 0 0 1 Lightning_Bolt
+S Experimental 2 0 BC 1 0 0 0 -
+S Experimental 3 0 BC 1 0 0 1 Lightning_Bolt
+S Experimental 0 0 BC 1 0 1 1 Counterspell
+S Experimental 1 0 BC 1 0 1 1 Lightning_Bolt
+S Experimental 2 0 BC 1 0 1 1 Counterspell
+S Experimental 3 0 BC 1 0 1 1 Lightning_Bolt
+S Experimental 0 1 BC 1 0 0 0 -
+S Experimental 1 1 BC 1 0 0 0 -
+S Experimental 2 1 BC 1 0 0 0 -
+S Experimental 3 1 BC 1 0 0 0 -
+S Experimental 0 1 BC 1 0 1 1 Counterspell
+S Experimental 1 1 BC 1 0 1 1 Counterspell
+S Experimental 2 1 BC 1 0 1 1 Counterspell
+S Experimental 3 1 BC 1 0 1 1 Counterspell
+S Experimental 0 2 BC 1 0 0 0 -
+S Experimental 1 2 BC 1 0 0 0 -
+S Experimental 2 2 BC 1 0 0 0 -
+S Experimental 3 2 BC 1 0 0 0 -
+S Experimental 0 2 BC 1 0 1 1 Counterspell
+S Experimental 1 2 BC 1 0 1 1 Counterspell
+S Experimental 2 2 BC 1 0 1 1 Counterspell
+S Experimental 3 2 BC 1 0 1 1 Counterspell
+S Experimental 0 3 BC 1 0 0 0 -
+S Experimental 1 3 BC 1 0 0 0 -
+S Experimental 2 3 BC 1 0 0 0 -
+S Experimental 3 3 BC 1 0 0 1 Lightning_Bolt
+S Experimental 0 3 BC 1 0 1 1 Counterspell
+S Experimental 1 3 BC 1 0 1 1 Counterspell
+S Experimental 2 3 BC 1 0 1 1 Counterspell
+S Experimental 3 3 BC 1 0 1 1 Lightning_Bolt
+S Experimental 0 0 - 0 1 0 0 -
+S Experimental 1 0 - 0 1 0 0 -
+S Experimental 2 0 - 0 1 0 0 -
+S Experimental 3 0 - 0 1 0 0 -
+S Experimental 0 0 - 0 1 1 0 -
+S Experimental 1 0 - 0 1 1 0 -
+S Experimental 2 0 - 0 1 1 0 -
+S Experimental 3 0 - 0 1 1 0 -
+S Experimental 0 1 - 0 1 0 0 -
+S Experimental 1 1 - 0 1 0 0 -
+S Experimental 2 1 - 0 1 0 0 -
+S Experimental 3 1 - 0 1 0 0 -
+S Experimental 0 1 - 0 1 1 0 -
+S Experimental 1 1 - 0 1 1 0 -
+S Experimental 2 1 - 0 1 1 0 -
+S Experimental 3 1 - 0 1 1 0 -
+S Experimental 0 2 - 0 1 0 0 -
+S Experimental 1 2 - 0 1 0 0 -
+S Experimental 2 2 - 0 1 0 0 -
+S Experimental 3 2 - 0 1 0 0 -
+S Experimental 0 2 - 0 1 1 0 -
+S Experimental 1 2 - 0 1 1 0 -
+S Experimental 2 2 - 0 1 1 0 -
+S Experimental 3 2 - 0 1 1 0 -
+S Experimental 0 3 - 0 1 0 0 -
+S Experimental 1 3 - 0 1 0 0 -
+S Experimental 2 3 - 0 1 0 0 -
+S Experimental 3 3 - 0 1 0 0 -
+S Experimental 0 3 - 0 1 1 0 -
+S Experimental 1 3 - 0 1 1 0 -
+S Experimental 2 3 - 0 1 1 0 -
+S Experimental 3 3 - 0 1 1 0 -
+S Experimental 0 0 - 1 1 0 0 -
+S Experimental 1 0 - 1 1 0 0 -
+S Experimental 2 0 - 1 1 0 0 -
+S Experimental 3 0 - 1 1 0 0 -
+S Experimental 0 0 - 1 1 1 0 -
+S Experimental 1 0 - 1 1 1 0 -
+S Experimental 2 0 - 1 1 1 0 -
+S Experimental 3 0 - 1 1 1 0 -
+S Experimental 0 1 - 1 1 0 0 -
+S Experimental 1 1 - 1 1 0 0 -
+S Experimental 2 1 - 1 1 0 0 -
+S Experimental 3 1 - 1 1 0 0 -
+S Experimental 0 1 - 1 1 1 0 -
+S Experimental 1 1 - 1 1 1 0 -
+S Experimental 2 1 - 1 1 1 0 -
+S Experimental 3 1 - 1 1 1 0 -
+S Experimental 0 2 - 1 1 0 0 -
+S Experimental 1 2 - 1 1 0 0 -
+S Experimental 2 2 - 1 1 0 0 -
+S Experimental 3 2 - 1 1 0 0 -
+S Experimental 0 2 - 1 1 1 0 -
+S Experimental 1 2 - 1 1 1 0 -
+S Experimental 2 2 - 1 1 1 0 -
+S Experimental 3 2 - 1 1 1 0 -
+S Experimental 0 3 - 1 1 0 0 -
+S Experimental 1 3 - 1 1 0 0 -
+S Experimental 2 3 - 1 1 0 0 -
+S Experimental 3 3 - 1 1 0 0 -
+S Experimental 0 3 - 1 1 1 0 -
+S Experimental 1 3 - 1 1 1 0 -
+S Experimental 2 3 - 1 1 1 0 -
+S Experimental 3 3 - 1 1 1 0 -
+S Experimental 0 0 B 0 1 0 0 -
+S Experimental 1 0 B 0 1 0 0 -
+S Experimental 2 0 B 0 1 0 0 -
+S Experimental 3 0 B 0 1 0 0 -
+S Experimental 0 0 B 0 1 1 1 Lightning_Bolt
+S Experimental 1 0 B 0 1 1 1 Lightning_Bolt
+S Experimental 2 0 B 0 1 1 1 Lightning_Bolt
+S Experimental 3 0 B 0 1 1 1 Lightning_Bolt
+S Experimental 0 1 B 0 1 0 0 -
+S Experimental 1 1 B 0 1 0 0 -
+S Experimental 2 1 B 0 1 0 0 -
+S Experimental 3 1 B 0 1 0 0 -
+S Experimental 0 1 B 0 1 1 1 Lightning_Bolt
+S Experimental 1 1 B 0 1 1 1 Lightning_Bolt
+S Experimental 2 1 B 0 1 1 1 Lightning_Bolt
+S Experimental 3 1 B 0 1 1 1 Lightning_Bolt
+S Experimental 0 2 B 0 1 0 0 -
+S Experimental 1 2 B 0 1 0 0 -
+S Experimental 2 2 B 0 1 0 0 -
+S Experimental 3 2 B 0 1 0 0 -
+S Experimental 0 2 B 0 1 1 1 Lightning_Bolt
+S Experimental 1 2 B 0 1 1 1 Lightning_Bolt
+S Experimental 2 2 B 0 1 1 1 Lightning_Bolt
+S Experimental 3 2 B 0 1 1 1 Lightning_Bolt
+S Experimental 0 3 B 0 1 0 0 -
+S Experimental 1 3 B 0 1 0 0 -
+S Experimental 2 3 B 0 1 0 0 -
+S Experimental 3 3 B 0 1 0 0 -
+S Experimental 0 3 B 0 1 1 1 Lightning_Bolt
+S Experimental 1 3 B 0 1 1 1 Lightning_Bolt
+S Experimental 2 3 B 0 1 1 1 Lightning_Bolt
+S Experimental 3 3 B 0 1 1 1 Lightning_Bolt
+S Experimental 0 0 B 1 1 0 0 -
+S Experimental 1 0 B 1 1 0 1 Lightning_Bolt
+S Experimental 2 0 B 1 1 0 0 -
+S Experimental 3 0 B 1 1 0 1 Lightning_Bolt
+S Experimental 0 0 B 1 1 1 1 Lightning_Bolt
+S Experimental 1 0 B 1 1 1 1 Lightning_Bolt
+S Experimental 2 0 B 1 1 1 1 Lightning_Bolt
+S Experimental 3 0 B 1 1 1 1 Lightning_Bolt
+S Experimental 0 1 B 1 1 0 0 -
+S Experimental 1 1 B 1 1 0 0 -
+S Experimental 2 1 B 1 1 0 0 -
+S Experimental 3 1 B 1 1 0 0 -
+S Experimental 0 1 B 1 1 1 1 Lightning_Bolt
+S Experimental 1 1 B 1 1 1 1 Lightning_Bolt
+S Experimental 2 1 B 1 1 1 1 Lightning_Bolt
+S Experimental 3 1 B 1 1 1 1 Lightning_Bolt
+S Experimental 0 2 B 1 1 0 0 -
+S Experimental 1 2 B 1 1 0 0 -
+S Experimental 2 2 B 1 1 0 0 -
+S Experimental 3 2 B 1 1 0 0 -
+S Experimental 0 2 B 1 1 1 1 Lightning_Bolt
+S Experimental 1 2 B 1 1 1 1 Lightning_Bolt
+S Experimental 2 2 B 1 1 1 1 Lightning_Bolt
+S Experimental 3 2 B 1 1 1 1 Lightning_Bolt
+S Experimental 0 3 B 1 1 0 0 -
+S Experimental 1 3 B 1 1 0 0 -
+S Experimental 2 3 B 1 1 0 0 -
+S Experimental 3 3 B 1 1 0 1 Lightning_Bolt
+S Experimental 0 3 B 1 1 1 1 Lightning_Bolt
+S Experimental 1 3 B 1 1 1 1 Lightning_Bolt
+S Experimental 2 3 B 1 1 1 1 Lightning_Bolt
+S Experimental 3 3 B 1 1 1 1 Lightning_Bolt
+S Experimental 0 0 C 0 1 0 1 Counterspell
+S Experimental 1 0 C 0 1 0 0 -
+S Experimental 2 0 C 0 1 0 1 Counterspell
+S Experimental 3 0 C 0 1 0 1 Counterspell
+S Experimental 0 0 C 0 1 1 1 Counterspell
+S Experimental 1 0 C 0 1 1 1 Counterspell
+S Experimental 2 0 C 0 1 1 1 Counterspell
+S Experimental 3 0 C 0 1 1 1 Counterspell
+S Experimental 0 1 C 0 1 0 1 Counterspell
+S Experimental 1 1 C 0 1 0 0 -
+S Experimental 2 1 C 0 1 0 1 Counterspell
+S Experimental 3 1 C 0 1 0 1 Counterspell
+S Experimental 0 1 C 0 1 1 1 Counterspell
+S Experimental 1 1 C 0 1 1 1 Counterspell
+S Experimental 2 1 C 0 1 1 1 Counterspell
+S Experimental 3 1 C 0 1 1 1 Counterspell
+S Experimental 0 2 C 0 1 0 1 Counterspell
+S Experimental 1 2 C 0 1 0 0 -
+S Experimental 2 2 C 0 1 0 1 Counterspell
+S Experimental 3 2 C 0 1 0 1 Counterspell
+S Experimental 0 2 C 0 1 1 1 Counterspell
+S Experimental 1 2 C 0 1 1 1 Counterspell
+S Experimental 2 2 C 0 1 1 1 Counterspell
+S Experimental 3 2 C 0 1 1 1 Counterspell
+S Experimental 0 3 C 0 1 0 1 Counterspell
+S Experimental 1 3 C 0 1 0 0 -
+S Experimental 2 3 C 0 1 0 1 Counterspell
+S Experimental 3 3 C 0 1 0 1 Counterspell
+S Experimental 0 3 C 0 1 1 1 Counterspell
+S Experimental 1 3 C 0 1 1 1 Counterspell
+S Experimental 2 3 C 0 1 1 1 Counterspell
+S Experimental 3 3 C 0 1 1 1 Counterspell
+S Experimental 0 0 C 1 1 0 1 Counterspell
+S Experimental 1 0 C 1 1 0 0 -
+S Experimental 2 0 C 1 1 0 1 Counterspell
+S Experimental 3 0 C 1 1 0 1 Counterspell
+S Experimental 0 0 C 1 1 1 1 Counterspell
+S Experimental 1 0 C 1 1 1 1 Counterspell
+S Experimental 2 0 C 1 1 1 1 Counterspell
+S Experimental 3 0 C 1 1 1 1 Counterspell
+S Experimental 0 1 C 1 1 0 1 Counterspell
+S Experimental 1 1 C 1 1 0 0 -
+S Experimental 2 1 C 1 1 0 1 Counterspell
+S Experimental 3 1 C 1 1 0 1 Counterspell
+S Experimental 0 1 C 1 1 1 1 Counterspell
+S Experimental 1 1 C 1 1 1 1 Counterspell
+S Experimental 2 1 C 1 1 1 1 Counterspell
+S Experimental 3 1 C 1 1 1 1 Counterspell
+S Experimental 0 2 C 1 1 0 1 Counterspell
+S Experimental 1 2 C 1 1 0 0 -
+S Experimental 2 2 C 1 1 0 1 Counterspell
+S Experimental 3 2 C 1 1 0 1 Counterspell
+S Experimental 0 2 C 1 1 1 1 Counterspell
+S Experimental 1 2 C 1 1 1 1 Counterspell
+S Experimental 2 2 C 1 1 1 1 Counterspell
+S Experimental 3 2 C 1 1 1 1 Counterspell
+S Experimental 0 3 C 1 1 0 1 Counterspell
+S Experimental 1 3 C 1 1 0 0 -
+S Experimental 2 3 C 1 1 0 1 Counterspell
+S Experimental 3 3 C 1 1 0 1 Counterspell
+S Experimental 0 3 C 1 1 1 1 Counterspell
+S Experimental 1 3 C 1 1 1 1 Counterspell
+S Experimental 2 3 C 1 1 1 1 Counterspell
+S Experimental 3 3 C 1 1 1 1 Counterspell
+S Experimental 0 0 BC 0 1 0 1 Counterspell
+S Experimental 1 0 BC 0 1 0 0 -
+S Experimental 2 0 BC 0 1 0 1 Counterspell
+S Experimental 3 0 BC 0 1 0 1 Counterspell
+S Experimental 0 0 BC 0 1 1 1 Counterspell
+S Experimental 1 0 BC 0 1 1 1 Counterspell
+S Experimental 2 0 BC 0 1 1 1 Counterspell
+S Experimental 3 0 BC 0 1 1 1 Counterspell
+S Experimental 0 1 BC 0 1 0 1 Counterspell
+S Experimental 1 1 BC 0 1 0 0 -
+S Experimental 2 1 BC 0 1 0 1 Counterspell
+S Experimental 3 1 BC 0 1 0 1 Counterspell
+S Experimental 0 1 BC 0 1 1 1 Counterspell
+S Experimental 1 1 BC 0 1 1 1 Counterspell
+S Experimental 2 1 BC 0 1 1 1 Counterspell
+S Experimental 3 1 BC 0 1 1 1 Counterspell
+S Experimental 0 2 BC 0 1 0 1 Counterspell
+S Experimental 1 2 BC 0 1 0 0 -
+S Experimental 2 2 BC 0 1 0 1 Counterspell
+S Experimental 3 2 BC 0 1 0 1 Counterspell
+S Experimental 0 2 BC 0 1 1 1 Counterspell
+S Experimental 1 2 BC 0 1 1 1 Counterspell
+S Experimental 2 2 BC 0 1 1 1 Counterspell
+S Experimental 3 2 BC 0 1 1 1 Counterspell
+S Experimental 0 3 BC 0 1 0 1 Counterspell
+S Experimental 1 3 BC 0 1 0 0 -
+S Experimental 2 3 BC 0 1 0 1 Counterspell
+S Experimental 3 3 BC 0 1 0 1 Counterspell
+S Experimental 0 3 BC 0 1 1 1 Counterspell
+S Experimental 1 3 BC 0 1 1 1 Counterspell
+S Experimental 2 3 BC 0 1 1 1 Counterspell
+S Experimental 3 3 BC 0 1 1 1 Counterspell
+S Experimental 0 0 BC 1 1 0 0 -
+S Experimental 1 0 BC 1 1 0 1 Counterspell
+S Experimental 2 0 BC 1 1 0 1 Counterspell
+S Experimental 3 0 BC 1 1 0 1 Counterspell
+S Experimental 0 0 BC 1 1 1 1 Counterspell
+S Experimental 1 0 BC 1 1 1 1 Counterspell
+S Experimental 2 0 BC 1 1 1 1 Counterspell
+S Experimental 3 0 BC 1 1 1 1 Counterspell
+S Experimental 0 1 BC 1 1 0 0 -
+S Experimental 1 1 BC 1 1 0 0 -
+S Experimental 2 1 BC 1 1 0 1 Counterspell
+S Experimental 3 1 BC 1 1 0 0 -
+S Experimental 0 1 BC 1 1 1 1 Counterspell
+S Experimental 1 1 BC 1 1 1 1 Counterspell
+S Experimental 2 1 BC 1 1 1 1 Counterspell
+S Experimental 3 1 BC 1 1 1 1 Counterspell
+S Experimental 0 2 BC 1 1 0 0 -
+S Experimental 1 2 BC 1 1 0 0 -
+S Experimental 2 2 BC 1 1 0 1 Counterspell
+S Experimental 3 2 BC 1 1 0 0 -
+S Experimental 0 2 BC 1 1 1 1 Counterspell
+S Experimental 1 2 BC 1 1 1 1 Counterspell
+S Experimental 2 2 BC 1 1 1 1 Counterspell
+S Experimental 3 2 BC 1 1 1 1 Counterspell
+S Experimental 0 3 BC 1 1 0 0 -
+S Experimental 1 3 BC 1 1 0 0 -
+S Experimental 2 3 BC 1 1 0 1 Counterspell
+S Experimental 3 3 BC 1 1 0 1 Counterspell
+S Experimental 0 3 BC 1 1 1 1 Counterspell
+S Experimental 1 3 BC 1 1 1 1 Counterspell
+S Experimental 2 3 BC 1 1 1 1 Counterspell
+S Experimental 3 3 BC 1 1 1 1 Counterspell
+D Experimental 0 0 L 0 0
+D Experimental 1 0 L 0 0
+D Experimental 2 0 L 0 0
+D Experimental 3 0 L 0 0
+D Experimental 0 1 L 0 0
+D Experimental 1 1 L 0 0
+D Experimental 2 1 L 0 0
+D Experimental 3 1 L 0 0
+D Experimental 0 2 L 0 0
+D Experimental 1 2 L 0 0
+D Experimental 2 2 L 0 0
+D Experimental 3 2 L 0 0
+D Experimental 0 3 L 0 0
+D Experimental 1 3 L 0 0
+D Experimental 2 3 L 0 0
+D Experimental 3 3 L 0 0
+D Experimental 0 0 L 1 0
+D Experimental 1 0 L 1 0
+D Experimental 2 0 L 1 0
+D Experimental 3 0 L 1 0
+D Experimental 0 1 L 1 0
+D Experimental 1 1 L 1 0
+D Experimental 2 1 L 1 0
+D Experimental 3 1 L 1 0
+D Experimental 0 2 L 1 0
+D Experimental 1 2 L 1 0
+D Experimental 2 2 L 1 0
+D Experimental 3 2 L 1 0
+D Experimental 0 3 L 1 0
+D Experimental 1 3 L 1 0
+D Experimental 2 3 L 1 0
+D Experimental 3 3 L 1 0
+D Experimental 0 0 2 0 0
+D Experimental 1 0 2 0 0
+D Experimental 2 0 2 0 0
+D Experimental 3 0 2 0 0
+D Experimental 0 1 2 0 1
+D Experimental 1 1 2 0 1
+D Experimental 2 1 2 0 1
+D Experimental 3 1 2 0 1
+D Experimental 0 2 2 0 1
+D Experimental 1 2 2 0 1
+D Experimental 2 2 2 0 1
+D Experimental 3 2 2 0 1
+D Experimental 0 3 2 0 1
+D Experimental 1 3 2 0 1
+D Experimental 2 3 2 0 1
+D Experimental 3 3 2 0 1
+D Experimental 0 0 2 1 0
+D Experimental 1 0 2 1 0
+D Experimental 2 0 2 1 0
+D Experimental 3 0 2 1 0
+D Experimental 0 1 2 1 1
+D Experimental 1 1 2 1 1
+D Experimental 2 1 2 1 1
+D Experimental 3 1 2 1 1
+D Experimental 0 2 2 1 1
+D Experimental 1 2 2 1 1
+D Experimental 2 2 2 1 1
+D Experimental 3 2 2 1 1
+D Experimental 0 3 2 1 1
+D Experimental 1 3 2 1 1
+D Experimental 2 3 2 1 1
+D Experimental 3 3 2 1 1
+D Experimental 0 0 M 0 0
+D Experimental 1 0 M 0 0
+D Experimental 2 0 M 0 0
+D Experimental 3 0 M 0 0
+D Experimental 0 1 M 0 0
+D Experimental 1 1 M 0 0
+D Experimental 2 1 M 0 0
+D Experimental 3 1 M 0 0
+D Experimental 0 2 M 0 0
+D Experimental 1 2 M 0 0
+D Experimental 2 2 M 0 0
+D Experimental 3 2 M 0 0
+D Experimental 0 3 M 0 0
+D Experimental 1 3 M 0 0
+D Experimental 2 3 M 0 0
+D Experimental 3 3 M 0 0
+D Experimental 0 0 M 1 1
+D Experimental 1 0 M 1 1
+D Experimental 2 0 M 1 1
+D Experimental 3 0 M 1 1
+D Experimental 0 1 M 1 1
+D Experimental 1 1 M 1 1
+D Experimental 2 1 M 1 1
+D Experimental 3 1 M 1 1
+D Experimental 0 2 M 1 1
+D Experimental 1 2 M 1 1
+D Experimental 2 2 M 1 1
+D Experimental 3 2 M 1 1
+D Experimental 0 3 M 1 1
+D Experimental 1 3 M 1 1
+D Experimental 2 3 M 1 1
+D Experimental 3 3 M 1 1
+D Experimental 0 0 B 0 1
+D Experimental 1 0 B 0 1
+D Experimental 2 0 B 0 1
+D Experimental 3 0 B 0 1
+D Experimental 0 1 B 0 1
+D Experimental 1 1 B 0 1
+D Experimental 2 1 B 0 1
+D Experimental 3 1 B 0 1
+D Experimental 0 2 B 0 1
+D Experimental 1 2 B 0 1
+D Experimental 2 2 B 0 1
+D Experimental 3 2 B 0 1
+D Experimental 0 3 B 0 1
+D Experimental 1 3 B 0 1
+D Experimental 2 3 B 0 1
+D Experimental 3 3 B 0 1
+D Experimental 0 0 B 1 1
+D Experimental 1 0 B 1 1
+D Experimental 2 0 B 1 1
+D Experimental 3 0 B 1 1
+D Experimental 0 1 B 1 1
+D Experimental 1 1 B 1 1
+D Experimental 2 1 B 1 1
+D Experimental 3 1 B 1 1
+D Experimental 0 2 B 1 1
+D Experimental 1 2 B 1 1
+D Experimental 2 2 B 1 1
+D Experimental 3 2 B 1 1
+D Experimental 0 3 B 1 1
+D Experimental 1 3 B 1 1
+D Experimental 2 3 B 1 1
+D Experimental 3 3 B 1 1
+M Experimental 0 0 0 0 0 0
+M Experimental 1 0 0 0 0 0
+M Experimental 2 0 0 0 0 0
+M Experimental 3 0 0 0 0 0
+M Experimental 0 1 0 0 0 0
+M Experimental 1 1 0 0 0 0
+M Experimental 2 1 0 0 0 0
+M Experimental 3 1 0 0 0 0
+M Experimental 0 2 0 0 0 0
+M Experimental 1 2 0 0 0 0
+M Experimental 2 2 0 0 0 0
+M Experimental 3 2 0 0 0 0
+M Experimental 0 3 0 0 0 0
+M Experimental 1 3 0 0 0 0
+M Experimental 2 3 0 0 0 0
+M Experimental 3 3 0 0 0 0
+M Experimental 0 0 0 0 1 0
+M Experimental 1 0 0 0 1 0
+M Experimental 2 0 0 0 1 0
+M Experimental 3 0 0 0 1 0
+M Experimental 0 1 0 0 1 0
+M Experimental 1 1 0 0 1 0
+M Experimental 2 1 0 0 1 0
+M Experimental 3 1 0 0 1 0
+M Experimental 0 2 0 0 1 0
+M Experimental 1 2 0 0 1 0
+M Experimental 2 2 0 0 1 0
+M Experimental 3 2 0 0 1 0
+M Experimental 0 3 0 0 1 0
+M Experimental 1 3 0 0 1 0
+M Experimental 2 3 0 0 1 0
+M Experimental 3 3 0 0 1 0
+M Experimental 0 0 0 1 0 0
+M Experimental 1 0 0 1 0 0
+M Experimental 2 0 0 1 0 0
+M Experimental 3 0 0 1 0 0
+M Experimental 0 1 0 1 0 0
+M Experimental 1 1 0 1 0 0
+M Experimental 2 1 0 1 0 0
+M Experimental 3 1 0 1 0 0
+M Experimental 0 2 0 1 0 0
+M Experimental 1 2 0 1 0 0
+M Experimental 2 2 0 1 0 0
+M Experimental 3 2 0 1 0 0
+M Experimental 0 3 0 1 0 0
+M Experimental 1 3 0 1 0 0
+M Experimental 2 3 0 1 0 0
+M Experimental 3 3 0 1 0 0
+M Experimental 0 0 0 1 1 1
+M Experimental 1 0 0 1 1 1
+M Experimental 2 0 0 1 1 1
+M Experimental 3 0 0 1 1 1
+M Experimental 0 1 0 1 1 1
+M Experimental 1 1 0 1 1 1
+M Experimental 2 1 0 1 1 1
+M Experimental 3 1 0 1 1 1
+M Experimental 0 2 0 1 1 1
+M Experimental 1 2 0 1 1 1
+M Experimental 2 2 0 1 1 1
+M Experimental 3 2 0 1 1 1
+M Experimental 0 3 0 1 1 1
+M Experimental 1 3 0 1 1 1
+M Experimental 2 3 0 1 1 1
+M Experimental 3 3 0 1 1 1
+M Experimental 0 0 0 2 0 0
+M Experimental 1 0 0 2 0 0
+M Experimental 2 0 0 2 0 0
+M Experimental 3 0 0 2 0 0
+M Experimental 0 1 0 2 0 0
+M Experimental 1 1 0 2 0 0
+M Experimental 2 1 0 2 0 0
+M Experimental 3 1 0 2 0 0
+M Experimental 0 2 0 2 0 0
+M Experimental 1 2 0 2 0 0
+M Experimental 2 2 0 2 0 0
+M Experimental 3 2 0 2 0 0
+M Experimental 0 3 0 2 0 0
+M Experimental 1 3 0 2 0 0
+M Experimental 2 3 0 2 0 0
+M Experimental 3 3 0 2 0 0
+M Experimental 0 0 0 2 1 1
+M Experimental 1 0 0 2 1 1
+M Experimental 2 0 0 2 1 1
+M Experimental 3 0 0 2 1 1
+M Experimental 0 1 0 2 1 1
+M Experimental 1 1 0 2 1 1
+M Experimental 2 1 0 2 1 1
+M Experimental 3 1 0 2 1 1
+M Experimental 0 2 0 2 1 1
+M Experimental 1 2 0 2 1 1
+M Experimental 2 2 0 2 1 1
+M Experimental 3 2 0 2 1 1
+M Experimental 0 3 0 2 1 1
+M Experimental 1 3 0 2 1 1
+M Experimental 2 3 0 2 1 1
+M Experimental 3 3 0 2 1 1
+M Experimental 0 0 0 3 0 0
+M Experimental 1 0 0 3 0 0
+M Experimental 2 0 0 3 0 0
+M Experimental 3 0 0 3 0 0
+M Experimental 0 1 0 3 0 0
+M Experimental 1 1 0 3 0 0
+M Experimental 2 1 0 3 0 0
+M Experimental 3 1 0 3 0 0
+M Experimental 0 2 0 3 0 0
+M Experimental 1 2 0 3 0 0
+M Experimental 2 2 0 3 0 0
+M Experimental 3 2 0 3 0 0
+M Experimental 0 3 0 3 0 0
+M Experimental 1 3 0 3 0 0
+M Experimental 2 3 0 3 0 0
+M Experimental 3 3 0 3 0 0
+M Experimental 0 0 0 3 1 1
+M Experimental 1 0 0 3 1 1
+M Experimental 2 0 0 3 1 1
+M Experimental 3 0 0 3 1 1
+M Experimental 0 1 0 3 1 1
+M Experimental 1 1 0 3 1 1
+M Experimental 2 1 0 3 1 1
+M Experimental 3 1 0 3 1 1
+M Experimental 0 2 0 3 1 1
+M Experimental 1 2 0 3 1 1
+M Experimental 2 2 0 3 1 1
+M Experimental 3 2 0 3 1 1
+M Experimental 0 3 0 3 1 1
+M Experimental 1 3 0 3 1 1
+M Experimental 2 3 0 3 1 1
+M Experimental 3 3 0 3 1 1
+M Experimental 0 0 1 0 0 0
+M Experimental 1 0 1 0 0 0
+M Experimental 2 0 1 0 0 0
+M Experimental 3 0 1 0 0 0
+M Experimental 0 1 1 0 0 0
+M Experimental 1 1 1 0 0 0
+M Experimental 2 1 1 0 0 0
+M Experimental 3 1 1 0 0 0
+M Experimental 0 2 1 0 0 0
+M Experimental 1 2 1 0 0 0
+M Experimental 2 2 1 0 0 0
+M Experimental 3 2 1 0 0 0
+M Experimental 0 3 1 0 0 0
+M Experimental 1 3 1 0 0 0
+M Experimental 2 3 1 0 0 0
+M Experimental 3 3 1 0 0 0
+M Experimental 0 0 1 0 1 0
+M Experimental 1 0 1 0 1 0
+M Experimental 2 0 1 0 1 0
+M Experimental 3 0 1 0 1 0
+M Experimental 0 1 1 0 1 0
+M Experimental 1 1 1 0 1 0
+M Experimental 2 1 1 0 1 0
+M Experimental 3 1 1 0 1 0
+M Experimental 0 2 1 0 1 0
+M Experimental 1 2 1 0 1 0
+M Experimental 2 2 1 0 1 0
+M Experimental 3 2 1 0 1 0
+M Experimental 0 3 1 0 1 0
+M Experimental 1 3 1 0 1 0
+M Experimental 2 3 1 0 1 0
+M Experimental 3 3 1 0 1 0
+M Experimental 0 0 1 1 0 0
+M Experimental 1 0 1 1 0 0
+M Experimental 2 0 1 1 0 0
+M Experimental 3 0 1 1 0 0
+M Experimental 0 1 1 1 0 0
+M Experimental 1 1 1 1 0 0
+M Experimental 2 1 1 1 0 0
+M Experimental 3 1 1 1 0 0
+M Experimental 0 2 1 1 0 0
+M Experimental 1 2 1 1 0 0
+M Experimental 2 2 1 1 0 0
+M Experimental 3 2 1 1 0 0
+M Experimental 0 3 1 1 0 0
+M Experimental 1 3 1 1 0 0
+M Experimental 2 3 1 1 0 0
+M Experimental 3 3 1 1 0 0
+M Experimental 0 0 1 1 1 0
+M Experimental 1 0 1 1 1 0
+M Experimental 2 0 1 1 1 0
+M Experimental 3 0 1 1 1 0
+M Experimental 0 1 1 1 1 0
+M Experimental 1 1 1 1 1 0
+M Experimental 2 1 1 1 1 0
+M Experimental 3 1 1 1 1 0
+M Experimental 0 2 1 1 1 0
+M Experimental 1 2 1 1 1 0
+M Experimental 2 2 1 1 1 0
+M Experimental 3 2 1 1 1 0
+M Experimental 0 3 1 1 1 0
+M Experimental 1 3 1 1 1 0
+M Experimental 2 3 1 1 1 0
+M Experimental 3 3 1 1 1 0
+M Experimental 0 0 1 2 0 0
+M Experimental 1 0 1 2 0 0
+M Experimental 2 0 1 2 0 0
+M Experimental 3 0 1 2 0 0
+M Experimental 0 1 1 2 0 0
+M Experimental 1 1 1 2 0 0
+M Experimental 2 1 1 2 0 0
+M Experimental 3 1 1 2 0 0
+M Experimental 0 2 1 2 0 0
+M Experimental 1 2 1 2 0 0
+M Experimental 2 2 1 2 0 0
+M Experimental 3 2 1 2 0 0
+M Experimental 0 3 1 2 0 0
+M Experimental 1 3 1 2 0 0
+M Experimental 2 3 1 2 0 0
+M Experimental 3 3 1 2 0 0
+M Experimental 0 0 1 2 1 1
+M Experimental 1 0 1 2 1 1
+M Experimental 2 0 1 2 1 1
+M Experimental 3 0 1 2 1 1
+M Experimental 0 1 1 2 1 1
+M Experimental 1 1 1 2 1 1
+M Experimental 2 1 1 2 1 1
+M Experimental 3 1 1 2 1 1
+M Experimental 0 2 1 2 1 1
+M Experimental 1 2 1 2 1 1
+M Experimental 2 2 1 2 1 1
+M Experimental 3 2 1 2 1 1
+M Experimental 0 3 1 2 1 1
+M Experimental 1 3 1 2 1 1
+M Experimental 2 3 1 2 1 1
+M Experimental 3 3 1 2 1 1
+M Experimental 0 0 1 3 0 0
+M Experimental 1 0 1 3 0 0
+M Experimental 2 0 1 3 0 0
+M Experimental 3 0 1 3 0 0
+M Experimental 0 1 1 3 0 0
+M Experimental 1 1 1 3 0 0
+M Experimental 2 1 1 3 0 0
+M Experimental 3 1 1 3 0 0
+M Experimental 0 2 1 3 0 0
+M Experimental 1 2 1 3 0 0
+M Experimental 2 2 1 3 0 0
+M Experimental 3 2 1 3 0 0
+M Experimental 0 3 1 3 0 0
+M Experimental 1 3 1 3 0 0
+M Experimental 2 3 1 3 0 0
+M Experimental 3 3 1 3 0 0
+M Experimental 0 0 1 3 1 1
+M Experimental 1 0 1 3 1 1
+M Experimental 2 0 1 3 1 1
+M Experimental 3 0 1 3 1 1
+M Experimental 0 1 1 3 1 1
+M Experimental 1 1 1 3 1 1
+M Experimental 2 1 1 3 1 1
+M Experimental 3 1 1 3 1 1
+M Experimental 0 2 1 3 1 1
+M Experimental 1 2 1 3 1 1
+M Experimental 2 2 1 3 1 1
+M Experimental 3 2 1 3 1 1
+M Experimental 0 3 1 3 1 1
+M Experimental 1 3 1 3 1 1
+M Experimental 2 3 1 3 1 1
+M Experimental 3 3 1 3 1 1
+M Experimental 0 0 2 0 0 0
+M Experimental 1 0 2 0 0 0
+M Experimental 2 0 2 0 0 0
+M Experimental 3 0 2 0 0 0
+M Experimental 0 1 2 0 0 0
+M Experimental 1 1 2 0 0 0
+M Experimental 2 1 2 0 0 0
+M Experimental 3 1 2 0 0 0
+M Experimental 0 2 2 0 0 0
+M Experimental 1 2 2 0 0 0
+M Experimental 2 2 2 0 0 0
+M Experimental 3 2 2 0 0 0
+M Experimental 0 3 2 0 0 0
+M Experimental 1 3 2 0 0 0
+M Experimental 2 3 2 0 0 0
+M Experimental 3 3 2 0 0 0
+M Experimental 0 0 2 0 1 0
+M Experimental 1 0 2 0 1 0
+M Experimental 2 0 2 0 1 0
+M Experimental 3 0 2 0 1 0
+M Experimental 0 1 2 0 1 0
+M Experimental 1 1 2 0 1 0
+M Experimental 2 1 2 0 1 0
+M Experimental 3 1 2 0 1 0
+M Experimental 0 2 2 0 1 0
+M Experimental 1 2 2 0 1 0
+M Experimental 2 2 2 0 1 0
+M Experimental 3 2 2 0 1 0
+M Experimental 0 3 2 0 1 0
+M Experimental 1 3 2 0 1 0
+M Experimental 2 3 2 0 1 0
+M Experimental 3 3 2 0 1 0
+M Experimental 0 0 2 1 0 0
+M Experimental 1 0 2 1 0 0
+M Experimental 2 0 2 1 0 0
+M Experimental 3 0 2 1 0 0
+M Experimental 0 1 2 1 0 0
+M Experimental 1 1 2 1 0 0
+M Experimental 2 1 2 1 0 0
+M Experimental 3 1 2 1 0 0
+M Experimental 0 2 2 1 0 0
+M Experimental 1 2 2 1 0 0
+M Experimental 2 2 2 1 0 0
+M Experimental 3 2 2 1 0 0
+M Experimental 0 3 2 1 0 0
+M Experimental 1 3 2 1 0 0
+M Experimental 2 3 2 1 0 0
+M Experimental 3 3 2 1 0 0
+M Experimental 0 0 2 1 1 0
+M Experimental 1 0 2 1 1 0
+M Experimental 2 0 2 1 1 0
+M Experimental 3 0 2 1 1 0
+M Experimental 0 1 2 1 1 0
+M Experimental 1 1 2 1 1 0
+M Experimental 2 1 2 1 1 0
+M Experimental 3 1 2 1 1 0
+M Experimental 0 2 2 1 1 0
+M Experimental 1 2 2 1 1 0
+M Experimental 2 2 2 1 1 0
+M Experimental 3 2 2 1 1 0
+M Experimental 0 3 2 1 1 0
+M Experimental 1 3 2 1 1 0
+M Experimental 2 3 2 1 1 0
+M Experimental 3 3 2 1 1 0
+M Experimental 0 0 2 2 0 0
+M Experimental 1 0 2 2 0 0
+M Experimental 2 0 2 2 0 0
+M Experimental 3 0 2 2 0 0
+M Experimental 0 1 2 2 0 0
+M Experimental 1 1 2 2 0 0
+M Experimental 2 1 2 2 0 0
+M Experimental 3 1 2 2 0 0
+M Experimental 0 2 2 2 0 0
+M Experimental 1 2 2 2 0 0
+M Experimental 2 2 2 2 0 0
+M Experimental 3 2 2 2 0 0
+M Experimental 0 3 2 2 0 0
+M Experimental 1 3 2 2 0 0
+M Experimental 2 3 2 2 0 0
+M Experimental 3 3 2 2 0 0
+M Experimental 0 0 2 2 1 0
+M Experimental 1 0 2 2 1 0
+M Experimental 2 0 2 2 1 0
+M Experimental 3 0 2 2 1 0
+M Experimental 0 1 2 2 1 0
+M Experimental 1 1 2 2 1 0
+M Experimental 2 1 2 2 1 0
+M Experimental 3 1 2 2 1 0
+M Experimental 0 2 2 2 1 0
+M Experimental 1 2 2 2 1 0
+M Experimental 2 2 2 2 1 0
+M Experimental 3 2 2 2 1 0
+M Experimental 0 3 2 2 1 0
+M Experimental 1 3 2 2 1 0
+M Experimental 2 3 2 2 1 0
+M Experimental 3 3 2 2 1 0
+M Experimental 0 0 2 3 0 0
+M Experimental 1 0 2 3 0 0
+M Experimental 2 0 2 3 0 0
+M Experimental 3 0 2 3 0 0
+M Experimental 0 1 2 3 0 0
+M Experimental 1 1 2 3 0 0
+M Experimental 2 1 2 3 0 0
+M Experimental 3 1 2 3 0 0
+M Experimental 0 2 2 3 0 0
+M Experimental 1 2 2 3 0 0
+M Experimental 2 2 2 3 0 0
+M Experimental 3 2 2 3 0 0
+M Experimental 0 3 2 3 0 0
+M Experimental 1 3 2 3 0 0
+M Experimental 2 3 2 3 0 0
+M Experimental 3 3 2 3 0 0
+M Experimental 0 0 2 3 1 1
+M Experimental 1 0 2 3 1 1
+M Experimental 2 0 2 3 1 1
+M Experimental 3 0 2 3 1 1
+M Experimental 0 1 2 3 1 1
+M Experimental 1 1 2 3 1 1
+M Experimental 2 1 2 3 1 1
+M Experimental 3 1 2 3 1 1
+M Experimental 0 2 2 3 1 1
+M Experimental 1 2 2 3 1 1
+M Experimental 2 2 2 3 1 1
+M Experimental 3 2 2 3 1 1
+M Experimental 0 3 2 3 1 1
+M Experimental 1 3 2 3 1 1
+M Experimental 2 3 2 3 1 1
+M Experimental 3 3 2 3 1 1
+V Experimental 0 0 B 1
+V Experimental 1 0 B 1
+V Experimental 2 0 B 1
+V Experimental 3 0 B 1
+V Experimental 0 1 B 1
+V Experimental 1 1 B 1
+V Experimental 2 1 B 1
+V Experimental 3 1 B 1
+V Experimental 0 2 B 1
+V Experimental 1 2 B 1
+V Experimental 2 2 B 1
+V Experimental 3 2 B 1
+V Experimental 0 3 B 1
+V Experimental 1 3 B 1
+V Experimental 2 3 B 1
+V Experimental 3 3 B 1
+V Experimental 0 0 T 1
+V Experimental 1 0 T 1
+V Experimental 2 0 T 1
+V Experimental 3 0 T 1
+V Experimental 0 1 T 1
+V Experimental 1 1 T 1
+V Experimental 2 1 T 1
+V Experimental 3 1 T 1
+V Experimental 0 2 T 1
+V Experimental 1 2 T 1
+V Experimental 2 2 T 1
+V Experimental 3 2 T 1
+V Experimental 0 3 T 1
+V Experimental 1 3 T 1
+V Experimental 2 3 T 1
+V Experimental 3 3 T 1
+V Experimental 0 0 C 1
+V Experimental 1 0 C 1
+V Experimental 2 0 C 1
+V Experimental 3 0 C 1
+V Experimental 0 1 C 1
+V Experimental 1 1 C 1
+V Experimental 2 1 C 1
+V Experimental 3 1 C 1
+V Experimental 0 2 C 1
+V Experimental 1 2 C 1
+V Experimental 2 2 C 1
+V Experimental 3 2 C 1
+V Experimental 0 3 C 1
+V Experimental 1 3 C 1
+V Experimental 2 3 C 1
+V Experimental 3 3 C 1
+V Experimental 0 0 L 0
+V Experimental 1 0 L 0
+V Experimental 2 0 L 0
+V Experimental 3 0 L 0
+V Experimental 0 1 L 0
+V Experimental 1 1 L 0
+V Experimental 2 1 L 0
+V Experimental 3 1 L 0
+V Experimental 0 2 L 0
+V Experimental 1 2 L 0
+V Experimental 2 2 L 0
+V Experimental 3 2 L 0
+V Experimental 0 3 L 0
+V Experimental 1 3 L 0
+V Experimental 2 3 L 0
+V Experimental 3 3 L 0
+V Experimental 0 0 2 0
+V Experimental 1 0 2 0
+V Experimental 2 0 2 0
+V Experimental 3 0 2 0
+V Experimental 0 1 2 0
+V Experimental 1 1 2 0
+V Experimental 2 1 2 0
+V Experimental 3 1 2 0
+V Experimental 0 2 2 0
+V Experimental 1 2 2 0
+V Experimental 2 2 2 0
+V Experimental 3 2 2 0
+V Experimental 0 3 2 0
+V Experimental 1 3 2 0
+V Experimental 2 3 2 0
+V Experimental 3 3 2 0
+H Experimental 0 0 - 0 0 0
+H Experimental 1 0 - 0 0 0
+H Experimental 2 0 - 0 0 0
+H Experimental 3 0 - 0 0 0
+H Experimental 0 1 - 0 0 0
+H Experimental 1 1 - 0 0 0
+H Experimental 2 1 - 0 0 0
+H Experimental 3 1 - 0 0 0
+H Experimental 0 2 - 0 0 0
+H Experimental 1 2 - 0 0 0
+H Experimental 2 2 - 0 0 0
+H Experimental 3 2 - 0 0 0
+H Experimental 0 3 - 0 0 0
+H Experimental 1 3 - 0 0 0
+H Experimental 2 3 - 0 0 0
+H Experimental 3 3 - 0 0 0
+H Experimental 0 0 - 1 0 0
+H Experimental 1 0 - 1 0 0
+H Experimental 2 0 - 1 0 0
+H Experimental 3 0 - 1 0 0
+H Experimental 0 1 - 1 0 0
+H Experimental 1 1 - 1 0 0
+H Experimental 2 1 - 1 0 0
+H Experimental 3 1 - 1 0 0
+H Experimental 0 2 - 1 0 0
+H Experimental 1 2 - 1 0 0
+H Experimental 2 2 - 1 0 0
+H Experimental 3 2 - 1 0 0
+H Experimental 0 3 - 1 0 0
+H Experimental 1 3 - 1 0 0
+H Experimental 2 3 - 1 0 0
+H Experimental 3 3 - 1 0 0
+H Experimental 0 0 L 0 0 0
+H Experimental 1 0 L 0 0 0
+H Experimental 2 0 L 0 0 0
+H Experimental 3 0 L 0 0 0
+H Experimental 0 1 L 0 0 0
+H Experimental 1 1 L 0 0 0
+H Experimental 2 1 L 0 0 0
+H Experimental 3 1 L 0 0 0
+H Experimental 0 2 L 0 0 0
+H Experimental 1 2 L 0 0 0
+H Experimental 2 2 L 0 0 0
+H Experimental 3 2 L 0 0 0
+H Experimental 0 3 L 0 0 0
+H Experimental 1 3 L 0 0 0
+H Experimental 2 3 L 0 0 0
+H Experimental 3 3 L 0 0 0
+H Experimental 0 0 L 1 0 0
+H Experimental 1 0 L 1 0 0
+H Experimental 2 0 L 1 0 0
+H Experimental 3 0 L 1 0 0
+H Experimental 0 1 L 1 0 0
+H Experimental 1 1 L 1 0 0
+H Experimental 2 1 L 1 0 0
+H Experimental 3 1 L 1 0 0
+H Experimental 0 2 L 1 0 0
+H Experimental 1 2 L 1 0 0
+H Experimental 2 2 L 1 0 0
+H Experimental 3 2 L 1 0 0
+H Experimental 0 3 L 1 0 0
+H Experimental 1 3 L 1 0 0
+H Experimental 2 3 L 1 0 0
+H Experimental 3 3 L 1 0 0
+H Experimental 0 0 2 0 0 0
+H Experimental 1 0 2 0 0 0
+H Experimental 2 0 2 0 0 0
+H Experimental 3 0 2 0 0 0
+H Experimental 0 1 2 0 0 0
+H Experimental 1 1 2 0 0 0
+H Experimental 2 1 2 0 0 0
+H Experimental 3 1 2 0 0 0
+H Experimental 0 2 2 0 0 0
+H Experimental 1 2 2 0 0 0
+H Experimental 2 2 2 0 0 0
+H Experimental 3 2 2 0 0 0
+H Experimental 0 3 2 0 0 0
+H Experimental 1 3 2 0 0 0
+H Experimental 2 3 2 0 0 0
+H Experimental 3 3 2 0 0 0
+H Experimental 0 0 2 1 0 1
+H Experimental 1 0 2 1 0 1
+H Experimental 2 0 2 1 0 1
+H Experimental 3 0 2 1 0 1
+H Experimental 0 1 2 1 0 1
+H Experimental 1 1 2 1 0 1
+H Experimental 2 1 2 1 0 1
+H Experimental 3 1 2 1 0 1
+H Experimental 0 2 2 1 0 1
+H Experimental 1 2 2 1 0 1
+H Experimental 2 2 2 1 0 1
+H Experimental 3 2 2 1 0 1
+H Experimental 0 3 2 1 0 1
+H Experimental 1 3 2 1 0 1
+H Experimental 2 3 2 1 0 1
+H Experimental 3 3 2 1 0 1
+H Experimental 0 0 B 0 0 0
+H Experimental 1 0 B 0 0 0
+H Experimental 2 0 B 0 0 0
+H Experimental 3 0 B 0 0 0
+H Experimental 0 1 B 0 0 0
+H Experimental 1 1 B 0 0 0
+H Experimental 2 1 B 0 0 0
+H Experimental 3 1 B 0 0 0
+H Experimental 0 2 B 0 0 0
+H Experimental 1 2 B 0 0 0
+H Experimental 2 2 B 0 0 0
+H Experimental 3 2 B 0 0 0
+H Experimental 0 3 B 0 0 0
+H Experimental 1 3 B 0 0 0
+H Experimental 2 3 B 0 0 0
+H Experimental 3 3 B 0 0 0
+H Experimental 0 0 B 1 0 0
+H Experimental 1 0 B 1 0 0
+H Experimental 2 0 B 1 0 0
+H Experimental 3 0 B 1 0 0
+H Experimental 0 1 B 1 0 0
+H Experimental 1 1 B 1 0 0
+H Experimental 2 1 B 1 0 0
+H Experimental 3 1 B 1 0 0
+H Experimental 0 2 B 1 0 0
+H Experimental 1 2 B 1 0 0
+H Experimental 2 2 B 1 0 0
+H Experimental 3 2 B 1 0 0
+H Experimental 0 3 B 1 0 0
+H Experimental 1 3 B 1 0 0
+H Experimental 2 3 B 1 0 0
+H Experimental 3 3 B 1 0 0
+H Experimental 0 0 - 0 1 0
+H Experimental 1 0 - 0 1 0
+H Experimental 2 0 - 0 1 0
+H Experimental 3 0 - 0 1 0
+H Experimental 0 1 - 0 1 0
+H Experimental 1 1 - 0 1 0
+H Experimental 2 1 - 0 1 0
+H Experimental 3 1 - 0 1 0
+H Experimental 0 2 - 0 1 0
+H Experimental 1 2 - 0 1 0
+H Experimental 2 2 - 0 1 0
+H Experimental 3 2 - 0 1 0
+H Experimental 0 3 - 0 1 0
+H Experimental 1 3 - 0 1 0
+H Experimental 2 3 - 0 1 0
+H Experimental 3 3 - 0 1 0
+H Experimental 0 0 - 1 1 0
+H Experimental 1 0 - 1 1 0
+H Experimental 2 0 - 1 1 0
+H Experimental 3 0 - 1 1 0
+H Experimental 0 1 - 1 1 0
+H Experimental 1 1 - 1 1 0
+H Experimental 2 1 - 1 1 0
+H Experimental 3 1 - 1 1 0
+H Experimental 0 2 - 1 1 0
+H Experimental 1 2 - 1 1 0
+H Experimental 2 2 - 1 1 0
+H Experimental 3 2 - 1 1 0
+H Experimental 0 3 - 1 1 0
+H Experimental 1 3 - 1 1 0
+H Experimental 2 3 - 1 1 0
+H Experimental 3 3 - 1 1 0
+H Experimental 0 0 L 0 1 0
+H Experimental 1 0 L 0 1 0
+H Experimental 2 0 L 0 1 0
+H Experimental 3 0 L 0 1 0
+H Experimental 0 1 L 0 1 0
+H Experimental 1 1 L 0 1 0
+H Experimental 2 1 L 0 1 0
+H Experimental 3 1 L 0 1 0
+H Experimental 0 2 L 0 1 0
+H Experimental 1 2 L 0 1 0
+H Experimental 2 2 L 0 1 0
+H Experimental 3 2 L 0 1 0
+H Experimental 0 3 L 0 1 0
+H Experimental 1 3 L 0 1 0
+H Experimental 2 3 L 0 1 0
+H Experimental 3 3 L 0 1 0
+H Experimental 0 0 L 1 1 0
+H Experimental 1 0 L 1 1 0
+H Experimental 2 0 L 1 1 0
+H Experimental 3 0 L 1 1 0
+H Experimental 0 1 L 1 1 0
+H Experimental 1 1 L 1 1 0
+H Experimental 2 1 L 1 1 0
+H Experimental 3 1 L 1 1 0
+H Experimental 0 2 L 1 1 0
+H Experimental 1 2 L 1 1 0
+H Experimental 2 2 L 1 1 0
+H Experimental 3 2 L 1 1 0
+H Experimental 0 3 L 1 1 0
+H Experimental 1 3 L 1 1 0
+H Experimental 2 3 L 1 1 0
+H Experimental 3 3 L 1 1 0
+H Experimental 0 0 2 0 1 0
+H Experimental 1 0 2 0 1 0
+H Experimental 2 0 2 0 1 0
+H Experimental 3 0 2 0 1 0
+H Experimental 0 1 2 0 1 0
+H Experimental 1 1 2 0 1 0
+H Experimental 2 1 2 0 1 0
+H Experimental 3 1 2 0 1 0
+H Experimental 0 2 2 0 1 0
+H Experimental 1 2 2 0 1 0
+H Experimental 2 2 2 0 1 0
+H Experimental 3 2 2 0 1 0
+H Experimental 0 3 2 0 1 0
+H Experimental 1 3 2 0 1 0
+H Experimental 2 3 2 0 1 0
+H Experimental 3 3 2 0 1 0
+H Experimental 0 0 2 1 1 0
+H Experimental 1 0 2 1 1 0
+H Experimental 2 0 2 1 1 0
+H Experimental 3 0 2 1 1 0
+H Experimental 0 1 2 1 1 0
+H Experimental 1 1 2 1 1 0
+H Experimental 2 1 2 1 1 0
+H Experimental 3 1 2 1 1 0
+H Experimental 0 2 2 1 1 0
+H Experimental 1 2 2 1 1 0
+H Experimental 2 2 2 1 1 0
+H Experimental 3 2 2 1 1 0
+H Experimental 0 3 2 1 1 0
+H Experimental 1 3 2 1 1 0
+H Experimental 2 3 2 1 1 0
+H Experimental 3 3 2 1 1 0
+H Experimental 0 0 B 0 1 0
+H Experimental 1 0 B 0 1 0
+H Experimental 2 0 B 0 1 0
+H Experimental 3 0 B 0 1 0
+H Experimental 0 1 B 0 1 0
+H Experimental 1 1 B 0 1 0
+H Experimental 2 1 B 0 1 0
+H Experimental 3 1 B 0 1 0
+H Experimental 0 2 B 0 1 0
+H Experimental 1 2 B 0 1 0
+H Experimental 2 2 B 0 1 0
+H Experimental 3 2 B 0 1 0
+H Experimental 0 3 B 0 1 0
+H Experimental 1 3 B 0 1 0
+H Experimental 2 3 B 0 1 0
+H Experimental 3 3 B 0 1 0
+H Experimental 0 0 B 1 1 0
+H Experimental 1 0 B 1 1 0
+H Experimental 2 0 B 1 1 0
+H Experimental 3 0 B 1 1 0
+H Experimental 0 1 B 1 1 0
+H Experimental 1 1 B 1 1 0
+H Experimental 2 1 B 1 1 0
+H Experimental 3 1 B 1 1 0
+H Experimental 0 2 B 1 1 0
+H Experimental 1 2 B 1 1 0
+H Experimental 2 2 B 1 1 0
+H Experimental 3 2 B 1 1 0
+H Experimental 0 3 B 1 1 0
+H Experimental 1 3 B 1 1 0
+H Experimental 2 3 B 1 1 0
+H Experimental 3 3 B 1 1 0
+I Experimental 0 0 - 0 0 0 -
+I Experimental 1 0 - 0 0 0 -
+I Experimental 2 0 - 0 0 0 -
+I Experimental 3 0 - 0 0 0 -
+I Experimental 0 1 - 0 0 0 -
+I Experimental 1 1 - 0 0 0 -
+I Experimental 2 1 - 0 0 0 -
+I Experimental 3 1 - 0 0 0 -
+I Experimental 0 2 - 0 0 0 -
+I Experimental 1 2 - 0 0 0 -
+I Experimental 2 2 - 0 0 0 -
+I Experimental 3 2 - 0 0 0 -
+I Experimental 0 3 - 0 0 0 -
+I Experimental 1 3 - 0 0 0 -
+I Experimental 2 3 - 0 0 0 -
+I Experimental 3 3 - 0 0 0 -
+I Experimental 0 0 - 1 0 0 -
+I Experimental 1 0 - 1 0 0 -
+I Experimental 2 0 - 1 0 0 -
+I Experimental 3 0 - 1 0 0 -
+I Experimental 0 1 - 1 0 0 -
+I Experimental 1 1 - 1 0 0 -
+I Experimental 2 1 - 1 0 0 -
+I Experimental 3 1 - 1 0 0 -
+I Experimental 0 2 - 1 0 0 -
+I Experimental 1 2 - 1 0 0 -
+I Experimental 2 2 - 1 0 0 -
+I Experimental 3 2 - 1 0 0 -
+I Experimental 0 3 - 1 0 0 -
+I Experimental 1 3 - 1 0 0 -
+I Experimental 2 3 - 1 0 0 -
+I Experimental 3 3 - 1 0 0 -
+I Experimental 0 0 B 0 0 1 Lightning_Bolt
+I Experimental 1 0 B 0 0 1 Lightning_Bolt
+I Experimental 2 0 B 0 0 1 Lightning_Bolt
+I Experimental 3 0 B 0 0 1 Lightning_Bolt
+I Experimental 0 1 B 0 0 1 Lightning_Bolt
+I Experimental 1 1 B 0 0 1 Lightning_Bolt
+I Experimental 2 1 B 0 0 1 Lightning_Bolt
+I Experimental 3 1 B 0 0 1 Lightning_Bolt
+I Experimental 0 2 B 0 0 1 Lightning_Bolt
+I Experimental 1 2 B 0 0 1 Lightning_Bolt
+I Experimental 2 2 B 0 0 1 Lightning_Bolt
+I Experimental 3 2 B 0 0 1 Lightning_Bolt
+I Experimental 0 3 B 0 0 1 Lightning_Bolt
+I Experimental 1 3 B 0 0 1 Lightning_Bolt
+I Experimental 2 3 B 0 0 1 Lightning_Bolt
+I Experimental 3 3 B 0 0 1 Lightning_Bolt
+I Experimental 0 0 B 1 0 1 Lightning_Bolt
+I Experimental 1 0 B 1 0 1 Lightning_Bolt
+I Experimental 2 0 B 1 0 1 Lightning_Bolt
+I Experimental 3 0 B 1 0 1 Lightning_Bolt
+I Experimental 0 1 B 1 0 1 Lightning_Bolt
+I Experimental 1 1 B 1 0 1 Lightning_Bolt
+I Experimental 2 1 B 1 0 1 Lightning_Bolt
+I Experimental 3 1 B 1 0 1 Lightning_Bolt
+I Experimental 0 2 B 1 0 1 Lightning_Bolt
+I Experimental 1 2 B 1 0 1 Lightning_Bolt
+I Experimental 2 2 B 1 0 1 Lightning_Bolt
+I Experimental 3 2 B 1 0 1 Lightning_Bolt
+I Experimental 0 3 B 1 0 1 Lightning_Bolt
+I Experimental 1 3 B 1 0 1 Lightning_Bolt
+I Experimental 2 3 B 1 0 1 Lightning_Bolt
+I Experimental 3 3 B 1 0 1 Lightning_Bolt
+I Experimental 0 0 C 0 0 1 -
+I Experimental 1 0 C 0 0 1 -
+I Experimental 2 0 C 0 0 1 -
+I Experimental 3 0 C 0 0 1 -
+I Experimental 0 1 C 0 0 1 -
+I Experimental 1 1 C 0 0 1 -
+I Experimental 2 1 C 0 0 1 -
+I Experimental 3 1 C 0 0 1 -
+I Experimental 0 2 C 0 0 1 -
+I Experimental 1 2 C 0 0 1 -
+I Experimental 2 2 C 0 0 1 -
+I Experimental 3 2 C 0 0 1 -
+I Experimental 0 3 C 0 0 1 -
+I Experimental 1 3 C 0 0 1 -
+I Experimental 2 3 C 0 0 1 -
+I Experimental 3 3 C 0 0 1 -
+I Experimental 0 0 C 1 0 1 -
+I Experimental 1 0 C 1 0 1 -
+I Experimental 2 0 C 1 0 1 -
+I Experimental 3 0 C 1 0 1 -
+I Experimental 0 1 C 1 0 1 -
+I Experimental 1 1 C 1 0 1 -
+I Experimental 2 1 C 1 0 1 -
+I Experimental 3 1 C 1 0 1 -
+I Experimental 0 2 C 1 0 1 -
+I Experimental 1 2 C 1 0 1 -
+I Experimental 2 2 C 1 0 1 -
+I Experimental 3 2 C 1 0 1 -
+I Experimental 0 3 C 1 0 1 -
+I Experimental 1 3 C 1 0 1 -
+I Experimental 2 3 C 1 0 1 -
+I Experimental 3 3 C 1 0 1 -
+I Experimental 0 0 - 0 1 0 -
+I Experimental 1 0 - 0 1 0 -
+I Experimental 2 0 - 0 1 0 -
+I Experimental 3 0 - 0 1 0 -
+I Experimental 0 1 - 0 1 0 -
+I Experimental 1 1 - 0 1 0 -
+I Experimental 2 1 - 0 1 0 -
+I Experimental 3 1 - 0 1 0 -
+I Experimental 0 2 - 0 1 0 -
+I Experimental 1 2 - 0 1 0 -
+I Experimental 2 2 - 0 1 0 -
+I Experimental 3 2 - 0 1 0 -
+I Experimental 0 3 - 0 1 0 -
+I Experimental 1 3 - 0 1 0 -
+I Experimental 2 3 - 0 1 0 -
+I Experimental 3 3 - 0 1 0 -
+I Experimental 0 0 - 1 1 0 -
+I Experimental 1 0 - 1 1 0 -
+I Experimental 2 0 - 1 1 0 -
+I Experimental 3 0 - 1 1 0 -
+I Experimental 0 1 - 1 1 0 -
+I Experimental 1 1 - 1 1 0 -
+I Experimental 2 1 - 1 1 0 -
+I Experimental 3 1 - 1 1 0 -
+I Experimental 0 2 - 1 1 0 -
+I Experimental 1 2 - 1 1 0 -
+I Experimental 2 2 - 1 1 0 -
+I Experimental 3 2 - 1 1 0 -
+I Experimental 0 3 - 1 1 0 -
+I Experimental 1 3 - 1 1 0 -
+I Experimental 2 3 - 1 1 0 -
+I Experimental 3 3 - 1 1 0 -
+I Experimental 0 0 B 0 1 0 Lightning_Bolt
+I Experimental 1 0 B 0 1 0 Lightning_Bolt
+I Experimental 2 0 B 0 1 0 Lightning_Bolt
+I Experimental 3 0 B 0 1 0 Lightning_Bolt
+I Experimental 0 1 B 0 1 0 Lightning_Bolt
+I Experimental 1 1 B 0 1 0 Lightning_Bolt
+I Experimental 2 1 B 0 1 0 Lightning_Bolt
+I Experimental 3 1 B 0 1 0 Lightning_Bolt
+I Experimental 0 2 B 0 1 0 Lightning_Bolt
+I Experimental 1 2 B 0 1 0 Lightning_Bolt
+I Experimental 2 2 B 0 1 0 Lightning_Bolt
+I Experimental 3 2 B 0 1 0 Lightning_Bolt
+I Experimental 0 3 B 0 1 0 Lightning_Bolt
+I Experimental 1 3 B 0 1 0 Lightning_Bolt
+I Experimental 2 3 B 0 1 0 Lightning_Bolt
+I Experimental 3 3 B 0 1 0 Lightning_Bolt
+I Experimental 0 0 B 1 1 0 Lightning_Bolt
+I Experimental 1 0 B 1 1 0 Lightning_Bolt
+I Experimental 2 0 B 1 1 0 Lightning_Bolt
+I Experimental 3 0 B 1 1 0 Lightning_Bolt
+I Experimental 0 1 B 1 1 0 Lightning_Bolt
+I Experimental 1 1 B 1 1 0 Lightning_Bolt
+I Experimental 2 1 B 1 1 0 Lightning_Bolt
+I Experimental 3 1 B 1 1 0 Lightning_Bolt
+I Experimental 0 2 B 1 1 0 Lightning_Bolt
+I Experimental 1 2 B 1 1 0 Lightning_Bolt
+I Experimental 2 2 B 1 1 0 Lightning_Bolt
+I Experimental 3 2 B 1 1 0 Lightning_Bolt
+I Experimental 0 3 B 1 1 0 Lightning_Bolt
+I Experimental 1 3 B 1 1 0 Lightning_Bolt
+I Experimental 2 3 B 1 1 0 Lightning_Bolt
+I Experimental 3 3 B 1 1 0 Lightning_Bolt
+I Experimental 0 0 C 0 1 0 Counterspell
+I Experimental 1 0 C 0 1 0 Counterspell
+I Experimental 2 0 C 0 1 0 Counterspell
+I Experimental 3 0 C 0 1 0 Counterspell
+I Experimental 0 1 C 0 1 0 Counterspell
+I Experimental 1 1 C 0 1 0 Counterspell
+I Experimental 2 1 C 0 1 0 Counterspell
+I Experimental 3 1 C 0 1 0 Counterspell
+I Experimental 0 2 C 0 1 0 Counterspell
+I Experimental 1 2 C 0 1 0 Counterspell
+I Experimental 2 2 C 0 1 0 Counterspell
+I Experimental 3 2 C 0 1 0 Counterspell
+I Experimental 0 3 C 0 1 0 Counterspell
+I Experimental 1 3 C 0 1 0 Counterspell
+I Experimental 2 3 C 0 1 0 Counterspell
+I Experimental 3 3 C 0 1 0 Counterspell
+I Experimental 0 0 C 1 1 0 Counterspell
+I Experimental 1 0 C 1 1 0 Counterspell
+I Experimental 2 0 C 1 1 0 Counterspell
+I Experimental 3 0 C 1 1 0 Counterspell
+I Experimental 0 1 C 1 1 0 Counterspell
+I Experimental 1 1 C 1 1 0 Counterspell
+I Experimental 2 1 C 1 1 0 Counterspell
+I Experimental 3 1 C 1 1 0 Counterspell
+I Experimental 0 2 C 1 1 0 Counterspell
+I Experimental 1 2 C 1 1 0 Counterspell
+I Experimental 2 2 C 1 1 0 Counterspell
+I Experimental 3 2 C 1 1 0 Counterspell
+I Experimental 0 3 C 1 1 0 Counterspell
+I Experimental 1 3 C 1 1 0 Counterspell
+I Experimental 2 3 C 1 1 0 Counterspell
+I Experimental 3 3 C 1 1 0 Counterspell

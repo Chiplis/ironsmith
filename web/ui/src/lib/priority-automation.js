@@ -69,7 +69,7 @@ export function priorityHoldReason({
   if (holdRule === "ending" && isEndingPhase(currentState?.phase)) return "ending phase";
   if (holdRule === "if_actions") {
     if (decision.analysis_complete === false) return "checking playable actions";
-    const hasNonPass = (decision.actions || []).some((action) => action.kind !== "pass_priority" && action.payment_proven !== false);
+    const hasNonPass = (decision.actions || []).some((action) => action.kind !== "pass_priority" && (action.payment_proven !== false || action.payment_unknown === true));
     if (hasNonPass) {
       return perspectiveMode === "opponent"
         ? "opponent has playable actions"

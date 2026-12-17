@@ -34,9 +34,9 @@ export function storeFixedStartingBoard(enabled) {
   }
 }
 
-// Two seats play a random constructed format from a seeded mid-game board.
-// Three or more sit down for Commander (or Pauper EDH), which starts as a real
-// match so each player's commander is in the command zone.
+// Two seats play a random constructed format; three or more sit down for
+// Commander (or Pauper EDH). Either way the table starts as a real match:
+// shuffled libraries, seven-card hands and the mulligan decision.
 export const TWO_PLAYER_BOARD_FORMATS = Object.freeze(["modern", "legacy", "pioneer", "standard", "vintage", "pauper"]);
 export const COMMANDER_BOARD_FORMATS = Object.freeze(["commander", "paupercommander"]);
 
@@ -71,7 +71,7 @@ export async function buildRandomStartingBoard(playerNames, startingLife, semant
       const payload = await buildCatalogRandomGame({
         playerNames: names,
         startingLife: commander ? PUBLIC_FORMATS[format].startingLife : startingLife,
-        minScore, format, seatCount, asMatch: commander, rng, fetchImpl, excludedCards, prefetch,
+        minScore, format, seatCount, asMatch: true, rng, fetchImpl, excludedCards, prefetch,
       });
       if (payload.match) payload.match.format = PUBLIC_FORMATS[format].engineFormat;
       return { ...payload, format };

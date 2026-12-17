@@ -192,7 +192,9 @@ test('shortcuts fit the viewport and launch the practice table with the current 
     assert.equal(await hideOnStart.isChecked(), true);
     await hideOnStart.click();
     assert.equal(await page.evaluate(() => localStorage.getItem('ironsmith.showShortcutsOnStart')), 'true');
-    const start = panel.getByRole('button', { name: 'Start tutorial' });
+    const start = panel.getByRole('button', { name: 'Play tutorial' });
+    const versusBot = panel.getByRole('button', { name: 'Play vs bot' });
+    const online = panel.getByRole('button', { name: 'Play online' });
     for (const [width, height] of [[1440, 900], [1280, 720], [1024, 600], [390, 844], [812, 375]]) {
       await page.setViewportSize({ width, height });
       assert.deepEqual(await panel.boundingBox(), { x: 0, y: 0, width, height });
@@ -210,6 +212,8 @@ test('shortcuts fit the viewport and launch the practice table with the current 
             node.scrollHeight <= node.clientHeight && node.scrollWidth <= node.clientWidth));
         assert.ok(fits, `${name} should fit at ${width}×${height}`);
         await start.click({ trial: true });
+        await versusBot.click({ trial: true });
+        await online.click({ trial: true });
       }
     }
     await page.keyboard.press('Escape');

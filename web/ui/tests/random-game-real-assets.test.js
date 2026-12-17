@@ -30,7 +30,7 @@ const fileFetch = async (url) => {
   }
 };
 
-test("startup uses complete supported lobby decks for a 1v1 board", { skip: !built }, async () => {
+test("startup starts a 1v1 match from complete supported lobby decks", { skip: !built }, async () => {
   const names = ["Alice", "Bob"];
   const requested = new Set();
   const fetchImpl = async (url) => {
@@ -44,17 +44,19 @@ test("startup uses complete supported lobby decks for a 1v1 board", { skip: !bui
     rng: createSeededRng("another-startup"), fetchImpl,
   });
   assert.deepEqual(first.players.map(player => player.name), names.slice(0, 2));
-  assert.ok(first.players.every(player => player.life === 25));
   assert.ok(requested.has(`http://localhost/catalog/${first.format}/index.json`));
   assert.notDeepEqual(first, second);
+  // A real match start: no cards are placed; the engine deals and mulligans.
+  assert.ok(first.players.every(player => Object.values(player.zones).flat().length === 0));
+  assert.equal(first.match.format, "normal");
+  assert.equal(first.match.startingLife, 25);
+  assert.deepEqual(first.match.playerNames, names);
+  assert.equal(first.match.commanders, undefined);
   const index = await fileFetch("http://localhost/cards/index.json").then(response => response.json());
   const cards = new Map(index.cards.map(card => [card.name, card]));
-  for (const player of first.players) {
-    assert.equal(player.zones.hand.length, 7);
-    assert.ok(player.zones.library.length >= 40);
-    assert.deepEqual(player.zones.exile, []);
-    assert.deepEqual(player.zones.command, []);
-    for (const name of Object.values(player.zones).flat()) {
+  for (const deck of first.match.decks) {
+    assert.ok(deck.length >= 40);
+    for (const name of deck) {
       assert.ok(cards.has(name), `${name} is supported`);
       assert.ok(cards.get(name).score >= .96, `${name} meets the fidelity setting`);
     }

@@ -59,6 +59,8 @@ pub(super) struct Settings {
     pub bounce: (i64, i64),
     pub bounce_noncreature: (i64, i64),
     pub blink_walker: (u64, u32),
+    /// CONSERVATIVE_ENERGY_PAYMENT_ONLY_IN_COMBAT and _ONLY_DEFENSIVELY.
+    pub conservative_energy: (bool, bool),
 }
 
 impl Profile {
@@ -121,6 +123,7 @@ impl Profile {
             bounce: (200, 200),
             bounce_noncreature: (3, 3),
             blink_walker: (30, 2),
+            conservative_energy: (true, false),
         };
         match self {
             Self::Default => default,
@@ -130,6 +133,7 @@ impl Profile {
                 reattach_gain: 500,
                 flash_early: 0,
                 blink_walker: (15, 2),
+                conservative_energy: (true, true),
                 flash_aura: (0, 5),
                 priority_removal: None,
                 land_removal: (8, 9999, 3),
@@ -158,6 +162,7 @@ impl Profile {
                 equipment_gain: Some(50),
                 flash_early: 30,
                 blink_walker: (60, 1),
+                conservative_energy: (false, false),
                 flash_aura: (3, 10),
                 priority_removal: None,
                 land_removal: (4, 3, 4),

@@ -1877,6 +1877,11 @@
   vertical-align: 1px;
 }
 
+/* The local bar marks the turn with the lit life total; no square. */
+.table-shared-player-header .battlefield-name-text--active::after {
+  display: none;
+}
+
 .battlefield-panel-header .player-name-mana.mana-pool-inline,
 .table-shared-player-header .player-name-mana.mana-pool-inline {
   max-width: clamp(70px, 13cqw, 130px) !important;

@@ -153,6 +153,9 @@ pub(in crate::forge) fn willing(
         let AbilityKind::Triggered(t) = &a.kind else {
             return true;
         };
-        !enters(t) || accepts(g, p, id, t, m, o.is_creature())
+        !enters(t)
+            || (accepts(g, p, id, t, m, o.is_creature())
+                && !punishers::missing_target(g, p, id, o, t)
+                && !name_exceptions::ring_lacks_opponent(g, p, id, o, t))
     })
 }

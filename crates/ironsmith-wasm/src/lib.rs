@@ -2764,6 +2764,9 @@ struct ActionView {
     /// Timing-legal announcements remain clickable while payment is unproven.
     #[serde(skip_serializing_if = "Option::is_none")]
     payment_proven: Option<bool>,
+    /// Offered with its payment search abandoned: neither found nor ruled out.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    payment_unknown: bool,
     from_zone: Option<String>,
     to_zone: Option<String>,
     drag_requires_targets: bool,
@@ -3566,6 +3569,7 @@ impl DecisionView {
                 // Announcing an action still requires authoritative payment.
                 for (view, action) in actions.iter_mut().zip(priority.actions.iter()) {
                     view.payment_proven = Some(priority.payment_proven_actions.as_ref().is_none_or(|proven| proven.contains(action)));
+                    view.payment_unknown = view.payment_proven == Some(false) && priority.payment_unknown_actions.contains(action);
                 }
                 // Even the number of pregame abilities available describes a
                 // hidden hand. Their source becomes public when one is used.
@@ -3577,6 +3581,7 @@ impl DecisionView {
                     }
                     let mut action = build_action_view(game, perspective, viewed_cards, actions.len(), candidate, None);
                     action.payment_proven = Some(false);
+                    action.payment_unknown = priority.payment_unknown_actions.contains(candidate);
                     actions.push(action);
                 }
                 if decision_player == perspective

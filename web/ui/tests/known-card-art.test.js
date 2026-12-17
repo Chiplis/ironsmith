@@ -127,7 +127,7 @@ test("startup chooses a complete board before engine readiness and rechecks its 
   };
   const players = ["Alice", "Bob"];
   const board = await buildRandomStartingBoard(players, 20, 96, { rng: () => .99, fetchImpl, prefetch: true });
-  assert.equal(board.players[0].zones.hand.length, 7);
+  assert.equal(board.match.decks[0].length, 60);
   release();
   const apply = async () => {};
   assert.equal(await loadRandomStartingBoard(players, 20, 90, {

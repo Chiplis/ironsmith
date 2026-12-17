@@ -79,6 +79,8 @@ pub(super) enum Sequence {
     MultipleChoice,
     PlayGraveyard,
     Replay,
+    // ReplaySpell: a graveyard target gains a way to be cast.
+    ReplaySpell,
     FindGate,
     FindThree,
     RevealThree,
@@ -115,6 +117,7 @@ impl Sequence {
                 PlayGraveyard
             }
             (PlayGraveyard, K::ExileInsteadOfGraveyardEffect) => Replay,
+            (Other, K::GrantEffect) if play::replay_grant(e) => ReplaySpell,
             (Other, K::ChooseObjectsEffect)
                 if e.downcast_ref::<ironsmith::effects::ChooseObjectsEffect>()
                     .is_some_and(|x| {
@@ -369,9 +372,11 @@ pub(super) fn activation(
     // a turn with no playable cards gets a separate hand-size threshold.
     if role == Role::Draw && costs.len() == 1 && costs[0].life_amount() == Some(1) {
         let player = &g.players[p.index()];
-        if player.library.is_empty() {
+        // DrawAi.checkPhaseRestrictions still applies before main 2.
+        if player.library.is_empty() || !matches!(g.turn.phase, Phase::NextMain | Phase::Ending) {
             return 0;
         }
+        let vise = vise(g);
         let stalled = g.turn.step == Some(Step::End)
             && g.next_player_in_game_after(g.turn.active_player) == Some(p)
             && g.turn_store.turn_history.spells_cast_by_player(p) == 0
@@ -381,9 +386,11 @@ pub(super) fn activation(
         let hand = player.hand.len() as i64;
         let limit = i64::from(player.max_hand_size);
         let use_now = if stalled {
-            hand == limit
+            if vise { hand < limit } else { hand == limit }
         } else {
-            g.turn.active_player == p && (limit < 0 || hand < limit)
+            !(vise && hand + 1 > 4)
+                && g.turn.active_player == p
+                && (limit < 0 || hand < limit)
         };
         return if use_now { score.max(200) } else { 0 };
     }
@@ -461,6 +468,16 @@ fn delayed_hand(g: &GameState, p: PlayerId, source: ObjectId) -> bool {
     if me.library.is_empty() || !g.stack.is_empty() {
         return false;
     }
+    // Prefer an existing pay-1-life draw permanent (Yawgmoth's Bargain).
+    if g.battlefield.iter().any(|&id| {
+        id != source
+            && !g.is_phased_out(id)
+            && g.current_controller(id) == Some(p)
+            && g.object(id).is_some_and(life_draw)
+    }) {
+        return false;
+    }
+    let vise = vise(g);
     let reserved = g
         .get_exiled_with_source_links(source)
         .iter()
@@ -477,9 +494,58 @@ fn delayed_hand(g: &GameState, p: PlayerId, source: ObjectId) -> bool {
             h.spells_cast_by_player(p) == 0 && h.lands_entered_under_controller(p) == 0
         })
     {
-        return hand == limit;
+        return if vise { hand < limit } else { hand == limit };
     }
-    g.turn.active_player == p && (limit < 0 || hand < limit)
+    !(vise && hand >= 4) && g.turn.active_player == p && (limit < 0 || hand < limit)
+}
+
+// An activated ability whose only cost is 1 life and whose effect is a draw.
+fn life_draw(o: &Object) -> bool {
+    o.abilities.iter().any(|a| {
+        let AbilityKind::Activated(act) = &a.kind else {
+            return false;
+        };
+        let costs = act.mana_cost.costs();
+        costs.len() == 1
+            && costs[0].life_amount() == Some(1)
+            && Plan::from_program(&act.effects).primary == Role::Draw
+    })
+}
+
+// SpecialCardAi checks for a Black Vise anywhere on the battlefield: an
+// upkeep trigger dealing damage equal to cards in hand minus four.
+fn vise(g: &GameState) -> bool {
+    use ironsmith::Value;
+    use ironsmith_core::trigger_model::TriggerKind;
+    g.battlefield.iter().any(|&id| {
+        !g.is_phased_out(id)
+            && g.object(id).is_some_and(|o| {
+                o.abilities.iter().any(|a| {
+                    let AbilityKind::Triggered(t) = &a.kind else {
+                        return false;
+                    };
+                    matches!(
+                        t.trigger.compiled_model().map(|m| &m.kind),
+                        Some(TriggerKind::BeginningOfUpkeep { .. })
+                    ) && t
+                        .effects
+                        .segments
+                        .iter()
+                        .flat_map(|s| &s.default_effects)
+                        .any(|e| {
+                            cards::instruction(e)
+                                .downcast_ref::<ironsmith::effects::DealDamageEffect>()
+                                .is_some_and(|d| match d.amount.unhinted() {
+                                    Value::Add(a, b) => {
+                                        matches!(a.unhinted(), Value::Count(f) if f.zone == Some(Zone::Hand))
+                                            && matches!(b.unhinted(), Value::Fixed(-4))
+                                    }
+                                    _ => false,
+                                })
+                        })
+                })
+            })
+    })
 }
 
 fn shield(state: Sequence, e: &Effect) -> Sequence {
