@@ -59,25 +59,46 @@ fn java_multi_zone_and_previous_turn_decisions() {
                 }
                 cast(g.create_object_from_definition(&wheel, p, Zone::Hand))
             }
-            "brooch" | "bargain" => {
+            "brooch" => {
+                // The fixture records NullBrooch.consider alone, which reads
+                // only the hand size. The full pipeline then asks
+                // willPayCosts' checkDiscardCost to discard the hand, so the
+                // hand holds lands with six lands in play: every card has a
+                // DiscardCost preference and only consider decides.
+                let forest = crate::finishers::tests::land("Forest", ironsmith::Subtype::Forest);
+                for zone in [Zone::Battlefield, Zone::Hand] {
+                    let count = if zone == Zone::Hand { n(1) } else { 6 };
+                    for _ in 0..count {
+                        g.create_object_from_definition(&forest, p, zone);
+                    }
+                }
+                g.turn.active_player = q;
+                let id = g.create_object_from_definition(&wheel, q, Zone::Stack);
+                g.stack.push(StackEntry::new(id, q));
+                let source = g.create_object_from_definition(&brooch, p, Zone::Battlefield);
+                let ability_index = g
+                    .object(source)
+                    .unwrap()
+                    .abilities
+                    .iter()
+                    .position(|a| matches!(a.kind, AbilityKind::Activated(_)))
+                    .unwrap();
+                LegalAction::ActivateAbility {
+                    source,
+                    ability_index,
+                }
+            }
+            "bargain" => {
                 fill(&mut g, p, Zone::Hand, n(1));
-                let def = if f[0] == "bargain" {
-                    fill(&mut g, p, Zone::Library, n(2));
-                    if n(3) != 0 {
-                        g.turn.active_player = q
-                    }
-                    if n(3) == 2 {
-                        g.turn.phase = Phase::Ending;
-                        g.turn.step = Some(Step::End)
-                    }
-                    &bargain
-                } else {
-                    g.turn.active_player = q;
-                    let id = g.create_object_from_definition(&wheel, q, Zone::Stack);
-                    g.stack.push(StackEntry::new(id, q));
-                    &brooch
-                };
-                let source = g.create_object_from_definition(def, p, Zone::Battlefield);
+                fill(&mut g, p, Zone::Library, n(2));
+                if n(3) != 0 {
+                    g.turn.active_player = q
+                }
+                if n(3) == 2 {
+                    g.turn.phase = Phase::Ending;
+                    g.turn.step = Some(Step::End)
+                }
+                let source = g.create_object_from_definition(&bargain, p, Zone::Battlefield);
                 let ability_index = g
                     .object(source)
                     .unwrap()

@@ -107,19 +107,26 @@ export default function useHandBattlefieldClearance(handRef, layoutKey, suspende
       trackUntil = view.performance.now() + 500;
       if (!frame) frame = view.requestAnimationFrame(measure);
     };
+    // Sheets and dialogs (the lobby, deck browsers, settings) never move the
+    // battlefield; their own rendering and scrolling must not make every hand
+    // re-measure the board each frame.
+    const inDialog = target => Boolean((target?.nodeType === 1 ? target : target?.parentElement)
+      ?.closest?.('[role="dialog"], [role="alertdialog"]'));
     const mutations = new MutationObserver(records => {
       // Scene bounds change on battlefield-layout-fitted. Decorative motion
       // inside a card (e.g. flying) must not keep both hands measuring forever.
       if (records.some(({ target, attributeName }) =>
         !(target === shell && attributeName === "style") && !target.closest?.(".battlefield-scene")
+        && !inDialog(target)
       )) schedule();
     });
+    const scrolled = event => { if (!inDialog(event.target)) schedule(); };
     mutations.observe(doc.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["class", "style", "data-open"] });
     const resize = new ResizeObserver(schedule);
     resize.observe(doc.documentElement);
     resize.observe(shell);
     view.addEventListener("resize", schedule);
-    doc.addEventListener("scroll", schedule, true);
+    doc.addEventListener("scroll", scrolled, true);
     view.addEventListener("ironsmith:battlefield-layout-fitted", schedule);
     schedule();
     return () => {
@@ -127,7 +134,7 @@ export default function useHandBattlefieldClearance(handRef, layoutKey, suspende
       mutations.disconnect();
       resize.disconnect();
       view.removeEventListener("resize", schedule);
-      doc.removeEventListener("scroll", schedule, true);
+      doc.removeEventListener("scroll", scrolled, true);
       view.removeEventListener("ironsmith:battlefield-layout-fitted", schedule);
       shell.style.translate = previousTranslate;
     };

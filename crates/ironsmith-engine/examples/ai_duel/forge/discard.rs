@@ -2,7 +2,8 @@
 //! DiscardAi.checkApiLogic and discardTargetAI for direct discard spells,
 //! its chkDrawback for a discard after a draw, and the
 //! AiController.getCardsToDiscard logics recognized from compiled shapes:
-//! DiscardUncastableAndExcess, UnlessAtLife.N and Always. See NOTICE.md.
+//! DiscardUncastableAndExcess, UnlessAtLife.N and Always, and
+//! ComputerUtil.getCardsToDiscardFromOpponent. See NOTICE.md.
 use super::*;
 use ironsmith::{
     ChooseSpec, Effect, PlayerFilter, Value,
@@ -170,6 +171,117 @@ pub(super) fn choose(g: &GameState, c: &SelectObjectsContext) -> Option<Vec<Obje
     menu.candidates.retain(|item| selected.contains(&item.id));
     fallback::objects(g, &menu)?;
     Some(selected)
+}
+
+// The hand choice of a "reveals their hand, you choose a card from it,
+// that player discards that card" instruction pair (Duress, Thoughtseize):
+// the cards of the source's ChooseObjects from a hand by its controller
+// that the next instruction discards. Returns the choice's card filter.
+fn opponent_choice(o: &Object) -> Option<&ironsmith::ObjectFilter> {
+    use ironsmith_core::effect::ChooseObjectsEffect;
+    let programs = o
+        .spell_effect
+        .iter()
+        .map(|p| &**p)
+        .chain(o.abilities.iter().filter_map(|a| match &a.kind {
+            AbilityKind::Activated(t) => Some(&t.effects),
+            AbilityKind::Triggered(t) => Some(&t.effects),
+            _ => None,
+        }));
+    for program in programs {
+        for list in program_lists(program) {
+            for pair in list.windows(2) {
+                let Some(choose) =
+                    cards::instruction(&pair[0]).downcast_ref::<ChooseObjectsEffect>()
+                else {
+                    continue;
+                };
+                let chosen = discard_of(&pair[1])
+                    .and_then(|(d, _)| d.card_filter.as_ref())
+                    .is_some_and(|f| {
+                        f.tagged_constraints.iter().any(|t| {
+                            t.tag == choose.tag
+                                && t.relation
+                                    == ironsmith_core::TaggedOpbjectRelation::IsTaggedObject
+                        })
+                    });
+                if choose.chooser == PlayerFilter::You
+                    && choose.zone.or(choose.filter.zone) == Some(Zone::Hand)
+                    && chosen
+                {
+                    return Some(&choose.filter);
+                }
+            }
+        }
+    }
+    None
+}
+
+// ComputerUtil.getCardsToDiscardFromOpponent: we choose the cards an
+// opponent discards from their revealed hand. Cards recognized as
+// DiscardMeByOpp or DiscardMe are left out unless nothing else is valid.
+// A single creature choice takes the best creature; otherwise the cards
+// go by mana value, highest first.
+pub(super) fn from_opponent(g: &GameState, c: &SelectObjectsContext) -> Option<Vec<ObjectId>> {
+    if c.min == 0 || c.cost_payment.is_some() || c.allow_partial_completion {
+        return None;
+    }
+    let filter = opponent_choice(g.object(c.source?)?)?;
+    let mut valid = vec![];
+    let mut discarder = None;
+    for item in c.candidates.iter().filter(|item| item.legal) {
+        let o = g.object(item.id)?;
+        if o.zone != Zone::Hand || o.name.as_str() != item.name || g.is_face_down(item.id) {
+            return None;
+        }
+        if discarder.replace(o.owner).is_some_and(|d| d != o.owner) {
+            return None;
+        }
+        if !valid.contains(&item.id) {
+            valid.push(item.id);
+        }
+    }
+    if !g.are_opponents(c.player, discarder?) {
+        return None;
+    }
+    let max = c.max.unwrap_or(valid.len()).min(valid.len());
+    let mut good: Vec<_> = valid
+        .iter()
+        .copied()
+        .filter(|&id| {
+            g.object(id)
+                .is_some_and(|o| !tribute::discard_me_by_opp(o) && tribute::discard_me(o).is_none())
+        })
+        .collect();
+    if good.is_empty() {
+        good = valid;
+    }
+    let creature = filter.card_types.contains(&CardType::Creature)
+        && !filter.excluded_card_types.contains(&CardType::Creature);
+    let chosen = if c.min == 1 && max == 1 && creature {
+        let mut best: Option<(ObjectId, i32)> = None;
+        for &id in &good {
+            let v = body(g, id).value;
+            if g.object(id).is_some_and(|o| o.is_creature()) && best.is_none_or(|(_, b)| v > b) {
+                best = Some((id, v));
+            }
+        }
+        vec![best?.0]
+    } else {
+        // Forge fills a shortfall of good cards at random, which is not
+        // ported. The rules-text length order of equal mana values is not
+        // either; those keep hand order.
+        if good.len() < c.min {
+            return None;
+        }
+        good.sort_by_key(|&id| std::cmp::Reverse(g.object(id).map_or(0, mana_value)));
+        good.truncate(max);
+        good
+    };
+    let mut menu = c.clone();
+    menu.candidates.retain(|item| chosen.contains(&item.id));
+    fallback::objects(g, &menu)?;
+    Some(chosen)
 }
 
 // Every instruction list of a program, outermost first, so the patterns

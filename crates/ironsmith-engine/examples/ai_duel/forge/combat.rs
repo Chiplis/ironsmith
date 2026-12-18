@@ -603,7 +603,9 @@ pub(super) fn declare(
                             legal.iter().any(|(_, b)| b.power > 0)
                         } else {
                             // Nor without an attack trigger worth the block.
-                            !a.lifelink && !attack_hazards::has_attack_effect(g, creature)
+                            !a.lifelink
+                                && !attack_hazards::has_attack_effect(g, creature)
+                                && !combat_hints::combat_effect(g, creature)
                         })
                 {
                     safe = false;
@@ -842,6 +844,7 @@ pub(super) fn declare(
                     || profitable
                     || (memory.profile.settings().avoid_certain_block
                         && !harmful(a)
+                        && !combat_hints::combat_effect(g, opt.creature)
                         && army.len() <= defenders.len())
                 {
                     return false;
@@ -853,7 +856,11 @@ pub(super) fn declare(
                         continue;
                     }
                     let trade = exchange(a, &[b]);
-                    if trade.killed || (harmful(b) && trade.cost == 0) {
+                    // HasCombatEffect and HasBlockEffect blockers are as
+                    // dangerous as lifelink and wither ones that survive.
+                    if trade.killed
+                        || ((harmful(b) || combat_hints::block_effect(g, *id)) && trade.cost == 0)
+                    {
                         return false;
                     }
                     danger |= harmful(b);
@@ -1504,39 +1511,44 @@ pub(super) fn assign(
                     let group: Vec<_> = ids.iter().map(|id| &pool[id]).collect();
                     let r = exchange(a, &group);
                     let forced = ids.iter().any(|&id| g.must_block_attacker(id, o.attacker));
-                    let quality = if forced {
-                        4
-                    } else {
-                        match stage {
-                            Good | Safe if r.killed && r.cost == 0 => 3,
-                            Good | Safe if r.cost == 0 && r.saved > 0 => 2,
-                            Good | Safe if r.killed && a.value - r.cost > margin => 1,
-                            Trade | EmergencyTrades => 1,
-                            Chump if aimed_at_player(o.attacker) && r.saved > 0 => 1,
-                            _ => return,
-                        }
+                    let natural = match stage {
+                        Good | Safe if r.killed && r.cost == 0 => Some(3),
+                        Good | Safe if r.cost == 0 && r.saved > 0 => Some(2),
+                        Good | Safe if r.killed && a.value - r.cost > margin => Some(1),
+                        Trade | EmergencyTrades => Some(1),
+                        Chump if aimed_at_player(o.attacker) && r.saved > 0 => Some(1),
+                        _ => None,
+                    };
+                    let quality = match (forced, natural) {
+                        (true, _) => 4,
+                        (false, Some(q)) => q,
+                        (false, None) => return,
                     };
                     // Each pass spends the lowest-valued suitable blocker.
                     let score = i64::from(quality) * 1_000_000_000
                         - group.iter().map(|b| i64::from(b.value)).sum::<i64>();
                     if score > best_score {
                         best_score = score;
-                        best = Some((ids.to_vec(), r.relief));
+                        // A block made only because of the requirement
+                        // stands in for makeRequiredBlocks.
+                        best = Some((ids.to_vec(), r.relief, natural.is_none()));
                     }
                 };
                 for id in &eligible {
                     consider(&[*id])
                 }
-                if let Some((ids, saved)) = best {
+                if let Some((ids, saved, required)) = best {
                     if aimed_at_player(o.attacker) && !provisional.contains(&o.attacker) {
                         damage[i] = damage[i].saturating_sub(saved);
                     }
                     for blocker in ids {
-                        used.insert(blocker);
                         out.push(BlockerDeclaration {
                             blocker,
                             blocking: o.attacker,
-                        })
+                        });
+                        if !required || !keeps_blocking(g, &out, blocker) {
+                            used.insert(blocker);
+                        }
                     }
                     blocked.insert(o.attacker);
                 }
@@ -1661,16 +1673,62 @@ pub(super) fn assign(
                 .get(&id)
                 .is_some_and(|&n| n > 0)
     };
+    // A blocker told to block specific creatures (Card.getMustBlockCards,
+    // a resolved "target creature blocks ... if able") stays available
+    // while it blocked fewer than it must and can block more
+    // (CombatUtil.canBlockMoreCreatures); a lure attacker's requirement
+    // and blocksEachCombatIfAble use it up after its first block.
+    //
+    // The gate is CombatUtil.mustBlockAnAttacker, a check over all of the
+    // blocker's requirements, not over the current attacker: the blocker
+    // has some requirement among the attackers it can block (lures, and
+    // its must-block cards that attack) and blocks none of them
+    // (Collections.disjoint). A requirement on an attacker that needs
+    // more blockers counts only when the defender's other creatures that
+    // can block it reach that minimum on their own. While it holds,
+    // CombatUtil.canBlock(attacker, blocker, combat) forbids blocking an
+    // attacker that is neither a lure nor one of the blocker's must-block
+    // cards, so the blocker goes to its own requirement, not to the first
+    // attacker in attackers order.
+    let must_block_an_attacker = |id: ObjectId, out: &[BlockerDeclaration]| {
+        let Some(all) = g.required_attackers_for_blocker(id) else {
+            return false;
+        };
+        let requirements: Vec<ObjectId> = attackers
+            .iter()
+            .filter(|(o, a)| {
+                let min = o.min_blockers.max(if a.menace { 2 } else { 1 });
+                all.contains(&o.attacker)
+                    && o.valid_blockers.iter().any(|&(b, _)| b == id)
+                    && (min <= 1 || o.valid_blockers.len() > min)
+            })
+            .map(|(o, _)| o.attacker)
+            .collect();
+        !requirements.is_empty()
+            && !out
+                .iter()
+                .any(|b| b.blocker == id && requirements.contains(&b.blocking))
+    };
     for (o, _) in &attackers {
         for &(id, _) in &o.valid_blockers {
+            let blocking = || out.iter().filter(|b| b.blocker == id);
+            let required = || {
+                g.required_attackers_for_blocker(id)
+                    .is_some_and(|all| all.contains(&o.attacker))
+            };
+            let must = must_block_an_attacker(id, &out);
             if !used.contains(&id)
-                && (g.must_block_attacker(id, o.attacker) || blocks_each_combat(id))
+                && ((must && required()) || (!must && blocks_each_combat(id)))
+                && !blocking().any(|b| b.blocking == o.attacker)
+                && blocking().count() < block_capacity(g, id)
             {
-                used.insert(id);
                 out.push(BlockerDeclaration {
                     blocker: id,
                     blocking: o.attacker,
                 });
+                if !keeps_blocking(g, &out, id) {
+                    used.insert(id);
+                }
             }
         }
     }
@@ -1784,6 +1842,68 @@ pub(super) fn assign(
         }
     }
     out
+}
+
+fn static_abilities(
+    g: &GameState,
+    id: ObjectId,
+) -> Vec<ironsmith::static_abilities::StaticAbility> {
+    g.current_abilities(id)
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|a| match a.kind {
+            AbilityKind::Static(s) => Some(s),
+            _ => None,
+        })
+        .collect()
+}
+
+// A lure: the creature's own compiled "all creatures able to block it
+// do so" requirement, which Forge keeps on the attacker rather than in
+// the blocker's must-block cards.
+fn lures(g: &GameState, attacker: ObjectId) -> bool {
+    static_abilities(g, attacker).iter().any(|s| {
+        matches!(
+            s.rule_restriction_parts(),
+            Some((ironsmith::effect::Restriction::MustBlockSpecificAttacker { .. }, _, _))
+        )
+    })
+}
+
+// makeRequiredBlocks keeps a blocker in blockersLeft after a required
+// block while it has must-block cards, blocked fewer creatures than it
+// must, and can block more (CombatUtil.canBlockMoreCreatures).
+fn keeps_blocking(g: &GameState, out: &[BlockerDeclaration], blocker: ObjectId) -> bool {
+    let must = must_block_cards(g, blocker);
+    let blocked = out.iter().filter(|b| b.blocker == blocker).count();
+    must > 0 && blocked != must && blocked < block_capacity(g, blocker)
+}
+
+// Card.getMustBlockCards().size(): the creatures a blocker was told to
+// block, attacking or not, other than lure requirements. Forge keys the
+// must-block cards by timestamp, but getMustBlockCards copies their
+// concatenation into a CardCollection, which is a set, so a creature
+// named by two resolutions counts once.
+fn must_block_cards(g: &GameState, blocker: ObjectId) -> usize {
+    g.required_attackers_for_blocker(blocker)
+        .map_or(0, |all| all.iter().filter(|&&a| !lures(g, a)).count())
+}
+
+// How many attackers a blocker can block (1 + Card.canBlockAdditional,
+// or any number with Card.canBlockAny), from its compiled statics.
+fn block_capacity(g: &GameState, blocker: ObjectId) -> usize {
+    use ironsmith::static_abilities::StaticAbilityId;
+    let statics = static_abilities(g, blocker);
+    if statics
+        .iter()
+        .any(|s| s.id() == StaticAbilityId::CanBlockAnyNumber)
+    {
+        return usize::MAX;
+    }
+    statics
+        .iter()
+        .filter_map(|s| s.additional_blockable_attackers_for_source(g, blocker))
+        .fold(1, usize::saturating_add)
 }
 
 // Unassigned legal blockers in blockersLeft order: power ascending,

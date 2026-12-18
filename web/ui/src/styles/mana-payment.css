@@ -63,3 +63,9 @@
 .mana-payment-submit-row[data-pay-hold="true"] > .mana-payment-secondary-controls { grid-column:1 / -1; grid-row:2; }
 .mana-payment-submit-row[data-pay-hold="true"] > .mana-payment-secondary-controls > .decision-cancel-button { flex:1 1 0; }
 .mana-payment-submit-row[data-pay-hold="true"] > .mana-payment-secondary-controls > .decision-quick-controls:empty { display:none; }
+
+/* Pay and Pay & hold are a speech-bubble menu over this row; the row keeps
+   the quick controls and warnings, and its anchor is where the bubble points. */
+.mana-payment-menu-row { display:flex; align-items:center; justify-content:flex-end; gap:6px; width:100%; min-height:36px; }
+.mana-payment-menu-row > .decision-quick-controls:empty { display:none; }
+.mana-payment-menu-anchor { flex:1 1 auto; align-self:stretch; min-width:1px; pointer-events:none; }

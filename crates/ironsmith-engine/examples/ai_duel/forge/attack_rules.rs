@@ -477,7 +477,7 @@ fn exalted_attack(
         .copied()
         .collect();
     let has_attack_effect = attack_hazards::has_attack_effect(g, id);
-    let has_combat_effect = a.wither || a.lifelink;
+    let has_combat_effect = a.wither || a.lifelink || combat_hints::combat_effect(g, id);
     let toughness: i32 = valid.iter().map(|(_, b)| b.life).sum();
     let trample_over = a.trample && a.power > toughness;
     let dangerous = valid.iter().any(|(_, b)| b.lifelink || b.wither);
@@ -485,7 +485,7 @@ fn exalted_attack(
     let avoid = memory.profile.settings().avoid_certain_block;
     let (mut worthless, mut kill_all, mut kill_dangerous) = (true, true, true);
     let mut possible = 0;
-    for (_, b) in &valid {
+    for (blocker, b) in &valid {
         if !(worthless || kill_dangerous || possible < 2) {
             continue;
         }
@@ -496,7 +496,7 @@ fn exalted_attack(
         }
         if kill_dangerous && trade.cost == 0 {
             kill_all = false;
-            if b.wither || b.lifelink {
+            if b.wither || b.lifelink || combat_hints::block_effect(g, *blocker) {
                 kill_dangerous = false;
             }
             // Attacking too recklessly: a certain chump attack, or a

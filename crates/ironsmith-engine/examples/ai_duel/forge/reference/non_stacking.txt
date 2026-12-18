@@ -1,0 +1,392 @@
+A Default Shackles a 0 0
+A Default Shackles a 1 1
+A Default Shackles b 0 0
+A Default Shackles b 1 1
+A Default Shackles r 0 0
+A Default Shackles r 1 1
+A Default Shackles c 0 0
+A Default Shackles c 1 1
+A Default Shackles d 0 0
+A Default Shackles d 1 -1
+A Default Manacles a 0 0
+A Default Manacles a 1 1
+A Default Manacles b 0 0
+A Default Manacles b 1 1
+A Default Manacles r 0 0
+A Default Manacles r 1 1
+A Default Manacles c 0 0
+A Default Manacles c 1 1
+A Default Manacles d 0 0
+A Default Manacles d 1 -1
+A Default Apathy a 0 0
+A Default Apathy a 1 1
+A Default Apathy b 0 0
+A Default Apathy b 1 1
+A Default Apathy r 0 0
+A Default Apathy r 1 1
+A Default Apathy c 0 0
+A Default Apathy c 1 1
+A Default Apathy d 0 0
+A Default Apathy d 1 -1
+A Default Pacifism a 0 0
+A Default Pacifism a 1 1
+A Default Pacifism b 0 0
+A Default Pacifism b 1 1
+A Default Pacifism r 0 0
+A Default Pacifism r 1 1
+A Default Pacifism c 0 0
+A Default Pacifism c 1 1
+A Default Pacifism d 0 0
+A Default Pacifism d 1 -1
+A Default Weaken a 0 0
+A Default Weaken a 1 0
+A Default Weaken b 0 0
+A Default Weaken b 1 0
+A Default Weaken r 0 0
+A Default Weaken r 1 1
+A Default Weaken c 0 0
+A Default Weaken c 1 1
+A Default Weaken d 0 0
+A Default Weaken d 1 0
+E Default Spurs c r 0 0 0
+E Default Spurs c r 0 1 -1
+E Default Spurs c r 1 0 2
+E Default Spurs c r 1 1 -1
+E Default Spurs c a 0 0 0
+E Default Spurs c a 0 1 -1
+E Default Spurs c a 1 0 1
+E Default Spurs c a 1 1 -1
+E Default Spurs b r 0 0 2
+E Default Spurs b r 0 1 -1
+E Default Spurs b r 1 0 2
+E Default Spurs b r 1 1 -1
+E Default Spurs b a 0 0 0
+E Default Spurs b a 0 1 -1
+E Default Spurs b a 1 0 1
+E Default Spurs b a 1 1 -1
+E Default Mold c r 0 0 0
+E Default Mold c r 0 1 -1
+E Default Mold c r 1 0 2
+E Default Mold c r 1 1 -1
+E Default Mold c a 0 0 0
+E Default Mold c a 0 1 -1
+E Default Mold c a 1 0 1
+E Default Mold c a 1 1 -1
+E Default Mold b r 0 0 2
+E Default Mold b r 0 1 -1
+E Default Mold b r 1 0 2
+E Default Mold b r 1 1 -1
+E Default Mold b a 0 0 0
+E Default Mold b a 0 1 -1
+E Default Mold b a 1 0 1
+E Default Mold b a 1 1 -1
+E Default Blade c r 0 0 0
+E Default Blade c r 0 1 -1
+E Default Blade c r 1 0 0
+E Default Blade c r 1 1 -1
+E Default Blade c a 0 0 0
+E Default Blade c a 0 1 -1
+E Default Blade c a 1 0 0
+E Default Blade c a 1 1 -1
+E Default Blade b r 0 0 2
+E Default Blade b r 0 1 -1
+E Default Blade b r 1 0 0
+E Default Blade b r 1 1 -1
+E Default Blade b a 0 0 0
+E Default Blade b a 0 1 -1
+E Default Blade b a 1 0 0
+E Default Blade b a 1 1 -1
+A Cautious Shackles a 0 0
+A Cautious Shackles a 1 1
+A Cautious Shackles b 0 0
+A Cautious Shackles b 1 1
+A Cautious Shackles r 0 0
+A Cautious Shackles r 1 1
+A Cautious Shackles c 0 0
+A Cautious Shackles c 1 1
+A Cautious Shackles d 0 0
+A Cautious Shackles d 1 -1
+A Cautious Manacles a 0 0
+A Cautious Manacles a 1 1
+A Cautious Manacles b 0 0
+A Cautious Manacles b 1 1
+A Cautious Manacles r 0 0
+A Cautious Manacles r 1 1
+A Cautious Manacles c 0 0
+A Cautious Manacles c 1 1
+A Cautious Manacles d 0 0
+A Cautious Manacles d 1 -1
+A Cautious Apathy a 0 0
+A Cautious Apathy a 1 1
+A Cautious Apathy b 0 0
+A Cautious Apathy b 1 1
+A Cautious Apathy r 0 0
+A Cautious Apathy r 1 1
+A Cautious Apathy c 0 0
+A Cautious Apathy c 1 1
+A Cautious Apathy d 0 0
+A Cautious Apathy d 1 -1
+A Cautious Pacifism a 0 0
+A Cautious Pacifism a 1 1
+A Cautious Pacifism b 0 0
+A Cautious Pacifism b 1 1
+A Cautious Pacifism r 0 0
+A Cautious Pacifism r 1 1
+A Cautious Pacifism c 0 0
+A Cautious Pacifism c 1 1
+A Cautious Pacifism d 0 0
+A Cautious Pacifism d 1 -1
+A Cautious Weaken a 0 0
+A Cautious Weaken a 1 0
+A Cautious Weaken b 0 0
+A Cautious Weaken b 1 0
+A Cautious Weaken r 0 0
+A Cautious Weaken r 1 1
+A Cautious Weaken c 0 0
+A Cautious Weaken c 1 1
+A Cautious Weaken d 0 0
+A Cautious Weaken d 1 0
+E Cautious Spurs c r 0 0 0
+E Cautious Spurs c r 0 1 -1
+E Cautious Spurs c r 1 0 2
+E Cautious Spurs c r 1 1 -1
+E Cautious Spurs c a 0 0 0
+E Cautious Spurs c a 0 1 -1
+E Cautious Spurs c a 1 0 1
+E Cautious Spurs c a 1 1 -1
+E Cautious Spurs b r 0 0 2
+E Cautious Spurs b r 0 1 -1
+E Cautious Spurs b r 1 0 2
+E Cautious Spurs b r 1 1 -1
+E Cautious Spurs b a 0 0 0
+E Cautious Spurs b a 0 1 -1
+E Cautious Spurs b a 1 0 1
+E Cautious Spurs b a 1 1 -1
+E Cautious Mold c r 0 0 0
+E Cautious Mold c r 0 1 -1
+E Cautious Mold c r 1 0 2
+E Cautious Mold c r 1 1 -1
+E Cautious Mold c a 0 0 0
+E Cautious Mold c a 0 1 -1
+E Cautious Mold c a 1 0 1
+E Cautious Mold c a 1 1 -1
+E Cautious Mold b r 0 0 2
+E Cautious Mold b r 0 1 -1
+E Cautious Mold b r 1 0 2
+E Cautious Mold b r 1 1 -1
+E Cautious Mold b a 0 0 0
+E Cautious Mold b a 0 1 -1
+E Cautious Mold b a 1 0 1
+E Cautious Mold b a 1 1 -1
+E Cautious Blade c r 0 0 0
+E Cautious Blade c r 0 1 -1
+E Cautious Blade c r 1 0 0
+E Cautious Blade c r 1 1 -1
+E Cautious Blade c a 0 0 0
+E Cautious Blade c a 0 1 -1
+E Cautious Blade c a 1 0 0
+E Cautious Blade c a 1 1 -1
+E Cautious Blade b r 0 0 2
+E Cautious Blade b r 0 1 -1
+E Cautious Blade b r 1 0 0
+E Cautious Blade b r 1 1 -1
+E Cautious Blade b a 0 0 0
+E Cautious Blade b a 0 1 -1
+E Cautious Blade b a 1 0 0
+E Cautious Blade b a 1 1 -1
+A Reckless Shackles a 0 0
+A Reckless Shackles a 1 1
+A Reckless Shackles b 0 0
+A Reckless Shackles b 1 1
+A Reckless Shackles r 0 0
+A Reckless Shackles r 1 1
+A Reckless Shackles c 0 0
+A Reckless Shackles c 1 1
+A Reckless Shackles d 0 0
+A Reckless Shackles d 1 -1
+A Reckless Manacles a 0 0
+A Reckless Manacles a 1 1
+A Reckless Manacles b 0 0
+A Reckless Manacles b 1 1
+A Reckless Manacles r 0 0
+A Reckless Manacles r 1 1
+A Reckless Manacles c 0 0
+A Reckless Manacles c 1 1
+A Reckless Manacles d 0 0
+A Reckless Manacles d 1 -1
+A Reckless Apathy a 0 0
+A Reckless Apathy a 1 1
+A Reckless Apathy b 0 0
+A Reckless Apathy b 1 1
+A Reckless Apathy r 0 0
+A Reckless Apathy r 1 1
+A Reckless Apathy c 0 0
+A Reckless Apathy c 1 1
+A Reckless Apathy d 0 0
+A Reckless Apathy d 1 -1
+A Reckless Pacifism a 0 0
+A Reckless Pacifism a 1 1
+A Reckless Pacifism b 0 0
+A Reckless Pacifism b 1 1
+A Reckless Pacifism r 0 0
+A Reckless Pacifism r 1 1
+A Reckless Pacifism c 0 0
+A Reckless Pacifism c 1 1
+A Reckless Pacifism d 0 0
+A Reckless Pacifism d 1 -1
+A Reckless Weaken a 0 0
+A Reckless Weaken a 1 0
+A Reckless Weaken b 0 0
+A Reckless Weaken b 1 0
+A Reckless Weaken r 0 0
+A Reckless Weaken r 1 1
+A Reckless Weaken c 0 0
+A Reckless Weaken c 1 1
+A Reckless Weaken d 0 0
+A Reckless Weaken d 1 0
+E Reckless Spurs c r 0 0 0
+E Reckless Spurs c r 0 1 -1
+E Reckless Spurs c r 1 0 2
+E Reckless Spurs c r 1 1 -1
+E Reckless Spurs c a 0 0 0
+E Reckless Spurs c a 0 1 -1
+E Reckless Spurs c a 1 0 1
+E Reckless Spurs c a 1 1 -1
+E Reckless Spurs b r 0 0 2
+E Reckless Spurs b r 0 1 -1
+E Reckless Spurs b r 1 0 2
+E Reckless Spurs b r 1 1 -1
+E Reckless Spurs b a 0 0 0
+E Reckless Spurs b a 0 1 -1
+E Reckless Spurs b a 1 0 1
+E Reckless Spurs b a 1 1 -1
+E Reckless Mold c r 0 0 0
+E Reckless Mold c r 0 1 -1
+E Reckless Mold c r 1 0 2
+E Reckless Mold c r 1 1 -1
+E Reckless Mold c a 0 0 0
+E Reckless Mold c a 0 1 -1
+E Reckless Mold c a 1 0 1
+E Reckless Mold c a 1 1 -1
+E Reckless Mold b r 0 0 2
+E Reckless Mold b r 0 1 -1
+E Reckless Mold b r 1 0 2
+E Reckless Mold b r 1 1 -1
+E Reckless Mold b a 0 0 0
+E Reckless Mold b a 0 1 -1
+E Reckless Mold b a 1 0 1
+E Reckless Mold b a 1 1 -1
+E Reckless Blade c r 0 0 0
+E Reckless Blade c r 0 1 -1
+E Reckless Blade c r 1 0 0
+E Reckless Blade c r 1 1 0
+E Reckless Blade c a 0 0 0
+E Reckless Blade c a 0 1 -1
+E Reckless Blade c a 1 0 0
+E Reckless Blade c a 1 1 0
+E Reckless Blade b r 0 0 2
+E Reckless Blade b r 0 1 -1
+E Reckless Blade b r 1 0 0
+E Reckless Blade b r 1 1 -1
+E Reckless Blade b a 0 0 0
+E Reckless Blade b a 0 1 -1
+E Reckless Blade b a 1 0 0
+E Reckless Blade b a 1 1 -1
+A Experimental Shackles a 0 0
+A Experimental Shackles a 1 1
+A Experimental Shackles b 0 0
+A Experimental Shackles b 1 1
+A Experimental Shackles r 0 0
+A Experimental Shackles r 1 1
+A Experimental Shackles c 0 0
+A Experimental Shackles c 1 1
+A Experimental Shackles d 0 0
+A Experimental Shackles d 1 -1
+A Experimental Manacles a 0 0
+A Experimental Manacles a 1 1
+A Experimental Manacles b 0 0
+A Experimental Manacles b 1 1
+A Experimental Manacles r 0 0
+A Experimental Manacles r 1 1
+A Experimental Manacles c 0 0
+A Experimental Manacles c 1 1
+A Experimental Manacles d 0 0
+A Experimental Manacles d 1 -1
+A Experimental Apathy a 0 0
+A Experimental Apathy a 1 1
+A Experimental Apathy b 0 0
+A Experimental Apathy b 1 1
+A Experimental Apathy r 0 0
+A Experimental Apathy r 1 1
+A Experimental Apathy c 0 0
+A Experimental Apathy c 1 1
+A Experimental Apathy d 0 0
+A Experimental Apathy d 1 -1
+A Experimental Pacifism a 0 0
+A Experimental Pacifism a 1 1
+A Experimental Pacifism b 0 0
+A Experimental Pacifism b 1 1
+A Experimental Pacifism r 0 0
+A Experimental Pacifism r 1 1
+A Experimental Pacifism c 0 0
+A Experimental Pacifism c 1 1
+A Experimental Pacifism d 0 0
+A Experimental Pacifism d 1 -1
+A Experimental Weaken a 0 0
+A Experimental Weaken a 1 0
+A Experimental Weaken b 0 0
+A Experimental Weaken b 1 0
+A Experimental Weaken r 0 0
+A Experimental Weaken r 1 1
+A Experimental Weaken c 0 0
+A Experimental Weaken c 1 1
+A Experimental Weaken d 0 0
+A Experimental Weaken d 1 0
+E Experimental Spurs c r 0 0 0
+E Experimental Spurs c r 0 1 -1
+E Experimental Spurs c r 1 0 2
+E Experimental Spurs c r 1 1 -1
+E Experimental Spurs c a 0 0 0
+E Experimental Spurs c a 0 1 -1
+E Experimental Spurs c a 1 0 1
+E Experimental Spurs c a 1 1 -1
+E Experimental Spurs b r 0 0 2
+E Experimental Spurs b r 0 1 -1
+E Experimental Spurs b r 1 0 2
+E Experimental Spurs b r 1 1 -1
+E Experimental Spurs b a 0 0 0
+E Experimental Spurs b a 0 1 -1
+E Experimental Spurs b a 1 0 1
+E Experimental Spurs b a 1 1 -1
+E Experimental Mold c r 0 0 0
+E Experimental Mold c r 0 1 -1
+E Experimental Mold c r 1 0 2
+E Experimental Mold c r 1 1 -1
+E Experimental Mold c a 0 0 0
+E Experimental Mold c a 0 1 -1
+E Experimental Mold c a 1 0 1
+E Experimental Mold c a 1 1 -1
+E Experimental Mold b r 0 0 2
+E Experimental Mold b r 0 1 -1
+E Experimental Mold b r 1 0 2
+E Experimental Mold b r 1 1 -1
+E Experimental Mold b a 0 0 0
+E Experimental Mold b a 0 1 -1
+E Experimental Mold b a 1 0 1
+E Experimental Mold b a 1 1 -1
+E Experimental Blade c r 0 0 0
+E Experimental Blade c r 0 1 -1
+E Experimental Blade c r 1 0 0
+E Experimental Blade c r 1 1 0
+E Experimental Blade c a 0 0 0
+E Experimental Blade c a 0 1 -1
+E Experimental Blade c a 1 0 0
+E Experimental Blade c a 1 1 0
+E Experimental Blade b r 0 0 2
+E Experimental Blade b r 0 1 -1
+E Experimental Blade b r 1 0 0
+E Experimental Blade b r 1 1 -1
+E Experimental Blade b a 0 0 0
+E Experimental Blade b a 0 1 -1
+E Experimental Blade b a 1 0 0
+E Experimental Blade b a 1 1 -1

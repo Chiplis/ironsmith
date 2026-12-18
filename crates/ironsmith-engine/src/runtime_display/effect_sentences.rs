@@ -138,6 +138,79 @@ pub fn effect_summary_text(
     matched_sentences(game, source, source_snapshot, ability_index, effects, false)
 }
 
+/// Rules text for an ability with no printed line of its own, such as a
+/// delayed trigger, or `None` when nothing trustworthy is known.
+///
+/// The text its creator attached comes first (the engine writes one for the
+/// triggers a keyword like warp or dash schedules). Otherwise a delayed
+/// trigger written on a card is quoted from that card: the sentence must read
+/// as a delayed instruction ("... at the beginning of the next end step",
+/// "... this turn", "at end of combat") and account for every effect, so an
+/// unrelated sentence that merely shares a verb is never quoted.
+pub fn unprinted_ability_text(
+    game: &GameState,
+    source: ObjectId,
+    source_snapshot: Option<&ObjectSnapshot>,
+    program: &crate::resolution::ResolutionProgram,
+) -> Option<String> {
+    if let Some(text) = program.display_text.as_deref().map(str::trim).filter(|text| !text.is_empty()) {
+        return Some(text.to_string());
+    }
+    delayed_sentence(game, source, source_snapshot, program.flattened_default_effects())
+}
+
+/// Content words that name an effect in card text, plus the verbs card text
+/// uses for a generic zone move ("return", "put", "exile").
+fn content_keywords(effect: &Effect) -> Vec<String> {
+    let mut keywords: Vec<String> = effect_keywords(std::slice::from_ref(effect))
+        .into_iter()
+        .filter(|word| word.len() >= 3)
+        .collect();
+    if keywords.iter().any(|word| word == "move" || word == "zone") {
+        for verb in ["return", "put", "exile"] {
+            if !keywords.iter().any(|word| word == verb) {
+                keywords.push(verb.to_string());
+            }
+        }
+    }
+    keywords
+}
+
+/// Whether a sentence schedules something for later rather than describing a
+/// printed trigger of its own: delayed instructions name a "next" step, "this
+/// turn", or the end of combat.
+fn reads_as_delayed(sentence: &str) -> bool {
+    let lowered = sentence.to_ascii_lowercase();
+    find_word(&lowered, "next").is_some()
+        || lowered.contains("this turn")
+        || lowered.contains("end of combat")
+}
+
+fn delayed_sentence(
+    game: &GameState,
+    source: ObjectId,
+    source_snapshot: Option<&ObjectSnapshot>,
+    effects: &[Effect],
+) -> Option<String> {
+    let per_effect: Vec<Vec<String>> = effects.iter().map(content_keywords).collect();
+    if per_effect.iter().all(Vec::is_empty) {
+        return None;
+    }
+    candidate_lines(game, source, source_snapshot, None)
+        .iter()
+        .flat_map(|line| split_sentences(line))
+        .filter(|sentence| reads_as_delayed(sentence))
+        .find(|sentence| {
+            per_effect
+                .iter()
+                .all(|keywords| keywords.is_empty() || sentence_matches(sentence, keywords))
+        })
+        .map(|sentence| {
+            let sentence = capitalize_first(sentence.trim());
+            if sentence.ends_with(['.', '!', '?']) { sentence } else { format!("{sentence}.") }
+        })
+}
+
 /// Find the printed sentences covering `effects`.
 ///
 /// With `optional`, only sentences that actually say "may" are eligible and the
@@ -161,7 +234,9 @@ fn matched_sentences(
     let mut best: Option<(usize, String)> = None;
     let mut offers = 0usize;
     let mut sole_offer = None;
-    for line in candidate_lines(game, source, source_snapshot, ability_index) {
+    let printed = candidate_lines(game, source, source_snapshot, ability_index);
+    let printed_lines = printed.len();
+    for (line_index, line) in with_keyword_rules(printed).into_iter().enumerate() {
         let sentences = split_sentences(&line);
         for (index, sentence) in sentences.iter().enumerate() {
             let opening = if optional {
@@ -172,7 +247,9 @@ fn matched_sentences(
             } else {
                 sentence.trim()
             };
-            if optional {
+            // Only a printed offer can stand in for a wordless effect; a
+            // keyword's rules text is quoted only when its words match.
+            if optional && line_index < printed_lines {
                 offers += 1;
                 sole_offer = Some(opening.to_string());
             }
@@ -228,6 +305,18 @@ fn extend_with_followups(
         text.push_str(sentence.trim());
     }
     text.trim_end_matches(['.', ' ']).to_string()
+}
+
+/// The printed lines, then the rules text of the keywords they name (see
+/// [`super::keyword_rules`]). A keyword's offer is written only in its
+/// reminder text, which printed cards drop; printed lines come first, so they
+/// win any tie.
+fn with_keyword_rules(lines: Vec<String>) -> Vec<String> {
+    let rules: Vec<String> = lines
+        .iter()
+        .flat_map(|line| super::keyword_rules::keyword_rules_text(line))
+        .collect();
+    lines.into_iter().chain(rules).collect()
 }
 
 /// The printed text lines that could have produced this effect.
@@ -559,9 +648,82 @@ mod tests {
     }
 
     #[test]
+    fn optional_prompt_quotes_a_keyword_offer_from_its_rules_text() {
+        let sacrifice = Effect::sacrifice(crate::target::ObjectFilter::creature().you_control(), 1);
+
+        assert_eq!(prompt("Exploit", &[sacrifice.clone()]), "Sacrifice a creature");
+        assert_eq!(prompt("Flying, exploit", &[sacrifice]), "Sacrifice a creature");
+    }
+
+    #[test]
+    fn optional_prompt_prefers_a_keyword_offer_over_an_unrelated_printed_one() {
+        // Hidden Strings: the cipher cast is not the printed tap/untap offer.
+        let text = "Tap or untap target permanent, then you may tap or untap another target permanent.\nCipher";
+        let cast = Effect::new(crate::effects::CastTaggedEffect::new("encoded", crate::target::PlayerFilter::You));
+
+        assert_eq!(
+            prompt(text, &[cast]),
+            "Cast a copy of the encoded card without paying its mana cost"
+        );
+    }
+
+    #[test]
     fn optional_prompt_falls_back_to_plain_wording_without_printed_text() {
         assert_eq!(prompt("", &[Effect::draw(1)]), "Perform the effect");
         assert_eq!(prompt("Flying", &[Effect::draw(1)]), "Perform the effect");
+    }
+
+    fn unprinted(text: &str, program: crate::resolution::ResolutionProgram) -> Option<String> {
+        let mut game = crate::tests::test_helpers::setup_two_player_game();
+        let source = source_with_text(&mut game, text);
+        unprinted_ability_text(&game, source, None, &program)
+    }
+
+    #[test]
+    fn unprinted_ability_prefers_the_text_its_creator_wrote() {
+        let program = crate::resolution::ResolutionProgram::from_effects(vec![Effect::exile(
+            crate::target::ChooseSpec::Source,
+        )])
+        .with_display_text("At the beginning of the next end step, exile this permanent.");
+
+        assert_eq!(
+            unprinted("Exile target creature.", program).as_deref(),
+            Some("At the beginning of the next end step, exile this permanent.")
+        );
+    }
+
+    #[test]
+    fn unprinted_ability_quotes_the_delayed_sentence_that_scheduled_it() {
+        let text = "{R}: You may put a creature card from your hand onto the battlefield. That creature gains haste. Sacrifice the creature at the beginning of the next end step.";
+        let program = crate::resolution::ResolutionProgram::from_effects(vec![Effect::sacrifice_source()]);
+
+        assert_eq!(
+            unprinted(text, program).as_deref(),
+            Some("Sacrifice the creature at the beginning of the next end step.")
+        );
+    }
+
+    #[test]
+    fn unprinted_ability_reads_a_generic_zone_move_as_return() {
+        let text = "Exile target creature you control. Return that card to the battlefield under its owner's control at the beginning of the next end step.";
+        let program = crate::resolution::ResolutionProgram::from_effects(vec![Effect::new(
+            crate::effects::MoveToZoneEffect::new(crate::target::ChooseSpec::Source, Zone::Battlefield, false),
+        )]);
+
+        assert_eq!(
+            unprinted(text, program).as_deref(),
+            Some("Return that card to the battlefield under its owner's control at the beginning of the next end step.")
+        );
+    }
+
+    #[test]
+    fn unprinted_ability_never_quotes_a_sentence_that_is_not_delayed_or_not_this_effect() {
+        let sacrifice = || crate::resolution::ResolutionProgram::from_effects(vec![Effect::sacrifice_source()]);
+        // A printed trigger and an activated cost share the verb but schedule nothing.
+        assert_eq!(unprinted("At the beginning of your upkeep, sacrifice this creature.", sacrifice()), None);
+        assert_eq!(unprinted("Sacrifice a creature: Draw a card.", sacrifice()), None);
+        // A delayed sentence about something else is not this trigger.
+        assert_eq!(unprinted("Draw a card at the beginning of the next upkeep.", sacrifice()), None);
     }
 
     #[test]

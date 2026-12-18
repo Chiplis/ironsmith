@@ -1,4 +1,4 @@
-import { allocateBattlefieldScene, battlefieldObjectIds } from '@/lib/battlefield-scene-layout';
+import { allocateBattlefieldScene, arenaBattlefieldRegion, battlefieldObjectIds } from '@/lib/battlefield-scene-layout';
 import { setFieldHoverDwell } from "@/lib/field-hover-dwell";
 import useBattlefieldScene from '@/hooks/useBattlefieldScene';
 import BattlefieldSceneCard from './scene/BattlefieldSceneCard';
@@ -33,6 +33,7 @@ import {
   ALL_PAPER_LANES,
   battlefieldGridSlotAtPoint,
   battlefieldGridContentBounds,
+  battlefieldPlacementCard,
   battlefieldPlacementForDrag,
   PAPER_BACK_LANES,
   PAPER_FRONT_LANES,
@@ -1001,7 +1002,7 @@ export default function BattlefieldRow({
     if (!enablePlacementPreview || !reservations.length) return rememberedSlots;
     const slots = new Map(rememberedSlots);
     for (const { id, slot } of reservations) {
-      slots.set(`stable:${id}`, slot);
+      if (slot) slots.set(`stable:${id}`, slot);
     }
     return slots;
   }, [enablePlacementPreview, rememberedSlots, reservations]);
@@ -1400,7 +1401,10 @@ export default function BattlefieldRow({
   const automaticCompactPlacement = battlefieldAppearance.compactCards
     && !useMobileBattlefieldToken && canPreviewHeldPlacement
     && heldPermanentPlacement && !isBattlefieldMoveDrag;
-  const placementCard = livePermanentPlacement ? dragState?.card : pendingPlacement?.card;
+  const placementCard = useMemo(
+    () => battlefieldPlacementCard(livePermanentPlacement ? dragState?.card : pendingPlacement?.card, heldPermanentPlacement),
+    [livePermanentPlacement, dragState?.card, pendingPlacement?.card, heldPermanentPlacement]
+  );
   // Once the drag reaches the field, crossing a lane boundary or moving
   // over the stack must not collapse and then rebuild the same layout.
   const [previewSession, setPreviewSession] = useState(null);
@@ -1424,13 +1428,13 @@ export default function BattlefieldRow({
     if (!previewId && !reservedCards.length) return null;
     const previewCards = [...layoutCards, ...reservedCards];
     if (previewId) previewCards.push({ ...placementCard, id: previewId, stable_id: previewId,
-      member_ids: [], member_stable_ids: [], lane: heldPermanentPlacement.lane });
+      member_ids: [], member_stable_ids: [] });
     const layout = allocateBattlefieldScene(previewCards, paperLayout, {
       columns: paperLayout.maxCols, singleRow: paperLayoutMode === "single-row",
       side: battlefieldSide, placementSlots,
     });
     return { ...layout, hasPlacement: true };
-  }, [previewId, reservedCards, placementCard, heldPermanentPlacement, layoutCards,
+  }, [previewId, reservedCards, placementCard, layoutCards,
     paperLayout, paperLayoutMode, battlefieldSide, placementSlots]);
   const sceneBaseWidth = 124;
   const sceneBaseHeight = useDesktopPortraitBattlefield ? 124 * 88 / 63
@@ -1567,7 +1571,7 @@ export default function BattlefieldRow({
     const keyboardPlacement = dragState?.keyboard && livePermanentPlacement && canPreviewHeldPlacement;
     if ((!pointerInsideBattlefield && !keyboardPlacement && !previewId) || !isPaperBattlefieldLayout) return [];
     if (previewId && placementGridSlot) return [{
-      key: previewId, placementId: previewId,
+      key: previewId, placementId: previewId, region: arenaBattlefieldRegion(placementCard),
       ...placementGridSlot, occupied: false, active: true,
     }];
     const cells = [];
@@ -1593,6 +1597,7 @@ export default function BattlefieldRow({
     paperLayout.maxCols,
     paperLayout.rowCount,
     placementGridSlot,
+    placementCard,
     pointerInsideBattlefield,
   ]);
   const frozenVisibleCards = useMemo(
@@ -3047,6 +3052,7 @@ export default function BattlefieldRow({
           className={`battlefield-grid-drop-slot${cell.active ? " is-active" : ""}${cell.occupied ? " is-occupied" : ""}`}
           data-battlefield-drop-slot={cell.reserved ? undefined : "true"}
           data-placement-id={cell.placementId}
+          data-placement-region={cell.region}
           data-row={cell.row}
           data-column={cell.column}
           data-active={cell.active ? "true" : "false"}

@@ -1,3 +1,5 @@
+import { cachedBackFace } from "./card-back-faces.js";
+
 export const PAPER_FRONT_LANES = ["creatures", "enchantments", "planeswalkers", "battles"];
 export const PAPER_BACK_LANES = ["artifacts", "lands", "other"];
 export const ALL_PAPER_LANES = [...PAPER_FRONT_LANES, ...PAPER_BACK_LANES];
@@ -58,8 +60,59 @@ export function battlefieldPlacementForDrag(dragState) {
   if (kinds.has("play_land")) {
     return { lane: battlefieldLaneForCard(card) === "other" ? "lands" : battlefieldLaneForCard(card), kind: "play_land" };
   }
-  if (!kinds.has("cast_spell") || !isPermanentCard(card)) return null;
+  if (!kinds.has("cast_spell")) return null;
+  // Every way to cast it here is its back face: that face is what enters.
+  const casts = dragState.actions.filter((action) => actionKind(action) === "cast_spell");
+  const backFace = casts.every((action) => action?.action_ref?.back_face) ? cachedBackFace(card?.name) : null;
+  if (backFace) {
+    const face = backFaceCard(card, backFace);
+    return isPermanentCard(face) ? { lane: battlefieldLaneForCard(face), kind: "cast_spell", backFace: true } : null;
+  }
+  if (!isPermanentCard(card)) return null;
   return { lane: battlefieldLaneForCard(card), kind: "cast_spell" };
+}
+
+/**
+ * The card a placement preview or reservation stands in for. A hand card only
+ * carries its front face, so playing the land face of a modal double-faced
+ * card (Shatterskull Smashing // Shatterskull, the Hammer Pass) would
+ * otherwise be laid out, outlined and reserved as a sorcery.
+ */
+function backFaceCard(card, face) {
+  return {
+    ...card,
+    name: face.name || card.name,
+    type_line: face.type_line,
+    card_types: undefined,
+    power_toughness: face.power != null && face.toughness != null ? `${face.power}/${face.toughness}` : null,
+    loyalty: face.loyalty ?? null,
+    defense: face.defense ?? null,
+    oracle_text: face.oracle_text || "",
+    abilities: undefined,
+  };
+}
+
+export function battlefieldPlacementCard(card, placement) {
+  if (!card || !placement || placement.kind === "move_battlefield") return card;
+  const backFace = placement.backFace ? cachedBackFace(card.name) : null;
+  if (backFace) return { ...backFaceCard(card, backFace), lane: placement.lane };
+  if (placement.kind === "play_land" && !normalizedCardTypes(card).has("land")) {
+    return {
+      ...card,
+      lane: "lands",
+      card_types: ["land"],
+      type_line: "Land",
+      power_toughness: null,
+      loyalty: null,
+      defense: null,
+      // The front face's text says nothing about the land. Every printed
+      // modal double-faced land taps for mana, so its tile gets the mana strip.
+      oracle_text: "",
+      abilities: undefined,
+      produced_mana: ["C"],
+    };
+  }
+  return { ...card, lane: placement.lane };
 }
 
 /** Content box shared by drop targeting and its arrow, excluding reserved rails. */

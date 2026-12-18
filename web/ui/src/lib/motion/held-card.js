@@ -109,6 +109,30 @@ export function settleHeldCard(id, waitForLand = false) {
     return;
   }
   const rest = copy.animate([start, land(.72)], timing);
+  // The field shows a land as a landscape tile of its name and art. Crop the
+  // portrait face down to that region at the tile's aspect, scaled so the crop
+  // fills the slot: the hand-over to the real tile then changes nothing.
+  const corner = pose.borderTopLeftRadius;
+  const radius = corner.endsWith('%') ? width * parseFloat(corner) / 100 : parseFloat(corner) || 0;
+  const tileMorph = (rect) => {
+    const aspect = rect.width / rect.height;
+    let cropHeight = height * .5;
+    let cropWidth = cropHeight * aspect;
+    if (cropWidth > width * .94) {
+      cropWidth = width * .94;
+      cropHeight = cropWidth / aspect;
+    }
+    const top = height * .04, left = (width - cropWidth) / 2;
+    const size = rect.width / cropWidth;
+    // The held face scales about 50% 55% (held-card.css), which its
+    // translate(-50%, -55%) places on the anchor.
+    const x = rect.left + rect.width / 2 - anchor.left - size * (left + cropWidth / 2 - width / 2);
+    const y = rect.top + rect.height / 2 - anchor.top - size * (top + cropHeight / 2 - height * .55);
+    return {
+      transform: `translate(-50%, -55%) translate(${x}px, ${y}px) scale(${size})`,
+      clipPath: `inset(${top}px ${width - left - cropWidth}px ${height - top - cropHeight}px ${left}px round ${5 / size}px)`,
+    };
+  };
   takeReleasedLand(id)?.node.remove();
   const discard = () => {
     if (releasedLands.get(String(id))?.node === copy) takeReleasedLand(id).node.remove();
@@ -118,14 +142,15 @@ export function settleHeldCard(id, waitForLand = false) {
     timeout: setTimeout(discard, 10000),
     settle(rect, duration, finish) {
       const pose = getComputedStyle(copy);
-      const from = { transform: pose.transform, scale: pose.scale, translate: pose.translate };
+      const from = { transform: pose.transform, scale: pose.scale, translate: pose.translate,
+        // Negative insets keep the held glow until the crop closes in.
+        clipPath: `inset(-30px -30px -30px -30px round ${radius + 30}px)` };
       rest.cancel();
-      const to = land(Math.min(1, rect.width / width, rect.height / height),
-        rect.left + rect.width / 2 - anchor.left, rect.top + rect.height / 2 - anchor.top);
-      const flight = copy.animate([from, to], { ...timing, duration });
+      const to = { ...tileMorph(rect), scale: 1, translate: '0px 0px' };
+      const flight = copy.animate([from, to], { ...timing, duration, fill: 'forwards' });
       flight.onfinish = () => {
         finish();
-        copy.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 100, fill: 'forwards' })
+        copy.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: 'forwards' })
           .onfinish = () => copy.remove();
       };
     },

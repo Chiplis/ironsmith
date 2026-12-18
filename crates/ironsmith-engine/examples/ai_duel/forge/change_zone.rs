@@ -158,6 +158,41 @@ pub(super) fn shape(program: &ResolutionProgram) -> Option<Change> {
     None
 }
 
+// The Defined$ Self retrieval of a known-origin change to the battlefield:
+// the source is chosen from its zone, then that choice moves onto the
+// battlefield ("return this card from your graveyard to the battlefield").
+fn returns_source(program: &ResolutionProgram) -> bool {
+    let mut effects = program
+        .segments
+        .iter()
+        .flat_map(|s| &s.default_effects)
+        .map(cards::instruction);
+    let Some(head) = effects.next() else {
+        return false;
+    };
+    if head
+        .downcast_ref::<ironsmith::effects::ReturnFromGraveyardOrExileToBattlefieldEffect>()
+        .is_some()
+    {
+        return true;
+    }
+    let to_battlefield = |e: &Effect, spec: &dyn Fn(&ChooseSpec) -> bool| {
+        e.downcast_ref::<MoveToZoneEffect>()
+            .is_some_and(|m| m.zone == Zone::Battlefield && spec(strip(&m.target)))
+    };
+    if to_battlefield(head, &|t| matches!(t, ChooseSpec::Source)) {
+        return true;
+    }
+    let Some(choose) = head.downcast_ref::<ChooseObjectsEffect>() else {
+        return false;
+    };
+    choose.filter.source
+        && choose.filter.zone.is_some_and(|z| z != Zone::Battlefield)
+        && effects.next().is_some_and(|e| {
+            to_battlefield(e, &|t| matches!(t, ChooseSpec::Tagged(tag) if *tag == choose.tag))
+        })
+}
+
 // The ChangeType of a FromHand change: the filter of its hand choice.
 fn hand_filter(program: &ResolutionProgram) -> Option<&ironsmith::ObjectFilter> {
     let may = first(program)?.downcast_ref::<MayEffect>()?;
@@ -580,6 +615,12 @@ pub(super) fn score(
         || activation.is_some_and(|act| act.is_loyalty_ability)
     {
         return None;
+    }
+    // knownOriginCanPlayAI: an untargeted return of the source itself to
+    // the battlefield (Reassembling Skeleton) is not played when the
+    // card can't enter from its zone (ComputerUtil.isETBprevented).
+    if returns_source(program) && etb_prevented::prevented(g, id) {
+        return Some(0);
     }
     match shape(program)? {
         Change::Grave { to } => grave(g, p, id, program, instant, activation, to, plan, memory),

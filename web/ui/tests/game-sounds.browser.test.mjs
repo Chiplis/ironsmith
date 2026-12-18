@@ -134,8 +134,13 @@ test('the payment editor requests one payout per confirmation, including keyboar
         setVolume(45);
         attachSoundControls();
       });
+      // Pay and Pay & hold are rows of the payment's action menu, which ignores
+      // presses as it opens; a press on open table cancels.
+      await page.locator('[data-action-popover] [data-space-primary-action]').waitFor();
+      await page.waitForTimeout(200);
       const button = page.getByRole('button', { name: action === 'Space' ? 'Pay' : action, exact: true });
       if (action === 'Space') await button.press('Space');
+      else if (action === 'Cancel') await page.locator('[data-workspace-shell]').click({ position: { x: 1080, y: 8 } });
       else await button.click();
       if (action !== 'Cancel') {
         await page.waitForFunction(() => JSON.parse(document.querySelector('[data-commands]').textContent)

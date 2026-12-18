@@ -63,7 +63,8 @@
   animation: priority-hold-drain var(--hold-duration, 2000ms) linear var(--hold-delay, 0ms) both;
   animation-play-state: inherit; pointer-events: none;
 }
-@keyframes priority-hold-drain { from { clip-path: inset(0 0 0 0); } to { clip-path: inset(100% 0 0 0); } }
+/* Holds match PRIORITY_DRAIN_START/END in lib/priority-stops.js. */
+@keyframes priority-hold-drain { 0%, 10% { clip-path: inset(0 0 0 0); } 95%, 100% { clip-path: inset(100% 0 0 0); } }
 @media (prefers-reduced-motion: reduce) { .priority-hold-window-fill { animation-timing-function: steps(1, end); } }
 
 /* A single phase row for every player; the legend names each dot color

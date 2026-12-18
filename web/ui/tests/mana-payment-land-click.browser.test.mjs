@@ -6,6 +6,19 @@ import { chromium } from "playwright";
 import { createServer } from "vite";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+// Payment has no Cancel button: a press on open battlefield (or Escape)
+// cancels it, and Pay / Pay & hold are rows of a menu over the dock.
+async function pressOpenBattlefield(page) {
+  const point = await page.evaluate(() => {
+    for (let y = 120; y < 700; y += 20) for (let x = 200; x < 1400; x += 40) {
+      const element = document.elementFromPoint(x, y);
+      if (element?.closest(".battlefield-row") && !element.closest('[data-object-id], button, [role="button"], [data-action-popover]')) return { x, y };
+    }
+    return null;
+  });
+  assert.ok(point, "an open battlefield point exists");
+  await page.mouse.click(point.x, point.y);
+}
 const scenarioApi = `const e2eApi = {
   scenarioState: () => state,
   setupPayment: ({ card, lands, failAnalysis }) => runWasmInteraction(async () => {
@@ -114,7 +127,7 @@ test("real payment editor activates clicked lands when background options and ra
     }
     const paid = await page.evaluate(() => window.__ironsmithE2E.scenarioState());
     assert.equal(paid.mana_payment.can_confirm, false, "three lands cannot fund the five-mana spell");
-    await page.getByRole("button", { name: "Cancel", exact: true }).click();
+    await page.keyboard.press("Escape");
     await page.waitForFunction(() => window.__ironsmithE2E.scenarioState()?.decision?.kind === "priority");
     const after = await page.evaluate(() => window.__ironsmithE2E.scenarioState());
     assert.ok(after.players[0].hand_cards.some(card => card.name === "Tenured Inkcaster"));
@@ -141,7 +154,7 @@ test("Islandcycling stays private through edits and Cancel, then Pay commits the
       assert.equal((await live()).decision.kind, "priority");
     };
     await start();
-    await page.getByRole("button", { name: "Cancel", exact: true }).click();
+    await pressOpenBattlefield(page);
     await page.waitForFunction(() => window.__ironsmithE2E.scenarioState().decision.kind === "priority");
     const restored = await live();
     assert.equal(restored.players[0].hand_cards[0].name, "Lórien Revealed");
@@ -157,7 +170,7 @@ test("Islandcycling stays private through edits and Cancel, then Pay commits the
     await page.waitForFunction(id => window.__ironsmithE2E.scenarioState().mana_payment?.planned_sources[0]?.source_id === String(id),
       other.id, { timeout: 5000 });
     assert.equal((await live()).decision.kind, "priority");
-    await page.locator(".mana-payment-pay-hold").filter({visible:true}).first().click();
+    await page.locator("[data-action-popover]").getByRole("button", { name: "Pay & hold", exact: true }).click();
     await page.waitForFunction(() => window.__ironsmithE2E.scenarioState().players[0].graveyard_size === 1, null, { timeout: 5000 });
     const paid = await live();
     assert.equal(paid.players[0].graveyard_cards[0].name, "Lórien Revealed");

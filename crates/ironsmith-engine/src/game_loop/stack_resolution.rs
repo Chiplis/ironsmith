@@ -2465,7 +2465,8 @@ fn resolve_stack_entry_full_inner(
                         true,
                         vec![new_id],
                         crate::target::PlayerFilter::Specific(entry.controller),
-                    );
+                    )
+                    .with_display_text("At the beginning of the next end step, return this permanent to its owner's hand.");
                     let annotation = execute_resolved_permanent_annotation(
                         game,
                         &mut ctx,
@@ -2489,7 +2490,8 @@ fn resolve_stack_entry_full_inner(
                         true,
                         vec![new_id],
                         crate::target::PlayerFilter::Specific(entry.controller),
-                    );
+                    )
+                    .with_display_text("At the beginning of the next end step, sacrifice this permanent.");
                     let annotation = execute_resolved_permanent_annotation(
                         game,
                         &mut ctx,
@@ -2513,7 +2515,8 @@ fn resolve_stack_entry_full_inner(
                         true,
                         vec![new_id],
                         crate::target::PlayerFilter::Specific(entry.controller),
-                    );
+                    )
+                    .with_display_text("At the beginning of the next cleanup step, sacrifice this permanent.");
                     let annotation = execute_resolved_permanent_annotation(
                         game,
                         &mut ctx,
@@ -2563,7 +2566,8 @@ fn resolve_stack_entry_full_inner(
                         true,
                         vec![new_id],
                         crate::target::PlayerFilter::Specific(entry.controller),
-                    );
+                    )
+                    .with_display_text("At the beginning of the next end step, exile this permanent. You may cast it from exile on a later turn.");
                     let annotation = execute_resolved_permanent_annotation(
                         game,
                         &mut ctx,

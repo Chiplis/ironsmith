@@ -2244,6 +2244,7 @@ export const ui = {
   "Stack priority behavior": "Stack priority behavior",
   "Hold": "Hold",
   "Countdown": "Countdown",
+  "Respond?": "Respond?",
   "Hold waits for your response. Countdown gives you two seconds to hold or hover to pause. Pass yields immediately. Ability-specific preferences override this setting.": "Hold waits for your response. Countdown gives you two seconds to hold or hover to pause. Pass yields immediately. Ability-specific preferences override this setting.",
   "Resolve group — repeating only identical choices": "Resolve group — repeating only identical choices",
   "Full control — every priority stays manual": "Full control — every priority stays manual",

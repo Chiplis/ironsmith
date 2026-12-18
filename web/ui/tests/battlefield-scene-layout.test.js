@@ -69,7 +69,43 @@ test('splitting grouped permanents never duplicates a visual identity', () => {
   const first = allocateBattlefieldScene([card(1, 'creatures', { member_ids: [1, 2], member_stable_ids: [1, 2] })]);
   const split = allocateBattlefieldScene([card(2), card(1)], first);
   assert.equal(new Set(split.visualKeyById.values()).size, 2);
-  assert.equal(new Set([...split.gridPositionById.values()].map(p => `${p.row}:${p.column}`)).size, 2);
+  // The split-off copy fans inside the pile's cell instead of taking another.
+  assert.equal(new Set([...split.gridPositionById.values()].map(p => `${p.row}:${p.column}`)).size, 1);
+  assert.equal(split.fanIndexById.size, 1);
+});
+
+test('paying from a pile neither adds columns nor moves other permanents, and nothing is stranded afterwards', () => {
+  const forest = (tapped, ...ids) => card(ids[0], 'lands', { name: 'Forest', tapped, member_ids: ids, member_stable_ids: ids });
+  const board = [forest(false, 1, 2, 3, 4, 5, 6), card(7, 'lands', { name: 'Mountain', member_ids: [7, 8], member_stable_ids: [7, 8] }),
+    card(9, 'creatures')];
+  const start = allocateBattlefieldScene(board);
+  // Five planned sources are shown as single objects while paying.
+  const paying = allocateBattlefieldScene([forest(false, 1), forest(false, 2), forest(false, 3), forest(false, 4), forest(false, 5),
+    forest(false, 6), board[1], board[2]], start);
+  assert.equal(paying.maxCols, start.maxCols);
+  for (const id of [1, 2, 3, 4, 5, 6]) assert.deepEqual(paying.gridPositionById.get(String(id)), start.gridPositionById.get('1'));
+  assert.deepEqual(paying.gridPositionById.get('7'), start.gridPositionById.get('7'));
+  assert.deepEqual(paying.gridPositionById.get('9'), start.gridPositionById.get('9'));
+  const viewportGeometry = layout => fitBattlefieldScene(layout, viewport, { compactLands: true, paddingX: 12, paddingY: 12 });
+  const mountain = layout => viewportGeometry(layout).poses.get(layout.visualKeyById.get('7'));
+  assert.equal(mountain(paying).x, mountain(start).x);
+  // The tapped sources merge; the untapped remainder stays with them.
+  const paid = allocateBattlefieldScene([forest(true, 1, 2, 3, 4, 5), forest(false, 6), board[1], board[2]], paying);
+  assert.equal(paid.maxCols, start.maxCols);
+  assert.deepEqual(paid.gridPositionById.get('6'), start.gridPositionById.get('1'));
+  assert.deepEqual(paid.gridPositionById.get('1'), start.gridPositionById.get('1'));
+  assert.equal(mountain(paid).x, mountain(start).x);
+});
+
+test('an Aura attaching does not rescale or move the rest of the field', () => {
+  const before = allocateBattlefieldScene([card(1), card(2), card(3, 'lands')]);
+  const after = allocateBattlefieldScene([card(1), card(2), card(3, 'lands'), card(4, 'enchantments', { attached_to_ids: [1] })], before);
+  const a = fitBattlefieldScene(before, viewport), b = fitBattlefieldScene(after, viewport);
+  assert.equal(b.scale, a.scale);
+  for (const id of ['1', '2', '3']) {
+    const p = a.poses.get(before.visualKeyById.get(id)), q = b.poses.get(after.visualKeyById.get(id));
+    assert.deepEqual([q.x, q.y], [p.x, p.y]);
+  }
 });
 
 test('attachments fan behind their host; cycles and foreign hosts stay independently accessible', () => {

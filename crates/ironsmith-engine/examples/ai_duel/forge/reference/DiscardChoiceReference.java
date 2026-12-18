@@ -134,6 +134,69 @@ public class DiscardChoiceReference extends ControlReference {
                     choose(out,head+" A",p,always,mine,seed);
                 }
             }
+            byOpponent(out,spells.get(0));
+        }
+    }
+
+    // DiscardMeByOpp. Rows "ByOpp <profile> <case> <hand> <seed> <chosen> <roll>":
+    // R is the opponent's Mind Rot on us and M our own Mind Rot on us
+    // (getCardsToDiscard), D and T our Duress and Thoughtseize at the
+    // opponent's revealed hand (getCardsToDiscardFromOpponent).
+    static void byOpponent(PrintWriter out,PaperCard rot)throws Exception{
+        var kinds=new HashMap<Character,PaperCard>();
+        kinds.put('L',rules("Name:Forest","ManaCost:no cost","Types:Basic Land Forest"));
+        kinds.put('S',rules("Name:Epic","ManaCost:5","Types:Sorcery","A:SP$ Draw | NumCards$ 1 | SpellDescription$ Draw."));
+        kinds.put('O',script("o/obstinate_baloth.txt"));
+        kinds.put('T',script("g/guerrilla_tactics.txt"));
+        kinds.put('b',script("l/lightning_bolt.txt"));
+        kinds.put('g',script("b/bloodghast.txt"));
+        kinds.put('X',script("l/loxodon_smiter.txt"));
+        kinds.put('W',script("w/wilt_leaf_liege.txt"));
+        kinds.put('P',script("p/psychic_purge.txt"));
+        var duress=script("d/duress.txt");
+        var seize=script("t/thoughtseize.txt");
+        var ours=List.of("ObLS","bLSO","OT","TbLS","OTbS","bLSg","gObL","bSLL","ObSgT","LLLO","SbO","XbL");
+        var theirs=List.of("XbW","XW","TbS","T","TP","gbX","gX","XWL","PS","Sb","TPb","bSX","LLX","WgbS","L");
+        for(String mode:List.of("Default","Reckless")){
+            profile=mode;
+            for(int seed=0;seed<2;seed++){
+                for(char kind:new char[]{'R','M','D','T'})
+                for(String hand:kind=='R'||kind=='M'?ours:theirs){
+                    var entries=List.of(registered("A"),registered("B"));
+                    var rules=new GameRules(GameType.Constructed);
+                    var game=new Game(entries,rules,new Match(rules,entries,"DiscardByOpp"));
+                    game.setAge(GameStage.Play);
+                    var p=game.getPlayers().get(0);
+                    var q=game.getPlayers().get(1);
+                    game.getPhaseHandler().devModeSet(PhaseType.MAIN1,p,false,6);
+                    var lands=new ArrayList<Card>();
+                    for(int i=0;i<3;i++)lands.add(Card.fromPaperCard(kinds.get('L'),p));
+                    p.getZone(ZoneType.Battlefield).setCards(lands);
+                    var discarder=kind=='R'||kind=='M'?p:q;
+                    var cards=new ArrayList<Card>();
+                    for(char k:hand.toCharArray())cards.add(Card.fromPaperCard(kinds.get(k),discarder));
+                    discarder.getZone(ZoneType.Hand).setCards(cards);
+                    SpellAbility sa;
+                    if(kind=='R'||kind=='M'){
+                        var caster=kind=='R'?q:p;
+                        sa=Card.fromPaperCard(rot,caster).getFirstSpellAbility();
+                        sa.setActivatingPlayer(caster);
+                    }else{
+                        sa=Card.fromPaperCard(kind=='D'?duress:seize,p).getFirstSpellAbility();
+                        sa.setActivatingPlayer(p);
+                    }
+                    var valid=new CardCollection(forge.game.card.CardLists.getValidCards(cards,
+                        sa.getParamOrDefault("DiscardValid","Card"),sa.getHostCard().getController(),sa.getHostCard(),sa));
+                    int numCards=sa.hasParam("NumCards")?Integer.parseInt(sa.getParam("NumCards")):1;
+                    int n=Math.min(valid.size(),numCards);
+                    MyRandom.setRandom(new Random(seed));
+                    var chosen=n==0?new CardCollection():p.getController().chooseCardsToDiscardFrom(discarder,sa,valid,n,n);
+                    var sb=new StringBuilder();
+                    for(var c:chosen)sb.append((char)('a'+cards.indexOf(c)));
+                    out.printf("ByOpp %s %c %s %d %s %d%n",mode,kind,hand,seed,sb.length()==0?"-":sb,
+                        MyRandom.getRandom().nextInt(100));
+                }
+            }
         }
     }
 

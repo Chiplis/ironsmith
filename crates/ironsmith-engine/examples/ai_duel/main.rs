@@ -5,6 +5,7 @@ mod academy_lab;
 mod belief;
 mod catalog;
 mod defense_lab;
+mod forge_lab;
 mod horizon_lab;
 mod unified_lab;
 use duel::play;
@@ -17,6 +18,9 @@ fn run() -> Result<(), String> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     if args.first().is_some_and(|v| v == "defense") {
         return defense_lab::run(&args[1..]);
+    }
+    if args.first().is_some_and(|v| v == "forge-teacher") {
+        return forge_lab::run(&args[1..]);
     }
     if args.first().is_some_and(|v| v == "unified") {
         return unified_lab::run(&args[1..]);

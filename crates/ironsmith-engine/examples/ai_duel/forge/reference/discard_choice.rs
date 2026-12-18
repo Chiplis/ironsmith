@@ -243,6 +243,10 @@ fn java_discard_choices() {
     let mut rows = 0;
     for line in include_str!("discard_choice.txt").lines() {
         let f: Vec<_> = line.split_whitespace().collect();
+        // DiscardMeByOpp rows belong to discard_by_opponent.rs.
+        if f[0] == "ByOpp" {
+            continue;
+        }
         let profile = java_profile(f[0]);
         let window: usize = f[1].parse().unwrap();
         let hand = f[2];

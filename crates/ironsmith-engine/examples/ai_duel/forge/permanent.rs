@@ -232,7 +232,10 @@ pub(super) fn combat_timing(g: &GameState, p: PlayerId, o: &Object) -> (bool, bo
                     && !g.is_tapped(x)
                     && !g.is_summoning_sick(x)))
     });
-    (can_attack_now || combat_synergy, haste || combat_buff)
+    (
+        can_attack_now || combat_synergy || anti_buffed::main1(g, p, o),
+        haste || combat_buff,
+    )
 }
 
 fn walk(e: &Effect, test: &mut dyn FnMut(&Effect) -> bool, depth: u8) -> bool {

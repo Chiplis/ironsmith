@@ -205,10 +205,14 @@ impl ExploreEffect {
             .object(target_id)
             .is_some()
             .then_some(ChooseSpec::SpecificObject(target_id));
+        let revealed_name = revealed_card_id
+            .and_then(|card_id| game.object(card_id))
+            .map(|object| object.name.to_string());
         for effect in explore_followup_program(
             target,
             revealed_card_id.map(|id| (ChooseSpec::SpecificObject(id), revealed_is_land)),
             PlayerFilter::Specific(controller),
+            revealed_name.as_deref(),
         ) {
             children.push(effect.0.execute_child_with_outputs(game, ctx)?);
             if ctx.decision_maker.awaiting_choice() {
@@ -297,14 +301,18 @@ pub(crate) fn execute_keyword_action_replacement_effects_with_outputs(
 
 /// The reveal and keyword owners freeze identities; the dependent actions are
 /// an ordinary movement/counter/optional-movement program.
-fn explore_followup_program(target: Option<ChooseSpec>, card: Option<(ChooseSpec, bool)>, player: PlayerFilter) -> Vec<Effect> {
+///
+/// CR 701.44a's "you may put that card into your graveyard" is part of the
+/// keyword's definition, not of any printed sentence, so the offer carries its
+/// own wording, naming the revealed card when it is known.
+fn explore_followup_program(target: Option<ChooseSpec>, card: Option<(ChooseSpec, bool)>, player: PlayerFilter, card_name: Option<&str>) -> Vec<Effect> {
     let counter = || target.clone().map(|target| Effect::new(crate::effects::PutCountersEffect::new(
         CounterType::PlusOnePlusOne, 1, target)));
     match card {
         Some((card, true)) => vec![Effect::new(crate::effects::MoveToZoneEffect::new(card, Zone::Hand, false))],
         Some((card, false)) => counter().into_iter().chain([Effect::new(crate::effects::MayEffect::new_for_player(
             vec![Effect::new(crate::effects::MoveToZoneEffect::new(card, Zone::Graveyard, false))], player,
-        ))]).collect(),
+        ).with_offer_text(format!("Put {} into your graveyard", card_name.unwrap_or("the revealed card"))))]).collect(),
         None => counter().into_iter().collect(),
     }
 }
@@ -318,7 +326,7 @@ impl crate::effects::EffectStructure for ExploreEffect {
         visitor(&Effect::new(crate::effects::RevealTopEffect::tagged(PlayerFilter::You, "__explore_top")));
         for is_land in [true, false] {
             for effect in explore_followup_program(Some(self.target.clone()),
-                Some((ChooseSpec::tagged("__explore_top"), is_land)), PlayerFilter::You) { visitor(&effect); }
+                Some((ChooseSpec::tagged("__explore_top"), is_land)), PlayerFilter::You, None) { visitor(&effect); }
         }
     }
 }
@@ -2391,6 +2399,7 @@ mod tests {
     struct ExploreDecisionMaker {
         object_choices: VecDeque<Vec<ObjectId>>,
         boolean_choices: VecDeque<bool>,
+        prompts: Vec<String>,
     }
 
     impl DecisionMaker for ExploreDecisionMaker {
@@ -2414,10 +2423,49 @@ mod tests {
         fn decide_boolean(
             &mut self,
             _game: &GameState,
-            _ctx: &crate::decisions::context::BooleanContext,
+            ctx: &crate::decisions::context::BooleanContext,
         ) -> bool {
+            self.prompts.push(ctx.description.clone());
             self.boolean_choices.pop_front().unwrap_or(true)
         }
+    }
+
+    #[test]
+    fn explore_offer_names_the_revealed_card_instead_of_quoting_the_source() {
+        let mut game = setup_game();
+        let alice = PlayerId::from_index(0);
+        // The source prints an unrelated "may" clause; explore's own offer is
+        // part of the keyword's definition and must not borrow it.
+        let mut definition = crate::cards::CardDefinitionBuilder::new(CardId::new(), "Printed Source")
+            .card_types(vec![CardType::Creature])
+            .build();
+        definition.canonical_text =
+            "Whenever you gain life, this creature explores. You may draw a card.".to_string();
+        let source = game.create_object_from_definition(&definition, alice, Zone::Battlefield);
+        let explorer = create_creature(&mut game, alice, 54, "Explorer", 2, 2);
+        let spell = create_library_card(
+            &mut game,
+            alice,
+            55,
+            "Lightning Bolt",
+            vec![CardType::Instant],
+            None,
+            None,
+            None,
+        );
+        let mut dm = ExploreDecisionMaker {
+            boolean_choices: VecDeque::from([true]),
+            ..Default::default()
+        };
+        let mut ctx = ExecutionContext::new_default(source, alice).with_decision_maker(&mut dm);
+
+        ExploreEffect::new(ChooseSpec::SpecificObject(explorer))
+            .execute(&mut game, &mut ctx)
+            .expect("explore should execute");
+
+        assert_eq!(dm.prompts, vec!["Put Lightning Bolt into your graveyard".to_string()]);
+        assert_eq!(game.player(alice).expect("alice").graveyard.len(), 1);
+        assert!(game.object(spell).is_none() || !game.player(alice).expect("alice").library.contains(&spell));
     }
 
     #[test]
@@ -2674,6 +2722,7 @@ mod tests {
         let mut dm = ExploreDecisionMaker {
             object_choices: VecDeque::from([vec![second], vec![first]]),
             boolean_choices: VecDeque::from([true]),
+            ..Default::default()
         };
         let mut ctx = ExecutionContext::new_default(source, alice).with_decision_maker(&mut dm);
 

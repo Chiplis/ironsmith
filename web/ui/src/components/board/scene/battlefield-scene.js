@@ -115,7 +115,7 @@ export function createBattlefieldScene(root, registry) {
       // the existing card arrival effect remains local to that object.
       if (!initializeOnly || !entry.current) entry.current = advanceBattlefieldPose(entry.current, target, elapsed, media.matches);
       const p = entry.current;
-      entry.object.element.style.setProperty('--scene-layer', String(Math.max(1, 20 - (p.depth || 0))));
+      entry.object.element.style.setProperty('--scene-layer', String(Math.max(1, 20 - (p.depth || 0) - (p.fan || 0))));
       moving ||= p.x !== target.x || p.y !== target.y || p.scale !== target.scale;
       entry.object.position.set(p.x + config.options.baseWidth * p.scale / 2,
         -(p.y + config.options.baseHeight * p.scale / 2), 0);

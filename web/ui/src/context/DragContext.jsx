@@ -6,7 +6,9 @@ import { StackCastProvider } from "./StackCastContext";
 import { createFrameStore } from "@/lib/frame-store";
 import { castNavigationKeyAllowed, nextPlacementCell } from "@/lib/cast-keyboard-navigation";
 import { HAND_KEYBOARD_CAST_EVENT } from "@/lib/hand-cast-keyboard";
-import { battlefieldPlacementForDrag } from "@/lib/battlefield-layout";
+import { battlefieldPlacementCard, battlefieldPlacementForDrag } from "@/lib/battlefield-layout";
+import { primeBackFace } from "@/lib/card-back-faces";
+import { arenaBattlefieldRegion } from "@/lib/battlefield-scene-layout";
 
 const DragFrameContext = createContext(null);
 const PublishDragFrameContext = createContext(null);
@@ -90,6 +92,7 @@ export function DragProvider({ children }) {
     hiddenSourcePoint = null,
     { keyboard = false, aim = null } = {},
   ) => {
+    if ((actions || []).some((action) => action?.action_ref?.back_face)) primeBackFace(card?.name || cardName);
     const next = {
       objectId,
       cardName,
@@ -213,7 +216,11 @@ export function DragProvider({ children }) {
     const placement = battlefieldPlacementForDrag({ card, actions: [action] });
     if (!placement) return;
     const id = String(card.stable_id ?? card.id);
-    const entry = { id, slot, card: { ...card, lane: placement.lane }, submitting: true };
+    const placed = battlefieldPlacementCard(card, placement);
+    // An automatic cell was picked for the face previewed while dragging. If
+    // the face chosen afterwards belongs elsewhere, let the layout place it.
+    const keepSlot = !slot?.automatic || !slot.region || slot.region === arenaBattlefieldRegion(placed);
+    const entry = { id, slot: keepSlot ? slot : null, card: placed, submitting: true };
     setReservations(list => [...list.filter(item => item.id !== id), entry]);
     // Game snapshots render in a transition. Do not interpret the previous
     // priority prompt as a cancellation while that render is outstanding.

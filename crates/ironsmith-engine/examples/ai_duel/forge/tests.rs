@@ -1143,6 +1143,9 @@ mod destroy_tests;
 #[path = "reference/combat_blocks_and_ordering.rs"]
 mod combat_blocks_and_ordering_tests;
 
+#[path = "reference/required_blocks.rs"]
+mod required_multi_blocks_tests;
+
 #[path = "reference/permanent_cast.rs"]
 mod permanent_cast_tests;
 
@@ -1220,3 +1223,30 @@ mod handler_name_exceptions_tests;
 
 #[path = "reference/one_card_logics.rs"]
 mod one_card_logics_tests;
+
+#[path = "reference/combat_hints.rs"]
+mod combat_effect_hints_tests;
+
+#[path = "reference/counter_choice_pick.rs"]
+mod counter_spell_choice_tests;
+
+#[path = "reference/free_spell.rs"]
+mod free_spell_and_land_order_tests;
+
+#[path = "reference/non_stacking.rs"]
+mod attach_non_stacking_tests;
+
+#[path = "reference/discard_by_opponent.rs"]
+mod discard_by_opponent_tests;
+
+#[path = "reference/blight.rs"]
+mod blight_handler_tests;
+
+#[path = "reference/etb_prevented.rs"]
+mod etb_prevented_tests;
+
+#[path = "reference/anti_buffed.rs"]
+mod anti_buffed_main1_tests;
+
+#[path = "reference/gideon_weaver.rs"]
+mod single_card_logics_gideon_spikeweaver_tests;

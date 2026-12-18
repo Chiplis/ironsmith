@@ -194,6 +194,11 @@ const SavedDeckRow = memo(function SavedDeckRow({ preset, isBusy, onSelect, targ
   );
 });
 
+// The catalog holds hundreds of decks. Mounting every row (art, mana pips,
+// tooltips) at once froze each lobby tab switch for seconds, so the list
+// renders a page and grows as its end scrolls near.
+const LIST_PAGE = 36;
+
 // `lockFormat` pins the catalog to `initialFormat`: a lobby only offers decks
 // for the format its host picked.
 export default function CompetitiveDeckBrowser({ onSelect, targetName = "", savedDecks = [], initialFormat = "modern", onFormatChange, lockFormat = false, legalityFormat = null, allowUnreleased = false }) {
@@ -216,6 +221,8 @@ export default function CompetitiveDeckBrowser({ onSelect, targetName = "", save
   const listRef = useRef(null);
   const listScrollTopRef = useRef(0);
   const explicitScrollResetRef = useRef(false);
+  const sentinelRef = useRef(null);
+  const [rowLimit, setRowLimit] = useState(LIST_PAGE);
   const deferredQuery = useDeferredValue(query);
   // Narrowing the results while scrolled halfway down a long list leaves the
   // reader looking at whatever happens to be under the viewport, so every
@@ -224,6 +231,7 @@ export default function CompetitiveDeckBrowser({ onSelect, targetName = "", save
     explicitScrollResetRef.current = true;
     listScrollTopRef.current = 0;
     listRef.current?.scrollTo?.({ top: 0 });
+    setRowLimit(LIST_PAGE);
   }, []);
 
   useEffect(() => {
@@ -386,11 +394,26 @@ export default function CompetitiveDeckBrowser({ onSelect, targetName = "", save
 
   const showingSaved = view === "saved";
   const visibleCount = showingSaved ? savedPresets.length : listedResults.length;
+  const hasMoreRows = visibleCount > rowLimit;
+
+  // Mount the next page once the list's end comes within a screen of view.
+  useEffect(() => {
+    const sentinel = sentinelRef.current;
+    const list = listRef.current;
+    if (!hasMoreRows || !sentinel || !list || typeof IntersectionObserver === "undefined") return undefined;
+    const observer = new IntersectionObserver((records) => {
+      if (records.some((record) => record.isIntersecting)) setRowLimit((limit) => limit + LIST_PAGE);
+    }, { root: list, rootMargin: "0px 0px 100% 0px" });
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [hasMoreRows, rowLimit]);
 
   // Parent updates (for example, assigning a deck to a player) must not move
   // the catalog list. Filter and sort handlers mark their reset explicitly.
   useLayoutEffect(() => {
-    if (!explicitScrollResetRef.current) {
+    // Only a list that was scrolled needs restoring; a scrollTo here forces
+    // a layout of the whole sheet in the same frame.
+    if (!explicitScrollResetRef.current && listScrollTopRef.current > 0) {
       listRef.current?.scrollTo?.({ top: listScrollTopRef.current });
     }
     explicitScrollResetRef.current = false;
@@ -478,10 +501,10 @@ export default function CompetitiveDeckBrowser({ onSelect, targetName = "", save
       ) : null}
       <div ref={listRef} onScroll={(event) => { listScrollTopRef.current = event.currentTarget.scrollTop; }} className="grid min-h-0 flex-1 auto-rows-min gap-x-3 overflow-y-auto overflow-x-hidden pr-1 xl:grid-cols-2" data-deck-catalog-list="">
         {showingSaved
-          ? savedPresets.map((preset) => (
+          ? savedPresets.slice(0, rowLimit).map((preset) => (
             <SavedDeckRow key={preset.key} preset={preset} isBusy={Boolean(busyId)} targetName={targetName} onSelect={handleSelectSaved} />
           ))
-          : listedResults.map((entry) => (
+          : listedResults.slice(0, rowLimit).map((entry) => (
             <CatalogDeckRow
               key={entry.id}
               entry={entry}
@@ -491,6 +514,7 @@ export default function CompetitiveDeckBrowser({ onSelect, targetName = "", save
               onSelect={handleSelect}
             />
           ))}
+        {hasMoreRows ? <div ref={sentinelRef} className="col-span-full h-px" aria-hidden="true" /> : null}
       </div>
     </section>
   );

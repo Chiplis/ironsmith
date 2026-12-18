@@ -330,14 +330,26 @@ fn recursion(o: &Object) -> Option<Recursion> {
         {
             continue;
         }
+        // "you may return this card from your graveyard" chooses the card
+        // first and moves the chosen card (Bloodghast).
+        let mut chosen = vec![];
         for e in instructions(&t.effects) {
+            if let Some(x) = e.downcast_ref::<ironsmith_core::effect::ChooseObjectsEffect>()
+                && x.filter.source
+            {
+                chosen.push(&x.tag);
+            }
+            let source = |spec: &ironsmith::ChooseSpec| {
+                is_source(spec)
+                    || matches!(spec.base(), ironsmith::ChooseSpec::Tagged(t) if chosen.contains(&t))
+            };
             if e.downcast_ref::<MoveToZoneEffect>()
-                .is_some_and(|x| x.zone == Zone::Battlefield && is_source(&x.target))
+                .is_some_and(|x| x.zone == Zone::Battlefield && source(&x.target))
             {
                 return Some(Recursion::Battlefield);
             }
             if e.downcast_ref::<ReturnFromGraveyardToHandEffect>()
-                .is_some_and(|x| is_source(&x.target))
+                .is_some_and(|x| source(&x.target))
             {
                 return Some(Recursion::Hand);
             }
@@ -379,6 +391,41 @@ pub(super) fn discard_me(o: &Object) -> Option<u8> {
     casts()
         .any(|m| matches!(m, A::Flashback { .. }))
         .then_some(1)
+}
+
+/// DiscardMeByOpp recognized from what the card does when a spell or
+/// ability an opponent controls makes us discard it: a replacement that
+/// puts it onto the battlefield instead (Obstinate Baloth, Loxodon Smiter,
+/// Wilt-Leaf Liege, Dodecapod, Nullhide Ferox) or a trigger on that discard
+/// (Guerrilla Tactics, Psychic Purge, Metrognome, Quagnoth, Sand Golem).
+pub(super) fn discard_me_by_opp(o: &Object) -> bool {
+    use ironsmith_core::trigger_model::TriggerKind;
+    o.abilities.iter().any(|a| match &a.kind {
+        AbilityKind::Static(s) => s.id()
+            == ironsmith_core::StaticAbilityId::OpponentEffectDiscardThisToBattlefieldReplacement,
+        AbilityKind::Triggered(t) => matches!(
+            t.trigger.compiled_model().map(|m| &m.kind),
+            Some(TriggerKind::PlayerDiscardsCardCausedByController {
+                player: ironsmith::PlayerFilter::You,
+                filter: Some(f),
+                controller: ironsmith::PlayerFilter::Opponent,
+                ..
+            }) if f.source
+        ),
+        _ => false,
+    })
+}
+
+// The player who activated the source of a choice: the controller of its
+// stack entry, else of the object.
+pub(super) fn activator(g: &GameState, source: ObjectId) -> Option<PlayerId> {
+    g.stack
+        .iter()
+        .rev()
+        .find(|s| s.object_id == source)
+        .map(|s| s.controller)
+        .or_else(|| g.current_controller(source))
+        .or_else(|| g.object(source).map(|o| o.initial_controller))
 }
 
 /// A permanent we control that lets us play lands from our graveyard,
@@ -655,10 +702,22 @@ pub(super) fn discards(g: &GameState, c: &SelectObjectsContext) -> Option<Vec<Ob
     if ids.len() <= c.min {
         return None;
     }
+    // A discard forced by an opponent's spell or ability takes the first
+    // DiscardMeByOpp card before the DiscardCost preference.
+    let forced = c
+        .source
+        .and_then(|s| activator(g, s))
+        .is_some_and(|a| g.are_opponents(a, p));
     let mut chosen = vec![];
     while chosen.len() < c.min {
-        let Some(id) =
-            discard_preference(g, p, &ids).or_else(|| payment::ward_discard(g, c.source, &ids))
+        let by_opp = || {
+            ids.iter()
+                .copied()
+                .find(|&id| forced && g.object(id).is_some_and(discard_me_by_opp))
+        };
+        let Some(id) = by_opp()
+            .or_else(|| discard_preference(g, p, &ids))
+            .or_else(|| payment::ward_discard(g, c.source, &ids))
         else {
             break;
         };

@@ -34,7 +34,8 @@ impl crate::effects::EffectStructure for UnearthEffect {
             Modification::AddAbility(StaticAbility::haste()), Until::Forever)));
         // Future exile belongs to the scheduled ability, not this resolution.
         visitor(&Effect::new(ScheduleDelayedTriggerEffect::new(Trigger::beginning_of_end_step(PlayerFilter::Any),
-            vec![Effect::exile(ChooseSpec::Source)], true, vec![], PlayerFilter::You)));
+            vec![Effect::exile(ChooseSpec::Source)], true, vec![], PlayerFilter::You)
+            .with_display_text("At the beginning of the next end step, exile this permanent.")));
     }
 }
 
@@ -165,7 +166,8 @@ fn unearth_arrival_program(new_id: crate::ids::ObjectId, controller: crate::ids:
         true,
         vec![new_id],
         PlayerFilter::Specific(controller),
-    );
+    )
+    .with_display_text("At the beginning of the next end step, exile this permanent.");
     vec![Effect::new(haste_effect), Effect::new(ApplyReplacementEffect::resolution(replacement)), Effect::new(schedule)]
 }
 

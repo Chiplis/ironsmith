@@ -280,7 +280,13 @@ pub(super) fn score(
                             .any(|r| r.legal_targets.contains(&Target::Object(i)))
                 })
                 .min_by_key(|&i| Reverse(body(g, i).value));
-            plan.announcement.targets = Some(chosen.map(Target::Object).into_iter().collect());
+            // GideonBlackblade.consider is willing without a target, but the
+            // script's ConditionDefined$ Targeted (the grant does nothing
+            // without one) then fails SpellAbilityAi.checkConditions.
+            let Some(chosen) = chosen else {
+                return Some(0);
+            };
+            plan.announcement.targets = Some(vec![Target::Object(chosen)]);
         }
         Action::Dig => return Some(if loyalty == 1 { 700 } else { 0 }),
         Action::Dragon => {

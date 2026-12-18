@@ -44,6 +44,12 @@ pub struct Agent<'a> {
     rng: Rng,
     record: bool,
     pub samples: Vec<Value>,
+    /// Who answered each decision of a Forge seat, for filtering labels.
+    pub forge_decisions: Vec<crate::forge::DecisionSource>,
+    /// DAgger: at each scored decision of a network seat, ask Forge what it
+    /// would do (on a copy of that seat's Forge memory) and record that as
+    /// the label, with the network's own choice as "played".
+    pub forge_teacher: bool,
     pub self_play: bool,
     pub collect_combat: bool,
     pub observe: bool,
@@ -201,6 +207,8 @@ impl<'a> Agent<'a> {
             rng: Rng(seed ^ 0x1deacafe),
             record,
             samples: vec![],
+            forge_decisions: vec![],
+            forge_teacher: false,
             self_play: false,
             collect_combat: false,
             observe: false,
@@ -289,6 +297,157 @@ impl<'a> Agent<'a> {
         chosen
     }
 
+    // A Forge-labelled menu. "played" is the move actually made, which
+    // differs from the label only for DAgger samples of a network seat.
+    #[allow(clippy::too_many_arguments)]
+    fn forge_label(
+        &mut self,
+        player: PlayerId,
+        kind: usize,
+        options: &[(Row, i32)],
+        chosen: usize,
+        played: Option<usize>,
+        origin: crate::forge::Origin,
+        handler: &'static str,
+    ) {
+        if options.len() < 2 || chosen >= options.len() {
+            return;
+        }
+        let n = if self.spells { 28 } else { 20 };
+        let rows: Vec<_> = options.iter().map(|(row, _)| &row[..n]).collect();
+        self.samples.push(json!({
+            "seat": player.index(), "kind": kind, "rows": rows, "chosen": chosen,
+            "played": played.unwrap_or(chosen),
+            "source": {"origin": format!("{origin:?}"), "handler": handler},
+        }));
+    }
+    // Attack and block labels for a Forge declaration, with the menus of
+    // the declaration actually made supplying "played".
+    fn forge_attack_labels(
+        &mut self,
+        game: &GameState,
+        ctx: &AttackersContext,
+        forge: &[AttackerDeclaration],
+        played: &[AttackerDeclaration],
+    ) {
+        let start = self.samples.len();
+        let _ = (game, ctx, forge, played); // TEMP-VERIFY
+        let labels: Vec<_> = self.samples.drain(start..).collect();
+        let _ = (game, ctx, forge, played); // TEMP-VERIFY
+        let actual: Vec<_> = self.samples.drain(start..).collect();
+        self.merge_combat(labels, actual);
+    }
+    fn forge_block_labels(
+        &mut self,
+        game: &GameState,
+        ctx: &BlockersContext,
+        forge: &[BlockerDeclaration],
+        played: &[BlockerDeclaration],
+    ) {
+        let start = self.samples.len();
+        let _ = (game, ctx, forge, played); // TEMP-VERIFY
+        let labels: Vec<_> = self.samples.drain(start..).collect();
+        let _ = (game, ctx, forge, played); // TEMP-VERIFY
+        let actual: Vec<_> = self.samples.drain(start..).collect();
+        self.merge_combat(labels, actual);
+    }
+    // Label a priority decision on the policy's pass/land/cast menu.
+    // Decisions outside that menu (abilities, special actions) are skipped.
+    fn forge_priority_label(
+        &mut self,
+        game: &GameState,
+        ctx: &PriorityContext,
+        chosen: &LegalAction,
+        played: &LegalAction,
+        origin: crate::forge::Origin,
+        handler: &'static str,
+    ) {
+        use LegalAction::*;
+        let scored = |a: &LegalAction| {
+            matches!(
+                a,
+                PassPriority | PlayLand { .. } | PlayLandBackFace { .. } | CastSpell { .. }
+            )
+        };
+        if !scored(chosen) {
+            return;
+        }
+        let actions: Vec<_> = ctx
+            .actions
+            .iter()
+            .filter(|a| {
+                scored(a)
+                    && (matches!(a, PassPriority)
+                        || ctx
+                            .payment_proven_actions
+                            .as_ref()
+                            .is_none_or(|proven| proven.contains(a)))
+            })
+            .collect();
+        let (options, mapping, _) = priority_menu(game, ctx, actions, false);
+        // A deduplicated action shares its row with an earlier one.
+        let locate = |a: &LegalAction| {
+            mapping.iter().position(|m| *m == a).or_else(|| {
+                let (own, _, _) = priority_menu(game, ctx, vec![a], false);
+                let row = own.first()?.0;
+                options.iter().position(|(r, _)| *r == row)
+            })
+        };
+        let Some(label) = locate(chosen) else { return };
+        let played = scored(played).then(|| locate(played)).flatten();
+        self.forge_label(ctx.player, 0, &options, label, played, origin, handler);
+    }
+    // Label a single damage target on the policy's target menu.
+    fn forge_target_label(
+        &mut self,
+        game: &GameState,
+        ctx: &TargetsContext,
+        chosen: &[Target],
+        played: &[Target],
+    ) {
+        let [req] = ctx.requirements.as_slice() else { return };
+        let ([chosen], (1, Some(1))) = (chosen, (req.min_targets, req.max_targets)) else {
+            return;
+        };
+        let damage = body(game, ctx.source).damage;
+        if damage <= 0 {
+            return;
+        }
+        let (menu, mapping) = target_menu(game, ctx, req, damage);
+        let locate = |t: &Target| {
+            mapping.iter().position(|m| m == t).or_else(|| {
+                let mut only = req.clone();
+                only.legal_targets = vec![*t];
+                let (own, _) = target_menu(game, ctx, &only, damage);
+                let row = own.first()?.0;
+                menu.iter().position(|(r, _)| *r == row)
+            })
+        };
+        let Some(label) = locate(chosen) else { return };
+        let played = match played {
+            [t] => locate(t),
+            _ => None,
+        };
+        self.forge_label(ctx.player, 3, &menu, label, played, crate::forge::Origin::Forge, "choices");
+    }
+    // Forge's answer for a network seat, on a copy of its Forge memory.
+    fn forge_shadow(&self, player: PlayerId) -> crate::forge::Memory {
+        let mut memory = self.forge[player.index()].clone();
+        memory.resume_random(&self.forge[self.forge_random_owner]);
+        memory
+    }
+    fn merge_combat(&mut self, labels: Vec<Value>, actual: Vec<Value>) {
+        for (i, mut sample) in labels.into_iter().enumerate() {
+            // Earlier blocks change later menus; pair rows only when equal.
+            let played = actual
+                .get(i)
+                .filter(|a| a["rows"] == sample["rows"])
+                .map_or(sample["chosen"].clone(), |a| a["chosen"].clone());
+            sample["played"] = played;
+            sample["source"] = json!({"origin": "Forge", "handler": "combat"});
+            self.samples.push(sample);
+        }
+    }
     fn label(&mut self, player: PlayerId, kind: usize, options: &[(Row, i32)], chosen: usize) {
         if options.len() < 2 {
             return;
@@ -340,6 +499,44 @@ impl Agent<'_> {
         self.forge_random_owner = i;
         &mut self.forge[i]
     }
+    // Record a decision of a Forge seat. Other seats are not tagged.
+    fn forge_tag(
+        &mut self,
+        g: &GameState,
+        player: PlayerId,
+        decision: &'static str,
+        origin: crate::forge::Origin,
+        handler: &'static str,
+    ) {
+        if matches!(self.seats.get(player.index()), Some(Seat::Forge(_))) {
+            self.forge_decisions.push(crate::forge::DecisionSource {
+                player,
+                turn: g.turn.turn_number,
+                decision,
+                origin,
+                handler,
+            });
+        }
+    }
+    // Forge's answer, or the default when it had none, which also
+    // marks the agent blocked.
+    fn forge_checked<T: Default>(
+        &mut self,
+        g: &GameState,
+        player: PlayerId,
+        decision: &'static str,
+        answer: Option<T>,
+        reason: &'static str,
+    ) -> T {
+        use crate::forge::Origin;
+        let (origin, handler) = if answer.is_some() {
+            (Origin::Forge, "choices")
+        } else {
+            (Origin::Fallback, "default")
+        };
+        self.forge_tag(g, player, decision, origin, handler);
+        self.checked(answer, reason)
+    }
     fn priority_fallback(&mut self, action: Option<&LegalAction>) -> LegalAction {
         if let Some(a) = action {
             return a.clone();
@@ -353,6 +550,8 @@ impl DecisionMaker for Agent<'_> {
     fn on_auto_pass(&mut self, g: &GameState, p: PlayerId) {
         if matches!(self.seats.get(p.index()), Some(Seat::Forge(_))) {
             self.forge_state(p).auto_pass(g, p);
+        } else if self.forge_teacher {
+            self.forge[p.index()].auto_pass(g, p);
         }
     }
 
@@ -365,6 +564,8 @@ impl DecisionMaker for Agent<'_> {
     ) {
         if matches!(self.seats.get(viewer.index()), Some(Seat::Forge(_))) {
             self.forge_state(viewer).view(g, viewer, ids, c);
+        } else if self.forge_teacher {
+            self.forge[viewer.index()].view(g, viewer, ids, c);
         }
     }
     fn awaiting_choice(&self) -> bool {
@@ -381,7 +582,12 @@ impl DecisionMaker for Agent<'_> {
         c: &ironsmith::decisions::context::BooleanContext,
     ) -> bool {
         if matches!(self.seats[c.player.index()], Seat::Forge(_)) {
-            if self.priority_count > 128 && self.payments.decline_loop(g,c.player) { return false; }
+            use crate::forge::Origin;
+            if self.priority_count > 128 && self.payments.decline_loop(g,c.player) {
+                self.forge_tag(g, c.player, "boolean", Origin::Harness, "decline_loop");
+                return false;
+            }
+            self.forge_tag(g, c.player, "boolean", Origin::Forge, "choices");
             return crate::forge::boolean(g, c, self.forge_state(c.player));
         }
         let old = self.incumbent_boolean(g, c);
@@ -407,6 +613,7 @@ impl DecisionMaker for Agent<'_> {
         c: &ironsmith::decisions::context::NumberContext,
     ) -> u32 {
         if matches!(self.seats[c.player.index()], Seat::Forge(_)) {
+            self.forge_tag(g, c.player, "number", crate::forge::Origin::Forge, "choices");
             return crate::forge::number(g, c, self.forge_state(c.player));
         }
         let old = self.incumbent_number(g, c);
@@ -436,6 +643,7 @@ impl DecisionMaker for Agent<'_> {
         c: &ironsmith::decisions::context::OrderContext,
     ) -> Vec<ObjectId> {
         if matches!(self.seats[c.player.index()], Seat::Forge(_)) {
+            self.forge_tag(g, c.player, "order", crate::forge::Origin::Forge, "library");
             return crate::forge::order(g, c, &self.forge[c.player.index()]);
         }
         if crate::combo::active(self, c.player)
@@ -465,6 +673,7 @@ impl DecisionMaker for Agent<'_> {
         c: &ironsmith::decisions::context::PartitionContext,
     ) -> Vec<ObjectId> {
         if matches!(self.seats[c.player.index()], Seat::Forge(_)) {
+            self.forge_tag(g, c.player, "partition", crate::forge::Origin::Forge, "library");
             return crate::forge::partition(g, c, self.forge_state(c.player));
         }
         if let Some(ids) = filtering::partition(self, g, c) {
@@ -494,6 +703,7 @@ impl DecisionMaker for Agent<'_> {
         c: &ironsmith::decisions::context::ProliferateContext,
     ) -> ironsmith::decisions::specs::ProliferateResponse {
         if matches!(self.seats[c.player.index()], Seat::Forge(_)) {
+            self.forge_tag(g, c.player, "proliferate", crate::forge::Origin::Forge, "proliferate");
             return crate::forge::proliferate(g, c, self.forge[c.player.index()].profile);
         }
         self.prompts.count(c.player, "proliferate", true);
@@ -513,8 +723,28 @@ impl DecisionMaker for Agent<'_> {
                 self.payments.reject(c.player);
                 self.pending_instant[c.player.index()] = None;
             }
+            self.forge_tag(g, c.player, "mana_payment", crate::forge::Origin::Forge, "lotus");
             return answer;
         }
+        // Forge pays any payable cost it chose to play. The declined-plan
+        // memory below is the agent's retry guard.
+        let declined = self.payments.declined_plans.contains(&(
+            g.turn.turn_number,
+            c.player,
+            c.plan.id,
+            c.plan.request_hash,
+        ));
+        self.forge_tag(
+            g,
+            c.player,
+            "mana_payment",
+            if declined {
+                crate::forge::Origin::Harness
+            } else {
+                crate::forge::Origin::Forge
+            },
+            if declined { "declined_plan" } else { "payment" },
+        );
         let key = (g.turn.turn_number, c.player, c.plan.id, c.plan.request_hash);
         if c.plan.payable
             && !self.payments.declined_plans.contains(&key)
@@ -542,8 +772,10 @@ impl DecisionMaker for Agent<'_> {
             && c.require_known_value
             && let Some(name) = crate::forge::card_name(g, c, self.forge_state(c.player))
         {
+            self.forge_tag(g, c.player, "text", crate::forge::Origin::Forge, "color_choice");
             return name;
         }
+        self.forge_tag(g, c.player, "text", crate::forge::Origin::Fallback, "default");
         if crate::finishers::enabled(self, c.player)
             && let Some(name) = crate::finishers::answer(self, g, c)
         {
@@ -575,16 +807,20 @@ impl DecisionMaker for Agent<'_> {
         c: &ironsmith::decisions::context::SelectOptionsContext,
     ) -> Vec<usize> {
         if matches!(self.seats[c.player.index()], Seat::Forge(_)) {
+            use crate::forge::Origin;
             if let Some(answer) = crate::forge::options(g, c, self.forge_state(c.player)) {
                 if let Some(other) = fallback::options(c)
                     && other != answer
                     && let Some(retry) = self.payments.alternative(c.player, &answer, &other)
                 {
+                    self.forge_tag(g, c.player, "options", Origin::Harness, "payment_retry");
                     return retry;
                 }
                 self.payments.remember(c.player, &answer);
+                self.forge_tag(g, c.player, "options", Origin::Forge, "choices");
                 return answer;
             }
+            self.forge_tag(g, c.player, "options", Origin::Fallback, "default");
         }
         let old = self.incumbent_options(g, c);
         let mut old = old;
@@ -600,7 +836,7 @@ impl DecisionMaker for Agent<'_> {
     ) -> Vec<ironsmith::color::Color> {
         if matches!(self.seats[c.player.index()], Seat::Forge(_)) {
             let answer = crate::forge::colors(g, c, self.forge_state(c.player));
-            return self.checked(answer, "forge colors");
+            return self.forge_checked(g, c.player, "colors", answer, "forge colors");
         }
         if crate::storm::plan(self, c.player) != crate::storm::Plan::Off
             && let Some(colors) = crate::storm::colors(g, c)
@@ -620,7 +856,8 @@ impl DecisionMaker for Agent<'_> {
         c: &ironsmith::decisions::context::CountersContext,
     ) -> Vec<(ironsmith::object::CounterType, u32)> {
         if matches!(self.seats[c.player.index()], Seat::Forge(_)) {
-            return self.checked(crate::forge::counters(g, c), "forge counters");
+            let answer = crate::forge::counters(g, c);
+            return self.forge_checked(g, c.player, "counters", answer, "forge counters");
         }
         self.prompts.count(c.player, "counters", true);
         self.checked(fallback::counters(c), "counters")
@@ -634,6 +871,7 @@ impl DecisionMaker for Agent<'_> {
                 self.blocked = Some("sampled priority menu mismatch");
                 return LegalAction::PassPriority;
             }
+            self.forge_tag(game, ctx.player, "priority", crate::forge::Origin::Trial, "planner");
             action
         } else {
             if let Some(s) = self.defense.as_mut() {
@@ -681,7 +919,31 @@ impl DecisionMaker for Agent<'_> {
             )
         {
             self.pending_instant[ctx.player.index()] = None;
+            if action != LegalAction::PassPriority
+                && matches!(self.seats[ctx.player.index()], Seat::Forge(_))
+                && let Some(last) = self.forge_decisions.last_mut()
+            {
+                last.origin = crate::forge::Origin::Harness;
+                last.handler = "repeat_guard";
+            }
             action = LegalAction::PassPriority;
+        }
+        if self.forge_teacher && matches!(self.seats[ctx.player.index()], Seat::Network(_)) {
+            let mut memory = self.forge_shadow(ctx.player);
+            let lists = &self.lists;
+            let forge = crate::forge::priority(
+                game,
+                ctx,
+                || crate::forge::starting_lands(lists, ctx.player),
+                &mut memory,
+                &[],
+            );
+            if let Some(forge) = forge
+                && memory.source != "fallback"
+            {
+                let origin = crate::forge::Origin::Forge;
+                self.forge_priority_label(game, ctx, &forge, &action, origin, memory.source);
+            }
         }
         self.payments.begin(ctx.player, &action);
         action
@@ -754,7 +1016,7 @@ impl DecisionMaker for Agent<'_> {
     ) -> Vec<(Target, u32)> {
         if matches!(self.seats[c.player.index()], Seat::Forge(_)) {
             let answer = crate::forge::distribute(g, c, &self.forge[c.player.index()]);
-            return self.checked(answer, "forge distribute");
+            return self.forge_checked(g, c.player, "distribute", answer, "forge distribute");
         }
         self.prompts.count(c.player, "distribute", true);
         self.checked(fallback::distribute(c), "distribution")
@@ -809,6 +1071,12 @@ impl DecisionMaker for Agent<'_> {
             port.targets(game, &self.lists, ctx, &mut ts)
         }
         crate::wildfire::observe_target(self, game, ctx, &ts);
+        if self.forge_teacher && matches!(self.seats[ctx.player.index()], Seat::Network(_)) {
+            let mut memory = self.forge_shadow(ctx.player);
+            if let Some(forge) = crate::forge::targets(game, ctx, &mut memory) {
+                self.forge_target_label(game, ctx, &forge, &ts);
+            }
+        }
         ts
     }
     fn decide_attackers(
@@ -818,9 +1086,20 @@ impl DecisionMaker for Agent<'_> {
     ) -> Vec<AttackerDeclaration> {
         self.prompts.count(ctx.player, "attacks", false);
         if matches!(self.seats[ctx.player.index()], Seat::Forge(_)) {
-            return crate::forge::attackers(game, ctx, self.forge_state(ctx.player));
+            self.forge_tag(game, ctx.player, "attackers", crate::forge::Origin::Forge, "combat");
+            let out = crate::forge::attackers(game, ctx, self.forge_state(ctx.player));
+            if self.record {
+                self.forge_attack_labels(game, ctx, &out, &out);
+            }
+            return out;
         }
-        self.attacks(game, ctx, None)
+        let out = self.attacks(game, ctx, None);
+        if self.forge_teacher && matches!(self.seats[ctx.player.index()], Seat::Network(_)) {
+            let mut memory = self.forge_shadow(ctx.player);
+            let forge = crate::forge::attackers(game, ctx, &mut memory);
+            self.forge_attack_labels(game, ctx, &forge, &out);
+        }
+        out
     }
     fn decide_blockers(
         &mut self,
@@ -829,9 +1108,20 @@ impl DecisionMaker for Agent<'_> {
     ) -> Vec<BlockerDeclaration> {
         self.prompts.count(ctx.player, "blocks", false);
         if matches!(self.seats[ctx.player.index()], Seat::Forge(_)) {
-            return crate::forge::blockers(game, ctx, self.forge_state(ctx.player));
+            self.forge_tag(game, ctx.player, "blockers", crate::forge::Origin::Forge, "combat");
+            let out = crate::forge::blockers(game, ctx, self.forge_state(ctx.player));
+            if self.record {
+                self.forge_block_labels(game, ctx, &out, &out);
+            }
+            return out;
         }
-        self.blocks(game, ctx, None)
+        let out = self.blocks(game, ctx, None);
+        if self.forge_teacher && matches!(self.seats[ctx.player.index()], Seat::Network(_)) {
+            let mut memory = self.forge_shadow(ctx.player);
+            let forge = crate::forge::blockers(game, ctx, &mut memory);
+            self.forge_block_labels(game, ctx, &forge, &out);
+        }
+        out
     }
 }
 
@@ -843,7 +1133,7 @@ impl Agent<'_> {
     ) -> Vec<ObjectId> {
         if matches!(self.seats[c.player.index()], Seat::Forge(_)) {
             let answer = crate::forge::objects(g, c, self.forge_state(c.player));
-            return self.checked(answer, "forge objects");
+            return self.forge_checked(g, c.player, "objects", answer, "forge objects");
         }
         if crate::opening::enabled(self, c.player)
             && let Some(ids) = crate::opening::prompt(
@@ -987,11 +1277,17 @@ impl Agent<'_> {
         {
             self.prompts.count(ctx.player, "target_cancel", true);
             self.payments.reject(ctx.player);
+            self.forge_tag(game, ctx.player, "targets", crate::forge::Origin::Harness, "target_cancel");
             return vec![];
         }
         if matches!(self.seats[ctx.player.index()], Seat::Forge(_)) {
             let answer = crate::forge::targets(game, ctx, self.forge_state(ctx.player));
-            return self.checked(answer, "forge targets");
+            if self.record
+                && let Some(t) = &answer
+            {
+                self.forge_target_label(game, ctx, t, t);
+            }
+            return self.forge_checked(game, ctx.player, "targets", answer, "forge targets");
         }
         if pending.is_none()
             && crate::tactics::damage::enabled(self, ctx.player)
@@ -1112,54 +1408,7 @@ impl Agent<'_> {
         if damage <= 0 {
             return generic(self);
         }
-        let board = Board::observe(game, ctx.player);
-        let mut menu = vec![];
-        let mut mapping = vec![];
-        for &target in &req.legal_targets {
-            if !validate_flat_target_assignment(&ctx.requirements, &[target]) {
-                continue;
-            }
-            let mut row = board.row;
-            row[21] = damage as f32 / 6.;
-            let (friendly, remaining, score) = match target {
-                Target::Player(id) => {
-                    row[22] = 1.;
-                    let Some(player) = game.players.get(id.index()) else {
-                        continue;
-                    };
-                    let life = player.life;
-                    (id == ctx.player, life, if life <= damage { 100 } else { 1 })
-                }
-                Target::Object(id) => {
-                    let unit = body(game, id);
-                    let marked = game.damage_on(id) as i32;
-                    let remaining = unit.toughness - marked;
-                    row[15] = unit.cost as f32 / 6.;
-                    row[16] = unit.power as f32 / 6.;
-                    row[17] = unit.toughness as f32 / 6.;
-                    row[23] = 1.;
-                    row[26] = marked as f32 / 6.;
-                    row[27] = game.is_tapped(id) as u8 as f32;
-                    let Some(obj) = game.object(id) else { continue };
-                    let own = game.controller_of(obj) == ctx.player;
-                    (
-                        own,
-                        remaining,
-                        if remaining <= damage {
-                            10 + 3 * unit.power + unit.toughness
-                        } else {
-                            0
-                        },
-                    )
-                }
-            };
-            row[24] = friendly as u8 as f32;
-            row[25] = (remaining <= damage) as u8 as f32;
-            if !menu.iter().any(|(r, _)| *r == row) {
-                menu.push((row, if friendly { -100 } else { score }));
-                mapping.push(target);
-            }
-        }
+        let (menu, mapping) = target_menu(game, ctx, req, damage);
         if menu.is_empty() {
             return generic(self);
         }
@@ -1342,13 +1591,16 @@ impl Agent<'_> {
         crate::wildfire::observe(self, game, ctx.player);
         self.prompts.count(ctx.player, "priority", false);
         self.priority_count += 1;
+        use crate::forge::Origin;
         if self.priority_count > 1024 || self.awaiting_choice() {
             self.blocked.get_or_insert("priority limit");
+            self.forge_tag(game, ctx.player, "priority", Origin::Harness, "priority_limit");
             return PassPriority;
         }
         let seat = ctx.player.index();
         let pass = ctx.actions.iter().find(|a| matches!(a, PassPriority));
         if std::mem::take(&mut self.cancelled) {
+            self.forge_tag(game, ctx.player, "priority", Origin::Harness, "cancelled");
             return self.priority_fallback(pass);
         }
         if matches!(self.seats[seat], Seat::Forge(_)) {
@@ -1361,14 +1613,30 @@ impl Agent<'_> {
                     .map(|(_, n, _)| n)
                     .sum()
             });
-            return crate::forge::priority(
+            let answer = crate::forge::priority(
                 game,
                 ctx,
                 || crate::forge::starting_lands(&self.lists, ctx.player),
                 &mut self.forge[seat],
                 &exhausted,
-            )
-            .unwrap_or_else(|| self.priority_fallback(pass));
+            );
+            let handler = match answer {
+                Some(_) => self.forge[seat].source,
+                None => "fallback",
+            };
+            let origin = if handler == "fallback" {
+                Origin::Fallback
+            } else {
+                Origin::Forge
+            };
+            self.forge_tag(game, ctx.player, "priority", origin, handler);
+            if self.record
+                && origin == Origin::Forge
+                && let Some(a) = &answer
+            {
+                self.forge_priority_label(game, ctx, a, a, origin, handler);
+            }
+            return answer.unwrap_or_else(|| self.priority_fallback(pass));
         }
         let burn = crate::burn::plan(self, ctx.player);
         let fae = crate::faeries::plan(self, ctx.player);
@@ -1760,76 +2028,8 @@ impl Agent<'_> {
             *self.events[seat].entry(event).or_default() += 1;
             return action.clone();
         }
-        let board = Board::observe(game, ctx.player);
-        let mut options = vec![];
-        let mut mapping = vec![];
         let use_cards = matches!(self.seats[seat],Seat::Network(m) if m.cards.is_some());
-        let mut profiles = Vec::new();
-        for action in actions {
-            let mut burn = None;
-            let (kind, card, score) = match action {
-                LegalAction::PassPriority => (Action::Pass, Body::default(), 0),
-                PlayLand { .. } | PlayLandBackFace { .. } => (Action::Land, Body::default(), 100),
-                LegalAction::CastSpell { spell_id, .. } => {
-                    let card = body(game, *spell_id);
-                    let score = if card.damage > 0 {
-                        let lethal = game.players[1 - ctx.player.index()].life <= card.damage;
-                        let removal = game.battlefield.iter().any(|&id| {
-                            let Some(obj) = game.object(id) else {
-                                return false;
-                            };
-                            game.controller_of(obj) != ctx.player
-                                && obj.is_creature()
-                                && body(game, id).toughness - game.damage_on(id) as i32
-                                    <= card.damage
-                        });
-                        burn = Some((removal, lethal));
-                        if lethal {
-                            200
-                        } else if removal {
-                            50 - card.damage
-                        } else {
-                            1
-                        }
-                    } else {
-                        10 + card.power * 3 + card.toughness
-                    };
-                    (Action::Cast, card, score)
-                }
-                _ => continue,
-            };
-            let mut row = board.candidate(kind, card, None);
-            if let Some((removal, lethal)) = burn {
-                row[18] = removal as u8 as f32;
-                row[19] = lethal as u8 as f32;
-            }
-            // Preserve the old menu for old weights. For the card policy
-            // keep different programs even when cost and stats coincide.
-            let profile = if use_cards {
-                match action {
-                    LegalAction::CastSpell { spell_id: id, .. }
-                    | PlayLand { land_id: id }
-                    | PlayLandBackFace { land_id: id } => game
-                        .object(*id)
-                        .map(crate::cards::features)
-                        .unwrap_or_default(),
-                    _ => Default::default(),
-                }
-            } else {
-                Default::default()
-            };
-            if !options
-                .iter()
-                .enumerate()
-                .any(|(i, (r, _))| *r == row && (!use_cards || profiles[i] == profile))
-            {
-                options.push((row, score));
-                mapping.push(action);
-                if use_cards {
-                    profiles.push(profile)
-                }
-            }
-        }
+        let (options, mapping, profiles) = priority_menu(game, ctx, actions, use_cards);
         if options.is_empty() {
             return self.priority_fallback(forced());
         }
@@ -2020,6 +2220,150 @@ impl Agent<'_> {
         }
         out
     }
+}
+
+// The priority menu the policy scores: one row per distinct pass, land
+// or cast, with the action and (for card policies) the card profile.
+pub(crate) fn priority_menu<'a>(
+    game: &GameState,
+    ctx: &PriorityContext,
+    actions: Vec<&'a LegalAction>,
+    use_cards: bool,
+) -> (
+    Vec<(Row, i32)>,
+    Vec<&'a LegalAction>,
+    Vec<crate::cards::Features>,
+) {
+    use LegalAction::*;
+        let board = Board::observe(game, ctx.player);
+        let mut options = vec![];
+        let mut mapping = vec![];
+        let mut profiles = Vec::new();
+        for action in actions {
+            let mut burn = None;
+            let (kind, card, score) = match action {
+                LegalAction::PassPriority => (Action::Pass, Body::default(), 0),
+                PlayLand { .. } | PlayLandBackFace { .. } => (Action::Land, Body::default(), 100),
+                LegalAction::CastSpell { spell_id, .. } => {
+                    let card = body(game, *spell_id);
+                    let score = if card.damage > 0 {
+                        let lethal = game.players[1 - ctx.player.index()].life <= card.damage;
+                        let removal = game.battlefield.iter().any(|&id| {
+                            let Some(obj) = game.object(id) else {
+                                return false;
+                            };
+                            game.controller_of(obj) != ctx.player
+                                && obj.is_creature()
+                                && body(game, id).toughness - game.damage_on(id) as i32
+                                    <= card.damage
+                        });
+                        burn = Some((removal, lethal));
+                        if lethal {
+                            200
+                        } else if removal {
+                            50 - card.damage
+                        } else {
+                            1
+                        }
+                    } else {
+                        10 + card.power * 3 + card.toughness
+                    };
+                    (Action::Cast, card, score)
+                }
+                _ => continue,
+            };
+            let mut row = board.candidate(kind, card, None);
+            if let Some((removal, lethal)) = burn {
+                row[18] = removal as u8 as f32;
+                row[19] = lethal as u8 as f32;
+            }
+            // Preserve the old menu for old weights. For the card policy
+            // keep different programs even when cost and stats coincide.
+            let profile = if use_cards {
+                match action {
+                    LegalAction::CastSpell { spell_id: id, .. }
+                    | PlayLand { land_id: id }
+                    | PlayLandBackFace { land_id: id } => game
+                        .object(*id)
+                        .map(crate::cards::features)
+                        .unwrap_or_default(),
+                    _ => Default::default(),
+                }
+            } else {
+                Default::default()
+            };
+            if !options
+                .iter()
+                .enumerate()
+                .any(|(i, (r, _))| *r == row && (!use_cards || profiles[i] == profile))
+            {
+                options.push((row, score));
+                mapping.push(action);
+                if use_cards {
+                    profiles.push(profile)
+                }
+            }
+        }
+        (options, mapping, profiles)
+}
+
+// The damage-target menu the policy scores, with the target of each row.
+// Rows repeat for interchangeable targets; the first one is kept.
+pub(crate) fn target_menu(
+    game: &GameState,
+    ctx: &TargetsContext,
+    req: &ironsmith::decisions::context::TargetRequirementContext,
+    damage: i32,
+) -> (Vec<(Row, i32)>, Vec<Target>) {
+        let board = Board::observe(game, ctx.player);
+        let mut menu = vec![];
+        let mut mapping = vec![];
+        for &target in &req.legal_targets {
+            if !validate_flat_target_assignment(&ctx.requirements, &[target]) {
+                continue;
+            }
+            let mut row = board.row;
+            row[21] = damage as f32 / 6.;
+            let (friendly, remaining, score) = match target {
+                Target::Player(id) => {
+                    row[22] = 1.;
+                    let Some(player) = game.players.get(id.index()) else {
+                        continue;
+                    };
+                    let life = player.life;
+                    (id == ctx.player, life, if life <= damage { 100 } else { 1 })
+                }
+                Target::Object(id) => {
+                    let unit = body(game, id);
+                    let marked = game.damage_on(id) as i32;
+                    let remaining = unit.toughness - marked;
+                    row[15] = unit.cost as f32 / 6.;
+                    row[16] = unit.power as f32 / 6.;
+                    row[17] = unit.toughness as f32 / 6.;
+                    row[23] = 1.;
+                    row[26] = marked as f32 / 6.;
+                    row[27] = game.is_tapped(id) as u8 as f32;
+                    let Some(obj) = game.object(id) else { continue };
+                    let own = game.controller_of(obj) == ctx.player;
+                    (
+                        own,
+                        remaining,
+                        if remaining <= damage {
+                            10 + 3 * unit.power + unit.toughness
+                        } else {
+                            0
+                        },
+                    )
+                }
+            };
+            row[24] = friendly as u8 as f32;
+            row[25] = (remaining <= damage) as u8 as f32;
+            if !menu.iter().any(|(r, _)| *r == row) {
+                menu.push((row, if friendly { -100 } else { score }));
+                mapping.push(target);
+            }
+        }
+        (menu, mapping)
 }
 
 #[cfg(test)]

@@ -10,7 +10,8 @@ import MiniatureCardFrame, {
   CARD_FRAME_RENDER_WIDTH,
 } from "@/components/cards/MiniatureCardFrame";
 import useStackPresence from "@/hooks/useStackPresence";
-import useScryfallImageUrl from "@/hooks/useScryfallImageUrl";
+import { useScryfallImage } from "@/hooks/useScryfallImageUrl";
+import { beginStackArrival } from "@/lib/stack-arrival-activity";
 import { requestInspectorDetails } from "@/lib/inspector-details-cache";
 import { findObjectCardInState, resolveStackInspectObjectId } from "@/lib/inspector-selection";
 import { usePresentedStackObjects, useStackCast } from "@/context/StackCastContext";
@@ -18,7 +19,9 @@ import { stackEntryAimedObjectIds, stackEntryTargetObjectIds } from "@/lib/stack
 import { visibleFrameCards } from "@/lib/stack-frame-preview";
 import { cn } from "@/lib/utils";
 import { DEFAULT_PLAYER_ACCENT, getPlayerAccent } from "@/lib/player-colors";
-import { launchComet } from "@/lib/motion/stack-fx";
+import { launchComet, prefersReducedMotion } from "@/lib/motion/stack-fx";
+import { PRIORITY_DRAIN_END, PRIORITY_DRAIN_START, priorityWindowElapsed } from "@/lib/priority-stops";
+import { rewindPriorityDrain } from "@/lib/priority-drain";
 import {
   cancelMotion,
   forgetArrivals,
@@ -252,6 +255,75 @@ function stackOccurrenceKeys(liveEntries) {
   return keys;
 }
 
+// The top entry's countdown: the card starts at the regular card frame's
+// size and shrinks back into the pile as the auto-pass clock drains, on the
+// same clock as the Countdown button (pauses, deferrals and all).
+const COUNTDOWN_SETTLE_MS = 220;
+const FRAME_RENDER_WATCHDOG_MS = 4000;
+function useCountdownGrowth(nodeRef, window, active) {
+  const animationRef = useRef(null);
+  const windowRef = useRef(window);
+  useLayoutEffect(() => { windowRef.current = window; }, [window]);
+  // Only a countdown the player is shown: a window still deferred for other
+  // reasons (a seat switch, a dialog) may vanish before it ever runs.
+  const windowId = active && window?.presented ? window.id : null;
+  useLayoutEffect(() => {
+    const node = nodeRef.current;
+    if (!node) return undefined;
+    if (windowId == null) {
+      // Held or gone: settle back from wherever the card is.
+      const current = animationRef.current;
+      animationRef.current = null;
+      if (!current) return undefined;
+      const shown = parseFloat(getComputedStyle(node).getPropertyValue("--card-stack-countdown")) || 0;
+      current.cancel();
+      if (shown <= 0.001 || prefersReducedMotion()) return undefined;
+      node.animate([{ "--card-stack-countdown": shown }, { "--card-stack-countdown": 0 }],
+        { duration: COUNTDOWN_SETTLE_MS, easing: "cubic-bezier(.2,.8,.3,1)" });
+      return undefined;
+    }
+    let animation = animationRef.current;
+    if (!animation || animation.id !== String(windowId)) {
+      // A frame already on screen grows out to the regular size rather
+      // than popping there; one still arriving simply shows at that size.
+      const shownAtRest = node.parentElement?.style.opacity !== "0" && !prefersReducedMotion()
+        && (parseFloat(getComputedStyle(node).getPropertyValue("--card-stack-countdown")) || 0) < 0.5;
+      animation?.cancel();
+      // Same holds as the button's fill.
+      animation = node.animate([
+        { offset: 0, "--card-stack-countdown": 1 },
+        { offset: PRIORITY_DRAIN_START, "--card-stack-countdown": 1 },
+        { offset: PRIORITY_DRAIN_END, "--card-stack-countdown": 0 },
+        { offset: 1, "--card-stack-countdown": 0 },
+      ],
+        { duration: window.duration, easing: "linear", fill: "both" });
+      animation.id = String(windowId);
+      animationRef.current = animation;
+      if (shownAtRest) {
+        // The clock waits until the card has grown to full size.
+        const grown = beginStackArrival();
+        const growIn = node.animate([{ "--card-stack-countdown": 0 }, { "--card-stack-countdown": 1 }],
+          { duration: COUNTDOWN_SETTLE_MS, easing: "cubic-bezier(.2,.8,.3,1)" });
+        growIn.onfinish = growIn.oncancel = grown;
+        globalThis.setTimeout(grown, COUNTDOWN_SETTLE_MS + 500);
+      }
+    }
+    const sync = () => {
+      const current = windowRef.current;
+      if (animationRef.current !== animation || !current) return;
+      // Hovering the hold button rewinds the card in step with its fill.
+      if (rewindPriorityDrain(animation, current, sync, { reduced: prefersReducedMotion() })) return;
+      animation.playbackRate = 1;
+      animation.currentTime = Math.min(current.duration, priorityWindowElapsed(current, performance.now()));
+      if (current.startedAt === null || current.pausedAt != null || prefersReducedMotion()) animation.pause();
+      else animation.play();
+    };
+    sync();
+    return undefined;
+  }, [nodeRef, window, windowId]);
+  useLayoutEffect(() => () => animationRef.current?.cancel(), []);
+}
+
 function CardStackPileEntry({
   entry,
   occurrenceKey,
@@ -262,13 +334,16 @@ function CardStackPileEntry({
   isActive,
   isCasting,
   onInspectObject,
+  containerScale = 1,
 }) {
-  const { state, playerAccentOverrides } = useGame();
+  const { state, playerAccentOverrides, postActionPriorityWindow } = useGame();
   const motionRef = useRef(null);
+  const floatRef = useRef(null);
   const animationRef = useRef(null);
   const { inspectId, source } = useStackEntrySource(entry);
   const frameCard = useMemo(() => frameCardForEntry(entry, source), [entry, source]);
-  const artUrl = useScryfallImageUrl(entry.source_kind ? "" : entry.name || source?.name || "", "art_crop");
+  const art = useScryfallImage(entry.source_kind ? "" : entry.name || source?.name || "", "art_crop");
+  const artUrl = art.url;
   const isAbility = Boolean(entry.ability_kind);
   const owner = source?.owner ?? entry.controller;
   const accent = getPlayerAccent(state?.players || [], owner, state?.perspective, playerAccentOverrides);
@@ -345,6 +420,39 @@ function CardStackPileEntry({
     observer.observe(face, { subtree: true, attributes: true, attributeFilter: ["data-mse-frame", "width", "height"] });
     return () => observer.disconnect();
   }, []);
+  // The auto-pass countdown waits until this frame has actually painted,
+  // art included: until then the player has not really seen the object.
+  const frameGateRef = useRef(null);
+  useLayoutEffect(() => {
+    if (leaving) return undefined;
+    const done = beginStackArrival();
+    const release = () => {
+      window.clearTimeout(watchdog);
+      frameGateRef.current = null;
+      done();
+    };
+    // A frame that never finishes must not hold the countdown forever.
+    const watchdog = window.setTimeout(release, FRAME_RENDER_WATCHDOG_MS);
+    frameGateRef.current = release;
+    return release;
+  }, [leaving]);
+  useEffect(() => {
+    const face = faceRef.current;
+    if (!face || !frameGateRef.current) return undefined;
+    const check = () => {
+      if (!frameGateRef.current || !art.ready) return;
+      const canvas = face.querySelector("canvas[data-card-glint-frame], canvas[data-mse-frame]");
+      const status = canvas?.dataset.cardGlintFrame ?? canvas?.dataset.mseFrame;
+      if (canvas && (status === "pending" || status === "updating")) return;
+      // Painted on the next frame: the countdown starts once it is on screen.
+      requestAnimationFrame(() => frameGateRef.current?.());
+    };
+    check();
+    const observer = new MutationObserver(check);
+    observer.observe(face, { subtree: true, childList: true, attributes: true,
+      attributeFilter: ["data-card-glint-frame", "data-mse-frame"] });
+    return () => observer.disconnect();
+  }, [art.ready, artUrl, leaving]);
   const landscape = renderedLandscape ?? isLandscapeCard(frameCard);
   const { x, y, depth, pulled } = placement;
   const width = landscape ? geometry.height : geometry.width;
@@ -352,6 +460,11 @@ function CardStackPileEntry({
   // A landscape card keeps the portrait card's center line.
   const landscapeShift = landscape ? (geometry.height - geometry.width) / 2 : 0;
   const scale = (pulled ? PULL_SCALE : 1 - Math.min(depth, 6) * 0.035) * (isAbility ? ABILITY_SCALE : 1);
+  // Grow from the regular card frame's size, whatever the pile's own size.
+  const shownHeight = Math.max(width, height) * scale * containerScale;
+  const countdownStart = shownHeight > 0 ? Math.max(1, CARD_FRAME_RENDER_HEIGHT / shownHeight) : 1;
+  useCountdownGrowth(floatRef, postActionPriorityWindow,
+    isTop && !leaving && Number(state?.stack_size || 0) > 0);
   const slotStyle = {
     width: `${width}px`,
     height: `${height}px`,
@@ -381,7 +494,8 @@ function CardStackPileEntry({
       aria-hidden={leaving || undefined}
     >
       <div ref={motionRef} className="card-stack-motion">
-        <div className="card-stack-float">
+        <div ref={floatRef} className="card-stack-float"
+          style={{ "--card-stack-countdown-start": countdownStart }}>
           <StackCard
             entry={cardEntry}
             variant="frame"
@@ -413,13 +527,63 @@ function CardStackPileEntry({
 // cards, newest in front, each glowing with its owner's color. One entry is
 // "viewed" -- the top one unless a click or the chevrons picked another -- and
 // the pager under the pile shows where it sits.
+// Where the mouse last was. A card that appears or grows under a resting
+// cursor gets no pointer event, so hovering is judged from this position.
+let lastPointer = null;
+let pointerTracking = false;
+function trackPointer() {
+  if (pointerTracking || typeof window === "undefined") return;
+  pointerTracking = true;
+  window.addEventListener("pointermove", (event) => {
+    lastPointer = event.pointerType === "mouse" ? { x: event.clientX, y: event.clientY } : null;
+  }, { capture: true, passive: true });
+  document.addEventListener("mouseout", (event) => {
+    if (!event.relatedTarget) lastPointer = null;
+  }, { capture: true, passive: true });
+}
+
+// The countdown holds while the mouse is over a stack card, including one
+// that just appeared (or grew) under a cursor that has not moved since.
+function usePointerRestPause(priorityWindow) {
+  const { pausePostActionPriority, resumePostActionPriority } = useGame();
+  const windowRef = useRef(priorityWindow);
+  useLayoutEffect(() => { windowRef.current = priorityWindow; }, [priorityWindow]);
+  const id = priorityWindow?.id ?? null;
+  useEffect(() => {
+    trackPointer();
+    if (id == null) return undefined;
+    let frame = null;
+    let mine = false;
+    const step = () => {
+      frame = requestAnimationFrame(step);
+      const hit = lastPointer && document.elementFromPoint(lastPointer.x, lastPointer.y);
+      const over = Boolean(hit?.closest("[data-card-stack-pile] .card-stack-slot:not([data-leaving])"));
+      const current = windowRef.current;
+      if (!current || current.id !== id) return;
+      if (over && current.pausedAt == null) {
+        mine = true;
+        pausePostActionPriority(id);
+      } else if (!over && mine) {
+        mine = false;
+        if (current.pausedAt != null) resumePostActionPriority(id);
+      }
+    };
+    frame = requestAnimationFrame(step);
+    return () => {
+      cancelAnimationFrame(frame);
+      if (mine) resumePostActionPriority(id);
+    };
+  }, [id, pausePostActionPriority, resumePostActionPriority]);
+}
+
 export default function CardStackPile({
   selectedObjectId = null,
   focusedStackObjectId = null,
   onInspectObject = null,
 }) {
   const ui = useUiText();
-  const { state } = useGame();
+  const { state, postActionPriorityWindow } = useGame();
+  usePointerRestPause(postActionPriorityWindow);
   const stackObjects = usePresentedStackObjects(state);
   const { ready } = useStackCast();
   rememberVisibleCards(state);
@@ -623,6 +787,7 @@ export default function CardStackPile({
               String(castingId) === String(entry.id) || String(castingId) === String(entry.inspect_object_id)
             )}
             onInspectObject={onInspectObject}
+            containerScale={fanned ? hoverScale : 1}
           />
         ))}
       </div>

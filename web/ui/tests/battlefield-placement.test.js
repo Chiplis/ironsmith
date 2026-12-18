@@ -98,3 +98,28 @@ test("land Sagas use the land lane and land drop preview", () => {
       {lane: "lands", kind: "play_land"});
   }
 });
+
+test("playing the land face of a modal double-faced card previews a land", async () => {
+  const { battlefieldPlacementCard } = await import("../src/lib/battlefield-layout.js");
+  const { arenaBattlefieldRegion } = await import("../src/lib/battlefield-scene-layout.js");
+  const card = { id: 13, name: "Shatterskull Smashing", card_types: ["sorcery"] };
+  const land = battlefieldPlacementCard(card, battlefieldPlacementForDrag({ card, actions: [{ kind: "play_land" }, { kind: "cast_spell" }] }));
+  assert.equal(arenaBattlefieldRegion(land), "lands");
+  const bears = { id: 2, card_types: ["creature"], power_toughness: "2/2" };
+  assert.equal(arenaBattlefieldRegion(battlefieldPlacementCard(bears, battlefieldPlacementForDrag({ card: bears, actions: [{ kind: "cast_spell" }] }))), "creatures");
+});
+
+test("casting a modal double-faced card's back face previews that face", async () => {
+  const { battlefieldPlacementCard } = await import("../src/lib/battlefield-layout.js");
+  const { arenaBattlefieldRegion } = await import("../src/lib/battlefield-scene-layout.js");
+  const { setBackFaceForTesting } = await import("../src/lib/card-back-faces.js");
+  setBackFaceForTesting("Esika, God of the Tree", { name: "The Prismatic Bridge", type_line: "Legendary Enchantment", oracle_text: "" });
+  const card = { id: 5, name: "Esika, God of the Tree", card_types: ["creature"], power_toughness: "1/4" };
+  const back = { kind: "cast_spell", action_ref: { back_face: true } };
+  const placement = battlefieldPlacementForDrag({ card, actions: [back] });
+  assert.equal(placement.lane, "enchantments");
+  assert.equal(arenaBattlefieldRegion(battlefieldPlacementCard(card, placement)), "others");
+  // Either face may still be chosen: the front face is previewed.
+  const either = battlefieldPlacementForDrag({ card, actions: [{ kind: "cast_spell" }, back] });
+  assert.equal(arenaBattlefieldRegion(battlefieldPlacementCard(card, either)), "creatures");
+});

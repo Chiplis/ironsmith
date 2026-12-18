@@ -122,6 +122,9 @@ test(
           spell,
           { timeout: 15000 },
         );
+        // Pay is a row of the payment's menu, which ignores presses as it opens.
+        await page.locator("[data-action-popover] [data-space-primary-action]").waitFor();
+        await page.waitForTimeout(200);
         await page.getByRole("button", { name: "Pay", exact: true }).click();
         await page.waitForFunction(
           ({ pattern, name }) => new RegExp(pattern).test(document.body.innerText)
@@ -165,6 +168,8 @@ test(
       );
       const afterDrop = await page.evaluate(() => document.body.innerText);
       assert.equal(/Submit Targets \(/.test(afterDrop), false, afterDrop.slice(0, 400));
+      await page.locator("[data-action-popover] [data-space-primary-action]").waitFor();
+      await page.waitForTimeout(200);
       await page.getByRole("button", { name: "Pay", exact: true }).click();
       await page.waitForFunction(
         (pattern) => new RegExp(pattern).test(document.body.innerText),

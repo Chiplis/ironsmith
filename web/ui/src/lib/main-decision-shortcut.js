@@ -18,7 +18,7 @@ export function installMainDecisionShortcut(document) {
     if ([...document.querySelectorAll('[role="dialog"], [role="alertdialog"], dialog[open]')].some(visible)) return;
     // Payment can expose both Pay and Pay & hold. An explicit Space action
     // takes precedence and consumes the key even while payment is unavailable.
-    const spaceActions = [...document.querySelectorAll('button[data-space-primary-action]')]
+    const spaceActions = [...document.querySelectorAll('button[data-space-primary-action], [role="button"][data-space-primary-action]')]
       .filter(button => !button.closest('[inert], [aria-hidden="true"]') && visible(button));
     if (event.key === ' ' && spaceActions.length > 0) {
       event.preventDefault();

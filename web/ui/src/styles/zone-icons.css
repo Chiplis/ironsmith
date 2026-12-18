@@ -406,7 +406,8 @@
 
 /* Keep location indicators in one trailing column, independent of name length. */
 .decision-object-label { display: flex; align-items: center; gap: 12px; width: 100%; min-width: 0; }
-.decision-object-label-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+/* Wrap names between words; break inside one only when a word cannot fit. */
+.decision-object-label-text { flex: 1 1 auto; min-width: 0; overflow-wrap: break-word; }
 .decision-object-zone { display: inline-flex; flex: 0 0 20px; margin-left: auto; align-items: center; justify-content: center; color: #a59c8b; }
 .decision-object-zone .zone-icon { width: 19px; height: 19px; }
 .decision-object-label .decision-object-name { color: var(--decision-object-controller, inherit); -webkit-text-fill-color: var(--decision-object-controller, currentColor); }
@@ -418,7 +419,7 @@
 .decision-card-group-remove { flex: 0 0 30px; padding: 0; }
 .decision-object-count { flex: 0 0 auto; margin-left: auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .decision-object-count + .decision-object-zone { margin-left: 0; }
-.decision-object-selected-count { font-size: 10px; opacity: .8; }
+.decision-object-selected-count { color: #efe6ff; font-weight: 700; }
 .battlefield-human-decision-panel .decision-card-group > .decision-option-row {
   width: 0 !important;
   flex: 1 1 0 !important;

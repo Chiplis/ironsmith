@@ -8,7 +8,16 @@ export function compactLandOffsets(cards, positions) {
     const position = positions.get(String(card.id));
     if (!position) continue;
     if (!rows.has(position.row)) rows.set(position.row, []);
-    rows.get(position.row).push({ id: String(card.id), column: position.column, land: arenaPermanentKind(card) === 'land' });
+    const row = rows.get(position.row);
+    // Attachments and split-off copies share their cell's first occupant
+    // and offset; they never break or lengthen a run of lands.
+    const first = row.find(entry => entry.column === position.column);
+    if (first) {
+      (first.followers ||= []).push(String(card.id));
+      first.land ||= arenaPermanentKind(card) === 'land';
+      continue;
+    }
+    row.push({ id: String(card.id), column: position.column, land: arenaPermanentKind(card) === 'land' });
   }
   function pack(run) {
     const lands = run.filter(card => card.land).length;
@@ -28,6 +37,7 @@ export function compactLandOffsets(cards, positions) {
       run.push(card);
     }
     pack(run);
+    for (const entry of row) for (const id of entry.followers || []) offsets.set(id, offsets.get(entry.id));
   }
   return offsets;
 }

@@ -756,6 +756,12 @@ pub(crate) fn schedule_token_batch_cleanup_with_outputs(
         any_of: token_ids.iter().copied().map(crate::target::ObjectFilter::specific).collect(),
         ..Default::default()
     });
+    // Engine-made cleanup triggers have no printed line; spell them out.
+    let tokens = if token_ids.len() == 1 { "that token" } else { "those tokens" };
+    let end_step = match options.next_end_step_player {
+        PlayerFilter::You => "your next end step",
+        _ => "the next end step",
+    };
     let mut children = Vec::new();
     if options.exile_at_end_of_combat {
         children.push(schedule_token_batch_delayed_effect_with_outputs(
@@ -765,6 +771,7 @@ pub(crate) fn schedule_token_batch_cleanup_with_outputs(
             controller_id,
             Trigger::end_of_combat(),
             vec![Effect::new(crate::effects::ExileEffect::with_spec(ChooseSpec::All(filter.clone())))],
+            format!("At end of combat, exile {tokens}."),
         )?);
         if ctx.decision_maker.awaiting_choice() {
             return Ok(crate::effects::CompletedEffectOutputs::aggregate_only(
@@ -784,6 +791,7 @@ pub(crate) fn schedule_token_batch_cleanup_with_outputs(
                 filter.clone().you_control(),
                 crate::effect::Value::Count(filter.clone().you_control()),
             ))],
+            format!("At end of combat, sacrifice {tokens}."),
         )?);
         if ctx.decision_maker.awaiting_choice() {
             return Ok(crate::effects::CompletedEffectOutputs::aggregate_only(
@@ -803,6 +811,7 @@ pub(crate) fn schedule_token_batch_cleanup_with_outputs(
                 filter.clone().you_control(),
                 crate::effect::Value::Count(filter.clone().you_control()),
             ))],
+            format!("At the beginning of {end_step}, sacrifice {tokens}."),
         )?);
         if ctx.decision_maker.awaiting_choice() {
             return Ok(crate::effects::CompletedEffectOutputs::aggregate_only(
@@ -819,6 +828,7 @@ pub(crate) fn schedule_token_batch_cleanup_with_outputs(
             controller_id,
             Trigger::beginning_of_end_step(options.next_end_step_player.clone()),
             vec![Effect::new(crate::effects::ExileEffect::with_spec(ChooseSpec::All(filter.clone())))],
+            format!("At the beginning of {end_step}, exile {tokens}."),
         )?);
         if ctx.decision_maker.awaiting_choice() {
             return Ok(crate::effects::CompletedEffectOutputs::aggregate_only(
@@ -842,6 +852,7 @@ fn schedule_token_batch_delayed_effect_with_outputs(
     controller_id: PlayerId,
     trigger: Trigger,
     effects: Vec<Effect>,
+    display_text: String,
 ) -> Result<crate::effects::CompletedEffectOutputs, ExecutionError> {
     let schedule = ScheduleDelayedTriggerEffect::new(
         trigger,
@@ -849,7 +860,8 @@ fn schedule_token_batch_delayed_effect_with_outputs(
         true,
         token_ids.to_vec(),
         PlayerFilter::Specific(controller_id),
-    );
+    )
+    .with_display_text(display_text);
     schedule.execute_child_with_outputs(game, ctx)
 }
 #[cfg(test)]

@@ -1,7 +1,6 @@
-import PriorityShortcutHint from "@/components/decisions/PriorityShortcutHint";
 import { createPortal } from "react-dom";
 import useUiText from "@/i18n/useUiText";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, ChevronDown, LoaderCircle, RotateCcw, SlidersHorizontal } from "lucide-react";
 import usePaymentDraft from "@/hooks/usePaymentDraft";
 import useDecisionRollout from "@/hooks/useDecisionRollout";
@@ -96,6 +95,25 @@ function PaymentCardName({ objectId, onInspect, children, className = "" }) {
   );
 }
 
+// A press here cancels the payment: open table, not a card, a control, a menu
+// or the payment's own surfaces.
+const PAYMENT_DEAD_ZONE_EXCLUSIONS = [
+  "[data-action-popover]", "[data-object-id]", ".zone-viewer", "[data-card-inspector]", ".ironsmith-inspector-shell",
+  "button", "input", "label", "a", "select", "textarea", "[role='button']", "[role='dialog']", "[role='alertdialog']",
+  "[role='menu']", "[role='listbox']", "[data-radix-popper-content-wrapper]",
+  ".desktop-mana-payment", ".mana-payment-editor", ".battlefield-human-action-dock", ".tutorial-card",
+].join(", ");
+
+function isPaymentDeadZone(target) {
+  if (!(target instanceof Element)) return false;
+  if (!target.closest("[data-workspace-shell], .table-shell")) return false;
+  return !target.closest(PAYMENT_DEAD_ZONE_EXCLUSIONS);
+}
+
+function sameRect(a, b) {
+  return a && b && a.left === b.left && a.top === b.top && a.width === b.width && a.height === b.height;
+}
+
 function outputText(source) {
   // Stacked multipliers can project astronomically many units; count those.
   const mana = poolEntries(source.expected_mana)
@@ -146,7 +164,60 @@ export default function ManaPaymentDecision({ decision, canAct, inlineSubmit = t
   }, [editor, priorityPolicy, state]);
   const submitAction = useMemo(() => ({ label: 'Pay', disabled: payDisabled, onSubmit: () => pay(), onSubmitEvent: pay }), [payDisabled, pay]);
   useEffect(() => { onSubmitActionChange?.(submitAction); return () => onSubmitActionChange?.(null); }, [onSubmitActionChange, submitAction]);
-  const cancel = () => { closeMenu(); cancelBackgroundDispatch?.(); cancelDecision({ waitForPaymentReady: true }); };
+  const canCancel = canAct && !confirming && state?.cancelable !== false;
+  const cancel = useCallback(() => { closeMenu(); cancelBackgroundDispatch?.(); cancelDecision({ waitForPaymentReady: true }); }, [closeMenu, cancelBackgroundDispatch, cancelDecision]);
+  // Pay and Pay & hold are a speech-bubble menu, like alternative ways to
+  // cast; it hangs over the spot the payment's footer holds.
+  const payMenu = inlineSubmit;
+  const [payAnchor, setPayAnchor] = useState(null);
+  const [payAnchorRect, setPayAnchorRect] = useState(null);
+  // The dock slides and rolls in under the anchor, so it is followed each
+  // frame; the menu re-renders only when the anchor actually moves.
+  useLayoutEffect(() => {
+    if (!payAnchor) return undefined;
+    let frame = 0;
+    const track = () => {
+      const box = payAnchor.getBoundingClientRect();
+      const next = { left: box.left, top: box.top, right: box.right, bottom: box.bottom, width: box.width, height: box.height };
+      setPayAnchorRect(prev => (sameRect(prev, next) ? prev : next));
+      frame = requestAnimationFrame(track);
+    };
+    frame = requestAnimationFrame(track);
+    return () => cancelAnimationFrame(frame);
+  }, [payAnchor]);
+  const payActions = useMemo(() => [
+    { kind: 'pay', label: ui('Pay'), spacePrimary: true, disabled: payDisabled },
+    { kind: 'pay-hold', label: ui('Pay & hold'), disabled: payDisabled },
+  ], [payDisabled, ui]);
+  const pickPayAction = useCallback(action => (action.kind === 'pay-hold' ? payAndHold() : pay()), [pay, payAndHold]);
+  // With no Cancel button, a press on open table or Escape cancels instead.
+  const cancelRef = useRef(null);
+  // An open source menu takes the first press or Escape for itself.
+  // The cue Cancel's button used to give.
+  const activeCancel = useMemo(() => (canCancel && !menu
+    ? () => { window.dispatchEvent(new Event('ironsmith:ui-cancel')); cancel(); }
+    : null), [canCancel, menu, cancel]);
+  useEffect(() => { cancelRef.current = activeCancel; }, [activeCancel]);
+  useEffect(() => {
+    if (!payMenu) return undefined;
+    const onPointerDown = event => {
+      if (event.button !== 0 || !cancelRef.current || !isPaymentDeadZone(event.target)) return;
+      cancelRef.current();
+    };
+    const onKeyDown = event => {
+      if (event.key !== 'Escape' || event.defaultPrevented || !cancelRef.current) return;
+      // Another dialog takes Escape for itself first.
+      if ([...document.querySelectorAll('[role="dialog"], [role="alertdialog"], dialog[open]')].some(element => element.getClientRects().length > 0)) return;
+      event.preventDefault();
+      cancelRef.current();
+    };
+    document.addEventListener('pointerdown', onPointerDown, true);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [payMenu]);
   const pickAction = action => {
     closeMenu();
     if (action.operation === 'activate') editor.activate(action);
@@ -214,18 +285,16 @@ export default function ManaPaymentDecision({ decision, canAct, inlineSubmit = t
     <div className="mana-plan-actions mana-payment-editor-footer">
       {busyLabel && <span className="mana-payment-editor-busy" role="status"><LoaderCircle size={14} className="animate-spin" />{busyLabel}</span>}
       {hasChoices && <Button type="button" variant="ghost" size="sm" className="mana-payment-reset-button" disabled={!canAct || confirming} onClick={editor.reset}><RotateCcw size={13} />{ui('Reset')}</Button>}
-      {!inlineSubmit && payAndHoldButton}
-      <div className="mana-payment-submit-row" data-pay-hold={inlineSubmit ? 'true' : undefined}>
-      <div className="mana-payment-secondary-controls">
-        <Button type="button" variant="ghost" size="sm" className="decision-neon-button decision-neon-button--danger decision-cancel-button font-bold uppercase" title={`${ui('Cancel')} (ESC)`} disabled={!canAct || confirming || state?.cancelable === false} onClick={cancel}>{ui('Cancel')}</Button>
-        {inlineSubmit ? quickControls : null}
-      </div>
-      {inlineSubmit && <div className="mana-payment-pay-region">
-        <Button type="button" variant="ghost" size="sm" className="mana-payment-pay-button decision-neon-button decision-main-button decision-submit-button action-strip-submit-button font-bold uppercase" data-space-primary-action aria-keyshortcuts="Space" title={ui('Pay and pass priority through this stack (Space)')} disabled={payDisabled} onClick={pay}>{ui('Pay')}<PriorityShortcutHint number="1" /></Button>
+      {!payMenu && payAndHoldButton}
+      {payMenu ? <div className="mana-payment-menu-row">
+        {quickControls}
         {warnings.length > 0 && <Popover><PopoverTrigger asChild><button type="button" className="mana-payment-warning-trigger" aria-label={ui('Payment warnings')}><AlertTriangle size={17} /></button></PopoverTrigger><PopoverContent side="top" aria-label={ui('Payment warnings')} className="mana-payment-warning-details"><ul>{warnings.map((warning, index) => <li key={index}>{ui(warning)}</li>)}</ul></PopoverContent></Popover>}
-      </div>}
-      {inlineSubmit && <div className="mana-payment-hold-region">{payAndHoldButton}</div>}
+        <div ref={setPayAnchor} className="mana-payment-menu-anchor" aria-hidden="true" />
+      </div> : <div className="mana-payment-submit-row">
+      <div className="mana-payment-secondary-controls">
+        <Button type="button" variant="ghost" size="sm" className="decision-neon-button decision-neon-button--danger decision-cancel-button font-bold uppercase" title={`${ui('Cancel')} (ESC)`} disabled={!canCancel} onClick={cancel}>{ui('Cancel')}</Button>
       </div>
+      </div>}
     </div>
   );
   return <div ref={rolloutRef} className="mana-payment-editor">
@@ -254,6 +323,9 @@ export default function ManaPaymentDecision({ decision, canAct, inlineSubmit = t
       {editor.error && <div role="alert">{editor.error}</div>}
     </div>
     {footerHost === undefined ? footer : footerHost ? createPortal(footer, footerHost) : null}
+    {payMenu && payAnchorRect && payAnchor?.isConnected && <ActionPopover anchorRect={payAnchorRect} anchorElement={payAnchor}
+      actions={payActions} onAction={pickPayAction} onClose={() => {}} variant="game" collapseEquivalentActions={false} previewCards={false}
+      numberHotkeys closeOnOutsidePointer={false} closeOnEscape={false} role="group" disabled={!canAct || confirming} ariaLabel={ui('Pay for {0}', { 0: payment.source_name || decision?.subject || ui('this spell') })} />}
     {menu?.anchor.isConnected && <ActionPopover anchorElement={menu.anchor}
       // On the strip a pip's menu drops from its whole chip, and the advanced menu from its button.
       anchorRect={(footerHost !== undefined && menu.anchor.closest('.mana-payment-pip-row') || menu.anchor).getBoundingClientRect()}

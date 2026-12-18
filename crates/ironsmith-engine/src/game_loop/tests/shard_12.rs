@@ -1070,6 +1070,19 @@ fn check_warp_lifecycle(scenario: WarpScenario) {
     put_triggers_on_stack(&mut game, &mut trigger_queue)
         .expect("put warp delayed trigger on stack");
     assert_eq!(game.stack.len(), 1, "Warp schedules one delayed trigger");
+    // The engine wrote the trigger's rules text; the stack shows it instead of
+    // a phrase built from the effects' names ("exile then grant play ...").
+    let warp_text = "At the beginning of the next end step, exile this permanent. You may cast it from exile on a later turn.";
+    let entry = game.stack.last().expect("warp trigger on the stack");
+    let program = entry.ability_effects.as_ref().expect("delayed trigger owns its effects");
+    assert_eq!(program.display_text.as_deref(), Some(warp_text));
+    assert_eq!(
+        crate::runtime_display::effect_sentences::unprinted_ability_text(
+            &game, entry.object_id, entry.source_snapshot.as_ref(), program,
+        )
+        .as_deref(),
+        Some(warp_text),
+    );
     if scenario == WarpScenario::InResponse {
         departed_id = Some(
             game.move_object_by_effect(warped_id, Zone::Graveyard)

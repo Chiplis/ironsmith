@@ -18,7 +18,9 @@ test("life payment pip selection reaches replan and requires explicit confirmati
     const [replan] = await commands();
     assert.equal(replan.response.action, "replan");
     assert.deepEqual(replan.response.required_life_pips, [1]);
-    await page.waitForFunction(() => !document.querySelector(".mana-payment-pay-button").disabled);
+    // Pay is a row of the payment's action menu.
+    await page.waitForFunction(() => document.querySelector('[data-action-popover] [data-space-primary-action]:not([aria-disabled="true"])'));
+    await page.waitForTimeout(200);
     assert.equal((await commands()).length, 1, "choosing life only changes the proposal");
     await page.getByRole("button", { name: "Pay", exact: true }).click();
     const confirm = (await commands()).at(-1);

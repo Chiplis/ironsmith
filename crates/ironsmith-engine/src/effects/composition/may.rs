@@ -177,6 +177,14 @@ pub struct MayEffect {
     pub fallback: FallbackStrategy,
     /// Execute all children as one TotalCost transaction.
     pub pay_as_cost: bool,
+    /// The offer's wording, written by whatever built it.
+    ///
+    /// Offers compiled from a card quote their printed "you may" sentence.
+    /// Offers the rules create (explore's "you may put that card into your
+    /// graveyard", ...) have no printed sentence to quote, and quoting the
+    /// source's text instead would either find nothing or pick up an unrelated
+    /// "may" clause, so their creator states the offer here.
+    pub offer_text: Option<String>,
 }
 
 pub(crate) struct PreparedOptionalExecution {
@@ -224,6 +232,7 @@ impl MayEffect {
             fallback: FallbackStrategy::Decline,
             pay_as_cost: false,
             payment_receipt:None,
+            offer_text: None,
         }
     }
 
@@ -235,6 +244,7 @@ impl MayEffect {
             fallback: FallbackStrategy::Decline,
             pay_as_cost: false,
             payment_receipt:None,
+            offer_text: None,
         }
     }
 
@@ -251,6 +261,13 @@ impl MayEffect {
 
     pub fn with_payment_receipt(mut self,label:impl Into<String>)->Self {
         self.payment_receipt=Some(label.into());self
+    }
+
+    /// State the offer in words, for an optional action the rules create
+    /// rather than one compiled from printed text.
+    pub fn with_offer_text(mut self, text: impl Into<String>) -> Self {
+        self.offer_text = Some(text.into());
+        self
     }
 
     pub fn with_pay_as_cost(mut self, pay_as_cost: bool) -> Self {
@@ -413,6 +430,9 @@ impl MayEffect {
     /// card text, so the prompt quotes that sentence back rather than exposing
     /// the compiled structure the engine actually holds.
     fn prompt_description(&self, game: &GameState, ctx: &ExecutionContext) -> String {
+        if let Some(text) = self.offer_text.as_deref().map(str::trim).filter(|text| !text.is_empty()) {
+            return text.to_string();
+        }
         // A nested optional retargeting instruction asks its own question.
         // Describe only the actions controlled by this outer decision.
         let prompted = self

@@ -3,7 +3,9 @@
 //! This policy sees only the acting hand, public facts, and offered choices.
 //! See NOTICE.md for attribution and the reference revision.
 mod ambush;
+mod source_tag;
 mod animate;
+mod anti_buffed;
 mod aristocrat;
 mod attack_hazards;
 mod attack_rules;
@@ -13,6 +15,7 @@ mod balance;
 mod barrens;
 mod bids;
 mod binary;
+mod blight;
 mod blink;
 mod chain;
 mod chance;
@@ -21,6 +24,7 @@ mod charge;
 mod choices;
 mod color_choice;
 mod combat;
+mod combat_hints;
 mod combat_predict;
 mod consult;
 mod copy;
@@ -29,6 +33,7 @@ mod controller;
 mod cost_choice;
 mod costs;
 mod counter_choice;
+mod counter_pick;
 mod debuff;
 mod deck;
 mod discard;
@@ -38,6 +43,7 @@ mod effect;
 mod endure;
 mod energy;
 mod enlist;
+mod etb_prevented;
 use spell::entrance;
 mod equipment;
 mod evaluate;
@@ -46,6 +52,7 @@ mod exile;
 mod fight;
 mod fog;
 mod forecast;
+mod free_spell;
 mod generic;
 mod intuition;
 mod kinds;
@@ -75,6 +82,7 @@ mod planar;
 mod pongify;
 mod play;
 pub use controller::ForgeController;
+pub use source_tag::{DecisionSource, Origin};
 use multiplayer::{opponents, weakest};
 mod process;
 mod production;
@@ -133,6 +141,8 @@ pub(crate) struct Memory {
     pub(crate) starting_gates: Option<usize>,
     sequence: u64,
     payment_rolls: Option<(ObjectId, usize)>,
+    // Choosing among the PlayBeforeLandDrop cards only.
+    before_land: bool,
     shuffle_sequence: u64,
     pub(crate) suggestion: Option<simulation::Play>,
     planned: std::collections::VecDeque<simulation::Planned>,
@@ -162,6 +172,10 @@ pub(crate) struct Memory {
     repeat_draw: Option<(ObjectId, u32)>,
     // Targets chosen for a spell or ability, read when paying its cost.
     pub(crate) chosen_targets: Option<(ObjectId, Vec<ObjectId>)>,
+    // The handler behind the last priority decision. "fallback" marks a
+    // choice Forge never made: the first legal action, taken because
+    // passing was not allowed.
+    pub(crate) source: &'static str,
 }
 
 impl Memory {
@@ -251,6 +265,14 @@ impl Memory {
         }
         let key = top.object_id;
         if !g.can_be_countered_from_source(key, source, p, None, true) {
+            return false;
+        }
+        // CounterAi refuses an unless cost the controller can pay before
+        // rolling the per-spell chance.
+        if g.object(source)
+            .and_then(|o| o.spell_effect.as_deref())
+            .is_some_and(|program| counter_pick::affordable_unless(g, p, program, true))
+        {
             return false;
         }
         if g.is_face_down(key) {
@@ -668,9 +690,11 @@ pub(crate) fn priority(
     let play = memory.suggestion.take().filter(|play| has(&play.action));
     let suggestion = play.as_ref().map(|play| play.action.clone());
     if suggestion == Some(PassPriority) {
+        memory.source = "search";
         return suggestion;
     }
     if has(&KeepOpeningHand) {
+        memory.source = "mulligan";
         if has(&TakeMulligan) && redraw(g, p, deck_lands(), memory) {
             memory.redraws += 1;
             return Some(TakeMulligan);
@@ -679,14 +703,23 @@ pub(crate) fn priority(
     }
     // AiController.chooseSaToActivateFromOpeningHand.
     if let Some(a) = opening::opening_actions(g, p, &actions).into_iter().next() {
+        memory.source = "opening";
         return Some(a);
     }
     if let Some(a) = actions.iter().find(|a| matches!(a, BeginGame | ContinuePregame)) {
+        memory.source = "pregame";
         return Some((**a).clone());
     }
     let copy_only = suggestion.is_none() && has(&PassPriority) && ordering::copy_only(g, p);
     if copy_only && !actions.iter().any(|a| ordering::copies_spell(g, a)) {
+        memory.source = "ordering";
         return Some(PassPriority);
+    }
+    if suggestion.is_none()
+        && let Some(a) = free_spell::before_land(g, c, memory, failed, &actions)
+    {
+        memory.source = "free_spell";
+        return Some(a);
     }
     // AiController chooses a single land first, then decides whether
     // to hold that drop. It never substitutes a lower-ranked land just
@@ -717,14 +750,18 @@ pub(crate) fn priority(
             || memory.percent_roll() >= memory.profile.settings().hold_land
             || !hold)
     {
+        memory.source = if suggestion.is_some() { "search" } else { "land" };
         return Some(a.clone());
     }
     let fallback = actions.first().map(|a| (**a).clone());
-    let deferred = if suggestion.is_none() {
+    let mut deferred = if suggestion.is_none() {
         ordering::probes(g, p, &actions)
     } else {
         vec![]
     };
+    if memory.before_land {
+        deferred.retain(|a| free_spell::early(g, a));
+    }
     let mut seen = std::collections::HashSet::new();
     if suggestion.is_none() {
         actions.extend(deferred.iter());
@@ -733,6 +770,7 @@ pub(crate) fn priority(
     let mut best = 0;
     let mut chosen = None;
     let mut intent = None;
+    let mut living = false;
     let living_end = if suggestion.is_none() {
         opening::LivingEnd::new(g, p, memory)
     } else {
@@ -748,6 +786,7 @@ pub(crate) fn priority(
         match living_end.as_ref().and_then(|mode| mode.decide(g, p, a)) {
             Some(true) => {
                 chosen = Some(a.clone());
+                living = true;
                 continue;
             }
             Some(false) => continue,
@@ -788,7 +827,8 @@ pub(crate) fn priority(
                     && suggestion.is_none()
                     && o.is_permanent()
                     && !merge::is_mutate(o, &casting_method)
-                    && !entrance::willing(g, p, id, o, memory)
+                    && (!entrance::willing(g, p, id, o, memory)
+                        || free_spell::refuses(g, p, id, o))
                 {
                     continue;
                 }
@@ -860,7 +900,11 @@ pub(crate) fn priority(
                 }
                 let (score, choice) =
                     spell::program_score(g, p, source, &act.effects, false, Some(act), memory);
-                if score > 0 && !costs::activation(g, p, source, act, &choice, times, memory) {
+                if score > 0
+                    && (!costs::activation(g, p, source, act, &choice, times, memory)
+                        || choice.primary == Role::Counter
+                            && !counter_pick::discard_hand_ok(g, p, act))
+                {
                     continue;
                 }
                 if choice.reorder_top && times > 0 {
@@ -931,6 +975,19 @@ pub(crate) fn priority(
             intent = plan;
         }
     }
+    memory.source = match (&chosen, &intent) {
+        _ if suggestion.is_some() => "search",
+        (Some(_), _) if living => "opening",
+        (Some(_), Some((_, plan))) if !plan.source.is_empty() => plan.source,
+        (Some(CastSpell { .. } | ActivateAbility { .. } | ActivateManaAbility { .. }), _) => {
+            "spell"
+        }
+        (Some(TurnFaceUp { .. }), _) => "state",
+        (Some(SpecialAction(ironsmith::SpecialAction::RollPlanarDie)), _) => "planar",
+        (Some(_), _) => "special_action",
+        (None, _) if actions.contains(&&PassPriority) => "pass",
+        (None, _) => "fallback",
+    };
     // With a copy effect available Forge still ranks the whole list.
     // If another play wins it passes, without trying the copy next.
     if copy_only
@@ -939,6 +996,7 @@ pub(crate) fn priority(
             .is_some_and(|a| !ordering::copies_spell(g, a))
     {
         memory.payment_rolls = None;
+        memory.source = "ordering";
         return Some(PassPriority);
     }
     if let (Some((_, plan)), Some(play)) = (&mut intent, play) {

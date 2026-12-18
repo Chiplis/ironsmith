@@ -1077,3 +1077,12 @@
   30% { filter: drop-shadow(0 0 11px var(--turn-light)) brightness(1.5); }
 }
 @keyframes table-breathe { from { opacity: .65; } to { opacity: 1; } }
+
+/* Battlefield arrivals (lib/motion/arrival-fx.js): under the stack comets. */
+.arrival-fx-canvas {
+  position: fixed;
+  inset: 0;
+  z-index: 85;
+  display: none;
+  pointer-events: none;
+}

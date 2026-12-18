@@ -130,7 +130,9 @@ fn classify(program: &ResolutionProgram) -> Option<(Logic, ChooseObjectsEffect)>
     if choice
         .aggregate_constraint
         .as_ref()
-        .is_some_and(|a| a.metric == ChoiceAggregateMetric::Power)
+        // An upper limit ("total power N or less"), not a sacrifice cost
+        // needing a minimum total power (Phyrexian Dreadnought's).
+        .is_some_and(|a| a.metric == ChoiceAggregateMetric::Power && a.minimum.is_none())
         && (has(K::SacrificePlayerEffect) || has(K::SacrificeTargetEffect))
     {
         return Some((Logic::NegativePowerFirst, choice));

@@ -5,6 +5,10 @@ import { arenaPermanentKind } from './mobile-arena.js';
 export const BATTLEFIELD_GROW_DELAY = 400;
 export const BATTLEFIELD_GROW_MARGIN = 1.1;
 export const BATTLEFIELD_MIN_WIDTH = 44;
+const ATTACHMENT_STEP_X = 22, ATTACHMENT_STEP_Y = 16;
+// Copies split off a pile peek out above and to the right of it.
+// Two steps stay within the reserved padding, so the renderer never clips them.
+const FAN_STEP = 6, MAX_FAN_STEPS = 2;
 
 const members = card => (card.member_stable_ids?.length ? card.member_stable_ids : [card.stable_id ?? card.id]).map(String);
 export const battlefieldObjectIds = card => (card.member_ids?.length ? card.member_ids : [card.id]).map(String);
@@ -50,14 +54,36 @@ export function allocateBattlefieldScene(cards, previous, {
     .map(card => previous.gridPositionById.get(String(card.id))?.column || 1);
   const regionById = new Map(cards.map(card => [String(card.id), singleRow ? 'main' : arenaBattlefieldRegion(card)]));
   const region = card => regionById.get(String(card.id)) ?? (singleRow ? 'main' : arenaBattlefieldRegion(card));
-  const frontCount = cards.filter(card => FRONT_REGIONS.has(region(card))).length;
+  const hosts = attachmentHosts(cards);
+  // A pile that splits (a planned payment source, a legal target, one copy
+  // tapping) stays in the cell it came from, fanned behind the rest of the
+  // pile. Splitting and re-merging then never moves another permanent.
+  const previousCellByObject = new Map();
+  for (const old of previous?.orderedCards || []) {
+    if (previous.attachmentDepthById?.has(String(old.id))) continue;
+    const position = previous.gridPositionById.get(String(old.id));
+    if (position) for (const id of battlefieldObjectIds(old)) previousCellByObject.set(id, cellKey(position));
+  }
+  const cellGroups = new Map();
+  for (const card of cards) {
+    if (hosts.has(String(card.id))) continue;
+    const ids = battlefieldObjectIds(card);
+    const cells = new Set(ids.map(id => previousCellByObject.get(id)));
+    if (cells.size !== 1 || cells.has(undefined)) continue;
+    const key = [...cells][0];
+    if (!cellGroups.has(key)) cellGroups.set(key, []);
+    cellGroups.get(key).push(card);
+  }
+  const expectedFans = [...cellGroups.values()].reduce((sum, group) => sum + group.length - 1, 0);
+  const placedCards = cards.filter(card => !hosts.has(String(card.id)));
+  const frontCount = placedCards.filter(card => FRONT_REGIONS.has(region(card))).length;
   // Expand tracks before introducing another rank. Bound capacity so a token
   // army eventually scrolls instead of forcing a screen-wide microscopic row.
-  const desiredColumns = Math.min(12, Math.max(frontCount, cards.length - frontCount));
+  const desiredColumns = Math.min(12, Math.max(frontCount, placedCards.length - expectedFans - frontCount));
   const maxCols = singleRow ? Math.max(1, cards.length, ...survivingColumns)
     : Math.max(1, columns, desiredColumns, ...survivingColumns);
   const occupied = new Set(), gridPositionById = new Map(), visualKeyById = new Map();
-  const hosts = attachmentHosts(cards), visualKeys = new Set();
+  const fanIndexById = new Map(), visualKeys = new Set();
   const oldByMember = new Map();
   for (const card of previous?.orderedCards || []) {
     for (const id of members(card)) oldByMember.set(id, card);
@@ -120,6 +146,24 @@ export function allocateBattlefieldScene(cards, previous, {
     visualKeys.add(key);
     visualKeyById.set(String(card.id), key);
   }
+  // Cards still without a cell join whoever now holds the cell they came
+  // from, if that holder came from it too and belongs to the same region.
+  const holderByCell = new Map();
+  for (const card of cards) {
+    const position = gridPositionById.get(String(card.id));
+    if (position && !hosts.has(String(card.id))) holderByCell.set(cellKey(position), card);
+  }
+  for (const [key, group] of cellGroups) {
+    const holder = holderByCell.get(key);
+    if (!holder || !battlefieldObjectIds(holder).some(id => previousCellByObject.get(id) === key)) continue;
+    let fan = 0;
+    for (const card of group) {
+      const id = String(card.id);
+      if (card === holder || gridPositionById.has(id) || region(card) !== region(holder)) continue;
+      gridPositionById.set(id, { ...gridPositionById.get(String(holder.id)) });
+      fanIndexById.set(id, ++fan);
+    }
+  }
   const leftToRight = Array.from({ length: maxCols }, (_, i) => i + 1);
   const columnOrder = {
     main: leftToRight,
@@ -147,8 +191,13 @@ export function allocateBattlefieldScene(cards, previous, {
     gridPositionById.set(id, { ...gridPositionById.get(host) });
   }
   const rowCount = Math.max(singleRow ? 1 : 2, ...[...gridPositionById.values()].map(p => p.row));
+  const clusterDepthById = new Map();
+  for (const [id, host] of hosts) {
+    clusterDepthById.set(id, depths.get(host) || 0);
+    clusterDepthById.set(host, depths.get(host) || 0);
+  }
   return { orderedCards: cards, gridPositionById, visualKeyById, maxCols, rowCount,
-    attachmentDepthById, maxAttachmentDepth: Math.max(0, ...depths.values()),
+    attachmentDepthById, clusterDepthById, fanIndexById, maxAttachmentDepth: Math.max(0, ...depths.values()),
     signature: cards.map(card => `${visualKeyById.get(String(card.id))}@${cellKey(gridPositionById.get(String(card.id)))}`).join('|') };
 }
 
@@ -161,8 +210,10 @@ export function fitBattlefieldScene(layout, viewport, options = {}) {
   const cols = layout.maxCols, rows = layout.rowCount;
   // Gaps compress before cards become unreadable. At the floor the board scrolls.
   const fittedGap = Math.max(2, Math.min(gap, (width - cols * minWidth) / Math.max(1, cols - 1)));
-  const clusterWidth = baseWidth + (options.paddingX || 0) * 2 + (layout.maxAttachmentDepth || 0) * 22;
-  const clusterHeight = baseHeight + (options.paddingY || 0) * 2 + (layout.maxAttachmentDepth || 0) * 16;
+  // Attachments and split-off copies fan inside the reserved padding, so an
+  // Aura resolving or a pile splitting never rescales the whole field.
+  const clusterWidth = baseWidth + (options.paddingX || 0) * 2;
+  const clusterHeight = baseHeight + (options.paddingY || 0) * 2;
   const widthLimit = (width - (cols - 1) * fittedGap) / cols * baseWidth / clusterWidth;
   const heightLimit = (height - (rows - 1) * fittedGap) / rows * baseWidth / clusterHeight;
   const cardWidth = Math.max(Math.min(minWidth, width), Math.min(preferred, widthLimit, singleRow ? Infinity : heightLimit));
@@ -174,8 +225,8 @@ export function geometryForScale(layout, viewport, options, scale) {
   const { baseWidth = 124, baseHeight = 108, gap = 18, top = 0, bottom = 0, alignStart = false } = options;
   const cardWidth = baseWidth * scale, cardHeight = baseHeight * scale;
   const paddingX = (options.paddingX || 0) * scale, paddingY = (options.paddingY || 0) * scale;
-  const trackWidth = cardWidth + paddingX * 2 + (layout.maxAttachmentDepth || 0) * 22 * scale;
-  const trackHeight = cardHeight + paddingY * 2 + (layout.maxAttachmentDepth || 0) * 16 * scale;
+  const trackWidth = cardWidth + paddingX * 2;
+  const trackHeight = cardHeight + paddingY * 2;
   const gridWidth = layout.maxCols * trackWidth + (layout.maxCols - 1) * gap;
   const inset = Math.max(0, options.leftInset || 0);
   const left = inset + (alignStart ? 0 : Math.max(0, (viewport.width - inset - gridWidth) / 2));
@@ -193,6 +244,12 @@ export function geometryForScale(layout, viewport, options, scale) {
   for (const card of layout.orderedCards) {
     const position = layout.gridPositionById.get(String(card.id));
     const cell = cells.get(cellKey(position)), depth = layout.attachmentDepthById?.get(String(card.id)) || 0;
+    // A cluster may spill into the gap by about the padding again; deeper
+    // stacks compress their step instead of widening every track.
+    const cluster = Math.max(1, layout.clusterDepthById?.get(String(card.id)) || 0);
+    const stepX = Math.min(ATTACHMENT_STEP_X, ((options.paddingX || 0) + 10) / cluster);
+    const stepY = Math.min(ATTACHMENT_STEP_Y, ((options.paddingY || 0) + 6) / cluster);
+    const fan = Math.min(MAX_FAN_STEPS, layout.fanIndexById?.get(String(card.id)) || 0);
     const land = options.compactLands && arenaPermanentKind(card) === 'land';
     // Hand snapshots omit intrinsic mana and subtypes. Textless basics
     // still acquire the strip on entry, unlike lands with only a fetch ability.
@@ -203,7 +260,8 @@ export function geometryForScale(layout, viewport, options, scale) {
     const landX = (offset?.widthUnits || 0) * (baseWidth + (options.paddingX || 0) * 2 - landWidth) * scale
       + (offset?.gapUnits || 0) * (gap - 6) + (land ? (baseWidth - landWidth) * scale / 2 : 0);
     poses.set(layout.visualKeyById.get(String(card.id)), { ...cell,
-      x: cell.x + depth * 22 * scale + landX, y: cell.y + depth * 16 * scale, depth,
+      x: cell.x + (depth * stepX + fan * FAN_STEP) * scale + landX,
+      y: cell.y + (depth * stepY - fan * FAN_STEP) * scale, depth, fan,
       faceWidth: land ? landWidth : baseWidth,
       faceHeight: land ? landHeight + (hasStrip ? stripHeight : 0) : baseHeight,
       row: position.row, column: position.column, id: String(card.id) });

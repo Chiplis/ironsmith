@@ -173,7 +173,8 @@ export function attachSoundControls() {
     playCue(e.detail?.locked ? 'basicloc_single_card_examine_in' : 'basicloc_single_card_examine_out');
   };
   const handlers = { pointerdown: unlockSound, pointerup: unlockSound, keydown: unlockSound,
-    click, 'ironsmith:hand-inspection': inspect, 'ironsmith:mana-payout': () => playCue('mana_payout') };
+    click, 'ironsmith:hand-inspection': inspect, 'ironsmith:mana-payout': () => playCue('mana_payout'),
+    'ironsmith:ui-cancel': () => playCue('ui_cancel') };
   for (const [type, handler] of Object.entries(handlers)) window.addEventListener(type, handler, true);
   document.addEventListener('visibilitychange', visibility);
   return () => {

@@ -2736,16 +2736,27 @@ fn fallback_stack_entry_ability_text(
 }
 
 fn stack_entry_ability_text(
+    game: &ironsmith::game_state::GameState,
     entry: &ironsmith::game_state::StackEntry,
     obj: Option<&ironsmith::object::Object>,
 ) -> Option<String> {
     // An unmatched delayed/generated ability owns its effects; another
     // ability of the same source is not a description of this stack entry.
+    // Its written text, or the card sentence that scheduled it, reads better
+    // than a phrase built from the effects' names.
     entry
         .ability_effects
         .as_ref()
         .map(|effects| {
-            ironsmith::runtime_display::compile_effect_list(effects.flattened_default_effects())
+            ironsmith::runtime_display::effect_sentences::unprinted_ability_text(
+                game,
+                obj.map_or(entry.object_id, |object| object.id),
+                entry.source_snapshot.as_ref(),
+                effects,
+            )
+            .unwrap_or_else(|| {
+                ironsmith::runtime_display::compile_effect_list(effects.flattened_default_effects())
+            })
         })
         .and_then(|text| normalize_stack_display_text(&text))
         .or_else(|| fallback_stack_entry_ability_text(entry, obj))

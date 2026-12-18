@@ -132,7 +132,8 @@ function activeBattlefieldPlacementSlot() {
   const row = Number(slot.getAttribute("data-row"));
   const column = Number(slot.getAttribute("data-column"));
   if (!Number.isFinite(row) || !Number.isFinite(column)) return null;
-  return { row, column, anchorRect: plainRect(slot.getBoundingClientRect()), automatic: slot.hasAttribute("data-placement-id") };
+  return { row, column, anchorRect: plainRect(slot.getBoundingClientRect()), automatic: slot.hasAttribute("data-placement-id"),
+    region: slot.getAttribute("data-placement-region") || null };
 }
 
 function dropTargetCandidateAtPoint(x, y) {

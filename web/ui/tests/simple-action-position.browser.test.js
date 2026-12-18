@@ -54,14 +54,20 @@ test('looking, combat, and effect ordering keep the primary action in the priori
       for (let step = 1; step <= 3; step++) {
         await page.getByRole('button', { name: 'Next decision', exact: true }).click();
         await page.waitForTimeout(600);
-        sameSlot(castingSlot, await button.boundingBox());
         if (step === 2) {
-          assert.equal((await button.textContent()).trim(), 'Pay');
+          // Payment trades the primary button for a Pay / Pay & hold menu
+          // over the dock, and offers no Cancel button.
+          assert.equal(await button.count(), 0);
+          const pay = page.locator('[data-action-popover] [data-space-primary-action]');
+          assert.equal((await pay.textContent()).replace(/^\d/, '').trim(), 'Pay');
           assert.equal(await page.locator('.mana-payment-editor-busy').textContent(), 'Improving');
-          const pay = await button.boundingBox();
-          const cancel = await page.getByRole('button', { name: 'Cancel', exact: true }).boundingBox();
-          assert.ok(cancel.x >= pay.x + pay.width, 'Cancel stays beside the fixed primary action');
+          assert.equal(await page.getByRole('button', { name: 'Cancel', exact: true }).count(), 0);
+          const menu = await page.locator('[data-action-popover]').boundingBox();
+          const dock = await page.locator('[data-human-action-dock]').boundingBox();
+          assert.ok(menu.y + menu.height <= dock.y + dock.height, 'the menu stands over the dock');
+          continue;
         }
+        sameSlot(castingSlot, await button.boundingBox());
         const disclosure=page.locator('[data-human-action-dock] .battlefield-decision-disclosure-toggle');
         if(await disclosure.count()) {
           await disclosure.click();

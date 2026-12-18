@@ -68,6 +68,27 @@ fn prepare(g: &GameState, p: PlayerId, o: &Object, memory: &mut Memory) {
     }
 }
 
+/// FogAi's SeriousDamage logic: an activated "prevent all combat damage
+/// this turn" paid by removing a +1/+1 counter from its source.
+pub(super) fn serious_damage(o: &Object) -> bool {
+    o.zone == Zone::Battlefield
+        && o.abilities.iter().any(|a| {
+            let AbilityKind::Activated(a) = &a.kind else {
+                return false;
+            };
+            Plan::from_program(&a.effects).kind == Some(K::PreventAllCombatDamageEffect)
+                && costs::components(a.mana_cost.costs()).iter().any(|x| {
+                    matches!(
+                        x,
+                        costs::Part::RemoveCounter(
+                            ironsmith::object::CounterType::PlusOnePlusOne,
+                            _
+                        )
+                    )
+                })
+        })
+}
+
 pub(super) fn use_now(g: &GameState, p: PlayerId, id: ObjectId, memory: &mut Memory) -> bool {
     let Some(o) = g.object(id) else { return false };
     if g.effect_store.prevention_effects.shields().iter().any(|s| {
@@ -130,6 +151,14 @@ pub(super) fn use_now(g: &GameState, p: PlayerId, id: ObjectId, memory: &mut Mem
             .take(3)
             .count();
         if copies == 3 {
+            return true;
+        }
+    }
+    // AILogic$ SeriousDamage (Spike Weaver): the fog is an activation that
+    // removes a +1/+1 counter from its source. Integer division as in Java.
+    if serious_damage(o) {
+        let life = who.life;
+        if damage > life / 4 || damage >= 5 || life < who.starting_life as i32 / 3 {
             return true;
         }
     }

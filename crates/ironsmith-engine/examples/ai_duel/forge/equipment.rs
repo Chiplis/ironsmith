@@ -126,11 +126,17 @@ pub(super) fn preference(
         .copied()
         .unwrap_or_default() as i32;
     let grants = features.keys().any(|key| key.starts_with("static.grants."));
+    // attachAIPumpPreference skips creatures equipped by a copy of a
+    // NonStackingAttachEffect Equipment.
+    let single = spell::attach::non_stacking(source);
     let best = options
         .into_iter()
         .filter_map(|t| {
             let Target::Object(x) = t else { return None };
-            if g.current_controller(x) != Some(p) || useless(g, x) {
+            if g.current_controller(x) != Some(p)
+                || useless(g, x)
+                || single && spell::attach::attached_same_name(g, x, source)
+            {
                 return None;
             }
             let creature = body(g, x);
@@ -315,6 +321,7 @@ pub(super) fn reattach(
     };
     let score = body(g, old).value;
     let min = score + memory.profile.settings().reattach_gain;
+    let single = spell::attach::non_stacking(aura);
     let options = ironsmith::game_loop::compute_legal_targets(g, choice, p, Some(source));
     let Some(target) = options
         .into_iter()
@@ -327,6 +334,7 @@ pub(super) fn reattach(
                 || !g.can_attack(id)
                 || g.object_has_static_ability_id(id, Key::Defender)
                 || g.object_has_static_ability_id(id, Key::CantAttack)
+                || single && spell::attach::attached_same_name(g, id, aura)
             {
                 return None;
             }

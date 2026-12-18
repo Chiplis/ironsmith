@@ -65,6 +65,7 @@ import { DEFAULT_UI_FONT, uiFontStack } from "@/lib/ui-fonts";
 import { readFixedStartingBoard, storeFixedStartingBoard } from "@/lib/starting-board";
 import { hexToRgbString } from "@/lib/player-colors";
 import { samePlayerId } from "@/lib/player-display";
+import { stackArrivalActivity } from "@/lib/stack-arrival-activity";
 import { createPregameFollower, emptyPregameCommand, isAutomatedSeat, readFollowActivePlayer, storeFollowActivePlayer } from "@/lib/hotseat-follow";
 
 import { GameContext } from "./GameContext.shared";
@@ -558,6 +559,7 @@ export function GameProvider({ children }) {
   const holdPostActionPriority = useCallback(() => priorityStops.hold(stateRef.current), [priorityStops, stateRef]);
   const pausePostActionPriority = useCallback(id => priorityStops.pauseWindow(id), [priorityStops]);
   const resumePostActionPriority = useCallback(id => priorityStops.resumeWindow(id), [priorityStops]);
+  const rewindPostActionPriority = useCallback(id => priorityStops.rewindWindow(id), [priorityStops]);
   useEffect(() => subscribeState(priorityStops.observe), [subscribeState, priorityStops]);
   useEffect(() => { priorityStops.reset(); priorityPolicy.reset(); }, [game, priorityStops, priorityPolicy]);
   const [surrenderRequested, setSurrenderRequested] = useState(false);
@@ -2024,6 +2026,20 @@ export function GameProvider({ children }) {
         priorityStops.deferWindow(pending.id);
         return;
       }
+      // Nothing but the stack's own arrival holds this countdown back: it is
+      // the player's to see (the top stack card grows with it from here).
+      if (!pending.presented) {
+        // Let the stack card take its full size before the clock runs.
+        priorityStops.presentWindow(pending.id);
+        priorityStops.deferWindow(pending.id);
+        return;
+      }
+      // The countdown starts only once the stack object's card frame shows:
+      // a spell still flying onto the stack has not been seen yet.
+      if (stackArrivalActivity.getSnapshot() > 0) {
+        priorityStops.deferWindow(pending.id);
+        return;
+      }
       priorityStops.armWindow(pending.id);
       const pass = findPassPriorityAction(current?.decision);
       if (pass && priorityStops.expire(pending.id, current)) {
@@ -2751,7 +2767,7 @@ export function GameProvider({ children }) {
       postActionPriorityWindow: priorityStops.windowFor(state) ? priorityStopsState.window : null,
       cyclePriorityStop,
       setPriorityStop: (key, mode, player) => priorityStops.setStop(key, mode, stateRef.current, player),
-      holdPostActionPriority, pausePostActionPriority, resumePostActionPriority,
+      holdPostActionPriority, pausePostActionPriority, resumePostActionPriority, rewindPostActionPriority,
       fixedStartingBoard,
       setFixedStartingBoard,
       uiFont,
@@ -2822,7 +2838,7 @@ export function GameProvider({ children }) {
       setStatus,
       runWasmInteraction,
       userDispatch, loopShortcut, dispatchInBackground, cancelBackgroundDispatch, cancelDecision, refresh, changeGoldfishPlayer, autoPassEnabled, autoResolveEnabled, autoResolveMode, setAutoResolveMode, setAutoResolveEnabled, holdRule, uiFont,
-      priorityStopsState, cyclePriorityStop, holdPostActionPriority, pausePostActionPriority, resumePostActionPriority,
+      priorityStopsState, cyclePriorityStop, holdPostActionPriority, pausePostActionPriority, resumePostActionPriority, rewindPostActionPriority,
       playerAccentOverrides, setPlayerAccentOverride, inspectorDebug, fixedStartingBoard,
       activeEffectOrderingState, moveEffectOrderingItem,
       semanticThreshold, setSemanticThreshold, cardsMeetingThreshold,

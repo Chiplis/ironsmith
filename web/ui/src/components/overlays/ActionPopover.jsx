@@ -61,6 +61,11 @@ export default function ActionPopover({
   ariaLabel = null,
   onMouseEnter = null,
   onMouseLeave = null,
+  // A menu that stands in for a decision's buttons stays up through clicks
+  // elsewhere; its owner decides what dismisses it.
+  closeOnOutsidePointer = true,
+  closeOnEscape = true,
+  role = "dialog",
 }) {
   const ui = useUiText();
   const ref = useRef(null);
@@ -111,12 +116,13 @@ export default function ActionPopover({
 
   useEffect(() => {
     function handleClickOutside(e) {
+      if (!closeOnOutsidePointer) return;
       if (ref.current && !ref.current.contains(e.target) && !anchorElement?.contains(e.target)) {
         handleClose();
       }
     }
     function handleEscape(e) {
-      if (e.key === "Escape") { handleClose(); anchorElement?.focus(); }
+      if (e.key === "Escape" && closeOnEscape) { handleClose(); anchorElement?.focus(); }
     }
     document.addEventListener("pointerdown", handleClickOutside);
     document.addEventListener("keydown", handleEscape);
@@ -124,7 +130,7 @@ export default function ActionPopover({
       document.removeEventListener("pointerdown", handleClickOutside);
       document.removeEventListener("keydown", handleEscape);
     };
-  }, [anchorElement, handleClose]);
+  }, [anchorElement, closeOnEscape, closeOnOutsidePointer, handleClose]);
 
   // Rows the player cannot pick would trap the keyboard on open and swallow a
   // step of the arrow walk, so both skip them.
@@ -222,7 +228,7 @@ export default function ActionPopover({
       ref={ref}
       className="fixed z-[32000]"
       data-action-popover="true"
-      role={ariaLabel ? "dialog" : undefined}
+      role={ariaLabel ? role : undefined}
       aria-label={ui(ariaLabel || undefined)}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
@@ -287,6 +293,8 @@ export default function ActionPopover({
             <div
               key={group.key}
               data-action-row=""
+              data-space-primary-action={action?.spacePrimary ? "" : undefined}
+              aria-keyshortcuts={[action?.spacePrimary && "Space", numberHotkeys && i < 9 && String(i + 1)].filter(Boolean).join(" ") || undefined}
               className="px-3 py-2 cursor-pointer select-none transition-colors duration-150"
               style={{
                 fontSize: "14px",
@@ -349,7 +357,6 @@ export default function ActionPopover({
                 }
               }}
               role="button"
-              aria-keyshortcuts={numberHotkeys && i < 9 ? String(i + 1) : undefined}
               aria-disabled={rowDisabled || undefined}
               aria-pressed={typeof action.selected === "boolean" ? action.selected : undefined}
               tabIndex={rowDisabled ? -1 : 0}

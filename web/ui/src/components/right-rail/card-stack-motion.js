@@ -18,6 +18,7 @@ import {
 import { beginStackArrival } from "@/lib/stack-arrival-activity";
 import { castOrigin } from "@/lib/stack-cast-origins";
 import { reserveImpact } from "@/lib/motion/card-impact";
+import { playBattlefieldArrival } from "@/lib/motion/arrival-fx";
 import { getZoneAnchorRect } from "@/lib/zone-anchors";
 import { getPlayerTargetRect } from "@/hooks/useCardPositions";
 import { samePlayerId } from "@/lib/player-display";
@@ -27,7 +28,6 @@ import { animateCompositor, compositorEase } from "@/lib/motion/compositor";
 const MATERIALIZE_MS = 1100;
 const ARRIVAL_WATCHDOG_MS = 3500;
 export const PILE_EXIT_MS = 620;
-const BATTLEFIELD_IMPACT_REVEAL_MS = 120;
 
 // Keep the destination measurable while the star is in flight. A rule also
 // covers cards mounted/replaced during that flight, without owning their
@@ -226,18 +226,21 @@ export function playArrival({ node, entry, state, inspectId, owner, rgb, pileNod
     // happens to the light on its way.
     watchdog = window.setTimeout(() => {
       if (!cancelled && node.style.opacity === "0") node.style.opacity = "";
+      finishArrival();
     }, ARRIVAL_WATCHDOG_MS);
     if (plan.copyOf) {
       impact?.(520);
       const rect = node.getBoundingClientRect();
       burst({ at: plan.copyOf, rgb, kind: "sparks", count: 24 });
       node.style.opacity = "";
+      // The frame is on screen: its countdown may start.
+      finishArrival();
       onMotion(createTimeline({
         autoplay: true,
         onComplete: () => {
           node.style.transform = "";
           window.clearTimeout(watchdog);
-          onMotion(materialize(node, rgb, { subtle: true, onComplete: finishArrival }));
+          onMotion(materialize(node, rgb, { subtle: true }));
         },
       }).add(node, {
         x: [plan.copyOf.left - rect.left, 0],
@@ -260,7 +263,9 @@ export function playArrival({ node, entry, state, inspectId, owner, rgb, pileNod
       style: plan.style, durationScale: plan.durationScale, onLaunch: impact });
     if (cancelled) return;
     window.clearTimeout(watchdog);
-    onMotion(materialize(node, rgb, { onComplete: finishArrival }));
+    // The comet landed and the frame ignites: its countdown may start now.
+    finishArrival();
+    onMotion(materialize(node, rgb));
   })().catch((error) => {
     // A failed flourish must never leave the card invisible.
     console.error("[card stack] arrival animation failed", error);
@@ -319,11 +324,11 @@ export function playExit({ node, entry, state, inspectId, owner, rgb, onMotion }
       try {
         const point = await launchComet({ from: rect, to: target, rgb, style: "star", size: 1.15, onLaunch: impact });
         if (!point) return;
-        lightFlash({ at: point, rgb, radius: 105, duration: 440 });
-        shockwave({ at: point, rgb, radius: 70 });
-        burst({ at: point, rgb, kind: "impact", count: 30 });
-        // Let the explosion bloom before the permanent becomes visible.
-        await new Promise((resolve) => window.setTimeout(resolve, BATTLEFIELD_IMPACT_REVEAL_MS));
+        lightFlash({ at: point, rgb, radius: 70, duration: 300 });
+        // The permanent shows in the same frame its type's arrival begins
+        // (lib/motion/arrival-fx.js): a slam, a forging, a weave, a rooting.
+        reveal();
+        playBattlefieldArrival({ state, objectId: moved?.new_object_id });
       } catch (error) {
         console.error("[card stack] battlefield arrival animation failed", error);
       } finally {

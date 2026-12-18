@@ -188,7 +188,20 @@ fn rank(g: &GameState, p: PlayerId, a: &LegalAction, profile: Profile) -> Rank {
     if plan.primary == Role::Destroy && plan.mass {
         score += 4
     }
-    let band = if plan.primary == Role::Counter && !g.stack.is_empty() {
+    score += free_spell::bonus(o);
+    // AiController.chooseCounterSpell keeps the playable counter with the
+    // highest counterSpellRestriction (the first on ties, as the stable
+    // sort does). getPossibleETBCounters follows only when none is played.
+    if !g.stack.is_empty() {
+        if plan.primary == Role::Counter {
+            score = counter_pick::restriction(g, p, a);
+        } else if spell && counter_pick::etb_counter(o) {
+            score = i32::MIN / 2 + cost;
+        }
+    }
+    let band = if !g.stack.is_empty()
+        && (plan.primary == Role::Counter || spell && counter_pick::etb_counter(o))
+    {
         4
     } else if cost == 0 && plan.primary != Role::Ritual {
         3

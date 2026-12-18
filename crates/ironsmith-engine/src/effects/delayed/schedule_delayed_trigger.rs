@@ -105,6 +105,14 @@ impl ScheduleDelayedTriggerEffect {
         }
     }
 
+    /// Rules text the stack shows for the ability this schedules, for an
+    /// engine-created trigger with no printed line of its own (warp, dash,
+    /// unearth). Presentation only; see `ResolutionProgram::display_text`.
+    pub fn with_display_text(mut self, text: impl Into<String>) -> Self {
+        self.effects.display_text = Some(text.into());
+        self
+    }
+
     /// Bound a next-turn duration by this player's turns instead of the
     /// controller's (see `ironsmith_core::ScheduleDelayedTriggerEffect`).
     pub fn with_duration_player(mut self, player: PlayerFilter) -> Self {

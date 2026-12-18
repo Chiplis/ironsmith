@@ -1088,6 +1088,11 @@ fn describe_trigger_for_ordering(game: &GameState, trigger: &TriggeredAbilityEnt
         };
     // The ability's own printed sentences, never the compiled structure: these
     // labels are what a player picks a trigger order from.
+    // An engine-created trigger (warp, dash) carries its own rules text, which
+    // already names its timing; it stands alone.
+    if let Some(text) = trigger.ability.effects.display_text.as_deref() {
+        return format!("{}\n{}", trigger.source_name, text);
+    }
     let effect_text = crate::runtime_display::effect_sentences::effect_summary_text(
         game,
         trigger.source,

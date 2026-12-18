@@ -69,6 +69,13 @@ pub struct ResolutionProgram<E> {
     /// Identity only: it never changes what the program does.
     #[cfg_attr(feature = "serde", serde(default, skip_serializing_if = "Option::is_none"))]
     pub keyword: Option<String>,
+    /// Rules text for an ability the engine creates with no printed line of
+    /// its own: the delayed trigger a keyword such as warp or dash schedules
+    /// ("At the beginning of the next end step, exile this creature."). The
+    /// stack shows it instead of guessing words from the effects.
+    /// Presentation only: it never changes what the program does.
+    #[cfg_attr(feature = "serde", serde(default, skip_serializing_if = "Option::is_none"))]
+    pub display_text: Option<String>,
     /// Immutable authored activation occurrence, including its face and costs.
     /// Kept separately from runtime acquisition and from an activation ordinal.
     #[cfg_attr(feature = "serde", serde(default, skip_serializing_if = "Option::is_none"))]
@@ -164,6 +171,7 @@ impl<E> Default for ResolutionProgram<E> {
             source_number_pair: None,
             champion: None,
             keyword: None,
+            display_text: None,
             activation_definition: None,
             activation_label: None,
             activation_designations: Vec::new(),
@@ -188,6 +196,7 @@ impl<E: Clone> ResolutionProgram<E> {
             source_number_pair: None,
             champion: None,
             keyword: None,
+            display_text: None,
             activation_definition: None,
             activation_label: None,
             activation_designations: Vec::new(),
@@ -219,6 +228,12 @@ impl<E: Clone> ResolutionProgram<E> {
     pub fn with_trigger_definition(mut self, definition: LinkedExileDefinition) -> Self {
         self.trigger_definition = Some(definition);
         self.unavailable_trigger_definition = false;
+        self
+    }
+
+    /// Rules text for an engine-created ability; see `display_text`.
+    pub fn with_display_text(mut self, text: impl Into<String>) -> Self {
+        self.display_text = Some(text.into());
         self
     }
 
@@ -302,6 +317,7 @@ impl<E: Clone> ResolutionProgram<E> {
             self.source_number_pair = other.source_number_pair;
             self.champion = other.champion;
             self.keyword = other.keyword.clone();
+            self.display_text = other.display_text.clone();
             self.activation_definition = other.activation_definition;
             self.activation_label = other.activation_label.clone();
             self.activation_designations = other.activation_designations.clone();
@@ -334,6 +350,8 @@ impl<E: Clone> ResolutionProgram<E> {
         }
         if !self.segments.is_empty() && !other.segments.is_empty() && self.champion != other.champion { self.champion = None; }
         if !self.segments.is_empty() && !other.segments.is_empty() && self.keyword != other.keyword { self.keyword = None; }
+        // Text written for one program no longer describes a composite.
+        if !self.segments.is_empty() && !other.segments.is_empty() { self.display_text = None; }
         if !self.segments.is_empty() && !other.segments.is_empty()
             && self.source_number_pair != other.source_number_pair
         {
@@ -428,6 +446,7 @@ impl<E> ResolutionProgram<E> {
         mapped.source_number_pair = self.source_number_pair;
         mapped.champion = self.champion;
         mapped.keyword = self.keyword;
+        mapped.display_text = self.display_text;
         mapped.activation_definition = self.activation_definition;
         mapped.activation_label = self.activation_label.clone();
         mapped.activation_designations = self.activation_designations.clone();
@@ -576,6 +595,7 @@ impl<E: std::fmt::Debug> std::fmt::Debug for ResolutionProgram<E> {
         // definitions. Omitted identity metadata must not change their input.
         // `keyword` is left out for the same reason: stamping identity on
         // existing keyword abilities must not change their trigger identities.
+        // `display_text` is presentation and stays out as well.
         if self.champion.is_some() { debug.field("champion", &self.champion); }
         if self.source_number_pair.is_some() { debug.field("source_number_pair", &self.source_number_pair); }
         if self.trigger_definition.is_some() { debug.field("trigger_definition", &self.trigger_definition); }
@@ -591,6 +611,24 @@ mod linked_exile_pair_tests {
 
     fn pair(slot: u32) -> LinkedExilePair {
         LinkedExilePair { definition: LinkedExileDefinition([120; 32]), pair: slot }
+    }
+
+    #[test]
+    fn display_text_is_presentation_that_follows_one_program_only() {
+        let text = "At the beginning of the next end step, exile this permanent.";
+        let program = ResolutionProgram::from_effects(vec![1u32]).with_display_text(text);
+        // Binding effects (definition scopes) keeps the text.
+        let mapped = program.clone().try_map_effects(|value| Ok::<_, ()>(u64::from(value))).unwrap();
+        assert_eq!(mapped.display_text.as_deref(), Some(text));
+        // It never feeds Debug, which trigger identities are derived from.
+        assert_eq!(format!("{program:?}"), format!("{:?}", ResolutionProgram::from_effects(vec![1u32])));
+        // An empty accumulator adopts it; a composite of two programs drops it.
+        let mut adopted = ResolutionProgram::<u32>::default();
+        adopted.extend(program.clone());
+        assert_eq!(adopted.display_text.as_deref(), Some(text));
+        let mut composite = program;
+        composite.extend(ResolutionProgram::from_effects(vec![2u32]));
+        assert_eq!(composite.display_text, None);
     }
 
     #[test]

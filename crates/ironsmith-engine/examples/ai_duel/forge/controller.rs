@@ -29,6 +29,7 @@ pub struct ForgeController {
     seed: u64,
     random_owner: Option<PlayerId>,
     pub(super) trial: Option<simulation::Trial>,
+    decisions: Vec<DecisionSource>,
 }
 
 impl ForgeController {
@@ -40,7 +41,50 @@ impl ForgeController {
             seed,
             random_owner: None,
             trial: None,
+            decisions: Vec::new(),
         }
+    }
+
+    /// The decisions made since the last call, oldest first, each with
+    /// the port module that answered and whether Forge logic made it.
+    pub fn take_decisions(&mut self) -> Vec<DecisionSource> {
+        std::mem::take(&mut self.decisions)
+    }
+    // Take Forge's answer, or the generic default when it has none.
+    fn tagged<T: Default>(
+        &mut self,
+        g: &GameState,
+        player: PlayerId,
+        decision: &'static str,
+        forge: Option<T>,
+        fallback: impl FnOnce() -> Option<T>,
+    ) -> T {
+        match forge {
+            Some(answer) => {
+                self.record(g, player, decision, Origin::Forge, "choices");
+                answer
+            }
+            None => {
+                self.record(g, player, decision, Origin::Fallback, "fallback");
+                fallback().unwrap_or_default()
+            }
+        }
+    }
+    fn record(
+        &mut self,
+        g: &GameState,
+        player: PlayerId,
+        decision: &'static str,
+        origin: Origin,
+        handler: &'static str,
+    ) {
+        self.decisions.push(DecisionSource {
+            player,
+            turn: g.turn.turn_number,
+            decision,
+            origin,
+            handler,
+        });
     }
 
     /// Configure a seat before the game. Other seats default to the Default
@@ -230,17 +274,25 @@ impl DecisionMaker for ForgeController {
     fn decide_priority(&mut self, g: &GameState, c: &PriorityContext) -> LegalAction {
         if let Some(trial) = &mut self.trial {
             let Some(action) = trial.next(g, c) else {
+                self.record(g, c.player, "priority", Origin::Trial, "trial");
                 return LegalAction::PassPriority;
             };
             self.begin(g, c.player).memory.suggestion = Some(action);
         }
         let state = self.begin(g, c.player);
         let lands = state.lands;
-        let result = priority(g, c, || lands, &mut state.memory, &state.failed)
-            .unwrap_or(LegalAction::PassPriority);
+        let answer = priority(g, c, || lands, &mut state.memory, &state.failed);
+        let handler = if answer.is_some() { state.memory.source } else { "fallback" };
+        let result = answer.unwrap_or(LegalAction::PassPriority);
         if result == LegalAction::PassPriority {
             state.failed.clear();
         }
+        let origin = match handler {
+            "fallback" => Origin::Fallback,
+            "search" if self.trial.is_some() => Origin::Trial,
+            _ => Origin::Forge,
+        };
+        self.record(g, c.player, "priority", origin, handler);
         self.last = (result != LegalAction::PassPriority).then(|| (c.player, result.clone()));
         result
     }
@@ -249,9 +301,11 @@ impl DecisionMaker for ForgeController {
         g: &GameState,
         c: &AttackersContext,
     ) -> Vec<AttackerDeclaration> {
+        self.record(g, c.player, "attackers", Origin::Forge, "combat");
         attackers(g, c, &mut self.begin(g, c.player).memory)
     }
     fn decide_blockers(&mut self, g: &GameState, c: &BlockersContext) -> Vec<BlockerDeclaration> {
+        self.record(g, c.player, "blockers", Origin::Forge, "combat");
         blockers(g, c, &mut self.begin(g, c.player).memory)
     }
     fn decide_boolean(&mut self, g: &GameState, c: &BooleanContext) -> bool {
@@ -261,23 +315,31 @@ impl DecisionMaker for ForgeController {
         if c.can_accept
             && let Some(pay) = super::costs::unless(g, c, memory)
         {
+            self.record(g, c.player, "boolean", Origin::Forge, "costs");
             return pay;
         }
-        boolean(g, c, memory)
+        let answer = boolean(g, c, memory);
+        self.record(g, c.player, "boolean", Origin::Forge, "choices");
+        answer
     }
     fn decide_number(&mut self, g: &GameState, c: &NumberContext) -> u32 {
         if let Some(x) = self.trial.as_mut().and_then(|t| t.announce_x(g, c)) {
+            self.record(g, c.player, "number", Origin::Trial, "trial");
             return x;
         }
+        self.record(g, c.player, "number", Origin::Forge, "choices");
         number(g, c, &mut self.begin(g, c.player).memory)
     }
     fn decide_order(&mut self, g: &GameState, c: &OrderContext) -> Vec<ObjectId> {
+        self.record(g, c.player, "order", Origin::Forge, "library");
         order(g, c, &self.begin(g, c.player).memory)
     }
     fn decide_partition(&mut self, g: &GameState, c: &PartitionContext) -> Vec<ObjectId> {
+        self.record(g, c.player, "partition", Origin::Forge, "library");
         partition(g, c, &mut self.begin(g, c.player).memory)
     }
     fn decide_proliferate(&mut self, g: &GameState, c: &ProliferateContext) -> ProliferateResponse {
+        self.record(g, c.player, "proliferate", Origin::Forge, "proliferate");
         proliferate(g, c, self.begin(g, c.player).memory.profile)
     }
     fn decide_mana_payment(
@@ -286,8 +348,11 @@ impl DecisionMaker for ForgeController {
         c: &ManaPaymentContext,
     ) -> ManaPaymentResponse {
         if let Some(answer) = reserve(g, c, &self.begin(g, c.player).memory) {
+            self.record(g, c.player, "mana_payment", Origin::Forge, "lotus");
             return answer;
         }
+        // Forge pays any payable cost it chose to play.
+        self.record(g, c.player, "mana_payment", Origin::Forge, "payment");
         if c.plan.payable
             && (c.plan.life_to_pay == 0
                 || i64::from(c.plan.life_to_pay) < i64::from(g.players[c.player.index()].life))
@@ -304,35 +369,38 @@ impl DecisionMaker for ForgeController {
         if c.require_known_value
             && let Some(name) = card_name(g, c, &mut self.begin(g, c.player).memory)
         {
+            self.record(g, c.player, "text", Origin::Forge, "color_choice");
             return name;
         }
+        self.record(g, c.player, "text", Origin::Fallback, "select_first");
         SelectFirstDecisionMaker.decide_text(g, c)
     }
     fn decide_options(&mut self, g: &GameState, c: &SelectOptionsContext) -> Vec<usize> {
         let memory = &mut self.begin(g, c.player).memory;
-        let mut answer = options(g, c, memory)
-            .or_else(|| fallback::options(c))
-            .unwrap_or_default();
+        let forge = options(g, c, memory);
+        let origin = if forge.is_some() { Origin::Forge } else { Origin::Fallback };
+        let mut answer = forge.or_else(|| fallback::options(c)).unwrap_or_default();
+        let mut origin = (origin, if origin == Origin::Forge { "choices" } else { "fallback" });
         if c.source.is_some_and(|id| {
             !c.options.is_empty() && Plan::current(g, id, memory).modes.len() == c.options.len()
         }) && let Some(trial) = &mut self.trial
         {
             trial.mode_choices(g, c, &mut answer);
+            origin = (Origin::Trial, "trial");
             if let Some((_, plan)) = &mut self.state(c.player).memory.intent {
                 plan.chosen = answer.clone();
             }
         }
+        self.record(g, c.player, "options", origin.0, origin.1);
         answer
     }
     fn decide_colors(&mut self, g: &GameState, c: &ColorsContext) -> Vec<ironsmith::Color> {
-        colors(g, c, &self.begin(g, c.player).memory)
-            .or_else(|| fallback::colors(c))
-            .unwrap_or_default()
+        let forge = colors(g, c, &self.begin(g, c.player).memory);
+        self.tagged(g, c.player, "colors", forge, || fallback::colors(c))
     }
     fn decide_counters(&mut self, g: &GameState, c: &CountersContext) -> Vec<(CounterType, u32)> {
-        counters(g, c)
-            .or_else(|| fallback::counters(c))
-            .unwrap_or_default()
+        let forge = counters(g, c);
+        self.tagged(g, c.player, "counters", forge, || fallback::counters(c))
     }
     fn decide_objects(&mut self, g: &GameState, c: &SelectObjectsContext) -> Vec<ObjectId> {
         if let Some(id) = self
@@ -340,27 +408,25 @@ impl DecisionMaker for ForgeController {
             .as_mut()
             .and_then(|trial| trial.card_choice(g, c))
         {
+            self.record(g, c.player, "objects", Origin::Trial, "trial");
             return vec![id];
         }
-        objects(g, c, &mut self.begin(g, c.player).memory)
-            .or_else(|| fallback::objects(g, c))
-            .unwrap_or_default()
+        let forge = objects(g, c, &mut self.begin(g, c.player).memory);
+        self.tagged(g, c.player, "objects", forge, || fallback::objects(g, c))
     }
     fn decide_distribute(&mut self, g: &GameState, c: &DistributeContext) -> Vec<(Target, u32)> {
         self.begin(g, c.player);
-        distribute_with_trial(
+        let forge = distribute_with_trial(
             g,
             c,
             &self.seats[c.player.index()].memory,
             self.trial.as_ref(),
-        )
-        .or_else(|| fallback::distribute(c))
-        .unwrap_or_default()
+        );
+        self.tagged(g, c.player, "distribute", forge, || fallback::distribute(c))
     }
     fn decide_targets(&mut self, g: &GameState, c: &TargetsContext) -> Vec<Target> {
-        let mut answer = targets(g, c, &mut self.begin(g, c.player).memory)
-            .or_else(|| fallback::targets(c))
-            .unwrap_or_default();
+        let forge = targets(g, c, &mut self.begin(g, c.player).memory);
+        let mut answer = self.tagged(g, c.player, "targets", forge, || fallback::targets(c));
         if let Some(trial) = &mut self.trial {
             trial.target_choices(g, c, &mut answer)
         }

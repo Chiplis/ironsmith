@@ -269,7 +269,8 @@ fn counter_ability_payloads(kind: CounterType) -> Vec<Ability> {
                         true,
                         Vec::new(),
                         crate::target::PlayerFilter::You,
-                    )),
+                    )
+                    .with_display_text("At end of combat, sacrifice this creature.")),
                 ]),
             ),
         ];

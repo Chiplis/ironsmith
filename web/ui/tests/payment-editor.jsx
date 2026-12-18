@@ -45,7 +45,7 @@ function Fixture() {
   const cancelBackgroundDispatch=()=>{setStops(n=>n+1);setPayment(old=>({...old,planning_complete:true}));};
   return <GameContext.Provider value={{state,requestResolveAfterPayment:id=>{window.resolvePaymentSource=id;},priorityPolicy:{holdNextPriority:()=>{window.heldNextPriority=(window.heldNextPriority||0)+1;}},loading:busy,dispatch,dispatchInBackground:()=>setStarts(n=>n+1),cancelBackgroundDispatch,cancelDecision:async options=>{setCommands(old=>[...old,{type:"cancel_decision",options}]);setPayment(null);releases.current.splice(0).forEach(resolve=>resolve());}}}>
     <ManaPaymentEditorProvider state={state} dispatch={dispatch} cancelBackgroundDispatch={cancelBackgroundDispatch}>
-    <HoverProvider><DragProvider><CombatArrowProvider><TooltipProvider>
+    <HoverProvider><DragProvider><CombatArrowProvider><TooltipProvider><div data-workspace-shell style={{minHeight:"100dvh"}}>
       <button onClick={()=>{
         setHandCards([{id:5,stable_id:5,name:"Hand mana source",card_types:["Creature"],controller:0,owner:0}]);
         const source={source_id:"5",source_name:"Hand mana source",ability_index:0,expected_mana:{red:1},payment_kind:"mana_ability",max_activations:1};
@@ -69,7 +69,7 @@ function Fixture() {
       <div style={{width:"min(650px,100%)",height:"calc(70dvh + 24px)",padding:12}}><ManaPaymentDecision canAct decision={state.decision}/></div>
       <div style={{width:"min(700px,100%)",height:200,marginTop:50}}><BattlefieldRow cards={cards}/></div>
     {handCards.length>0 && <div style={{position:"fixed",bottom:0,left:0,width:500,height:180}}><HandZone player={state.players[0]} isExpanded layout="fan"/></div>}
-    </TooltipProvider></CombatArrowProvider></DragProvider></HoverProvider>
+    </div></TooltipProvider></CombatArrowProvider></DragProvider></HoverProvider>
     </ManaPaymentEditorProvider>
   </GameContext.Provider>;
 }

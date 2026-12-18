@@ -1,6 +1,7 @@
 import { launchComet, lightFlash } from "@/lib/motion/stack-fx";
 import { cardImpact, reserveImpact } from "@/lib/motion/card-impact";
 import { takeReleasedLand } from "@/lib/motion/held-card";
+import { battlefieldArrivalSpec, playBattlefieldArrival, warmArrivalFx } from "@/lib/motion/arrival-fx";
 import { useStackCast } from "@/context/StackCastContext";
 import { getVisibleStackObjects } from "@/lib/stack-targets";
 import useGraphicsQuality from '@/hooks/useGraphicsQuality';
@@ -155,6 +156,11 @@ function CardFlight({ effect, onDone }) {
       revealHandCard();
       if (effect.landingObjectId != null) releaseLandingCard(effect.landingObjectId);
     };
+    // Only a flight that settles in the card's own slot hands over to the
+    // card's arrival; a cancelled or redirected flight just reveals it.
+    const arrive = () => {
+      if (effect.arrival) playBattlefieldArrival({ objectId: effect.landingObjectId, spec: effect.arrival });
+    };
     let fadeMotion = null;
     let timer = null;
     let frame = null;
@@ -162,9 +168,12 @@ function CardFlight({ effect, onDone }) {
 
     const begin = (toRect) => {
       if (release) {
-        const duration = 320;
+        const duration = 380;
         effect.impact?.(duration);
-        release.settle(toRect, duration, land);
+        release.settle(toRect, duration, () => {
+          land();
+          arrive();
+        });
         timer = window.setTimeout(() => onDoneRef.current(), duration + CLEANUP_TAIL_MS);
         return;
       }
@@ -181,6 +190,7 @@ function CardFlight({ effect, onDone }) {
       const spin = effect.spin ?? (effect.tumble ? (effect.seed % 2 === 0 ? 200 : -160) : (effect.seed % 2 === 0 ? 10 : -10));
       const finish = () => {
         land();
+        if (landing) arrive();
         if (landing && node.isConnected) {
           fadeMotion = animateCompositor(node, [{ opacity: 1 }, { opacity: 0 }], {
             duration: LANDING_FADE_MS,
@@ -1159,6 +1169,7 @@ function flightSpawn(event, spawned, { perspective, previousRectsByStableId, sta
     releasedLand: event.fromZone === "hand" && landingObjectId != null ? takeReleasedLand(event.fromObjectId) : null,
     handObjectId: event.toZone === "hand" ? event.objectId : null,
     landingObjectId,
+    arrival: landingObjectId != null ? battlefieldArrivalSpec(state, landingObjectId) : null,
     component: "flight",
     id: `${event.id}:${nextEffectInstanceId += 1}`,
     fromRect,
@@ -1580,5 +1591,7 @@ function GameEffectAnimationsContent({ suspended = false, quality, stackPile }) 
 
 export default function GameEffectAnimations(props) {
   const [quality] = useGraphicsQuality();
+  // Compile the arrival shader before the first permanent lands.
+  useEffect(() => { if (quality !== "off") warmArrivalFx(); }, [quality]);
   return quality === 'off' ? null : <GameEffectAnimationsContent {...props} quality={quality} />;
 }

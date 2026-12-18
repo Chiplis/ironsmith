@@ -2,6 +2,14 @@ import { isPregameDecision } from './opening-hand-actions.js';
 import { normalizePhaseStep, normalizeStepKey, currentPriorityPhaseLabel, PHASE_TRACK } from './constants.js';
 
 export const PRIORITY_HOLD_WINDOW_MS = 2000;
+// Within the window the visible drain (button fill, stack card shrink) holds
+// at its start for the first 10% and at its end for the last 5%. Expiry still
+// lands at the full duration. priority-hold-drain in priority-stops.css
+// repeats these offsets.
+export const PRIORITY_DRAIN_START = 0.10;
+export const PRIORITY_DRAIN_END = 0.95;
+// Hovering the hold button plays the drain backwards to its start this fast.
+export const PRIORITY_REWIND_MS = 300;
 // The button and expiry check share the same clock, including time already
 // spent responding before a newer action list temporarily blocks input.
 export function priorityWindowElapsed(window, now) {
@@ -367,6 +375,11 @@ export function createPriorityStops({
       window = { ...window, elapsedMs: priorityWindowElapsed(window, now()), startedAt: null };
       publish();
     },
+    presentWindow(id) {
+      if (!window || window.id !== id || window.presented) return;
+      window = { ...window, presented: true };
+      publish();
+    },
     armWindow(id) {
       if (!window || window.id !== id || window.startedAt !== null || window.pausedAt != null) return;
       window = { ...window, startedAt: now() - (window.elapsedMs ?? 0) };
@@ -377,10 +390,22 @@ export function createPriorityStops({
       window = { ...window, pausedAt: now() };
       publish();
     },
+    // Pauses the window and restarts its clock from zero; the drain plays
+    // back from `rewind.from` to the start over PRIORITY_REWIND_MS.
+    rewindWindow(id) {
+      if (!window || window.id !== id) return;
+      const at = now();
+      const from = Math.min(window.duration, priorityWindowElapsed(window, at));
+      window = { ...window, elapsedMs: 0, startedAt: window.startedAt === null ? null : at, pausedAt: at,
+        rewind: from > 0 ? { from, at } : window.rewind };
+      publish();
+    },
     resumeWindow(id) {
       if (!window || window.id !== id || window.pausedAt == null) return;
+      // A rewind still playing finishes before the clock moves again.
+      const rewindEnd = window.rewind ? window.rewind.at + PRIORITY_REWIND_MS : -Infinity;
       window = { ...window,
-        startedAt: window.startedAt === null ? null : window.startedAt + now() - window.pausedAt,
+        startedAt: window.startedAt === null ? null : Math.max(window.startedAt + now() - window.pausedAt, rewindEnd),
         pausedAt: null,
       };
       publish();

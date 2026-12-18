@@ -33,6 +33,11 @@ pub(crate) fn targets(
     {
         return Some(answer);
     }
+    if let Some(answer) = blight::trigger_targets(g, c, memory)
+        && validate_flat_target_assignment(&c.requirements, &answer)
+    {
+        return Some(answer);
+    }
     if let Some(answer) = spell::pump_logic::sac_one_each(g, c, memory)
         && validate_flat_target_assignment(&c.requirements, &answer)
     {
@@ -259,8 +264,16 @@ pub(crate) fn objects(
     if let Some(ids) = cost_choice::objects(g, c) {
         return Some(ids);
     }
+    // BlightAi.chooseSingleCard for the blighting player's creature.
+    if let Some(ids) = blight::objects(g, c) {
+        return Some(ids);
+    }
     // AiController.getCardsToDiscard with DiscardUncastableAndExcess.
     if let Some(ids) = discard::any_number(g, c, memory) {
+        return Some(ids);
+    }
+    // ComputerUtil.getCardsToDiscardFromOpponent (Duress, Thoughtseize).
+    if let Some(ids) = discard::from_opponent(g, c) {
         return Some(ids);
     }
     // ChooseCardAi.chooseSingleCard for a recognized AILogic.

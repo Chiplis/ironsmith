@@ -244,6 +244,7 @@ Draw draw
 Ritual mana_ritual
 Tap tap
 Attach attach
+NonStacking non_stacking
 TokenAi tokens
 CountersPut counters_put
 Life life
@@ -259,6 +260,7 @@ Play play_reveal
 Destroy destroy
 SacrificeAi sacrifice_ai
 BlockOrder combat_blocks_and_ordering
+RequiredBlocks required_blocks
 Punisher cast_punishers
 Permanent permanent_cast
 CountersAll counters_all
@@ -277,4 +279,11 @@ NameCost name_and_cost_exceptions
 HandlerName handler_name_exceptions
 SimCache simulation_fidelity
 OneCard one_card_logics
+CombatHints combat_hints
+CounterChoice counter_choice_pick
+FreeSpell free_spell
+Blight blight
+EtbPrevented etb_prevented
+GideonWeaver gideon_weaver
+AntiBuffed anti_buffed
 SUITES

@@ -85,6 +85,10 @@ pub(super) fn manifest(g: &GameState, p: PlayerId) -> bool {
         return false;
     }
     let id = *pile.last().unwrap();
+    // ComputerUtil.isETBprevented on the face-down copy comes first.
+    if etb_prevented::face_down(g, id) {
+        return false;
+    }
     if !simulation::visible_top(g, p, p)
         && !g.is_publicly_revealed_hidden_card(id)
         && g.known_library_positions(p, p).get(&id) != Some(&(0, 0))
@@ -208,7 +212,7 @@ pub(super) fn manifest_choice(
         let filtered: Vec<_> = legal
             .iter()
             .copied()
-            .filter(|&id| g.object(id).is_some_and(applies))
+            .filter(|&id| !etb_prevented::face_down(g, id) && g.object(id).is_some_and(applies))
             .collect();
         if !filtered.is_empty() {
             return evaluate::best(g, &filtered, memory).map(|id| vec![id]);

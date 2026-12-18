@@ -1,0 +1,2952 @@
+T Default 2 - - 1 Activated -
+T Default 2 - - 1 Trigger q
+T Default 2 - - 2 Activated -
+T Default 2 - - 2 Trigger q
+T Default 2 1 - 1 Activated q
+T Default 2 1 - 1 Trigger q
+T Default 2 1 - 2 Activated q
+T Default 2 1 - 2 Trigger q
+T Default 2 2 - 1 Activated q
+T Default 2 2 - 1 Trigger q
+T Default 2 2 - 2 Activated q
+T Default 2 2 - 2 Trigger q
+T Default 2 3 - 1 Activated q
+T Default 2 3 - 1 Trigger q
+T Default 2 3 - 2 Activated q
+T Default 2 3 - 2 Trigger q
+T Default 2 K - 1 Activated -
+T Default 2 K - 1 Trigger q
+T Default 2 K - 2 Activated -
+T Default 2 K - 2 Trigger q
+T Default 2 K2 - 1 Activated q
+T Default 2 K2 - 1 Trigger q
+T Default 2 K2 - 2 Activated q
+T Default 2 K2 - 2 Trigger q
+T Default 2 U2 - 1 Activated q
+T Default 2 U2 - 1 Trigger q
+T Default 2 U2 - 2 Activated q
+T Default 2 U2 - 2 Trigger q
+T Default 2 13 - 1 Activated q
+T Default 2 13 - 1 Trigger q
+T Default 2 13 - 2 Activated q
+T Default 2 13 - 2 Trigger q
+T Default 2 2K - 1 Activated q
+T Default 2 2K - 1 Trigger q
+T Default 2 2K - 2 Activated q
+T Default 2 2K - 2 Trigger q
+T Default 3 - - 1 Activated -
+T Default 3 - - 1 Trigger q
+T Default 3 - - 2 Activated -
+T Default 3 - - 2 Trigger q
+T Default 3 - 1 1 Activated r
+T Default 3 - 1 1 Trigger r
+T Default 3 - 1 2 Activated r
+T Default 3 - 1 2 Trigger r
+T Default 3 - 2 1 Activated r
+T Default 3 - 2 1 Trigger r
+T Default 3 - 2 2 Activated r
+T Default 3 - 2 2 Trigger r
+T Default 3 - 3 1 Activated r
+T Default 3 - 3 1 Trigger r
+T Default 3 - 3 2 Activated r
+T Default 3 - 3 2 Trigger r
+T Default 3 - K 1 Activated -
+T Default 3 - K 1 Trigger q
+T Default 3 - K 2 Activated -
+T Default 3 - K 2 Trigger q
+T Default 3 - K2 1 Activated r
+T Default 3 - K2 1 Trigger r
+T Default 3 - K2 2 Activated r
+T Default 3 - K2 2 Trigger r
+T Default 3 - U2 1 Activated r
+T Default 3 - U2 1 Trigger r
+T Default 3 - U2 2 Activated r
+T Default 3 - U2 2 Trigger r
+T Default 3 - 13 1 Activated r
+T Default 3 - 13 1 Trigger r
+T Default 3 - 13 2 Activated r
+T Default 3 - 13 2 Trigger r
+T Default 3 - 2K 1 Activated r
+T Default 3 - 2K 1 Trigger r
+T Default 3 - 2K 2 Activated r
+T Default 3 - 2K 2 Trigger r
+T Default 3 1 - 1 Activated q
+T Default 3 1 - 1 Trigger q
+T Default 3 1 - 2 Activated q
+T Default 3 1 - 2 Trigger q
+T Default 3 1 1 1 Activated q
+T Default 3 1 1 1 Trigger q
+T Default 3 1 1 2 Activated q
+T Default 3 1 1 2 Trigger q
+T Default 3 1 2 1 Activated q
+T Default 3 1 2 1 Trigger q
+T Default 3 1 2 2 Activated q
+T Default 3 1 2 2 Trigger q
+T Default 3 1 3 1 Activated q
+T Default 3 1 3 1 Trigger q
+T Default 3 1 3 2 Activated q
+T Default 3 1 3 2 Trigger q
+T Default 3 1 K 1 Activated q
+T Default 3 1 K 1 Trigger q
+T Default 3 1 K 2 Activated q
+T Default 3 1 K 2 Trigger q
+T Default 3 1 K2 1 Activated q
+T Default 3 1 K2 1 Trigger q
+T Default 3 1 K2 2 Activated q
+T Default 3 1 K2 2 Trigger q
+T Default 3 1 U2 1 Activated q
+T Default 3 1 U2 1 Trigger q
+T Default 3 1 U2 2 Activated q
+T Default 3 1 U2 2 Trigger q
+T Default 3 1 13 1 Activated q
+T Default 3 1 13 1 Trigger q
+T Default 3 1 13 2 Activated q
+T Default 3 1 13 2 Trigger q
+T Default 3 1 2K 1 Activated q
+T Default 3 1 2K 1 Trigger q
+T Default 3 1 2K 2 Activated q
+T Default 3 1 2K 2 Trigger q
+T Default 3 2 - 1 Activated q
+T Default 3 2 - 1 Trigger q
+T Default 3 2 - 2 Activated q
+T Default 3 2 - 2 Trigger q
+T Default 3 2 1 1 Activated r
+T Default 3 2 1 1 Trigger r
+T Default 3 2 1 2 Activated q
+T Default 3 2 1 2 Trigger q
+T Default 3 2 2 1 Activated q
+T Default 3 2 2 1 Trigger q
+T Default 3 2 2 2 Activated q
+T Default 3 2 2 2 Trigger q
+T Default 3 2 3 1 Activated q
+T Default 3 2 3 1 Trigger q
+T Default 3 2 3 2 Activated q
+T Default 3 2 3 2 Trigger q
+T Default 3 2 K 1 Activated q
+T Default 3 2 K 1 Trigger q
+T Default 3 2 K 2 Activated q
+T Default 3 2 K 2 Trigger q
+T Default 3 2 K2 1 Activated q
+T Default 3 2 K2 1 Trigger q
+T Default 3 2 K2 2 Activated q
+T Default 3 2 K2 2 Trigger q
+T Default 3 2 U2 1 Activated q
+T Default 3 2 U2 1 Trigger q
+T Default 3 2 U2 2 Activated q
+T Default 3 2 U2 2 Trigger q
+T Default 3 2 13 1 Activated r
+T Default 3 2 13 1 Trigger r
+T Default 3 2 13 2 Activated q
+T Default 3 2 13 2 Trigger q
+T Default 3 2 2K 1 Activated q
+T Default 3 2 2K 1 Trigger q
+T Default 3 2 2K 2 Activated q
+T Default 3 2 2K 2 Trigger q
+T Default 3 3 - 1 Activated q
+T Default 3 3 - 1 Trigger q
+T Default 3 3 - 2 Activated q
+T Default 3 3 - 2 Trigger q
+T Default 3 3 1 1 Activated r
+T Default 3 3 1 1 Trigger r
+T Default 3 3 1 2 Activated r
+T Default 3 3 1 2 Trigger r
+T Default 3 3 2 1 Activated q
+T Default 3 3 2 1 Trigger q
+T Default 3 3 2 2 Activated r
+T Default 3 3 2 2 Trigger r
+T Default 3 3 3 1 Activated q
+T Default 3 3 3 1 Trigger q
+T Default 3 3 3 2 Activated q
+T Default 3 3 3 2 Trigger q
+T Default 3 3 K 1 Activated q
+T Default 3 3 K 1 Trigger q
+T Default 3 3 K 2 Activated q
+T Default 3 3 K 2 Trigger q
+T Default 3 3 K2 1 Activated q
+T Default 3 3 K2 1 Trigger q
+T Default 3 3 K2 2 Activated r
+T Default 3 3 K2 2 Trigger r
+T Default 3 3 U2 1 Activated q
+T Default 3 3 U2 1 Trigger q
+T Default 3 3 U2 2 Activated r
+T Default 3 3 U2 2 Trigger r
+T Default 3 3 13 1 Activated r
+T Default 3 3 13 1 Trigger r
+T Default 3 3 13 2 Activated r
+T Default 3 3 13 2 Trigger r
+T Default 3 3 2K 1 Activated q
+T Default 3 3 2K 1 Trigger q
+T Default 3 3 2K 2 Activated r
+T Default 3 3 2K 2 Trigger r
+T Default 3 K - 1 Activated -
+T Default 3 K - 1 Trigger q
+T Default 3 K - 2 Activated -
+T Default 3 K - 2 Trigger q
+T Default 3 K 1 1 Activated r
+T Default 3 K 1 1 Trigger r
+T Default 3 K 1 2 Activated r
+T Default 3 K 1 2 Trigger r
+T Default 3 K 2 1 Activated r
+T Default 3 K 2 1 Trigger r
+T Default 3 K 2 2 Activated r
+T Default 3 K 2 2 Trigger r
+T Default 3 K 3 1 Activated r
+T Default 3 K 3 1 Trigger r
+T Default 3 K 3 2 Activated r
+T Default 3 K 3 2 Trigger r
+T Default 3 K K 1 Activated -
+T Default 3 K K 1 Trigger q
+T Default 3 K K 2 Activated -
+T Default 3 K K 2 Trigger q
+T Default 3 K K2 1 Activated r
+T Default 3 K K2 1 Trigger r
+T Default 3 K K2 2 Activated r
+T Default 3 K K2 2 Trigger r
+T Default 3 K U2 1 Activated r
+T Default 3 K U2 1 Trigger r
+T Default 3 K U2 2 Activated r
+T Default 3 K U2 2 Trigger r
+T Default 3 K 13 1 Activated r
+T Default 3 K 13 1 Trigger r
+T Default 3 K 13 2 Activated r
+T Default 3 K 13 2 Trigger r
+T Default 3 K 2K 1 Activated r
+T Default 3 K 2K 1 Trigger r
+T Default 3 K 2K 2 Activated r
+T Default 3 K 2K 2 Trigger r
+T Default 3 K2 - 1 Activated q
+T Default 3 K2 - 1 Trigger q
+T Default 3 K2 - 2 Activated q
+T Default 3 K2 - 2 Trigger q
+T Default 3 K2 1 1 Activated r
+T Default 3 K2 1 1 Trigger r
+T Default 3 K2 1 2 Activated q
+T Default 3 K2 1 2 Trigger q
+T Default 3 K2 2 1 Activated q
+T Default 3 K2 2 1 Trigger q
+T Default 3 K2 2 2 Activated q
+T Default 3 K2 2 2 Trigger q
+T Default 3 K2 3 1 Activated q
+T Default 3 K2 3 1 Trigger q
+T Default 3 K2 3 2 Activated q
+T Default 3 K2 3 2 Trigger q
+T Default 3 K2 K 1 Activated q
+T Default 3 K2 K 1 Trigger q
+T Default 3 K2 K 2 Activated q
+T Default 3 K2 K 2 Trigger q
+T Default 3 K2 K2 1 Activated q
+T Default 3 K2 K2 1 Trigger q
+T Default 3 K2 K2 2 Activated q
+T Default 3 K2 K2 2 Trigger q
+T Default 3 K2 U2 1 Activated q
+T Default 3 K2 U2 1 Trigger q
+T Default 3 K2 U2 2 Activated q
+T Default 3 K2 U2 2 Trigger q
+T Default 3 K2 13 1 Activated r
+T Default 3 K2 13 1 Trigger r
+T Default 3 K2 13 2 Activated q
+T Default 3 K2 13 2 Trigger q
+T Default 3 K2 2K 1 Activated q
+T Default 3 K2 2K 1 Trigger q
+T Default 3 K2 2K 2 Activated q
+T Default 3 K2 2K 2 Trigger q
+T Default 3 U2 - 1 Activated q
+T Default 3 U2 - 1 Trigger q
+T Default 3 U2 - 2 Activated q
+T Default 3 U2 - 2 Trigger q
+T Default 3 U2 1 1 Activated r
+T Default 3 U2 1 1 Trigger r
+T Default 3 U2 1 2 Activated q
+T Default 3 U2 1 2 Trigger q
+T Default 3 U2 2 1 Activated q
+T Default 3 U2 2 1 Trigger q
+T Default 3 U2 2 2 Activated q
+T Default 3 U2 2 2 Trigger q
+T Default 3 U2 3 1 Activated q
+T Default 3 U2 3 1 Trigger q
+T Default 3 U2 3 2 Activated q
+T Default 3 U2 3 2 Trigger q
+T Default 3 U2 K 1 Activated q
+T Default 3 U2 K 1 Trigger q
+T Default 3 U2 K 2 Activated q
+T Default 3 U2 K 2 Trigger q
+T Default 3 U2 K2 1 Activated q
+T Default 3 U2 K2 1 Trigger q
+T Default 3 U2 K2 2 Activated q
+T Default 3 U2 K2 2 Trigger q
+T Default 3 U2 U2 1 Activated q
+T Default 3 U2 U2 1 Trigger q
+T Default 3 U2 U2 2 Activated q
+T Default 3 U2 U2 2 Trigger q
+T Default 3 U2 13 1 Activated r
+T Default 3 U2 13 1 Trigger r
+T Default 3 U2 13 2 Activated q
+T Default 3 U2 13 2 Trigger q
+T Default 3 U2 2K 1 Activated q
+T Default 3 U2 2K 1 Trigger q
+T Default 3 U2 2K 2 Activated q
+T Default 3 U2 2K 2 Trigger q
+T Default 3 13 - 1 Activated q
+T Default 3 13 - 1 Trigger q
+T Default 3 13 - 2 Activated q
+T Default 3 13 - 2 Trigger q
+T Default 3 13 1 1 Activated q
+T Default 3 13 1 1 Trigger q
+T Default 3 13 1 2 Activated q
+T Default 3 13 1 2 Trigger q
+T Default 3 13 2 1 Activated q
+T Default 3 13 2 1 Trigger q
+T Default 3 13 2 2 Activated q
+T Default 3 13 2 2 Trigger q
+T Default 3 13 3 1 Activated q
+T Default 3 13 3 1 Trigger q
+T Default 3 13 3 2 Activated q
+T Default 3 13 3 2 Trigger q
+T Default 3 13 K 1 Activated q
+T Default 3 13 K 1 Trigger q
+T Default 3 13 K 2 Activated q
+T Default 3 13 K 2 Trigger q
+T Default 3 13 K2 1 Activated q
+T Default 3 13 K2 1 Trigger q
+T Default 3 13 K2 2 Activated q
+T Default 3 13 K2 2 Trigger q
+T Default 3 13 U2 1 Activated q
+T Default 3 13 U2 1 Trigger q
+T Default 3 13 U2 2 Activated q
+T Default 3 13 U2 2 Trigger q
+T Default 3 13 13 1 Activated q
+T Default 3 13 13 1 Trigger q
+T Default 3 13 13 2 Activated q
+T Default 3 13 13 2 Trigger q
+T Default 3 13 2K 1 Activated q
+T Default 3 13 2K 1 Trigger q
+T Default 3 13 2K 2 Activated q
+T Default 3 13 2K 2 Trigger q
+T Default 3 2K - 1 Activated q
+T Default 3 2K - 1 Trigger q
+T Default 3 2K - 2 Activated q
+T Default 3 2K - 2 Trigger q
+T Default 3 2K 1 1 Activated r
+T Default 3 2K 1 1 Trigger r
+T Default 3 2K 1 2 Activated q
+T Default 3 2K 1 2 Trigger q
+T Default 3 2K 2 1 Activated q
+T Default 3 2K 2 1 Trigger q
+T Default 3 2K 2 2 Activated q
+T Default 3 2K 2 2 Trigger q
+T Default 3 2K 3 1 Activated q
+T Default 3 2K 3 1 Trigger q
+T Default 3 2K 3 2 Activated q
+T Default 3 2K 3 2 Trigger q
+T Default 3 2K K 1 Activated q
+T Default 3 2K K 1 Trigger q
+T Default 3 2K K 2 Activated q
+T Default 3 2K K 2 Trigger q
+T Default 3 2K K2 1 Activated q
+T Default 3 2K K2 1 Trigger q
+T Default 3 2K K2 2 Activated q
+T Default 3 2K K2 2 Trigger q
+T Default 3 2K U2 1 Activated q
+T Default 3 2K U2 1 Trigger q
+T Default 3 2K U2 2 Activated q
+T Default 3 2K U2 2 Trigger q
+T Default 3 2K 13 1 Activated r
+T Default 3 2K 13 1 Trigger r
+T Default 3 2K 13 2 Activated q
+T Default 3 2K 13 2 Trigger q
+T Default 3 2K 2K 1 Activated q
+T Default 3 2K 2K 1 Trigger q
+T Default 3 2K 2K 2 Activated q
+T Default 3 2K 2K 2 Trigger q
+C Default You A 1 A
+C Default You A 2 A
+C Default You A 3 A
+C Default You B 1 B
+C Default You B 2 B
+C Default You B 3 B
+C Default You AB 1 B
+C Default You AB 2 B
+C Default You AB 3 B
+C Default You C 1 C
+C Default You C 2 C
+C Default You C 3 C
+C Default You AC 1 A
+C Default You AC 2 C
+C Default You AC 3 C
+C Default You BC 1 B
+C Default You BC 2 B
+C Default You BC 3 B
+C Default You ABC 1 B
+C Default You ABC 2 B
+C Default You ABC 3 B
+C Default You 1 1 1
+C Default You 1 2 1
+C Default You 1 3 1
+C Default You A1 1 A
+C Default You A1 2 A
+C Default You A1 3 1
+C Default You B1 1 B
+C Default You B1 2 B
+C Default You B1 3 1
+C Default You AB1 1 B
+C Default You AB1 2 B
+C Default You AB1 3 1
+C Default You C1 1 1
+C Default You C1 2 C
+C Default You C1 3 1
+C Default You AC1 1 A
+C Default You AC1 2 C
+C Default You AC1 3 1
+C Default You BC1 1 B
+C Default You BC1 2 B
+C Default You BC1 3 1
+C Default You ABC1 1 B
+C Default You ABC1 2 B
+C Default You ABC1 3 1
+C Default You 4 1 4
+C Default You 4 2 4
+C Default You 4 3 4
+C Default You A4 1 A
+C Default You A4 2 A
+C Default You A4 3 4
+C Default You B4 1 B
+C Default You B4 2 B
+C Default You B4 3 B
+C Default You AB4 1 B
+C Default You AB4 2 B
+C Default You AB4 3 B
+C Default You C4 1 C
+C Default You C4 2 C
+C Default You C4 3 C
+C Default You AC4 1 A
+C Default You AC4 2 C
+C Default You AC4 3 C
+C Default You BC4 1 B
+C Default You BC4 2 B
+C Default You BC4 3 B
+C Default You ABC4 1 B
+C Default You ABC4 2 B
+C Default You ABC4 3 B
+C Default You 14 1 1
+C Default You 14 2 1
+C Default You 14 3 1
+C Default You A14 1 A
+C Default You A14 2 A
+C Default You A14 3 1
+C Default You B14 1 B
+C Default You B14 2 B
+C Default You B14 3 1
+C Default You AB14 1 B
+C Default You AB14 2 B
+C Default You AB14 3 1
+C Default You C14 1 1
+C Default You C14 2 C
+C Default You C14 3 1
+C Default You AC14 1 A
+C Default You AC14 2 C
+C Default You AC14 3 1
+C Default You BC14 1 B
+C Default You BC14 2 B
+C Default You BC14 3 1
+C Default You ABC14 1 B
+C Default You ABC14 2 B
+C Default You ABC14 3 1
+C Default You K 1 -
+C Default You K 2 -
+C Default You K 3 -
+C Default You AK 1 A
+C Default You AK 2 A
+C Default You AK 3 A
+C Default You BK 1 B
+C Default You BK 2 B
+C Default You BK 3 B
+C Default You ABK 1 B
+C Default You ABK 2 B
+C Default You ABK 3 B
+C Default You CK 1 C
+C Default You CK 2 C
+C Default You CK 3 C
+C Default You ACK 1 A
+C Default You ACK 2 C
+C Default You ACK 3 C
+C Default You BCK 1 B
+C Default You BCK 2 B
+C Default You BCK 3 B
+C Default You ABCK 1 B
+C Default You ABCK 2 B
+C Default You ABCK 3 B
+C Default You 1K 1 1
+C Default You 1K 2 1
+C Default You 1K 3 1
+C Default You A1K 1 A
+C Default You A1K 2 A
+C Default You A1K 3 1
+C Default You B1K 1 B
+C Default You B1K 2 B
+C Default You B1K 3 1
+C Default You AB1K 1 B
+C Default You AB1K 2 B
+C Default You AB1K 3 1
+C Default You C1K 1 1
+C Default You C1K 2 C
+C Default You C1K 3 1
+C Default You AC1K 1 A
+C Default You AC1K 2 C
+C Default You AC1K 3 1
+C Default You BC1K 1 B
+C Default You BC1K 2 B
+C Default You BC1K 3 1
+C Default You ABC1K 1 B
+C Default You ABC1K 2 B
+C Default You ABC1K 3 1
+C Default You 4K 1 4
+C Default You 4K 2 4
+C Default You 4K 3 4
+C Default You A4K 1 A
+C Default You A4K 2 A
+C Default You A4K 3 4
+C Default You B4K 1 B
+C Default You B4K 2 B
+C Default You B4K 3 B
+C Default You AB4K 1 B
+C Default You AB4K 2 B
+C Default You AB4K 3 B
+C Default You C4K 1 C
+C Default You C4K 2 C
+C Default You C4K 3 C
+C Default You AC4K 1 A
+C Default You AC4K 2 C
+C Default You AC4K 3 C
+C Default You BC4K 1 B
+C Default You BC4K 2 B
+C Default You BC4K 3 B
+C Default You ABC4K 1 B
+C Default You ABC4K 2 B
+C Default You ABC4K 3 B
+C Default You 14K 1 1
+C Default You 14K 2 1
+C Default You 14K 3 1
+C Default You A14K 1 A
+C Default You A14K 2 A
+C Default You A14K 3 1
+C Default You B14K 1 B
+C Default You B14K 2 B
+C Default You B14K 3 1
+C Default You AB14K 1 B
+C Default You AB14K 2 B
+C Default You AB14K 3 1
+C Default You C14K 1 1
+C Default You C14K 2 C
+C Default You C14K 3 1
+C Default You AC14K 1 A
+C Default You AC14K 2 C
+C Default You AC14K 3 1
+C Default You BC14K 1 B
+C Default You BC14K 2 B
+C Default You BC14K 3 1
+C Default You ABC14K 1 B
+C Default You ABC14K 2 B
+C Default You ABC14K 3 1
+C Default Opp A 1 A
+C Default Opp A 2 A
+C Default Opp A 3 A
+C Default Opp B 1 B
+C Default Opp B 2 B
+C Default Opp B 3 B
+C Default Opp AB 1 B
+C Default Opp AB 2 B
+C Default Opp AB 3 B
+C Default Opp C 1 C
+C Default Opp C 2 C
+C Default Opp C 3 C
+C Default Opp AC 1 A
+C Default Opp AC 2 C
+C Default Opp AC 3 C
+C Default Opp BC 1 B
+C Default Opp BC 2 B
+C Default Opp BC 3 B
+C Default Opp ABC 1 B
+C Default Opp ABC 2 B
+C Default Opp ABC 3 B
+C Default Opp 1 1 1
+C Default Opp 1 2 1
+C Default Opp 1 3 1
+C Default Opp A1 1 A
+C Default Opp A1 2 A
+C Default Opp A1 3 1
+C Default Opp B1 1 B
+C Default Opp B1 2 B
+C Default Opp B1 3 1
+C Default Opp AB1 1 B
+C Default Opp AB1 2 B
+C Default Opp AB1 3 1
+C Default Opp C1 1 1
+C Default Opp C1 2 C
+C Default Opp C1 3 1
+C Default Opp AC1 1 A
+C Default Opp AC1 2 C
+C Default Opp AC1 3 1
+C Default Opp BC1 1 B
+C Default Opp BC1 2 B
+C Default Opp BC1 3 1
+C Default Opp ABC1 1 B
+C Default Opp ABC1 2 B
+C Default Opp ABC1 3 1
+C Default Opp 4 1 4
+C Default Opp 4 2 4
+C Default Opp 4 3 4
+C Default Opp A4 1 A
+C Default Opp A4 2 A
+C Default Opp A4 3 4
+C Default Opp B4 1 B
+C Default Opp B4 2 B
+C Default Opp B4 3 B
+C Default Opp AB4 1 B
+C Default Opp AB4 2 B
+C Default Opp AB4 3 B
+C Default Opp C4 1 C
+C Default Opp C4 2 C
+C Default Opp C4 3 C
+C Default Opp AC4 1 A
+C Default Opp AC4 2 C
+C Default Opp AC4 3 C
+C Default Opp BC4 1 B
+C Default Opp BC4 2 B
+C Default Opp BC4 3 B
+C Default Opp ABC4 1 B
+C Default Opp ABC4 2 B
+C Default Opp ABC4 3 B
+C Default Opp 14 1 1
+C Default Opp 14 2 1
+C Default Opp 14 3 1
+C Default Opp A14 1 A
+C Default Opp A14 2 A
+C Default Opp A14 3 1
+C Default Opp B14 1 B
+C Default Opp B14 2 B
+C Default Opp B14 3 1
+C Default Opp AB14 1 B
+C Default Opp AB14 2 B
+C Default Opp AB14 3 1
+C Default Opp C14 1 1
+C Default Opp C14 2 C
+C Default Opp C14 3 1
+C Default Opp AC14 1 A
+C Default Opp AC14 2 C
+C Default Opp AC14 3 1
+C Default Opp BC14 1 B
+C Default Opp BC14 2 B
+C Default Opp BC14 3 1
+C Default Opp ABC14 1 B
+C Default Opp ABC14 2 B
+C Default Opp ABC14 3 1
+C Default Opp K 1 -
+C Default Opp K 2 -
+C Default Opp K 3 -
+C Default Opp AK 1 A
+C Default Opp AK 2 A
+C Default Opp AK 3 A
+C Default Opp BK 1 B
+C Default Opp BK 2 B
+C Default Opp BK 3 B
+C Default Opp ABK 1 B
+C Default Opp ABK 2 B
+C Default Opp ABK 3 B
+C Default Opp CK 1 C
+C Default Opp CK 2 C
+C Default Opp CK 3 C
+C Default Opp ACK 1 A
+C Default Opp ACK 2 C
+C Default Opp ACK 3 C
+C Default Opp BCK 1 B
+C Default Opp BCK 2 B
+C Default Opp BCK 3 B
+C Default Opp ABCK 1 B
+C Default Opp ABCK 2 B
+C Default Opp ABCK 3 B
+C Default Opp 1K 1 1
+C Default Opp 1K 2 1
+C Default Opp 1K 3 1
+C Default Opp A1K 1 A
+C Default Opp A1K 2 A
+C Default Opp A1K 3 1
+C Default Opp B1K 1 B
+C Default Opp B1K 2 B
+C Default Opp B1K 3 1
+C Default Opp AB1K 1 B
+C Default Opp AB1K 2 B
+C Default Opp AB1K 3 1
+C Default Opp C1K 1 1
+C Default Opp C1K 2 C
+C Default Opp C1K 3 1
+C Default Opp AC1K 1 A
+C Default Opp AC1K 2 C
+C Default Opp AC1K 3 1
+C Default Opp BC1K 1 B
+C Default Opp BC1K 2 B
+C Default Opp BC1K 3 1
+C Default Opp ABC1K 1 B
+C Default Opp ABC1K 2 B
+C Default Opp ABC1K 3 1
+C Default Opp 4K 1 4
+C Default Opp 4K 2 4
+C Default Opp 4K 3 4
+C Default Opp A4K 1 A
+C Default Opp A4K 2 A
+C Default Opp A4K 3 4
+C Default Opp B4K 1 B
+C Default Opp B4K 2 B
+C Default Opp B4K 3 B
+C Default Opp AB4K 1 B
+C Default Opp AB4K 2 B
+C Default Opp AB4K 3 B
+C Default Opp C4K 1 C
+C Default Opp C4K 2 C
+C Default Opp C4K 3 C
+C Default Opp AC4K 1 A
+C Default Opp AC4K 2 C
+C Default Opp AC4K 3 C
+C Default Opp BC4K 1 B
+C Default Opp BC4K 2 B
+C Default Opp BC4K 3 B
+C Default Opp ABC4K 1 B
+C Default Opp ABC4K 2 B
+C Default Opp ABC4K 3 B
+C Default Opp 14K 1 1
+C Default Opp 14K 2 1
+C Default Opp 14K 3 1
+C Default Opp A14K 1 A
+C Default Opp A14K 2 A
+C Default Opp A14K 3 1
+C Default Opp B14K 1 B
+C Default Opp B14K 2 B
+C Default Opp B14K 3 1
+C Default Opp AB14K 1 B
+C Default Opp AB14K 2 B
+C Default Opp AB14K 3 1
+C Default Opp C14K 1 1
+C Default Opp C14K 2 C
+C Default Opp C14K 3 1
+C Default Opp AC14K 1 A
+C Default Opp AC14K 2 C
+C Default Opp AC14K 3 1
+C Default Opp BC14K 1 B
+C Default Opp BC14K 2 B
+C Default Opp BC14K 3 1
+C Default Opp ABC14K 1 B
+C Default Opp ABC14K 2 B
+C Default Opp ABC14K 3 1
+T Cautious 2 - - 1 Activated -
+T Cautious 2 - - 1 Trigger q
+T Cautious 2 - - 2 Activated -
+T Cautious 2 - - 2 Trigger q
+T Cautious 2 1 - 1 Activated q
+T Cautious 2 1 - 1 Trigger q
+T Cautious 2 1 - 2 Activated q
+T Cautious 2 1 - 2 Trigger q
+T Cautious 2 2 - 1 Activated q
+T Cautious 2 2 - 1 Trigger q
+T Cautious 2 2 - 2 Activated q
+T Cautious 2 2 - 2 Trigger q
+T Cautious 2 3 - 1 Activated q
+T Cautious 2 3 - 1 Trigger q
+T Cautious 2 3 - 2 Activated q
+T Cautious 2 3 - 2 Trigger q
+T Cautious 2 K - 1 Activated -
+T Cautious 2 K - 1 Trigger q
+T Cautious 2 K - 2 Activated -
+T Cautious 2 K - 2 Trigger q
+T Cautious 2 K2 - 1 Activated q
+T Cautious 2 K2 - 1 Trigger q
+T Cautious 2 K2 - 2 Activated q
+T Cautious 2 K2 - 2 Trigger q
+T Cautious 2 U2 - 1 Activated q
+T Cautious 2 U2 - 1 Trigger q
+T Cautious 2 U2 - 2 Activated q
+T Cautious 2 U2 - 2 Trigger q
+T Cautious 2 13 - 1 Activated q
+T Cautious 2 13 - 1 Trigger q
+T Cautious 2 13 - 2 Activated q
+T Cautious 2 13 - 2 Trigger q
+T Cautious 2 2K - 1 Activated q
+T Cautious 2 2K - 1 Trigger q
+T Cautious 2 2K - 2 Activated q
+T Cautious 2 2K - 2 Trigger q
+T Cautious 3 - - 1 Activated -
+T Cautious 3 - - 1 Trigger q
+T Cautious 3 - - 2 Activated -
+T Cautious 3 - - 2 Trigger q
+T Cautious 3 - 1 1 Activated r
+T Cautious 3 - 1 1 Trigger r
+T Cautious 3 - 1 2 Activated r
+T Cautious 3 - 1 2 Trigger r
+T Cautious 3 - 2 1 Activated r
+T Cautious 3 - 2 1 Trigger r
+T Cautious 3 - 2 2 Activated r
+T Cautious 3 - 2 2 Trigger r
+T Cautious 3 - 3 1 Activated r
+T Cautious 3 - 3 1 Trigger r
+T Cautious 3 - 3 2 Activated r
+T Cautious 3 - 3 2 Trigger r
+T Cautious 3 - K 1 Activated -
+T Cautious 3 - K 1 Trigger q
+T Cautious 3 - K 2 Activated -
+T Cautious 3 - K 2 Trigger q
+T Cautious 3 - K2 1 Activated r
+T Cautious 3 - K2 1 Trigger r
+T Cautious 3 - K2 2 Activated r
+T Cautious 3 - K2 2 Trigger r
+T Cautious 3 - U2 1 Activated r
+T Cautious 3 - U2 1 Trigger r
+T Cautious 3 - U2 2 Activated r
+T Cautious 3 - U2 2 Trigger r
+T Cautious 3 - 13 1 Activated r
+T Cautious 3 - 13 1 Trigger r
+T Cautious 3 - 13 2 Activated r
+T Cautious 3 - 13 2 Trigger r
+T Cautious 3 - 2K 1 Activated r
+T Cautious 3 - 2K 1 Trigger r
+T Cautious 3 - 2K 2 Activated r
+T Cautious 3 - 2K 2 Trigger r
+T Cautious 3 1 - 1 Activated q
+T Cautious 3 1 - 1 Trigger q
+T Cautious 3 1 - 2 Activated q
+T Cautious 3 1 - 2 Trigger q
+T Cautious 3 1 1 1 Activated q
+T Cautious 3 1 1 1 Trigger q
+T Cautious 3 1 1 2 Activated q
+T Cautious 3 1 1 2 Trigger q
+T Cautious 3 1 2 1 Activated q
+T Cautious 3 1 2 1 Trigger q
+T Cautious 3 1 2 2 Activated q
+T Cautious 3 1 2 2 Trigger q
+T Cautious 3 1 3 1 Activated q
+T Cautious 3 1 3 1 Trigger q
+T Cautious 3 1 3 2 Activated q
+T Cautious 3 1 3 2 Trigger q
+T Cautious 3 1 K 1 Activated q
+T Cautious 3 1 K 1 Trigger q
+T Cautious 3 1 K 2 Activated q
+T Cautious 3 1 K 2 Trigger q
+T Cautious 3 1 K2 1 Activated q
+T Cautious 3 1 K2 1 Trigger q
+T Cautious 3 1 K2 2 Activated q
+T Cautious 3 1 K2 2 Trigger q
+T Cautious 3 1 U2 1 Activated q
+T Cautious 3 1 U2 1 Trigger q
+T Cautious 3 1 U2 2 Activated q
+T Cautious 3 1 U2 2 Trigger q
+T Cautious 3 1 13 1 Activated q
+T Cautious 3 1 13 1 Trigger q
+T Cautious 3 1 13 2 Activated q
+T Cautious 3 1 13 2 Trigger q
+T Cautious 3 1 2K 1 Activated q
+T Cautious 3 1 2K 1 Trigger q
+T Cautious 3 1 2K 2 Activated q
+T Cautious 3 1 2K 2 Trigger q
+T Cautious 3 2 - 1 Activated q
+T Cautious 3 2 - 1 Trigger q
+T Cautious 3 2 - 2 Activated q
+T Cautious 3 2 - 2 Trigger q
+T Cautious 3 2 1 1 Activated r
+T Cautious 3 2 1 1 Trigger r
+T Cautious 3 2 1 2 Activated q
+T Cautious 3 2 1 2 Trigger q
+T Cautious 3 2 2 1 Activated q
+T Cautious 3 2 2 1 Trigger q
+T Cautious 3 2 2 2 Activated q
+T Cautious 3 2 2 2 Trigger q
+T Cautious 3 2 3 1 Activated q
+T Cautious 3 2 3 1 Trigger q
+T Cautious 3 2 3 2 Activated q
+T Cautious 3 2 3 2 Trigger q
+T Cautious 3 2 K 1 Activated q
+T Cautious 3 2 K 1 Trigger q
+T Cautious 3 2 K 2 Activated q
+T Cautious 3 2 K 2 Trigger q
+T Cautious 3 2 K2 1 Activated q
+T Cautious 3 2 K2 1 Trigger q
+T Cautious 3 2 K2 2 Activated q
+T Cautious 3 2 K2 2 Trigger q
+T Cautious 3 2 U2 1 Activated q
+T Cautious 3 2 U2 1 Trigger q
+T Cautious 3 2 U2 2 Activated q
+T Cautious 3 2 U2 2 Trigger q
+T Cautious 3 2 13 1 Activated r
+T Cautious 3 2 13 1 Trigger r
+T Cautious 3 2 13 2 Activated q
+T Cautious 3 2 13 2 Trigger q
+T Cautious 3 2 2K 1 Activated q
+T Cautious 3 2 2K 1 Trigger q
+T Cautious 3 2 2K 2 Activated q
+T Cautious 3 2 2K 2 Trigger q
+T Cautious 3 3 - 1 Activated q
+T Cautious 3 3 - 1 Trigger q
+T Cautious 3 3 - 2 Activated q
+T Cautious 3 3 - 2 Trigger q
+T Cautious 3 3 1 1 Activated r
+T Cautious 3 3 1 1 Trigger r
+T Cautious 3 3 1 2 Activated r
+T Cautious 3 3 1 2 Trigger r
+T Cautious 3 3 2 1 Activated q
+T Cautious 3 3 2 1 Trigger q
+T Cautious 3 3 2 2 Activated r
+T Cautious 3 3 2 2 Trigger r
+T Cautious 3 3 3 1 Activated q
+T Cautious 3 3 3 1 Trigger q
+T Cautious 3 3 3 2 Activated q
+T Cautious 3 3 3 2 Trigger q
+T Cautious 3 3 K 1 Activated q
+T Cautious 3 3 K 1 Trigger q
+T Cautious 3 3 K 2 Activated q
+T Cautious 3 3 K 2 Trigger q
+T Cautious 3 3 K2 1 Activated q
+T Cautious 3 3 K2 1 Trigger q
+T Cautious 3 3 K2 2 Activated r
+T Cautious 3 3 K2 2 Trigger r
+T Cautious 3 3 U2 1 Activated q
+T Cautious 3 3 U2 1 Trigger q
+T Cautious 3 3 U2 2 Activated r
+T Cautious 3 3 U2 2 Trigger r
+T Cautious 3 3 13 1 Activated r
+T Cautious 3 3 13 1 Trigger r
+T Cautious 3 3 13 2 Activated r
+T Cautious 3 3 13 2 Trigger r
+T Cautious 3 3 2K 1 Activated q
+T Cautious 3 3 2K 1 Trigger q
+T Cautious 3 3 2K 2 Activated r
+T Cautious 3 3 2K 2 Trigger r
+T Cautious 3 K - 1 Activated -
+T Cautious 3 K - 1 Trigger q
+T Cautious 3 K - 2 Activated -
+T Cautious 3 K - 2 Trigger q
+T Cautious 3 K 1 1 Activated r
+T Cautious 3 K 1 1 Trigger r
+T Cautious 3 K 1 2 Activated r
+T Cautious 3 K 1 2 Trigger r
+T Cautious 3 K 2 1 Activated r
+T Cautious 3 K 2 1 Trigger r
+T Cautious 3 K 2 2 Activated r
+T Cautious 3 K 2 2 Trigger r
+T Cautious 3 K 3 1 Activated r
+T Cautious 3 K 3 1 Trigger r
+T Cautious 3 K 3 2 Activated r
+T Cautious 3 K 3 2 Trigger r
+T Cautious 3 K K 1 Activated -
+T Cautious 3 K K 1 Trigger q
+T Cautious 3 K K 2 Activated -
+T Cautious 3 K K 2 Trigger q
+T Cautious 3 K K2 1 Activated r
+T Cautious 3 K K2 1 Trigger r
+T Cautious 3 K K2 2 Activated r
+T Cautious 3 K K2 2 Trigger r
+T Cautious 3 K U2 1 Activated r
+T Cautious 3 K U2 1 Trigger r
+T Cautious 3 K U2 2 Activated r
+T Cautious 3 K U2 2 Trigger r
+T Cautious 3 K 13 1 Activated r
+T Cautious 3 K 13 1 Trigger r
+T Cautious 3 K 13 2 Activated r
+T Cautious 3 K 13 2 Trigger r
+T Cautious 3 K 2K 1 Activated r
+T Cautious 3 K 2K 1 Trigger r
+T Cautious 3 K 2K 2 Activated r
+T Cautious 3 K 2K 2 Trigger r
+T Cautious 3 K2 - 1 Activated q
+T Cautious 3 K2 - 1 Trigger q
+T Cautious 3 K2 - 2 Activated q
+T Cautious 3 K2 - 2 Trigger q
+T Cautious 3 K2 1 1 Activated r
+T Cautious 3 K2 1 1 Trigger r
+T Cautious 3 K2 1 2 Activated q
+T Cautious 3 K2 1 2 Trigger q
+T Cautious 3 K2 2 1 Activated q
+T Cautious 3 K2 2 1 Trigger q
+T Cautious 3 K2 2 2 Activated q
+T Cautious 3 K2 2 2 Trigger q
+T Cautious 3 K2 3 1 Activated q
+T Cautious 3 K2 3 1 Trigger q
+T Cautious 3 K2 3 2 Activated q
+T Cautious 3 K2 3 2 Trigger q
+T Cautious 3 K2 K 1 Activated q
+T Cautious 3 K2 K 1 Trigger q
+T Cautious 3 K2 K 2 Activated q
+T Cautious 3 K2 K 2 Trigger q
+T Cautious 3 K2 K2 1 Activated q
+T Cautious 3 K2 K2 1 Trigger q
+T Cautious 3 K2 K2 2 Activated q
+T Cautious 3 K2 K2 2 Trigger q
+T Cautious 3 K2 U2 1 Activated q
+T Cautious 3 K2 U2 1 Trigger q
+T Cautious 3 K2 U2 2 Activated q
+T Cautious 3 K2 U2 2 Trigger q
+T Cautious 3 K2 13 1 Activated r
+T Cautious 3 K2 13 1 Trigger r
+T Cautious 3 K2 13 2 Activated q
+T Cautious 3 K2 13 2 Trigger q
+T Cautious 3 K2 2K 1 Activated q
+T Cautious 3 K2 2K 1 Trigger q
+T Cautious 3 K2 2K 2 Activated q
+T Cautious 3 K2 2K 2 Trigger q
+T Cautious 3 U2 - 1 Activated q
+T Cautious 3 U2 - 1 Trigger q
+T Cautious 3 U2 - 2 Activated q
+T Cautious 3 U2 - 2 Trigger q
+T Cautious 3 U2 1 1 Activated r
+T Cautious 3 U2 1 1 Trigger r
+T Cautious 3 U2 1 2 Activated q
+T Cautious 3 U2 1 2 Trigger q
+T Cautious 3 U2 2 1 Activated q
+T Cautious 3 U2 2 1 Trigger q
+T Cautious 3 U2 2 2 Activated q
+T Cautious 3 U2 2 2 Trigger q
+T Cautious 3 U2 3 1 Activated q
+T Cautious 3 U2 3 1 Trigger q
+T Cautious 3 U2 3 2 Activated q
+T Cautious 3 U2 3 2 Trigger q
+T Cautious 3 U2 K 1 Activated q
+T Cautious 3 U2 K 1 Trigger q
+T Cautious 3 U2 K 2 Activated q
+T Cautious 3 U2 K 2 Trigger q
+T Cautious 3 U2 K2 1 Activated q
+T Cautious 3 U2 K2 1 Trigger q
+T Cautious 3 U2 K2 2 Activated q
+T Cautious 3 U2 K2 2 Trigger q
+T Cautious 3 U2 U2 1 Activated q
+T Cautious 3 U2 U2 1 Trigger q
+T Cautious 3 U2 U2 2 Activated q
+T Cautious 3 U2 U2 2 Trigger q
+T Cautious 3 U2 13 1 Activated r
+T Cautious 3 U2 13 1 Trigger r
+T Cautious 3 U2 13 2 Activated q
+T Cautious 3 U2 13 2 Trigger q
+T Cautious 3 U2 2K 1 Activated q
+T Cautious 3 U2 2K 1 Trigger q
+T Cautious 3 U2 2K 2 Activated q
+T Cautious 3 U2 2K 2 Trigger q
+T Cautious 3 13 - 1 Activated q
+T Cautious 3 13 - 1 Trigger q
+T Cautious 3 13 - 2 Activated q
+T Cautious 3 13 - 2 Trigger q
+T Cautious 3 13 1 1 Activated q
+T Cautious 3 13 1 1 Trigger q
+T Cautious 3 13 1 2 Activated q
+T Cautious 3 13 1 2 Trigger q
+T Cautious 3 13 2 1 Activated q
+T Cautious 3 13 2 1 Trigger q
+T Cautious 3 13 2 2 Activated q
+T Cautious 3 13 2 2 Trigger q
+T Cautious 3 13 3 1 Activated q
+T Cautious 3 13 3 1 Trigger q
+T Cautious 3 13 3 2 Activated q
+T Cautious 3 13 3 2 Trigger q
+T Cautious 3 13 K 1 Activated q
+T Cautious 3 13 K 1 Trigger q
+T Cautious 3 13 K 2 Activated q
+T Cautious 3 13 K 2 Trigger q
+T Cautious 3 13 K2 1 Activated q
+T Cautious 3 13 K2 1 Trigger q
+T Cautious 3 13 K2 2 Activated q
+T Cautious 3 13 K2 2 Trigger q
+T Cautious 3 13 U2 1 Activated q
+T Cautious 3 13 U2 1 Trigger q
+T Cautious 3 13 U2 2 Activated q
+T Cautious 3 13 U2 2 Trigger q
+T Cautious 3 13 13 1 Activated q
+T Cautious 3 13 13 1 Trigger q
+T Cautious 3 13 13 2 Activated q
+T Cautious 3 13 13 2 Trigger q
+T Cautious 3 13 2K 1 Activated q
+T Cautious 3 13 2K 1 Trigger q
+T Cautious 3 13 2K 2 Activated q
+T Cautious 3 13 2K 2 Trigger q
+T Cautious 3 2K - 1 Activated q
+T Cautious 3 2K - 1 Trigger q
+T Cautious 3 2K - 2 Activated q
+T Cautious 3 2K - 2 Trigger q
+T Cautious 3 2K 1 1 Activated r
+T Cautious 3 2K 1 1 Trigger r
+T Cautious 3 2K 1 2 Activated q
+T Cautious 3 2K 1 2 Trigger q
+T Cautious 3 2K 2 1 Activated q
+T Cautious 3 2K 2 1 Trigger q
+T Cautious 3 2K 2 2 Activated q
+T Cautious 3 2K 2 2 Trigger q
+T Cautious 3 2K 3 1 Activated q
+T Cautious 3 2K 3 1 Trigger q
+T Cautious 3 2K 3 2 Activated q
+T Cautious 3 2K 3 2 Trigger q
+T Cautious 3 2K K 1 Activated q
+T Cautious 3 2K K 1 Trigger q
+T Cautious 3 2K K 2 Activated q
+T Cautious 3 2K K 2 Trigger q
+T Cautious 3 2K K2 1 Activated q
+T Cautious 3 2K K2 1 Trigger q
+T Cautious 3 2K K2 2 Activated q
+T Cautious 3 2K K2 2 Trigger q
+T Cautious 3 2K U2 1 Activated q
+T Cautious 3 2K U2 1 Trigger q
+T Cautious 3 2K U2 2 Activated q
+T Cautious 3 2K U2 2 Trigger q
+T Cautious 3 2K 13 1 Activated r
+T Cautious 3 2K 13 1 Trigger r
+T Cautious 3 2K 13 2 Activated q
+T Cautious 3 2K 13 2 Trigger q
+T Cautious 3 2K 2K 1 Activated q
+T Cautious 3 2K 2K 1 Trigger q
+T Cautious 3 2K 2K 2 Activated q
+T Cautious 3 2K 2K 2 Trigger q
+C Cautious You A 1 A
+C Cautious You A 2 A
+C Cautious You A 3 A
+C Cautious You B 1 B
+C Cautious You B 2 B
+C Cautious You B 3 B
+C Cautious You AB 1 B
+C Cautious You AB 2 B
+C Cautious You AB 3 B
+C Cautious You C 1 C
+C Cautious You C 2 C
+C Cautious You C 3 C
+C Cautious You AC 1 A
+C Cautious You AC 2 C
+C Cautious You AC 3 C
+C Cautious You BC 1 B
+C Cautious You BC 2 B
+C Cautious You BC 3 B
+C Cautious You ABC 1 B
+C Cautious You ABC 2 B
+C Cautious You ABC 3 B
+C Cautious You 1 1 1
+C Cautious You 1 2 1
+C Cautious You 1 3 1
+C Cautious You A1 1 A
+C Cautious You A1 2 A
+C Cautious You A1 3 1
+C Cautious You B1 1 B
+C Cautious You B1 2 B
+C Cautious You B1 3 1
+C Cautious You AB1 1 B
+C Cautious You AB1 2 B
+C Cautious You AB1 3 1
+C Cautious You C1 1 1
+C Cautious You C1 2 C
+C Cautious You C1 3 1
+C Cautious You AC1 1 A
+C Cautious You AC1 2 C
+C Cautious You AC1 3 1
+C Cautious You BC1 1 B
+C Cautious You BC1 2 B
+C Cautious You BC1 3 1
+C Cautious You ABC1 1 B
+C Cautious You ABC1 2 B
+C Cautious You ABC1 3 1
+C Cautious You 4 1 4
+C Cautious You 4 2 4
+C Cautious You 4 3 4
+C Cautious You A4 1 A
+C Cautious You A4 2 A
+C Cautious You A4 3 4
+C Cautious You B4 1 B
+C Cautious You B4 2 B
+C Cautious You B4 3 B
+C Cautious You AB4 1 B
+C Cautious You AB4 2 B
+C Cautious You AB4 3 B
+C Cautious You C4 1 C
+C Cautious You C4 2 C
+C Cautious You C4 3 C
+C Cautious You AC4 1 A
+C Cautious You AC4 2 C
+C Cautious You AC4 3 C
+C Cautious You BC4 1 B
+C Cautious You BC4 2 B
+C Cautious You BC4 3 B
+C Cautious You ABC4 1 B
+C Cautious You ABC4 2 B
+C Cautious You ABC4 3 B
+C Cautious You 14 1 1
+C Cautious You 14 2 1
+C Cautious You 14 3 1
+C Cautious You A14 1 A
+C Cautious You A14 2 A
+C Cautious You A14 3 1
+C Cautious You B14 1 B
+C Cautious You B14 2 B
+C Cautious You B14 3 1
+C Cautious You AB14 1 B
+C Cautious You AB14 2 B
+C Cautious You AB14 3 1
+C Cautious You C14 1 1
+C Cautious You C14 2 C
+C Cautious You C14 3 1
+C Cautious You AC14 1 A
+C Cautious You AC14 2 C
+C Cautious You AC14 3 1
+C Cautious You BC14 1 B
+C Cautious You BC14 2 B
+C Cautious You BC14 3 1
+C Cautious You ABC14 1 B
+C Cautious You ABC14 2 B
+C Cautious You ABC14 3 1
+C Cautious You K 1 -
+C Cautious You K 2 -
+C Cautious You K 3 -
+C Cautious You AK 1 A
+C Cautious You AK 2 A
+C Cautious You AK 3 A
+C Cautious You BK 1 B
+C Cautious You BK 2 B
+C Cautious You BK 3 B
+C Cautious You ABK 1 B
+C Cautious You ABK 2 B
+C Cautious You ABK 3 B
+C Cautious You CK 1 C
+C Cautious You CK 2 C
+C Cautious You CK 3 C
+C Cautious You ACK 1 A
+C Cautious You ACK 2 C
+C Cautious You ACK 3 C
+C Cautious You BCK 1 B
+C Cautious You BCK 2 B
+C Cautious You BCK 3 B
+C Cautious You ABCK 1 B
+C Cautious You ABCK 2 B
+C Cautious You ABCK 3 B
+C Cautious You 1K 1 1
+C Cautious You 1K 2 1
+C Cautious You 1K 3 1
+C Cautious You A1K 1 A
+C Cautious You A1K 2 A
+C Cautious You A1K 3 1
+C Cautious You B1K 1 B
+C Cautious You B1K 2 B
+C Cautious You B1K 3 1
+C Cautious You AB1K 1 B
+C Cautious You AB1K 2 B
+C Cautious You AB1K 3 1
+C Cautious You C1K 1 1
+C Cautious You C1K 2 C
+C Cautious You C1K 3 1
+C Cautious You AC1K 1 A
+C Cautious You AC1K 2 C
+C Cautious You AC1K 3 1
+C Cautious You BC1K 1 B
+C Cautious You BC1K 2 B
+C Cautious You BC1K 3 1
+C Cautious You ABC1K 1 B
+C Cautious You ABC1K 2 B
+C Cautious You ABC1K 3 1
+C Cautious You 4K 1 4
+C Cautious You 4K 2 4
+C Cautious You 4K 3 4
+C Cautious You A4K 1 A
+C Cautious You A4K 2 A
+C Cautious You A4K 3 4
+C Cautious You B4K 1 B
+C Cautious You B4K 2 B
+C Cautious You B4K 3 B
+C Cautious You AB4K 1 B
+C Cautious You AB4K 2 B
+C Cautious You AB4K 3 B
+C Cautious You C4K 1 C
+C Cautious You C4K 2 C
+C Cautious You C4K 3 C
+C Cautious You AC4K 1 A
+C Cautious You AC4K 2 C
+C Cautious You AC4K 3 C
+C Cautious You BC4K 1 B
+C Cautious You BC4K 2 B
+C Cautious You BC4K 3 B
+C Cautious You ABC4K 1 B
+C Cautious You ABC4K 2 B
+C Cautious You ABC4K 3 B
+C Cautious You 14K 1 1
+C Cautious You 14K 2 1
+C Cautious You 14K 3 1
+C Cautious You A14K 1 A
+C Cautious You A14K 2 A
+C Cautious You A14K 3 1
+C Cautious You B14K 1 B
+C Cautious You B14K 2 B
+C Cautious You B14K 3 1
+C Cautious You AB14K 1 B
+C Cautious You AB14K 2 B
+C Cautious You AB14K 3 1
+C Cautious You C14K 1 1
+C Cautious You C14K 2 C
+C Cautious You C14K 3 1
+C Cautious You AC14K 1 A
+C Cautious You AC14K 2 C
+C Cautious You AC14K 3 1
+C Cautious You BC14K 1 B
+C Cautious You BC14K 2 B
+C Cautious You BC14K 3 1
+C Cautious You ABC14K 1 B
+C Cautious You ABC14K 2 B
+C Cautious You ABC14K 3 1
+C Cautious Opp A 1 A
+C Cautious Opp A 2 A
+C Cautious Opp A 3 A
+C Cautious Opp B 1 B
+C Cautious Opp B 2 B
+C Cautious Opp B 3 B
+C Cautious Opp AB 1 B
+C Cautious Opp AB 2 B
+C Cautious Opp AB 3 B
+C Cautious Opp C 1 C
+C Cautious Opp C 2 C
+C Cautious Opp C 3 C
+C Cautious Opp AC 1 A
+C Cautious Opp AC 2 C
+C Cautious Opp AC 3 C
+C Cautious Opp BC 1 B
+C Cautious Opp BC 2 B
+C Cautious Opp BC 3 B
+C Cautious Opp ABC 1 B
+C Cautious Opp ABC 2 B
+C Cautious Opp ABC 3 B
+C Cautious Opp 1 1 1
+C Cautious Opp 1 2 1
+C Cautious Opp 1 3 1
+C Cautious Opp A1 1 A
+C Cautious Opp A1 2 A
+C Cautious Opp A1 3 1
+C Cautious Opp B1 1 B
+C Cautious Opp B1 2 B
+C Cautious Opp B1 3 1
+C Cautious Opp AB1 1 B
+C Cautious Opp AB1 2 B
+C Cautious Opp AB1 3 1
+C Cautious Opp C1 1 1
+C Cautious Opp C1 2 C
+C Cautious Opp C1 3 1
+C Cautious Opp AC1 1 A
+C Cautious Opp AC1 2 C
+C Cautious Opp AC1 3 1
+C Cautious Opp BC1 1 B
+C Cautious Opp BC1 2 B
+C Cautious Opp BC1 3 1
+C Cautious Opp ABC1 1 B
+C Cautious Opp ABC1 2 B
+C Cautious Opp ABC1 3 1
+C Cautious Opp 4 1 4
+C Cautious Opp 4 2 4
+C Cautious Opp 4 3 4
+C Cautious Opp A4 1 A
+C Cautious Opp A4 2 A
+C Cautious Opp A4 3 4
+C Cautious Opp B4 1 B
+C Cautious Opp B4 2 B
+C Cautious Opp B4 3 B
+C Cautious Opp AB4 1 B
+C Cautious Opp AB4 2 B
+C Cautious Opp AB4 3 B
+C Cautious Opp C4 1 C
+C Cautious Opp C4 2 C
+C Cautious Opp C4 3 C
+C Cautious Opp AC4 1 A
+C Cautious Opp AC4 2 C
+C Cautious Opp AC4 3 C
+C Cautious Opp BC4 1 B
+C Cautious Opp BC4 2 B
+C Cautious Opp BC4 3 B
+C Cautious Opp ABC4 1 B
+C Cautious Opp ABC4 2 B
+C Cautious Opp ABC4 3 B
+C Cautious Opp 14 1 1
+C Cautious Opp 14 2 1
+C Cautious Opp 14 3 1
+C Cautious Opp A14 1 A
+C Cautious Opp A14 2 A
+C Cautious Opp A14 3 1
+C Cautious Opp B14 1 B
+C Cautious Opp B14 2 B
+C Cautious Opp B14 3 1
+C Cautious Opp AB14 1 B
+C Cautious Opp AB14 2 B
+C Cautious Opp AB14 3 1
+C Cautious Opp C14 1 1
+C Cautious Opp C14 2 C
+C Cautious Opp C14 3 1
+C Cautious Opp AC14 1 A
+C Cautious Opp AC14 2 C
+C Cautious Opp AC14 3 1
+C Cautious Opp BC14 1 B
+C Cautious Opp BC14 2 B
+C Cautious Opp BC14 3 1
+C Cautious Opp ABC14 1 B
+C Cautious Opp ABC14 2 B
+C Cautious Opp ABC14 3 1
+C Cautious Opp K 1 -
+C Cautious Opp K 2 -
+C Cautious Opp K 3 -
+C Cautious Opp AK 1 A
+C Cautious Opp AK 2 A
+C Cautious Opp AK 3 A
+C Cautious Opp BK 1 B
+C Cautious Opp BK 2 B
+C Cautious Opp BK 3 B
+C Cautious Opp ABK 1 B
+C Cautious Opp ABK 2 B
+C Cautious Opp ABK 3 B
+C Cautious Opp CK 1 C
+C Cautious Opp CK 2 C
+C Cautious Opp CK 3 C
+C Cautious Opp ACK 1 A
+C Cautious Opp ACK 2 C
+C Cautious Opp ACK 3 C
+C Cautious Opp BCK 1 B
+C Cautious Opp BCK 2 B
+C Cautious Opp BCK 3 B
+C Cautious Opp ABCK 1 B
+C Cautious Opp ABCK 2 B
+C Cautious Opp ABCK 3 B
+C Cautious Opp 1K 1 1
+C Cautious Opp 1K 2 1
+C Cautious Opp 1K 3 1
+C Cautious Opp A1K 1 A
+C Cautious Opp A1K 2 A
+C Cautious Opp A1K 3 1
+C Cautious Opp B1K 1 B
+C Cautious Opp B1K 2 B
+C Cautious Opp B1K 3 1
+C Cautious Opp AB1K 1 B
+C Cautious Opp AB1K 2 B
+C Cautious Opp AB1K 3 1
+C Cautious Opp C1K 1 1
+C Cautious Opp C1K 2 C
+C Cautious Opp C1K 3 1
+C Cautious Opp AC1K 1 A
+C Cautious Opp AC1K 2 C
+C Cautious Opp AC1K 3 1
+C Cautious Opp BC1K 1 B
+C Cautious Opp BC1K 2 B
+C Cautious Opp BC1K 3 1
+C Cautious Opp ABC1K 1 B
+C Cautious Opp ABC1K 2 B
+C Cautious Opp ABC1K 3 1
+C Cautious Opp 4K 1 4
+C Cautious Opp 4K 2 4
+C Cautious Opp 4K 3 4
+C Cautious Opp A4K 1 A
+C Cautious Opp A4K 2 A
+C Cautious Opp A4K 3 4
+C Cautious Opp B4K 1 B
+C Cautious Opp B4K 2 B
+C Cautious Opp B4K 3 B
+C Cautious Opp AB4K 1 B
+C Cautious Opp AB4K 2 B
+C Cautious Opp AB4K 3 B
+C Cautious Opp C4K 1 C
+C Cautious Opp C4K 2 C
+C Cautious Opp C4K 3 C
+C Cautious Opp AC4K 1 A
+C Cautious Opp AC4K 2 C
+C Cautious Opp AC4K 3 C
+C Cautious Opp BC4K 1 B
+C Cautious Opp BC4K 2 B
+C Cautious Opp BC4K 3 B
+C Cautious Opp ABC4K 1 B
+C Cautious Opp ABC4K 2 B
+C Cautious Opp ABC4K 3 B
+C Cautious Opp 14K 1 1
+C Cautious Opp 14K 2 1
+C Cautious Opp 14K 3 1
+C Cautious Opp A14K 1 A
+C Cautious Opp A14K 2 A
+C Cautious Opp A14K 3 1
+C Cautious Opp B14K 1 B
+C Cautious Opp B14K 2 B
+C Cautious Opp B14K 3 1
+C Cautious Opp AB14K 1 B
+C Cautious Opp AB14K 2 B
+C Cautious Opp AB14K 3 1
+C Cautious Opp C14K 1 1
+C Cautious Opp C14K 2 C
+C Cautious Opp C14K 3 1
+C Cautious Opp AC14K 1 A
+C Cautious Opp AC14K 2 C
+C Cautious Opp AC14K 3 1
+C Cautious Opp BC14K 1 B
+C Cautious Opp BC14K 2 B
+C Cautious Opp BC14K 3 1
+C Cautious Opp ABC14K 1 B
+C Cautious Opp ABC14K 2 B
+C Cautious Opp ABC14K 3 1
+T Reckless 2 - - 1 Activated -
+T Reckless 2 - - 1 Trigger q
+T Reckless 2 - - 2 Activated -
+T Reckless 2 - - 2 Trigger q
+T Reckless 2 1 - 1 Activated q
+T Reckless 2 1 - 1 Trigger q
+T Reckless 2 1 - 2 Activated q
+T Reckless 2 1 - 2 Trigger q
+T Reckless 2 2 - 1 Activated q
+T Reckless 2 2 - 1 Trigger q
+T Reckless 2 2 - 2 Activated q
+T Reckless 2 2 - 2 Trigger q
+T Reckless 2 3 - 1 Activated q
+T Reckless 2 3 - 1 Trigger q
+T Reckless 2 3 - 2 Activated q
+T Reckless 2 3 - 2 Trigger q
+T Reckless 2 K - 1 Activated -
+T Reckless 2 K - 1 Trigger q
+T Reckless 2 K - 2 Activated -
+T Reckless 2 K - 2 Trigger q
+T Reckless 2 K2 - 1 Activated q
+T Reckless 2 K2 - 1 Trigger q
+T Reckless 2 K2 - 2 Activated q
+T Reckless 2 K2 - 2 Trigger q
+T Reckless 2 U2 - 1 Activated q
+T Reckless 2 U2 - 1 Trigger q
+T Reckless 2 U2 - 2 Activated q
+T Reckless 2 U2 - 2 Trigger q
+T Reckless 2 13 - 1 Activated q
+T Reckless 2 13 - 1 Trigger q
+T Reckless 2 13 - 2 Activated q
+T Reckless 2 13 - 2 Trigger q
+T Reckless 2 2K - 1 Activated q
+T Reckless 2 2K - 1 Trigger q
+T Reckless 2 2K - 2 Activated q
+T Reckless 2 2K - 2 Trigger q
+T Reckless 3 - - 1 Activated -
+T Reckless 3 - - 1 Trigger q
+T Reckless 3 - - 2 Activated -
+T Reckless 3 - - 2 Trigger q
+T Reckless 3 - 1 1 Activated r
+T Reckless 3 - 1 1 Trigger r
+T Reckless 3 - 1 2 Activated r
+T Reckless 3 - 1 2 Trigger r
+T Reckless 3 - 2 1 Activated r
+T Reckless 3 - 2 1 Trigger r
+T Reckless 3 - 2 2 Activated r
+T Reckless 3 - 2 2 Trigger r
+T Reckless 3 - 3 1 Activated r
+T Reckless 3 - 3 1 Trigger r
+T Reckless 3 - 3 2 Activated r
+T Reckless 3 - 3 2 Trigger r
+T Reckless 3 - K 1 Activated -
+T Reckless 3 - K 1 Trigger q
+T Reckless 3 - K 2 Activated -
+T Reckless 3 - K 2 Trigger q
+T Reckless 3 - K2 1 Activated r
+T Reckless 3 - K2 1 Trigger r
+T Reckless 3 - K2 2 Activated r
+T Reckless 3 - K2 2 Trigger r
+T Reckless 3 - U2 1 Activated r
+T Reckless 3 - U2 1 Trigger r
+T Reckless 3 - U2 2 Activated r
+T Reckless 3 - U2 2 Trigger r
+T Reckless 3 - 13 1 Activated r
+T Reckless 3 - 13 1 Trigger r
+T Reckless 3 - 13 2 Activated r
+T Reckless 3 - 13 2 Trigger r
+T Reckless 3 - 2K 1 Activated r
+T Reckless 3 - 2K 1 Trigger r
+T Reckless 3 - 2K 2 Activated r
+T Reckless 3 - 2K 2 Trigger r
+T Reckless 3 1 - 1 Activated q
+T Reckless 3 1 - 1 Trigger q
+T Reckless 3 1 - 2 Activated q
+T Reckless 3 1 - 2 Trigger q
+T Reckless 3 1 1 1 Activated q
+T Reckless 3 1 1 1 Trigger q
+T Reckless 3 1 1 2 Activated q
+T Reckless 3 1 1 2 Trigger q
+T Reckless 3 1 2 1 Activated q
+T Reckless 3 1 2 1 Trigger q
+T Reckless 3 1 2 2 Activated q
+T Reckless 3 1 2 2 Trigger q
+T Reckless 3 1 3 1 Activated q
+T Reckless 3 1 3 1 Trigger q
+T Reckless 3 1 3 2 Activated q
+T Reckless 3 1 3 2 Trigger q
+T Reckless 3 1 K 1 Activated q
+T Reckless 3 1 K 1 Trigger q
+T Reckless 3 1 K 2 Activated q
+T Reckless 3 1 K 2 Trigger q
+T Reckless 3 1 K2 1 Activated q
+T Reckless 3 1 K2 1 Trigger q
+T Reckless 3 1 K2 2 Activated q
+T Reckless 3 1 K2 2 Trigger q
+T Reckless 3 1 U2 1 Activated q
+T Reckless 3 1 U2 1 Trigger q
+T Reckless 3 1 U2 2 Activated q
+T Reckless 3 1 U2 2 Trigger q
+T Reckless 3 1 13 1 Activated q
+T Reckless 3 1 13 1 Trigger q
+T Reckless 3 1 13 2 Activated q
+T Reckless 3 1 13 2 Trigger q
+T Reckless 3 1 2K 1 Activated q
+T Reckless 3 1 2K 1 Trigger q
+T Reckless 3 1 2K 2 Activated q
+T Reckless 3 1 2K 2 Trigger q
+T Reckless 3 2 - 1 Activated q
+T Reckless 3 2 - 1 Trigger q
+T Reckless 3 2 - 2 Activated q
+T Reckless 3 2 - 2 Trigger q
+T Reckless 3 2 1 1 Activated r
+T Reckless 3 2 1 1 Trigger r
+T Reckless 3 2 1 2 Activated q
+T Reckless 3 2 1 2 Trigger q
+T Reckless 3 2 2 1 Activated q
+T Reckless 3 2 2 1 Trigger q
+T Reckless 3 2 2 2 Activated q
+T Reckless 3 2 2 2 Trigger q
+T Reckless 3 2 3 1 Activated q
+T Reckless 3 2 3 1 Trigger q
+T Reckless 3 2 3 2 Activated q
+T Reckless 3 2 3 2 Trigger q
+T Reckless 3 2 K 1 Activated q
+T Reckless 3 2 K 1 Trigger q
+T Reckless 3 2 K 2 Activated q
+T Reckless 3 2 K 2 Trigger q
+T Reckless 3 2 K2 1 Activated q
+T Reckless 3 2 K2 1 Trigger q
+T Reckless 3 2 K2 2 Activated q
+T Reckless 3 2 K2 2 Trigger q
+T Reckless 3 2 U2 1 Activated q
+T Reckless 3 2 U2 1 Trigger q
+T Reckless 3 2 U2 2 Activated q
+T Reckless 3 2 U2 2 Trigger q
+T Reckless 3 2 13 1 Activated r
+T Reckless 3 2 13 1 Trigger r
+T Reckless 3 2 13 2 Activated q
+T Reckless 3 2 13 2 Trigger q
+T Reckless 3 2 2K 1 Activated q
+T Reckless 3 2 2K 1 Trigger q
+T Reckless 3 2 2K 2 Activated q
+T Reckless 3 2 2K 2 Trigger q
+T Reckless 3 3 - 1 Activated q
+T Reckless 3 3 - 1 Trigger q
+T Reckless 3 3 - 2 Activated q
+T Reckless 3 3 - 2 Trigger q
+T Reckless 3 3 1 1 Activated r
+T Reckless 3 3 1 1 Trigger r
+T Reckless 3 3 1 2 Activated r
+T Reckless 3 3 1 2 Trigger r
+T Reckless 3 3 2 1 Activated q
+T Reckless 3 3 2 1 Trigger q
+T Reckless 3 3 2 2 Activated r
+T Reckless 3 3 2 2 Trigger r
+T Reckless 3 3 3 1 Activated q
+T Reckless 3 3 3 1 Trigger q
+T Reckless 3 3 3 2 Activated q
+T Reckless 3 3 3 2 Trigger q
+T Reckless 3 3 K 1 Activated q
+T Reckless 3 3 K 1 Trigger q
+T Reckless 3 3 K 2 Activated q
+T Reckless 3 3 K 2 Trigger q
+T Reckless 3 3 K2 1 Activated q
+T Reckless 3 3 K2 1 Trigger q
+T Reckless 3 3 K2 2 Activated r
+T Reckless 3 3 K2 2 Trigger r
+T Reckless 3 3 U2 1 Activated q
+T Reckless 3 3 U2 1 Trigger q
+T Reckless 3 3 U2 2 Activated r
+T Reckless 3 3 U2 2 Trigger r
+T Reckless 3 3 13 1 Activated r
+T Reckless 3 3 13 1 Trigger r
+T Reckless 3 3 13 2 Activated r
+T Reckless 3 3 13 2 Trigger r
+T Reckless 3 3 2K 1 Activated q
+T Reckless 3 3 2K 1 Trigger q
+T Reckless 3 3 2K 2 Activated r
+T Reckless 3 3 2K 2 Trigger r
+T Reckless 3 K - 1 Activated -
+T Reckless 3 K - 1 Trigger q
+T Reckless 3 K - 2 Activated -
+T Reckless 3 K - 2 Trigger q
+T Reckless 3 K 1 1 Activated r
+T Reckless 3 K 1 1 Trigger r
+T Reckless 3 K 1 2 Activated r
+T Reckless 3 K 1 2 Trigger r
+T Reckless 3 K 2 1 Activated r
+T Reckless 3 K 2 1 Trigger r
+T Reckless 3 K 2 2 Activated r
+T Reckless 3 K 2 2 Trigger r
+T Reckless 3 K 3 1 Activated r
+T Reckless 3 K 3 1 Trigger r
+T Reckless 3 K 3 2 Activated r
+T Reckless 3 K 3 2 Trigger r
+T Reckless 3 K K 1 Activated -
+T Reckless 3 K K 1 Trigger q
+T Reckless 3 K K 2 Activated -
+T Reckless 3 K K 2 Trigger q
+T Reckless 3 K K2 1 Activated r
+T Reckless 3 K K2 1 Trigger r
+T Reckless 3 K K2 2 Activated r
+T Reckless 3 K K2 2 Trigger r
+T Reckless 3 K U2 1 Activated r
+T Reckless 3 K U2 1 Trigger r
+T Reckless 3 K U2 2 Activated r
+T Reckless 3 K U2 2 Trigger r
+T Reckless 3 K 13 1 Activated r
+T Reckless 3 K 13 1 Trigger r
+T Reckless 3 K 13 2 Activated r
+T Reckless 3 K 13 2 Trigger r
+T Reckless 3 K 2K 1 Activated r
+T Reckless 3 K 2K 1 Trigger r
+T Reckless 3 K 2K 2 Activated r
+T Reckless 3 K 2K 2 Trigger r
+T Reckless 3 K2 - 1 Activated q
+T Reckless 3 K2 - 1 Trigger q
+T Reckless 3 K2 - 2 Activated q
+T Reckless 3 K2 - 2 Trigger q
+T Reckless 3 K2 1 1 Activated r
+T Reckless 3 K2 1 1 Trigger r
+T Reckless 3 K2 1 2 Activated q
+T Reckless 3 K2 1 2 Trigger q
+T Reckless 3 K2 2 1 Activated q
+T Reckless 3 K2 2 1 Trigger q
+T Reckless 3 K2 2 2 Activated q
+T Reckless 3 K2 2 2 Trigger q
+T Reckless 3 K2 3 1 Activated q
+T Reckless 3 K2 3 1 Trigger q
+T Reckless 3 K2 3 2 Activated q
+T Reckless 3 K2 3 2 Trigger q
+T Reckless 3 K2 K 1 Activated q
+T Reckless 3 K2 K 1 Trigger q
+T Reckless 3 K2 K 2 Activated q
+T Reckless 3 K2 K 2 Trigger q
+T Reckless 3 K2 K2 1 Activated q
+T Reckless 3 K2 K2 1 Trigger q
+T Reckless 3 K2 K2 2 Activated q
+T Reckless 3 K2 K2 2 Trigger q
+T Reckless 3 K2 U2 1 Activated q
+T Reckless 3 K2 U2 1 Trigger q
+T Reckless 3 K2 U2 2 Activated q
+T Reckless 3 K2 U2 2 Trigger q
+T Reckless 3 K2 13 1 Activated r
+T Reckless 3 K2 13 1 Trigger r
+T Reckless 3 K2 13 2 Activated q
+T Reckless 3 K2 13 2 Trigger q
+T Reckless 3 K2 2K 1 Activated q
+T Reckless 3 K2 2K 1 Trigger q
+T Reckless 3 K2 2K 2 Activated q
+T Reckless 3 K2 2K 2 Trigger q
+T Reckless 3 U2 - 1 Activated q
+T Reckless 3 U2 - 1 Trigger q
+T Reckless 3 U2 - 2 Activated q
+T Reckless 3 U2 - 2 Trigger q
+T Reckless 3 U2 1 1 Activated r
+T Reckless 3 U2 1 1 Trigger r
+T Reckless 3 U2 1 2 Activated q
+T Reckless 3 U2 1 2 Trigger q
+T Reckless 3 U2 2 1 Activated q
+T Reckless 3 U2 2 1 Trigger q
+T Reckless 3 U2 2 2 Activated q
+T Reckless 3 U2 2 2 Trigger q
+T Reckless 3 U2 3 1 Activated q
+T Reckless 3 U2 3 1 Trigger q
+T Reckless 3 U2 3 2 Activated q
+T Reckless 3 U2 3 2 Trigger q
+T Reckless 3 U2 K 1 Activated q
+T Reckless 3 U2 K 1 Trigger q
+T Reckless 3 U2 K 2 Activated q
+T Reckless 3 U2 K 2 Trigger q
+T Reckless 3 U2 K2 1 Activated q
+T Reckless 3 U2 K2 1 Trigger q
+T Reckless 3 U2 K2 2 Activated q
+T Reckless 3 U2 K2 2 Trigger q
+T Reckless 3 U2 U2 1 Activated q
+T Reckless 3 U2 U2 1 Trigger q
+T Reckless 3 U2 U2 2 Activated q
+T Reckless 3 U2 U2 2 Trigger q
+T Reckless 3 U2 13 1 Activated r
+T Reckless 3 U2 13 1 Trigger r
+T Reckless 3 U2 13 2 Activated q
+T Reckless 3 U2 13 2 Trigger q
+T Reckless 3 U2 2K 1 Activated q
+T Reckless 3 U2 2K 1 Trigger q
+T Reckless 3 U2 2K 2 Activated q
+T Reckless 3 U2 2K 2 Trigger q
+T Reckless 3 13 - 1 Activated q
+T Reckless 3 13 - 1 Trigger q
+T Reckless 3 13 - 2 Activated q
+T Reckless 3 13 - 2 Trigger q
+T Reckless 3 13 1 1 Activated q
+T Reckless 3 13 1 1 Trigger q
+T Reckless 3 13 1 2 Activated q
+T Reckless 3 13 1 2 Trigger q
+T Reckless 3 13 2 1 Activated q
+T Reckless 3 13 2 1 Trigger q
+T Reckless 3 13 2 2 Activated q
+T Reckless 3 13 2 2 Trigger q
+T Reckless 3 13 3 1 Activated q
+T Reckless 3 13 3 1 Trigger q
+T Reckless 3 13 3 2 Activated q
+T Reckless 3 13 3 2 Trigger q
+T Reckless 3 13 K 1 Activated q
+T Reckless 3 13 K 1 Trigger q
+T Reckless 3 13 K 2 Activated q
+T Reckless 3 13 K 2 Trigger q
+T Reckless 3 13 K2 1 Activated q
+T Reckless 3 13 K2 1 Trigger q
+T Reckless 3 13 K2 2 Activated q
+T Reckless 3 13 K2 2 Trigger q
+T Reckless 3 13 U2 1 Activated q
+T Reckless 3 13 U2 1 Trigger q
+T Reckless 3 13 U2 2 Activated q
+T Reckless 3 13 U2 2 Trigger q
+T Reckless 3 13 13 1 Activated q
+T Reckless 3 13 13 1 Trigger q
+T Reckless 3 13 13 2 Activated q
+T Reckless 3 13 13 2 Trigger q
+T Reckless 3 13 2K 1 Activated q
+T Reckless 3 13 2K 1 Trigger q
+T Reckless 3 13 2K 2 Activated q
+T Reckless 3 13 2K 2 Trigger q
+T Reckless 3 2K - 1 Activated q
+T Reckless 3 2K - 1 Trigger q
+T Reckless 3 2K - 2 Activated q
+T Reckless 3 2K - 2 Trigger q
+T Reckless 3 2K 1 1 Activated r
+T Reckless 3 2K 1 1 Trigger r
+T Reckless 3 2K 1 2 Activated q
+T Reckless 3 2K 1 2 Trigger q
+T Reckless 3 2K 2 1 Activated q
+T Reckless 3 2K 2 1 Trigger q
+T Reckless 3 2K 2 2 Activated q
+T Reckless 3 2K 2 2 Trigger q
+T Reckless 3 2K 3 1 Activated q
+T Reckless 3 2K 3 1 Trigger q
+T Reckless 3 2K 3 2 Activated q
+T Reckless 3 2K 3 2 Trigger q
+T Reckless 3 2K K 1 Activated q
+T Reckless 3 2K K 1 Trigger q
+T Reckless 3 2K K 2 Activated q
+T Reckless 3 2K K 2 Trigger q
+T Reckless 3 2K K2 1 Activated q
+T Reckless 3 2K K2 1 Trigger q
+T Reckless 3 2K K2 2 Activated q
+T Reckless 3 2K K2 2 Trigger q
+T Reckless 3 2K U2 1 Activated q
+T Reckless 3 2K U2 1 Trigger q
+T Reckless 3 2K U2 2 Activated q
+T Reckless 3 2K U2 2 Trigger q
+T Reckless 3 2K 13 1 Activated r
+T Reckless 3 2K 13 1 Trigger r
+T Reckless 3 2K 13 2 Activated q
+T Reckless 3 2K 13 2 Trigger q
+T Reckless 3 2K 2K 1 Activated q
+T Reckless 3 2K 2K 1 Trigger q
+T Reckless 3 2K 2K 2 Activated q
+T Reckless 3 2K 2K 2 Trigger q
+C Reckless You A 1 A
+C Reckless You A 2 A
+C Reckless You A 3 A
+C Reckless You B 1 B
+C Reckless You B 2 B
+C Reckless You B 3 B
+C Reckless You AB 1 B
+C Reckless You AB 2 B
+C Reckless You AB 3 B
+C Reckless You C 1 C
+C Reckless You C 2 C
+C Reckless You C 3 C
+C Reckless You AC 1 A
+C Reckless You AC 2 C
+C Reckless You AC 3 C
+C Reckless You BC 1 B
+C Reckless You BC 2 B
+C Reckless You BC 3 B
+C Reckless You ABC 1 B
+C Reckless You ABC 2 B
+C Reckless You ABC 3 B
+C Reckless You 1 1 1
+C Reckless You 1 2 1
+C Reckless You 1 3 1
+C Reckless You A1 1 A
+C Reckless You A1 2 A
+C Reckless You A1 3 1
+C Reckless You B1 1 B
+C Reckless You B1 2 B
+C Reckless You B1 3 1
+C Reckless You AB1 1 B
+C Reckless You AB1 2 B
+C Reckless You AB1 3 1
+C Reckless You C1 1 1
+C Reckless You C1 2 C
+C Reckless You C1 3 1
+C Reckless You AC1 1 A
+C Reckless You AC1 2 C
+C Reckless You AC1 3 1
+C Reckless You BC1 1 B
+C Reckless You BC1 2 B
+C Reckless You BC1 3 1
+C Reckless You ABC1 1 B
+C Reckless You ABC1 2 B
+C Reckless You ABC1 3 1
+C Reckless You 4 1 4
+C Reckless You 4 2 4
+C Reckless You 4 3 4
+C Reckless You A4 1 A
+C Reckless You A4 2 A
+C Reckless You A4 3 4
+C Reckless You B4 1 B
+C Reckless You B4 2 B
+C Reckless You B4 3 B
+C Reckless You AB4 1 B
+C Reckless You AB4 2 B
+C Reckless You AB4 3 B
+C Reckless You C4 1 C
+C Reckless You C4 2 C
+C Reckless You C4 3 C
+C Reckless You AC4 1 A
+C Reckless You AC4 2 C
+C Reckless You AC4 3 C
+C Reckless You BC4 1 B
+C Reckless You BC4 2 B
+C Reckless You BC4 3 B
+C Reckless You ABC4 1 B
+C Reckless You ABC4 2 B
+C Reckless You ABC4 3 B
+C Reckless You 14 1 1
+C Reckless You 14 2 1
+C Reckless You 14 3 1
+C Reckless You A14 1 A
+C Reckless You A14 2 A
+C Reckless You A14 3 1
+C Reckless You B14 1 B
+C Reckless You B14 2 B
+C Reckless You B14 3 1
+C Reckless You AB14 1 B
+C Reckless You AB14 2 B
+C Reckless You AB14 3 1
+C Reckless You C14 1 1
+C Reckless You C14 2 C
+C Reckless You C14 3 1
+C Reckless You AC14 1 A
+C Reckless You AC14 2 C
+C Reckless You AC14 3 1
+C Reckless You BC14 1 B
+C Reckless You BC14 2 B
+C Reckless You BC14 3 1
+C Reckless You ABC14 1 B
+C Reckless You ABC14 2 B
+C Reckless You ABC14 3 1
+C Reckless You K 1 -
+C Reckless You K 2 -
+C Reckless You K 3 -
+C Reckless You AK 1 A
+C Reckless You AK 2 A
+C Reckless You AK 3 A
+C Reckless You BK 1 B
+C Reckless You BK 2 B
+C Reckless You BK 3 B
+C Reckless You ABK 1 B
+C Reckless You ABK 2 B
+C Reckless You ABK 3 B
+C Reckless You CK 1 C
+C Reckless You CK 2 C
+C Reckless You CK 3 C
+C Reckless You ACK 1 A
+C Reckless You ACK 2 C
+C Reckless You ACK 3 C
+C Reckless You BCK 1 B
+C Reckless You BCK 2 B
+C Reckless You BCK 3 B
+C Reckless You ABCK 1 B
+C Reckless You ABCK 2 B
+C Reckless You ABCK 3 B
+C Reckless You 1K 1 1
+C Reckless You 1K 2 1
+C Reckless You 1K 3 1
+C Reckless You A1K 1 A
+C Reckless You A1K 2 A
+C Reckless You A1K 3 1
+C Reckless You B1K 1 B
+C Reckless You B1K 2 B
+C Reckless You B1K 3 1
+C Reckless You AB1K 1 B
+C Reckless You AB1K 2 B
+C Reckless You AB1K 3 1
+C Reckless You C1K 1 1
+C Reckless You C1K 2 C
+C Reckless You C1K 3 1
+C Reckless You AC1K 1 A
+C Reckless You AC1K 2 C
+C Reckless You AC1K 3 1
+C Reckless You BC1K 1 B
+C Reckless You BC1K 2 B
+C Reckless You BC1K 3 1
+C Reckless You ABC1K 1 B
+C Reckless You ABC1K 2 B
+C Reckless You ABC1K 3 1
+C Reckless You 4K 1 4
+C Reckless You 4K 2 4
+C Reckless You 4K 3 4
+C Reckless You A4K 1 A
+C Reckless You A4K 2 A
+C Reckless You A4K 3 4
+C Reckless You B4K 1 B
+C Reckless You B4K 2 B
+C Reckless You B4K 3 B
+C Reckless You AB4K 1 B
+C Reckless You AB4K 2 B
+C Reckless You AB4K 3 B
+C Reckless You C4K 1 C
+C Reckless You C4K 2 C
+C Reckless You C4K 3 C
+C Reckless You AC4K 1 A
+C Reckless You AC4K 2 C
+C Reckless You AC4K 3 C
+C Reckless You BC4K 1 B
+C Reckless You BC4K 2 B
+C Reckless You BC4K 3 B
+C Reckless You ABC4K 1 B
+C Reckless You ABC4K 2 B
+C Reckless You ABC4K 3 B
+C Reckless You 14K 1 1
+C Reckless You 14K 2 1
+C Reckless You 14K 3 1
+C Reckless You A14K 1 A
+C Reckless You A14K 2 A
+C Reckless You A14K 3 1
+C Reckless You B14K 1 B
+C Reckless You B14K 2 B
+C Reckless You B14K 3 1
+C Reckless You AB14K 1 B
+C Reckless You AB14K 2 B
+C Reckless You AB14K 3 1
+C Reckless You C14K 1 1
+C Reckless You C14K 2 C
+C Reckless You C14K 3 1
+C Reckless You AC14K 1 A
+C Reckless You AC14K 2 C
+C Reckless You AC14K 3 1
+C Reckless You BC14K 1 B
+C Reckless You BC14K 2 B
+C Reckless You BC14K 3 1
+C Reckless You ABC14K 1 B
+C Reckless You ABC14K 2 B
+C Reckless You ABC14K 3 1
+C Reckless Opp A 1 A
+C Reckless Opp A 2 A
+C Reckless Opp A 3 A
+C Reckless Opp B 1 B
+C Reckless Opp B 2 B
+C Reckless Opp B 3 B
+C Reckless Opp AB 1 B
+C Reckless Opp AB 2 B
+C Reckless Opp AB 3 B
+C Reckless Opp C 1 C
+C Reckless Opp C 2 C
+C Reckless Opp C 3 C
+C Reckless Opp AC 1 A
+C Reckless Opp AC 2 C
+C Reckless Opp AC 3 C
+C Reckless Opp BC 1 B
+C Reckless Opp BC 2 B
+C Reckless Opp BC 3 B
+C Reckless Opp ABC 1 B
+C Reckless Opp ABC 2 B
+C Reckless Opp ABC 3 B
+C Reckless Opp 1 1 1
+C Reckless Opp 1 2 1
+C Reckless Opp 1 3 1
+C Reckless Opp A1 1 A
+C Reckless Opp A1 2 A
+C Reckless Opp A1 3 1
+C Reckless Opp B1 1 B
+C Reckless Opp B1 2 B
+C Reckless Opp B1 3 1
+C Reckless Opp AB1 1 B
+C Reckless Opp AB1 2 B
+C Reckless Opp AB1 3 1
+C Reckless Opp C1 1 1
+C Reckless Opp C1 2 C
+C Reckless Opp C1 3 1
+C Reckless Opp AC1 1 A
+C Reckless Opp AC1 2 C
+C Reckless Opp AC1 3 1
+C Reckless Opp BC1 1 B
+C Reckless Opp BC1 2 B
+C Reckless Opp BC1 3 1
+C Reckless Opp ABC1 1 B
+C Reckless Opp ABC1 2 B
+C Reckless Opp ABC1 3 1
+C Reckless Opp 4 1 4
+C Reckless Opp 4 2 4
+C Reckless Opp 4 3 4
+C Reckless Opp A4 1 A
+C Reckless Opp A4 2 A
+C Reckless Opp A4 3 4
+C Reckless Opp B4 1 B
+C Reckless Opp B4 2 B
+C Reckless Opp B4 3 B
+C Reckless Opp AB4 1 B
+C Reckless Opp AB4 2 B
+C Reckless Opp AB4 3 B
+C Reckless Opp C4 1 C
+C Reckless Opp C4 2 C
+C Reckless Opp C4 3 C
+C Reckless Opp AC4 1 A
+C Reckless Opp AC4 2 C
+C Reckless Opp AC4 3 C
+C Reckless Opp BC4 1 B
+C Reckless Opp BC4 2 B
+C Reckless Opp BC4 3 B
+C Reckless Opp ABC4 1 B
+C Reckless Opp ABC4 2 B
+C Reckless Opp ABC4 3 B
+C Reckless Opp 14 1 1
+C Reckless Opp 14 2 1
+C Reckless Opp 14 3 1
+C Reckless Opp A14 1 A
+C Reckless Opp A14 2 A
+C Reckless Opp A14 3 1
+C Reckless Opp B14 1 B
+C Reckless Opp B14 2 B
+C Reckless Opp B14 3 1
+C Reckless Opp AB14 1 B
+C Reckless Opp AB14 2 B
+C Reckless Opp AB14 3 1
+C Reckless Opp C14 1 1
+C Reckless Opp C14 2 C
+C Reckless Opp C14 3 1
+C Reckless Opp AC14 1 A
+C Reckless Opp AC14 2 C
+C Reckless Opp AC14 3 1
+C Reckless Opp BC14 1 B
+C Reckless Opp BC14 2 B
+C Reckless Opp BC14 3 1
+C Reckless Opp ABC14 1 B
+C Reckless Opp ABC14 2 B
+C Reckless Opp ABC14 3 1
+C Reckless Opp K 1 -
+C Reckless Opp K 2 -
+C Reckless Opp K 3 -
+C Reckless Opp AK 1 A
+C Reckless Opp AK 2 A
+C Reckless Opp AK 3 A
+C Reckless Opp BK 1 B
+C Reckless Opp BK 2 B
+C Reckless Opp BK 3 B
+C Reckless Opp ABK 1 B
+C Reckless Opp ABK 2 B
+C Reckless Opp ABK 3 B
+C Reckless Opp CK 1 C
+C Reckless Opp CK 2 C
+C Reckless Opp CK 3 C
+C Reckless Opp ACK 1 A
+C Reckless Opp ACK 2 C
+C Reckless Opp ACK 3 C
+C Reckless Opp BCK 1 B
+C Reckless Opp BCK 2 B
+C Reckless Opp BCK 3 B
+C Reckless Opp ABCK 1 B
+C Reckless Opp ABCK 2 B
+C Reckless Opp ABCK 3 B
+C Reckless Opp 1K 1 1
+C Reckless Opp 1K 2 1
+C Reckless Opp 1K 3 1
+C Reckless Opp A1K 1 A
+C Reckless Opp A1K 2 A
+C Reckless Opp A1K 3 1
+C Reckless Opp B1K 1 B
+C Reckless Opp B1K 2 B
+C Reckless Opp B1K 3 1
+C Reckless Opp AB1K 1 B
+C Reckless Opp AB1K 2 B
+C Reckless Opp AB1K 3 1
+C Reckless Opp C1K 1 1
+C Reckless Opp C1K 2 C
+C Reckless Opp C1K 3 1
+C Reckless Opp AC1K 1 A
+C Reckless Opp AC1K 2 C
+C Reckless Opp AC1K 3 1
+C Reckless Opp BC1K 1 B
+C Reckless Opp BC1K 2 B
+C Reckless Opp BC1K 3 1
+C Reckless Opp ABC1K 1 B
+C Reckless Opp ABC1K 2 B
+C Reckless Opp ABC1K 3 1
+C Reckless Opp 4K 1 4
+C Reckless Opp 4K 2 4
+C Reckless Opp 4K 3 4
+C Reckless Opp A4K 1 A
+C Reckless Opp A4K 2 A
+C Reckless Opp A4K 3 4
+C Reckless Opp B4K 1 B
+C Reckless Opp B4K 2 B
+C Reckless Opp B4K 3 B
+C Reckless Opp AB4K 1 B
+C Reckless Opp AB4K 2 B
+C Reckless Opp AB4K 3 B
+C Reckless Opp C4K 1 C
+C Reckless Opp C4K 2 C
+C Reckless Opp C4K 3 C
+C Reckless Opp AC4K 1 A
+C Reckless Opp AC4K 2 C
+C Reckless Opp AC4K 3 C
+C Reckless Opp BC4K 1 B
+C Reckless Opp BC4K 2 B
+C Reckless Opp BC4K 3 B
+C Reckless Opp ABC4K 1 B
+C Reckless Opp ABC4K 2 B
+C Reckless Opp ABC4K 3 B
+C Reckless Opp 14K 1 1
+C Reckless Opp 14K 2 1
+C Reckless Opp 14K 3 1
+C Reckless Opp A14K 1 A
+C Reckless Opp A14K 2 A
+C Reckless Opp A14K 3 1
+C Reckless Opp B14K 1 B
+C Reckless Opp B14K 2 B
+C Reckless Opp B14K 3 1
+C Reckless Opp AB14K 1 B
+C Reckless Opp AB14K 2 B
+C Reckless Opp AB14K 3 1
+C Reckless Opp C14K 1 1
+C Reckless Opp C14K 2 C
+C Reckless Opp C14K 3 1
+C Reckless Opp AC14K 1 A
+C Reckless Opp AC14K 2 C
+C Reckless Opp AC14K 3 1
+C Reckless Opp BC14K 1 B
+C Reckless Opp BC14K 2 B
+C Reckless Opp BC14K 3 1
+C Reckless Opp ABC14K 1 B
+C Reckless Opp ABC14K 2 B
+C Reckless Opp ABC14K 3 1
+T Experimental 2 - - 1 Activated -
+T Experimental 2 - - 1 Trigger q
+T Experimental 2 - - 2 Activated -
+T Experimental 2 - - 2 Trigger q
+T Experimental 2 1 - 1 Activated q
+T Experimental 2 1 - 1 Trigger q
+T Experimental 2 1 - 2 Activated q
+T Experimental 2 1 - 2 Trigger q
+T Experimental 2 2 - 1 Activated q
+T Experimental 2 2 - 1 Trigger q
+T Experimental 2 2 - 2 Activated q
+T Experimental 2 2 - 2 Trigger q
+T Experimental 2 3 - 1 Activated q
+T Experimental 2 3 - 1 Trigger q
+T Experimental 2 3 - 2 Activated q
+T Experimental 2 3 - 2 Trigger q
+T Experimental 2 K - 1 Activated -
+T Experimental 2 K - 1 Trigger q
+T Experimental 2 K - 2 Activated -
+T Experimental 2 K - 2 Trigger q
+T Experimental 2 K2 - 1 Activated q
+T Experimental 2 K2 - 1 Trigger q
+T Experimental 2 K2 - 2 Activated q
+T Experimental 2 K2 - 2 Trigger q
+T Experimental 2 U2 - 1 Activated q
+T Experimental 2 U2 - 1 Trigger q
+T Experimental 2 U2 - 2 Activated q
+T Experimental 2 U2 - 2 Trigger q
+T Experimental 2 13 - 1 Activated q
+T Experimental 2 13 - 1 Trigger q
+T Experimental 2 13 - 2 Activated q
+T Experimental 2 13 - 2 Trigger q
+T Experimental 2 2K - 1 Activated q
+T Experimental 2 2K - 1 Trigger q
+T Experimental 2 2K - 2 Activated q
+T Experimental 2 2K - 2 Trigger q
+T Experimental 3 - - 1 Activated -
+T Experimental 3 - - 1 Trigger q
+T Experimental 3 - - 2 Activated -
+T Experimental 3 - - 2 Trigger q
+T Experimental 3 - 1 1 Activated r
+T Experimental 3 - 1 1 Trigger r
+T Experimental 3 - 1 2 Activated r
+T Experimental 3 - 1 2 Trigger r
+T Experimental 3 - 2 1 Activated r
+T Experimental 3 - 2 1 Trigger r
+T Experimental 3 - 2 2 Activated r
+T Experimental 3 - 2 2 Trigger r
+T Experimental 3 - 3 1 Activated r
+T Experimental 3 - 3 1 Trigger r
+T Experimental 3 - 3 2 Activated r
+T Experimental 3 - 3 2 Trigger r
+T Experimental 3 - K 1 Activated -
+T Experimental 3 - K 1 Trigger q
+T Experimental 3 - K 2 Activated -
+T Experimental 3 - K 2 Trigger q
+T Experimental 3 - K2 1 Activated r
+T Experimental 3 - K2 1 Trigger r
+T Experimental 3 - K2 2 Activated r
+T Experimental 3 - K2 2 Trigger r
+T Experimental 3 - U2 1 Activated r
+T Experimental 3 - U2 1 Trigger r
+T Experimental 3 - U2 2 Activated r
+T Experimental 3 - U2 2 Trigger r
+T Experimental 3 - 13 1 Activated r
+T Experimental 3 - 13 1 Trigger r
+T Experimental 3 - 13 2 Activated r
+T Experimental 3 - 13 2 Trigger r
+T Experimental 3 - 2K 1 Activated r
+T Experimental 3 - 2K 1 Trigger r
+T Experimental 3 - 2K 2 Activated r
+T Experimental 3 - 2K 2 Trigger r
+T Experimental 3 1 - 1 Activated q
+T Experimental 3 1 - 1 Trigger q
+T Experimental 3 1 - 2 Activated q
+T Experimental 3 1 - 2 Trigger q
+T Experimental 3 1 1 1 Activated q
+T Experimental 3 1 1 1 Trigger q
+T Experimental 3 1 1 2 Activated q
+T Experimental 3 1 1 2 Trigger q
+T Experimental 3 1 2 1 Activated q
+T Experimental 3 1 2 1 Trigger q
+T Experimental 3 1 2 2 Activated q
+T Experimental 3 1 2 2 Trigger q
+T Experimental 3 1 3 1 Activated q
+T Experimental 3 1 3 1 Trigger q
+T Experimental 3 1 3 2 Activated q
+T Experimental 3 1 3 2 Trigger q
+T Experimental 3 1 K 1 Activated q
+T Experimental 3 1 K 1 Trigger q
+T Experimental 3 1 K 2 Activated q
+T Experimental 3 1 K 2 Trigger q
+T Experimental 3 1 K2 1 Activated q
+T Experimental 3 1 K2 1 Trigger q
+T Experimental 3 1 K2 2 Activated q
+T Experimental 3 1 K2 2 Trigger q
+T Experimental 3 1 U2 1 Activated q
+T Experimental 3 1 U2 1 Trigger q
+T Experimental 3 1 U2 2 Activated q
+T Experimental 3 1 U2 2 Trigger q
+T Experimental 3 1 13 1 Activated q
+T Experimental 3 1 13 1 Trigger q
+T Experimental 3 1 13 2 Activated q
+T Experimental 3 1 13 2 Trigger q
+T Experimental 3 1 2K 1 Activated q
+T Experimental 3 1 2K 1 Trigger q
+T Experimental 3 1 2K 2 Activated q
+T Experimental 3 1 2K 2 Trigger q
+T Experimental 3 2 - 1 Activated q
+T Experimental 3 2 - 1 Trigger q
+T Experimental 3 2 - 2 Activated q
+T Experimental 3 2 - 2 Trigger q
+T Experimental 3 2 1 1 Activated r
+T Experimental 3 2 1 1 Trigger r
+T Experimental 3 2 1 2 Activated q
+T Experimental 3 2 1 2 Trigger q
+T Experimental 3 2 2 1 Activated q
+T Experimental 3 2 2 1 Trigger q
+T Experimental 3 2 2 2 Activated q
+T Experimental 3 2 2 2 Trigger q
+T Experimental 3 2 3 1 Activated q
+T Experimental 3 2 3 1 Trigger q
+T Experimental 3 2 3 2 Activated q
+T Experimental 3 2 3 2 Trigger q
+T Experimental 3 2 K 1 Activated q
+T Experimental 3 2 K 1 Trigger q
+T Experimental 3 2 K 2 Activated q
+T Experimental 3 2 K 2 Trigger q
+T Experimental 3 2 K2 1 Activated q
+T Experimental 3 2 K2 1 Trigger q
+T Experimental 3 2 K2 2 Activated q
+T Experimental 3 2 K2 2 Trigger q
+T Experimental 3 2 U2 1 Activated q
+T Experimental 3 2 U2 1 Trigger q
+T Experimental 3 2 U2 2 Activated q
+T Experimental 3 2 U2 2 Trigger q
+T Experimental 3 2 13 1 Activated r
+T Experimental 3 2 13 1 Trigger r
+T Experimental 3 2 13 2 Activated q
+T Experimental 3 2 13 2 Trigger q
+T Experimental 3 2 2K 1 Activated q
+T Experimental 3 2 2K 1 Trigger q
+T Experimental 3 2 2K 2 Activated q
+T Experimental 3 2 2K 2 Trigger q
+T Experimental 3 3 - 1 Activated q
+T Experimental 3 3 - 1 Trigger q
+T Experimental 3 3 - 2 Activated q
+T Experimental 3 3 - 2 Trigger q
+T Experimental 3 3 1 1 Activated r
+T Experimental 3 3 1 1 Trigger r
+T Experimental 3 3 1 2 Activated r
+T Experimental 3 3 1 2 Trigger r
+T Experimental 3 3 2 1 Activated q
+T Experimental 3 3 2 1 Trigger q
+T Experimental 3 3 2 2 Activated r
+T Experimental 3 3 2 2 Trigger r
+T Experimental 3 3 3 1 Activated q
+T Experimental 3 3 3 1 Trigger q
+T Experimental 3 3 3 2 Activated q
+T Experimental 3 3 3 2 Trigger q
+T Experimental 3 3 K 1 Activated q
+T Experimental 3 3 K 1 Trigger q
+T Experimental 3 3 K 2 Activated q
+T Experimental 3 3 K 2 Trigger q
+T Experimental 3 3 K2 1 Activated q
+T Experimental 3 3 K2 1 Trigger q
+T Experimental 3 3 K2 2 Activated r
+T Experimental 3 3 K2 2 Trigger r
+T Experimental 3 3 U2 1 Activated q
+T Experimental 3 3 U2 1 Trigger q
+T Experimental 3 3 U2 2 Activated r
+T Experimental 3 3 U2 2 Trigger r
+T Experimental 3 3 13 1 Activated r
+T Experimental 3 3 13 1 Trigger r
+T Experimental 3 3 13 2 Activated r
+T Experimental 3 3 13 2 Trigger r
+T Experimental 3 3 2K 1 Activated q
+T Experimental 3 3 2K 1 Trigger q
+T Experimental 3 3 2K 2 Activated r
+T Experimental 3 3 2K 2 Trigger r
+T Experimental 3 K - 1 Activated -
+T Experimental 3 K - 1 Trigger q
+T Experimental 3 K - 2 Activated -
+T Experimental 3 K - 2 Trigger q
+T Experimental 3 K 1 1 Activated r
+T Experimental 3 K 1 1 Trigger r
+T Experimental 3 K 1 2 Activated r
+T Experimental 3 K 1 2 Trigger r
+T Experimental 3 K 2 1 Activated r
+T Experimental 3 K 2 1 Trigger r
+T Experimental 3 K 2 2 Activated r
+T Experimental 3 K 2 2 Trigger r
+T Experimental 3 K 3 1 Activated r
+T Experimental 3 K 3 1 Trigger r
+T Experimental 3 K 3 2 Activated r
+T Experimental 3 K 3 2 Trigger r
+T Experimental 3 K K 1 Activated -
+T Experimental 3 K K 1 Trigger q
+T Experimental 3 K K 2 Activated -
+T Experimental 3 K K 2 Trigger q
+T Experimental 3 K K2 1 Activated r
+T Experimental 3 K K2 1 Trigger r
+T Experimental 3 K K2 2 Activated r
+T Experimental 3 K K2 2 Trigger r
+T Experimental 3 K U2 1 Activated r
+T Experimental 3 K U2 1 Trigger r
+T Experimental 3 K U2 2 Activated r
+T Experimental 3 K U2 2 Trigger r
+T Experimental 3 K 13 1 Activated r
+T Experimental 3 K 13 1 Trigger r
+T Experimental 3 K 13 2 Activated r
+T Experimental 3 K 13 2 Trigger r
+T Experimental 3 K 2K 1 Activated r
+T Experimental 3 K 2K 1 Trigger r
+T Experimental 3 K 2K 2 Activated r
+T Experimental 3 K 2K 2 Trigger r
+T Experimental 3 K2 - 1 Activated q
+T Experimental 3 K2 - 1 Trigger q
+T Experimental 3 K2 - 2 Activated q
+T Experimental 3 K2 - 2 Trigger q
+T Experimental 3 K2 1 1 Activated r
+T Experimental 3 K2 1 1 Trigger r
+T Experimental 3 K2 1 2 Activated q
+T Experimental 3 K2 1 2 Trigger q
+T Experimental 3 K2 2 1 Activated q
+T Experimental 3 K2 2 1 Trigger q
+T Experimental 3 K2 2 2 Activated q
+T Experimental 3 K2 2 2 Trigger q
+T Experimental 3 K2 3 1 Activated q
+T Experimental 3 K2 3 1 Trigger q
+T Experimental 3 K2 3 2 Activated q
+T Experimental 3 K2 3 2 Trigger q
+T Experimental 3 K2 K 1 Activated q
+T Experimental 3 K2 K 1 Trigger q
+T Experimental 3 K2 K 2 Activated q
+T Experimental 3 K2 K 2 Trigger q
+T Experimental 3 K2 K2 1 Activated q
+T Experimental 3 K2 K2 1 Trigger q
+T Experimental 3 K2 K2 2 Activated q
+T Experimental 3 K2 K2 2 Trigger q
+T Experimental 3 K2 U2 1 Activated q
+T Experimental 3 K2 U2 1 Trigger q
+T Experimental 3 K2 U2 2 Activated q
+T Experimental 3 K2 U2 2 Trigger q
+T Experimental 3 K2 13 1 Activated r
+T Experimental 3 K2 13 1 Trigger r
+T Experimental 3 K2 13 2 Activated q
+T Experimental 3 K2 13 2 Trigger q
+T Experimental 3 K2 2K 1 Activated q
+T Experimental 3 K2 2K 1 Trigger q
+T Experimental 3 K2 2K 2 Activated q
+T Experimental 3 K2 2K 2 Trigger q
+T Experimental 3 U2 - 1 Activated q
+T Experimental 3 U2 - 1 Trigger q
+T Experimental 3 U2 - 2 Activated q
+T Experimental 3 U2 - 2 Trigger q
+T Experimental 3 U2 1 1 Activated r
+T Experimental 3 U2 1 1 Trigger r
+T Experimental 3 U2 1 2 Activated q
+T Experimental 3 U2 1 2 Trigger q
+T Experimental 3 U2 2 1 Activated q
+T Experimental 3 U2 2 1 Trigger q
+T Experimental 3 U2 2 2 Activated q
+T Experimental 3 U2 2 2 Trigger q
+T Experimental 3 U2 3 1 Activated q
+T Experimental 3 U2 3 1 Trigger q
+T Experimental 3 U2 3 2 Activated q
+T Experimental 3 U2 3 2 Trigger q
+T Experimental 3 U2 K 1 Activated q
+T Experimental 3 U2 K 1 Trigger q
+T Experimental 3 U2 K 2 Activated q
+T Experimental 3 U2 K 2 Trigger q
+T Experimental 3 U2 K2 1 Activated q
+T Experimental 3 U2 K2 1 Trigger q
+T Experimental 3 U2 K2 2 Activated q
+T Experimental 3 U2 K2 2 Trigger q
+T Experimental 3 U2 U2 1 Activated q
+T Experimental 3 U2 U2 1 Trigger q
+T Experimental 3 U2 U2 2 Activated q
+T Experimental 3 U2 U2 2 Trigger q
+T Experimental 3 U2 13 1 Activated r
+T Experimental 3 U2 13 1 Trigger r
+T Experimental 3 U2 13 2 Activated q
+T Experimental 3 U2 13 2 Trigger q
+T Experimental 3 U2 2K 1 Activated q
+T Experimental 3 U2 2K 1 Trigger q
+T Experimental 3 U2 2K 2 Activated q
+T Experimental 3 U2 2K 2 Trigger q
+T Experimental 3 13 - 1 Activated q
+T Experimental 3 13 - 1 Trigger q
+T Experimental 3 13 - 2 Activated q
+T Experimental 3 13 - 2 Trigger q
+T Experimental 3 13 1 1 Activated q
+T Experimental 3 13 1 1 Trigger q
+T Experimental 3 13 1 2 Activated q
+T Experimental 3 13 1 2 Trigger q
+T Experimental 3 13 2 1 Activated q
+T Experimental 3 13 2 1 Trigger q
+T Experimental 3 13 2 2 Activated q
+T Experimental 3 13 2 2 Trigger q
+T Experimental 3 13 3 1 Activated q
+T Experimental 3 13 3 1 Trigger q
+T Experimental 3 13 3 2 Activated q
+T Experimental 3 13 3 2 Trigger q
+T Experimental 3 13 K 1 Activated q
+T Experimental 3 13 K 1 Trigger q
+T Experimental 3 13 K 2 Activated q
+T Experimental 3 13 K 2 Trigger q
+T Experimental 3 13 K2 1 Activated q
+T Experimental 3 13 K2 1 Trigger q
+T Experimental 3 13 K2 2 Activated q
+T Experimental 3 13 K2 2 Trigger q
+T Experimental 3 13 U2 1 Activated q
+T Experimental 3 13 U2 1 Trigger q
+T Experimental 3 13 U2 2 Activated q
+T Experimental 3 13 U2 2 Trigger q
+T Experimental 3 13 13 1 Activated q
+T Experimental 3 13 13 1 Trigger q
+T Experimental 3 13 13 2 Activated q
+T Experimental 3 13 13 2 Trigger q
+T Experimental 3 13 2K 1 Activated q
+T Experimental 3 13 2K 1 Trigger q
+T Experimental 3 13 2K 2 Activated q
+T Experimental 3 13 2K 2 Trigger q
+T Experimental 3 2K - 1 Activated q
+T Experimental 3 2K - 1 Trigger q
+T Experimental 3 2K - 2 Activated q
+T Experimental 3 2K - 2 Trigger q
+T Experimental 3 2K 1 1 Activated r
+T Experimental 3 2K 1 1 Trigger r
+T Experimental 3 2K 1 2 Activated q
+T Experimental 3 2K 1 2 Trigger q
+T Experimental 3 2K 2 1 Activated q
+T Experimental 3 2K 2 1 Trigger q
+T Experimental 3 2K 2 2 Activated q
+T Experimental 3 2K 2 2 Trigger q
+T Experimental 3 2K 3 1 Activated q
+T Experimental 3 2K 3 1 Trigger q
+T Experimental 3 2K 3 2 Activated q
+T Experimental 3 2K 3 2 Trigger q
+T Experimental 3 2K K 1 Activated q
+T Experimental 3 2K K 1 Trigger q
+T Experimental 3 2K K 2 Activated q
+T Experimental 3 2K K 2 Trigger q
+T Experimental 3 2K K2 1 Activated q
+T Experimental 3 2K K2 1 Trigger q
+T Experimental 3 2K K2 2 Activated q
+T Experimental 3 2K K2 2 Trigger q
+T Experimental 3 2K U2 1 Activated q
+T Experimental 3 2K U2 1 Trigger q
+T Experimental 3 2K U2 2 Activated q
+T Experimental 3 2K U2 2 Trigger q
+T Experimental 3 2K 13 1 Activated r
+T Experimental 3 2K 13 1 Trigger r
+T Experimental 3 2K 13 2 Activated q
+T Experimental 3 2K 13 2 Trigger q
+T Experimental 3 2K 2K 1 Activated q
+T Experimental 3 2K 2K 1 Trigger q
+T Experimental 3 2K 2K 2 Activated q
+T Experimental 3 2K 2K 2 Trigger q
+C Experimental You A 1 A
+C Experimental You A 2 A
+C Experimental You A 3 A
+C Experimental You B 1 B
+C Experimental You B 2 B
+C Experimental You B 3 B
+C Experimental You AB 1 B
+C Experimental You AB 2 B
+C Experimental You AB 3 B
+C Experimental You C 1 C
+C Experimental You C 2 C
+C Experimental You C 3 C
+C Experimental You AC 1 A
+C Experimental You AC 2 C
+C Experimental You AC 3 C
+C Experimental You BC 1 B
+C Experimental You BC 2 B
+C Experimental You BC 3 B
+C Experimental You ABC 1 B
+C Experimental You ABC 2 B
+C Experimental You ABC 3 B
+C Experimental You 1 1 1
+C Experimental You 1 2 1
+C Experimental You 1 3 1
+C Experimental You A1 1 A
+C Experimental You A1 2 A
+C Experimental You A1 3 1
+C Experimental You B1 1 B
+C Experimental You B1 2 B
+C Experimental You B1 3 1
+C Experimental You AB1 1 B
+C Experimental You AB1 2 B
+C Experimental You AB1 3 1
+C Experimental You C1 1 1
+C Experimental You C1 2 C
+C Experimental You C1 3 1
+C Experimental You AC1 1 A
+C Experimental You AC1 2 C
+C Experimental You AC1 3 1
+C Experimental You BC1 1 B
+C Experimental You BC1 2 B
+C Experimental You BC1 3 1
+C Experimental You ABC1 1 B
+C Experimental You ABC1 2 B
+C Experimental You ABC1 3 1
+C Experimental You 4 1 4
+C Experimental You 4 2 4
+C Experimental You 4 3 4
+C Experimental You A4 1 A
+C Experimental You A4 2 A
+C Experimental You A4 3 4
+C Experimental You B4 1 B
+C Experimental You B4 2 B
+C Experimental You B4 3 B
+C Experimental You AB4 1 B
+C Experimental You AB4 2 B
+C Experimental You AB4 3 B
+C Experimental You C4 1 C
+C Experimental You C4 2 C
+C Experimental You C4 3 C
+C Experimental You AC4 1 A
+C Experimental You AC4 2 C
+C Experimental You AC4 3 C
+C Experimental You BC4 1 B
+C Experimental You BC4 2 B
+C Experimental You BC4 3 B
+C Experimental You ABC4 1 B
+C Experimental You ABC4 2 B
+C Experimental You ABC4 3 B
+C Experimental You 14 1 1
+C Experimental You 14 2 1
+C Experimental You 14 3 1
+C Experimental You A14 1 A
+C Experimental You A14 2 A
+C Experimental You A14 3 1
+C Experimental You B14 1 B
+C Experimental You B14 2 B
+C Experimental You B14 3 1
+C Experimental You AB14 1 B
+C Experimental You AB14 2 B
+C Experimental You AB14 3 1
+C Experimental You C14 1 1
+C Experimental You C14 2 C
+C Experimental You C14 3 1
+C Experimental You AC14 1 A
+C Experimental You AC14 2 C
+C Experimental You AC14 3 1
+C Experimental You BC14 1 B
+C Experimental You BC14 2 B
+C Experimental You BC14 3 1
+C Experimental You ABC14 1 B
+C Experimental You ABC14 2 B
+C Experimental You ABC14 3 1
+C Experimental You K 1 -
+C Experimental You K 2 -
+C Experimental You K 3 -
+C Experimental You AK 1 A
+C Experimental You AK 2 A
+C Experimental You AK 3 A
+C Experimental You BK 1 B
+C Experimental You BK 2 B
+C Experimental You BK 3 B
+C Experimental You ABK 1 B
+C Experimental You ABK 2 B
+C Experimental You ABK 3 B
+C Experimental You CK 1 C
+C Experimental You CK 2 C
+C Experimental You CK 3 C
+C Experimental You ACK 1 A
+C Experimental You ACK 2 C
+C Experimental You ACK 3 C
+C Experimental You BCK 1 B
+C Experimental You BCK 2 B
+C Experimental You BCK 3 B
+C Experimental You ABCK 1 B
+C Experimental You ABCK 2 B
+C Experimental You ABCK 3 B
+C Experimental You 1K 1 1
+C Experimental You 1K 2 1
+C Experimental You 1K 3 1
+C Experimental You A1K 1 A
+C Experimental You A1K 2 A
+C Experimental You A1K 3 1
+C Experimental You B1K 1 B
+C Experimental You B1K 2 B
+C Experimental You B1K 3 1
+C Experimental You AB1K 1 B
+C Experimental You AB1K 2 B
+C Experimental You AB1K 3 1
+C Experimental You C1K 1 1
+C Experimental You C1K 2 C
+C Experimental You C1K 3 1
+C Experimental You AC1K 1 A
+C Experimental You AC1K 2 C
+C Experimental You AC1K 3 1
+C Experimental You BC1K 1 B
+C Experimental You BC1K 2 B
+C Experimental You BC1K 3 1
+C Experimental You ABC1K 1 B
+C Experimental You ABC1K 2 B
+C Experimental You ABC1K 3 1
+C Experimental You 4K 1 4
+C Experimental You 4K 2 4
+C Experimental You 4K 3 4
+C Experimental You A4K 1 A
+C Experimental You A4K 2 A
+C Experimental You A4K 3 4
+C Experimental You B4K 1 B
+C Experimental You B4K 2 B
+C Experimental You B4K 3 B
+C Experimental You AB4K 1 B
+C Experimental You AB4K 2 B
+C Experimental You AB4K 3 B
+C Experimental You C4K 1 C
+C Experimental You C4K 2 C
+C Experimental You C4K 3 C
+C Experimental You AC4K 1 A
+C Experimental You AC4K 2 C
+C Experimental You AC4K 3 C
+C Experimental You BC4K 1 B
+C Experimental You BC4K 2 B
+C Experimental You BC4K 3 B
+C Experimental You ABC4K 1 B
+C Experimental You ABC4K 2 B
+C Experimental You ABC4K 3 B
+C Experimental You 14K 1 1
+C Experimental You 14K 2 1
+C Experimental You 14K 3 1
+C Experimental You A14K 1 A
+C Experimental You A14K 2 A
+C Experimental You A14K 3 1
+C Experimental You B14K 1 B
+C Experimental You B14K 2 B
+C Experimental You B14K 3 1
+C Experimental You AB14K 1 B
+C Experimental You AB14K 2 B
+C Experimental You AB14K 3 1
+C Experimental You C14K 1 1
+C Experimental You C14K 2 C
+C Experimental You C14K 3 1
+C Experimental You AC14K 1 A
+C Experimental You AC14K 2 C
+C Experimental You AC14K 3 1
+C Experimental You BC14K 1 B
+C Experimental You BC14K 2 B
+C Experimental You BC14K 3 1
+C Experimental You ABC14K 1 B
+C Experimental You ABC14K 2 B
+C Experimental You ABC14K 3 1
+C Experimental Opp A 1 A
+C Experimental Opp A 2 A
+C Experimental Opp A 3 A
+C Experimental Opp B 1 B
+C Experimental Opp B 2 B
+C Experimental Opp B 3 B
+C Experimental Opp AB 1 B
+C Experimental Opp AB 2 B
+C Experimental Opp AB 3 B
+C Experimental Opp C 1 C
+C Experimental Opp C 2 C
+C Experimental Opp C 3 C
+C Experimental Opp AC 1 A
+C Experimental Opp AC 2 C
+C Experimental Opp AC 3 C
+C Experimental Opp BC 1 B
+C Experimental Opp BC 2 B
+C Experimental Opp BC 3 B
+C Experimental Opp ABC 1 B
+C Experimental Opp ABC 2 B
+C Experimental Opp ABC 3 B
+C Experimental Opp 1 1 1
+C Experimental Opp 1 2 1
+C Experimental Opp 1 3 1
+C Experimental Opp A1 1 A
+C Experimental Opp A1 2 A
+C Experimental Opp A1 3 1
+C Experimental Opp B1 1 B
+C Experimental Opp B1 2 B
+C Experimental Opp B1 3 1
+C Experimental Opp AB1 1 B
+C Experimental Opp AB1 2 B
+C Experimental Opp AB1 3 1
+C Experimental Opp C1 1 1
+C Experimental Opp C1 2 C
+C Experimental Opp C1 3 1
+C Experimental Opp AC1 1 A
+C Experimental Opp AC1 2 C
+C Experimental Opp AC1 3 1
+C Experimental Opp BC1 1 B
+C Experimental Opp BC1 2 B
+C Experimental Opp BC1 3 1
+C Experimental Opp ABC1 1 B
+C Experimental Opp ABC1 2 B
+C Experimental Opp ABC1 3 1
+C Experimental Opp 4 1 4
+C Experimental Opp 4 2 4
+C Experimental Opp 4 3 4
+C Experimental Opp A4 1 A
+C Experimental Opp A4 2 A
+C Experimental Opp A4 3 4
+C Experimental Opp B4 1 B
+C Experimental Opp B4 2 B
+C Experimental Opp B4 3 B
+C Experimental Opp AB4 1 B
+C Experimental Opp AB4 2 B
+C Experimental Opp AB4 3 B
+C Experimental Opp C4 1 C
+C Experimental Opp C4 2 C
+C Experimental Opp C4 3 C
+C Experimental Opp AC4 1 A
+C Experimental Opp AC4 2 C
+C Experimental Opp AC4 3 C
+C Experimental Opp BC4 1 B
+C Experimental Opp BC4 2 B
+C Experimental Opp BC4 3 B
+C Experimental Opp ABC4 1 B
+C Experimental Opp ABC4 2 B
+C Experimental Opp ABC4 3 B
+C Experimental Opp 14 1 1
+C Experimental Opp 14 2 1
+C Experimental Opp 14 3 1
+C Experimental Opp A14 1 A
+C Experimental Opp A14 2 A
+C Experimental Opp A14 3 1
+C Experimental Opp B14 1 B
+C Experimental Opp B14 2 B
+C Experimental Opp B14 3 1
+C Experimental Opp AB14 1 B
+C Experimental Opp AB14 2 B
+C Experimental Opp AB14 3 1
+C Experimental Opp C14 1 1
+C Experimental Opp C14 2 C
+C Experimental Opp C14 3 1
+C Experimental Opp AC14 1 A
+C Experimental Opp AC14 2 C
+C Experimental Opp AC14 3 1
+C Experimental Opp BC14 1 B
+C Experimental Opp BC14 2 B
+C Experimental Opp BC14 3 1
+C Experimental Opp ABC14 1 B
+C Experimental Opp ABC14 2 B
+C Experimental Opp ABC14 3 1
+C Experimental Opp K 1 -
+C Experimental Opp K 2 -
+C Experimental Opp K 3 -
+C Experimental Opp AK 1 A
+C Experimental Opp AK 2 A
+C Experimental Opp AK 3 A
+C Experimental Opp BK 1 B
+C Experimental Opp BK 2 B
+C Experimental Opp BK 3 B
+C Experimental Opp ABK 1 B
+C Experimental Opp ABK 2 B
+C Experimental Opp ABK 3 B
+C Experimental Opp CK 1 C
+C Experimental Opp CK 2 C
+C Experimental Opp CK 3 C
+C Experimental Opp ACK 1 A
+C Experimental Opp ACK 2 C
+C Experimental Opp ACK 3 C
+C Experimental Opp BCK 1 B
+C Experimental Opp BCK 2 B
+C Experimental Opp BCK 3 B
+C Experimental Opp ABCK 1 B
+C Experimental Opp ABCK 2 B
+C Experimental Opp ABCK 3 B
+C Experimental Opp 1K 1 1
+C Experimental Opp 1K 2 1
+C Experimental Opp 1K 3 1
+C Experimental Opp A1K 1 A
+C Experimental Opp A1K 2 A
+C Experimental Opp A1K 3 1
+C Experimental Opp B1K 1 B
+C Experimental Opp B1K 2 B
+C Experimental Opp B1K 3 1
+C Experimental Opp AB1K 1 B
+C Experimental Opp AB1K 2 B
+C Experimental Opp AB1K 3 1
+C Experimental Opp C1K 1 1
+C Experimental Opp C1K 2 C
+C Experimental Opp C1K 3 1
+C Experimental Opp AC1K 1 A
+C Experimental Opp AC1K 2 C
+C Experimental Opp AC1K 3 1
+C Experimental Opp BC1K 1 B
+C Experimental Opp BC1K 2 B
+C Experimental Opp BC1K 3 1
+C Experimental Opp ABC1K 1 B
+C Experimental Opp ABC1K 2 B
+C Experimental Opp ABC1K 3 1
+C Experimental Opp 4K 1 4
+C Experimental Opp 4K 2 4
+C Experimental Opp 4K 3 4
+C Experimental Opp A4K 1 A
+C Experimental Opp A4K 2 A
+C Experimental Opp A4K 3 4
+C Experimental Opp B4K 1 B
+C Experimental Opp B4K 2 B
+C Experimental Opp B4K 3 B
+C Experimental Opp AB4K 1 B
+C Experimental Opp AB4K 2 B
+C Experimental Opp AB4K 3 B
+C Experimental Opp C4K 1 C
+C Experimental Opp C4K 2 C
+C Experimental Opp C4K 3 C
+C Experimental Opp AC4K 1 A
+C Experimental Opp AC4K 2 C
+C Experimental Opp AC4K 3 C
+C Experimental Opp BC4K 1 B
+C Experimental Opp BC4K 2 B
+C Experimental Opp BC4K 3 B
+C Experimental Opp ABC4K 1 B
+C Experimental Opp ABC4K 2 B
+C Experimental Opp ABC4K 3 B
+C Experimental Opp 14K 1 1
+C Experimental Opp 14K 2 1
+C Experimental Opp 14K 3 1
+C Experimental Opp A14K 1 A
+C Experimental Opp A14K 2 A
+C Experimental Opp A14K 3 1
+C Experimental Opp B14K 1 B
+C Experimental Opp B14K 2 B
+C Experimental Opp B14K 3 1
+C Experimental Opp AB14K 1 B
+C Experimental Opp AB14K 2 B
+C Experimental Opp AB14K 3 1
+C Experimental Opp C14K 1 1
+C Experimental Opp C14K 2 C
+C Experimental Opp C14K 3 1
+C Experimental Opp AC14K 1 A
+C Experimental Opp AC14K 2 C
+C Experimental Opp AC14K 3 1
+C Experimental Opp BC14K 1 B
+C Experimental Opp BC14K 2 B
+C Experimental Opp BC14K 3 1
+C Experimental Opp ABC14K 1 B
+C Experimental Opp ABC14K 2 B
+C Experimental Opp ABC14K 3 1

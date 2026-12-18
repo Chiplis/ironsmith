@@ -164,6 +164,9 @@ pub(super) fn projected_body(
     }
     if has(Key::Defender) || has(Key::CantAttack) {
         value -= 9 * p + 40
+    } else if super::combat_hints::sac_end_combat(abilities) {
+        // SacrificeEndCombat.
+        value -= 40
     }
     if has(Key::CantAttack) && has(Key::CantBlock) {
         value = 50 + 5 * cmc

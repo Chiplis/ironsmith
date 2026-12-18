@@ -145,15 +145,20 @@ function decisionPreviewSource(objectId) {
     .find(element => element.dataset.decisionOptionObject === String(objectId));
 }
 
-// A card the pseudo-hand surfaces from another zone lifts in the hand when a
-// decision option (or anything else) hovers it, and that lift already shows
-// the card, so the frame stays closed. Pointing at the card in its own zone
-// pile still previews it beside the pile.
-function pseudoHandLiftShowsObject(objectId) {
+// A card shown in the hand -- one held there, or one the pseudo-hand surfaces
+// from another zone -- lifts in the hand when a decision option (or anything
+// else) hovers it, and that lift already shows the card, so the frame stays
+// closed. A held card counts only while it is actually lifted: when the hand
+// cannot lift it (keyboard navigation, a drop cooldown), the frame still shows
+// it. Pointing at a pseudo-hand card in its own zone pile still previews it
+// beside the pile.
+function handLiftShowsObject(objectId) {
   if (objectId == null || typeof document === "undefined") return false;
   const id = String(objectId);
-  const shownInHand = [...document.querySelectorAll(".game-card.hand-card.pseudo-hand-zone-card[data-object-id]")]
-    .some(element => element.dataset.objectId === id && element.getClientRects().length > 0);
+  const shownInHand = [...document.querySelectorAll(".game-card.hand-card[data-object-id]")]
+    .some(element => element.dataset.objectId === id && element.getClientRects().length > 0
+      && (element.classList.contains("pseudo-hand-zone-card")
+        || element.classList.contains("hovered") || element.classList.contains("inspected")));
   if (!shownInHand) return false;
   return ![...document.querySelectorAll("[data-zone-card][data-object-id]:hover")]
     .some(element => element.dataset.objectId === id);
@@ -430,7 +435,7 @@ function CardPreviewSurface({
     && (canHoverInspectorObject(state, hoveredObjectId)
       || (decisionPreviewSource(hoveredObjectId) && objectExistsInState(state, hoveredObjectId)))
     && (isFieldObject(hoveredObjectId) || !excludedIds.has(String(hoveredObjectId)))
-    && !pseudoHandLiftShowsObject(hoveredObjectId)
+    && !handLiftShowsObject(hoveredObjectId)
   ) ? String(hoveredObjectId) : null;
   const directHandHover = useMemo(() => {
     if (directlyRequestedObjectId == null) return false;

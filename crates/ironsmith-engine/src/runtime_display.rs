@@ -6,6 +6,7 @@
 //! presentation strings whenever exact wording matters.
 
 pub mod effect_sentences;
+mod keyword_rules;
 
 use crate::ability::{Ability, AbilityKind};
 use crate::cards::CardDefinition;

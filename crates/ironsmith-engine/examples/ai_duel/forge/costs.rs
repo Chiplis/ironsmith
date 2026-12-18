@@ -33,6 +33,17 @@ fn amount(v: &ironsmith::effect::Value) -> u32 {
     v.constant_integer().map_or(1, |n| n.clamp(0, 10000) as u32)
 }
 
+// The one card type of a hand-card filter with no other restriction.
+fn plain_type(f: &ObjectFilter) -> Option<CardType> {
+    let mut rest = (**f).clone();
+    rest.zone = None;
+    rest.owner = None;
+    rest.controller = None;
+    let kinds = std::mem::take(&mut rest.card_types);
+    (kinds.len() == 1 && rest == ironsmith_core::filter_model::ObjectFilterFields::default())
+        .then(|| kinds[0])
+}
+
 /// Read one instruction of a cost or of an unless alternative.
 pub(super) fn effect_part(e: &Effect) -> Part<'_> {
     use ironsmith::effects::{DiscardEffect, SacrificeEffect, SacrificeTargetEffect};
@@ -52,10 +63,15 @@ pub(super) fn effect_part(e: &Effect) -> Part<'_> {
         return Part::SacrificeSelf;
     }
     if let Some(d) = e.downcast_ref::<DiscardEffect>() {
-        if d.random || d.any_number || d.card_filter.is_some() {
+        if d.random || d.any_number {
             return Part::Other;
         }
-        return Part::Discard(amount(&d.count), None);
+        return match &d.card_filter {
+            None => Part::Discard(amount(&d.count), None),
+            // CostDiscard with a type, as Scorched Earth's "discard X land
+            // cards": checkDiscardCost asks about the cards of that type.
+            Some(f) => plain_type(f).map_or(Part::Other, |k| Part::Discard(amount(&d.count), Some(k))),
+        };
     }
     if let Some(r) = e.downcast_ref::<RemoveCountersEffect>()
         && matches!(r.target, ChooseSpec::Source)
@@ -545,7 +561,14 @@ pub(super) fn affordable(g: &GameState, p: PlayerId, source: ObjectId, parts: &[
                 .count()
                 >= *n as usize
         }
-        Part::Discard(n, _) => player.hand.len() >= *n as usize,
+        Part::Discard(n, kind) => {
+            player
+                .hand
+                .iter()
+                .filter(|&&id| kind.is_none_or(|k| g.calculated_card_types(id).contains(&k)))
+                .count()
+                >= *n as usize
+        }
         Part::Damage(_) => true,
         _ => false,
     })

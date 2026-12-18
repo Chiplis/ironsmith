@@ -119,12 +119,10 @@ fn blocks(g: &GameState, id: ObjectId) -> bool {
     g.calculated_card_types(id).contains(&CardType::Creature) && !has(g, id, Key::CantBlock)
 }
 
-// AttachAi.isUsefulAttachKeyword. StaticAbilityCantAttackBlock in this
-// revision never reports a creature as unblockable to a null blocker.
 // Keywords outside NonStackingKWList.txt, other than protection, stack.
-fn useful(g: &GameState, p: PlayerId, key: Key, id: ObjectId, power: i32) -> bool {
+fn non_stacking_keyword(key: Key) -> bool {
     use Key::*;
-    let stacking = !matches!(
+    matches!(
         key,
         Banding
             | Changeling
@@ -155,8 +153,14 @@ fn useful(g: &GameState, p: PlayerId, key: Key, id: ObjectId, power: i32) -> boo
             | Vigilance
             | Wither
             | Protection
-    );
-    if !stacking && has(g, id, key) {
+    )
+}
+
+// AttachAi.isUsefulAttachKeyword. StaticAbilityCantAttackBlock in this
+// revision never reports a creature as unblockable to a null blocker.
+fn useful(g: &GameState, p: PlayerId, key: Key, id: ObjectId, power: i32) -> bool {
+    use Key::*;
+    if non_stacking_keyword(key) && has(g, id, key) {
         return false;
     }
     let damage = evaluate::combat_power(g, id).saturating_add(power);
@@ -206,6 +210,200 @@ fn enchanted(g: &GameState, id: ObjectId) -> bool {
     })
 }
 
+// The NonStackingAttachEffect hint. Forge authors it on Auras and
+// Equipment whose effect on the attached object does not add up. IronSmith
+// recognizes an attachment whose continuous effects on that object are
+// only restrictions (attacking, blocking, untapping, activating), keywords
+// of NonStackingKWList, granted abilities with a tap cost, or a set base
+// power and toughness, name, color, type or loss of abilities. Its own
+// activated abilities also count, since mana rather than the number of
+// copies limits them, and a tap trigger on entry is allowed. A power or
+// toughness bonus, any other trigger or any other static ability stacks.
+pub(crate) fn non_stacking(o: &Object) -> bool {
+    use ironsmith_core::StaticAbilityPayload as P;
+    if !o.has_subtype(ironsmith::Subtype::Aura) && !o.has_subtype(ironsmith::Subtype::Equipment) {
+        return false;
+    }
+    let restriction = |key: Key| {
+        matches!(
+            key,
+            Key::CantAttack | Key::CantBlock | Key::DoesntUntap | Key::RuleRestriction
+        ) || non_stacking_keyword(key)
+    };
+    let mut found = false;
+    for ability in o.abilities.iter() {
+        let s = match &ability.kind {
+            // Copies of a mana-limited ability add nothing.
+            AbilityKind::Activated(act) => {
+                found |= act.keyword.is_none();
+                continue;
+            }
+            AbilityKind::Triggered(_) => {
+                let f = cards::ability_features(ability);
+                if f.contains_key("triggered.event.Enters") && f.contains_key("triggered.TapEffect")
+                {
+                    continue;
+                }
+                return false;
+            }
+            AbilityKind::Static(s) => s,
+        };
+        let models = match s.compiled_model().map(|m| &m.payload) {
+            Some(P::Enchant(_) | P::SourceLineStaticGroup { .. }) => continue,
+            Some(
+                P::RuleRestriction { .. }
+                | P::SetBasePowerToughness { .. }
+                | P::SetBasePowerToughnessValue { .. }
+                | P::SetBasePower { .. }
+                | P::SetBaseToughness { .. }
+                | P::RemoveAllAbilities(_)
+                | P::RemoveAllAbilitiesExceptMana(_)
+                | P::MakeColorless(_)
+                | P::SetColors { .. }
+                | P::AddColors { .. }
+                | P::SetName { .. }
+                | P::SetCardTypes { .. }
+                | P::SetLandSubtypes { .. }
+                | P::SetCreatureSubtypes { .. }
+                | P::AddCardTypes { .. }
+                | P::AddSubtypes { .. },
+            ) => {
+                found = true;
+                continue;
+            }
+            Some(P::GrantObjectAbilityForFilter(g)) => std::iter::once(&g.ability)
+                .chain(&g.additional_abilities)
+                .collect::<Vec<_>>(),
+            Some(P::AttachedAbilityGrant(g)) => std::iter::once(&g.ability)
+                .chain(&g.additional_abilities)
+                .collect(),
+            _ if matches!(
+                s.id(),
+                Key::CantAttack | Key::CantBlock | Key::DoesntUntap | Key::RuleRestriction
+            ) =>
+            {
+                found = true;
+                continue;
+            }
+            // A keyword of the attachment itself, such as flash.
+            _ if s.id() == Key::Flash || non_stacking_keyword(s.id()) => continue,
+            _ => return false,
+        };
+        for model in models {
+            match &model.kind {
+                ironsmith_core::AbilityKind::Static(k) if restriction(k.id()) => {}
+                ironsmith_core::AbilityKind::Activated(act)
+                    if act.mana_cost.costs().iter().any(|c| c.requires_tap()) => {}
+                _ => return false,
+            }
+            found = true;
+        }
+    }
+    found
+}
+
+// Card.isEnchantedBy(name) and isEquippedBy(name) for the name of `o`.
+pub(crate) fn attached_same_name(g: &GameState, id: ObjectId, o: &Object) -> bool {
+    let equipment = o.has_subtype(ironsmith::Subtype::Equipment);
+    g.battlefield.iter().any(|&a| {
+        g.object(a).is_some_and(|x| {
+            x.name == o.name
+                && x.attached_to == Some(AttachmentTarget::Object(id))
+                && if equipment {
+                    x.has_subtype(ironsmith::Subtype::Equipment)
+                } else {
+                    x.aura_attach_filter.is_some()
+                }
+        })
+    })
+}
+
+// AttachAi.attachAICursePreference for a NonStackingAttachEffect curse.
+// The recognized shapes have no power or toughness change, so only the
+// keyword, can't attack and can't block filters apply before the same-name
+// filter. A creature that already carries a copy is not chosen.
+fn curse(
+    g: &GameState,
+    p: PlayerId,
+    o: &Object,
+    list: &[ObjectId],
+    memory: &mut Memory,
+) -> Option<ObjectId> {
+    use ironsmith::effect::Restriction as R;
+    let (mut cant_attack, mut cant_block) = (false, false);
+    let mut keywords = vec![];
+    for key in granted(o) {
+        match key {
+            Key::CantAttack => cant_attack = true,
+            Key::CantBlock => cant_block = true,
+            Key::RuleRestriction | Key::DoesntUntap => {}
+            _ => keywords.push(key),
+        }
+    }
+    let mut restrict = |r: &R| match r {
+        R::Attack(_) => cant_attack = true,
+        R::Block(_) => cant_block = true,
+        R::AttackOrBlock(_) | R::AttackBlockOrCrew(_) => (cant_attack, cant_block) = (true, true),
+        _ => {}
+    };
+    for ability in o.abilities.iter() {
+        let AbilityKind::Static(s) = &ability.kind else {
+            continue;
+        };
+        let inline = s.granted_inline_ability().and_then(|a| match &a.kind {
+            AbilityKind::Static(k) => k.compiled_model(),
+            _ => None,
+        });
+        for payload in s
+            .compiled_model()
+            .into_iter()
+            .chain(inline)
+            .map(|m| &m.payload)
+        {
+            if let ironsmith_core::StaticAbilityPayload::RuleRestriction {
+                restriction,
+                additional_restrictions,
+                ..
+            } = payload
+            {
+                std::iter::once(restriction)
+                    .chain(additional_restrictions)
+                    .for_each(&mut restrict);
+            }
+        }
+    }
+    let mut pref = list.to_vec();
+    if !keywords.is_empty() {
+        // containsUsefulCurseKeyword
+        pref.retain(|&c| {
+            keywords.iter().any(|&k| {
+                if non_stacking_keyword(k) && has(g, c, k) {
+                    false
+                } else if k == Key::Defender {
+                    evaluate::combat_power(g, c) >= 1 && attacks_next_turn(g, c)
+                } else {
+                    true
+                }
+            })
+        });
+    }
+    let creature = |c: ObjectId| g.calculated_card_types(c).contains(&CardType::Creature);
+    if cant_attack {
+        pref.retain(|&c| creature(c) && attacks_next_turn(g, c));
+    } else if cant_block {
+        // ComputerUtilCard.isUselessCreature also counts our own card
+        // under an opponent's control.
+        let stolen = |c: ObjectId| {
+            g.object(c).is_some_and(|x| x.owner == p)
+                && g.current_controller(c)
+                    .is_some_and(|q| g.are_opponents(p, q))
+        };
+        pref.retain(|&c| creature(c) && !equipment::useless(g, c) && !stolen(c));
+    }
+    pref.retain(|&c| !attached_same_name(g, c, o));
+    acceptable(g, evaluate::best(g, &pref, memory)?)
+}
+
 fn anthem(o: &Object) -> (i32, i32) {
     let f = cards::features(o);
     let get = |k: &str| f.get(k).copied().unwrap_or_default() as i32;
@@ -235,6 +433,10 @@ fn pump(
             keywords.iter().any(|&k| useful(g, p, k, c, power))
                 || (has(g, c, Key::Infect) && power >= 2)
         });
+    }
+    // NonStackingAttachEffect drops creatures that already carry a copy.
+    if non_stacking(o) {
+        pref.retain(|&c| !attached_same_name(g, c, o));
     }
     pref.retain(|&c| !enchanted(g, c) || has(g, c, Key::Hexproof));
     if !abilities {
@@ -393,6 +595,7 @@ pub(super) fn aura(
             .min_by_key(|&c| Reverse(body(g, c).value)),
         Logic::Curiosity => curiosity(g, &pref),
         Logic::Pump => pump(g, p, o, &pref, memory),
+        Logic::Curse if non_stacking(o) => curse(g, p, o, &pref, memory),
         // The general curse preference remains with the role ranking.
         Logic::Curse if !restricts_untap(o) => return None,
         Logic::Curse => None,

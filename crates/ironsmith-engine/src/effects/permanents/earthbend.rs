@@ -37,7 +37,8 @@ impl crate::effects::EffectStructure for EarthbendEffect {
             visitor(&counters);
             visitor(&Effect::new(ScheduleDelayedTriggerEffect::new(
                 Trigger::this_dies_or_is_exiled(), vec![Effect::new(crate::effects::ReturnFromGraveyardOrExileToBattlefieldEffect::new(true).under_control_of(crate::target::PlayerFilter::You))],
-                true, vec![], crate::target::PlayerFilter::You)));
+                true, vec![], crate::target::PlayerFilter::You)
+                .with_display_text("When this land dies or is put into exile, return it to the battlefield tapped under your control.")));
         }
     }
 }
@@ -217,7 +218,8 @@ fn execute_land_animation_with_outputs(
         vec![target],
         crate::target::PlayerFilter::Specific(ctx.controller),
     )
-    .with_ability_source(target);
+    .with_ability_source(target)
+    .with_display_text("When this land dies or is put into exile, return it to the battlefield tapped under your control.");
     outcomes.push(schedule.execute_child_with_outputs(game, ctx)?);
     if ctx.decision_maker.awaiting_choice() {
         return Ok(CompletedEffectOutputs::aggregate_only(

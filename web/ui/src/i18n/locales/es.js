@@ -2420,6 +2420,7 @@ export const ui = {
   "Stack priority behavior": "Comportamiento de la prioridad de la pila",
   "Hold": "Conservar",
   "Countdown": "Cuenta regresiva",
+  "Respond?": "¿Responder?",
   "Hold waits for your response. Countdown gives you two seconds to hold or hover to pause. Pass yields immediately. Ability-specific preferences override this setting.": "Conservar espera tu respuesta. Cuenta regresiva te da dos segundos para conservar o pasar el cursor para pausar. Pasar cede de inmediato. Las preferencias de cada habilidad anulan este ajuste.",
   "Resolve group — repeating only identical choices": "Grupo de resolución: se repiten solo decisiones idénticas",
   "Full control — every priority stays manual": "Control total: toda prioridad se mantiene manual",

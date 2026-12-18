@@ -5,28 +5,38 @@ import { useGame } from '@/context/GameContext';
 import useUiText from '@/i18n/useUiText';
 import usePriorityHoverPause from '@/hooks/usePriorityHoverPause';
 import { priorityWindowElapsed } from '@/lib/priority-stops';
+import { rewindPriorityDrain } from '@/lib/priority-drain';
 
 export default function PriorityHoldButton({ className = '', disabled = false }) {
   const ui = useUiText();
   const { postActionPriorityWindow: window, holdPostActionPriority } = useGame();
   const buttonRef = useRef(null);
-  const hoverPause = usePriorityHoverPause({ enabled: !disabled, requireMovement: true });
+  // Hovering rewinds the countdown; leaving starts it over.
+  const hoverPause = usePriorityHoverPause({ enabled: !disabled, requireMovement: true, rewind: true });
+  const windowRef = useRef(window);
   useLayoutEffect(() => {
+    windowRef.current = window;
     if (!window || !buttonRef.current) return;
     const button = buttonRef.current;
-    const elapsed = priorityWindowElapsed(window, performance.now());
-    for (const animation of button.querySelector('.priority-hold-window-fill').getAnimations()) {
-      // The compositor can advance while React commits a pause. Keep the
-      // painted progress and pace the rest to the controller's deadline.
-      const shown = Math.min(window.duration, Math.max(animation.currentTime ?? 0, elapsed));
-      if (window.startedAt === null || window.pausedAt != null || shown === window.duration) {
-        animation.pause();
-      } else {
-        animation.playbackRate = (window.duration - shown) / (window.duration - elapsed);
-        animation.play();
+    const syncFill = () => {
+      const current = windowRef.current;
+      if (!current || !button.isConnected) return;
+      const elapsed = priorityWindowElapsed(current, performance.now());
+      for (const animation of button.querySelector('.priority-hold-window-fill').getAnimations()) {
+        if (rewindPriorityDrain(animation, current, syncFill)) continue;
+        // The compositor can advance while React commits a pause. Keep the
+        // painted progress and pace the rest to the controller's deadline.
+        const shown = Math.min(current.duration, Math.max(animation.currentTime ?? 0, elapsed));
+        if (current.startedAt === null || current.pausedAt != null || shown === current.duration) {
+          animation.pause();
+        } else {
+          animation.playbackRate = (current.duration - shown) / (current.duration - elapsed);
+          animation.play();
+        }
+        animation.currentTime = shown;
       }
-      animation.currentTime = shown;
-    }
+    };
+    syncFill();
     const fitLabel = () => {
       button.style.removeProperty('--hold-label-size');
       const text = button.querySelector('.priority-hold-window-label > span');
@@ -45,7 +55,7 @@ export default function PriorityHoldButton({ className = '', disabled = false })
     return () => observer?.disconnect();
   }, [window, ui]);
   if (!window) return null;
-  const label = <><Timer size={16} aria-hidden="true" /><span>{ui('Countdown')}</span></>;
+  const label = <><Timer size={16} aria-hidden="true" /><span>{ui('Respond?')}</span></>;
   return (
     <Button
       ref={buttonRef}
@@ -53,7 +63,7 @@ export default function PriorityHoldButton({ className = '', disabled = false })
       type="button"
       className={`decision-main-button priority-hold-window ${className}`}
       disabled={disabled}
-      aria-label={ui('Countdown')}
+      aria-label={ui('Respond?')}
       title={ui('Keep priority instead of passing automatically')}
       {...hoverPause}
       onClick={holdPostActionPriority}

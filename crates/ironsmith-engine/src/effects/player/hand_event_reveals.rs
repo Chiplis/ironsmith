@@ -255,7 +255,7 @@ pub(crate) fn answer_hand_reveal_windows(game:&mut GameState,ctx:&mut ExecutionC
             cast.alternative_cost_label=Some(offer.method.name().to_string());
             let ability=crate::ability::TriggeredAbility {
                 trigger:Trigger::player_reveals_card(crate::target::PlayerFilter::You,crate::target::ObjectFilter::source(),true),
-                effects:crate::resolution::ResolutionProgram::from_effects(vec![crate::Effect::new(crate::effects::MayEffect::new(vec![crate::Effect::new(cast)]))]),
+                effects:crate::resolution::ResolutionProgram::from_effects(vec![crate::Effect::new(crate::effects::MayEffect::new(vec![crate::Effect::new(cast)]).with_offer_text(format!("Cast {name}")))]),
                 choices:Vec::new(),intervening_if:None,presentation_label:None,
             };
             let identity=crate::triggers::compute_trigger_identity(&ability);

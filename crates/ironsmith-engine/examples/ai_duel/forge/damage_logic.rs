@@ -505,7 +505,9 @@ impl Chooser<'_, '_> {
         };
         let g = self.burn.t.g;
         let p = self.burn.t.p;
-        let lifelink = g.object_has_static_ability_id(self.burn.t.id, Key::Lifelink);
+        // LikeLifeLink Auras count as lifelink.
+        let lifelink = g.object_has_static_ability_id(self.burn.t.id, Key::Lifelink)
+            || combat_hints::like_lifelink(g, self.burn.t.id);
         (g.players[p.index()].life as f32) * 0.75 < weakest(g, p).life as f32 && !lifelink
     }
 

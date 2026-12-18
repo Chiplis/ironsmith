@@ -25,3 +25,7 @@ export function setGraphicsQuality(value) {
 export default function useGraphicsQuality() {
   return [useSyncExternalStore(subscribe, read, () => DEFAULT_GRAPHICS), setGraphicsQuality];
 }
+// Read the setting outside React (effects scheduled from motion helpers).
+export function getGraphicsQuality() {
+  return read();
+}

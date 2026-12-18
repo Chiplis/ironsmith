@@ -61,9 +61,28 @@
 }
 
 /* Every card hovers gently over the board, each out of step with the next. */
+/* The top entry's auto-pass countdown (CardStackPile useCountdownGrowth)
+   drains --card-stack-countdown from 1 to 0: the card starts at the regular
+   card frame's size and shrinks into the pile with the clock. The start
+   factor eases with the pile's hover scale so the size never jumps. */
+@property --card-stack-countdown {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --card-stack-countdown-start {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+
 .card-stack-float {
   width: 100%;
   height: 100%;
+  transform-origin: left bottom;
+  scale: calc(1 + (var(--card-stack-countdown-start) - 1) * var(--card-stack-countdown));
+  transition: --card-stack-countdown-start 280ms cubic-bezier(0.2, 0.8, 0.3, 1);
   animation: card-stack-float 5.6s ease-in-out infinite;
   animation-delay: calc(var(--card-stack-depth, 0) * -1.35s);
   will-change: transform;

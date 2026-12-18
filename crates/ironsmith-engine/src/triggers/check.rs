@@ -1485,7 +1485,8 @@ fn add_ring_designation_triggers(
             true,
             vec![blocked.blocker],
             PlayerFilter::Specific(game.controller_of(attacker)),
-        ));
+        )
+        .with_display_text("At end of combat, the creature that blocked your Ring-bearer is sacrificed."));
         push_ring_trigger(
             triggered,
             game.controller_of(attacker),

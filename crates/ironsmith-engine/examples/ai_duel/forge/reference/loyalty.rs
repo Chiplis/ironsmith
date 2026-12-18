@@ -116,7 +116,14 @@ fn java_loyalty_costs_and_activations() {
             } else if column >= 7 {
                 i32::from(play)
             } else if !play {
-                if column == 5 { -2 } else { -1 }
+                // Column 5 records consider() alone. Without a target the
+                // full path passes (GideonWeaverReference), so a pass with
+                // no ally to target matches its empty target.
+                if column == 5 {
+                    if mine.is_empty() { -1 } else { -2 }
+                } else {
+                    -1
+                }
             } else {
                 if column == 3 {
                     let amount = x(&mut ai);

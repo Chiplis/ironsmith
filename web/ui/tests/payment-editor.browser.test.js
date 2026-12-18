@@ -3,6 +3,13 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { createServer } from "vite";
 
+// Pay and Pay & hold are rows of a speech-bubble menu. Like any action menu it
+// ignores presses in its first moments, so a test lets it settle first.
+const PAY_READY='[data-action-popover] [data-space-primary-action]:not([aria-disabled="true"])';
+const payMenu=async page=>{await page.locator('[data-action-popover] [data-space-primary-action]').waitFor();await page.waitForTimeout(200);};
+// Open table: what a press cancels the payment on, now that it has no Cancel button.
+const pressDeadZone=page=>page.locator('[data-workspace-shell]').click({position:{x:1080,y:8}});
+
 test('pip menus honor once-per-turn and finite-use capacities, and long plans keep Pay outside the scroll area', async()=>{
   const vite=await createServer({server:{host:'127.0.0.1',port:0},logLevel:'silent'});await vite.listen();const browser=await chromium.launch();
   try {
@@ -42,7 +49,7 @@ test("payment edits replan automatically, preserve exact selections, and gate Pa
     await page.getByRole("button",{name:"Hold engine",exact:true}).click();
     // A battlefield click pins the proposal; it must not activate or tap now.
     await page.locator('.battlefield-row-card[data-object-id="1"]').click();
-    await page.getByRole("button",{name:"Pay",exact:true}).isDisabled().then(value=>assert.equal(value,true));
+    assert.equal(await page.getByRole("button",{name:"Pay",exact:true}).getAttribute("aria-disabled"),"true");
     await page.waitForFunction(()=>JSON.parse(document.querySelector('[data-commands]').textContent).length===1);
     assert.equal((await commands())[0].response.action,"replan");
     await page.getByRole("button",{name:"Choose payment for Prism",exact:true}).click();
@@ -54,7 +61,7 @@ test("payment edits replan automatically, preserve exact selections, and gate Pa
     assert.deepEqual(latest.required_activations,[{source_id:"1",ability_index:0,color_restriction:null}]);
     assert.deepEqual(latest.excluded_source_ids,["2"]);
     assert.deepEqual(latest.required_life_pips,[1]);
-    await page.waitForFunction(()=>!document.querySelector('.mana-payment-editor-footer .mana-payment-pay-button').disabled);
+    await page.waitForFunction(sel=>document.querySelector(sel),PAY_READY);
     assert.equal((await commands()).length,2);
     await page.getByRole("button",{name:"Pay",exact:true}).click();
     assert.equal((await commands()).at(-1).response.action,"confirm");
@@ -91,14 +98,14 @@ test("interactive activation adopts consumed pins and reset keeps the floating p
     const page=await browser.newPage({viewport:{width:1100,height:850}}),errors=[];page.on("pageerror",e=>errors.push(e.message));
     await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}/tests/payment-editor.html`,{waitUntil:"domcontentloaded"});
     await page.locator('.battlefield-row-card[data-object-id="1"]').click();
-    await page.waitForFunction(()=>JSON.parse(document.querySelector('[data-payment]').textContent).required_activations?.some(value=>value.source_id==='1') && !document.querySelector('.mana-payment-editor-footer .mana-payment-pay-button').disabled);
+    await page.waitForFunction(()=>JSON.parse(document.querySelector('[data-payment]').textContent).required_activations?.some(value=>value.source_id==='1') && document.querySelector('[data-action-popover] [data-space-primary-action]:not([aria-disabled="true"])'));
     await page.getByRole("button",{name:"Choose payment for Prism",exact:true}).click();
     let menu=page.getByRole("dialog",{name:"Choose payment source"});await page.waitForTimeout(200);await menu.locator("[data-action-row]").nth(1).click();
-    await page.waitForFunction(()=>JSON.parse(document.querySelector('[data-payment]').textContent).required_activations?.some(value=>value.source_id==='2' && value.color_restriction?.includes('blue')) && !document.querySelector('.mana-payment-editor-footer .mana-payment-pay-button').disabled);
+    await page.waitForFunction(()=>JSON.parse(document.querySelector('[data-payment]').textContent).required_activations?.some(value=>value.source_id==='2' && value.color_restriction?.includes('blue')) && document.querySelector('[data-action-popover] [data-space-primary-action]:not([aria-disabled="true"])'));
     await page.getByRole("button",{name:"Choose payment for Prism",exact:true}).click();
     menu=page.getByRole("dialog",{name:"Choose payment source"});await page.waitForTimeout(200);await menu.locator("[data-action-row]").filter({hasText:"Activate now"}).click();
     await page.waitForFunction(()=>JSON.parse(document.querySelector('[data-commands]').textContent).at(-1)?.response.action==='activate');
-    await page.waitForFunction(()=>!document.querySelector('.mana-payment-editor-footer .mana-payment-pay-button').disabled);
+    await page.waitForFunction(sel=>document.querySelector(sel),PAY_READY);
     const payment=JSON.parse(await page.locator('[data-payment]').textContent());
     assert.deepEqual(payment.required_activations.map(value=>value.source_id),['1']);assert.deepEqual(payment.pool_before,{blue:1});
     await page.getByRole("button",{name:"Reset",exact:true}).click();
@@ -125,24 +132,32 @@ test('warning icon explains payment consequences without confirming, and undo sa
     assert.deepEqual(JSON.parse(await page.locator('[data-commands]').textContent()),[]);
     await page.keyboard.press('Escape');
     await page.getByText('Pay 2 life.',{exact:true}).waitFor({state:'detached'});
+    assert.equal(await page.locator('.mana-payment-editor').count(),1,'Escape closes the warnings, not the payment');
+    await payMenu(page);
     await page.getByRole('button',{name:'Pay',exact:true}).click();
     assert.equal(JSON.parse(await page.locator('[data-commands]').textContent()).at(-1).response.action,'confirm');
   } finally {await browser.close();await vite.close();}
 });
 
 
-test('Cancel uses the action rollback path, including with an outstanding replan', async()=>{
+test('a press on open table or Escape cancels through the action rollback path, including with an outstanding replan', async()=>{
   const vite=await createServer({server:{host:'127.0.0.1',port:0},logLevel:'silent'});await vite.listen();const browser=await chromium.launch();
   try {
     const page=await browser.newPage({viewport:{width:1100,height:850}});
-    for(const pending of [false,true]) {
+    for(const [pending,how] of [[false,'table'],[false,'escape'],[true,'table']]) {
       await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}/tests/payment-editor.html`);
       if(pending) {
         await page.getByRole('button',{name:'Hold engine',exact:true}).click();
         await page.locator('.battlefield-row-card[data-object-id="1"]').click();
         await page.waitForFunction(()=>JSON.parse(document.querySelector('[data-commands]').textContent).at(-1)?.response.action==='replan');
       }
-      await page.getByRole('button',{name:'Cancel',exact:true}).click();
+      await payMenu(page);
+      assert.equal(await page.getByRole('button',{name:'Cancel',exact:true}).count(),0,'payment offers no Cancel button');
+      // Presses on the payment itself or its menu do not cancel.
+      await page.locator('.mana-payment-editor-header').click();
+      assert.equal(await page.locator('.mana-payment-editor').count(),1);
+      if(how==='escape') await page.keyboard.press('Escape');
+      else await pressDeadZone(page);
       await page.locator('.mana-payment-editor').waitFor({state:'detached'});
       const commands=JSON.parse(await page.locator('[data-commands]').textContent());
       assert.deepEqual(commands.at(-1),{type:'cancel_decision',options:{waitForPaymentReady:true}});
@@ -177,7 +192,7 @@ test('pip menus mark the current choice and leave source preferences in advanced
     await page.waitForTimeout(200);
     await menu.getByText('Prefer to save Prism',{exact:true}).click();
     await page.waitForFunction(()=>JSON.parse(document.querySelector('[data-commands]').textContent).at(-1)?.response.preserved_source_ids.includes('2'));
-    await page.waitForFunction(()=>!document.querySelector('.mana-payment-pay-button').disabled);
+    await page.waitForFunction(sel=>document.querySelector(sel),PAY_READY);
     await page.getByRole('button',{name:'Advanced payment controls',exact:true}).click();
     menu=page.getByRole('dialog',{name:'Advanced payment controls'});
     await page.waitForTimeout(200);
@@ -221,7 +236,7 @@ test('Pay passes through the stack and Pay & hold keeps priority', async()=>{
   const open=async()=>{
    const page=await browser.newPage({viewport:{width:1100,height:850}});
    await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}/tests/payment-editor.html`);
-   await page.getByRole('button',{name:'Cancel',exact:true}).click({trial:true});
+   await payMenu(page);
    return page;
   };
   const passing=await open();

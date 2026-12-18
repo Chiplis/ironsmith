@@ -338,7 +338,7 @@ pub(super) fn build_stack_object_snapshot(
         // with no printed line falls back to a summary of its effects.
         let ability_text = source_ability_text
             .clone()
-            .or_else(|| stack_entry_ability_text(entry, obj));
+            .or_else(|| stack_entry_ability_text(game, entry, obj));
         StackObjectSnapshot {
             owner: Some(entry.controller.0),
             source_kind,
