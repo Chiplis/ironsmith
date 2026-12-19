@@ -20,6 +20,22 @@ use std::{
     rc::Rc,
 };
 
+// Search-coverage experiments; the defaults are the shipped behaviour.
+pub(crate) fn knob(name: &str, default: usize) -> usize {
+    use std::sync::OnceLock;
+    static KNOBS: OnceLock<std::collections::HashMap<String, usize>> = OnceLock::new();
+    KNOBS
+        .get_or_init(|| {
+            ["PLANNER_ROOTS", "PLANNER_WIDTH", "PLANNER_FORCE", "PLANNER_ATTACK"]
+                .into_iter()
+                .filter_map(|k| Some((k.to_string(), std::env::var(k).ok()?.parse().ok()?)))
+                .collect()
+        })
+        .get(name)
+        .copied()
+        .unwrap_or(default)
+}
+
 #[derive(Default, Clone)]
 pub struct Planner {
     pub collect: bool,
@@ -29,6 +45,8 @@ pub struct Planner {
     pub comparison: Option<Box<crate::spell_worlds::Comparison>>,
     pub choices: Vec<Value>,
     pub budget: Option<usize>,
+    /// Per-seat override of `budget`, for benchmarks between search levels.
+    pub seat_budget: [Option<usize>; 2],
     pub forced: Option<(usize, LegalAction)>,
     defs: Rc<BTreeMap<String, CardDefinition>>,
     last: Option<u32>,
@@ -50,7 +68,7 @@ impl Planner {
         let full = if self.collect {
             self.searches.iter().sum::<usize>() >= 5
         } else {
-            self.searches[seat] >= 3
+            self.searches[seat] >= knob("PLANNER_ROOTS", 3)
         };
         if budget == 0 || full {
             return false;
@@ -378,6 +396,47 @@ fn search(
     Some(root)
 }
 
+/// Experiment: when passing into combat is the only priority action, still
+/// run the lookahead so its rollouts compare attack plans. The best line is
+/// kept as the continuation that planner::attack follows in the real combat.
+pub fn pass_root(a: &mut Agent<'_>, g: &GameState, seat: usize, pass: &LegalAction) {
+    let t = g.turn.turn_number;
+    *a.events[seat].entry("pass_root_called").or_default() += 1;
+    if g.turn.phase == Phase::FirstMain {
+        *a.events[seat].entry("pass_root_main").or_default() += 1;
+    }
+    if knob("PLANNER_ATTACK", 0) == 0
+        || seat != g.turn.active_player.index()
+        || g.turn.phase != Phase::FirstMain
+        || !g.stack.is_empty()
+        || t < 2
+    {
+        return;
+    }
+    *a.events[seat].entry("pass_root_seen").or_default() += 1;
+    if a.planner.last == Some(t) || a.planner.trial.is_some() {
+        *a.events[seat].entry("pass_root_busy").or_default() += 1;
+        return;
+    }
+    let Seat::Network(model) = a.seats[seat] else {
+        return;
+    };
+    let Some(net) = model.planner.as_ref() else {
+        return;
+    };
+    let budget = a.planner.seat_budget[seat]
+        .or(a.planner.budget)
+        .unwrap_or(net.simulations);
+    if !a.planner.reserve_search(seat, budget) {
+        return;
+    }
+    a.planner.last = Some(t);
+    *a.events[seat].entry("attack_roots").or_default() += 1;
+    if search(a, g, model, net, &[pass], &[0.], budget).is_none() {
+        *a.events[seat].entry("planner_skips").or_default() += 1;
+    }
+}
+
 pub fn choose(
     a: &mut Agent<'_>,
     g: &GameState,
@@ -388,11 +447,16 @@ pub fn choose(
     profiles: &[Features],
 ) -> usize {
     let t = g.turn.turn_number;
+    // Experiment: also search when the policy passes into combat, so the
+    // rollouts compare attack plans (planner::attack branches them).
+    let attack_root = knob("PLANNER_ATTACK", 0) != 0
+        && g.turn.phase == Phase::FirstMain
+        && matches!(actions[base], LegalAction::PassPriority);
     if seat != g.turn.active_player.index()
         || !matches!(g.turn.phase, Phase::FirstMain | Phase::NextMain)
         || !g.stack.is_empty()
-        || t < 3
-        || !matches!(actions[base], LegalAction::CastSpell { .. })
+        || t < if attack_root { 2 } else { 3 }
+        || !(attack_root || matches!(actions[base], LegalAction::CastSpell { .. }))
         || (options[base].0[20] > 0. && options[base].0[19] > 0.)
     {
         return base;
@@ -412,14 +476,15 @@ pub fn choose(
         .filter(|&i| i != base && matches!(actions[i], LegalAction::CastSpell { .. }))
         .collect();
     others.sort_by(|&i, &j| prior(j).total_cmp(&prior(i)));
-    ids.extend(others.into_iter().take(2));
+    ids.extend(others.into_iter().take(knob("PLANNER_WIDTH", 2)));
     if let Some(pass) = actions
         .iter()
         .position(|a| matches!(a, LegalAction::PassPriority))
+        && pass != base
     {
         ids.push(pass);
     }
-    if ids.len() < 2 {
+    if ids.len() < 2 && !attack_root {
         return base;
     }
     if let Some(trial) = a.planner.trial.as_mut().or(a.planner.continuation.as_mut()) {
@@ -444,7 +509,12 @@ pub fn choose(
     };
     let selective = allocation != Allocation::Standard;
     let later = g.turn.phase != Phase::FirstMain || a.planner.last == Some(t);
-    if later && (!selective || !matches!(actions[ids[1]], LegalAction::CastSpell { .. })) {
+    if later
+        && (!selective
+            || !ids
+                .get(1)
+                .is_some_and(|&i| matches!(actions[i], LegalAction::CastSpell { .. })))
+    {
         return base;
     }
     if !later {
@@ -475,7 +545,7 @@ pub fn choose(
         .collect();
     let mut student: Vec<_> = rows.iter().map(|r| net.prior(r)).collect();
     let joint = net.guidance(&view, &rows);
-    if let Some(heads) = &joint {
+    if let Some(heads) = joint.as_ref().filter(|_| !attack_root) {
         *a.events[seat].entry("joint_roots").or_default() += 1;
         if matches!(
             allocation,
@@ -485,7 +555,7 @@ pub fn choose(
                 .iter()
                 .take_while(|&&i| matches!(actions[i], LegalAction::CastSpell { .. }))
                 .count();
-            if net.simulations == 0 {
+            if net.simulations == 0 && a.planner.seat_budget[seat].unwrap_or(0) == 0 {
                 // Keep the original distilled first-main decision as the
                 // fallback. Later actions cannot introduce a new pass.
                 let incumbent = if later {
@@ -518,7 +588,7 @@ pub fn choose(
             let (pick, gap) = compare_spells(heads, spells);
             // Resolve an unambiguous preference directly. Spend simulations
             // only on competing spells with close scores at a search root.
-            if later || gap >= 0.15 {
+            if (later || gap >= 0.15) && knob("PLANNER_FORCE", 0) == 0 {
                 *a.events[seat].entry("joint_direct").or_default() += 1;
                 if pick != 0 {
                     *a.events[seat].entry("joint_sequence").or_default() += 1;
@@ -553,7 +623,9 @@ pub fn choose(
             return base;
         }
     }
-    let budget = a.planner.budget.unwrap_or(net.simulations);
+    let budget = a.planner.seat_budget[seat]
+        .or(a.planner.budget)
+        .unwrap_or(net.simulations);
     let fast = || {
         (0..ids.len())
             .max_by(|&i, &j| student[i].total_cmp(&student[j]))

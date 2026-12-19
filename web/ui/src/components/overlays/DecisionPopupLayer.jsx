@@ -2,7 +2,7 @@ import HandPriorityAction from '@/components/decisions/HandPriorityAction';
 import useHandPriorityAction from '@/hooks/useHandPriorityAction';
 import TriggerMatchingControl from '@/components/decisions/TriggerMatchingControl';
 import { currentPriorityPhaseLabel } from "@/lib/constants";
-import { priorityStepKey } from "@/lib/priority-stops";
+import { passPhaseFlow, passPhaseFlowLabels, priorityStepKey } from "@/lib/priority-stops";
 import { resolvableTriggerGroup } from '@/lib/resolve-group.js';
 import PriorityShortcutHint from "@/components/decisions/PriorityShortcutHint";
 import { animateEffect as animate } from "@/lib/motion/native-effects";
@@ -1682,6 +1682,7 @@ function MobileBattleDecisionLayer({
     cancelDecision,
     effectOrderingState,
     startPhaseAdvance,
+    aiThinking,
   } = useGame();
   const {
     hoveredObjectId,
@@ -1796,7 +1797,9 @@ function MobileBattleDecisionLayer({
   const passAdvanceLabel = showPriorityAdvanceButton
     ? ""
     : (visibleActionGroups[0]?.label || "Continue");
-  const passCurrentLabel = showPriorityAdvanceButton
+  const passCurrentLabel = aiThinking && showPriorityAdvanceButton
+    ? "AI thinking"
+    : showPriorityAdvanceButton
     ? (
       resolvingStackPriority
         ? "Resolve"
@@ -2030,7 +2033,7 @@ function MobileBattleDecisionLayer({
             onClick: () => cancelDecision(),
           }
           : null));
-    const primaryDisabled = !canAct || (!showPriorityAdvanceButton && visibleActionGroups.length === 0);
+    const primaryDisabled = !canAct || aiThinking || (!showPriorityAdvanceButton && visibleActionGroups.length === 0);
     const resolvedDockSubtitle = decisionTextMatches(mobileDockSubtitle, passAdvanceLabel)
       ? ""
       : mobileDockSubtitle;
@@ -2464,6 +2467,22 @@ function ActionStripMainTitleText({ children }) {
   );
 }
 
+// Invisible copy of every caption the pass button can show: it holds the
+// button at the widest one's width, so the button never resizes between phases.
+function PassPhaseFlowSizer({ labels }) {
+  return (
+    <span className="action-strip-phase-flow action-strip-phase-flow-sizer" aria-hidden="true">
+      <span className="action-strip-phase-flow-sizer__slot action-strip-phase-flow__from">
+        {labels.from.map((label) => <span key={label}>{label}</span>)}
+      </span>
+      <span className="action-strip-phase-flow__arrow">→</span>
+      <span className="action-strip-phase-flow-sizer__slot action-strip-phase-flow__to">
+        {labels.to.map((label) => <span key={label}>{label}</span>)}
+      </span>
+    </span>
+  );
+}
+
 function PriorityBar({
   anchor = null,
   inline = false,
@@ -2484,6 +2503,8 @@ function PriorityBar({
     startResolveGroup,
     startPhaseAdvance,
     postActionPriorityWindow,
+    aiThinking,
+    priorityStops,
   } = useGame();
   const [decisionToolbarSearchTarget, setDecisionToolbarSearchTarget] = useState(null);
   const {
@@ -2546,16 +2567,23 @@ function PriorityBar({
     && resolvingStackPriority
     && stackSize > 1
     && !openingHandMulliganAction;
-  const passCurrentLabel = resolvingStackPriority
-    ? "Resolve"
-    : (
-      hasCustomPassLabel
-        ? passAction.label
-        : "Pass"
-    );
-  const passPhaseLabel = passCurrentLabel === "Pass"
-    ? currentPriorityPhaseLabel(state?.phase, priorityStepKey(state), t)
-    : "";
+  const passCurrentLabel = aiThinking
+    ? "AI thinking"
+    : resolvingStackPriority
+      ? "Resolve"
+      : (
+        hasCustomPassLabel
+          ? passAction.label
+          : "Pass"
+      );
+  // "Main I → Combat": where priority is now, and where passing takes it.
+  const passFlow = passCurrentLabel === "Pass"
+    ? passPhaseFlow(state, priorityStops, t)
+    : null;
+  const passFlowLabels = useMemo(() => passPhaseFlowLabels(t), [t]);
+  const passPhaseLabel = passFlow
+    ? `${passFlow.from} → ${passFlow.to}`
+    : passCurrentLabel === "Pass" ? currentPriorityPhaseLabel(state?.phase, priorityStepKey(state), t) : "";
   const battlefieldFamilies = useMemo(
     () => buildBattlefieldFamilies(state?.players),
     [state?.players]
@@ -3066,7 +3094,7 @@ function PriorityBar({
                           className="pass-priority-btn decision-main-button action-strip-advance-button h-full w-full rounded-none px-3 text-[14px] font-bold uppercase"
                           style={decisionButtonStyle}
                           data-local-action={localDecisionButton ? "true" : "false"}
-                          disabled={!canAct || multiplayer?.submittingAction}
+                          disabled={!canAct || multiplayer?.submittingAction || aiThinking}
                           aria-disabled={peerWaitLocked || !canAct}
                           aria-label={ui(peerWaiting ? "Waiting for peers" : passCurrentLabel)}
                           onPointerDown={peerWaiting ? undefined : triggerPassActionFromPointer}
@@ -3081,15 +3109,22 @@ function PriorityBar({
                         </Button>                        )}
 
                       </PeerWaitPopover>
+                      <PassPhaseFlowSizer labels={passFlowLabels} />
                       {!peerWaiting && !handAction.active && !postActionPriorityWindow && (
                         <div className="action-strip-main-text-stack absolute left-2 top-2 z-20">
                           <div className="action-strip-main-title-row">
-                            <ActionStripMainTitleText key={passCurrentLabel}>{ui(passCurrentLabel)}</ActionStripMainTitleText>
+                            {!passFlow && <ActionStripMainTitleText key={passCurrentLabel}>{ui(passCurrentLabel)}</ActionStripMainTitleText>}
                             <PriorityShortcutHint number="1" />
                           </div>
                           {passPhaseLabel && (
-                            <span className="action-strip-current-phase text-[10px] font-normal leading-tight text-muted-foreground">
-                              {passPhaseLabel}
+                            <span className="action-strip-current-phase action-strip-phase-flow" aria-label={passPhaseLabel}>
+                              {passFlow ? (
+                                <>
+                                  <span className="action-strip-phase-flow__from">{passFlow.from}</span>
+                                  <span className="action-strip-phase-flow__arrow" aria-hidden="true">→</span>
+                                  <span className="action-strip-phase-flow__to" data-next-turn={passFlow.nextTurn ? "true" : undefined}>{passFlow.to}</span>
+                                </>
+                              ) : passPhaseLabel}
                             </span>
                           )}
                           <div
@@ -3122,7 +3157,7 @@ function PriorityBar({
                         className="pass-priority-btn decision-main-button action-strip-advance-button action-strip-resolve-all-button h-full w-full rounded-none px-3 text-[14px] font-bold uppercase"
                         style={decisionButtonStyle}
                         data-local-action={localDecisionButton ? "true" : "false"}
-                        disabled={!canAct || multiplayer?.submittingAction}
+                        disabled={!canAct || multiplayer?.submittingAction || aiThinking}
                         aria-disabled={peerWaitLocked || !canAct}
                         data-secondary-priority-action="true"
                         aria-label={ui(resolveBatchLabel)}
@@ -3149,7 +3184,7 @@ function PriorityBar({
                         data-secondary-priority-action="true"
                         className="pass-priority-btn decision-main-button action-strip-mulligan-button h-full w-full rounded-none px-3 text-[14px] font-bold uppercase"
                         data-local-action={localDecisionButton ? "true" : "false"}
-                        disabled={!canAct || multiplayer?.submittingAction}
+                        disabled={!canAct || multiplayer?.submittingAction || aiThinking}
                         aria-disabled={peerWaitLocked || !canAct}
                         aria-label={ui(openingHandMulliganLabel)}
                         onClick={() => {
@@ -3178,7 +3213,7 @@ function PriorityBar({
                         data-secondary-priority-action="true"
                         className="pass-priority-btn decision-main-button action-strip-pregame-button h-full w-full rounded-none px-3 text-[14px] font-bold uppercase"
                         data-local-action={localDecisionButton ? "true" : "false"}
-                        disabled={!canAct || multiplayer?.submittingAction}
+                        disabled={!canAct || multiplayer?.submittingAction || aiThinking}
                         aria-disabled={peerWaitLocked || !canAct}
                         aria-label={ui(action.label)}
                         onClick={() => {
@@ -3419,7 +3454,7 @@ function PriorityBar({
                         className="pass-priority-btn decision-main-button action-strip-advance-button h-full w-full rounded-none px-3 text-[14px] font-bold uppercase"
                         style={decisionButtonStyle}
                         data-local-action={localDecisionButton ? "true" : "false"}
-                        disabled={!canAct || multiplayer?.submittingAction}
+                        disabled={!canAct || multiplayer?.submittingAction || aiThinking}
                         aria-disabled={peerWaitLocked || !canAct}
                         aria-label={ui(peerWaiting ? "Waiting for peers" : passCurrentLabel)}
                         onPointerDown={peerWaiting ? undefined : triggerPassActionFromPointer}
@@ -3433,16 +3468,23 @@ function PriorityBar({
                         )}
                       </Button>}
                     </PeerWaitPopover>
+                    <PassPhaseFlowSizer labels={passFlowLabels} />
                     {!peerWaiting && !handAction.active && (
                       <div className="action-strip-main-text-stack absolute left-2 top-2 z-20">
                         <div className="action-strip-main-title-row">
-                          <ActionStripMainTitleText key={passCurrentLabel}>{ui(passCurrentLabel)}</ActionStripMainTitleText>
+                          {!passFlow && <ActionStripMainTitleText key={passCurrentLabel}>{ui(passCurrentLabel)}</ActionStripMainTitleText>}
                           <PriorityShortcutHint number="1" />
                         </div>
                         {passPhaseLabel && (
-                          <span className="action-strip-current-phase text-[10px] font-normal leading-tight text-muted-foreground">
-                            {passPhaseLabel}
-                          </span>
+                          <span className="action-strip-current-phase action-strip-phase-flow" aria-label={passPhaseLabel}>
+                            {passFlow ? (
+                              <>
+                              <span className="action-strip-phase-flow__from">{passFlow.from}</span>
+                              <span className="action-strip-phase-flow__arrow" aria-hidden="true">→</span>
+                              <span className="action-strip-phase-flow__to" data-next-turn={passFlow.nextTurn ? "true" : undefined}>{passFlow.to}</span>
+                              </>
+                            ) : passPhaseLabel}
+                            </span>
                         )}
                         <div
                           className="action-strip-main-controls"

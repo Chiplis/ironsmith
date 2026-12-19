@@ -8,6 +8,16 @@ pub(super) use announcement::Announcement;
 pub(crate) use announcement::Play;
 // SimulationController.MAX_DEPTH counts recursions after the opening play.
 const MAX_DEPTH: usize = 3;
+// Experiments may deepen the search with FORGE_SIM_DEPTH; Forge uses 3.
+fn max_depth() -> usize {
+    static DEPTH: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    *DEPTH.get_or_init(|| {
+        std::env::var("FORGE_SIM_DEPTH")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(MAX_DEPTH)
+    })
+}
 use super::*;
 use ironsmith::{cards::CardDefinition, mana::ManaSymbol};
 
@@ -638,7 +648,7 @@ impl Window<'_> {
                 ExecutionProgress::Complete(()) => {
                     segments += 1;
                     if !path.is_empty()
-                        && path.len() <= MAX_DEPTH
+                        && path.len() <= max_depth()
                         && trial.path.is_empty()
                         && game.stack.is_empty()
                         && trial.continuation.as_ref().is_some_and(Vec::is_empty)
@@ -907,7 +917,7 @@ fn search(
         if let Some(groups) = target_groups {
             pending.insert(insert_at, (line.clone(), start.clone(), Some(groups)));
         }
-        if line.path.len() > MAX_DEPTH {
+        if line.path.len() > max_depth() {
             continue;
         }
         let count = more.len();

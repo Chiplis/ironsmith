@@ -3517,3 +3517,12 @@ html[data-hand-drop-cooldown] .game-card.hand-card,
 html[data-hand-drop-cooldown] .game-card.hand-card * {
   pointer-events: none !important;
 }
+
+/* A target row standing for a whole battlefield pile: "×N · chosen/N". */
+.decision-target-pile-count {
+  margin-left: auto;
+  padding-left: 8px;
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.75;
+}

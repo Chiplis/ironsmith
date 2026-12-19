@@ -44,10 +44,11 @@ def read_games(paths, partial, partial_weight, pass_weight):
                 dagger = game["mode"] == "dagger"
                 bucket = validation if seed % 5 == 0 else train_set
                 for s in game["samples"]:
-                    rows, chosen, kind = s["rows"], s["chosen"], s["kind"]
-                    source = s.get("source", {})
-                    if source.get("origin") != "Forge":
+                    # Other recorders (exploration, planners) share the list.
+                    source = s.get("source", {}) if isinstance(s, dict) else {}
+                    if source.get("origin") != "Forge" or "rows" not in s:
                         continue
+                    rows, chosen, kind = s["rows"], s["chosen"], s["kind"]
                     if (len(rows) < 2 or not 0 <= chosen < len(rows)
                             or any(len(r) != train.INPUTS[schema] or not all(map(math.isfinite, r))
                                    for r in rows)):

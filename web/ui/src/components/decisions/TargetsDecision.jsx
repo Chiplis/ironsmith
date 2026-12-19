@@ -1,5 +1,6 @@
 import { withinAdditionalTargetBudget } from "@/lib/additional-target-budget";
 import DecisionObjectLabel from "./DecisionObjectLabel";
+import { battlefieldPileFor, groupRowsByPile, pileChoice, publishChosenTargetIds, useBattlefieldPiles } from "@/lib/battlefield-piles";
 import { SymbolText } from "@/lib/mana-symbols";
 import useUiText from "@/i18n/useUiText";
 import { useState, useMemo, useEffect, useLayoutEffect, useRef, useCallback } from "react";
@@ -285,6 +286,7 @@ function ActiveRequirementTargets({
   clearHover,
   inspectableObjectIds,
   onSelectTarget,
+  onSelectPile,
   onSubmitTarget,
   canSubmitLastTarget,
   onAimTarget,
@@ -386,23 +388,37 @@ function ActiveRequirementTargets({
     node.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
   }, [hasHoverMatch, hoveredObjectId, visibleTargets]);
 
-  const targetButtons = visibleTargets.map((target, tIdx) => {
+  // Copies in one fanned battlefield pile share one row: it reads "Name ×N",
+  // counts the chosen copies, and picks the next copy like the pile does.
+  const pileFor = useBattlefieldPiles();
+  const targetGroups = groupRowsByPile(visibleTargets, targetObjectId, pileFor);
+  const targetButtons = targetGroups.map(({ items, pile }, tIdx) => {
+    const target = items[0];
     const listKey = targetListKey(target);
-    const isSelected = selectedTargets.some((selection) => targetsMatch(selection, target));
+    const pileChosen = pile
+      ? items.filter((item) => selectedTargets.some((selection) => targetsMatch(selection, item))).length
+      : 0;
+    const isSelected = pile
+      ? pileChosen > 0
+      : selectedTargets.some((selection) => targetsMatch(selection, target));
     const isHoveredTarget =
       hoveredObjectId != null && listKey === `object:${String(hoveredObjectId)}`;
-    const isUnavailable = !isSelected && (!isActive || !canSelectTarget(target));
+    const isUnavailable = !isSelected && (!isActive || !items.some((item) => canSelectTarget(item)));
     const label =
       target.kind === "player"
         ? target.name || `Player ${target.player}`
         : target.name || `Object ${target.object}`;
+    const choose = () => {
+      if (pile && onSelectPile?.(target)) return;
+      onSelectTarget(target, reqIdx, { toggleExisting: true, strictRequirement: true });
+    };
     const objectId = targetObjectId(target);
     const hoverObjectId =
       objectId != null && inspectableObjectIds?.has(String(objectId))
         ? String(objectId)
         : null;
     const accent = targetAccent(state, objectControllerById, target, accentOverrides);
-    const showQuickSubmit = canSubmitLastTarget && !isSelected && !isUnavailable;
+    const showQuickSubmit = !pile && canSubmitLastTarget && !isSelected && !isUnavailable;
     return (
       <div
         key={`${listKey}:${tIdx}`}
@@ -431,11 +447,11 @@ function ActiveRequirementTargets({
           onPointerDown={(event) => {
             if (!canAct || isUnavailable || !registerPointerDown(event)) return;
             event.preventDefault();
-            onSelectTarget(target, reqIdx, { toggleExisting: true, strictRequirement: true });
+            choose();
           }}
           onClick={(event) => {
             if (!canAct || isUnavailable || !shouldHandleClick(event)) return;
-            onSelectTarget(target, reqIdx, { toggleExisting: true, strictRequirement: true });
+            choose();
           }}
           aria-pressed={isSelected}
           data-keyboard-target="true"
@@ -450,6 +466,11 @@ function ActiveRequirementTargets({
           }}
         >
           <DecisionObjectLabel objectId={objectId} object={target} nameOnly>{ui(label)}</DecisionObjectLabel>
+          {pile && (
+            <span className="decision-target-pile-count" title={ui("{0} of {1} chosen", { 0: pileChosen, 1: items.length })}>
+              ×{items.length}{pileChosen > 0 ? ` · ${pileChosen}/${items.length}` : ""}
+            </span>
+          )}
         </Button>
         {showQuickSubmit && (
           <Button
@@ -860,6 +881,56 @@ export default function TargetsDecision({
     requirements,
   ]);
 
+  // A pile of interchangeable copies is chosen by count: a click names the
+  // next copy that is not chosen yet, and once no copy can be added it clears
+  // the pile's picks. Returns whether the target belonged to such a pile.
+  const selectionsRef = useRef(selectionsByReq);
+  useEffect(() => { selectionsRef.current = selectionsByReq; }, [selectionsByReq]);
+  const choosePileCopy = useCallback((target, { confirmsRelease = false } = {}) => {
+    const objectId = target?.kind === "object" ? Number(target.object) : null;
+    const pile = objectId != null ? battlefieldPileFor(objectId) : null;
+    if (!pile) return false;
+    const selections = selectionsRef.current || [];
+    const legalIn = (id, req) => (req?.legal_targets || []).some((candidate) =>
+      targetsMatch(candidate, { kind: "object", object: id }));
+    const chosenIds = new Set(selections.flat()
+      .filter((selection) => selection?.kind === "object")
+      .map((selection) => String(selection.object)));
+    const eligible = (id) => requirements.some((req) => legalIn(id, req));
+    if (pile.ids.filter(eligible).length < 2) return false;
+    const choice = pileChoice(pile.ids, {
+      eligible,
+      chosen: (id) => chosenIds.has(String(id)),
+      canAdd: (id) => requirements.some((req, reqIdx) => legalIn(id, req)
+        && (selections[reqIdx] || []).length < (req.max_targets ?? req.legal_targets?.length ?? 1)),
+    });
+    if (choice?.add != null) {
+      const copy = { kind: "object", object: choice.add };
+      handleSelectTarget(copy, currentReqIdx);
+      if (confirmsRelease) setAutoSubmitTarget(copy);
+      return true;
+    }
+    if (choice?.clear) {
+      // A release over a full pile confirms the picks rather than undoing them.
+      if (confirmsRelease) {
+        setAutoSubmitTarget({ kind: "object", object: choice.clear[0] });
+        return true;
+      }
+      for (const id of choice.clear) {
+        handleSelectTarget({ kind: "object", object: id }, currentReqIdx, { toggleExisting: true });
+      }
+      return true;
+    }
+    return false;
+  }, [currentReqIdx, handleSelectTarget, requirements]);
+
+  useEffect(() => {
+    publishChosenTargetIds(allSelections
+      .filter((selection) => selection?.kind === "object")
+      .map((selection) => selection.object));
+  }, [allSelections]);
+  useEffect(() => () => publishChosenTargetIds([]), []);
+
   useEffect(() => {
     const onExternalTargetChoice = (event) => {
       if (!canAct) return;
@@ -874,6 +945,7 @@ export default function TargetsDecision({
       // opens -- and releasing on it confirms that pick rather than undoing it.
       const confirmsRelease = event?.detail?.submitIfComplete === true;
       if (event.detail.fromHandDrag) targetPoint.current = event.detail.point;
+      if (choosePileCopy(target, { confirmsRelease })) return;
       handleSelectTarget(target, currentReqIdx, { toggleExisting: !confirmsRelease });
       if (confirmsRelease) {
         setAutoSubmitTarget(target);
@@ -884,7 +956,7 @@ export default function TargetsDecision({
     return () => {
       window.removeEventListener("ironsmith:target-choice", onExternalTargetChoice);
     };
-  }, [canAct, currentReqIdx, handleSelectTarget]);
+  }, [canAct, choosePileCopy, currentReqIdx, handleSelectTarget]);
 
   useEffect(() => () => {
     if (gestureSubmitTimerRef.current) {
@@ -1284,6 +1356,7 @@ export default function TargetsDecision({
                     clearHover={clearHover}
                     inspectableObjectIds={inspectableObjectIds}
                     onSelectTarget={handleSelectTarget}
+                    onSelectPile={choosePileCopy}
                     onSubmitTarget={handleSubmitTarget}
                     // Only the genuinely last pick may submit in one click. A
                     // later optional requirement ("up to one target") still

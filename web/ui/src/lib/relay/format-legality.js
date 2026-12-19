@@ -157,6 +157,29 @@ export function validateFormatDeck(format, deck = [], commanders = [], sideboard
   return validateKnownFormatCards(format, deck, commanders, sideboard, data, options, deck.length, sideboard.length);
 }
 
+/**
+ * Main-deck and commander cards `format` bans or does not allow (unreleased
+ * cards included), judged as the lobby judges them: one `{ name, written,
+ * legality }` entry per catalog card. Names the catalog does not know are
+ * left out. Pauper EDH commanders only need to be unbanned.
+ */
+export function formatIllegalCards(format, deck = [], commanders = [], data = catalog) {
+  if (!data?.cards) return [];
+  const illegal = new Map();
+  const check = (written, isCommander) => {
+    const card = lookup(data.cards, written);
+    if (!card || illegal.has(card.name)) return;
+    const legality = card.legalities?.[format];
+    const allowed = card.unreleased ? false
+      : isCommander && format === 'paupercommander' ? legality !== 'banned'
+        : ['legal', 'restricted'].includes(legality);
+    if (!allowed) illegal.set(card.name, { name: card.name, written, legality: card.unreleased ? 'unreleased' : legality || 'not_legal' });
+  };
+  for (const name of commanders) check(name, true);
+  for (const name of deck) check(name, false);
+  return [...illegal.values()];
+}
+
 function validateKnownFormatCards(format, deck, commanders, sideboard, data, options, deckCount, sideboardCount) {
   const rules = Object.hasOwn(PUBLIC_FORMATS, format) ? PUBLIC_FORMATS[format] : null;
   if (!rules) return { ready: false, errors: ['Choose a supported public format.'] };

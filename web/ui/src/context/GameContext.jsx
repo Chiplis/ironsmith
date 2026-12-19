@@ -638,6 +638,20 @@ export function GameProvider({ children }) {
   // Bumped whenever hotseat automation hands the table to another seat; the
   // handoff banner keys its animation on `seq`.
   const [perspectiveHandoff, setPerspectiveHandoff] = useState(null);
+  // True while the duel AI is choosing a command. The pass already dispatched
+  // but the board only updates once the AI is done, so the button says so.
+  const [aiThinking, setAiThinking] = useState(false);
+  const aiThinkingTimerRef = useRef(null);
+  const beginAiThinking = useCallback(() => {
+    if (aiThinkingTimerRef.current != null) return;
+    // Quick answers would only flicker the label.
+    aiThinkingTimerRef.current = setTimeout(() => setAiThinking(true), 250);
+  }, []);
+  const endAiThinking = useCallback(() => {
+    clearTimeout(aiThinkingTimerRef.current);
+    aiThinkingTimerRef.current = null;
+    setAiThinking(false);
+  }, []);
   const setExternalAutoPassGate = useCallback((gate) => {
     externalAutoPassGateRef.current = typeof gate === "function" ? gate : null;
   }, []);
@@ -882,50 +896,55 @@ export function GameProvider({ children }) {
     const trace = [];
     let autoPasses = 0, autoDeclares = 0;
     if (multiplayerActiveRef.current) return { state: st, autoPasses, autoDeclares, trace };
-    for (let i = 0; i < 160 && st?.decision && !st.game_over && !st.loop_shortcut; i++) {
-      const actor = st.decision.player;
-      let command = null;
-      const automated = isAutomatedSeat(automatedSeatsRef.current, actor, st.duel_ai_seat);
-      if (automated) {
-        command = await buildOpponentDecisionCommand(st, currentGame, { automated: true });
-      } else {
-        const view = { ...st, perspective: actor };
-        let canAct = st.decision.can_act ?? null;
-        if (canAct == null && priorityPolicy.needsAnalysis(view) && currentGame.getPriorityCanAct) {
-          canAct = await currentGame.getPriorityCanAct();
-        }
-        command = emptyPregameCommand(view)
-          ?? (autoPassEnabled ? priorityPolicy.evaluate(view, canAct) : null);
-        if (!command) {
-          // Required choices and responses belong to the human seat making them.
-          const follow = st.duel_ai_seat != null ? null : pregameFollowerRef.current(st)
-            ?? (followActivePlayerRef.current && !samePlayerId(actor, st.perspective) ? Number(actor) : null);
-          if (follow != null && currentGame.setPerspective) {
-            await currentGame.setPerspective(follow);
-            st = await currentGame.uiState();
-            setPerspectiveHandoff(current => ({ player: follow, turn: st.turn_number,
-              reason: st.decision?.kind, seq: (current?.seq || 0) + 1 }));
+    try {
+      for (let i = 0; i < 160 && st?.decision && !st.game_over && !st.loop_shortcut; i++) {
+        const actor = st.decision.player;
+        let command = null;
+        const automated = isAutomatedSeat(automatedSeatsRef.current, actor, st.duel_ai_seat);
+        if (automated) {
+          if (st.duel_ai_seat != null && samePlayerId(actor, st.duel_ai_seat)) beginAiThinking();
+          command = await buildOpponentDecisionCommand(st, currentGame, { automated: true });
+        } else {
+          const view = { ...st, perspective: actor };
+          let canAct = st.decision.can_act ?? null;
+          if (canAct == null && priorityPolicy.needsAnalysis(view) && currentGame.getPriorityCanAct) {
+            canAct = await currentGame.getPriorityCanAct();
           }
-          break;
+          command = emptyPregameCommand(view)
+            ?? (autoPassEnabled ? priorityPolicy.evaluate(view, canAct) : null);
+          if (!command) {
+            // Required choices and responses belong to the human seat making them.
+            const follow = st.duel_ai_seat != null ? null : pregameFollowerRef.current(st)
+              ?? (followActivePlayerRef.current && !samePlayerId(actor, st.perspective) ? Number(actor) : null);
+            if (follow != null && currentGame.setPerspective) {
+              await currentGame.setPerspective(follow);
+              st = await currentGame.uiState();
+              setPerspectiveHandoff(current => ({ player: follow, turn: st.turn_number,
+                reason: st.decision?.kind, seq: (current?.seq || 0) + 1 }));
+            }
+            break;
+          }
         }
+        if (!command) break;
+        const before = summarizeDecision(st.decision);
+        const actorView = { ...st, perspective: actor };
+        const checkpoint = !automated
+          ? priorityPolicy.beforeAutomaticCommand(command, actorView) : null;
+        try {
+          st = command.type === "cancel_decision" ? await currentGame.cancelDecision()
+            : await dispatchForAutomation(currentGame, command);
+        } catch (error) {
+          if (checkpoint) priorityPolicy.rollback(checkpoint, actorView);
+          throw error;
+        }
+        if (command.type === "priority_action") autoPasses++; else autoDeclares++;
+        trace.push({ kind: "priority_policy", decision_before: before, decision_after: summarizeDecision(st?.decision) });
       }
-      if (!command) break;
-      const before = summarizeDecision(st.decision);
-      const actorView = { ...st, perspective: actor };
-      const checkpoint = !automated
-        ? priorityPolicy.beforeAutomaticCommand(command, actorView) : null;
-      try {
-        st = command.type === "cancel_decision" ? await currentGame.cancelDecision()
-          : await dispatchForAutomation(currentGame, command);
-      } catch (error) {
-        if (checkpoint) priorityPolicy.rollback(checkpoint, actorView);
-        throw error;
-      }
-      if (command.type === "priority_action") autoPasses++; else autoDeclares++;
-      trace.push({ kind: "priority_policy", decision_before: before, decision_after: summarizeDecision(st?.decision) });
+    } finally {
+      endAiThinking();
     }
     return { state: st, autoPasses, autoDeclares, localAutoPasses: 0, phaseAdvances: 0, trace };
-  }, [priorityPolicy, autoPassEnabled]);
+  }, [priorityPolicy, autoPassEnabled, beginAiThinking, endAiThinking]);
 
   const autoResolveTrivialDecisions = useCallback(
     async (_currentGame, currentState) => {
@@ -2816,6 +2835,7 @@ export function GameProvider({ children }) {
       seatAi,
       setSeatControl,
       perspectiveHandoff,
+      aiThinking,
       startResolveAll: userStartResolveAll,
       startResolveGroup,
       requestResolveAfterPayment,
@@ -2865,6 +2885,7 @@ export function GameProvider({ children }) {
       setSeatControl,
       setFollowActivePlayer,
       perspectiveHandoff,
+      aiThinking,
       userStartResolveAll,
       requestResolveAfterPayment,
       phasePassing,

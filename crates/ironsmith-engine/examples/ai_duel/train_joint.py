@@ -66,7 +66,7 @@ def roots(g):
         m = len(rows)
         if (
             i not in (0, 1)
-            or not 2 <= m <= 4
+            or not 2 <= m <= 8
             or len(c["values"]) != m
             or not all(0 <= v <= 1 for v in c["values"])
             or len(x) != 48
@@ -378,7 +378,7 @@ def fit(net, examples, items, args, matched=None):
 def artifact(base, net, items, args):
     model = copy.deepcopy(base)
     planner = model["planner"]
-    ordered = sorted(items, key=lambda a: len(a[0][1]))
+    ordered = sorted((a for a in items if len(a[1]) <= 4), key=lambda a: len(a[0][1]))
     sample = [ordered[0], ordered[len(ordered) // 2], ordered[-1]]
     obs, a, *_ = menus(sample)
     v, p, q, aux = net.heads(net.representation(*obs), a)

@@ -542,6 +542,9 @@ impl Duel {
                 target: a.target,
             })
             .collect();
+        if agent.delegates(ctx.player, crate::agent::DELEGATE_COMBAT) {
+            return crate::fallback::attackers(&self.game, self.runner.combat(), ctx, plan);
+        }
         // The attack network models one opposing player. Permanent
         // defenders and multiple destinations use the native menu.
         let conventional = ctx.attacker_options.iter().all(|o| {
@@ -602,6 +605,9 @@ impl Duel {
                 blocking: b.blocking,
             })
             .collect();
+        if agent.delegates(ctx.player, crate::agent::DELEGATE_COMBAT) {
+            return crate::fallback::blockers(&self.game, self.runner.combat(), ctx, plan);
+        }
         let plan = self.choose(
             agent,
             ctx.player,

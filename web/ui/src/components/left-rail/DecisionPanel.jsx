@@ -122,6 +122,7 @@ export default function DecisionPanel({ inspectorOracleTextHeight = 0 }) {
     surrenderRequested,
     setSurrenderRequested,
     loopShortcut,
+    aiThinking,
   } = useGame();
   const priorityStatus = usePrioritySettings();
   const { t } = useI18n();
@@ -187,14 +188,16 @@ export default function DecisionPanel({ inspectorOracleTextHeight = 0 }) {
   const holdingPriority = !!priorityStatus?.fullControl;
   const hasCustomPassLabel = !!passAction?.label && passAction.label !== "Pass priority";
   const resolvingStackPriority = stackSize > 0 && !hasCustomPassLabel;
-  const translatedPassAdvanceLabel = resolvingStackPriority
+  const translatedPassAdvanceLabel = resolvingStackPriority || aiThinking
     ? ""
     : (hasCustomPassLabel
         ? ""
         : holdingPriority
           ? translateKnownDecisionText(passAction?.label || "Pass priority", t)
           : `-> ${nextPriorityAdvanceLabel(state?.phase, priorityStepKey(state), stackSize, t)}`);
-  const translatedPassCurrentLabel = resolvingStackPriority
+  const translatedPassCurrentLabel = aiThinking
+    ? t("action.aiThinking")
+    : resolvingStackPriority
     ? t("action.resolve")
     : (hasCustomPassLabel
         ? translateKnownDecisionText(passAction.label, t)
@@ -440,9 +443,9 @@ export default function DecisionPanel({ inspectorOracleTextHeight = 0 }) {
                     className="decision-neon-button decision-main-button pass-priority-btn group h-auto min-h-10 w-full shrink-0 justify-start px-3 py-1.5 pr-9 text-left text-[15px] font-bold uppercase whitespace-normal"
                     style={decisionButtonStyle}
                     data-local-action={localDecisionButton ? "true" : "false"}
-                    aria-disabled={peerWaitLocked || !canAct}
+                    aria-disabled={peerWaitLocked || !canAct || aiThinking}
                     onClick={() => {
-                      if (peerWaitLocked || !canAct) return;
+                      if (peerWaitLocked || !canAct || aiThinking) return;
                       dispatch(
                         { type: "priority_action", action_index: passAction.index, action_ref: passAction.action_ref },
                         passAction.label

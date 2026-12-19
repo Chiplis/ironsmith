@@ -1,4 +1,5 @@
 import ChoiceWithSubmit from "./ChoiceWithSubmit";
+import { battlefieldPileFor, pileChoice } from "@/lib/battlefield-piles";
 import { groupDecisionCards, nextGroupedCardChoice } from '@/lib/decision-card-groups';
 import DecisionObjectLabel from "./DecisionObjectLabel";
 import { isObjectSelectionValid } from "@/lib/object-selection-validation";
@@ -91,18 +92,32 @@ export default function SelectObjectsDecision({
       if (!canAct) return;
       const externalObjectId = event?.detail?.objectId;
       if (externalObjectId == null) return;
-      const matchedCandidate = candidates.find(
-        (candidate) => String(candidate?.id) === String(externalObjectId)
+      const mode = event?.detail?.mode || "toggle";
+      const legalCandidate = (id) => candidates.find(
+        (candidate) => String(candidate?.id) === String(id) && candidate.legal !== false
       );
-      if (!matchedCandidate || matchedCandidate.legal === false) return;
-      chooseObject(matchedCandidate.id, event?.detail?.mode || "toggle");
+      let matchedCandidate = legalCandidate(externalObjectId);
+      if (!matchedCandidate) return;
+      // A field click reaches only a pile's top card: it adds the pile's next
+      // copy that is not chosen yet, as long as the selection has room.
+      const pile = mode === "add" ? battlefieldPileFor(externalObjectId) : null;
+      if (pile && isObjectChosen(selected, matchedCandidate.id)) {
+        const choice = pileChoice(pile.ids, {
+          eligible: (id) => Boolean(legalCandidate(id)),
+          chosen: (id) => isObjectChosen(selected, id),
+          canAdd: () => selected.length < max,
+        });
+        if (choice?.add == null) return;
+        matchedCandidate = legalCandidate(choice.add);
+      }
+      chooseObject(matchedCandidate.id, mode);
     };
 
     window.addEventListener(SELECT_OBJECT_CHOICE_EVENT, onExternalObjectChoice);
     return () => {
       window.removeEventListener(SELECT_OBJECT_CHOICE_EVENT, onExternalObjectChoice);
     };
-  }, [canAct, candidates, chooseObject]);
+  }, [canAct, candidates, chooseObject, max, selected]);
 
   const canSubmit = isObjectSelectionValid(decision, selected);
   const selectedIds = useMemo(() => Array.from(selected), [selected]);
