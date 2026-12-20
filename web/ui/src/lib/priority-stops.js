@@ -438,3 +438,65 @@ export function createPriorityStops({
     },
   };
 }
+
+const SHORT_STEP_KEYS = Object.freeze({
+  BeginCombat: 'game.track.Combat',
+  DeclareAttackers: 'game.advance.attackers',
+  DeclareBlockers: 'game.advance.blockers',
+  FirstStrikeDamage: 'game.advance.damage',
+  CombatDamage: 'game.advance.damage',
+});
+const SHORT_STEP_FALLBACKS = Object.freeze({
+  'game.track.Combat': 'Combat', 'game.advance.attackers': 'Attackers',
+  'game.advance.blockers': 'Blockers', 'game.advance.damage': 'Damage',
+  'game.track.Upkeep': 'Upkeep', 'game.track.Draw': 'Draw', 'game.track.Main': 'Main I',
+  'game.track.Main2': 'Main II', 'game.track.End': 'End', 'game.track.Cleanup': 'Cleanup',
+});
+function shortStepLabel(phase, step, t) {
+  const key = (step && SHORT_STEP_KEYS[step]) || (step ? `game.step.${step}` : `game.track.${phase}`);
+  const text = t ? t(key) : null;
+  return text && text !== key ? text : (SHORT_STEP_FALLBACKS[key] || step || phase);
+}
+
+/**
+ * The pass button's "current → next" caption: the step priority sits in now,
+ * and the earliest later step this turn where it can come back to you (an
+ * "always" or "I can act" stop, or your own attack declaration). Past the
+ * last such stop a pass runs into the next turn.
+ */
+export function passPhaseFlow(state, stops = {}, t = null) {
+  const phase = normalizePhaseStep(state?.phase, state?.step);
+  if (!phase) return null;
+  const step = priorityStepKey(state);
+  const from = shortStepLabel(phase, phase === 'Combat' ? step : null, t);
+  const selected = priorityStopsForPlayer(stops || {}, state?.active_player, state?.perspective);
+  if (hasPotentialAttackers(state)) selected['step:DeclareAttackers'] ??= 'always';
+  const target = remainingPriorityStops(state).find(([candidatePhase, candidateStep]) =>
+    (candidatePhase !== phase && selected[`phase:${candidatePhase}`])
+    || (candidateStep && selected[`step:${candidateStep}`]));
+  if (!target) {
+    const next = t ? t('game.advance.nextTurn') : null;
+    return { from, to: next && next !== 'game.advance.nextTurn' ? next : 'Next Turn', nextTurn: true };
+  }
+  const [targetPhase, targetStep] = target;
+  const byPhase = selected[`phase:${targetPhase}`] && targetPhase !== phase;
+  return { from, to: shortStepLabel(targetPhase, byPhase ? null : targetStep, t), nextTurn: false };
+}
+
+/**
+ * Every label passPhaseFlow can show, so the pass button can be as wide as
+ * the widest one and keep its size from phase to phase.
+ */
+export function passPhaseFlowLabels(t = null) {
+  const steps = [
+    ...['Upkeep', 'Draw', 'Main'].map(phase => [phase, null]),
+    ...COMBAT_STEPS.map(step => ['Combat', step]),
+    ['Main2', null], ['End', null], ['Cleanup', null],
+  ];
+  const labels = [...new Set(steps.map(([phase, step]) => shortStepLabel(phase, step, t)))];
+  const next = t ? t('game.advance.nextTurn') : null;
+  return {
+    from: labels,
+    to: [...labels, next && next !== 'game.advance.nextTurn' ? next : 'Next Turn'],
+  };
+}

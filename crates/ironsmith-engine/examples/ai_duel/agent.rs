@@ -23,9 +23,24 @@ pub enum Seat<'a> {
     Network(&'a Model),
 }
 
+/// Called before each top-level priority, attack or block decision with the
+/// state a search can fork from (see cantrip/guide.rs). Native drivers only.
+pub type GuideHook<'a> = std::rc::Rc<
+    dyn Fn(
+            &mut Agent<'a>,
+            &GameState,
+            Option<&ironsmith::TurnRunner>,
+            &ironsmith::TriggerQueue,
+            &ironsmith::PriorityLoopState,
+            &ironsmith::decisions::context::DecisionContext,
+        ) + 'a,
+>;
+
 #[derive(Clone)]
 pub struct Agent<'a> {
     pub port: Option<Box<crate::port::Port>>,
+    pub guide: Option<GuideHook<'a>>,
+    pub guide_runner: Option<ironsmith::TurnRunner>,
     pub defense: Option<Box<crate::defense::State>>,
     pub study: Option<Box<crate::unified::Study>>,
     pub horizon: Option<Box<crate::horizon::Probe>>,
@@ -50,6 +65,9 @@ pub struct Agent<'a> {
     /// would do (on a copy of that seat's Forge memory) and record that as
     /// the label, with the network's own choice as "played".
     pub forge_teacher: bool,
+    /// Hybrid seats: decision kinds a network seat hands to Forge, as a
+    /// bitmask of the DELEGATE_* constants.
+    pub forge_delegate: [u8; 2],
     pub self_play: bool,
     pub collect_combat: bool,
     pub observe: bool,
@@ -172,10 +190,26 @@ impl Board {
     }
 }
 
+pub const DELEGATE_COMBAT: u8 = 1;
+pub const DELEGATE_TARGETS: u8 = 2;
+pub const DELEGATE_PRIORITY: u8 = 4;
+pub const DELEGATE_CHOICES: u8 = 8;
+
 impl<'a> Agent<'a> {
+    // Whether this seat asks Forge for this kind of decision.
+    // A Forge seat, or a network seat delegating this kind to Forge.
+    pub(crate) fn forge_for(&self, player: PlayerId, kind: u8) -> bool {
+        matches!(self.seats.get(player.index()), Some(Seat::Forge(_))) || self.delegates(player, kind)
+    }
+    pub(crate) fn delegates(&self, player: PlayerId, kind: u8) -> bool {
+        matches!(self.seats.get(player.index()), Some(Seat::Network(_)))
+            && self.forge_delegate[player.index()] & kind != 0
+    }
     pub fn new(seats: [Seat<'a>; 2], seed: u64, record: bool) -> Self {
         Self {
             port: None,
+            guide: None,
+            guide_runner: None,
             defense: seats
                 .iter()
                 .any(|s| matches!(s,Seat::Network(m) if m.defense.is_some()))
@@ -209,6 +243,7 @@ impl<'a> Agent<'a> {
             samples: vec![],
             forge_decisions: vec![],
             forge_teacher: false,
+            forge_delegate: [0; 2],
             self_play: false,
             collect_combat: false,
             observe: false,
@@ -330,10 +365,19 @@ impl<'a> Agent<'a> {
         forge: &[AttackerDeclaration],
         played: &[AttackerDeclaration],
     ) {
+        let plan = |d: &[AttackerDeclaration]| -> Vec<ironsmith::decision::AttackerDeclaration> {
+            d.iter()
+                .map(|a| ironsmith::decision::AttackerDeclaration {
+                    creature: a.creature,
+                    target: a.target.clone(),
+                })
+                .collect()
+        };
+        let (forge, played) = (plan(forge), plan(played));
         let start = self.samples.len();
-        let _ = (game, ctx, forge, played); // TEMP-VERIFY
+        self.attacks(game, ctx, Some(&forge));
         let labels: Vec<_> = self.samples.drain(start..).collect();
-        let _ = (game, ctx, forge, played); // TEMP-VERIFY
+        self.attacks(game, ctx, Some(&played));
         let actual: Vec<_> = self.samples.drain(start..).collect();
         self.merge_combat(labels, actual);
     }
@@ -344,10 +388,19 @@ impl<'a> Agent<'a> {
         forge: &[BlockerDeclaration],
         played: &[BlockerDeclaration],
     ) {
+        let plan = |d: &[BlockerDeclaration]| -> Vec<ironsmith::decision::BlockerDeclaration> {
+            d.iter()
+                .map(|b| ironsmith::decision::BlockerDeclaration {
+                    blocker: b.blocker,
+                    blocking: b.blocking,
+                })
+                .collect()
+        };
+        let (forge, played) = (plan(forge), plan(played));
         let start = self.samples.len();
-        let _ = (game, ctx, forge, played); // TEMP-VERIFY
+        self.blocks(game, ctx, Some(&forge));
         let labels: Vec<_> = self.samples.drain(start..).collect();
-        let _ = (game, ctx, forge, played); // TEMP-VERIFY
+        self.blocks(game, ctx, Some(&played));
         let actual: Vec<_> = self.samples.drain(start..).collect();
         self.merge_combat(labels, actual);
     }
@@ -546,12 +599,31 @@ impl Agent<'_> {
     }
 }
 
-impl DecisionMaker for Agent<'_> {
+impl<'a> DecisionMaker for Agent<'a> {
+    fn before_priority_context(
+        &mut self,
+        g: &GameState,
+        queue: &ironsmith::TriggerQueue,
+        state: &ironsmith::PriorityLoopState,
+        ctx: &ironsmith::decisions::context::DecisionContext,
+    ) {
+        if let Some(hook) = self.guide.clone() {
+            let runner = self.guide_runner.clone();
+            hook(self, g, runner.as_ref(), queue, state, ctx);
+        }
+        if let Some(observation) = self.port.as_ref().and_then(|port|port.observation.as_ref()) {
+            observation.set(crate::port::Observation::at(state));
+        }
+    }
+
     fn on_auto_pass(&mut self, g: &GameState, p: PlayerId) {
         if matches!(self.seats.get(p.index()), Some(Seat::Forge(_))) {
             self.forge_state(p).auto_pass(g, p);
-        } else if self.forge_teacher {
+        } else if self.forge_teacher || self.forge_delegate[p.index()] != 0 {
             self.forge[p.index()].auto_pass(g, p);
+        }
+        if matches!(self.seats.get(p.index()), Some(Seat::Network(_))) {
+            crate::planner::pass_root(self, g, p.index(), &LegalAction::PassPriority);
         }
     }
 
@@ -564,7 +636,7 @@ impl DecisionMaker for Agent<'_> {
     ) {
         if matches!(self.seats.get(viewer.index()), Some(Seat::Forge(_))) {
             self.forge_state(viewer).view(g, viewer, ids, c);
-        } else if self.forge_teacher {
+        } else if self.forge_teacher || self.forge_delegate[viewer.index()] != 0 {
             self.forge[viewer.index()].view(g, viewer, ids, c);
         }
     }
@@ -581,7 +653,7 @@ impl DecisionMaker for Agent<'_> {
         g: &GameState,
         c: &ironsmith::decisions::context::BooleanContext,
     ) -> bool {
-        if matches!(self.seats[c.player.index()], Seat::Forge(_)) {
+        if self.forge_for(c.player, DELEGATE_CHOICES) {
             use crate::forge::Origin;
             if self.priority_count > 128 && self.payments.decline_loop(g,c.player) {
                 self.forge_tag(g, c.player, "boolean", Origin::Harness, "decline_loop");
@@ -612,7 +684,7 @@ impl DecisionMaker for Agent<'_> {
         g: &GameState,
         c: &ironsmith::decisions::context::NumberContext,
     ) -> u32 {
-        if matches!(self.seats[c.player.index()], Seat::Forge(_)) {
+        if self.forge_for(c.player, DELEGATE_CHOICES) {
             self.forge_tag(g, c.player, "number", crate::forge::Origin::Forge, "choices");
             return crate::forge::number(g, c, self.forge_state(c.player));
         }
@@ -642,7 +714,7 @@ impl DecisionMaker for Agent<'_> {
         g: &GameState,
         c: &ironsmith::decisions::context::OrderContext,
     ) -> Vec<ObjectId> {
-        if matches!(self.seats[c.player.index()], Seat::Forge(_)) {
+        if self.forge_for(c.player, DELEGATE_CHOICES) {
             self.forge_tag(g, c.player, "order", crate::forge::Origin::Forge, "library");
             return crate::forge::order(g, c, &self.forge[c.player.index()]);
         }
@@ -672,7 +744,7 @@ impl DecisionMaker for Agent<'_> {
         g: &GameState,
         c: &ironsmith::decisions::context::PartitionContext,
     ) -> Vec<ObjectId> {
-        if matches!(self.seats[c.player.index()], Seat::Forge(_)) {
+        if self.forge_for(c.player, DELEGATE_CHOICES) {
             self.forge_tag(g, c.player, "partition", crate::forge::Origin::Forge, "library");
             return crate::forge::partition(g, c, self.forge_state(c.player));
         }
@@ -702,7 +774,7 @@ impl DecisionMaker for Agent<'_> {
         g: &GameState,
         c: &ironsmith::decisions::context::ProliferateContext,
     ) -> ironsmith::decisions::specs::ProliferateResponse {
-        if matches!(self.seats[c.player.index()], Seat::Forge(_)) {
+        if self.forge_for(c.player, DELEGATE_CHOICES) {
             self.forge_tag(g, c.player, "proliferate", crate::forge::Origin::Forge, "proliferate");
             return crate::forge::proliferate(g, c, self.forge[c.player.index()].profile);
         }
@@ -716,7 +788,7 @@ impl DecisionMaker for Agent<'_> {
     ) -> ironsmith::mana_payment::ManaPaymentResponse {
         use ironsmith::mana_payment::ManaPaymentResponse;
         self.prompts.count(c.player, "mana", false);
-        if matches!(self.seats[c.player.index()], Seat::Forge(_))
+        if self.forge_for(c.player, DELEGATE_PRIORITY)
             && let Some(answer) = crate::forge::reserve(g, c, &self.forge[c.player.index()])
         {
             if matches!(answer, ManaPaymentResponse::Cancel) {
@@ -768,7 +840,7 @@ impl DecisionMaker for Agent<'_> {
         g: &GameState,
         c: &ironsmith::decisions::context::TextInputContext,
     ) -> String {
-        if matches!(self.seats[c.player.index()], Seat::Forge(_))
+        if self.forge_for(c.player, DELEGATE_CHOICES)
             && c.require_known_value
             && let Some(name) = crate::forge::card_name(g, c, self.forge_state(c.player))
         {
@@ -806,7 +878,7 @@ impl DecisionMaker for Agent<'_> {
         g: &GameState,
         c: &ironsmith::decisions::context::SelectOptionsContext,
     ) -> Vec<usize> {
-        if matches!(self.seats[c.player.index()], Seat::Forge(_)) {
+        if self.forge_for(c.player, DELEGATE_CHOICES) {
             use crate::forge::Origin;
             if let Some(answer) = crate::forge::options(g, c, self.forge_state(c.player)) {
                 if let Some(other) = fallback::options(c)
@@ -834,7 +906,7 @@ impl DecisionMaker for Agent<'_> {
         g: &GameState,
         c: &ironsmith::decisions::context::ColorsContext,
     ) -> Vec<ironsmith::color::Color> {
-        if matches!(self.seats[c.player.index()], Seat::Forge(_)) {
+        if self.forge_for(c.player, DELEGATE_CHOICES) {
             let answer = crate::forge::colors(g, c, self.forge_state(c.player));
             return self.forge_checked(g, c.player, "colors", answer, "forge colors");
         }
@@ -855,7 +927,7 @@ impl DecisionMaker for Agent<'_> {
         g: &GameState,
         c: &ironsmith::decisions::context::CountersContext,
     ) -> Vec<(ironsmith::object::CounterType, u32)> {
-        if matches!(self.seats[c.player.index()], Seat::Forge(_)) {
+        if self.forge_for(c.player, DELEGATE_CHOICES) {
             let answer = crate::forge::counters(g, c);
             return self.forge_checked(g, c.player, "counters", answer, "forge counters");
         }
@@ -881,7 +953,7 @@ impl DecisionMaker for Agent<'_> {
                 port.safe.clear()
             }
             let base = self.choose_priority(game, ctx);
-            if matches!(self.seats[ctx.player.index()], Seat::Forge(_)) {
+            if self.forge_for(ctx.player, DELEGATE_PRIORITY) {
                 base
             } else if !cancelled
                 && !self.awaiting_choice()
@@ -904,7 +976,7 @@ impl DecisionMaker for Agent<'_> {
         if matches!(action, LegalAction::PassPriority)
             && !cancelled
             && !self.awaiting_choice()
-            && !matches!(self.seats[ctx.player.index()], Seat::Forge(_))
+            && !self.forge_for(ctx.player, DELEGATE_PRIORITY)
             && ctx.payment_proven_actions.is_none()
             && let Some(extra) = crate::resources::use_surplus(game, ctx.player, self, &ctx.actions)
         {
@@ -954,7 +1026,7 @@ impl DecisionMaker for Agent<'_> {
         g: &GameState,
         c: &ironsmith::decisions::context::SelectObjectsContext,
     ) -> Vec<ObjectId> {
-        if matches!(self.seats[c.player.index()], Seat::Forge(_)) {
+        if self.forge_for(c.player, DELEGATE_CHOICES) {
             return self.choose_objects(g, c);
         }
         let wildfire = crate::wildfire::plan(self, c.player);
@@ -1014,7 +1086,7 @@ impl DecisionMaker for Agent<'_> {
         g: &GameState,
         c: &ironsmith::decisions::context::DistributeContext,
     ) -> Vec<(Target, u32)> {
-        if matches!(self.seats[c.player.index()], Seat::Forge(_)) {
+        if self.forge_for(c.player, DELEGATE_CHOICES) {
             let answer = crate::forge::distribute(g, c, &self.forge[c.player.index()]);
             return self.forge_checked(g, c.player, "distribute", answer, "forge distribute");
         }
@@ -1023,7 +1095,7 @@ impl DecisionMaker for Agent<'_> {
     }
 
     fn decide_targets(&mut self, game: &GameState, ctx: &TargetsContext) -> Vec<Target> {
-        if matches!(self.seats[ctx.player.index()], Seat::Forge(_)) {
+        if self.forge_for(ctx.player, DELEGATE_TARGETS) {
             return self.choose_targets(game, ctx);
         }
         let wildfire = crate::wildfire::plan(self, ctx.player);
@@ -1093,6 +1165,9 @@ impl DecisionMaker for Agent<'_> {
             }
             return out;
         }
+        if self.delegates(ctx.player, DELEGATE_COMBAT) {
+            return crate::forge::attackers(game, ctx, self.forge_state(ctx.player));
+        }
         let out = self.attacks(game, ctx, None);
         if self.forge_teacher && matches!(self.seats[ctx.player.index()], Seat::Network(_)) {
             let mut memory = self.forge_shadow(ctx.player);
@@ -1115,6 +1190,9 @@ impl DecisionMaker for Agent<'_> {
             }
             return out;
         }
+        if self.delegates(ctx.player, DELEGATE_COMBAT) {
+            return crate::forge::blockers(game, ctx, self.forge_state(ctx.player));
+        }
         let out = self.blocks(game, ctx, None);
         if self.forge_teacher && matches!(self.seats[ctx.player.index()], Seat::Network(_)) {
             let mut memory = self.forge_shadow(ctx.player);
@@ -1131,7 +1209,7 @@ impl Agent<'_> {
         g: &GameState,
         c: &ironsmith::decisions::context::SelectObjectsContext,
     ) -> Vec<ObjectId> {
-        if matches!(self.seats[c.player.index()], Seat::Forge(_)) {
+        if self.forge_for(c.player, DELEGATE_CHOICES) {
             let answer = crate::forge::objects(g, c, self.forge_state(c.player));
             return self.forge_checked(g, c.player, "objects", answer, "forge objects");
         }
@@ -1280,7 +1358,7 @@ impl Agent<'_> {
             self.forge_tag(game, ctx.player, "targets", crate::forge::Origin::Harness, "target_cancel");
             return vec![];
         }
-        if matches!(self.seats[ctx.player.index()], Seat::Forge(_)) {
+        if self.forge_for(ctx.player, DELEGATE_TARGETS) {
             let answer = crate::forge::targets(game, ctx, self.forge_state(ctx.player));
             if self.record
                 && let Some(t) = &answer
@@ -1603,7 +1681,7 @@ impl Agent<'_> {
             self.forge_tag(game, ctx.player, "priority", Origin::Harness, "cancelled");
             return self.priority_fallback(pass);
         }
-        if matches!(self.seats[seat], Seat::Forge(_)) {
+        if self.forge_for(ctx.player, DELEGATE_PRIORITY) {
             let exhausted = self.payments.exhausted(ctx.player);
             self.forge_state(ctx.player);
             self.forge[seat].starting_gates.get_or_insert_with(|| {
@@ -2014,7 +2092,11 @@ impl Agent<'_> {
             return self.priority_fallback(forced());
         }
         if actions.len() == 1 {
-            return actions[0].clone();
+            let only = actions[0].clone();
+            if matches!(only, LegalAction::PassPriority) {
+                crate::planner::pass_root(self, game, ctx.player.index(), &only);
+            }
+            return only;
         }
         if tactics
             && let Some((action, event)) = crate::tactics::reaction(

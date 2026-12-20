@@ -5653,6 +5653,7 @@ fn run_priority_window(
                         let awaiting = recorder.awaiting_choice();
                         finish(game, trigger_queue, Some(&state), scope, result, awaiting)
                     } else {
+                        decision_maker.before_priority_context(game, trigger_queue, &state, &current_ctx);
                         apply_decision_context_with_dm(
                             game,
                             trigger_queue,

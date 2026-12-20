@@ -1039,3 +1039,83 @@
     display:none !important;
   }
 }
+
+/* Pass button label: "MAIN I → ATTACKERS", where priority is now (bold) and
+   where a pass takes it. It stands in for the word "Pass". */
+.action-strip-phase-flow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 13px;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.action-strip-phase-flow__from {
+  font-weight: 800;
+  color: #fff;
+  text-shadow: 0 0 6px rgba(255, 255, 255, 0.45);
+}
+.action-strip-phase-flow__arrow { font-weight: 600; opacity: 0.7; }
+.action-strip-phase-flow__to { font-weight: 500; opacity: 0.72; }
+.table-shell[data-focused-hud="true"] .battlefield-human-action-dock .action-strip-main-text-stack .action-strip-current-phase.action-strip-phase-flow {
+  display: flex;
+  inset: 0 6px;
+  font-size: 13px !important;
+  line-height: 1 !important;
+  letter-spacing: 0.08em !important;
+  opacity: 1;
+}
+
+/* End Turn keeps its label centred; only Pass carries the phase caption. */
+.table-shell[data-focused-hud="true"] .battlefield-human-action-dock .decision-quick-controls button.decision-phase-pass {
+  position: relative !important;
+  padding: 0 18px !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+/* Shortcut numbers: a small corner badge, bottom-right of each button. */
+.table-shell[data-focused-hud="true"] .battlefield-human-action-dock :is(.action-strip-main-text-stack, button.decision-phase-pass) .priority-shortcut-hint {
+  position: absolute;
+  right: 4px;
+  bottom: 3px;
+  margin: 0;
+  padding: 0 2px;
+  min-width: 9px;
+  border-width: 1px;
+  border-radius: 2px;
+  font-size: 8px;
+  line-height: 9px;
+  font-weight: 600;
+  opacity: 0.6;
+}
+
+/* The pass button's width comes from an invisible copy of every caption it
+   can show (PassPhaseFlowSizer), so it stays one size from phase to phase and
+   always fits its whole label. It no longer stretches into free dock space. */
+.action-strip-phase-flow-sizer {
+  display: flex !important;
+  height: 0 !important;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+  /* Room for the label's inset and the corner shortcut badge. */
+  padding: 0 22px !important;
+}
+.action-strip-phase-flow-sizer__slot { display: grid; }
+.action-strip-phase-flow-sizer__slot > * { grid-area: 1 / 1; }
+/* Inside the dock-sizing layer, whose !important rules outrank the
+   unlayered and later-layered 190px pins. */
+@layer fc-dock-sizing {
+  .table-shell[data-focused-hud="true"] .battlefield-human-action-dock .priority-inline-panel.priority-inline-panel.priority-inline-panel.priority-inline-panel.priority-inline-panel > .action-strip-layout.action-strip-layout.action-strip-layout:has(.action-strip-phase-flow-sizer),
+  .table-shell[data-focused-hud="true"] .battlefield-human-action-dock .action-strip-layout .action-strip-command-region.action-strip-command-region.action-strip-command-region.action-strip-command-region.action-strip-command-region:has(> .action-strip-main-region > .action-strip-phase-flow-sizer),
+  .table-shell[data-focused-hud="true"] .battlefield-human-action-dock .action-strip-layout .action-strip-main-region.action-strip-main-region.action-strip-main-region.action-strip-main-region.action-strip-main-region.action-strip-main-region:has(> .action-strip-phase-flow-sizer) {
+    flex: none !important;
+    width: max-content !important;
+    min-width: 0 !important;
+    max-width: none !important;
+  }
+}

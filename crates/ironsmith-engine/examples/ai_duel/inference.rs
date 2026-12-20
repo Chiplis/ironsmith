@@ -58,8 +58,8 @@ impl Opponent {
         static DIRECT_115: OnceLock<Result<Model, String>> = OnceLock::new();
         // The guide compares alternatives against the frozen direct pilot.
         // Its search state is per match, even when the weights are shared.
-        let guide = (difficulty == "guide-long")
-            .then(|| guide::Guide::new(decks))
+        let guide = matches!(difficulty, "guide-long" | "ace" | "basilisk")
+            .then(|| guide::Guide::named(decks, difficulty))
             .transpose()?;
         let difficulty = if guide.is_some() { "v115" } else { difficulty };
         let budget = match difficulty {

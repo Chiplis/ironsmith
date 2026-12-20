@@ -66,11 +66,11 @@ def schedule(manifest, train, offset, pairs, deals):
         seeds = [25000000 + offset * 100000 + i * 100 + j for j in range(deals)]
         jobs.append((fmt, pair, seeds))
     if (
-        len(counts) != 8
+        not counts
         or min(counts.values()) < pairs
         or not (0 < deals <= 100 and 0 < pairs)
     ):
-        raise ValueError("expected requested number of matchups in eight formats")
+        raise ValueError("expected requested number of matchups in every format")
     jobs.sort(
         key=lambda j: (
             j[0] != "commander",

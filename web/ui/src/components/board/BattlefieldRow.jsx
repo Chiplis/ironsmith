@@ -2,13 +2,17 @@ import { allocateBattlefieldScene, arenaBattlefieldRegion, battlefieldObjectIds 
 import { setFieldHoverDwell } from "@/lib/field-hover-dwell";
 import useBattlefieldScene from '@/hooks/useBattlefieldScene';
 import BattlefieldSceneCard from './scene/BattlefieldSceneCard';
+import CombatStackCounter from './CombatStackCounter';
+import { activeStackTargetKey, combatStackByCardId, combatStacksFromLayout, fannedPilesFromLayout } from '@/lib/combat-stacks';
+import { clearBattlefieldPiles, publishBattlefieldPiles, useChosenTargetIds } from '@/lib/battlefield-piles';
+import { useChosenObjectIds } from "@/context/ObjectSelectionContext";
 import { arenaPermanentKind } from '@/lib/mobile-arena';
 import { isSimpleTapManaAction, manaStripChoices } from "@/lib/land-mana-choices";
 import { compactLandOffsets } from '@/lib/compact-land-layout';
 import useBattlefieldAppearance from '@/hooks/useBattlefieldAppearance';
 import { useManaPaymentEditor } from "@/context/ManaPaymentEditorContext.shared";
 import useUiText from "@/i18n/useUiText";
-import { useRef, useLayoutEffect, useEffect, useCallback, useMemo, useState } from "react";
+import { useRef, useLayoutEffect, useEffect, useCallback, useId, useMemo, useState } from "react";
 import ManaAbilityPopover from "@/components/overlays/ManaAbilityPopover";
 import { manaPaymentActionMap, manaActivationCommand } from "@/lib/mana-payment-actions";
 import { manaActionSourceId } from "@/lib/mana-color-choice";
@@ -1464,6 +1468,61 @@ export default function BattlefieldRow({
   const landOffsets = useMemo(() => battlefieldAppearance.compactCards && battlefieldAppearance.compactLands && isPaperBattlefieldLayout && !useMobileBattlefieldToken
     ? compactLandOffsets(displayCards, paperLayout.gridPositionById) : new Map(),
   [battlefieldAppearance.compactCards, battlefieldAppearance.compactLands, isPaperBattlefieldLayout, useMobileBattlefieldToken, displayCards, paperLayout.gridPositionById]);
+  // Every fanned pile is published so decisions can choose "the next copy"
+  // of a pile: only its top card can be clicked.
+  const fannedPiles = useMemo(
+    () => (sceneEnabled ? fannedPilesFromLayout(paperLayout) : []),
+    [sceneEnabled, paperLayout],
+  );
+  const pileRowKey = useId();
+  useEffect(() => { publishBattlefieldPiles(pileRowKey, fannedPiles); }, [pileRowKey, fannedPiles]);
+  useEffect(() => () => clearBattlefieldPiles(pileRowKey), [pileRowKey]);
+  const chosenTargetIds = useChosenTargetIds();
+  const chosenSelectIds = useChosenObjectIds();
+  const decisionKind = state?.decision?.kind;
+  const selectCandidateIds = useMemo(() => new Set(
+    decisionKind === "select_objects"
+      ? (state.decision.candidates || []).filter((candidate) => candidate.legal !== false).map((candidate) => String(candidate.id))
+      : [],
+  ), [decisionKind, state?.decision?.candidates]);
+  // How many copies of each pile the open targets or selection prompt has chosen.
+  const pileChoiceByHolder = useMemo(() => {
+    const choosing = decisionKind === "select_objects" ? "select"
+      : legalTargetObjectIds.size ? "targets" : null;
+    if (!choosing) return new Map();
+    const eligible = (id) => (choosing === "select" ? selectCandidateIds.has(String(id)) : legalTargetObjectIds.has(Number(id)));
+    const chosen = new Set((choosing === "select" ? chosenSelectIds : chosenTargetIds).map(String));
+    const map = new Map();
+    for (const pile of fannedPiles) {
+      const copies = pile.ids.filter(eligible);
+      if (copies.length < 2) continue;
+      map.set(String(pile.holderId), { chosen: copies.filter((id) => chosen.has(String(id))).length, total: copies.length });
+    }
+    return map;
+  }, [decisionKind, legalTargetObjectIds, selectCandidateIds, chosenSelectIds, chosenTargetIds, fannedPiles]);
+  // Fanned piles of interchangeable combat candidates are declared by count.
+  const combatStacks = useMemo(
+    () => (sceneEnabled && isCombatDeclaration(combatMode) && typeof combatMode.stackTargets === "function"
+      ? combatStacksFromLayout(paperLayout, combatMode.candidates) : []),
+    [sceneEnabled, combatMode, paperLayout],
+  );
+  const combatStackLookup = useMemo(() => combatStackByCardId(combatStacks), [combatStacks]);
+  const combatStackLookupRef = useRef(combatStackLookup);
+  combatStackLookupRef.current = combatStackLookup;
+  const [stackTargetKeys, setStackTargetKeys] = useState({});
+  const stackTargetKeysRef = useRef(stackTargetKeys);
+  stackTargetKeysRef.current = stackTargetKeys;
+  useEffect(() => {
+    if (!isCombatDeclaration(combatMode)) setStackTargetKeys((prev) => (Object.keys(prev).length ? {} : prev));
+  }, [combatMode]);
+  const rememberStackTarget = useCallback((holderId, key) => {
+    if (key == null) return;
+    setStackTargetKeys((prev) => (prev[holderId] === key ? prev : { ...prev, [holderId]: key }));
+  }, []);
+  const clickCombatStack = useCallback((cm, stack) => {
+    const key = activeStackTargetKey(cm.stackTargets(stack.ids), stackTargetKeysRef.current[stack.holderId]);
+    if (key != null) cm.onStackClick?.(stack.ids, key);
+  }, []);
   const opponentRowTracks = useMemo(() => {
     if (battlefieldSide !== "top" || !battlefieldAppearance.compactCards || !battlefieldAppearance.compactLands || useMobileBattlefieldToken) return null;
     return Array.from({ length: paperLayout.rowCount }, (_, index) => {
@@ -2506,7 +2565,15 @@ export default function BattlefieldRow({
       const curMode = combatModeRef.current;
       if (!dt) return;
 
-      if (dt.dragging && curMode?.onDrop) {
+      const stack = curMode?.onStackClick ? combatStackLookupRef.current.get(String(dt.cardId)) : null;
+      if (stack) {
+        if (dt.dragging) {
+          rememberStackTarget(stack.holderId, curMode.onStackDrop?.(stack.ids, ue.clientX, ue.clientY));
+          clearHover();
+        } else if (!dt.held) {
+          clickCombatStack(curMode, stack);
+        }
+      } else if (dt.dragging && curMode?.onDrop) {
         curMode.onDrop(dt.cardId, ue.clientX, ue.clientY);
         clearHover();
       } else if (!dt.dragging && !dt.held) {
@@ -2520,7 +2587,7 @@ export default function BattlefieldRow({
     document.addEventListener("pointermove", onMove);
     document.addEventListener("pointerup", onUp);
     document.addEventListener("pointercancel", onUp);
-  }, [combatModeRef, startDragArrow, updateDragArrow, endDragArrow, hoverCard, clearHover, cancelCombatInspectHold]);
+  }, [combatModeRef, startDragArrow, updateDragArrow, endDragArrow, hoverCard, clearHover, cancelCombatInspectHold, rememberStackTarget, clickCombatStack]);
 
   const handleBattlefieldMovePointerDown = useCallback((event, card) => {
     const canReposition = (
@@ -2844,11 +2911,13 @@ export default function BattlefieldRow({
     if (cm?.candidates?.has?.(cardId) && typeof cm.onClick === "function") {
       event.preventDefault();
       event.stopPropagation();
-      cm.onClick(cardId);
+      const stack = cm.onStackClick ? combatStackLookupRef.current.get(String(cardId)) : null;
+      if (stack) clickCombatStack(cm, stack);
+      else cm.onClick(cardId);
       return;
     }
     handleCardSelectionClick(event, card);
-  }, [combatModeRef, handleCardSelectionClick]);
+  }, [combatModeRef, handleCardSelectionClick, clickCombatStack]);
 
   const handleRowClickFallback = useCallback((event) => {
     if (!isMobileBattleSingleRowLayout) return;
@@ -3297,10 +3366,38 @@ export default function BattlefieldRow({
             }}
           />
         );
+        const combatStack = combatStackLookup.get(String(card.id));
+        let stackCounter = null;
+        if (combatStack && combatStack.holderId === Number(card.id) && !isLayoutHold) {
+          const targets = combatMode.stackTargets(combatStack.ids);
+          const activeKey = activeStackTargetKey(targets, stackTargetKeys[combatStack.holderId]);
+          stackCounter = targets.length ? (
+            <CombatStackCounter
+              mode={combatMode.mode}
+              targets={targets}
+              activeKey={activeKey}
+              total={combatStack.ids.length}
+              onSelectTarget={(key) => rememberStackTarget(combatStack.holderId, key)}
+              onAdjust={(key, delta) => {
+                rememberStackTarget(combatStack.holderId, key);
+                combatMode.adjustStack(combatStack.ids, key, delta);
+              }}
+            />
+          ) : null;
+        }
+        const pileChoice = !isLayoutHold && !stackCounter ? pileChoiceByHolder.get(String(card.id)) : null;
+        if (pileChoice) {
+          stackCounter = (
+            <div className="pile-choice-badge" data-chosen={pileChoice.chosen > 0 ? "true" : "false"}
+              title={ui("{0} of {1} chosen", { 0: pileChoice.chosen, 1: pileChoice.total })}>
+              <b>{pileChoice.chosen}</b>/{pileChoice.total}
+            </div>
+          );
+        }
         return sceneEnabled ? <BattlefieldSceneCard
           key={paperLayout.visualKeyById.get(String(card.id))}
           scene={battlefieldScene} objectKey={paperLayout.visualKeyById.get(String(card.id))}
-          width={sceneBaseWidth} height={sceneBaseHeight}>{cardElement}</BattlefieldSceneCard> : cardElement;
+          width={sceneBaseWidth} height={sceneBaseHeight}>{cardElement}{stackCounter}</BattlefieldSceneCard> : cardElement;
       })}
       {frozenVisibleCards.map(({ key, card, position }) => (
         <GameCard

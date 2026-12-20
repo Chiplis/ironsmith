@@ -168,9 +168,14 @@ def assess(net, examples):
     )
 
 
+WARM = None
+
+
 def fit(kind, train, valid, seed, epochs, lr, dropout):
     torch.manual_seed(seed)
     net = kind()
+    if kind is Transformer and WARM is not None:
+        restore(net, WARM)
     opt = torch.optim.AdamW(net.parameters(), lr=lr, weight_decay=0.02)
     best = float("inf")
     history = []
@@ -211,9 +216,15 @@ def train(args):
         args.validation,
         args.held,
     )
-    nets = {"original": restore(Value(), base["planner"]["value"])}
+    try:
+        nets = {"original": restore(Value(), base["planner"]["value"])}
+    except (RuntimeError, ValueError):
+        nets = {"original": restore(Transformer(), base["planner"]["value"])}
     history = {}
-    for key, kind in [("single", Value), ("deep", Transformer)]:
+    global WARM
+    if args.warm:
+        WARM = base["planner"]["value"]
+    for key, kind in ([("deep", Transformer)] if args.warm else [("single", Value), ("deep", Transformer)]):
         nets[key], history[key] = fit(
             kind, train, valid, args.seed, args.epochs, args.lr, args.dropout
         )
@@ -257,6 +268,7 @@ if __name__ == "__main__":
     p.add_argument("--epochs", type=int, default=8)
     p.add_argument("--lr", type=float, default=0.002)
     p.add_argument("--dropout", type=float, default=0.0)
+    p.add_argument("--warm", action="store_true")
     args = p.parse_args()
     if not 0 <= args.dropout < 1 or not 0 < args.lr <= 1 or args.epochs < 1:
         p.error("invalid training parameters")

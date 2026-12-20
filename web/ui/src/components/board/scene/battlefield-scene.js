@@ -89,6 +89,7 @@ export function createBattlefieldScene(root, registry) {
     root.style.setProperty('--bf-cols', String(config.layout.maxCols));
     root.style.setProperty('--bf-rows', String(config.layout.rowCount));
     root.dataset.sceneScale = String(scale);
+    root.style.setProperty('--bf-scene-scale', String(scale));
     // Read outgoing poses before unregistering the old piles. A React
     // commit may have already replaced every card inside a surviving host.
     let origins;

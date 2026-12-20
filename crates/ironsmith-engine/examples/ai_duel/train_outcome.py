@@ -86,8 +86,8 @@ def read(paths, manifest, base, worlds=None):
         raise ValueError("unmatched training observations")
     if len(binaries) != 1:
         raise ValueError("mixed workers")
-    if len(totals) != 8 or not all(c["verified"] for c in totals.values()):
-        raise ValueError("need outcome data for all eight formats")
+    if not totals or not all(c["verified"] for c in totals.values()):
+        raise ValueError("need outcome data for every format")
     rows.sort(key=lambda r: (r[0], r[1], r[2]))
     return rows, dict(
         formats=totals,

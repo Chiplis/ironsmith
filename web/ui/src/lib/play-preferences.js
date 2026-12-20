@@ -27,20 +27,23 @@ export function storeGoldfishSeats(seats, storage = playPreferenceStorage()) {
 // Local AI engines a seat can hand control to. The value is the engine's
 // difficulty name for `enableDuelAi`.
 export const SEAT_AI_OPTIONS = Object.freeze([
+  { value: 'basilisk', label: 'Basilisk' },
   { value: 'guide-long', label: 'IronSmith' },
+  { value: 'ace', label: 'IronSmith Ace' },
   { value: 'forge', label: 'Forge' },
 ]);
+export const DEFAULT_DUEL_AI = SEAT_AI_OPTIONS[0].value;
 const SEAT_AI_KEY = 'ironsmith.seatAi';
 export function readSeatAi(storage = playPreferenceStorage()) {
   const saved = readPlayPreference(SEAT_AI_KEY, storage);
-  return SEAT_AI_OPTIONS.some(option => option.value === saved) ? saved : SEAT_AI_OPTIONS[0].value;
+  return SEAT_AI_OPTIONS.some(option => option.value === saved) ? saved : DEFAULT_DUEL_AI;
 }
 export function storeSeatAi(value, storage = playPreferenceStorage()) {
   writePlayPreference(SEAT_AI_KEY, value, storage);
 }
 
-// The seat a new local two-player game hands to the AI. IronSmith plays the
-// opponent by default; choosing another mode for that seat turns it off.
+// A new local two-player game gives the opponent seat to the AI.
+// Choosing another mode for that seat turns it off.
 const AI_SEAT_KEY = 'ironsmith.aiSeat';
 export function readAiSeat(storage = playPreferenceStorage()) {
   const saved = readPlayPreference(AI_SEAT_KEY, storage);

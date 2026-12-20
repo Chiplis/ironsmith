@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createPriorityPolicy } from '../src/lib/priority-policy.js';
-import { readAiSeat, readGoldfishSeats, readSeatAi, storeAiSeat, storeGoldfishSeats, storeSeatAi } from '../src/lib/play-preferences.js';
+import { SEAT_AI_OPTIONS, readAiSeat, readGoldfishSeats, readSeatAi, storeAiSeat, storeGoldfishSeats, storeSeatAi } from '../src/lib/play-preferences.js';
 import { seatControlMode } from '../src/lib/hotseat-follow.js';
 const memory = () => {
  const values = new Map();
@@ -42,14 +42,22 @@ test('invalid or unavailable storage preserves defaults and usable controls', ()
  }
 });
 
-test('IronSmith plays the opponent by default until another seat mode is chosen', () => {
+test('Basilisk is the default opponent and saved seat choices are respected', () => {
  const storage = memory();
  assert.equal(readAiSeat(storage), 1);
+ assert.equal(readSeatAi(storage), 'basilisk');
+ assert.equal(readSeatAi(null), 'basilisk');
+ assert.deepEqual(SEAT_AI_OPTIONS[0], { value: 'basilisk', label: 'Basilisk' });
+ storeSeatAi('guide-long', storage);
  assert.equal(readSeatAi(storage), 'guide-long');
+ storeSeatAi('basilisk', storage);
+ assert.equal(readSeatAi(storage), 'basilisk');
+ storeSeatAi('ace', storage);
+ assert.equal(readSeatAi(storage), 'ace');
  storeSeatAi('forge', storage);
  assert.equal(readSeatAi(storage), 'forge');
  storeSeatAi('unknown', storage);
- assert.equal(readSeatAi(storage), 'guide-long');
+ assert.equal(readSeatAi(storage), 'basilisk');
  storeAiSeat(null, storage);
  assert.equal(readAiSeat(storage), null);
  storeAiSeat(0, storage);

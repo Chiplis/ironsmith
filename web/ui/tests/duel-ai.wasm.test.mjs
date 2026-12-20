@@ -11,6 +11,12 @@ test('default and explicit guide-long search, play, and reset independently of v
     [1, undefined, red], [0, 'guide-long', green], [0, 'v115', green], [1, 'v115', red],
   ]));
 
+test('Ace searches both seats and releases its per-game budget on reset', () =>
+  playDuels((red, green) => [[0, 'ace', green], [1, 'ace', red]]));
+
+test('Basilisk plays both seats using the native fallback for unknown cards', () =>
+  playDuels((red, green) => [[0, 'basilisk', green], [1, 'basilisk', red]]));
+
 test('Forge opponents pay, attack, and release the AI seat on reset', () =>
   playDuels((red, green) => [
     [1, 'forge', red], [0, 'forge', green], [1, 'forge-reckless', red],
@@ -73,9 +79,11 @@ async function playDuels(matchups) {
       }
       assert.ok(state.players[1 - seat].life < 20);
       const [probes, scores, changes] = game.duelAiSearchCounts();
-      if (level === undefined || level === 'guide-long') {
+      if (level === undefined || level === 'guide-long' || level === 'ace') {
         assert.ok(probes > 0 && scores >= 2, `expected scored alternatives, got ${probes} probes and ${scores} scores`);
         assert.ok(probes <= 144 && changes <= scores);
+      } else if (level === 'basilisk') {
+        assert.ok(probes <= 32 && changes <= scores);
       } else if (level === 'forge-simulation') {
         assert.ok(probes > 0 && scores > 0 && changes <= scores,
           `Forge simulation reported ${probes} probes, ${scores} scores and ${changes} changes`);
@@ -95,6 +103,49 @@ async function playDuels(matchups) {
 }
 
 test('experimental pilot redraws an all-land seven twice and finishes bottoming', async () => {
+  const { events } = await allForestOpening('pilot');
+  assert.equal(events.filter(kind => kind === 'take_mulligan').length, 2, JSON.stringify(events));
+});
+
+test('Basilisk still plays a land if the all-land simulation cannot finish', async () => {
+  const { counts: [probes, , changes] } = await allForestOpening('basilisk');
+  assert.ok(probes > 0 && probes <= 32);
+  assert.equal(changes, 0);
+});
+
+test('Basilisk scores alternatives in a supported Pauper opening', async () => {
+  const game = new WasmGame();
+  try {
+    const names = ['Goblin Bushwhacker', 'Goblin Tomb Raider', 'Voldaren Epicure',
+      'Rally at the Hornburg', 'Lightning Bolt', 'Chain Lightning', 'Lava Dart'];
+    const sources = await Promise.all(['Mountain', 'Forest', ...names].map(async name =>
+      JSON.parse(await readFile(new URL(`../public/cards/${name.toLowerCase().replaceAll(' ', '-')}.json`, import.meta.url)))));
+    assert.deepEqual(JSON.parse(game.registerExternalCardSourcesJson(JSON.stringify(sources))).failed, []);
+    game.setDeferredPriorityAnalysis(true);
+    game.setDeferredManaOptions(true);
+    const decks = [Array(60).fill('Forest'), [...Array(32).fill('Mountain'), ...names.flatMap(name => Array(4).fill(name))]];
+    game.startMatch({ playerNames: ['Human', 'Basilisk'], startingLife: 20, seed: 36, format: 'normal', decks, startingPlayer: 1 });
+    game.setPerspective(0);
+    game.enableDuelAi(1, 'basilisk');
+    let state = game.uiState();
+    const actions = new Set();
+    for (let step = 0; step < 40 && !actions.has('cast_spell'); step++) {
+      const ai = state.decision.player === 1;
+      const command = ai ? game.getDuelAiCommand() :
+        await buildOpponentDecisionCommand({ ...state, duel_ai_seat: null }, game, { automated: true });
+      assert.ok(command, state.decision.kind);
+      if (ai) actions.add(command.action_ref?.kind ?? command.type);
+      state = game.dispatchForAutomation(command);
+    }
+    assert.ok(actions.has('play_land') && actions.has('cast_spell'));
+    const [probes, scores] = game.duelAiSearchCounts();
+    assert.ok(probes > 0 && probes <= 32 && scores >= 2);
+  } finally {
+    game.free();
+  }
+});
+
+async function allForestOpening(difficulty) {
   const game = new WasmGame();
   try {
     const forest = JSON.parse(await readFile(new URL('../public/cards/forest.json', import.meta.url)));
@@ -102,7 +153,7 @@ test('experimental pilot redraws an all-land seven twice and finishes bottoming'
     const decks = [Array(60).fill('Forest'), Array(60).fill('Forest')];
     game.startMatch({ playerNames: ['Human', 'Pilot'], startingLife: 20, seed: 36, format: 'normal', decks, startingPlayer: 1 });
     game.setPerspective(0);
-    game.enableDuelAi(1, 'pilot');
+    game.enableDuelAi(1, difficulty);
     let state = game.uiState();
     const events = [];
     for (let step = 0; step < 40; step++) {
@@ -114,13 +165,13 @@ test('experimental pilot redraws an all-land seven twice and finishes bottoming'
       state = game.dispatchForAutomation(command);
       if (events.includes('play_land')) break;
     }
-    assert.equal(events.filter(kind => kind === 'take_mulligan').length, 2, JSON.stringify(events));
     assert.ok(events.includes('keep_opening_hand'));
     assert.ok(events.includes('play_land'));
+    return { events, counts: [...game.duelAiSearchCounts()] };
   } finally {
     game.free();
   }
-});
+}
 
 test('switching study checkpoints preserves the distinct first-seven decisions', async () => {
   const game = new WasmGame();

@@ -336,6 +336,7 @@ impl Setup {
             hook: std::rc::Rc::new(hook),
             full: self.full,
             independent_combat: self.independent_combat,
+            observation: None,
             expanded,
             safe: vec![],
             suspended: std::rc::Rc::new(|| {
