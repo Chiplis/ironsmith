@@ -20,6 +20,7 @@ import { isObjectChosen, requestObjectSelection } from "@/lib/object-selection";
 import { Button } from "@/components/ui/button";
 import SurrenderConfirmation from "@/components/decisions/SurrenderConfirmation";
 import DecisionRouter from "@/components/decisions/DecisionRouter";
+import CombatDecisionWindow from "@/components/overlays/CombatDecisionWindow";
 import { choiceStepKey } from "@/lib/decision-key";
 import { useTranslatedDecisionText } from "@/i18n/useTranslatedDecisionText";
 import { DECISION_REASON_KEYS } from "@/i18n/decisionPhrases";
@@ -2490,6 +2491,7 @@ function PriorityBar({
   selectedObjectId = null,
   dockSubmitFooter = false,
   quickControls = null,
+  stripHost = null,
 }) {
   const ui = useUiText();
   const {
@@ -2616,7 +2618,9 @@ function PriorityBar({
     identity: "",
     expanded: true,
   });
-  const decisionDetailsExpanded = decisionDetailsState.identity !== decisionIdentity
+  // A prompt on the desktop strip has no fold: its options are always shown.
+  const decisionDetailsExpanded = Boolean(stripHost)
+    || decisionDetailsState.identity !== decisionIdentity
     || decisionDetailsState.expanded;
   const rolloutRef = useDecisionRollout(decisionIdentity, true);
   const viewedCards = temporaryLookView(state);
@@ -3009,6 +3013,7 @@ function PriorityBar({
             <div className="action-strip-command-region shrink-0 self-stretch" style={decisionButtonStyle}>
               <div className="action-strip-main-region h-full w-[132px] shrink-0 self-stretch" style={decisionButtonStyle}>
                 {renderExpandedPrimaryControl(false, true)}
+                <PassPhaseFlowSizer labels={passFlowLabels} />
               </div>
             </div>
           </div>
@@ -3022,6 +3027,90 @@ function PriorityBar({
     );
   }
 
+  const decisionMetaContent = (
+                    <div className="action-strip-decision-meta flex min-w-0 flex-1 flex-col justify-center px-1">
+                      <div className="flex min-w-0 items-baseline gap-2">
+                        <span className="decision-stage-chip">{decisionStageLabel(decision, t)}</span>
+                        <div className="action-strip-decision-title text-[11px] font-bold uppercase tracking-[0.14em]">
+                          <SymbolText text={resolveDecisionTitle(decision, t)} style={{ whiteSpace: "inherit" }} />
+                        </div>
+                        {toolbarDecisionSummary && (
+                          <div
+                            className="action-strip-decision-inline-summary truncate text-[11px]"
+                            aria-live="polite"
+                            title={toolbarDecisionSummary}
+                          >
+                            <SymbolText text={ui(toolbarDecisionSummary)} style={{ whiteSpace: "inherit" }} />
+                          </div>
+                        )}
+                      </div>
+                      {!toolbarDecisionSummary && decision?.source_name && (
+                        <div className="action-strip-decision-source truncate text-[11px]">
+                          <DecisionCardNameTrigger
+                            objectId={decision?.source_id}
+                            onInspect={handleActionCardInspect}
+                          >
+                            {normalizeDecisionText(decision.source_name)}
+                          </DecisionCardNameTrigger>
+                        </div>
+                      )}
+                    </div>
+  );
+  const decisionOptionsContent = (
+    <>
+                {showPeerWaitOpeningPreviews ? (
+                  <ViewedCardsStrip
+                    label={ui("Opening")}
+                    description={ui(peerWaitPreviewDescription)}
+                    sourceName={peerWait?.operation || ""}
+                    cards={peerWaitOpeningPreviewEntries}
+                    players={state?.players || []}
+                    perspective={state?.perspective}
+                    objectControllerById={objectControllerById}
+                    hoveredObjectId={hoveredObjectId}
+                    selectedObjectId={selectedObjectId}
+                    onCardHoverStart={handleViewedCardHoverStart}
+                    onCardHoverEnd={handleViewedCardHoverEnd}
+                    wrap
+                  />
+                ) : canAct ? (
+                  (!effectOrderingDecision && (
+                    <>
+                      {showInlineViewedCards ? (
+                        <ViewedCardsStrip
+                          label={ui(viewedCardsLabel)}
+                          description={ui(viewedCards?.description || "")}
+                          sourceName={viewedCardsSourceName}
+                          cards={viewedCardEntries}
+                          players={state?.players || []}
+                          perspective={state?.perspective}
+                          objectControllerById={objectControllerById}
+                          hoveredObjectId={hoveredObjectId}
+                          selectedObjectId={selectedObjectId}
+                          onCardHoverStart={handleViewedCardHoverStart}
+                          onCardHoverEnd={handleViewedCardHoverEnd}
+                          compact
+                        />
+                      ) : null}
+                      <DecisionRouter
+                        decision={decision}
+                        canAct={canAct}
+                        selectedObjectId={selectedObjectId}
+                        inlineSubmit={false}
+                        onSubmitActionChange={handleSubmitActionChange}
+                        hideDescription
+                        layout="strip"
+                        showStripSummary={false}
+                        toolbarSearchTarget={stripHost ? decisionToolbarSearchTarget : null}
+                      />
+                    </>
+                  ))
+                ) : (
+                  <span className="action-strip-waiting text-[12px] whitespace-nowrap">{ui("Waiting for") + " "}{playerDisplayName(state?.players || [], decision?.player)}
+                  </span>
+                )}
+    </>
+  );
   if (inline) {
     return (
       <>
@@ -3052,18 +3141,19 @@ function PriorityBar({
           ref={inlineRootRef}
           className={cn(
             "pointer-events-none absolute inset-0 z-[120] flex",
-            isPriorityDecision ? "items-stretch pt-0" : "items-start pt-0.5",
-            compactLandscapeViewport || isPriorityDecision ? "px-0" : "px-2"
+            isPriorityDecision || stripHost ? "items-stretch pt-0" : "items-start pt-0.5",
+            compactLandscapeViewport || isPriorityDecision || stripHost ? "px-0" : "px-2"
           )}
         >
         {!replaceMiddleControls ? <ManaPaymentTab manaPayment={manaPayment} anchorRect={inline ? manaTabAnchorRect : null} /> : null}
         <div
           ref={rolloutRef}
           className={cn(
-            "priority-inline-panel pointer-events-auto relative flex h-full w-full flex-col py-0",
-            isPriorityDecision && "priority-inline-panel--segmented",
-            isPriorityDecision && "priority-inline-panel--main-only",
-            compactLandscapeViewport || isPriorityDecision ? "px-0" : "px-2"
+            "priority-inline-panel pointer-events-auto relative flex h-full w-full py-0",
+            !stripHost && "flex-col",
+            (isPriorityDecision || stripHost) && "priority-inline-panel--segmented",
+            (isPriorityDecision || stripHost) && "priority-inline-panel--main-only",
+            compactLandscapeViewport || isPriorityDecision || stripHost ? "px-0" : "px-2"
           )}
           data-replaces-middle-controls={replaceMiddleControls ? "true" : "false"}
         >
@@ -3232,6 +3322,45 @@ function PriorityBar({
                   </div>
                 ))}
               </div>
+          ) : stripHost ? (
+            <>
+              {/* Desktop: the prompt is a window over the middle strip, from
+                  the stops legend to the screen's right edge. Its buttons
+                  stay here, where Pass stands. */}
+              {createPortal(
+                <section
+                  className="desktop-decision-window"
+                  data-decision-kind={decision?.kind || undefined}
+                  aria-label={resolveDecisionTitle(decision, t)}
+                >
+                  <header className="desktop-decision-window__header">
+                    {decisionMetaContent}
+                    <div
+                      ref={setDecisionToolbarSearchTarget}
+                      className="action-strip-decision-toolbar-search desktop-decision-window__search min-w-0"
+                    />
+                  </header>
+                  <div id="battlefield-decision-options" className="desktop-decision-window__body action-strip-decision-content">
+                    {decisionOptionsContent}
+                  </div>
+                </section>,
+                stripHost,
+              )}
+              {/* Same slots as Pass: the main action keeps the pass button's
+                  place and width; Cancel stands to its left. */}
+              <div className="action-strip-layout action-strip-layout--segmented desktop-decision-window-actions flex min-h-[46px] items-stretch gap-2">
+                {state?.cancelable ? (
+                  <div className="action-strip-cancel-region shrink-0 self-stretch">{renderCancelControl()}</div>
+                ) : null}
+                <div className="action-strip-command-region shrink-0 self-stretch" style={decisionButtonStyle}>
+                  <div className="action-strip-main-region h-full w-[132px] shrink-0 self-stretch" style={decisionButtonStyle}>
+                    {renderExpandedPrimaryControl(false, true)}
+                    <PassPhaseFlowSizer labels={passFlowLabels} />
+                  </div>
+                </div>
+              </div>
+              {quickControls}
+            </>
           ) : (
             <div
               className="action-strip-decision-stack flex min-h-0 min-w-0 flex-1 flex-col gap-1.5 py-1"
@@ -3278,33 +3407,7 @@ function PriorityBar({
                       onInspectObject={handleActionCardInspect}
                     />
                   ) : !effectOrderingDecision && (
-                    <div className="action-strip-decision-meta flex min-w-0 flex-1 flex-col justify-center px-1">
-                      <div className="flex min-w-0 items-baseline gap-2">
-                        <span className="decision-stage-chip">{decisionStageLabel(decision, t)}</span>
-                        <div className="action-strip-decision-title text-[11px] font-bold uppercase tracking-[0.14em]">
-                          <SymbolText text={resolveDecisionTitle(decision, t)} style={{ whiteSpace: "inherit" }} />
-                        </div>
-                        {toolbarDecisionSummary && (
-                          <div
-                            className="action-strip-decision-inline-summary truncate text-[11px]"
-                            aria-live="polite"
-                            title={toolbarDecisionSummary}
-                          >
-                            <SymbolText text={ui(toolbarDecisionSummary)} style={{ whiteSpace: "inherit" }} />
-                          </div>
-                        )}
-                      </div>
-                      {!toolbarDecisionSummary && decision?.source_name && (
-                        <div className="action-strip-decision-source truncate text-[11px]">
-                          <DecisionCardNameTrigger
-                            objectId={decision?.source_id}
-                            onInspect={handleActionCardInspect}
-                          >
-                            {normalizeDecisionText(decision.source_name)}
-                          </DecisionCardNameTrigger>
-                        </div>
-                      )}
-                    </div>
+                    decisionMetaContent
                   )}
                   <div
                     ref={setDecisionToolbarSearchTarget}
@@ -3354,56 +3457,7 @@ function PriorityBar({
                 className="action-strip-decision-content min-w-0 flex-1 overflow-hidden"
                 hidden={!decisionDetailsExpanded}
               >
-                {showPeerWaitOpeningPreviews ? (
-                  <ViewedCardsStrip
-                    label={ui("Opening")}
-                    description={ui(peerWaitPreviewDescription)}
-                    sourceName={peerWait?.operation || ""}
-                    cards={peerWaitOpeningPreviewEntries}
-                    players={state?.players || []}
-                    perspective={state?.perspective}
-                    objectControllerById={objectControllerById}
-                    hoveredObjectId={hoveredObjectId}
-                    selectedObjectId={selectedObjectId}
-                    onCardHoverStart={handleViewedCardHoverStart}
-                    onCardHoverEnd={handleViewedCardHoverEnd}
-                    wrap
-                  />
-                ) : canAct ? (
-                  (!effectOrderingDecision && (
-                    <>
-                      {showInlineViewedCards ? (
-                        <ViewedCardsStrip
-                          label={ui(viewedCardsLabel)}
-                          description={ui(viewedCards?.description || "")}
-                          sourceName={viewedCardsSourceName}
-                          cards={viewedCardEntries}
-                          players={state?.players || []}
-                          perspective={state?.perspective}
-                          objectControllerById={objectControllerById}
-                          hoveredObjectId={hoveredObjectId}
-                          selectedObjectId={selectedObjectId}
-                          onCardHoverStart={handleViewedCardHoverStart}
-                          onCardHoverEnd={handleViewedCardHoverEnd}
-                          compact
-                        />
-                      ) : null}
-                      <DecisionRouter
-                        decision={decision}
-                        canAct={canAct}
-                        selectedObjectId={selectedObjectId}
-                        inlineSubmit={false}
-                        onSubmitActionChange={handleSubmitActionChange}
-                        hideDescription
-                        layout="strip"
-                        showStripSummary={false}
-                      />
-                    </>
-                  ))
-                ) : (
-                  <span className="action-strip-waiting text-[12px] whitespace-nowrap">{ui("Waiting for") + " "}{playerDisplayName(state?.players || [], decision?.player)}
-                  </span>
-                )}
+                {decisionOptionsContent}
               </div>
               {submitInFooter ? (
                 <div className="action-strip-submit-row decision-stack-footer">
@@ -3746,7 +3800,7 @@ function PriorityBar({
   );
 }
 
-function CombatBar({ anchor = null, inline = false, replaceMiddleControls = false, decision, canAct, quickControls = null }) {
+function CombatBar({ anchor = null, inline = false, replaceMiddleControls = false, decision, canAct, quickControls = null, stripHost = null }) {
   const ui = useUiText();
   const { t } = useI18n();
   const {
@@ -3755,6 +3809,7 @@ function CombatBar({ anchor = null, inline = false, replaceMiddleControls = fals
     multiplayer,
     playerAccentOverrides,
   } = useGame();
+  const passFlowLabels = useMemo(() => passPhaseFlowLabels(t), [t]);
   const { style: decisionButtonStyle, isLocal: localDecisionButton } =
     useDecisionButtonAccent(state, decision, playerAccentOverrides);
   const decisionIdentity = [
@@ -3827,12 +3882,15 @@ function CombatBar({ anchor = null, inline = false, replaceMiddleControls = fals
             <div className="action-strip-command-region shrink-0 self-stretch" style={decisionButtonStyle}>
               <div className="action-strip-main-region h-full w-[132px] shrink-0 self-stretch" style={decisionButtonStyle}>
                 {primaryControl}
+                {/* Same width as the pass button, so the main action keeps one slot. */}
+                <PassPhaseFlowSizer labels={passFlowLabels} />
               </div>
             </div>
           </div>
           {quickControls}
           <DecisionRouter decision={decision} canAct={canAct} combatInline onCombatActionChange={handleCombatActionChange} />
         </div>
+        <CombatDecisionWindow decision={decision} canAct={canAct} host={stripHost} />
       </div>
     );
   }
@@ -3981,6 +4039,7 @@ export default function DecisionPopupLayer({
   mobileBattleDockOrientation = "horizontal",
   dockSubmitFooter = false,
   quickControls = null,
+  stripHost = null,
 }) {
   const { state, surrenderRequested, loopShortcut } = useGame();
   const decision = useMemo(
@@ -4046,7 +4105,7 @@ export default function DecisionPopupLayer({
       />
     );
   } else if (decision?.kind === "attackers" || decision?.kind === "blockers") {
-    content = <CombatBar anchor={anchor} inline={priorityInline} replaceMiddleControls={replaceMiddleControls} decision={decision} canAct={canAct} quickControls={quickControls} />;
+    content = <CombatBar anchor={anchor} inline={priorityInline} replaceMiddleControls={replaceMiddleControls} decision={decision} canAct={canAct} quickControls={quickControls} stripHost={stripHost} />;
   } else {
     content = (
       <PriorityBar
@@ -4056,6 +4115,7 @@ export default function DecisionPopupLayer({
         selectedObjectId={selectedObjectId}
         dockSubmitFooter={dockSubmitFooter}
         quickControls={quickControls}
+        stripHost={stripHost}
       />
     );
   }

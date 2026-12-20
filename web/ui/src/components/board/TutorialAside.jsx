@@ -51,9 +51,13 @@ export default function TutorialAside({ legend, accent }) {
     if (!divider) return undefined;
     const measure = () => {
       // Narrow strips hide the legend's slot; nothing is reserved for it then.
-      const reserve = aside.getClientRects().length === 0 ? 0
+      const hidden = aside.getClientRects().length === 0;
+      const reserve = hidden ? 0
         : Math.max(0, Math.ceil(divider.getBoundingClientRect().right - aside.getBoundingClientRect().left));
       divider.style.setProperty('--phase-aside-reserve', `${reserve}px`);
+      // Decision prompts cover the legend's box; without one they need a fallback.
+      if (hidden) divider.dataset.asideHidden = 'true';
+      else delete divider.dataset.asideHidden;
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -61,6 +65,7 @@ export default function TutorialAside({ legend, accent }) {
     return () => {
       observer.disconnect();
       divider.style.removeProperty('--phase-aside-reserve');
+      delete divider.dataset.asideHidden;
     };
   }, []);
 

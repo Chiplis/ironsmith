@@ -8,7 +8,7 @@ import { createServer } from "vite";
 const UI_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 test(
-  "active decision instructions stay readable while choice details can collapse",
+  "decision prompts open on the middle strip with options in columns",
   { timeout: 60000 },
   async () => {
     const server = await createServer({
@@ -26,102 +26,57 @@ test(
       await page.route('https://**/*', route => /scryfall\.io|\.(jpg|png|webp)/.test(route.request().url())
         ? route.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGP4DwQACfsD/fteaysAAAAASUVORK5CYII=', 'base64') }) : route.abort());
       const base = "http://127.0.0.1:" + server.httpServer.address().port;
-      await page.goto(base + "/tests/diagnostics-layout.html?kind=select_options");
-      const popup = page.locator(".battlefield-human-decision-panel").first();
-      await popup.locator(".battlefield-decision-disclosure-toggle").waitFor({ timeout: 30000 });
+      // The prompt is a window on the middle strip, from the stops legend to
+      // the screen's right edge; its buttons stay in the bottom-right dock.
+      const checkStripWindow = async (kind) => {
+        await page.goto(base + `/tests/diagnostics-layout.html?kind=${kind}`);
+        const win = page.locator(".table-phase-divider .desktop-decision-window");
+        await win.waitFor({ timeout: 30000 });
+        await page.waitForTimeout(450);
+        const bounds = await win.boundingBox();
+        const legend = await page.locator(".phase-track-aside").boundingBox();
+        assert.ok(Math.abs(bounds.x + bounds.width - 1365) <= 1, `${kind}: the window reaches the right edge`);
+        assert.ok(Math.abs(bounds.x - legend.x) <= 2, `${kind}: the window starts at the stops legend`);
+        assert.ok(await win.locator(".decision-stage-chip").isVisible(), `${kind}: the stage is named`);
+        assert.ok(await win.locator(".action-strip-decision-title").isVisible(), `${kind}: the title is visible`);
+        assert.equal(await page.locator(".battlefield-decision-disclosure-toggle").count(), 0, `${kind}: options never fold away`);
 
-      const bounds = await popup.boundingBox();
-      assert.ok(bounds.width >= 260 && bounds.width <= 340, "the instruction fits in the reserved dock lane");
-      assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= 1365, "the popup stays within the viewport");
-      assert.equal(await popup.locator(".action-strip-decision-stack").getAttribute("data-details-expanded"), "true");
-      assert.ok(await popup.locator(".action-strip-decision-inline-summary").isVisible());
-      const toolbarBounds = await popup.locator(".action-strip-decision-toolbar").boundingBox();
-      assert.ok(toolbarBounds.y >= bounds.y, "the decision heading starts inside the popup");
-      assert.ok(toolbarBounds.y + toolbarBounds.height <= bounds.y + bounds.height, "the decision heading is not clipped by the popup");
-      const optionsList = popup.locator(".decision-strip-scroll--vertical-options");
-      await optionsList.waitFor();
-      const listBounds = await optionsList.boundingBox();
-      const firstOption = popup.locator(".decision-option-row--vertical-select").first();
-      const firstOptionBounds = await firstOption.boundingBox();
-      const secondOptionBounds = await popup.locator(".decision-option-row--vertical-select").nth(1).boundingBox();
-      const listMetrics = await optionsList.evaluate((node) => ({
-        clientHeight: node.clientHeight,
-        scrollHeight: node.scrollHeight,
-        scrollWidth: node.scrollWidth,
-        clientWidth: node.clientWidth,
-      }));
-      assert.ok(firstOptionBounds.x >= bounds.x, "the first choice starts within the popup");
-      assert.ok(firstOptionBounds.x < bounds.x + bounds.width, "the first choice is placed inside the visible popup");
-      assert.ok(firstOptionBounds.height >= 36, "choices keep a compact but usable hit target");
-      assert.ok(secondOptionBounds.y >= firstOptionBounds.y + firstOptionBounds.height, "choices stack vertically with a small gap");
-      assert.ok(listBounds.height <= 150, "the choices list stays compact and bounded");
-      assert.ok(listBounds.y + listBounds.height <= bounds.y + bounds.height, "the choices list stays inside the popup");
-      assert.ok(listMetrics.scrollHeight > listMetrics.clientHeight, "long choice lists scroll vertically");
-      assert.ok(listMetrics.scrollWidth <= listMetrics.clientWidth + 1, "the choices list has no horizontal overflow");
-      const submitSlot = page.locator(".battlefield-human-decision-panel .decision-stack-footer .action-strip-submit-button").first();
-      const submitBounds = await submitSlot.boundingBox();
-      assert.ok(submitBounds, "the expanded decision keeps Submit visible");
-      assert.ok(submitBounds.x >= bounds.x && submitBounds.x + submitBounds.width <= bounds.x + bounds.width, "Submit stays inside the popup width");
-      assert.ok(submitBounds.y >= bounds.y && submitBounds.y + submitBounds.height <= bounds.y + bounds.height, "Submit stays inside the popup footer");
+        const options = win.locator(".decision-target-option");
+        assert.ok(await options.count() >= 2, `${kind}: options render in the window`);
+        const first = await options.nth(0).boundingBox();
+        const second = await options.nth(1).boundingBox();
+        assert.equal(Math.round(second.y), Math.round(first.y), `${kind}: the first options share a row (columns)`);
+        assert.ok(second.x >= first.x + first.width, `${kind}: columns run left to right`);
+        assert.ok(first.height >= 24 && first.height <= 32, `${kind}: options are compact chips`);
+        const body = await win.locator(".desktop-decision-window__body").evaluate((node) => ({
+          overflowY: getComputedStyle(node).overflowY,
+          scrollWidth: node.scrollWidth,
+          clientWidth: node.clientWidth,
+          bottom: node.getBoundingClientRect().bottom,
+        }));
+        assert.equal(body.overflowY, "auto", `${kind}: long option lists scroll vertically`);
+        assert.ok(body.scrollWidth <= body.clientWidth + 1, `${kind}: no horizontal overflow`);
+        assert.ok(body.bottom <= bounds.y + bounds.height + 1, `${kind}: the body stays inside the window`);
 
-      await popup.getByRole("button", { name: "Hide options", exact: true }).click();
-      assert.equal(await popup.locator(".action-strip-decision-stack").getAttribute("data-details-expanded"), "false");
-      assert.ok(await popup.locator(".decision-main-button").isVisible(), "the collapsed main action labels the decision");
-      assert.equal(await popup.locator(".action-strip-decision-content").isVisible(), false);
-      const compactBounds = await popup.boundingBox();
-      assert.ok(compactBounds.width <= 480, "collapsed actions keep their heading and controls in a bounded row");
-      assert.ok(compactBounds.height >= 36, "the select action header remains visible while options are hidden");
-      assert.ok(compactBounds.height <= 72, `collapsed actions occupy a single row (height=${compactBounds.height})`);
-      assert.ok(await popup.locator(".decision-stage-chip").isVisible(), "the Select stage remains visible while collapsed");
-      assert.equal(await popup.locator(".action-strip-decision-title").isVisible(), false, "the compact row omits the redundant long heading");
-      assert.ok(await popup.getByRole("button", { name: "Show options", exact: true }).isVisible(), "the options can be reopened while collapsed");
-      const dockRect = await page.locator("[data-human-action-dock]").boundingBox();
-      const dockBounds = {
-        left: dockRect.x,
-        top: dockRect.y,
-        right: dockRect.x + dockRect.width,
-        bottom: dockRect.y + dockRect.height,
-      };
-      const zoneBounds = await page.locator(".zone-pile-slot, .deck-zone-pile").evaluateAll((nodes) => nodes
-        .map((node) => {
+        const actions = page.locator("[data-human-action-dock] .desktop-decision-window-actions");
+        assert.ok(await actions.isVisible(), `${kind}: the dock keeps the decision's buttons`);
+        assert.equal(await win.locator(".action-strip-submit-button, .decision-cancel-button").count(), 0, `${kind}: no buttons in the window`);
+
+        // A card preview (fixed, z 30010) dropped over the window stays under it.
+        const covered = await win.evaluate((node) => {
           const rect = node.getBoundingClientRect();
-          const style = getComputedStyle(node);
-          return style.display === "none" || style.visibility === "hidden" || Number(style.opacity) === 0
-            || rect.width <= 0 || rect.height <= 0
-            ? null
-            : { className: node.className, zone: node.closest("[data-zone-id]")?.getAttribute("data-zone-id"), left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom };
-        })
-        .filter(Boolean));
-      const collidedZones = zoneBounds.filter((zone) => !(dockBounds.right <= zone.left || dockBounds.left >= zone.right
-        || dockBounds.bottom <= zone.top || dockBounds.top >= zone.bottom));
-      assert.deepEqual(collidedZones, [], `the collapsed action sheet avoids deck, graveyard, and exile piles; dock=${JSON.stringify(dockBounds)}`);
-      assert.ok(await submitSlot.count() > 0, "the active decision keeps its submit action mounted");
-      assert.equal(await submitSlot.isVisible(), true, "Submit remains available beside the collapsed heading");
-
-      await popup.getByRole("button", { name: "Show options", exact: true }).evaluate((button) => button.click());
-      assert.equal(await popup.locator(".action-strip-decision-stack").getAttribute("data-details-expanded"), "true");
-      assert.ok(await popup.locator(".action-strip-decision-content").isVisible());
-      assert.ok(await submitSlot.isVisible(), "Submit returns with the expanded options");
-
-      await page.goto(base + "/tests/diagnostics-layout.html?kind=select_objects");
-      const objectPopup = page.locator(".battlefield-human-decision-panel").first();
-      const objectList = objectPopup.locator(".decision-strip-scroll--vertical-object-options");
-      await objectList.waitFor({ timeout: 30000 });
-      const objectPopupBounds = await objectPopup.boundingBox();
-      assert.ok(objectPopupBounds.width >= 260, "long action details retain a usable dock width");
-      assert.ok(objectPopupBounds.width <= 340, "long labels stay inside the reserved hand lane");
-      const objectRows = objectPopup.locator(".decision-option-row--vertical-object-select");
-      const firstObjectBounds = await objectRows.first().boundingBox();
-      const secondObjectBounds = await objectRows.nth(1).boundingBox();
-      const objectListMetrics = await objectList.evaluate((node) => ({
-        clientHeight: node.clientHeight,
-        scrollHeight: node.scrollHeight,
-        scrollWidth: node.scrollWidth,
-        clientWidth: node.clientWidth,
-      }));
-      assert.ok(secondObjectBounds.y >= firstObjectBounds.y + firstObjectBounds.height, "select-object choices stack vertically");
-      assert.ok(objectListMetrics.scrollHeight > objectListMetrics.clientHeight, "select-object choices scroll vertically");
-      assert.ok(objectListMetrics.scrollWidth <= objectListMetrics.clientWidth + 1, "select-object choices do not overflow horizontally");
+          const preview = document.createElement("div");
+          preview.className = "floating-card-preview";
+          Object.assign(preview.style, { position: "fixed", left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px`, pointerEvents: "auto", background: "red" });
+          document.body.appendChild(preview);
+          const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+          preview.remove();
+          return !node.contains(hit);
+        });
+        assert.equal(covered, false, `${kind}: card previews cannot cover the prompt`);
+      };
+      await checkStripWindow("select_options");
+      await checkStripWindow("select_objects");
 
       await page.locator('[data-zone-pile="graveyard"][data-zone-owner="1"]').evaluate((button) => button.click());
       const opponentGraveyardCard = page.locator('[data-zone-card="graveyard"][data-object-id="1001"]');

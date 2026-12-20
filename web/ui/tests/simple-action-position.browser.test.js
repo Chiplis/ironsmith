@@ -28,6 +28,9 @@ test('looking, combat, and effect ordering keep the primary action in the priori
       sameSlot(looking, await button.boundingBox());
       await open('combatCycle');
       assert.match(await button.textContent(), /no attackers/i);
+      const prompt = page.locator('.desktop-decision-strip .desktop-decision-window');
+      assert.equal(await prompt.getAttribute('data-decision-kind'), 'attackers');
+      assert.equal(await prompt.locator('.combat-declaration-empty').textContent(), 'No attackers declared yet.');
       const attacking = await button.boundingBox();
       const hint = await page.locator('.table-phase-divider .phase-combat-hint').boundingBox();
       assert.ok(hint.y + hint.height < attacking.y);
@@ -35,13 +38,19 @@ test('looking, combat, and effect ordering keep the primary action in the priori
         await page.getByRole('button', { name: 'Next decision', exact: true }).click();
         await page.waitForTimeout(500);
         sameSlot(attacking, await button.boundingBox());
+        if (step === 1) {
+          assert.equal(await prompt.getAttribute('data-decision-kind'), 'blockers');
+          assert.equal(await prompt.locator('.combat-declaration-empty').textContent(), 'No blockers declared yet.');
+        } else {
+          assert.equal(await prompt.count(), 0, 'the combat prompt clears when priority returns');
+        }
       }
       for (const [kind, label, indices] of [
         ['replacement', 'Apply First', [1]],
         ['trigger', 'Submit Order', [1, 0]],
       ]) {
         await open(`effectOrder=${kind}`);
-        assert.equal((await button.textContent()).trim(), label);
+        assert.equal((await button.textContent()).trim().replace(/\d+$/, ''), label, 'label, minus the shortcut badge digit');
         sameSlot(attacking, await button.boundingBox());
         assert.equal(await page.locator('[data-human-action-dock] .action-strip-decision-stack').count(), 0);
         assert.equal(await page.locator('[data-human-action-dock] .battlefield-decision-disclosure-toggle').count(), 0);
@@ -54,17 +63,25 @@ test('looking, combat, and effect ordering keep the primary action in the priori
       for (let step = 1; step <= 3; step++) {
         await page.getByRole('button', { name: 'Next decision', exact: true }).click();
         await page.waitForTimeout(600);
+        assert.equal(await prompt.getAttribute('data-decision-kind'), [null, 'select_objects', 'mana_payment', 'targets'][step]);
         if (step === 2) {
-          // Payment trades the primary button for a Pay / Pay & hold menu
-          // over the dock, and offers no Cancel button.
+          // Payment trades the primary button for Pay, Pay & hold and Cancel
+          // (under Pay & hold) in a window right of the pips, over the legend.
           assert.equal(await button.count(), 0);
-          const pay = page.locator('[data-action-popover] [data-space-primary-action]');
-          assert.equal((await pay.textContent()).replace(/^\d/, '').trim(), 'Pay');
-          assert.equal(await page.locator('.mana-payment-editor-busy').textContent(), 'Improving');
-          assert.equal(await page.getByRole('button', { name: 'Cancel', exact: true }).count(), 0);
-          const menu = await page.locator('[data-action-popover]').boundingBox();
-          const dock = await page.locator('[data-human-action-dock]').boundingBox();
-          assert.ok(menu.y + menu.height <= dock.y + dock.height, 'the menu stands over the dock');
+          const actions = page.locator('.desktop-payment-actions');
+          await actions.waitFor();
+          const pay = actions.locator('[data-space-primary-action]');
+          assert.equal((await pay.innerText()).replace(/\s*\d+$/, '').trim().toLowerCase(), 'pay');
+          const hold = actions.locator('.desktop-payment-action--hold');
+          const cancel = actions.locator('.desktop-payment-action--cancel');
+          assert.equal(await cancel.count(), 1, 'payment offers Cancel again');
+          const holdBox = await hold.boundingBox();
+          const cancelBox = await cancel.boundingBox();
+          assert.ok(cancelBox.y >= holdBox.y + holdBox.height - 1 && Math.abs(cancelBox.x - holdBox.x) <= 1, 'Cancel sits under Pay & hold');
+          const pipsBox = await page.locator('.desktop-mana-payment-panel').boundingBox();
+          const actionsBox = await actions.boundingBox();
+          assert.ok(actionsBox.x >= pipsBox.x + pipsBox.width - 2 && actionsBox.x - pipsBox.x - pipsBox.width <= 4, 'the actions stand right of the pips');
+          assert.equal(await page.locator('[data-action-popover]').count(), 0, 'no Pay menu over the dock');
           continue;
         }
         sameSlot(castingSlot, await button.boundingBox());

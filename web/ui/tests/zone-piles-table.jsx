@@ -115,7 +115,7 @@ function Fixture(){
  }
  if (new URLSearchParams(location.search).has("effectOrder")) {
    const replacement = new URLSearchParams(location.search).get("effectOrder") === "replacement";
-   state.decision = {kind:"select_options",player:0,reason:replacement ? "replacement effect" : "ordering",description:replacement ? "Choose which replacement effect to apply" : "Order triggered abilities on the stack",min:replacement ? 1 : 2,max:replacement ? 1 : 2,options:[{index:0,description:"Ornithopter",object_id:1},{index:1,description:"Myr Moonvessel",object_id:2}]};
+   state.decision = {kind:"select_options",player:0,reason:replacement ? "replacement effect" : "ordering",description:replacement ? "Choose which replacement effect to apply" : "Order triggered abilities. Put them on the stack in any order.",min:replacement ? 1 : 2,max:replacement ? 1 : 2,options:[{index:0,description:"Ornithopter",object_id:1},{index:1,description:"Myr Moonvessel",object_id:2}]};
  }
  if (new URLSearchParams(location.search).has("keepHand")) {
    state.stack=[];

@@ -141,6 +141,8 @@ export default function TableCore({
   ].join('|'));
   const [openDecklist, setOpenDecklist] = useState(null);
   const [paymentFooterHost, setPaymentFooterHost] = useState(null);
+  // The middle strip's window for decision prompts (see DecisionPopupLayer).
+  const [decisionStripHost, setDecisionStripHost] = useState(null);
   const [humanActionDockPosition, setHumanActionDockPosition] = useState(null);
   const {
     portraitCompactViewport,
@@ -440,7 +442,9 @@ export default function TableCore({
     && players.length > 1;
   const humanQuickControlsElement = focusedHudDesktop ? (
     <div className="battlefield-human-quick-controls decision-quick-controls">
-      {isActivePlayer && canShowPhasePass(state) && <button
+      {/* Unavailable End turn still holds its space (hidden, inert), so the
+          main action keeps one slot through combat and the opponent's turn. */}
+      {isActivePlayer && canShowPhasePass(state) ? <button
         type="button"
         className="decision-phase-pass"
         aria-pressed={Boolean(phasePassing)}
@@ -448,6 +452,12 @@ export default function TableCore({
         title={ui("Yield through this turn without attacking; required choices stay manual")}
         disabled={Boolean(state?.game_over)}
         onClick={togglePhasePassing}
+      >{ui("End turn")}<PriorityShortcutHint number="6" /></button> : <button
+        type="button"
+        className="decision-phase-pass decision-phase-pass--placeholder"
+        aria-hidden="true"
+        tabIndex={-1}
+        disabled
       >{ui("End turn")}<PriorityShortcutHint number="6" /></button>}
 
     </div>
@@ -664,6 +674,7 @@ export default function TableCore({
             dockSubmitFooter
             quickControls={humanQuickControlsElement}
             selectedObjectId={selectedObjectId}
+            stripHost={decisionStripHost}
           />}
         </div>
       </div>
@@ -747,11 +758,13 @@ export default function TableCore({
               <ManaPaymentDecision
                 decision={decision}
                 footerHost={paymentFooterHost}
+                actionsHost={decisionStripHost}
                 quickControls={humanQuickControlsElement}
                 canAct={samePlayerId(decision.player, perspective) && !multiplayer?.submittingAction && !multiplayer?.peerWait}
               />
             </DesktopManaPaymentStrip>
           )}
+          <div ref={setDecisionStripHost} className="desktop-decision-strip" />
         </div>
       )}
       {planarZoneElement}

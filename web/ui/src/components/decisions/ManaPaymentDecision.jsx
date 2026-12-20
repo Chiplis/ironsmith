@@ -101,7 +101,7 @@ const PAYMENT_DEAD_ZONE_EXCLUSIONS = [
   "[data-action-popover]", "[data-object-id]", ".zone-viewer", "[data-card-inspector]", ".ironsmith-inspector-shell",
   "button", "input", "label", "a", "select", "textarea", "[role='button']", "[role='dialog']", "[role='alertdialog']",
   "[role='menu']", "[role='listbox']", "[data-radix-popper-content-wrapper]",
-  ".desktop-mana-payment", ".mana-payment-editor", ".battlefield-human-action-dock", ".tutorial-card",
+  ".desktop-mana-payment", ".mana-payment-editor", ".desktop-payment-actions", ".battlefield-human-action-dock", ".tutorial-card",
 ].join(", ");
 
 function isPaymentDeadZone(target) {
@@ -122,7 +122,7 @@ function outputText(source) {
   return mana || sourceActionLabel(source);
 }
 
-export default function ManaPaymentDecision({ decision, canAct, inlineSubmit = true, onSubmitActionChange = null, quickControls = null, footerHost = undefined }) {
+export default function ManaPaymentDecision({ decision, canAct, inlineSubmit = true, onSubmitActionChange = null, quickControls = null, footerHost = undefined, actionsHost = null }) {
   const ui = useUiText();
   const { state, dispatch, dispatchInBackground, cancelBackgroundDispatch, cancelDecision, requestResolveAfterPayment, priorityPolicy } = useGame();
   const { setPreviewLinkedObjects, clearPreviewLinkedObjects, showAnchoredCardPreview } = useHover();
@@ -190,6 +190,26 @@ export default function ManaPaymentDecision({ decision, canAct, inlineSubmit = t
     { kind: 'pay-hold', label: ui('Pay & hold'), disabled: payDisabled },
   ], [payDisabled, ui]);
   const pickPayAction = useCallback(action => (action.kind === 'pay-hold' ? payAndHold() : pay()), [pay, payAndHold]);
+  // Desktop: Pay, Pay & hold and Cancel stand in a window on the middle strip,
+  // right of the pips, over the stops legend, instead of a menu over the dock.
+  const stripActions = Boolean(payMenu && actionsHost);
+  const payButtonsDisabled = !canAct || confirming;
+  useEffect(() => {
+    if (!stripActions) return undefined;
+    // 1 and 2 pick Pay and Pay & hold, as they did in the menu.
+    const onKeyDown = event => {
+      if (event.defaultPrevented || event.isComposing || event.repeat
+        || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey
+        || (event.key !== '1' && event.key !== '2')
+        || event.target?.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (payButtonsDisabled || payDisabled) return;
+      if (event.key === '1') pay(); else payAndHold();
+    };
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => document.removeEventListener('keydown', onKeyDown, true);
+  }, [stripActions, payButtonsDisabled, payDisabled, pay, payAndHold]);
   // With no Cancel button, a press on open table or Escape cancels instead.
   const cancelRef = useRef(null);
   // An open source menu takes the first press or Escape for itself.
@@ -289,7 +309,7 @@ export default function ManaPaymentDecision({ decision, canAct, inlineSubmit = t
       {payMenu ? <div className="mana-payment-menu-row">
         {quickControls}
         {warnings.length > 0 && <Popover><PopoverTrigger asChild><button type="button" className="mana-payment-warning-trigger" aria-label={ui('Payment warnings')}><AlertTriangle size={17} /></button></PopoverTrigger><PopoverContent side="top" aria-label={ui('Payment warnings')} className="mana-payment-warning-details"><ul>{warnings.map((warning, index) => <li key={index}>{ui(warning)}</li>)}</ul></PopoverContent></Popover>}
-        <div ref={setPayAnchor} className="mana-payment-menu-anchor" aria-hidden="true" />
+        {!stripActions && <div ref={setPayAnchor} className="mana-payment-menu-anchor" aria-hidden="true" />}
       </div> : <div className="mana-payment-submit-row">
       <div className="mana-payment-secondary-controls">
         <Button type="button" variant="ghost" size="sm" className="decision-neon-button decision-neon-button--danger decision-cancel-button font-bold uppercase" title={`${ui('Cancel')} (ESC)`} disabled={!canCancel} onClick={cancel}>{ui('Cancel')}</Button>
@@ -323,7 +343,34 @@ export default function ManaPaymentDecision({ decision, canAct, inlineSubmit = t
       {editor.error && <div role="alert">{editor.error}</div>}
     </div>
     {footerHost === undefined ? footer : footerHost ? createPortal(footer, footerHost) : null}
-    {payMenu && payAnchorRect && payAnchor?.isConnected && <ActionPopover anchorRect={payAnchorRect} anchorElement={payAnchor}
+    {stripActions && createPortal(
+      <section className="desktop-decision-window desktop-payment-actions" data-decision-kind="mana_payment"
+        role="group" aria-label={ui('Pay for {0}', { 0: payment.source_name || decision?.subject || ui('this spell') })}>
+        <header className="desktop-decision-window__header">
+          <div className="action-strip-decision-meta"><div>
+            <span className="decision-stage-chip">{ui('Pay')}</span>
+            <span className="action-strip-decision-title">{payment.source_name || decision?.subject}</span>
+          </div></div>
+        </header>
+        <div className="desktop-payment-actions__body">
+          <button type="button" className="desktop-payment-action desktop-payment-action--pay" data-space-primary-action
+            disabled={payButtonsDisabled || payDisabled} onClick={pay}>
+            <span>{ui('Pay')}</span><kbd className="desktop-payment-action__key">1</kbd>
+          </button>
+          <button type="button" className="desktop-payment-action desktop-payment-action--hold"
+            title={ui('Pay and keep priority with it on the stack')}
+            disabled={payButtonsDisabled || payDisabled} onClick={payAndHold}>
+            <span>{ui('Pay & hold')}</span><kbd className="desktop-payment-action__key">2</kbd>
+          </button>
+          <button type="button" className="desktop-payment-action desktop-payment-action--cancel decision-cancel-button"
+            title={`${ui('Cancel')} (ESC)`} disabled={!canCancel} onClick={activeCancel || cancel}>
+            <span>{ui('Cancel')}</span><kbd className="desktop-payment-action__key">Esc</kbd>
+          </button>
+        </div>
+      </section>,
+      actionsHost,
+    )}
+    {payMenu && !stripActions && payAnchorRect && payAnchor?.isConnected && <ActionPopover anchorRect={payAnchorRect} anchorElement={payAnchor}
       actions={payActions} onAction={pickPayAction} onClose={() => {}} variant="game" collapseEquivalentActions={false} previewCards={false}
       numberHotkeys closeOnOutsidePointer={false} closeOnEscape={false} role="group" disabled={!canAct || confirming} ariaLabel={ui('Pay for {0}', { 0: payment.source_name || decision?.subject || ui('this spell') })} />}
     {menu?.anchor.isConnected && <ActionPopover anchorElement={menu.anchor}

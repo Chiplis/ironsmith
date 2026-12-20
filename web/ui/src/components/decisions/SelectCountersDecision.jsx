@@ -1,5 +1,5 @@
 import { SymbolText } from "@/lib/mana-symbols";
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import useUiText from "@/i18n/useUiText";
 import { useGame } from "@/context/GameContext";
 import { Button } from "@/components/ui/button";
@@ -13,7 +13,9 @@ export default function SelectCountersDecision({ decision, canAct, inlineSubmit 
   const { dispatch } = useGame();
   const inputId = useId();
   const [entries, setEntries] = useState(() => initialCounterDraft(decision));
-  const choice = parseCounterAllocationChoice(decision, entries);
+  // Memoized: a new choice object each render would re-announce Submit to the
+  // parent every render, and that parent update re-renders this forever.
+  const choice = useMemo(() => parseCounterAllocationChoice(decision, entries), [decision, entries]);
   const canSubmit = Boolean(canAct && choice);
   const submit = useCallback(() => {
     if (canSubmit) dispatch(choice.command, `Removed ${choice.total} counters`);
@@ -27,8 +29,8 @@ export default function SelectCountersDecision({ decision, canAct, inlineSubmit 
     <DecisionSummary decision={decision} hideDescription={hideDescription} layout={layout} />
     <div id={`${inputId}-range`} className="decision-helper-text">{decision.min_total} – {decision.max_total}</div>
     <ScrollArea className="flex-1 min-h-0">
-      <div className={layout === "strip" ? "flex min-w-max gap-3" : "flex flex-col gap-2"}>
-        {(decision.options || []).map((option) => <label key={option.index} className="flex items-center gap-2">
+      <div className={layout === "strip" ? "decision-allocation-rows flex min-w-max gap-3" : "flex flex-col gap-2"}>
+        {(decision.options || []).map((option) => <label key={option.index} className={layout === "strip" ? "decision-field-row flex items-center gap-2" : "flex items-center gap-2"}>
           <SymbolText text={option.description} />
           <Input type="text" inputMode="numeric" pattern="[0-9]*" className="decision-inline-input w-32"
             aria-label={option.description} aria-describedby={`${inputId}-range`} aria-invalid={!choice}

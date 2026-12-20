@@ -1119,3 +1119,9 @@
     max-width: none !important;
   }
 }
+
+/* Stand-in for an unavailable End turn: takes its width, shows nothing. */
+.table-shell[data-focused-hud="true"] .battlefield-human-action-dock .decision-quick-controls button.decision-phase-pass--placeholder {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}

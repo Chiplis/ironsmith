@@ -27,14 +27,21 @@ test('End turn button sits beside the main decision and toggles passing', async 
       assert.ok(box.x >= mainBox.x + mainBox.width - 2 && box.x - mainBox.x - mainBox.width <= 12);
       assert.ok(Math.abs(box.y + box.height / 2 - mainBox.y - mainBox.height / 2) < 8);
       const panel = page.locator('.battlefield-human-decision-panel');
-      const phase = await panel.locator('.action-strip-current-phase').boundingBox();
-      const pass = await panel.locator('.action-strip-main-title-text').boundingBox();
+      // Pass shows only "current → next" phase, centred in the button.
+      assert.equal(await panel.locator('.action-strip-main-title-text').count(), 0, 'no separate Pass title');
+      const flow = await panel.locator('.action-strip-phase-flow:not(.action-strip-phase-flow-sizer)').boundingBox();
+      assert.match(await panel.locator('.action-strip-phase-flow:not(.action-strip-phase-flow-sizer)').innerText(), /→/);
+      assert.ok(Math.abs(flow.y + flow.height / 2 - mainBox.y - mainBox.height / 2) <= 2, 'phase flow is centred in the button');
+      const endLabel = await endTurn.evaluate(el => { const r = document.createRange(); r.selectNodeContents(el.firstChild); const b = r.getBoundingClientRect(); return { y: b.y, height: b.height }; });
+      assert.ok(Math.abs(endLabel.y + endLabel.height / 2 - box.y - box.height / 2) <= 2, 'End turn is centred in its button');
+      // Both shortcut badges sit in their button's bottom-right corner.
       const passHint = await panel.locator('.action-strip-main-title-row .priority-shortcut-hint').boundingBox();
       const endHint = await endTurn.locator('.priority-shortcut-hint').boundingBox();
-      assert.ok(phase.y >= mainBox.y && phase.y + phase.height <= pass.y, 'phase sits above Pass inside the button');
-      assert.ok(Math.abs(pass.y + pass.height / 2 - endHint.y - endHint.height / 2) <= 1,
-        'Pass and the End turn shortcut share a center line');
-      assert.equal(passHint.y, endHint.y, 'the two shortcut badges line up');
+      for (const [hint, owner] of [[passHint, mainBox], [endHint, box]]) {
+        assert.ok(owner.x + owner.width - (hint.x + hint.width) <= 8, 'badge at the right edge');
+        assert.ok(owner.y + owner.height - (hint.y + hint.height) <= 8, 'badge at the bottom edge');
+      }
+      assert.ok(Math.abs(passHint.y - endHint.y) <= 1, 'the two shortcut badges line up');
       const face = el => {
         const style = getComputedStyle(el);
         return { radius: style.borderRadius, fill: style.backgroundImage, border: style.borderColor };

@@ -6,8 +6,7 @@ import { chromium } from "playwright";
 import { createServer } from "vite";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-// Payment has no Cancel button: a press on open battlefield (or Escape)
-// cancels it, and Pay / Pay & hold are rows of a menu over the dock.
+// Open battlefield and Escape still cancel payment alongside the Cancel button.
 async function pressOpenBattlefield(page) {
   const point = await page.evaluate(() => {
     for (let y = 120; y < 700; y += 20) for (let x = 200; x < 1400; x += 40) {
@@ -165,12 +164,11 @@ test("Islandcycling stays private through edits and Cancel, then Pay commits the
     const other = restored.players[0].battlefield.find(card => String(card.id) !== selected);
     await page.waitForTimeout(400);
     await page.locator(`.battlefield-row-card[data-object-id="${other.id}"]`).first().click();
-    const menu = page.getByRole("dialog", { name: "Activate mana ability" });
-    await menu.locator("[data-action-row]").first().click();
+    // A basic land with a single tap ability is selected by the click itself.
     await page.waitForFunction(id => window.__ironsmithE2E.scenarioState().mana_payment?.planned_sources[0]?.source_id === String(id),
       other.id, { timeout: 5000 });
     assert.equal((await live()).decision.kind, "priority");
-    await page.locator("[data-action-popover]").getByRole("button", { name: "Pay & hold", exact: true }).click();
+    await page.locator(".desktop-payment-action--hold").click();
     await page.waitForFunction(() => window.__ironsmithE2E.scenarioState().players[0].graveyard_size === 1, null, { timeout: 5000 });
     const paid = await live();
     assert.equal(paid.players[0].graveyard_cards[0].name, "Lórien Revealed");

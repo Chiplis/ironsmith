@@ -3,9 +3,7 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
 
-// Pay and Pay & hold are a speech-bubble menu over the dock; payment has no
-// Cancel button, so a press on open battlefield cancels it.
-const PAY = '[data-action-popover] [data-space-primary-action]';
+const PAY = '.desktop-payment-actions [data-space-primary-action]';
 const openBattlefieldPoint = page => page.evaluate(() => {
   for (let y = 120; y < 700; y += 20) for (let x = 200; x < 1400; x += 40) {
     const element = document.elementFromPoint(x, y);
@@ -58,15 +56,18 @@ test('desktop payment covers the middle strip, keeps controls visible and opens 
         const strip = await page.locator('.table-phase-divider').boundingBox();
         const track = await page.locator('.table-phase-divider .phase-track:not(.phase-track--combat)').first().boundingBox();
         const pay = await page.locator(PAY).boundingBox();
-        const hold = await page.locator('[data-action-popover] [data-action-row]').nth(1).boundingBox();
-        const anchor = await page.locator('.desktop-mana-payment-actions .mana-payment-menu-anchor').boundingBox();
+        const actions = await page.locator('.desktop-payment-actions').boundingBox();
+        const hold = await page.locator('.desktop-payment-action--hold').boundingBox();
+        const cancel = await page.locator('.desktop-payment-action--cancel').boundingBox();
         const aside = await page.locator('.phase-track-aside').boundingBox();
-        assert.equal(await page.locator('.desktop-mana-payment-actions .decision-cancel-button').count(), 0);
+        assert.equal(await page.locator('.mana-payment-menu-anchor').count(), 0);
         assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width);
-        // Leave the stop legend visible where it fits. The payment body
-        // covers the padded band and its header sits just above the band.
+        // The actions cover the stop legend, or share the strip with the pips
+        // when the viewport is too narrow for a legend.
         assert.ok(Math.abs(lane.x - strip.x) < 1);
-        assert.ok(Math.abs(lane.x + lane.width - (aside?.x ?? strip.x + strip.width)) < 1, JSON.stringify({scenario,width,lane,aside}));
+        assert.ok(Math.abs(lane.x + lane.width - actions.x) < 1, JSON.stringify({scenario,width,lane,actions}));
+        if (aside) assert.ok(Math.abs(actions.x - aside.x) < 1);
+        assert.ok(Math.abs(actions.x + actions.width - strip.x - strip.width) < 1);
         const header = await editor.locator('.mana-payment-editor-header').boundingBox();
         const padded = {y: track.y - 6, height: track.height + 12};
         assert.ok(Math.abs(lane.y + header.height - padded.y) < 1 && Math.abs(lane.height - header.height - padded.height) < 1);
@@ -76,11 +77,11 @@ test('desktop payment covers the middle strip, keeps controls visible and opens 
         const band = await page.locator('.table-phase-divider').evaluate(el => { const cs = getComputedStyle(el, '::before'); return { mask: cs.maskImage, width: parseFloat(cs.width), height: parseFloat(cs.height) }; });
         assert.match(band.mask, /linear-gradient/);
         assert.ok(Math.abs(band.width - strip.width) < 1 && Math.abs(band.height - padded.height) < 1, JSON.stringify(band));
-        // The menu stands over the dock it points at, below the strip.
-        assert.ok(pay.y > strip.y + strip.height, JSON.stringify({scenario,width,pay,strip}));
-        assert.ok(pay.x >= 0 && pay.x + pay.width <= width);
-        assert.ok(Math.abs(hold.x - pay.x) < 1 && hold.y >= pay.y + pay.height - 1);
-        assert.ok(hold.y + hold.height <= anchor.y && anchor.y + anchor.height <= 1000, JSON.stringify({scenario,width,hold,anchor}));
+        assert.ok(pay.x >= actions.x && pay.x + pay.width <= hold.x);
+        assert.ok(Math.abs(hold.x - cancel.x) < 1 && cancel.y >= hold.y + hold.height);
+        for (const box of [pay, hold, cancel]) {
+          assert.ok(box.x + box.width <= width && box.y >= actions.y && box.y + box.height <= actions.y + actions.height);
+        }
         const scroll = editor.locator('.mana-payment-editor-scroll');
         await scroll.evaluate(el => { el.scrollLeft = el.scrollWidth; });
         const last = await editor.locator('.mana-payment-pip-row').last().boundingBox();
@@ -101,7 +102,11 @@ test('desktop payment covers the middle strip, keeps controls visible and opens 
     await page.goto(`${base}?kind=mana_payment&scenario=progenitus&paymentReady=false&cancelable`);
     const pay = page.locator(PAY);
     await pay.waitFor();
-    assert.equal(await pay.getAttribute('aria-disabled'), 'true');
+    assert.ok(await pay.isDisabled());
+    assert.ok(await page.locator('.desktop-payment-action--hold').isDisabled());
+    await page.keyboard.press('1');
+    await page.keyboard.press('2');
+    assert.equal(await page.evaluate(() => window.__dispatched), undefined);
     // Presses on the payment strip do not cancel; open battlefield does.
     await page.locator('.desktop-mana-payment .mana-payment-editor-header').click();
     assert.equal(await page.evaluate(() => window.__cancelled), undefined);
@@ -109,6 +114,19 @@ test('desktop payment covers the middle strip, keeps controls visible and opens 
     assert.ok(open, 'an open battlefield point exists');
     await page.mouse.click(open.x, open.y);
     assert.equal(await page.evaluate(() => window.__cancelled), true);
+    for (const key of ['1', '2', 'Escape', 'Cancel']) {
+      await page.goto(`${base}?kind=mana_payment&scenario=progenitus&cancelable`);
+      await page.locator(PAY).waitFor();
+      if (key === 'Cancel') await page.locator('.desktop-payment-action--cancel').click();
+      else await page.keyboard.press(key);
+      if (key === '1' || key === '2') {
+        await page.waitForFunction(() => window.__dispatched?.response?.action === 'confirm');
+        assert.equal(await page.evaluate(() => window.__cancelled), undefined);
+      } else {
+        assert.equal(await page.evaluate(() => window.__cancelled), true);
+        assert.equal(await page.evaluate(() => window.__dispatched), undefined);
+      }
+    }
     assert.deepEqual(errors, []);
   } finally { await browser.close(); await vite.close(); }
 });

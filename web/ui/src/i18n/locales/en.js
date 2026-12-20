@@ -1692,6 +1692,8 @@ export const ui = {
   "Tap {0} for mana": "Tap {0} for mana",
   "Add {0} mana": "Add {0} mana",
   "Undo": "Undo",
+  "No attackers declared yet.": "No attackers declared yet.",
+  "No blockers declared yet.": "No blockers declared yet.",
   "Undo tap of {0}": "Undo tap of {0}",
   "Attack target": "Attack target",
   "Attacker to block": "Attacker to block",

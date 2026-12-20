@@ -1861,6 +1861,8 @@ export const ui = {
   "Tap {0} for mana": "Girar {0} para obtener maná",
   "Add {0} mana": "Agregar maná {0}",
   "Undo": "Deshacer",
+  "No attackers declared yet.": "Aún no declaraste atacantes.",
+  "No blockers declared yet.": "Aún no declaraste bloqueadores.",
   "Undo tap of {0}": "Deshacer el giro de {0}",
   "Attack target": "Objetivo del ataque",
   "Attacker to block": "Atacante a bloquear",
