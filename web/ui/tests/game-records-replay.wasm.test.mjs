@@ -34,7 +34,7 @@ test('a recorded human-vs-AI game replays exactly and yields the human decisions
   const green = [...Array(28).fill('Forest'), ...['Grizzly Bears', 'Centaur Courser', 'Leatherback Baloth', 'Runeclaw Bear', 'Elvish Warrior', 'Trained Armodon', 'Kalonian Tusker', 'Giant Spider'].flatMap(n => Array(4).fill(n))];
   call('startMatch', { playerNames: ['Human', 'AI'], startingLife: 20, seed: 4242, format: 'normal', decks: [green, red], startingPlayer: 0 });
   call('setPerspective', 0);
-  call('enableDuelAi', 1, 'guide-long');
+  call('enableDuelAi', 1);
   let state = game.uiState();
   let human = 0;
   for (let step = 0; step < 120 && !state.game_over && state.turn_number < 6; step++) {
@@ -48,7 +48,7 @@ test('a recorded human-vs-AI game replays exactly and yields the human decisions
     state = call('dispatchForAutomation', command);
   }
   const journal = { version: 2, policy: 'full', overflowed: false, entries };
-  const { record } = buildGameRecord(journal, { seats: { 0: 'human', 1: 'ai:guide-long' }, gameOver: state.game_over || null });
+  const { record } = buildGameRecord(journal, { seats: { 0: 'human', 1: 'ai:ironsmith' }, gameOver: state.game_over || null });
   assert.ok(record);
   const rows = [];
   const replayed = await replayRecord(new WasmGame(), record, { prepare, onHumanDecision: row => rows.push(row) });
@@ -60,8 +60,8 @@ test('a recorded human-vs-AI game replays exactly and yields the human decisions
 });
 
 test('AI score against humans and its interval', () => {
-  assert.deepEqual(aiResult({ seats: { 0: 'human', 1: 'ai:guide-long' }, result: { winner: 1 } }), { difficulty: 'guide-long', score: 1 });
-  assert.deepEqual(aiResult({ seats: { 0: 'human', 1: 'ai:forge' }, result: { winner: null } }), { difficulty: 'forge', score: 0.5 });
+  assert.deepEqual(aiResult({ seats: { 0: 'human', 1: 'ai:ironsmith' }, result: { winner: 1 } }), { difficulty: 'ironsmith', score: 1 });
+  assert.deepEqual(aiResult({ seats: { 0: 'human', 1: 'ai:ironsmith' }, result: { winner: null } }), { difficulty: 'ironsmith', score: 0.5 });
   assert.equal(aiResult({ seats: { 0: 'human', 1: 'human' }, result: { winner: 1 } }), null);
   const [lo, hi] = wilson(60, 100);
   assert.ok(lo > 0.50 && lo < 0.51 && hi > 0.69 && hi < 0.70);

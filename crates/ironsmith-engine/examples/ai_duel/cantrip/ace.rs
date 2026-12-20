@@ -49,6 +49,26 @@ pub(super) fn candidates(student: &Student, g: &GameState, m: &Menu) -> Vec<usiz
     choices
 }
 
+// Ordinary blockers can stop the largest attacks. Use zero blockers for
+// the optimistic bound (evasion, trample). Both policies verify proposals
+// against the engine before committing to a joint declaration.
+pub(super) fn attacks_for_lethal(
+    g: &GameState,
+    actor: PlayerId,
+    ctx: &AttackersContext,
+    blockers: usize,
+    include: impl Fn(ObjectId) -> bool,
+) -> bool {
+    let mut power: Vec<_> = ctx
+        .attacker_options
+        .iter()
+        .filter(|o| o.must_attack || include(o.creature))
+        .map(|o| i64::from(g.calculated_power(o.creature).unwrap_or(0).max(0)))
+        .collect();
+    power.sort_unstable_by(|a, b| b.cmp(a));
+    power.into_iter().skip(blockers).sum::<i64>() >= i64::from(g.players[actor.index() ^ 1].life)
+}
+
 impl Root {
     pub(super) fn race(
         &mut self,
@@ -246,15 +266,7 @@ impl Root {
             })
             .count();
         let enough = |all: bool| {
-            let mut power: Vec<_> = ctx
-                .attacker_options
-                .iter()
-                .filter(|o| all || o.must_attack || in_plan(o.creature))
-                .map(|o| i64::from(sample.calculated_power(o.creature).unwrap_or(0).max(0)))
-                .collect();
-            power.sort_unstable_by(|a, b| b.cmp(a));
-            power.into_iter().skip(blockers).sum::<i64>()
-                >= i64::from(sample.players[self.actor.index() ^ 1].life)
+            attacks_for_lethal(sample, self.actor, ctx, blockers, |id| all || in_plan(id))
         };
         let mut plans = vec![];
         for send in [true, false] {

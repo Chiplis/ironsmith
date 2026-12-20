@@ -4,7 +4,7 @@
 #[wasm_bindgen]
 impl WasmGame {
     #[wasm_bindgen(js_name = enableDuelAi)]
-    pub fn enable_duel_ai(&mut self, seat: u8, difficulty: Option<String>) -> Result<(), JsValue> {
+    pub fn enable_duel_ai(&mut self, seat: u8) -> Result<(), JsValue> {
         if seat > 1
             || self.game.players.len() != 2
             || self.loaded_decks.len() != 2
@@ -35,13 +35,8 @@ impl WasmGame {
                 );
             }
         }
-        let opponent = ironsmith_duel_ai::Opponent::with_difficulty(
-            [&decks[0], &decks[1]],
-            difficulty
-                .as_deref()
-                .unwrap_or(ironsmith_duel_ai::Opponent::DEFAULT_DIFFICULTY),
-        )
-        .map_err(|e| JsValue::from_str(&e))?;
+        let opponent = ironsmith_duel_ai::Opponent::new([&decks[0], &decks[1]])
+            .map_err(|e| JsValue::from_str(&e))?;
         self.duel_ai = Some((seat, Box::new(opponent)));
         self.cached_snapshot = None;
         Ok(())

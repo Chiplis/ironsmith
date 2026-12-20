@@ -2,7 +2,6 @@ import useSavedDecks from "@/hooks/useSavedDecks";
 import useUiText from "@/i18n/useUiText";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useGame } from "@/context/GameContext";
-import { DEFAULT_DUEL_AI, SEAT_AI_OPTIONS } from "@/lib/play-preferences.js";
 import { preloadGameArt } from "@/lib/known-card-art";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -43,14 +42,6 @@ function ActionSpinner() {
 // Goldfish always offers four seats, whatever the current table holds: the
 // game is rebuilt with the chosen player count when it starts.
 const GOLDFISH_SEAT_COUNT = 4;
-// [engine difficulty, engine name, localized style]
-const DUEL_AI_OPTIONS = [
-  ...SEAT_AI_OPTIONS.map(({ value, label }) => [value, label, value === "forge" ? "Rules-based" : null]),
-  ["forge-cautious", "Forge", "Cautious"],
-  ["forge-reckless", "Forge", "Reckless"],
-  ["forge-experimental", "Forge", "Experimental"],
-  ["forge-simulation", "Forge", "Simulation"],
-];
 const PLAYER_COUNT_MODES = {
   [MATCH_FORMAT_NORMAL]: [1, 2],
   [MATCH_FORMAT_COMMANDER]: [1, 2, 4],
@@ -91,14 +82,13 @@ export default function DeckLoadingView({ onTestDecks, onCancel, embedded = fals
     state,
     setStatus,
   } = useGame();
-  const [aiDifficulty, setAiDifficulty] = useState(DEFAULT_DUEL_AI);
   const [firstPlayer, setFirstPlayer] = useState("random");
   const players = useMemo(
     () => Array.from({ length: vsAi ? 2 : GOLDFISH_SEAT_COUNT }, (_, index) => {
       const player = state?.players?.[index];
       return {
         id: player?.id ?? `seat-${index}`,
-        name: vsAi ? (index === 0 ? ui("You") : ui("AI")) : player?.name || (index === 0 ? "Player 1" : `Bot ${index + 1}`),
+        name: vsAi ? (index === 0 ? ui("You") : ui("IronSmith")) : player?.name || (index === 0 ? "Player 1" : `Bot ${index + 1}`),
       };
     }),
     [state?.players, ui, vsAi],
@@ -408,7 +398,6 @@ export default function DeckLoadingView({ onTestDecks, onCancel, embedded = fals
       return onTestDecks?.({
         format, decks, sideboards, stickerSheets, commanders,
         playerCount: 2, perspectivePlayerIndex: 0, vsAi: true,
-        aiDifficulty,
         startingPlayer: firstPlayer === "random" ? undefined : Number(firstPlayer),
       });
     }
@@ -438,7 +427,7 @@ export default function DeckLoadingView({ onTestDecks, onCancel, embedded = fals
       preserveMissingDecks: true,
       allowPartialDecks: true,
     });
-  }, [aiDifficulty, firstPlayer, format, onTestDecks, setStatus, showActionNotice, texts, ui, visiblePlayerCount, vsAi]);
+  }, [firstPlayer, format, onTestDecks, setStatus, showActionNotice, texts, ui, visiblePlayerCount, vsAi]);
 
   return (
     <main
@@ -471,7 +460,7 @@ export default function DeckLoadingView({ onTestDecks, onCancel, embedded = fals
         <div className="min-w-0">
           {embedded ? null : <h1 className="text-[18px] font-bold text-[var(--flat-ink)]">{ui("Goldfish")}</h1>}
           <div className={`text-[12px] font-semibold text-[var(--flat-ink-soft)] ${embedded ? "" : "mt-1"}`}>{vsAi
-            ? ui("Choose your deck, then pick one for AI. Leave its slot empty to play a mirror match.")
+            ? ui("Choose your deck, then pick one for IronSmith. Leave its slot empty to play a mirror match.")
             : ui("Select decks from the catalog or paste lists to assign them to players.")}</div>
         </div>
       </div>
@@ -494,24 +483,14 @@ export default function DeckLoadingView({ onTestDecks, onCancel, embedded = fals
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-[12px] font-bold text-[var(--flat-ink-bright)]" title={ui("Pick a player and assign their deck. You can paste a list, use a catalog deck, or import from MTGO.")}>{ui("Players / deck assignment")}</h2>
             {vsAi ? (
-              <div className="flex flex-wrap items-center gap-3 text-[12px] text-[var(--flat-ink-soft)]">
-                <label className="flex items-center gap-2">
-                  {ui("Opponent AI")}
-                  <select className="rounded-sm bg-[var(--flat-inset)] px-2 py-1 text-[var(--flat-ink)]" value={aiDifficulty} onChange={event => setAiDifficulty(event.target.value)}>
-                    {DUEL_AI_OPTIONS.map(([value, name, style]) => (
-                      <option key={value} value={value}>{style ? `${name} · ${ui(style)}` : name}</option>
-                    ))}
-                  </select>
-                </label>
-                <label className="flex items-center gap-2">
-                  {ui("First turn")}
-                  <select className="rounded-sm bg-[var(--flat-inset)] px-2 py-1 text-[var(--flat-ink)]" value={firstPlayer} onChange={event => setFirstPlayer(event.target.value)}>
-                    <option value="random">{ui("Random")}</option>
-                    <option value="0">{ui("You")}</option>
-                    <option value="1">{ui("AI")}</option>
-                  </select>
-                </label>
-              </div>
+              <label className="flex items-center gap-2 text-[12px] text-[var(--flat-ink-soft)]">
+                {ui("First turn")}
+                <select className="rounded-sm bg-[var(--flat-inset)] px-2 py-1 text-[var(--flat-ink)]" value={firstPlayer} onChange={event => setFirstPlayer(event.target.value)}>
+                  <option value="random">{ui("Random")}</option>
+                  <option value="0">{ui("You")}</option>
+                  <option value="1">{ui("IronSmith")}</option>
+                </select>
+              </label>
             ) : <div className="flex flex-wrap items-center gap-1.5" aria-label={ui("Number of players to edit")}>
               <span className="text-[10px] uppercase tracking-wide text-[var(--flat-ink-mute)]">{ui("Players")}</span>
               {playerCountModes.map((count) => (

@@ -333,6 +333,7 @@ impl Setup {
         let expanded = std::array::from_fn(|i| self.expanded && (!self.mixed || candidate == i));
         let mut mulligans = [0u8; 2];
         a.port = Some(Box::new(port::Port {
+            tactical_costs: false,
             hook: std::rc::Rc::new(hook),
             full: self.full,
             independent_combat: self.independent_combat,

@@ -111,13 +111,17 @@ test('desktop menus agree across shard counts and AI duels analyse locally only 
           return { speculative, engaged, pending: stop.decision.analysis_complete === false,
             seat: visible.duel_ai_seat, actions: menu.decision.actions };
         }
-        const state = await setupWidePriorityFixture((method, ...args) => call(method, args));
+        // Intermediate upkeep passes have a smaller workload. Only request
+        // the visible main-phase menu when measuring its replica count.
+        await setupWidePriorityFixture((method, ...args) =>
+          call(method === 'dispatch' ? 'dispatchForAutomation' : method, args));
+        const state = await call('uiState');
         const main = await call('createRuntimeSavepoint');
         const coldStarted = performance.now();
         const cold = await complete(state.__priority_revision);
         const coldMs = performance.now() - coldStarted;
         // The same menu again on warm replicas: pass, then restore the board.
-        await call('dispatch', [{ type: 'priority_action', action_ref: { kind: 'pass_priority' } }]);
+        await call('dispatchForAutomation', [{ type: 'priority_action', action_ref: { kind: 'pass_priority' } }]);
         const warmStarted = performance.now();
         const reset = await call('copyRuntimeSavepoint', [main]);
         const warm = await complete(reset.__priority_revision);

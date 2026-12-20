@@ -84,7 +84,7 @@ pub(super) fn evaluate(
 
 impl Root {
     pub(super) fn ensemble(
-        &self,
+        &mut self,
         g: &GameState,
         m: &Menu,
         stats: &mut Stats,
@@ -93,7 +93,13 @@ impl Root {
     ) -> usize {
         let Some((logits, value)) = scores(g, m.actor, m.source, &m.items, true, obs, seq) else {
             stats.fallbacks += 1;
-            return m.base;
+            // An unsupported reference has no learned move score. Compare
+            // the pilot against Ace's alternatives using the original engine.
+            return if self.policy.tactical {
+                self.decide(g, m, stats)
+            } else {
+                m.base
+            };
         };
         stats.pooled += 1;
         let base = best(&logits);
@@ -139,7 +145,7 @@ impl Root {
             let score = |choice| {
                 let mut path = self.prefix.clone();
                 path.push((m.clone(), choice));
-                self.rollout(&sample, &path, if round == 0 { 7 } else { 14 })
+                self.playout(&sample, &path, if round == 0 { 7 } else { 14 }, true, None)
                     .map(|s| s.value)
             };
             let Some(reference) = score(base) else { break };

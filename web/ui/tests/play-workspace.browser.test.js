@@ -24,13 +24,9 @@ test('Play tabs fill the viewport, preserve featured decks while scrolling, and 
           assert.ok(await launch.isDisabled());
           assert.equal(await page.locator('[data-player-tab]').count(), 2);
           assert.equal(await page.getByLabel('AI difficulty').count(), 0);
-          const opponent = page.getByRole('combobox', { name: 'Opponent AI' });
-          assert.equal(await opponent.inputValue(), 'basilisk');
-          assert.equal(await opponent.locator('option:checked').textContent(), 'Basilisk');
-          for (const value of ['basilisk', 'guide-long', 'ace', 'forge', 'forge-cautious', 'forge-reckless', 'forge-experimental', 'forge-simulation']) {
-            assert.equal(await opponent.locator(`option[value="${value}"]`).count(), 1);
-          }
-          assert.equal(await page.locator('option[value="study84"], option[value="search95"], option[value="classic"]').count(), 0);
+          assert.equal(await page.getByRole('combobox', { name: 'Opponent AI' }).count(), 0);
+          assert.equal(await page.locator('[data-player-tab="1"]').innerText(), 'IronSmith');
+          assert.equal(await page.getByLabel('First turn').locator('option[value="1"]').textContent(), 'IronSmith');
           await page.getByLabel('First turn').selectOption('1');
           await page.locator('[data-featured-decks]').getByRole('button', { name: 'Use', exact: true }).first().click();
           await page.locator('[data-player-panel="1"]').waitFor();
@@ -38,15 +34,14 @@ test('Play tabs fill the viewport, preserve featured decks while scrolling, and 
           await page.waitForFunction(() => window.localMatch?.vsAi);
           const match = await page.evaluate(() => window.localMatch);
           assert.equal(match.format, 'modern');
-          assert.equal(match.aiDifficulty, 'basilisk');
+          assert.equal('aiDifficulty' in match, false);
           assert.equal(match.startingPlayer, 1);
           assert.deepEqual(match.decks, [Array(60).fill('Mountain'), Array(60).fill('Mountain')]);
-          await opponent.selectOption('forge');
           await page.locator('[data-player-panel="1"] textarea').fill('60 Island');
           await launch.click();
           await page.waitForFunction(() => window.localMatch?.decks[1][0] === 'Island');
           assert.equal(await page.evaluate(() => window.localMatch.decks[0][0]), 'Mountain');
-          assert.equal(await page.evaluate(() => window.localMatch.aiDifficulty), 'forge');
+          assert.equal(await page.evaluate(() => 'aiDifficulty' in window.localMatch), false);
         }
         if(tab==='Join') {
           // Guests pick a deck inside the lobby, once the host's format is known.
@@ -76,6 +71,13 @@ test('Play tabs fill the viewport, preserve featured decks while scrolling, and 
         }
       }
     }
+    await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/tests/play-workspace.html?seat`);
+    await page.getByRole('button', { name: 'Player control' }).click();
+    const modes = page.getByRole('menuitemradio');
+    assert.equal(await modes.count(), 3);
+    assert.equal(await page.getByRole('combobox').count(), 0);
+    await modes.filter({hasText: 'IronSmith'}).click();
+    assert.deepEqual(await page.evaluate(() => window.seatControl), [1, 'ai']);
     assert.deepEqual(errors,[]);
   } finally {await browser.close();await server.close();}
 });

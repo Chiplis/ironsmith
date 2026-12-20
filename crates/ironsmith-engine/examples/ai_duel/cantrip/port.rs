@@ -18,6 +18,7 @@ pub type Hook = std::rc::Rc<
 >;
 #[derive(Clone)]
 pub struct Port {
+    pub tactical_costs: bool,
     pub observation: Option<std::rc::Rc<std::cell::Cell<Observation>>>,
     pub hook: Hook,
     pub full: bool,
@@ -170,7 +171,9 @@ impl Port {
                     ability_index,
                 } if self.expanded[c.player.index()]
                     && ability_index <= 254
-                    && g.battlefield.contains(&source) =>
+                    && (g.battlefield.contains(&source)
+                        || (self.tactical_costs
+                            && g.players[c.player.index()].hand.contains(&source))) =>
                 {
                     Item::Activate(source, ability_index)
                 }
@@ -281,7 +284,15 @@ impl Port {
             return;
         }
         if c.private_search
-            || c.cost_payment.is_some()
+            || (c.cost_payment.is_some()
+                && (!self.tactical_costs
+                    || c.private_gate.is_some()
+                    || !c.alternatives.is_empty()
+                    || !c
+                        .candidates
+                        .iter()
+                        .filter(|x| x.legal)
+                        .all(|x| g.battlefield.contains(&x.id))))
             || c.aggregate_constraint.is_some()
             || c.relation_filter.is_some()
             || c.max != Some(1)
@@ -625,6 +636,7 @@ mod tests {
         let decks = [crate::deck(true), crate::deck(false)];
         let (g, l) = crate::deal_format(17, &decks, "legacy");
         let p = Port {
+            tactical_costs: false,
             hook: std::rc::Rc::new(stop),
             full: true,
             independent_combat: false,

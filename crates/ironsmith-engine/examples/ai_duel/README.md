@@ -14,17 +14,11 @@ assign the AI a deck or leave its slot empty for a mirror match. You can
 use catalog entries, saved decks or pasted lists. For Commander and Pauper
 EDH, include a Commander section. Choose who starts and click **Start duel**.
 
-Under **Opponent AI**, [**Basilisk**](spellbench/ENSEMBLE.md) is the default.
-It runs both full networks inside IronSmith. Select **IronSmith** for Guide
-Long or [**IronSmith Ace**](spellbench/README.md) for the smaller opponent
-trained on Basilisk self-play. Choose **Forge · Rules-based** to use the partial port of Forge's Default duel AI.
-The Cautious, Reckless, and Experimental settings adjust decisions such
-as trading creatures, keeping opening hands, copying spells, creating tokens,
-and deciding whether to hold a buyback spell.
-The arena and engine IDs are `forge`, `forge-cautious`, `forge-reckless`,
-`forge-experimental` and `forge-simulation`. Simulation searches legal
-plays using the Default profile. All Forge options read compiled effects and run locally without
-loading a model.
+[IronSmith](spellbench/LETHAL.md) plays the opponent seat. In a game,
+use the player control menu to hand a seat to IronSmith or switch back
+to manual play or automatic passing. The offline arena keeps the
+[Ensemble](spellbench/ENSEMBLE.md), [Ace](spellbench/README.md), Guide Long
+and Forge profiles for comparisons.
 
 For engine games with more players, use
 `ironsmith_duel_ai::ForgeController::new(seed)` as the decision maker.
@@ -35,7 +29,6 @@ individual seat. `search_counts(player)` returns the number of searches,
 scored lines and decisions changed from the profile. Create a
 fresh controller for each match. The browser duel remains a two-seat game.
 See the [port scope, license and Java reference checks](forge/NOTICE.md).
-Older study levels remain available by ID through the engine API.
 
 Run the controller tests or compare a model against Forge on paired deals
 from the repository root.
@@ -2600,19 +2593,13 @@ The v94 experiment did not change the Lobby default.
 
 ## Lobby opponent and earlier search experiments
 
-**Lobby → Play vs AI** defaults to **Basilisk**. Calling `enableDuelAi(seat)`
-without a difficulty keeps [Guide Long](../../../ironsmith-duel-ai/README.md). It starts with v115's
-move and compares alternatives on sampled futures in the browser worker.
-Use `enableDuelAi(seat, "ace")` for Ace's multi-stage search and joint attacks.
-Use `enableDuelAi(seat, "basilisk")` for the 80/20 Basilisk 4/3 ensemble.
-See the [paired comparisons](spellbench/RESULTS.md) for the two test environments.
-Use `enableDuelAi(seat, "v115")` to play the original policy directly.
-The Lobby also offers Forge. The deck and first turn controls work with
-either player.
+**Lobby → Play vs AI** uses [IronSmith](spellbench/LETHAL.md).
+The browser API takes just the seat index, `enableDuelAi(seat)`.
+It combines coordinated lethal search with the 80/20 Basilisk 4/3
+ensemble and Ace search on menus the networks cannot score.
 
 The v115 asset, `duel-v115-direct.json`, adds the joint planner weights
-and targeting rules to v84's pilots and distilled student. Each model has
-a separate cache. Use `study_checkpoint.py` with the full v115 checkpoint
+and targeting rules to v84's pilots and distilled student. The game caches the assembled pilot across matches. Use `study_checkpoint.py` with the full v115 checkpoint
 to verify the assembled parameters. See **Direct joint inference** below
 for the spell selection rule.
 

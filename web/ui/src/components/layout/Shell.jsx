@@ -1,4 +1,4 @@
-import { readAiSeat, readGoldfishSeats, readSeatAi } from "@/lib/play-preferences.js";
+import { readAiSeat, readGoldfishSeats } from "@/lib/play-preferences.js";
 import { isCustomShowcase, loadCustomShowcase, prepareCustomShowcase } from '@/lib/custom-showcase';
 import { recordPlayedDeck } from "@/lib/recent-decks";
 import useUiText from "@/i18n/useUiText";
@@ -714,7 +714,7 @@ export default function Shell({ hidden }) {
           if (!vsAi) setPlayerNames(goldfishNames.join(","));
           const perspective = Math.max(0, Math.min(playerCount - 1, Number(payload?.perspectivePlayerIndex) || 0));
           await game.setPerspective(perspective);
-          if (vsAi) await game.enableDuelAi(1, payload.aiDifficulty);
+          if (vsAi) await game.enableDuelAi(1);
           setDeckLoadingMode(false);
           setPuzzleSetupMode(false);
           await refresh(vsAi ? ui("Duel against IronSmith ready") : "Commander goldfish ready", { throwOnError: vsAi });
@@ -1054,7 +1054,7 @@ async function applyStartingBoard(game, payload) {
   });
   if (typeof game.setPerspective === "function") {
     const state = await game.uiState();
-    // Duels hand the opponent to the AI (IronSmith unless another was chosen).
+    // Respect the saved seat assignment in local duels.
     const aiSeat = (state.players || []).length === 2 && typeof game.enableDuelAi === "function"
       ? readAiSeat() : null;
     const ai = aiSeat != null && state.players.some(player => Number(player.id) === aiSeat) ? aiSeat : null;
@@ -1065,7 +1065,7 @@ async function applyStartingBoard(game, payload) {
       ?? seats.find(id => id != null && Number(id) !== ai) ?? state.active_player;
     await game.setPerspective(Number(seat));
     if (ai != null) {
-      try { await game.enableDuelAi(ai, readSeatAi()); }
+      try { await game.enableDuelAi(ai); }
       catch (error) { console.warn("[IronSmith] AI opponent unavailable", error); }
     }
   }

@@ -1,11 +1,9 @@
-# IronSmith Ace
+# Ace benchmark
 
-Choose **IronSmith Ace** in Play or call `enableDuelAi(seat, "ace")`. The UI defaults to Basilisk. Both run locally, using the decklists supplied at match start. Neither needs the external engine, an inference server or any downloaded model at runtime.
-
-See [match results and limitations](RESULTS.md) for separate IronSmith and external-engine tests.
-
-For the full two-network port, choose [Basilisk](ENSEMBLE.md)
-or call `enableDuelAi(seat, "basilisk")`.
+[IronSmith](LETHAL.md) is the local opponent in Play. This page covers
+the smaller Ace policy used in offline comparisons. Use `--player ace`
+in the native runner to benchmark it. See [match results and limitations](RESULTS.md)
+for the original tests and [Basilisk](ENSEMBLE.md) for the two-network policy.
 
 ## How it plays
 

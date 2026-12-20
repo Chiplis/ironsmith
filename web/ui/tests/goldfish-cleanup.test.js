@@ -3,16 +3,20 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { buildOpponentDecisionCommand } from '../src/lib/opponent-decision.js';
 import { isAutomatedSeat } from '../src/lib/hotseat-follow.js';
+import { samePlayerId } from '../src/lib/player-display.js';
 const source = readFileSync(new URL('../src/context/GameContext.jsx', import.meta.url), 'utf8');
 const start = source.indexOf('async (currentGame, currentState) => {', source.indexOf('const settlePriorityAutomation ='));
-const end = source.indexOf('}, [priorityPolicy, autoPassEnabled]);', start) + 1;
-function settle() {
+const end = source.indexOf('\n  }, [', start) + 4;
+assert.ok(start >= 0 && end > start, 'expected the seat automation callback');
+function settle(thinking = []) {
   return new Function('multiplayerActiveRef', 'automatedSeatsRef', 'autoPassEnabled',
     'isAutomatedSeat', 'buildOpponentDecisionCommand', 'summarizeDecision', 'dispatchForAutomation',
+    'samePlayerId', 'beginAiThinking', 'endAiThinking',
     `return (${source.slice(start, end)});`)(
     { current: false }, { current: new Set([1]) }, false,
     isAutomatedSeat, buildOpponentDecisionCommand, x => x,
-    (game, command) => game.dispatch(command));
+    (game, command) => game.dispatch(command),
+    samePlayerId, () => thinking.push('start'), () => thinking.push('end'));
 }
 for (const perspective of [0, 1]) test(`goldfish discards with auto-pass off (viewing ${perspective})`, async () => {
   const state = { perspective, active_player: 1, priority_player: 0, step: 'Cleanup',
@@ -53,7 +57,7 @@ test('cleanup charges Bob for discarding despite stale priority pointing at Alic
 });
 
 
-test('v18 overrides saved Goldfish seats only in its own match', async () => {
+test('IronSmith overrides saved Goldfish seats only in its own match', async () => {
   const saved = new Set([1]);
   assert.equal(isAutomatedSeat(saved, 0, 0), true);
   assert.equal(isAutomatedSeat(saved, 1, 0), false);
@@ -61,9 +65,11 @@ test('v18 overrides saved Goldfish seats only in its own match', async () => {
   const play = { type: 'priority_action', action_ref: { kind: 'play_land', land_id: 11 } };
   const state = { duel_ai_seat: 0, perspective: 1, decision: { player: 0, kind: 'priority' } };
   const commands = [];
-  await settle()({
+  const thinking = [];
+  await settle(thinking)({
     getDuelAiCommand: async () => play,
     dispatch: async command => { commands.push(command); return { game_over: true }; },
   }, state);
   assert.deepEqual(commands, [play]);
+  assert.deepEqual(thinking, ['start', 'end']);
 });

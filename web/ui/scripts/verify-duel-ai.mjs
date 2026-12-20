@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
+import initEngine from '../../wasm_demo/pkg/engine.js';
 
 const ui = fileURLToPath(new URL('../', import.meta.url));
 const output = path.resolve(process.argv[2] || path.join(ui, 'dist'));
@@ -20,10 +21,16 @@ const engines = [...new Set(workerSource.match(/engine_bg-[\w-]+\.wasm/g))];
 assert.equal(engines.length, 1, 'Expected a single engine asset in the game worker');
 
 async function verifyEngine() {
-  const weights = await readFile(path.resolve(ui, '../../crates/ironsmith-duel-ai/guide-long.bin'));
   const bundled = await readFile(path.join(output, 'assets', engines[0]));
-  assert.ok(weights.length > 0 && bundled.includes(weights),
-    'The production game worker is missing the current Guide Long weights. Rebuild WASM and the frontend.');
+  // wasm-opt can split zero-filled spans across data segments. Check the
+  // complete weight files after the worker binary initializes its memory.
+  const { memory } = await initEngine({ module_or_path: bundled });
+  const initialized = Buffer.from(memory.buffer);
+  const networks = 'ironsmith-engine/examples/ai_duel/cantrip/basilisk';
+  for (const asset of ['ironsmith-duel-ai/guide-long.bin', `${networks}/b3.f32le`, `${networks}/b4.f32le`]) {
+    const weights = await readFile(path.resolve(ui, '../../crates', asset));
+    assert.ok(weights.length > 0 && initialized.includes(weights), `Missing IronSmith weights in production worker: ${asset}`);
+  }
   // Different engine builds can carry the same network but disagree on
   // legal actions and how to dispatch them. Test the exact engine we ship.
   const expected = createHash('sha256').update(bundled).digest('hex');
@@ -95,9 +102,9 @@ try {
       const counts = await game.duelAiSearchCounts();
       return [counts[0], counts[1], counts[2]];
     }
-    async function start(deck) {
+    async function start(deck, seed = 31337) {
       await game.startMatch({
-        playerNames: ['Player', 'IronSmith'], startingLife: 20, seed: 31337, format: 'normal',
+        playerNames: ['Player', 'IronSmith'], startingLife: 20, seed, format: 'normal',
         decks: [Array(60).fill('Forest'), deck], startingPlayer: 1,
       });
       await game.setPerspective(0);
@@ -112,28 +119,19 @@ try {
       if (!command) throw new Error('No response to ' + state.decision.kind);
       return command;
     }
-    async function firstLand(direct) {
+    async function firstLand() {
       const spells = [
         'Monastery Swiftspear', 'Raging Goblin', 'Goblin Guide', 'Leatherback Baloth',
         'Kalonian Tusker', 'Elvish Warrior', 'Giant Spider', 'Grizzly Bears',
       ];
       const deck = [...Array(10).fill('Mountain'), ...Array(18).fill('Forest'), ...spells.flatMap(name => Array(4).fill(name))];
-      let state = await start(deck);
+      // This two-color opening makes IronSmith score multiple continuations.
+      let state = await start(deck, 31338);
       for (let step = 0; step < 40 && state.turn_number <= 1; step++) {
         const command = await commandFor(state);
         if (state.decision.player === 1 && command.action_ref?.kind === 'play_land') {
-          // Ask both players at the identical, unmodified prompt. Dispatch
-          // each choice on its own replay to compare public card names.
-          let selected = command;
-          if (direct) {
-            await game.enableDuelAi(1, 'v115');
-            selected = await game.getDuelAiCommand();
-            if (selected.action_ref?.kind !== 'play_land' || selected.action_ref.land_id === command.action_ref.land_id) {
-              throw new Error('Expected Guide Long to change the first land choice');
-            }
-          }
           const counts = await searchCounts();
-          const next = await game.dispatchForAutomation(selected);
+          const next = await game.dispatchForAutomation(command);
           const land = next.players[1].battlefield.find(card => card.lane === 'lands');
           return { land: land?.name, counts };
         }
@@ -157,15 +155,16 @@ try {
         if (actions.has('declare_attackers') && actions.has('mana_payment') && state.players[0].life < 20) {
           const [probes, scored, changes] = await searchCounts();
           if (scored > 0) {
-            await game.enableDuelAi(1, 'v115');
+            await game.disableDuelAi();
+            await game.enableDuelAi(1);
             const reset = await searchCounts();
-            const guided = await firstLand(false);
-            const direct = await firstLand(true);
-            return { probes, scored, changes, reset, actions: [...actions], life: state.players[0].life, guided, direct };
+            const opening = await firstLand();
+            const replay = await firstLand();
+            return { probes, scored, changes, reset, actions: [...actions], life: state.players[0].life, opening, replay };
           }
         }
       }
-      throw new Error('Guide Long did not search, cast, attack and deal damage');
+      throw new Error('IronSmith did not search, cast, attack and deal damage');
     }
     let timer;
     try {
@@ -180,14 +179,13 @@ try {
   }, { url: '/assets/' + workers[0], sources });
   assert.ok(result.probes > 0 && result.scored > 0 && result.life < 20);
   assert.deepEqual(result.reset, [0, 0, 0]);
-  assert.equal(result.guided.land, 'Mountain');
-  assert.equal(result.direct.land, 'Forest');
-  assert.ok(result.guided.counts[1] >= 4 && result.guided.counts[2] === 1);
-  assert.deepEqual(result.direct.counts, [0, 0, 0]);
+  assert.equal(result.opening.land, 'Forest');
+  assert.ok(result.opening.counts[1] >= 2);
+  assert.deepEqual(result.replay, result.opening);
   for (const action of ['play_land', 'cast_spell', 'mana_payment', 'declare_attackers']) {
     assert.ok(result.actions.includes(action), 'Missing ' + action);
   }
-  console.log('Guide Long played in the production game worker and switched to v115', result);
+  console.log('IronSmith played and restarted in the production game worker', result);
 } finally {
   await browser?.close();
   await server.close();

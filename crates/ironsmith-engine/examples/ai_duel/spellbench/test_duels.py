@@ -7,10 +7,22 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
 
-from duels import audit, report, run, schedule, summarize
+from duels import audit, panel_schedule, report, run, schedule, summarize
 
 
 class MatchTests(unittest.TestCase):
+    def test_panel_uses_every_deck_within_format_per_round(self):
+        decks = [{"format": name} for name in ["one", "two", "two", "one", "one", "one"]]
+        rows = list(panel_schedule(decks, 42, 2))
+        self.assertEqual(rows, list(panel_schedule(decks, 42, 2)))
+        self.assertEqual([seed for seed, _ in rows], list(range(42, 54, 2)))
+        for _, (a, b) in rows:
+            self.assertEqual(decks[a]["format"], decks[b]["format"])
+        for start in [0, 3]:
+            self.assertCountEqual([i for _, p in rows[start:start+3] for i in p], range(6))
+        with self.assertRaises(ValueError):
+            list(panel_schedule(decks[:-1], 42, 2))
+
     def test_ordered_pairs_and_fresh_deals(self):
         deals = list(schedule(8, 38, 2))
         self.assertEqual(deals, list(schedule(8, 38, 2)))

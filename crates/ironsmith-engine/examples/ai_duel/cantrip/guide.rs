@@ -7,6 +7,8 @@ mod ace;
 mod ace_value;
 #[path = "basilisk/mod.rs"]
 mod basilisk;
+#[path = "lethal.rs"]
+mod lethal;
 #[path = "race.rs"]
 mod race;
 use crate::{
@@ -38,6 +40,7 @@ pub(super) struct Guide {
 }
 
 struct Policy {
+    tactical: bool,
     ensemble: bool,
     ace: Option<ace::Student>,
     defs: BTreeMap<String, CardDefinition>,
@@ -46,6 +49,10 @@ struct Policy {
 
 #[derive(Default)]
 struct Stats {
+    finish: std::collections::VecDeque<Pick>,
+    attempts: u32,
+    trials: u32,
+    wins_found: u32,
     pooled: u32,
     fallbacks: u32,
     overrides: u32,
@@ -133,16 +140,27 @@ fn fingerprint(g: &GameState, p: PlayerId) -> u64 {
     h.finish()
 }
 
+// The offline arena also runs the baseline policies.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum PolicyKind {
+    IronSmith,
+    GuideLong,
+    Ace,
+    Basilisk,
+}
+
 impl Guide {
-    pub(super) fn named(decks: [&[CardDefinition]; 2], name: &str) -> Result<Self, String> {
-        let ensemble = name == "basilisk";
-        let ace = ensemble || name == "ace";
+    pub(super) fn new(decks: [&[CardDefinition]; 2], kind: PolicyKind) -> Result<Self, String> {
+        let tactical = kind == PolicyKind::IronSmith;
+        let ensemble = tactical || kind == PolicyKind::Basilisk;
+        let ace = ensemble || kind == PolicyKind::Ace;
         let mut defs = BTreeMap::new();
         for d in decks.into_iter().flatten() {
             defs.entry(d.name().to_owned()).or_insert_with(|| d.clone());
         }
         Ok(Self {
             policy: Rc::new(Policy {
+                tactical,
                 ensemble,
                 ace: ace.then(ace::Student::load).transpose()?,
                 defs,
@@ -153,7 +171,17 @@ impl Guide {
     }
     pub(super) fn counts(&self) -> [u32; 3] {
         let s = self.stats.borrow();
-        [s.probes, s.scores, s.changes]
+        [
+            s.probes + s.attempts,
+            s.scores + s.trials,
+            s.changes + s.wins_found,
+        ]
+    }
+
+    #[allow(dead_code)] // Detailed telemetry for the native runner.
+    pub(super) fn finishes(&self) -> [u32; 3] {
+        let s = self.stats.borrow();
+        [s.attempts, s.trials, s.wins_found]
     }
 
     pub(super) fn coverage(&self) -> [u32; 3] {
@@ -221,6 +249,7 @@ impl Guide {
         let stats = self.stats.clone();
         let obs = Rc::new(std::cell::Cell::new(Observation::at(priority)));
         a.port = Some(Box::new(Port {
+            tactical_costs: self.policy.tactical,
             observation: self.policy.ensemble.then(|| obs.clone()),
             hook: Rc::new(move |g, _, actor, source, items, base, seq| {
                 let mut root = root.borrow_mut();
@@ -237,10 +266,23 @@ impl Guide {
                     base,
                     view: fingerprint(g, actor),
                 };
-                let pick = if root.policy.ensemble {
-                    root.ensemble(g, &menu, &mut stats.borrow_mut(), obs.get(), seq)
+                let mut stats = stats.borrow_mut();
+                let pick = if root.policy.tactical
+                    && let Some(i) = root.finish(g, &menu, &mut stats)
+                {
+                    i
+                } else if root.policy.tactical
+                    && root
+                        .pending
+                        .front()
+                        .is_some_and(|(expected, _)| expected == &menu)
+                {
+                    root.decide(g, &menu, &mut stats)
+                } else if root.policy.ensemble {
+                    root.pending.clear();
+                    root.ensemble(g, &menu, &mut stats, obs.get(), seq)
                 } else {
-                    root.decide(g, &menu, &mut stats.borrow_mut())
+                    root.decide(g, &menu, &mut stats)
                 };
                 root.prefix.push((menu, pick));
                 pick
@@ -498,6 +540,17 @@ impl Root {
     }
 
     fn rollout(&self, g: &GameState, path: &[Pick], horizon: u32) -> Option<Rollout> {
+        self.playout(g, path, horizon, false, None)
+    }
+
+    fn playout(
+        &self,
+        g: &GameState,
+        path: &[Pick],
+        horizon: u32,
+        ensemble: bool,
+        line: Option<Rc<RefCell<lethal::Plan>>>,
+    ) -> Option<Rollout> {
         let mut d = Duel::new(g.clone());
         d.runner = self.duel.runner.clone();
         d.queue = self.duel.queue.clone();
@@ -506,7 +559,7 @@ impl Root {
             path: path.to_vec(),
             ..Default::default()
         }));
-        let ensemble = self.policy.ensemble;
+        let tactical = line.is_some();
         let policy = self.policy.clone();
         let script = trace.clone();
         let stop = trace.clone();
@@ -514,6 +567,7 @@ impl Root {
         let turn = g.turn.turn_number;
         let obs = Rc::new(std::cell::Cell::new(Observation::default()));
         a.port = Some(Box::new(Port {
+            tactical_costs: tactical,
             observation: ensemble.then(|| obs.clone()),
             expanded: [true; 2],
             full: true,
@@ -532,6 +586,16 @@ impl Root {
                     return base;
                 }
                 if ensemble && t.index >= t.path.len() {
+                    if let Some(plan) = &line {
+                        if g.turn.turn_number != turn || !plan.borrow().active(g) {
+                            t.failed = true;
+                            return base;
+                        }
+                        if p != actor {
+                            return basilisk::simulated(g, p, source, items, base, obs.get(), seq);
+                        }
+                        return plan.borrow_mut().choose(g, p, source, items, base);
+                    }
                     // Only count decisions after replaying the live prefix.
                     // The cut is taken before the next move by the root actor.
                     let depth = t.work - t.index;
@@ -615,6 +679,9 @@ impl Root {
                 });
             }
             let result = result.ok()?;
+            if tactical && (trace.borrow().failed || d.game.turn.turn_number != turn) {
+                return None;
+            }
             if result.is_some() || (!ensemble && d.game.turn.turn_number > turn + horizon) {
                 let t = trace.borrow();
                 if t.failed || t.index != path.len() {

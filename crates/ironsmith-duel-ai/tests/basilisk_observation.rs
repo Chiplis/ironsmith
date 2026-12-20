@@ -95,7 +95,10 @@ fn fingerprint(x: &Input) -> String {
             hash.update(((if node { b } else { a }) as u32).to_le_bytes());
         }
     }
-    format!("{:x}", hash.finalize())
+    hash.finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect::<String>()
 }
 
 #[test]
@@ -134,7 +137,10 @@ fn action_fingerprint(input: &Input) -> String {
             hash.update(v.to_le_bytes());
         }
     }
-    format!("{:x}", hash.finalize())
+    hash.finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect::<String>()
 }
 
 #[test]

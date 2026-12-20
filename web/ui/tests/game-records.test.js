@@ -5,8 +5,8 @@ import { buildGameRecord, recordFinishedGame, readGameRecordConsent, storeGameRe
 const memory = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) }; };
 const entry = (seq, method, args = [{}]) => ({ seq, method, runtimeBranch: null, args, after: `fp${seq}`, argsOmitted: false, error: null });
 const journal = (entries, extra = {}) => ({ version: 2, policy: 'full', overflowed: false, entries, ...extra });
-const seats = { 0: 'human', 1: 'ai:guide-long' };
-const match = () => [entry(1, 'reset'), entry(2, 'startMatch', [{ seed: 9 }]), entry(3, 'enableDuelAi', [1, 'guide-long']), entry(4, 'dispatch', [{ kind: 'pass' }])];
+const seats = { 0: 'human', 1: 'ai:ironsmith' };
+const match = () => [entry(1, 'reset'), entry(2, 'startMatch', [{ seed: 9 }]), entry(3, 'enableDuelAi', [1]), entry(4, 'dispatch', [{ kind: 'pass' }])];
 
 test('a finished local match becomes a record from its last startMatch', () => {
   const { record, skip } = buildGameRecord(journal(match()), { seats, gameOver: { winner: 0 } });
@@ -26,7 +26,7 @@ test('redacted, overflowing, edited, puzzle and AI-only games are not recorded',
     [journal([entry(1, 'resetEmpty'), entry(2, 'addCardsToZones')]), seats, 'not a match'],
     [journal([...match(), entry(5, 'addCardToZone')]), seats, 'board edited during play'],
     [journal([...match(), { ...entry(5, 'dispatch'), argsOmitted: true }]), seats, 'incomplete journal'],
-    [journal(match()), { 0: 'ai:guide-long', 1: 'auto-pass' }, 'no human seat'],
+    [journal(match()), { 0: 'ai:ironsmith', 1: 'auto-pass' }, 'no human seat'],
   ];
   for (const [j, s, reason] of cases) assert.equal(buildGameRecord(j, { seats: s }).skip, reason);
 });

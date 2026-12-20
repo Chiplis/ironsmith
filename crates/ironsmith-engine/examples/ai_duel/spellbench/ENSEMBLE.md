@@ -1,9 +1,8 @@
-# Basilisk in IronSmith
+# Basilisk ensemble benchmark
 
-**Basilisk** is the default under **Opponent AI**. To select it directly,
-use `enableDuelAi(seat, "basilisk")`. The browser
-and native duel runner share the same Rust policy. Inference runs locally.
-The original Ace selector is still `"ace"`.
+The offline arena uses `basilisk` for the original two-network ensemble.
+[IronSmith](LETHAL.md), the local opponent in Play, combines these
+networks with coordinated lethal search and Ace's fallback policy.
 
 ## IronSmith benchmark
 

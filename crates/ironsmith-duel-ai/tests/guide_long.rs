@@ -63,7 +63,7 @@ fn deck(order: &str, fast: bool) -> Vec<CardDefinition> {
         .collect()
 }
 
-fn choice(hidden: &str, version: Option<&str>) -> (String, [u32; 3]) {
+fn choice(hidden: &str, deferred: bool) -> (String, [u32; 3]) {
     let mut game = GameState::new(vec!["A".into(), "B".into()], 20);
     let mut decks = [deck(OURS, true), deck(hidden, false)];
     for (i, cards) in decks.iter().enumerate() {
@@ -79,11 +79,7 @@ fn choice(hidden: &str, version: Option<&str>) -> (String, [u32; 3]) {
     }
     decks[0].extend(lands);
     let lists = [&decks[0][..], &decks[1][..]];
-    let mut ai = match version {
-        Some(level) => Opponent::with_difficulty(lists, level),
-        None => Opponent::new(lists),
-    }
-    .unwrap();
+    let mut ai = Opponent::new(lists).unwrap();
     let mut runner = TurnRunner::new();
     let mut queue = TriggerQueue::new();
     loop {
@@ -113,7 +109,6 @@ fn choice(hidden: &str, version: Option<&str>) -> (String, [u32; 3]) {
     };
     // The browser passes a proven menu, but still has deferred presentation
     // enabled on this thread. A simulation must restore that setting.
-    let deferred = version.is_none();
     ironsmith::game_loop::set_priority_analysis_deferred(deferred);
     let action = ai.begin(&game).unwrap().decide_priority(&game, menu);
     assert_eq!(ironsmith::game_loop::priority_analysis_deferred(), deferred);
@@ -130,30 +125,17 @@ fn choice(hidden: &str, version: Option<&str>) -> (String, [u32; 3]) {
 }
 
 #[test]
-fn guide_changes_a_cast_and_ignores_the_actual_hidden_hand() {
-    let direct = choice(THEIRS[0], Some("v115"));
-    assert_eq!(direct, ("Duel 4 4/4".to_string(), [0, 0, 0]));
-    let guided = choice(THEIRS[0], None);
-    assert_eq!(guided.0, "Duel 2 3/1");
-    assert!(guided.1[1] >= 4);
-    assert_eq!(guided.1[2], 1);
-    assert_eq!(choice(THEIRS[1], Some("guide-long")), guided);
-    assert_eq!(choice(THEIRS[1], Some("v115")), direct);
+fn ironsmith_searches_out_of_catalog_spells_without_peeking() {
+    let baseline = choice(THEIRS[0], true);
+    assert_eq!(baseline.0, "Duel 2 3/1");
+    assert!(baseline.1[0] > 0 && baseline.1[1] >= 2);
+    assert_eq!(baseline.1[2], 1);
+    assert_eq!(baseline, choice(THEIRS[1], false));
+    assert_eq!(baseline, choice(THEIRS[0], true));
 }
 
 #[test]
-fn ace_is_deterministic_across_unknown_hands_and_interleaved_opponents() {
-    let ace = choice(THEIRS[0], Some("ace"));
-    assert_eq!(ace.0, "Duel 2 3/1");
-    assert_eq!(ace.1[2], 1);
-    assert!(ace.1[0] > 0 && ace.1[0] <= 144 && ace.1[1] >= 2);
-    assert_eq!(choice(THEIRS[0], Some("v115")).1, [0, 0, 0]);
-    assert_eq!(choice(THEIRS[1], Some("ace")), ace);
-    assert_eq!(choice(THEIRS[0], Some("ace")), ace);
-}
-
-#[test]
-fn ace_finds_lethal_against_three_blockers() {
+fn ironsmith_finds_lethal_against_three_blockers() {
     // Each ordinary blocker stops one of the three largest attackers.
     // Sending every creature still deals exactly the opponent's life.
     for (ours, theirs, life) in [
@@ -162,13 +144,11 @@ fn ace_finds_lethal_against_three_blockers() {
         ("dcfbbaaa", "bbb", 10),
         ("aaacccccc", "ddd", 15),
     ] {
-        let [guide, ace] = attackers(ours, theirs, life);
-        assert_eq!(guide, ours.len() - 1, "{ours}");
-        assert_eq!(ace, ours.len(), "{ours}");
+        assert_eq!(attackers(ours, theirs, life), ours.len(), "{ours}");
     }
 }
 
-fn attackers(ours: &str, theirs: &str, life: i32) -> [usize; 2] {
+fn attackers(ours: &str, theirs: &str, life: i32) -> usize {
     let mut game = GameState::new(vec!["A".into(), "B".into()], 20);
     let mut decks = [deck(OURS, true), deck(THEIRS[0], false)];
     for (i, cards) in decks.iter_mut().enumerate() {
@@ -198,33 +178,36 @@ fn attackers(ours: &str, theirs: &str, life: i32) -> [usize; 2] {
             x => panic!("expected combat, got {x:?}"),
         }
     };
-    let attack = |version| {
-        let mut ai = Opponent::with_difficulty([&decks[0], &decks[1]], version).unwrap();
-        ai.begin(&game).unwrap();
-        ai.prepare_search(
-            &game,
-            Some(&runner),
-            &queue,
-            &PriorityLoopState::new(2),
-            &ctx,
-        )
-        .unwrap();
-        let DecisionContext::Attackers(menu) = &ctx else {
-            unreachable!()
-        };
-        let plan = ai.attackers(&game, &runner, menu).unwrap();
-        ai.ready().unwrap();
-        plan.len()
+    let mut ai = Opponent::new([&decks[0], &decks[1]]).unwrap();
+    ai.begin(&game).unwrap();
+    ai.prepare_search(
+        &game,
+        Some(&runner),
+        &queue,
+        &PriorityLoopState::new(2),
+        &ctx,
+    )
+    .unwrap();
+    let DecisionContext::Attackers(menu) = &ctx else {
+        unreachable!()
     };
-    [attack("guide-long"), attack("ace")]
+    let plan = ai.attackers(&game, &runner, menu).unwrap();
+    ai.ready().unwrap();
+    plan.len()
 }
 
-// Both policies see the same fixed hands and six vanilla creature types
-// per side. Count every board, including those both policies solve.
+// Fixed hands and six vanilla creatures per side, including the original
+// benchmark positions and the independent second seed.
 #[test]
-#[ignore = "96 paired combat decisions, run in an optimized build"]
+#[ignore = "192 combat decisions, run in an optimized build"]
 fn paired_combat_sweep() {
-    let mut seed = 0xf658_4a97_30c1_ef12u64;
+    for seed in [0xf658_4a97_30c1_ef12, 0x3642_a6c4_184d_4b84] {
+        combat_sweep(seed);
+    }
+}
+
+fn combat_sweep(mut seed: u64) {
+    println!("Combat sweep {seed:#x}");
     let mut generate = |n: usize| -> String {
         (0..n)
             .map(|_| {
@@ -235,7 +218,6 @@ fn paired_combat_sweep() {
             })
             .collect()
     };
-    let mut solved = [0; 2];
     for blockers in 1..=4 {
         for extra in 2..=5 {
             for _ in 0..6 {
@@ -247,31 +229,18 @@ fn paired_combat_sweep() {
                     .collect();
                 power.sort_unstable();
                 let life = power[..extra].iter().sum();
-                let counts = attackers(&ours, &theirs, life);
-                for (total, count) in solved.iter_mut().zip(counts) {
-                    *total += usize::from(count == ours.len());
-                }
-                println!("{ours} {theirs} {life} {} {}", counts[0], counts[1]);
+                assert_eq!(
+                    attackers(&ours, &theirs, life),
+                    ours.len(),
+                    "{ours} vs {theirs} at {life}"
+                );
             }
         }
     }
-    println!(
-        "Lethal attacks found out of 96, Guide Long {} and Ace {}",
-        solved[0], solved[1]
-    );
-    assert_eq!(solved[1], 96, "Ace missed lethal");
 }
 
 #[test]
-fn basilisk_falls_back_on_out_of_catalog_spells_without_peeking() {
-    let direct = choice(THEIRS[0], Some("v115"));
-    for hidden in THEIRS {
-        assert_eq!(choice(hidden, Some("basilisk")), direct);
-    }
-}
-
-#[test]
-fn basilisk_searches_an_opening_menu_without_reading_the_other_hand() {
+fn ironsmith_searches_an_opening_menu_without_reading_the_other_hand() {
     let opening = |hidden: &str| {
         let mut game = GameState::new(vec!["A".into(), "B".into()], 20);
         let decks = [deck(&"F".repeat(40), true), deck(hidden, false)];
@@ -282,7 +251,7 @@ fn basilisk_searches_an_opening_menu_without_reading_the_other_hand() {
             }
             game.draw_cards(p, 7);
         }
-        let mut ai = Opponent::with_difficulty([&decks[0], &decks[1]], "basilisk").unwrap();
+        let mut ai = Opponent::new([&decks[0], &decks[1]]).unwrap();
         let mut runner = TurnRunner::new();
         let mut queue = TriggerQueue::new();
         loop {

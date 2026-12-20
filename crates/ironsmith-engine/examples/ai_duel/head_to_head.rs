@@ -1,6 +1,9 @@
 //! Two independent search controllers drive the same engine as the browser.
 //! One process owns one model and one pair of decks. No replay across seats.
-use crate::{Agent, Model, Seat, catalog, deal_format, forge, guide::Guide};
+use crate::{
+    Agent, Model, Seat, catalog, deal_format, forge,
+    guide::{Guide, PolicyKind},
+};
 use serde_json::{Value, json};
 use std::{
     io::{self, BufRead},
@@ -85,7 +88,10 @@ pub fn run(args: &[String]) -> Result<(), String> {
         for (i, &bot) in bots.iter().enumerate() {
             match bot {
                 "v115" => (),
-                "ace" | "guide-long" | "basilisk" => guides[i] = Some(Guide::named(lists, bot)?),
+                "ironsmith" => guides[i] = Some(Guide::new(lists, PolicyKind::IronSmith)?),
+                "ace" => guides[i] = Some(Guide::new(lists, PolicyKind::Ace)?),
+                "guide-long" => guides[i] = Some(Guide::new(lists, PolicyKind::GuideLong)?),
+                "basilisk" => guides[i] = Some(Guide::new(lists, PolicyKind::Basilisk)?),
                 _ => seats[i] = Seat::Forge(forge::Profile::parse(bot).ok_or("unknown bot")?),
             }
         }
@@ -115,11 +121,12 @@ pub fn run(args: &[String]) -> Result<(), String> {
             Err(e) => (None, Some(e)),
         };
         let stats = guides.each_ref().map(|g| g.as_ref().map(Guide::counts));
+        let finishes = guides.each_ref().map(|g| g.as_ref().map(Guide::finishes));
         let coverage = guides.each_ref().map(|g| g.as_ref().map(Guide::coverage));
         println!(
             "{}",
             json!({"seed":seed,"pair":pair,"bots":bots,"winner":winner,"error":error,
-            "stats":stats,"coverage":coverage,"ms":start.elapsed().as_millis()})
+            "stats":stats,"finishes":finishes,"coverage":coverage,"ms":start.elapsed().as_millis()})
         );
     }
     Ok(())

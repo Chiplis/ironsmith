@@ -31,6 +31,25 @@ def schedule(size, first, rounds):
             yield first + 2 * (r * len(pairs) + i), list(pair)
 
 
+def panel_schedule(decks, first, rounds):
+    """Every mainboard plays one random opponent in its format per round."""
+    groups = {}
+    for i, deck in enumerate(decks):
+        groups.setdefault(deck["format"], []).append(i)
+    if any(len(v) % 2 for v in groups.values()):
+        raise ValueError("need an even number of decks per format")
+    for r in range(rounds):
+        rng = random.Random(first + r)
+        pairs = []
+        for name in sorted(groups):
+            indices = groups[name].copy()
+            rng.shuffle(indices)
+            pairs.extend(zip(indices[::2], indices[1::2]))
+        rng.shuffle(pairs)
+        for i, pair in enumerate(pairs):
+            yield first + 2 * (r * len(pairs) + i), list(pair)
+
+
 def run(args):
     native = bool(args.pool)
     if native != bool(args.v115) or args.first % 2:
@@ -38,16 +57,29 @@ def run(args):
     pool = json.loads(args.pool.read_bytes())["decks"] if native else None
     n = len(pool) if native else 8
     player = getattr(args, "player", "ace")
-    if player == "basilisk" and not native:
+    if player in ("basilisk", "ironsmith") and not native:
         raise ValueError("basilisk requires the IronSmith arena")
-    allowed = (*IRON, "ace") if player == "basilisk" else (IRON if native else KERNEL)
-    opponents = args.opponents or (("guide-long", "ace") if player == "basilisk" else allowed)
+    if player == "ironsmith":
+        allowed = ("basilisk", "ace", *IRON)
+        defaults = ("basilisk",)
+    elif player == "basilisk":
+        allowed = (*IRON, "ace")
+        defaults = ("guide-long", "ace")
+    else:
+        allowed = defaults = IRON if native else KERNEL
+    opponents = args.opponents or defaults
     if (n < 1 or args.rounds < 1 or args.workers < 1 or args.timeout < 1
             or (args.limit is not None and args.limit < 1) or args.first < 0):
         raise ValueError("need a nonnegative seed and positive schedule sizes")
     if len(set(opponents)) != len(opponents) or not set(opponents) <= set(allowed):
         raise ValueError("duplicate or unknown opponent")
-    schedule_rows = [[seed, pair] for seed, pair in schedule(n, args.first, args.rounds)]
+    if getattr(args, "panel", False):
+        if not native:
+            raise ValueError("--panel requires an IronSmith deck pool")
+        deals = panel_schedule(pool, args.first, args.rounds)
+    else:
+        deals = schedule(n, args.first, args.rounds)
+    schedule_rows = [[seed, pair] for seed, pair in deals]
     if args.limit:
         schedule_rows = schedule_rows[:args.limit]
     args.out.mkdir(parents=True, exist_ok=True)
@@ -251,13 +283,14 @@ if __name__ == "__main__":
                    help="retry only timed-out IronSmith games on the original schedule")
     p.add_argument("--export", type=Path, help="write one TSV row per deal")
     p.add_argument("--pool", type=Path)
+    p.add_argument("--panel", action="store_true", help="pair all mainboards within format")
     p.add_argument("--v115", type=Path)
     p.add_argument("--first", type=int, default=4862000)
     p.add_argument("--rounds", type=int, default=1)
     p.add_argument("--workers", type=int, default=2)
     p.add_argument("--limit", type=int)
     p.add_argument("--timeout", type=int, default=180)
-    p.add_argument("--player", choices=("ace", "basilisk"), default="ace")
+    p.add_argument("--player", choices=("ace", "basilisk", "ironsmith"), default="ace")
     p.add_argument("--opponents", nargs="+")
     args = p.parse_args()
     if args.retry_timeouts is not None and (not args.binary or args.retry_timeouts <= 0):

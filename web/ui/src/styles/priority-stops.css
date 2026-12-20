@@ -100,16 +100,12 @@
 .player-goldfish-toggle[data-seat-control="ai"] { color: #c99bff; border-color: #c99bff; background: #1d1230; box-shadow: 0 0 6px #c99bff66; }
 .seat-control-menu { border: 1px solid #665777; border-radius: 4px; background: #15111c; color: #e6dcf2; }
 .seat-control-option { display: flex; align-items: flex-start; gap: 8px; width: 100%; padding: 7px 8px; border: 1px solid transparent; border-radius: 3px; background: transparent; color: inherit; cursor: pointer; text-align: left; }
-.seat-control-option:hover:not(:disabled), .seat-control-option--ai:hover { background: #221a2e; }
+.seat-control-option:hover:not(:disabled) { background: #221a2e; }
 .seat-control-option[aria-checked="true"] { border-color: currentColor; }
 .seat-control-option[data-seat-control="off"] .seat-control-icon, .seat-control-option[data-seat-control="off"][aria-checked="true"] { color: #6cb8ff; }
 .seat-control-option[data-seat-control="on"] .seat-control-icon, .seat-control-option[data-seat-control="on"][aria-checked="true"] { color: #ffa94d; }
 .seat-control-option[data-seat-control="ai"] .seat-control-icon, .seat-control-option[data-seat-control="ai"][aria-checked="true"] { color: #c99bff; }
-.seat-control-option--ai { flex-direction: column; align-items: stretch; cursor: default; }
-.seat-control-option--ai[aria-disabled="true"] { opacity: .55; }
-.seat-control-ai-button { display: flex; align-items: flex-start; gap: 8px; padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; text-align: left; }
-.seat-control-ai-button:disabled { cursor: not-allowed; }
-.seat-control-ai-select { margin-left: 24px; padding: 3px 6px; border: 1px solid #665777; border-radius: 3px; background: #0d0a12; color: #e6dcf2; font-size: 12px; }
+.seat-control-option:disabled { cursor: not-allowed; opacity: .55; }
 .seat-control-icon { display: inline-flex; flex: 0 0 16px; padding-top: 1px; }
 .seat-control-label { font-size: 13px; font-weight: 700; color: #f3ecfb; }
 .seat-control-detail { font-size: 11px; line-height: 1.3; color: #b6a8c8; }
