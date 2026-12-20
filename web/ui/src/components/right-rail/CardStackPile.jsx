@@ -97,7 +97,6 @@ function sameRect(a, b) {
 function usePileFrame(active) {
   const [frame, setFrame] = useState(null);
   useLayoutEffect(() => {
-    if (!active) return undefined;
     let id = null;
     const tick = () => {
       const next = measureFrame();
@@ -106,9 +105,12 @@ function usePileFrame(active) {
           ? previous
           : next
       ));
-      id = requestAnimationFrame(tick);
+      if (active) id = requestAnimationFrame(tick);
     };
-    tick();
+    // Seed the empty pile once so the first spell can mount with the rest
+    // of the table. Still check the live dock before paint on activation.
+    if (active) tick();
+    else id = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(id);
   }, [active]);
   return frame;
@@ -260,13 +262,11 @@ function stackOccurrenceKeys(liveEntries) {
 // same clock as the Countdown button (pauses, deferrals and all).
 const COUNTDOWN_SETTLE_MS = 220;
 const FRAME_RENDER_WATCHDOG_MS = 4000;
-function useCountdownGrowth(nodeRef, window, active) {
+function useCountdownGrowth(nodeRef, window) {
   const animationRef = useRef(null);
   const windowRef = useRef(window);
   useLayoutEffect(() => { windowRef.current = window; }, [window]);
-  // Only a countdown the player is shown: a window still deferred for other
-  // reasons (a seat switch, a dialog) may vanish before it ever runs.
-  const windowId = active && window?.presented ? window.id : null;
+  const windowId = window?.id;
   useLayoutEffect(() => {
     const node = nodeRef.current;
     if (!node) return undefined;
@@ -336,7 +336,7 @@ function CardStackPileEntry({
   onInspectObject,
   containerScale = 1,
 }) {
-  const { state, playerAccentOverrides, postActionPriorityWindow } = useGame();
+  const { state, playerAccentOverrides, postActionPriorityWindow, holdPostActionPriority } = useGame();
   const motionRef = useRef(null);
   const floatRef = useRef(null);
   const animationRef = useRef(null);
@@ -463,8 +463,11 @@ function CardStackPileEntry({
   // Grow from the regular card frame's size, whatever the pile's own size.
   const shownHeight = Math.max(width, height) * scale * containerScale;
   const countdownStart = shownHeight > 0 ? Math.max(1, CARD_FRAME_RENDER_HEIGHT / shownHeight) : 1;
-  useCountdownGrowth(floatRef, postActionPriorityWindow,
-    isTop && !leaving && Number(state?.stack_size || 0) > 0);
+  // Only the frame showing the countdown doubles as Respond. Hover pauses
+  // the clock, so a paused window must still accept the click.
+  const countdown = isTop && !leaving && Number(state?.stack_size) > 0 && postActionPriorityWindow?.presented
+    ? postActionPriorityWindow : null;
+  useCountdownGrowth(floatRef, countdown);
   const slotStyle = {
     width: `${width}px`,
     height: `${height}px`,
@@ -501,11 +504,13 @@ function CardStackPileEntry({
             variant="frame"
             isLeaving={leaving}
             isActive={isActive}
-            onClick={leaving ? undefined : onInspectObject}
+            onClick={countdown ? holdPostActionPriority : leaving ? undefined : onInspectObject}
             className="card-stack-card"
             arrowRoute={pulled ? "direct" : undefined}
           >
-            <span className="card-stack-glow" aria-hidden="true" />
+            <span className="card-stack-glow" aria-hidden="true">
+              <span className="card-stack-rim" />
+            </span>
             <span ref={faceRef} className="card-stack-face">
               <MiniatureCardFrame
                 card={frameCard}
@@ -683,7 +688,7 @@ export default function CardStackPile({
 
   // The stack frame (FloatingCardPreview) sits right of the dock box: widen
   // that box to everything the pile covers, pulled-out cards included.
-  const extent = geometry && frame?.dock
+  const extent = active && geometry && frame?.dock
     ? Math.ceil(geometry.left - frame.dock.left + Math.max(
       geometry.width * (1 + Math.min(MAX_VISIBLE_DEPTH, Math.max(0, pileCount - 1)) * DRIFT_SHARE),
       pulledKeys.length > 0 ? geometry.width * (1 + PULL_GAP_SHARE + (1 + PULL_SCALE) / 2) : 0,

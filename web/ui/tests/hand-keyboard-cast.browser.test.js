@@ -189,6 +189,17 @@ test("timing-legal hand cards are white and clickable until payment is proven", 
       .evaluate(border => getComputedStyle(border).borderTopColor);
     assert.equal(await borderColor(7), "rgb(255, 255, 255)");
     assert.equal(await borderColor(8), "rgb(255, 224, 131)");
+    const card = page.locator('.hand-card[data-object-id="7"]');
+    const border = await card.locator(".card-action-border").elementHandle();
+    await page.evaluate(() => window.__setHandFixtureState(previous => ({
+      ...previous,
+      decision: { ...previous.decision, actions: previous.decision.actions.map(action => (
+        action.object_id === 7 ? { ...action, payment_proven: true } : action
+      )) },
+    })));
+    await card.locator(".hand-rim-light").waitFor({ state: "attached" });
+    assert.equal(await border.evaluate(node => node.isConnected), true, "payment keeps the same border layer");
+    assert.equal(await borderColor(7), "rgb(255, 224, 131)");
     await press(7);
     assert.deepEqual((await casts())[0].actions, ["Cast Lightning Bolt"]);
   } finally { await close(); }
@@ -285,8 +296,10 @@ test("an accepted drop tucks the hand and suppresses hover for 200ms", async () 
     });
     await h.page.waitForTimeout(80);
     assert.equal(await card.evaluate((el) => getComputedStyle(el).pointerEvents), "none");
+    assert.equal(await card.evaluate((el) => el.contains(document.activeElement)), false);
     assert.equal(await card.evaluate((el) => el.classList.contains("inspected") || el.classList.contains("hovered")), false);
-    await h.page.waitForFunction(() => !document.documentElement.hasAttribute("data-hand-drop-cooldown"));
+    assert.equal(await h.page.locator('html[data-hand-drop-cooldown]').count(), 0);
+    await h.page.waitForFunction(() => !document.querySelector("[data-hand-drop-cooldown]"));
     assert.notEqual(await card.evaluate((el) => getComputedStyle(el).pointerEvents), "none");
     await card.hover();
     await h.page.waitForFunction(() => document.querySelector('[data-hand-case] .game-card[data-object-id="8"]').classList.contains("hovered"));

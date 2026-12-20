@@ -22,6 +22,7 @@ import SurrenderConfirmation from "@/components/decisions/SurrenderConfirmation"
 import DecisionRouter from "@/components/decisions/DecisionRouter";
 import CombatDecisionWindow from "@/components/overlays/CombatDecisionWindow";
 import { choiceStepKey } from "@/lib/decision-key";
+import { isOrderingDecision } from "@/lib/decision-semantics";
 import { useTranslatedDecisionText } from "@/i18n/useTranslatedDecisionText";
 import { DECISION_REASON_KEYS } from "@/i18n/decisionPhrases";
 import { useI18n } from "@/i18n/I18nContext";
@@ -3027,12 +3028,15 @@ function PriorityBar({
     );
   }
 
+  const decisionTitle = stripHost && isOrderingDecision(decision) && !decision.choice_step
+    ? ui("Order")
+    : resolveDecisionTitle(decision, t);
   const decisionMetaContent = (
                     <div className="action-strip-decision-meta flex min-w-0 flex-1 flex-col justify-center px-1">
                       <div className="flex min-w-0 items-baseline gap-2">
                         <span className="decision-stage-chip">{decisionStageLabel(decision, t)}</span>
                         <div className="action-strip-decision-title text-[11px] font-bold uppercase tracking-[0.14em]">
-                          <SymbolText text={resolveDecisionTitle(decision, t)} style={{ whiteSpace: "inherit" }} />
+                          <SymbolText text={decisionTitle} style={{ whiteSpace: "inherit" }} />
                         </div>
                         {toolbarDecisionSummary && (
                           <div
@@ -3324,14 +3328,13 @@ function PriorityBar({
               </div>
           ) : stripHost ? (
             <>
-              {/* Desktop: the prompt is a window over the middle strip, from
-                  the stops legend to the screen's right edge. Its buttons
+              {/* The prompt grows left across the middle strip. Its actions
                   stay here, where Pass stands. */}
               {createPortal(
                 <section
                   className="desktop-decision-window"
                   data-decision-kind={decision?.kind || undefined}
-                  aria-label={resolveDecisionTitle(decision, t)}
+                  aria-label={decisionTitle}
                 >
                   <header className="desktop-decision-window__header">
                     {decisionMetaContent}

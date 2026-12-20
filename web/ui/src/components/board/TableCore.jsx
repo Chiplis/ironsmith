@@ -7,6 +7,7 @@ import { cloneElement, useCallback, useLayoutEffect, useRef, useState } from "re
 import { useGame } from "@/context/GameContext";
 import useDecisionControlMotion from "@/hooks/useDecisionControlMotion";
 import useDecisionRollout from "@/hooks/useDecisionRollout";
+import useBattlefieldAppearance from "@/hooks/useBattlefieldAppearance";
 import useViewportLayout from "@/hooks/useViewportLayout";
 import OpponentZone from "./OpponentZone";
 import MyZone from "./MyZone";
@@ -152,6 +153,7 @@ export default function TableCore({
     smallDesktopViewport,
     largeDesktopViewport,
   } = useViewportLayout();
+  const [battlefieldAppearance] = useBattlefieldAppearance();
   const focusedHudDesktop = !nonDesktopViewport && !tabletCompactViewport;
   const dockNavigationUtilities = focusedHudDesktop;
   const players = state?.players || [];
@@ -247,9 +249,6 @@ export default function TableCore({
     });
   }, [multiplayer?.players, state?.players, state?.sticker_sheets]);
 
-  // The brand and table tools float over the top-right of the opponent row;
-  // the last opponent header pads itself by their measured width.
-  const utilityControlsRef = useRef(null);
   const phaseBrandRef = useRef(null);
   usePhaseStripBand(phaseDividerRef, focusedHudDesktop);
   useLayoutEffect(() => {
@@ -288,27 +287,6 @@ export default function TableCore({
     return () => observer.disconnect();
   }, [focusedHudDesktop, state?.phase, state?.step, state?.perspective, state?.players?.length]);
   useLayoutEffect(() => {
-    const controls = utilityControlsRef.current;
-    const table = tableRef.current;
-    if (!table) return undefined;
-    if (dockNavigationUtilities) {
-      table.style.setProperty("--header-utility-width", "0px");
-      return () => table.style.removeProperty("--header-utility-width");
-    }
-    if (!controls) return undefined;
-    const measure = () => {
-      table.style.setProperty("--header-utility-width", `${Math.ceil(controls.getBoundingClientRect().width)}px`);
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(controls);
-    return () => {
-      observer.disconnect();
-      table.style.removeProperty("--header-utility-width");
-    };
-  });
-
-  useLayoutEffect(() => {
     const dock = humanActionDockRef.current;
     const table = tableRef.current;
     if (!focusedHudDesktop || !dock || !table) return undefined;
@@ -343,7 +321,6 @@ export default function TableCore({
         .filter((element) => element !== dock && !dock.contains(element));
       const zoneRail = table.querySelector('[data-local-zone-piles="true"]');
       observe(zoneRail);
-      const navigationRight = zoneRail?.getBoundingClientRect().right ?? window.innerWidth - 6;
       const commandPile = document.querySelector('[data-local-zone-piles="true"] [data-zone-pile="command"]');
       observe(commandPile);
       const commandRect = commandPile && visibleRect(commandPile);
@@ -358,12 +335,13 @@ export default function TableCore({
       observe(hand);
       const handCards = [...(hand?.querySelectorAll(".hand-layout-item") || [])];
       handCards.forEach(observe);
-      const handRects = handCards.flatMap(element => [element, ...element.querySelectorAll(".game-card")])
-        .map(visibleRect).filter(Boolean);
       const reservedFan = hand?.querySelector('[data-hand-reserved-half-width]');
       const reservedRect = reservedFan && visibleRect(reservedFan);
       // Packed hands compress inside a fixed envelope. Animated card edges
       // would make the dock resize as the last card straightens.
+      const handRects = reservedRect ? [] : handCards
+        .flatMap(element => [element, ...element.querySelectorAll(".game-card")])
+        .map(visibleRect).filter(Boolean);
       const handRight = reservedRect
         ? (reservedRect.left + reservedRect.right) / 2 + Number(reservedFan.dataset.handReservedHalfWidth)
         : handRects.reduce((right, rect) => Math.max(right, rect.right), 0);
@@ -383,10 +361,9 @@ export default function TableCore({
         commandZoneMidpoint,
         contentTop: table.querySelector(".battlefield-panel--self")?.getBoundingClientRect().top ?? 48,
       });
-      next.navigationRight = navigationRight;
       next.panelMaxHeight = Math.max(1, next.maxHeight - dockExtrasHeight);
       setHumanActionDockPosition((previous) => (
-        previous?.navigationRight === next.navigationRight && previous?.panelMaxHeight === next.panelMaxHeight && previous?.left === next.left && previous?.top === next.top
+        previous?.panelMaxHeight === next.panelMaxHeight && previous?.left === next.left && previous?.top === next.top
           && previous?.maxWidth === next.maxWidth && previous?.maxHeight === next.maxHeight
           ? previous
           : next
@@ -442,8 +419,8 @@ export default function TableCore({
     && players.length > 1;
   const humanQuickControlsElement = focusedHudDesktop ? (
     <div className="battlefield-human-quick-controls decision-quick-controls">
-      {/* Unavailable End turn still holds its space (hidden, inert), so the
-          main action keeps one slot through combat and the opponent's turn. */}
+      {/* Keep the hidden placeholder inert. Toggling :disabled here also
+          invalidates the decision dock's :has() rules on every stack change. */}
       {isActivePlayer && canShowPhasePass(state) ? <button
         type="button"
         className="decision-phase-pass"
@@ -457,7 +434,7 @@ export default function TableCore({
         className="decision-phase-pass decision-phase-pass--placeholder"
         aria-hidden="true"
         tabIndex={-1}
-        disabled
+        inert
       >{ui("End turn")}<PriorityShortcutHint number="6" /></button>}
 
     </div>
@@ -550,7 +527,7 @@ export default function TableCore({
           </div>
         ) : null}
         {middleUtilityControls && !dockNavigationUtilities ? (
-          <div ref={utilityControlsRef} className="player-header-utility-controls">
+          <div className="player-header-utility-controls">
             {cloneElement(middleUtilityControls, { showBrand: focusedHudDesktop })}
           </div>
         ) : null}
@@ -595,9 +572,9 @@ export default function TableCore({
             <div className="table-shared-toolbar-slot relative overflow-visible">
               {middleToolbarElement}
             </div>
-            <div className="table-shared-player-slot relative overflow-visible">
+            {!focusedHudDesktop && <div className="table-shared-player-slot relative overflow-visible">
               {middlePlayerHeaderElement}
-            </div>
+            </div>}
           </div>
         ) : null}
         {expandedActionBar && !focusedHudDesktop ? (
@@ -628,7 +605,9 @@ export default function TableCore({
           </div>
         ) : null}
       </div>
-      {expandedActionBar ? (
+      {/* The desktop header is fixed to the viewport. Keep its chat and
+          controls mounted as the target picker replaces the toolbar. */}
+      {focusedHudDesktop || expandedActionBar ? (
         <div className="table-decision-utility-row">
           {middlePlayerHeaderElement}
         </div>
@@ -715,6 +694,7 @@ export default function TableCore({
       data-drop-zone
       data-tablet-compact={tabletCompactViewport ? "true" : "false"}
       data-decision-strip-removed={sharedMiddleElement ? "true" : "false"}
+      data-battlefield-style={battlefieldAppearance.compactCards ? "compact" : "full"}
       data-focused-hud={focusedHudDesktop ? "true" : "false"}
       data-multiplayer-board={opponents.length > 1 ? "true" : undefined}
       style={{

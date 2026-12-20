@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import { chromium } from 'playwright';
 
 async function bundle(path) {
-  const result=await build({configFile:false,logLevel:'silent',build:{write:false,minify:false,lib:{entry:resolve(path),formats:['es']}}});
+  const result=await build({configFile:false,logLevel:'silent',define:{'process.env.NODE_ENV':'"production"'},build:{write:false,minify:false,lib:{entry:resolve(path),formats:['es']}}});
   return (Array.isArray(result)?result[0]:result).output[0].code;
 }
 async function load(page,source,name) {
@@ -77,6 +77,7 @@ test('WebGL particles move without per-frame uploads and effect promises survive
     const result=await page.evaluate(async()=>{
       const canvas=document.getElementById('gpu');
       const renderer=new window.gpu.StackFxRenderer(canvas); renderer.resize(800,600,1);
+      await renderer.ready;
       const gl=renderer.gl;
       let uploads=0; const upload=gl.bufferSubData.bind(gl); gl.bufferSubData=(...args)=>{uploads++;upload(...args);};
       renderer.emit({x:100,y:100,vx:4,vy:0,life:1000,size:8,alpha:1,rgb:'255, 100, 50'});

@@ -18,6 +18,7 @@ export default function CardGlintZonePreparation(){
     loadCardGlint().catch(()=>{});
     const value=new CardGlintPreparer({prepare:async card=>{
       const {game,state}=current.current;
+      if (card.stackSpell) return prepareCardGlintFace(card,{locale});
       const player=state?.players?.find(player=>String(player.id)===String(state.perspective));
       if (card.oracle_text != null && !card.stackAbility && !isCompiledCardName(card.name)
           && player?.hand_cards?.some(item=>item.id===card.id)) {

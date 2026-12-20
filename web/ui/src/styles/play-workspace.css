@@ -478,7 +478,10 @@
 .navigation-utility-controls .topbar-brand-links svg { width: 16px; height: 16px; }
 
 /* The desktop hand's lane runs from Build to the decision dock, so its
-   centre can sit left of the screen's (HandZone publishes the shift). */
+   centre can sit left of the screen's (HandZone publishes the shift).
+   Opening the target picker moves the shell, not its card faces. */
+@property --hand-center-shift { syntax: "<length>"; inherits: false; initial-value: 0px; }
+
 [data-hand-dock-lane] > .hand-reveal-shell {
   left: calc(50% + var(--hand-center-shift, 0px));
 }

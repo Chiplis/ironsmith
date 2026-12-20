@@ -1,6 +1,6 @@
 /* Decision prompts on the desktop middle strip.
-   The window covers the strip from the stops legend (--phase-aside-reserve,
-   measured by TutorialAside) to the screen's right edge, over the brand.
+   Short prompts cover the stops legend and brand. Longer prompts extend
+   left from the right edge until the whole strip is in use.
    Like the mana payment window it fills the strip's band with its body and
    carries its title bar above the band. Submit and Cancel stay in the
    bottom-right dock. */
@@ -8,7 +8,9 @@
   .desktop-decision-strip {
     position:absolute;
     right:0;
-    width:var(--phase-aside-reserve, 360px);
+    width:max-content;
+    min-width:min(100%, var(--phase-aside-reserve, 360px));
+    max-width:100%;
     top:calc(var(--phase-strip-top, 0px) - var(--phase-strip-pad, 6px) - var(--strip-window-header, 22px));
     height:calc(max(var(--phase-strip-height, 57px), 50px) + 2 * var(--phase-strip-pad, 6px) + var(--strip-window-header, 22px));
     z-index:240;
@@ -16,9 +18,7 @@
     pointer-events:none;
   }
   .desktop-decision-strip:empty { display:none; }
-  /* Narrow strips hide the legend: the prompt then takes the strip's right
-     side, over the brand and the last phases. */
-  .table-phase-divider[data-aside-hidden="true"] > .desktop-decision-strip { width:min(560px, 55%); }
+  .table-phase-divider[data-aside-hidden="true"] > .desktop-decision-strip { min-width:min(560px, 55%); }
   /* No card can draw over a prompt: not battlefield cards (they lift on hover
      inside their own z:2 board), not the floating hover/inspector preview
      (fixed, z:30010) and not the combat hold ring (30020). While a prompt is
@@ -103,20 +103,21 @@
 
   /* Body: the band. Options read left to right in columns and scroll down. */
   .desktop-decision-window__body {
+    display:flex;
+    flex-direction:column;
     flex:1 1 0;
     min-height:0;
+    justify-content:safe center;
     overflow:hidden auto !important;
-    padding:4px 6px;
+    padding:1px 6px;
     scrollbar-width:thin;
-    scrollbar-color:#ffffff40 transparent;
+    scrollbar-color:#c9acff80 #ffffff0d;
   }
+  .desktop-decision-window__body > * { flex:none; height:auto; }
 
   /* ---- Options in columns ------------------------------------------------
-     Every decision renders its strip layout: rows of option chips meant to
-     scroll sideways. Here the outermost row becomes a grid of equal columns
-     that wraps and scrolls down; nested rows (one per target requirement)
-     and their wrappers dissolve into it, and each requirement's heading
-     starts a new row as a label cell. */
+     Wrapping flex rows contribute their single-line width to the window.
+     Only the outer body scrolls once the window reaches the left edge. */
   .desktop-decision-window .decision-strip-scroll {
     overflow:visible !important;
     max-height:none !important;
@@ -131,10 +132,10 @@
     max-height:none !important;
     overflow:visible !important;
   }
-  .desktop-decision-window .decision-strip-options-row:not(.decision-strip-options-row .decision-strip-options-row) {
-    display:grid !important;
-    grid-template-columns:repeat(auto-fill, minmax(var(--dw-column, 150px), 1fr)) !important;
-    grid-auto-rows:28px;
+  .desktop-decision-window :is(.decision-strip-options-row, .decision-ordering-options-grid,
+    .decision-allocation-rows, .decision-repeatable-rows, .combat-declaration-list) {
+    display:flex !important;
+    flex-flow:row wrap !important;
     align-items:stretch !important;
     gap:4px !important;
     width:100% !important;
@@ -143,18 +144,21 @@
     overflow:visible !important;
   }
   .desktop-decision-window .decision-strip-options-row .decision-strip-options-row,
-  .desktop-decision-window .decision-strip-options-row .transition-all,
-  .desktop-decision-window .decision-strip-options-row > .decision-card-group {
+  .desktop-decision-window .decision-strip-options-row > .transition-all,
+  .desktop-decision-window .decision-strip-options-row > div:has(> .decision-target-meta) {
     display:contents !important;
   }
-  .desktop-decision-window :is(.decision-target-option, .decision-choice-with-submit) {
-    position:relative;
-    width:auto !important;
+  .desktop-decision-window :is(.decision-strip-options-row > *, .decision-target-meta ~ button,
+    .decision-ordering-option, .decision-field-row, .combat-declaration) {
+    width:var(--dw-column, 150px) !important;
+    flex:1 0 auto !important;
     min-width:0 !important;
+  }
+  .desktop-decision-window :is(.decision-target-option, .decision-target-meta ~ button) {
+    position:relative;
     max-width:none !important;
     height:28px !important;
     min-height:0 !important;
-    flex:none !important;
     margin:0 !important;
   }
   .desktop-decision-window .decision-target-option > button:first-child {
@@ -220,13 +224,11 @@
     padding:0 2px;
     opacity:.6;
   }
-  /* A target requirement's heading: a label cell at the start of its row. */
+  /* A target requirement's heading precedes its choices. */
   .desktop-decision-window .decision-target-meta {
-    grid-column-start:1;
+    --dw-column:210px;
     display:flex !important;
     align-items:center;
-    width:auto !important;
-    min-width:0 !important;
     height:28px !important;
     padding:0 6px !important;
     border-left:2px solid #d8c18c;
@@ -256,8 +258,7 @@
   }
   .desktop-decision-window .decision-target-meta .decision-target-heading-label { flex:1 1 auto; min-width:0; }
   .desktop-decision-window .decision-target-meta .decision-target-heading-limit { flex:0 0 auto; opacity:.75; }
-  /* Long option text (modes) gets wider columns and two lines. */
-  .desktop-decision-window:has(.decision-option-label) { --dw-column:150px; }
+  /* Give modes more room than names or color symbols. */
   .desktop-decision-window[data-decision-kind="select_options"]:not(:has(.decision-option-color-symbol, .decision-object-label)) { --dw-column:220px; }
 
   /* Title bar text reads from the left edge. */
@@ -286,18 +287,18 @@
   }
   .desktop-decision-window .decision-target-meta * { white-space:nowrap !important; }
   .desktop-decision-window .decision-target-meta .decision-target-heading-label { display:block !important; overflow:hidden; text-overflow:ellipsis; }
-  /* The scrollbar shows whenever the options overflow the band. */
-  .desktop-decision-window__body {
-    scrollbar-gutter:stable;
-    scrollbar-color:#c9acff80 #ffffff0d;
-  }
   .desktop-decision-window__body::-webkit-scrollbar { width:8px; }
   .desktop-decision-window__body::-webkit-scrollbar-track { background:#ffffff0d; }
   .desktop-decision-window__body::-webkit-scrollbar-thumb { background:#c9acff80; border-radius:4px; }
 
+  /* The header already says "Choose Order". */
+  .desktop-decision-window .decision-ordering-layout > .decision-section-header { display:none; }
+  .desktop-decision-window .decision-ordering-options-grid { --dw-column:240px; }
+
   /* Allocations (divided damage, counters to remove): one cell per row of
      name and amount, in the same columns. */
-  .desktop-decision-window :is(.decision-allocation-scroll, .decision-allocation-content) {
+  .desktop-decision-window :is(.decision-allocation-scroll, .decision-allocation-content,
+    .decision-repeatable-scroll, .decision-repeatable-content) {
     overflow:visible !important;
     height:auto !important;
     max-height:none !important;
@@ -305,13 +306,7 @@
     gap:4px !important;
   }
   .desktop-decision-window .decision-allocation-content > .decision-section-header { display:none !important; }
-  .desktop-decision-window .decision-allocation-rows {
-    display:grid !important;
-    grid-template-columns:repeat(auto-fill, minmax(180px, 1fr));
-    grid-auto-rows:28px;
-    gap:4px !important;
-    padding:0 !important;
-  }
+  .desktop-decision-window :is(.decision-allocation-rows, .decision-repeatable-rows) { --dw-column:180px; }
   .desktop-decision-window .decision-field-row {
     height:28px !important;
     min-height:0 !important;
@@ -339,19 +334,15 @@
 
   /* Combat: the declarations so far, one cell per creature and target. */
   .desktop-decision-window .combat-declaration-list {
-    display:grid;
-    grid-template-columns:repeat(auto-fill, minmax(190px, 1fr));
-    grid-auto-rows:28px;
-    gap:4px;
+    --dw-column:190px;
     margin:0;
-    padding:0;
     list-style:none;
   }
   .desktop-decision-window .combat-declaration {
     display:flex;
     align-items:center;
     gap:6px;
-    min-width:0;
+    height:28px;
     padding:0 8px;
     border:1px solid #ff6b5f59;
     border-radius:5px;
@@ -463,8 +454,9 @@
    children of the divider, so the same percentage means the same width. */
 @media (min-width:1024px), (min-width:721px) and (min-height:541px) {
   .table-phase-divider[data-aside-hidden="true"] { --payment-actions-width:min(380px, 40%); }
-  .table-phase-divider[data-aside-hidden="true"] > .desktop-decision-strip:has(> .desktop-payment-actions) {
-    width:var(--payment-actions-width);
+  .table-phase-divider > .desktop-decision-strip:has(> .desktop-payment-actions) {
+    min-width:0;
+    width:var(--payment-actions-width, var(--phase-aside-reserve, 360px));
   }
   .table-phase-divider[data-aside-hidden="true"]:has(> .desktop-decision-strip > .desktop-payment-actions) > .desktop-mana-payment {
     right:var(--payment-actions-width);

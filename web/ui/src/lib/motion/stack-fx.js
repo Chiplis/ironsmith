@@ -4,9 +4,12 @@
 // drawn additively, alive only while an effect is.
 
 import { StackFxRenderer } from "./stack-fx-renderer.js";
+import { effectPixelRatio } from "../graphics-quality.js";
+import { getGraphicsQuality } from "../../hooks/useGraphicsQuality.js";
 
 const TAU = Math.PI * 2;
 let canvas = null;
+let canvasQuality;
 let renderer = null;
 let frame = null;
 let unavailable = false;
@@ -25,8 +28,22 @@ function stopEffects() {
   if (canvas) canvas.style.display = "none";
 }
 
+function resize() {
+  if (!renderer) return;
+  const { innerWidth: width, innerHeight: height, devicePixelRatio } = window;
+  canvasQuality = getGraphicsQuality();
+  renderer.resize(width, height, effectPixelRatio(width, height, devicePixelRatio, canvasQuality));
+  canvas.style.width = `${width}px`;
+  canvas.style.height = `${height}px`;
+}
+
 function ensureCanvas() {
-  if (renderer) return true;
+  const quality = getGraphicsQuality();
+  if (quality === "off") return false;
+  if (renderer) {
+    if (quality !== canvasQuality) resize();
+    return true;
+  }
   if (unavailable || typeof document === "undefined") return false;
   canvas = document.createElement("canvas");
   canvas.className = "stack-fx-canvas";
@@ -41,12 +58,6 @@ function ensureCanvas() {
   canvas.style.display = "none";
   watchReadiness(renderer);
   document.body.appendChild(canvas);
-  const resize = () => {
-    if (!renderer) return;
-    renderer.resize(window.innerWidth, window.innerHeight, Math.min(2, window.devicePixelRatio || 1));
-    canvas.style.width = `${window.innerWidth}px`;
-    canvas.style.height = `${window.innerHeight}px`;
-  };
   resize();
   window.addEventListener("resize", resize);
   canvas.addEventListener("webglcontextlost", event => {

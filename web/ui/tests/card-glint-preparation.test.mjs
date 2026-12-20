@@ -6,10 +6,27 @@ import {CardGlintPreparer,cardGlintZoneCards,cardGlintPreparationCards,prepareCa
 import {cardGlintFace} from '../src/lib/card-glint/card.mjs';
 import {cardFrameSnapshot} from '../src/lib/card-frame-snapshot.mjs';
 import {handFrameFace} from '../src/lib/card-glint/hand.mjs';
+import {frameCardForEntry} from '../src/lib/stack-entry-frame.js';
 import {peekLocalizedHandFrame,warmLocalizedHandFrame} from '../src/i18n/handFrameTranslations.js';
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 const card=name=>({name,type_line:'Creature',oracle_text:'Draw a card.'});
 const raster=()=>({canvas:{width:10,height:10}});
+
+test('a spell reuses its hand paint before and after details arrive, unless the visible card changes', async () => {
+  const source = {name:'Test Golem', card_types:['artifact','creature'], power_toughness:'0/2', mana_cost:'{0}'};
+  const options = {printing:{type_line:'Artifact Creature — Golem', colors:[], frame:'2003'}};
+  const entry = {name:source.name, colors:[]};
+  const details = {...source, type_line:'Artifact Creature - Golem', power:0, toughness:2};
+  const queue = new CardGlintRenderQueue(async () => raster());
+  const hand = await queue.render(cardGlintFace(source, options));
+  const stack = (card, spell = entry) => queue.peek(cardGlintFace(frameCardForEntry(spell, card), options));
+  assert.equal(stack(source), hand);
+  assert.equal(stack(details), hand);
+  assert.equal(stack({...details, power:1}), undefined);
+  assert.equal(stack({...details, type_line:'Creature - Bird'}), undefined);
+  assert.equal(stack({...details, oracle_text:'Flying'}), undefined);
+  assert.equal(stack(details, {...entry, colors:['blue']}), undefined);
+});
 
 test('a deck and duplicate hand cards share one paint, while a changed cost or printing repaints',async()=>{
   const source={name:'Test',oracle_text:'Flying',card_types:['creature'],mana_cost:'{1}{U}',power_toughness:'2/1'};
@@ -101,11 +118,44 @@ test('failed renders retry and in-flight jobs survive completed-frame eviction',
   await assert.rejects(queue.render(card('a')));await queue.render(card('a'));
   await queue.render(card('b'));assert.equal(queue.has(card('a')),false);assert.equal(queue.has(card('b')),true);
 });
-test('preparer replaces stale work, skips cached cards, warms live changes, and stops on disposal',async()=>{
-  const scheduled=[],rendered=[],cache=new Set();let release;
+test('a crowded table does not cycle evicted frames back through the painter as priority passes',async()=>{
+  const scheduled=[],painted=[];
+  // Two full-size frames fit. The visible hand and its live spell take precedence.
+  const queue=new CardGlintRenderQueue(async face=>{painted.push(face.name);return raster();},{maxBytes:800});
+  const hand=card('Hand'), spell={...hand,stackSpell:true};
+  const field=Array.from({length:24},(_,i)=>card('Permanent '+i));
+  const preparer=new CardGlintPreparer({
+    schedule:callback=>scheduled.push(callback),concurrency:1,
+    prepare:async source=>source.stackSpell ? card('Live spell') : source,
+    render:(face,options)=>queue.render(face,options),
+  });
+  const update=async cards=>{
+    preparer.update(cards);
+    while(scheduled.length)await scheduled.shift()();
+  };
+  await queue.render(hand);
+  await update([hand,spell,...field]);
+  assert.deepEqual(painted,['Hand','Live spell']);
+  assert.ok(queue.peek(hand));
+  // An explicit inspection still works, even when it evicts a prepared face.
+  await queue.render(field[0]);
+  await queue.render(field[1]);
+  assert.equal(queue.has(card('Live spell')),false);
+  for(let i=0;i<3;i++){
+    await update([hand,...field]);
+    await update([hand,spell,...field]);
+  }
+  assert.deepEqual(painted,['Hand','Live spell','Permanent 0','Permanent 1']);
+  await queue.render(card('Live spell'));
+  assert.ok(queue.peek(card('Live spell')));
+  assert.equal(queue.bytes,800);
+});
+
+test('preparer replaces stale work, skips unchanged cards, warms live changes, and stops on disposal',async()=>{
+  const scheduled=[],rendered=[];let release;
   const value=new CardGlintPreparer({concurrency:1,schedule:callback=>scheduled.push(callback),
     prepare:async card=>card.name==='slow'?await new Promise(resolve=>{release=()=>resolve(card);}):card,
-    has:face=>cache.has(JSON.stringify(face)),render:async(face,options)=>{assert.equal(options.background,true);rendered.push(face);cache.add(JSON.stringify(face));}});
+    render:async(face,options)=>{assert.equal(options.background,true);rendered.push(face);}});
   value.update([card('a'),card('b')]);await scheduled.shift()();
   value.update([card('a'),card('c')]);await scheduled.shift()(); // stale b is discarded
   await scheduled.shift()();assert.deepEqual(rendered.map(c=>c.name),['a','c']);
@@ -212,6 +262,15 @@ test('cache shares a printed color match but keeps live changes, indicators and 
   assert.equal(queue.key(pair),queue.key({...pair,currentColors:['U','W']}));
   const colorless={...printed,colors:[]};
   assert.equal(queue.key(colorless),queue.key({...colorless,currentColors:[]}));
+});
+
+test('spell warming includes a single live version only for castable cards in our hand', () => {
+  const source = {...card('Spell'),id:1};
+  const other = {...card('Other'),id:2};
+  const cast = object_id => ({kind:'cast_spell',object_id});
+  const state = {perspective:0,players:[{id:0,hand_cards:[source,other]}, {id:1,hand_cards:[{...other,id:3}]}],
+    decision:{kind:'priority',actions:[cast(1),cast(1),{...cast(2),payment_proven:false},cast(3)]}};
+  assert.deepEqual(cardGlintPreparationCards(state),[source,{...source,stackSpell:true},other]);
 });
 
 test('activation warming uses the offered ability index and only visible, payable sources',async()=>{

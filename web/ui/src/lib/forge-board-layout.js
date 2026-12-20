@@ -21,7 +21,11 @@ export function settleForgeZones(previous, zones, now, { reset = false, locked =
     const old = reset ? null : previous.get(zone.key);
     const changed = !sameRect(old?.requested, zone.rect);
     const releaseAt = changed ? now + FORGE_SETTLE_MS : old.releaseAt;
-    const rect = old && (locked || now < releaseAt) ? unionRect(old.rect, zone.rect) : zone.rect;
+    // The controller sleeps when rect === requested. Only keep it awake if
+    // outgoing content really extends past the newly measured bounds.
+    const outgoing = old && (old.rect.left < zone.rect.left || old.rect.top < zone.rect.top
+      || old.rect.right > zone.rect.right || old.rect.bottom > zone.rect.bottom);
+    const rect = outgoing && (locked || now < releaseAt) ? unionRect(old.rect, zone.rect) : zone.rect;
     next.set(zone.key, { ...zone, rect, requested: zone.rect, releaseAt });
   }
   if (!reset) for (const [key, old] of previous) {

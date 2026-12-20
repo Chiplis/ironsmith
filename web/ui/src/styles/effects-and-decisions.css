@@ -3509,12 +3509,8 @@ body {
 }
 
 /* Let the tucked hand settle before it can acquire hover again after a drop. */
-html[data-hand-drop-cooldown] .hand-reveal-shell,
-html[data-hand-drop-cooldown] .hand-reveal-shell *,
-html[data-hand-drop-cooldown] .hand-layout-item,
-html[data-hand-drop-cooldown] .hand-layout-item *,
-html[data-hand-drop-cooldown] .game-card.hand-card,
-html[data-hand-drop-cooldown] .game-card.hand-card * {
+:is(.hand-reveal-shell, [data-hand-navigation-scope])[data-hand-drop-cooldown],
+:is(.hand-reveal-shell, [data-hand-navigation-scope])[data-hand-drop-cooldown] * {
   pointer-events: none !important;
 }
 

@@ -56,6 +56,7 @@ test("letting go of a targeted cast over dead space keeps it aimable", { timeout
     const hand = page.locator('.game-card.hand-card[data-object-id="5"]');
     await hand.waitFor({ timeout: 30000 });
     const handBox = await hand.boundingBox();
+    const header = await page.locator(".table-shared-player-header").elementHandle();
     const dead = await deadSpace(page);
     assert.ok(dead, "the table has somewhere dead to let go over");
 
@@ -109,6 +110,9 @@ test("letting go of a targeted cast over dead space keeps it aimable", { timeout
     // The decision tracks the pointer without replacing the hand arrow.
     await page.waitForFunction(() => window.__arrow != null, null, { timeout: 5000 });
     assert.equal(await page.evaluate(() => window.__arrow.fromId), 90, "aimed from the spell on the stack");
+    assert.equal(await page.evaluate(() => window.__combatControlUpdates), 1,
+      "starting the targeting arrow leaves the board controls unchanged");
+    assert.ok(await header.evaluate(node => node.isConnected), "the player header stays mounted during targeting");
     for (const point of [[dead.x + 120, dead.y - 60], [dead.x + 40, dead.y + 30]]) {
       await page.mouse.move(point[0], point[1]);
       await page.waitForFunction(

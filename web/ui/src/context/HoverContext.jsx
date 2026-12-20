@@ -13,6 +13,19 @@ const CardPreviewSuppressionActionsContext = createContext(null);
 // short enough that a preview never lingers once the pointer has gone.
 const ANCHORED_PREVIEW_CLOSE_DELAY_MS = 220;
 
+// Target and priority controls both clear their highlights on unmount.
+// Keep the context stable when that cleanup leaves the same cards lit.
+function linkedObjectsUpdate(objectIds) {
+  const next = new Set(Array.from(objectIds || []).filter(id => id != null).map(String));
+  return previous => previous.size === next.size && [...next].every(id => previous.has(id))
+    ? previous
+    : next;
+}
+
+function clearLinkedObjects(previous) {
+  return previous.size ? new Set() : previous;
+}
+
 function normalizeAnchorRect(anchor) {
   const rect = typeof anchor?.getBoundingClientRect === "function"
     ? anchor.getBoundingClientRect()
@@ -45,30 +58,19 @@ export function HoverProvider({ children }) {
   }, []);
 
   const setHoverLinkedObjects = useCallback((objectIds) => {
-    if (!objectIds) {
-      setHoveredLinkedObjectIds(new Set());
-      return;
-    }
-    const ids = Array.isArray(objectIds) ? objectIds : Array.from(objectIds);
-    const normalized = new Set(
-      ids
-        .filter((id) => id != null)
-        .map((id) => String(id))
-    );
-    setHoveredLinkedObjectIds(normalized);
+    setHoveredLinkedObjectIds(linkedObjectsUpdate(objectIds));
   }, []);
 
   const clearHoverLinkedObjects = useCallback(() => {
-    setHoveredLinkedObjectIds(new Set());
+    setHoveredLinkedObjectIds(clearLinkedObjects);
   }, []);
 
   const setPreviewLinkedObjects = useCallback((objectIds) => {
-    const ids = Array.isArray(objectIds) ? objectIds : Array.from(objectIds || []);
-    setPreviewLinkedObjectIds(new Set(ids.filter((id) => id != null).map(String)));
+    setPreviewLinkedObjectIds(linkedObjectsUpdate(objectIds));
   }, []);
 
   const clearPreviewLinkedObjects = useCallback(() => {
-    setPreviewLinkedObjectIds(new Set());
+    setPreviewLinkedObjectIds(clearLinkedObjects);
   }, []);
 
   const anchoredClearTimerRef = useRef(null);
@@ -110,7 +112,7 @@ export function HoverProvider({ children }) {
 
   const clearHover = useCallback(() => {
     setHoveredObjectId(null);
-    setHoveredLinkedObjectIds(new Set());
+    setHoveredLinkedObjectIds(clearLinkedObjects);
   }, []);
 
   const actions = useMemo(

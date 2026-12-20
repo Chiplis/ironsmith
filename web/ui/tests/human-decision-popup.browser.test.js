@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { Buffer } from "node:buffer";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
@@ -26,17 +27,43 @@ test(
       await page.route('https://**/*', route => /scryfall\.io|\.(jpg|png|webp)/.test(route.request().url())
         ? route.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGP4DwQACfsD/fteaysAAAAASUVORK5CYII=', 'base64') }) : route.abort());
       const base = "http://127.0.0.1:" + server.httpServer.address().port;
-      // The prompt is a window on the middle strip, from the stops legend to
-      // the screen's right edge; its buttons stay in the bottom-right dock.
+      const win = page.locator(".table-phase-divider .desktop-decision-window");
+      const body = win.locator(".desktop-decision-window__body");
+      await page.goto(base + "/tests/diagnostics-layout.html?kind=select_options&scenario=ordering");
+      await win.waitFor();
+      const strip = await page.locator(".table-phase-divider").boundingBox();
+      const legend = await page.locator(".phase-track-aside").boundingBox();
+      const order = await win.boundingBox();
+      assert.ok(order.x > strip.x && order.x < legend.x, "four cards extend left only as far as needed");
+      assert.ok(Math.abs(order.x + order.width - strip.x - strip.width) <= 1);
+      assert.equal(await win.locator(".decision-stage-chip").textContent(), "Choose");
+      assert.equal(await win.locator(".action-strip-decision-title").textContent(), "Order");
+      assert.equal(await body.locator(".decision-section-header:visible").count(), 0);
+      const cards = win.locator(".decision-ordering-option");
+      const tops = await cards.evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().top));
+      assert.equal(tops.length, 4);
+      assert.equal(new Set(tops).size, 1, "all four cards share one row");
+      assert.ok(await body.evaluate(n => n.scrollHeight === n.clientHeight && n.scrollWidth === n.clientWidth));
+      await cards.first().locator(".decision-order-arrow").last().click();
+      await page.locator("[data-human-action-dock] .decision-main-button").click();
+      assert.deepEqual(await page.evaluate(() => window.__dispatched), {
+        type: "select_options", option_indices: [1, 0, 2, 3],
+      });
+
+      await page.setViewportSize({ width: 800, height: 594 });
+      await cards.last().scrollIntoViewIfNeeded();
+      assert.ok(await body.evaluate(n => n.scrollTop > 0 && n.scrollWidth === n.clientWidth),
+        "when the legend disappears the whole strip is available and the last card scrolls into view");
+      await page.setViewportSize({ width: 1365, height: 594 });
+
+      // Long lists use the entire strip before scrolling inside the same band.
       const checkStripWindow = async (kind) => {
         await page.goto(base + `/tests/diagnostics-layout.html?kind=${kind}`);
-        const win = page.locator(".table-phase-divider .desktop-decision-window");
         await win.waitFor({ timeout: 30000 });
         await page.waitForTimeout(450);
         const bounds = await win.boundingBox();
-        const legend = await page.locator(".phase-track-aside").boundingBox();
-        assert.ok(Math.abs(bounds.x + bounds.width - 1365) <= 1, `${kind}: the window reaches the right edge`);
-        assert.ok(Math.abs(bounds.x - legend.x) <= 2, `${kind}: the window starts at the stops legend`);
+        assert.ok(Math.abs(bounds.x - strip.x) <= 1 && Math.abs(bounds.width - strip.width) <= 1, `${kind}: fills the strip`);
+        assert.equal(bounds.height, order.height, `${kind}: extra choices do not grow the prompt vertically`);
         assert.ok(await win.locator(".decision-stage-chip").isVisible(), `${kind}: the stage is named`);
         assert.ok(await win.locator(".action-strip-decision-title").isVisible(), `${kind}: the title is visible`);
         assert.equal(await page.locator(".battlefield-decision-disclosure-toggle").count(), 0, `${kind}: options never fold away`);
@@ -48,15 +75,17 @@ test(
         assert.equal(Math.round(second.y), Math.round(first.y), `${kind}: the first options share a row (columns)`);
         assert.ok(second.x >= first.x + first.width, `${kind}: columns run left to right`);
         assert.ok(first.height >= 24 && first.height <= 32, `${kind}: options are compact chips`);
-        const body = await win.locator(".desktop-decision-window__body").evaluate((node) => ({
+        const metrics = await body.evaluate((node) => ({
           overflowY: getComputedStyle(node).overflowY,
           scrollWidth: node.scrollWidth,
           clientWidth: node.clientWidth,
           bottom: node.getBoundingClientRect().bottom,
         }));
-        assert.equal(body.overflowY, "auto", `${kind}: long option lists scroll vertically`);
-        assert.ok(body.scrollWidth <= body.clientWidth + 1, `${kind}: no horizontal overflow`);
-        assert.ok(body.bottom <= bounds.y + bounds.height + 1, `${kind}: the body stays inside the window`);
+        assert.equal(metrics.overflowY, "auto", `${kind}: long option lists scroll vertically`);
+        assert.ok(metrics.scrollWidth <= metrics.clientWidth + 1, `${kind}: no horizontal overflow`);
+        assert.ok(metrics.bottom <= bounds.y + bounds.height + 1, `${kind}: the body stays inside the window`);
+        await options.last().scrollIntoViewIfNeeded();
+        assert.ok(await body.evaluate(node => node.scrollTop > 0), `${kind}: scrolling reaches the last choice`);
 
         const actions = page.locator("[data-human-action-dock] .desktop-decision-window-actions");
         assert.ok(await actions.isVisible(), `${kind}: the dock keeps the decision's buttons`);

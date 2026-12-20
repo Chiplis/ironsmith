@@ -89,6 +89,7 @@ function cssRgb(rgb) {
 // ---- the canvas ----------------------------------------------------------------
 
 let canvas = null;
+let canvasQuality;
 let renderer = null;
 let frame = null;
 let unavailable = false;
@@ -102,13 +103,17 @@ function resize() {
   if (!renderer) return;
   const width = window.innerWidth;
   const height = window.innerHeight;
-  renderer.resize(width, height, effectPixelRatio(width, height, window.devicePixelRatio || 1, getGraphicsQuality()));
+  canvasQuality = getGraphicsQuality();
+  renderer.resize(width, height, effectPixelRatio(width, height, window.devicePixelRatio, canvasQuality));
   canvas.style.width = `${width}px`;
   canvas.style.height = `${height}px`;
 }
 
 function ensureCanvas() {
-  if (renderer) return true;
+  if (renderer) {
+    if (getGraphicsQuality() !== canvasQuality) resize();
+    return true;
+  }
   if (unavailable || typeof document === "undefined") return false;
   canvas = document.createElement("canvas");
   canvas.className = "arrival-fx-canvas";

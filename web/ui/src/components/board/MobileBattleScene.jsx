@@ -2,7 +2,7 @@ import useUiText from "@/i18n/useUiText";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { useGame } from "@/context/GameContext";
-import { useCombatArrows } from "@/context/useCombatArrows";
+import { useCombatArrowControls } from "@/context/useCombatArrows";
 import DecisionPopupLayer from "@/components/overlays/DecisionPopupLayer";
 import ActionPopover from "@/components/overlays/ActionPopover";
 import HoverArtOverlay from "@/components/right-rail/HoverArtOverlay";
@@ -124,7 +124,7 @@ export default function MobileBattleScene({
   const ui = useUiText();
   void legalTargetObjectIds; // legality already derived from decision; keep prop for parity
   const { state, dispatch, cancelDecision } = useGame();
-  const { combatModeRef } = useCombatArrows();
+  const { combatModeRef } = useCombatArrowControls();
   const { registerPointerDown, shouldHandleClick } = usePointerClickGuard();
 
   const opponentCount = opponents?.length || 0;

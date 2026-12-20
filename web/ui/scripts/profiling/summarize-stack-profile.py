@@ -20,6 +20,9 @@ def percentile(xs, p):
     return xs[min(len(xs)-1, math.ceil(len(xs)*p)-1)]
 
 summary = {'baseline_interval_ms': interval, 'phases': {}, 'errors': samples['errors']}
+# A phase can include several seconds of settling. Measure the immediate
+# response separately, using the submit click when a target needs confirmation.
+last_release = {row['phase']: row['time'] for row in samples.get('pointerReleases', [])}
 for phase, values in groups.items():
     if phase.startswith('capture-'):
         continue
@@ -38,6 +41,16 @@ for phase, values in groups.items():
             'callback_max_ms': max(callbacks),
             'callback_gaps_over_50ms': sum(value > 50 for value in callbacks),
         })
+    if phase in last_release:
+        start = last_release[phase]
+        rows = [row for row in frames if row['phase'] == phase]
+        immediate = [row['delta'] for row in rows if start <= row['time'] <= start + 200]
+        dispatched = [row['callbackDelta'] for row in rows
+                      if start <= row['time'] + row['callbackDelay'] <= start + 200]
+        if immediate:
+            summary['phases'][phase]['post_release_200ms_max_ms'] = max(immediate)
+        if dispatched:
+            summary['phases'][phase]['post_release_200ms_callback_max_ms'] = max(dispatched)
 
 marks = sorted((e for e in events if e.get('cat') == 'blink.user_timing' and e.get('name') in groups and e.get('ph') in ('I', 'R')), key=lambda e: e['ts'])
 main_threads = {(e['pid'], e['tid']) for e in events if e.get('name') == 'thread_name' and e.get('args', {}).get('name') == 'CrRendererMain'}
@@ -56,6 +69,14 @@ for i, mark in enumerate(marks):
             totals[name]['count'] += 1
             totals[name]['total_ms'] += ms
             totals[name]['max_ms'] = max(totals[name]['max_ms'], ms)
+            if name == 'UpdateLayoutTree' and 'elementCount' in e.get('args', {}):
+                elements = e['args']['elementCount']
+                totals[name]['total_elements'] = totals[name].get('total_elements', 0) + elements
+                totals[name]['max_elements'] = max(totals[name].get('max_elements', 0), elements)
+            if name == 'Paint':
+                node = e.get('args', {}).get('data', {}).get('nodeName', '')
+                if any(part in node for part in ('card-stack-glow', 'card-stack-rim', 'card-stack-sheen')):
+                    totals[name]['stack_highlights'] = totals[name].get('stack_highlights', 0) + 1
 summary['trace_main_thread'] = {phase: dict(totals) for phase, totals in trace_summary.items() if not phase.startswith('capture-')}
 summary['chrome_dropped_frame_events'] = {phase: counts for phase, counts in dropped.items() if not phase.startswith('capture-')}
 summary['long_tasks'] = samples['longTasks']

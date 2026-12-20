@@ -32,7 +32,10 @@ export const CARD_GLINT_DEFAULT_FRAME = Object.freeze({
 // planeswalker's name). It stands in only while it agrees with the engine's
 // current types, so a card whose types an effect changed keeps the live line.
 function matchingPrintingTypeLine(face, card, print) {
-  if (face.characteristic_signature ?? card.characteristic_signature) return null;
+  // The stack adds a colors-only signature even before object details arrive.
+  // It says nothing about subtypes, so keep the hand's printed line here.
+  const signature = face.characteristic_signature ?? card.characteristic_signature;
+  if (signature && !/^colors:[^\n]*$/.test(signature)) return null;
   if ((face.supertypes ?? card.supertypes)?.length || (face.subtypes ?? card.subtypes)?.length) return null;
   const printed = String(print?.type_line ?? '').trim();
   if (!printed || printed.includes('//')) return null;
@@ -45,6 +48,11 @@ function cardTypeLine(face, card, print) {
   if (face.type_line ?? card.type_line) return face.type_line ?? card.type_line;
   return matchingPrintingTypeLine(face, card, print) ?? cardDisplayTypeLine({...card,...face,type_line_display:undefined});
 }
+
+// Hand frames use the printing's em dash and string stats. An equivalent
+// engine snapshot must produce the same paint request when the card moves.
+const normalizeTypeSeparator = line => line?.replace(' - ', ' — ');
+const printedStat = value => typeof value === 'number' ? String(value) : value;
 
 // Live engine fields take precedence over printing metadata. Printing only supplies decoration.
 // Cards added from Build carry their own printing choices.
@@ -61,7 +69,8 @@ export function cardGlintFace(card, {imageUrl, faceIndex = 0, printing, presenta
   }
   const composite = ['split', 'aftermath', 'adventure', 'prepare', 'room', 'flip'].includes(cardLayout);
   const face = parts?.[composite ? 0 : faceIndex] ?? card;
-  const type = cardTypeLine(face, card, print === card ? null : print);
+  const type = normalizeTypeSeparator(cardTypeLine(face, card, print === card ? null : print));
+  const displayType = normalizeTypeSeparator(face.type_line_display) ?? type;
   const signature = String(face.characteristic_signature ?? '').match(/^colors:([^\n]*)/m);
   const cost = face.mana_cost ?? card.mana_cost ?? '';
   const displayedCost = face.display_mana_cost ?? card.display_mana_cost ?? cost;
@@ -94,7 +103,7 @@ export function cardGlintFace(card, {imageUrl, faceIndex = 0, printing, presenta
     ...CARD_GLINT_DEFAULT_FRAME,
     name: face.name ?? card.name ?? '',
     canonicalTypeLine: type,
-    typeLine: builderCreated ? printedTypeLine(face.type_line_display ?? type) : face.type_line_display ?? type,
+    typeLine: builderCreated ? printedTypeLine(displayType) : displayType,
     artifact: /\bArtifact\b/.test(type), land: /\bLand\b/.test(type),
     creature: /\bCreature\b/.test(type), legendary: /\bLegendary\b/.test(type),
     colors: baseColors,
@@ -109,7 +118,7 @@ export function cardGlintFace(card, {imageUrl, faceIndex = 0, printing, presenta
       ...(printableFlavor ? [{role:'flavor',runs:[{text:printableFlavor,italic:true}]}] : []),
     ],
     illustration: cardArtCropUrl(face.image_uris?.art_crop ?? imageUrl) || null,
-    power: face.power ?? (power || undefined), toughness: face.toughness ?? toughness,
+    power: printedStat(face.power ?? (power || undefined)), toughness: printedStat(face.toughness ?? toughness),
     loyalty: face.loyalty, defense: face.defense,
     setCode: print.set,
     ...(print.printingSymbol ? {printingSymbol:print.printingSymbol} : {}),

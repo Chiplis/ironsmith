@@ -17,7 +17,7 @@ import { getPlayerAccent, playerAccentVars } from "@/lib/player-colors";
 import { ManaCostIcons, SymbolText } from "@/lib/mana-symbols";
 import { cn } from "@/lib/utils";
 import { stackEntryKindLabel } from "@/lib/stack-entry-kind";
-import { ArrowDown, ArrowUp } from "lucide-react";
+import { ArrowDown, ArrowUp, Ellipsis } from "lucide-react";
 
 // One line of what the entry does. A pending trigger carries its own text
 // (the ordering option's detail); a live ability shows its printed line; a
@@ -245,10 +245,14 @@ export default function StackCard({
     isLeaving && "pointer-events-none",
   );
 
+  // A text ellipsis here can trigger synchronous font fallback the first
+  // time an activated ability goes on the stack.
   const automationControl = !isLeaving && entry.ability_kind && entry.automation_identity
     ? <button type="button" className="stack-automation-button" aria-label={`Automation for ${name}`}
         title={ui("Ability automation")} onPointerDown={event => event.stopPropagation()}
-        onClick={event => { event.stopPropagation(); window.dispatchEvent(new CustomEvent('ironsmith:priority-menu', { detail: { entry } })); }}>⋯</button>
+        onClick={event => { event.stopPropagation(); window.dispatchEvent(new CustomEvent('ironsmith:priority-menu', { detail: { entry } })); }}>
+        <Ellipsis size={18} aria-hidden="true" />
+      </button>
     : null;
 
   // A rendered card in the desktop stack pile (CardStackPile). The

@@ -263,21 +263,22 @@
 }
 
 /* ---- Game Card ---- */
-.game-card {
-  @apply relative font-bold select-none cursor-default;
-  isolation: isolate;
+/* Only the card itself consumes the fan pose. A change in hand size
+   shouldn't invalidate the printed face and every layer beneath it. */
+@property --card-rotate { syntax: "*"; inherits: false; initial-value: 0deg; }
+@property --card-translate-y { syntax: "*"; inherits: false; initial-value: 0px; }
+
+/* Action and target borders hide the type-specific aura. Keep its inherited
+   settings at rest in both modes so changing decisions doesn't restyle every
+   descendant of every playable or targetable card. */
+.game-card,
+.game-card:is(.hand-card, .field-card):is(.card-action-available, .card-targeting-mode) {
   --glow-rgb: 100, 169, 255;
   --aura-opacity-1-min: 0;
   --aura-opacity-1-max: 0;
   --aura-opacity-2-min: 0;
   --aura-opacity-2-max: 0;
-  --aura-glow-radius: 24px;
-  --aura-scale-1-min: 0.98;
-  --aura-scale-1-max: 1.05;
-  --aura-scale-2-min: 0.95;
-  --aura-scale-2-max: 1.08;
   --aura-inner-strength: 1;
-  --aura-duration-inner: 2.9s;
   --aura-ring-1-strength: 1;
   --aura-ring-2-strength: 1;
   --aura-ring-1-inner: 50%;
@@ -288,6 +289,18 @@
   --aura-ring-2-core: 76%;
   --aura-ring-2-fade: 87%;
   --aura-ring-2-end: 100%;
+}
+
+.game-card {
+  @apply relative font-bold select-none cursor-default;
+  isolation: isolate;
+  --target-highlight: #fff;
+  --aura-glow-radius: 24px;
+  --aura-scale-1-min: 0.98;
+  --aura-scale-1-max: 1.05;
+  --aura-scale-2-min: 0.95;
+  --aura-scale-2-max: 1.08;
+  --aura-duration-inner: 2.9s;
   --aura-duration-1: 2.6s;
   --aura-duration-2: 3.8s;
   --aura-delay-1: 0s;
@@ -1623,6 +1636,12 @@
   --aura-scale-1-max: 1.01;
   --aura-scale-2-min: 0.95;
   --aura-scale-2-max: 1.02;
+}
+
+/* Cursor inherits into every layer of the printed face. Only the card
+   under the pointer needs to switch between grab and default. */
+.game-card.hand-card:not(:hover) {
+  cursor: default;
 }
 
 .game-card.hand-card .game-card-surface {

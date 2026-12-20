@@ -2,7 +2,7 @@ import PriorityShortcutHint from "@/components/decisions/PriorityShortcutHint";
 import useUiText from "@/i18n/useUiText";
 import { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { useGame } from "@/context/GameContext";
-import { useCombatArrows } from "@/context/useCombatArrows";
+import { useCombatArrowControls } from "@/context/useCombatArrows";
 import { BLOCKER_COLOR } from "@/lib/combat-arrows";
 import { getCardRect, centerOf } from "@/hooks/useCardPositions";
 import { buildObjectControllerById } from "@/lib/decision-object-meta";
@@ -66,7 +66,7 @@ export default function BlockersDecision({
     updateDragArrow,
     endDragArrow,
     setCombatMode,
-  } = useCombatArrows();
+  } = useCombatArrowControls();
   const attackerOptions = useMemo(() => decision.blocker_options || [], [decision.blocker_options]);
   const players = useMemo(() => state?.players || [], [state?.players]);
   const objectControllerById = useMemo(() => buildObjectControllerById(state), [state]);

@@ -753,6 +753,7 @@ export default function GameCard({
     ? requestedGlowKind
     : targetingMode ? (isLegalTarget ? "target-legal" : null) : requestedGlowKind;
   const showActionBorder = (hasAvailableAction || glowKind === "action-link") && !targetingMode;
+  const showHandRim = variant === "hand" && showActionBorder && isPlayable && paymentProven && !pseudoHandZoneStyle;
   const [handFace, setHandFace] = useState(null);
   useEffect(() => {
     if (variant !== "hand") return undefined;
@@ -1483,6 +1484,7 @@ export default function GameCard({
       className={cn(
         "game-card grid content-start",
         showActionBorder && "card-action-available",
+        showHandRim && "hand-rim-lit",
         showActionBorder && !paymentProven && "card-payment-unproven",
         targetingMode && "card-targeting-mode",
         useTokenBattlefield ? "p-0.5" : "p-1.5",
@@ -1672,8 +1674,9 @@ export default function GameCard({
         </div>
       )}
       {attacking && <span className="combat-crest" aria-hidden="true" />}
-      {variant === "hand" && showActionBorder && isPlayable && paymentProven && !pseudoHandZoneStyle && (
-        <span className="hand-rim-light" aria-hidden="true" />
+      {/* Keep the hand's layers mounted as payment checks toggle availability. */}
+      {variant === "hand" && (
+        <span className={showHandRim ? "hand-rim-light" : undefined} hidden={!showHandRim} aria-hidden="true" />
       )}
       {keywordAura && (
         <KeywordAura flags={keywordAura.flags} seed={keywordAura.seed} protection={keywordAura.protection} />
@@ -1697,8 +1700,9 @@ export default function GameCard({
           <MiniatureCardFrame {...frame} keywordHelpers={useHandFrame && isHovered && !isDragging}
             dealing={useHandFrame && !customPrint && !isHovered && !isInspected && !isDragging} />
         )}
-        {(showActionBorder || isLegalTarget) && !useTokenBattlefield && (
-          <span className="card-action-border" aria-hidden="true" />
+        {(useHandFrame || showActionBorder || isLegalTarget) && !useTokenBattlefield && (
+          <span className={showActionBorder || isLegalTarget ? "card-action-border" : undefined}
+            hidden={!showActionBorder && !isLegalTarget} aria-hidden="true" />
         )}
         {!useArenaBattlefield && chosenValues}
         {chosenObjectId != null && (

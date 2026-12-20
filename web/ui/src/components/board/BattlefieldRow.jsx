@@ -18,7 +18,7 @@ import { manaPaymentActionMap, manaActivationCommand } from "@/lib/mana-payment-
 import { manaActionSourceId } from "@/lib/mana-color-choice";
 import { Undo2 } from "lucide-react";
 import { useHover } from "@/context/HoverContext";
-import { useCombatArrows } from "@/context/useCombatArrows";
+import { useCombatArrowControls } from "@/context/useCombatArrows";
 import {
   placementSlotForCard,
   useDragActions,
@@ -1146,7 +1146,7 @@ export default function BattlefieldRow({
     window.addEventListener("ironsmith:hand-inspection", handleHandInspectionState);
     return () => window.removeEventListener("ironsmith:hand-inspection", handleHandInspectionState);
   }, [clearHover]);
-  const { combatMode, combatModeRef, dragArrow, startDragArrow, updateDragArrow, endDragArrow } = useCombatArrows();
+  const { combatMode, combatModeRef, combatDragSourceId, startDragArrow, updateDragArrow, endDragArrow } = useCombatArrowControls();
   const paymentEditor = useManaPaymentEditor();
   const paymentActionMap = useMemo(() => manaPaymentActionMap(state), [state]);
   const effectiveActivatableMap = state?.decision?.kind === "mana_payment" ? paymentActionMap : activatableMap;
@@ -1196,8 +1196,7 @@ export default function BattlefieldRow({
       disabled: action.kind !== "plan_payment_source" && (loading || paymentEditor?.dirty || paymentEditor?.confirming),
     })) : [];
   const [ghosts, setGhosts] = useState([]);
-  const [layoutHolds, setLayoutHolds] = useState([]);
-  const [processedLayoutSnapshotId, setProcessedLayoutSnapshotId] = useState(null);
+  const [layoutHolds, setLayoutHolds] = useState({ snapshotId: null, entries: [] });
   const [paperColumnCapacity, setPaperColumnCapacity] = useState(EMPTY_PAPER_SLOT_COLUMNS);
   const [battlefieldAppearance] = useBattlefieldAppearance();
   const isPaperBattlefieldLayout = !compact;
@@ -1269,7 +1268,7 @@ export default function BattlefieldRow({
   const currentSnapshotId = state?.snapshot_id ?? null;
   const immediateLayoutHolds = useMemo(
     () => (
-      currentSnapshotId != null && processedLayoutSnapshotId !== currentSnapshotId
+      isPaperBattlefieldLayout && currentSnapshotId != null && layoutHolds.snapshotId !== currentSnapshotId
         ? buildAnimatedLeaveLayoutHolds(
           state?.battlefield_transitions,
           state?.zone_transitions,
@@ -1280,15 +1279,22 @@ export default function BattlefieldRow({
     ),
     [
       currentSnapshotId,
-      processedLayoutSnapshotId,
+      isPaperBattlefieldLayout,
+      layoutHolds.snapshotId,
       state?.battlefield_transitions,
       state?.zone_transitions,
     ]
   );
-  const activeLayoutHolds = useMemo(
-    () => [...layoutHolds, ...immediateLayoutHolds],
-    [immediateLayoutHolds, layoutHolds]
-  );
+  // Remember departing cards before React renders the row's children.
+  // Converting temporary slots to timed slots in a layout effect would
+  // synchronously render every permanent a second time on each sacrifice.
+  const activeLayoutHolds = layoutHolds.entries;
+  if (immediateLayoutHolds.length > 0) {
+    setLayoutHolds({
+      snapshotId: currentSnapshotId,
+      entries: [...activeLayoutHolds, ...immediateLayoutHolds],
+    });
+  }
   const livePermanentPlacement = useMemo(
     () => battlefieldPlacementForDrag({
       actions: dragState?.actions,
@@ -1779,25 +1785,20 @@ export default function BattlefieldRow({
     setGhosts((existing) => existing.filter((entry) => entry.key !== ghostKey));
   }, []);
 
-  const addLayoutHolds = useCallback((nextHolds) => {
-    if (!Array.isArray(nextHolds) || nextHolds.length === 0) return;
-
-    setLayoutHolds((existing) => {
-      const existingKeys = new Set(existing.map((entry) => entry.key));
-      const additions = nextHolds.filter((hold) => hold?.key && !existingKeys.has(hold.key));
-      if (additions.length === 0) return existing;
-      return [...existing, ...additions];
-    });
-
-    for (const hold of nextHolds) {
-      if (!hold?.key || layoutHoldTimersRef.current.has(hold.key)) continue;
+  useLayoutEffect(() => {
+    if (placementPreviewCard) return;
+    for (const hold of activeLayoutHolds) {
+      if (layoutHoldTimersRef.current.has(hold.key)) continue;
       const timerId = window.setTimeout(() => {
         layoutHoldTimersRef.current.delete(hold.key);
-        setLayoutHolds((existing) => existing.filter((entry) => entry.key !== hold.key));
+        setLayoutHolds((current) => ({
+          ...current,
+          entries: current.entries.filter((entry) => entry.key !== hold.key),
+        }));
       }, hold.duration || RIFT_DISSOLVE_EXILE_BOARD_HOLD_MS);
       layoutHoldTimersRef.current.set(hold.key, timerId);
     }
-  }, []);
+  }, [activeLayoutHolds, placementPreviewCard]);
   const mobileObjectGesturesEnabled = (
     (isMobileBattleTopLayout || isMobileBattleBottomLayout || isMobileBattleSingleRowLayout)
     && (typeof onMobileCardActionMenu === "function" || typeof onMobileCardLongPress === "function")
@@ -2345,7 +2346,6 @@ export default function BattlefieldRow({
       previousPositionsRef.current = new Map();
       previousCardsRef.current = displayCards;
       lastProcessedSnapshotIdRef.current = snapshotId;
-      if (immediateLayoutHolds.length > 0) setProcessedLayoutSnapshotId(snapshotId);
       return;
     }
 
@@ -2398,30 +2398,18 @@ export default function BattlefieldRow({
     if (ghostsToAdd.length > 0) {
       setGhosts((existing) => [...existing, ...ghostsToAdd]);
     }
-    addLayoutHolds(buildAnimatedLeaveLayoutHolds(
-      state?.battlefield_transitions,
-      state?.zone_transitions,
-      previousCards,
-      snapshotId
-    ));
 
     // The position capture below updates card metadata together with geometry.
     lastProcessedSnapshotIdRef.current = snapshotId;
-    // Only removing provisional leave holds changes the rendered layout. A
-    // phase-only snapshot must not force a second synchronous board render
-    // from this layout effect (which would block hover and animation updates).
-    if (immediateLayoutHolds.length > 0) setProcessedLayoutSnapshotId(snapshotId);
   }, [
     displayCards,
     isPaperBattlefieldLayout,
-    addLayoutHolds,
     placementPreviewCard,
     paperLayout,
     shouldFreezePaperLayout,
     state?.battlefield_transitions,
     state?.zone_transitions,
     state?.snapshot_id,
-    immediateLayoutHolds.length,
   ]);
 
   useLayoutEffect(() => {
@@ -3175,9 +3163,9 @@ export default function BattlefieldRow({
 
         const isCombatCandidate = !isLayoutHold && combatMode?.candidates?.has(Number(card.id));
         const activeSourceId = combatMode?.mode === "attackers"
-          ? Number(combatMode?.selectedAttacker ?? dragArrow?.fromId ?? NaN)
+          ? Number(combatMode?.selectedAttacker ?? combatDragSourceId ?? NaN)
           : combatMode?.mode === "blockers"
-            ? Number(combatMode?.selectedBlocker ?? dragArrow?.fromId ?? NaN)
+            ? Number(combatMode?.selectedBlocker ?? combatDragSourceId ?? NaN)
             : NaN;
         const activeTargetObjects = (
           Number.isFinite(activeSourceId)

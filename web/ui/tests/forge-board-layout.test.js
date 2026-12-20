@@ -2,6 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { clipRect, settleForgeZones, forgeCornerSizes, forgeSignal } from '../src/lib/forge-board-layout.js';
 const zone = (right, key = 'field') => ({ key, battlefield: true, rect: { left: 20, top: 20, right, bottom: 200 } });
+test('unchanged or expanded bounds let the board sleep without waiting for a contraction', () => {
+  let zones = settleForgeZones(new Map(), [zone(200)], 0);
+  for (const right of [200, 300]) {
+    zones = settleForgeZones(zones, [zone(right)], 100);
+    assert.equal(zones.get('field').rect, zones.get('field').requested);
+  }
+  zones = settleForgeZones(zones, [zone(250)], 200);
+  assert.notEqual(zones.get('field').rect, zones.get('field').requested);
+});
 test('first permanent and token swarm expand immediately; wipe shrinks after flights', () => {
   let zones = settleForgeZones(new Map(), [zone(200)], 0);
   zones = settleForgeZones(zones, [zone(950)], 100);

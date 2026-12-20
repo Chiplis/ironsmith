@@ -983,13 +983,27 @@
 
 .battlefield-grid-drop-slot.is-active {
   z-index: 6;
-  border: 3px dashed #f0a21f;
+  border: 3px dashed rgba(212, 164, 74, 0.62);
   background:
     repeating-linear-gradient(-45deg, rgba(212, 164, 74, 0.15) 0 7px, rgba(212, 164, 74, 0.035) 7px 14px),
     rgba(20, 17, 12, 0.42);
   box-shadow: inset 0 0 22px rgba(212, 164, 74, 0.13), 0 0 20px rgba(212, 164, 74, 0.2);
   opacity: 1;
-  animation: battlefield-placement-pulse 700ms ease-in-out infinite alternate;
+}
+
+/* A reserved slot stays visible the entire time its spell is on the stack. */
+.battlefield-grid-drop-slot.is-active::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border: 3px dashed rgba(255, 224, 153, 0.98);
+  border-radius: inherit;
+  animation: battlefield-slot-pulse 700ms ease-in-out infinite alternate;
+}
+
+@keyframes battlefield-slot-pulse {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 .battlefield-row-card {
@@ -1260,6 +1274,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .battlefield-grid-drop-slot.is-active::after,
   .battlefield-placement-preview {
     animation: none;
   }
@@ -3251,7 +3266,6 @@ button:disabled,
 /* A steady, full perimeter makes every available card action easy to spot. */
 .game-card.card-action-available:is(.hand-card, .field-card),
 .game-card.card-action-available:is(.hand-card, .field-card):is(:hover, .hovered, .inspected) {
-  --glow-rgb: 255, 224, 131;
   box-shadow: 0 0 0 2px #ffe083, 0 0 10px 3px rgba(255, 224, 131, 0.85) !important;
   transition:
     transform 300ms cubic-bezier(0.34, 1.42, 0.64, 1),
@@ -3277,9 +3291,10 @@ button:disabled,
   transition: border-color 350ms ease, box-shadow 350ms ease;
 }
 
+/* Payment feedback paints its own white border and shadow. Keep inherited
+   glow variables stable while the engine proves each card's payment. */
 .game-card.hand-card.card-action-available.card-payment-unproven,
 .game-card.hand-card.card-action-available.card-payment-unproven:is(:hover, .hovered, .inspected) {
-  --glow-rgb: 255, 255, 255;
   box-shadow: 0 0 0 2px #fff, 0 0 10px 3px rgba(255, 255, 255, 0.6) !important;
 }
 
@@ -3303,6 +3318,10 @@ button:disabled,
 .game-card.field-card.battlefield-token-card.card-action-available,
 .game-card.field-card.battlefield-token-card.card-action-available:is(:hover, .hovered, .inspected) {
   box-shadow: none !important;
+}
+
+.game-card.field-card.battlefield-token-card.card-action-available .battlefield-token-svg {
+  --glow-rgb: 255, 224, 131;
 }
 
 .game-card.field-card.battlefield-token-card.card-action-available .battlefield-token-ring {
@@ -3370,8 +3389,6 @@ button:disabled,
 }
 
 .game-card.card-targeting-mode.target-legal {
-  --target-highlight: #fff;
-  --glow-rgb: 255, 255, 255;
   outline: 1px solid var(--target-highlight) !important;
   outline-offset: 0;
   box-shadow: 0 0 9px 2px var(--target-highlight) !important;
@@ -3381,7 +3398,6 @@ button:disabled,
 
 .game-card.card-targeting-mode.target-legal:is(:hover, .hovered) {
   --target-highlight: #ffe083;
-  --glow-rgb: 255, 224, 131;
   translate: 0 -5px;
 }
 
@@ -3402,6 +3418,14 @@ button:disabled,
 .game-card.field-card.battlefield-token-card.card-targeting-mode {
   outline: none !important;
   box-shadow: none !important;
+}
+
+.game-card.field-card.battlefield-token-card.card-targeting-mode.target-legal .battlefield-token-svg {
+  --glow-rgb: 255, 255, 255;
+}
+
+.game-card.field-card.battlefield-token-card.card-targeting-mode.target-legal:is(:hover, .hovered) .battlefield-token-svg {
+  --glow-rgb: 255, 224, 131;
 }
 
 .game-card.field-card.battlefield-token-card.card-targeting-mode.target-legal .battlefield-token-ring {
@@ -5223,8 +5247,8 @@ html[data-hand-pointer-suspended="true"] * {
   }
 
   .table-shell[data-focused-hud="true"] .battlefield-opponents-grid > [data-opponent-zone]:last-child .opponent-battlefield-heading {
-    /* The fixed brand/tools cluster sits 12px from the right edge. */
-    padding-right: calc(var(--header-utility-width, 140px) + 24px);
+    /* The focused HUD docks the tools in the middle strip. */
+    padding-right: 24px;
   }
 
   .table-shell[data-focused-hud="true"] .battlefield-opponents-grid > [data-opponent-zone]:last-child .battlefield-name {
@@ -5235,14 +5259,6 @@ html[data-hand-pointer-suspended="true"] * {
 
   .table-shell[data-focused-hud="true"] .battlefield-opponents-grid > [data-opponent-zone]:last-child .battlefield-life {
     font-size: 20px !important;
-  }
-
-  /* Three opponent columns leave the last header too narrow for its counters
-     beside the wordmark; the tool icons stay. */
-  @media (max-width: 1799px) {
-    .table-shell[data-focused-hud="true"]:has(.battlefield-opponents-grid > [data-opponent-zone]:nth-child(3)) .player-header-utility-controls .toolbar-brand {
-      display: none;
-    }
   }
 
   .table-shell .battlefield-panel--opponents .battlefield-zones-shell {
@@ -5423,7 +5439,7 @@ html[data-hand-pointer-suspended="true"] * {
     min-height: 0 !important;
   }
 
-  .battlefield-human-decision-panel:has(.action-strip-decision-stack[data-details-expanded="false"]) .action-strip-decision-toolbar > div:first-child {
+  .battlefield-human-decision-panel .action-strip-decision-stack[data-details-expanded="false"] .action-strip-decision-toolbar > div:first-child {
     display: contents !important;
   }
 
@@ -5458,7 +5474,7 @@ html[data-hand-pointer-suspended="true"] * {
     align-items: flex-start !important;
   }
 
-  .battlefield-human-decision-panel:has(.action-strip-decision-stack[data-details-expanded="false"]) .action-strip-decision-meta > div:first-child {
+  .battlefield-human-decision-panel .action-strip-decision-stack[data-details-expanded="false"] .action-strip-decision-meta > div:first-child {
     display: flex !important;
     min-width: 0;
     flex-wrap: wrap !important;
@@ -5929,13 +5945,11 @@ html[data-hand-pointer-suspended="true"] * {
 
 /* The HUD already shows the full dotted phase track on desktop. Avoid
    repeating its current phase as a separate lone dot + label beside Submit. */
-.table-shell[data-focused-hud="true"]:has(.topbar-phase-shell .phase-track--sequence)
-  .battlefield-human-step-chip {
+.table-shell[data-focused-hud="true"] .battlefield-human-step-chip {
   display: none !important;
 }
 
-.table-shell[data-focused-hud="true"]:has(.topbar-phase-shell .phase-track--sequence)
-  .battlefield-human-step-submit-row {
+.table-shell[data-focused-hud="true"] .battlefield-human-step-submit-row {
   grid-template-columns: minmax(0, 1fr) !important;
 }
 
@@ -6671,9 +6685,8 @@ html[data-hand-pointer-suspended="true"] * {
    anchored to the tab's bottom-left and grows up and to the right, so the
    header row never changes height. The zone-pile copy is hidden here. */
 @media (min-width: 1024px), (min-width: 721px) and (min-height: 541px) {
-  /* Only when the header copy is actually rendered; otherwise the original
-     dock stays as the fallback. */
-  .table-shell[data-focused-hud="true"]:has(.player-header-chat-dock) .player-zone-chat-dock {
+  /* TableCore always renders the header dock on the focused desktop HUD. */
+  .table-shell[data-focused-hud="true"] .player-zone-chat-dock {
     display: none !important;
   }
 
@@ -6944,8 +6957,9 @@ html[data-hand-pointer-suspended="true"] * {
 @media (min-width: 1024px), (min-width: 721px) and (min-height: 541px) {
   .table-shell[data-focused-hud="true"] .battlefield-human-action-dock
     .battlefield-human-decision-panel:has(.action-strip-decision-stack)
-    :is(.pointer-events-none.absolute.inset-0, .priority-inline-panel, .action-strip-decision-stack,
-      .action-strip-decision-content, .action-strip-decision-content div:has(.decision-strip-scroll)) {
+    :is(.pointer-events-none.absolute.inset-0, .priority-inline-panel, .action-strip-decision-stack, .action-strip-decision-content),
+  .table-shell[data-focused-hud="true"] .battlefield-human-action-dock
+    .battlefield-human-decision-panel .action-strip-decision-stack .action-strip-decision-content div:has(.decision-strip-scroll) {
     display: flex !important;
     min-height: 0 !important;
     max-height: none !important;
@@ -7354,7 +7368,9 @@ html[data-hand-pointer-suspended="true"] * {
   .battlefield-human-action-dock :is(.action-strip-command-region, .action-strip-main-region) {
     overflow: visible !important;
   }
-  .action-strip-main-region:has(.decision-main-button) .action-strip-main-text-stack {
+  /* A :has() rule ending in * can invalidate the entire table whenever a
+     different :has() on the table changes. Only the button's siblings matter. */
+  .action-strip-main-region .decision-main-button ~ .action-strip-main-text-stack {
     &, & * {
       color: white !important;
       -webkit-text-fill-color: currentColor !important;
@@ -7362,10 +7378,10 @@ html[data-hand-pointer-suspended="true"] * {
       text-shadow: 0 1px 2px #110827 !important;
     }
   }
-  .action-strip-main-region:has(.decision-main-button:enabled:not([aria-disabled="true"]):hover) .action-strip-main-title-text {
+  .action-strip-main-region .decision-main-button:enabled:not([aria-disabled="true"]):hover ~ .action-strip-main-text-stack .action-strip-main-title-text {
     text-shadow: 0 1px 2px #110827, 0 0 6px #ffffff88 !important;
   }
-  .action-strip-main-region:has(.decision-main-button:is(:disabled, [aria-disabled="true"])) .action-strip-main-text-stack * {
+  .action-strip-main-region .decision-main-button:is(:disabled, [aria-disabled="true"]) ~ .action-strip-main-text-stack * {
     color: #ada4c2 !important;
     text-shadow: none !important;
   }

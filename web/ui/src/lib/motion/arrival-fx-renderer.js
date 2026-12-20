@@ -361,8 +361,8 @@ export class ArrivalFxRenderer {
     const { gl } = this;
     this.width = width;
     this.height = height;
-    gl.canvas.width = Math.max(1, Math.round(width * dpr));
-    gl.canvas.height = Math.max(1, Math.round(height * dpr));
+    gl.canvas.width = Math.max(1, Math.floor(width * dpr));
+    gl.canvas.height = Math.max(1, Math.floor(height * dpr));
     gl.viewport(0, 0, gl.canvas.width, gl.canvas.height);
   }
 

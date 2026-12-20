@@ -12,11 +12,10 @@
 
 /* Draw the core and both halos on one unclipped box. Separate strokes on
    the card and its face can leave a seam when the hand is scaled. */
-[data-action-lighting] .game-card.hand-card.card-action-available:has(> .hand-rim-light) {
-  --glow-rgb: 55, 239, 255;
+[data-action-lighting] .game-card.hand-card.card-action-available.hand-rim-lit {
   box-shadow: none !important;
 }
-[data-action-lighting] .hand-card:has(> .hand-rim-light) .card-action-border {
+[data-action-lighting] .hand-card.hand-rim-lit .card-action-border {
   display: none;
 }
 [data-action-lighting] .hand-card > .hand-rim-light {

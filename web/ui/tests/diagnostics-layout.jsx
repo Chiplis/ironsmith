@@ -16,12 +16,12 @@ import "../src/index.css";
 const names = ["Ornithopter", "Myr Moonvessel", "Omniscience", "Mountain", "Forest", "Island", "Plains", "Swamp"];
 const sizingParams = new URLSearchParams(location.search);
 const sizingPlayers = Math.max(2, Math.min(4, Number(sizingParams.get('players')) || 4));
-const players = ["Alice", "Bob", "Charlie", "Diana"].slice(0, sizingPlayers).map((name,id)=>({id,index:id,name,life:20,mana_pool:{},
+const basePlayers = ["Alice", "Bob", "Charlie", "Diana"].slice(0, sizingPlayers).map((name,id)=>({id,index:id,name,life:20,mana_pool:{},
   battlefield:names.map((name,i)=>({id:100*id+i+1,stable_id:100*id+i+1,name,controller:id,owner:id,lane:i<3?"creatures":"lands",type_line:i<3?"Artifact Creature":"Land",power:1,toughness:1,oracle_text:"",semantic_score:1})),
   hand_cards:[],graveyard_size:3,graveyard_cards:[{id:1000+id,name:"Plains",...(id===1?{counters:[{kind:"+1/+1",amount:2}]}:{})},{id:1100+id,name:"Mountain"},{id:1200+id,name:"Island"}],exile_cards:[{id:2000+id,name:"Swamp"}],command_cards:[],library_size:40,
 }));
 if (sizingParams.has('objects')) {
-  for (const player of players) {
+  for (const player of basePlayers) {
     const count = Number(sizingParams.get(player.id === 1 ? 'opponentObjects' : 'objects') || sizingParams.get('objects'));
     player.battlefield = Array.from({length: count}, (_, i) => ({
       ...player.battlefield[i % names.length], id: player.id * 1000 + i + 1,
@@ -29,12 +29,13 @@ if (sizingParams.has('objects')) {
     }));
   }
 }
-function StackFixture(){
+export function StackFixture(){
  const enabled = useCardStackMode();
  const [focused, setFocused] = useState(null);
  return enabled ? <CardStackPile focusedStackObjectId={focused} onInspectObject={(id, options) => setFocused(options?.stackEntry?.id ?? id)} /> : null;
 }
-function Fixture(){
+export function Fixture(){
+ const players = basePlayers.map(player => ({ ...player }));
  const [stackOrder,setStackOrder]=useState(sizingParams.get("stackOrder"));
  useEffect(()=>{window.setStackOrder=setStackOrder;},[]);
  const [stackCount,setStackCount]=useState(1);
@@ -67,7 +68,12 @@ function Fixture(){
  if (scenario === 'mana-colors') decisions.select_options = {kind:'select_options',player:0,source_name:'Manamorphose',description:'Add two mana in any combination of colors',reason:'Choose color',min:1,max:2,options:auditOptions};
  if (scenario === 'distribute') decisions.select_options = {kind:'select_options',player:0,description:'Distribute 3 damage among targets',reason:'distribute',min:3,max:3,options:auditOptions.slice(0,3).map((opt,index)=>({...opt,description:['Alice','Bob','Ornithopter'][index],max_count:3}))};
  if (scenario === 'counters') decisions.select_options = {kind:'select_options',player:0,description:'Choose counters',reason:'counters',min:0,max:3,options:[{index:0,description:'+1/+1 counters',legal:true,max_count:3},{index:1,description:'Charge counters',legal:true,max_count:3}]};
- if (scenario === 'ordering') decisions.select_options = {kind:'select_options',player:0,description:'Order cards',reason:'ordering',min:3,max:3,options:['Island','Mountain','Forest'].map((description,index)=>({index,description,legal:true}))};
+ if (scenario === 'ordering') decisions.select_options = {
+   kind:'select_options', player:0, choice_kind:'order', reason:'Ordering', min:4, max:4,
+   description:'Order cards put into your graveyard simultaneously. The last item becomes the top card.',
+   options:['Concealed Courtyard','Takenuma, Abandoned Mire','Parhelion II',"Raffine's Informant"]
+     .map((description,index)=>({index,description,legal:true})),
+ };
  if (scenario === 'single-color') decisions.select_options = {kind:'select_options',player:0,description:'Choose a color',reason:'Choose color',min:1,max:1,options:auditOptions.map(opt=>({...opt,repeatable:false}))};
  decisions.number = {kind:'number',player:0,description:'Choose a value for X',min:0,max:20};
  decisions.text_input = {kind:'text_input',player:0,description:'Name a card'};

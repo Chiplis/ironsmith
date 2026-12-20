@@ -9,8 +9,16 @@ import { encodePuzzlePayload } from '../../src/lib/puzzles.js';
 const output = resolve(process.env.PROFILE_OUTPUT || `../../output/stack-animation-profile/${new Date().toISOString().replaceAll(':', '-')}`);
 await mkdir(output, { recursive: true });
 const field = ['Seal of Fire', 'Forest', 'Island', 'Mountain', 'Plains', 'Swamp', 'Sol Ring', 'Arcane Signet', 'Llanowar Elves', 'Elvish Mystic', 'Birds of Paradise', 'Wall of Roots', 'Grizzly Bears', 'Runeclaw Bear', 'Hill Giant'];
+const casts = ['Memnite', 'Ornithopter', 'Welding Jar'];
+// PROFILE_LARGE_HAND=1 keeps the same three drag targets and adds enough
+// distinct faces to put the hand and battlefield over the frame cache budget.
+const handCards = process.env.PROFILE_LARGE_HAND === '1' ? [
+  ...casts, 'Lightning Bolt', 'Shock', 'Counterspell', 'Ponder', 'Brainstorm', 'Swords to Plowshares',
+  'Giant Growth', 'Dark Ritual', 'Unsummon', 'Opt', 'Healing Salve', 'Serra Angel', 'Shivan Dragon',
+  'Birds of Paradise', 'Duress', 'Pacifism', 'Raging Goblin', 'Orcish Oriflamme', 'Vizzerdrix', 'Mana Leak', 'Doom Blade',
+] : casts;
 const puzzle = encodePuzzlePayload({ version: 1, players: [
-  { name: 'Alice', life: 20, zones: { battlefield: field, hand: ['Memnite', 'Ornithopter', 'Welding Jar'], library: Array(12).fill('Forest') } },
+  { name: 'Alice', life: 20, zones: { battlefield: field, hand: handCards, library: Array(12).fill('Forest') } },
   { name: 'Bob', life: 20, zones: { battlefield: ['Grizzly Bears', 'Runeclaw Bear', 'Hill Giant', 'Wall of Wood', 'Llanowar Elves', 'Elvish Mystic', 'Forest', 'Island', 'Mountain', 'Plains', 'Swamp', 'Sol Ring'], library: Array(12).fill('Forest') } },
 ] });
 let server, browser, page, cdp;
@@ -83,17 +91,17 @@ try {
   const browserCdp = await browser.newBrowserCDPSession();
   const gpu = await browserCdp.send('SystemInfo.getInfo');
   await writeFile(`${output}/environment.json`, JSON.stringify({ browser: await browser.version(), headless: process.env.PROFILE_HEADLESS === '1', production: !process.env.PROFILE_DEV,
-    app: process.env.PROFILE_APP || `${output}/app`, viewport: { width: 1440, height: 900 }, dpr: Number(process.env.PROFILE_DPR || 2), tracing: !process.env.PROFILE_LIGHT,
+    app: process.env.PROFILE_APP || `${output}/app`, handSize: handCards.length, viewport: { width: 1440, height: 900 }, dpr: Number(process.env.PROFILE_DPR || 2), tracing: !process.env.PROFILE_LIGHT,
     observerHooks: 'Existing E2E snapshot observer enabled; all gameplay uses normal visible UI controls', gpu: gpu.gpu,
     host: { availableParallelism: availableParallelism(), initialLoad: loadavg() } }, null, 2));
-  await page.goto(`${base}/?puzzle=${puzzle}`, { timeout: 120000 });
+  await page.addInitScript(() => localStorage.setItem('ironsmith.showShortcutsOnStart', 'false'));
+  await page.goto(`${base}/?puzzle=${puzzle}`, { timeout: 120000, waitUntil: 'domcontentloaded' });
   await page.locator('.game-card[data-card-name="Seal of Fire"]').first().waitFor({ timeout: 120000 });
-  for (let i = 0; i < 5; i++) {
-    const toggle = page.getByRole('button', { name: /^Auto-pass:/ }).first();
-    const label = await toggle.getAttribute('aria-label');
-    if (/off\./i.test(label)) break;
-    await toggle.click(); await page.waitForTimeout(100);
+  const toggle = page.getByRole('button', { name: /^Stack priority:/ }).first();
+  for (let i = 0; i < 2 && await toggle.getAttribute('aria-label') !== 'Stack priority: Hold'; i++) {
+    await toggle.click();
   }
+  await page.getByRole('button', { name: 'Stack priority: Hold' }).first().waitFor();
   for (let i = 0; i < 15; i++) {
     if (await page.locator('.keyboard-shortcuts-backdrop').isVisible()) await page.keyboard.press('Escape');
     const button = page.locator('.decision-main-button').first();
@@ -108,7 +116,10 @@ try {
   await settle(6000);
   await page.evaluate(() => {
     window.profilePhase = 'idle';
-    window.profileData = { frames: [], longTasks: [], longAnimationFrames: [], mutations: [] };
+    window.profileData = { frames: [], pointerReleases: [], longTasks: [], longAnimationFrames: [], mutations: [] };
+    document.addEventListener('pointerup', () => {
+      window.profileData.pointerReleases.push({ phase: window.profilePhase, time: performance.now() });
+    }, true);
     let previous, previousCallback, previousPhase;
     function frame(time) {
       const callback = performance.now();
@@ -134,7 +145,7 @@ try {
     await cdp.send('Profiler.start');
   }
   await mark('idle'); await settle(3000); await dump('populated-board');
-  for (const name of process.env.PROFILE_SKIP_CASTS ? [] : ['Memnite', 'Ornithopter', 'Welding Jar']) {
+  for (const name of process.env.PROFILE_SKIP_CASTS ? [] : casts) {
     await mark(`cast-${name}`);
     const hand = page.locator(`.game-card.hand-card[data-card-name="${name}"]`);
     const box = await hand.boundingBox();
@@ -165,13 +176,18 @@ try {
   }
   await page.waitForTimeout(500);
   await dump('activation-targets');
+  const target = page.locator('[data-opponent-zone] .game-card[data-card-name="Grizzly Bears"]');
+  assert.ok(await target.evaluate(node => node.matches('.card-targeting-mode.target-legal')),
+    'Seal of Fire highlights the opposing Grizzly Bears');
+  assert.equal(await page.locator('.hand-card.target-legal').count(), 0);
   await mark('activate-seal-sacrifice');
-  const target = page.getByRole('button', { name: 'Grizzly Bears', exact: true }).last();
   await target.click();
   const submit = page.getByRole('button', { name: /^Submit Targets/ });
   if (await submit.isVisible()) await submit.click();
   await page.locator('.stack-card').first().waitFor({ timeout: 15000 });
   await settle(2500);
+  assert.ok(await page.getByRole('button', { name: 'Automation for Seal of Fire' }).isVisible());
+  assert.equal(await page.locator('.game-card.target-legal').count(), 0);
   await mark('resolve-seal-destroy-creature');
   await resolveStack();
   await settle(3500);

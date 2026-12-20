@@ -1,8 +1,13 @@
 import { useState, useEffect, useCallback, useLayoutEffect, useRef } from "react";
 import { cancelMotion, snappySpring } from "@/lib/motion/anime";
-import { animateEffect as animate } from "@/lib/motion/native-effects";
+import { animateCompositor, compositorEase, powerEase } from "@/lib/motion/compositor";
 
 const PARTICLE_COUNT = 14;
+// All sparks start at the origin and share a curve. Avoid reading computed
+// styles and generating a full set of sampled keyframes for each spark.
+const spring = snappySpring({ duration: 520, bounce: 0.12 });
+const particleTiming = { duration: spring.duration, easing: compositorEase(spring.ease) };
+const flashTiming = { duration: 360, easing: powerEase("out", 4) };
 
 const GLOW_COLORS = {
   land: ["#58d6a6", "#3fbf8c"],
@@ -24,26 +29,19 @@ function CastBurst({ burst }) {
       const node = particleRefs.current[index];
       if (!node) continue;
 
-      motionRefs.current.push(
-        animate(node, {
-          x: Math.cos(particle.angle) * particle.dist,
-          y: Math.sin(particle.angle) * particle.dist,
-          scale: [1, 0.24],
-          opacity: [1, 0],
-          ease: snappySpring({ duration: 520, bounce: 0.12 }),
-        })
-      );
+      const x = Math.cos(particle.angle) * particle.dist;
+      const y = Math.sin(particle.angle) * particle.dist;
+      motionRefs.current.push(animateCompositor(node, [
+        { transform: "translate(0px, 0px) scale(1)", opacity: 1 },
+        { transform: `translate(${x}px, ${y}px) scale(0.24)`, opacity: 0 },
+      ], particleTiming));
     }
 
     if (flashRef.current) {
-      motionRefs.current.push(
-        animate(flashRef.current, {
-          scale: [1, 2.65],
-          opacity: [0.92, 0],
-          ease: "out(4)",
-          duration: 360,
-        })
-      );
+      motionRefs.current.push(animateCompositor(flashRef.current, [
+        { transform: "scale(1)", opacity: 0.92 },
+        { transform: "scale(2.65)", opacity: 0 },
+      ], flashTiming));
     }
 
     return () => {

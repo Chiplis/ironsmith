@@ -1,7 +1,7 @@
 import { createPortal } from "react-dom";
 import { useMemo } from "react";
 import { useGame } from "@/context/GameContext";
-import { useCombatArrows } from "@/context/useCombatArrows";
+import { useCombatArrowControls } from "@/context/useCombatArrows";
 import { useI18n } from "@/i18n/I18nContext";
 import useUiText from "@/i18n/useUiText";
 import { buildObjectNameById } from "@/lib/decision-object-meta";
@@ -42,7 +42,7 @@ export default function CombatDecisionWindow({ decision, canAct, host }) {
   const { t } = useI18n();
   const ui = useUiText();
   const { state } = useGame();
-  const { combatMode } = useCombatArrows();
+  const { combatMode } = useCombatArrowControls();
   const nameById = useMemo(() => {
     const map = buildObjectNameById(state);
     return map instanceof Map ? map : new Map(Object.entries(map || {}));

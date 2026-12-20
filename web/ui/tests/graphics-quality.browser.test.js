@@ -3,6 +3,44 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
 
+test('stack and arrival effects respect Off and resize their buffers when quality changes', async () => {
+  const vite = await createServer({ server: { host: '127.0.0.1', port: 0 }, logLevel: 'silent' });
+  await vite.listen();
+  const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
+    await page.addInitScript(() => localStorage.setItem('ironsmith.graphicsQuality', 'off'));
+    await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}/tests/shader-warmup.html`);
+    const result = await page.evaluate(async () => {
+      const { setGraphicsQuality } = await import('/src/hooks/useGraphicsQuality.js');
+      const { warmStackFx, launchComet } = await import('/src/lib/motion/stack-fx.js');
+      const { warmArrivalFx } = await import('/src/lib/motion/arrival-fx.js');
+      const sizes = quality => {
+        setGraphicsQuality(quality);
+        warmStackFx();
+        warmArrivalFx();
+        return [...document.querySelectorAll('.stack-fx-canvas, .arrival-fx-canvas')]
+          .map(canvas => canvas.width * canvas.height);
+      };
+      const launches = [];
+      const comet = () => launchComet({ from: { x: 1, y: 1 }, to: { x: 50, y: 50 }, onLaunch: ms => launches.push(ms) });
+      await comet();
+      const off = sizes('off');
+      const high = sizes('high');
+      const low = sizes('low');
+      setGraphicsQuality('off');
+      await comet();
+      return { off, high, low, launches };
+    });
+    assert.deepEqual(result.launches, [0, 0], 'Off completes launches immediately, including after warmup');
+    assert.deepEqual(result.off, []);
+    assert.equal(result.high.length, 2);
+    assert.equal(result.low.length, 2);
+    assert.ok(result.high.every(pixels => pixels > 3_990_000 && pixels <= 4_000_000));
+    assert.ok(result.low.every(pixels => pixels > 990_000 && pixels <= 1_000_000));
+  } finally { await browser.close(); await vite.close(); }
+});
+
 test('Off skips WebGL, Low stops while idle, and modes release their resources', async () => {
   const vite = await createServer({ server: { host: '127.0.0.1', port: 0 }, logLevel: 'silent' });
   await vite.listen();

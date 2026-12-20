@@ -7,7 +7,7 @@ import { objectExistsInState } from "@/lib/inspector-selection";
 import { startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useGame } from "@/context/GameContext";
 import { useStackCast } from "@/context/StackCastContext";
-import { useCombatArrows } from "@/context/useCombatArrows";
+import { useCombatArrowControls } from "@/context/useCombatArrows";
 import { useDragActions, useDragSession, usePlacementActions } from "@/context/DragContext";
 import { useHoverActions, useHoveredObjectId } from "@/context/HoverContext";
 import useViewportLayout from "@/hooks/useViewportLayout";
@@ -792,7 +792,7 @@ export default function Workspace({
     clearStackArrows,
     updateCombatStateArrows,
     updateStackArrows,
-  } = useCombatArrows();
+  } = useCombatArrowControls();
   const { endDrag, markCastIntent, resumeDrag, setCastTargetPreview, startDrag } = useDragActions();
   const dragState = useDragSession();
   const {

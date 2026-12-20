@@ -2,7 +2,7 @@ import PriorityShortcutHint from "@/components/decisions/PriorityShortcutHint";
 import useUiText from "@/i18n/useUiText";
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { useGame } from "@/context/GameContext";
-import { useCombatArrows } from "@/context/useCombatArrows";
+import { useCombatArrowControls } from "@/context/useCombatArrows";
 import { ATTACKER_COLOR } from "@/lib/combat-arrows";
 import { getCardRect, centerOf } from "@/hooks/useCardPositions";
 import { buildObjectControllerById } from "@/lib/decision-object-meta";
@@ -124,7 +124,7 @@ export default function AttackersDecision({
 }) {
   const ui = useUiText();
   const { dispatch, state, multiplayer, playerAccentOverrides } = useGame();
-  const { updateArrows, clearArrows, startDragArrow, updateDragArrow, endDragArrow, setCombatMode } = useCombatArrows();
+  const { updateArrows, clearArrows, startDragArrow, updateDragArrow, endDragArrow, setCombatMode } = useCombatArrowControls();
   const options = useMemo(() => decision.attacker_options || [], [decision.attacker_options]);
   const players = useMemo(() => state?.players || [], [state?.players]);
   const objectControllerById = useMemo(() => buildObjectControllerById(state), [state]);

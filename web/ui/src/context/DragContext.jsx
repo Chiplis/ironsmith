@@ -368,7 +368,13 @@ export function useReservedPlacements(state, enabled) {
       .map(item => String(item.stable_id ?? item.source_stable_id ?? item.id)));
     const finished = reservations.filter(item => onField.has(item.id) || state?.game_over
       || (!item.submitting && !onStack.has(item.id) && (!state?.decision || state.decision.kind === "priority")));
-    if (finished.length) setReservations(list => list.filter(item => !finished.includes(item)));
+    if (!finished.length) return;
+    const release = () => setReservations(list => list.filter(item => !finished.includes(item)));
+    // The arriving permanent already replaced its outline in this render.
+    // Let React retire its reservation without synchronously laying out both
+    // rows again during the stack exit. Cancelled outlines need to go now.
+    if (finished.every(item => onField.has(item.id))) startTransition(release);
+    else release();
   }, [enabled, reservations, setReservations, state]);
   return reservations;
 }

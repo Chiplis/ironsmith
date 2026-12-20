@@ -6,7 +6,7 @@ import useUiText from "@/i18n/useUiText";
 import { useState, useMemo, useEffect, useLayoutEffect, useRef, useCallback } from "react";
 import { useGame } from "@/context/GameContext";
 import { useHover } from "@/context/HoverContext";
-import { useCombatArrows } from "@/context/useCombatArrows";
+import { useCombatArrowControls } from "@/context/useCombatArrows";
 import { useStackCast } from "@/context/StackCastContext";
 import { useDragSession } from "@/context/DragContext";
 import { Button } from "@/components/ui/button";
@@ -606,7 +606,7 @@ export default function TargetsDecision({
     startDragArrow,
     updateDragArrow,
     endDragArrow,
-  } = useCombatArrows();
+  } = useCombatArrowControls();
   const { registerPointerDown, shouldHandleClick } = usePointerClickGuard();
   const { waiting, completeTargets, handAim, setHandAim } = useStackCast();
   const handDragState = useDragSession();

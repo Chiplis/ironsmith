@@ -13,12 +13,15 @@ import useBattlefieldAppearance from '@/hooks/useBattlefieldAppearance';
 // Draws `source` into `target` at the target's layout width in device pixels,
 // never above the source's own resolution. Large reductions halve first so
 // every step stays within what smoothed drawImage samples cleanly.
-function paintDisplayCanvas(target, source) {
+function paintDisplayCanvas(target, source, previousWidth) {
   if (!target || !source?.width || !source.height) return;
   const layoutWidth = target.clientWidth;
   const ratio = typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1;
   const width = layoutWidth > 0 ? Math.min(source.width, Math.ceil(layoutWidth * ratio)) : source.width;
   const height = Math.max(1, Math.round(width * source.height / source.width));
+  // ResizeObserver reports the initial size even if the layout effect just
+  // painted it. Avoid uploading the same stack frame twice on arrival.
+  if (previousWidth === width && target.width === width && target.height === height) return width;
   let step = source;
   while (step.width > width * 2) {
     const half = document.createElement('canvas');
@@ -34,6 +37,7 @@ function paintDisplayCanvas(target, source) {
   context.imageSmoothingEnabled = true;
   context.imageSmoothingQuality = 'high';
   context.drawImage(step,0,0,width,height);
+  return width;
 }
 
 function sameContent(a,b,allowColorChange) {
@@ -181,7 +185,8 @@ export default function CardGlintFrame({snapshot,imageUrl,stackKey,faceIndex=0,f
   useLayoutEffect(() => {
     const target = canvas.current;
     if (!target || !source) return;
-    const repaint = () => paintDisplayCanvas(target,source);
+    let paintedWidth;
+    const repaint = () => { paintedWidth = paintDisplayCanvas(target,source,paintedWidth); };
     repaint();
     const observer = new ResizeObserver(repaint);
     observer.observe(target);

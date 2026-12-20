@@ -4,7 +4,7 @@ import { GameContext } from "../src/context/GameContext.shared";
 import { HoverProvider } from "../src/context/HoverContext";
 import { DragProvider, useDragState, usePlacementSlots } from "../src/context/DragContext";
 import { CombatArrowProvider } from "../src/context/CombatArrowContext";
-import { useCombatArrows } from "../src/context/useCombatArrows";
+import { useCombatArrowControls, useCombatArrows } from "../src/context/useCombatArrows";
 import { ObjectSelectionProvider } from "../src/context/ObjectSelectionContext";
 import { I18nProvider } from "../src/i18n/I18nContext";
 import { TooltipProvider } from "../src/components/ui/tooltip";
@@ -108,12 +108,15 @@ const targetsDecision = {
 
 window.__cancelled = 0;
 window.__arrow = null;
+window.__combatControlUpdates = 0;
 window.__drag = null;
 window.__dispatched = [];
 
 /** The targeting arrow lives in context; the DOM only shows it if it can find
  *  the card it comes from, so the probe reads the state itself. */
 export function ArrowProbe() {
+  const controls = useCombatArrowControls();
+  useEffect(() => { window.__combatControlUpdates += 1; }, [controls]);
   const { dragArrow, dragArrowRef } = useCombatArrows();
   useEffect(() => { window.__getArrow = () => dragArrowRef.current; }, [dragArrowRef]);
   useEffect(() => {

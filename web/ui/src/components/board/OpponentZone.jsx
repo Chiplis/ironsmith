@@ -7,7 +7,7 @@ import { useCastPlayerHovered, useCastTargeting } from "@/context/DragContext";
 import { useCallback, useEffect, useState } from "react";
 import BattlefieldRow from "./BattlefieldRow";
 import ManaPool from "@/components/left-rail/ManaPool";
-import { useCombatArrows } from "@/context/useCombatArrows";
+import { useCombatArrowControls } from "@/context/useCombatArrows";
 import { useHoverActions } from "@/context/HoverContext";
 import { useGame } from "@/context/GameContext";
 import { DEFAULT_PLAYER_ACCENT, getPlayerAccent } from "@/lib/player-colors";
@@ -286,7 +286,7 @@ function OpponentSlot({
   const ui = useUiText();
   const { registerPointerDown, shouldHandleClick } = usePointerClickGuard();
   const { clearAnchoredCardPreview, clearHover } = useHoverActions();
-  const { combatModeRef, combatMode, dragArrow } = useCombatArrows();
+  const { combatModeRef, combatMode, combatDragSourceId } = useCombatArrowControls();
   const { playerAccentOverrides, multiplayer, setSeatControl } = useGame();
   const castIntent = useCastTargeting();
   // Local games only: a goldfished seat answers its own decisions.
@@ -344,7 +344,7 @@ function OpponentSlot({
   const activatableMap = buildActivatableMap(state?.decision, state?.perspective);
   const activeAttackerId = (
     combatMode?.mode === "attackers"
-      ? Number(combatMode?.selectedAttacker ?? dragArrow?.fromId ?? NaN)
+      ? Number(combatMode?.selectedAttacker ?? combatDragSourceId ?? NaN)
       : NaN
   );
   const zoneIsAttackHoverTarget = (
@@ -354,7 +354,7 @@ function OpponentSlot({
   );
   const attackerArrowActive = (
     combatMode?.mode === "attackers" &&
-    (combatMode?.selectedAttacker != null || dragArrow?.fromId != null)
+    (combatMode?.selectedAttacker != null || combatDragSourceId != null)
   );
 
   // Capture-phase click handler: when a selected attacker is awaiting a target,

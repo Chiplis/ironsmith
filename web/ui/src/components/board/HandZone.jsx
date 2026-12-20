@@ -319,121 +319,57 @@ function computeHandRowWidth(total, dims) {
   return Math.round(dims.cardW + Math.max(0, total - 1) * stride + (dims.zoneGap || 0));
 }
 
-function buildHandCardRowStyle(index, total, { dims, activeIndex = null, activeIsPlayable = false, centerActive = false, spreadAroundActive = false } = {}) {
-  const spread = computeManabrewSpread(total, dims);
-  const baseLayout = computeManabrewBaseLayout(total, dims);
-  const base = baseLayout[index] || { drop: 0, rot: 0 };
-  const isActive = activeIndex === index;
-
-  const compressed = dims.packWidth && spreadAroundActive
-    ? compressedHandSelection(baseLayout, dims, activeIndex) : null;
-  let pushX = 0;
-  if (compressed) {
-    pushX = compressed[index].x - base.x;
-  } else if (isActive && centerActive && !activeIsPlayable) {
-    // Keep the active hand card in the visual center, including at either
-    // edge, so arrow-key reading never forces the player to chase the fan.
-    const totalWidth = Math.max(0, (total - 1) * spread);
-    const selectedCenter = -totalWidth / 2 + index * spread;
-    pushX = -selectedCenter;
-  } else if (!isActive && activeIndex !== null && activeIndex >= 0 && spreadAroundActive) {
-    const sign = index < activeIndex ? -1 : 1;
-    // Keep each rest just outside the enlarged card's footprint. Use the
-    // actual rotated rectangle bounds so adjacent cards such as Lightning
-    // Bolt remain readable without splitting the two sides unnecessarily far.
-    const horizontalReach = (layout, scale) => {
-      const angle = Math.abs(layout.rot) * Math.PI / 180;
-      return scale * (
-        (dims.cardW / 2 * Math.cos(angle))
-        + (dims.cardH / 2 * Math.sin(angle))
-      );
+// The whole fan shares one layout. Computing compression and neighbor
+// clearance inside each card's render made a hover quadratic in hand size.
+function buildHandRowStyles(layout, dims, activeIndex, isRoulette) {
+  const spread = computeManabrewSpread(layout.length, dims);
+  const active = layout[activeIndex];
+  const compressed = active && dims.packWidth
+    ? compressedHandSelection(layout, dims, activeIndex) : null;
+  let leftPush = 0;
+  let rightPush = 0;
+  if (active && !compressed) {
+    const reach = (card, scale) => {
+      const angle = Math.abs(card.rot) * Math.PI / 180;
+      return scale * (dims.cardW * Math.cos(angle) + dims.cardH * Math.sin(angle)) / 2;
     };
-    const activeReach = horizontalReach(baseLayout[activeIndex], dims.hoverScale);
-    const clearance = Math.max(2, dims.cardW * 0.015);
-    let sidePush = 0;
-    baseLayout.forEach((layout, neighborIndex) => {
-      if (Math.sign(neighborIndex - activeIndex) !== sign) return;
-      const distance = Math.abs(neighborIndex - activeIndex) * spread;
-      sidePush = Math.max(
-        sidePush,
-        activeReach + horizontalReach(layout, 0.94) + clearance - distance
-      );
+    // Move each side just far enough to clear the enlarged, rotated card.
+    const clearance = reach(active, dims.hoverScale) + Math.max(2, dims.cardW * 0.015);
+    layout.forEach((card, index) => {
+      const push = clearance + reach(card, 0.94) - Math.abs(index - activeIndex) * spread;
+      if (index < activeIndex) leftPush = Math.max(leftPush, push);
+      if (index > activeIndex) rightPush = Math.max(rightPush, push);
     });
-    pushX = sign * Math.max(0, sidePush);
   }
 
-  const fanRotate = isActive && centerActive && !activeIsPlayable ? "0deg" : `${base.rot.toFixed(2)}deg`;
-  const fanTranslateX = `${pushX.toFixed(1)}px`;
-  const fanTranslateY = isActive
-    ? `${(-dims.hoverLift).toFixed(1)}px`
-    : `${base.drop.toFixed(1)}px`;
-  // De-emphasize the rest of the fan just enough to expose their art and
-  // hover targets next to the active reading card.
-  const cardScale = compressed ? compressed[index].scale : isActive
-    ? dims.hoverScale
-    : (activeIndex !== null && activeIndex >= 0 ? 0.94 : 1);
-
-  return {
-    flex: `0 0 ${dims.cardW}px`,
-    width: `${dims.cardW}px`,
-    minWidth: `${dims.cardW}px`,
-    maxWidth: `${dims.cardW}px`,
-    height: `${dims.cardH}px`,
-    minHeight: `${dims.cardH}px`,
-    maxHeight: `${dims.cardH}px`,
-    marginLeft: index === 0 ? "0px" : `${(spread - dims.cardW).toFixed(1)}px`,
-    zIndex: isActive ? HAND_SELECTED_LAYOUT_Z_INDEX : index + 2,
-    "--card-rotate": fanRotate,
-    "--card-translate-x": fanTranslateX,
-    "--card-translate-y": fanTranslateY,
-    "--card-scale": String(cardScale),
-  };
-}
-
-function splitHandCardRowStyle(style, { scrollSnapAlign } = {}) {
-  const {
-    flex,
-    width,
-    minWidth,
-    maxWidth,
-    height,
-    minHeight,
-    maxHeight,
-    marginLeft,
-    zIndex,
-    "--card-rotate": cardRotate,
-    "--card-translate-x": cardTranslateX,
-    "--card-translate-y": cardTranslateY,
-    "--card-scale": cardScale,
-  } = style;
-
-  return {
-    wrapperStyle: {
-      flex,
-      width,
-      minWidth,
-      maxWidth,
-      height,
-      minHeight,
-      maxHeight,
-      marginLeft,
-      zIndex,
-      scrollSnapAlign,
-    },
-    cardStyle: {
-      flex,
-      width: "100%",
-      minWidth: "100%",
-      maxWidth: "100%",
-      height: "100%",
-      minHeight: "100%",
-      maxHeight: "100%",
-      "--card-rotate": cardRotate,
-      "--card-translate-x": cardTranslateX,
-      "--card-translate-y": cardTranslateY,
-      "--card-scale": cardScale,
-    },
-  };
+  const flex = `0 0 ${dims.cardW}px`;
+  const width = `${dims.cardW}px`;
+  const height = `${dims.cardH}px`;
+  return layout.map((card, index) => {
+    const isActive = index === activeIndex;
+    const push = compressed ? compressed[index].x - card.x
+      : !active || isActive ? 0 : index < activeIndex ? -leftPush : rightPush;
+    const scale = compressed ? compressed[index].scale
+      : isActive ? dims.hoverScale : active ? 0.94 : 1;
+    return {
+      wrapperStyle: {
+        flex, width, minWidth: width, maxWidth: width,
+        height, minHeight: height, maxHeight: height,
+        marginLeft: index === 0 ? "0px" : `${(spread - dims.cardW).toFixed(1)}px`,
+        zIndex: isActive ? HAND_SELECTED_LAYOUT_Z_INDEX : index + 2,
+        scrollSnapAlign: isRoulette ? "start" : undefined,
+      },
+      cardStyle: {
+        flex,
+        width: "100%", minWidth: "100%", maxWidth: "100%",
+        height: "100%", minHeight: "100%", maxHeight: "100%",
+        "--card-rotate": `${card.rot.toFixed(2)}deg`,
+        "--card-translate-x": `${push.toFixed(1)}px`,
+        "--card-translate-y": `${(isActive ? -dims.hoverLift : card.drop).toFixed(1)}px`,
+        "--card-scale": String(scale),
+      },
+    };
+  });
 }
 
 function elevateHandCardWrapperStyle(wrapperStyle, isInspected) {
@@ -805,7 +741,7 @@ export default function HandZone({
     if (!isMe) maps.extraPlayable.clear();
     return maps;
   }, [isMe, state, player, pseudoHandCache]);
-  if (pseudoHandCache.state !== state) {
+  if (pseudoHandCache.state !== state && (extraPlayable.size || pseudoHandCache.cards.size)) {
     setPseudoHandCache({ state, perspective: state?.perspective, cards: extraPlayable });
   }
   const displayedHandPlayable = useMemo(
@@ -979,17 +915,19 @@ export default function HandZone({
     const extraIndex = extraCards.findIndex((card) => String(card.id) === activeFanObjectId);
     return extraIndex >= 0 ? handCards.length + extraIndex : null;
   }, [activeFanObjectId, extraCards, handCards]);
-  const activeFanIsPlayable = useMemo(() => {
-    if (!activeFanObjectId) return false;
-    const handCard = handCards.find((card) => String(card.id) === activeFanObjectId);
-    if (handCard) return (displayedHandPlayable.get(Number(handCard.id)) || []).length > 0;
-    const extra = extraCards.find((card) => String(card.id) === activeFanObjectId);
-    return Boolean(extra?.actions?.length);
-  }, [activeFanObjectId, extraCards, handCards, displayedHandPlayable]);
-  // Both pointer hover and keyboard focus keep the card in its slot. Explicit
-  // click selection also uses the same in-place reading treatment.
-  const activeFanShouldCenter = false;
-  const activeFanShouldSpread = Boolean(activeFanObjectId);
+  const fanLayout = useMemo(
+    () => computeManabrewBaseLayout(isVerticalRail ? 0 : renderedHandCardCount, handDimensions),
+    [renderedHandCardCount, handDimensions, isVerticalRail]
+  );
+  const handRowStyles = useMemo(
+    () => buildHandRowStyles(fanLayout, handDimensions, activeFanIndex, isRoulette),
+    [fanLayout, handDimensions, activeFanIndex, isRoulette]
+  );
+  // Only the center roulette cycle participates in hover and selection.
+  const outerRowStyles = useMemo(
+    () => isRoulette ? buildHandRowStyles(fanLayout, handDimensions, null, true) : null,
+    [fanLayout, handDimensions, isRoulette]
+  );
   const rouletteWidth = useMemo(
     () => computeRouletteWidth(renderedHandCardCount, handDimensions),
     [handDimensions, renderedHandCardCount]
@@ -1290,12 +1228,24 @@ export default function HandZone({
   }, [isMobileFan, selectedObjectId]);
 
 
+  // Apply the pointer lock with the other hand changes. The drop handler
+  // still needs the held card's geometry before it hands off to the stack.
+  useLayoutEffect(() => {
+    if (!handDropHoverSuppressed) return;
+    const root = handListRef.current?.closest(".hand-reveal-shell")
+      || handListRef.current?.closest("[data-hand-navigation-scope]");
+    root?.setAttribute("data-hand-drop-cooldown", "true");
+    return () => root?.removeAttribute("data-hand-drop-cooldown");
+  }, [handDropHoverSuppressed]);
+
   useEffect(() => {
     let timer;
     const onDrop = () => {
       hoverSuppressedUntilRef.current = performance.now() + 200;
+      // Release hover focus while the fan is still intact. Removing the
+      // focused card otherwise forces layout halfway through the board update.
+      if (handListRef.current?.contains(document.activeElement)) document.activeElement.blur();
       setHandHoverSuppressed(true);
-      document.documentElement.setAttribute("data-hand-drop-cooldown", "true");
       window.clearTimeout(hoverActivateTimerRef.current);
       window.clearTimeout(hoverClearTimerRef.current);
       pointerHoverTargetRef.current = null;
@@ -1306,16 +1256,12 @@ export default function HandZone({
       clearHover();
       clearAnchoredCardPreview();
       window.clearTimeout(timer);
-      timer = window.setTimeout(() => {
-        setHandHoverSuppressed(false);
-        document.documentElement.removeAttribute("data-hand-drop-cooldown");
-      }, 200);
+      timer = window.setTimeout(() => setHandHoverSuppressed(false), 200);
     };
     window.addEventListener("ironsmith:hand-card-dropped", onDrop);
     return () => {
       window.removeEventListener("ironsmith:hand-card-dropped", onDrop);
       window.clearTimeout(timer);
-      document.documentElement.removeAttribute("data-hand-drop-cooldown");
     };
   }, [clearHover, clearAnchoredCardPreview]);
 
@@ -1333,7 +1279,7 @@ export default function HandZone({
     }, HAND_HOVER_ACTIVATION_DELAY_MS);
   }, [clearAnchoredCardPreview, clearHover]);
 
-  const handleHoverEnter = useCallback((objectId) => {
+  const handleHoverEnter = useCallback((objectId, focusTarget) => {
     if (performance.now() < hoverSuppressedUntilRef.current) return;
     // Once arrow-key navigation starts, keep the keyboard selection stable
     // until the pointer actually moves. Transformed cards can pass beneath a
@@ -1362,6 +1308,7 @@ export default function HandZone({
       && pointerHoverTargetRef.current !== normalizedObjectId
     ) return;
     scheduleHoverTarget(normalizedObjectId);
+    focusTarget?.focus({ preventScroll: true });
   }, [clearAnchoredCardPreview, clearHover, hoveredHandObjectId, scheduleHoverTarget]);
 
   const resumeHandPointer = useCallback(() => {
@@ -1872,7 +1819,7 @@ export default function HandZone({
             onKeyboardActivate={(event) => handleKeyboardCardActivate(event, card, plays, glowKind)}
             onKeyboardNavigation={handleKeyboardNavigation}
             onPointerDown={isPlayable ? (event) => handlePointerDown(event, card, plays, glowKind) : undefined}
-            onMouseEnter={(event) => { handleHoverEnter(card.id); if (!keyboardNavigationRef.current) event.currentTarget.focus({ preventScroll: true }); }}
+            onMouseEnter={(event) => handleHoverEnter(card.id, event.currentTarget)}
             onMouseLeave={isMobileFan ? undefined : handleHoverLeave}
             onFocus={(event) => handleCardFocus(event, card)}
             className={`mobile-hand-rail-card${isPlayable ? " mobile-hand-rail-card--draggable" : ""}${isKeyboardSelected ? " keyboard-selected" : ""}${isDragSource ? " hand-card--drag-source" : ""} !w-full !max-w-none !min-w-0 !basis-auto !flex-none self-stretch p-1`}
@@ -1935,7 +1882,7 @@ export default function HandZone({
           onKeyboardActivate={(event) => handleKeyboardCardActivate(event, card, plays, glowKind)}
           onKeyboardNavigation={handleKeyboardNavigation}
           onPointerDown={plays.length > 0 ? (event) => handlePointerDown(event, card, plays, baseGlowKind || "extra") : undefined}
-        onMouseEnter={(event) => { handleHoverEnter(extra.id); if (!keyboardNavigationRef.current) event.currentTarget.focus({ preventScroll: true }); }}
+        onMouseEnter={(event) => handleHoverEnter(extra.id, event.currentTarget)}
         onMouseLeave={isMobileFan ? undefined : handleHoverLeave}
         onFocus={(event) => handleCardFocus(event, extra)}
           className={`mobile-hand-rail-card mobile-hand-rail-card--extra${plays.length > 0 ? " mobile-hand-rail-card--draggable" : ""}${isKeyboardSelected ? " keyboard-selected" : ""}${isDragSource ? " hand-card--drag-source" : ""} !w-full !max-w-none !min-w-0 !basis-auto !flex-none self-stretch p-1`}
@@ -1964,8 +1911,10 @@ export default function HandZone({
         );
       }
 
+      const { wrapperStyle: baseWrapperStyle, cardStyle } =
+        (isPrimaryCycle ? handRowStyles : outerRowStyles)[entry.visualIndex];
       if (entry.kind === "hand") {
-        const { card, visualIndex } = entry;
+        const { card } = entry;
         const plays = displayedHandPlayable.get(Number(card.id)) || [];
         const isPlayable = plays.length > 0;
         const baseGlowKind = isPlayable ? handGlowFromTypes(card.card_types) : null;
@@ -1993,16 +1942,6 @@ export default function HandZone({
         );
         const isDrawInFlight = reserveDrawSlots && hiddenDrawCardIds.has(cardObjectId);
         const isNew = isPrimaryCycle && !isDrawInFlight && newIds.has(card.id);
-        const { wrapperStyle: baseWrapperStyle, cardStyle } = splitHandCardRowStyle(
-          buildHandCardRowStyle(visualIndex, renderedHandCardCount, {
-            dims: handDimensions,
-            activeIndex: isPrimaryCycle ? activeFanIndex : null,
-            activeIsPlayable: isPrimaryCycle ? activeFanIsPlayable : false,
-            centerActive: isPrimaryCycle ? activeFanShouldCenter : false,
-            spreadAroundActive: isPrimaryCycle ? activeFanShouldSpread : false,
-          }),
-          { scrollSnapAlign: isRoulette ? "start" : undefined }
-        );
         const wrapperStyle = elevateHandCardWrapperStyle(baseWrapperStyle, isInspected);
         return (
           <div
@@ -2032,7 +1971,7 @@ export default function HandZone({
               onKeyboardActivate={(event) => handleKeyboardCardActivate(event, card, plays, glowKind)}
               onKeyboardNavigation={handleKeyboardNavigation}
               onPointerDown={isPlayable ? (e) => handlePointerDown(e, card, plays, glowKind) : undefined}
-              onMouseEnter={(event) => { handleHoverEnter(card.id); if (!keyboardNavigationRef.current) event.currentTarget.focus({ preventScroll: true }); }}
+              onMouseEnter={(event) => handleHoverEnter(card.id, event.currentTarget)}
               onMouseLeave={isMobileFan ? undefined : handleHoverLeave}
               onFocus={(event) => handleCardFocus(event, card)}
               className={[
@@ -2046,7 +1985,7 @@ export default function HandZone({
         );
       }
 
-      const { extra, visualIndex } = entry;
+      const { extra } = entry;
       const card = extra.card || { id: extra.id, name: extra.name };
       const plays = extra.actions;
       const isPlayable = plays.length > 0;
@@ -2072,16 +2011,6 @@ export default function HandZone({
             || extraObjectId === keyboardSelectedObjectId)
           || extraObjectId === pinnedHandObjectId
           || isMenuActionPreview
-      );
-      const { wrapperStyle: baseWrapperStyle, cardStyle } = splitHandCardRowStyle(
-        buildHandCardRowStyle(visualIndex, renderedHandCardCount, {
-            dims: handDimensions,
-            activeIndex: isPrimaryCycle ? activeFanIndex : null,
-            activeIsPlayable: isPrimaryCycle ? activeFanIsPlayable : false,
-            centerActive: isPrimaryCycle ? activeFanShouldCenter : false,
-            spreadAroundActive: isPrimaryCycle ? activeFanShouldSpread : false,
-        }),
-        { scrollSnapAlign: isRoulette ? "start" : undefined }
       );
       const wrapperStyle = elevateHandCardWrapperStyle(baseWrapperStyle, isInspected);
       return (
@@ -2111,7 +2040,7 @@ export default function HandZone({
             onKeyboardActivate={(event) => handleKeyboardCardActivate(event, card, plays, glowKind)}
             onKeyboardNavigation={handleKeyboardNavigation}
             onPointerDown={plays.length > 0 ? (e) => handlePointerDown(e, card, plays, baseGlowKind || "extra") : undefined}
-            onMouseEnter={(event) => { handleHoverEnter(extra.id); if (!keyboardNavigationRef.current) event.currentTarget.focus({ preventScroll: true }); }}
+            onMouseEnter={(event) => handleHoverEnter(extra.id, event.currentTarget)}
             onMouseLeave={isMobileFan ? undefined : handleHoverLeave}
             onFocus={(event) => handleCardFocus(event, extra)}
             className={[
@@ -2174,7 +2103,7 @@ export default function HandZone({
                   <div
                     ref={cycleIndex === HAND_ROULETTE_CENTER_CYCLE ? centerCycleRef : null}
                     className="hand-zone-cycle flex min-h-full flex-nowrap items-end overflow-visible"
-                    data-hand-reserved-half-width={handDimensions.packWidth ? reservedHandHalfWidth(computeManabrewBaseLayout(renderedHandCardCount, handDimensions), handDimensions) : undefined}
+                    data-hand-reserved-half-width={handDimensions.packWidth ? reservedHandHalfWidth(fanLayout, handDimensions) : undefined}
                   >
                     {handEntries.map((entry) => renderHandEntry(entry, cycleIndex))}
                   </div>

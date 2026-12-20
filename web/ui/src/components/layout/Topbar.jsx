@@ -1,6 +1,6 @@
 import useUiText from "@/i18n/useUiText";
 import { useGame } from "@/context/GameContext";
-import { useCombatArrows } from "@/context/useCombatArrows";
+import { useCombatArrowControls } from "@/context/useCombatArrows";
 import useViewportLayout from "@/hooks/useViewportLayout";
 import { formatPhase, formatStep } from "@/lib/constants";
 import PhaseTrack from "@/components/board/PhaseTrack";
@@ -69,7 +69,7 @@ export default function Topbar({
     state,
   } = useGame();
   const { t } = useI18n();
-  const { combatMode, combatModeRef } = useCombatArrows();
+  const { combatMode, combatModeRef } = useCombatArrowControls();
   const { nonDesktopViewport, tabletCompactViewport, smallDesktopViewport, largeDesktopViewport } = useViewportLayout();
 
   const players = state?.players || [];

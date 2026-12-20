@@ -1,6 +1,10 @@
 import { useState, useCallback, useMemo, useRef } from "react";
-import { CombatArrowContext } from "@/context/CombatArrowContext.shared";
+import { CombatArrowContext, CombatArrowControlsContext } from "@/context/CombatArrowContext.shared";
 import { combatStateArrowSignature } from "@/lib/combat-arrows";
+
+// Every priority snapshot clears absent arrows. Preserve the context value
+// when there's nothing to clear so the board doesn't render a second time.
+const clearIfPopulated = arrows => arrows.length ? [] : arrows;
 
 export function CombatArrowProvider({ children }) {
   // The declaring seat's in-progress attacker/blocker declarations.
@@ -30,7 +34,7 @@ export function CombatArrowProvider({ children }) {
   }, []);
 
   const clearArrows = useCallback(() => {
-    setCombatArrows([]);
+    setCombatArrows(clearIfPopulated);
   }, []);
 
   const updateCombatStateArrows = useCallback((newArrows) => {
@@ -44,7 +48,7 @@ export function CombatArrowProvider({ children }) {
   }, []);
 
   const clearCombatStateArrows = useCallback(() => {
-    setCombatStateArrows([]);
+    setCombatStateArrows(clearIfPopulated);
   }, []);
 
   const updateStackArrows = useCallback((newArrows) => {
@@ -52,7 +56,7 @@ export function CombatArrowProvider({ children }) {
   }, []);
 
   const clearStackArrows = useCallback(() => {
-    setStackArrows([]);
+    setStackArrows(clearIfPopulated);
   }, []);
 
   const startDragArrow = useCallback((fromId, x, y, color) => {
@@ -79,15 +83,29 @@ export function CombatArrowProvider({ children }) {
     return [...combatArrows, ...persisted, ...stackArrows];
   }, [combatArrows, combatStateArrows, stackArrows]);
 
+  // Only the overlay needs live targeting and stack arrows. The battlefield
+  // also highlights the drag source when declaring attackers or blockers.
+  const combatDragSourceId = combatMode ? dragArrow?.fromId : null;
+  const controls = useMemo(() => ({
+    updateArrows, clearArrows,
+    updateCombatStateArrows, clearCombatStateArrows,
+    updateStackArrows, clearStackArrows,
+    startDragArrow, updateDragArrow, endDragArrow,
+    combatMode, combatModeRef, setCombatMode, combatDragSourceId,
+  }), [
+    updateArrows, clearArrows, updateCombatStateArrows, clearCombatStateArrows,
+    updateStackArrows, clearStackArrows, startDragArrow, updateDragArrow, endDragArrow,
+    combatMode, setCombatMode, combatDragSourceId,
+  ]);
+  const value = useMemo(() => ({
+    ...controls, arrows, dragArrow, dragArrowRef,
+  }), [controls, arrows, dragArrow]);
+
   return (
-    <CombatArrowContext.Provider value={{
-      arrows, updateArrows, clearArrows,
-      updateCombatStateArrows, clearCombatStateArrows,
-      updateStackArrows, clearStackArrows,
-      dragArrow, dragArrowRef, startDragArrow, updateDragArrow, endDragArrow,
-      combatMode, combatModeRef, setCombatMode,
-    }}>
-      {children}
-    </CombatArrowContext.Provider>
+    <CombatArrowControlsContext.Provider value={controls}>
+      <CombatArrowContext.Provider value={value}>
+        {children}
+      </CombatArrowContext.Provider>
+    </CombatArrowControlsContext.Provider>
   );
 }

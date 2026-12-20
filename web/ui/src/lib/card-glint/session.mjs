@@ -64,10 +64,12 @@ const queue = new CardGlintRenderQueue(async (face,{throwIfObsolete}) => {
   const canvas = await api.composeCardTexture({face:presented,printingId:null,printedImage:null}, 'inspect', new AbortController().signal,
     {
       loadImages:(urls,signal)=>images.images(urls,signal),
-      onPreparedImages:presented.land ? (layers,largeSymbol)=>{
+      // Nonland printings can have generated layers too (e.g. the Eighth
+      // Edition border). The transition needs the same layers as the face.
+      onPreparedImages:(layers,largeSymbol)=>{
         preparedImages=rememberPreparedImages(layers);
         largeLandSymbol=largeSymbol;
-      } : undefined,
+      },
     });
   return {canvas,face:presented,api,preparedImages,largeLandSymbol};
 });

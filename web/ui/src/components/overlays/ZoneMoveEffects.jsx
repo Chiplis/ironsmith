@@ -2,7 +2,7 @@ import { prepareShaderProgram } from "@/lib/shader-program.js";
 import { effectPixelRatio } from '@/lib/graphics-quality.js';
 import useGraphicsQuality from '@/hooks/useGraphicsQuality';
 import {burst, shockwave, warmStackFx} from "@/lib/motion/stack-fx";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   DEATH_COLLAPSE_EFFECT_MS,
   MARQUEE_STREAM_EFFECT_MS,
@@ -1163,7 +1163,9 @@ function ParticleExileCard({ effect }) {
   );
 }
 
-function DeathCollapseCard({ effect }) {
+// Each priority update would otherwise replace the clone's innerHTML while
+// the exact same card is still fading out.
+const DeathCollapseCard = memo(function DeathCollapseCard({ effect }) {
   const rect = effect.rect;
   const artUrl = effect.sourceImageUrl || null;
   const sacrificed = effect.collapseVariant === "sacrificed";
@@ -1228,6 +1230,7 @@ function DeathCollapseCard({ effect }) {
     <div
       className={`zone-death-effect ${sacrificed ? "zone-death-effect--sacrificed" : ""}`}
       style={style}
+      inert
       aria-hidden="true"
     >
       <div className="zone-death-card">
@@ -1243,7 +1246,7 @@ function DeathCollapseCard({ effect }) {
       <div className="zone-death-flash" />
     </div>
   );
-}
+});
 
 const SHATTER_SHARD_COUNT = 8;
 
@@ -1319,12 +1322,13 @@ function ZoneMoveEffectsContent({ quality }) {
   const cleanupTimersRef = useRef([]);
   const pendingPollsRef = useRef(new Set());
 
+  // Death and sacrifice collapse in a held slot with an inert clone. Only
+  // flights across the table need to suppress hover on the other cards.
+  const releaseAt = Math.max(0, ...effects
+    .filter((effect) => effect.includeSourceClone && effect.kind !== DEATH_COLLAPSE_EFFECT_KIND)
+    .map((effect) => effect.startedAt + effectDurationMs(effect)));
+
   useEffect(() => {
-    // Only the source choreography suppresses hover. Inspector streams and
-    // invisible cleanup tails must not extend the interaction lock.
-    const releaseAt = Math.max(0, ...effects
-      .filter((effect) => effect.includeSourceClone)
-      .map((effect) => effect.startedAt + effectDurationMs(effect)));
     const remaining = releaseAt - performance.now();
     if (remaining <= 0) return undefined;
     document.body.classList.add("ironsmith-exile-animating");
@@ -1335,7 +1339,7 @@ function ZoneMoveEffectsContent({ quality }) {
       window.clearTimeout(timer);
       document.body.classList.remove("ironsmith-exile-animating");
     };
-  }, [effects]);
+  }, [releaseAt]);
 
   const addEffects = useCallback((nextEffects) => {
     setEffects((currentEffects) => [...currentEffects, ...nextEffects]);
