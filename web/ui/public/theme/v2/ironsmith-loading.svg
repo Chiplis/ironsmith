@@ -1,0 +1,404 @@
+<svg xmlns="http://www.w3.org/2000/svg" id="working" viewBox="0 -40 1200 700" role="img" aria-labelledby="title">
+<title id="title">IronSmith — the smith at his forge</title>
+<!--
+  Prototype v2 loading scene. Driver contract (LoadingSmith.jsx):
+  - .hammer-arm must exist.
+  - strike, grip, head-effort, sparks and impact-* / ambient-* animations are
+    clock-driven and loop; impact lands at 44% of each 1.6s cycle after a .96s intro.
+  - forge-letter is a 1ms animation the driver scrubs from 0 to 1 with load progress.
+  - Every other animation runs on a 6.72s timeline: 0-.96s intro, 5.76-6.72s outro.
+-->
+<style>
+  @import url("https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&amp;display=block");
+  :root { color-scheme: dark; background: transparent; overflow: hidden; }
+  .wordmark { font-family: Cinzel, "Trajan Pro", Georgia, "Times New Roman", serif; font-weight: 900; }
+
+  /* Forge progress: every scrubbed element is a pathLength=100 dash. */
+  .forge-progress { animation: forge-letter 1ms linear forwards; }
+  @keyframes forge-letter { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+
+  /* Hammer swing. Drawn pose is the impact; rest is the arm raised overhead. */
+  #working:target .hammer-arm { animation: strike 1.6s .96s infinite both; transform-origin: 730px 272px; }
+  #working:target .hammer-grip { animation: grip 1.6s .96s infinite both; transform-origin: 708px 350px; }
+  #working:target .smith-head { animation: head-effort 1.6s .96s ease-in-out infinite both; transform-origin: 782px 252px; }
+  #working:target .sparks { animation: sparks 1.6s .96s infinite both; transform-origin: 518px 418px; }
+  #working:target .impact-flash { animation: impact-flash 1.6s .96s infinite both; }
+  #working:target .impact-bar { animation: impact-bar 1.6s .96s infinite both; }
+  #working:target .forge-flicker { animation: ambient-flicker 3.2s infinite; }
+  #working:target .ember { animation: ambient-ember 3.2s linear infinite; }
+  @keyframes strike {
+    0%, 12%, 100% { transform: rotate(118deg); }
+    28% { transform: rotate(128deg); animation-timing-function: cubic-bezier(.55,0,.9,.45); }
+    44% { transform: rotate(0deg); animation-timing-function: ease-out; }
+    52% { transform: rotate(7deg); }
+    62% { transform: rotate(5deg); }
+    90% { transform: rotate(118deg); }
+  }
+  @keyframes grip {
+    0%, 12%, 100% { transform: rotate(22deg); }
+    28% { transform: rotate(38deg); animation-timing-function: cubic-bezier(.55,0,.9,.45); }
+    44% { transform: rotate(0deg); animation-timing-function: ease-out; }
+    52% { transform: rotate(-5deg); }
+    62% { transform: rotate(-2deg); }
+    90% { transform: rotate(22deg); }
+  }
+  @keyframes head-effort {
+    0%, 28%, 82%, 100% { transform: translate(0,0) rotate(0deg); }
+    44%, 52% { transform: translate(-3px,5px) rotate(-5deg); }
+  }
+  @keyframes sparks {
+    0%, 43.9% { opacity: 0; transform: scale(.3); }
+    44% { opacity: 1; transform: scale(.5); }
+    50%, 56% { opacity: 1; transform: scale(1); }
+    70% { opacity: .5; transform: scale(1.08); }
+    84%, 100% { opacity: 0; transform: scale(1.12); }
+  }
+  @keyframes impact-flash {
+    0%, 43.9% { opacity: 0; }
+    44% { opacity: 1; }
+    62%, 100% { opacity: 0; }
+  }
+  @keyframes impact-bar {
+    0%, 43.9%, 100% { opacity: .55; }
+    44% { opacity: 1; }
+    70% { opacity: .7; }
+  }
+  @keyframes ambient-flicker {
+    0%, 100% { opacity: .82; } 13% { opacity: .95; } 21% { opacity: .78; }
+    40% { opacity: 1; } 55% { opacity: .86; } 71% { opacity: .97; } 86% { opacity: .8; }
+  }
+  @keyframes ambient-ember {
+    0% { opacity: 0; transform: translate(0,0); }
+    15% { opacity: 1; }
+    100% { opacity: 0; transform: translate(60px,-260px); }
+  }
+
+  /* 6.72s intro/outro timeline. */
+  .scene-in { animation: scene-in 6.72s linear forwards; }
+  .badge-sun { animation: badge-sun 6.72s linear forwards; transform-origin: 72px 32px; }
+  .badge-moon { animation: badge-moon 6.72s linear forwards; transform-origin: 72px 32px; }
+  .shadow-human { animation: shadow-human 6.72s linear forwards; }
+  .shadow-wolf { animation: shadow-wolf 6.72s linear forwards; }
+  .night-wash { animation: night-wash 6.72s linear forwards; }
+  @keyframes scene-in { 0% { opacity: 0; } 14.3%, 100% { opacity: 1; } }
+  @keyframes badge-sun {
+    0% { transform: scale(.4); opacity: 0; } 14.3%, 85.7% { transform: scale(1); opacity: 1; }
+    92% { transform: scaleX(0); opacity: 1; } 100% { transform: scaleX(0); opacity: 0; }
+  }
+  @keyframes badge-moon {
+    0%, 92% { transform: scaleX(0); opacity: 0; } 92.1% { opacity: 1; } 100% { transform: scaleX(1); opacity: 1; }
+  }
+  @keyframes shadow-human { 0% { opacity: 0; } 14.3%, 85.7% { opacity: 1; } 95%, 100% { opacity: 0; } }
+  @keyframes shadow-wolf { 0%, 85.7% { opacity: 0; } 95%, 100% { opacity: 1; } }
+  @keyframes night-wash { 0%, 85.7% { opacity: 0; } 100% { opacity: .85; } }
+
+  @media (prefers-reduced-motion: reduce) {
+    #working:target .hammer-arm, #working:target .hammer-grip, #working:target .smith-head,
+    #working:target .sparks, #working:target .impact-flash, #working:target .impact-bar,
+    #working:target .forge-flicker, #working:target .ember,
+    .scene-in, .badge-sun, .badge-moon, .shadow-human, .shadow-wolf, .night-wash { animation: none; }
+    .forge-progress { animation: none; stroke-dashoffset: 0; }
+    .shadow-wolf, .night-wash, .badge-moon, .ember { opacity: 0; }
+  }
+</style>
+
+<defs>
+  <linearGradient id="wall" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#1d130d"/>
+    <stop offset=".55" stop-color="#120b08"/>
+    <stop offset="1" stop-color="#0a0605"/>
+  </linearGradient>
+  <radialGradient id="forge-glow" cx="30" cy="560" r="680" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#ffb347" stop-opacity=".95"/>
+    <stop offset=".18" stop-color="#ff6a1f" stop-opacity=".55"/>
+    <stop offset=".45" stop-color="#9e2d12" stop-opacity=".22"/>
+    <stop offset="1" stop-color="#3a0d05" stop-opacity="0"/>
+  </radialGradient>
+  <radialGradient id="bar-glow" cx="420" cy="444" r="330" gradientUnits="userSpaceOnUse" gradientTransform="matrix(1 0 0 .45 0 244)">
+    <stop offset="0" stop-color="#ffcf6b" stop-opacity=".55"/>
+    <stop offset=".5" stop-color="#ff5a1f" stop-opacity=".18"/>
+    <stop offset="1" stop-color="#ff5a1f" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="window-pane" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#b9d3ea"/>
+    <stop offset=".6" stop-color="#6f93b8"/>
+    <stop offset="1" stop-color="#3c5a7c"/>
+  </linearGradient>
+  <linearGradient id="shaft" x1="1" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#8fb2d6" stop-opacity=".28"/>
+    <stop offset="1" stop-color="#8fb2d6" stop-opacity="0"/>
+  </linearGradient>
+  <linearGradient id="hot-letters" x1="0" y1="398" x2="0" y2="466" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#fff4c9"/>
+    <stop offset=".35" stop-color="#ffc861"/>
+    <stop offset=".75" stop-color="#ff7a24"/>
+    <stop offset="1" stop-color="#c8361a"/>
+  </linearGradient>
+  <linearGradient id="raw-bar" x1="0" y1="420" x2="0" y2="466" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#ffb04a"/>
+    <stop offset=".5" stop-color="#e2461b"/>
+    <stop offset="1" stop-color="#7a1a0d"/>
+  </linearGradient>
+  <linearGradient id="anvil-face" x1="0" y1="466" x2="0" y2="500" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#d26a32"/>
+    <stop offset=".18" stop-color="#5a3526"/>
+    <stop offset="1" stop-color="#1b1513"/>
+  </linearGradient>
+  <linearGradient id="anvil-body" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#5a2a17"/>
+    <stop offset=".35" stop-color="#241a16"/>
+    <stop offset="1" stop-color="#110d0c"/>
+  </linearGradient>
+  <linearGradient id="skin" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f3a866"/><stop offset=".22" stop-color="#8a4529"/><stop offset=".6" stop-color="#3a2016"/><stop offset="1" stop-color="#22140f"/></linearGradient>
+  <linearGradient id="skin-face" x1="0" y1="0" x2="1" y2=".3"><stop offset="0" stop-color="#ffbf80"/><stop offset=".18" stop-color="#c86c3c"/><stop offset=".45" stop-color="#5a2e1d"/><stop offset=".8" stop-color="#2a1812"/><stop offset="1" stop-color="#1e120e"/></linearGradient>
+  <linearGradient id="leather" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#c0662c"/><stop offset=".1" stop-color="#5a2e17"/><stop offset=".4" stop-color="#2a170e"/><stop offset="1" stop-color="#140b07"/></linearGradient>
+  <linearGradient id="shirt" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e0a070"/><stop offset=".12" stop-color="#6a4a36"/><stop offset=".4" stop-color="#2c211b"/><stop offset="1" stop-color="#16110e"/></linearGradient>
+  <linearGradient id="cloth-dark" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7a4426"/><stop offset=".2" stop-color="#241812"/><stop offset="1" stop-color="#0c0807"/></linearGradient>
+  <linearGradient id="iron" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#6c615b"/>
+    <stop offset=".45" stop-color="#2d2623"/>
+    <stop offset="1" stop-color="#d0622c"/>
+  </linearGradient>
+  <linearGradient id="handle" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#6b4a32"/>
+    <stop offset="1" stop-color="#c0743c"/>
+  </linearGradient>
+  <radialGradient id="vignette" cx="560" cy="330" r="760" gradientUnits="userSpaceOnUse">
+    <stop offset=".55" stop-color="#000" stop-opacity="0"/>
+    <stop offset="1" stop-color="#000" stop-opacity=".85"/>
+  </radialGradient>
+  <radialGradient id="badge-day" cx=".4" cy=".35" r=".7">
+    <stop offset="0" stop-color="#fff1c4"/>
+    <stop offset="1" stop-color="#e8b04f"/>
+  </radialGradient>
+  <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter>
+  <filter id="softer" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="14"/></filter>
+  <filter id="letter-glow" x="-10%" y="-60%" width="120%" height="220%">
+    <feGaussianBlur in="SourceGraphic" stdDeviation="7" result="b"/>
+    <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+  <filter id="grain" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="7" result="n"/>
+    <feColorMatrix in="n" type="matrix" values="0 0 0 0 .5  0 0 0 0 .4  0 0 0 0 .3  0 0 0 .55 -.18"/>
+  </filter>
+  <filter id="mottle" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency=".012 .03" numOctaves="3" seed="3" result="n"/>
+    <feColorMatrix in="n" type="matrix" values="0 0 0 0 .25  0 0 0 0 .15  0 0 0 0 .1  0 0 0 1.1 -.45"/>
+  </filter>
+
+  <!-- Progress masks: the forged letters are revealed left to right; the raw bar is what is left. -->
+  <mask id="forged" maskUnits="userSpaceOnUse" x="0" y="300" width="700" height="220">
+    <path class="forge-progress" d="M128 440 H704" pathLength="100" stroke="#fff" stroke-width="160" stroke-dasharray="100 100" fill="none"/>
+  </mask>
+  <mask id="unforged" maskUnits="userSpaceOnUse" x="0" y="300" width="700" height="220">
+    <rect x="0" y="300" width="700" height="220" fill="#fff"/>
+    <path class="forge-progress" d="M128 440 H704" pathLength="100" stroke="#000" stroke-width="160" stroke-dasharray="100 100" fill="none"/>
+  </mask>
+  <radialGradient id="feather-fade" cx=".5" cy=".5" r=".56">
+    <stop offset=".7" stop-color="#fff"/>
+    <stop offset="1" stop-color="#000"/>
+  </radialGradient>
+  <mask id="feather" maskUnits="userSpaceOnUse" x="0" y="-40" width="1200" height="700">
+    <rect x="0" y="-40" width="1200" height="700" fill="url(#feather-fade)"/>
+  </mask>
+  <clipPath id="frame"><rect x="0" y="-40" width="1200" height="700"/></clipPath>
+</defs>
+<g clip-path="url(#frame)">
+<g class="scene-in" mask="url(#feather)">
+
+<!-- ======= Room ======= -->
+<rect x="0" y="-40" width="1200" height="700" fill="url(#wall)"/>
+<rect x="0" y="-40" width="1200" height="700" filter="url(#mottle)" opacity=".32"/>
+<!-- stone courses -->
+<g stroke="#000" stroke-opacity=".35" stroke-width="2" fill="none">
+  <path d="M0 70 H1200 M0 190 H1200 M0 310 H1200 M0 430 H1200 M0 550 H1200"/>
+  <path d="M140 -40 V70 M420 -40 V70 M700 -40 V70 M260 70 V190 M560 70 V190 M860 70 V190 M120 190 V310 M480 190 V310 M820 190 V310 M300 310 V430 M640 310 V430 M960 310 V430 M180 430 V550 M520 430 V550 M1080 430 V550"/>
+</g>
+
+<!-- window and cold light -->
+<g class="window">
+  <path d="M1012 330 V120 Q1012 52 1078 52 Q1144 52 1144 120 V330 Z" fill="#0b0c10"/>
+  <path d="M1024 320 V124 Q1024 66 1078 66 Q1132 66 1132 124 V320 Z" fill="url(#window-pane)"/>
+  <circle cx="1100" cy="110" r="16" fill="#eef4fb" opacity=".85"/>
+  <circle cx="1108" cy="104" r="15" fill="#88a9cc"/>
+  <path d="M1078 66 V320 M1024 196 H1132" stroke="#0b0c10" stroke-width="9"/>
+  <path d="M1012 330 H1150 V346 H1004 Z" fill="#2a211c"/>
+  <path d="M1012 330 H1150" stroke="#8fb2d6" stroke-opacity=".5" stroke-width="2"/>
+</g>
+<path d="M1024 124 L1132 124 L900 660 L520 660 Z" fill="url(#shaft)"/>
+
+<!-- forge light on the wall -->
+<rect class="forge-flicker" x="0" y="-40" width="1200" height="700" fill="url(#forge-glow)"/>
+<path d="M-40 640 V380 Q20 330 96 380 V640 Z" fill="#0c0705"/>
+<path d="M-30 640 V420 Q24 384 80 420 V640 Z" fill="#7a220e" class="forge-flicker"/>
+<path d="M-22 560 Q0 520 24 540 Q44 512 72 548 V600 H-22 Z" fill="#ff7a24" class="forge-flicker" filter="url(#soft)"/>
+<path d="M-14 572 Q6 548 24 560 Q42 540 64 566 V592 H-14 Z" fill="#ffd27a" class="forge-flicker" filter="url(#soft)"/>
+<path d="M-40 600 H96 V640 H-40 Z" fill="#0c0705"/>
+
+<rect class="night-wash" x="0" y="-40" width="1200" height="700" fill="#2a4a72" opacity="0" style="mix-blend-mode:multiply"/>
+<!-- light pool on the wall behind the smith: forge-warm by day, moon-cold at night -->
+<defs>
+  <radialGradient id="pool-day" cx="950" cy="360" r="230" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#d2783a" stop-opacity=".42"/><stop offset="1" stop-color="#d2783a" stop-opacity="0"/></radialGradient>
+  <radialGradient id="pool-night" cx="960" cy="250" r="230" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#8fb2d6" stop-opacity=".55"/><stop offset="1" stop-color="#8fb2d6" stop-opacity="0"/></radialGradient>
+</defs>
+<g class="shadow-human"><circle class="forge-flicker" cx="950" cy="360" r="230" fill="url(#pool-day)"/></g>
+<circle class="shadow-wolf" cx="960" cy="250" r="230" fill="url(#pool-night)"/>
+<!-- cast shadows on the wall (human, then wolf at nightfall) -->
+<g fill="#000" filter="url(#soft)">
+  <path class="shadow-human" opacity=".75" d="M850 600 L862 420 Q852 330 880 300 Q905 286 930 292 Q926 262 934 236 Q950 196 986 204 Q1012 214 1008 250 Q1004 282 990 296 Q1032 312 1040 360 L1054 600 Z"/>
+  <path class="shadow-wolf" opacity=".9" d="M850 600 L862 420 Q852 330 880 300 Q906 284 928 290 Q914 274 906 262 L858 252 Q850 246 858 238 L896 226 Q914 214 930 196 L938 128 L962 180 L978 176 L1004 122 L1004 196 Q1018 222 1012 254 Q1006 284 990 298 Q1032 312 1040 360 L1054 600 Z"/>
+</g>
+
+<!-- floor -->
+<path d="M0 612 H1200 V660 H0 Z" fill="#0a0605"/>
+<path d="M0 612 H1200" stroke="#ff7a24" stroke-opacity=".25" stroke-width="2"/>
+
+<!-- ======= Anvil ======= -->
+<g class="anvil">
+  <path d="M250 612 L270 586 H614 L632 612 Z" fill="#24160f"/>
+  <path d="M250 612 L270 586 H350 L336 612 Z" fill="#6a3a1d" opacity=".5"/>
+  <path d="M118 484 Q190 470 240 470 H648 V502 L596 508 Q552 516 546 542 L544 562 Q574 568 604 574 L608 590 H266 L270 574 Q300 568 332 562 L330 542 Q322 516 278 508 L232 502 Q176 496 118 490 Z" fill="url(#anvil-body)"/>
+  <path d="M118 484 Q190 470 240 470 H648 V480 H240 Q180 480 118 488 Z" fill="url(#anvil-face)"/>
+  <path d="M118 484 Q190 470 240 470 H648" stroke="#ffb066" stroke-width="2.5" fill="none" opacity=".85"/>
+  <path d="M332 562 Q326 520 280 508" stroke="#ff8a3c" stroke-width="2" fill="none" opacity=".45"/>
+  <path d="M646 474 V500 M604 574 L608 590" stroke="#8fb2d6" stroke-opacity=".5" stroke-width="2"/>
+</g>
+
+<!-- ======= The bar and the wordmark ======= -->
+<ellipse class="impact-bar" cx="420" cy="444" rx="330" ry="150" fill="url(#bar-glow)"/>
+<g mask="url(#unforged)">
+  <rect class="impact-bar" x="140" y="420" width="562" height="48" rx="18" fill="url(#raw-bar)" filter="url(#letter-glow)"/>
+  <path d="M168 428 Q380 422 680 430" stroke="#ffe3a0" stroke-width="3" opacity=".6" fill="none"/>
+</g>
+<g mask="url(#forged)" filter="url(#letter-glow)">
+  <text class="wordmark" x="152" y="466" textLength="536" lengthAdjust="spacingAndGlyphs" font-size="88" fill="url(#hot-letters)">IRONSMITH</text>
+</g>
+<path class="forge-progress" d="M128 440 H704" pathLength="100" stroke="#fff1c0" stroke-width="64" stroke-dasharray="0 98 2 100" fill="none" filter="url(#soft)" opacity=".85"/>
+
+<!-- ======= The smith ======= -->
+<g transform="translate(40 0)">
+<g class="smith">
+  <!-- back leg -->
+  <path d="M798 404 L848 404 Q874 452 882 502 L896 598 H860 L846 512 Q828 462 798 424 Z" fill="url(#cloth-dark)"/>
+  <path d="M848 404 Q874 452 882 502 L896 598" stroke="#8fb2d6" stroke-opacity=".45" stroke-width="2.5" fill="none"/>
+  <path d="M852 596 Q890 590 918 600 V616 H852 Z" fill="#0f0a08"/>
+  <path d="M906 598 Q918 600 918 610" stroke="#8fb2d6" stroke-opacity=".5" stroke-width="2" fill="none"/>
+  <!-- far arm with tongs gripping the bar end -->
+  <path d="M838 290 Q856 336 832 392 Q794 422 700 438 L692 422 Q774 400 798 374 Q810 332 806 298 Z" fill="#20150f"/>
+  <path d="M800 378 Q760 408 700 424" stroke="#ff8a3c" stroke-opacity=".5" stroke-width="2" fill="none"/>
+  <circle cx="694" cy="430" r="14" fill="#2e1b13"/>
+  <path d="M682 424 Q686 418 694 418" stroke="#ffb070" stroke-width="2" fill="none" opacity=".8"/>
+  <g stroke="#120c0a" stroke-width="7" stroke-linecap="round" fill="none">
+    <path d="M690 424 L642 428 L630 432"/>
+    <path d="M690 436 L642 444 L630 450"/>
+  </g>
+  <path d="M690 424 L642 428 L630 432" stroke="#ff9a4a" stroke-width="2" opacity=".7" fill="none"/>
+  <!-- torso, leaning into the swing -->
+  <path d="M714 292 Q738 264 790 258 Q844 258 864 280 Q888 306 882 352 Q874 386 864 406 L742 410 Q722 372 714 332 Z" fill="url(#shirt)"/>
+  <path d="M864 280 Q888 306 882 352 Q874 386 864 406" stroke="#9cc0e2" stroke-width="2.5" stroke-opacity=".4" fill="none"/>
+  <path d="M790 300 Q820 330 812 380" stroke="#000" stroke-opacity=".35" stroke-width="10" fill="none"/>
+  <!-- front leg -->
+  <path d="M754 404 L804 404 Q794 462 778 508 L764 598 H728 L738 508 Q742 452 754 404 Z" fill="url(#cloth-dark)"/>
+  <path d="M754 404 Q742 452 738 508 L728 598" stroke="#ff8a3c" stroke-opacity=".55" stroke-width="2.5" fill="none"/>
+  <path d="M770 596 Q732 592 690 602 L686 616 H770 Z" fill="#120b08"/>
+  <path d="M690 602 Q720 594 750 596" stroke="#ffa060" stroke-width="2" opacity=".7" fill="none"/>
+  <!-- apron -->
+  <path d="M722 316 Q762 300 810 304 Q834 332 840 372 L856 560 Q792 578 720 562 L734 424 Q720 362 722 316 Z" fill="url(#leather)"/>
+  <path d="M762 304 L790 258 M808 304 L832 264" stroke="#2a170e" stroke-width="8"/>
+  <path d="M762 304 L790 258" stroke="#ff9a4a" stroke-opacity=".35" stroke-width="2"/>
+  <path d="M726 330 Q718 430 724 556" stroke="#ffae66" stroke-width="3" opacity=".75" fill="none"/>
+  <path d="M842 380 L856 560" stroke="#9cc0e2" stroke-opacity=".2" stroke-width="2"/>
+  <path d="M760 470 Q770 520 764 560 M800 440 Q812 500 806 566" stroke="#000" stroke-opacity=".3" stroke-width="5" fill="none"/>
+  <!-- neck and head (head drawn large, scaled to ~6 heads tall) -->
+  <path d="M770 252 Q780 268 772 276 L812 278 Q804 262 806 248 Z" fill="#2a1711"/>
+  <g transform="translate(790 256) scale(.7) translate(-790 -256)">
+  <g class="smith-head">
+    <!-- mane behind the skull -->
+    <path d="M760 152 Q796 128 836 138 Q864 150 872 178 L890 186 L872 198 Q876 220 864 236 L884 252 L860 252 Q856 266 862 280 Q838 270 828 254 L812 222 L800 196 Z" fill="#1e1816"/>
+    <path d="M846 146 Q872 164 875 196" stroke="#9cc0e2" stroke-width="2.5" stroke-opacity=".6" fill="none"/>
+    <!-- face -->
+    <path d="M752 166 Q786 150 816 170 Q834 192 828 218 Q822 240 806 252 Q788 262 766 256 Q748 250 740 238 L734 226 Q728 222 730 216 L722 206 Q718 200 726 196 L734 184 Q738 172 752 166 Z" fill="url(#skin-face)"/>
+    <path d="M728 198 Q746 204 760 220 Q752 240 740 238 L734 226 Q728 222 730 216 L722 206 Q720 200 728 198 Z" fill="#ffb070" opacity=".35"/>
+    <!-- stubble, jaw shadow -->
+    <path d="M738 228 Q750 256 772 258 Q798 260 814 242 Q800 236 790 222 Q768 232 738 228 Z" fill="#1c100c" opacity=".6"/>
+    <!-- heavy brow, deep-set eye, scar -->
+    <path d="M730 186 Q746 176 766 184" stroke="#1a0e0a" stroke-width="6" stroke-linecap="round" fill="none"/>
+    <path d="M742 196 Q751 190 760 196 Q751 201 742 196 Z" fill="#0e0705"/>
+    <circle cx="745" cy="195" r="1.8" fill="#ffd9a6"/>
+    <path d="M762 174 L750 216" stroke="#f0b080" stroke-width="2.2" opacity=".85"/>
+    <path d="M732 218 Q740 222 750 218" stroke="#3a1a10" stroke-width="2.5" fill="none"/>
+    <!-- ear -->
+    <path d="M800 204 Q812 198 814 212 Q812 224 802 224 Z" fill="#4a2618"/>
+    <!-- hair swept back from the brow, grey streak at the temple -->
+    <path d="M736 182 Q740 150 782 140 Q826 134 846 164 Q856 182 852 204 Q840 186 822 180 Q800 170 776 172 Q752 170 736 182 Z" fill="#2a2320"/>
+    <path d="M746 172 Q774 150 822 152 M752 176 Q784 160 832 166 M762 176 Q796 168 840 182" stroke="#bdb2a6" stroke-width="3" stroke-linecap="round" fill="none" opacity=".85"/>
+    <path d="M790 172 Q818 178 838 200 M780 160 Q820 160 846 180" stroke="#8d847b" stroke-width="3" fill="none" opacity=".8"/>
+    <path d="M734 184 L722 206 Q728 216 734 226" stroke="#ffcf96" stroke-width="2.5" fill="none" opacity=".95"/>
+    <path d="M736 182 Q740 150 782 140" stroke="#ffb070" stroke-width="2" fill="none" opacity=".6"/>
+  </g>
+  </g>
+
+  <!-- hammer arm: shoulder (730,272) -> elbow (708,350) -> fist (645,392) -->
+  <g class="hammer-arm">
+    <path d="M712 258 Q752 250 760 290 Q756 330 726 362 Q696 370 686 344 Q684 296 712 258 Z" fill="url(#shirt)"/>
+    <path d="M706 262 Q692 300 688 342" stroke="#ffae66" stroke-width="2.5" opacity=".7" fill="none"/>
+    <path d="M698 318 Q722 330 744 316" stroke="#140d0a" stroke-width="6" fill="none"/>
+    <g class="hammer-grip">
+      <path d="M694 334 Q722 340 726 362 L660 406 Q640 404 634 386 Z" fill="url(#skin)"/>
+      <path d="M694 336 L636 384" stroke="#ffc48a" stroke-width="2.5" opacity=".85"/>
+      <path d="M726 362 L662 406" stroke="#9cc0e2" stroke-width="2" stroke-opacity=".45"/>
+      <!-- sledge -->
+      <rect x="532" y="386" width="142" height="10" rx="5" fill="url(#handle)"/>
+      <rect x="497" y="358" width="42" height="62" rx="5" fill="url(#iron)"/>
+      <path d="M497 414 H539" stroke="#ffd27a" stroke-width="3"/>
+      <path d="M539 362 V416" stroke="#8fb2d6" stroke-opacity=".5" stroke-width="2"/>
+      <!-- fist -->
+      <path d="M628 378 Q646 368 662 380 Q668 398 654 408 Q634 412 626 398 Z" fill="#7a3e24"/>
+      <path d="M628 380 Q626 394 634 404" stroke="#ffc48a" stroke-width="2.5" fill="none"/>
+    </g>
+  </g>
+</g>
+</g>
+
+<!-- ======= Impact ======= -->
+<ellipse class="impact-flash" cx="558" cy="418" rx="70" ry="26" fill="#fff0c0" filter="url(#soft)" opacity="0"/>
+<g transform="translate(40 0)"><g class="sparks" stroke-linecap="round" opacity="0">
+  <g stroke="#ffe7a8" stroke-width="3">
+    <path d="M518 412 L476 360"/><path d="M518 412 L502 342"/><path d="M518 412 L548 346"/>
+    <path d="M518 412 L586 372"/><path d="M518 412 L450 392"/><path d="M518 412 L610 404"/>
+  </g>
+  <g stroke="#ff8a3c" stroke-width="2.4">
+    <path d="M462 342 L452 330"/><path d="M496 318 L494 304"/><path d="M560 322 L566 308"/>
+    <path d="M604 360 L616 352"/><path d="M432 386 L418 382"/><path d="M630 398 L646 394"/>
+  </g>
+  <g fill="#ffd27a"><circle cx="440" cy="330" r="3"/><circle cx="584" cy="330" r="2.5"/><circle cx="530" cy="300" r="2"/><circle cx="410" cy="364" r="2"/></g>
+</g></g>
+<g fill="#ffb347">
+  <circle class="ember" cx="70" cy="440" r="2.5" style="animation-delay:-.4s"/>
+  <circle class="ember" cx="96" cy="470" r="2" style="animation-delay:-1.3s"/>
+  <circle class="ember" cx="52" cy="500" r="2.2" style="animation-delay:-2.1s"/>
+  <circle class="ember" cx="110" cy="420" r="1.8" style="animation-delay:-2.8s"/>
+</g>
+
+<!-- ======= Atmosphere ======= -->
+<rect x="0" y="-40" width="1200" height="700" filter="url(#grain)" opacity=".5" pointer-events="none"/>
+<rect x="0" y="-40" width="1200" height="700" fill="url(#vignette)" pointer-events="none"/>
+
+</g>
+<!-- day/night badge with progress ring -->
+<g class="badge">
+  <circle cx="72" cy="32" r="40" fill="#100a07" stroke="#6b2a1c" stroke-width="4"/>
+  <path class="forge-progress" d="M72 -2 A34 34 0 1 1 71.99 -2" pathLength="100" stroke="#ffb347" stroke-width="5" stroke-dasharray="100 100" fill="none" stroke-linecap="round"/>
+  <g class="badge-sun">
+    <circle cx="72" cy="32" r="17" fill="url(#badge-day)"/>
+    <g stroke="#f2c46a" stroke-width="3" stroke-linecap="round">
+      <path d="M72 6 V10 M72 54 V58 M46 32 H50 M94 32 H98 M54 14 L57 17 M87 47 L90 50 M54 50 L57 47 M87 17 L90 14"/>
+    </g>
+  </g>
+  <g class="badge-moon" opacity="0">
+    <path d="M80 12 A21 21 0 1 0 82 52 A16 16 0 1 1 80 12 Z" fill="#dfe9f4"/>
+  </g>
+</g>
+
+</g>
+</svg>

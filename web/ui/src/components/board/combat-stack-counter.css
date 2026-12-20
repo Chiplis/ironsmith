@@ -1,0 +1,186 @@
+/* Stepper under a pile of interchangeable combat candidates. It lives in the
+   pile's scene object, so it moves with the cards. */
+.combat-stack-counter {
+  --stack-accent: #ff6b5f;
+  --stack-accent-rgb: 255, 107, 95;
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 5px);
+  width: 86px;
+  transform: translateX(-50%);
+  transform-origin: top center;
+  /* Small multiplayer fields shrink the cards; the control keeps a readable
+     on-screen size instead of shrinking with them. */
+  scale: max(1, calc(0.85 / var(--bf-scene-scale, 1)));
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  pointer-events: auto;
+  font-family: inherit;
+  user-select: none;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.6));
+}
+
+.combat-stack-counter__stepper {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  height: 22px;
+  border: 1px solid rgba(var(--stack-accent-rgb), 0.72);
+  background: linear-gradient(180deg, rgba(40, 30, 26, 0.97), rgba(16, 13, 12, 0.98));
+  box-shadow: 0 0 10px rgba(var(--stack-accent-rgb), 0.25);
+}
+.combat-stack-counter[data-multi-target="true"] .combat-stack-counter__stepper {
+  height: 24px;
+  padding-bottom: 3px;
+}
+
+.combat-stack-counter__step {
+  width: 24px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 0;
+  padding: 0 0 1px;
+  background: transparent;
+  color: #f4e4c4;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+.combat-stack-counter__step:hover:not(:disabled) {
+  background: rgba(var(--stack-accent-rgb), 0.3);
+  color: #fff6e6;
+}
+.combat-stack-counter__step:focus-visible,
+.combat-stack-counter__target:focus-visible {
+  outline: 1px solid rgba(var(--stack-accent-rgb), 0.95);
+  outline-offset: -2px;
+}
+.combat-stack-counter__step:disabled {
+  color: rgba(244, 228, 196, 0.25);
+  cursor: default;
+}
+
+.combat-stack-counter__value {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  border-inline: 1px solid rgba(var(--stack-accent-rgb), 0.3);
+  color: rgba(244, 228, 196, 0.7);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.combat-stack-counter__value b {
+  color: #fff3dc;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+/* How the whole pile is split across targets: one segment per copy. */
+.combat-stack-counter__split {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  bottom: 2px;
+  height: 2px;
+  display: flex;
+  gap: 1px;
+}
+.combat-stack-counter__segment {
+  flex: 1;
+  background: rgba(244, 228, 196, 0.14);
+}
+.combat-stack-counter__segment[data-filled="true"] {
+  background: rgb(var(--stack-accent-rgb));
+  box-shadow: 0 0 4px rgba(var(--stack-accent-rgb), 0.7);
+}
+
+/* One swatch per target in its player's colour; the count rides inside. */
+.combat-stack-counter__targets {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  margin-bottom: 3px;
+}
+.combat-stack-counter__target {
+  width: 16px;
+  height: 16px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid rgba(var(--stack-accent-rgb), 0.9);
+  background: rgba(var(--stack-accent-rgb), 0.28);
+  color: #fffaf0;
+  font-size: 10px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.8);
+  cursor: pointer;
+  opacity: 0.7;
+}
+.combat-stack-counter__target:hover { opacity: 1; }
+.combat-stack-counter__target[data-active="true"] {
+  opacity: 1;
+  background: rgb(var(--stack-accent-rgb));
+  color: #140c0a;
+  text-shadow: none;
+  box-shadow: 0 0 0 1px #fff3dc, 0 0 8px rgba(var(--stack-accent-rgb), 0.9);
+}
+/* Planeswalkers and battles: a diamond, so they never read as the player. */
+.combat-stack-counter__target[data-kind="planeswalker"],
+.combat-stack-counter__target[data-kind="battle"] {
+  width: 13px;
+  height: 13px;
+  margin: 1px 2px;
+  rotate: 45deg;
+}
+.combat-stack-counter__target[data-kind="planeswalker"]:not(:empty),
+.combat-stack-counter__target[data-kind="battle"]:not(:empty) {
+  font-size: 0;
+}
+.combat-stack-counter__target[data-kind="planeswalker"]:not(:empty)::after,
+.combat-stack-counter__target[data-kind="battle"]:not(:empty)::after {
+  content: attr(data-count);
+  rotate: -45deg;
+  font-size: 9px;
+}
+
+/* "X of Y copies chosen" under a pile while targeting or selecting objects:
+   clicking the pile chooses the next copy. */
+.pile-choice-badge {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 5px);
+  transform: translateX(-50%);
+  transform-origin: top center;
+  scale: max(1, calc(0.85 / var(--bf-scene-scale, 1)));
+  z-index: 60;
+  min-width: 40px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 0 7px;
+  border: 1px solid rgba(92, 190, 255, 0.7);
+  background: linear-gradient(180deg, rgba(22, 34, 48, 0.97), rgba(10, 14, 20, 0.98));
+  box-shadow: 0 0 10px rgba(92, 190, 255, 0.25);
+  color: rgba(214, 236, 255, 0.7);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.6));
+}
+.pile-choice-badge b { color: #f2faff; font-size: 13px; font-weight: 800; }
+.pile-choice-badge[data-chosen="true"] {
+  border-color: rgb(92, 190, 255);
+  box-shadow: 0 0 10px rgba(92, 190, 255, 0.6);
+}

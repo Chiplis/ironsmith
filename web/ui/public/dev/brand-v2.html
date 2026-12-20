@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Ironsmith brand v2 — prototype</title>
+<link rel="icon" id="favicon" href="/theme/v2/ironsmith-favicon.svg" type="image/svg+xml" />
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; font: 14px/1.4 system-ui, sans-serif; background: #0b0a09; color: #e8ddd0; }
+  main { max-width: 1280px; margin: 0 auto; padding: 24px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  h2 { font-size: 15px; margin: 28px 0 10px; color: #c9b8a4; text-transform: uppercase; letter-spacing: .08em; }
+  p.note { color: #9a8c7c; margin: 0 0 16px; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  body.big .pair { grid-template-columns: 1fr; }
+  body.big .stage object { max-width: none; }
+  body.big .stage:first-child { display: none; }
+  .stage { background: radial-gradient(circle at 50% 42%, rgba(154,111,44,.16), transparent 28%), linear-gradient(180deg,#171410,#090a0b);
+           border: 1px solid #2a231d; border-radius: 10px; padding: 18px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .stage object { width: 100%; max-width: 620px; height: auto; aspect-ratio: var(--ar); display: block; }
+  .stage .label { align-self: flex-start; font-size: 12px; color: #9a8c7c; }
+  .controls { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: center; margin: 14px 0; padding: 12px 14px; background: #15120f; border: 1px solid #2a231d; border-radius: 8px; }
+  .controls label { display: flex; gap: 8px; align-items: center; }
+  button { background: #2a1f17; color: #f1e3cf; border: 1px solid #5a3a24; border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+  button:hover { background: #3a2a1d; }
+  .icons { display: grid; grid-template-columns: 120px 1fr; gap: 14px 18px; align-items: center; }
+  .icons .row { display: flex; gap: 22px; align-items: flex-end; }
+  .icons figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11px; color: #9a8c7c; }
+  .icons img { display: block; image-rendering: auto; }
+  .tabs { display: flex; gap: 2px; margin-top: 8px; }
+  .tab { display: flex; gap: 8px; align-items: center; background: #202124; color: #e8eaed; padding: 8px 14px; border-radius: 8px 8px 0 0; font-size: 12px; min-width: 180px; }
+  .tab.light { background: #f1f3f4; color: #202124; }
+  .home { display: flex; gap: 26px; padding: 22px; border-radius: 18px; background: linear-gradient(160deg,#36475e,#1b2330); width: max-content; }
+  .home figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11px; color: #fff; }
+  .home img { width: 64px; height: 64px; border-radius: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Ironsmith brand v2 — prototype</h1>
+  <p class="note">Left: current assets. Right: v2. Both loading scenes run on the same driver logic as <code>LoadingSmith.jsx</code>.</p>
+
+  <h2>Loading screen</h2>
+  <div class="controls">
+    <label>Progress <input id="progress" type="range" min="0" max="1" step="0.01" value="0.35" /> <span id="pv">35%</span></label>
+    <label><input id="auto" type="checkbox" checked /> simulate load</label>
+    <button id="ready">Ready (play outro)</button>
+    <button id="restart">Restart</button>
+    <label>Freeze pose
+      <select id="pose"><option value="">running</option><option value="rest">rest</option><option value="windup">wind-up</option><option value="impact">impact</option><option value="outro">night (outro end)</option></select>
+    </label>
+  </div>
+  <div class="pair">
+    <div class="stage"><span class="label">Current</span><object id="old" style="--ar:1369/458" type="image/svg+xml"></object></div>
+    <div class="stage"><span class="label">v2</span><object id="new" style="--ar:1200/700" type="image/svg+xml"></object></div>
+  </div>
+
+  <h2>Icons</h2>
+  <div class="icons">
+    <span>Current</span>
+    <div class="row">
+      <figure><img src="/theme/ironsmith-logo.svg" width="192" height="192" alt="" />192</figure>
+      <figure><img src="/theme/ironsmith-logo.svg" width="64" height="64" alt="" />64</figure>
+      <figure><img src="/theme/ironsmith-logo.svg" width="32" height="32" alt="" />32</figure>
+      <figure><img src="/theme/ironsmith-logo.svg" width="16" height="16" alt="" />16</figure>
+    </div>
+    <span>v2 app icon</span>
+    <div class="row">
+      <figure><img src="/theme/v2/ironsmith-icon.svg" width="192" height="192" alt="" />192</figure>
+      <figure><img src="/theme/v2/ironsmith-icon.svg" width="64" height="64" alt="" />64</figure>
+    </div>
+    <span>v2 favicon</span>
+    <div class="row">
+      <figure><img src="/theme/v2/ironsmith-favicon.svg" width="64" height="64" alt="" />64</figure>
+      <figure><img src="/theme/v2/ironsmith-favicon.svg" width="32" height="32" alt="" />32</figure>
+      <figure><img src="/theme/v2/ironsmith-favicon.svg" width="16" height="16" alt="" />16</figure>
+    </div>
+    <span>In a tab</span>
+    <div>
+      <div class="tabs">
+        <div class="tab"><img src="/theme/ironsmith-logo.svg" width="16" height="16" alt="" />Ironsmith Table</div>
+        <div class="tab"><img src="/theme/v2/ironsmith-favicon.svg" width="16" height="16" alt="" />Ironsmith Table</div>
+      </div>
+      <div class="tabs">
+        <div class="tab light"><img src="/theme/ironsmith-logo.svg" width="16" height="16" alt="" />Ironsmith Table</div>
+        <div class="tab light"><img src="/theme/v2/ironsmith-favicon.svg" width="16" height="16" alt="" />Ironsmith Table</div>
+      </div>
+    </div>
+    <span>Home screen</span>
+    <div class="home">
+      <figure><img src="/theme/ironsmith-logo.svg" alt="" />Current</figure>
+      <figure><img src="/theme/v2/ironsmith-icon.svg" alt="" />v2</figure>
+    </div>
+  </div>
+</main>
+<script>
+if (location.search.includes('big')) document.body.classList.add('big');
+// Mirror of LoadingSmith.jsx timing, with a freeze-pose override for review.
+const CYCLE_MS = 1600, INTRO_MS = 960;
+const STRIKES = new Set(["strike", "grip", "mouth-shape", "brow-shape", "sparks", "head-effort"]);
+const isStrike = n => STRIKES.has(n) || n.startsWith("visor-impact-") || n.startsWith("traveling-spark-") || n.startsWith("impact-") || n.startsWith("ambient-");
+const state = { progress: 0.35, ready: false };
+const $ = id => document.getElementById(id);
+const drivers = [];
+
+function drive(object, src) {
+  let frame, disposed = false;
+  const start = () => {
+    const doc = object.contentDocument;
+    if (!doc?.querySelector(".hammer-arm")) return;
+    const animations = doc.getAnimations();
+    for (const a of animations) {
+      a.pause();
+      if (isStrike(a.animationName)) a.effect.updateTiming({ iterations: Infinity });
+      if (a.animationName === "forge-letter") {
+        const f = a.effect.getKeyframes();
+        if (f.length >= 2 && f[0].d && f.at(-1).d) {
+          a.effect.setKeyframes([{ d: f[0].d }, { d: f.at(-1).d }]);
+          a.effect.updateTiming({ delay: 0, duration: 1, fill: "both" });
+        }
+      }
+    }
+    let prev, clock = 0, finishing = false, outro = 0, hits = 0, letter = 0, from = 0, target = 0, impactTime = 0;
+    const tick = now => {
+      if (disposed) return;
+      const delta = prev === undefined ? 0 : Math.min(now - prev, 100);
+      prev = now;
+      const pose = $("pose").value;
+      if (pose) {
+        const t = { rest: INTRO_MS, windup: INTRO_MS + .28 * CYCLE_MS, impact: INTRO_MS + .47 * CYCLE_MS, outro: INTRO_MS }[pose];
+        for (const a of animations) {
+          a.currentTime = a.animationName === "forge-letter" ? state.progress
+            : isStrike(a.animationName) ? t : (pose === "outro" ? 6720 : INTRO_MS);
+        }
+        frame = requestAnimationFrame(tick);
+        return;
+      }
+      const before = clock;
+      clock += delta;
+      const cycles = Math.max(0, (clock - INTRO_MS) / CYCLE_MS);
+      const impactCount = Math.max(0, Math.floor(cycles - 0.44) + 1);
+      if (!finishing && impactCount > hits) {
+        hits = impactCount; from = letter;
+        target = Math.max(letter, state.ready ? 1 : Math.max(0, Math.min(0.95, state.progress)));
+        impactTime = INTRO_MS + (hits - 1 + 0.44) * CYCLE_MS;
+      }
+      const m = Math.max(0, Math.min(1, (clock - impactTime) / (CYCLE_MS * 0.2)));
+      letter = from + (target - from) * m * m * (3 - 2 * m);
+      if (!finishing && state.ready && letter >= 1 &&
+          Math.floor(cycles) > Math.floor(Math.max(0, (before - INTRO_MS) / CYCLE_MS))) finishing = true;
+      if (finishing) outro += delta;
+      for (const a of animations) {
+        a.currentTime = a.animationName === "forge-letter" ? letter
+          : isStrike(a.animationName) ? (finishing ? INTRO_MS : clock)
+          : (finishing ? Math.min(6720, 5760 + outro) : Math.min(clock, INTRO_MS));
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+  };
+  object.addEventListener("load", start, { once: true });
+  object.data = src + "#working";
+  return () => { disposed = true; cancelAnimationFrame(frame); };
+}
+
+function restart() {
+  drivers.splice(0).forEach(stop => stop());
+  state.ready = false;
+  if ($("auto").checked) setProgress(0);
+  for (const [id, src] of [["old", "/theme/ironsmith-loading.svg"], ["new", "/theme/v2/ironsmith-loading.svg"]]) {
+    const old = $(id), fresh = old.cloneNode();
+    old.replaceWith(fresh);
+    drivers.push(drive(fresh, src + "?t=" + Date.now()));
+  }
+}
+function setProgress(v) { state.progress = v; $("progress").value = v; $("pv").textContent = Math.round(v * 100) + "%"; }
+$("progress").oninput = e => { $("auto").checked = false; setProgress(+e.target.value); };
+$("ready").onclick = () => { setProgress(1); state.ready = true; };
+$("restart").onclick = restart;
+setInterval(() => { if ($("auto").checked && !state.ready && state.progress < 0.95) setProgress(Math.min(0.95, state.progress + 0.02 + Math.random() * 0.03)); }, 400);
+restart();
+</script>
+</body>
+</html>

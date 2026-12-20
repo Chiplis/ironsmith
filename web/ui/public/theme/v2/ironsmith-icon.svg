@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+<title id="title">IronSmith</title>
+<defs>
+  <radialGradient id="bg" cx=".35" cy=".7" r=".9">
+    <stop offset="0" stop-color="#3a1a0e"/>
+    <stop offset=".55" stop-color="#170d09"/>
+    <stop offset="1" stop-color="#080505"/>
+  </radialGradient>
+  <radialGradient id="day" cx="200" cy="300" r="200" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#fff1bf"/>
+    <stop offset=".3" stop-color="#ffbe55"/>
+    <stop offset=".7" stop-color="#ec5a1e"/>
+    <stop offset="1" stop-color="#7c1d0c"/>
+  </radialGradient>
+  <linearGradient id="night" x1="1" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#8fb2d6"/>
+    <stop offset=".55" stop-color="#365477"/>
+    <stop offset="1" stop-color="#16243a"/>
+  </linearGradient>
+  <linearGradient id="bar" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#fff4c9"/>
+    <stop offset=".5" stop-color="#ffb347"/>
+    <stop offset="1" stop-color="#e2461b"/>
+  </linearGradient>
+  <clipPath id="left"><path d="M0 0 H270 L242 512 H0 Z"/></clipPath>
+  <clipPath id="right"><path d="M270 0 H512 V512 H242 Z"/></clipPath>
+  <clipPath id="tile"><rect width="512" height="512" rx="112"/></clipPath>
+  <filter id="glow" x="-40%" y="-80%" width="180%" height="260%">
+    <feGaussianBlur stdDeviation="9" result="b"/>
+    <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+  <filter id="grain" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="4" result="n"/>
+    <feColorMatrix in="n" type="matrix" values="0 0 0 0 .5  0 0 0 0 .38  0 0 0 0 .28  0 0 0 .5 -.16"/>
+  </filter>
+</defs>
+
+<g clip-path="url(#tile)">
+  <rect width="512" height="512" fill="url(#bg)"/>
+
+  <!-- the split disc: forge day on the left, moonlit night on the right -->
+  <g clip-path="url(#left)"><circle cx="256" cy="232" r="156" fill="url(#day)"/></g>
+  <g clip-path="url(#right)">
+    <circle cx="256" cy="232" r="156" fill="url(#night)"/>
+    <path d="M338 128 A46 46 0 1 0 352 210 A36 36 0 1 1 338 128 Z" fill="#eef4fb"/>
+    <circle cx="386" cy="250" r="3" fill="#dfe9f4"/><circle cx="300" cy="110" r="2.5" fill="#dfe9f4"/><circle cx="360" cy="300" r="2" fill="#dfe9f4"/>
+  </g>
+  <circle cx="256" cy="232" r="156" fill="none" stroke="#0c0706" stroke-width="6"/>
+
+  <!-- sparks off the bar -->
+  <g stroke-linecap="round" stroke="#ffe7a8" stroke-width="6">
+    <path d="M236 296 L196 240"/><path d="M250 292 L246 226"/><path d="M262 296 L300 244"/>
+  </g>
+
+  <!-- raised hammer -->
+  <g transform="translate(222 150) rotate(37)">
+    <rect x="0" y="-10" width="220" height="20" rx="10" fill="#0c0706"/>
+    <rect x="-30" y="-54" width="60" height="108" rx="8" fill="#0c0706"/>
+    <path d="M-26 54 H26" stroke="#ffb066" stroke-width="5"/>
+    <path d="M30 -48 V48 M30 -8 H210" stroke="#8fb2d6" stroke-width="3" opacity=".7"/>
+  </g>
+
+  <!-- anvil -->
+  <path d="M56 318 Q140 304 190 304 H420 V340 L384 346 Q336 356 324 386 L318 420 Q346 428 372 432 V458 H140 V432 Q170 428 196 420 L190 386 Q178 356 130 348 L80 338 Q64 334 56 326 Z" fill="#0c0706"/>
+  <path d="M56 318 Q140 304 190 304 H420" stroke="#ff9a4a" stroke-width="5" fill="none"/>
+  <path d="M420 306 V340" stroke="#8fb2d6" stroke-width="4" opacity=".8"/>
+
+  <!-- the hot bar -->
+  <rect x="150" y="282" width="210" height="24" rx="12" fill="url(#bar)" filter="url(#glow)"/>
+
+  <rect width="512" height="512" filter="url(#grain)" opacity=".5"/>
+</g>
+<rect x="20" y="20" width="472" height="472" rx="94" fill="none" stroke="#8d2a1f" stroke-width="6"/>
+<rect x="29" y="29" width="454" height="454" rx="86" fill="none" stroke="#d9a35a" stroke-opacity=".45" stroke-width="2"/>
+</svg>

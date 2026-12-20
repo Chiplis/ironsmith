@@ -1,0 +1,472 @@
+/* Decision prompts on the desktop middle strip.
+   The window covers the strip from the stops legend (--phase-aside-reserve,
+   measured by TutorialAside) to the screen's right edge, over the brand.
+   Like the mana payment window it fills the strip's band with its body and
+   carries its title bar above the band. Submit and Cancel stay in the
+   bottom-right dock. */
+@media (min-width:1024px), (min-width:721px) and (min-height:541px) {
+  .desktop-decision-strip {
+    position:absolute;
+    right:0;
+    width:var(--phase-aside-reserve, 360px);
+    top:calc(var(--phase-strip-top, 0px) - var(--phase-strip-pad, 6px) - var(--strip-window-header, 22px));
+    height:calc(max(var(--phase-strip-height, 57px), 50px) + 2 * var(--phase-strip-pad, 6px) + var(--strip-window-header, 22px));
+    z-index:240;
+    display:flex;
+    pointer-events:none;
+  }
+  .desktop-decision-strip:empty { display:none; }
+  /* Narrow strips hide the legend: the prompt then takes the strip's right
+     side, over the brand and the last phases. */
+  .table-phase-divider[data-aside-hidden="true"] > .desktop-decision-strip { width:min(560px, 55%); }
+  /* No card can draw over a prompt: not battlefield cards (they lift on hover
+     inside their own z:2 board), not the floating hover/inspector preview
+     (fixed, z:30010) and not the combat hold ring (30020). While a prompt is
+     open the divider gives up its own stacking context (z:160) so the window
+     competes in the table's, above all of them and below the shortcuts panel
+     (30500), tooltips (31000) and popovers (32000). The phase shell keeps its
+     own z:160, so the phase track layers as before. */
+  .table-shell[data-focused-hud="true"] > .table-phase-divider:has(> .desktop-decision-strip > .desktop-decision-window) {
+    z-index:auto !important;
+  }
+  .table-shell[data-focused-hud="true"] > .table-phase-divider > .desktop-decision-strip {
+    z-index:30100;
+  }
+  .table-phase-divider:not([data-phase-strip="true"]) > .desktop-decision-strip { visibility:hidden; }
+
+  .desktop-decision-window {
+    --dw-surface:var(--payment-strip-surface, #111318);
+    --dw-edge:var(--payment-strip-edge, #2d3139);
+    --dw-ink:#e6dcf5;
+    --dw-muted:#9aa0ab;
+    --dw-accent:#c9acff;
+    display:flex;
+    flex-direction:column;
+    flex:1 1 auto;
+    min-width:0;
+    height:100%;
+    background:var(--dw-surface);
+    box-shadow:inset 0 0 0 1px var(--dw-edge), 0 8px 18px -6px #000000b3;
+    color:var(--dw-ink);
+    pointer-events:auto;
+    animation:desktop-decision-strip-roll 320ms cubic-bezier(.22,.8,.24,1) both;
+  }
+
+  /* Title bar: stage, title and summary or source on one line. */
+  .desktop-decision-window__header {
+    flex:0 0 var(--strip-window-header, 22px);
+    box-sizing:border-box;
+    display:flex;
+    align-items:center;
+    gap:10px;
+    min-width:0;
+    padding:0 8px 0 12px;
+    border-bottom:1px solid var(--dw-edge);
+    background:#07080a;
+    overflow:hidden;
+  }
+  .desktop-decision-window__header .action-strip-decision-meta {
+    flex:1 1 auto;
+    flex-direction:row !important;
+    align-items:center !important;
+    gap:10px;
+    min-width:0;
+    padding:0 !important;
+  }
+  .desktop-decision-window__header .action-strip-decision-meta > * { min-width:0; }
+  .desktop-decision-window__header .decision-stage-chip {
+    flex:0 0 auto;
+    font-size:9px;
+    font-weight:700;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+    color:#d8c18c;
+    white-space:nowrap;
+  }
+  .desktop-decision-window__header .action-strip-decision-title {
+    font-size:12px !important;
+    letter-spacing:.08em !important;
+    color:#f0f1f3;
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+  .desktop-decision-window__header :is(.action-strip-decision-inline-summary, .action-strip-decision-source) {
+    font-size:11px !important;
+    color:var(--dw-muted);
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+  .desktop-decision-window__search:empty { display:none; }
+  .desktop-decision-window__search { flex:0 0 180px; }
+
+  /* Body: the band. Options read left to right in columns and scroll down. */
+  .desktop-decision-window__body {
+    flex:1 1 0;
+    min-height:0;
+    overflow:hidden auto !important;
+    padding:4px 6px;
+    scrollbar-width:thin;
+    scrollbar-color:#ffffff40 transparent;
+  }
+
+  /* ---- Options in columns ------------------------------------------------
+     Every decision renders its strip layout: rows of option chips meant to
+     scroll sideways. Here the outermost row becomes a grid of equal columns
+     that wraps and scrolls down; nested rows (one per target requirement)
+     and their wrappers dissolve into it, and each requirement's heading
+     starts a new row as a label cell. */
+  .desktop-decision-window .decision-strip-scroll {
+    overflow:visible !important;
+    max-height:none !important;
+    width:100% !important;
+    min-width:0 !important;
+    padding:0 !important;
+  }
+  .desktop-decision-window__body > div,
+  .desktop-decision-window__body > div > div:not(.decision-strip-scroll, .decision-search-field) {
+    width:100% !important;
+    min-width:0 !important;
+    max-height:none !important;
+    overflow:visible !important;
+  }
+  .desktop-decision-window .decision-strip-options-row:not(.decision-strip-options-row .decision-strip-options-row) {
+    display:grid !important;
+    grid-template-columns:repeat(auto-fill, minmax(var(--dw-column, 150px), 1fr)) !important;
+    grid-auto-rows:28px;
+    align-items:stretch !important;
+    gap:4px !important;
+    width:100% !important;
+    min-width:0 !important;
+    padding:0 !important;
+    overflow:visible !important;
+  }
+  .desktop-decision-window .decision-strip-options-row .decision-strip-options-row,
+  .desktop-decision-window .decision-strip-options-row .transition-all,
+  .desktop-decision-window .decision-strip-options-row > .decision-card-group {
+    display:contents !important;
+  }
+  .desktop-decision-window :is(.decision-target-option, .decision-choice-with-submit) {
+    position:relative;
+    width:auto !important;
+    min-width:0 !important;
+    max-width:none !important;
+    height:28px !important;
+    min-height:0 !important;
+    flex:none !important;
+    margin:0 !important;
+  }
+  .desktop-decision-window .decision-target-option > button:first-child {
+    width:100% !important;
+    min-width:0 !important;
+    height:28px !important;
+    min-height:0 !important;
+    padding:0 8px !important;
+    justify-content:flex-start !important;
+    gap:6px;
+    border:1px solid #ffffff1c !important;
+    border-radius:5px !important;
+    background:#ffffff0d !important;
+    box-shadow:none !important;
+    color:var(--dw-ink) !important;
+    font-size:12px !important;
+    font-weight:600 !important;
+    line-height:1.15 !important;
+    text-align:left !important;
+    text-transform:none !important;
+    letter-spacing:0 !important;
+    white-space:nowrap !important;
+    overflow:hidden;
+  }
+  .desktop-decision-window .decision-target-option > button:first-child:hover:not(:disabled) {
+    border-color:#c9acff8c !important;
+    background:#ffffff17 !important;
+  }
+  .desktop-decision-window .decision-target-option > button:first-child :is([aria-pressed="true"], [data-selected="true"]),
+  .desktop-decision-window .decision-target-option > button:first-child:is([aria-pressed="true"], [data-selected="true"], [aria-checked="true"]) {
+    border-color:#c9acff !important;
+    background:#7c5cd64d !important;
+  }
+  .desktop-decision-window .decision-target-option > button:first-child > *,
+  .desktop-decision-window .decision-target-option > button:first-child :is(.decision-option-label, .decision-object-label, .decision-object-label-text) {
+    min-width:0 !important;
+    max-width:100% !important;
+    width:auto !important;
+    flex:0 1 auto !important;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap !important;
+    text-align:left !important;
+  }
+  /* Choose-and-submit: a small button over the chip's right end on hover. */
+  .desktop-decision-window .decision-target-option.has-quick-submit > .decision-target-quick-submit {
+    left:auto !important;
+    right:3px !important;
+    height:20px !important;
+    min-height:20px !important;
+    padding:0 6px !important;
+    font-size:9px !important;
+    border-radius:4px !important;
+  }
+  .desktop-decision-window .decision-target-option.has-quick-submit > .decision-option-row:has(.decision-option-color-symbol) {
+    padding-right:8px !important;
+    justify-content:center !important;
+  }
+  .desktop-decision-window .priority-shortcut-hint {
+    margin-left:auto;
+    font-size:8px;
+    line-height:9px;
+    padding:0 2px;
+    opacity:.6;
+  }
+  /* A target requirement's heading: a label cell at the start of its row. */
+  .desktop-decision-window .decision-target-meta {
+    grid-column-start:1;
+    display:flex !important;
+    align-items:center;
+    width:auto !important;
+    min-width:0 !important;
+    height:28px !important;
+    padding:0 6px !important;
+    border-left:2px solid #d8c18c;
+    font-size:10px !important;
+    line-height:1.15 !important;
+    color:#d8c18c;
+    overflow:hidden;
+    writing-mode:horizontal-tb !important;
+  }
+  .desktop-decision-window .decision-target-meta .decision-target-heading {
+    display:flex !important;
+    flex-direction:row !important;
+    align-items:center;
+    gap:6px;
+    width:100% !important;
+    height:auto !important;
+    min-width:0;
+  }
+  .desktop-decision-window .decision-target-meta :is(.decision-target-heading-label, .decision-target-heading-limit) {
+    width:auto !important;
+    height:auto !important;
+    writing-mode:horizontal-tb !important;
+    transform:none !important;
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+  .desktop-decision-window .decision-target-meta .decision-target-heading-label { flex:1 1 auto; min-width:0; }
+  .desktop-decision-window .decision-target-meta .decision-target-heading-limit { flex:0 0 auto; opacity:.75; }
+  /* Long option text (modes) gets wider columns and two lines. */
+  .desktop-decision-window:has(.decision-option-label) { --dw-column:150px; }
+  .desktop-decision-window[data-decision-kind="select_options"]:not(:has(.decision-option-color-symbol, .decision-object-label)) { --dw-column:220px; }
+
+  /* Title bar text reads from the left edge. */
+  .desktop-decision-window__header .action-strip-decision-meta,
+  .desktop-decision-window__header .action-strip-decision-meta > div {
+    justify-content:flex-start !important;
+    align-items:center !important;
+    text-align:left !important;
+  }
+  .desktop-decision-window__header .action-strip-decision-meta > div { flex:1 1 auto; min-width:0; }
+  .desktop-decision-window__header .decision-stage-chip {
+    border:0 !important;
+    padding:0 !important;
+    margin:0 !important;
+    background:none !important;
+    box-shadow:none !important;
+  }
+  .desktop-decision-window__header .decision-stage-chip::before,
+  .desktop-decision-window__header .decision-stage-chip::after { display:none !important; }
+  /* An option and its shortcut digit share one line. */
+  .desktop-decision-window .decision-target-option > button:first-child > span > span:has(> .priority-shortcut-hint) {
+    display:flex !important;
+    align-items:center;
+    gap:6px;
+    width:100% !important;
+  }
+  .desktop-decision-window .decision-target-meta * { white-space:nowrap !important; }
+  .desktop-decision-window .decision-target-meta .decision-target-heading-label { display:block !important; overflow:hidden; text-overflow:ellipsis; }
+  /* The scrollbar shows whenever the options overflow the band. */
+  .desktop-decision-window__body {
+    scrollbar-gutter:stable;
+    scrollbar-color:#c9acff80 #ffffff0d;
+  }
+  .desktop-decision-window__body::-webkit-scrollbar { width:8px; }
+  .desktop-decision-window__body::-webkit-scrollbar-track { background:#ffffff0d; }
+  .desktop-decision-window__body::-webkit-scrollbar-thumb { background:#c9acff80; border-radius:4px; }
+
+  /* Allocations (divided damage, counters to remove): one cell per row of
+     name and amount, in the same columns. */
+  .desktop-decision-window :is(.decision-allocation-scroll, .decision-allocation-content) {
+    overflow:visible !important;
+    height:auto !important;
+    max-height:none !important;
+    padding:0 !important;
+    gap:4px !important;
+  }
+  .desktop-decision-window .decision-allocation-content > .decision-section-header { display:none !important; }
+  .desktop-decision-window .decision-allocation-rows {
+    display:grid !important;
+    grid-template-columns:repeat(auto-fill, minmax(180px, 1fr));
+    grid-auto-rows:28px;
+    gap:4px !important;
+    padding:0 !important;
+  }
+  .desktop-decision-window .decision-field-row {
+    height:28px !important;
+    min-height:0 !important;
+    padding:0 3px 0 8px !important;
+    border:1px solid #ffffff1c !important;
+    border-radius:5px !important;
+    font-size:12px !important;
+    font-weight:600;
+  }
+  .desktop-decision-window .decision-field-row > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .desktop-decision-window .decision-field-row input {
+    flex:0 0 52px;
+    width:52px !important;
+    height:22px !important;
+    padding:0 6px !important;
+    font-size:12px !important;
+    text-align:center;
+  }
+
+  .desktop-decision-window .decision-target-meta .decision-target-heading { flex-wrap:nowrap !important; }
+  .desktop-decision-window .decision-target-meta .decision-target-heading-label { flex:1 1 0 !important; }
+  /* The title bar already states the counter range ("up to 2"). */
+  .desktop-decision-window[data-decision-kind="select_counters"] .decision-helper-text { display:none !important; }
+  .desktop-decision-window[data-decision-kind="select_counters"] [data-slot="scroll-area-viewport"] > div { display:block !important; min-width:0 !important; }
+
+  /* Combat: the declarations so far, one cell per creature and target. */
+  .desktop-decision-window .combat-declaration-list {
+    display:grid;
+    grid-template-columns:repeat(auto-fill, minmax(190px, 1fr));
+    grid-auto-rows:28px;
+    gap:4px;
+    margin:0;
+    padding:0;
+    list-style:none;
+  }
+  .desktop-decision-window .combat-declaration {
+    display:flex;
+    align-items:center;
+    gap:6px;
+    min-width:0;
+    padding:0 8px;
+    border:1px solid #ff6b5f59;
+    border-radius:5px;
+    background:#ff6b5f14;
+    font-size:12px;
+    font-weight:600;
+    white-space:nowrap;
+  }
+  .desktop-decision-window[data-decision-kind="blockers"] .combat-declaration { border-color:#ff8b6359; background:#ff8b6314; }
+  .desktop-decision-window .combat-declaration__from,
+  .desktop-decision-window .combat-declaration__to { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+  .desktop-decision-window .combat-declaration__count { flex:none; font-size:11px; opacity:.75; }
+  .desktop-decision-window .combat-declaration__arrow { flex:none; opacity:.6; }
+  .desktop-decision-window .combat-declaration__to { color:var(--dw-muted); }
+  .desktop-decision-window .combat-declaration-empty { margin:0; padding:6px 2px; font-size:12px; font-style:italic; color:var(--dw-muted); }
+}
+
+@keyframes desktop-decision-strip-roll {
+  from { translate:0 -100%; clip-path:inset(100% 0 0 0); }
+  to { translate:0 0; clip-path:inset(0 0 -24px -24px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .desktop-decision-window { animation:none !important; }
+}
+
+
+/* Payment actions: a window right of the pips, over the stops legend. Pay is
+   the big button (Space, 1); Pay & hold (2) and Cancel (Esc) stack beside it,
+   Cancel under Pay & hold. */
+@media (min-width:1024px), (min-width:721px) and (min-height:541px) {
+  .desktop-payment-actions__body {
+    flex:1 1 auto;
+    min-height:0;
+    display:grid;
+    grid-template-columns:minmax(0, 1.15fr) minmax(0, 1fr);
+    grid-template-rows:repeat(2, minmax(0, 1fr));
+    gap:5px;
+    padding:6px;
+  }
+  .desktop-payment-action {
+    position:relative;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:8px;
+    min-width:0;
+    padding:0 26px 0 12px;
+    border:1px solid #3a3f4a;
+    border-radius:4px;
+    background:linear-gradient(#1c1f27, #15171d);
+    color:#e9e6f5;
+    font-size:12px;
+    font-weight:800;
+    letter-spacing:.08em;
+    text-transform:uppercase;
+    white-space:nowrap;
+    cursor:pointer;
+    transition:background-color 120ms, border-color 120ms, filter 120ms;
+  }
+  .desktop-payment-action > span { overflow:hidden; text-overflow:ellipsis; }
+  .desktop-payment-action:hover:not(:disabled) { filter:brightness(1.18); }
+  .desktop-payment-action:focus-visible { outline:2px solid #b69cff; outline-offset:1px; }
+  .desktop-payment-action:disabled { cursor:default; opacity:.45; }
+  .desktop-payment-action--pay {
+    grid-row:1 / span 2;
+    border-color:#8c6cff;
+    background:linear-gradient(#7a52ef, #5a35c9);
+    color:#fff;
+    font-size:15px;
+    box-shadow:inset 0 1px 0 #ffffff33, 0 0 14px -4px #8c6cffaa;
+  }
+  .desktop-payment-action--hold { border-color:#5d4aa3; color:#d8ccff; }
+  .desktop-payment-action--cancel {
+    border-color:#7a3449;
+    background:linear-gradient(#3a1822, #2a1219);
+    color:#ffc9d6;
+  }
+  .desktop-payment-action__key {
+    position:absolute;
+    right:5px;
+    bottom:4px;
+    min-width:13px;
+    padding:0 3px;
+    border:1px solid currentColor;
+    border-radius:3px;
+    font:700 9px/12px ui-monospace, monospace;
+    letter-spacing:0;
+    text-transform:none;
+    opacity:.75;
+  }
+}
+@media (min-width:1024px), (min-width:721px) and (min-height:541px) {
+  .desktop-payment-actions .desktop-decision-window__header .action-strip-decision-meta > div {
+    display:flex;
+    align-items:baseline;
+    gap:8px;
+  }
+  .desktop-payment-actions .desktop-payment-action.decision-cancel-button {
+    text-transform:uppercase !important;
+    font-size:12px !important;
+    font-weight:800 !important;
+    letter-spacing:.08em !important;
+    height:auto !important;
+    min-height:0 !important;
+  }
+}
+/* Narrow strips have no legend box: the payment actions take a fixed share of
+   the strip's right end, and the pip window stops where they begin. Both are
+   children of the divider, so the same percentage means the same width. */
+@media (min-width:1024px), (min-width:721px) and (min-height:541px) {
+  .table-phase-divider[data-aside-hidden="true"] { --payment-actions-width:min(380px, 40%); }
+  .table-phase-divider[data-aside-hidden="true"] > .desktop-decision-strip:has(> .desktop-payment-actions) {
+    width:var(--payment-actions-width);
+  }
+  .table-phase-divider[data-aside-hidden="true"]:has(> .desktop-decision-strip > .desktop-payment-actions) > .desktop-mana-payment {
+    right:var(--payment-actions-width);
+  }
+}
