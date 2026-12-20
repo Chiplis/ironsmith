@@ -1,6 +1,11 @@
 //! Small, deterministic training environment for an IronSmith DecisionMaker.
 //! See README.md for the deliberately restricted decks and training commands.
 include!("shared.rs");
+#[path = "cantrip/guide.rs"]
+mod guide;
+#[path = "cantrip/guide_value.rs"]
+mod guide_value;
+mod head_to_head;
 mod academy_lab;
 mod belief;
 mod catalog;
@@ -16,6 +21,9 @@ use std::io::{self, Write};
 fn run() -> Result<(), String> {
     const HELP: &str = "usage: ai_duel (catalog|strategy|coach|search-arena|search-deep) DECKS.json LEFT_IDX RIGHT_IDX BASELINE.json CANDIDATE.json | ai_duel encode | ai_duel --interactive describe | ai_duel curriculum [--air] COUNT FIRST_SEED [WEIGHTS.json] | ai_duel [--spells|--mechanics|--advanced|--extended|--interactive] (practice GAMES FIRST_SEED V10.json | audit GAMES FIRST_SEED STUDENT.json | observe GAMES FIRST_SEED POLICY.json | learn GAMES FIRST_SEED POLICY.json | record GAMES FIRST_SEED | selfplay GAMES FIRST_SEED MODEL.json | expert GAMES FIRST_SEED BUNDLE.json | menus GAMES FIRST_SEED POLICY.json | plan-expert GAMES FIRST_SEED BUNDLE.json | arena PAIRS FIRST_SEED MODEL.json [teacher|forge|random|MODEL.json])";
     let args: Vec<_> = std::env::args().skip(1).collect();
+    if args.first().is_some_and(|v| v == "head-to-head") {
+        return head_to_head::run(&args[1..]);
+    }
     if args.first().is_some_and(|v| v == "defense") {
         return defense_lab::run(&args[1..]);
     }

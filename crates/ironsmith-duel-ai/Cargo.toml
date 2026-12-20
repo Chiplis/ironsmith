@@ -14,3 +14,4 @@ doctest = false
 ironsmith = { package = "ironsmith-engine", path = "../ironsmith-engine", default-features = false }
 ironsmith-core = { path = "../ironsmith-core", default-features = false }
 serde_json = "1"
+sha2 = "0.11"

@@ -2,6 +2,7 @@ import useSavedDecks from "@/hooks/useSavedDecks";
 import useUiText from "@/i18n/useUiText";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useGame } from "@/context/GameContext";
+import { DEFAULT_DUEL_AI, SEAT_AI_OPTIONS } from "@/lib/play-preferences.js";
 import { preloadGameArt } from "@/lib/known-card-art";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -42,11 +43,9 @@ function ActionSpinner() {
 // Goldfish always offers four seats, whatever the current table holds: the
 // game is rebuilt with the chosen player count when it starts.
 const GOLDFISH_SEAT_COUNT = 4;
-const DEFAULT_DUEL_AI = "guide-long";
 // [engine difficulty, engine name, localized style]
 const DUEL_AI_OPTIONS = [
-  [DEFAULT_DUEL_AI, "IronSmith", null],
-  ["forge", "Forge", "Rules-based"],
+  ...SEAT_AI_OPTIONS.map(({ value, label }) => [value, label, value === "forge" ? "Rules-based" : null]),
   ["forge-cautious", "Forge", "Cautious"],
   ["forge-reckless", "Forge", "Reckless"],
   ["forge-experimental", "Forge", "Experimental"],

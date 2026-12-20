@@ -1,9 +1,20 @@
 # Local duel opponent
 
-In **Lobby → Play vs AI**, the default opponent is **Neural · Guide Long**.
-Select **Forge · Rules-based** to switch opponents. Both run locally in
-the game worker. Calling `enableDuelAi(seat)` also selects Guide Long.
-Use `enableDuelAi(seat, "v115")` for the original direct policy.
+**Basilisk** is the default in **Lobby → Play vs AI** and for seats
+without a saved AI preference. It runs Basilisk 4 and 3 locally. Choose
+**IronSmith** for Guide Long, **IronSmith Ace** for the smaller experimental
+policy, or **Forge** for rules-based play.
+
+Use `enableDuelAi(seat, "basilisk")` to request Basilisk directly.
+Calling `enableDuelAi(seat)` without a difficulty retains Guide Long.
+The other selectors include `"ace"`, `"guide-long"` and `"v115"` (direct policy).
+
+[Ensemble setup and results](../ironsmith-engine/examples/ai_duel/spellbench/ENSEMBLE.md)
+describe the pinned 192-card vocabulary, unsupported choices and paired tests.
+
+[Ace and its benchmark](../ironsmith-engine/examples/ai_duel/spellbench/README.md)
+use Basilisk self-play to learn timing and position values. Ace tests joint
+attacks and narrows a wider set of moves over two or three sampled deals.
 
 The guide starts with v115's legal choice. It samples hidden cards from the
 original decklists, conditioned on the acting seat's knowledge. For each sample

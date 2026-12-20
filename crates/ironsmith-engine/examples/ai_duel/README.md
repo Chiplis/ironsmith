@@ -14,8 +14,10 @@ assign the AI a deck or leave its slot empty for a mirror match. You can
 use catalog entries, saved decks or pasted lists. For Commander and Pauper
 EDH, include a Commander section. Choose who starts and click **Start duel**.
 
-Under **Opponent AI**, **Neural · Guide Long** is the default. Select
-**Forge · Rules-based** to use the partial port of Forge's Default duel AI.
+Under **Opponent AI**, [**Basilisk**](spellbench/ENSEMBLE.md) is the default.
+It runs both full networks inside IronSmith. Select **IronSmith** for Guide
+Long or [**IronSmith Ace**](spellbench/README.md) for the smaller opponent
+trained on Basilisk self-play. Choose **Forge · Rules-based** to use the partial port of Forge's Default duel AI.
 The Cautious, Reckless, and Experimental settings adjust decisions such
 as trading creatures, keeping opening hands, copying spells, creating tokens,
 and deciding whether to hold a buyback spell.
@@ -2598,9 +2600,12 @@ The v94 experiment did not change the Lobby default.
 
 ## Lobby opponent and earlier search experiments
 
-**Lobby → Play vs AI** and `enableDuelAi(seat)` default to
-[guide-long](../../../ironsmith-duel-ai/README.md). It starts with v115's
+**Lobby → Play vs AI** defaults to **Basilisk**. Calling `enableDuelAi(seat)`
+without a difficulty keeps [Guide Long](../../../ironsmith-duel-ai/README.md). It starts with v115's
 move and compares alternatives on sampled futures in the browser worker.
+Use `enableDuelAi(seat, "ace")` for Ace's multi-stage search and joint attacks.
+Use `enableDuelAi(seat, "basilisk")` for the 80/20 Basilisk 4/3 ensemble.
+See the [paired comparisons](spellbench/RESULTS.md) for the two test environments.
 Use `enableDuelAi(seat, "v115")` to play the original policy directly.
 The Lobby also offers Forge. The deck and first turn controls work with
 either player.

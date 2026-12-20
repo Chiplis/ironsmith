@@ -25,9 +25,9 @@ test('Play tabs fill the viewport, preserve featured decks while scrolling, and 
           assert.equal(await page.locator('[data-player-tab]').count(), 2);
           assert.equal(await page.getByLabel('AI difficulty').count(), 0);
           const opponent = page.getByRole('combobox', { name: 'Opponent AI' });
-          assert.equal(await opponent.inputValue(), 'guide-long');
-          assert.equal(await opponent.locator('option:checked').textContent(), 'IronSmith');
-          for (const value of ['forge', 'forge-cautious', 'forge-reckless', 'forge-experimental', 'forge-simulation']) {
+          assert.equal(await opponent.inputValue(), 'basilisk');
+          assert.equal(await opponent.locator('option:checked').textContent(), 'Basilisk');
+          for (const value of ['basilisk', 'guide-long', 'ace', 'forge', 'forge-cautious', 'forge-reckless', 'forge-experimental', 'forge-simulation']) {
             assert.equal(await opponent.locator(`option[value="${value}"]`).count(), 1);
           }
           assert.equal(await page.locator('option[value="study84"], option[value="search95"], option[value="classic"]').count(), 0);
@@ -38,7 +38,7 @@ test('Play tabs fill the viewport, preserve featured decks while scrolling, and 
           await page.waitForFunction(() => window.localMatch?.vsAi);
           const match = await page.evaluate(() => window.localMatch);
           assert.equal(match.format, 'modern');
-          assert.equal(match.aiDifficulty, 'guide-long');
+          assert.equal(match.aiDifficulty, 'basilisk');
           assert.equal(match.startingPlayer, 1);
           assert.deepEqual(match.decks, [Array(60).fill('Mountain'), Array(60).fill('Mountain')]);
           await opponent.selectOption('forge');

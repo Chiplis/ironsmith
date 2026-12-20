@@ -23,9 +23,24 @@ pub enum Seat<'a> {
     Network(&'a Model),
 }
 
+/// Called before each top-level priority, attack or block decision with the
+/// state a search can fork from (see cantrip/guide.rs). Native drivers only.
+pub type GuideHook<'a> = std::rc::Rc<
+    dyn Fn(
+            &mut Agent<'a>,
+            &GameState,
+            Option<&ironsmith::TurnRunner>,
+            &ironsmith::TriggerQueue,
+            &ironsmith::PriorityLoopState,
+            &ironsmith::decisions::context::DecisionContext,
+        ) + 'a,
+>;
+
 #[derive(Clone)]
 pub struct Agent<'a> {
     pub port: Option<Box<crate::port::Port>>,
+    pub guide: Option<GuideHook<'a>>,
+    pub guide_runner: Option<ironsmith::TurnRunner>,
     pub defense: Option<Box<crate::defense::State>>,
     pub study: Option<Box<crate::unified::Study>>,
     pub horizon: Option<Box<crate::horizon::Probe>>,
@@ -193,6 +208,8 @@ impl<'a> Agent<'a> {
     pub fn new(seats: [Seat<'a>; 2], seed: u64, record: bool) -> Self {
         Self {
             port: None,
+            guide: None,
+            guide_runner: None,
             defense: seats
                 .iter()
                 .any(|s| matches!(s,Seat::Network(m) if m.defense.is_some()))
@@ -582,7 +599,23 @@ impl Agent<'_> {
     }
 }
 
-impl DecisionMaker for Agent<'_> {
+impl<'a> DecisionMaker for Agent<'a> {
+    fn before_priority_context(
+        &mut self,
+        g: &GameState,
+        queue: &ironsmith::TriggerQueue,
+        state: &ironsmith::PriorityLoopState,
+        ctx: &ironsmith::decisions::context::DecisionContext,
+    ) {
+        if let Some(hook) = self.guide.clone() {
+            let runner = self.guide_runner.clone();
+            hook(self, g, runner.as_ref(), queue, state, ctx);
+        }
+        if let Some(observation) = self.port.as_ref().and_then(|port|port.observation.as_ref()) {
+            observation.set(crate::port::Observation::at(state));
+        }
+    }
+
     fn on_auto_pass(&mut self, g: &GameState, p: PlayerId) {
         if matches!(self.seats.get(p.index()), Some(Seat::Forge(_))) {
             self.forge_state(p).auto_pass(g, p);

@@ -127,6 +127,16 @@ impl DecisionMaker for DecisionCapture<'_> {
         self.inner.on_auto_pass(game, player)
     }
 
+    fn before_priority_context(
+        &mut self,
+        game: &GameState,
+        queue: &crate::triggers::TriggerQueue,
+        state: &super::PriorityLoopState,
+        ctx: &DecisionContext,
+    ) {
+        self.inner.before_priority_context(game, queue, state, ctx)
+    }
+
     fn on_action_cancelled(&mut self, game: &GameState, reason: &str) {
         self.inner.on_action_cancelled(game, reason)
     }

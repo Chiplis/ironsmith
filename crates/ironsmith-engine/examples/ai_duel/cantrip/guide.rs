@@ -1,11 +1,19 @@
 //! Local implementation of the guide-long policy in jepa_turn.py.
 //! A checkpoint belongs to a single priority or combat window. Hypothetical
 //! branches get their own decision hooks and cannot recurse into the guide.
+#[path = "ace.rs"]
+mod ace;
+#[path = "ace_value.rs"]
+mod ace_value;
+#[path = "basilisk/mod.rs"]
+mod basilisk;
+#[path = "race.rs"]
+mod race;
 use crate::{
     Agent, CardDefinition, CardType, GameState, PlayerId, Rng, TriggerQueue, coach,
     duel::Duel,
     guide_value::Value,
-    port::{Item, Port},
+    port::{Item, Observation, Port, Sequence},
 };
 use ironsmith::{
     ObjectId, PriorityLoopState, TurnRunner,
@@ -30,12 +38,17 @@ pub(super) struct Guide {
 }
 
 struct Policy {
+    ensemble: bool,
+    ace: Option<ace::Student>,
     defs: BTreeMap<String, CardDefinition>,
     value: &'static Value,
 }
 
 #[derive(Default)]
 struct Stats {
+    pooled: u32,
+    fallbacks: u32,
+    overrides: u32,
     probes: u32,
     scores: u32,
     changes: u32,
@@ -55,7 +68,7 @@ struct Root {
     window: Window,
     policy: Rc<Policy>,
     prefix: Vec<Pick>,
-    pending: Option<Pick>,
+    pending: std::collections::VecDeque<Pick>,
 }
 
 // A simulated follow-up is eligible only if both trials and the real game
@@ -121,13 +134,17 @@ fn fingerprint(g: &GameState, p: PlayerId) -> u64 {
 }
 
 impl Guide {
-    pub(super) fn new(decks: [&[CardDefinition]; 2]) -> Result<Self, String> {
+    pub(super) fn named(decks: [&[CardDefinition]; 2], name: &str) -> Result<Self, String> {
+        let ensemble = name == "basilisk";
+        let ace = ensemble || name == "ace";
         let mut defs = BTreeMap::new();
         for d in decks.into_iter().flatten() {
             defs.entry(d.name().to_owned()).or_insert_with(|| d.clone());
         }
         Ok(Self {
             policy: Rc::new(Policy {
+                ensemble,
+                ace: ace.then(ace::Student::load).transpose()?,
                 defs,
                 value: Value::get()?,
             }),
@@ -139,6 +156,10 @@ impl Guide {
         [s.probes, s.scores, s.changes]
     }
 
+    pub(super) fn coverage(&self) -> [u32; 3] {
+        let s = self.stats.borrow();
+        [s.pooled, s.fallbacks, s.overrides]
+    }
     pub(super) fn prepare(
         &self,
         a: &mut Agent<'static>,
@@ -148,6 +169,10 @@ impl Guide {
         priority: &PriorityLoopState,
         ctx: &DecisionContext,
     ) {
+        // Browser decisions also enter here without the native agent callback.
+        if let Some(obs) = a.port.as_ref().and_then(|port| port.observation.as_ref()) {
+            obs.set(Observation::at(priority));
+        }
         // Payment, targeting and other continuations reuse the checkpoint
         // immediately before the action. Never fork an intermediate resolution.
         let window = match ctx {
@@ -170,24 +195,34 @@ impl Guide {
         };
         a.port = None;
         let Some(runner) = runner else { return };
-        if self.stats.borrow().probes >= BUDGET || g.turn.turn_number == 0 {
+        if (!self.policy.ensemble && self.stats.borrow().probes >= BUDGET)
+            || g.turn.turn_number == 0
+        {
             return;
         }
         let mut duel = Duel::new(g.clone());
         duel.runner = runner.clone();
         duel.queue = queue.clone();
+        // The native arena installs a callback on the real agent. Simulated
+        // players use only the direct policy, just as in browser games.
+        let mut agent = a.clone();
+        agent.guide = None;
+        agent.guide_runner = None;
+        agent.seats = [agent.seats[ctx.player().index()]; 2];
         let root = RefCell::new(Root {
             duel,
-            agent: a.clone(),
+            agent,
             actor: ctx.player(),
             window,
             policy: self.policy.clone(),
             prefix: vec![],
-            pending: None,
+            pending: Default::default(),
         });
         let stats = self.stats.clone();
+        let obs = Rc::new(std::cell::Cell::new(Observation::at(priority)));
         a.port = Some(Box::new(Port {
-            hook: Rc::new(move |g, _, actor, source, items, base, _| {
+            observation: self.policy.ensemble.then(|| obs.clone()),
+            hook: Rc::new(move |g, _, actor, source, items, base, seq| {
                 let mut root = root.borrow_mut();
                 if actor != root.actor
                     || root.duel.game.turn.turn_number != g.turn.turn_number
@@ -202,7 +237,11 @@ impl Guide {
                     base,
                     view: fingerprint(g, actor),
                 };
-                let pick = root.decide(g, &menu, &mut stats.borrow_mut());
+                let pick = if root.policy.ensemble {
+                    root.ensemble(g, &menu, &mut stats.borrow_mut(), obs.get(), seq)
+                } else {
+                    root.decide(g, &menu, &mut stats.borrow_mut())
+                };
                 root.prefix.push((menu, pick));
                 pick
             }),
@@ -320,22 +359,31 @@ struct Line {
 
 impl Root {
     fn decide(&mut self, g: &GameState, m: &Menu, stats: &mut Stats) -> usize {
-        if let Some((menu, pick)) = self.pending.take()
-            && menu == *m
-        {
-            stats.changes += 1;
-            return pick;
+        if let Some((menu, pick)) = self.pending.pop_front() {
+            if menu == *m {
+                stats.changes += u32::from(pick != m.base);
+                return pick;
+            }
+            self.pending.clear();
         }
         if stats.probes >= BUDGET {
             return m.base;
         }
-        let mut choices = alternatives(g, m);
+        let mut choices = if let Some(student) = self.policy.ace.as_ref() {
+            ace::candidates(student, g, m)
+        } else {
+            alternatives(g, m)
+        };
         if choices.is_empty() {
             return m.base;
         }
         let first = m.items[m.base];
         let mut h = DefaultHasher::new();
         g.turn.turn_number.hash(&mut h);
+        if self.policy.ace.is_some() {
+            m.source.hash(&mut h);
+            m.view.hash(&mut h);
+        }
         if first == Item::Pass {
             g.turn.step.hash(&mut h);
         }
@@ -356,6 +404,19 @@ impl Root {
         } else {
             0
         };
+        if self.policy.ace.is_some() {
+            // When deciding to wait or activate on the main phase, include
+            // the opponent's reply and a possible swing back.
+            let horizon = if g.turn.step.is_none()
+                && g.turn.active_player == m.actor
+                && matches!(first, Item::Pass | Item::Activate(..))
+            {
+                1
+            } else {
+                horizon
+            };
+            return self.race(g, m, &choices, horizon, stats);
+        }
         let extend = combat(first) || cast(first) || first == Item::Pass;
         let mut rng = Rng(m.view ^ 0x9513_19c0_1543_912d);
         let mut previous: Option<Vec<Line>> = None;
@@ -388,7 +449,8 @@ impl Root {
             for &choice in &choices {
                 let mut path = self.prefix.clone();
                 path.push((m.clone(), choice));
-                let Some((value, next)) = self.rollout(&sample, &path, horizon) else {
+                let Some(Rollout { value, next, .. }) = self.rollout(&sample, &path, horizon)
+                else {
                     break;
                 };
                 stats.scores += 1;
@@ -404,7 +466,7 @@ impl Root {
                     for i in (0..menu.items.len()).filter(|&i| i != menu.base).take(3) {
                         let pick = (menu.clone(), i);
                         path.push(pick.clone());
-                        if let Some((value, _)) = self.rollout(&sample, &path, horizon) {
+                        if let Some(Rollout { value, .. }) = self.rollout(&sample, &path, horizon) {
                             stats.scores += 1;
                             lines.push(Line {
                                 choice,
@@ -422,7 +484,7 @@ impl Root {
             if let Some(first) = &previous {
                 if let Some(best) = select(first, &lines) {
                     stats.changes += u32::from(best.choice != m.base);
-                    self.pending = best.next.clone();
+                    self.pending.extend(best.next.clone());
                     return best.choice;
                 }
                 break;
@@ -435,7 +497,7 @@ impl Root {
         m.base
     }
 
-    fn rollout(&self, g: &GameState, path: &[Pick], horizon: u32) -> Option<(f32, Option<Menu>)> {
+    fn rollout(&self, g: &GameState, path: &[Pick], horizon: u32) -> Option<Rollout> {
         let mut d = Duel::new(g.clone());
         d.runner = self.duel.runner.clone();
         d.queue = self.duel.queue.clone();
@@ -444,23 +506,53 @@ impl Root {
             path: path.to_vec(),
             ..Default::default()
         }));
+        let ensemble = self.policy.ensemble;
+        let policy = self.policy.clone();
         let script = trace.clone();
         let stop = trace.clone();
         let actor = self.actor;
         let turn = g.turn.turn_number;
+        let obs = Rc::new(std::cell::Cell::new(Observation::default()));
         a.port = Some(Box::new(Port {
+            observation: ensemble.then(|| obs.clone()),
             expanded: [true; 2],
             full: true,
             independent_combat: true,
             safe: vec![],
             end: None,
-            suspended: Rc::new(move || stop.borrow().failed),
-            hook: Rc::new(move |g, _, p, source, items, base, _| {
+            suspended: Rc::new(move || {
+                let t = stop.borrow();
+                t.failed || t.leaf.is_some()
+            }),
+            hook: Rc::new(move |g, _, p, source, items, base, seq| {
                 let mut t = script.borrow_mut();
                 t.work += 1;
                 if t.work > MAX_STEPS {
                     t.failed = true;
                     return base;
+                }
+                if ensemble && t.index >= t.path.len() {
+                    // Only count decisions after replaying the live prefix.
+                    // The cut is taken before the next move by the root actor.
+                    let depth = t.work - t.index;
+                    if p == actor && depth >= horizon as usize {
+                        t.leaf = basilisk::evaluate(
+                            g,
+                            p,
+                            policy.ace.as_ref().unwrap(),
+                            source,
+                            items,
+                            obs.get(),
+                            seq,
+                        );
+                        t.failed = t.leaf.is_none();
+                        return base;
+                    }
+                    if depth > horizon as usize + 12 {
+                        t.failed = true;
+                        return base;
+                    }
+                    return basilisk::simulated(g, p, source, items, base, obs.get(), seq);
                 }
                 if t.index >= t.path.len() && t.inspected {
                     return base;
@@ -514,8 +606,16 @@ impl Root {
                 crate::grave_plan::observe(&mut a, game, game.turn.active_player);
                 a.prompts.snapshot(game);
             }
-            let result = d.step_with_cursor(&mut a, true, Some(&mut cursor)).ok()?;
-            if result.is_some() || d.game.turn.turn_number > turn + horizon {
+            let result = d.step_with_cursor(&mut a, true, Some(&mut cursor));
+            if ensemble && let Some(value) = trace.borrow().leaf {
+                return Some(Rollout {
+                    value,
+                    next: None,
+                    won_this_turn: false,
+                });
+            }
+            let result = result.ok()?;
+            if result.is_some() || (!ensemble && d.game.turn.turn_number > turn + horizon) {
                 let t = trace.borrow();
                 if t.failed || t.index != path.len() {
                     return None;
@@ -524,17 +624,36 @@ impl Root {
                     Some(GameResult::Winner(w)) => u8::from(w == actor) as f32,
                     Some(GameResult::Draw) => 0.5,
                     Some(GameResult::Remaining(_)) => return None,
-                    None => self.policy.value.score(&d.game, actor)?,
+                    None => {
+                        let guide = self.policy.value.score(&d.game, actor)?;
+                        if let Some(student) = &self.policy.ace {
+                            student.evaluate(&d.game, actor, guide)?
+                        } else {
+                            guide
+                        }
+                    }
                 };
-                return Some((value, t.next.clone()));
+                return Some(Rollout {
+                    value,
+                    next: t.next.clone(),
+                    won_this_turn: matches!(result, Some(GameResult::Winner(w)) if w == actor)
+                        && d.game.turn.turn_number == turn,
+                });
             }
         }
         None
     }
 }
 
+struct Rollout {
+    value: f32,
+    next: Option<Menu>,
+    won_this_turn: bool,
+}
+
 #[derive(Default)]
 struct Replay {
+    leaf: Option<f32>,
     path: Vec<Pick>,
     index: usize,
     work: usize,

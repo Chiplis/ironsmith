@@ -2,31 +2,9 @@
 //! The encoder receives a seat and the offered alternatives, never a label.
 use crate::{GameState, PlayerId, interaction::Lists};
 use ironsmith::{ObjectId, decision::LegalAction, decisions::context::*, game_state::Target};
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Item {
-    Pass,
-    Done,
-    CastVia(ObjectId, u8),
-    LandBack(ObjectId),
-    Cast(ObjectId),
-    Activate(ObjectId, usize),
-    Land(ObjectId),
-    Target(Target),
-    Card(ObjectId),
-    Mode(usize),
-    Yes(bool),
-    Number(u32),
-    Attack(ObjectId, bool),
-    Block(ObjectId, Option<ObjectId>),
-}
-#[derive(Clone, Copy)]
-#[allow(dead_code)] // Only the standalone actor reads the complete choice set.
-pub struct Sequence<'a> {
-    pub offered: &'a [Item],
-    pub prior: &'a [Item],
-    pub min: usize,
-    pub max: usize,
-}
+#[path = "menu.rs"]
+mod menu;
+pub use menu::{Item, Observation, Sequence};
 pub type Hook = std::rc::Rc<
     dyn Fn(
         &GameState,
@@ -40,6 +18,7 @@ pub type Hook = std::rc::Rc<
 >;
 #[derive(Clone)]
 pub struct Port {
+    pub observation: Option<std::rc::Rc<std::cell::Cell<Observation>>>,
     pub hook: Hook,
     pub full: bool,
     pub independent_combat: bool,
@@ -391,20 +370,33 @@ impl Port {
             return old;
         }
         if self.independent_combat && self.expanded[c.player.index()] {
+            let offered: Vec<_> = c
+                .attacker_options
+                .iter()
+                .map(|o| Item::Attack(o.creature, true))
+                .collect();
+            let mut prior = Vec::new();
             let mut next = vec![];
             for o in &c.attacker_options {
                 let id = o.creature;
                 let b = old.iter().any(|x| x.creature == id);
                 if o.must_attack
-                    || self.pick(
+                    || (self.hook)(
                         g,
                         l,
                         c.player,
                         None,
                         &[Item::Attack(id, false), Item::Attack(id, true)],
                         b as usize,
+                        self.observation.as_ref().map(|_| Sequence {
+                            offered: &offered,
+                            prior: &prior,
+                            min: 0,
+                            max: offered.len(),
+                        }),
                     ) == 1
                 {
+                    prior.push(Item::Attack(id, true));
                     next.push(ironsmith::decision::AttackerDeclaration {
                         creature: id,
                         target: o.valid_targets[0].clone(),
@@ -463,6 +455,67 @@ impl Port {
                 .enumerate()
                 .any(|(i, x)| old[..i].iter().any(|y| x.blocker == y.blocker))
         {
+            // The kernel visits attackers first, then presents a separate
+            // inclusion decision for each still available blocker.
+            if self.observation.is_some() {
+                let offered: Vec<_> = c
+                    .blocker_options
+                    .iter()
+                    .flat_map(|o| {
+                        o.valid_blockers
+                            .iter()
+                            .map(move |&(id, _)| Item::Block(id, Some(o.attacker)))
+                    })
+                    .collect();
+                let mut prior = vec![];
+                let mut next: Vec<ironsmith::decision::BlockerDeclaration> = vec![];
+                for &choice in &offered {
+                    let Item::Block(id, Some(attacker)) = choice else {
+                        unreachable!()
+                    };
+                    if next.iter().any(|b| b.blocker == id) {
+                        continue;
+                    }
+                    let base = old
+                        .iter()
+                        .any(|b| b.blocker == id && b.blocking == attacker);
+                    let pick = (self.hook)(
+                        g,
+                        l,
+                        c.player,
+                        None,
+                        &[Item::Block(id, None), choice],
+                        base as usize,
+                        Some(Sequence {
+                            offered: &offered,
+                            prior: &prior,
+                            min: 0,
+                            max: offered.len(),
+                        }),
+                    );
+                    if pick == 1 {
+                        prior.push(choice);
+                        next.push(ironsmith::decision::BlockerDeclaration {
+                            blocker: id,
+                            blocking: attacker,
+                        });
+                    }
+                }
+                return if next != old
+                    && ironsmith::game_loop::apply_blocker_declarations(
+                        &mut g.clone(),
+                        &mut combat.clone(),
+                        &mut crate::TriggerQueue::new(),
+                        &next,
+                        c.player,
+                    )
+                    .is_ok()
+                {
+                    next
+                } else {
+                    old
+                };
+            }
             let mut ids = vec![];
             for o in &c.blocker_options {
                 for &(id, _) in &o.valid_blockers {
@@ -575,6 +628,7 @@ mod tests {
             hook: std::rc::Rc::new(stop),
             full: true,
             independent_combat: false,
+            observation: None,
             expanded: [true, false],
             suspended: std::rc::Rc::new(|| false),
             end: None,

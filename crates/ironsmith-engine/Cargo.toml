@@ -27,6 +27,7 @@ getrandom = { version = "0.4.2", features = ["wasm_js"], optional = true }
 stacker = "0.1.23"
 
 [dev-dependencies]
+sha2 = "0.11"
 criterion = "0.7"
 serde_json = "1.0.149"
 ironsmith-core = { path = "../ironsmith-core", default-features = false, features = ["serde"] }

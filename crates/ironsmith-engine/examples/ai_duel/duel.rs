@@ -674,6 +674,9 @@ impl Duel {
                 self.runner = TurnRunner::new();
             }
             TurnAction::RunPriority => {
+                if agent.guide.is_some() {
+                    agent.guide_runner = Some(self.runner.clone());
+                }
                 let progress = match cursor {
                     Some(cursor) => {
                         let result = ironsmith::game_loop::run_priority_segment_with(
@@ -697,6 +700,13 @@ impl Duel {
             }
             TurnAction::Decision(ctx) => match ctx {
                 DecisionContext::Attackers(ctx) => {
+                    if let Some(hook) = agent.guide.clone() {
+                        // A native search may fork this combat window first.
+                        let state =
+                            ironsmith::PriorityLoopState::new(self.game.players_in_game());
+                        let wrapped = DecisionContext::Attackers(ctx.clone());
+                        hook(agent, &self.game, Some(&self.runner), &self.queue, &state, &wrapped);
+                    }
                     let plan = self.plan_attackers(agent, &ctx, search)?;
                     let plan = if let Some(port) = &agent.port {
                         port.attacks(&self.game, &agent.lists, &ctx, plan)
@@ -714,6 +724,13 @@ impl Duel {
                     self.runner.respond_attackers(plan);
                 }
                 DecisionContext::Blockers(ctx) => {
+                    if let Some(hook) = agent.guide.clone() {
+                        // A native search may fork this combat window first.
+                        let state =
+                            ironsmith::PriorityLoopState::new(self.game.players_in_game());
+                        let wrapped = DecisionContext::Blockers(ctx.clone());
+                        hook(agent, &self.game, Some(&self.runner), &self.queue, &state, &wrapped);
+                    }
                     let plan = self.plan_blockers(agent, &ctx, search)?;
                     let plan = if let Some(port) = &agent.port {
                         port.blocks(&self.game, &agent.lists, &ctx, plan)

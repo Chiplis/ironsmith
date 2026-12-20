@@ -41,6 +41,18 @@ pub trait DecisionMaker {
     /// Default implementation does nothing.
     fn on_auto_pass(&mut self, _game: &GameState, _player: PlayerId) {}
 
+    /// Called before the player is asked to answer a top-level context in a
+    /// priority window, with the loop state from which that answer would be
+    /// applied. A search may fork the game here. Default implementation does nothing.
+    fn before_priority_context(
+        &mut self,
+        _game: &GameState,
+        _queue: &crate::triggers::TriggerQueue,
+        _state: &crate::game_loop::PriorityLoopState,
+        _ctx: &crate::decisions::context::DecisionContext,
+    ) {
+    }
+
     /// Called when an action chain is cancelled due to an invalid choice.
     /// The game state is restored to the checkpoint before the action started.
     /// Default implementation does nothing.
