@@ -62,6 +62,29 @@ impl WasmGame {
         Ok(definitions)
     }
 
+    fn embedded_card_faces(name: &str) -> Result<Vec<CardDefinition>, String> {
+        // Match the browser's cardRouteKey for names with diacritics.
+        #[cfg(target_arch = "wasm32")]
+        let name = String::from(js_sys::JsString::from(name).normalize("NFKD"))
+            .replace(|ch| ('\u{0300}'..='\u{036f}').contains(&ch), "");
+        let route = name
+            .split(|ch: char| !ch.is_ascii_alphanumeric() && ch != '_')
+            .filter(|part| !part.is_empty())
+            .collect::<Vec<_>>()
+            .join("-")
+            .to_ascii_lowercase();
+        let route = if route == "index" { "index--card" } else { &route };
+        let Some(source) = crate::embedded_card_catalog::embedded_source_json(route)? else {
+            return Ok(Vec::new());
+        };
+        #[derive(Deserialize)]
+        struct CardAsset {
+            artifacts: Vec<CompiledCardArtifact>,
+        }
+        let asset: CardAsset = serde_json::from_str(&source).map_err(|err| err.to_string())?;
+        Self::materialize_compiled_artifact_batch(&asset.artifacts)
+    }
+
     /// Load a printed meld back face along with either physical front.
     fn load_embedded_meld_result(&mut self, name: &str) -> Result<(), String> {
         let Some(result_name) = ironsmith::cards::meld_result_name(name) else {
@@ -71,21 +94,10 @@ impl WasmGame {
             return Ok(());
         }
 
-        let route = result_name
-            .split(|ch: char| !ch.is_ascii_alphanumeric())
-            .filter(|part| !part.is_empty())
-            .collect::<Vec<_>>()
-            .join("-")
-            .to_ascii_lowercase();
-        let Some(source) = crate::embedded_card_catalog::embedded_source_json(&route)? else {
+        let definitions = Self::embedded_card_faces(result_name)?;
+        if definitions.is_empty() {
             return Ok(());
-        };
-        #[derive(Deserialize)]
-        struct MeldResultAsset {
-            artifacts: Vec<CompiledCardArtifact>,
         }
-        let asset: MeldResultAsset = serde_json::from_str(&source).map_err(|err| err.to_string())?;
-        let definitions = Self::materialize_compiled_artifact_batch(&asset.artifacts)?;
         let [definition] = definitions.as_slice() else {
             return Err(format!("expected one embedded meld result for {result_name}"));
         };

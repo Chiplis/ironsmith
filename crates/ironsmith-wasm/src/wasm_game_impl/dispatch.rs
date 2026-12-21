@@ -1644,6 +1644,8 @@ impl WasmGame {
     // scenarios can supply just the definitions they exercise.
     fn new_with_registry(registry: CardRegistry) -> Self {
         let priority_state = PriorityLoopState::new(2);
+        let mut game = GameState::new(vec!["Alice".to_string(), "Bob".to_string()], 20);
+        game.set_conjure_loader(Self::embedded_card_faces);
         Self {
             priority_grants: Default::default(),
             pass_intents: Default::default(),
@@ -1654,7 +1656,7 @@ impl WasmGame {
             previewing_crypto_requirements: false,
             deferring_priority_snapshot: false,
             runtime_identity_origin_available: true,
-            game: GameState::new(vec!["Alice".to_string(), "Bob".to_string()], 20),
+            game,
             registry,
             trigger_queue: TriggerQueue::new(),
             priority_state,
@@ -4569,6 +4571,16 @@ impl WasmGame {
         Ok(object_id.0)
     }
 
+    fn manual_card_zone(definition: &CardDefinition, zone: Zone) -> Zone {
+        // An instant or sorcery can never be on the battlefield (CR 304.4,
+        // 307.4); asked to put one there, the card goes to that player's hand.
+        if zone == Zone::Battlefield && definition.is_spell() && !definition.is_permanent() {
+            Zone::Hand
+        } else {
+            zone
+        }
+    }
+
     fn add_card_to_zone_with_dm(
         &mut self,
         player_id: PlayerId,
@@ -4706,13 +4718,7 @@ impl WasmGame {
 
         self.ensure_card_definitions_loaded([query]);
         let definition = self.load_compilable_card_definition(query)?;
-        // An instant or sorcery can never be on the battlefield (CR 304.4,
-        // 307.4); asked to put one there, the card goes to that player's hand.
-        let zone = if zone == Zone::Battlefield && definition.is_spell() && !definition.is_permanent() {
-            Zone::Hand
-        } else {
-            zone
-        };
+        let zone = Self::manual_card_zone(&definition, zone);
 
         if zone == Zone::Battlefield && !skip_triggers {
             let checkpoint = self.capture_replay_checkpoint();
@@ -5415,6 +5421,11 @@ impl WasmGame {
             return Err(JsValue::from_str("custom card draft produced no faces"));
         };
 
+        let zone = if payload.draft.token {
+            zone
+        } else {
+            Self::manual_card_zone(front, zone)
+        };
         let counter_seed = payload.counter_seed;
         let object_id = if payload.draft.token && payload.skip_triggers {
             let object_id = self.game.create_token_object_from_definition(front, player_id, zone);

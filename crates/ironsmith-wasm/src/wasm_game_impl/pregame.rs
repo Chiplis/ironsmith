@@ -387,6 +387,7 @@ impl WasmGame {
         self.priority_affordability_completed_key = None;
         let player_count = player_names.len();
         self.game = GameState::new_with_runtime_id_reset(player_names, starting_life);
+        self.game.set_conjure_loader(Self::embedded_card_faces);
         // CR 802: the app's multiplayer lobbies play Free-for-All with the
         // attack multiple players option (CR 806.2b / 903.2).
         self.game.set_attack_multiple_players(true);

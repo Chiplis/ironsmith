@@ -197,7 +197,9 @@ impl EffectExecutor for CreateCardsEffect {
                 // Arena conjure: the named card comes from the game's card
                 // catalog (registered printed definitions), never a token.
                 let catalog_definition=match &self.selection {
-                    CardCreationSelection::Catalog(name)=>game.printed_definition_for_noted_name(name)
+                    CardCreationSelection::Catalog(name) if count > 0 => game
+                        .conjure_definition(name)
+                        .map_err(ExecutionError::IncompleteEvidence)?
                         .filter(|definition|!definition.card.is_token),
                     _=>None,
                 };

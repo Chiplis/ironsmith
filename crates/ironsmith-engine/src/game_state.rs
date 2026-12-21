@@ -5913,6 +5913,8 @@ impl StackEntry {
 /// Complete game state.
 #[derive(Debug, Clone)]
 pub struct GameState {
+    // Host-provided fallback for named cards outside this game's registered pool.
+    conjure_loader: Option<fn(&str) -> Result<Vec<crate::cards::CardDefinition>, String>>,
     /// Monotonic, game-local vocabulary from admitted card definitions.
     custom_subtypes: Vec<Subtype>,
     named_ability_counter_programs: std::collections::BTreeMap<crate::object::CounterType, Vec<crate::ability::Ability>>,
@@ -6716,6 +6718,7 @@ impl GameState {
             named_ability_counter_programs: std::collections::BTreeMap::new(),
             object_groups: crate::object_groups::ObjectGroupStore::default(),
             players: players.into(),
+            conjure_loader: None,
             object_store: Default::default(),
             stack: Vec::new().into(),
             turn: TurnState::new(active_player),
@@ -12926,6 +12929,32 @@ impl GameState {
     /// Cache a linked-face definition for later runtime lookups.
     pub fn register_linked_face_definition(&mut self, def: &crate::cards::CardDefinition) {
         self.cache_linked_face_definition(def);
+    }
+
+    pub fn set_conjure_loader(
+        &mut self,
+        loader: fn(&str) -> Result<Vec<crate::cards::CardDefinition>, String>,
+    ) {
+        self.conjure_loader = Some(loader);
+    }
+
+    pub(crate) fn conjure_definition(
+        &mut self,
+        name: &str,
+    ) -> Result<Option<crate::cards::CardDefinition>, String> {
+        if let Some(definition) = self.printed_definition_for_noted_name(name) {
+            return Ok(Some(definition));
+        }
+        let Some(load) = self.conjure_loader else { return Ok(None) };
+        let faces = load(name)?;
+        let key = name.trim().to_lowercase();
+        let Some(card) = faces.iter().find(|face| face.name().to_lowercase() == key) else {
+            return Ok(None);
+        };
+        for face in &faces {
+            self.register_linked_face_definition(face);
+        }
+        Ok(Some(card.clone()))
     }
 
     /// Cache a definition and its linked face using an explicit catalog.

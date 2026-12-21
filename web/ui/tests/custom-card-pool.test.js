@@ -75,3 +75,22 @@ test("persistent draw bag exhausts each cycle and avoids repeats across hand bou
   assert.equal(sample(pool).length, 7);
   assert.equal(sample(pool.slice(0, 3)).length, 7);
 });
+
+test("custom instants and sorceries added to the battlefield go to the selected player's hand", async () => {
+  const {game} = await initWasmGame({pkg: "demo"});
+  try {
+    game.resetEmpty(["Alice", "Bob"], 20);
+    const expected = [];
+    for (const type of ["Instant", "Sorcery"]) {
+      for (const skipTriggers of [false, true]) {
+        const name = `Custom ${type} ${skipTriggers ? "Direct" : "Triggered"}`;
+        const card = draft(name);
+        card.faces[0].cardTypes = [type];
+        game.createCustomCard({draft: card, playerIndex: 1, zoneName: "battlefield", skipTriggers});
+        expected.push(name);
+      }
+    }
+    game.createCustomCard({draft: draft("Discarded"), playerIndex: 1, zoneName: "graveyard", skipTriggers: true});
+    assert.deepEqual(getHand(game, 1).map(card => card.name).sort(), expected.sort());
+  } finally { game.free(); }
+});
