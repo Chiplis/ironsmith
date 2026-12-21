@@ -138,16 +138,24 @@ function pileGeometry(frame, count, fanned) {
   // Older entries stay inside the dock, including when the pile fans out.
   const tableRoom = Math.max(0, bottom - height - ((dock?.top ?? table.top) + 32));
   const headroom = Math.min(tableRoom, height * MAX_HEADROOM_SHARE);
-  const gaps = Math.max(1, Math.min(MAX_VISIBLE_DEPTH, count - 1));
-  const step = fanned
-    ? Math.min(height * FANNED_STEP_SHARE, headroom / gaps)
-    : Math.min(height * STEP_SHARE, headroom / gaps);
+  const gaps = Math.max(0, Math.min(MAX_VISIBLE_DEPTH, count - 1));
+  const step = gaps ? Math.min(height * (fanned ? FANNED_STEP_SHARE : STEP_SHARE), headroom / gaps) : 0;
+  const top = Math.round(bottom - height);
+  // The whole fan grows about the front card's bottom edge. Leave room for
+  // its floating motion and rim, and keep the pager at its resting position.
+  const room = top + height - (dock ? dock.top + 12 : 8);
+  const hoverScale = height > 0 ? Math.max(1, Math.min(
+    CARD_FRAME_RENDER_HEIGHT * 0.75 / height,
+    room / (height + gaps * step),
+  )) : 1;
   return {
     width,
     height,
-    step: count > 1 ? step : 0,
+    step,
     left: Math.round(left),
-    top: Math.round(bottom - height),
+    top,
+    hoverScale,
+    room,
   };
 }
 
@@ -334,7 +342,6 @@ function CardStackPileEntry({
   isActive,
   isCasting,
   onInspectObject,
-  containerScale = 1,
 }) {
   const { state, playerAccentOverrides, postActionPriorityWindow, holdPostActionPriority } = useGame();
   const motionRef = useRef(null);
@@ -391,7 +398,8 @@ function CardStackPileEntry({
   const wasViewed = useRef(isViewed);
   useLayoutEffect(() => {
     if (isViewed && !wasViewed.current && !leaving) {
-      const animation = playViewPop(motionRef.current);
+      const roomAbove = geometry.room / geometry.hoverScale - geometry.height + placement.y;
+      const animation = playViewPop(motionRef.current, roomAbove);
       if (animation) track(animation);
     }
     wasViewed.current = isViewed;
@@ -460,9 +468,11 @@ function CardStackPileEntry({
   // A landscape card keeps the portrait card's center line.
   const landscapeShift = landscape ? (geometry.height - geometry.width) / 2 : 0;
   const scale = (pulled ? PULL_SCALE : 1 - Math.min(depth, 6) * 0.035) * (isAbility ? ABILITY_SCALE : 1);
-  // Grow from the regular card frame's size, whatever the pile's own size.
-  const shownHeight = Math.max(width, height) * scale * containerScale;
-  const countdownStart = shownHeight > 0 ? Math.max(1, CARD_FRAME_RENDER_HEIGHT / shownHeight) : 1;
+  // The countdown enlarges only the top frame. Its ceiling is independent
+  // of the pile's hover zoom, including while that zoom is animating.
+  const shownHeight = Math.max(width, height) * scale;
+  const countdownHeight = Math.min(CARD_FRAME_RENDER_HEIGHT, geometry.room + y);
+  const countdownStart = shownHeight > 0 ? Math.max(1, countdownHeight / shownHeight) : 1;
   // Only the frame showing the countdown doubles as Respond. Hover pauses
   // the clock, so a paused window must still accept the click.
   const countdown = isTop && !leaving && Number(state?.stack_size) > 0 && postActionPriorityWindow?.presented
@@ -745,13 +755,6 @@ export default function CardStackPile({
   const place = liveCount > 1
     ? (viewedIndex === 0 ? "Top" : viewedIndex === liveCount - 1 ? "Bottom" : null)
     : null;
-  // Match 75% of the regular card composition, independent of viewport
-  // size and the space reserved for the resting stack.
-  const hoverHeight = CARD_FRAME_RENDER_HEIGHT * 0.75;
-  const hoverScale = geometry.height > 0 ? hoverHeight / geometry.height : 1;
-  // Grow upward from the resting footprint, keeping the front frame on screen.
-  const hoverOffset = Math.max(0, 8 - (geometry.top + geometry.height - hoverHeight));
-
   return createPortal(
     <section
       className={cn("card-stack-pile", pileFanned && "card-stack-pile--fanned")}
@@ -763,8 +766,7 @@ export default function CardStackPile({
         top: `${geometry.top}px`,
         width: `${geometry.width}px`,
         height: `${geometry.height}px`,
-        "--card-stack-hover-scale": hoverScale,
-        "--card-stack-hover-offset": `${hoverOffset}px`,
+        "--card-stack-hover-scale": geometry.hoverScale,
       }}
       data-card-stack-pile="true"
       data-stack-preview-anchor="true"
@@ -792,7 +794,6 @@ export default function CardStackPile({
               String(castingId) === String(entry.id) || String(castingId) === String(entry.inspect_object_id)
             )}
             onInspectObject={onInspectObject}
-            containerScale={fanned ? hoverScale : 1}
           />
         ))}
       </div>

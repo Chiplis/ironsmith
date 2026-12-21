@@ -108,7 +108,9 @@ function objectFamilyIds(state, objectId) {
 
 // Include every expanded pile, not just the hovered card's source zone.
 function previewObstacleBounds() {
-  return [...document.querySelectorAll("[data-decision-menu], .priority-inline-panel, .zone-pile-menu, .battlefield-human-action-dock, .desktop-mana-payment, .decision-header-utility-controls, .topbar-main-decision-host, .mobile-decision-actions, .decision-main-button, .decision-submit-button, .decision-cancel-button, .combat-decision-actions, .mana-payment-editor, .mana-payment-warning-details")]
+  return [...document.querySelectorAll(".desktop-decision-window, [data-decision-menu], .priority-inline-panel, .zone-pile-menu, .battlefield-human-action-dock, .desktop-mana-payment, .decision-header-utility-controls, .topbar-main-decision-host, .mobile-decision-actions, .decision-main-button, .decision-submit-button, .decision-cancel-button, .combat-decision-actions, .mana-payment-editor, .mana-payment-warning-details")]
+    // The menu inside the scroller can be much taller than the visible window.
+    .filter(element => !element.parentElement?.closest(".desktop-decision-window"))
     .filter(element => getComputedStyle(element).visibility !== "hidden")
     .map(element => element.getBoundingClientRect())
     .filter(rect => rect.width > 0 && rect.height > 0);
@@ -141,8 +143,52 @@ function zoneAnchoredPreviewPosition(anchorRect, objectId, size) {
 
 function decisionPreviewSource(objectId) {
   if (objectId == null || typeof document === "undefined") return null;
-  return [...document.querySelectorAll("[data-decision-option-object]:hover, [data-decision-option-object]:focus-visible")]
+  // A choice and its Submit button share one hover/focus region.
+  return [...document.querySelectorAll("[data-decision-option-object]:is(:hover, :focus-within), .decision-target-option:is(:hover, :focus-within) > [data-decision-option-object]")]
     .find(element => element.dataset.decisionOptionObject === String(objectId));
+}
+
+function decisionPreviewPosition(source, size, frames) {
+  const rect = source.getBoundingClientRect();
+  const prompt = source.closest(".desktop-decision-window");
+  if (!prompt) return battlefieldPreviewLayout(rect, size, frames);
+
+  // Keep the entire middle strip clear, including the exposed phase track.
+  // The local battlefield may be shorter than a standard card.
+  const margin = 8;
+  const track = prompt.closest(".table-phase-divider")?.querySelector(".phase-track-group");
+  const top = Math.max(prompt.getBoundingClientRect().bottom, track?.getBoundingClientRect().bottom ?? 0) + margin;
+  const actions = document.querySelector(".battlefield-human-action-dock")?.getBoundingClientRect();
+  const bottom = Math.min(window.innerHeight, stackFrameFloor()?.top ?? Infinity,
+    actions?.height && actions.top > top ? actions.top : Infinity) - margin;
+  const height = Math.min(size.height, bottom - top);
+  const obstacles = previewObstacleBounds();
+  const card = document.querySelector(`.game-card.field-card[data-object-id="${CSS.escape(source.dataset.decisionOptionObject)}"]`);
+  if (card) obstacles.push(restingRect(card));
+  return placeCardPreview({
+    preferred: { left: rect.left + (rect.width - height * 63 / 88) / 2, top },
+    height, frames,
+    bounds: { left: margin, right: window.innerWidth - margin, top, bottom },
+    obstacles,
+  });
+}
+
+// A decision and a battlefield permanent can refer to the same object. Keep
+// the decision's last placement through its fade, even if the row unmounts.
+function useDecisionPlacement(renderedId, requestedId, size, frames) {
+  const [last, setLast] = useState(null);
+  const source = decisionPreviewSource(renderedId);
+  if (source) {
+    const style = decisionPreviewPosition(source, size, frames);
+    if (last?.id !== renderedId || last.style.left !== style.left || last.style.top !== style.top
+      || last.style.width !== style.width || last.style.height !== style.height) {
+      setLast({ id: renderedId, style });
+    }
+    return style;
+  }
+  if (last && last.id === renderedId && requestedId !== renderedId) return last.style;
+  if (last) setLast(null);
+  return null;
 }
 
 // A card shown in the hand -- one held there, or one the pseudo-hand surfaces
@@ -166,8 +212,6 @@ function handLiftShowsObject(objectId) {
 
 function previewPosition(objectId, size, frames = 1) {
   if (objectId == null || typeof document === "undefined" || typeof window === "undefined") return null;
-  const decisionSource = decisionPreviewSource(objectId);
-  if (decisionSource) return battlefieldPreviewLayout(decisionSource.getBoundingClientRect(), size, frames);
   const candidates = Array.from(document.querySelectorAll(".game-card[data-object-id], [data-zone-card][data-object-id], .opponent-hand-card[data-object-id]"))
     .filter((element) => element.getAttribute("data-object-id") === String(objectId));
   const source = candidates.find((element) => element.classList.contains("battlefield-row-card"))
@@ -252,15 +296,14 @@ function stackAnchoredPreviewPosition(anchorRect, size) {
   const railBounds = rail?.getBoundingClientRect();
   if (railBounds?.width > 0) {
     const top = Math.max(margin, railBounds.top);
-    // Frames may cover the phase track and extend into either player's board.
-    // Keep the hand and player bar clear.
+    // Fit between the top of the stack rail and the hand or player bar.
     const handTop = [...document.querySelectorAll('.hand-card')]
       .map(card => card.getBoundingClientRect()).filter(rect => rect.width > 0)
       .reduce((highest, rect) => Math.min(highest, rect.top), Infinity);
     const bottom = Math.min(stackFrameFloor()?.top ?? window.innerHeight, handTop) - margin;
     return placeCardPreview({
       preferred: { left: railBounds.right + 12, top }, height: size.height,
-      bounds: { left: margin, right: window.innerWidth - margin, top: phaseToolbarTop(margin), bottom },
+      bounds: { left: margin, right: window.innerWidth - margin, top, bottom },
       obstacles: [...previewObstacleBounds(), railBounds],
     });
   }
@@ -423,7 +466,7 @@ function CardPreviewSurface({
     && !(
       typeof document !== "undefined"
       && document.querySelector(".priority-inline-panel:hover")
-      && !document.querySelector("[data-decision-option-object]:hover")
+      && !decisionPreviewSource(hoveredObjectId)
     )
     && !(cardStackMode && !stackFronts.has(String(hoveredObjectId))
       && typeof document !== "undefined" && document.querySelector(".stack-card:hover"))
@@ -709,9 +752,9 @@ function CardPreviewSurface({
     measure();
     return () => cancelAnimationFrame(frame);
   }, [renderedObjectId, stackPreview]);
-  const positionStyle = (() => {
-      const decisionSource = decisionPreviewSource(renderedObjectId);
-      if (decisionSource) return battlefieldPreviewLayout(decisionSource.getBoundingClientRect(), size, previewFrames);
+  const decisionPlacement = useDecisionPlacement(renderedObjectId, requestedObjectId, size, previewFrames);
+  const showAbilityPreferences = !automaticOnly && lockedObjectId === renderedObjectId && !decisionPlacement;
+  const positionStyle = decisionPlacement ?? (() => {
       if (anchoredObjectId != null && renderedObjectId === anchoredObjectId) {
         if (anchoredCardPreview?.placement === "zone") {
           return zoneAnchoredPreviewPosition(anchoredCardPreview?.anchorRect, anchoredCardPreview?.objectId, size);
@@ -729,7 +772,7 @@ function CardPreviewSurface({
       return previewPosition(renderedObjectId, size, previewFrames);
     })();
   const heroStyle = previewFrames === 1 && !stackPreview && lockedObjectId == null
-    && decisionPreviewSource(renderedObjectId) == null
+    && !decisionPlacement
     ? fieldHeroMotion(renderedObjectId, positionStyle) : null;
   if (renderedObjectId == null && (heroOpenedId != null || heroSettledId != null)) {
     setHeroOpenedId(null);
@@ -768,11 +811,6 @@ function CardPreviewSurface({
       data-frames={previewFrames > 1 ? previewFrames : undefined}
       aria-hidden={!visible}
       inert={!visible}
-      // Closing is a fade, and the position keeps being recomputed underneath
-      // it. Once there is nothing left to anchor to, previewPosition returns
-      // null and the stylesheet's default corner takes over -- the frame jumps
-      // across the screen for the few frames it is still on its way out. With
-      // no place to be, it is not shown at all.
       data-hero={heroPhase}
       onAnimationStart={(event) => {
         if (event.target !== event.currentTarget) return;
@@ -786,6 +824,9 @@ function CardPreviewSurface({
       }}
       style={{ ...accentStyle, ...(positionStyle || { visibility: "hidden" }), ...heroStyle, transform: "none" }}
       onMouseEnter={() => {
+        // A passive option preview belongs to the row, even if the pointer
+        // moves directly from the row onto the preview in a single event.
+        if (decisionPlacement) return;
         // Always call off a pending close, targeting or not: reaching the frame
         // is exactly what the grace period was held open for.
         cancelAnchoredCardPreviewClear();
@@ -807,6 +848,7 @@ function CardPreviewSurface({
               transientPreview={isStackSource(renderedObjectId) && lockedStackEntry === automaticPreview?.entry
                 ? { card: automaticPreview.card } : null}
               displayMode="card-frame"
+              showAbilityPreferences={showAbilityPreferences}
               sourceImageUrl={renderedImageUrl}
               availableInspectorWidth={size.width}
               availableInspectorHeight={size.height}
@@ -828,6 +870,7 @@ function CardPreviewSurface({
           transientPreview={isStackSource(renderedObjectId) && lockedStackEntry === automaticPreview?.entry
             ? { card: automaticPreview.card } : null}
           displayMode="card-frame"
+          showAbilityPreferences={showAbilityPreferences}
           sourceImageUrl={renderedImageUrl}
           availableInspectorWidth={size.width}
           availableInspectorHeight={size.height}

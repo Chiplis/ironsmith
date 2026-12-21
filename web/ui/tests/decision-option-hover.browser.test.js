@@ -66,29 +66,51 @@ async function moveAway(page) {
   await page.mouse.move(750, 20);
 }
 
-test("hovering an option shows its card beside the object on the battlefield", { timeout: 120000 }, async () => {
+test("choice previews clear the middle strip and fade in place, including on short screens", { timeout: 120000 }, async () => {
   await withFixture(async (page) => {
-    await hoverOptionFor(page, 20);
-    await page.waitForFunction(
-      () => document.querySelector(".floating-card-preview")?.dataset.visible === "true",
-      null,
-      { timeout: 10000 },
-    );
-
-    const frame = await page.locator(".floating-card-preview").boundingBox();
-    const druid = await page.locator('.game-card[data-object-id="20"]').boundingBox();
-    // Beside the object it stands for, not beside the option row.
-    assert.ok(
-      frame.x >= druid.x + druid.width,
-      `frame (${Math.round(frame.x)}) must sit right of the creature (${Math.round(druid.x + druid.width)})`,
-    );
-
-    await moveAway(page);
-    await page.waitForFunction(
-      () => document.querySelector(".floating-card-preview")?.dataset.visible !== "true",
-      null,
-      { timeout: 10000 },
-    );
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    const preview = page.locator('.floating-card-preview[data-preview-object-id="20"]');
+    const row = page.locator('.desktop-decision-window [data-decision-option-object="20"]');
+    const submit = row.locator("..").locator(".decision-target-quick-submit");
+    for (const height of [950, 594]) {
+      await page.setViewportSize({ width: 1500, height });
+      await row.hover();
+      await page.waitForFunction(() => {
+        const preview = document.querySelector('.floating-card-preview[data-preview-object-id="20"]');
+        return preview && getComputedStyle(preview).opacity === "1";
+      });
+      const frame = await preview.boundingBox();
+      const druid = await page.locator('.game-card[data-object-id="20"]').boundingBox();
+      const strip = await page.locator(".desktop-decision-window").boundingBox();
+      const choice = await row.boundingBox();
+      const action = await submit.boundingBox();
+      assert.ok(frame.y >= strip.y + strip.height && frame.y + frame.height <= height);
+      assert.ok(frame.x >= druid.x + druid.width || frame.x + frame.width <= druid.x,
+        "the permanent remains visible beside its preview");
+      const label = await row.locator(".decision-object-label").boundingBox();
+      assert.ok(action.y >= choice.y && action.y + action.height <= choice.y + choice.height);
+      assert.ok(action.x >= label.x + label.width && action.x + action.width <= choice.x + choice.width,
+        "Submit fits inside the option without covering the label");
+      assert.equal(await preview.locator(".inspector-priority-settings").count(), 0);
+      await submit.hover();
+      assert.deepEqual(await preview.boundingBox(), frame, "Submit is part of the same preview");
+      await preview.evaluate(node => {
+        window.exitFrames = [];
+        const sample = () => {
+          if (!node.dataset.previewObjectId) return;
+          const { x, y, width, height } = node.getBoundingClientRect();
+          window.exitFrames.push({ x, y, width, height });
+          requestAnimationFrame(sample);
+        };
+        sample();
+      });
+      if (height === 594) await page.mouse.move(frame.x + 10, frame.y + 10);
+      else await moveAway(page);
+      await preview.waitFor({state: "detached", timeout: 5000});
+      const exitFrames = await page.evaluate(() => window.exitFrames);
+      assert.ok(exitFrames.length > 1);
+      for (const bounds of exitFrames) assert.deepEqual(bounds, frame, "no jump during fade");
+    }
   });
 });
 
@@ -121,9 +143,9 @@ test("an option with no object behind it leaves the board alone", { timeout: 120
     await page.waitForTimeout(900);
     assert.equal(await page.evaluate(() => window.__hovered ?? null), null);
     assert.deepEqual(await page.evaluate(() => window.__zoneViews), []);
-    assert.notEqual(
-      await page.locator(".floating-card-preview").getAttribute("data-visible"),
-      "true",
+    assert.equal(
+      await page.locator('.floating-card-preview[data-visible="true"]').count(),
+      0,
       "nothing to preview means nothing is previewed",
     );
   });
@@ -144,11 +166,20 @@ test("clicking the object itself takes the option that names it", { timeout: 120
   });
 });
 
-test("clicking an object no option names does nothing", { timeout: 120000 }, async () => {
+test("inspecting an unrelated permanent keeps its menu inside the locked frame", { timeout: 120000 }, async () => {
   await withFixture(async (page) => {
     // Object 10 is on the battlefield but no option stands for it.
     await page.locator('.game-card[data-object-id="10"]').first().click();
-    await page.waitForTimeout(900);
+    const frame = page.locator('.floating-card-preview[data-locked="true"][data-visible="true"]');
+    const settings = frame.locator(".inspector-priority-settings");
+    await settings.waitFor({timeout: 5000});
+    const visual = await frame.locator(".card-frame-presentation__visual").boundingBox();
+    const menu = await settings.boundingBox();
+    assert.ok(menu.x >= visual.x && menu.x - visual.x < 16);
+    assert.ok(menu.y + menu.height <= visual.y + visual.height && visual.y + visual.height - menu.y - menu.height < 16);
+    await page.evaluate(() => window.addEventListener("ironsmith:priority-menu", () => { window.menuOpened = true; }));
+    await settings.click();
+    assert.equal(await page.evaluate(() => window.menuOpened), true);
     assert.equal(await page.evaluate(() => window.__dispatched ?? null), null,
       "an unrelated card must not take an option");
   });

@@ -23,17 +23,22 @@ test('clicking the shrinking stack frame keeps priority after the pointer leaves
     ] });
     await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}/?puzzle=${puzzle}`);
     await page.locator('.hand-card[data-card-name="Grizzly Bears"]').waitFor();
-    // Setup can still be publishing the initial snapshot. Retry the free
-    // cast only while the engine still offers it and the stack is empty.
-    await page.waitForFunction(async () => {
-      const api = window.__ironsmithE2E;
-      const state = await api.runtimeState();
-      if (state.stack_size) return true;
-      const cast = state.decision?.actions?.find(action => action.label.includes('without paying'));
-      if (!cast) return false;
-      await api.dispatch({ type: 'priority_action', action_index: cast.index, action_ref: cast.action_ref }, 'Cast');
-      return (await api.runtimeState()).stack_size > 0;
-    }, null, { polling: 200 });
+    // The hand can render while puzzle setup still blocks input. Poll in
+    // the page so each async dispatch completes before checking the stack.
+    await page.evaluate(async () => {
+      const deadline = performance.now() + 10000;
+      do {
+        const api = window.__ironsmithE2E;
+        const state = await api.runtimeState();
+        if (state.stack_objects?.[0]?.name === 'Grizzly Bears') return;
+        const cast = state.decision?.actions?.find(action => action.label.includes('without paying'));
+        if (cast && !state.stack_size) {
+          await api.dispatch({ type: 'priority_action', action_index: cast.index, action_ref: cast.action_ref }, 'Cast');
+        }
+        await new Promise(resolve => setTimeout(resolve, 100));
+      } while (performance.now() < deadline);
+      throw new Error('Grizzly Bears did not reach the stack');
+    });
 
     const respond = page.getByRole('button', { name: 'Respond?', exact: true });
     await respond.waitFor();
@@ -46,7 +51,19 @@ test('clicking the shrinking stack frame keeps priority after the pointer leaves
       return fill?.playState === 'running' && scale > 0 && scale < 0.9;
     });
     const box = await frame.boundingBox();
+    const dock = await page.locator('[data-card-stack-anchor]').boundingBox();
+    assert.ok(box.y >= dock.y, 'countdown starts below the middle strip');
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    const highest = await frame.evaluate(async card => {
+      let top = Infinity;
+      const start = performance.now();
+      do {
+        await new Promise(requestAnimationFrame);
+        top = Math.min(top, card.getBoundingClientRect().top);
+      } while (performance.now() - start < 350);
+      return top;
+    });
+    assert.ok(highest >= dock.y, 'hover and countdown stay bounded throughout the zoom');
     await frame.click();
     await respond.waitFor({ state: 'hidden', timeout: 1500 });
     await page.mouse.move(5, 5);

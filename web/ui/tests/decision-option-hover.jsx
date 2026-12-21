@@ -26,6 +26,8 @@ const permanent = (id, name, controller) => ({
   toughness: 2,
   oracle_text: "",
   semantic_score: 1,
+  ability_preferences: [{ name, controller, source_stable_id: id, ability_kind: "Activated",
+    automation_identity: `activate:${id}`, source_ability_text: "Add {G}." }],
 });
 
 // Exiled with permission to be cast, so the pseudo-hand shows it beside the
@@ -99,6 +101,7 @@ const state = {
 };
 
 export function Fixture() {
+  const [pinnedId, setPinnedId] = useState(null);
   const [zoneViews, setZoneViews] = useState([]);
   const hoveredObjectId = useHoveredObjectId();
   // Exactly what Workspace does: a hovered object in a pile opens that pile.
@@ -118,7 +121,7 @@ export function Fixture() {
 
   return (
     <>
-      <FloatingCardPreview pinnedObjectId={null} excludedObjectIds={[]} />
+      <FloatingCardPreview pinnedObjectId={pinnedId} excludedObjectIds={[]} />
       <main style={{ height: "80vh" }}>
         <TableCore
           zoneViews={effectiveZoneViews}
@@ -129,6 +132,8 @@ export function Fixture() {
               window.dispatchEvent(new CustomEvent("ironsmith:select-option-choice", {
                 detail: { optionIndex: option.index },
               }));
+            } else {
+              setPinnedId(objectId);
             }
           }}
           middleTopbar={<div style={{ height: 60 }}><div className="topbar-main-decision-host" data-topbar-main-decision-host="true" /></div>}

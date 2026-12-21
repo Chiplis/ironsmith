@@ -389,11 +389,15 @@ export function playExit({ node, entry, state, inspectId, owner, rgb, onMotion }
 }
 
 /** The entry the chevrons (or a click) brought into view springs forward. */
-export function playViewPop(node) {
+export function playViewPop(node, roomAbove) {
   if (!node || prefersReducedMotion() || node.dataset.arriving || node.style.opacity === "0") return null;
+  // At the back of a fanned pile the frame can already be at the ceiling.
+  // Account for growth above its center and the spring's overshoot.
+  const scale = 1.07;
+  const lift = Math.min(16, Math.max(0, roomAbove) * 0.75 - node.offsetHeight * (scale - 1) / 2);
   return animateCompositor(node, [
     { transform: "translateY(0px) scale(1)", easing: compositorEase(spring({ duration: 460, bounce: 0.3 }).ease) },
-    { transform: "translateY(-16px) scale(1.07)", easing: compositorEase(spring({ duration: 460, bounce: 0.3 }).ease) },
+    { transform: `translateY(${-lift}px) scale(${scale})`, easing: compositorEase(spring({ duration: 460, bounce: 0.3 }).ease) },
     { transform: "translateY(0px) scale(1)" },
   ], {
     duration: 460,

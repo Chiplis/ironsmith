@@ -719,6 +719,7 @@ export default function RightRail({
                 onShowPreviousTransientPreview={onShowPreviousTransientInspectorPreview}
                 onShowNextTransientPreview={onShowNextTransientInspectorPreview}
                 displayMode="inspector"
+                showAbilityPreferences={hasInspectorSelectionLock}
                 inspectorVariant={inspectorVariant}
                 availableInspectorWidth={inline ? expandedInlineWidth : undefined}
                 availableInspectorHeight={inline ? expandedInlineHeight : undefined}

@@ -659,6 +659,7 @@ export default function HoverArtOverlay({
   onPreferredInspectorWidthChange = null,
   onInspectorAccentChange = null,
   onCardFrameReadyChange = null,
+  showAbilityPreferences = true,
   sourceImageUrl = null,
   interactiveActions = [],
   onInteractiveAction = null,
@@ -2386,14 +2387,15 @@ export default function HoverArtOverlay({
     </div>
   ) : null;
 
-  const abilityPreferencesButton = details?.ability_preferences?.length ? (
+  const abilities = details?.ability_preferences;
+  const abilityPreferencesButton = useMemo(() => showAbilityPreferences && abilities?.length ? (
     <button type="button" className="inspector-priority-settings"
       aria-label={ui('Ability priority preferences')} title={ui('Choose Hold, Countdown or Pass for an ability')}
       onClick={event => {
         event.stopPropagation();
-        window.dispatchEvent(new CustomEvent('ironsmith:priority-menu', {detail: {abilities: details.ability_preferences}}));
+        window.dispatchEvent(new CustomEvent('ironsmith:priority-menu', {detail: {abilities}}));
       }}>⋯</button>
-  ) : null;
+  ) : null, [showAbilityPreferences, abilities, ui]);
 
   const openAbilityPreferences = event => {
     const target = event.target.closest?.('[data-keyword-helper], [data-ability-text], .inspector-ability-section');
@@ -2434,9 +2436,10 @@ export default function HoverArtOverlay({
       <CardFramePresentation card={frameCard} imageUrl={imageUrl} faceIndex={faceIndex} inspector pending={framePending}
         rulesView={isMiniatureFrame ? null : frameRulesView} onActivate={onInteractiveAction}
         highlighted={highlightedRuleLineIndices} stats={displayStatsText} counters={displayCountersLine}
-        zone={displayZoneLine} badges={displayTypeLineBadges} onReadyChange={onCardFrameReadyChange}/>
+        zone={displayZoneLine} badges={displayTypeLineBadges} onReadyChange={onCardFrameReadyChange}>
+        {abilityPreferencesButton}
+      </CardFramePresentation>
       {chosenValuesBadge}
-      {abilityPreferencesButton}
     </div>;
   }
 

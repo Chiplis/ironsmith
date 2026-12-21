@@ -33,6 +33,9 @@ test('hover Submit covers grouped searches, required choices, modes, and legalit
         return {button:rect(button),row:rect(row),panel:rect(panel),scrollHeight:panel.scrollHeight};
       });
       const before=await bounds();
+      const label=await forest.locator('.decision-object-label').boundingBox();
+      assert.ok(before.button.x>=before.row.x && before.button.x+before.button.width<=label.x,
+        'Submit stays in the space reserved beside the card name');
       await submit.hover();
       await page.waitForTimeout(200);
       assert.deepEqual(await bounds(),before,'hovering Submit must not move it or enlarge the decision panel');
@@ -61,9 +64,13 @@ test('hover Submit covers grouped searches, required choices, modes, and legalit
     }
     await open('kind=options&max=2');
     assert.equal(await page.locator('.decision-target-quick-submit').count(),0);
+    const gain=page.locator('.decision-option-row').filter({hasText:'Gain 3 life'});
+    const reserved=await gain.evaluate(row=>getComputedStyle(row).paddingLeft);
     await page.locator('.decision-option-row').filter({hasText:'Draw a card'}).click();
     assert.equal(await page.getByRole('button',{name:'Select Unavailable mode and submit',exact:true}).count(),0);
-    await page.locator('.decision-option-row').filter({hasText:'Gain 3 life'}).hover();
+    await gain.hover();
+    assert.equal(await gain.evaluate(row=>getComputedStyle(row).paddingLeft),reserved);
+    assert.ok(parseFloat(reserved) >= (await page.locator('.decision-target-quick-submit').first().boundingBox()).width);
     await page.getByRole('button',{name:'Select Gain 3 life and submit',exact:true}).click();
     assert.deepEqual(await commands(),[{type:'select_options',option_indices:[0,1]}]);
     assert.deepEqual(errors,[]);

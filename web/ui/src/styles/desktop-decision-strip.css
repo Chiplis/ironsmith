@@ -35,6 +35,7 @@
   .table-phase-divider:not([data-phase-strip="true"]) > .desktop-decision-strip { visibility:hidden; }
 
   .desktop-decision-window {
+    --dw-submit-width:52px;
     --dw-surface:var(--payment-strip-surface, #111318);
     --dw-edge:var(--payment-strip-edge, #2d3139);
     --dw-ink:#e6dcf5;
@@ -161,12 +162,18 @@
     min-height:0 !important;
     margin:0 !important;
   }
+  /* Grow the window to keep the label's original space when possible.
+     On a full strip, keep the compact column count before wrapping. */
+  .desktop-decision-window .decision-strip-options-row > :is(.decision-target-option, .decision-card-group) {
+    width:calc(var(--dw-column, 150px) + var(--dw-submit-width)) !important;
+    flex-basis:var(--dw-column, 150px) !important;
+  }
   .desktop-decision-window .decision-target-option > button:first-child {
     width:100% !important;
     min-width:0 !important;
     height:28px !important;
     min-height:0 !important;
-    padding:0 8px !important;
+    padding:0 calc(var(--dw-submit-width) + 10px) 0 8px !important;
     justify-content:flex-start !important;
     gap:6px;
     border:1px solid #ffffff1c !important;
@@ -203,18 +210,17 @@
     white-space:nowrap !important;
     text-align:left !important;
   }
-  /* Choose-and-submit: a small button over the chip's right end on hover. */
-  .desktop-decision-window .decision-target-option.has-quick-submit > .decision-target-quick-submit {
-    left:auto !important;
-    right:3px !important;
+  .desktop-decision-window .decision-target-option > .decision-target-quick-submit {
+    left:auto;
+    right:4px;
     height:20px !important;
     min-height:20px !important;
     padding:0 6px !important;
     font-size:9px !important;
     border-radius:4px !important;
   }
-  .desktop-decision-window .decision-target-option.has-quick-submit > .decision-option-row:has(.decision-option-color-symbol) {
-    padding-right:8px !important;
+  .desktop-decision-window .decision-target-option > button:first-child:has(.decision-option-color-symbol) {
+    padding-left:calc(var(--dw-submit-width) + 10px) !important;
     justify-content:center !important;
   }
   .desktop-decision-window .priority-shortcut-hint {

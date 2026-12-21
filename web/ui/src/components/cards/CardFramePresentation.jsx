@@ -17,7 +17,7 @@ export default function CardFramePresentation({card, ...props}) {
 }
 
 const Frame=memo(function Frame({snapshot,allowScroll,imageUrl,stackKey,faceIndex=0,rulesView,onActivate,highlighted,
-  counters,badges,onReadyChange,inspector=false,pending=false,deferUpgrade=false,keywordHelpers=false,dealing=false}) {
+  counters,badges,onReadyChange,inspector=false,pending=false,deferUpgrade=false,keywordHelpers=false,dealing=false,children}) {
   const ui=useUiText();
   const printable=useMemo(()=>JSON.parse(snapshot),[snapshot]);
   const source=rulesView ? cardFlavorSource(printable.card_faces?.[faceIndex]?.flavor_text ?? printable.flavor_text) : null;
@@ -39,6 +39,7 @@ const Frame=memo(function Frame({snapshot,allowScroll,imageUrl,stackKey,faceInde
       onPointerDown={event=>event.stopPropagation()} onClick={event=>event.stopPropagation()}>
       {ui('Original post · {0}', { 0: source.host })} <span aria-hidden="true">↗</span>
     </a>}
+    {children}
     </div>
   </div>;
 });

@@ -1442,6 +1442,7 @@ function OrderingDecision({
               opt,
               playerAccentOverrides,
             ))}
+            data-decision-option-object={hoverObjectId ?? undefined}
             onMouseEnter={() => hoverObjectId && hoverCard(hoverObjectId)}
             onMouseLeave={() => hoverObjectId && clearHover()}
           >
@@ -1646,6 +1647,7 @@ function DistributeDecision({
               opt,
               playerAccentOverrides,
             ))}
+            data-decision-option-object={hoverObjectId ?? undefined}
             onMouseEnter={() => hoverObjectId && hoverCard(hoverObjectId)}
             onMouseLeave={() => hoverObjectId && clearHover()}
           >
@@ -1813,6 +1815,7 @@ function CountersDecision({
               opt,
               playerAccentOverrides,
             ))}
+            data-decision-option-object={hoverObjectId ?? undefined}
             onMouseEnter={() => hoverObjectId && hoverCard(hoverObjectId)}
             onMouseLeave={() => hoverObjectId && clearHover()}
           >
@@ -1982,6 +1985,7 @@ function RepeatableDecision({
               opt,
               playerAccentOverrides,
             ))}
+            data-decision-option-object={hoverObjectId ?? undefined}
             onMouseEnter={() => hoverObjectId && hoverCard(hoverObjectId)}
             onMouseLeave={() => hoverObjectId && clearHover()}
           >
