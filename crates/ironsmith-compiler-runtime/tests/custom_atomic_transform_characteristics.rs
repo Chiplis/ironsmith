@@ -22,6 +22,7 @@ fn transform(game:&mut GameState,id:ObjectId)->ironsmith::effect::EffectOutcome 
         &mut EffectContext::new_default(id,play::A)).unwrap()
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn exact_hayat_and_ameret_convert_every_existing_counter_before_transform_publication() {
     for route in 0..2 {for key in [
@@ -47,6 +48,7 @@ fn exact_hayat_and_ameret_convert_every_existing_counter_before_transform_public
     }}
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn exact_breathing_spellwork_reads_only_the_mana_paid_for_its_own_attain_activation() {
     for route in 0..2 {

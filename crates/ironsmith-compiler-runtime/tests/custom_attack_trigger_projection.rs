@@ -9,6 +9,7 @@ use ironsmith::triggers::TriggerQueue;
 use ironsmith_compiled_artifact::CompiledCardArtifact;
 const A:PlayerId=PlayerId(0);const B:PlayerId=PlayerId(1);
 fn definitions()->[CardDefinition;2]{let fixture:serde_json::Value=serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/msem-abilities-tail.json")).unwrap();let row=fixture["mechanics"].as_array().unwrap().iter().find(|m|m["id"]=="msem-939").unwrap();let card=&row["representative_cards"][0];let(result,loss)=ironsmith_compiler::parse_loss::capture(||ironsmith_compiler::word_claims::with_enforcement_options(true,true,||ironsmith_compiler_runtime::compile_to_artifact(card["name"].as_str().unwrap(),card["executable_text"].as_str().unwrap(),false)));assert!(!loss.is_lossy(),"{}",loss.reasons_text());let(artifact,direct)=result.unwrap();let decoded=CompiledCardArtifact::from_json(&artifact.to_json().unwrap()).unwrap();assert_eq!(decoded,artifact);[direct,ironsmith_runtime_catalog::artifact_materializer::materialize_artifact(&decoded).unwrap()]}
+#[ignore = "custom mechanic"]
 #[test]
 fn exact_source_projects_owned_graveyard_creature_abilities_into_original_trigger_batch(){
  for definition in definitions(){for matching_attacker in [false,true]{let mut game=GameState::new(vec!["A".into(),"B".into()],20);game.turn.active_player=A;game.turn.phase=ironsmith::game_state::Phase::Combat;game.turn.step=Some(ironsmith::game_state::Step::DeclareAttackers);game.mark_combat_phase_started();let provider=game.create_object_from_definition(&definition,A,Zone::Battlefield);

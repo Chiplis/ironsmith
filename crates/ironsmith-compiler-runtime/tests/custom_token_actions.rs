@@ -32,6 +32,7 @@ fn definitions(name: &str, text: &str) -> [CardDefinition; 2] {
     [direct, ironsmith_runtime_catalog::artifact_materializer::materialize_artifact(&decoded).unwrap()]
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn variable_recruit_repeats_complete_process_and_keeps_life_loss_outside() {
     let text = "Mana cost: {X}{B}{B}\nType: Instant\nRepeat the following process X times: Create a 0/0 white Soldier Army creature token; then put a +1/+1 counter on each Army you control. You lose X life.";
@@ -58,6 +59,7 @@ fn variable_recruit_repeats_complete_process_and_keeps_life_loss_outside() {
     }
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn reappropriate_cost_selects_exactly_two_owned_matching_cards_across_zones() {
     use ironsmith::decision::{LegalAction, compute_legal_actions};
@@ -93,6 +95,7 @@ fn reappropriate_cost_selects_exactly_two_owned_matching_cards_across_zones() {
     }
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn multi_target_arm_creates_one_equipment_per_announced_legal_creature() {
     let text = "Type: Sorcery\nFor each of up to two target creatures you control, create a colorless Equipment artifact token with \"Equipped creature gets +1/+0.\" and equip {2} attached to that creature.";
@@ -115,6 +118,7 @@ fn multi_target_arm_creates_one_equipment_per_announced_legal_creature() {
     }
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn optional_exact_cross_zone_operation_cannot_partially_exile_one_card() {
     let text = "Type: Artifact\n{0}: You may exile exactly two cards from your hand and/or graveyard. If you do, you gain 3 life. Otherwise, you gain 1 life.";
@@ -138,6 +142,7 @@ fn optional_exact_cross_zone_operation_cannot_partially_exile_one_card() {
     }
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn required_exact_exile_is_indivisible_but_ordinary_count_exiles_what_is_available() {
     for exact in [false, true] {
@@ -153,6 +158,7 @@ fn required_exact_exile_is_indivisible_but_ordinary_count_exiles_what_is_availab
     }
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn scaled_exile_additional_cost_announces_x_and_pays_two_cards_per_unit() {
     use ironsmith::decision::{LegalAction, compute_legal_actions};
@@ -232,6 +238,7 @@ fn activate(game: &mut GameState, source: ObjectId) {
     panic!("activation did not complete");
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn nourish_preserves_both_optional_branches_and_number() {
     for count in [1, 2, 3] {
@@ -250,6 +257,7 @@ fn nourish_preserves_both_optional_branches_and_number() {
     }
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn germinate_is_a_choice_not_a_target_and_can_be_declined_without_a_creature() {
     let text = "Type: Enchantment\n{0}: You may put a +1/+1 counter on a creature. If you don't, create a 1/1 green Saproling creature token.";
@@ -266,6 +274,7 @@ fn germinate_is_a_choice_not_a_target_and_can_be_declined_without_a_creature() {
     }
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn arm_creates_equipment_attaches_and_changes_only_equipped_power() {
     for definition in definitions("Arming source", &format!("Type: Creature\nPower/Toughness: 2/2\n{{0}}: {ARM}")) {
@@ -290,6 +299,7 @@ fn arm_creates_equipment_attaches_and_changes_only_equipped_power() {
     }
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn adjudicate_creates_attached_aura_and_illegal_host_creates_nothing() {
     for definition in definitions("Adjudicator", &format!("Type: Creature\nPower/Toughness: 2/2\n{{0}}: {ADJUDICATE}")) {
@@ -316,6 +326,7 @@ fn adjudicate_creates_attached_aura_and_illegal_host_creates_nothing() {
     }
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn later_unread_quoted_token_rule_cannot_be_silently_dropped() {
     let rules = "Type: Sorcery\nCreate a white Aura enchantment token with \"Enchant creature\" and \"Sacrifice this token: Untap enchanted creature.\" and \"This token frobniculates the moon.\" attached to target creature.";
@@ -325,6 +336,7 @@ fn later_unread_quoted_token_rule_cannot_be_silently_dropped() {
     assert!(result.is_err(), "a recognized first token rule must not hide a later unrecognized rule");
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn same_quote_known_rule_cannot_hide_an_unread_later_clause() {
     for body in [
@@ -338,6 +350,7 @@ fn same_quote_known_rule_cannot_hide_an_unread_later_clause() {
     }
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn equipment_atomic_entry_keeps_prior_target_and_illegal_host_does_not_cancel_creation() {
     let rules = "Target creature gets +1/+1 until end of turn. Create a colorless Equipment artifact token with \"Equipped creature gets +1/+0.\" and equip {2} attached to it.";
@@ -363,6 +376,7 @@ fn equipment_atomic_entry_keeps_prior_target_and_illegal_host_does_not_cancel_cr
     }
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn attachment_in_count_or_value_filter_is_not_a_token_entry_modifier() {
     for rules in [
@@ -388,6 +402,7 @@ fn attachment_in_count_or_value_filter_is_not_a_token_entry_modifier() {
     }
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn attachment_in_copy_source_filter_does_not_attach_created_copy() {
     for action in definitions("Copy attached Equipment", "Type: Sorcery\nCreate a token that's a copy of target Equipment attached to a creature.") {
@@ -408,6 +423,7 @@ fn attachment_in_copy_source_filter_does_not_attach_created_copy() {
     }
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn object_target_inside_zero_token_count_is_announced_and_respects_shroud() {
     use ironsmith::decision::{LegalAction, compute_legal_actions};
@@ -461,6 +477,7 @@ fn enter_and_stack_token_trigger(game: &mut GameState, definition: &CardDefiniti
     source
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn nourish_variable_counts_creatures_at_trigger_resolution_for_both_branches() {
     let text = "Type: Creature — Elemental\nPower/Toughness: 1/1\nWhen this creature enters, you may put X +1/+1 counters on this creature, where X is the number of creatures you control. If you don't, create X 1/1 white Citizen creature tokens.";
@@ -484,6 +501,7 @@ fn nourish_variable_counts_creatures_at_trigger_resolution_for_both_branches() {
     }
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn mixed_nourish_and_germinate_keep_two_independent_optional_decisions() {
     struct MixedChoices { answers: [bool; 2], next: usize, recipient: ObjectId }

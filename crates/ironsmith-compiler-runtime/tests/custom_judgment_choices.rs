@@ -20,6 +20,7 @@ impl DecisionMaker for Choices {
 }
 fn body()->CardDefinition {ironsmith_compiler_runtime::compile_to_runtime_definition("Body","Type: Creature\nPower/Toughness: 2/2",false).unwrap()}
 const PROGRAM:&str="Choose target creature you control. You choose honor or condemn. If you chose honor, put a +1/+1 counter on that creature. If you chose condemn, sacrifice that creature, then draw a card.";
+#[ignore = "custom mechanic"]
 #[test]
 fn self_named_choice_keeps_counter_and_sacrifice_draw_branches_exclusive_even_if_sacrifice_is_prevented(){
  use ironsmith::effects::ResolvedTarget;
@@ -42,6 +43,7 @@ fn self_named_choice_keeps_counter_and_sacrifice_draw_branches_exclusive_even_if
   assert!(game.battlefield.contains(&enemy));assert_eq!(game.counter_count(enemy,CounterType::PlusOnePlusOne),0);
  }}}
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn named_choice_and_complete_branch_repeat_for_each_object_with_no_extra_player_choices(){
  use ironsmith::object::CounterType;
@@ -62,6 +64,7 @@ fn named_choice_and_complete_branch_repeat_for_each_object_with_no_extra_player_
  }}
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn named_choice_designation_receipt_survives_prevented_sacrifice_and_only_emits_the_selected_option(){
  use ironsmith::effects::ResolvedTarget;

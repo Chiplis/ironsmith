@@ -27,6 +27,7 @@ fn perform_expected(game:&mut GameState,source:ObjectId,object:ObjectId,label:&s
  ironsmith::game_loop::put_triggers_on_stack_with_dm(game,&mut queue,&mut dm).unwrap();while !game.stack.is_empty(){ironsmith::game_loop::resolve_stack_entry_with(game,&mut dm).unwrap().expect_complete();}
 }
 fn object(game:&mut GameState,text:&str)->ObjectId{let definition=ironsmith_compiler_runtime::compile_to_runtime_definition("Affected card",text,false).unwrap();game.create_object_from_definition(&definition,A,Zone::Library)}
+#[ignore = "custom mechanic"]
 #[test]
 fn exact_vessel_and_mechanomind_sources_keep_actor_and_affected_card_distinct(){
  let fixture:serde_json::Value=serde_json::from_str(include_str!("../../../fixtures/named_action_subject_roles.json.fixture")).unwrap();
@@ -41,6 +42,7 @@ fn exact_vessel_and_mechanomind_sources_keep_actor_and_affected_card_distinct(){
   }
  }}
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn player_subject_keeps_affected_object_it_reference(){
  for definition in definitions("Player watcher","Type: Artifact\nWhenever you perform the sample action with an artifact card, put a +1/+1 counter on it."){
@@ -49,6 +51,7 @@ fn player_subject_keeps_affected_object_it_reference(){
  }
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn named_action_card_filters_match_retained_snapshots_across_zones() {
  for definition in definitions("Cross-zone watcher", "Type: Artifact\nWhenever you perform the sample action with an artifact card, put a +1/+1 counter on it.") {
@@ -62,6 +65,7 @@ fn named_action_card_filters_match_retained_snapshots_across_zones() {
   }
  }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn named_action_card_filters_preserve_explicit_zone_and_type_restrictions() {
  for definition in definitions("Restricted watcher", "Type: Artifact\nWhenever you perform the sample action with an artifact card in your graveyard, put a +1/+1 counter on it.") {

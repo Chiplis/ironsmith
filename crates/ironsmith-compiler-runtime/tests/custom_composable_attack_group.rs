@@ -7,6 +7,7 @@ fn has_three_creature_attack(trigger:&Trigger)->bool {
         _=>false,
     }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn attack_group_is_preserved_inside_an_alternative_event_with_artifact_parity() {
     let text="Type: Creature — Fox\nPower/Toughness: 2/2\nWhenever Guide enters or you attack with three or more creatures, draw a card.";

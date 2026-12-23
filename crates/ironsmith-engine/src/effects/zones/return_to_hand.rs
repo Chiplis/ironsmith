@@ -9,7 +9,7 @@ use crate::effects::CompletedEffectOutputs;
 use crate::effects::{CostExecutableEffect, EffectExecutor};
 use crate::effects::{ExecutionContext, ExecutionError};
 use crate::events::processing::EventOutcome;
-use crate::filter::ObjectFilterExt as _;
+use crate::effects::CostValidationError;
 use crate::game_state::GameState;
 use crate::snapshot::ObjectSnapshot;
 use crate::target::ChooseSpec;
@@ -280,44 +280,42 @@ impl CostExecutableEffect for ReturnToHandEffect {
         game: &GameState,
         source: crate::ids::ObjectId,
         controller: crate::ids::PlayerId,
-    ) -> Result<(), crate::effects::CostValidationError> {
-        match self.spec.base() {
-            ChooseSpec::Source => {
-                if game
-                    .object(source)
-                    .is_some_and(|obj| obj.zone == Zone::Battlefield && !game.zone_move_is_prohibited(source, Zone::Hand))
-                {
-                    Ok(())
-                } else {
-                    Err(crate::effects::CostValidationError::Other(
-                        "source must be on the battlefield".to_string(),
-                    ))
-                }
-            }
+    ) -> Result<(), CostValidationError> {
+        let mut dm = crate::decision::SelectFirstDecisionMaker;
+        let mut ctx = ExecutionContext::new(source, controller, &mut dm);
+        self.can_execute_as_cost_with_context(game, &mut ctx, crate::costs::PaymentReason::Effect)
+    }
+
+    fn can_execute_as_cost_with_context(
+        &self,
+        game: &GameState,
+        ctx: &mut ExecutionContext,
+        _reason: crate::costs::PaymentReason,
+    ) -> Result<(), CostValidationError> {
+        let payable = |id| {
+            !game.is_phased_out(id) && !game.zone_move_is_prohibited(id, Zone::Hand)
+        };
+        let required = self.spec.count().min;
+        let available = match self.spec.base() {
+            ChooseSpec::Source => usize::from(
+                game.object(ctx.source).is_some_and(|obj| obj.zone == Zone::Battlefield)
+                    && payable(ctx.source),
+            ),
             ChooseSpec::Object(filter) => {
-                let filter_ctx = crate::filter::FilterContext::new(controller).with_source(source);
-                let available = game
-                    .battlefield
-                    .iter()
-                    .copied()
-                    .filter(|id| !game.zone_move_is_prohibited(*id, Zone::Hand))
-                    .filter(|id| {
-                        game.object(*id)
-                            .is_some_and(|obj| filter.matches(obj, &filter_ctx, game))
-                    })
-                    .count();
-                if available == 0 {
-                    Err(crate::effects::CostValidationError::Other(
-                        "no valid return target".to_string(),
-                    ))
-                } else {
-                    Ok(())
-                }
+                crate::effects::helpers::candidate_object_ids_for_filter(game, filter, ctx)
+                    .into_iter()
+                    .filter(|&id| payable(id))
+                    .take(required)
+                    .count()
             }
-            _ => Err(crate::effects::CostValidationError::Other(
+            _ => return Err(CostValidationError::Other(
                 "unsupported return-to-hand cost".to_string(),
             )),
+        };
+        if available < required {
+            return Err(CostValidationError::NotEnoughObjects);
         }
+        Ok(())
     }
 }
 #[cfg(test)]

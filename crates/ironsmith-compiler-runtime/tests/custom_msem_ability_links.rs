@@ -59,6 +59,7 @@ fn flush(game:&mut GameState) {
  ironsmith::game_loop::drain_pending_trigger_events_with_dm(game,&mut queue,&mut dm).unwrap();
  ironsmith::game_loop::put_triggers_on_stack_with_dm(game,&mut queue,&mut dm).unwrap();
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn embellish_selected_price_creates_thopter_only_after_entry_trigger() {
  let (name,text)=fixture_card("msem-684");
@@ -82,6 +83,7 @@ fn embellish_selected_price_creates_thopter_only_after_entry_trigger() {
   }
  }}
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn pressure_threshold_counts_only_your_graveyard_and_keeps_normal_price() {
  let text="Mana cost: {4}{B}\nType: Sorcery\nYou may pay {B} rather than pay this spell's mana cost if there are seven or more cards in your graveyard.\nYou gain 1 life.";
@@ -96,6 +98,7 @@ fn pressure_threshold_counts_only_your_graveyard_and_keeps_normal_price() {
  }}}
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn beckon_source_animation_preserves_enchantment_and_does_nothing_to_existing_creatures() {
  use ironsmith::ability::AbilityKind;

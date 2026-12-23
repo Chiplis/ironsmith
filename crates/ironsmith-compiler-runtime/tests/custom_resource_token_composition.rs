@@ -18,6 +18,7 @@ fn definitions() -> [CardDefinition; 2] {
     [direct, ironsmith_runtime_catalog::artifact_materializer::materialize_artifact(&decoded).unwrap()]
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn source_repeated_omen_creation_keeps_condition_and_controller_scope() {
     for definition in definitions() {

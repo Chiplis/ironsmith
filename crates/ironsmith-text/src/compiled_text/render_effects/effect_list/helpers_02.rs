@@ -2527,31 +2527,45 @@ pub(crate) fn describe_face_down_pile_then_restack(effects: &[Effect]) -> Option
     let [target_exile_effect, library_exile_effect, if_effect] = body.as_slice() else {
         return None;
     };
-    let with_id = library_exile_effect.downcast_ref::<crate::effects::WithIdEffect>()?;
-    let library_exile = with_id
-        .effect
+    let with_id = library_exile_effect.downcast_ref::<crate::effects::WithIdEffect>();
+    let library_exile = with_id.map_or(*library_exile_effect, |wrapper| &wrapper.effect)
         .downcast_ref::<crate::effects::ExileTopOfLibraryEffect>()?;
     let [pile_tag] = library_exile.accumulated_tags.as_slice() else {
         return None;
     };
     let target_exile = unwrap_basic_tag_wrappers(target_exile_effect)
         .downcast_ref::<crate::effects::ExileEffect>()?;
-    let if_effect = if_effect.downcast_ref::<crate::effects::IfEffect>()?;
-    let [restack] = if_effect.then.as_slice() else {
-        return None;
+    let branch = if let Some(gate) = if_effect.downcast_ref::<crate::effects::IfEffect>() {
+        if gate.condition != with_id?.id || !gate.else_.is_empty()
+            || !matches!(gate.predicate, crate::effect::EffectPredicate::Happened | crate::effect::EffectPredicate::Succeeded)
+        {
+            return None;
+        }
+        &gate.then
+    } else {
+        // A combined exile succeeds only if both the triggering object and
+        // every requested library card actually joined the same pile.
+        use crate::effect::{Condition, Value, ValueComparisonOperator};
+        let gate = if_effect.downcast_ref::<crate::effects::ConditionalEffect>()?;
+        let Condition::ValueComparison {
+            left: Value::TaggedSnapshotCount { tag, filter },
+            operator: ValueComparisonOperator::Equal,
+            right: Value::Add(count, extra),
+        } = &gate.condition else { return None };
+        if tag != pile_tag || *filter != Default::default() || **count != library_exile.count
+            || **extra != Value::Fixed(1) || !gate.if_false.is_empty()
+        {
+            return None;
+        }
+        &gate.if_true
     };
+    let [restack] = branch.as_slice() else { return None };
     let restack = restack.downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
     if !library_exile.face_down
         || !library_exile.moved_tags.is_empty()
         || library_exile.player != PlayerFilter::You
         || !target_exile.face_down
         || !wrapper_chain_contains_tag(target_exile_effect, pile_tag)
-        || if_effect.condition != with_id.id
-        || !if_effect.else_.is_empty()
-        || !matches!(
-            if_effect.predicate,
-            crate::effect::EffectPredicate::Happened | crate::effect::EffectPredicate::Succeeded
-        )
         || !matches!(restack.target.base(), ChooseSpec::Tagged(tag) if tag == pile_tag)
         || restack.zone != Zone::Library
         || !restack.to_top

@@ -195,7 +195,7 @@ fn pending_private_choice_rolls_back_draw_and_exile_and_recovers_from_native_sta
         let mut game = game(); let source = source(&mut game, &definition, A); let victim = card(&mut game, A, Zone::Hand); let drawn = card(&mut game, A, Zone::Library);
         activate(&mut game, source, A, 0); let owner = game.stack[0].linked_exile_owner.clone().unwrap(); let next_id = game.next_object_id_counter();
         let mut choices = Choices { pick: Some(victim), chooser: Some(A), pause: true, ..Default::default() };
-        resolve(&mut game, &mut choices); assert!(choices.pending);
+        resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_pending(); assert!(choices.pending);
         assert_eq!(game.object(drawn).unwrap().zone, Zone::Library); assert_eq!(game.object(victim).unwrap().zone, Zone::Hand);
         assert!(game.exile.is_empty()); assert!(game.linked_exile_pair_members(&owner).unwrap().is_empty()); assert_eq!(game.next_object_id_counter(), next_id);
         assert!(game.is_tapped(source), "an already paid activation cost remains paid");

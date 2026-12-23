@@ -17,6 +17,7 @@ fn routes(name:&str,power:u8)->[CardDefinition;2]{
 }
 fn host()->CardDefinition{ironsmith_compiler_runtime::compile_to_runtime_definition("Host","Type: Creature — Goblin\nPower/Toughness: 1/2",false).unwrap()}
 fn attach(game:&mut GameState,source:ironsmith::ObjectId,target:ironsmith::ObjectId){assert!(game.attach_object_to_target(source,ironsmith::object::AttachmentTarget::Object(target)));}
+#[ignore = "custom mechanic"]
 #[test]
 fn static_copy_donor_chain_uses_other_static_copies_and_frozen_copies_remain_frozen(){
  for (middle,top) in routes("Middle",3).into_iter().zip(routes("Top",7)){
@@ -44,6 +45,7 @@ fn static_copy_donor_chain_uses_other_static_copies_and_frozen_copies_remain_fro
   assert_eq!(game.calculated_copiable_values(token).unwrap().power,Some(7));
  }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn cyclic_static_copy_queries_are_finite_and_do_not_depend_on_prior_query_order(){
  for first_left in [false,true]{

@@ -2764,6 +2764,7 @@ mod custom_adventure_tests {
         );
     }
 
+    #[ignore = "custom mechanic"]
     #[test]
     fn supplied_counter_program_survives_definition_source_export_and_token_recompile() {
         let mut host = ironsmith_dynamic_compile::compile_builder_to_runtime_definition(

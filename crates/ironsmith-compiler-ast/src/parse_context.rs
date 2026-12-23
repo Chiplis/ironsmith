@@ -112,6 +112,8 @@ impl ParseArenas {
 
 #[derive(Debug)]
 pub struct ParseContext {
+    /// Short source name observed in authored rules tokens, excluding metadata.
+    pub oracle_short_name: Option<String>,
     source: SourceIdentity,
     card: CardFaceMetadata,
     features: ParseFeatures,
@@ -136,6 +138,7 @@ impl ParseContext {
             )
             .expect("root symbol scope must exist");
         Self {
+            oracle_short_name: None,
             source,
             card,
             features,

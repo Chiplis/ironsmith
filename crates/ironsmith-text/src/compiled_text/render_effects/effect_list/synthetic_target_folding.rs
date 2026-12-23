@@ -804,6 +804,19 @@ pub(in crate::compiled_text) fn describe_multi_consumer_synthetic_target_declara
         ));
     }
 
+    if target_index == 0
+        && without_target.iter().all(|effect| {
+            structural_unwrap_render_wrappers(effect)
+                .downcast_ref::<crate::effects::ApplyContinuousEffect>()
+                .is_some()
+        })
+        && let Some(predicate) = rendered_consumers
+            .strip_prefix("It ")
+            .or_else(|| rendered_consumers.strip_prefix("it "))
+    {
+        return Some(format!("{} {predicate}", capitalize_first(&target_surface)));
+    }
+
     // "Flip a coin. If you win the flip, target Orc creature gets +2/+0 ...
     // If you lose the flip, it gets -0/-2" (Orcish Captain): when the first
     // reference to the target is the subject anaphor of a leading
@@ -1003,6 +1016,19 @@ pub(super) fn describe_single_consumer_synthetic_target_fold(effects: &[Effect])
     let consumer = &effects[consumer_index];
 
     if effects.len() == 2
+        && target_index == 0
+        && let Some(choice) = describe_compact_keyword_change_choice(consumer)
+        && let Some(predicate) = choice
+            .strip_prefix("It ")
+            .or_else(|| choice.strip_prefix("it "))
+    {
+        return Some(format!(
+            "{} {predicate}",
+            capitalize_first(&describe_choose_spec(identity.target))
+        ));
+    }
+
+    if effects.len() == 2
         && let Some(tagged) = effects[target_index].downcast_ref::<crate::effects::TaggedEffect>()
         && let Some(cant) = consumer.downcast_ref::<crate::effects::CantEffect>()
         && let Some(rendered) = describe_tagged_target_then_cant_restriction(tagged, cant)
@@ -1090,7 +1116,8 @@ pub(super) fn describe_single_consumer_synthetic_target_fold(effects: &[Effect])
     // The sole consumer leads the list and names the declared player only
     // through the anaphor "that player" ("Creatures that player controls
     // can't block this turn"); its first mention is the target declaration.
-    if target_text.eq_ignore_ascii_case("target player")
+    if (target_text.eq_ignore_ascii_case("target player")
+        || target_text.eq_ignore_ascii_case("another target player"))
         && consumer_index == target_index + 1
         && target_index == 0
         && rendered.starts_with(&capitalize_first(rendered_consumer.trim_end_matches('.')))

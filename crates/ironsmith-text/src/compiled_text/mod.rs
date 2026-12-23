@@ -5960,7 +5960,18 @@ fn normalize_ast_surface_lines(lines: Vec<String>) -> Vec<String> {
     compact_threshold_ability_word_lines(compact_station_threshold_lines(lines))
 }
 
-fn compact_shared_conditional_pump_and_ability_lines(lines: Vec<String>) -> Vec<String> {
+fn compact_shared_conditional_pump_and_ability_lines(mut lines: Vec<String>) -> Vec<String> {
+    if let [hideaway, enters, leaves] = lines.as_mut_slice()
+        && enters.trim_end_matches('.') == "This creature enters tapped"
+        && hideaway
+            .strip_prefix("Hideaway ")
+            .is_some_and(|n| n.trim_end_matches('.').parse::<u32>().is_ok())
+        && leaves
+            .starts_with("When this creature leaves the battlefield, put each card exiled with it ")
+    {
+        *hideaway = hideaway.trim_end_matches('.').to_string();
+        *leaves = leaves.replacen("each card exiled with it", "the exiled card", 1);
+    }
     let mut compacted = Vec::with_capacity(lines.len());
     let mut idx = 0usize;
     while idx < lines.len() {
@@ -6051,7 +6062,10 @@ fn compact_shared_conditional_pump_and_ability(
         .and_then(|value| value.strip_suffix('"'));
     // A quoted triggered or activated ability keeps its quotes; a quoted
     // keyword reads bare.
-    let keep_quotes = quoted_ability.is_some_and(|inner| inner.contains(':'));
+    let keep_quotes = quoted_ability.is_some_and(|inner| {
+        inner.contains(':') || inner.starts_with("When ") || inner.starts_with("Whenever ")
+            || inner.starts_with("At the beginning of ")
+    });
     let ability = quoted_ability.unwrap_or(ability).trim_end_matches('.');
     if ability.is_empty() {
         return None;
@@ -6945,6 +6959,7 @@ fn finalize_ast_surface_line(line: String) -> String {
     line = normalize_top_card_exile_imperative(&line);
     line = normalize_exact_during_your_turn_predicate_surface(&line);
     line = normalize_for_each_number_surface(&line);
+    line = compact_linked_actions(&line).unwrap_or(line);
     line = normalize_where_x_before_duration_surface(&line);
     line = normalize_chosen_player_adds_mana_surface(&line);
     line = normalize_role_token_attached_surface(&line);
@@ -6953,6 +6968,9 @@ fn finalize_ast_surface_line(line: String) -> String {
     line = normalize_return_with_counter_surface(&line);
     line = normalize_simple_token_keyword_surface(&line);
     line = normalize_chosen_creature_type_surface(&line);
+    if let Some(distribution) = compact_three_way_looked_card_distribution(&line) {
+        line = distribution;
+    }
     line = normalize_token_quoted_ability_surfaces(&line);
     line = remove_redundant_period_after_terminal_quote(&line);
     line = replace_ascii_case_insensitive_once(
@@ -7097,7 +7115,100 @@ fn replace_ascii_case_insensitive_once(
     format!("{}{}{}", &line[..idx], replacement, &line[end..])
 }
 
+// Only merge a grant when the tested and granted keywords match and
+// every member has the same trigger, population and duration.
+fn combat_keyword_grant(line: &str) -> Option<(&str, &str, &str)> {
+    let (trigger, rest) = line
+        .strip_prefix("At the beginning of ")?
+        .split_once(", if ")?;
+    let (condition, grant) = rest.split_once(", creatures you control gain ")?;
+    let keyword = grant
+        .trim_end_matches('.')
+        .strip_suffix(" until end of turn")?;
+    let basis = if condition.strip_prefix("you control a creature with ") == Some(keyword) {
+        "a creature you control"
+    } else if condition
+        .strip_prefix("there is a creature card with ")
+        .and_then(|s| s.strip_suffix(" in your graveyard"))
+        == Some(keyword)
+    {
+        "a creature card in your graveyard"
+    } else {
+        return None;
+    };
+    Some((trigger, basis, keyword))
+}
+
+fn merge_turn_and_combat_grants(lines: &[String]) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < lines.len() {
+        if let Some((trigger, basis, first)) = combat_keyword_grant(&lines[i]) {
+            let mut rest = Vec::new();
+            for line in &lines[i + 1..] {
+                let Some((when, subject, keyword)) = combat_keyword_grant(line) else {
+                    break;
+                };
+                if when != trigger
+                    || subject != basis
+                    || keyword == first
+                    || rest.contains(&keyword)
+                {
+                    break;
+                }
+                rest.push(keyword);
+            }
+            if let Some((last, init)) = rest.split_last() {
+                let others = match init {
+                    [] => last.to_string(),
+                    [one] => format!("{one} and {last}"),
+                    _ => format!("{}, and {last}", init.join(", ")),
+                };
+                out.push(format!("At the beginning of {trigger}, creatures you control gain {first} until end of turn if {basis} has {first}. The same is true for {others}."));
+                i += 1 + rest.len();
+                continue;
+            }
+        }
+        if let Some(next) = lines.get(i + 1) {
+            let left = normalize_exact_during_your_turn_predicate_surface(&lines[i]);
+            let right = normalize_exact_during_your_turn_predicate_surface(next);
+            if let (Some(a), Some(b)) = (
+                left.trim_end_matches('.')
+                    .strip_prefix("During your turn, "),
+                right
+                    .trim_end_matches('.')
+                    .strip_prefix("During your turn, "),
+            ) {
+                if let Some((subject, _, _)) = split_subject_predicate_clause(a)
+                    && let Some(grant) = b.strip_prefix(subject)
+                    && (grant.starts_with(" has ") || grant.starts_with(" have "))
+                    && (a.contains(" gets ") || a.contains(" get "))
+                {
+                    out.push(format!("During your turn, {a} and{grant}"));
+                    i += 2;
+                    continue;
+                }
+                if let Some(keyword) = a.strip_prefix("this creature has ")
+                    && let Some((others, same)) = b.split_once(" have ")
+                    && others.starts_with("other ")
+                    && same == keyword
+                {
+                    out.push(format!(
+                        "During your turn, this creature and {others} have {keyword}."
+                    ));
+                    i += 2;
+                    continue;
+                }
+            }
+        }
+        out.push(lines[i].clone());
+        i += 1;
+    }
+    out
+}
+
 fn merge_ast_surface_lines(mut lines: Vec<String>) -> Vec<String> {
+    lines = merge_turn_and_combat_grants(&lines);
     loop {
         let previous = lines;
         let merged = merge_subject_predicate_surface_lines(previous.clone());
@@ -7399,6 +7510,34 @@ fn merge_specific_adjacent_surface_lines(lines: Vec<String>) -> Vec<String> {
             let left = lines[idx].trim().trim_end_matches('.');
             let right = lines[idx + 1].trim().trim_end_matches('.');
             let right_lower = right.to_ascii_lowercase();
+            if left.eq_ignore_ascii_case("During your turn, your opponents can't cast spells")
+                && let Some(types) = right_lower
+                    .strip_prefix("during your turn, your opponents can't activate abilities of ")
+            {
+                let types = if types.split_whitespace().all(|word| {
+                    matches!(
+                        word,
+                        "artifacts"
+                            | "creatures"
+                            | "enchantments"
+                            | "lands"
+                            | "planeswalkers"
+                            | "or"
+                    )
+                }) && let Some((head, last)) = types.split_once(" or ")
+                    && head.contains(' ')
+                {
+                    format!(
+                        "{}, or {last}",
+                        head.split_whitespace().collect::<Vec<_>>().join(", ")
+                    )
+                } else {
+                    types.to_string()
+                };
+                merged.push(format!("During your turn, your opponents can't cast spells or activate abilities of {types}"));
+                idx += 2;
+                continue;
+            }
             // "Gorm must be blocked if able, and Gorm must be blocked by two
             // or more creatures if able": one authored lure-and-menace line.
             if let Some(subject) = left.strip_suffix(" must be blocked if able")
@@ -7707,6 +7846,57 @@ fn normalize_exact_during_your_turn_predicate_surface(line: &str) -> String {
     format!("During your turn, {surface_subject} {surface_verb} {normalized_predicate}")
 }
 
+fn compact_linked_actions(line: &str) -> Option<String> {
+    let body = line.trim_end_matches('.');
+    if let Some((subject, action)) = body
+        .strip_prefix("During your turn, ")
+        .and_then(|s| s.split_once(" has Prevent "))
+        && action.ends_with(subject)
+    {
+        return Some(format!("During your turn, prevent {action}"));
+    }
+    if let Some(actor) = body
+        .strip_prefix("Whenever ")
+        .or_else(|| body.strip_prefix("When "))
+        .and_then(|s| s.strip_suffix(" casts a spell, sacrifice this enchantment. Counter it"))
+    {
+        return Some(format!(
+            "When {actor} casts a spell, sacrifice this enchantment and counter that spell"
+        ));
+    }
+    if let Some((selection, rest)) = body.strip_prefix("Each player chooses ").and_then(|s| {
+        s.split_once(" that player controls on the battlefield. Sacrifice all other ")
+    }) && let Some((population, tail)) = rest.split_once(" that player controls")
+        && (selection.ends_with(population)
+            || selection.strip_prefix("a ").is_some_and(|noun| {
+                noun.split(" or ")
+                    .map(|s| format!("{s}s"))
+                    .collect::<Vec<_>>()
+                    .join(" or ")
+                    == population
+            }))
+    {
+        return Some(format!(
+            "Each player chooses {selection} they control, then sacrifices the rest{tail}"
+        ));
+    }
+    if let Some((grant, pump)) = body.split_once(" until end of turn, then it gets ")
+        && grant.contains(" gains ")
+        && let Some((amount, tail)) = pump.split_once(" until end of turn")
+    {
+        if let Some((draw, target)) = grant.split_once(", target ")
+            && draw.starts_with("Draw ")
+            && tail.is_empty()
+        {
+            return Some(format!(
+                "{draw}. Until end of turn, target {target} and gets {amount}"
+            ));
+        }
+        return Some(format!("{grant} and gets {amount} until end of turn{tail}"));
+    }
+    None
+}
+
 fn normalize_for_each_number_surface(line: &str) -> String {
     let mut normalized = line.to_string();
     // "for each the number of <plural noun>" is a doubled count surface;
@@ -7881,6 +8071,7 @@ fn normalize_chosen_creature_type_surface(line: &str) -> String {
         }
     }
     let Some(rest) = line.strip_prefix("Choose a creature type, then ")
+        .or_else(|| line.strip_prefix("You choose a creature type, then "))
     else {
         return line.to_string();
     };
@@ -7911,6 +8102,12 @@ fn normalize_gain_control_untap_pump_haste_surface(line: &str) -> Option<String>
 }
 
 fn expand_finalized_ast_surface_line(line: String) -> Vec<String> {
+    if line.starts_with("Look at the top ")
+        && let Some((look, draw)) = line.split_once(". You may shuffle. ")
+        && draw.starts_with("Draw ")
+    {
+        return vec![format!("{look}. You may shuffle."), draw.to_string()];
+    }
     let trimmed = line.trim().trim_end_matches('.');
     match trimmed.to_ascii_lowercase().as_str() {
         "skulk, lifelink" => vec!["Skulk".to_string(), "Lifelink".to_string()],
@@ -8807,10 +9004,10 @@ mod tests {
     #[test]
     fn self_exile_attacking_nonflying_creature_surface_uses_this_creature() {
         assert_eq!(
-            finalize_ast_surface_line(
-                "{1}{R}{G}, {T}: Exile Hunting Kavu and target creature without flying that's attacking you"
-                    .to_string()
-            ),
+            finalize_ast_surface_line(render_effects::normalize_ability_self_reference_surface(
+                "{1}{R}{G}, {T}: Exile Hunting Kavu and target creature without flying that's attacking you",
+                "Hunting Kavu",
+            )),
             "{1}{R}{G}, {T}: Exile this creature and target creature without flying that's attacking you."
         );
     }

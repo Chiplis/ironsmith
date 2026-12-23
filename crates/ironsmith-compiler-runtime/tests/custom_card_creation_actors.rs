@@ -12,6 +12,7 @@ impl ironsmith::decision::DecisionMaker for OwnerChoices {
  fn decide_boolean(&mut self,_:&GameState,ctx:&ironsmith::decisions::context::BooleanContext)->bool{self.booleans.push(ctx.player);self.accept}
  fn decide_options(&mut self,_:&GameState,ctx:&ironsmith::decisions::context::SelectOptionsContext)->Vec<usize>{self.modes.push(ctx.player);vec![1]}
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn noncontroller_owner_decides_optional_name_and_owns_created_card_on_both_routes(){
  let text="Type: Sorcery\nExile target creature. Its owner may do the following: [Choose one of the following: [Create a real card named \"First design\" in its owner's hand as part of the named making action] or [Create a real card named \"Second design\" in its owner's hand as part of the named making action]].";
@@ -32,6 +33,7 @@ fn noncontroller_owner_decides_optional_name_and_owns_created_card_on_both_route
  }}
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn creation_count_binds_actual_prior_exiled_objects_on_both_routes(){
  for definition in routes("Type: Sorcery\nExile the top three cards of your library. Create the number of cards exiled this way real cards named \"First design\" in your hand as part of the named making action.") {

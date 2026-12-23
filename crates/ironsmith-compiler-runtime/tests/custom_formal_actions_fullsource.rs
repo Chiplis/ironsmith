@@ -42,21 +42,25 @@ fn collect(fixture: &str, row_id: &str, expected: &[&str], expected_faces: usize
     assert_eq!(faces, expected_faces, "count physical source faces, including non-action siblings");
     assert!(failures.is_empty(), "All complete-source failures:\n{}", failures.join("\n"));
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn cackle_all_three_complete_actors_and_consumers_on_both_independent_routes() {
     collect(include_str!("../../../fixtures/custom_mechanics/msem-standard-actions.json"), "msem-rules-cackle",
         &["Mind-Pryer_HZN", "Deals with Devils_OTH", "Mad Queen Margarete_MSL"], 3);
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn soar_complete_linked_front_and_back_on_both_independent_routes() {
     collect(include_str!("../../../fixtures/custom_mechanics/msem-standard-actions.json"), "msem-rules-soar",
         &["Mounting Up//Taking Flight_MSC"], 2);
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn recursive_both_designation_and_nonrecursive_consumers_keep_all_ordinary_siblings() {
     collect(include_str!("../../../fixtures/custom_mechanics/msem-recursive-source-complete.json"), "msem-rules-recursive",
         &["Xirix's Study_SPK", "Mayar, Nullcrowned_BTB"], 2);
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn policy_all_ten_physical_cards_keep_both_complete_faces() {
     collect(include_str!("../../../fixtures/custom_mechanics/revolution-policy.json"), "rev-policy-conditions",

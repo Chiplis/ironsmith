@@ -691,6 +691,19 @@ mod dispatch_tests {
     #[test]
     fn baked_builtin_dungeons_match_source_and_initialize_default_games_once() {
         let _id_counter_guard = crate::test_id_counter_guard();
+        // This parity check rewinds process-wide ID counters. Other tests can
+        // allocate cards without the replay lock, so run it in an isolated harness.
+        #[cfg(not(target_arch = "wasm32"))]
+        if std::env::var_os("IRONSMITH_DUNGEON_PARITY_CHILD").is_none() {
+            let result = std::process::Command::new(std::env::current_exe().unwrap())
+                .arg("baked_builtin_dungeons_match_source_and_initialize_default_games_once")
+                .env("IRONSMITH_DUNGEON_PARITY_CHILD", "1")
+                .output().unwrap();
+            assert!(result.status.success(), "{}{}", String::from_utf8_lossy(&result.stdout),
+                String::from_utf8_lossy(&result.stderr));
+            assert!(String::from_utf8_lossy(&result.stdout).contains("1 passed"));
+            return;
+        }
         // Separately constructed static abilities intentionally get fresh local
         // occurrence IDs. Compare their alias pattern, not global allocation
         // serials; card identities below must still match exactly.
@@ -6556,11 +6569,18 @@ mod narrow_hidden_metadata_tests {
         let mut wasm = WasmGame::new();
         let plain = CardDefinition::new(ironsmith::CardBuilder::new(CardId::new(), "Plain fixture")
             .card_types(vec![CardType::Land]).build());
-        let reveal = ironsmith_registry_test::cards::builders::CardDefinitionBuilder::new(CardId::new(), "Hand reveal fixture")
+        use ironsmith::alternative_cast::AlternativeCastingMethod;
+        let mut method = AlternativeCastingMethod::alternative_cost("Hand reveal", Some(
+            ironsmith::mana::ManaCost::from_pips(vec![vec![ironsmith::mana::ManaSymbol::Generic(1)]])
+        ), vec![]);
+        let AlternativeCastingMethod::Composed { instructions, .. } = &mut method else { unreachable!() };
+        instructions.hand_reveal_event = Some(Box::new(ironsmith_core::CompilerTrigger::leaves_battlefield(
+            ironsmith_core::ObjectFilter::permanent().you_control(),
+        )));
+        let mut reveal = ironsmith::cards::CardDefinition::new(ironsmith::CardBuilder::new(CardId::new(), "Hand reveal fixture")
             .mana_cost(ironsmith::mana::ManaCost::from_pips(vec![vec![ironsmith::mana::ManaSymbol::Generic(3)]]))
-            .card_types(vec![CardType::Instant])
-            .parse_text("You may reveal this card from your hand as a permanent you control leaves the battlefield. When you reveal this card this way, you may cast it by paying {1} rather than its mana cost.\nDraw a card.")
-            .expect("hand reveal fixture should parse");
+            .card_types(vec![CardType::Instant]).build());
+        reveal.alternative_casts.push(method);
         assert!(card_definition_has_hand_event_reveal_cast(&reveal), "fixture must compile an event-linked hand reveal");
         wasm.registry.register(plain);
         wasm.registry.register(reveal);

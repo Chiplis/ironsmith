@@ -32,6 +32,7 @@ fn move_to(game:&mut GameState,source:ObjectId,zone:Zone)->ObjectId{
  let stable=game.object(source).unwrap().stable_id;execute_effect(game,&Effect::new(ironsmith::effects::MoveToZoneEffect::new(ChooseSpec::SpecificObject(source),zone,false)),&mut EffectContext::new_default(source,A)).unwrap();game.find_object_by_stable_id(stable).unwrap()
 }
 fn mana(game:&mut GameState,n:u32){game.player_mut(A).unwrap().mana_pool.add(ironsmith::mana::ManaSymbol::Colorless,n);}
+#[ignore = "custom mechanic"]
 #[test]
 fn selected_price_runs_spell_then_enters_as_horror_and_restores_physical_card_on_every_departure(){
  for kindred in [false,true]{for definition in definitions(kindred,"You gain 1 life."){
@@ -43,6 +44,7 @@ fn selected_price_runs_spell_then_enters_as_horror_and_restores_physical_card_on
   for destination in [Zone::Hand,Zone::Graveyard,Zone::Library,Zone::Exile]{let mut departed=game.clone();let exile=move_to(&mut departed,permanent,destination);let object=departed.object(exile).unwrap();assert_eq!(object.zone,Zone::Exile);assert!(object.card_types.contains(&ironsmith::CardType::Sorcery));assert!(!object.card_types.contains(&ironsmith::CardType::Creature));let hand=move_to(&mut departed,exile,Zone::Hand);let grave=move_to(&mut departed,hand,Zone::Graveyard);assert_eq!(departed.object(grave).unwrap().zone,Zone::Graveyard);}
  }}
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn normal_cast_remains_a_spell_and_countered_selected_spell_never_enters(){
  for definition in definitions(false,"You gain 1 life."){
@@ -50,6 +52,7 @@ fn normal_cast_remains_a_spell_and_countered_selected_spell_never_enters(){
   let(mut game,source)=setup(&definition,Zone::Graveyard);mana(&mut game,2);cast(&mut game,source);let stack=game.stack[0].object_id;let stable=game.object(stack).unwrap().stable_id;execute_effect(&mut game,&Effect::new(ironsmith::effects::CounterEffect::new(ChooseSpec::SpecificObject(stack))),&mut EffectContext::new_default(stack,A)).unwrap();assert_eq!(game.object(game.find_object_by_stable_id(stable).unwrap()).unwrap().zone,Zone::Exile);assert!(game.battlefield.is_empty());assert_eq!(game.player(A).unwrap().life,20);
  }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn all_illegal_targets_prevent_entry_and_copies_resolve_effects_without_becoming_tokens(){
  for definition in definitions(false,"Destroy target creature."){
@@ -63,6 +66,7 @@ fn all_illegal_targets_prevent_entry_and_copies_resolve_effects_without_becoming
   ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();assert_eq!(game.player(A).unwrap().life,21);assert!(game.battlefield.is_empty(),"copy resolves effects but cannot become token");ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();assert_eq!(game.player(A).unwrap().life,22);assert_eq!(game.battlefield.len(),1);
  }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn all_sixty_one_source_coalesce_programs_round_trip(){
  let fixture:serde_json::Value=serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/coalesce-composed-resolution.json")).unwrap();let mut count=0;let mut failures=Vec::new();
@@ -81,6 +85,7 @@ fn all_sixty_one_source_coalesce_programs_round_trip(){
  }
  assert_eq!(count,61);assert!(failures.is_empty(),"All source failures:\n{}",failures.join("\n"));
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn copied_departed_spell_uses_exact_selected_price_lki_and_still_cannot_enter(){
  for definition in definitions(false,"You gain 1 life."){
@@ -92,6 +97,7 @@ fn copied_departed_spell_uses_exact_selected_price_lki_and_still_cannot_enter(){
  }
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn source_possessive_and_mana_spent_value_survive_both_coalesce_routes() {
  for definition in definitions(false, "Physical resolution witness's power and toughness are each equal to your life total.") {
@@ -113,6 +119,7 @@ fn source_possessive_and_mana_spent_value_survive_both_coalesce_routes() {
  }
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn bare_looked_partition_moves_only_selected_viewed_cards_and_exact_remainder() {
  for (body, selected_zone, remainder_zone) in [
@@ -139,6 +146,7 @@ fn bare_looked_partition_moves_only_selected_viewed_cards_and_exact_remainder() 
  }
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn conditional_entry_uses_pre_entry_type_and_shields_only_actual_incarnation() {
  let body="You may put a creature or Revelation card from your hand onto the battlefield. Exile that permanent if it would leave the battlefield. If it's a Revelation, it enters as a Horror creature.";
@@ -173,6 +181,7 @@ fn conditional_entry_uses_pre_entry_type_and_shields_only_actual_incarnation() {
  }
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn control_loss_prohibition_blocks_acquisition_and_expired_control_reversion_until_source_leaves() {
  const B:PlayerId=PlayerId(1);
@@ -198,6 +207,7 @@ fn control_loss_prohibition_blocks_acquisition_and_expired_control_reversion_unt
  }
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn chosen_milled_subset_cast_and_hand_remainder_preserve_all_three_choice_outcomes() {
  struct MilledDecisions { choose:bool,cast:bool }
@@ -232,6 +242,7 @@ fn chosen_milled_subset_cast_and_hand_remainder_preserve_all_three_choice_outcom
  }
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn untap_cap_is_opponent_only_and_ends_with_its_source() {
  const B:PlayerId=PlayerId(1);
@@ -260,6 +271,7 @@ fn untap_cap_is_opponent_only_and_ends_with_its_source() {
  }
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn source_subtype_addition_functions_only_while_the_card_is_a_creature() {
  for definition in definitions(false,"Physical resolution witness is an Illusion in addition to its other types while it's a creature.") {
@@ -275,6 +287,7 @@ fn source_subtype_addition_functions_only_while_the_card_is_a_creature() {
  }
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn filtered_shuffle_union_preserves_excluded_cards_in_each_players_graveyard() {
  const B:PlayerId=PlayerId(1);

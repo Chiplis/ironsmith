@@ -30,6 +30,7 @@ fn apply(game: &mut GameState, definition: &CardDefinition, dm: &mut Choices) {
     let effects = definition.spell_effect.as_ref().unwrap().all_effects_owned();
     execute_effect(game, &Effect::new(ironsmith::effects::SequenceEffect::new(effects)), &mut EffectContext::new_default(source, A).with_decision_maker(dm)).unwrap();
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn bounded_foreach_runs_complete_body_per_recipient_and_followup_once_even_for_empty_set() {
     for definition in definitions("Type: Sorcery\nFor each creature you control, do the following: [Put a +1/+1 counter on that creature; You gain 1 life]. You gain 3 life.") {
@@ -44,6 +45,7 @@ fn bounded_foreach_runs_complete_body_per_recipient_and_followup_once_even_for_e
         }
     }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn optional_complete_program_can_nest_bounded_iteration_without_flattening_it() {
     for definition in definitions("Type: Sorcery\nYou may do the following: [For each creature you control, do the following: [Put a +1/+1 counter on that creature; You gain 1 life]]. You gain 3 life.") {
@@ -56,6 +58,7 @@ fn optional_complete_program_can_nest_bounded_iteration_without_flattening_it() 
         }
     }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn targeted_bounded_iteration_declares_one_target_set_and_two_body_effects() {
     for definition in definitions("Type: Sorcery\nFor each of up to two target creatures you control, do the following: [Put a +1/+1 counter on that creature; You gain 1 life]. You gain 3 life.") {

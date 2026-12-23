@@ -447,7 +447,7 @@ fn counter_when_no_milled_card_reaches_hand() {
         "Mana cost: {U}{B}\nType: Legendary Creature — Rat Ninja Wizard\nPower/Toughness: 2/2\nMenace\nWhenever Nashi deals combat damage to a player, you mill that many cards. You may put any number of legendary and/or enchantment cards from among them into your hand. If you put no cards into your hand this way, put a +1/+1 counter on Nashi.", false).unwrap();
     let debug = format!("{definition:?}");
     assert!(debug.contains("PutIntoHand"), "{debug}");
-    assert!(!debug.contains("name: Some("), "no literal card name filter: {debug}");
+    assert!(!debug.contains(" name: Some("), "no literal card name filter: {debug}");
 }
 
 #[test]

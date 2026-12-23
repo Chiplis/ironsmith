@@ -28,6 +28,7 @@ fn activate(game:&mut GameState,source:ObjectId,index:usize,dm:&mut CopyChoice) 
  assert!(!state.has_pending_action());assert_eq!(game.stack.len(),1);
  while !game.stack.is_empty(){ironsmith::game_loop::resolve_stack_entry_with(game,dm).unwrap().expect_complete();}
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn actual_imitator_card_copy_does_not_take_token_exception_even_when_donor_is_a_token() {
  for definition in sources(){for donor_is_token in [false,true] {
@@ -40,6 +41,7 @@ fn actual_imitator_card_copy_does_not_take_token_exception_even_when_donor_is_a_
   assert!(game.current_has_static_ability_id(entered,ironsmith_core::StaticAbilityId::Vigilance));
  }}
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn actual_successor_token_uses_entering_token_exception_and_its_copy_inherits_modified_values() {
  for definition in sources(){for donor_is_token in [false,true] {

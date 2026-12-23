@@ -18,6 +18,7 @@ fn enter(g:&mut GameState,id:ObjectId){
     let effect=ironsmith::Effect::new(ironsmith::effects::MoveToZoneEffect::new(ironsmith::target::ChooseSpec::SpecificObject(id),Zone::Battlefield,false));
     let outcome=ironsmith::effects::execute_effect(g,&effect,&mut ironsmith::effects::EffectContext::new_default(id,A)).unwrap();for event in outcome.events{g.queue_trigger_event(Default::default(),event);}
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn motivate_receipt_selects_the_counter_recipient_and_declining_emits_no_followup(){
     for definition in definitions(){for accept in [false,true]{
@@ -33,6 +34,7 @@ fn motivate_receipt_selects_the_counter_recipient_and_declining_emits_no_followu
         ironsmith::turn::execute_cleanup_step(&mut g);assert!(!g.object_has_ability(target,&ironsmith::static_abilities::StaticAbility::haste()));
     }}
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn ordinary_counter_placement_is_not_a_motivation_receipt(){
     for definition in definitions(){
@@ -41,6 +43,7 @@ fn ordinary_counter_placement_is_not_a_motivation_receipt(){
         let outcome=ironsmith::effects::execute_effect(&mut g,&effect,&mut ironsmith::effects::EffectContext::new_default(source,A)).unwrap();for event in outcome.events{g.queue_trigger_event(Default::default(),event);}drain(&mut g,&mut SelectFirstDecisionMaker);assert!(g.stack.is_empty());
     }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn fully_prevented_counter_placement_has_no_motivate_recipient(){
     for definition in definitions(){

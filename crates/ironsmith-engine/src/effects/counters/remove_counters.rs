@@ -1104,7 +1104,7 @@ fn counter_removal_cost_input(
     effect: &RemoveCountersEffect,
     game: &GameState,
     source: crate::ids::ObjectId,
-) -> Result<(crate::ids::ObjectId, u32), ExecutionError> {
+) -> Result<Option<(crate::ids::ObjectId, u32)>, ExecutionError> {
     let target = match effect.target.base() {
         ChooseSpec::Source => source,
         ChooseSpec::SpecificObject(id) => {
@@ -1114,9 +1114,7 @@ fn counter_removal_cost_input(
                     .is_some_and(|object| object.zone == crate::zone::Zone::Battlefield)
                 || game.is_phased_out(*id)
             {
-                return Err(ExecutionError::Impossible(
-                    "counter-cost object is unavailable".into(),
-                ));
+                return Ok(None);
             }
             *id
         }
@@ -1140,10 +1138,7 @@ fn counter_removal_cost_input(
         })?;
         ironsmith_core::quantity::clamp_u32(quantity)
     };
-    if available < count {
-        return Err(ExecutionError::Impossible("not enough counters".into()));
-    }
-    Ok((target, count))
+    Ok((available >= count).then_some((target, count)))
 }
 
 impl CostExecutableEffect for RemoveCountersEffect {
@@ -1172,7 +1167,8 @@ impl CostExecutableEffect for RemoveCountersEffect {
         game: &GameState,
         ctx: &mut ExecutionContext,
     ) -> Result<Box<dyn crate::effects::SimultaneousEffectProposal>, ExecutionError> {
-        let (target, count) = counter_removal_cost_input(self, game, ctx.source)?;
+        let (target, count) = counter_removal_cost_input(self, game, ctx.source)?
+            .ok_or_else(|| ExecutionError::Impossible("not enough counters".into()))?;
         let event = crate::events::Event::remove_counters(target, self.counter_type, count)
             .with_provenance(ctx.provenance);
         super::capture_counter_payment_with_quantity(game, ctx, vec![event])
@@ -1236,9 +1232,7 @@ impl CostExecutableEffect for RemoveCountersEffect {
             return if payable {
                 Ok(())
             } else {
-                Err(crate::effects::CostValidationError::Other(
-                    "no matching object has enough counters to remove".into(),
-                ))
+                Err(crate::effects::CostValidationError::NotEnoughObjects)
             };
         }
         let ChooseSpec::Tagged(tag) = self.target.base() else {
@@ -1262,13 +1256,14 @@ impl CostExecutableEffect for RemoveCountersEffect {
         _controller: crate::ids::PlayerId,
     ) -> Result<(), crate::effects::CostValidationError> {
         counter_removal_cost_input(self, game, source)
-            .map(|_| ())
             .map_err(|error| match error {
                 ExecutionError::Impossible(message) => {
                     crate::effects::CostValidationError::Other(message)
                 }
                 error => crate::effects::CostValidationError::ExecutionFailed(error),
-            })
+            })?
+            .map(|_| ())
+            .ok_or(crate::effects::CostValidationError::NotEnoughObjects)
     }
 }
 

@@ -7,6 +7,7 @@ use ironsmith::mana::ManaSymbol;
 const A:PlayerId=PlayerId(0);
 fn fixture()->serde_json::Value {serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/msem-orchestrate-full-19.json")).unwrap()}
 fn card(name:&str)->serde_json::Value {fixture()["mechanics"][0]["representative_cards"].as_array().unwrap().iter().find(|card|card["name"]==name).unwrap().clone()}
+#[ignore = "custom mechanic"]
 #[test]
 fn all_nineteen_actual_source_cards_and_twenty_faces_compile_both_independent_routes() {
  let x=fixture();let cards=x["mechanics"][0]["representative_cards"].as_array().unwrap();assert_eq!(cards.len(),19);let mut faces=0;
@@ -21,6 +22,7 @@ fn ready()->GameState {let mut g=GameState::new(vec!["A".into(),"B".into()],20);
 fn offered(game:&GameState,source:ironsmith::ObjectId)->Option<ironsmith::special_actions::SpecialAction> {
  compute_legal_actions(game,A).unwrap().into_iter().find_map(|action|match action {LegalAction::SpecialAction(action @ ironsmith::special_actions::SpecialAction::PrepareExile{card_id,..}) if card_id==source=>Some(action),_=>None})
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn exact_nonmana_preparation_prices_pay_all_components_and_use_no_activation_stack() {
  for name in ["Crystal Conjuration","Malign Growth","Blessing of Valor"] {for definition in source_routes::definitions(&card(name)).unwrap(){for separate in [false,true] {

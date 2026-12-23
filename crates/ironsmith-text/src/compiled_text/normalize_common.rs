@@ -1796,7 +1796,7 @@ fn rules_implied_predefined_token_text(
         return None;
     }
     if card.subtypes.contains(&crate::types::Subtype::Role) {
-        return Some(format!("{name} Role token"));
+        return Some(format!("{} Role token", name.trim_end_matches(" Role")));
     }
     Some(format!("{name} token"))
 }
@@ -1852,7 +1852,7 @@ fn describe_token_blueprint_reading(
         && !card.name.trim().is_empty()
     {
         return TokenBlueprintReading {
-            text: format!("{} Role token", card.name),
+            text: format!("{} Role token", card.name.trim_end_matches(" Role")),
             leads_with_name: false,
         };
     }
@@ -2547,7 +2547,16 @@ pub(super) fn is_decayed_sacrifice_trigger(triggered: &crate::ability::Triggered
 }
 
 fn token_extra_abilities_prefer_with_clause(abilities: &[String]) -> bool {
-    matches!(abilities, [ability] if ability == "\"This token can't block.\"")
+    !abilities.is_empty()
+        && abilities.iter().all(|ability| {
+            let body = ability.trim_matches('"');
+            ability.starts_with('"')
+                && (body.starts_with("This token ")
+                    || body.starts_with("This token's ")
+                    || body.starts_with("This token creature's ")
+                    || body.starts_with("Spells you cast ")
+                    || body.starts_with('{'))
+        })
 }
 
 fn strip_nonfinal_quoted_ability_periods(abilities: &mut [String]) {
@@ -2940,7 +2949,10 @@ fn token_quoted_ability_needs_terminal_period(text: &str) -> bool {
         && !trimmed.ends_with('?')
         && (trimmed.starts_with('{')
             || trimmed.contains_lit("Sacrifice this token:")
-            || trimmed.starts_with("When "))
+            || trimmed.starts_with("When ")
+            || trimmed.starts_with("Whenever ")
+            || trimmed.starts_with("At the beginning of ")
+            || trimmed.starts_with("This token's power and toughness "))
 }
 
 pub(super) fn normalize_token_quoted_ability_surfaces(line: &str) -> String {
@@ -2968,7 +2980,8 @@ pub(super) fn normalize_token_quoted_ability_surfaces(line: &str) -> String {
             }
         } else {
             let lower = part.trim_end().to_ascii_lowercase();
-            let begins_token_quote_list = lower.ends_with("tokens with")
+            let begins_token_quote_list = lower.ends_with("token with")
+                || lower.ends_with("tokens with")
                 || (lower.contains_lit(" token") && lower.ends_with(','));
             if begins_token_quote_list {
                 token_quote_list_active = true;
@@ -3569,13 +3582,17 @@ fn normalize_ability_loss_transform_surface(line: &str) -> Option<String> {
         .split(',')
         .map(str::trim)
     {
-        let part = raw_part;
+        let part = raw_part.strip_prefix("is ").unwrap_or(raw_part);
         if part.is_empty() {
             continue;
         }
 
         let mut words = part.split_whitespace().peekable();
         while let Some(word) = words.peek().copied() {
+            if matches!(word, "is" | "and") {
+                words.next();
+                continue;
+            }
             if matches!(
                 word.to_ascii_lowercase().as_str(),
                 "white" | "blue" | "black" | "red" | "green" | "colorless"
@@ -3633,7 +3650,7 @@ fn split_ability_loss_transform_name(text: &str) -> (&str, Option<String>) {
     for marker in [" is named ", " named "] {
         if let Some(idx) = lower.find(marker) {
             let name = text[idx + marker.len()..].trim();
-            return (&text[..idx], Some(title_case_card_name_fragment(name)));
+            return (&text[..idx], Some(title_case_card_name_fragment(name.trim_end_matches(" and"))));
         }
     }
     (text, None)
@@ -3917,11 +3934,13 @@ fn compact_named_library_graveyard_search_to_hand_surface(line: &str) -> Option<
     ];
     let (prefix, rest) = needles.iter().find_map(|needle| line.split_once(needle))?;
     let rest = rest.trim_end_matches('.');
-    let name = rest
-        .strip_suffix(", reveal it, put it into your hand, then shuffle")?;
+    let rest = rest.strip_suffix(" your library").unwrap_or(rest);
+    let name = rest.strip_suffix(", reveal it, put it into your hand, then shuffle")
+        .or_else(|| rest.strip_suffix(", reveal it, put it into your hand. If you search your library this way, shuffle"))
+        .or_else(|| rest.strip_suffix(". Reveal it. Put it into your hand. Then if you search your library this way, shuffle"))?;
     let name = title_case_card_name_fragment(name.trim());
     Some(format!(
-        "{prefix}Search your library for a basic land card and put it onto the battlefield tapped. Search your library and graveyard for a card named {name}, reveal it, put it into your hand, then shuffle."
+        "{prefix}Search your library for a basic land card and put it onto the battlefield tapped. Search your library and/or graveyard for a card named {name}, reveal it, put it into your hand, then shuffle."
     ))
 }
 
@@ -3997,8 +4016,20 @@ fn normalize_for_each_opponent_gain_control_followup(line: &str) -> Option<Strin
     None
 }
 
-fn compact_three_way_looked_card_distribution(line: &str) -> Option<String> {
+pub(super) fn compact_three_way_looked_card_distribution(line: &str) -> Option<String> {
     let trimmed = line.trim_end_matches('.');
+    // An unconstrained card filter can spell out all of its possible
+    // locations on each choice. Only elide the repeated default qualifier.
+    let qualifier = " in a hand, in a graveyard, or in exile";
+    let compact;
+    let trimmed = if trimmed.matches(qualifier).count() == 3
+        && trimmed.starts_with("Look at the top three cards of your library, choose ")
+    {
+        compact = trimmed.replace(qualifier, "");
+        &compact
+    } else {
+        trimmed
+    };
     let head = [
         ", choose a card, choose an other card, choose an other other card, return it to its owner's hand, put it on the bottom of its owner's library, exile it, then you may play those cards this turn",
         ", choose a card, choose another card, choose another other card, return it to its owner's hand, put it on the bottom of its owner's library, exile it, then you may play those cards this turn",
@@ -4386,7 +4417,8 @@ fn compact_clash_additional_pump_trample_surface(line: &str) -> Option<String> {
 
 fn compact_historical_spell_half_damage_surface(line: &str) -> Option<String> {
     let trimmed = line.trim();
-    let leading = trimmed.strip_prefix("Choose a player who cast one or more ")?;
+    let leading = trimmed.strip_prefix("Choose a player who cast one or more ")
+        .or_else(|| trimmed.strip_prefix("You choose a player who cast one or more "))?;
     let (card_type, rest) = leading.split_once_lit(" spells this turn. Choose one of ")?;
     if card_type.is_empty() || card_type.split_whitespace().count() != 1 {
         return None;
@@ -4427,7 +4459,7 @@ fn compact_face_down_return_then_turn_surface(line: &str) -> Option<String> {
         .split_once_lit(", then turn it face up if ")
         .or_else(|| trimmed.split_once_lit(". Turn it face up if "))?;
     let lower_return_clause = return_clause.to_ascii_lowercase();
-    if !lower_return_clause.contains_lit(", return ")
+    if !(lower_return_clause.starts_with("return ") || lower_return_clause.contains_lit(", return "))
         || !return_clause.contains_lit(" to the battlefield face down")
     {
         return None;

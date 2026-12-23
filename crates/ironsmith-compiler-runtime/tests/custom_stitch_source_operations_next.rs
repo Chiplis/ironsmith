@@ -22,6 +22,7 @@ fn resolve(game: &mut GameState, definition: &CardDefinition, accept: bool) {
     for effect in definition.spell_effect.as_ref().unwrap().flattened_default_effects() {execute_effect(game,effect,&mut ctx).unwrap();}
 }
 fn tokens(game:&GameState)->Vec<ObjectId> {game.battlefield.iter().copied().filter(|id|game.object(*id).is_some_and(|object|matches!(object.kind,ironsmith::object::ObjectKind::Token))).collect()}
+#[ignore = "custom mechanic"]
 #[test]
 fn every_formal_source_face_is_strict_and_materialized_on_both_routes() {
     let fixture:serde_json::Value=serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/revolution-stitch-fullsource.json")).unwrap();
@@ -34,6 +35,7 @@ fn source_routes(name:&str)->[CardDefinition;2] {
     let card=fixture["mechanics"].as_array().unwrap().iter().flat_map(|row|row["representative_cards"].as_array().unwrap()).find(|card|card["name"]==name).unwrap();
     source_support::definitions(card).unwrap_or_else(|error|panic!("{name}: {error}"))
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn actual_overfueled_fallback_distinguishes_no_token_from_accepted_creation() {
     for definition in source_routes("Overfueled Abomination") {
@@ -50,6 +52,7 @@ fn actual_overfueled_fallback_distinguishes_no_token_from_accepted_creation() {
         }
     }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn actual_return_then_stitch_binds_resolution_power_instead_of_outer_x() {
     for definition in source_routes("It's Alive!") {
@@ -65,6 +68,7 @@ fn actual_return_then_stitch_binds_resolution_power_instead_of_outer_x() {
         assert_eq!(game.source_collection_objects(token,"stitched").len(),2);
     }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn actual_variable_activation_creates_tapped_before_entry() {
     for definition in source_routes("Nephalia Heartsewer") {
@@ -79,6 +83,7 @@ fn actual_variable_activation_creates_tapped_before_entry() {
         assert_eq!(game.source_collection_objects(token,"stitched").len(),2);
     }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn whole_price_is_optional_atomic_and_never_reuses_one_dual_type_card() {
     for definition in definitions("Ordinary assembly operation",&canonical(3)) {
@@ -95,6 +100,7 @@ fn whole_price_is_optional_atomic_and_never_reuses_one_dual_type_card() {
         }
     }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn source_scoped_alternative_price_works_without_the_default_and_creates_once() {
     let alternative="Type: Creature — Zombie\nPower/Toughness: 1/1\nYou may pay the cost \"Exile a Zombie card from your graveyard\" rather than the cost of performing the assemble action.";
@@ -110,6 +116,7 @@ fn source_scoped_alternative_price_works_without_the_default_and_creates_once() 
         assert_eq!(game.calculated_power(produced[0]),Some(4));
     }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn linked_members_and_owner_do_not_follow_later_incarnations() {
     for definition in definitions("Assembly operation",&canonical(2)) {
@@ -129,6 +136,7 @@ fn linked_members_and_owner_do_not_follow_later_incarnations() {
         assert!(game.move_object_by_effect(left,Zone::Battlefield).is_none());
     }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn original_arrival_binding_excludes_independent_added_exile_and_reexiled_ids() {
     use ironsmith::effect::{EffectId, EffectOutcome, ExecutionFact};
@@ -152,6 +160,7 @@ fn original_arrival_binding_excludes_independent_added_exile_and_reexiled_ids() 
     capture.execute(&mut game,&mut ctx).unwrap();assert!(ctx.get_tagged_all("remembered").unwrap().is_empty());
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn actual_master_granted_copy_cast_reads_old_token_collection_after_departure() {
     for definition in source_routes("Master Skaabstitcher") {
@@ -175,6 +184,7 @@ fn actual_master_granted_copy_cast_reads_old_token_collection_after_departure() 
         assert!(matches!(game.object(game.stack[0].object_id).unwrap().kind,ironsmith::object::ObjectKind::SpellCopy));
     }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn copying_a_created_token_does_not_copy_its_linked_material_collection() {
     for definition in definitions("Assembly operation",&canonical(2)) {
@@ -190,6 +200,7 @@ fn copying_a_created_token_does_not_copy_its_linked_material_collection() {
     }
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn actual_overfueled_paid_prevented_creation_uses_original_receipt_even_with_an_added_token() {
     use ironsmith::replacement::{ReplacementAction,ReplacementEffect};

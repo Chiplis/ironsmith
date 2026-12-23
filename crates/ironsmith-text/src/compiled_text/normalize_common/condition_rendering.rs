@@ -163,9 +163,16 @@ fn describe_single_basic_land_subtype_choice(filter: &ObjectFilter) -> Option<St
         return None;
     }
 
-    let description = filter.describe();
-    let described = description.without_article();
-    (filter.subtypes.len() == 1).then(|| with_indefinite_article(described))
+    let choices = filter
+        .subtypes
+        .iter()
+        .map(|subtype| with_indefinite_article(&subtype.to_string()))
+        .collect::<Vec<_>>();
+    Some(match choices.as_slice() {
+        [left, right] => format!("{left} or {right}"),
+        [first @ .., last] => format!("{}, or {last}", first.join(", ")),
+        [] => return None,
+    })
 }
 
 fn describe_phase_step_value_comparison(
@@ -5849,6 +5856,13 @@ fn describe_condition_body(condition: &Condition) -> String {
                 }
             {
                 return text;
+            }
+            // A battlefield permanent cannot itself be countered. This
+            // condition tests the source of the countered ability.
+            if this_way_action_from_tag(tag) == Some("countered")
+                && filter == &ObjectFilter::permanent()
+            {
+                return "a permanent's ability is countered this way".to_string();
             }
             // "If that spell targets a commander you control, instead ..."
             // (Bane's Contingency): a targeting test on the countered spell

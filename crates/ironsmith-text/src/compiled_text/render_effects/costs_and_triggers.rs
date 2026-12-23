@@ -1829,6 +1829,25 @@ fn describe_cost_parts_with_target(
         // "Sacrifice this creature and any number of other ... creatures":
         // the source is selected into the same sacrificed set as the others.
         if idx + 2 < costs.len()
+            && costs[idx].is_sacrifice_self()
+            && let Some(choose) = costs[idx + 1]
+                .effect_ref()
+                .and_then(|effect| effect.downcast_ref::<crate::effects::ChooseObjectsEffect>())
+            && choose.count.is_any_number()
+            && choose.filter.controller == Some(PlayerFilter::You)
+            && let Some(sacrifice) = costs[idx + 2].effect_ref().and_then(sacrifice_view)
+            && let Some(part) = choose_then_sacrifice_cost_part(choose, sacrifice)
+            && let Some(object) = part.object_of(CostVerb::Sacrifice)
+        {
+            let object = object.strip_suffix(" you control").unwrap_or(object);
+            parts.push(CostPart::action(
+                CostVerb::Sacrifice,
+                format!("this source and {object} you control"),
+            ));
+            idx += 3;
+            continue;
+        }
+        if idx + 2 < costs.len()
             && let Some(source_choice) = costs[idx]
                 .effect_ref()
                 .and_then(|effect| effect.downcast_ref::<crate::effects::ChooseObjectsEffect>())

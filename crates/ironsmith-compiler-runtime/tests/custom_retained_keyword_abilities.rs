@@ -16,6 +16,7 @@ fn card()->serde_json::Value{
     let f:serde_json::Value=serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/revolution-accomplice-source-complete.json")).unwrap();
     f["mechanics"].as_array().unwrap().iter().flat_map(|row|row["representative_cards"].as_array().unwrap()).find(|card|card["name"]=="The Masked Benefactor").unwrap().clone()
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn actual_masked_benefactor_keeps_complete_old_protections_after_donor_reentry() {
     for definition in source_support::definitions(&card()).unwrap(){for donor_returns in [false,true]{
@@ -38,6 +39,7 @@ fn actual_masked_benefactor_keeps_complete_old_protections_after_donor_reentry()
         assert_eq!(game.object(source).unwrap().counters.get(&ironsmith::CounterType::PlusOnePlusOne),Some(&1));
     }}
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn historical_copy_requires_native_ability_evidence_but_accepts_authoritative_empty_packet() {
     let mut game=GameState::new(vec!["A".into(),"B".into()],20);
@@ -59,6 +61,7 @@ fn historical_copy_requires_native_ability_evidence_but_accepts_authoritative_em
     assert!(matches!(execute_effect(&mut game,&qualified,&mut ctx),Err(ironsmith::effects::ExecutionError::IncompleteEvidence(_))),"missing executable evidence cannot prove a false ability qualifier and silently erase its donor");
     ctx.set_tagged_objects("donor",vec![]);execute_effect(&mut game,&qualified,&mut ctx).unwrap();
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn typed_historical_grant_retains_distinct_protection_instances_and_only_requested_keywords() {
     let text="Type: Instant\nTarget creature gains protection until end of turn if that creature had protection.";

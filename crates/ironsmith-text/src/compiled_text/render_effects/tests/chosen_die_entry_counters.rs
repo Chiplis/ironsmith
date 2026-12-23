@@ -49,12 +49,10 @@ fn chosen_die_entry_counters_and_other_result_life() {
             game.force_next_die_roll(3);
             game.force_next_die_roll(8);
             let mut decisions = Decisions { result };
-            let mut ctx = crate::effects::EffectContext::new(source, alice, &mut decisions);
-            for segment in &definition.spell_effect.as_ref().unwrap().segments {
-                for effect in &segment.default_effects {
-                    crate::effects::execute_effect(&mut game, effect, &mut ctx).unwrap();
-                }
-            }
+            game.push_to_stack(crate::game_state::StackEntry::new(source, alice));
+            crate::game_loop::resolve_stack_entry_with(&mut game, &mut decisions)
+                .unwrap()
+                .expect_complete();
             let chosen = [3, 8][result];
             let other = [8, 3][result];
             assert_eq!(game.battlefield.len(), usize::from(available));

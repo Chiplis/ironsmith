@@ -57,6 +57,7 @@ fn library(game: &mut GameState, owner: PlayerId, count: usize) -> Vec<ObjectId>
     (0..count).map(|_| game.create_object_from_definition(&definition, owner, Zone::Library)).collect()
 }
 struct Choices {
+    returning_pile: Option<Vec<ironsmith::ids::StableId>>,
     pool: Vec<ObjectId>, partitioner: PlayerId, chooser: PlayerId,
     take: usize, mode: usize, x: u32,
     selected: Vec<ObjectId>, single: Option<ObjectId>, ordered: Vec<ObjectId>,
@@ -65,7 +66,7 @@ struct Choices {
 }
 impl Choices {
     fn new(pool: Vec<ObjectId>, targeted: bool, take: usize, mode: usize) -> Self {
-        Self { pool, partitioner: if targeted { C } else { A }, chooser: if targeted { A } else { C },
+        Self { returning_pile: None, pool, partitioner: if targeted { C } else { A }, chooser: if targeted { A } else { C },
             take, mode, x: 4, selected: vec![], single: None, ordered: vec![], views: vec![], targets: 0,
             pause_partition: false, pause_replacement: false, pending: false }
     }
@@ -82,7 +83,7 @@ impl DecisionMaker for Choices {
         self.targets += 1;
         vec![Target::Player(C)]
     }
-    fn decide_objects(&mut self, _: &GameState, context: &SelectObjectsContext) -> Vec<ObjectId> {
+    fn decide_objects(&mut self, game: &GameState, context: &SelectObjectsContext) -> Vec<ObjectId> {
         let candidates: Vec<_> = context.candidates.iter().filter(|candidate| candidate.legal).map(|candidate| candidate.id).collect();
         assert!(candidates.iter().all(|id| self.pool.contains(id)), "finite source set");
         if context.reveal_policy == ironsmith::decisions::context::SelectionRevealPolicy::Public {
@@ -93,6 +94,11 @@ impl DecisionMaker for Choices {
             assert_eq!(candidates.len(), self.pool.len());
             assert_eq!(context.max, Some(self.pool.len()));
             self.selected = candidates.into_iter().take(self.take).collect();
+            if let Some(expected) = &mut self.returning_pile {
+                *expected = self.pool.iter().filter(|id| !self.selected.contains(id))
+                    .map(|id| game.object(*id).unwrap().stable_id).collect();
+                expected.sort();
+            }
             self.pending = self.pause_partition;
             self.selected.clone()
         } else {
@@ -128,13 +134,24 @@ impl DecisionMaker for Choices {
         assert!(self.x >= context.min && self.x <= context.max);
         self.x
     }
-    fn decide_order(&mut self, _: &GameState, context: &OrderContext) -> Vec<ObjectId> {
+    fn decide_order(&mut self, game: &GameState, context: &OrderContext) -> Vec<ObjectId> {
         // CR 404.3: cards put into a graveyard together (the resolved spell
         // with its pile) are ordered by their owner; keep that order.
         if context.description.starts_with("Order cards put into your graveyard simultaneously") {
             return context.items.iter().map(|(id, _)| *id).collect();
         }
         assert_eq!(context.player, A);
+        // A replacement can exile the graveyard pile and put those new
+        // incarnations back into the library. This is a separate ordering.
+        if let Some(expected) = &self.returning_pile {
+            let mut actual = context.items.iter().map(|(id, _)| {
+                assert!(!self.pool.contains(id));
+                game.object(*id).unwrap().stable_id
+            }).collect::<Vec<_>>();
+            actual.sort();
+            assert_eq!(&actual, expected);
+            return context.items.iter().map(|(id, _)| *id).collect();
+        }
         assert!(context.items.iter().all(|(id, _)| self.pool.contains(id)));
         self.ordered = context.items.iter().rev().map(|(id, _)| *id).collect();
         self.ordered.clone()
@@ -302,6 +319,7 @@ fn both_original_pile_destinations_complete_before_any_replacement_added_program
                     ironsmith::target::ChooseSpec::All(graveyard), Zone::Exile, false),
             ];
             if blink_back {
+                choices.returning_pile = Some(vec![]);
                 additions.push(ironsmith::effect::Effect::move_to_zone(
                     ironsmith::target::ChooseSpec::All(ironsmith::target::ObjectFilter::default()
                         .in_zone(Zone::Exile).owned_by(ironsmith::target::PlayerFilter::You)), Zone::Library, false));

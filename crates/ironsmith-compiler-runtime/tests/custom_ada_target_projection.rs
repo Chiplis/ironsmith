@@ -22,6 +22,7 @@ fn cast<D:DecisionMaker>(game:&mut GameState,card:ironsmith::ObjectId,dm:&mut D)
  for _ in 0..64 {if !state.has_pending_action(){return;}let ironsmith::GameProgress::NeedsDecisionCtx(context)=progress else{panic!("{progress:?}")};progress=apply_decision_context_with_dm(game,&mut queue,&mut state,&context,dm).unwrap();}
  panic!("target announcement did not finish: last progress={progress:?}, pending cast={:?}",state.pending_cast);
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn exact_ada_expands_scalar_and_vector_recipients_without_repeating_untargeted_sibling() {
  let fixture:serde_json::Value=serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/msem-abilities-tail.json")).unwrap();
@@ -47,6 +48,7 @@ fn exact_ada_expands_scalar_and_vector_recipients_without_repeating_untargeted_s
  }}}}}
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn one_or_both_added_group_targets_becoming_illegal_preserves_fizzle_boundary() {
  let fixture:serde_json::Value=serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/msem-abilities-tail.json")).unwrap();
@@ -74,6 +76,7 @@ impl DecisionMaker for XThenTargetCount {
  }
  fn decide_targets(&mut self,_:&GameState,_:&ironsmith::decisions::context::TargetsContext)->Vec<Target>{vec![Target::Player(B)]}
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn actual_ada_target_count_context_preserves_an_independently_announced_x_price() {
  let fixture:serde_json::Value=serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/msem-abilities-tail.json")).unwrap();

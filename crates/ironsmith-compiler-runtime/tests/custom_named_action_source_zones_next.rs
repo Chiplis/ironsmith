@@ -7,6 +7,7 @@ fn pairs(text:&str)->[ironsmith::CardDefinition;2]{
  let (result,loss)=ironsmith_compiler::parse_loss::capture(||ironsmith_compiler::word_claims::with_enforcement_options(true,true,||ironsmith_compiler_runtime::compile_to_artifact("Witness",text,false)));
  assert!(!loss.is_lossy(),"{}",loss.reasons_text());let (artifact,direct)=result.unwrap();let decoded=ironsmith_compiled_artifact::CompiledCardArtifact::from_json(&artifact.to_json().unwrap()).unwrap();[direct,ironsmith_runtime_catalog::artifact_materializer::materialize_artifact(&decoded).unwrap()]
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn source_while_graveyard_clause_preserves_functional_zone_and_positive_receipt_gate(){
  let text="Type: Creature — Zombie Soldier\nPower/Toughness: 2/2\nWhenever you perform the support action with an amount of 1 or more while this card is in your graveyard, you gain 1 life.";

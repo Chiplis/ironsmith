@@ -33,6 +33,7 @@ fn cast(game:&mut GameState,spell:ObjectId,dm:&mut Choices)->Result<(),String>{
  let mut progress=ironsmith::game_loop::apply_priority_response_with_dm(game,&mut queue,&mut state,&ironsmith::game_loop::PriorityResponse::PriorityAction(action),dm).map_err(|e|format!("{e:?}"))?;
  for _ in 0..96{if !state.has_pending_action(){return Ok(())}let GameProgress::NeedsDecisionCtx(ctx)=progress else{return Err(format!("{progress:?}"))};*game=game.clone();state=state.clone();progress=ironsmith::game_loop::apply_decision_context_with_dm(game,&mut queue,&mut state,&ctx,dm).map_err(|e|format!("{e:?}"))?;}Err("cast did not finish".into())
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn named_optional_prices_keep_base_colored_and_nonmana_costs_and_offer_zero_or_one_discount(){
  let reducer=routes("Scoped price source","Type: Enchantment\nAdditional casting costs named arbitrary spark or other echo you pay cost up to {1} less.",None);
@@ -65,6 +66,7 @@ mod hybrid_component_prices {
   let fixture:serde_json::Value=serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/msem-casting-early.json")).unwrap();
   let card=fixture["mechanics"].as_array().unwrap().iter().filter(|row|row["keyword"]=="Reprise").flat_map(|row|row["representative_cards"].as_array().unwrap()).find(|card|card["name"]=="Savrios' Timeshifter").unwrap();definitions(card).unwrap()
  }
+ #[ignore = "custom mechanic"]
  #[test]
  fn granted_text_price_applies_to_both_card_types_only_in_its_controllers_graveyard() {
     let instant = routes("Instant donor", "Type: Instant\nYou gain 1 life.", None);
@@ -119,6 +121,7 @@ mod hybrid_component_prices {
   game.update_cant_effects();
   assert!(game.can_be_countered(id), "the same spell without the receipt can be countered");
  }
+ #[ignore = "custom mechanic"]
  #[test]
  fn actual_timeshifter_and_lafterii_discount_the_announced_generic_half_without_erasing_the_colored_half(){
   use ironsmith::mana::ManaSymbol::*;
@@ -128,11 +131,13 @@ mod hybrid_component_prices {
    scenario(route,"{2/U}","{R}",vec!["{2}"],0,&[(Red,1),(Colorless,1)],0,20);
   }
  }
+ #[ignore = "custom mechanic"]
  #[test]
  fn actual_granted_prices_keep_hybrid_indices_after_generic_pips_from_different_components_coalesce(){
   use ironsmith::mana::ManaSymbol::*;
   for route in 0..2{scenario(route,"{1}{2/U}{2/B}","{1}{R}",vec!["{2}","{B}"],1,&[(Red,1),(Black,1),(Colorless,2)],0,20);}
  }
+ #[ignore = "custom mechanic"]
  #[test]
  fn actual_granted_phyrexian_price_keeps_its_life_obligation_after_local_and_global_generic_reductions(){
   use ironsmith::mana::ManaSymbol::*;

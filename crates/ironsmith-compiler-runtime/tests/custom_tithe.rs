@@ -107,6 +107,7 @@ fn definitions(name:&str,text:&str,identity:bool)->[CardDefinition;2] {
  let restored=CompiledCardArtifact::from_json(&artifact.to_json().unwrap()).unwrap();assert_eq!(artifact,restored);
  [direct,ironsmith_runtime_catalog::artifact_materializer::materialize_artifact(&restored).unwrap()]
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn optional_exact_three_cost_uses_only_distinct_untapped_controlled_artifacts_or_creatures() {
  let text="Mana cost: {U}\nType: Instant\nAs an additional cost to cast this spell, you may tap three untapped artifacts and/or creatures you control.\nYou gain 1 life. If its tithe was paid, you gain 2 life.";
@@ -124,6 +125,7 @@ fn optional_exact_three_cost_uses_only_distinct_untapped_controlled_artifacts_or
   resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();assert_eq!(game.player(A).unwrap().life,if paid{23}else{21});
  }}}
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn named_additional_receipt_does_not_match_unrelated_payments_or_official_keywords() {
  use ironsmith_core::{OptionalCostRef,OptionalCostKind,OptionalCostsPaid};

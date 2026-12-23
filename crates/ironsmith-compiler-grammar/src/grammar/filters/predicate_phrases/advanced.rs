@@ -1698,7 +1698,7 @@ fn parse_typed_cards_in_your_hand_predicate(tokens: &[OwnedLexToken]) -> Option<
         return None;
     }
     let count = crate::util::parse_number_word_u32(count)
-        .or_else(|| count.parse::<u32>().ok())?;
+        .or_else(|| crate::util::decimal_count(count))?;
     let card_type = crate::util::parse_card_type(card_type)?;
     let mut filter = ObjectFilter::default().with_type(card_type);
     filter.zone = Some(crate::zone::Zone::Hand);
@@ -1711,7 +1711,7 @@ fn parse_typed_cards_in_your_hand_predicate(tokens: &[OwnedLexToken]) -> Option<
         } else {
             crate::effect::ValueComparisonOperator::LessThanOrEqual
         },
-        right: Value::Fixed(i32::try_from(count).ok()?),
+        right: Value::Fixed(crate::util::narrowed_i32(count)?),
     })
 }
 

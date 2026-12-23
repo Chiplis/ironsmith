@@ -184,6 +184,9 @@ fn dalkovan_groups_split_targets_repeats_in_extra_combat_and_sacrifices_each_cre
         let mut queue = TriggerQueue::new();
         for entry in check_delayed_triggers(&mut game, &event) { queue.add(entry); }
         assert_eq!(queue.entries.len(), 3, "one sacrifice registration per token batch");
+        let identities = queue.entries.iter().map(|entry| entry.trigger_identity)
+            .collect::<std::collections::HashSet<_>>();
+        assert_eq!(identities.len(), 3, "each batch must retain its own cleanup instruction");
         settle(&mut game, queue);
         assert!(created.iter().all(|id| !game.battlefield.contains(id)));
         assert!(game.battlefield.contains(&one));

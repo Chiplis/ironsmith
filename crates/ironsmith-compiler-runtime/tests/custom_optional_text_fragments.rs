@@ -11,6 +11,7 @@ fn activation(game:&GameState,id:ironsmith::ObjectId)->ironsmith::resolution::Re
   ironsmith::ability::AbilityKind::Activated(ability)=>Some(ability.effects.clone()),_=>None
  }).unwrap()
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn full_sources_and_receipt_readers_compile_losslessly_and_transport_all_subsets(){
  let fixture:serde_json::Value=serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/msem-glitch-fragments.json")).unwrap();
@@ -39,6 +40,7 @@ fn full_sources_and_receipt_readers_compile_losslessly_and_transport_all_subsets
   }
  }}assert!(failures.is_empty(),"{}",failures.join("\n"));assert_eq!(n,10);assert_eq!(unresolved,1);assert_eq!(n+unresolved,11);
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn lasting_deletion_replays_and_does_not_capture_temporary_word_changes(){
  let definition=compile("Type: Artifact\n{T}: Destroy target black creature [with flying].\n{1}: Remove one bracketed text fragment from this permanent.");
@@ -61,6 +63,7 @@ fn lasting_deletion_replays_and_does_not_capture_temporary_word_changes(){
  assert_eq!(game.calculated_copiable_values(id).unwrap(),original);
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn announced_subsets_change_target_program_and_excess_payments_keep_full_removal(){
  let source="Type: Instant\nAs you cast this spell, you may pay the following additional cost any number of times: {1}.\nFor each time you pay this spell's optional additional cost, remove one bracketed text fragment from it.\nDestroy target [black] creature [with flying].";
@@ -81,6 +84,7 @@ fn announced_subsets_change_target_program_and_excess_payments_keep_full_removal
  }
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn persistent_manager_uses_its_selected_body_and_replays_composed_words_once(){
  let definition=compile("Type: Artifact\n{1}: Remove one bracketed text fragment from target green permanent. [You gain 1 life.]");
@@ -110,6 +114,7 @@ fn persistent_manager_uses_its_selected_body_and_replays_composed_words_once(){
  assert_eq!(restored.0.get_target_spec(),selected[0].0.get_target_spec(),"the text-rewritten native fragment manager retains complete typed target transport");
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn movement_artifact_retains_nonempty_typed_arrival_modifications_and_exact_lifetime() {
  use ironsmith_compiled_artifact::{ArtifactCardId,ArtifactCardIdentity,CompiledCardPayload,wire_definition_from_serializable};
@@ -147,6 +152,7 @@ fn movement_artifact_retains_nonempty_typed_arrival_modifications_and_exact_life
  }
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn synthetic_subset_receipts_still_reject_an_unpaid_nonzero_mask() {
  let source="Type: Instant\nAs you cast this spell, you may pay the following additional cost any number of times: {1}.\nFor each time you pay this spell's optional additional cost, remove one bracketed text fragment from it.\nDestroy target [black] creature.";

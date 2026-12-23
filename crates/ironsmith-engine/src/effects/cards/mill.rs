@@ -425,9 +425,7 @@ impl CostExecutableEffect for MillEffect {
         if (available as u64) >= count {
             Ok(())
         } else {
-            Err(crate::effects::CostValidationError::Other(
-                "not enough cards in library to pay mill cost".to_string(),
-            ))
+            Err(crate::effects::CostValidationError::NotEnoughCards)
         }
     }
 }

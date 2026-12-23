@@ -280,7 +280,8 @@ fn counted_fatigue_skips_and_added_draw_continuation_survive_exchange_and_replay
     assert!(matches!(advance(&mut wasm).unwrap(), TurnAction::Continue));
     assert_eq!(wasm.game.pending_step_skips(player, Step::Draw), 0);
     assert!(wasm.game.player(player).unwrap().hand.is_empty());
-    assert!(matches!(advance(&mut wasm).unwrap(), TurnAction::Continue));
+    // The added draw is part of the same phase, so it resumes directly.
+
     assert!(matches!(wasm.runner.as_ref().unwrap().state(), TurnState::FirstMain));
     wasm.game.turn.phase = Phase::Beginning;
     wasm.game.turn.step = Some(Step::Draw);

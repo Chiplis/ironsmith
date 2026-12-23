@@ -1751,6 +1751,9 @@ const SENTENCE_COMPOSITION: &[Reading] = &[
             let tokens = input.tokens;
             (super::super::super::sentence_unsupported::diagnose_known_partial_parse_lexed(tokens))
                 .is_none()
+                // A result gate owns the whole continuation, including its
+                // trailing "then" clause. Splitting here would lose that scope.
+                && !input.claimed_by("leading-result-prefix")
                 && !(has_unrecognized_leading_effect_label(tokens))
         },
         read: |input| input.outcome(part_5::read_explicit_comma_then_boundary(input)),

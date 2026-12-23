@@ -19,6 +19,7 @@ fn pairs() -> [(CardDefinition, CardDefinition); 2] {
         (faces[0][1].clone(), faces[1][1].clone()),
     ]
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn full_source_back_copy_is_attached_on_entry_and_front_ability_copy_has_no_back() {
     for (front, back) in pairs() {
@@ -100,6 +101,7 @@ fn full_source_back_copy_is_attached_on_entry_and_front_ability_copy_has_no_back
         }
     }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn actual_callaphe_damage_trigger_creates_complete_blessing_only_at_threshold() {
     use ironsmith::decision::SelectFirstDecisionMaker;

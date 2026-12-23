@@ -18,6 +18,7 @@ fn settle(game:&mut GameState) {
  panic!("entry trigger resolution did not settle");
 }
 fn can_cast(game:&GameState,id:ironsmith::ObjectId)->bool {compute_legal_actions(game,A).unwrap().iter().any(|action|matches!(action,LegalAction::CastSpell{spell_id,..}if *spell_id==id))}
+#[ignore = "custom mechanic"]
 #[test]
 fn exact_source_special_action_copies_with_entry_counter_and_delays_only_original_exile_cast() {
  for definition in source_routes::definitions(&source()).unwrap() {

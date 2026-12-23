@@ -749,6 +749,9 @@ pub fn compute_delayed_trigger_identity(delayed: &DelayedTrigger) -> TriggerIden
     let mut hasher = DefaultHasher::new();
     delayed.trigger.hash_matcher(&mut hasher);
     delayed.effects.all_effects().len().hash(&mut hasher);
+    // Distinct batches can share the source, cleanup event and effect shape.
+    // Keep their simultaneous-match alternatives separate (CR 603.7b).
+    delayed.target_objects.hash(&mut hasher);
     delayed.one_shot.hash(&mut hasher);
     delayed.not_before_turn.hash(&mut hasher);
     delayed.expires_at_turn.hash(&mut hasher);

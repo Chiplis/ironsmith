@@ -176,7 +176,7 @@ fn territorial_kavu_discard_mode_defers_discard_until_resolution_and_draws() {
     let before_resolution = wasm.game.clone();
     let mut dm = WasmReplayDecisionMaker::new(&[]);
     ironsmith::game_loop::resolve_stack_entry_with(&mut wasm.game, &mut dm)
-        .expect("resolution should pause for the discard").expect_complete();
+        .expect("resolution should pause for the discard").expect_pending();
     let (prompt, _, _, _) = dm.finish();
     let ctx = match prompt {
         Some(DecisionContext::SelectObjects(ctx)) => ctx,

@@ -1951,13 +1951,28 @@ pub(super) fn describe_counted_sacrifice_reflexive_names_sacrificed_objects() {
 
 #[test]
 pub(super) fn describe_if_happened_choose_one_followup_as_reflexive_modal_choice() {
-    let followup = Effect::if_then(
+    let conditional = Effect::if_then(
         crate::effect::EffectId(0),
         EffectPredicate::Happened,
         vec![Effect::choose_one(vec![
             ironsmith_core::EffectMode::new("Draw a card", vec![Effect::draw(Value::Fixed(1))]),
             ironsmith_core::EffectMode::new("Gain 2 life", vec![Effect::gain_life(2)]),
         ])],
+    );
+
+    assert_eq!(
+        describe_effect(&conditional),
+        "If you do, choose one —\n• Draw a card.\n• Gain 2 life."
+    );
+
+    let followup = Effect::reflexive_trigger(
+        crate::effect::EffectId(0),
+        EffectPredicate::Happened,
+        vec![Effect::choose_one(vec![
+            ironsmith_core::EffectMode::new("Draw a card", vec![Effect::draw(Value::Fixed(1))]),
+            ironsmith_core::EffectMode::new("Gain 2 life", vec![Effect::gain_life(2)]),
+        ])],
+        vec![],
     );
 
     assert_eq!(
@@ -1976,13 +1991,14 @@ pub(super) fn describe_with_id_exile_choose_one_followup_as_reflexive_modal_choi
         ))
         .tag(exiled_tag),
     );
-    let followup = Effect::if_then(
+    let followup = Effect::reflexive_trigger(
         crate::effect::EffectId(0),
         EffectPredicate::Happened,
         vec![Effect::choose_one(vec![
             ironsmith_core::EffectMode::new("Draw a card", vec![Effect::draw(Value::Fixed(1))]),
             ironsmith_core::EffectMode::new("Gain 2 life", vec![Effect::gain_life(2)]),
         ])],
+        vec![],
     );
 
     assert_eq!(
@@ -2016,13 +2032,14 @@ pub(super) fn describe_with_id_move_to_exile_choose_one_followup_as_reflexive_mo
             true,
         ),
     );
-    let followup = Effect::if_then(
+    let followup = Effect::reflexive_trigger(
         crate::effect::EffectId(0),
         EffectPredicate::Happened,
         vec![Effect::choose_one(vec![
             ironsmith_core::EffectMode::new("Draw a card", vec![Effect::draw(Value::Fixed(1))]),
             ironsmith_core::EffectMode::new("Gain 2 life", vec![Effect::gain_life(2)]),
         ])],
+        vec![],
     );
 
     assert_eq!(
@@ -7669,7 +7686,7 @@ pub(super) fn nested_removed_counter_metric_scaled_mana_keeps_counter_kind() {
 
     assert_eq!(
         describe_effect_list(&[producer, add]),
-        "Tap it and remove all charge counters from it. Add {C} for each charge counter removed this way"
+        "Tap this source and remove all charge counters from it. Add {C} for each charge counter removed this way"
     );
 }
 

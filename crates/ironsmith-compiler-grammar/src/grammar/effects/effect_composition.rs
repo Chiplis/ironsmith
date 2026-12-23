@@ -784,7 +784,7 @@ pub fn parse_untargeted_life_bid_sentences<'a>(
             crate::word_claims::claim_words(any_number);
             None
         }
-        [amount] => Some(amount.parse::<u32>().ok()?),
+        [amount] => Some(crate::util::decimal_count(amount)?),
         _ => return None,
     };
     let reward_words = parser_token_word_refs(reward);

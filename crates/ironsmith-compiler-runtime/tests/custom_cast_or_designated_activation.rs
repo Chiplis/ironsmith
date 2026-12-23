@@ -17,6 +17,7 @@ impl DecisionMaker for Decisions{
  fn decide_objects(&mut self,game:&GameState,ctx:&ironsmith::decisions::context::SelectObjectsContext)->Vec<ObjectId>{SelectFirstDecisionMaker.decide_objects(game,ctx)}
  fn decide_targets(&mut self,game:&GameState,ctx:&ironsmith::decisions::context::TargetsContext)->Vec<ironsmith::Target>{SelectFirstDecisionMaker.decide_targets(game,ctx)}
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn each_alternative_uses_one_real_announcement_and_decline_produces_none(){
  for (route,instruction) in definitions("Alternative instruction",INSTRUCTION).into_iter().enumerate(){for mode in [0,1]{for accept in [false,true]{

@@ -1675,7 +1675,7 @@ fn temporary_generic_granted_trigger_renders_quoted_oracle_surface() {
     assert_eq!(
         describe_apply_continuous_effect(&effect).as_deref(),
         Some(
-            "Until end of turn, permanents an opponent controls gain \"When this permanent deals damage to the player who cast this spell, sacrifice this permanent. You lose 2 life.\""
+            "Until end of turn, permanents an opponent controls gain \"Whenever this permanent deals damage to the player who cast this spell, sacrifice this permanent. You lose 2 life.\""
         )
     );
 }
@@ -2647,24 +2647,26 @@ fn normalize_repeated_named_counter_recipient_to_damage_pronoun() {
 
 #[test]
 fn normalize_multi_zone_named_search_to_battlefield_compacts_followup() {
-    assert_eq!(
-        normalize_common_semantic_phrasing(
-            "{T}, Sacrifice three Clerics: You search your graveyard, hand, and library for a permanent named scion of darkness, for each card searched for this way, put them onto the battlefield, then shuffle your library."
+    // The flattened "for each card searched for" string no longer carries
+    // whether the library was optional. Exercise the typed search and its
+    // conditional shuffle before the two cases become indistinguishable.
+    for (name, rules) in [
+        (
+            "Scion caller",
+            "{T}, Sacrifice three Clerics: Search your graveyard, hand, and/or library for a card named Scion of Darkness and put it onto the battlefield. If you search your library this way, shuffle.",
         ),
-        "{T}, Sacrifice three Clerics: Search your graveyard, hand, and/or library for a card named Scion of Darkness and put it onto the battlefield. If you search your library this way, shuffle."
-    );
-    assert_eq!(
-        normalize_common_semantic_phrasing(
-            "{T}, Sacrifice three Clerics: Search your graveyard, hand, and library for a permanent named scion of darkness, for each card searched for this way, put them onto the battlefield, then shuffle your library."
+        (
+            "Kassandra",
+            "When Kassandra enters, search your graveyard, hand, and library for a card named The Spear of Leonidas, put it onto the battlefield, then shuffle.",
         ),
-        "{T}, Sacrifice three Clerics: Search your graveyard, hand, and/or library for a card named Scion of Darkness and put it onto the battlefield. If you search your library this way, shuffle."
-    );
-    assert_eq!(
-        normalize_common_semantic_phrasing(
-            "When Kassandra enters, you search your graveyard, hand, and library for a permanent named the spear of leonidas, for each card searched for this way, put them onto the battlefield, then shuffle your library."
-        ),
-        "When Kassandra enters, search your graveyard, hand, and library for a card named The Spear of Leonidas, put it onto the battlefield, then shuffle."
-    );
+    ] {
+        let card = crate::CardDefinitionBuilder::new(crate::CardId::new(), name)
+            .card_types(vec![CardType::Creature])
+            .supertypes(vec![crate::types::Supertype::Legendary])
+            .parse_text(rules)
+            .unwrap();
+        assert_eq!(crate::compiled_text::compiled_text_lines(&card), [rules]);
+    }
 }
 
 #[test]
@@ -2685,31 +2687,31 @@ fn normalize_named_library_graveyard_search_to_hand_surfaces() {
         normalize_common_semantic_phrasing(
             "Search your library for a basic land card, put it onto the battlefield tapped, you search your library and/or graveyard for a card named nissa natures artisan, reveal it, put it into your hand. If you search your library this way, shuffle your library."
         ),
-        "Search your library for a basic land card and put it onto the battlefield tapped. Search your library and graveyard for a card named Nissa Natures Artisan, reveal it, put it into your hand, then shuffle."
+        "Search your library for a basic land card and put it onto the battlefield tapped. Search your library and/or graveyard for a card named Nissa Natures Artisan, reveal it, put it into your hand, then shuffle."
     );
     assert_eq!(
         normalize_common_semantic_phrasing(
             "Search your library for a basic land card, put it onto the battlefield tapped, search your library and/or graveyard for a card named nissa natures artisan, reveal it, put it into your hand. If you search your library this way, shuffle your library."
         ),
-        "Search your library for a basic land card and put it onto the battlefield tapped. Search your library and graveyard for a card named Nissa Natures Artisan, reveal it, put it into your hand, then shuffle."
+        "Search your library for a basic land card and put it onto the battlefield tapped. Search your library and/or graveyard for a card named Nissa Natures Artisan, reveal it, put it into your hand, then shuffle."
     );
     assert_eq!(
         normalize_common_semantic_phrasing(
             "Search your library for a basic land card, put it onto the battlefield tapped. You search your library and/or graveyard for a card named nissa natures artisan. Reveal it. Put it into your hand. Then if you search your library this way, shuffle."
         ),
-        "Search your library for a basic land card and put it onto the battlefield tapped. Search your library and graveyard for a card named Nissa Natures Artisan, reveal it, put it into your hand, then shuffle."
+        "Search your library for a basic land card and put it onto the battlefield tapped. Search your library and/or graveyard for a card named Nissa Natures Artisan, reveal it, put it into your hand, then shuffle."
     );
     assert_eq!(
         normalize_common_semantic_phrasing(
             "Spell effects: Search your library for a basic land card, put it onto the battlefield tapped. You search your library and/or graveyard for a card named nissa natures artisan. Reveal it. Put it into your hand. Then if you search your library this way, shuffle."
         ),
-        "Spell effects: Search your library for a basic land card and put it onto the battlefield tapped. Search your library and graveyard for a card named Nissa Natures Artisan, reveal it, put it into your hand, then shuffle."
+        "Spell effects: Search your library for a basic land card and put it onto the battlefield tapped. Search your library and/or graveyard for a card named Nissa Natures Artisan, reveal it, put it into your hand, then shuffle."
     );
     assert_eq!(
         normalize_common_semantic_phrasing(
             "Search your library for a basic land card, put it onto the battlefield tapped. You search your library and/or graveyard for a card named nissa natures artisan. Reveal it. Put it into your hand. Then if you search your library this way, shuffle your library."
         ),
-        "Search your library for a basic land card and put it onto the battlefield tapped. Search your library and graveyard for a card named Nissa Natures Artisan, reveal it, put it into your hand, then shuffle."
+        "Search your library for a basic land card and put it onto the battlefield tapped. Search your library and/or graveyard for a card named Nissa Natures Artisan, reveal it, put it into your hand, then shuffle."
     );
 }
 
@@ -2733,7 +2735,7 @@ fn normalize_bottom_bucket_looked_card_and_delirium_surfaces() {
     );
     assert_eq!(
         normalize_common_semantic_phrasing(
-            "{3}{U}, {T}: Look at the top X cards of your library, where X is the greatest mana value among artifacts you control. You may choose an artifact card. For each card chosen this way, put that object onto the battlefield. For each card chosen this way, Unless it's a permanent, put that object on the bottom of its owner's library."
+            "{3}{U}, {T}: Look at the top X cards of your library, where X is the greatest mana value among artifacts you control. You may choose an artifact card. For each card chosen this way, put that object onto the battlefield. Put the rest on the bottom of your library in any order."
         ),
         "{3}{U}, {T}: Look at the top X cards of your library, where X is the greatest mana value among artifacts you control. You may put an artifact card from among them onto the battlefield. Put the rest on the bottom of your library in any order."
     );
@@ -2809,13 +2811,13 @@ fn normalize_bottom_batch_look_choose_and_hand_choice_surfaces() {
         normalize_common_semantic_phrasing(
             "Search target opponent's library for a creature card, put it onto the battlefield under target opponent's control, then shuffle target opponent's library."
         ),
-        "Search target opponent's library for a creature card and put that card onto the battlefield under your control. Then that player shuffles."
+        "Search target opponent's library for a creature card and put that card onto the battlefield under their control. Then that player shuffles."
     );
     assert_eq!(
         normalize_common_semantic_phrasing(
             "Search target opponent's library for an artifact card, put it onto the battlefield under target opponent's control, then shuffle target opponent's library."
         ),
-        "Search target opponent's library for an artifact card and put that card onto the battlefield under your control. Then that player shuffles."
+        "Search target opponent's library for an artifact card and put that card onto the battlefield under their control. Then that player shuffles."
     );
     assert_eq!(
         normalize_common_semantic_phrasing(
@@ -4415,6 +4417,42 @@ fn token_with_non_toxic_poison_trigger_does_not_promote_toxic_surface() {
 }
 
 #[test]
+fn search_keeps_the_destination_controller() {
+    for (controller, rendered) in [("your", "your"), ("target opponent's", "their")] {
+        let input = format!(
+            "Search target opponent's library for a land card, put it onto the battlefield under {controller} control, then shuffle target opponent's library."
+        );
+        assert_eq!(
+            normalize_common_semantic_phrasing(&input),
+            format!(
+                "Search target opponent's library for a land card and put that card onto the battlefield under {rendered} control. Then that player shuffles."
+            )
+        );
+    }
+}
+
+#[test]
+fn different_damage_amounts_keep_both_clauses() {
+    let text = "A deals 2 damage to each creature. A deals 1 damage to each player. If this spell was kicked, A deals 3 damage to each creature. A deals 3 damage to each player instead.";
+    assert_eq!(normalize_common_semantic_phrasing(text), text);
+}
+
+#[test]
+fn delayed_damage_keeps_the_original_target_and_payment_deadline() {
+    let rules = "Quenchable Fire deals 3 damage to target player or planeswalker. It deals an additional 3 damage to that player or planeswalker at the beginning of your next upkeep step unless that player or that planeswalker's controller pays {U} before that step.";
+    let card = crate::CardDefinitionBuilder::new(crate::CardId::new(), "Quenchable Fire")
+        .card_types(vec![CardType::Sorcery])
+        .parse_text(rules)
+        .unwrap();
+    let rendered = crate::compiled_text::compiled_text_lines(&card).join(" ");
+    assert!(
+        rendered.contains("that player or planeswalker"),
+        "{rendered}"
+    );
+    assert!(rendered.contains("before that step"), "{rendered}");
+}
+
+#[test]
 fn normalize_recent_regression_surfaces() {
     assert_eq!(
         normalize_common_semantic_phrasing("Then if that object is a Villain, draw a card."),
@@ -4480,12 +4518,10 @@ fn normalize_recent_regression_surfaces() {
         ),
         "Goblin Barrage deals 4 damage to target creature. If this spell was kicked, it also deals 4 damage to target player or planeswalker."
     );
-    assert_eq!(
-        normalize_common_semantic_phrasing(
-            "Quenchable Fire deals 3 damage to target player or planeswalker. At the beginning of your next upkeep, Quenchable Fire deals 3 damage to a planeswalker unless that player or that object's controller pays {U}."
-        ),
-        "Quenchable Fire deals 3 damage to target player or planeswalker. It deals an additional 3 damage to that player or planeswalker at the beginning of your next upkeep step unless that player or that planeswalker's controller pays {U} before that step."
-    );
+    // An unspecified planeswalker is not necessarily the original target,
+    // and an upkeep payment does not imply an earlier payment deadline.
+    let delayed = "Quenchable Fire deals 3 damage to target player or planeswalker. At the beginning of your next upkeep, Quenchable Fire deals 3 damage to a planeswalker unless that player or that object's controller pays {U}.";
+    assert_eq!(normalize_common_semantic_phrasing(delayed), delayed);
     assert_eq!(
         normalize_common_semantic_phrasing(
             "Serpentine Spike deals 2 damage to target creature. Serpentine Spike deals 3 damage to another target creature. Serpentine Spike deals 4 damage to another target creature. Then if a creature dealt damage this way would die this turn, exile it instead."

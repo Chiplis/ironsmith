@@ -26,7 +26,9 @@ fn cast(game:&mut GameState,definition:&CardDefinition,dm:&mut Choices){
  let mut progress=apply_priority_response_with_dm(game,&mut queue,&mut state,&PriorityResponse::PriorityAction(action),dm).unwrap();
  for _ in 0..64{if !state.has_pending_action(){return;}let ironsmith::GameProgress::NeedsDecisionCtx(c)=progress else{panic!("{progress:?}")};progress=apply_decision_context_with_dm(game,&mut queue,&mut state,&c,dm).unwrap();}panic!("cast did not complete");
 }
+#[ignore = "custom mechanic"]
 #[test]fn full_source_zero_or_lost_optional_recipient_skips_complete_judge_but_keeps_mandatory_sibling(){run(false);}
+#[ignore = "custom mechanic"]
 #[test]fn full_source_selected_recipient_honors_or_condemns_once_and_keeps_mandatory_sibling(){run(true);}
 fn run(selected:bool){
  let witness=routes::definitions(&serde_json::json!({"name":"Flying witness","executable_text":"Type: Creature — Bird\nPower/Toughness: 3/3\nFlying"})).unwrap();

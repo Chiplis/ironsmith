@@ -92,7 +92,7 @@ fn normalize_until_your_next_turn_duration_order(line: &str) -> String {
     // A trailing duration belongs only to the final coordinated action. Do
     // not use an earlier animation clause as evidence that a later grant's
     // duration should be hoisted over the whole triggered ability.
-    let scoped_body = body;
+    let scoped_body = body.rsplit_once(", then ").map_or(body, |(_, tail)| tail);
     let scoped_body_lower = scoped_body.to_ascii_lowercase();
     if !scoped_body_lower.contains("base power and toughness")
         && !scoped_body_lower.contains("less to cast")

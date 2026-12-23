@@ -270,9 +270,7 @@ impl CostExecutableEffect for ExileTopOfLibraryEffect {
         if available >= count {
             Ok(())
         } else {
-            Err(CostValidationError::Other(
-                "not enough cards in library to pay exile-top cost".to_string(),
-            ))
+            Err(CostValidationError::NotEnoughCards)
         }
     }
 }

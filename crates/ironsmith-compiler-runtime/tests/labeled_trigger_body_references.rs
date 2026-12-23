@@ -31,7 +31,7 @@ fn viv_vision_draws_only_while_her_power_is_at_least_four() {
             .find(|debug| debug.contains("DrawCardsEffect"))
             .expect("attack trigger draws");
         assert!(attack.contains("ConditionalEffect"), "{attack}");
-        assert!(attack.contains("SourcePowerAtLeast(4)"), "{attack}");
+        assert!(attack.contains("SourcePowerAtLeast(4, Possessive)"), "{attack}");
     }
 }
 

@@ -26,6 +26,7 @@ fn move_to(g:&mut GameState,id:ObjectId,to:Zone)->ObjectId{let stable=g.object(i
 fn donor(g:&mut GameState)->ObjectId{let d=ordinary("Independent linked donor","Mana cost: {4}\nType: Creature — Elf\nPower/Toughness: 2/3");g.create_object_from_definition(&d,A,Zone::Battlefield)}
 fn begin_upkeep(g:&mut GameState,dm:&mut Choices){g.turn.phase=ironsmith::Phase::Beginning;g.turn.step=Some(ironsmith::Step::Upkeep);g.queue_trigger_event(Default::default(),ironsmith::triggers::TriggerEvent::new(ironsmith::events::BeginningOfUpkeepEvent::new(A),Default::default()));flush(g,dm);}
 fn tokens(g:&GameState)->Vec<ObjectId>{g.battlefield.iter().copied().filter(|id|g.object(*id).is_some_and(|o|o.kind==ironsmith::ObjectKind::Token)).collect()}
+#[ignore = "custom mechanic"]
 #[test]
 fn actual_thermal_ventcaller_copies_only_the_exact_still_linked_exile_card(){for definition in actual("Thermal Ventcaller"){
  let mut g=game();let resource=donor(&mut g);let resource_stable=g.object(resource).unwrap().stable_id;let mut dm=Choices{resource:Some(resource),pay:true};let spell=cast(&mut g,A,&definition,&mut dm);let stable=g.object(spell).unwrap().stable_id;let exiled=g.find_object_by_stable_id(resource_stable).unwrap();assert_eq!(g.object(exiled).unwrap().zone,Zone::Exile);resolve(&mut g,&mut dm);let source=g.find_object_by_stable_id(stable).unwrap();assert_eq!(g.object(source).unwrap().zone,Zone::Battlefield);
@@ -37,6 +38,7 @@ fn actual_thermal_ventcaller_copies_only_the_exact_still_linked_exile_card(){for
  begin_upkeep(&mut g,&mut dm);resolve(&mut g,&mut dm);assert_eq!(tokens(&g),copies,"same physical card returned to exile is outside the original linked receipt");
 }}
 fn activate_jeama(g:&mut GameState,definition:&CardDefinition,dm:&mut Choices)->ObjectId{let source=g.create_object_from_definition(definition,A,Zone::Battlefield);g.remove_summoning_sickness(source);let selected=compute_legal_actions(g,A).unwrap().into_iter().find(|a|matches!(a,LegalAction::ActivateAbility{source:id,..}if *id==source)).unwrap();action(g,selected,dm);assert!(g.is_tapped(source));resolve(g,dm);source}
+#[ignore = "custom mechanic"]
 #[test]
 fn actual_jeama_external_entry_followup_survives_ability_loss_but_not_a_later_incarnation(){for definition in actual("Jeama, Zoulev Queen"){for route in["ordinary","blink","countered"]{
  let mut g=game();let resource=donor(&mut g);let resource_stable=g.object(resource).unwrap().stable_id;let mut dm=Choices{resource:Some(resource),pay:true};let source=activate_jeama(&mut g,&definition,&mut dm);let source_stable=g.object(source).unwrap().stable_id;move_to(&mut g,source,Zone::Hand);

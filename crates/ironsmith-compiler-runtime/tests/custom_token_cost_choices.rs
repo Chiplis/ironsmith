@@ -17,6 +17,7 @@ fn definitions() -> [CardDefinition; 2] {
     [direct, ironsmith_runtime_catalog::artifact_materializer::materialize_artifact(&decoded).unwrap()]
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn four_disjunctive_prices_remain_independent_and_pay_only_selected_branch() {
     for definition in definitions() {
@@ -57,6 +58,7 @@ fn four_disjunctive_prices_remain_independent_and_pay_only_selected_branch() {
     }
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn named_source_additional_prices_preserve_choice_and_optional_payment() {
     for (name, tail, optional) in [

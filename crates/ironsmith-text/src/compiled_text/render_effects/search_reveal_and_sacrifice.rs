@@ -1243,7 +1243,25 @@ pub(super) fn describe_for_players_may_search_library_then_shuffle(
         return None;
     };
     let with_id = search_effect.downcast_ref::<crate::effects::WithIdEffect>()?;
-    let may = with_id.effect.downcast_ref::<crate::effects::MayEffect>()?;
+    let (action, qualifier) = if let Some(branch) = with_id
+        .effect
+        .downcast_ref::<crate::effects::ConditionalEffect>()
+    {
+        let [action] = branch.if_true.as_slice() else {
+            return None;
+        };
+        if !branch.if_false.is_empty() || subject == "You" {
+            return None;
+        }
+        let condition = describe_condition(&branch.condition);
+        (
+            action,
+            format!(" who {}", condition.strip_prefix("that player ")?),
+        )
+    } else {
+        (with_id.effect.as_ref(), String::new())
+    };
+    let may = action.downcast_ref::<crate::effects::MayEffect>()?;
     if may.decider != Some(PlayerFilter::IteratedPlayer) {
         return None;
     }
@@ -1277,8 +1295,19 @@ pub(super) fn describe_for_players_may_search_library_then_shuffle(
     }
 
     let search_text = describe_search_sequence(sequence)?;
+    let search_text = lowercase_first(&search_text)
+        .replace("that player's library", "their library")
+        .replace("that player controls", "they control");
+    let mut search_text = search_text;
+    if let Some((head, amount)) = search_text.split_once(", where X is ")
+        && let Some((number, tail)) = amount.split_once(" minus ")
+        && let Ok(n) = number.parse::<u32>()
+        && let Some(count) = small_number_word(n)
+    {
+        search_text = format!("{head}, where X is {count} minus {tail}");
+    }
     Some(format!(
-        "{subject} may {search_text}. Then {} who searched their library this way shuffles",
+        "{subject}{qualifier} may {search_text}. Then {} who searched their library this way shuffles",
         lowercase_first(subject)
     ))
 }
@@ -6816,11 +6845,7 @@ mod simple_create_token_bundle_tests {
         .color_indicator(crate::color::ColorSet::WHITE)
         .power_toughness(crate::card::PowerToughness::fixed(1, 1))
         .build();
-        let food =
-            crate::cards::builders::CardDefinitionBuilder::new(crate::ids::CardId::new(), "Food")
-                .token()
-                .card_types(vec![CardType::Artifact])
-                .build();
+        let food = crate::cards::tokens::food_token_definition();
         let dynamic = vec![Effect::new(crate::effects::SequenceEffect::coordinated(
             vec![
                 Effect::new(crate::effects::CreateTokenEffect::new(

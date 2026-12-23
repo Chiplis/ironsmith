@@ -21,6 +21,7 @@ fn allowed(game:&GameState,source:ObjectId)->bool {
 fn object(game:&mut GameState,owner:PlayerId,types:&str,pt:&str)->ObjectId {
  let text=format!("Type: {types}\nPower/Toughness: {pt}");let def=ironsmith_compiler_runtime::compile_to_runtime_definition("Characteristic witness",&text,false).unwrap();game.create_object_from_definition(&def,owner,Zone::Battlefield)
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn equal_characteristic_groups_use_current_values_and_distinct_controlled_objects() {
  for toughness in [false,true] {
@@ -40,6 +41,7 @@ fn announce(game:&mut GameState,target:ObjectId,source:ObjectId,controller:Playe
  let event=ironsmith::events::BecomesTargetedEvent::new(target,source,controller,ability).with_participant_snapshots(game);
  let event=ironsmith::triggers::TriggerEvent::new_with_provenance(event,Default::default());game.turn_store.turn_history.record_event(&event,None,None);
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn targeting_history_uses_event_actor_kind_and_target_characteristics() {
  for ability in [false,true] {

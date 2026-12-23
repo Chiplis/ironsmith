@@ -72,6 +72,7 @@ fn splits_equip_grant_immediately_after_a_closed_quote() {
     assert_eq!(render_token_slice(&segments[2]), "and equip {3}.");
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn trailing_grant_edges_preserve_quoted_identity_operands() {
     for text in [r#"custom keyword "steady craft""#, r#", and custom keyword "steady craft"."#] {

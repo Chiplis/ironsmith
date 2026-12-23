@@ -61,6 +61,7 @@ struct Choices {
     boolean_calls: usize,
     mana_calls: usize,
     object_calls: usize,
+    empty_searches: usize,
     objects: VecDeque<Vec<ObjectId>>,
 }
 impl DecisionMaker for Choices {
@@ -78,6 +79,13 @@ impl DecisionMaker for Choices {
         }
     }
     fn decide_objects(&mut self, game: &GameState, ctx: &SelectObjectsContext) -> Vec<ObjectId> {
+        if ctx.private_search && ctx.candidates.is_empty() {
+            // A private search still opens an inspection window with no legal hits.
+            assert_eq!((ctx.min, ctx.max), (0, Some(0)));
+            assert!(ctx.require_explicit_choice);
+            self.empty_searches += 1;
+            return vec![];
+        }
         self.object_calls += 1;
         if let Some(chosen) = self.objects.pop_front() {
             for id in &chosen {
@@ -406,6 +414,7 @@ fn paid_cost_with_no_land_choice_keeps_an_empty_result_and_finishes_shuffle() {
         assert_eq!(count(&game, EventKind::ShuffleLibrary), 1);
         assert_eq!(game.player(A).unwrap().library.len(), library.len());
         for id in library { assert_eq!(game.object(id).unwrap().zone, Zone::Library); }
+        assert_eq!(choices.empty_searches, 1);
         assert_eq!(choices.object_calls, 0, "known-empty choice must not reuse the source or invent a land");
     }
 }

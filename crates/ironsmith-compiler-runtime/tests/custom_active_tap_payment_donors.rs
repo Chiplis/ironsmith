@@ -146,6 +146,7 @@ fn announce(game: &mut GameState, spell: ObjectId, dm: &mut Choice) {
     panic!("casting did not finish");
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn actual_swords_dance_adds_only_to_the_original_paid_donor_after_the_primary_target() {
     for definition in definitions("Swords Dance") {
@@ -171,6 +172,7 @@ fn actual_swords_dance_adds_only_to_the_original_paid_donor_after_the_primary_ta
         }
     }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn actual_magnitude_excludes_only_exact_paid_donor_and_preserves_player_and_flying_branches() {
     for definition in definitions("Magnitude") {

@@ -2,7 +2,7 @@ import { playPreferenceStorage, readPlayPreference, writePlayPreference } from '
 import { createResolveGroup, observeResolveGroup, rememberGroupChoice, replayGroupChoice } from './resolve-group.js';
 import { priorityCommandForAction } from './sync-commands.js';
 import { normalizePhaseStep } from './constants.js';
-import { COMBAT_STEPS, priorityStopMode, priorityStepKey } from './priority-stops.js';
+import { COMBAT_STEPS, playerPriorityStopKey, priorityStopMode, priorityStepKey } from './priority-stops.js';
 
 export const DEFAULT_STACK_PRIORITY_MODE = 'countdown';
 export const STACK_PRIORITY_MODES = ['hold', 'countdown', 'pass'];
@@ -126,7 +126,9 @@ export function createPriorityPolicy({ stops, storage = playPreferenceStorage() 
         if (options.some(option => option.must_attack)) return null;
         const configured = stops?.getSnapshot().stops;
         const hasCombatStop = !configured || ['phase:Combat', ...COMBAT_STEPS.map(step => `step:${step}`)]
-          .some(key => priorityStopMode(configured, key, state.active_player, state.perspective));
+          // Only explicitly configured stops override automatic attack skipping.
+          .some(key => (Object.hasOwn(configured, key) || Object.hasOwn(configured, playerPriorityStopKey(key, state.active_player)))
+            && priorityStopMode(configured, key, state.active_player, state.perspective));
         const complete = options.every(option => Array.isArray(option.valid_targets));
         if (current.yield?.mode === 'turn' || (complete && !hasCombatStop
           && (!current.stopWithAttackers || !hasAttackers))) {

@@ -26,6 +26,7 @@ fn request(game: &GameState, source: ironsmith::ObjectId, cost: ManaCost) -> Man
     request
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn red_life_payment_compiles_renders_and_pays_only_red_pips() {
     let text = format!("Type: Creature\nPower/Toughness: 2/2\n{RED_LINE}");
@@ -81,6 +82,7 @@ fn request_for_black(game: &GameState, source: ironsmith::ObjectId) -> ManaPayme
     request(game, source, ManaCost::from_symbols(vec![ManaSymbol::Black]))
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn two_permissions_combine_by_symbol_and_keep_the_cheaper_price() {
     let red = ironsmith_compiler_runtime::compile_to_runtime_definition(

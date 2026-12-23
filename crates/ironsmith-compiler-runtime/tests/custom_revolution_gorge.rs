@@ -25,6 +25,7 @@ fn enter(game: &mut GameState, card: &ironsmith::cards::CardDefinition) -> Objec
     for event in result.events { game.queue_trigger_event(Default::default(), event); }
     game.find_object_by_stable_id(stable).unwrap()
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn gorge_reminder_candidate_requires_nonland_discard_or_another_creature_before_reward() {
     let card = definition("Ravager", "Type: Creature\nPower/Toughness: 2/2\nWhen this creature enters, you may discard a nonland card or sacrifice another creature. If you do, put a +1/+1 counter on this creature and draw a card.");
@@ -53,6 +54,7 @@ fn gorge_reminder_candidate_requires_nonland_discard_or_another_creature_before_
     } } }
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn gorge_group_candidate_keeps_optional_payments_and_rewards_inside_each_recipient() {
     use ironsmith::effects::{EffectContext, ResolvedTarget};

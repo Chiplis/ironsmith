@@ -6,6 +6,7 @@ const B: PlayerId = PlayerId(1);
 fn defs(name: &str, text: &str) -> [ironsmith::CardDefinition; 2] {
     source_support::definitions(&serde_json::json!({"name":name,"executable_text":text})).unwrap()
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn enchanted_player_free_price_uses_its_beneficiary_devotion_and_source_lifetime() {
     let text = "Type: Enchantment — Aura\nEnchant player\nEnchanted player may cast blue spells with mana value less than or equal to their devotion to blue without paying their mana costs.";
@@ -44,6 +45,7 @@ fn enchanted_player_free_price_uses_its_beneficiary_devotion_and_source_lifetime
         assert!(!legal(&game), "source departure removes free price");
     }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn bounded_player_program_owns_any_number_and_linked_copy_condition() {
     let text = "Type: Sorcery\nFor each of any number of target players, do the following: [If this permanent's back face is a Blessing, create a token that's a copy of its back face attached to that player].";

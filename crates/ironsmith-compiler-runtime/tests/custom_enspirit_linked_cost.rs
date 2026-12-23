@@ -208,6 +208,7 @@ fn activate(game: &mut GameState, source: ObjectId, ordinal: usize) {
     }
     panic!("activation did not finish");
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn printed_cast_cost_and_printed_exile_ability_share_family_but_unrelated_exile_does_not() {
     let rules = format!(

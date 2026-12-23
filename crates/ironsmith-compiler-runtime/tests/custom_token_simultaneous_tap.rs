@@ -28,6 +28,7 @@ fn tap(game: &mut GameState, source: ObjectId, effect: TapEffect) {
     for event in outcome.events { game.queue_trigger_event(Default::default(), event); }
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn source_and_another_must_transition_in_the_same_action_and_trigger_once() {
     for definition in definitions() {

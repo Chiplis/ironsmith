@@ -2118,6 +2118,45 @@ fn merge_adjacent_keyword_surface_lines(lines: Vec<String>) -> Vec<String> {
     let mut out = Vec::new();
     let mut idx = 0usize;
     while idx < lines.len() {
+        if let Some((prefix, quality)) = lines[idx].split_once(": Protection from ")
+            && prefix.starts_with("Keyword ability ")
+            && let Some((next, second)) = lines
+                .get(idx + 1)
+                .and_then(|s| s.split_once(": Protection from "))
+            && next.starts_with("Keyword ability ")
+            && quality != second
+        {
+            out.push(format!(
+                "{prefix}: Protection from {quality} and from {second}"
+            ));
+            idx += 2;
+            continue;
+        }
+        if let Some(run) = lines.get(idx..idx + 5) {
+            let colors = ["White", "Blue", "Black", "Red", "Green"];
+            let grants = run
+                .iter()
+                .zip(colors)
+                .map(|(line, color)| {
+                    let (label, text) = line.split_once(": ")?;
+                    let keyword = text
+                        .strip_prefix(color)?
+                        .strip_prefix(" creatures you control have ")?;
+                    (label.starts_with("Static ability ") && super::is_keyword_phrase(keyword))
+                        .then(|| format!("{keyword} if it's {}", color.to_ascii_lowercase()))
+                })
+                .collect::<Option<Vec<_>>>();
+            if let Some(grants) = grants {
+                let prefix = run[0].split_once(": ").unwrap().0;
+                out.push(format!(
+                    "{prefix}: Each creature you control has {}, and {}",
+                    grants[..4].join(", "),
+                    grants[4]
+                ));
+                idx += 5;
+                continue;
+            }
+        }
         if let Some(keyword_count) = source_line_keyword_group_sentinel_count(&lines[idx]) {
             let mut prefix = None;
             let mut keywords = Vec::with_capacity(keyword_count);
@@ -6176,6 +6215,11 @@ pub(super) fn describe_structural_removed_draft_keyword_ladder(
 
 fn normalize_same_true_condition_statement(condition: &str) -> String {
     let condition = condition.trim().trim_end_matches('.');
+    if let Some(card) = condition.strip_prefix("there is a card exiled with ")
+        && let Some((source, keyword)) = card.rsplit_once(" with ")
+    {
+        return format!("a card exiled with {source} has {keyword}");
+    }
     condition.to_string()
 }
 
@@ -15361,7 +15405,7 @@ fn describe_cross_segment_treasure_look_exile_permission_window(
         || create.sacrifice_at_end_of_combat
         || create.sacrifice_at_next_end_step
         || create.exile_at_next_end_step
-        || create.token.card.name != "Treasure"
+        || !matches!(create.token.card.name.as_str(), "Treasure" | "Treasure Token")
         || !create.token.card.is_token
         || create.token.card.card_types.as_slice() != [CardType::Artifact]
         || create.token.card.subtypes.as_slice() != [crate::types::Subtype::Treasure]
@@ -20918,7 +20962,11 @@ fn describe_reveal_may_put_grant_then_bottom_program(
         with_indefinite_article(selection_filter.describe().without_article());
     let reveal_text = describe_effect(reveal_effect);
     let grant_text = capitalize_first(describe_effect(grant_effect).trim().trim_end_matches('.'));
-    let grant_sentence = format!("{grant_text}.");
+    let grant_sentence = if grant_text.ends_with(".\"") {
+        grant_text
+    } else {
+        format!("{grant_text}.")
+    };
     let remainder_text = describe_effect(remainder_effect);
     Some(format!(
         "{}. You may put {selection} from among them onto the battlefield. {grant_sentence} Then {}",
@@ -23132,6 +23180,60 @@ fn program_body_scope(
 fn describe_resolution_program_unscoped(
     program: &crate::resolution::ResolutionProgram,
 ) -> String {
+    if let [first, second] = program.segments.as_slice()
+        && first.self_replacements.is_empty()
+        && second.self_replacements.is_empty()
+        && !second.starts_new_source_line
+        && let ([draw], [then]) = (
+            first.default_effects.as_slice(),
+            second.default_effects.as_slice(),
+        )
+        && let Some(draw) = draw.downcast_ref::<crate::effects::DrawCardsEffect>()
+        && draw.player == PlayerFilter::You
+        && let Some(then) = then.downcast_ref::<crate::effects::SequenceEffect>()
+        && then.surface == ironsmith_core::SequenceSurface::SentenceLeadingThen
+        && let [conditional] = then.effects.as_slice()
+        && let Some(branch) = conditional.downcast_ref::<crate::effects::ConditionalEffect>()
+        && branch.if_false.is_empty()
+        && let Condition::Not(unless) = &branch.condition
+        && let [discard] = branch.if_true.as_slice()
+        && let Some(discard) = discard.downcast_ref::<crate::effects::DiscardEffect>()
+        && let Some(actions) = super::render_effects::describe_draw_then_discard(draw, discard)
+    {
+        let condition = match unless.as_ref() {
+            // The entry trigger already named the source. Keep the kicker
+            // condition before the discard and refer back to that source.
+            Condition::ThisSpellWasKicked => {
+                return actions.replacen(", then ", ". Then if it wasn't kicked, ", 1);
+            }
+            Condition::AttackedThisTurn => "you attacked this turn".to_string(),
+            Condition::TriggeringSpellManaSpentToCastAtLeast {
+                amount,
+                symbol: None,
+            } => {
+                let n = small_number_word(*amount as _).unwrap_or_else(|| amount.to_string());
+                format!("{n} or more mana was spent to cast that spell")
+            }
+            Condition::ValueComparison {
+                left: Value::Count(filter),
+                operator: crate::effect::ValueComparisonOperator::GreaterThanOrEqual,
+                right: Value::Fixed(n),
+            } if *filter
+                == ObjectFilter::default()
+                    .in_zone(Zone::Graveyard)
+                    .owned_by(PlayerFilter::You) =>
+            {
+                let n = small_number_word(*n as _).unwrap_or_else(|| n.to_string());
+                format!("there are {n} or more cards in your graveyard")
+            }
+            _ => describe_condition(unless),
+        };
+        return format!(
+            "{} unless {condition}",
+            actions.replacen(", then ", ". Then ", 1)
+        );
+    }
+
     // A complete per-player extremum payment program is one fully typed
     // shape; broader per-player choice renderers must not paraphrase it.
     if let Some(rendered) = describe_each_player_extremum_unless_own_mana_cost_program(program) {
@@ -27096,6 +27198,15 @@ fn describe_conjoined_same_source_damage(effects: &[Effect]) -> Option<String> {
     // X is the number of artifacts you control" (The Brothers' War): one
     // shared X definition closes the conjoined sentence once.
     let mut parts = parts;
+    for part in &mut parts {
+        if let Some((amount, second)) = part.split_once(" damage to you and deal ")
+            && let Some(rest) = second
+                .strip_prefix(amount)
+                .and_then(|s| s.strip_prefix(" damage to "))
+        {
+            *part = format!("{amount} damage to you and {rest}");
+        }
+    }
     if parts.len() >= 2
         && let Some(suffix) = parts
             .last()
@@ -29404,6 +29515,15 @@ fn single_self_replacement_sentence(
     // condition about the chosen recipient itself ("it's a green creature")
     // licenses the elision; a spell-level gate ("If this spell was kicked",
     // Orim's Touch) restates the recipient and duration.
+    if matches!(branch.condition, Condition::ThisSpellWasKicked)
+        && !branch.leading_instead_surface
+        && let Some(damage) = replacement.strip_prefix("deal ")
+        && let Some((_, recipient)) = damage.split_once(" damage to each ")
+        && default_text.ends_with(&format!(" damage to each {recipient}"))
+        && default_text.starts_with("Deal ")
+    {
+        replacement = format!("it deals {damage}");
+    }
     let condition_names_recipient = condition_text.starts_with("it's ");
     if condition_names_recipient
         && replacement.to_ascii_lowercase().starts_with("prevent the next ")
@@ -30082,20 +30202,35 @@ fn normalize_target_quality_condition(default_text: &str, condition_text: &str) 
                 .map(|quality| format!("it's an {quality}"))
         });
     let condition_text = target_condition.as_deref().unwrap_or(condition_text);
-    if let Some(quality) = condition_text
-        .strip_suffix(" is dealt damage this way")
-        .and_then(|subject| subject.strip_prefix("an "))
+    let damaged = condition_text
+        .strip_suffix(" was dealt damage this way")
+        .or_else(|| condition_text.strip_suffix(" is dealt damage this way"));
+    if let Some(subject) = damaged {
+        if default_lower.ends_with("to any target") {
+            return format!("it is {subject}");
+        }
+        if default_lower.ends_with("to target creature or planeswalker") {
+            return format!("that permanent is {subject}");
+        }
+    }
+    if default_lower.ends_with("to target creature")
+        && let Some(subject) = damaged.or_else(|| condition_text.strip_prefix("that creature is "))
+        && let Some(quality) = subject.strip_prefix("a ").or_else(|| subject.strip_prefix("an "))
     {
-        let target_subject = if default_lower.contains("target creature") {
-            Some("that creature")
-        } else {
-            None
-        };
-        if let Some(subject) = target_subject {
-            if subject == "that creature" && quality.ends_with(" creature") {
-                return format!("it's {}", with_indefinite_article(quality));
-            }
-            return format!("{subject} is {}", with_indefinite_article(quality));
+        if let Some(property) = quality.strip_prefix("permanent with ")
+            .or_else(|| quality.strip_prefix("creature with "))
+        {
+            return format!("that creature has {property}");
+        }
+        if let Some(modifier) = quality.strip_suffix(" permanent") {
+            return format!("that creature is {modifier}");
+        }
+        if damaged.is_some() {
+            return if quality.ends_with(" creature") {
+                format!("it's {subject}")
+            } else {
+                format!("that creature is {subject}")
+            };
         }
     }
 
@@ -33467,6 +33602,7 @@ fn substitute_legendary_source_reference_for(
         || authored_body_lower.starts_with("this planeswalker has ");
     let uses_named_source_surface = uses_named_source_surface
         || named_attack_characteristic_reference
+        || (lower.contains(": put ") && lower.matches(" counters on this creature").count() == 2)
         || ability_names_source;
     if card.supertypes.contains(&Supertype::Legendary)
         && lower.starts_with("soulshift ")

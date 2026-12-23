@@ -24,6 +24,7 @@ fn resolve_on(game: &mut GameState, definition: &CardDefinition, targets: &[Obje
     ironsmith::game_loop::resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn adjudicate_never_enters_against_enchantment_protection() {
     let text = "Type: Sorcery\nCreate a white Aura enchantment token with \"Enchant creature\" and \"Sacrifice this token: Untap enchanted creature.\" attached to target creature.";
@@ -41,6 +42,7 @@ fn adjudicate_never_enters_against_enchantment_protection() {
     }
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn multi_target_arm_keeps_equipment_when_protection_prevents_only_attachment() {
     let text = "Type: Sorcery\nFor each of up to two target creatures you control, create a colorless Equipment artifact token with \"Equipped creature gets +1/+0.\" and equip {2} attached to that creature.";

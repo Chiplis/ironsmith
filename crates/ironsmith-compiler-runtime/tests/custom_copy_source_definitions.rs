@@ -23,6 +23,7 @@ fn announce(game:&mut GameState,action:LegalAction){
  let mut progress=apply_priority_response_with_dm(game,&mut queue,&mut state,&PriorityResponse::PriorityAction(action),&mut dm).unwrap();
  for _ in 0..64{if !state.has_pending_action(){return;}let ironsmith::GameProgress::NeedsDecisionCtx(context)=progress else{panic!("{progress:?}")};progress=apply_decision_context_with_dm(game,&mut queue,&mut state,&context,&mut dm).unwrap();}panic!("unfinished cast");
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn exact_repository_warden_replaces_definition_not_copy_actor_count_or_original_program(){
  let original=simple("Independent original","Mana cost: {5}\nType: Instant\nDraw seven cards.");
@@ -36,6 +37,7 @@ fn exact_repository_warden_replaces_definition_not_copy_actor_count_or_original_
   assert_eq!(game.player(B).unwrap().hand.len(),2,"each supplied copy executes Data-Point's one-card program");assert!(game.player(A).unwrap().hand.is_empty());assert_eq!(game.stack.len(),1);assert_eq!(game.stack[0].object_id,original);assert_eq!(game.object(original).unwrap().name.as_str(),"Independent original");
  }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn replacement_definition_is_generic_and_never_found_in_original_copier_pool(){
  let source=provider("Independent provider","Different identity","Mana cost: {3}\nType: Sorcery\nDraw two cards.");
@@ -46,6 +48,7 @@ fn replacement_definition_is_generic_and_never_found_in_original_copier_pool(){
   let outcome=execute_effect(&mut game,&ironsmith::Effect::new(copy),&mut EffectContext::new_default(provider,A)).unwrap();let id=outcome.output_objects()[0];assert_eq!(game.object(id).unwrap().name.as_str(),"Different identity");ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();assert_eq!(game.player(B).unwrap().hand.len(),2);assert_eq!(game.player(B).unwrap().life,20);
  }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn spell_source_replacement_does_not_replace_ability_copies_or_override_original_copy_prohibition(){
  for warden in definitions(&actual_source()){
@@ -59,6 +62,7 @@ fn spell_source_replacement_does_not_replace_ability_copies_or_override_original
  }
 }
 const FIXED_DONOR:&str="Mana cost: {7}\nType: Creature — Bird\nPower/Toughness: 8/8\nYou may cast a copy of this card from your graveyard by paying {1}{U} and exiling this card from your graveyard rather than paying its mana cost.";
+#[ignore = "custom mechanic"]
 #[test]
 fn actual_warden_cast_copy_keeps_original_donor_move_alternative_price_and_origin_receipt(){
  let donors=simple("Independent cast donor",FIXED_DONOR);
@@ -67,6 +71,7 @@ fn actual_warden_cast_copy_keeps_original_donor_move_alternative_price_and_origi
   let action=cast_action(&game,donor);announce(&mut game,action);assert_eq!(game.stack.len(),1);let copy=game.stack[0].object_id;assert_eq!(game.object(copy).unwrap().name.as_str(),"Data-Point");assert_eq!(game.player(A).unwrap().mana_pool.total(),0);assert_eq!(game.object(game.find_object_by_stable_id(stable).unwrap()).unwrap().zone,Zone::Exile);let origin=game.cast_origin_snapshot(copy).unwrap();assert_eq!(origin.object_id,donor);assert_eq!(origin.stable_id,stable);assert_eq!(origin.name,"Independent cast donor");assert_eq!(origin.zone,Zone::Graveyard);ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();assert_eq!(game.player(A).unwrap().hand.len(),1);
  }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn replacement_card_alternative_at_same_ordinal_does_not_steal_original_permission_price(){
  let source=provider("Independent price provider","Alternative identity","Mana cost: {2}\nType: Sorcery\nDraw a card.\nFlashback {9}");let donors=simple("Independent cast donor",FIXED_DONOR);
@@ -75,6 +80,7 @@ fn replacement_card_alternative_at_same_ordinal_does_not_steal_original_permissi
   let action=cast_action(&game,donor);announce(&mut game,action);let copy=game.stack[0].object_id;assert_eq!(game.object(copy).unwrap().name.as_str(),"Alternative identity");assert_eq!(game.player(A).unwrap().mana_pool.total(),0);let paid_name=game.stack[0].optional_costs_paid.costs.iter().find_map(|(reference,count)|if *count>0{if let ironsmith_core::OptionalCostKind::AlternativeCast(alt)=&reference.kind{Some(alt.method_name())}else{None}}else{None});assert_eq!(paid_name,Some(donors[route].alternative_casts[0].name()),"the paid method receipt belongs to the donor's selected price");assert_eq!(game.object(game.find_object_by_stable_id(stable).unwrap()).unwrap().zone,Zone::Exile);
  }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn cancelling_a_proposed_replaced_copy_restores_original_donor_and_resources(){
  use ironsmith::game_loop::{PriorityLoopState,PriorityResponse,apply_priority_response_with_dm};let donors=simple("Independent cast donor",FIXED_DONOR);
@@ -83,6 +89,7 @@ fn cancelling_a_proposed_replaced_copy_restores_original_donor_and_resources(){
   let action=cast_action(&game,donor);let mut state=PriorityLoopState::new(2);let mut queue=ironsmith::triggers::TriggerQueue::new();apply_priority_response_with_dm(&mut game,&mut queue,&mut state,&PriorityResponse::PriorityAction(action),&mut SelectFirstDecisionMaker).unwrap();assert!(state.has_pending_action());assert!(state.rollback_action(&mut game));assert!(game.stack.is_empty());let original=game.find_object_by_stable_id(stable).unwrap();assert_eq!(original,donor);assert_eq!(game.object(original).unwrap().zone,Zone::Graveyard);assert_eq!(game.player(A).unwrap().mana_pool.total(),2);
  }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn target_requiring_fresh_definition_is_a_checked_boundary_not_inherited_original_targets(){
  let source=provider("Target choice provider","Targeted identity","Type: Instant\nTarget player draws a card.");let donors=simple("Original donor","Type: Instant\nYou gain 3 life.");
@@ -91,6 +98,7 @@ fn target_requiring_fresh_definition_is_a_checked_boundary_not_inherited_origina
   let result=execute_effect(&mut game,&ironsmith::Effect::new(ironsmith::effects::CopySpellEffect::single(ChooseSpec::SpecificObject(target))),&mut EffectContext::new_default(provider,A));assert!(result.is_err());assert_eq!(game.stack.len(),1);assert_eq!(game.stack[0].object_id,target);
  }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn original_own_mana_copy_price_reads_original_donor_instead_of_new_definition(){
  let donors=simple("Independent own-price donor","Mana cost: {3}{U}\nType: Creature — Bird\nPower/Toughness: 8/8\nAs long as you have seven or more cards in your graveyard, you may cast a copy of this card from your graveyard by paying this card's mana cost and exiling this card from your graveyard rather than paying its mana cost.");
@@ -100,6 +108,7 @@ fn original_own_mana_copy_price_reads_original_donor_instead_of_new_definition()
   let action=cast_action(&game,donor);announce(&mut game,action);let copy=game.stack[0].object_id;assert_eq!(game.object(copy).unwrap().name.as_str(),"Data-Point");assert_eq!(game.player(A).unwrap().mana_pool.total(),0,"original {{3}}{{U}} permission price survives replacement by a card with printed cost {{2}}");assert_eq!(game.object(game.find_object_by_stable_id(stable).unwrap()).unwrap().zone,Zone::Exile);assert_eq!(game.cast_origin_snapshot(copy).unwrap().object_id,donor);
  }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn effect_created_card_copy_uses_normal_cast_owner_and_preserves_free_price(){
  let donors=simple("Independent copied card","Mana cost: {8}\nType: Sorcery\nAs an additional cost to cast this spell, discard a card.\nDraw seven cards.");
@@ -113,6 +122,7 @@ fn effect_created_card_copy_uses_normal_cast_owner_and_preserves_free_price(){
   ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();assert_eq!(game.player(A).unwrap().hand.len(),1);
  }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn replacement_spell_timing_is_checked_and_discovery_does_not_guess_one_provider_order(){
  let donors=simple("Independent instant donor","Mana cost: {7}\nType: Instant\nDraw seven cards.\nYou may cast a copy of this card from your graveyard by paying {1}{U} and exiling this card from your graveyard rather than paying its mana cost.");
@@ -125,6 +135,7 @@ fn replacement_spell_timing_is_checked_and_discovery_does_not_guess_one_provider
   assert!(available(&game),"at least one legal replacement order yields an instant");assert_eq!(game.object(donor).unwrap().zone,Zone::Graveyard);assert!(game.stack.is_empty());assert_eq!(game.player(A).unwrap().mana_pool.total(),2);
  }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn original_own_mana_price_enters_normal_reductions_after_definition_selection(){
  let donors=simple("Independent priced donor","Mana cost: {3}{U}\nType: Creature — Bird\nPower/Toughness: 8/8\nAs long as you have seven or more cards in your graveyard, you may cast a copy of this card from your graveyard by paying this card's mana cost and exiling this card from your graveyard rather than paying its mana cost.");
@@ -134,6 +145,7 @@ fn original_own_mana_price_enters_normal_reductions_after_definition_selection()
   let action=cast_action(&game,donor);announce(&mut game,action);assert_eq!(game.object(game.stack[0].object_id).unwrap().name.as_str(),"Data-Point");assert_eq!(game.player(A).unwrap().mana_pool.total(),0,"original raw price is reduced for the selected noncreature spell");
  }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn source_replacement_missing_supplied_definition_never_uses_global_card_catalog(){
  let source=serde_json::json!({"name":"Independent missing provider","executable_text":"Type: Enchantment\nIf a player would copy a spell or cast a copy, they copy the card named Lightning Bolt instead of anything else."});

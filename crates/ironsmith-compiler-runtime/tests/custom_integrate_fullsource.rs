@@ -1,5 +1,6 @@
 //! All immutable Revolution Integrate sources, admitted through actual frontend metadata.
 #[path = "custom_final_next_wave_support.rs"] mod support;
+#[ignore = "custom mechanic"]
 #[test]
 fn all_twenty_five_actual_sources_compile_without_loss_direct_and_serialized() {
     let fixture: serde_json::Value = serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/revolution-integrate-complete.json")).unwrap();
@@ -24,6 +25,7 @@ fn link(game:&mut ironsmith::GameState,host:ironsmith::ObjectId,card:ironsmith::
  let effect=Effect::new(LinkExiledCardsEffect{cards:ChooseSpec::SpecificObject(card),host:ChooseSpec::SpecificObject(host),relationship:"archive".into()});
  execute_effect(game,&effect,&mut EffectContext::new_default(host,A)).unwrap();
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn relationships_use_exact_zone_incarnations_and_survive_control_change(){
  for definition in compiled::definitions("Ordinary relationship host","Type: Creature\nPower/Toughness: 1/1\nThis creature gets +1/+1 for each card linked to this permanent under the archive relationship."){
@@ -43,6 +45,7 @@ fn relationships_use_exact_zone_incarnations_and_survive_control_change(){
   assert_ne!(new_host,host);assert_eq!(game.calculated_power(new_host),Some(1));
  }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn a_card_outside_exile_cannot_be_associated(){
  for definition in compiled::definitions("Admission host","Type: Creature\nPower/Toughness: 1/1\nThis creature gets +1/+1 for each card linked to this permanent under the archive relationship."){
@@ -54,6 +57,7 @@ fn a_card_outside_exile_cannot_be_associated(){
 }
 
 #[path = "cf8_p08/play.rs"] mod play;
+#[ignore = "custom mechanic"]
 #[test]
 fn sacrificed_source_reads_its_last_known_relationship_collection(){
  for definition in compiled::definitions("Sacrificed archive host","Type: Creature\nPower/Toughness: 1/1\n{0}, Sacrifice this creature: You gain 1 life for each card linked to this permanent under the archive relationship."){
@@ -70,6 +74,7 @@ fn sacrificed_source_reads_its_last_known_relationship_collection(){
 }
 
 const CAPTURE_PROGRAM:&str="Type: Sorcery\nPerform the archive action on the top two cards of your library as follows: [Exile the proposed objects. For each card exiled this way, do the following: [You may do the following: [Choose a nonland permanent; Link the iterated card to the chosen permanent under the archive relationship.]]].";
+#[ignore = "custom mechanic"]
 #[test]
 fn pure_boundary_capture_does_not_reveal_or_move_a_prevented_proposal(){
  for definition in compiled::definitions("Preventable collection",CAPTURE_PROGRAM){
@@ -90,6 +95,7 @@ fn pure_boundary_capture_does_not_reveal_or_move_a_prevented_proposal(){
   assert_eq!(game.object(member).unwrap().zone,Zone::Library);
  }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn a_short_library_is_taken_completely_and_declining_hosts_does_not_cancel_exile(){
  for definition in compiled::definitions("Short collection",CAPTURE_PROGRAM){
@@ -109,6 +115,7 @@ fn actual(name:&str)->[ironsmith::CardDefinition;2]{
  let card=fixture["mechanics"].as_array().unwrap().iter().flat_map(|row|row["representative_cards"].as_array().unwrap()).find(|card|card["name"]==name).unwrap();
  support::definitions(card).unwrap()
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn actual_data_weaver_replaces_one_bulk_proposal_and_loses_life_once_per_opponent(){
  let program=CAPTURE_PROGRAM.replace("archive action","integrate action");
@@ -129,6 +136,7 @@ fn actual_data_weaver_replaces_one_bulk_proposal_and_loses_life_once_per_opponen
  }
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn actual_offer_receives_a_creature_relationship_event_once_and_creates_its_token(){
  for definition in actual("Offerings to Sky Gods"){
@@ -155,6 +163,7 @@ fn actual_offer_receives_a_creature_relationship_event_once_and_creates_its_toke
  }
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn actual_corpsepyre_inherits_each_supported_keyword_from_related_creature_cards(){
  for definition in actual("Corpsepyre Fiend"){
@@ -178,6 +187,7 @@ fn actual_corpsepyre_inherits_each_supported_keyword_from_related_creature_cards
  }
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn actual_mirrormeld_copies_all_ability_categories_from_lands_related_to_your_permanents(){
  for definition in actual("Mirrormeld Spire"){

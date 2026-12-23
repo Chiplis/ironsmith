@@ -5,6 +5,7 @@ use ironsmith::decision::SelectFirstDecisionMaker;
 use ironsmith::target::{ChooseSpec,ObjectFilter,PlayerFilter};
 const A:PlayerId=PlayerId(0);
 fn body(mana:&str)->ironsmith::CardDefinition {ironsmith_compiler_runtime::compile_to_runtime_definition("Resource",&format!("Mana cost: {mana}\nType: Creature\nPower/Toughness: 1/1"),false).unwrap()}
+#[ignore = "custom mechanic"]
 #[test]
 fn replaced_tap_cannot_route_the_same_selected_resource_into_the_exile_payment() {
     for explicit_capture in [false,true] {

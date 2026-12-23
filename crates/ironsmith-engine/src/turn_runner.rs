@@ -971,6 +971,9 @@ impl TurnRunner {
         game: &mut GameState,
         tq: &mut TriggerQueue,
     ) -> Result<TurnAction, GameLoopError> {
+        // BeginTurn enters Untap in this same call. An error on that first
+        // attempt must restore the turn boundary as well as the untap work.
+        let entering_untap = matches!(self.state, TurnState::BeginTurn | TurnState::Untap);
         let retrying_untap_choice = self.has_pending_untap_continuation();
         let retrying_step_followup = self.pending_step_followup_choices.is_some() || self.choosing_mandatory_step_skip;
         let retrying_face_up_choice = self.pending_face_up_choices.is_some();
@@ -979,7 +982,7 @@ impl TurnRunner {
         let game_checkpoint = game.clone();
         let queue_checkpoint = tq.clone();
         let result = self.advance_inner(game, tq);
-        if ((retrying_untap_choice || retrying_face_up_choice || retrying_reveal_offer || retrying_step_followup) && result.is_err())
+        if ((entering_untap || retrying_untap_choice || retrying_face_up_choice || retrying_reveal_offer || retrying_step_followup) && result.is_err())
             || matches!(&result, Err(GameLoopError::ExecutionFailed(error)) if error.is_incomplete_execution())
         {
             // Retain the accepted prefix and submitted response together with

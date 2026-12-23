@@ -3894,6 +3894,32 @@ pub(super) fn continue_after_x_announcement(
     if pending.x_announced_before_modes && pending.chosen_modes.is_none() {
         return check_modes_or_continue(game, trigger_queue, state, pending, decision_maker);
     }
+    // An optional cost can change the required targets, and their filters
+    // can depend on X. Check the complete announcement, including forced X=0.
+    if let Some(spell) = game.object(pending.spell_id)
+        && !spell.optional_costs.is_empty()
+        && let Some(program) = spell.spell_effect.as_ref()
+    {
+        if !spell_program_has_legal_targets_with_modes(
+            game,
+            program,
+            pending.caster,
+            Some(pending.spell_id),
+            pending.chosen_modes.as_deref(),
+        ) {
+            state.rollback_action(game);
+            return Err(GameLoopError::ActionCancelled(
+                "Selected optional costs leave the spell with no legal targets".to_string(),
+            ));
+        }
+        pending.remaining_requirements = extract_target_requirements_from_program_with_modes(
+            game,
+            program,
+            pending.caster,
+            Some(pending.spell_id),
+            pending.chosen_modes.as_deref(),
+        );
+    }
     continue_to_targeting_or_finalize(game, trigger_queue, state, pending, decision_maker)
 }
 

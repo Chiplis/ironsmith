@@ -231,7 +231,9 @@ fn blocking_memory_chooses_a_defender_other_than_recipient_or_controller_and_pau
             ironsmith::events::damage::matchers::DamageToObjectMatcher::new(ObjectFilter::specific(attacker)),
             ReplacementAction::Redirect{target:RedirectTarget::ToPlayer(C),which:RedirectWhich::First}));
         let mut queue=combat_damage(&mut game);let mut choices=Choices{accept,targets:vec![Target::Player(C)],objects:paid,pause_options:accept,..Default::default()};
-        admit(&mut game,&mut queue,&mut choices);let checkpoint=game.clone();resolve(&mut game,&mut choices);
+        admit(&mut game,&mut queue,&mut choices);let checkpoint=game.clone();
+        let progress = resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+        if accept { progress.expect_pending(); } else { progress.expect_complete(); }
         if !accept{assert!(choices.option_choosers.is_empty());assert_eq!(game.player(C).unwrap().library.len(),3);continue;}
         assert!(choices.pending);assert_eq!(choices.option_choosers,vec![B]);assert_eq!(game.player(C).unwrap().library.len(),checkpoint.player(C).unwrap().library.len());
         assert_eq!(game.player(B).unwrap().graveyard.len(),checkpoint.player(B).unwrap().graveyard.len());assert_eq!(game.stack.len(),checkpoint.stack.len());

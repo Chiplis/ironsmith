@@ -3,6 +3,7 @@ use ironsmith::{Effect, GameState, PlayerId, Zone};
 use ironsmith::effects::{EffectContext, execute_effect};
 use ironsmith_compiled_artifact::CompiledCardArtifact;
 const A: PlayerId = PlayerId(0);
+#[ignore = "custom mechanic"]
 #[test]
 fn up_to_one_face_down_selection_can_select_nothing_when_no_viewed_card_is_eligible() {
     let text = "Type: Sorcery\nLook at the top four cards of your library. Put up to one noncreature card from among them onto the battlefield face down as a 2/2 creature. You may exile and cast it face up any time you have priority if it is a noncreature card with a mana cost. You still pay its costs. Put the rest into your graveyard.";

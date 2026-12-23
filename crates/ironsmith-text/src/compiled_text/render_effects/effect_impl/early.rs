@@ -11978,6 +11978,16 @@ if filter.zone == Some(Zone::Hand)
                     lowercase_first(then_text.trim_start())
                 );
             }
+            // A modal consequent alone does not make this a reflexive
+            // trigger. Keep the ordinary result gate and the mode list.
+            if if_effect.predicate == EffectPredicate::Happened
+                && !if_effect.per_player_result
+                && let [mode] = if_effect.then.as_slice()
+                && mode.downcast_ref::<crate::effects::ChooseModeEffect>().is_some()
+                && let Some(rest) = then_text.strip_prefix("Choose ")
+            {
+                return format!("If you do, choose {rest}");
+            }
             return format!(
                 "If effect #{} {}, {}",
                 if_effect.condition.0,
@@ -13068,6 +13078,7 @@ if filter.zone == Some(Zone::Hand)
         }
         inner = normalize_you_verb_phrase(&inner);
         inner = lowercase_may_clause(&inner);
+        let inner = inner.strip_prefix("you ").unwrap_or(&inner);
         return format!("You may {inner}");
     }
 }

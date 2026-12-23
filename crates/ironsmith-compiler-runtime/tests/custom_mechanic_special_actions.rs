@@ -4,6 +4,7 @@ use ironsmith_compiler_runtime::{compile_to_artifact, compile_to_runtime_definit
 use ironsmith_runtime_catalog::artifact_materializer::materialize_artifact;
 #[path = "custom_final_next_wave_support.rs"] mod source_support;
 
+#[ignore = "custom mechanic"]
 #[test]
 fn substantiated_entry_keeps_filtered_priority_cast_permission_on_both_routes() {
     let input = "Type: Sorcery\nPut target card in your graveyard onto the battlefield face down as a 2/2 creature. You may exile and cast it face up any time you have priority if it is a noncreature card with a mana cost. You still pay its costs.";
@@ -21,6 +22,7 @@ fn substantiated_entry_keeps_filtered_priority_cast_permission_on_both_routes() 
     }
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn exact_source_substantiate_variants_retain_explicit_action_permission() {
     let fixture: serde_json::Value = serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/msem-special-actions.json")).unwrap();

@@ -30,6 +30,10 @@ fn creature(g: &mut GameState, name: &str, p: i32, t: i32) -> ObjectId {
 
 fn card(route: &str) -> ironsmith::CardDefinition {
     let (name, block) = match route {
+        "march-of-otherworldly-light" => (
+            "March of Otherworldly Light",
+            "Mana cost: {X}{W}\nType: Instant\nAs an additional cost to cast this spell, you may exile any number of white cards from your hand.\nThis spell costs {2} less to cast for each card exiled this way.\nExile target artifact, creature, or enchantment with mana value X or less.",
+        ),
         "chefs-kiss" => (
             "Chef's Kiss",
             "Mana cost: {1}{R}{R}\nType: Instant\nGain control of target spell that targets only a single permanent or player. Copy it, then reselect the targets at random for the spell and the copy. The new targets can't be you or a permanent you control.",

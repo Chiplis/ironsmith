@@ -14,6 +14,7 @@ fn normalize_bare_counter_spell_nouns(line: &str) -> String {
             output.push_str(&remainder[..end]);
             remainder = &remainder[end..];
             if remainder.is_empty()
+                || remainder.starts_with(" unless ")
                 || remainder.starts_with('.')
             {
                 output.push_str(" spell");
@@ -797,6 +798,25 @@ fn restore_triggering_permanent_mana_value_reference(line: &str) -> Option<Strin
 
 pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     let mut normalized = line.trim().to_string();
+    // A repeated, named counter recipient is also the damage source.
+    // Keep quantified recipients ("each creature") explicit.
+    if let Some((prefix, damage)) = normalized.rsplit_once(" deals ")
+        && let Some((counter, source)) = prefix.rsplit_once(" and ")
+        && let Some((_, recipient)) = counter.rsplit_once(" counter on ")
+        && source == recipient
+        && source.starts_with(char::is_uppercase)
+        && !source.contains(['"', '.'])
+    {
+        normalized = format!("{counter} and it deals {damage}");
+    }
+    // Distributing over every player and all of their creatures covers
+    // every creature once. Do not fold narrower player or creature sets.
+    if let Some(body) =
+        normalized.strip_suffix(" damage to each player and each creature they control.")
+        && body.contains(" deals ")
+    {
+        normalized = format!("{body} damage to each creature and each player.");
+    }
     // A look/reveal count bound to an earlier effect's result renders as
     // "that many" (`describe_look_count_and_noun`); English puts it before
     // the library position.
@@ -1360,7 +1380,8 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
             == "{t}, sacrifice this creature: for each player, exile all cards in that player's hand face down. each player draws seven cards. at the beginning of the next end step, each player discards their hand. return those cards in exile to their owners' hands."
     {
         let compact = "Each player exiles all cards from their hand face down and draws seven cards. At the beginning of the next end step, each player discards their hand and returns to their hand each card they exiled this way.";
-        return compact.to_string();
+        return normalized.split_once(": ").map_or_else(
+            || compact.to_string(), |(cost, _)| format!("{cost}: {compact}"));
     }
     if lower_compact
         == "each player loses 1 life. each player discards a card. each player sacrifices a creature of their choice. each player sacrifices a land of their choice."
@@ -2478,7 +2499,250 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     ] {
         normalized = normalized.replace(keyword, types);
     }
-    normalized
+    compact_related_sentences(&normalized).unwrap_or(normalized)
+}
+
+fn compact_related_sentences(line: &str) -> Option<String> {
+    let body = line.strip_suffix('.')?;
+    if let Some((head, tail)) = body.split_once("if your life total is greater than or equal to ")
+        && let Some((amount, effect)) = tail.split_once(", ")
+        && amount.parse::<u32>().is_ok()
+    {
+        return Some(format!(
+            "{head}if you have {amount} or more life, {effect}."
+        ));
+    }
+    if let Some((untap, change)) = body
+        .strip_prefix("Untap target ")
+        .and_then(|s| s.split_once(", it gets "))
+    {
+        return Some(format!("Untap target {untap}. It gets {change}."));
+    }
+    if let Some((subject, tail)) = body.split_once(" is creature. ")
+        && subject.starts_with("Enchanted ")
+        && let Some(pt) = tail
+            .strip_prefix(subject)?
+            .strip_prefix(" has base power and toughness ")
+        && !pt.contains(' ')
+        && pt.contains('/')
+    {
+        return Some(format!(
+            "{subject} is a creature with base power and toughness {pt} in addition to its other types."
+        ));
+    }
+    if let Some((prefix, rest)) = body.split_once("For each player, ")
+        && let Some((source, damage)) = rest.split_once(" deals ")
+        && let Some((amount, next)) = damage.split_once(" damage to that player and ")
+        && let Some(group) = next
+            .strip_prefix(amount)?
+            .strip_prefix(" damage to each ")?
+            .strip_suffix(" that player controls")
+        && !group.contains(" or ")
+    {
+        return Some(format!(
+            "{prefix}{} deals {amount} damage to each {group} and each player.",
+            capitalize_first(source)
+        ));
+    }
+    if let Some((exile, rest)) = body
+        .strip_prefix("Exile ")
+        .and_then(|s| s.split_once(", each player shuffles "))
+        && let Some((zones, remaining)) = rest.split_once(", each player draws ")
+        && let Some((draw, untap)) = remaining.split_once(", then untap ")
+    {
+        return Some(format!(
+            "Exile {exile}. Each player shuffles {zones}, then draws {draw}. You untap {untap}."
+        ));
+    }
+    if let Some((first, second)) = body.split_once(". You choose ")
+        && first.starts_with("You choose ")
+        && first.contains(". Create a token that's a copy of ")
+        && first.strip_prefix("You choose ") == Some(second)
+    {
+        return Some(format!("{first}. Repeat this process once."));
+    }
+    if let Some((reveal, selection)) = body
+        .strip_prefix("Reveal the top ")
+        .and_then(|s| s.split_once(". You may put any number of "))
+        && let Some(selected) = selection
+            .strip_suffix(" from among them onto the battlefield. Put the rest into your graveyard")
+    {
+        return Some(format!(
+            "Reveal the top {reveal}. Put any number of {selected} from among them onto the battlefield. Then put all cards revealed this way that weren't put onto the battlefield into your graveyard."
+        ));
+    }
+    compact_search_steps(body)
+        .or_else(|| compact_modifier_steps(body))
+        .or_else(|| compact_damage_steps(body))
+}
+
+fn compact_search_steps(body: &str) -> Option<String> {
+    if let Some((selection, controller)) = body
+        .strip_prefix("Search target opponent's library for ")
+        .and_then(|s| s.split_once(", put it onto the battlefield under "))
+        && let Some(owner) =
+            controller.strip_suffix(" control, then shuffle target opponent's library")
+        && matches!(owner, "target opponent's" | "your")
+    {
+        let owner = if owner == "your" { "your" } else { "their" };
+        return Some(format!(
+            "Search target opponent's library for {selection} and put that card onto the battlefield under {owner} control. Then that player shuffles."
+        ));
+    }
+    if let Some((look, rest)) = body.split_once(". You may choose ")
+        && look.contains("Look at the top ")
+        && let Some((selection, remainder)) = rest.split_once(
+            ". For each card chosen this way, put that object onto the battlefield. Put the rest ",
+        )
+        && selection.ends_with(" card")
+    {
+        return Some(format!(
+            "{look}. You may put {selection} from among them onto the battlefield. Put the rest {remainder}."
+        ));
+    }
+    if let Some((search, discard)) = body.split_once(", reveal it, put it into your hand, discard ")
+        && search.contains("Search your library for ")
+        && let Some(discard) = discard.strip_suffix(", then shuffle your library")
+    {
+        return Some(format!(
+            "{search} and reveal that card. Put it into your hand, then discard {discard}. Then shuffle."
+        ));
+    }
+    if let Some((enter, selection)) =
+        body.split_once(", you search your library and/or graveyard for ")
+        && let Some(selection) = selection.strip_suffix(
+            ". Reveal it. Put it into your hand. Then if you search your library this way, shuffle",
+        )
+    {
+        return Some(format!(
+            "{enter}, search your library and/or graveyard for {}, reveal it, and put it into your hand. If you search your library this way, shuffle.",
+            describe_search_selection_with_cards(selection)
+        ));
+    }
+    if let Some((head, tail)) =
+        body.split_once("search your library and/or graveyard for a card named ")
+        && let Some(name) =
+            tail.strip_suffix(", reveal it, and put it into your hand. If you do, shuffle")
+    {
+        return Some(format!(
+            "{head}search your library and/or graveyard for a card named {}, reveal it, and put it into your hand. If you search your library this way, shuffle.",
+            title_case_card_name_fragment(name)
+        ));
+    }
+    None
+}
+
+// Only share a source or amount after verifying that both actions name it.
+fn compact_damage_steps(body: &str) -> Option<String> {
+    if let Some((trigger, actions)) = body.split_once(", this creature deals ") {
+        if let Some((amount, followup)) = actions.split_once(" damage to it. This creature deals ")
+            && trigger.ends_with("blocks or becomes blocked by a creature")
+            && let Some(second) = followup.strip_suffix(" damage to that object's controller")
+        {
+            return Some(format!(
+                "{trigger}, this creature deals {amount} damage to that creature and {second} damage to that creature's controller."
+            ));
+        }
+        if let Some((first, second)) = actions.split_once(", then this creature deals ")
+            && second.ends_with(" damage to you")
+        {
+            return Some(format!(
+                "{trigger}, this creature deals {first} and {second}."
+            ));
+        }
+    }
+    let (source, rest) = body.split_once(" deals ")?;
+    if source.contains(['.', ',', ':', '"']) {
+        return None;
+    }
+    if let Some((first, extra)) = rest.split_once(". Then if this spell was kicked, ")
+        && let Some(damage) = extra.strip_prefix(source)?.strip_prefix(" deals ")
+    {
+        let action = if let Some(amount) = damage.strip_suffix(" damage to any other target") {
+            format!("deals {amount} damage to another target")
+        } else {
+            format!("also deals {damage}")
+        };
+        return Some(format!(
+            "{source} deals {first}. If this spell was kicked, it {action}."
+        ));
+    }
+    if let Some((first, instead)) = rest.split_once(". If at least three ")
+        && let Some((symbol, alternate)) =
+            instead.split_once(" mana was spent to cast this spell, ")
+        && let Some(damage) = alternate.strip_prefix(source)?.strip_prefix(" deals ")
+        && damage.ends_with(" damage instead")
+    {
+        let color = match symbol {
+            "{W}" => "white",
+            "{U}" => "blue",
+            "{B}" => "black",
+            "{R}" => "red",
+            "{G}" => "green",
+            _ => return None,
+        };
+        return Some(format!(
+            "{source} deals {first}. Adamant — If at least three {color} mana was spent to cast this spell, it deals {damage}."
+        ));
+    }
+    let (default, kicked) = rest.split_once(". If this spell was kicked, ")?;
+    let group = |text: &str| {
+        let (amount, recipients) = text.split_once(" damage to each ")?;
+        let (group, player) = recipients.split_once(". ")?;
+        if player
+            .strip_prefix(source)?
+            .strip_prefix(" deals ")?
+            .strip_suffix(" damage to each player")?
+            != amount
+        {
+            return None;
+        }
+        Some(format!("{amount} damage to each {group} and each player"))
+    };
+    let default = group(default)?;
+    let replacement = group(
+        kicked
+            .strip_prefix(source)?
+            .strip_prefix(" deals ")?
+            .strip_suffix(" instead")?,
+    )?;
+    Some(format!(
+        "{source} deals {default}. If this spell was kicked, {source} deals {replacement} instead."
+    ))
+}
+
+fn compact_modifier_steps(body: &str) -> Option<String> {
+    if let Some((pump, rest)) = body.split_once(" until end of turn, this creature gains ")
+        && pump.contains("This creature gets ")
+        && let Some((keyword, permission)) = rest.split_once(" until end of turn and can attack ")
+    {
+        return Some(format!(
+            "{pump} and gains {keyword} until end of turn. It can attack {permission}."
+        ));
+    }
+    if let Some((chapter, action)) = body.split_once(" — For each opponent, Gain control of ") {
+        return Some(format!(
+            "{chapter} — For each opponent, gain control of {action}."
+        ));
+    }
+    if body.starts_with("Target creature gets ") {
+        if let Some((base, alternate)) = body.split_once(". If it's ")
+            && let Some((kind, action)) = alternate.split_once(", it gets ")
+            && let Some(action) = action.strip_suffix(" instead")
+        {
+            return Some(format!("{base}. If it's {kind}, instead it gets {action}."));
+        }
+        if let Some((base, alternate)) = body.split_once(". If the target is ")
+            && let Some((kind, action)) = alternate.split_once(", instead it gets ")
+            && let Some((pump, grant)) = action.split_once(" until end of turn and it gains ")
+            && grant.ends_with(" until end of turn")
+        {
+            return Some(format!(
+                "{base}. If it's {kind}, instead it gets {pump} and gains {grant}."
+            ));
+        }
+    }
+    None
 }
 
 pub(crate) fn strip_square_bracketed_segments(text: &str) -> String {

@@ -40,8 +40,9 @@ const TURN_STOPS = [
 ];
 
 export const CAN_ACT_STOP = 'can_act';
-const OWN_TURN_STOPS = { 'phase:Main': 'always', 'phase:Main2': CAN_ACT_STOP };
-const OPPONENT_TURN_STOPS = { 'phase:Main': CAN_ACT_STOP, 'phase:End': CAN_ACT_STOP };
+const COMBAT_STOPS = { 'step:DeclareAttackers': CAN_ACT_STOP, 'step:DeclareBlockers': CAN_ACT_STOP };
+const OWN_TURN_STOPS = { ...COMBAT_STOPS, 'phase:Main': 'always', 'phase:Main2': CAN_ACT_STOP };
+const OPPONENT_TURN_STOPS = { ...COMBAT_STOPS, 'phase:Main': CAN_ACT_STOP, 'phase:End': CAN_ACT_STOP };
 function defaultStopMode(key, player, perspective = 0) {
   const ownTurn = player == null || Number(player) === Number(perspective);
   return (ownTurn ? OWN_TURN_STOPS : OPPONENT_TURN_STOPS)[key] ?? 'off';
@@ -185,8 +186,7 @@ export function createPriorityStops({
   // player has since put something on the stack. Once that response leaves
   // the stack, the board has changed and the step's stops apply again.
   let consumedBy = null, respondedTo = false;
-  // Declaring attackers is the decision a declare-attackers stop exists for;
-  // the priority that follows in the same combat must not stop again.
+  // An unconditional attack stop is satisfied by the declaration itself.
   let attackersDeclaredIn = null;
   let sequence = 0;
   let snapshot = { stops, window };
@@ -253,7 +253,7 @@ export function createPriorityStops({
   const selectedStop = (state, canAct) => candidates(state)
     .map(([base, visit]) => ({ base, visit, key: stopKey(base, state), mode: modeOf(base, state) }))
     .find(({ key, visit, base, mode }) => mode && !consumed.has(`${key}|${visit}`)
-      && !(base === 'step:DeclareAttackers' && attackersDeclaredIn === phaseSerial)
+      && !(mode === 'always' && base === 'step:DeclareAttackers' && attackersDeclaredIn === phaseSerial)
       && (mode === 'always' || (state?.decision?.kind === 'priority' && canAct !== false)));
   const stopReason = (state, canAct = state?.decision?.can_act ?? null) => {
     observe(state);
@@ -273,7 +273,13 @@ export function createPriorityStops({
     if (state?.decision?.kind === 'attackers') attackersDeclaredIn = phaseSerial;
     for (const [base, visit] of candidates(state)) {
       const key = stopKey(base, state);
-      if (!modeOf(base, state)) continue;
+      const mode = modeOf(base, state);
+      if (!mode) continue;
+      // Conditional step stops apply to priority after the declaration.
+      if (mode === CAN_ACT_STOP && (
+        (state.decision?.kind === 'attackers' && base === 'step:DeclareAttackers')
+        || (state.decision?.kind === 'blockers' && base === 'step:DeclareBlockers')
+      )) continue;
       consumed.add(`${key}|${visit}`);
       consumedBy = state?.decision?.player ?? state?.perspective;
     }

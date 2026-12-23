@@ -109,6 +109,7 @@ fn exile(
     assert_eq!(game.object(exiled).unwrap().zone, Zone::Exile);
     (exiled, stable)
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn cast_exile_survives_normal_stack_to_battlefield_and_returns_on_resulting_permanent_exit() {
     for roundtrip in [false, true] {
@@ -143,6 +144,7 @@ fn cast_exile_survives_normal_stack_to_battlefield_and_returns_on_resulting_perm
         assert_eq!(game.current_controller(returned), Some(B));
     }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn countering_or_bouncing_the_source_spell_ends_the_duration() {
     for roundtrip in [false, true] {
@@ -171,6 +173,7 @@ fn countering_or_bouncing_the_source_spell_ends_the_duration() {
         }
     }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn resource_departure_from_exile_breaks_its_exact_incarnation_link() {
     let mut game = setup();

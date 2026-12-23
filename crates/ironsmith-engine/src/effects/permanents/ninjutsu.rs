@@ -46,7 +46,9 @@ fn unblocked_attackers(game: &GameState, controller: PlayerId) -> Vec<ObjectId> 
                 let id = info.creature;
                 (game.object(id).is_some_and(|obj| {
                     obj.zone == Zone::Battlefield && game.controller_of(obj) == controller
-                }) && is_unblocked(combat, id))
+                }) && is_unblocked(combat, id)
+                    && !game.is_phased_out(id)
+                    && !game.zone_move_is_prohibited(id, Zone::Hand))
                 .then_some(id)
             })
         })
@@ -216,32 +218,13 @@ impl CostExecutableEffect for NinjutsuCostEffect {
         source: ObjectId,
         controller: PlayerId,
     ) -> Result<(), CostValidationError> {
-        if !in_ninjutsu_window(game, controller) {
-            return Err(CostValidationError::Other(
-                "Ninjutsu can only be activated during combat after blockers are declared"
-                    .to_string(),
-            ));
+        // Commander ninjutsu also permits the command zone (CR 702.49d).
+        if !in_ninjutsu_window(game, controller)
+            || !game.object(source).is_some_and(|obj| matches!(obj.zone, Zone::Hand | Zone::Command))
+            || unblocked_attackers(game, controller).is_empty()
+        {
+            return Err(CostValidationError::NotEnoughObjects);
         }
-
-        let Some(source_obj) = game.object(source) else {
-            return Err(CostValidationError::Other(
-                "Ninjutsu source does not exist".to_string(),
-            ));
-        };
-        // CR 702.49d: commander ninjutsu also functions from the command zone; the
-        // activated ability's functional zones decide which a given card allows.
-        if !matches!(source_obj.zone, Zone::Hand | Zone::Command) {
-            return Err(CostValidationError::Other(
-                "Ninjutsu source must be in hand".to_string(),
-            ));
-        }
-
-        if unblocked_attackers(game, controller).is_empty() {
-            return Err(CostValidationError::Other(
-                "No unblocked attacker you control to return".to_string(),
-            ));
-        }
-
         Ok(())
     }
 }
@@ -326,29 +309,12 @@ impl CostExecutableEffect for SneakCostEffect {
         source: ObjectId,
         controller: PlayerId,
     ) -> Result<(), CostValidationError> {
-        if !in_sneak_window(game, controller) {
-            return Err(CostValidationError::Other(
-                "Sneak can only be paid during the declare blockers step".to_string(),
-            ));
+        if !in_sneak_window(game, controller)
+            || !game.object(source).is_some_and(|obj| matches!(obj.zone, Zone::Hand | Zone::Graveyard | Zone::Stack))
+            || unblocked_attackers(game, controller).is_empty()
+        {
+            return Err(CostValidationError::NotEnoughObjects);
         }
-
-        let Some(source_obj) = game.object(source) else {
-            return Err(CostValidationError::Other(
-                "Sneak source does not exist".to_string(),
-            ));
-        };
-        if !matches!(source_obj.zone, Zone::Hand | Zone::Graveyard | Zone::Stack) {
-            return Err(CostValidationError::Other(
-                "Sneak source must be in hand, the graveyard or on the stack".to_string(),
-            ));
-        }
-
-        if unblocked_attackers(game, controller).is_empty() {
-            return Err(CostValidationError::Other(
-                "No unblocked attacker you control to return".to_string(),
-            ));
-        }
-
         Ok(())
     }
 }
@@ -566,6 +532,48 @@ mod tests {
                 .any(|info| info.creature == entered && info.target == AttackTarget::Player(bob)),
             "ninjutsu source should be attacking recorded target"
         );
+    }
+
+    #[test]
+    fn prohibited_return_excludes_unblocked_attackers_from_ninjutsu_and_sneak() {
+        use crate::effect::{Restriction, Until};
+        let mut game = setup_game();
+        let alice = PlayerId(0);
+        let ninja = create_creature_in_zone(&mut game, "Ninja", alice, Zone::Hand);
+        let attacker = create_creature_in_zone(&mut game, "Attacker", alice, Zone::Battlefield);
+        game.turn.phase = Phase::Combat;
+        game.turn.step = Some(Step::DeclareBlockers);
+        game.combat = Some(CombatState {
+            block_declaration_complete: true,
+            attackers: vec![AttackerInfo {
+                creature: attacker,
+                target: AttackTarget::Player(PlayerId(1)),
+            }],
+            ..CombatState::default()
+        });
+        assert_eq!(unblocked_attackers(&game, alice), vec![attacker]);
+        crate::effects::CantEffect::new(
+            Restriction::MoveBetweenZones {
+                from: Zone::Battlefield,
+                to: Some(Zone::Hand),
+                initial_state: None,
+                cards_only: true,
+            },
+            Until::EndOfTurn,
+        )
+        .execute(&mut game, &mut ExecutionContext::new_default(ninja, alice))
+        .unwrap();
+        assert!(game.zone_move_is_prohibited(attacker, Zone::Hand));
+        assert!(unblocked_attackers(&game, alice).is_empty());
+        for cost in [
+            &NinjutsuCostEffect::new() as &dyn CostExecutableEffect,
+            &SneakCostEffect::new(),
+        ] {
+            assert!(matches!(
+                CostExecutableEffect::can_execute_as_cost(cost, &game, ninja, alice),
+                Err(CostValidationError::NotEnoughObjects)
+            ));
+        }
     }
 
     #[test]

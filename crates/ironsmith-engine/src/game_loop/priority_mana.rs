@@ -2290,69 +2290,6 @@ fn continue_after_optional_text_fragments(
         pending.chosen_modes = Some((0..modal_spec.mode_descriptions.len()).collect());
     }
 
-    let has_legal_targets = game
-        .object(pending.spell_id)
-        .and_then(|obj| obj.spell_effect.as_ref())
-        .map(|program| {
-            spell_program_has_legal_targets_with_modes(
-                game,
-                program,
-                pending.caster,
-                Some(pending.spell_id),
-                pending.chosen_modes.as_deref(),
-            )
-        })
-        .unwrap_or_else(|| {
-            let effects = game
-                .object(pending.spell_id)
-                .and_then(|obj| obj.spell_effect.as_deref())
-                .map(|program| &**program)
-                .unwrap_or(&[]);
-            spell_has_legal_targets_with_modes(
-                game,
-                effects,
-                pending.caster,
-                Some(pending.spell_id),
-                pending.chosen_modes.as_deref(),
-            )
-        });
-
-    if !has_legal_targets {
-        // Reject the announcement cleanly (e.g. entwine with a mode that has
-        // no legal target) instead of leaving the spell half-cast.
-        state.rollback_action(game);
-        return Err(GameLoopError::ActionCancelled(
-            "Selected optional costs leave the spell with no legal targets".to_string(),
-        ));
-    }
-
-    pending.remaining_requirements = game
-        .object(pending.spell_id)
-        .and_then(|obj| obj.spell_effect.as_ref())
-        .map(|program| {
-            extract_target_requirements_from_program_with_modes(
-                game,
-                program,
-                pending.caster,
-                Some(pending.spell_id),
-                pending.chosen_modes.as_deref(),
-            )
-        })
-        .unwrap_or_else(|| {
-            let effects = game
-                .object(pending.spell_id)
-                .and_then(|obj| obj.spell_effect.as_deref())
-                .map(|program| &**program)
-                .unwrap_or(&[]);
-            extract_target_requirements_with_modes(
-                game,
-                effects,
-                pending.caster,
-                Some(pending.spell_id),
-                pending.chosen_modes.as_deref(),
-            )
-        });
-
     // CR 601.2b announces X after modes and alternative/additional costs.
     check_x_or_continue(game, trigger_queue, state, pending, decision_maker)
 }

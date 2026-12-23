@@ -1189,8 +1189,11 @@ fn drive_turn(
                     log.life_at_first_main = Some(game.player(active).unwrap().life);
                     log.pool_green_at_first_main = Some(game.player(active).unwrap().mana_pool.green);
                 }
-                ironsmith::run_priority_loop_with(game, &mut queue, &mut dm).unwrap().expect_complete();
-                runner.priority_done();
+                match ironsmith::run_priority_loop_with(game, &mut queue, &mut dm).unwrap() {
+                    ironsmith::game_loop::ExecutionProgress::Complete(_) => runner.priority_done(),
+                    ironsmith::game_loop::ExecutionProgress::GameOver(_) => return log,
+                    ironsmith::game_loop::ExecutionProgress::Pending(prompt) => panic!("unexpected pending priority decision: {prompt:?}"),
+                }
             }
             TurnAction::Decision(ctx) => match ctx {
                 DecisionContext::Boolean(_) => runner.respond_boolean(accept_optional_skip),

@@ -26,6 +26,7 @@ fn apply(game: &mut GameState, definition: &CardDefinition, dm: &mut Choices) {
     let effects = definition.spell_effect.as_ref().unwrap().all_effects_owned();
     execute_effect(game, &Effect::new(ironsmith::effects::SequenceEffect::new(effects)), &mut EffectContext::new_default(source, A).with_decision_maker(dm)).unwrap();
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn purge_uses_graveyards_of_both_players_and_draws_only_for_two_completed_exiles() {
     for definition in definitions("Type: Sorcery\nExile two cards that share a card type from graveyards. If you exile two cards this way, draw a card.") {

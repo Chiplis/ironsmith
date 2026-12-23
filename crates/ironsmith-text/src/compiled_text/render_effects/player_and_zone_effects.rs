@@ -2061,6 +2061,8 @@ pub(super) fn describe_token_definition_with_end_step_sacrifice(
 
     let mut creation_only = create.clone();
     creation_only.sacrifice_at_next_end_step = false;
+    // All keyword abilities are included in the separate sentence below.
+    creation_only.token.abilities.clear();
     let rendered_creation = describe_effect(&Effect::new(creation_only));
     let creation = rendered_creation.trim().trim_end_matches('.');
     if creation.is_empty() {
@@ -2615,6 +2617,13 @@ fn describe_choose_selection_inner(choose: &crate::effects::ChooseObjectsEffect)
             stripped_owner_prefix = Some(owner_prefix);
             break;
         }
+    }
+    if choose.filter.is_commander
+        && choose.filter.owner == Some(PlayerFilter::You)
+        && !choose.additional_zones.is_empty()
+        && card_desc == "commander"
+    {
+        card_desc.push_str(" you own");
     }
     // Exile is a shared zone, so an owner possessive there is ownership, not
     // a location: "a land card that player owns exiled this way" (Ensign

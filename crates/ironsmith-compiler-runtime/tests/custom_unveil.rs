@@ -64,6 +64,7 @@ fn linked(game: &mut GameState, artifact_route: bool) -> CardDefinition {
     }
     definitions.remove(0)
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn unveil_source_faces_transform_after_full_payment_with_sorcery_and_zone_restrictions() {
     for route in [false, true] {

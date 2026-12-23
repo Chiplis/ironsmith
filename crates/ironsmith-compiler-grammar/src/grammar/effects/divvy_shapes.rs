@@ -636,7 +636,7 @@ fn parse_fixed_exile_piles(sentences: &[Vec<&str>]) -> Option<DivvySequenceShape
             _ => return None,
         };
         *words = words.get(1..)?.strip_prefix(&["pile"])?;
-        Some((i32::try_from(count).ok()?, down))
+        Some((crate::util::narrowed_i32(count)?, down))
     }
     if sentences.len() != 6 {
         return None;

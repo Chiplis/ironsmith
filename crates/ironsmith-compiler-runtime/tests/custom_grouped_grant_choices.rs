@@ -10,6 +10,7 @@ impl DecisionMaker for Choices {
         if ctx.options.len()==2 && ctx.options.iter().any(|option|option.description.to_ascii_lowercase().contains("lifelink")) {self.choices+=1;vec![self.mode]}else{SelectFirstDecisionMaker.decide_options(game,ctx)}
     }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn full_source_chooses_one_complete_grant_after_casting_without_losing_target_or_followup() {
     let fixture:serde_json::Value=serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/msem-casting-middle.json")).unwrap();

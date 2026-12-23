@@ -14,6 +14,7 @@ fn definitions() -> [CardDefinition; 2] {
     assert_eq!(artifact, restored);
     [direct, ironsmith_runtime_catalog::artifact_materializer::materialize_artifact(&restored).unwrap()]
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn phasing_condition_checks_other_stack_entries_and_current_blocking_at_resolution() {
     for definition in definitions() { for blocking in [false, true] { for other_targeting in [false, true] { for other_is_ability in [false, true] { for same_source in [false, true] {

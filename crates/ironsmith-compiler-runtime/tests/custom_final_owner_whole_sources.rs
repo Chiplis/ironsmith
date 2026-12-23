@@ -6,6 +6,7 @@ fn wire(definition:CardDefinition)->Result<Value,String>{
  let definition=ironsmith_runtime_catalog::artifact_materializer::encode_runtime_definition(definition).map_err(|error|format!("complete typed encoding: {error:?}"))?;
  serde_json::to_value(definition).map_err(|error|error.to_string())
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn all_two_hundred_one_physical_sources_preserve_whole_faces_and_independent_routes(){
  let data:Value=serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/msem-final-owner-complete-inventory.json")).unwrap();

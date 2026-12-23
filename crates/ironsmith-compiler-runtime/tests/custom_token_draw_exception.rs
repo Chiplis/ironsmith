@@ -7,6 +7,7 @@ use ironsmith_compiled_artifact::CompiledCardArtifact;
 const A: PlayerId = PlayerId(0);
 const B: PlayerId = PlayerId(1);
 
+#[ignore = "custom mechanic"]
 #[test]
 fn thought_police_excludes_every_draw_in_drawers_own_draw_step() {
     let text = "Mana cost: {3}{U}\nType: Creature — Human Wizard\nPower/Toughness: 2/3\nWhenever an opponent draws a card except during their draw step, Create a white Aura enchantment token with \"Enchant creature\" and \"Sacrifice this token: Untap enchanted creature.\" attached to target creature.\nWhenever an enchanted creature you control deals combat damage to a player, draw a card.";

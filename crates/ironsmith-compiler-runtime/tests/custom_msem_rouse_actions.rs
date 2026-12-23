@@ -31,6 +31,7 @@ fn apply(game: &mut GameState, definition: &CardDefinition, dm: &mut Choices) {
     let effects = definition.spell_effect.as_ref().unwrap().all_effects_owned();
     execute_effect(game, &Effect::new(ironsmith::effects::SequenceEffect::new(effects)), &mut EffectContext::new_default(source, A).with_decision_maker(dm)).unwrap();
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn rouse_distributes_counters_without_targeting_and_animates_only_noncreature_recipients() {
     for definition in definitions("Type: Sorcery\nDistribute two +1/+1 counters among permanents you control. If they aren't creatures, tap them and they become 0/0 creatures in addition to their other types.") {

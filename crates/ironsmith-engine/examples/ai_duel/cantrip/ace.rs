@@ -9,7 +9,7 @@ struct Proposal {
     evidence: Evidence,
 }
 
-pub(super) fn candidates(student: &Student, g: &GameState, m: &Menu) -> Vec<usize> {
+pub(super) fn candidates(student: &Student, g: &GameState, m: &Menu, limit: usize) -> Vec<usize> {
     let first = m.items[m.base];
     let mut choices = alternatives(g, m);
     if !matches!(
@@ -45,7 +45,7 @@ pub(super) fn candidates(student: &Student, g: &GameState, m: &Menu) -> Vec<usiz
         choices
             .sort_by(|&a, &b| timing(s, g, m, m.items[b]).total_cmp(&timing(s, g, m, m.items[a])));
     }
-    choices.truncate(5);
+    choices.truncate(limit);
     choices
 }
 
@@ -96,7 +96,9 @@ impl Root {
         // reveal or a draw that happened after the replay checkpoint.
         let mut worlds = 0;
         let mut finish: Option<(usize, Vec<Pick>)> = None;
-        for _ in 0..5 {
+        let knobs = self.policy.knobs;
+        let confirm = knobs.worlds;
+        for _ in 0..confirm + 2 {
             let salt = rng.next();
             let Ok(mut sample) = coach::sample_visible(
                 &self.duel.game,
@@ -151,6 +153,13 @@ impl Root {
                     } else {
                         continue;
                     };
+                    if worlds == 1 && let Some(super::Teacher::Ace(q)) = stats.teacher.as_mut() {
+                        if !q.iter().any(|&(c, _)| c == choice) {
+                            q.push((choice, score));
+                        }
+                    } else if worlds == 1 {
+                        stats.teacher = Some(super::Teacher::Ace(vec![(choice, score)]));
+                    }
                     let mut offer = |value, next| {
                         let mut ev = Evidence::default();
                         ev.add(base, adjust(value, bias(choice)));
@@ -211,12 +220,19 @@ impl Root {
                 });
             }
             lines.sort_by(|a, b| b.evidence.rank().total_cmp(&a.evidence.rank()));
-            lines.truncate(if worlds == 1 { 2 } else { 1 });
+            // Halve toward one finalist; with more worlds keep two longer.
+            lines.truncate(if worlds == 1 {
+                knobs.keep
+            } else if worlds + 1 < confirm {
+                knobs.keep.min(2)
+            } else {
+                1
+            });
             if finish.is_some() {
                 continue;
             }
             let Some(leader) = lines.first() else { break };
-            if worlds >= 3 || (worlds == 2 && leader.evidence.rank() >= 0.09) {
+            if worlds >= confirm || (worlds == confirm - 1 && leader.evidence.rank() >= 0.09) {
                 if leader.evidence.confirmed() {
                     stats.changes += u32::from(leader.choice != m.base);
                     self.pending.extend(leader.next.iter().cloned());

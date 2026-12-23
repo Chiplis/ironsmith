@@ -12,18 +12,26 @@ fn cast_action(g: &GameState, card: ObjectId, method: &CastingMethod) -> Option<
 }
 
 pub(super) fn spend(g: &mut GameState, card: ObjectId, method: CastingMethod) -> u32 {
+    spend_with(g, card, method, &mut ironsmith::decision::SelectFirstDecisionMaker)
+}
+
+fn spend_with(
+    g: &mut GameState,
+    card: ObjectId,
+    method: CastingMethod,
+    dm: &mut impl ironsmith::DecisionMaker,
+) -> u32 {
     let stable = g.object(card).unwrap().stable_id;
     let before = g.player(A).unwrap().mana_pool.total();
     let action = cast_action(g, card, &method).expect("offered cast");
     let mut state = ironsmith::PriorityLoopState::new(g.players_in_game());
     let mut queue = ironsmith::TriggerQueue::new();
-    let mut dm = ironsmith::decision::SelectFirstDecisionMaker;
     let mut progress = ironsmith::game_loop::apply_priority_response_with_dm(
         g,
         &mut queue,
         &mut state,
         &ironsmith::PriorityResponse::PriorityAction(action),
-        &mut dm,
+        dm,
     )
     .unwrap();
     loop {
@@ -51,11 +59,11 @@ pub(super) fn spend(g: &mut GameState, card: ObjectId, method: CastingMethod) ->
                 &mut queue,
                 &mut state,
                 &ironsmith::PriorityResponse::CastingMethodChoice(index),
-                &mut dm,
+                dm,
             )
         } else {
             ironsmith::game_loop::apply_decision_context_with_dm(
-                g, &mut queue, &mut state, &ctx, &mut dm,
+                g, &mut queue, &mut state, &ctx, dm,
             )
         }
         .unwrap();
@@ -432,5 +440,61 @@ fn trinisphere_checks_the_payers_range_when_mana_is_deducted() {
         let bears = put(&mut g, "grizzly-bears", A, Zone::Hand);
         g.player_mut(A).unwrap().mana_pool.add(ManaSymbol::Green, 3);
         assert_eq!(spend(&mut g, bears, CastingMethod::Normal), expected);
+    }
+}
+
+#[test]
+fn march_of_otherworldly_light_cast() {
+    use ironsmith::decisions::context::{NumberContext, SelectObjectsContext, SelectOptionsContext};
+    use ironsmith::DecisionMaker;
+
+    struct CastMarch {
+        x: u32,
+        payment: Vec<ObjectId>,
+    }
+
+    impl DecisionMaker for CastMarch {
+        fn decide_number(&mut self, _: &GameState, _: &NumberContext) -> u32 {
+            self.x
+        }
+
+        fn decide_options(&mut self, g: &GameState, ctx: &SelectOptionsContext) -> Vec<usize> {
+            if ctx.min == 0 && !self.payment.is_empty() {
+                return vec![ctx.options.iter().find(|option| option.legal).unwrap().index];
+            }
+            ironsmith::decision::SelectFirstDecisionMaker.decide_options(g, ctx)
+        }
+
+        fn decide_objects(&mut self, _: &GameState, ctx: &SelectObjectsContext) -> Vec<ObjectId> {
+            for id in &self.payment {
+                assert!(ctx.candidates.iter().any(|c| c.id == *id && c.legal));
+            }
+            self.payment.clone()
+        }
+    }
+
+    for (creature, x, exiles, price) in [
+        ("grizzly-bears", 2, 0, 3),
+        ("grizzly-bears", 2, 1, 1),
+        ("hill-giant", 4, 2, 1),
+    ] {
+        let mut g = game();
+        let spell = put(&mut g, "march-of-otherworldly-light", A, Zone::Hand);
+        let target = put(&mut g, creature, B, Zone::Battlefield);
+        put(&mut g, "llanowar-elves", A, Zone::Hand);
+        g.player_mut(A).unwrap().mana_pool.white = 1;
+        let mut payment = Vec::new();
+        for _ in 0..exiles {
+            assert!(!super::can_cast(&g, spell), "insufficient eligible white cards");
+            payment.push(put(&mut g, "drannith-magistrate", A, Zone::Hand));
+        }
+        g.player_mut(A).unwrap().mana_pool.white = u64::from(price);
+        let mut dm = CastMarch { x, payment };
+        assert_eq!(spend_with(&mut g, spell, CastingMethod::Normal, &mut dm), price);
+        assert_eq!(g.stack.last().unwrap().x_value, Some(x));
+        assert_eq!(g.stack.last().unwrap().targets, vec![Target::Object(target)]);
+        assert_eq!(g.exile.len(), exiles);
+        ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap().expect_complete();
+        assert_eq!(g.exile.len(), exiles + 1);
     }
 }

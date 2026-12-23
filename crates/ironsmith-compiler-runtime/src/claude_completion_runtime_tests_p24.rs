@@ -323,8 +323,9 @@ fn p24_interactive_payment_case(land_count: usize, floating: bool, payable: bool
         game.push_to_stack(ironsmith::game_state::StackEntry::new(source, alice)
             .with_targets(vec![ironsmith::game_state::Target::Player(bob)]));
         let mut prompt = P24PaymentPrompt { suspend: true, ..Default::default() };
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut prompt).unwrap().expect_complete();
+        let progress = ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut prompt).unwrap();
         if payable {
+            progress.expect_pending();
             assert_eq!(prompt.payments, vec![(bob, alice, true)], "deferred={deferred}");
             assert!(prompt.awaiting, "a payable cast must still ask for payment");
             // The suspended resolution rolls back; replay with confirmation.
@@ -338,6 +339,7 @@ fn p24_interactive_payment_case(land_count: usize, floating: bool, payable: bool
             assert!(lands.iter().all(|id| game.is_tapped(*id)));
             assert_eq!(game.player(bob).unwrap().mana_pool.total(), 0);
         } else {
+            progress.expect_complete();
             assert!(prompt.payments.is_empty(), "an impossible cast must not suspend on payment: {:?}, deferred={deferred}", prompt.payments);
             assert!(!prompt.awaiting);
             assert!(game.stack.is_empty(), "Word of Command must finish resolving");

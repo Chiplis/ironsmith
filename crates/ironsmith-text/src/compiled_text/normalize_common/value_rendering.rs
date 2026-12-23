@@ -44,6 +44,17 @@ pub(crate) fn describe_card_count(value: &Value) -> String {
 /// `AdditionalCards` surface ("draw an additional card", "draws two
 /// additional cards").
 fn describe_card_count_with_unit(value: &Value, additional: bool) -> String {
+    if !additional
+        && matches!(
+            value.unhinted(),
+            Value::EffectMetric {
+                metric: crate::effect::EffectMetric::GreatestPlayerCount,
+                ..
+            }
+        )
+    {
+        return describe_value(value);
+    }
     let cards = if additional { "additional cards" } else { "cards" };
     let a_card = if additional { "an additional card" } else { "a card" };
     if value.has_surface_hint(ironsmith_core::ValueSurfaceHint::OpponentsDealtDamageThisWay) {
@@ -1251,6 +1262,20 @@ pub(crate) fn describe_count_filter_value_subject(filter: &ObjectFilter) -> Stri
             .any(|constraint| constraint.tag.as_str() == "convoked_this_spell")
     {
         subject.push_str(" on the battlefield");
+    }
+    if has_sacrificed_tag
+        && filter.tagged_constraints.iter().any(|constraint| {
+            constraint.relation == TaggedOpbjectRelation::IsTaggedObject
+                && constraint
+                    .tag
+                    .kind()
+                    .is_result_of(crate::tag::TagRole::SacrificeCost)
+        })
+    {
+        let noun = subject
+            .trim_start_matches("the sacrificed ")
+            .trim_end_matches(" sacrificed this way");
+        return format!("the {noun} sacrificed this way");
     }
     if has_sacrificed_tag {
         // The generic tagged-action surface appends "sacrificed this way".
@@ -4540,6 +4565,9 @@ pub(crate) fn describe_search_selection_with_cards(selection: &str) -> String {
             return format!("{head_with_card} with mana value {value}");
         }
     }
+    if selection.starts_with("land card with ") {
+        return with_indefinite_article(selection);
+    }
     let card_union_parts = selection.split(" or ").map(str::trim).collect::<Vec<_>>();
     if card_union_parts.len() > 1
         && card_union_parts
@@ -4549,7 +4577,7 @@ pub(crate) fn describe_search_selection_with_cards(selection: &str) -> String {
         let modifiers = card_union_parts
             .iter()
             .filter_map(|part| part.strip_suffix(" card"))
-            .map(|part| part.trim())
+            .map(|part| strip_leading_article(part.trim()))
             .collect::<Vec<_>>();
         if modifiers.iter().all(|modifier| !modifier.is_empty()) {
             return with_indefinite_article(&format!("{} card", modifiers.join(" or ")));

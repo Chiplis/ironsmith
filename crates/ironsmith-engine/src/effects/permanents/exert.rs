@@ -41,7 +41,7 @@ impl EffectExecutor for ExertCostEffect {
                     "Only permanents on the battlefield can be exerted".to_string(),
                 ));
             };
-            if source.zone != Zone::Battlefield {
+            if source.zone != Zone::Battlefield || game.is_phased_out(ctx.source) {
                 return Err(ExecutionError::Impossible(
                     "Only permanents on the battlefield can be exerted".to_string(),
                 ));
@@ -80,12 +80,11 @@ impl CostExecutableEffect for ExertCostEffect {
         if game
             .object(source)
             .is_some_and(|object| object.zone == Zone::Battlefield)
+            && !game.is_phased_out(source)
         {
             Ok(())
         } else {
-            Err(CostValidationError::Other(
-                "Only permanents on the battlefield can be exerted".to_string(),
-            ))
+            Err(CostValidationError::NotEnoughObjects)
         }
     }
 }

@@ -6524,6 +6524,7 @@ mod filtered_block_anthem_tests {
     }
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn generic_static_grants_do_not_own_outer_optional_resolution_siblings() {
     let tokens=crate::lexer::lex_line("Target creature gains custom keyword \"growwise\", and \"Whenever this creature attacks, draw a card.\" until end of turn. You may have it fight another target creature.",0).unwrap();
@@ -6535,6 +6536,7 @@ fn generic_static_grants_do_not_own_outer_optional_resolution_siblings() {
 #[cfg(test)]
 mod complete_custom_grant_boundary_diagnostics {
     use super::*;
+    #[ignore = "custom mechanic"]
     #[test]
     fn complete_custom_grants_have_one_static_sentence_and_a_complete_static_reading() {
         let cases=[

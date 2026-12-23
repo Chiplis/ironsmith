@@ -11494,6 +11494,37 @@ pub(super) fn describe_double_power_then_grant_same_filter(effects: &[Effect]) -
     let [for_each_effect, grant_effect] = effects else {
         return None;
     };
+    if let Some(tagged) = for_each_effect.downcast_ref::<crate::effects::TaggedEffect>()
+        && let Some(pump) = tagged
+            .effect
+            .downcast_ref::<crate::effects::ApplyContinuousEffect>()
+        && let Some(target) = &pump.target_spec
+        && target.is_target()
+        && let [
+            crate::effects::continuous::RuntimeModification::ModifyPowerToughness {
+                power: Value::PowerOf(source),
+                toughness: Value::Fixed(0),
+            },
+        ] = pump.runtime_modifications.as_slice()
+        && source.as_ref() == target
+        && pump.modification.is_none()
+        && let Some(grant) = structural_unwrap_render_wrappers(grant_effect)
+            .downcast_ref::<crate::effects::ApplyContinuousEffect>()
+        && grant.target_spec == Some(ChooseSpec::Tagged(tagged.tag.clone()))
+        && grant.runtime_modifications.is_empty()
+        && [pump, grant].iter().all(|apply| {
+            apply.until == Until::EndOfTurn
+                && apply.condition.is_none()
+                && apply.additional_modifications.is_empty()
+        })
+        && let Some(crate::continuous::Modification::AddAbility(ability)) = &grant.modification
+    {
+        return Some(format!(
+            "Until end of turn, double {}'s power and it gains {}",
+            describe_choose_spec(target),
+            keyword_label_from_static_ability_id(ability.id())?
+        ));
+    }
     let for_each = for_each_effect.downcast_ref::<crate::effects::ForEachObject>()?;
     let [pump_effect] = for_each.effects.as_slice() else {
         return None;

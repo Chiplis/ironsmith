@@ -5986,8 +5986,28 @@ mod source_setup_replay_tests {
         let mut wasm=WasmGame::new();wasm.game=GameState::new(vec!["A".into(),"B".into()],20);
         let a=PlayerId(0);let b=PlayerId(1);
         let compile=|name:&str,text:&str|ironsmith_dynamic_compile::compile_to_runtime_definition(name,text.to_string(),false).unwrap();
-        let text="Type: Conspiracy\nBefore the game begins, while this card is in the command zone, Put another card you own from outside the game into the command zone. Turn it face down. Give it the locked status in the command zone. Give this card the locked status in the command zone. Remember the moved card as the chosen card.";
-        let setup=compile("Independent source setup",text);
+        use ironsmith::effect::Effect;
+        use ironsmith::target::{ChooseSpec, PlayerFilter};
+        let mut move_card = ironsmith::effects::MoveToZoneEffect::new(ChooseSpec::tagged("outside"), Zone::Command, false);
+        move_card.remember_as_chosen_object = true;
+        let lock = |target| Effect::new(ironsmith_core::SetPermanentDesignationEffect {
+            target, designation: ironsmith_core::PermanentDesignation::CustomStatusInZone {
+                name: "locked".into(), zone: Zone::Command, present: true, carry_to_stack: false,
+            },
+        });
+        let rule = ironsmith::static_abilities::StaticAbility::from_model(ironsmith_core::StaticAbility::pregame_action_with_effects(
+            ironsmith::static_abilities::PregameActionKind::SourceSetup { source_zone: Zone::Command },
+            "Independent source setup",
+            vec![
+                Effect::choose_objects(ironsmith_core::ObjectFilter::default().in_zone(Zone::OutsideGame).owned_by(PlayerFilter::You), 1, PlayerFilter::You, "outside"),
+                Effect::new(move_card).tag("moved"),
+                Effect::new(ironsmith::effects::TurnFaceDownEffect::new(ChooseSpec::tagged("moved"))),
+                lock(ChooseSpec::tagged("moved")), lock(ChooseSpec::Source),
+            ],
+        ));
+        let mut setup = ironsmith::cards::CardDefinition::new(ironsmith::CardBuilder::new(ironsmith::ids::CardId::new(), "Independent source setup")
+            .card_types(vec![ironsmith::types::CardType::Conspiracy]).build());
+        setup.abilities.push(ironsmith::ability::Ability::static_ability(rule).in_zones(vec![Zone::Command]));
         let first=wasm.game.create_object_from_definition(&setup,a,Zone::Command);
         let second=wasm.game.create_object_from_definition(&setup,a,Zone::Command);
         let card=compile("Outside setup memory","Type: Artifact");

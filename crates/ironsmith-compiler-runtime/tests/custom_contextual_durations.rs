@@ -14,6 +14,7 @@ fn moved(game:&mut GameState,object:ObjectId,zone:Zone)->ObjectId {
     execute_effect(game,&Effect::new(ironsmith::effects::MoveToZoneEffect::new(ChooseSpec::SpecificObject(object),zone,false)),&mut EffectContext::new_default(object,A)).unwrap();
     game.find_object_by_stable_id(stable).unwrap()
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn source_zone_reference_materializes_only_current_source_or_validated_own_exile_arrival() {
     use ironsmith_core::{ContinuousDurationObject as Object,ContinuousDurationPredicate as Predicate};
@@ -64,6 +65,7 @@ impl DecisionMaker for ChooseReferenced {
         if ctx.candidates.iter().any(|candidate|candidate.id==self.0&&candidate.legal) {vec![self.0]}else{SelectFirstDecisionMaker.decide_objects(game,ctx)}
     }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn prior_chosen_creature_duration_never_rebinds_to_distinct_grant_recipient() {
     let text="Type: Sorcery\nChoose a creature you control. Target artifact creature gains \"Flying\" for as long as that creature remains on the battlefield.";

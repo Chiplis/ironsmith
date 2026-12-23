@@ -36,7 +36,6 @@ fn definitions(name: &str) -> Vec<CardDefinition> {
 #[derive(Default)]
 struct Choices { target: Option<Target>, x: u32 }
 impl DecisionMaker for Choices {
-    fn answers_player_choices(&self) -> bool { false }
     fn decide_number(&mut self, _: &GameState, ctx: &NumberContext) -> u32 {
         if ctx.is_x_value { self.x.clamp(ctx.min, ctx.max) } else { ctx.min }
     }

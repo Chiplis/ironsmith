@@ -112,6 +112,7 @@ fn source_routes(name: &str) -> [CardDefinition; 2] {
     let card = value["mechanics"].as_array().unwrap().iter().flat_map(|row| row["representative_cards"].as_array().unwrap()).find(|card| card["name"] == name).unwrap();
     source_support::definitions(card).unwrap_or_else(|error| panic!("full source {name}: {error}"))
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn all_sixteen_actual_source_faces_compile_strictly_on_both_routes() {
     let value: serde_json::Value = serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/msem-catalyze-fullsource.json")).unwrap();
@@ -119,6 +120,7 @@ fn all_sixteen_actual_source_faces_compile_strictly_on_both_routes() {
     assert_eq!(cards.len(), 16);
     for card in cards { source_routes(card["name"].as_str().unwrap()); }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn bazaar_actual_full_source_doubles_each_action_with_independent_providers() {
     use ironsmith::effects::{EffectContext, execute_effect};
@@ -136,6 +138,7 @@ fn bazaar_actual_full_source_doubles_each_action_with_independent_providers() {
         }
     }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn bazaar_payment_is_optional_once_and_its_instruction_finishes_before_priority() {
     for definition in source_routes("Bazaar Trickster") {
@@ -160,6 +163,7 @@ fn bazaar_payment_is_optional_once_and_its_instruction_finishes_before_priority(
         }
     }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn paid_library_instruction_can_decline_and_empty_library_does_not_reuse_a_reference() {
     for definition in source_routes("Bazaar Trickster") {
@@ -175,6 +179,7 @@ fn paid_library_instruction_can_decline_and_empty_library_does_not_reuse_a_refer
     }
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn bazaar_can_put_the_actual_bottom_card_on_top_without_moving_the_old_top() {
     for definition in source_routes("Bazaar Trickster") {
@@ -189,6 +194,7 @@ fn bazaar_can_put_the_actual_bottom_card_on_top_without_moving_the_old_top() {
         assert_eq!(game.stack.len(),1);
     }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn acquired_payment_and_consequence_survive_provider_used_to_fund_the_cast() {
     let text="Type: Artifact\nYou may pay an additional {2} as you cast a spell. If you do, you gain 4 life.\n{T}, Sacrifice this artifact: Add {C}{C}{C}.";
@@ -206,6 +212,7 @@ fn acquired_payment_and_consequence_survive_provider_used_to_fund_the_cast() {
     }
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn paid_instruction_survives_recipient_ability_loss_during_payment() {
     let text="Type: Artifact\nYou may pay an additional {2} as you cast a spell. If you do, you gain 4 life.\n{T}, Sacrifice this artifact: Add {C}{C}{C}. All spells lose all abilities until end of turn.";

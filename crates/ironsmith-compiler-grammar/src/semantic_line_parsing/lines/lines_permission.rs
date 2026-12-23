@@ -54,7 +54,7 @@ pub(super) fn exact_dynamic_exile_permission_bundle(
         || !matches!(
             count.unhinted(),
             Value::PowerOf(spec)
-                if matches!(spec.as_ref(), ChooseSpec::Tagged(tag) if tag.as_str() == "triggering")
+                if matches!(spec.as_ref(), ChooseSpec::Tagged(tag) if crate::tag::CompilerReferenceTag::Triggering.matches(tag))
         )
     {
         return None;

@@ -2100,6 +2100,7 @@ pub(super) fn describe_wrapped_search_for_each_then_conditional_shuffle(
     effects: &[&Effect],
 ) -> Option<(String, usize)> {
     let search_effect = *effects.first()?;
+    let mut optional = false;
     let (search_with_id, choose, for_each, shuffle_effect, consumed) = if let Some(choose) =
         search_effect.downcast_ref::<crate::effects::ChooseObjectsEffect>()
     {
@@ -2110,11 +2111,20 @@ pub(super) fn describe_wrapped_search_for_each_then_conditional_shuffle(
         (search_with_id, choose, for_each, *effects.get(2)?, 3)
     } else {
         let search_with_id = search_effect.downcast_ref::<crate::effects::WithIdEffect>()?;
-        if let Some(sequence) = search_with_id
-            .effect
-            .downcast_ref::<crate::effects::SequenceEffect>()
-        {
-            let [choose_effect, for_each_effect] = sequence.effects.as_slice() else {
+        let wrapped = search_with_id.effect.as_ref();
+        let actions = if let Some(may) = wrapped.downcast_ref::<crate::effects::MayEffect>() {
+            if !matches!(may.decider, None | Some(PlayerFilter::You)) {
+                return None;
+            }
+            optional = true;
+            Some(may.effects.as_slice())
+        } else {
+            wrapped
+                .downcast_ref::<crate::effects::SequenceEffect>()
+                .map(|s| s.effects.as_slice())
+        };
+        if let Some(actions) = actions {
+            let [choose_effect, for_each_effect] = actions else {
                 return None;
             };
             let choose = choose_effect.downcast_ref::<crate::effects::ChooseObjectsEffect>()?;
@@ -2141,10 +2151,14 @@ pub(super) fn describe_wrapped_search_for_each_then_conditional_shuffle(
         return None;
     }
 
-    Some((
-        describe_search_choose_for_each(choose, for_each, Some(shuffle), false)?,
-        consumed,
-    ))
+    let mut text = describe_search_choose_for_each(choose, for_each, Some(shuffle), false)?;
+    if optional {
+        if choose.chooser != PlayerFilter::You || shuffle.player != PlayerFilter::You {
+            return None;
+        }
+        text = format!("You may {}", lowercase_first(&text));
+    }
+    Some((text, consumed))
 }
 
 pub(super) fn unwrap_tags_for_from_the_ashes_shape(effect: &Effect) -> &Effect {
@@ -3061,6 +3075,16 @@ pub(super) fn describe_secret_named_vote_repeat_followup(
         .to_string();
     if body.is_empty() {
         return None;
+    }
+    if let [effect] = repeat.effects.as_slice()
+        && effect
+            .downcast_ref::<crate::effects::DealDamageEffect>()
+            .is_some()
+        && let Some(damage) = body
+            .strip_prefix("Deal ")
+            .or_else(|| body.strip_prefix("deal "))
+    {
+        return Some(format!("This deals {damage} for each {option} vote"));
     }
     Some(format!(
         "{} for each {option} vote",
@@ -4692,6 +4716,26 @@ fn describe_may_causative_continuous_change(may: &crate::effects::MayEffect) -> 
 /// `MayEffect` answers who decides; its child effect still identifies who or
 /// what performs the action.
 pub(super) fn describe_typed_may_causative(may: &crate::effects::MayEffect) -> Option<String> {
+    if let [effect] = may.effects.as_slice()
+        && let Some(change) = effect.downcast_ref::<crate::effects::BecomeColorChoiceEffect>()
+        && change.color_from.is_none()
+        && change.duration == Until::Forever
+    {
+        let who = describe_player_filter(may.decider.as_ref().unwrap_or(&PlayerFilter::You));
+        let target = describe_choose_spec(&change.target);
+        let choice = if change.allow_multiple {
+            "color or colors"
+        } else {
+            "color"
+        };
+        let owner =
+            describe_possessive_player_filter(may.decider.as_ref().unwrap_or(&PlayerFilter::You));
+        return Some(format!(
+            "{} may have {target} become the {choice} of {owner} choice",
+            capitalize_first(&who)
+        ));
+    }
+
     describe_may_causative_discard(may)
         .or_else(|| describe_may_causative_sacrifice(may))
         .or_else(|| describe_may_causative_pt_change(may))
@@ -4839,7 +4883,7 @@ pub(super) fn describe_typed_unless_source_damage(
     {
         return None;
     }
-    let inner = describe_effect_list(&unless_action.effects);
+    let inner = capitalize_first(&describe_effect_list(&unless_action.effects));
     let player = describe_player_filter(&unless_action.player);
     if damage
         .amount
@@ -5187,8 +5231,10 @@ pub(super) fn describe_library_consult_selection_with_cards(filter: &ObjectFilte
         && display_filter.all_card_types.is_empty()
         && display_filter.excluded_card_types == vec![CardType::Land]
     {
-        if selection == "nonland permanent" {
-            selection = "a nonland card".to_string();
+        // Removing the library zone for display defaults the filter noun
+        // to permanent. Keep any qualifiers following the actual card noun.
+        if let Some(tail) = selection.strip_prefix("nonland permanent") {
+            selection = format!("a nonland card{tail}");
         }
     }
     let selection = describe_search_selection_with_cards(&selection);
@@ -7219,7 +7265,7 @@ pub(super) fn describe_discard_then_exile_same_player_graveyard(
     }
     Some(format!(
         "{}. Then exile that player's graveyard",
-        describe_effect(discard_effect).trim_end_matches('.')
+        capitalize_first(describe_effect(discard_effect).trim_end_matches('.'))
     ))
 }
 

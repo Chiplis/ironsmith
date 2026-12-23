@@ -26,6 +26,7 @@ Example (from the repository root):
 """
 
 import argparse
+import os
 import collections
 import hashlib
 import json
@@ -133,19 +134,29 @@ def run(args):
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     meta = dict(binary=str(args.binary), panel=args.panel, schedule=args.schedule,
-                baseline=args.baseline, candidate=args.candidate)
+                baseline=args.baseline, candidate=args.candidate, h2h=args.h2h)
     (out / "run.json").write_text(json.dumps(meta, indent=1))
     deals = json.loads(Path(args.schedule).read_text())["deals"]
     if args.limit:
-        deals = deals[: args.limit]
+        deals = deals[args.start : args.start + args.limit]
+    else:
+        deals = deals[args.start :]
     done = _load_rows(out)
     seats = [2] if args.record else [0, 1] + ([2] if args.control else [])
+    if args.record and args.h2h:
+        # Self-play: swapping identical controllers replays the same game.
+        seats = [0]
     jobs = collections.defaultdict(list)
     for d in deals:
         for seat in seats:
             if (tuple(d["pair"]), d["seed"], seat) not in done:
                 jobs[tuple(d["pair"])].append([d["seed"], seat, 0])
     mode = "guide-data" if args.record else "guide" if args.candidate.startswith("guide:") else "catalog"
+    if args.h2h:
+        # Controllers by name (head-to-head): baseline and candidate are bots
+        # such as "ironsmith" or "ironsmith:worlds=5"; the seat says where the
+        # candidate sits, the other seat is the baseline.
+        mode = "head-to-head"
     lock = threading.Lock()
     total = sum(len(v) for v in jobs.values())
     progress = dict(n=0, t=time.time())
@@ -154,9 +165,15 @@ def run(args):
         (left, right), lines = item
         name = out / f"games-{left}-{right}.jsonl"
         cmd = [args.binary, mode, args.panel, str(left), str(right), args.baseline, args.candidate]
+        feed = lines
+        if args.h2h:
+            cmd = [args.binary, mode, args.panel, str(left), str(right), args.h2h]
+            pick = lambda seat: [args.candidate, args.baseline] if seat == 0 else [args.baseline, args.candidate]
+            feed = [[seed, pick(seat)] for seed, seat, _ in lines]
+        env = dict(os.environ, IRONSMITH_RECORD="1") if args.record and args.h2h else None
         proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                stderr=subprocess.PIPE, text=True)
-        proc.stdin.write("".join(json.dumps(x) + "\n" for x in lines))
+                                stderr=subprocess.PIPE, text=True, env=env)
+        proc.stdin.write("".join(json.dumps(x) + "\n" for x in feed))
         proc.stdin.close()
         got = 0
         with name.open("a") as f:
@@ -164,7 +181,12 @@ def run(args):
                 if not line.startswith("{"):
                     continue
                 r = json.loads(line)
-                keep = {k: r.get(k) for k in ("pair", "seed", "seat", "winner", "error", "turn", "ms", "guide", "samples") if k in r}
+                if args.h2h:
+                    # head-to-head answers in input order and names no seat.
+                    seat = lines[got][1]
+                    r.update(seat=seat, guide=(r.get("stats") or [None, None])[seat],
+                             coverage=(r.get("coverage") or [None, None])[seat])
+                keep = {k: r.get(k) for k in ("pair", "seed", "seat", "winner", "error", "turn", "ms", "guide", "coverage", "samples", "menus", "reader") if k in r}
                 f.write(json.dumps(keep) + "\n")
                 f.flush()
                 got += 1
@@ -288,7 +310,9 @@ def main():
         r.add_argument(k)
     r.add_argument("--workers", type=int, default=3)
     r.add_argument("--limit", type=int, default=0)
+    r.add_argument("--start", type=int, default=0, help="skip the first deals (fresh confirmation)")
     r.add_argument("--control", action="store_true")
+    r.add_argument("--h2h", metavar="V115.json", help="play named controllers with head-to-head")
     # Self-play data for train_guide_value.py: the search on both seats (seat 2).
     r.add_argument("--record", action="store_true")
     p = sub.add_parser("report")

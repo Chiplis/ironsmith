@@ -713,6 +713,132 @@ mod tests {
     }
 
     #[test]
+    fn impossible_alternatives_are_not_offered_by_unless() {
+        use crate::effects::{
+            ConspireCostEffect, CrewCostEffect, ExertCostEffect, NinjutsuCostEffect, PutCountersEffect,
+            SaddleCostEffect, SneakCostEffect,
+        };
+        let mut game = setup_game();
+        let alice = PlayerId(0);
+        let source = create_land(&mut game, "Source", alice);
+        let mut dm = AcceptBooleanDecisionMaker;
+        let ctx = ExecutionContext::new(source, alice, &mut dm);
+        let mut offered = Vec::new();
+        for (name, cost) in [
+            ("crew", Effect::new(CrewCostEffect::new(1))),
+            ("saddle", Effect::new(SaddleCostEffect::new(1))),
+            ("conspire", Effect::new(ConspireCostEffect::new())),
+            ("ninjutsu", Effect::new(NinjutsuCostEffect::new())),
+            ("sneak", Effect::new(SneakCostEffect::new())),
+            (
+                "put counters",
+                Effect::new(PutCountersEffect::new(
+                    crate::CounterType::MinusOneMinusOne,
+                    1,
+                    ChooseSpec::Object(ObjectFilter::creature().you_control()),
+                )),
+            ),
+        ] {
+            let clause =
+                UnlessActionEffect::new(vec![Effect::gain_life(1)], vec![cost], PlayerFilter::You);
+            if !clause.alternative_is_infeasible(&game, &ctx, alice) {
+                offered.push(name);
+            }
+        }
+        let exert = UnlessActionEffect::new(
+            vec![Effect::gain_life(1)],
+            vec![Effect::new(ExertCostEffect::new("Exert this land"))],
+            PlayerFilter::You,
+        );
+        assert!(!exert.alternative_is_infeasible(&game, &ctx, alice));
+        game.phase_out(source);
+        if !exert.alternative_is_infeasible(&game, &ctx, alice) {
+            offered.push("exert phased-out source");
+        }
+        assert!(
+            offered.is_empty(),
+            "impossible alternatives offered: {offered:?}"
+        );
+    }
+
+    #[test]
+    fn prohibited_zone_moves_cannot_pay_unless_but_an_empty_graveyard_can() {
+        use crate::effect::{Restriction, Until};
+        use crate::effects::{CantEffect, ExileEffect, MoveToZoneEffect};
+        let mut game = setup_game();
+        let alice = PlayerId(0);
+        let mut filter = ObjectFilter::default().in_zone(Zone::Graveyard);
+        filter.owner = Some(PlayerFilter::You);
+        let all = Effect::new(ExileEffect::with_spec(ChooseSpec::All(filter)));
+        let clause =
+            |cost| UnlessActionEffect::new(vec![Effect::gain_life(1)], vec![cost], PlayerFilter::You);
+        let guard = create_land(&mut game, "Guardian", alice);
+        let mut ctx = ExecutionContext::new_default(guard, alice);
+        CantEffect::new(
+            Restriction::MoveBetweenZones {
+                from: Zone::Graveyard,
+                to: None,
+                initial_state: None,
+                cards_only: true,
+            },
+            Until::EndOfTurn,
+        )
+        .execute(&mut game, &mut ctx)
+        .unwrap();
+        assert!(!clause(all.clone()).alternative_is_infeasible(&game, &ctx, alice));
+        let card = CardBuilder::new(CardId::new(), "Locked")
+            .card_types(vec![CardType::Creature])
+            .build();
+        let id = game.create_object_from_card(&card, alice, Zone::Graveyard);
+        assert!(game.zone_move_is_prohibited(id, Zone::Exile));
+        let ctx = ExecutionContext::new_default(id, alice);
+        for cost in [
+            all,
+            Effect::new(ExileEffect::with_spec(ChooseSpec::Source)),
+            Effect::new(MoveToZoneEffect::new(ChooseSpec::Source, Zone::Hand, false)),
+        ] {
+            assert!(clause(cost).alternative_is_infeasible(&game, &ctx, alice));
+        }
+    }
+
+    #[test]
+    fn counted_placement_charges_each_eligible_recipient_once() {
+        use crate::effects::PutCountersEffect;
+        let mut game = setup_game();
+        let alice = PlayerId(0);
+        let source = create_land(&mut game, "Source", alice);
+        let first = create_creature(&mut game, "First", alice);
+        let other = create_creature(&mut game, "Opponent", PlayerId(1));
+        let cost = PutCountersEffect::new(
+            crate::CounterType::PlusOnePlusOne,
+            1,
+            ChooseSpec::Object(ObjectFilter::creature().you_control())
+                .with_count(crate::effect::ChoiceCount::exactly(2)),
+        );
+        let clause = UnlessActionEffect::new(
+            vec![Effect::gain_life(1)],
+            vec![Effect::new(cost)],
+            PlayerFilter::You,
+        );
+        let mut dm = AcceptBooleanDecisionMaker;
+        let mut ctx = ExecutionContext::new(source, alice, &mut dm);
+        assert!(clause.alternative_is_infeasible(&game, &ctx, alice));
+        let second = create_creature(&mut game, "Second", alice);
+        assert!(!clause.alternative_is_infeasible(&game, &ctx, alice));
+        clause.execute(&mut game, &mut ctx).unwrap();
+        for id in [first, second] {
+            assert_eq!(
+                game.counter_count(id, crate::CounterType::PlusOnePlusOne),
+                1
+            );
+        }
+        assert_eq!(
+            game.counter_count(other, crate::CounterType::PlusOnePlusOne),
+            0
+        );
+    }
+
+    #[test]
     fn test_unless_action_falls_back_to_main_when_alternative_noops() {
         let mut game = setup_game();
         let alice = PlayerId::from_index(0);

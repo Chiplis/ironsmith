@@ -78,19 +78,26 @@ impl Value {
     pub(super) fn get() -> Result<&'static Self, String> {
         static MODEL: OnceLock<Result<Value, String>> = OnceLock::new();
         MODEL
-            .get_or_init(|| {
-                let mut input = include_bytes!("../../../../ironsmith-duel-ai/guide-long.bin")
-                    .strip_prefix(b"ISGUIDE1")
-                    .ok_or("wrong guide format")?;
-                let mut heads = Vec::new();
-                for width in [POSITION, POSITION, POSITION, POSITION, RACE, RACE, RACE] {
-                    heads.push(Head::load(&mut input, width)?);
-                }
-                let roles = serde_json::from_slice(input).map_err(|e| e.to_string())?;
-                Ok(Self { heads, roles })
-            })
+            .get_or_init(|| Self::parse(include_bytes!("../../../../ironsmith-duel-ai/guide-long.bin")))
             .as_ref()
             .map_err(Clone::clone)
+    }
+
+    fn parse(bytes: &[u8]) -> Result<Self, String> {
+        let mut input = bytes.strip_prefix(b"ISGUIDE1").ok_or("wrong guide format")?;
+        let mut heads = Vec::new();
+        for width in [POSITION, POSITION, POSITION, POSITION, RACE, RACE, RACE] {
+            heads.push(Head::load(&mut input, width)?);
+        }
+        let roles = serde_json::from_slice(input).map_err(|e| e.to_string())?;
+        Ok(Self { heads, roles })
+    }
+
+    /// A refitted value file for offline comparisons; lives for the process.
+    #[allow(dead_code)] // Native arena only.
+    pub(super) fn from_file(path: &str) -> Result<&'static Self, String> {
+        let bytes = std::fs::read(path).map_err(|e| format!("{path}: {e}"))?;
+        Ok(Box::leak(Box::new(Self::parse(&bytes)?)))
     }
 
     pub(super) fn score(&self, g: &GameState, seat: PlayerId) -> Option<f32> {
@@ -103,7 +110,7 @@ impl Value {
 
     // Only public battlefield objects and this seat's own hand contribute
     // card features. The other player's hand and both libraries supply counts.
-    fn features(&self, g: &GameState, seat: PlayerId) -> Option<[f32; RACE]> {
+    pub(super) fn features(&self, g: &GameState, seat: PlayerId) -> Option<[f32; RACE]> {
         let mut field: [Vec<Card>; 2] = Default::default();
         for &id in &g.battlefield {
             if g.is_face_down(id) {

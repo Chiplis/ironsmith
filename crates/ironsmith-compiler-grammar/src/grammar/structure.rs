@@ -1172,6 +1172,17 @@ pub fn split_trailing_if_clause_lexed<'a>(
     {
         return None;
     }
+    // The copy reader splits off the coordinated retarget permission
+    // before asking us to parse the bounded predicate. A generic reading
+    // of the full clause would swallow that permission into the filter.
+    if tokens.first().is_some_and(|token| token.matches_word("copy"))
+        && let Some(shape) = super::effects::clause_pattern_shapes::parse_copy_clause_shape_tokens(tokens)
+        && shape.simple_reference
+        && let Some(split) = shape.tail.retarget_split
+        && tokens[1..1 + split].iter().any(|token| token.matches_word("if"))
+    {
+        return None;
+    }
     split_trailing_predicate_clause_lexed(tokens, "if")
 }
 

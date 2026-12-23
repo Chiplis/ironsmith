@@ -187,7 +187,7 @@ fn parse_each_player_random_pile_sacrifice(sentences: &[Vec<&str>]) -> Option<Pi
         2
     };
     Some(PileProgramShape::EachPlayerRandomPileSacrifice {
-        piles: u8::try_from(piles).ok()?,
+        piles: crate::util::narrowed_u8(piles)?,
         kind,
         starting_with_you,
         consumed_sentences,

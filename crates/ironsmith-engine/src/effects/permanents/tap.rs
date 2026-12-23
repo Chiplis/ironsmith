@@ -462,14 +462,37 @@ impl CostExecutableEffect for TapEffect {
         &self,
         game: &GameState,
         source: crate::ids::ObjectId,
-        _controller: crate::ids::PlayerId,
+        controller: crate::ids::PlayerId,
     ) -> Result<(), crate::effects::CostValidationError> {
-        // Only check for Source selection (tap source as cost)
-        if !matches!(self.target, ChooseSpec::Source) {
-            return Ok(());
-        }
+        let mut ctx = ExecutionContext::new_default(source, controller);
+        self.can_execute_as_cost_with_context(game, &mut ctx, crate::costs::PaymentReason::Effect)
+    }
 
-        tap_source_is_payable(game, source)
+    fn can_execute_as_cost_with_context(
+        &self,
+        game: &GameState,
+        ctx: &mut ExecutionContext,
+        _reason: crate::costs::PaymentReason,
+    ) -> Result<(), crate::effects::CostValidationError> {
+        if matches!(self.target, ChooseSpec::Source) {
+            return tap_source_is_payable(game, ctx.source);
+        }
+        // Tapping a chosen permanent does not use its tap symbol.
+        if let ChooseSpec::Object(filter) = self.target.base() {
+            let required = self.target.count().min;
+            let available = crate::effects::helpers::candidate_object_ids_for_filter(game, filter, ctx)
+                .into_iter()
+                .filter(|&id| !game.is_tapped(id) && !game.is_phased_out(id))
+                .filter(|&id| self.named_payment.as_deref().is_none_or(|name| {
+                    crate::filter::admits_named_tap_payment(game, id, name)
+                }))
+                .take(required)
+                .count();
+            if available < required {
+                return Err(crate::effects::CostValidationError::NotEnoughObjects);
+            }
+        }
+        Ok(())
     }
 }
 

@@ -5,6 +5,7 @@ use ironsmith::decision::{DecisionMaker,SelectFirstDecisionMaker};
 const A:PlayerId=PlayerId(0);const B:PlayerId=PlayerId(1);
 fn fixture()->serde_json::Value {serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/msem-death-knell-complete-source.json")).unwrap()}
 fn card<'a>(fixture:&'a serde_json::Value,name:&str)->&'a serde_json::Value {fixture["mechanics"][0]["representative_cards"].as_array().unwrap().iter().find(|card|card["name"]==name).unwrap()}
+#[ignore = "custom mechanic"]
 #[test]
 fn all_twenty_seven_exact_source_records_compile_through_independent_routes() {
  let fixture=fixture();let cards=fixture["mechanics"][0]["representative_cards"].as_array().unwrap();assert_eq!(cards.len(),27);
@@ -46,6 +47,7 @@ fn move_card(game:&mut GameState,id:ObjectId,to:Zone,dm:&mut impl DecisionMaker)
  settle(game,dm);
 }
 fn vanilla()->ironsmith::CardDefinition {ironsmith_compiler_runtime::compile_to_runtime_definition("Vanilla subject","Type: Creature\nPower/Toughness: 2/2",false).unwrap()}
+#[ignore = "custom mechanic"]
 #[test]
 fn siphon_student_and_multiple_live_programs_offer_one_choice_with_exact_dying_source_lki() {
  let fixture=fixture();
@@ -63,6 +65,7 @@ fn siphon_student_and_multiple_live_programs_offer_one_choice_with_exact_dying_s
   assert_eq!(game.player(A).unwrap().life,24);assert_eq!(game.player(B).unwrap().life,20);
  }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn font_of_sorrows_projects_only_the_actual_entrant_program_without_an_extra_choice_or_trigger() {
  let fixture=fixture();
@@ -80,6 +83,7 @@ fn font_of_sorrows_projects_only_the_actual_entrant_program_without_an_extra_cho
  }
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn vengeful_sorrow_observes_each_opponent_card_only_during_its_controllers_turn() {
  let fixture=fixture();

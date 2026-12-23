@@ -152,7 +152,7 @@ pub fn parse_sticker_ticket_marker(tokens: &[OwnedLexToken]) -> Option<StickerTi
     )?;
     crate::grammar::primitives::take_leaf(&mut input, eof.void())?;
     Some(StickerTicketMarkerShape {
-        tickets: u32::try_from(symbols.len()).ok()?,
+        tickets: crate::util::narrowed_u32(symbols.len())?,
         body_start: dash + 1,
     })
 }

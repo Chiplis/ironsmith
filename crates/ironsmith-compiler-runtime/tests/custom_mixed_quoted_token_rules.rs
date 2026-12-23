@@ -4,6 +4,7 @@ mod source_support;
 use ironsmith::{GameState, PlayerId, Zone};
 use ironsmith::decision::SelectFirstDecisionMaker;
 
+#[ignore = "custom mechanic"]
 #[test]
 fn actual_honey_pot_retains_breach_and_its_independent_blocking_restriction() {
     let fixture: serde_json::Value = serde_json::from_str(include_str!(

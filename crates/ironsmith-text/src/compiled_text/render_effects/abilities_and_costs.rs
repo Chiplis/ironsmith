@@ -2459,7 +2459,7 @@ pub(crate) fn describe_mana_activation_condition(condition: &crate::ConditionExp
                     let mut line = first;
                     for clause in iter {
                         line.push_str(" and ");
-                        line.push_str(&clause);
+                        line.push_str(clause.strip_prefix("Activate ").unwrap_or(&clause));
                     }
                     line
                 }

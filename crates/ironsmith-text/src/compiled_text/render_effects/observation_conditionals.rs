@@ -98,6 +98,16 @@ impl<'a> ImmediateObservation<'a> {
     }
 
     fn text(&self) -> Option<String> {
+        if let Some(reveal) = self
+            .effect
+            .downcast_ref::<crate::effects::RevealTopEffect>()
+            && matches!(reveal.player, PlayerFilter::Target(_))
+        {
+            return Some(format!(
+                "reveal the top card of {} library",
+                describe_possessive_player_filter(&reveal.player)
+            ));
+        }
         let rendered = describe_effect(self.effect);
         let rendered = rendered.trim().trim_end_matches('.');
         if rendered.is_empty() {

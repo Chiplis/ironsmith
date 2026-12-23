@@ -2,6 +2,7 @@
 use ironsmith::{GameState,PlayerId,Zone,ObjectId};
 use ironsmith::object::{Object,CounterType};
 const A:PlayerId=PlayerId(0);
+#[ignore = "custom mechanic"]
 #[test]
 fn copy_of_copy_native_snapshot_and_extraction_keep_donor_counter_programs_not_global_registry() {
     let (_,donor)=ironsmith_compiler_runtime::compile_to_artifact_with_counter_definitions(

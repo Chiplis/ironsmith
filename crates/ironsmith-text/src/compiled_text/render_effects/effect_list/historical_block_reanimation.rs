@@ -56,6 +56,7 @@ pub(in crate::compiled_text) fn describe_historical_block_reanimation(
     if !creature_subtype || blocker_base != ObjectFilter::default() {
         return None;
     }
+    let blocker_target = blocker_target.strip_suffix(" creature").unwrap_or(&blocker_target);
     let blocker_reference = blocker_target.strip_prefix("target ")?;
 
     let (destroyed_tag, destroy_effect) = exact_outcome_tag(destroy_effect)?;

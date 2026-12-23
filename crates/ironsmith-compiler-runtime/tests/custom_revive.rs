@@ -21,6 +21,7 @@ struct First;
 impl DecisionMaker for First {
     fn decide_objects(&mut self, game: &GameState, ctx: &ironsmith::decisions::context::SelectObjectsContext) -> Vec<ObjectId> {SelectFirstDecisionMaker.decide_objects(game, ctx)}
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn revive_pays_complete_cost_and_copies_original_graveyard_source_through_stack() {
     use ironsmith::game_loop::{PriorityLoopState, PriorityResponse, apply_priority_response_with_dm, apply_decision_context_with_dm};

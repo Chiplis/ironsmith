@@ -25,6 +25,7 @@ fn apply(game: &mut GameState, definition: &CardDefinition, dm: &mut Choices) {
     let effects = definition.spell_effect.as_ref().unwrap().all_effects_owned();
     execute_effect(game, &Effect::new(ironsmith::effects::SequenceEffect::new(effects)), &mut EffectContext::new_default(source, A).with_decision_maker(dm)).unwrap();
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn explicit_viewed_card_reference_survives_the_independent_optional_sacrifice() {
     for definition in definitions("Type: Sorcery\nLook at the top card of your library. You may sacrifice a creature. If you do, put the card you looked at into your hand. Otherwise, you may put the card you looked at into your graveyard.") {

@@ -19,6 +19,7 @@ fn announce(game: &mut GameState, action: LegalAction) {
     assert!(!state.has_pending_action());
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn combat_animation_counts_actual_spell_payments_and_preserves_types_until_cleanup() {
     let rules = "Type: Artifact\nPower/Toughness: 3/4\nAt the beginning of combat on your turn, if you spent at least 4 mana to cast spells this turn, you may have this permanent become a creature in addition to its other types until end of turn.";

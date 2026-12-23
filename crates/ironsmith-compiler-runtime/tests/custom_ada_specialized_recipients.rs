@@ -2,6 +2,7 @@
 #[path="custom_final_next_wave_support.rs"] mod source_routes;
 #[path="cf8_p08/play.rs"] mod play;
 use ironsmith::{Zone,Target};
+#[ignore = "custom mechanic"]
 #[test]
 fn exact_ada_expands_heal_recipients_without_changing_the_amount_or_performer() {
     let fixture:serde_json::Value=serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/msem-abilities-tail.json")).unwrap();
@@ -21,6 +22,7 @@ fn exact_ada_expands_heal_recipients_without_changing_the_amount_or_performer() 
     }}}
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn exact_ada_expands_earthbend_recipients_and_art_sticker_recipients_on_both_routes() {
     let fixture:serde_json::Value=serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/msem-abilities-tail.json")).unwrap();

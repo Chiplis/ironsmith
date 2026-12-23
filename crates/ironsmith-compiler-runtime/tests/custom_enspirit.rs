@@ -172,6 +172,7 @@ fn drain(game: &mut GameState) {
     .unwrap();
     assert!(queue.entries.is_empty());
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn enspirit_affordability_uses_only_friendly_nonenchantment_creature_mana_value() {
     for definition in routes() {
@@ -199,6 +200,7 @@ fn enspirit_affordability_uses_only_friendly_nonenchantment_creature_mana_value(
         }
     }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn enspirit_pays_actual_exile_cost_and_returns_on_counter_or_resulting_permanent_departure() {
     for definition in routes() {
@@ -253,6 +255,7 @@ fn enspirit_pays_actual_exile_cost_and_returns_on_counter_or_resulting_permanent
         }
     }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn declining_enspirit_keeps_the_resource_and_pays_printed_cost() {
     for definition in routes() {

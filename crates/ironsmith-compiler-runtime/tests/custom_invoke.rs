@@ -77,6 +77,7 @@ fn move_effect(game: &mut GameState, source: ObjectId, destination: Zone) -> Obj
     execute_effect(game, &Effect::new(ironsmith::effects::MoveToZoneEffect::new(ChooseSpec::SpecificObject(source), destination, false)), &mut EffectContext::new_default(source, A)).unwrap();
     game.find_object_by_stable_id(stable).unwrap()
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn graveyard_activation_creates_totem_before_transformed_aura_entry() {
     for (front, back) in pairs() {

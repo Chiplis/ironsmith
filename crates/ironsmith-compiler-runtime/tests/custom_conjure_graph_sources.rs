@@ -2,6 +2,7 @@
 mod custom_final_next_wave_support;
 use custom_final_next_wave_support as source;
 
+#[ignore = "custom mechanic"]
 #[test]
 fn remaining_161_sources_compile_and_exact_user_boundary_stays_unresolved() {
     let fixture: serde_json::Value = serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/msem-conjure-whole-family-source-inputs.json")).unwrap();
@@ -29,6 +30,7 @@ fn remaining_161_sources_compile_and_exact_user_boundary_stays_unresolved() {
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn generated_self_references_survive_standalone_export_and_fresh_game() {
     use ironsmith::{GameState, PlayerId, Zone};

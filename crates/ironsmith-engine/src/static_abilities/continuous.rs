@@ -4399,10 +4399,6 @@ pub(crate) fn bushido_total(game: &GameState, object: ObjectId) -> i32 {
     let Some(object) = game.object(object) else {
         return 0;
     };
-    let bushido_trigger = crate::triggers::Trigger::either(
-        crate::triggers::Trigger::this_blocks(),
-        crate::triggers::Trigger::this_becomes_blocked(),
-    );
     object
         .abilities
         .iter()
@@ -4410,7 +4406,13 @@ pub(crate) fn bushido_total(game: &GameState, object: ObjectId) -> i32 {
             let crate::ability::AbilityKind::Triggered(triggered) = &ability.kind else {
                 return None;
             };
-            if triggered.intervening_if.is_some() || triggered.trigger != bushido_trigger {
+            // Native trigger instances need not retain a compiler model, so
+            // constructing another trigger and comparing identity is insufficient.
+            let either = triggered.trigger.downcast_ref::<crate::triggers::OrTrigger>()?;
+            if triggered.intervening_if.is_some() || either.triggers.len() != 2
+                || !either.triggers.iter().any(|t| t.downcast_ref::<crate::triggers::ThisBlocksTrigger>().is_some())
+                || !either.triggers.iter().any(|t| t.downcast_ref::<crate::triggers::ThisBecomesBlockedTrigger>().is_some())
+            {
                 return None;
             }
             let effects = triggered.effects.all_effects();

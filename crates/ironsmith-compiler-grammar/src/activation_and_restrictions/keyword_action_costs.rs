@@ -517,7 +517,7 @@ fn parse_payer_gets_player_counters(tokens: &[OwnedLexToken]) -> Option<EffectAs
             .map(|(_, count, poison, _, _)| (count, poison)),
         "payer gets player counters",
     )?;
-    let count = Value::Fixed(i32::try_from(count).ok()?);
+    let count = Value::Fixed(crate::util::narrowed_i32(count)?);
     Some(if poison {
         EffectAst::subject_verb_poison_counters(PlayerAst::You, count)
     } else {

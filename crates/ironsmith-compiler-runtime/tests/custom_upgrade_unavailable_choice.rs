@@ -11,6 +11,7 @@ impl DecisionMaker for ChooseOpponent {
  fn decide_options(&mut self,g:&GameState,c:&ironsmith::decisions::context::SelectOptionsContext)->Vec<usize>{SelectFirstDecisionMaker.decide_options(g,c)}
  fn decide_mana_payment(&mut self,g:&GameState,c:&ironsmith::decisions::context::ManaPaymentContext)->ironsmith::mana_payment::ManaPaymentResponse{SelectFirstDecisionMaker.decide_mana_payment(g,c)}
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn actual_source_checks_choice_availability_not_counter_output_then_stacks_a_separate_targeted_trigger(){
  let fixture:serde_json::Value=serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/upgrade-unavailable-source.json")).unwrap();

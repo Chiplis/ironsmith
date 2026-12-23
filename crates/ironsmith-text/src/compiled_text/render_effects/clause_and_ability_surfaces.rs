@@ -2375,7 +2375,9 @@ fn join_coordinated_subject_clauses(effects: &[Effect]) -> Option<String> {
     parts[0] = capitalize_first(&normalize_imperative_you_clause(&parts[0]));
     for part in parts.iter_mut().skip(1) {
         let other_subject = names_other_subject(part);
-        *part = if other_subject_seen {
+        *part = if other_subject_seen && part.to_ascii_lowercase().starts_with("draw ") {
+            format!("you {}", lowercase_first(part))
+        } else if other_subject_seen {
             lowercase_first(part)
         } else {
             lowercase_first(&normalize_imperative_you_clause(part))
@@ -3953,6 +3955,66 @@ fn describe_comma_then_sequence_body(
     ) {
         return None;
     }
+    if let [first, middle, last] = sequence.effects.as_slice() {
+        if let Some(created) = middle.downcast_ref::<crate::effects::TaggedEffect>()
+            && let Some(token) = created
+                .effect
+                .downcast_ref::<crate::effects::CreateTokenEffect>()
+            && token.count == Value::Fixed(1)
+            && token.controller == PlayerFilter::You
+            && let Some(stats) = last.downcast_ref::<crate::effects::SetBasePowerToughnessEffect>()
+            && stats.target == ChooseSpec::Tagged(created.tag.clone())
+            && stats.duration == Until::Forever
+            && stats.power.has_surface_hint(ValueSurfaceHint::WhereXIs)
+            && !token.enters_attacking
+            && !token.enters_tapped
+        {
+            let toughness = if stats.power == stats.toughness {
+                "X".to_string()
+            } else if let Value::Fixed(toughness) = stats.toughness {
+                toughness.to_string()
+            } else {
+                return None;
+            };
+            let basis = describe_where_x_basis(&stats.power)
+                .unwrap_or_else(|| describe_value(stats.power.unhinted()));
+            let creation = describe_effect(middle);
+            let (noun, cleanup) = creation.split_once(". ").unwrap_or((&creation, ""));
+            let noun = noun.strip_prefix("Create a 0/0 ")?;
+            let cleanup = if cleanup.is_empty() {
+                String::new()
+            } else {
+                format!(". {cleanup}")
+            };
+            return Some(format!(
+                "{}, then create an X/{toughness} {noun}, where X is {basis}{cleanup}",
+                capitalize_first(&describe_effect(first))
+            ));
+        }
+        if let Some(source) = middle.downcast_ref::<crate::effects::MoveToZoneEffect>()
+            && let Some(set) = last.downcast_ref::<crate::effects::MoveToZoneEffect>()
+            && source.zone == Zone::Exile
+            && set.zone == Zone::Exile
+            && source.target.base() == &ChooseSpec::Source
+            && let ChooseSpec::Object(filter) = set.target.base()
+            && filter.has_plural_object_noun_surface()
+            && let [constraint] = filter.tagged_constraints.as_slice()
+            && constraint.relation == crate::filter::TaggedOpbjectRelation::IsTaggedObject
+            && constraint
+                .tag
+                .kind()
+                .is_result_of(crate::tag::TagRole::SacrificeCost)
+        {
+            let mut cards = filter.clone();
+            cards.tagged_constraints.clear();
+            return Some(format!(
+                "{}, then exile {} and those {}",
+                capitalize_first(&describe_effect(first)),
+                describe_choose_spec(&source.target),
+                pluralize_noun_phrase(cards.describe().without_article())
+            ));
+        }
+    }
     if let Some(compact) = describe_draw_then_same_cards_top_or_bottom(sequence) {
         return Some(compact);
     }
@@ -4287,7 +4349,9 @@ fn describe_coordinated_source_continuous_then_damage_controller(
             .into_iter()
             .find_map(|prefix| damage_text.strip_prefix(prefix))
             .unwrap_or(&damage_text);
-            let damage_predicate = damage_predicate.to_string();
+            let damage_predicate = damage_predicate.strip_prefix("Deal ")
+                .or_else(|| damage_predicate.strip_prefix("deal "))
+                .map_or_else(|| damage_predicate.to_string(), |rest| format!("deals {rest}"));
             return Some(format!(
                 "{} and {damage_predicate}",
                 capitalize_first(&continuous_text)
@@ -5175,6 +5239,78 @@ fn describe_coordinated_without_player_declarations(
 pub(super) fn describe_coordinated_sequence(
     sequence: &crate::effects::SequenceEffect,
 ) -> Option<String> {
+    if matches!(
+        sequence.surface,
+        ironsmith_core::SequenceSurface::CoordinatedLeadingDuration
+            | ironsmith_core::SequenceSurface::Coordinated
+    ) && sequence.result_label.is_none()
+    {
+        if let [modifier, declaration, lock] = sequence.effects.as_slice()
+            && let Some(tagged) = modifier.downcast_ref::<crate::effects::TaggedEffect>()
+            && let Some(pump) = coordinated_apply_continuous(modifier)
+            && pump.until == Until::YourNextTurn
+            && pump.condition.is_none()
+            && let Some(target) = structural_unwrap_render_wrappers(declaration)
+                .downcast_ref::<crate::effects::TargetOnlyEffect>()
+            && !target.explicit_declaration
+            && target.chooser.is_none()
+            && target.target == ChooseSpec::Tagged(tagged.tag.clone())
+            && let Some(cant) = lock.downcast_ref::<crate::effects::CantEffect>()
+            && cant.duration == pump.until
+            && cant.start == crate::effect::RestrictionStart::Immediate
+            && cant.restriction
+                == crate::effect::Restriction::activate_abilities_of(ObjectFilter::tagged(
+                    tagged.tag.clone(),
+                ))
+            && let Some(body) = describe_effect(modifier).strip_suffix(" until your next turn")
+        {
+            return Some(format!(
+                "Until your next turn, {} and its activated abilities can't be activated",
+                lowercase_first(body)
+            ));
+        }
+        if let [base, grant] = sequence.effects.as_slice()
+            && let (Some(pt), Some(keyword)) = (
+                coordinated_apply_continuous(base),
+                coordinated_apply_continuous(grant),
+            )
+            && let Some(crate::target::SourceReferenceSurface::FullName(name)) = pt
+                .source_reference_surface
+                .as_ref()
+                .or_else(|| pt.target_spec.as_ref()?.source_reference_surface())
+            && name.contains(" and ")
+            && [pt, keyword].iter().all(|apply| {
+                apply.until == Until::EndOfTurn
+                    && apply.target_spec.as_ref().map(ChooseSpec::base) == Some(&ChooseSpec::Source)
+                    && apply.condition.is_none()
+                    && apply.additional_modifications.is_empty()
+                    && apply.runtime_modifications.is_empty()
+            })
+            && let Some(crate::continuous::Modification::SetPowerToughness {
+                power: Value::Fixed(power),
+                toughness: Value::Fixed(toughness),
+                ..
+            }) = &pt.modification
+            && let Some(crate::continuous::Modification::AddAbility(ability)) =
+                &keyword.modification
+            && let Some(label) = keyword_label_from_static_ability_id(ability.id())
+        {
+            return Some(format!(
+                "Until end of turn, {name}'s base power and toughness become {power}/{toughness} and they gain {label}"
+            ));
+        }
+    }
+    if sequence.result_label.is_none()
+        && sequence.surface == ironsmith_core::SequenceSurface::Coordinated
+        && let [first, second] = sequence.effects.as_slice()
+        && let Some(damage) = deal_damage_effect_view(first)
+        && let Some(gain) = second.downcast_ref::<crate::effects::GainLifeEffect>()
+        && damage.amount == gain.amount
+        && value_prefers_where_x(&damage.amount)
+        && let Some(text) = describe_deal_damage_then_gain_life(damage, gain)
+    {
+        return Some(text);
+    }
     if sequence.result_label.is_none()
         && let Some(rendered) =
             super::effect_lists::describe_source_and_declared_companion_cant_be_blocked(
@@ -9824,6 +9960,9 @@ pub(in crate::compiled_text) fn describe_damage_target(target: &ChooseSpec) -> S
         let mut singular = filter.clone();
         singular.set_set_quantifier_surface(None);
         let described = describe_choose_spec(&ChooseSpec::Object(singular));
+        if let Some(noun) = described.strip_prefix("another ") {
+            return format!("each other {noun}");
+        }
         return format!("each {}", strip_leading_article(described.trim()).trim());
     }
     if let ChooseSpec::ObjectOrPlayer(filter, PlayerFilter::DamagedPlayer) = target.unhinted() {
@@ -16592,12 +16731,14 @@ pub(super) fn rewrite_each_upkeep_active_player_reference(
 
 
     for (needle, subject) in [
+        ("Return the active player's ", "That player returns "),
+        ("return the active player's ", "that player returns "),
         ("Untap the active player's ", "That player untaps "),
         ("untap the active player's ", "that player untaps "),
     ] {
         while let Some(start) = text.find(needle) {
             let object_start = start + needle.len();
-            let object_end = [". ", ", then ", "; "]
+            let object_end = [". ", ", then ", "; ", " to its owner's hand"]
                 .into_iter()
                 .filter_map(|delimiter| {
                     text[object_start..]
@@ -16613,6 +16754,13 @@ pub(super) fn rewrite_each_upkeep_active_player_reference(
             let replacement = format!("{subject}{} they control", with_indefinite_article(object));
             text.replace_range(start..object_end, &replacement);
         }
+    }
+
+    if let Some((object, rest)) = text
+        .strip_prefix("Tap ")
+        .and_then(|body| body.split_once(" that player controls"))
+    {
+        text = format!("That player taps {object} they control{rest}");
     }
 
     // A counter put by the ability's controller after the active player's

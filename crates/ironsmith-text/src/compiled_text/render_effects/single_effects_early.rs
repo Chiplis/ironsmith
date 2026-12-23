@@ -756,7 +756,10 @@ pub(crate) fn describe_deal_damage_then_gain_life(
     gain: &crate::effects::GainLifeEffect,
 ) -> Option<String> {
     let where_x = if deal.amount == gain.amount {
-        describe_where_x_basis(&deal.amount)
+        describe_where_x_basis(&deal.amount).or_else(|| match deal.amount.unhinted() {
+            Value::Add(_, _) | Value::GreatestPower(_) => Some(describe_value(&deal.amount)),
+            _ => None,
+        })
     } else if matches!(deal.amount, Value::X) {
         describe_where_x_basis(&gain.amount)
     } else if matches!(gain.amount, Value::X) {
@@ -814,7 +817,10 @@ pub(crate) fn describe_lose_life_then_gain_life(
     gain: &crate::effects::GainLifeEffect,
 ) -> Option<String> {
     let where_x = if lose.amount == gain.amount {
-        describe_where_x_basis(&lose.amount)
+        describe_where_x_basis(&lose.amount).or_else(|| match lose.amount.unhinted() {
+            Value::Add(_, _) | Value::GreatestPower(_) => Some(describe_value(&lose.amount)),
+            _ => None,
+        })
     } else if matches!(lose.amount, Value::X) {
         describe_where_x_basis(&gain.amount)
     } else if matches!(gain.amount, Value::X) {
@@ -826,7 +832,8 @@ pub(crate) fn describe_lose_life_then_gain_life(
     let lose_player = describe_choose_spec(&lose.player);
     let gain_player = describe_choose_spec(&gain.player);
     Some(format!(
-        "{lose_player} {} X life and {gain_player} {} X life, where X is {where_x}",
+        "{} {} X life and {gain_player} {} X life, where X is {where_x}",
+        capitalize_first(&lose_player),
         player_verb(&lose_player, "lose", "loses"),
         player_verb(&gain_player, "gain", "gains")
     ))
@@ -2535,7 +2542,13 @@ pub(super) fn describe_for_each_iterated_source_damage(
         return None;
     }
 
-    let source_filter = describe_damage_fanout_filter(&for_each.filter)?;
+    let mut source_filter = describe_damage_fanout_filter(&for_each.filter)?;
+    if for_each.filter.power.is_some()
+        && for_each.filter.controller == Some(PlayerFilter::You)
+        && let Some((noun, power)) = source_filter.split_once(" you control with power ")
+    {
+        source_filter = format!("{noun} with power {power} you control");
+    }
     let amount = match damage.amount.unhinted() {
         Value::PowerOf(spec) if matches!(spec.base(), ChooseSpec::Iterated) => {
             "damage equal to its power".to_string()
@@ -4691,12 +4704,7 @@ pub(crate) fn describe_search_origin_zones_with(
             && has_zone(Zone::Hand)
             && has_zone(Zone::Library) =>
         {
-            let conjunction = if choose.chooser == PlayerFilter::You && *owner == PlayerFilter::You
-            {
-                "and/or"
-            } else {
-                "and"
-            };
+            let conjunction = if choose.optional_search_zones { "and/or" } else { "and" };
             format!("{owner_text} graveyard, hand, {conjunction} library")
         }
         _ if zones.len() == 2 && has_zone(Zone::Hand) && has_zone(Zone::Library) => {
@@ -4813,7 +4821,10 @@ pub(super) fn describe_delirium_countered_spell_same_name_search(
         .as_str();
     let source_exiled_card_search = same_name_tag == crate::tag::SOURCE_EXILED_TAG
         && choose.filter.owner.as_ref() == Some(&PlayerFilter::target_opponent());
-    if !source_exiled_card_search {
+    let countered_spell_search = crate::tag::TagKey::from(same_name_tag)
+        .kind().is_result_of(crate::tag::TagRole::Countered)
+        && choose.filter.owner == Some(PlayerFilter::ControllerOf(crate::filter::ObjectRef::Target));
+    if !(source_exiled_card_search || countered_spell_search) {
         return None;
     }
     let mut unqualified_filter = choose.filter.clone();
@@ -4842,9 +4853,15 @@ pub(super) fn describe_delirium_countered_spell_same_name_search(
     }
 
     let shuffle = shuffle_effect.downcast_ref::<crate::effects::ShuffleLibraryEffect>()?;
-    let expected_shuffle_player = PlayerFilter::target_opponent();
-    if shuffle.player != expected_shuffle_player {
+    if choose.filter.owner.as_ref() != Some(&shuffle.player) {
         return None;
+    }
+    if countered_spell_search {
+        return Some(concat!(
+            "Delirium — If there are four or more card types among cards in your graveyard, ",
+            "search the graveyard, hand, and library of that spell's controller for any number ",
+            "of cards with the same name as that spell, exile those cards, then that player shuffles"
+        ).to_string());
     }
 
     Some(
@@ -5390,8 +5407,9 @@ pub(crate) fn describe_search_choose_for_each(
                     pronoun,
                 )
             } else {
+                let link = if reveal_clause.is_empty() { " and" } else { "," };
                 format!(
-                    "Search {search_origin} for {}{}, {put} {} into {graveyard_owner} graveyard",
+                    "Search {search_origin} for {}{}{link} {put} {} into {graveyard_owner} graveyard",
                     selection_text,
                     reveal_clause,
                     pronoun,

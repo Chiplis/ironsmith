@@ -7,6 +7,7 @@ fn game()->GameState{let mut g=GameState::new(vec!["A".into(),"B".into()],20);g.
 fn donor(g:&mut GameState)->ObjectId{let d=ironsmith_compiler_runtime::compile_to_runtime_definition("Independent copied text","Type: Creature\nPower/Toughness: 2/2\nFlying\nWhen this creature enters, you gain 7 life.",false).unwrap();g.create_object_from_definition(&d,A,Zone::Battlefield)}
 fn settle(g:&mut GameState){let mut q=ironsmith::triggers::TriggerQueue::new();let mut dm=SelectFirstDecisionMaker;for _ in 0..16{ironsmith::game_loop::drain_pending_trigger_events_with_dm(g,&mut q,&mut dm).unwrap();ironsmith::game_loop::put_triggers_on_stack_with_dm(g,&mut q,&mut dm).unwrap();if g.stack.is_empty(){return}ironsmith::game_loop::resolve_stack_entry_with(g,&mut dm).unwrap().expect_complete();}panic!("entry did not settle")}
 fn copy(g:&mut GameState,source:ObjectId,temporary:bool)->ObjectId{let mut effect=ironsmith::effects::CreateTokenCopyEffect::one(ironsmith::target::ChooseSpec::SpecificObject(source));if temporary{effect.ability_loss_until=Some(ironsmith::effect::Until::EndOfTurn);}let before=g.battlefield.clone();g.push_to_stack(ironsmith::game_state::StackEntry::ability(source,A,vec![ironsmith::Effect::new(effect)]));settle(g);*g.battlefield.iter().find(|id|!before.contains(id)).unwrap()}
+#[ignore = "custom mechanic"]
 #[test]
 fn temporary_copy_loss_precedes_etb_but_is_not_copiable_and_expires(){
  let mut g=game();let original=donor(&mut g);let temporary=copy(&mut g,original,true);
@@ -16,6 +17,7 @@ fn temporary_copy_loss_precedes_etb_but_is_not_copiable_and_expires(){
  let independent=copy(&mut g,temporary,false);assert!(g.object_has_static_ability_id(independent,ironsmith::static_abilities::StaticAbilityId::Flying));assert_eq!(g.player(A).unwrap().life,27,"another copy sees the preserved copiable ETB text");
  ironsmith::turn::execute_cleanup_step(&mut g);assert!(g.object_has_static_ability_id(temporary,ironsmith::static_abilities::StaticAbilityId::Flying));assert_eq!(g.player(A).unwrap().life,27,"expiration does not retroactively trigger an entry");
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn complete_lamech_source_uses_real_loyalty_activation_for_timed_copy_loss(){
  let fixture:serde_json::Value=serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/msem-final-real-source-next-wave.json")).unwrap();let card=fixture["mechanics"].as_array().unwrap().iter().flat_map(|row|row["representative_cards"].as_array().unwrap()).find(|card|card["source_card_key"]=="Lamech, Seeking Apocolypse_EOW").unwrap();

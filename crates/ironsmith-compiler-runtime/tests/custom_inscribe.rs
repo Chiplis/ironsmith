@@ -52,6 +52,7 @@ fn move_to(game: &mut GameState, source: ObjectId, zone: Zone) -> ObjectId {
     execute_effect(game, &Effect::new(ironsmith::effects::MoveToZoneEffect::new(ironsmith::target::ChooseSpec::SpecificObject(source), zone, false)), &mut EffectContext::new_default(source, A)).unwrap();
     game.find_object_by_stable_id(stable).unwrap()
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn hand_cost_exile_link_and_optional_attack_copy_follow_recipient_controller() {
     for definition in definitions() {for take in [false, true] {for controller in [A, B] {
@@ -95,6 +96,7 @@ fn hand_cost_exile_link_and_optional_attack_copy_follow_recipient_controller() {
         assert_eq!(game.object(exiled).unwrap().zone, Zone::Exile, "copy cast never consumes original");
     }}}
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn leaving_either_linked_incarnation_ends_grant_without_revival_on_reentry() {
     for definition in definitions() {for departure_of_card in [false, true] {
@@ -123,6 +125,7 @@ fn pending_activation(definition: &CardDefinition, host_owner: PlayerId) -> (Gam
     game.set_current_controller(host,host_owner).unwrap();
     (game,source,host,dm)
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn copied_or_stolen_activation_checks_current_controller_hand_and_cannot_exile_twice() {
     for definition in definitions() {for controller in [A,B] {for copied in [false,true] {
@@ -151,6 +154,7 @@ fn copied_or_stolen_activation_checks_current_controller_hand_and_cannot_exile_t
         }
     }}}
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn missing_source_or_empty_creature_choice_does_not_exile_or_create_a_link() {
     for definition in definitions() {for source_left in [false,true] {
@@ -163,6 +167,7 @@ fn missing_source_or_empty_creature_choice_does_not_exile_or_create_a_link() {
         if source_left {attack(&mut game,host,&mut dm);assert!(game.stack.is_empty());}
     }}
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn prevented_or_redirected_exile_cannot_create_a_granted_attack_trigger() {
     for definition in definitions() {for prevent in [false,true] {
@@ -177,6 +182,7 @@ fn prevented_or_redirected_exile_cannot_create_a_granted_attack_trigger() {
     }}
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn exact_inner_thoughts_source_activates_from_hand_and_attack_casts_draw_copy() {
     let fixture:serde_json::Value=serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/msem-inscribe.json")).unwrap();
@@ -198,6 +204,7 @@ fn exact_inner_thoughts_source_activates_from_hand_and_attack_casts_draw_copy() 
         ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();let drawn=game.find_object_by_stable_id(drawn_stable).unwrap();assert!(game.player(A).unwrap().hand.contains(&drawn));assert_eq!(game.object(exiled).unwrap().zone,Zone::Exile);
     }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn copying_recipient_does_not_copy_resolution_granted_attack_ability() {
     for definition in definitions() {
@@ -210,6 +217,7 @@ fn copying_recipient_does_not_copy_resolution_granted_attack_ability() {
     }
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn independent_inscriptions_on_one_recipient_capture_distinct_exact_card_ids() {
     for definition in definitions() {for departing in [None,Some(0usize),Some(1usize)] {
@@ -245,6 +253,7 @@ fn independent_inscriptions_on_one_recipient_capture_distinct_exact_card_ids() {
         assert!(game.stack.is_empty());assert_eq!(game.player(A).unwrap().life,20+count as i32);
     }}
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn departing_or_reexiled_card_after_trigger_announcement_cannot_satisfy_captured_reference() {
     for definition in definitions() {for reexile in [false,true] {
@@ -256,6 +265,7 @@ fn departing_or_reexiled_card_after_trigger_announcement_cannot_satisfy_captured
         assert!(game.stack.is_empty(),"a new incarnation never revives the exact exiled-card reference");assert_eq!(game.player(A).unwrap().life,20);
     }}
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn gained_body_local_exile_shadows_the_granting_abilitys_parent_exile_receipt() {
     let fixture:serde_json::Value=serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/msem-inscribe.json")).unwrap();

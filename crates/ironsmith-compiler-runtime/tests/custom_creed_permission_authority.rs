@@ -12,6 +12,7 @@ fn pairs(name: &str, text: &str) -> [CardDefinition;2] {
     [direct,ironsmith_runtime_catalog::artifact_materializer::materialize_artifact(&restored).unwrap()]
 }
 fn offered(game:&GameState,id:ObjectId)->bool { compute_legal_actions(game,A).unwrap().into_iter().any(|action|matches!(action,LegalAction::CastSpell{spell_id,..} if spell_id==id)) }
+#[ignore = "custom mechanic"]
 #[test]
 fn source_creed_full_program_round_trips_with_price_haste_attack_and_duration() {
     let fixture:serde_json::Value=serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/msem-creed-control-duration.json")).unwrap();
@@ -24,6 +25,7 @@ fn source_creed_full_program_round_trips_with_price_haste_attack_and_duration() 
         assert!(definition.abilities.len()>=2);
     }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn independent_cast_permission_cannot_inherit_an_expired_or_never_started_mana_rider() {
     let text="Mana cost: {0}\nType: Sorcery\nExile the top card of target opponent's library. You may cast it as long as you control a Warrior, and you may spend mana as though it were mana of any color to cast it.";

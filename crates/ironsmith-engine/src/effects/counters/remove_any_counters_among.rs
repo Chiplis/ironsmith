@@ -346,9 +346,7 @@ impl CostExecutableEffect for RemoveAnyCountersAmongEffect {
         controller: PlayerId,
     ) -> Result<(), CostValidationError> {
         if total_available(self, game, source, controller) < u64::from(self.min_count) {
-            return Err(CostValidationError::Other(
-                "not enough counters".to_string(),
-            ));
+            return Err(CostValidationError::NotEnoughObjects);
         }
         Ok(())
     }
@@ -1337,9 +1335,7 @@ mod tests {
         let ctx = CostContext::new(card_id, alice, &mut dm);
         assert_eq!(
             cost.can_pay(&game, &ctx),
-            Err(crate::cost::CostPaymentError::Other(
-                "not enough counters".to_string()
-            ))
+            Err(crate::cost::CostPaymentError::NotEnoughObjects)
         );
     }
 

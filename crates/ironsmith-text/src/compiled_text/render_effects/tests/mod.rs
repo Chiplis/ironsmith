@@ -47,6 +47,7 @@ mod destroy_unless_dynamic_life_surfaces;
 mod distinct_player_choices;
 mod draw_step_search_player_surfaces;
 mod draw_then_discard_unless_surfaces;
+mod die_roll_and_kicker_regressions;
 mod draw_shortfall_surfaces;
 mod duration_scoped_delayed_triggers;
 mod dynamic_token_count_surfaces;

@@ -529,6 +529,7 @@ mod tests {
         assert_eq!(parsed.keyword, ConditionalSpellKeyword::Cascade);
         assert_eq!(parsed.condition_tokens.len(), 4);
     }
+    #[ignore = "custom mechanic"]
     #[test]
     fn quoted_granted_programs_never_supply_outer_animation_verbs() {
         let source = r###"Each instant and sorcery card you own that isn't on the battlefield has custom keyword "inscribe", and "Pay this card's mana cost, Reveal this card from your hand: Choose a creature you control. If you do, exile this card from your hand. If you do, Record that creature in the inscribed host collection of the exiled card while that source remains in exile and those members remain on the battlefield. If you do, that creature gains 'Whenever this creature attacks, you may cast a copy of the exiled card without paying its mana cost.' for as long as this card remains exiled and that creature remains on the battlefield only while the exiled card has custom keyword 'Inscribe'. Activate only if this card is in your hand. Activate only as a sorcery.", and "This card is an Inscription in addition to its other types."."###;

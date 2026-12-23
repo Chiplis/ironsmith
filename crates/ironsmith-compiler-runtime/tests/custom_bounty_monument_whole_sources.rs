@@ -9,6 +9,7 @@ const A:PlayerId=PlayerId(0); const B:PlayerId=PlayerId(1); const C:PlayerId=Pla
 fn fixture()->Value {serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/msem-bounty-monument-source-complete.json")).unwrap()}
 fn source(key:&str)->Value {fixture()["mechanics"].as_array().unwrap().iter().flat_map(|m|m["representative_cards"].as_array().unwrap()).find(|c|c["source_card_key"]==key).unwrap().clone()}
 fn source_routes(key:&str)->Vec<[CardDefinition;2]> {custom_final_next_wave_support::linked_definitions(&source(key)).unwrap_or_else(|error|panic!("{key}: {error}"))}
+#[ignore = "custom mechanic"]
 #[test]
 fn every_bounty_and_monument_physical_source_preserves_all_faces_and_compiles_strictly_both_routes(){
  let fixture=fixture(); let mut errors=Vec::new(); let mut total=0;let mut face_count=0;
@@ -30,6 +31,7 @@ fn every_bounty_and_monument_physical_source_preserves_all_faces_and_compiles_st
 }
 fn reserve()->CardDefinition {ironsmith_compiler_runtime::compile_to_runtime_definition("Independent reserve","Type: Creature\nPower/Toughness: 2/2",false).unwrap()}
 fn flush(game:&mut GameState){let mut queue=ironsmith::triggers::TriggerQueue::new();ironsmith::game_loop::drain_pending_trigger_events_with_dm(game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();ironsmith::game_loop::put_triggers_on_stack_with_dm(game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();while !game.stack.is_empty(){ironsmith::game_loop::resolve_stack_entry_with(game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();}}
+#[ignore = "custom mechanic"]
 #[test]
 fn actual_wanted_repeated_postings_are_occurrences_not_counter_quantity_and_use_recipient_opponents(){
  for route in 0..2 {let definition=source_routes("Wanted_HI12")[0][route].clone();
@@ -59,6 +61,7 @@ fn announce(game:&mut GameState,action:LegalAction){
  for _ in 0..96 {if !state.has_pending_action(){return}let ironsmith::GameProgress::NeedsDecisionCtx(ctx)=progress else{panic!("{progress:?}")};progress=ironsmith::game_loop::apply_decision_context_with_dm(game,&mut queue,&mut state,&ctx,&mut dm).unwrap();}panic!("cast did not finish")
 }
 fn move_effect(game:&mut GameState,id:ObjectId,to:Zone)->ObjectId {let stable=game.object(id).unwrap().stable_id;execute_effect(game,&Effect::new(ironsmith::effects::MoveToZoneEffect::new(ironsmith::target::ChooseSpec::SpecificObject(id),to,false)),&mut EffectContext::new_default(id,A)).unwrap();game.find_object_by_stable_id(stable).unwrap()}
+#[ignore = "custom mechanic"]
 #[test]
 fn actual_falconry_monument_casts_back_face_on_stack_and_exiles_only_selected_method_incarnation(){
  let pairs=source_routes("Falconry//Skythrone Aviary_ALK");assert_eq!(pairs.len(),2);

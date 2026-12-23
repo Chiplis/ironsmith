@@ -1702,9 +1702,37 @@ fn exclude_prior_objects_from_other_mass_action(effects: &mut [crate::effect::Ef
     }
 }
 
+/// A type choice used by both the ordinary return and its "instead" arm
+/// precedes the replaceable instruction. Keep it in its own segment so that
+/// either route makes the choice exactly once, before filtering the graveyard.
+fn separate_shared_type_choice(program: &mut ResolutionProgram) {
+    use crate::effects::{ChooseCreatureTypeEffect, ReturnAllToBattlefieldEffect, TaggedEffect};
+    for index in (0..program.segments.len()).rev() {
+        let segment = &mut program.segments[index];
+        let [choice, _] = segment.default_effects.as_slice() else { continue };
+        if choice.downcast_ref::<ChooseCreatureTypeEffect>().is_none()
+            || segment.self_replacements.is_empty()
+            || !segment.self_replacements.iter().all(|branch| {
+                let [effect] = branch.replacement_effects.as_slice() else { return false };
+                let inner = effect.downcast_ref::<TaggedEffect>()
+                    .map_or(effect, |tagged| tagged.effect.as_ref());
+                inner.downcast_ref::<ReturnAllToBattlefieldEffect>()
+                    .is_some_and(|ret| ret.filter.chosen_creature_type)
+            })
+        {
+            continue;
+        }
+        let mut prefix = crate::resolution::ResolutionSegment::from_effects(vec![segment.default_effects.remove(0)]);
+        prefix.starts_new_source_line = std::mem::take(&mut segment.starts_new_source_line);
+        prefix.ability_designations = segment.ability_designations.clone();
+        program.segments.insert(index, prefix);
+    }
+}
+
 /// Card-level dataflow repairs applied to every resolution program.
 fn finalize_program_references(program: &mut crate::resolution::ResolutionProgram) {
     let mut pass = |program: &mut crate::resolution::ResolutionProgram| {
+        separate_shared_type_choice(program);
         // Consecutive segments resolve as one instruction list.
         let mut flat: Vec<crate::effect::Effect> = Vec::new();
         let mut lengths = Vec::new();

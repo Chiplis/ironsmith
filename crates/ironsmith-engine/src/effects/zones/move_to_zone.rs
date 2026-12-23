@@ -2115,10 +2115,14 @@ impl CostExecutableEffect for MoveToZoneEffect {
         source: crate::ids::ObjectId,
         controller: crate::ids::PlayerId,
     ) -> Result<(), CostValidationError> {
-        if matches!(self.target.base(), ChooseSpec::Source) && game.object(source).is_some() {
-            return if game.zone_move_is_prohibited(source, self.zone) {
-                Err(CostValidationError::Other("source cannot leave its zone for the cost".into()))
-            } else { Ok(()) };
+        if matches!(self.target.base(), ChooseSpec::Source) {
+            if game.object(source).is_none()
+                || game.is_phased_out(source)
+                || game.zone_move_is_prohibited(source, self.zone)
+            {
+                return Err(CostValidationError::NotEnoughObjects);
+            }
+            return Ok(());
         }
 
         if let Some((filter, count)) = fixed_cost_filter(self) {

@@ -251,7 +251,7 @@ fn bishop_entry_links_exact_opponent_and_attack_reads_exile_characteristic_until
         let power = if scenario == 0 { 5 } else { 2 }; assert_eq!(game.current_power(recipient), Some(power));
         apply(&mut game, source, Effect::move_to_zone(ChooseSpec::Source, Zone::Graveyard, false));
         ironsmith::game_loop::drain_pending_trigger_events_with_dm(
-            &mut game, &mut TriggerQueue::new(), &mut SelectFirstDecisionMaker,
+            &mut game, &mut TriggerQueue::new(), &mut Choices::default(),
         ).unwrap();
         let current = game.find_object_by_stable_id(victim_stable).unwrap();
         assert_eq!(game.object(current).unwrap().zone, if link_leaves { Zone::Hand } else { Zone::Battlefield });
@@ -593,7 +593,7 @@ fn bishop_borrowed_plain_exile_neither_boosts_the_linked_reader_nor_returns_on_d
         assert_eq!(game.current_power(recipient), Some(6), "the borrowed ability's 9 power is unrelated");
         apply(&mut game, source, Effect::move_to_zone(ChooseSpec::Source, Zone::Hand, false));
                 ironsmith::game_loop::drain_pending_trigger_events_with_dm(
-            &mut game, &mut TriggerQueue::new(), &mut SelectFirstDecisionMaker,
+            &mut game, &mut TriggerQueue::new(), &mut Choices::default(),
         ).unwrap();
         assert_eq!(game.object(game.find_object_by_stable_id(victim_stable).unwrap()).unwrap().zone, Zone::Battlefield);
         assert_eq!(game.object(game.find_object_by_stable_id(unrelated_stable).unwrap()).unwrap().zone, Zone::Exile);
@@ -636,7 +636,7 @@ fn bishop_copied_entry_uses_the_original_pair_and_sums_only_live_victim_incarnat
             3 => { // A pending reader retains the old source while duration returns run.
                 apply(&mut game, source, Effect::move_to_zone(ChooseSpec::Source, Zone::Hand, false));
                 ironsmith::game_loop::drain_pending_trigger_events_with_dm(
-            &mut game, &mut TriggerQueue::new(), &mut SelectFirstDecisionMaker,
+            &mut game, &mut TriggerQueue::new(), &mut Choices::default(),
         ).unwrap();
                 let hand = game.find_object_by_stable_id(source_stable).unwrap();
                 game.move_object_by_game_rule(hand, Zone::Battlefield).unwrap();

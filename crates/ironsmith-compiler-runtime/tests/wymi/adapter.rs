@@ -322,7 +322,7 @@ fn snapshot(g: &GameState, id: ObjectId) -> R<CopiableValues> {
         g.object(id).ok_or("missing object")?,
         g,
     )
-    .map(|s| s.copiable_values)
+    .map(|s| s.copiable_values.clone())
     .map_err(|e| format!("native snapshot: {e:?}"))
 }
 fn execute_text(g: &mut GameState, host: ObjectId, target: ObjectId, text: &str) -> R<()> {

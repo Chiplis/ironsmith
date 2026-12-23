@@ -3259,3 +3259,134 @@ The study covers open-list duels in six constructed formats. Public event histor
 Each teacher shard contains six games. The sixth game of each of the first 48 shards is reserved for validation. The rest of the successful trajectories form the primary training pass. For self-play, frozen v124 guides both seats with the expanded observations, four sampled worlds and sixteen simulations per world. Up to six uncertain choices are searched per seat. The two refinement passes mix at most twelve uniformly sampled decisions per training game with six copies of each search example. A final shared pass uses the supplemental trajectories and three copies of the search examples. Targets and loss weights follow v124. Auxiliary labels spanning more than one turn are masked. A lower probability Brier score is better.
 
 The 12 paired deals per opponent use new shuffle seeds, a broad deal per format and six Prowess deals. The tested full mainboards are disjoint from the training mainboards. Search uses four worlds and four simulations per world with a three-root budget for each neural player. Summaries count both seats of complete pairs. Draws count half. Unfinished pairs are retained for inspection and excluded from scores. The script also compares equal-seed score differences between model sizes by resampling whole deals.
+
+## December 2026 · Evaluation protocol and plateau study
+
+### Panels and stopping rule
+
+Earlier comparisons used 96–236 games, often on lists that had also been
+used for selection. Their intervals of ±4–8 points hid real 2–4 point
+changes. [`panel.py`](panel.py) replaces them:
+
+- `build` draws lists that no archived manifest or earlier panel used (by
+  id and by exact mainboard), keeps one list per archetype name and requires
+  every card to compile strictly. Each panel is used for evaluation only. A
+  panel that drove a selection is retired. The first panel
+  (`output/ai-panel-2026-12/panel.json`) became the IronSmith selection panel
+  (`spellbench/lethal-decks.jsonl`), so later checks use `panel2.json`.
+- `schedule` fixes the format round-robin, deck pairs and seeds up front.
+- `run` plays every deal twice with seats swapped. `--h2h V115.json` plays
+  two named controllers, for example `ironsmith` against
+  `ironsmith:worlds=5,value=PATH`.
+- `report` scores each deal as the candidate's mean over both games and adds
+  a paired bootstrap interval and a GSPRT (H0 50%, H1 53%, α = β = 0.05,
+  at least 100 deals). `--vs` reports the paired difference between two
+  candidates on the same deals.
+
+The planned 2,000-game ceiling was not needed: the sequential test decided
+the main questions first.
+
+### Results
+
+| Question | Deals | Result |
+| --- | ---: | --- |
+| Guide Long vs v115 (fresh panel) | 206 | 56.1% [53.2, 59.0], SPRT H1 |
+| Guide Long, 4 worlds vs 2 (paired) | 203 | +4.2 points [+1.5, +7.1], SPRT H1, 1.6× time |
+| Guide Long, 8 worlds or one extra turn (paired) | 26–30 | no difference detected; stopped when IronSmith replaced Guide Long |
+| Guide Long, value refit on 352 self-play games (paired) | 34 | −1.5 points [−7.4, +2.9] |
+| IronSmith vs Ensemble (panel2) | 57 | 60.5% [54.4, 66.7] |
+| IronSmith variants vs IronSmith (panel2) | 24–101 | no difference; see [Fresh-panel checks](spellbench/LETHAL.md#fresh-panel-checks-december-22) |
+
+Search width mattered for Guide Long but not for IronSmith, whose Ace search
+already confirms over three worlds. Refitting the value heads on self-play
+outcomes (`cantrip/train_guide_value.py`, warm-started, early stopping on
+games split by hash) improves held-out Brier score from 0.187 to 0.175.
+In play it changes too few moves to measure: the search changes about 3.6
+pilot moves per game, and the networks read about 7% of non-Pauper menus.
+
+### Human games
+
+Players can opt in under **Menu → Settings → Save my games to improve the
+AI**. Finished local games are stored in the browser (IndexedDB, at most 500)
+and can be exported as JSONL. They are uploaded only when the build sets
+`VITE_GAME_RECORD_ENDPOINT`. A record holds the engine journal of that game:
+decks, seed and every call. In `web/ui`,
+
+```sh
+node scripts/game-records.mjs report records.jsonl --decisions human.jsonl
+```
+
+replays each record, rejects any record whose replay diverges from its
+recorded fingerprints, prints the AI's score against people per AI with a
+Wilson interval, and writes each human decision with the menu offered.
+`tests/game-records-replay.wasm.test.mjs` checks an exact replay.
+
+### Frozen deck pilots
+
+The v28–v93 archetype modules (burn, storm, faeries, wildfire, prison,
+control, ramp, grave_plan, combo, venture, finishers, sequence, assembly)
+are frozen. [`frozen_pilots.py`](frozen_pilots.py) and
+`test_frozen_pilots.py` fail if one changes without updating the manifest,
+if a new file carries a card-name table, or if `policy.rs` gains a new
+per-deck plan switch. General improvements go through search and learned
+evaluation, measured with `panel.py`.
+
+### Reader: a learned policy that reads card text (December 23)
+
+Basilisk's networks score only moves whose cards are in their 194-name
+vocabulary (the eight Pauper decks), so they read about 7% of menus in other
+formats. The reader ([`cantrip/reader.rs`](cantrip/reader.rs)) never sees a
+name. Each legal move is described by 48 features of what it does (move kind,
+zone, controller, types, power, toughness, mana value, tapped, token, and
+so on) and by two 256-wide vectors of hashed words and word pairs of the
+rules text of the card it touches and of the card that makes the move. The
+card's own name is replaced by `~` before hashing. That rules text is the
+compiler's canonical text (`card_text`), the same in native runs and in the
+browser. A 224-feature board summary (the guide-long value features) comes
+first. The scorer is a 784→128→64→1 MLP, and moves are softmaxed within a menu.
+
+[`cantrip/train_reader.py`](cantrip/train_reader.py) fits it from menus
+recorded in IronSmith self-play (`IRONSMITH_READER_RECORD=1`):
+
+- Basilisk's blended logits as soft targets.
+- Ace's first-world rollout values as a listwise target over the moves it searched.
+- The pilot's move at weight 0.3.
+
+The hashing in Python and in Rust is pinned by the `text_hash_matches_trainer` test.
+
+Training used 274 games (56,421 menus) on the eight Pauper decks and the
+training lists. `ai_duel card-texts DECKS.json` dumps the hashed texts. On
+held-out games the reader picks Basilisk's top move 87% of the time, where
+the pilot picks it 67% of the time.
+
+The reader plugs into IronSmith through the bot knobs
+(`ironsmith:reader=PATH,mode=N,conf=P`). Results against `ironsmith` on
+`panel2` (lists never used in training, both seats, paired by deal):
+
+| Mode | Deals | Score | 95% CI |
+| --- | ---: | ---: | --- |
+| reader answers every fallback menu (`mode=2,conf=0`) | 12 | 33.3% | [20.8, 45.8], stopped |
+| reader answers when ≥50% sure (`mode=2,conf=50`) | 57 | 49.1% | [43.0, 54.4] |
+| reader answers only menus no search compared (`mode=4,conf=50`) | 29 | 50.0% | [44.8, 55.2] |
+| reader proposes its top 2 moves as Ace candidates (`mode=1`), development deals 0–199 | 110 | 54.5% | [50.9, 58.2] |
+| **`mode=1`, retrained on compiled text, fresh deals 200–399** | **155** | **54.2%** | **[51.6, 57.1], SPRT H1** |
+
+Playing the reader's move directly loses: it imitates its teachers, and
+replacing the pilot without a check costs more than it gains. As a source of
+candidates for Ace's rollouts it wins. Search now considers moves the pilot
+never offered, on decks Basilisk cannot read, and keeps only those that win
+rollouts. The cost is two more Ace candidates on those menus. Games
+averaged 179 s in the confirmation run, which ran 8 workers, and about
+100 s in the development run, which ran 3–6 workers. Those numbers are
+not a clean speed comparison.
+
+Measured on the same deals with 4 games in parallel and the machine under
+heavy load, the reader costs 1.8× per decision: 2.2 s against 1.2 s per menu
+over 9 and 8 games. Most of the time goes to the menus where Ace was already
+searching.
+
+IronSmith ships with it. `ironsmith-duel-ai/reader.bin` (r3) is embedded and
+`mode=1` is the default, so the browser opponent and the `ironsmith` bot both
+use it. `ironsmith:reader=off` gives the earlier IronSmith, and the other
+policies (`ace`, `basilisk`, `guide-long`) leave it off unless `reader=` is
+given.

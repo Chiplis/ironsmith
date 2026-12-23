@@ -357,11 +357,17 @@ fn nested_effect_can_produce_reference(effect: &Effect, reference: NestedResultR
 /// already-resolved ID and therefore does not assign that ID to the nested
 /// producer again. Restore the adjacent producer wrapper for result shapes
 /// whose runtime producer is unambiguous.
-fn preserve_nested_result_value_links(effects: &mut [Effect]) {
+fn preserve_nested_result_value_links(effects: &mut [Effect], inherited: Option<EffectId>) {
     for consumer_index in 1..effects.len() {
         let references = direct_nested_effect_result_references(&effects[consumer_index]);
         let producer_index = consumer_index - 1;
         for reference in references {
+            // A sequence may consume a result from an earlier sentence.
+            // For example, a return followed by entry counters equal to a
+            // chosen die must not assign the roll's ID to the return.
+            if inherited == Some(reference.id) {
+                continue;
+            }
             if effects[..consumer_index]
                 .iter()
                 .any(|effect| nested_effect_defines_result_id(effect, reference.id))
@@ -1288,6 +1294,7 @@ fn compile_effect_inner(
     effect: &EffectAst,
     ctx: &mut EffectLoweringContext,
 ) -> Result<(Vec<Effect>, Vec<ChooseSpec>), CardTextError> {
+    let inherited_result = ctx.last_effect_id;
     if let EffectAst::SubjectVerb(subject_verb) = effect {
         return compile_subject_verb_effect(subject_verb, ctx);
     }
@@ -1832,7 +1839,7 @@ fn compile_effect_inner(
 
         let flattened = coordination.effects().cloned().collect::<Vec<_>>();
         let (mut effects, choices) = compile_effects(&flattened, ctx)?;
-        preserve_nested_result_value_links(&mut effects);
+        preserve_nested_result_value_links(&mut effects, inherited_result);
         let comma_then_boundaries = coordination
             .boundaries
             .iter()
@@ -1888,12 +1895,12 @@ fn compile_effect_inner(
     };
     if let Some(sequence) = sequence {
         let (mut effects, choices) = super::compile_effects_owned(sequence, ctx)?;
-        preserve_nested_result_value_links(&mut effects);
+        preserve_nested_result_value_links(&mut effects, inherited_result);
         return Ok((effects, choices));
     }
     if let EffectAst::CommaThen { effects } = effect {
         let (mut effects, choices) = compile_effects(effects, ctx)?;
-        preserve_nested_result_value_links(&mut effects);
+        preserve_nested_result_value_links(&mut effects, inherited_result);
         return Ok((
             vec![Effect::new(crate::effects::SequenceEffect::comma_then(
                 effects,
@@ -1911,7 +1918,7 @@ fn compile_effect_inner(
         // sentence together while references are resolved. It has no
         // separate runtime effect; lower its typed children in order.
         let (mut effects, choices) = compile_effects(effects, ctx)?;
-        preserve_nested_result_value_links(&mut effects);
+        preserve_nested_result_value_links(&mut effects, inherited_result);
         if *starting_with_controller {
             super::prepared_effects::preserve_starting_player_order(&mut effects);
         }
@@ -1927,7 +1934,7 @@ fn compile_effect_inner(
     }
     if let EffectAst::ResultBranchLabel { label, effects } = effect {
         let (mut effects, choices) = compile_effects(effects, ctx)?;
-        preserve_nested_result_value_links(&mut effects);
+        preserve_nested_result_value_links(&mut effects, inherited_result);
         return Ok((
             vec![Effect::new(crate::effects::SequenceEffect::result_labeled(
                 effects,
@@ -1953,7 +1960,7 @@ fn compile_effect_inner(
         ctx.force_auto_tag_object_targets = saved_force_auto_tag_object_targets;
         ctx.auto_tag_object_targets = saved_auto_tag_object_targets;
         let (mut effects, choices) = compiled?;
-        preserve_nested_result_value_links(&mut effects);
+        preserve_nested_result_value_links(&mut effects, inherited_result);
         let (mut effects, choices) = preserve_independent_coordinated_targets(effects, choices);
         if !*leading_duration {
             preserve_shared_trailing_coordinated_duration(&mut effects);
@@ -4086,8 +4093,12 @@ mod nested_result_value_link_tests {
             )),
         ];
 
-        preserve_nested_result_value_links(&mut effects);
+        // The same sequence can instead draw based on an earlier result.
+        // In that context the mana instruction must leave the ID alone.
+        preserve_nested_result_value_links(&mut effects, Some(result_id));
+        assert!(effects[0].as_with_id().is_none());
 
+        preserve_nested_result_value_links(&mut effects, None);
         let with_id = effects[0]
             .as_with_id()
             .expect("the scaled-mana producer should retain its result ID");
@@ -4118,7 +4129,7 @@ mod nested_result_value_link_tests {
             )),
         ];
 
-        preserve_nested_result_value_links(&mut effects);
+        preserve_nested_result_value_links(&mut effects, None);
 
         let with_id = effects[0]
             .as_with_id()
@@ -4155,7 +4166,7 @@ mod nested_result_value_link_tests {
             )),
         ];
 
-        preserve_nested_result_value_links(&mut effects);
+        preserve_nested_result_value_links(&mut effects, None);
 
         let with_id = effects[0]
             .as_with_id()

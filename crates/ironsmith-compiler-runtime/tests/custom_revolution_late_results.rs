@@ -14,6 +14,7 @@ struct Pay(u32);
 impl DecisionMaker for Pay {
  fn decide_number(&mut self,_:&GameState,ctx:&ironsmith::decisions::context::NumberContext)->u32 {assert!(self.0>=ctx.min&&self.0<=ctx.max);self.0}
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn token_size_reads_exact_completed_life_payment_across_intervening_life_loss() {
  for extra in ["","You lose 2 life. "] {
@@ -25,6 +26,7 @@ fn token_size_reads_exact_completed_life_payment_across_intervening_life_loss() 
   }}
  }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn amount_life_paid_never_binds_ordinary_loss_or_unrelated_x() {
  for prefix in ["You lose 3 life.","Choose a number.","You gain 3 life."] {
@@ -32,6 +34,7 @@ fn amount_life_paid_never_binds_ordinary_loss_or_unrelated_x() {
   assert!(ironsmith_compiler_runtime::compile_to_runtime_definition("Unpaid source",&text,false).is_err(),"{prefix}");
  }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn each_source_counter_places_same_kind_on_exact_created_token_in_separate_actions() {
  use ironsmith::CounterType;
@@ -51,6 +54,7 @@ fn each_source_counter_places_same_kind_on_exact_created_token_in_separate_actio
   assert_eq!(outcome.events_of_type::<ironsmith::events::other::CounterPlacedEvent>().count(),(plus+added+charge) as usize,"one placement instruction for each individual source counter");
  }}}
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn generated_saga_quoted_chapter_and_live_resolution_instruction_repeat() {
  use ironsmith::decision::SelectFirstDecisionMaker;

@@ -11,6 +11,8 @@ mod basilisk;
 mod lethal;
 #[path = "race.rs"]
 mod race;
+#[path = "reader.rs"]
+pub(crate) mod reader;
 use crate::{
     Agent, CardDefinition, CardType, GameState, PlayerId, Rng, TriggerQueue, coach,
     duel::Duel,
@@ -39,7 +41,89 @@ pub(super) struct Guide {
     stats: Rc<RefCell<Stats>>,
 }
 
+/// Search effort for one controller. Defaults are the shipped IronSmith.
+#[derive(Clone, Copy)]
+pub(super) struct Knobs {
+    /// Ace probes per game (menus searched outside the networks).
+    pub budget: u32,
+    /// Ensemble probes per game.
+    pub probes: u32,
+    /// Ace confirms a change after this many sampled worlds.
+    pub worlds: u32,
+    /// Proposals kept after the first world.
+    pub keep: usize,
+    /// Candidate moves scored in the first world.
+    pub cands: usize,
+    /// Replacement leaf value heads (`value=PATH`).
+    pub value: Option<&'static Value>,
+    /// Name-free move scorer: the shipped one by default for IronSmith,
+    /// `reader=PATH` for another, `reader=off` for none.
+    pub reader: Option<&'static reader::Reader>,
+    /// True when `reader=` was given (other policies then use it too).
+    pub reader_set: bool,
+    /// Bit flags. 1: the reader proposes Ace candidates. 2: it answers
+    /// fallback menus where Ace kept the pilot's move. 4: it answers only
+    /// fallback menus that no search compared.
+    pub reader_mode: u32,
+    /// Direct mode: the reader's move needs this probability (percent).
+    pub reader_conf: u32,
+}
+
+impl Default for Knobs {
+    fn default() -> Self {
+        Self {
+            budget: BUDGET,
+            probes: 32,
+            worlds: 3,
+            keep: 2,
+            cands: 5,
+            value: None,
+            reader: reader::Reader::shipped(),
+            reader_set: false,
+            reader_mode: 1,
+            reader_conf: 60,
+        }
+    }
+}
+
+impl Knobs {
+    /// `budget=288,worlds=5` etc. Unknown keys are errors.
+    pub(super) fn parse(spec: &str) -> Result<Self, String> {
+        let mut k = Self::default();
+        for kv in spec.split(',').filter(|s| !s.is_empty()) {
+            let (key, v) = kv.split_once('=').ok_or_else(|| format!("bad knob {kv}"))?;
+            if key == "value" {
+                k.value = Some(Value::from_file(v)?);
+                continue;
+            }
+            if key == "reader" {
+                k.reader = match v {
+                    "off" => None,
+                    _ => Some(&*Box::leak(Box::new(reader::Reader::load(v)?))),
+                };
+                k.reader_set = true;
+                continue;
+            }
+            let n: u32 = v.parse().map_err(|_| format!("bad knob {kv}"))?;
+            match key {
+                "budget" => k.budget = n,
+                "probes" => k.probes = n,
+                "worlds" => k.worlds = n.max(2),
+                "keep" => k.keep = n.max(1) as usize,
+                "cands" => k.cands = n.max(1) as usize,
+                "mode" => k.reader_mode = n,
+                "conf" => k.reader_conf = n.min(100),
+                _ => return Err(format!("unknown knob {key}")),
+            }
+        }
+        Ok(k)
+    }
+}
+
 struct Policy {
+    knobs: Knobs,
+    /// Reader text features by card name (empty without a reader).
+    texts: BTreeMap<String, Vec<f32>>,
     tactical: bool,
     ensemble: bool,
     ace: Option<ace::Student>,
@@ -60,6 +144,41 @@ struct Stats {
     scores: u32,
     changes: u32,
     seen: BTreeSet<u64>,
+    /// Native telemetry: why a fallback menu was not searched, by first item.
+    skips: BTreeMap<String, u32>,
+    /// The label a teacher gave the current menu, for reader training.
+    teacher: Option<Teacher>,
+    /// Recorded menus (IRONSMITH_READER_RECORD).
+    menus: Vec<serde_json::Value>,
+    reader_moves: u32,
+}
+
+enum Teacher {
+    /// Basilisk's blended logits in menu order.
+    Basilisk(Vec<f32>),
+    /// Ace's first-world rollout values by menu index (pilot's move included).
+    Ace(Vec<(usize, f32)>),
+}
+
+fn recording() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("IRONSMITH_READER_RECORD").is_some())
+}
+
+fn kind(v: Item) -> &'static str {
+    match v {
+        Item::Pass => "pass",
+        Item::Land(_) | Item::LandBack(_) => "land",
+        Item::Cast(_) | Item::CastVia(..) => "cast",
+        Item::Activate(..) => "activate",
+        Item::Attack(..) => "attack",
+        Item::Block(..) => "block",
+        Item::Target(_) => "target",
+        Item::Mode(_) => "mode",
+        Item::Yes(_) => "yes",
+        Item::Card(_) => "card",
+        _ => "other",
+    }
 }
 
 enum Window {
@@ -150,8 +269,22 @@ pub(super) enum PolicyKind {
 }
 
 impl Guide {
+    #[allow(dead_code)] // The browser crate uses the shipped settings.
     pub(super) fn new(decks: [&[CardDefinition]; 2], kind: PolicyKind) -> Result<Self, String> {
+        Self::with_knobs(decks, kind, Knobs::default())
+    }
+
+    pub(super) fn with_knobs(
+        decks: [&[CardDefinition]; 2],
+        kind: PolicyKind,
+        mut knobs: Knobs,
+    ) -> Result<Self, String> {
         let tactical = kind == PolicyKind::IronSmith;
+        if !tactical && !knobs.reader_set {
+            // The shipped reader belongs to IronSmith; older policies stay as
+            // they were measured.
+            knobs.reader = None;
+        }
         let ensemble = tactical || kind == PolicyKind::Basilisk;
         let ace = ensemble || kind == PolicyKind::Ace;
         let mut defs = BTreeMap::new();
@@ -160,11 +293,20 @@ impl Guide {
         }
         Ok(Self {
             policy: Rc::new(Policy {
+                knobs,
+                texts: if knobs.reader.is_some() {
+                    reader::deck_texts(decks.into_iter().flatten())
+                } else {
+                    BTreeMap::new()
+                },
                 tactical,
                 ensemble,
                 ace: ace.then(ace::Student::load).transpose()?,
                 defs,
-                value: Value::get()?,
+                value: match knobs.value {
+                    Some(v) => v,
+                    None => Value::get()?,
+                },
             }),
             stats: Default::default(),
         })
@@ -182,6 +324,21 @@ impl Guide {
     pub(super) fn finishes(&self) -> [u32; 3] {
         let s = self.stats.borrow();
         [s.attempts, s.trials, s.wins_found]
+    }
+
+    #[allow(dead_code)] // Native training data.
+    pub(super) fn take_menus(&self) -> Vec<serde_json::Value> {
+        std::mem::take(&mut self.stats.borrow_mut().menus)
+    }
+
+    #[allow(dead_code)] // Native telemetry.
+    pub(super) fn reader_moves(&self) -> u32 {
+        self.stats.borrow().reader_moves
+    }
+
+    #[allow(dead_code)] // Native telemetry.
+    pub(super) fn skips(&self) -> BTreeMap<String, u32> {
+        self.stats.borrow().skips.clone()
     }
 
     pub(super) fn coverage(&self) -> [u32; 3] {
@@ -223,7 +380,7 @@ impl Guide {
         };
         a.port = None;
         let Some(runner) = runner else { return };
-        if (!self.policy.ensemble && self.stats.borrow().probes >= BUDGET)
+        if (!self.policy.ensemble && self.stats.borrow().probes >= self.policy.knobs.budget)
             || g.turn.turn_number == 0
         {
             return;
@@ -253,10 +410,12 @@ impl Guide {
             observation: self.policy.ensemble.then(|| obs.clone()),
             hook: Rc::new(move |g, _, actor, source, items, base, seq| {
                 let mut root = root.borrow_mut();
-                if actor != root.actor
-                    || root.duel.game.turn.turn_number != g.turn.turn_number
-                    || root.prefix.len() >= 40
-                {
+                if actor != root.actor || root.duel.game.turn.turn_number != g.turn.turn_number {
+                    return base;
+                }
+                if root.prefix.len() >= 40 {
+                    let key = format!("prefix/{}", kind(items[base]));
+                    *stats.borrow_mut().skips.entry(key).or_default() += 1;
                     return base;
                 }
                 let menu = Menu {
@@ -267,6 +426,8 @@ impl Guide {
                     view: fingerprint(g, actor),
                 };
                 let mut stats = stats.borrow_mut();
+                stats.teacher = None;
+                let fallback = std::cell::Cell::new(false);
                 let pick = if root.policy.tactical
                     && let Some(i) = root.finish(g, &menu, &mut stats)
                 {
@@ -280,10 +441,30 @@ impl Guide {
                     root.decide(g, &menu, &mut stats)
                 } else if root.policy.ensemble {
                     root.pending.clear();
-                    root.ensemble(g, &menu, &mut stats, obs.get(), seq)
+                    let pick = root.ensemble(g, &menu, &mut stats, obs.get(), seq);
+                    fallback.set(!matches!(stats.teacher, Some(Teacher::Basilisk(_))));
+                    pick
                 } else {
                     root.decide(g, &menu, &mut stats)
                 };
+                // Mode 4: only where no search compared moves (no Ace values).
+                let unsearched = !matches!(stats.teacher, Some(Teacher::Ace(_)));
+                let direct = root.policy.knobs.reader_mode & 2 != 0
+                    || (root.policy.knobs.reader_mode & 4 != 0 && unsearched);
+                let pick = if fallback.get() && pick == menu.base && direct {
+                    match root.reader_pick(g, &menu) {
+                        Some(r) => {
+                            stats.reader_moves += 1;
+                            r
+                        }
+                        None => pick,
+                    }
+                } else {
+                    pick
+                };
+                if recording() {
+                    root.record(g, &menu, pick, &mut stats);
+                }
                 root.prefix.push((menu, pick));
                 pick
             }),
@@ -408,16 +589,28 @@ impl Root {
             }
             self.pending.clear();
         }
-        if stats.probes >= BUDGET {
-            return m.base;
+        let skip = |stats: &mut Stats, why: &str| {
+            *stats.skips.entry(format!("{why}/{}", kind(m.items[m.base]))).or_default() += 1;
+            m.base
+        };
+        if stats.probes >= self.policy.knobs.budget {
+            return skip(stats, "budget");
         }
         let mut choices = if let Some(student) = self.policy.ace.as_ref() {
-            ace::candidates(student, g, m)
+            ace::candidates(student, g, m, self.policy.knobs.cands)
         } else {
             alternatives(g, m)
         };
+        if self.policy.knobs.reader_mode & 1 != 0 {
+            // The reader's two best moves get verified by the same search.
+            for i in self.reader_top(g, m, 2).into_iter().rev() {
+                if !choices.contains(&i) {
+                    choices.insert(0, i);
+                }
+            }
+        }
         if choices.is_empty() {
-            return m.base;
+            return skip(stats, "none");
         }
         let first = m.items[m.base];
         let mut h = DefaultHasher::new();
@@ -431,8 +624,9 @@ impl Root {
         }
         format!("{:?}", m.items).hash(&mut h);
         if !stats.seen.insert(h.finish()) {
-            return m.base;
+            return skip(stats, "seen");
         }
+        *stats.skips.entry(format!("searched/{}", kind(first))).or_default() += 1;
         stats.probes += 1;
         choices.insert(0, m.base);
         let horizon = if land(first) && g.turn.turn_number <= 6 {
@@ -709,6 +903,56 @@ impl Root {
             }
         }
         None
+    }
+}
+
+impl Root {
+    fn reader_logits(&self, g: &GameState, m: &Menu) -> Option<Vec<f32>> {
+        let reader = self.policy.knobs.reader?;
+        let state = self.policy.value.features(g, m.actor)?;
+        reader.score(g, m.actor, m.source, &m.items, m.base, &state, &self.policy.texts)
+    }
+
+    fn reader_top(&self, g: &GameState, m: &Menu, n: usize) -> Vec<usize> {
+        let Some(logits) = self.reader_logits(g, m) else {
+            return vec![];
+        };
+        let mut order: Vec<usize> = (0..logits.len()).filter(|&i| i != m.base).collect();
+        order.sort_by(|&a, &b| logits[b].total_cmp(&logits[a]));
+        order.truncate(n);
+        order
+    }
+
+    /// The reader's move when it clearly prefers it to the pilot's.
+    fn reader_pick(&self, g: &GameState, m: &Menu) -> Option<usize> {
+        let logits = self.reader_logits(g, m)?;
+        let top = (0..logits.len()).max_by(|&a, &b| logits[a].total_cmp(&logits[b]))?;
+        let z: f32 = logits.iter().map(|l| (l - logits[top]).exp()).sum();
+        (top != m.base && 100. / z >= self.policy.knobs.reader_conf as f32).then_some(top)
+    }
+
+    fn record(&self, g: &GameState, m: &Menu, pick: usize, stats: &mut Stats) {
+        let Some(state) = self.policy.value.features(g, m.actor) else {
+            return;
+        };
+        let name = |id: Option<ObjectId>| id.and_then(|id| g.object(id)).map(|o| o.name.to_string());
+        let round = |v: &[f32]| v.iter().map(|x| (x * 1e3).round() / 1e3).collect::<Vec<_>>();
+        let items: Vec<_> = (0..m.items.len())
+            .map(|i| {
+                let (obj, other) = reader::touched(g, m.source, m.items[i]);
+                let f = reader::item_features(g, m.actor, m.source, &m.items, m.base, i);
+                serde_json::json!({"f": round(&f), "o": name(obj), "s": name(other)})
+            })
+            .collect();
+        let (teacher, y) = match stats.teacher.take() {
+            Some(Teacher::Basilisk(l)) => ("basilisk", serde_json::json!(round(&l))),
+            Some(Teacher::Ace(q)) => ("ace", serde_json::json!(q)),
+            None => ("pilot", serde_json::json!(m.base)),
+        };
+        stats.menus.push(serde_json::json!({
+            "turn": g.turn.turn_number, "seat": m.actor.index(), "base": m.base, "pick": pick,
+            "state": round(&state), "items": items, "t": teacher, "y": y,
+        }));
     }
 }
 

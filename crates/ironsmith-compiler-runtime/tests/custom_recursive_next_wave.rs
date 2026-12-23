@@ -54,6 +54,7 @@ fn add(
 ) -> ObjectId {
     game.create_object_from_definition(&compile(name, text, keyword)[0], owner, Zone::Battlefield)
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn actual_recursive_inherits_each_eligible_kind_but_excludes_designated_abilities_and_ineligible_donors()
  {

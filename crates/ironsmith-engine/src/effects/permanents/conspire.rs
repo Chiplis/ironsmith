@@ -110,9 +110,7 @@ impl CostExecutableEffect for ConspireCostEffect {
         if conspire_candidates(game, controller, source).len() >= 2 {
             Ok(())
         } else {
-            Err(CostValidationError::Other(
-                "Not enough untapped creatures that share a color with this spell".to_string(),
-            ))
+            Err(CostValidationError::NotEnoughObjects)
         }
     }
 }
@@ -190,9 +188,6 @@ mod tests {
         let err =
             crate::effects::CostExecutableEffect::can_execute_as_cost(&effect, &game, spell, alice)
                 .expect_err("single shared-color creature should not satisfy conspire");
-        assert!(
-            matches!(err, CostValidationError::Other(_)),
-            "expected a descriptive conspire validation error"
-        );
+        assert!(matches!(err, CostValidationError::NotEnoughObjects));
     }
 }

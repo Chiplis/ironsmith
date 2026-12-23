@@ -201,6 +201,25 @@ pub(in crate::compiled_text) fn describe_gated_creation_this_way_fallback(
 pub(in crate::compiled_text) fn describe_token_followup_sentence_surface(
     effects: &[Effect],
 ) -> Option<String> {
+    if let [only] = effects
+        && let Some(sequence) = only.downcast_ref::<crate::effects::SequenceEffect>()
+        && sequence.surface == ironsmith_core::SequenceSurface::Coordinated
+        && let [draw, loss, creation] = sequence.effects.as_slice()
+        && create_token_for_you(creation, true).is_some()
+        && let Some(draw) = draw.downcast_ref::<crate::effects::DrawCardsEffect>()
+        && draw.player == PlayerFilter::You
+        && let Some(loss) = loss.downcast_ref::<crate::effects::LoseLifeEffect>()
+        && loss.player == ChooseSpec::Player(PlayerFilter::You)
+        && let Value::Fixed(amount) = loss.amount
+    {
+        let creation = lowercase_first(&rendered_clause(creation));
+        let action = creation.strip_prefix("you ").unwrap_or(&creation);
+        return Some(format!(
+            "You draw {}, lose {amount} life, then {action}",
+            describe_card_count(&draw.count)
+        ));
+    }
+
     describe_quantified_created_tokens_goaded_forever(effects)
         .or_else(|| describe_damage_then_create_sentence(effects))
         .or_else(|| describe_sacrifice_then_create_for_result_sentence(effects))

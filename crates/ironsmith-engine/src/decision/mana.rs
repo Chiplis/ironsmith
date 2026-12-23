@@ -2100,6 +2100,7 @@ where
                 let combined_cost = combined.as_deref().filter(|cost| !cost.is_empty());
                 let hypothetical_view = DerivedGameView::new(hypothetical);
                 let mut unreduced_effective_cost = None;
+                let mut x_reduction = 0;
                 let effective_cost = combined_cost.map(|cost| {
                     let effective = calculate_effective_mana_cost_with_view_for_casting_method(
                         hypothetical,
@@ -2145,6 +2146,9 @@ where
                             ));
                         }
                     }
+                    // Generic discounts left after fixed mana also pay for X.
+                    // reduce_generic alone cannot consume an unannounced X pip.
+                    x_reduction = reduction.saturating_sub(effective.generic_mana_total());
                     let reduced = effective.reduce_generic(reduction);
                     unreduced_effective_cost = Some(effective);
                     apply_minimum_spell_total_mana_with_view(&hypothetical_view, player, &reduced)
@@ -2172,13 +2176,29 @@ where
                                 &mana_spend_policy,
                                 life_payments,
                             );
-                        max_x_payable_with_payment_resources(
+                        let base_max = max_x_payable_with_payment_resources(
                             hypothetical,
                             player,
                             proposal.id,
                             cost,
                         )
-                        .unwrap_or(caster_only)
+                        .unwrap_or(caster_only);
+                        let pips = cost.x_pip_count() as u32;
+                        let max = base_max.saturating_add(x_reduction / pips);
+                        // With multiple X symbols, a partial discount can combine
+                        // with spare mana to fund one further increment.
+                        if x_reduction % pips != 0 && max < u32::MAX {
+                            let next = mana_cost_with_locked_x_and_generic_reduction(
+                                cost, max + 1, x_reduction,
+                            );
+                            if mana_cost_can_be_paid_by_caster_or_assist_with_view_at_x(
+                                hypothetical, player, proposal.id, &next, 0,
+                                &hypothetical_view, Some((&proposal, casting_method)),
+                            ) {
+                                return max + 1;
+                            }
+                        }
+                        max
                     })
                     .unwrap_or(0);
 
@@ -8222,7 +8242,7 @@ pub(crate) fn substitute_cost_payment_sacrifice_metric(
 
 fn spell_cost_payment_sacrifice_reductions(
     spell: &crate::object::Object,
-) -> impl Iterator<Item = &crate::static_abilities::ThisSpellCostReduction> {
+) -> impl Iterator<Item = std::borrow::Cow<'_, crate::static_abilities::ThisSpellCostReduction>> {
     spell
         .abilities
         .iter()
@@ -8235,11 +8255,16 @@ fn spell_cost_payment_sacrifice_reductions(
         .chain(spell.temporary_static_ability_grants.iter()
             .filter(|grant|grant.expires_end_of_turn.is_none())
             .filter_map(|grant|grant.ability_payload.as_ref()?.this_spell_cost_reduction()))
-        .filter(|reduction| {
+        .filter_map(|reduction| {
+            if let Some(value) = exile_payment_preview::payment_count(spell, &reduction.reduction) {
+                let mut normalized = reduction.clone();
+                normalized.reduction = value;
+                return Some(std::borrow::Cow::Owned(normalized));
+            }
             substitute_cost_payment_sacrifice_metric(&reduction.reduction, &|_| {
                 crate::effect::Value::Fixed(0)
             })
-            .is_some()
+            .map(|_| std::borrow::Cow::Borrowed(reduction))
         })
 }
 

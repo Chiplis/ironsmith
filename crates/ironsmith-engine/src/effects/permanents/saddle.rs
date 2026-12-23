@@ -202,16 +202,14 @@ impl CostExecutableEffect for SaddleCostEffect {
             return Ok(());
         }
         let candidates = Self::saddle_candidates(game, controller, source);
-        let total: i32 = candidates
+        let total: i64 = candidates
             .iter()
-            .map(|id| Self::saddle_value(game, *id).max(0))
+            .map(|id| i64::from(Self::saddle_value(game, *id).max(0)))
             .sum();
-        if total >= self.required_power as i32 {
+        if total >= i64::from(self.required_power) {
             Ok(())
         } else {
-            Err(CostValidationError::Other(
-                "Not enough total power to saddle".to_string(),
-            ))
+            Err(CostValidationError::NotEnoughObjects)
         }
     }
 }

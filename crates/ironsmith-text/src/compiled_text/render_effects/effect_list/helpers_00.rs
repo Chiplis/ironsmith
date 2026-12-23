@@ -2332,7 +2332,9 @@ pub(crate) fn describe_return_attachment_target(target: &ChooseSpec) -> String {
         ChooseSpec::Tagged(tag) if tag.as_str() == "enchanted" => ironsmith_core::filter_model::enchanted_object_reference("creature"),
         ChooseSpec::Tagged(tag)
             if tag.as_str() == "__it__"
-                || tag.as_str() == "triggering" =>
+                || tag.as_str() == "triggering"
+                || (tag.kind().is_result_of(crate::tag::TagRole::Targeted)
+                    && tag.as_str().ends_with("_creature")) =>
         {
             "that creature".to_string()
         }

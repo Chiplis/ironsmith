@@ -8,7 +8,6 @@ use net::Net;
 mod encode;
 mod net;
 
-const PROBES: u32 = 32;
 
 fn best(logits: &[f32]) -> usize {
     (0..logits.len())
@@ -102,9 +101,10 @@ impl Root {
             };
         };
         stats.pooled += 1;
+        stats.teacher = Some(super::Teacher::Basilisk(logits.clone()));
         let base = best(&logits);
         stats.overrides += u32::from(base != m.base);
-        if stats.probes >= PROBES || value.abs() > 0.96 {
+        if stats.probes >= self.policy.knobs.probes || value.abs() > 0.96 {
             return base;
         }
         let mut lines: Vec<_> = (0..logits.len())

@@ -139,6 +139,13 @@ impl Board {
         drain_pending_trigger_events(&mut self.game, &mut self.queue);
         put_triggers_on_stack_with_dm(&mut self.game, &mut self.queue, &mut self.choices).unwrap();
     }
+    fn resolve_until_choice(&mut self) -> DecisionContext {
+        self.put_triggers();
+        match resolve_stack_entry_with(&mut self.game, &mut self.choices).unwrap().expect_pending() {
+            ironsmith::game_loop::PendingDecision::Choice(context) => *context,
+            ironsmith::game_loop::PendingDecision::External => panic!("expected a payment choice"),
+        }
+    }
     fn resolve_one(&mut self) { self.put_triggers(); resolve_stack_entry_with(&mut self.game, &mut self.choices).unwrap().expect_complete(); }
     fn finish(&mut self) {
         for _ in 0..30 { self.put_triggers(); if self.game.stack.is_empty() { return; }
@@ -341,14 +348,17 @@ fn pending_payment_never_counters_or_draws_and_the_exact_opened_hand_replays_onc
         board.choices.targets = vec![Target::Object(victim)];
         let counter = board.announce(&definition(name, route), A, if name == "Grip of Amnesia" { 2 } else { 3 });
         board.choices.pause_boolean = true; board.choices.views.clear();
-        board.resolve_one();
+        assert!(matches!(board.resolve_until_choice(), DecisionContext::Boolean(ctx) if ctx.player == B));
         assert!(board.choices.pending); assert!(board.spell_present(victim)); assert!(board.spell_present(counter));
         assert_eq!(board.game.object(draw).unwrap().zone, Zone::Library); assert!(board.choices.views.is_empty());
         board.choices.pause_boolean = false; board.choices.pending = false;
         if name == "Perplex" {
-            board.choices.pause_objects = true; board.choices.selected = Some(vec![resource]); board.resolve_one();
+            board.choices.pause_objects = true; board.choices.selected = Some(vec![resource]);
+            let DecisionContext::SelectObjects(context) = board.resolve_until_choice() else {
+                panic!("expected Perplex hand selection");
+            };
             assert!(board.choices.pending); assert!(board.spell_present(victim)); assert!(board.spell_present(counter));
-            let context = board.choices.objects.last().unwrap();
+            assert_eq!(context.player, B);
             assert_eq!(context.cost_payment, Some(ironsmith::decisions::context::CostPaymentIdentity { source: counter, payer: B }));
             assert_eq!(context.reveal_policy, ironsmith::decisions::context::SelectionRevealPolicy::Public);
             board.choices.pause_objects = false; board.choices.pending = false;
@@ -456,5 +466,349 @@ fn public_compilers_reject_symbols_inside_or_after_the_counter_payment_actor() {
             ironsmith_compiler::CardDefinitionBuilder::new(CardId::new(), "Malformed payment actor"), text.clone(), false).is_err(), "{clause}");
         assert!(ironsmith_registry::compile_builder_to_artifact(
             ironsmith_compiler::CardDefinitionBuilder::new(CardId::new(), "Malformed payment actor"), text, false).is_err(), "{clause}");
+    }
+}
+
+#[test]
+fn glint_hawk_and_bull_elephant_require_the_full_return_payment() {
+    for route in ROUTES {
+        for (name, text, mana, permanent, kind, required) in [
+            (
+                "Glint Hawk",
+                "Mana cost: {W}\nType: Creature — Bird\nPower/Toughness: 2/2\nFlying\nWhen this creature enters, sacrifice it unless you return an artifact you control to its owner's hand.",
+                1,
+                "Rock",
+                "Type: Artifact",
+                1,
+            ),
+            (
+                "Bull Elephant",
+                "Mana cost: {3}{G}\nType: Creature — Elephant\nPower/Toughness: 4/4\nWhen this creature enters, sacrifice it unless you return two Forests you control to their owner's hand.",
+                4,
+                "Forest",
+                "Type: Basic Land — Forest",
+                2,
+            ),
+        ] {
+            let creature = compile(name, text, route);
+            let payment = compile(permanent, kind, route);
+            for (available, accept) in [
+                (required - 1, true),
+                (required, false),
+                (required, true),
+                (required + 1, true),
+            ] {
+                let mut board = Board::new(route);
+                let game = &mut board.game;
+                let opponent = game.create_object_from_definition(&payment, B, Zone::Battlefield);
+                for _ in 0..available {
+                    game.create_object_from_definition(&payment, A, Zone::Battlefield);
+                }
+                board.choices.accept = accept;
+                let spell = board.announce(&creature, A, mana);
+                let stable = board.game.object(spell).unwrap().stable_id;
+                board.finish();
+
+                let case = format!("{name} {route:?} available={available} accept={accept}");
+                let can_pay = available >= required;
+                let paid = can_pay && accept;
+                assert_eq!(
+                    board.choices.booleans,
+                    if can_pay { vec![A] } else { vec![] },
+                    "{case}"
+                );
+                if !can_pay {
+                    assert!(board.choices.objects.is_empty(), "{case}");
+                }
+                let game = &board.game;
+                let id = game.find_object_by_stable_id(stable).unwrap();
+                assert_eq!(
+                    game.object(id).unwrap().zone,
+                    if paid {
+                        Zone::Battlefield
+                    } else {
+                        Zone::Graveyard
+                    },
+                    "{case}"
+                );
+                assert_eq!(
+                    game.player(A).unwrap().hand.len(),
+                    if paid { required } else { 0 },
+                    "{case}"
+                );
+                assert!(game.battlefield.contains(&opponent), "{case}");
+            }
+        }
+    }
+}
+
+impl Board {
+    fn resolve_payment_step(
+        &mut self,
+        source: ObjectId,
+        step: ironsmith::Step,
+        accept: bool,
+        payable: bool,
+    ) -> Zone {
+        let stable = self.game.object(source).unwrap().stable_id;
+        self.choices.accept = accept;
+        self.game.turn.phase = if step == ironsmith::Step::End {
+            ironsmith::Phase::Ending
+        } else {
+            ironsmith::Phase::Beginning
+        };
+        self.game.turn.step = Some(step);
+        for event in
+            ironsmith::triggers::generate_step_trigger_events_for_active_players(&self.game)
+        {
+            for entry in ironsmith::triggers::check_triggers(&self.game, &event) {
+                self.queue.add(entry);
+            }
+        }
+        assert_eq!(self.queue.entries.len(), 1);
+        self.finish();
+        assert_eq!(
+            self.choices.booleans,
+            if payable { vec![A] } else { vec![] }
+        );
+        if !payable {
+            assert!(self.choices.objects.is_empty());
+        }
+        let id = self.game.find_object_by_stable_id(stable).unwrap();
+        self.game.object(id).unwrap().zone
+    }
+}
+
+#[test]
+fn unless_library_payments_require_the_whole_quantity() {
+    for route in ROUTES {
+        for (name, action, destination) in [
+            ("Deep Spawn", "mill two cards", Zone::Graveyard),
+            (
+                "Library exile probe",
+                "exile the top two cards of your library",
+                Zone::Exile,
+            ),
+        ] {
+            let def = compile(
+                name,
+                &format!(
+                    "Type: Creature — Homarid\nPower/Toughness: 6/6\nAt the beginning of your upkeep, sacrifice this creature unless you {action}."
+                ),
+                route,
+            );
+            for (available, accept) in [(0, true), (1, true), (2, false), (2, true), (3, true)] {
+                let mut b = Board::new(route);
+                let id = b
+                    .game
+                    .create_object_from_definition(&def, A, Zone::Battlefield);
+                for _ in 0..available {
+                    b.neutral(A, Zone::Library, "Payment card");
+                }
+                let paid = available >= 2 && accept;
+                let zone =
+                    b.resolve_payment_step(id, ironsmith::Step::Upkeep, accept, available >= 2);
+                assert_eq!(
+                    zone,
+                    if paid {
+                        Zone::Battlefield
+                    } else {
+                        Zone::Graveyard
+                    }
+                );
+                let player = b.game.player(A).unwrap();
+                assert_eq!(player.library.len(), available - if paid { 2 } else { 0 });
+                assert_eq!(
+                    b.game.exile.len(),
+                    if paid && destination == Zone::Exile {
+                        2
+                    } else {
+                        0
+                    }
+                );
+                assert_eq!(
+                    player.graveyard.len(),
+                    if paid {
+                        if destination == Zone::Graveyard { 2 } else { 0 }
+                    } else {
+                        1
+                    }
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn unless_counter_payment_requires_enough_of_the_named_kind() {
+    use ironsmith::{CounterType, Step};
+    for route in ROUTES {
+        for (name, text, step, kind, required, fallback) in [
+            (
+                "Junk Golem",
+                "Type: Artifact Creature — Golem\nPower/Toughness: 0/0\nAt the beginning of your upkeep, sacrifice this creature unless you remove a +1/+1 counter from it.",
+                Step::Upkeep,
+                CounterType::PlusOnePlusOne,
+                1,
+                Zone::Graveyard,
+            ),
+            (
+                "Magmatic Sprinter",
+                "Type: Creature — Phyrexian Warrior\nPower/Toughness: 3/2\nAt the beginning of your end step, return this creature to its owner's hand unless you remove two oil counters from it.",
+                Step::End,
+                CounterType::Oil,
+                2,
+                Zone::Hand,
+            ),
+        ] {
+            let def = compile(name, text, route);
+            for (available, accept) in [
+                (required - 1, true),
+                (required, false),
+                (required, true),
+                (required + 1, true),
+            ] {
+                let mut b = Board::new(route);
+                let id = b
+                    .game
+                    .create_object_from_definition(&def, A, Zone::Battlefield);
+                let obj = b.game.object_mut(id).unwrap();
+                obj.add_counters(CounterType::Fade, 2);
+                if available > 0 {
+                    obj.add_counters(kind, available);
+                }
+                let paid = available >= required && accept;
+                let zone = b.resolve_payment_step(id, step, accept, available >= required);
+                assert_eq!(zone, if paid { Zone::Battlefield } else { fallback });
+                if paid {
+                    assert_eq!(b.game.counter_count(id, kind), available - required);
+                    assert_eq!(b.game.counter_count(id, CounterType::Fade), 2);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn chisei_and_koskun_falls_offer_only_eligible_permanents() {
+    use ironsmith::{CounterType, Step};
+    for route in ROUTES {
+        for (name, text, tap) in [
+            (
+                "Chisei, Heart of Oceans",
+                "Type: Legendary Creature — Spirit\nPower/Toughness: 4/4\nAt the beginning of your upkeep, sacrifice Chisei unless you remove a counter from a permanent you control.",
+                false,
+            ),
+            (
+                "Koskun Falls",
+                "Type: World Enchantment\nAt the beginning of your upkeep, sacrifice this enchantment unless you tap an untapped creature you control.",
+                true,
+            ),
+        ] {
+            let def = compile(name, text, route);
+            for (payable, accept) in [(false, true), (true, false), (true, true)] {
+                let mut b = Board::new(route);
+                let id = b
+                    .game
+                    .create_object_from_definition(&def, A, Zone::Battlefield);
+                let other = b.neutral(B, Zone::Battlefield, "Opponent");
+                b.game
+                    .object_mut(other)
+                    .unwrap()
+                    .add_counters(CounterType::Oil, 1);
+                let invalid = b.neutral(A, Zone::Battlefield, "Tapped");
+                b.game.tap(invalid);
+                let candidate = b.neutral(A, Zone::Battlefield, "Payment");
+                if tap && !payable {
+                    b.game.tap(candidate);
+                }
+                if !tap && payable {
+                    b.game
+                        .object_mut(candidate)
+                        .unwrap()
+                        .add_counters(CounterType::Oil, 1);
+                }
+                let paid = payable && accept;
+                let zone = b.resolve_payment_step(id, Step::Upkeep, accept, payable);
+                assert_eq!(
+                    zone,
+                    if paid {
+                        Zone::Battlefield
+                    } else {
+                        Zone::Graveyard
+                    }
+                );
+                assert!(!b.game.is_tapped(other));
+                assert_eq!(b.game.counter_count(other, CounterType::Oil), 1);
+                if tap {
+                    assert_eq!(b.game.is_tapped(candidate), !payable || paid);
+                } else {
+                    assert_eq!(
+                        b.game.counter_count(candidate, CounterType::Oil),
+                        u32::from(payable && !paid)
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn counted_payments_distinguish_two_creatures_from_two_counters_on_one_permanent() {
+    use ironsmith::{CounterType, Step};
+    for route in ROUTES {
+        for (action, tap) in [
+            ("tap two untapped creatures you control", true),
+            ("remove two counters from a permanent you control", false),
+        ] {
+            let def = compile(
+                "Counted payment",
+                &format!(
+                    "Type: Enchantment\nAt the beginning of your upkeep, sacrifice this enchantment unless you {action}."
+                ),
+                route,
+            );
+            for payable in [false, true] {
+                let mut b = Board::new(route);
+                let id = b
+                    .game
+                    .create_object_from_definition(&def, A, Zone::Battlefield);
+                let first = b.neutral(A, Zone::Battlefield, "First");
+                let second = b.neutral(A, Zone::Battlefield, "Second");
+                if tap {
+                    if !payable {
+                        b.game.tap(second);
+                    }
+                } else {
+                    b.game
+                        .object_mut(first)
+                        .unwrap()
+                        .add_counters(CounterType::Oil, 1);
+                    b.game
+                        .object_mut(second)
+                        .unwrap()
+                        .add_counters(CounterType::Oil, if payable { 2 } else { 1 });
+                }
+                let zone = b.resolve_payment_step(id, Step::Upkeep, true, payable);
+                assert_eq!(
+                    zone,
+                    if payable {
+                        Zone::Battlefield
+                    } else {
+                        Zone::Graveyard
+                    }
+                );
+                if tap {
+                    assert_eq!(b.game.is_tapped(first), payable);
+                    assert!(b.game.is_tapped(second));
+                } else {
+                    assert_eq!(b.game.counter_count(first, CounterType::Oil), 1);
+                    assert_eq!(
+                        b.game.counter_count(second, CounterType::Oil),
+                        u32::from(!payable)
+                    );
+                }
+            }
+        }
     }
 }

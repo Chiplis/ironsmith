@@ -482,18 +482,16 @@ impl CostExecutableEffect for CrewCostEffect {
             return Ok(());
         }
         let candidates = crew_candidates(game, source, controller);
-        let total: i32 = candidates
+        let total: i64 = candidates
             .iter()
-            .map(|id| contributor_value(self, game, *id).max(0))
+            .map(|id| i64::from(contributor_value(self, game, *id).max(0)))
             .sum();
-        if total >= self.required_power as i32
+        if total >= i64::from(self.required_power)
             || (!self.teamwork && can_pay_loyalty_crew_alternative(game, source, controller))
         {
             Ok(())
         } else {
-            Err(CostValidationError::Other(
-                "Not enough total power to crew".to_string(),
-            ))
+            Err(CostValidationError::NotEnoughObjects)
         }
     }
 }

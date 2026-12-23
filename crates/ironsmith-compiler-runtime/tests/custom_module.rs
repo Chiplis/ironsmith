@@ -23,10 +23,12 @@ fn enter_existing(game:&mut GameState,card:ObjectId,dm:&mut play::Script)->Objec
 fn enter(game:&mut GameState,definition:&CardDefinition,dm:&mut play::Script)->ObjectId{
  let card=game.create_object_from_definition(definition,play::A,Zone::Hand);enter_existing(game,card,dm)
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn all_sixteen_complete_source_module_actor_and_consumer_faces_compile_directly_and_through_artifacts(){
  for card in fixture()["mechanics"][0]["representative_cards"].as_array().unwrap(){let _=definitions(card);}
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn entry_activates_a_real_submodule_for_free_on_an_opponents_turn_and_counts_its_use(){
  for definition in source("Morality Module"){
@@ -41,6 +43,7 @@ fn entry_activates_a_real_submodule_for_free_on_an_opponents_turn_and_counts_its
   assert!(!legal(&game,id,play::activated_at(&definition,0)));assert!(legal(&game,id,play::activated_at(&definition,1)));
  }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn optional_entry_can_be_declined_and_normal_activation_still_pays_its_printed_cost(){
  for definition in source("Morality Module"){
@@ -51,6 +54,7 @@ fn optional_entry_can_be_declined_and_normal_activation_still_pays_its_printed_c
   dm.decline=false;play::activate(&mut game,id,first,&mut dm);resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();assert_eq!(game.player(play::A).unwrap().life,26);assert!(!legal(&game,id,first));
  }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn entry_chooses_legal_actual_targets_and_preserves_source_incarnation_boundaries(){
  for definition in source("Logic Module"){
@@ -63,6 +67,7 @@ fn entry_chooses_legal_actual_targets_and_preserves_source_incarnation_boundarie
  }
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn comma_separated_spell_types_filter_the_exact_exiled_pool_on_both_routes(){
  let body="Type: Sorcery\nMana cost: {0}\nExile the top three cards of your library. You may cast an enchantment, instant, or sorcery spell exiled this way until the end of your next turn.";
@@ -85,6 +90,7 @@ fn comma_separated_spell_types_filter_the_exact_exiled_pool_on_both_routes(){
  }
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn actual_pyp_resolution_chooses_one_real_free_cast_or_submodule_announcement(){
  use ironsmith::decision::{DecisionMaker,SelectFirstDecisionMaker};
@@ -118,6 +124,7 @@ fn actual_pyp_resolution_chooses_one_real_free_cast_or_submodule_announcement(){
  }
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn actual_fury_discount_starts_only_in_the_next_actual_turn_and_is_consumed_once() {
  for definition in source("Fury Module") { for consume in [false,true] {

@@ -115,6 +115,41 @@ vocabulary. The metric is declaring enough attackers to force lethal
 through ordinary single blocks. These positions are separate from the
 full games.
 
+## Fresh-panel checks (December 22)
+
+The six-format panel above was also the panel used to select IronSmith,
+so these checks use 126 lists that no earlier manifest or panel used
+(24 per format, 6 Pioneer; `panel.py build --exclude`). Each deal is
+played twice with controllers swapped (`panel.py run --h2h`). Scores
+are the candidate's points per deal with a 95% bootstrap interval.
+
+| Candidate vs opponent | Deals | Score | 95% interval |
+| --- | ---: | ---: | ---: |
+| IronSmith vs Ensemble | 57 | 60.5% | 54.4–66.7% |
+| IronSmith, value heads refit on 519 self-play games, vs IronSmith | 101 | 49.5% | 46.5–52.5% |
+| IronSmith, five confirming worlds, vs IronSmith | 26 | 48.1% | 44.2–50.0% |
+| IronSmith, keep 3 and score 8 candidates, vs IronSmith | 24 | 50.0% | 50.0–50.0% |
+
+The Ensemble result reproduces the selection panel on unseen lists.
+None of the variants changes play measurably. The refit improved held-out
+Brier score from 0.187 to 0.175, but almost every deal still split one game
+each. Native telemetry (`skips` in head-to-head output) explains why.
+Per player and game in IronSmith self-play on the first 29 fresh deals:
+
+- About 98 menus reach IronSmith. The networks score 7. Ace searches
+  about 38. About 38 are passes with no candidate, and about 5 are skipped
+  as duplicates or over budget. The Ace budget of 144 never binds.
+- The search changes about 3.6 of the pilot's moves per game.
+
+Wider or deeper search and a better leaf value can only act on those few
+changes. A stronger result needs a better base policy on the menus the
+networks cannot read (93% outside Pauper).
+
+Search also dominates time on mana-heavy boards. Legacy Elves against
+Trini Tron (panel decks 80 and 82, seed 13000006) takes 30 seconds with
+v115 on both sides and 12 to 30 minutes with IronSmith on one side,
+mostly in 400 to 800 one- or two-turn rollouts.
+
 ## Reproduction
 
 Use the [IronSmith setup](README.md#run-the-ironsmith-comparison) through

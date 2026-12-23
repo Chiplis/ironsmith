@@ -51,6 +51,29 @@ fn link_faces(
     Ok(pairs)
 }
 
+/// `card-texts DECKS.json`: the exact text the reader hashes for each card
+/// (train_reader.py reads it), by name.
+pub fn card_texts(args: &[String]) -> Result<(), String> {
+    let [file] = args else {
+        return Err("card-texts DECKS.json".into());
+    };
+    let data: Value = serde_json::from_slice(&std::fs::read(file).map_err(|e| e.to_string())?)
+        .map_err(|e| e.to_string())?;
+    catalog::register_dungeons()?;
+    let n = data["decks"].as_array().map_or(0, Vec::len);
+    let mut out = serde_json::Map::new();
+    for i in 0..n {
+        let Ok(mut decks) = catalog::decks(&data, [i, i]) else { continue };
+        let linked = link_faces(&data, &mut decks).unwrap_or_default();
+        for def in decks.iter().flatten().chain(linked.iter().flatten()) {
+            out.entry(def.name().to_owned())
+                .or_insert_with(|| Value::String(crate::guide::reader::card_text(def)));
+        }
+    }
+    println!("{}", Value::Object(out));
+    Ok(())
+}
+
 pub fn run(args: &[String]) -> Result<(), String> {
     let [file, left, right, checkpoint] = args else {
         return Err("head-to-head DECKS.json LEFT RIGHT V115.json".into());
@@ -85,13 +108,19 @@ pub fn run(args: &[String]) -> Result<(), String> {
         ];
         let mut seats = [Seat::Network(model); 2];
         let mut guides = [None, None];
-        for (i, &bot) in bots.iter().enumerate() {
+        for (i, &spec) in bots.iter().enumerate() {
+            // "ironsmith:budget=288,worlds=5" tunes one controller's search.
+            let (bot, knobs) = match spec.split_once(':') {
+                Some((bot, k)) => (bot, crate::guide::Knobs::parse(k)?),
+                None => (spec, Default::default()),
+            };
+            let new = |kind| Guide::with_knobs(lists, kind, knobs);
             match bot {
                 "v115" => (),
-                "ironsmith" => guides[i] = Some(Guide::new(lists, PolicyKind::IronSmith)?),
-                "ace" => guides[i] = Some(Guide::new(lists, PolicyKind::Ace)?),
-                "guide-long" => guides[i] = Some(Guide::new(lists, PolicyKind::GuideLong)?),
-                "basilisk" => guides[i] = Some(Guide::new(lists, PolicyKind::Basilisk)?),
+                "ironsmith" => guides[i] = Some(new(PolicyKind::IronSmith)?),
+                "ace" => guides[i] = Some(new(PolicyKind::Ace)?),
+                "guide-long" => guides[i] = Some(new(PolicyKind::GuideLong)?),
+                "basilisk" => guides[i] = Some(new(PolicyKind::Basilisk)?),
                 _ => seats[i] = Seat::Forge(forge::Profile::parse(bot).ok_or("unknown bot")?),
             }
         }
@@ -103,7 +132,22 @@ pub fn run(args: &[String]) -> Result<(), String> {
             memory.register_deck(deck)
         }
         let hooks = guides.clone();
+        // IRONSMITH_RECORD=1: value features for each seat once per turn,
+        // labelled with the result after the game (train_guide_value.py).
+        let record = std::env::var_os("IRONSMITH_RECORD").is_some();
+        let samples: Rc<std::cell::RefCell<Vec<(u32, usize, Vec<f32>)>>> = Default::default();
+        let seen = Rc::new(std::cell::Cell::new(u32::MAX));
+        let log = samples.clone();
         agent.guide = Some(Rc::new(move |a, g, r, q, state, c| {
+            if record && seen.get() != g.turn.turn_number {
+                seen.set(g.turn.turn_number);
+                let value = crate::guide_value::Value::get().expect("value heads");
+                for p in [ironsmith::PlayerId::from_index(0), ironsmith::PlayerId::from_index(1)] {
+                    if let Some(x) = value.features(g, p) {
+                        log.borrow_mut().push((g.turn.turn_number, p.index(), x.to_vec()));
+                    }
+                }
+            }
             if let Some(controller) = &hooks[c.player().index()] {
                 controller.prepare(a, g, r, q, state, c)
             } else {
@@ -123,10 +167,25 @@ pub fn run(args: &[String]) -> Result<(), String> {
         let stats = guides.each_ref().map(|g| g.as_ref().map(Guide::counts));
         let finishes = guides.each_ref().map(|g| g.as_ref().map(Guide::finishes));
         let coverage = guides.each_ref().map(|g| g.as_ref().map(Guide::coverage));
+        let skips = guides.each_ref().map(|g| g.as_ref().map(Guide::skips));
+        let menus = guides.each_ref().map(|g| g.as_ref().map(Guide::take_menus));
+        let reader = guides.each_ref().map(|g| g.as_ref().map(Guide::reader_moves));
+        let samples: Vec<Value> = samples
+            .borrow()
+            .iter()
+            .map(|(turn, seat, x)| {
+                let y = match &winner {
+                    Some(w) => f32::from(u8::from(*w == *seat)),
+                    None => 0.5,
+                };
+                let x: Vec<f32> = x.iter().map(|v| (v * 1e4).round() / 1e4).collect();
+                json!({"turn": turn, "seat": seat, "y": y, "x": x})
+            })
+            .collect();
         println!(
             "{}",
             json!({"seed":seed,"pair":pair,"bots":bots,"winner":winner,"error":error,
-            "stats":stats,"finishes":finishes,"coverage":coverage,"ms":start.elapsed().as_millis()})
+            "stats":stats,"finishes":finishes,"coverage":coverage,"skips":skips,"menus":menus,"reader":reader,"samples":samples,"ms":start.elapsed().as_millis()})
         );
     }
     Ok(())

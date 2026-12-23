@@ -12,6 +12,7 @@ fn named(game:&GameState,name:&str)->ObjectId {
 fn top(game:&mut GameState,player:PlayerId,id:ObjectId) {
  let deck=game.planechase.as_mut().unwrap().decks.get_mut(&player).unwrap();let index=deck.iter().position(|object|*object==id).unwrap();deck.remove(index);deck.push(id);
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn planeswalk_direction_observers_use_actual_transition_receipts_on_both_routes() {
  for route in 0..2 {

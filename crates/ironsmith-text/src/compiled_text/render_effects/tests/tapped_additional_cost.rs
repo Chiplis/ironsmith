@@ -35,9 +35,11 @@ fn swallow_whole_cast_preserves_paid_creature() {
         );
         let cast_result = crate::effects::execute_effect(&mut game, &effect, &mut ctx);
         if scenario == 4 {
-            assert!(
-                cast_result.is_err(),
-                "the unpaid mandatory cost must reject casting"
+            // A resolving effect that cannot cast its card completes with
+            // Impossible. Execution errors are reserved for invalid execution.
+            assert_eq!(
+                cast_result.unwrap().status,
+                crate::effect::OutcomeStatus::Impossible
             );
             assert!(
                 game.stack.is_empty(),

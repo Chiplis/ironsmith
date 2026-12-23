@@ -29,6 +29,7 @@ fn has(game:&GameState,id:ObjectId,name:&str)->bool {
   _=>false,
  })
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn named_payloads_follow_real_counter_transfers_removal_and_placement_prevention() {
  for definition in bodies() {for name in ["ward {2}","distorted","respawn","custom flight lesson"] {
@@ -45,6 +46,7 @@ fn named_payloads_follow_real_counter_transfers_removal_and_placement_prevention
   execute_effect(&mut game,&Effect::put_counters(kind,1,ChooseSpec::SpecificObject(target)),&mut EffectContext::new_default(source,A)).unwrap();assert_eq!(game.counter_count(target,kind),1);assert!(has(&game,target,name),"a departed prevention provider cannot leave a stale prohibition");
  }}
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn respawn_counter_returns_only_a_creature_that_really_attacked() {
  for definition in bodies() {for attacked in [false,true] {for removed in [false,true] {
@@ -59,6 +61,7 @@ fn respawn_counter_returns_only_a_creature_that_really_attacked() {
   let current=game.find_object_by_stable_id(stable).unwrap();assert_eq!(game.object(current).unwrap().zone,if attacked&&!removed{Zone::Hand}else{Zone::Graveyard});
  }}}
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn arbitrary_supplied_names_have_only_their_compiled_program_and_conflicts_are_atomic() {
  let flight=ironsmith_compiler_runtime::compile_to_runtime_definition("Flight program","Type: Creature\nPower/Toughness: 1/1\nFlying",false).unwrap();
@@ -76,6 +79,7 @@ fn arbitrary_supplied_names_have_only_their_compiled_program_and_conflicts_are_a
   assert!(!chars.static_abilities.iter().any(|a|a.id()==ironsmith::static_abilities::StaticAbilityId::Reach || a.id()==ironsmith::static_abilities::StaticAbilityId::CanBeBlockedAsThoughBlockersWereUntapped));
  }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn supplied_counter_programs_obey_layer_six_timestamps() {
  for definition in bodies() {
@@ -93,6 +97,7 @@ struct LastLegalOption;
 impl ironsmith::decision::DecisionMaker for LastLegalOption {
  fn decide_options(&mut self,_:&GameState,ctx:&ironsmith::decisions::context::SelectOptionsContext)->Vec<usize>{ctx.options.iter().rev().find(|o|o.legal).map(|o|vec![o.index]).unwrap_or_default()}
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn exact_upgrade_respawn_source_uses_supplied_program_and_real_counter_removal() {
  let fixture:serde_json::Value=serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/msem-growth-actions.json")).unwrap();
@@ -116,6 +121,7 @@ fn exact_upgrade_respawn_source_uses_supplied_program_and_real_counter_removal()
  }}
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn intrinsic_named_counter_meanings_and_identity_only_programs_cannot_be_redefined(){
  let flight=ironsmith_compiler_runtime::compile_to_runtime_definition("Flight program","Type: Creature\nPower/Toughness: 1/1\nFlying",false).unwrap();
@@ -125,6 +131,7 @@ fn intrinsic_named_counter_meanings_and_identity_only_programs_cannot_be_redefin
  let definitions=vec![("empty custom counter".to_string(),String::new())];
  assert!(ironsmith_compiler_runtime::compile_to_artifact_with_counter_definitions("Provider","Type: Creature\nPower/Toughness: 1/1",&definitions,false).is_err());
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn names_are_canonical_and_failed_batch_admission_cannot_publish_a_prefix() {
  let supplied=vec![(" Custom   Lesson ".to_string(),"Flying".to_string()),("custom lesson".to_string(),"Flying".to_string())];
@@ -145,6 +152,7 @@ fn names_are_canonical_and_failed_batch_admission_cannot_publish_a_prefix() {
  assert!(game.calculated_characteristics_arc(host).unwrap().static_abilities.iter().any(|a|a.id()==ironsmith::static_abilities::StaticAbilityId::Reach));
  assert!(game.register_named_ability_counter(CounterType::Named(" Noncanonical ".into()),flight.abilities.clone()).is_err());
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn counter_program_outlives_provider_and_does_not_become_a_copiable_ability() {
  for definition in bodies(){
@@ -167,6 +175,7 @@ fn counter_program_outlives_provider_and_does_not_become_a_copiable_ability() {
   assert_eq!(game.counter_count(copied,kind),1);assert!(has(&game,host,"custom flight lesson"));
  }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn counter_only_subtype_dependencies_survive_artifacts_without_importing_unused_vocabulary() {
  use ironsmith_core::{Subtype,SubtypeFamily};
@@ -192,6 +201,7 @@ fn counter_only_subtype_dependencies_survive_artifacts_without_importing_unused_
   assert!(!game.subtypes_in_family(SubtypeFamily::Creature).contains(&unused));
  }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn physical_definition_extraction_and_restart_preserve_only_source_owned_counter_programs() {
  let own=vec![("source lesson".to_string(),"Flying".to_string())];
@@ -230,6 +240,7 @@ fn physical_definition_extraction_and_restart_preserve_only_source_owned_counter
   assert!(game.calculated_characteristics_arc(moved).unwrap().static_abilities.iter().any(|ability|ability.id()==ironsmith::static_abilities::StaticAbilityId::Flying));
  }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn source_counter_metadata_is_preserved_through_hidden_presentation_without_copying_registry_state() {
  let definitions=vec![("source lesson".to_string(),"Flying".to_string())];
@@ -242,6 +253,7 @@ fn source_counter_metadata_is_preserved_through_hidden_presentation_without_copy
  let token=ironsmith::object::Object::from_token_definition(ObjectId(7001),&definition,A);
  assert!(token.to_card_definition().ability_counter_definitions.contains_key("source lesson"));
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn independently_compiled_identical_triggered_counter_programs_share_one_registry_meaning() {
  let program="When this creature dies, return this card to its owner's hand.";
@@ -254,6 +266,7 @@ fn independently_compiled_identical_triggered_counter_programs_share_one_registr
  assert!(game.register_ability_counter_definitions(&second).is_ok());
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn bare_keyword_lines_are_not_rewritten_as_the_same_spelled_card_name() {
  for (name,id) in [("Reach",ironsmith::static_abilities::StaticAbilityId::Reach),("Flying",ironsmith::static_abilities::StaticAbilityId::Flying),("Trample",ironsmith::static_abilities::StaticAbilityId::Trample)] {

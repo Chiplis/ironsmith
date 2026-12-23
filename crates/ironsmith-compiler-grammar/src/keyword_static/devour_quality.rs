@@ -32,7 +32,7 @@ pub fn parse_devour_quality_line(
             return Ok(None);
         }
         let Some(multiplier) = parse_number_word_i32(count_token.parser_text())
-            .and_then(|value| u32::try_from(value).ok())
+            .and_then(|value| crate::util::narrowed_u32(value))
             .filter(|value| *value > 0)
         else {
             return Ok(None);

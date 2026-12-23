@@ -264,7 +264,15 @@ fn parse_conditional_subject_predicate(line: &str) -> Option<ConditionalSubjectP
         return None;
     }
 
-    if let Some((condition, body)) = trimmed.split_once(", ") {
+    // The first comma may introduce a legendary title rather than
+    // the consequent. Prefer the boundary after a tapped-state clause.
+    let state_boundary = [" is tapped, ", " is untapped, "]
+        .into_iter()
+        .find_map(|marker| trimmed.find(marker).map(|i| i + marker.len() - 2));
+    if let Some((condition, body)) = state_boundary
+        .map(|i| (&trimmed[..i], &trimmed[i + 2..]))
+        .or_else(|| trimmed.split_once(", "))
+    {
         let condition = condition.trim();
         let normalized_condition = if condition.to_ascii_lowercase().starts_with("as long as ") {
             condition.to_string()
@@ -336,8 +344,28 @@ struct TypeAdditionLine {
     type_phrase: String,
 }
 
-fn normalize_type_addition_subject(subject: &str) -> String {
-    subject.trim().to_string()
+fn normalize_owned_card_subject(subject: &str) -> String {
+    let subject = subject.trim();
+    let lower = subject.to_ascii_lowercase();
+    let Some((noun, _)) = lower.split_once(" in your ") else {
+        return subject.to_string();
+    };
+    // Only fold a complete set of off-battlefield card zones with the same
+    // qualification on every arm. Partial lists must keep their locations.
+    let zones = ["hand", "library", "graveyard", "exile", "command zone"];
+    if noun.ends_with(" cards")
+        && lower.split(" or ").count() == zones.len()
+        && zones.iter().all(|zone| {
+            let arm = format!("{noun} in your {zone}");
+            lower.split(" or ").any(|part| part == arm)
+        })
+    {
+        return format!(
+            "{} you own that aren't on the battlefield",
+            &subject[..noun.len()]
+        );
+    }
+    subject.to_string()
 }
 
 fn parse_type_addition_line(line: &str) -> Option<TypeAdditionLine> {
@@ -348,7 +376,7 @@ fn parse_type_addition_line(line: &str) -> Option<TypeAdditionLine> {
     }
     let type_phrase = subtype_addition_predicate(predicate)?;
     Some(TypeAdditionLine {
-        subject: normalize_type_addition_subject(subject.trim()),
+        subject: normalize_owned_card_subject(subject.trim()),
         verb: verb.trim().to_string(),
         type_phrase,
     })
@@ -412,7 +440,7 @@ fn parse_color_line(line: &str) -> Option<ColorLine> {
     }
 
     Some(ColorLine {
-        subject: subject.trim().to_string(),
+        subject: normalize_owned_card_subject(subject),
         verb: verb.trim().to_string(),
         color: predicate.trim().to_string(),
     })
@@ -745,6 +773,15 @@ fn close_sentence_final_granted_quote(predicate: &str) -> String {
 }
 
 pub(super) fn during_your_turn_subject_and_verb(subject: &str, verb: &str) -> (String, String) {
+    if subject.eq_ignore_ascii_case("each creature you control") {
+        let plural = match verb {
+            "gets" => "get",
+            "has" => "have",
+            "gains" => "gain",
+            other => other,
+        };
+        return ("creatures you control".to_string(), plural.to_string());
+    }
     (lowercase_first(subject), verb.to_string())
 }
 
@@ -1106,6 +1143,7 @@ pub(super) fn merge_adjacent_subject_predicate_lines(lines: Vec<String>) -> Vec<
             // verb is not a subject predicate; separately authored
             // conditional lines are separate instructions.
             && !right_subject.starts_with("If ")
+            && !right_subject.starts_with("As long as ")
             // A separately authored activated-ability grant must not be
             // absorbed into a neighboring blocking restriction merely
             // because both affect the same attached object.
@@ -1328,6 +1366,15 @@ pub(super) fn merge_blockability_lines(lines: Vec<String>) -> Vec<String> {
                 || (left_no_period == "Can't block" && right_no_period == "Can't be blocked")
             {
                 merged.push("This creature can't block and can't be blocked".to_string());
+                idx += 2;
+                continue;
+            }
+            if let Some(subject) = left_no_period.strip_suffix(" can't block")
+                && let Some(blockers) = right_no_period
+                    .strip_prefix(subject)
+                    .and_then(|tail| tail.strip_prefix(" can't be blocked by "))
+            {
+                merged.push(format!("{subject} can't block or be blocked by {blockers}"));
                 idx += 2;
                 continue;
             }
@@ -1823,6 +1870,16 @@ mod tests {
             merged,
             vec!["This creature gains reach and deathtouch".to_string()]
         );
+    }
+
+    #[test]
+    fn incomplete_or_mixed_zone_unions_keep_their_restrictions() {
+        for subject in [
+            "Nonland cards in your hand or nonland cards in your library",
+            "Nonland cards in your hand or nonland cards in your library or nonland cards in your graveyard or nonland cards in your exile or creature cards in your command zone",
+        ] {
+            assert_eq!(normalize_owned_card_subject(subject), subject);
+        }
     }
 
     #[test]

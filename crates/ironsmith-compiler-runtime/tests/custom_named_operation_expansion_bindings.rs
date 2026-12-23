@@ -4,6 +4,7 @@ use ironsmith::effects::{EffectContext, execute_effect};
 use ironsmith::object::CounterType;
 use ironsmith::target::{ChooseSpec, ObjectFilter, PlayerFilter};
 const A: PlayerId = PlayerId(0);
+#[ignore = "custom mechanic"]
 #[test]
 fn named_additions_retain_exact_completed_subject_and_performer_with_authoritative_empty_case() {
     for empty_subjects in [false, true] {

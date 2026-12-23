@@ -660,14 +660,18 @@ impl CostExecutableEffect for ExileEffect {
             let context = FilterContext::new(controller).with_source(source);
             if game.zone_ids(Zone::Graveyard).any(|id|
                 game.object(id).is_some_and(|object| filter.matches(object, &context, game)) && game.zone_move_is_prohibited(id, Zone::Exile)) {
-                return Err(crate::effects::CostValidationError::Other("the entire graveyard cannot be exiled".into()));
+                return Err(crate::effects::CostValidationError::NotEnoughObjects);
             }
             return Ok(());
         }
-        if matches!(self.spec.base(), ChooseSpec::Source) && game.object(source).is_some() {
-            return if game.zone_move_is_prohibited(source, Zone::Exile) {
-                Err(crate::effects::CostValidationError::Other("source cannot leave its zone for exile".into()))
-            } else { Ok(()) };
+        if matches!(self.spec.base(), ChooseSpec::Source) {
+            if game.object(source).is_none()
+                || game.is_phased_out(source)
+                || game.zone_move_is_prohibited(source, Zone::Exile)
+            {
+                return Err(crate::effects::CostValidationError::NotEnoughObjects);
+            }
+            return Ok(());
         }
 
         if let Some((filter, count)) = material_cost_filter(self) {

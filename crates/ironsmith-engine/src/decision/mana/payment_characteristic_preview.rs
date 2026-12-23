@@ -190,7 +190,7 @@ pub(super) fn can_pay_scoped_tap(
             {
                 return None;
             }
-            Some(query)
+            Some(query.clone())
         })
         .collect::<Vec<_>>();
     if scoped.is_empty() {

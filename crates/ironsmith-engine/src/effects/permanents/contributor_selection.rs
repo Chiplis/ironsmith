@@ -263,6 +263,31 @@ mod tests {
         )
     }
     #[test]
+    fn contributor_thresholds_keep_the_full_unsigned_requirement() {
+        let mut game = crate::tests::test_helpers::setup_two_player_game();
+        let source = creature(&mut game, 1, 1);
+        let required = i32::MAX as u32 + 1;
+        let crew = super::super::CrewCostEffect::new(required);
+        let saddle = super::super::SaddleCostEffect::new(required);
+        for payable in [false, true] {
+            if payable {
+                creature(&mut game, i32::MAX, 1);
+                creature(&mut game, 1, 1);
+            }
+            assert_eq!(
+                crew.can_execute_as_cost(&game, source, PlayerId(0)).is_ok(),
+                payable
+            );
+            assert_eq!(
+                saddle
+                    .can_execute_as_cost(&game, source, PlayerId(0))
+                    .is_ok(),
+                payable
+            );
+        }
+    }
+
+    #[test]
     fn shared_metric_respects_mechanic_specific_markers_and_cost_validation() {
         for saddle in [false, true] {
             let mut game = crate::tests::test_helpers::setup_two_player_game();

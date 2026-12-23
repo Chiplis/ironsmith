@@ -53,19 +53,7 @@ pub fn compile_card_text_with_policy(
                 ironsmith_core::comma_surface::record_comma_surfaces(
                     &surface_text,
                 );
-            // Metadata lines ("Type: Legendary Planeswalker — Chandra") are
-            // not rules text naming the card.
-            let rules_text = surface_text
-                .lines()
-                .filter(|line| {
-                    !matches!(ironsmith_compiler_source::parse_metadata_line(line), Ok(Some(_)))
-                })
-                .collect::<Vec<_>>()
-                .join("\n");
-            definition.oracle_short_name = ironsmith_compiler_grammar::util::record_oracle_short_self_name(
-                &definition.card.name,
-                &rules_text,
-            );
+            definition.oracle_short_name = context.oracle_short_name;
             facade::CompiledCardText {
                 definition,
                 annotations: lowered.annotations,

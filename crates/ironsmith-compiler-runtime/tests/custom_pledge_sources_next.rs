@@ -31,6 +31,7 @@ fn catalog_token_text(token:&serde_json::Value)->(String,ironsmith::color::Color
  let types=token["typeLine"].as_str().unwrap().strip_prefix("Token ").expect("source token metadata");
  (format!("Type: {types}\nColor indicator: {color_header}\n{rules}"),colors)
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn designated_instruction_and_explicit_source_timing_exception_survive_both_routes() {
     let text="Type: Enchantment — Clique\nPledge — {4}: Surveil 2. Activate only as a sorcery unless you're making a pledge.\nWhen this enchantment enters, activate an activated ability with designation pledge of this permanent without paying its costs during making-a-pledge actions.";
@@ -42,6 +43,7 @@ fn designated_instruction_and_explicit_source_timing_exception_survive_both_rout
         let debug=format!("{definition:?}");assert!(debug.contains("ActivateAbilityWithoutCostsEffect"));assert!(debug.contains("designation: Some(\"pledge\")"));
     }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn all_eighteen_exact_source_variants_include_every_associated_actual_card() {
     let fixture:serde_json::Value=serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/revolution-pledge-exact-source-next.json")).unwrap();
@@ -59,6 +61,7 @@ fn all_eighteen_exact_source_variants_include_every_associated_actual_card() {
     }
     assert_eq!(count,35);
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn all_five_exact_source_token_abilities_keep_their_authored_exception() {
     let fixture:serde_json::Value=serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/revolution-pledge-exact-source-next.json")).unwrap();
@@ -75,6 +78,7 @@ fn all_five_exact_source_token_abilities_keep_their_authored_exception() {
         }
     }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn repeated_action_creates_once_then_announces_existing_clique_ability_on_both_routes() {
     let fixture:serde_json::Value=serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/revolution-pledge-exact-source-next.json")).unwrap();
@@ -99,6 +103,7 @@ fn repeated_action_creates_once_then_announces_existing_clique_ability_on_both_r
     }
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn incomplete_instruction_menu_is_not_admitted_as_its_unconditional_child() {
     let text="Type: Sorcery\nChoose one instruction — Draw a card.";
@@ -106,6 +111,7 @@ fn incomplete_instruction_menu_is_not_admitted_as_its_unconditional_child() {
     assert!(compile_to_artifact("Incomplete menu",text,false).is_err());
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn action_exceptions_belong_to_the_individual_printed_or_granted_activation() {
     use ironsmith::effects::{

@@ -95,7 +95,10 @@ fn canonical_source_reference_surface(
 /// self-reference is that one short-name alias. Text that also uses the full
 /// name, or a longer part of it ("Vial Smasher"), records nothing. Recorded
 /// at compile time so rendering can name the source as printed.
-pub fn record_oracle_short_self_name(card_name: &str, text: &str) -> Option<String> {
+pub(crate) fn record_oracle_short_self_name<'a>(
+    card_name: &str,
+    lines: impl Iterator<Item = &'a [OwnedLexToken]>,
+) -> Option<String> {
     let aliases = leaf::parse_leaf_source_reference_aliases_for_name(card_name);
     if !aliases
         .iter()
@@ -110,11 +113,8 @@ pub fn record_oracle_short_self_name(card_name: &str, text: &str) -> Option<Stri
         .collect::<Vec<_>>();
     let longest = aliases.iter().map(|alias| alias.words.len()).max()?;
     let mut short = None;
-    for line in text.lines() {
-        let Ok(tokens) = super::lexer::lex_line(line, 0) else {
-            continue;
-        };
-        let words = super::lexer::parser_token_word_refs(&tokens);
+    for tokens in lines {
+        let words = super::lexer::parser_token_word_refs(tokens);
         let mut index = 0;
         while index < words.len() {
             let matched = (1..=longest.min(words.len() - index)).rev().find_map(|len| {
@@ -1219,6 +1219,13 @@ pub fn narrowed_usize<T: TryInto<usize>>(value: T) -> Option<usize> {
 
 /// Narrow a counted amount to an unsigned runtime count.
 pub fn narrowed_u32<T: TryInto<u32>>(value: T) -> Option<u32> {
+    match value.try_into() {
+        Ok(value) => Some(value),
+        Err(_) => None,
+    }
+}
+
+pub fn narrowed_u8<T: TryInto<u8>>(value: T) -> Option<u8> {
     match value.try_into() {
         Ok(value) => Some(value),
         Err(_) => None,

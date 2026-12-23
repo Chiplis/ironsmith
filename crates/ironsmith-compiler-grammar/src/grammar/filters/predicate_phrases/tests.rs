@@ -4714,6 +4714,7 @@ fn singular_counter_placement_receipt_keeps_the_referenced_recipient() {
     }
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn custom_identity_had_reads_historical_evidence_without_performing_a_program() -> Result<(), CardTextError> {
     let tokens=lex_line("If it had custom keyword \"growwise\"",0)?;

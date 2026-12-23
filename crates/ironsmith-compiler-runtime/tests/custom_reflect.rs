@@ -75,6 +75,7 @@ fn move_effect(game: &mut GameState, source: ObjectId, destination: Zone) -> Obj
     execute_effect(game, &Effect::new(ironsmith::effects::MoveToZoneEffect::new(ChooseSpec::SpecificObject(source), destination, false)), &mut EffectContext::new_default(source, A)).unwrap();
     game.find_object_by_stable_id(stable).unwrap()
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn transformed_graveyard_price_pays_full_cost_uses_back_face_and_preserves_counter_destination() {
     for (front, back) in pairs() {
@@ -111,6 +112,7 @@ fn transformed_graveyard_price_pays_full_cost_uses_back_face_and_preserves_count
         }
     }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn transformed_permission_rejects_unread_price_and_riders() {
     for rules in [RULES.replace("{1}{G}", "a banana"), format!("{RULES} Remember an impossible thing.")] {

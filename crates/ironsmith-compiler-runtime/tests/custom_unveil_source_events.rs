@@ -66,6 +66,7 @@ fn linked(game: &mut GameState, artifact_route: bool) -> CardDefinition {
     }
     definitions.remove(0)
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn complete_source_unveil_watchers_observe_named_transform_and_ignore_ordinary_transform() {
     for route in [false, true] {

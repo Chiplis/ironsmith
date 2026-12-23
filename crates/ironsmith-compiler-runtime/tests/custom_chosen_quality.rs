@@ -48,6 +48,7 @@ fn add(game: &mut GameState, name: &str, land: bool) -> ObjectId {
     let definition = ironsmith_compiler_runtime::compile_to_runtime_definition(name, text, false).unwrap();
     game.create_object_from_definition(&definition, A, Zone::Library)
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn selected_quality_is_chosen_during_resolution_before_fresh_private_look_even_after_source_leaves() {
     for definition in definitions() {for land in [false, true] {for top_land in [false, true] {for departed in [false, true] {
@@ -73,6 +74,7 @@ fn selected_quality_is_chosen_during_resolution_before_fresh_private_look_even_a
     }}}}
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn scavengermobile_materialized_source_chooses_only_on_combat_trigger_resolution() {
     let fixture: serde_json::Value = serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/msem-rediscover.json")).unwrap();

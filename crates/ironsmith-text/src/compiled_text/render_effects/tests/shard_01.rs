@@ -2305,7 +2305,7 @@ pub(super) fn describe_effect_list_compacts_target_permanent_shuffle_reveal_perm
 #[test]
 pub(super) fn describe_effect_list_compacts_multi_zone_aura_search_attach_conditional_shuffle() {
     let searched_tag = TagKey::from("searched_multi_zone");
-    let choose = crate::effects::ChooseObjectsEffect::new(
+    let mut choose = crate::effects::ChooseObjectsEffect::new(
         ObjectFilter::default().with_subtype(Subtype::Aura),
         ChoiceCount::exactly(1),
         PlayerFilter::You,
@@ -2313,6 +2313,7 @@ pub(super) fn describe_effect_list_compacts_multi_zone_aura_search_attach_condit
     )
     .in_zones(vec![Zone::Graveyard, Zone::Hand, Zone::Library])
     .as_search();
+    choose.optional_search_zones = true;
     let move_and_attach = crate::effects::ForEachTaggedEffect::new(
         searched_tag.clone(),
         vec![
@@ -2335,9 +2336,13 @@ pub(super) fn describe_effect_list_compacts_multi_zone_aura_search_attach_condit
     );
     let may =
         crate::effects::MayEffect::new(vec![Effect::new(choose), Effect::new(move_and_attach)]);
+    let shuffle = Effect::new(crate::effects::ShuffleLibraryEffect::new(PlayerFilter::You));
+    let search = Effect::new(may);
+    let unconditional = describe_effect_list(&[search.clone(), shuffle.clone()]);
+    assert!(unconditional.ends_with(". Then shuffle"), "{unconditional}");
     let effects = vec![
-        Effect::new(may),
-        Effect::new(crate::effects::ShuffleLibraryEffect::new(PlayerFilter::You)),
+        Effect::with_id(0, search),
+        Effect::if_then(crate::effect::EffectId(0), EffectPredicate::SearchedLibrary, vec![shuffle]),
     ];
     let expected = "You may search your graveyard, hand, and/or library for an Aura card and put it onto the battlefield attached to this creature. If you search your library this way, shuffle";
 
@@ -2488,7 +2493,7 @@ pub(super) fn describe_effect_list_compacts_wrapped_multi_zone_search_move_condi
     let searched_tag = TagKey::from("searched_multi_zone");
     let mut named_card = ObjectFilter::default();
     named_card.name = Some("scion of darkness".to_string());
-    let choose = crate::effects::ChooseObjectsEffect::new(
+    let mut choose = crate::effects::ChooseObjectsEffect::new(
         named_card,
         ChoiceCount::exactly(1),
         PlayerFilter::You,
@@ -2496,6 +2501,7 @@ pub(super) fn describe_effect_list_compacts_wrapped_multi_zone_search_move_condi
     )
     .in_zones(vec![Zone::Graveyard, Zone::Hand, Zone::Library])
     .as_search();
+    choose.optional_search_zones = true;
     let move_each = crate::effects::ForEachTaggedEffect::new(
         searched_tag.clone(),
         vec![Effect::new(crate::effects::MoveToZoneEffect::new(
@@ -3238,7 +3244,8 @@ pub(super) fn linked_reveal_choose_discard_prefix_preserves_independent_followup
 
 #[test]
 pub(super) fn describe_draw_for_each_tagged_matching_preserves_hand_origin() {
-    let tag = TagKey::from("searched_multi_zone");
+    // A search alone says nothing about the destination of a found card.
+    let tag = TagKey::from("__sentence_helper_exiled_l0_s0_e0");
     let mut filter = ObjectFilter::default().in_zone(Zone::Hand);
     filter.owner = Some(PlayerFilter::target_opponent());
     let draw = crate::effects::DrawForEachTaggedMatchingEffect::new(
@@ -3251,8 +3258,18 @@ pub(super) fn describe_draw_for_each_tagged_matching_preserves_hand_origin() {
     assert_eq!(describe_effect_list(&[Effect::new(draw.clone())]),
         describe_effect_list(&[Effect::new(canonical)]), "legacy and canonical draw surfaces agree");
     assert_eq!(
-        describe_effect_list(&[Effect::new(draw)]),
+        describe_effect_list(&[Effect::new(draw.clone())]),
         "target opponent draws a card for each card exiled from their hand this way"
+    );
+
+    let searched = crate::effects::DrawForEachTaggedMatchingEffect::new(
+        draw.player.clone(),
+        TagKey::from("searched_multi_zone"),
+        draw.filter.clone(),
+    );
+    assert_eq!(
+        describe_effect_list(&[Effect::new(searched)]),
+        "target opponent draws a card for each card in target opponent's hand"
     );
 }
 

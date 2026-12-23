@@ -68,21 +68,26 @@ fn returned_aura_ability_belongs_to_aura_and_protects_attachment() {
             let source = game.create_object_from_definition(&definition, alice, Zone::Battlefield);
             let snapshot =
                 crate::snapshot::ObjectSnapshot::from_object(game.object(source).unwrap(), &game);
-            let event = crate::triggers::TriggerEvent::new_with_provenance(
-                crate::events::ZoneChangeEvent::with_cause(
-                    source,
-                    Zone::Battlefield,
-                    Zone::Graveyard,
-                    crate::events::cause::EventCause::effect(),
-                    Some(snapshot),
-                ),
-                crate::provenance::ProvNodeId::default(),
+            // Detect the dies trigger before the move, then resolve it with
+            // both the battlefield snapshot and the new graveyard identity.
+            let mut change = crate::events::ZoneChangeEvent::with_cause(
+                source,
+                Zone::Battlefield,
+                Zone::Graveyard,
+                crate::events::cause::EventCause::effect(),
+                Some(snapshot.clone()),
             );
+            let provenance = crate::provenance::ProvNodeId::default();
+            let event = crate::triggers::TriggerEvent::new_with_provenance(change.clone(), provenance);
             let triggers = crate::triggers::check_triggers(&game, &event);
             assert_eq!(triggers.len(), 1);
             let grave = game.move_object_by_effect(source, Zone::Graveyard).unwrap();
+            change.result_objects.push(grave);
+            let resolved_event =
+                crate::triggers::TriggerEvent::new_with_provenance(change, provenance);
             let mut ctx = crate::effects::EffectContext::new_default(source, alice)
-                .with_triggering_event(event);
+                .with_source_snapshot(snapshot)
+                .with_triggering_event(resolved_event);
             for segment in &triggers[0].ability.effects.segments {
                 for effect in &segment.default_effects {
                     crate::effects::execute_effect(&mut game, effect, &mut ctx).unwrap_or_else(

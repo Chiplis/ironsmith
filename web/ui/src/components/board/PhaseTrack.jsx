@@ -142,6 +142,8 @@ export default function PhaseTrack({ compact = false, reserveCombatSpace = false
     const key = `${kind}:${entry}`;
     const mode = priorityStopMode(priorityStops, key, player.id, state?.perspective);
     const label = phaseLabel(entry, kind);
+    const timing = entry === 'DeclareAttackers' && (mode === 'can_act' || Number(player.id) !== Number(state?.perspective))
+      ? 'After attackers are declared' : label;
     const status = STOP_STATUS[mode] || 'No stop';
     const name = realPlayers ? `${playerName(player)}'s turn` : 'Turn';
     const owner = realPlayers ? `${playerName(player)}: ` : '';
@@ -153,7 +155,7 @@ export default function PhaseTrack({ compact = false, reserveCombatSpace = false
       data-active-turn={ownsTurn(player) ? 'true' : undefined}
       aria-label={`${owner}${label}: ${disabled ? 'No priority during untap' : status}`}
       aria-pressed={Boolean(mode)}
-      title={`${label} — ${name}: ${disabled ? 'No priority during untap' : `${status}. Click to cycle: no stop, if I can act (white), every time (filled). Right-click for future yields and advanced stops.`}`}
+      title={`${timing} — ${name}: ${disabled ? 'No priority during untap' : `${status}. ${entry === 'Combat' ? 'Hover over Combat to set individual step stops. ' : ''}Click to cycle: no stop, if I can act (white), every time (filled). Right-click for future yields and advanced stops.`}`}
       onContextMenu={event => openPriorityMenu(event, key, player)}
       onClick={() => cyclePriorityStop?.(key, realPlayers ? player.id : undefined)} />;
   };

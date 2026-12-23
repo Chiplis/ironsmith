@@ -217,6 +217,18 @@ impl Builder {
             }
             return self.visit(&action.effect, slots, repeated);
         }
+        // The preceding declaration protects the first target. The redirect
+        // declares the destination below and needs both slots at resolution.
+        if let Some(redirect) = op.downcast_ref::<crate::effects::RedirectNextDamageToTargetEffect>()
+            && let Some(protected) = &redirect.protected_target
+            && protected.is_target()
+            && redirect.destination_target.as_ref().is_some_and(ChooseSpec::is_target)
+        {
+            let id = self.reference(protected)?;
+            if !slots.contains(&id) {
+                slots.push(id);
+            }
+        }
         if let Some(attach) = op.downcast_ref::<crate::effects::AttachObjectsEffect>()
             && attach.objects.is_target()
         {

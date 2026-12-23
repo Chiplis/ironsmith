@@ -2678,9 +2678,11 @@ pub(in crate::compiled_text) fn describe_looked_count_self_replacement(
         let default_count =
             small_number_word(default_max as u32).unwrap_or_else(|| default_max.to_string());
         let alternate_selection = looked_count_replacement_hand_clause(&alternate)?;
-        let alternate_selection = &alternate_selection;
+        let alternate_selection = alternate_selection.strip_prefix("You may ").unwrap_or(&alternate_selection);
+        let label = replacement.presentation_label.as_ref()?.display_prefix()?;
+        let label = label.trim();
         return Some(format!(
-            "{default_text}. If {condition}, {} instead of {default_count}",
+            "{default_text}. {label} — If {condition}, {} instead of {default_count}",
             lowercase_first(alternate_selection)
         ));
     }

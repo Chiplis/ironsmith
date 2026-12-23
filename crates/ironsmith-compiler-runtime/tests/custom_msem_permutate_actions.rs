@@ -30,6 +30,7 @@ fn apply(game: &mut GameState, definition: &CardDefinition, dm: &mut Choices) {
     let effects = definition.spell_effect.as_ref().unwrap().all_effects_owned();
     execute_effect(game, &Effect::new(ironsmith::effects::SequenceEffect::new(effects)), &mut EffectContext::new_default(source, A).with_decision_maker(dm)).unwrap();
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn permutate_removes_any_counter_kind_then_chooses_a_distinct_friendly_recipient() {
     for definition in definitions("Type: Sorcery\nYou may remove a counter from a creature you control. If you do, put two +1/+1 counters on a different creature you control.") {

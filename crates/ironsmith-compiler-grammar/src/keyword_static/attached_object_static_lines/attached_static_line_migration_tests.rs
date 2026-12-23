@@ -258,7 +258,7 @@ fn attached_anthem_subject_carries_through_leading_condition_chain() {
         .expect("attached anthem subject should carry through both continuations");
     let debug = format!("{abilities:#?}");
     assert_eq!(abilities.len(), 3, "{debug}");
-    assert_eq!(debug.matches("equipped").count(), 3, "{debug}");
+    assert!(abilities.iter().all(|ability| format!("{ability:?}").contains("equipped")), "{debug}");
     assert!(debug.contains("additional_surface: true"), "{debug}");
     assert!(debug.contains("Legendary"), "{debug}");
     assert!(debug.contains("Trample"), "{debug}");

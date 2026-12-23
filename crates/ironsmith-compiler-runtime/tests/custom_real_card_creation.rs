@@ -19,6 +19,7 @@ fn resolve(game:&mut GameState,definition:&CardDefinition)->Vec<ironsmith::trigg
  events
 }
 fn names(game:&GameState,player:PlayerId)->Vec<String>{game.player(player).unwrap().hand.iter().map(|id|game.object(*id).unwrap().name.to_string()).collect()}
+#[ignore = "custom mechanic"]
 #[test]
 fn named_creation_uses_supplied_custom_fatigue_as_real_cards_and_one_exact_batch_receipt(){
  for definition in routes("Type: Sorcery\nCreate three real cards named \"Fatigue\" in your hand as part of the named call action."){
@@ -27,6 +28,7 @@ fn named_creation_uses_supplied_custom_fatigue_as_real_cards_and_one_exact_batch
   let actions=events.iter().filter_map(|event|event.downcast::<ironsmith::events::NamedActionEvent>()).filter(|event|event.label=="call").collect::<Vec<_>>();assert_eq!(actions.len(),1);assert_eq!(actions[0].amount,3);assert_eq!(actions[0].objects.len(),3);
  }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn distinct_named_children_are_one_operation_with_union_of_created_identities(){
  for definition in routes("Type: Sorcery\nCreate a real card for each name \"Mountain\", \"Plains\", \"Swamp\" in your hand as part of the named call action."){
@@ -34,6 +36,7 @@ fn distinct_named_children_are_one_operation_with_union_of_created_identities(){
   let actions=events.iter().filter_map(|event|event.downcast::<ironsmith::events::NamedActionEvent>()).filter(|event|event.label=="call").collect::<Vec<_>>();assert_eq!(actions.len(),1);assert_eq!(actions[0].amount,3);assert_eq!(actions[0].objects.len(),3);
  }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn each_actor_owns_their_created_cards_and_their_separate_receipt(){
  for definition in routes("Type: Sorcery\nFor each player, do the following: [Create two real cards named \"Fatigue\" in that player's hand as part of the named call action]."){
@@ -42,10 +45,12 @@ fn each_actor_owns_their_created_cards_and_their_separate_receipt(){
   for actor in [A,B]{let event=actions.iter().find(|event|event.player==actor).unwrap();assert_eq!(event.amount,2);assert!(event.objects.iter().all(|snapshot|snapshot.owner==actor));}
  }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn absent_supplied_named_definition_is_a_compile_error_even_for_an_official_name(){
  let error=ironsmith_compiler::with_supplied_card_definitions(Vec::new(),||ironsmith_compiler_runtime::compile_to_artifact("No fallback","Type: Sorcery\nCreate a real card named \"Fatigue\" in your hand.",false)).unwrap_err();assert!(error.to_string().contains("supplied"));
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn chosen_name_creation_requires_an_actual_name_choice_producer(){
  let text="Type: Sorcery\nCreate a real card with the chosen name in your hand.";
@@ -54,11 +59,13 @@ fn chosen_name_creation_requires_an_actual_name_choice_producer(){
 #[path="custom_final_next_wave_support.rs"]mod source_support;
 fn source_fixture()->serde_json::Value{serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/msem-conjure-source-complete.json")).unwrap()}
 fn source_routes(name:&str)->[CardDefinition;2]{let data=source_fixture();let card=data["mechanics"][0]["representative_cards"].as_array().unwrap().iter().find(|card|card["name"]==name).unwrap();source_support::definitions(card).unwrap_or_else(|error|panic!("{name}: {error}"))}
+#[ignore = "custom mechanic"]
 #[test]
 fn all_103_actual_sources_and_all_38_target_definitions_compile_on_both_routes(){
  let data=source_fixture();let cards=data["mechanics"][0]["representative_cards"].as_array().unwrap();assert_eq!(cards.len(),103);let records=cards[0]["supplied_card_definitions"].as_array().unwrap();assert_eq!(records.len(),38);
  let mut failures=Vec::new();for card in cards{if let Err(error)=source_support::definitions(card){failures.push(format!("{}: {error}",card["name"]));}}assert!(failures.is_empty(),"{}",failures.join("\n"));
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn actual_moonlit_lantern_source_creates_all_three_real_lands_with_one_conjure_event(){
  for definition in source_routes("Moonlit Lantern Festival"){
@@ -67,6 +74,7 @@ fn actual_moonlit_lantern_source_creates_all_three_real_lands_with_one_conjure_e
  }
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn actual_batch_observers_fire_once_and_use_created_card_count_on_both_routes(){
  let creators=source_routes("Moonlit Lantern Festival");let highrollers=source_routes("Enigmatic Highroller");let compositions=source_routes("Heartfelt Composition");

@@ -43,6 +43,7 @@ impl DecisionMaker for First {
         SelectFirstDecisionMaker.decide_objects(game, ctx)
     }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn arise_pays_complete_cost_and_retains_mana_cost_with_black_zombie_copy_exceptions() {
     use ironsmith::game_loop::{

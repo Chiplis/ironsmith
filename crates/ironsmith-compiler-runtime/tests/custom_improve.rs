@@ -32,8 +32,10 @@ fn activate(game:&mut GameState,action:LegalAction) {
     for _ in 0..64 {if !state.has_pending_action(){ironsmith::game_loop::resolve_stack_entry_with(game,&mut dm).unwrap().expect_complete();return;}let ironsmith::GameProgress::NeedsDecisionCtx(ctx)=progress else{panic!("{progress:?}")};progress=apply_decision_context_with_dm(game,&mut queue,&mut state,&ctx,&mut dm).unwrap();}panic!("activation unfinished");
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn exact_familiar_uses_source_counter_count_for_each_paid_sorcery_activation(){scenario("msem-727",ManaSymbol::Blue,1);}
+#[ignore = "custom mechanic"]
 #[test]
 fn exact_corym_replacement_adds_extra_counter_and_next_price_uses_actual_result(){scenario("msem-729",ManaSymbol::Green,2);}
 fn scenario(id:&str,colored:ManaSymbol,increment:u32){

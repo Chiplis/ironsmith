@@ -164,6 +164,14 @@ fn conditional_other_permanent_entry_rules_follow_source_status_and_exclude_sour
 }
 
 #[test]
+fn static_ability_equality_preserves_hand_size_scope() {
+    let opponents = StaticAbility::no_maximum_hand_size_for(PlayerFilter::Opponent);
+    assert_eq!(opponents, StaticAbility::no_maximum_hand_size_for(PlayerFilter::Opponent));
+    assert_ne!(opponents, StaticAbility::no_maximum_hand_size());
+    assert_ne!(opponents, StaticAbility::no_maximum_hand_size_for(PlayerFilter::Any));
+}
+
+#[test]
 fn test_no_maximum_hand_size() {
     let ability = NoMaximumHandSize;
     assert_eq!(ability.id(), StaticAbilityId::NoMaximumHandSize);

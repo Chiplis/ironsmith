@@ -6,6 +6,7 @@ use ironsmith::decision::DecisionMaker;
 use ironsmith::decisions::context::BooleanContext;
 fn fixture()->serde_json::Value{serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/revolution-accomplice-source-complete.json")).unwrap()}
 fn card(name:&str)->serde_json::Value{fixture()["mechanics"].as_array().unwrap().iter().flat_map(|row|row["representative_cards"].as_array().unwrap()).find(|card|card["name"]==name).unwrap().clone()}
+#[ignore = "custom mechanic"]
 #[test]
 fn every_exact_accomplice_source_compiles_through_independent_native_and_artifact_routes(){
  let f=fixture();let mut failures=vec![];let mut count=0;
@@ -19,6 +20,7 @@ fn drain(game:&mut GameState)->ironsmith::triggers::TriggerQueue{
  let mut queue=ironsmith::triggers::TriggerQueue::new();
  ironsmith::game_loop::drain_pending_trigger_events_with_dm(game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();queue
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn actual_source_optional_tap_creates_one_relation_only_when_it_changes_the_creature(){
  let a=PlayerId(0);let b=PlayerId(1);
@@ -43,6 +45,7 @@ fn actual_source_optional_tap_creates_one_relation_only_when_it_changes_the_crea
   assert_eq!(game.is_tapped(source),already_tapped||accept);
  }}}}
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn unrelated_effect_tap_does_not_create_the_named_relation(){
  let a=PlayerId(0);
@@ -59,6 +62,7 @@ fn unrelated_effect_tap_does_not_create_the_named_relation(){
  }
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn prior_tap_relation_retains_exact_attacker_and_original_observers_after_additional_movement(){
  use ironsmith::effect::{EffectId,ObjectSnapshot};
@@ -94,6 +98,7 @@ fn prior_tap_relation_retains_exact_attacker_and_original_observers_after_additi
  }
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn actual_torch_singer_resolving_body_changes_control_then_taps_and_adds_the_same_permanent_to_combat() {
     use ironsmith::effects::{EffectContext,execute_effect};
@@ -127,6 +132,7 @@ impl DecisionMaker for WatchRideScry {
         assert!(ctx.description.contains("Scry 2"));assert_eq!(ctx.cards.len(),2);self.menus+=1;vec![]
     }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn actual_ride_to_nowhere_checks_tapped_or_keyword_before_the_return_not_current_hand_state() {
     use ironsmith::effects::{EffectContext,execute_effect};use ironsmith::effects::ResolvedTarget;

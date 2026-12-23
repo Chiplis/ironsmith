@@ -1543,6 +1543,10 @@ impl StaticAbilityKind for LevelAbilities {
 pub struct NoMaximumHandSize;
 
 impl StaticAbilityKind for NoMaximumHandSize {
+    fn canonical_model(&self) -> Option<crate::static_abilities::CompiledStaticAbility> {
+        Some(crate::static_abilities::CompiledStaticAbility::no_maximum_hand_size())
+    }
+
     // These rule outputs are rebuilt by update_cant_effects, not by the
     // continuous-effect generator.
     fn may_generate_continuous_effects(&self) -> bool { false }
@@ -1579,6 +1583,10 @@ fn hand_size_possessive(player: &PlayerFilter) -> String {
 #[derive(Debug, Clone, PartialEq)]
 pub struct ScopedNoMaximumHandSize { pub player: PlayerFilter }
 impl StaticAbilityKind for ScopedNoMaximumHandSize {
+    fn canonical_model(&self) -> Option<crate::static_abilities::CompiledStaticAbility> {
+        Some(crate::static_abilities::CompiledStaticAbility::no_maximum_hand_size_for(self.player.clone()))
+    }
+
     fn may_generate_continuous_effects(&self) -> bool { false }
     fn id(&self) -> StaticAbilityId { StaticAbilityId::NoMaximumHandSize }
     fn display(&self) -> String {

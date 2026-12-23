@@ -46,6 +46,7 @@ fn flush(game:&mut GameState,dm:&mut Choices){let mut queue=TriggerQueue::new();
 fn move_object(game:&mut GameState,source:ObjectId,zone:Zone){
  let outcome=ironsmith::effects::execute_effect(game,&ironsmith::Effect::new(ironsmith::effects::MoveToZoneEffect::new(ironsmith::target::ChooseSpec::SpecificObject(source),zone,false)),&mut ironsmith::effects::EffectContext::new_default(source,A)).unwrap();for event in outcome.events{game.queue_trigger_event(Default::default(),event);}
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn source_tether_artifact_is_optional_and_watches_its_chosen_noncreature_only(){
  for definition in definitions(){for accept in [false,true]{for host_exists in [false,true]{

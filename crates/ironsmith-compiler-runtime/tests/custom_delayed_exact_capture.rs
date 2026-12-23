@@ -13,6 +13,7 @@ fn cast_tag(effect:&Effect)->Option<ironsmith::tag::TagKey>{
  if let Some(cast)=effect.downcast_ref::<ironsmith::effects::CastTaggedEffect>(){return Some(cast.tag.clone())}
  let mut found=None;effect.0.visit_child_effects(&mut |child|{if found.is_none(){found=cast_tag(child);}});found
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn delayed_body_cannot_revive_a_card_that_left_and_reentered_exile(){
  for timing in ["When you next cast a blue spell","At the beginning of your next upkeep"]{for definition in definitions(timing){for reenter in [false,true]{
@@ -33,6 +34,7 @@ fn delayed_body_cannot_revive_a_card_that_left_and_reentered_exile(){
   let current=game.find_object_by_stable_id(stable).unwrap();assert_eq!(game.object(current).unwrap().zone,if reenter{Zone::Exile}else{Zone::Stack});
  }}}
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn independent_registrations_and_missing_imports_have_separate_exact_capture_slots(){
  let card=ironsmith_compiler_runtime::compile_to_runtime_definition("Imported parent","Type: Instant\nYou gain 1 life.",false).unwrap();

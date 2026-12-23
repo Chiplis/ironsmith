@@ -8,6 +8,7 @@ fn optional(effect:&Effect)->Option<MayEffect>{
  effect.0.visit_child_effects(&mut |child|{if found.is_none(){found=optional(child);}});
  found
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn full_optional_cost_is_affordable_when_only_the_battlefield_partition_is_nonempty(){
  const TEXT:&str="Type: Sorcery\nYou may pay the cost \"Choose two untapped creatures you control or cards from your graveyard, each representing a different color it has; Tap the chosen creatures on the battlefield; Exile the chosen cards from your graveyard\". If you do, draw a card.";

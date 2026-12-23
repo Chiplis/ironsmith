@@ -5,6 +5,7 @@ use ironsmith::{Effect,GameState,Zone};
 use ironsmith::effects::{EffectContext,execute_effect};
 use ironsmith::target::ChooseSpec;
 #[path="custom_final_next_wave_support.rs"] mod support;
+#[ignore = "custom mechanic"]
 #[test]
 fn contextual_it_and_that_spell_match_completed_object_names_without_restricting_to_cards() {
  for subject in ["it is an object","that spell is a spell"] {

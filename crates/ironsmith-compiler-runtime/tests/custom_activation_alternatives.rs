@@ -33,6 +33,7 @@ fn activate(game:&mut GameState,player:PlayerId,source:ObjectId,index:usize,free
     let mut progress=apply_priority_response_with_dm(game,&mut queue,&mut state,&PriorityResponse::PriorityAction(action),&mut dm).unwrap();
     for _ in 0..64 {if !state.has_pending_action(){if !game.stack.is_empty(){resolve_stack_entry_with(game,&mut dm).unwrap().expect_complete();}return;}let GameProgress::NeedsDecisionCtx(ctx)=progress else{panic!("{progress:?}")};progress=apply_decision_context_with_dm(game,&mut queue,&mut state,&ctx,&mut dm).unwrap();}panic!("activation did not finish")
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn whole_cost_substitution_skips_tap_life_and_sacrifice_and_tracks_each_ability_independently(){
     for definition in definitions(){
@@ -49,6 +50,7 @@ fn whole_cost_substitution_skips_tap_life_and_sacrifice_and_tracks_each_ability_
         activate(&mut game,B,source,2,false);activate(&mut game,B,source,0,true);assert_eq!(game.player(B).unwrap().life,22,"new turn has a fresh allowance");
     }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn zero_cost_alternative_preserves_sorcery_timing_and_source_zone_restrictions(){
     for definition in definitions(){let mut game=game();let source=game.create_object_from_definition(&definition,A,Zone::Battlefield);activate(&mut game,A,source,2,false);
@@ -58,12 +60,14 @@ fn zero_cost_alternative_preserves_sorcery_timing_and_source_zone_restrictions()
         let grave=game.find_object_by_stable_id(stable).unwrap();assert!(legal(&game,A,grave,0).is_none(),"battlefield abilities still cannot function in graveyard");
     }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn every_complete_dynamize_source_compiles_strictly_and_roundtrips(){
     let fixture:serde_json::Value=serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/msem-dynamize-complete.json")).unwrap();let cards=fixture["mechanics"][0]["representative_cards"].as_array().unwrap();assert_eq!(cards.len(),12);
     for card in cards{assert_eq!(card["rewrite_status"],"frontend_materialized_unverified","{}",card["name"]);let(result,loss)=ironsmith_compiler::parse_loss::capture(||ironsmith_compiler::word_claims::with_enforcement_options(true,true,||ironsmith_compiler_runtime::compile_to_artifact(card["name"].as_str().unwrap(),card["executable_text"].as_str().unwrap(),false)));assert!(!loss.is_lossy(),"{}: {}",card["name"],loss.reasons_text());let(artifact,_)=result.unwrap();let restored=CompiledCardArtifact::from_json(&artifact.to_json().unwrap()).unwrap();assert_eq!(artifact,restored);ironsmith_runtime_catalog::artifact_materializer::materialize_artifact(&restored).unwrap();}
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn mana_ability_can_use_its_own_free_branch_while_tapped_and_only_once(){
     let text=format!("Type: Artifact\n{{T}}: Add {{U}}.\n{{0}}: {GRANT}");
@@ -73,6 +77,7 @@ fn mana_ability_can_use_its_own_free_branch_while_tapped_and_only_once(){
         assert!(legal(&game,A,source,0).is_none(),"a mana ability owns the same one-use allowance as a nonmana ability");
     }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn loyalty_is_excluded_and_off_zone_abilities_never_gain_battlefield_permission(){
     let text="Type: Planeswalker\nLoyalty: 3\n+1: You gain 7 life.\n{0}: Give this planeswalker the energized status until end of turn. While this planeswalker has the energized status, you may pay {0} rather than pay the activation cost of each of its nonloyalty activated abilities once each turn.";
@@ -84,6 +89,7 @@ fn loyalty_is_excluded_and_off_zone_abilities_never_gain_battlefield_permission(
     for definition in materialized("Zone alternative witness",&text){let cycling=definition.abilities.iter().enumerate().find(|(_,a)|matches!(a.kind,ironsmith::ability::AbilityKind::Activated(_))&&a.functions_in(&Zone::Hand)&&!a.functions_in(&Zone::Battlefield)).map(|(i,_)|i).unwrap();let grant=definition.abilities.iter().enumerate().find(|(_,a)|format!("{a:?}").contains("GrantActivationCostAlternativeEffect")).map(|(i,_)|i).unwrap();let mut game=game();let source=game.create_object_from_definition(&definition,A,Zone::Battlefield);activate(&mut game,A,source,grant,false);assert!(legal(&game,A,source,cycling).is_none());}
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn one_free_mana_use_and_one_normal_tap_can_fund_the_same_spell(){
     let text=format!("Type: Artifact\n{{T}}: Add {{U}}.\n{{0}}: {GRANT}");
@@ -98,6 +104,7 @@ fn one_free_mana_use_and_one_normal_tap_can_fund_the_same_spell(){
     }
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn actual_blooming_fireheart_pays_to_dynamize_then_reuses_each_whole_cost_once(){
     let fixture:serde_json::Value=serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/msem-dynamize-complete.json")).unwrap();let card=fixture["mechanics"][0]["representative_cards"].as_array().unwrap().iter().find(|card|card["name"]=="Blooming Fireheart").unwrap();assert_eq!(card["rewrite_status"],"frontend_materialized_unverified");

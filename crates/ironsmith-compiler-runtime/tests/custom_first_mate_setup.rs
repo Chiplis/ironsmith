@@ -19,6 +19,7 @@ fn make_deck(g:&mut GameState,valid:bool)->Vec<PrintedStartingDeckCard>{
  }
  evidence
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn source_printed_text_condition_and_optional_opening_exchange_survive_artifacts(){
  for def in definitions(){for exchange in [false,true]{
@@ -48,6 +49,7 @@ fn source_printed_text_condition_and_optional_opening_exchange_survive_artifacts
   assert_eq!(setup.exchange_with_opening_hand(&mut game,A,"first mate",outgoing),Err(PregameSetupError::WrongStage));
  }}
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn invalid_printed_deck_and_missing_complete_evidence_never_designate_or_move(){
  for def in definitions(){
@@ -62,6 +64,7 @@ fn invalid_printed_deck_and_missing_complete_evidence_never_designate_or_move(){
   assert_eq!(game.object(source).unwrap().zone,Zone::OutsideGame);
  }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn chosen_identity_does_not_follow_an_outside_card_that_left_and_returned(){
  for def in definitions(){

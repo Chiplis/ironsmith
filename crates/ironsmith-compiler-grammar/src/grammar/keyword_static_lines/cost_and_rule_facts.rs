@@ -362,7 +362,7 @@ fn parse_buyback_cost_reduction_lexed<'a>(input: &mut LexStream<'a>) -> WResult<
         winnow::token::any.verify_map(|token: &OwnedLexToken| {
             token
                 .mana_group_inner()
-                .and_then(|inner| inner.parse::<u32>().ok())
+                .and_then(|inner| crate::util::decimal_count(inner))
         }),
     ))
     .parse_next(input)?;

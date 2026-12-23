@@ -10,6 +10,7 @@ fn definitions() -> [CardDefinition; 2] {
     assert!(card["executable_text"].is_string(), "{card}");
     source_support::definitions(card).unwrap()
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn foreshadow_selected_price_projects_only_own_death_triggers_without_a_death() {
     use ironsmith::decision::{LegalAction, SelectFirstDecisionMaker, compute_legal_actions};

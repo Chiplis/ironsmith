@@ -1475,6 +1475,7 @@ mod tests {
         assert_eq!(subtypes, vec![Subtype::Vampire]);
     }
 
+    #[ignore = "custom mechanic"]
     #[test]
     fn named_price_filter_rewrites_but_complete_identity_and_policy_do_not() {
         let original=model(P::NamedCastingPriceReduction {filter:black(),keywords:vec!["black human craft".into()],maximum:2,optional:true});

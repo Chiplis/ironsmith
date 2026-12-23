@@ -6,7 +6,7 @@ use crate::effect::{ChoiceCount, EffectOutcome, ExecutionFact, Value};
 use crate::effects::helpers::{resolve_nonnegative_u32, resolve_objects_for_effect};
 use crate::effects::{CostExecutableEffect, EffectExecutor};
 use crate::effects::{ExecutionContext, ExecutionError};
-use crate::filter::{FilterContext, ObjectFilterExt as _};
+use crate::filter::{ObjectFilter, ObjectFilterExt as _};
 use crate::game_state::{GameState, Target};
 use crate::ids::ObjectId;
 use crate::target::ChooseSpec;
@@ -303,13 +303,37 @@ enum CounterInputPlan {
     },
 }
 
+fn can_receive_payment_counters(
+    effect: &PutCountersEffect,
+    game: &GameState,
+    id: ObjectId,
+) -> bool {
+    game.object(id).is_some_and(|object| object.zone == crate::zone::Zone::Battlefield)
+        && !game.is_phased_out(id)
+        && (matches!(effect.amount, Value::Fixed(0))
+            || game.can_have_counter_type_placed(id, effect.counter_type))
+}
+
+fn counter_payment_candidates<'a>(
+    effect: &'a PutCountersEffect,
+    game: &'a GameState,
+    filter: &'a ObjectFilter,
+    source: ObjectId,
+    controller: crate::ids::PlayerId,
+) -> impl Iterator<Item = ObjectId> + 'a {
+    let filter_ctx = game.filter_context_for(controller, Some(source));
+    game.battlefield.iter().copied().filter(move |&id| {
+        can_receive_payment_counters(effect, game, id)
+            && game.object(id).is_some_and(|object| filter.matches(object, &filter_ctx, game))
+    })
+}
+
 /// Resolve authored choices and allocations once, before placement originals.
 fn resolve_counter_inputs(
     effect: &PutCountersEffect,
     game: &mut GameState,
     ctx: &mut ExecutionContext,
 ) -> Result<CounterInputPlan, ExecutionError> {
-    let zero_amount = matches!(effect.amount, Value::Fixed(0));
     // "Put an energy counter on target permanent or player": a chosen
     // player recipient receives the counters (CR 122.1). Object recipients
     // keep the object path below.
@@ -360,31 +384,21 @@ fn resolve_counter_inputs(
                     && effect.completion_action
                         == Some(crate::events::KeywordActionKind::Blight)) =>
         {
-            let filter_ctx = game.filter_context_for(ctx.controller, Some(ctx.source));
-            let candidates: Vec<_> = game
-                .battlefield
-                .iter()
-                .copied()
-                .filter(|id| {
-                    !game.is_phased_out(*id)
-                        && (zero_amount
-                            || game.can_have_counter_type_placed(*id, effect.counter_type))
-                        && game
-                            .object(*id)
-                            .is_some_and(|object| filter.matches(object, &filter_ctx, game))
-                })
-                .collect();
-            if candidates.is_empty() {
+            let candidates: Vec<_> = counter_payment_candidates(
+                effect, game, filter, ctx.source, ctx.controller,
+            ).collect();
+            let count = effect.target.count();
+            if candidates.len() < count.min {
                 return Err(ExecutionError::Impossible(
-                    "no valid object for counter cost".into(),
+                    "not enough valid objects for counter cost".into(),
                 ));
             }
             let spec = crate::decisions::specs::ChooseObjectsSpec::new(
                 ctx.source,
-                "Choose a creature to receive counters",
+                "Choose permanents to receive counters",
                 candidates,
-                1,
-                Some(1),
+                count.min,
+                count.max,
             );
             crate::decisions::make_decision(
                 game,
@@ -1124,48 +1138,23 @@ impl CostExecutableEffect for PutCountersEffect {
                 "a cost object must be chosen, not targeted".to_string(),
             ));
         }
-        let zero_amount = matches!(self.amount, Value::Fixed(0));
-        match self.target.base() {
-            ChooseSpec::Source => {
-                if game
-                    .object(source)
-                    .is_some_and(|obj| obj.zone == crate::zone::Zone::Battlefield)
-                    && !game.is_phased_out(source)
-                    && (zero_amount || game.can_have_counter_type_placed(source, self.counter_type))
-                {
-                    Ok(())
-                } else {
-                    Err(crate::effects::CostValidationError::Other(
-                        "source must be on the battlefield".to_string(),
-                    ))
-                }
-            }
-            ChooseSpec::SpecificObject(id) => {
-                if game.object(*id).is_some_and(|object| object.zone == crate::zone::Zone::Battlefield)
-                    && !game.is_phased_out(*id)
-                    && (zero_amount || game.can_have_counter_type_placed(*id, self.counter_type))
-                { Ok(()) } else { Err(crate::effects::CostValidationError::Other("chosen counter-cost object is unavailable".into())) }
-            }
+        let payable = match self.target.base() {
+            ChooseSpec::Source => can_receive_payment_counters(self, game, source),
+            ChooseSpec::SpecificObject(id) => can_receive_payment_counters(self, game, *id),
             ChooseSpec::Object(filter) => {
-                let filter_ctx = FilterContext::new(controller).with_source(source);
-                if game.battlefield.iter().copied().any(|object_id| {
-                    !game.is_phased_out(object_id)
-                        && (zero_amount
-                            || game.can_have_counter_type_placed(object_id, self.counter_type))
-                        && game
-                            .object(object_id)
-                            .is_some_and(|object| filter.matches(object, &filter_ctx, game))
-                }) {
-                    Ok(())
-                } else {
-                    Err(crate::effects::CostValidationError::Other(
-                        "no valid object for the counter cost".to_string(),
-                    ))
-                }
+                let required = self.target.count().min;
+                counter_payment_candidates(self, game, filter, source, controller)
+                    .take(required)
+                    .count() == required
             }
-            _ => Err(crate::effects::CostValidationError::Other(
-                "put-counters cost supports only source or one chosen object".to_string(),
+            _ => return Err(crate::effects::CostValidationError::Other(
+                "unsupported counter cost selection".into(),
             )),
+        };
+        if payable {
+            Ok(())
+        } else {
+            Err(crate::effects::CostValidationError::NotEnoughObjects)
         }
     }
 }

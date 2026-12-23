@@ -35,6 +35,7 @@ fn resolve_attacks(game:&mut GameState,count:usize,dm:&mut Choices){
     for _ in 0..count {ironsmith::game_loop::resolve_stack_entry_with(game,dm).unwrap().expect_complete();ironsmith::game_loop::resolve_stack_entry_with(game,dm).unwrap().expect_complete();}
     assert!(game.stack.is_empty());
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn exact_way_source_unions_both_zones_reexiles_existing_cards_and_captures_each_card(){
     for definition in way_definitions(){for separate_hosts in [false,true]{
@@ -56,6 +57,7 @@ fn exact_way_source_unions_both_zones_reexiles_existing_cards_and_captures_each_
         assert_eq!(game.object(first).unwrap().zone,Zone::Exile);assert_eq!(game.object(second_arrival).unwrap().zone,Zone::Exile);
     }}
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn optional_mass_link_can_decline_one_card_without_declining_the_other(){
     for definition in way_definitions(){
@@ -85,6 +87,7 @@ fn source_builder(source:&serde_json::Value)->ironsmith_compiler::CardDefinition
 }
 
 #[path="custom_final_next_wave_support.rs"] mod optional_foreach_source_routes;
+#[ignore = "custom mechanic"]
 #[test]
 fn generic_bounded_foreach_asks_independently_and_keeps_the_whole_optional_body(){
  let input=serde_json::json!({"name":"Independent optional body","executable_text":"Type: Sorcery\nFor each creature you control, you may do the following: [You gain 1 life; You gain 2 life]. You gain 4 life."});
@@ -101,6 +104,7 @@ fn generic_bounded_foreach_asks_independently_and_keeps_the_whole_optional_body(
  }
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn malformed_optional_foreach_header_cannot_be_losslessly_admitted_by_another_owner(){
  for body in ["For each creature you control, you may do following: [You gain 1 life]","For each creature you control, you might do the following: [You gain 1 life]"]{

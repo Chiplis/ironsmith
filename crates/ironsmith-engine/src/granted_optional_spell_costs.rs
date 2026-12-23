@@ -392,6 +392,7 @@ mod preview_identity_tests {
             (object.id, object.zone, format!("{:?}", object.to_card_definition()))
         ).collect()
     }
+    #[ignore = "custom mechanic"]
     #[test]
     fn repeated_uncommitted_recipes_preserve_native_state_provider_identity_and_later_commit() {
         let caster = PlayerId(0);

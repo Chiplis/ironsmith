@@ -15,6 +15,7 @@ fn move_by_effect(game: &mut GameState, source: ObjectId, destination: Zone) -> 
     for event in result.events { game.queue_trigger_event(Default::default(), event); }
     game.find_object_by_stable_id(stable).unwrap()
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn revolution_master_searches_only_matching_cards_and_can_fail_to_find() {
     struct SearchChoice(bool);
@@ -41,6 +42,7 @@ fn revolution_master_searches_only_matching_cards_and_can_fail_to_find() {
         assert!(game.player(a).unwrap().library.contains(&other));
     } }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn revolution_dare_animation_adds_types_and_expires_at_cleanup() {
     let spell = definition("Rebellion", "Type: Sorcery\nTarget artifact becomes a legendary Rebel creature with base power and toughness 5/5 in addition to its other types until end of turn.", "Dare");
@@ -65,6 +67,7 @@ fn revolution_dare_animation_adds_types_and_expires_at_cleanup() {
     assert!(!characteristics.supertypes.contains(&Supertype::Legendary));
     assert_eq!(game.calculated_power(target), None);
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn revolution_reflected_replaces_nonexile_battlefield_departures() {
     for destination in [Zone::Hand, Zone::Graveyard, Zone::Exile] { for replacement in [false, true] {

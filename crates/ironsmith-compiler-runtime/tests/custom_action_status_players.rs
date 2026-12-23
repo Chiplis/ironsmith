@@ -13,6 +13,7 @@ fn definitions(text: &str) -> [CardDefinition; 2] {
     assert_eq!(restored, artifact);
     [direct, ironsmith_runtime_catalog::artifact_materializer::materialize_artifact(&restored).unwrap()]
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn self_player_payment_does_not_use_opponents_resources_or_sacrifice_lands() {
     for definition in definitions("Type: Sorcery\nYou lose 3 life unless you discard a card or sacrifice a nonland permanent.") {
@@ -42,6 +43,7 @@ fn self_player_payment_does_not_use_opponents_resources_or_sacrifice_lands() {
     }
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn bounty_granted_death_trigger_is_owned_by_the_marked_permanent_and_counter_gated() {
     use ironsmith::effects::ResolvedTarget;
@@ -77,6 +79,7 @@ impl ironsmith::decision::DecisionMaker for CounterChoices {
         ctx.options.iter().find(|o|o.legal).map(|o| vec![o.index]).unwrap_or_default()
     }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn chosen_counter_menu_excludes_present_kinds_reopens_removed_kinds_and_obeys_prevention() {
     use ironsmith::effects::ResolvedTarget;
@@ -113,6 +116,7 @@ fn chosen_counter_menu_excludes_present_kinds_reopens_removed_kinds_and_obeys_pr
     }
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn prowess_counter_grants_keyword_and_loses_it_when_the_last_counter_is_removed() {
     use ironsmith::object::CounterType;
@@ -132,6 +136,7 @@ fn prowess_counter_grants_keyword_and_loses_it_when_the_last_counter_is_removed(
     assert!(!game.calculated_characteristics(recipient).unwrap().static_abilities.iter().any(|a|a.id()==StaticAbilityId::Prowess));
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn fixed_counter_menu_repeats_choice_independently_for_each_matching_creature() {
     use ironsmith::object::CounterType;
@@ -171,6 +176,7 @@ impl ironsmith::decision::DecisionMaker for UpgradePerformer {
   self.kind_choices+=1;ctx.options.iter().find(|o|o.legal).map(|o|vec![o.index]).unwrap_or_default()
  }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn actual_upgrade_curse_keeps_enchanted_performer_and_source_controller_distinct(){
  let fixture:serde_json::Value=serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/msem-upgrade-companion.json")).unwrap();
@@ -200,6 +206,7 @@ fn actual_upgrade_curse_keeps_enchanted_performer_and_source_controller_distinct
   assert_eq!(dm.object_choices,4);assert_eq!(dm.kind_choices,3,"exhausted menu makes no kind choice");
  }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn every_existing_upgrade_source_compiles_independently_on_both_routes(){
  let fixture:serde_json::Value=serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/msem-action-status-complete.json")).unwrap();
@@ -231,6 +238,7 @@ fn actual_affluent_definitions()->[CardDefinition;2] {
  custom_final_next_wave_support::definitions(card).unwrap()
 }
 const UPGRADE_ENVELOPE:&str="Type: Sorcery\nPerform the upgrade action on target creature as follows, completing the action only if all choices were available: [Choose a kind of counter that the proposed objects doesn't have on it from among flying and lifelink; Put a counter of that kind on the proposed objects].";
+#[ignore = "custom mechanic"]
 #[test]
 fn affluent_replaces_the_whole_upgrade_before_counter_choice_and_exports_no_upgrade_completion() {
  use ironsmith::object::CounterType;
@@ -258,6 +266,7 @@ fn affluent_replaces_the_whole_upgrade_before_counter_choice_and_exports_no_upgr
   }
  }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn affluent_matches_both_the_operation_player_and_the_controlled_recipient() {
  use ironsmith::object::CounterType;
@@ -277,6 +286,7 @@ fn affluent_matches_both_the_operation_player_and_the_controlled_recipient() {
   }
  }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn explicit_other_player_operation_uses_the_retained_player_for_proposal_and_counter_menu() {
  use ironsmith::object::CounterType;

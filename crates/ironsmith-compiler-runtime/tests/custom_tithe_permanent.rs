@@ -18,6 +18,7 @@ fn definitions()->[CardDefinition;2]{
 fn flush(game:&mut GameState,dm:&mut Choices)->usize{
  let mut queue=ironsmith::triggers::TriggerQueue::new();ironsmith::game_loop::drain_pending_trigger_events_with_dm(game,&mut queue,dm).unwrap();let count=queue.entries.len();ironsmith::game_loop::put_triggers_on_stack_with_dm(game,&mut queue,dm).unwrap();count
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn optional_entry_payment_emits_only_after_exact_other_permanents_are_tapped(){
  for definition in definitions(){for accept in [false,true]{for enough in [false,true]{

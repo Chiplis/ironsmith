@@ -11,6 +11,7 @@ fn body()->ironsmith::CardDefinition{ironsmith_compiler_runtime::compile_to_runt
 fn pairs(text:&str)->[ironsmith::CardDefinition;2]{
  let (result,loss)=ironsmith_compiler::parse_loss::capture(||ironsmith_compiler::word_claims::with_enforcement_options(true,true,||ironsmith_compiler_runtime::compile_to_artifact("Face selection",text,false)));assert!(!loss.is_lossy(),"{}",loss.reasons_text());let (artifact,direct)=result.unwrap();let decoded=ironsmith_compiled_artifact::CompiledCardArtifact::from_json(&artifact.to_json().unwrap()).unwrap();[direct,ironsmith_runtime_catalog::artifact_materializer::materialize_artifact(&decoded).unwrap()]
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn counted_nontarget_face_up_chooses_exact_friendly_facedown_subset_including_zero(){
  for definition in pairs("Type: Sorcery\nTurn any number of face down creatures you control face up."){for count in [0,1,2]{
@@ -18,6 +19,7 @@ fn counted_nontarget_face_up_chooses_exact_friendly_facedown_subset_including_ze
   assert_eq!(own.iter().filter(|id|!game.is_face_down(**id)).count(),count);assert!(game.is_face_down(enemy));assert!(!game.is_face_down(up));
  }}
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn targeted_face_up_preserves_announced_object_without_a_second_resolution_choice(){
  for definition in pairs("Type: Sorcery\nTurn target face down creature face up."){

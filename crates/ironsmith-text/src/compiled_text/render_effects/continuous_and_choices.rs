@@ -2349,8 +2349,9 @@ pub(super) fn describe_looked_battlefield_selection(
     let raw = raw.trim();
     let mut card_desc = normalize_looked_card_filter_description(&filter, raw);
     card_desc = normalize_battlefield_looked_card_description(&filter, &card_desc);
-    if !card_desc.contains(" card") {
-        card_desc.push_str(" card");
+    if !card_desc.contains(" card") && card_desc != "card" {
+        let end = card_desc.find(" with ").unwrap_or(card_desc.len());
+        card_desc.insert_str(end, " card");
     }
 
     let plural = pluralize_noun_phrase(&card_desc);
@@ -4569,10 +4570,29 @@ pub(crate) fn describe_may_enlist(may: &crate::effects::MayEffect) -> Option<Str
 }
 
 pub(crate) fn describe_may_search_choose_for_each_with_shuffle(
-    _may: &crate::effects::MayEffect,
-    _shuffle: &crate::effects::ShuffleLibraryEffect,
+    may: &crate::effects::MayEffect,
+    shuffle: &crate::effects::ShuffleLibraryEffect,
 ) -> Option<String> {
-    None
+    let [choice, action] = may.effects.as_slice() else {
+        return None;
+    };
+    let choose = choice.downcast_ref::<crate::effects::ChooseObjectsEffect>()?;
+    let each = action.downcast_ref::<crate::effects::ForEachTaggedEffect>()?;
+    if !choose.is_search
+        || !choose.optional_search_zones
+        || !choose_search_zones(choose)?.contains(&Zone::Library)
+        || choose.chooser != PlayerFilter::You
+        || shuffle.player != PlayerFilter::You
+        || !matches!(may.decider, None | Some(PlayerFilter::You))
+    {
+        return None;
+    }
+    // A separate shuffle resolves even if the player declines the search.
+    let search = describe_search_choose_for_each(choose, each, None, false)?;
+    Some(format!(
+        "You may {}. Then shuffle",
+        lowercase_first(&search)
+    ))
 }
 
 #[cfg(test)]

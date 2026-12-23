@@ -766,6 +766,10 @@ impl StaticAbilityKind for CanBlockAsThoughNoLandwalk {
 pub struct CanBlockAsThoughUntapped;
 
 impl StaticAbilityKind for CanBlockAsThoughUntapped {
+    fn canonical_model(&self) -> Option<crate::static_abilities::CompiledStaticAbility> {
+        Some(crate::static_abilities::CompiledStaticAbility::can_block_as_though_untapped())
+    }
+
     fn id(&self) -> StaticAbilityId {
         StaticAbilityId::CanBlockAsThoughUntapped
     }

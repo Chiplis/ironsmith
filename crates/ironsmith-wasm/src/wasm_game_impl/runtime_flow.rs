@@ -4329,6 +4329,15 @@ mod live_action_rollback_tests {
         dispatch_pass_priority(&mut wasm);
         dispatch_pass_priority(&mut wasm);
 
+        // Both shields can replace the destruction. Resolve the controller's
+        // replacement choice before examining the committed battlefield.
+        if let Some(DecisionContext::SelectOptions(options)) = &wasm.pending_decision {
+            let shield = options.options.iter().find(|option| option.legal).expect("available shield");
+            wasm.dispatch_routed_command(UiCommand::SelectOptions {
+                option_indices: vec![shield.index],
+            }, 0.0).expect("choose a regeneration shield");
+        }
+        assert!(wasm.game.stack_is_empty(), "pending {:?}", wasm.pending_decision);
         let survivor = wasm
             .game
             .find_object_by_stable_id(skeleton_stable)

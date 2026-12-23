@@ -172,8 +172,8 @@ fn full_bodies_round_trip_with_independent_rendering_and_typed_intervening_condi
                 "Aurora Champion" => "Whenever this creature attacks, if your team controls another Warrior, tap target creature.",
                 "Bull-Rush Bruiser" => "Whenever this creature attacks, if your team controls another Warrior, this creature gains first strike until end of turn.",
                 "Sickle Dancer" => "Whenever this creature attacks, if your team controls another Warrior, this creature gets +1/+1 until end of turn.",
-                "Dragonfly Swarm" => "When this creature dies, if there is a Lesson card in your graveyard, draw a card.",
-                "Walltop Sentries" => "When this creature dies, if there is a Lesson card in your graveyard, you gain 2 life.",
+                "Dragonfly Swarm" => "When this creature dies, if there's a Lesson card in your graveyard, draw a card.",
+                "Walltop Sentries" => "When this creature dies, if there's a Lesson card in your graveyard, you gain 2 life.",
                 _ => unreachable!(),
             };
             assert!(rendered.contains(expected_trigger), "{name}: {rendered}");

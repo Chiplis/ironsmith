@@ -9451,7 +9451,7 @@ pub fn parse_choose_player_as_enters_line(
     // different players, recorded together for "the chosen players".
     if let ["choose", count, "players"] = tail_words.as_slice()
         && let Some(count) = parse_number_word_i32(count)
-            .and_then(|count| u32::try_from(count).ok())
+            .and_then(|count| crate::util::narrowed_u32(count))
             .filter(|count| *count >= 2)
     {
         // The whole choice ("choose two players") is read into the count.

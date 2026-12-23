@@ -265,13 +265,12 @@ pub(super) fn resolve_damage_target_for_effect(
     if matches!(spec.base(), ChooseSpec::SourceController) { return Ok(DamageTarget::Player(ctx.controller)); }
     // Two targets of one instruction (protected and destination) each come
     // from the assignment declared for exactly that spec.
-    if let Some(target) = ctx
-        .target_assignments
-        .iter()
-        .find(|assignment| assignment.spec == *spec)
-        .and_then(|assignment| ctx.targets.get(assignment.range.clone()))
-        .and_then(|targets| targets.first())
-    {
+    if let Some(assignment) = ctx.target_assignments.iter().find(|a| a.spec == *spec) {
+        // An empty assignment means this recipient became illegal. Never
+        // substitute the other recipient just because its type also matches.
+        let target = ctx.targets.get(assignment.range.clone())
+            .and_then(|targets| targets.first())
+            .ok_or(ExecutionError::InvalidTarget)?;
         return match target {
             crate::effects::ResolvedTarget::Object(object) => {
                 if game.object(*object).is_some() {
@@ -328,6 +327,24 @@ mod tests {
                 .with_supertype(Supertype::Legendary)
                 .you_control(),
         ))
+    }
+
+    #[test]
+    fn illegal_redirect_recipient_cannot_borrow_the_other_target() {
+        let mut game = crate::tests::test_helpers::setup_two_player_game();
+        let alice = PlayerId(0);
+        let survivor = create_creature(&mut game, "Survivor", alice, 81_000, vec![]);
+        let spec = ChooseSpec::target(ChooseSpec::Object(crate::target::ObjectFilter::creature()));
+        let mut ctx = ExecutionContext::new_default(game.new_object_id(), alice)
+            .with_targets(vec![ResolvedTarget::Object(survivor)])
+            .with_target_assignments(vec![crate::game_state::TargetAssignment {
+                spec: spec.clone(),
+                range: 0..0,
+            }]);
+        assert!(matches!(
+            resolve_damage_target_for_effect(&mut game, &mut ctx, &spec),
+            Err(ExecutionError::InvalidTarget)
+        ));
     }
 
     #[test]

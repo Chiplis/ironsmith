@@ -8,15 +8,88 @@ use crate::effects::helpers::{
     resolve_single_object_for_effect, resolve_single_target_from_spec, resolve_value_wide,
 };
 use crate::effects::{CompletedEffectOutputs, EffectExecutor, RemoveAnyCountersAmongEffect};
-use crate::effects::{ExecutionContext, ExecutionError, ResolvedTarget};
+use crate::effects::{CostExecutableEffect, CostValidationError, ExecutionContext, ExecutionError, ResolvedTarget};
+use crate::filter::{CounterConstraint, ObjectFilter};
 use crate::game_state::{GameState, Target};
 use crate::object::CounterType;
 use crate::target::ChooseSpec;
 pub use ironsmith_core::RemoveUpToAnyCountersEffect;
 
 crate::effect_defaults!(RemoveUpToAnyCountersEffect => RemoveUpToAnyCountersEffect;
-    EffectStructure, CostCapability, ManaProductionCapability, EffectForecast
+    EffectStructure, ManaProductionCapability, EffectForecast
 );
+
+// A mandatory payment must come from one eligible permanent. Ordinary
+// removal effects can still remove as many counters as possible.
+fn payment_filter(
+    effect: &RemoveUpToAnyCountersEffect,
+    required: u64,
+) -> Option<ObjectFilter> {
+    if effect.up_to || required == 0 || effect.target.is_target() {
+        return None;
+    }
+    let ChooseSpec::Object(filter) = effect.target.base() else {
+        return None;
+    };
+    let mut filter = filter.clone();
+    // Retain any independent restriction on the kind of counter present.
+    if filter.with_counter.is_some() {
+        let mut combined = ObjectFilter::default();
+        combined.zone = filter.zone;
+        combined.any_of.push(filter);
+        filter = combined;
+    }
+    filter.with_counter = Some(CounterConstraint::AtLeast {
+        counter_type: None,
+        count: u32::try_from(required).ok()?,
+    });
+    Some(filter)
+}
+
+impl crate::effects::CostCapability for RemoveUpToAnyCountersEffect {
+    fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
+        if !self.target.is_target() && matches!(self.target.base(), ChooseSpec::Object(_)) {
+            Some(self)
+        } else {
+            None
+        }
+    }
+}
+
+impl CostExecutableEffect for RemoveUpToAnyCountersEffect {
+    fn can_execute_as_cost(
+        &self,
+        game: &GameState,
+        source: crate::ids::ObjectId,
+        controller: crate::ids::PlayerId,
+    ) -> Result<(), CostValidationError> {
+        let mut ctx = ExecutionContext::new_default(source, controller);
+        self.can_execute_as_cost_with_context(game, &mut ctx, crate::costs::PaymentReason::Effect)
+    }
+
+    fn can_execute_as_cost_with_context(
+        &self,
+        game: &GameState,
+        ctx: &mut ExecutionContext,
+        _reason: crate::costs::PaymentReason,
+    ) -> Result<(), CostValidationError> {
+        let required = resolve_value_wide(game, &self.max_count, ctx)
+            .map_err(CostValidationError::ExecutionFailed)?.max(0) as u64;
+        if self.up_to || required == 0 {
+            return Ok(());
+        }
+        let Some(filter) = payment_filter(self, required) else {
+            return Err(CostValidationError::Other("unsupported counter payment selection".into()));
+        };
+        if crate::effects::helpers::candidate_object_ids_for_filter(game, &filter, ctx)
+            .into_iter().any(|id| !game.is_phased_out(id))
+        {
+            Ok(())
+        } else {
+            Err(CostValidationError::NotEnoughObjects)
+        }
+    }
+}
 
 /// Effect that removes up to a number of counters of ANY type from a target.
 ///
@@ -125,7 +198,14 @@ pub(super) fn select_up_to_any_counter_removal(
         | ChooseSpec::SourceController
         | ChooseSpec::SourceOwner
         | ChooseSpec::EachPlayer(_) => resolve_single_target_from_spec(game, &effect.target, ctx)?,
-        _ => ResolvedTarget::Object(resolve_single_object_for_effect(game, ctx, &effect.target)?),
+        _ => {
+            let choice = ctx.mana.payment_reason
+                .and_then(|_| payment_filter(effect, max_count))
+                .map(|filter| ChooseSpec::Object(filter).with_count(effect.target.count()));
+            ResolvedTarget::Object(resolve_single_object_for_effect(
+                game, ctx, choice.as_ref().unwrap_or(&effect.target),
+            )?)
+        }
     };
 
     // Get available counters on the target

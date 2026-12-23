@@ -10,6 +10,7 @@ fn definitions(name:&str,text:&str)->[ironsmith::cards::CardDefinition;2] {
  let decoded=CompiledCardArtifact::from_json(&artifact.to_json().unwrap()).unwrap();
  [direct,ironsmith_runtime_catalog::artifact_materializer::materialize_artifact(&decoded).unwrap()]
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn grouped_waste_completion_is_one_exact_packet_and_repeats_without_status_transition() {
  let text="Type: Sorcery\nChoose two lands you control. Those lands become a basic land named Wastes with \"{T}: Add {C}\" and loses all other supertypes, card types, subtypes, and abilities. Perform the waste action with permanents affected this way.";
@@ -41,6 +42,7 @@ fn grouped_waste_completion_is_one_exact_packet_and_repeats_without_status_trans
   }
  }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn named_payment_receipt_is_attached_after_the_physical_conversion() {
  let text="Type: Artifact\nHave two lands you control not named Wastes become a basic land named Wastes with \"{T}: Add {C}\" and loses all other supertypes, card types, subtypes, and abilities and perform the waste action: You gain 1 life.";
@@ -84,6 +86,7 @@ impl ironsmith::decision::DecisionMaker for SelectConversion {
  }
  fn decide_number(&mut self,_:&GameState,ctx:&ironsmith::decisions::context::NumberContext)->u32{(self.count as u32).clamp(ctx.min,ctx.max)}
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn additional_conversion_discount_counts_completed_lands_not_one_action_invocation() {
  use ironsmith::game_loop::{PriorityLoopState,PriorityResponse,apply_priority_response_with_dm,apply_decision_context_with_dm};

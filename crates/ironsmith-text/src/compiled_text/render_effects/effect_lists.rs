@@ -4167,10 +4167,11 @@ pub(crate) fn describe_target_opponent_repeat_draw_exchange(effects: &[Effect]) 
         || self_draw.result_label.is_some()
     { return None; }
     let self_draw = describe_choose_number_then_draw_that_many(&self_draw.effects)?;
+    let self_draw = self_draw.strip_prefix("you ").unwrap_or(&self_draw);
     let amount = small_number_word(u32::try_from(opponent_count).ok()?).unwrap_or_else(|| opponent_count.to_string());
     let noun = if opponent_count == 1 { "card" } else { "cards" };
     Some(format!(
-        "Target opponent draws {amount} {noun}, then {self_draw}. That opponent may repeat this process as many times as they choose"
+        "Target opponent draws {amount} {noun}, then you {self_draw}. That opponent may repeat this process as many times as they choose"
     ))
 }
 
@@ -7556,7 +7557,9 @@ pub(super) fn is_haste_until_eot_for_tag(
 }
 
 pub(super) fn gain_control_followup_untap_target_text(target: &str) -> &'static str {
-    if target.contains("creature") {
+    if target == "enchanted permanent" || target == "equipped permanent" {
+        "that permanent"
+    } else if target.contains("creature") {
         "that creature"
     } else {
         "it"
@@ -9926,7 +9929,7 @@ pub(super) fn describe_roll_die_with_numeric_result_table(effects: &[Effect]) ->
             .downcast_ref::<crate::effects::CreateTokenCopyEffect>()
             .cloned()
     };
-    let mut first_copy: Option<crate::effects::CreateTokenCopyEffect> = None;
+    let mut first_copy: Option<(crate::effects::CreateTokenCopyEffect, Option<String>)> = None;
     let mut last_label: Option<String> = None;
     for effect in branches {
         let if_effect = unwrap_if_effect(effect)?;
@@ -9957,15 +9960,6 @@ pub(super) fn describe_roll_die_with_numeric_result_table(effects: &[Effect]) ->
             first_created = created;
         }
         let copied = leading_copy(branch_effects);
-        let copy_back_reference = match (&first_copy, &copied, branch_effects) {
-            (Some(first), Some(copy), [_only]) if first == copy => {
-                Some("Create one of those tokens".to_string())
-            }
-            _ => None,
-        };
-        if first_copy.is_none() {
-            first_copy = copied;
-        }
         // "You may roll again" (Delina, Wild Mage): inside a die table the
         // repeat prompt re-rolls the die.
         let roll_again = matches!(
@@ -9975,8 +9969,8 @@ pub(super) fn describe_roll_die_with_numeric_result_table(effects: &[Effect]) ->
                 .is_some()
         )
         .then(|| "You may roll again".to_string());
-        let back_reference = back_reference.or(copy_back_reference).or(roll_again);
-        let lone_copy = matches!(branch_effects, [_]) && leading_copy(branch_effects).is_some();
+        let back_reference = back_reference.or(roll_again);
+        let lone_copy = branch_effects.len() == 1 && copied.is_some();
         let (branch, copy_ending) = super::single_effects_late::with_token_copy_reading_ending(|| crate::compiled_text::with_named_reference(declared_stack_object.clone(), || back_reference.or_else(|| mass_exiled_tag
             .as_ref()
             .and_then(|tag| describe_mass_exile_roll_branch(branch_effects, tag))
@@ -9993,14 +9987,29 @@ pub(super) fn describe_roll_die_with_numeric_result_table(effects: &[Effect]) ->
                     .flatten()
             }))
             .unwrap_or_else(|| describe_result_branch_effect_list(branch_effects))));
-        // A lone token copy's reading can end with its granted ability's
-        // closed quote, which already closes the row's sentence.
-        let branch_ending = if lone_copy {
+        // Independently compiled grants can have distinct runtime executors.
+        // Compare complete lone-copy readings too, before merging any followups.
+        let repeated_copy = match (&first_copy, copied) {
+            (Some((first, reading)), Some(copy)) if lone_copy => {
+                first == &copy || reading.as_ref() == Some(&branch)
+            }
+            (None, Some(copy)) => {
+                first_copy = Some((copy, lone_copy.then(|| branch.clone())));
+                false
+            }
+            _ => false,
+        };
+        let branch = if repeated_copy {
+            "Create one of those tokens".to_string()
+        } else {
+            capitalize_first(branch.trim_end_matches('.'))
+        };
+        // Only the full description can end in a granted ability's closed quote.
+        let branch_ending = if lone_copy && !repeated_copy {
             copy_ending
         } else {
             ironsmith_core::sentence_punctuation::SentenceEnding::Open
         };
-        let branch = capitalize_first(branch.trim_end_matches('.'));
         // Two branches over the same result range are one printed row.
         if authored_label.is_none()
             && last_label.as_deref() == Some(numeric_label.as_str())
@@ -10710,6 +10719,13 @@ pub(super) fn describe_continuous_choose_attach_sequence(effects: &[Effect]) -> 
     let continuous_text = describe_effect(continuous_effect)
         .trim_end_matches('.')
         .to_string();
+    let continuous_text = if let Some(duration) =
+        continuous_text.strip_prefix("Each Vehicle you control becomes an artifact creature ")
+    {
+        format!("Vehicles you control become artifact creatures {duration}")
+    } else {
+        continuous_text
+    };
     let choice_text = describe_choose_selection(choose);
     Some(format!(
         "{continuous_text}. Choose {choice_text}. {}",
@@ -27328,7 +27344,7 @@ pub(super) fn describe_looked_battlefield_then_shuffle(
     choose: &crate::effects::ChooseObjectsEffect,
     move_effect: &Effect,
     shuffle: &crate::effects::ShuffleLibraryEffect,
-    _optionality_from_outer_may: bool,
+    optionality_from_outer_may: bool,
     inline_comma_then: bool,
 ) -> Option<String> {
     if choose.is_search
@@ -27349,8 +27365,11 @@ pub(super) fn describe_looked_battlefield_then_shuffle(
         return None;
     }
 
-    let selection = describe_looked_battlefield_selection(choose)?;
-    let actor = if choose.count.min == 0 {
+    let mut selection = describe_looked_battlefield_selection(choose)?;
+    if optionality_from_outer_may && let Some(noun) = selection.strip_prefix("up to one ") {
+        selection = with_indefinite_article(noun);
+    }
+    let actor = if choose.count.min == 0 || optionality_from_outer_may {
         if choose.chooser == PlayerFilter::You {
             "You may put".to_string()
         } else {
@@ -28321,6 +28340,12 @@ fn describe_shared_duration_permission_and_entry_rule(effects: &[Effect]) -> Opt
 }
 
 pub(crate) fn describe_effect_clause_list(effects: &[Effect]) -> Option<String> {
+    if let [search, shuffle] = effects
+        && let Some((text, 2)) =
+            describe_wrapped_search_for_each_then_conditional_shuffle(&[search, shuffle])
+    {
+        return Some(text);
+    }
     if let Some(text) = describe_player_and_card_name_choice(effects) {
         return Some(lowercase_first(&text));
     }

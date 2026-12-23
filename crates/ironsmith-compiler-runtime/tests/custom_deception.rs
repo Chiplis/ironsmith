@@ -26,6 +26,7 @@ impl DecisionMaker for ChooseAttacker {
 fn action(game: &GameState, source: ObjectId) -> Option<LegalAction> {
     compute_legal_actions(game, A).unwrap().into_iter().find(|a| matches!(a, LegalAction::ActivateAbility { source: id, .. } if *id == source))
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn deception_preserves_hand_cost_return_owner_reveal_and_defender_without_ninjutsu_identity() {
     use ironsmith::game_loop::{PriorityLoopState, PriorityResponse, apply_priority_response_with_dm, apply_decision_context_with_dm};

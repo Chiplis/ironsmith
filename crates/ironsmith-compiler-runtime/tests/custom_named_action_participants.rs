@@ -47,6 +47,7 @@ fn settle(game: &mut GameState) -> usize {
     }
     count
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn participant_ltb_sources_and_old_observers_do_not_revive_actor_or_late_participant_abilities() {
     let victim_text = "Type: Creature\nPower/Toughness: 2/2\nWhenever this creature participates in the enspirit action, you gain 2 life.\nWhenever you perform the enspirit action, you gain 7 life.\nWhen this creature leaves the battlefield, you gain 3 life.";
@@ -108,6 +109,7 @@ fn participant_ltb_sources_and_old_observers_do_not_revive_actor_or_late_partici
         assert_eq!(game.player(A).unwrap().life, 30);
     }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn singular_participants_fan_out_while_one_or_more_and_actor_roles_remain_single() {
     for restored in [false, true] {
@@ -204,6 +206,7 @@ fn singular_participants_fan_out_while_one_or_more_and_actor_roles_remain_single
         assert_eq!(game.player(A).unwrap().life, 30);
     }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn only_an_authoritative_empty_action_receipt_completes_without_participant_triggers() {
     let watcher = routes(

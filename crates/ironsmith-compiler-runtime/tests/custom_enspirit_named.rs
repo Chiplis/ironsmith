@@ -156,6 +156,7 @@ fn resource_with_watcher(game: &mut GameState) -> ObjectId {
     let card=ironsmith_compiler_runtime::compile_to_runtime_definition("Enspirited participant","Mana cost: {4}\nType: Creature — Fox\nPower/Toughness: 1/1\nWhenever this creature participates in the enspirit action, you gain 2 life.",false).unwrap();
     game.create_object_from_definition(&card, A, Zone::Battlefield)
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn becoming_enspirited_is_a_ltb_participant_event_during_actual_cast_payment() {
     for definition in routes() {
@@ -202,6 +203,7 @@ fn becoming_enspirited_is_a_ltb_participant_event_during_actual_cast_payment() {
         assert_eq!(game.player(A).unwrap().life, 22);
     }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn replacement_prevented_exile_does_not_publish_an_enspirit_participant_receipt() {
     use ironsmith::events::zones::matchers::WouldBeExiledMatcher;

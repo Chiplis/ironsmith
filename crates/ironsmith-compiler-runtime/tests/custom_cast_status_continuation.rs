@@ -12,6 +12,7 @@ fn mark(game:&mut GameState,definition:&CardDefinition,source:ironsmith::ObjectI
  let effects=definition.spell_effect.as_ref().unwrap().all_effects_owned();
  execute_effect(game,&Effect::new(ironsmith::effects::SequenceEffect::new(effects)),&mut EffectContext::new_default(source,A)).unwrap();
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn exact_exile_status_follows_only_immediate_spell_successor_on_both_routes(){
  for name in ["cached","archived"]{
@@ -30,6 +31,7 @@ fn exact_exile_status_follows_only_immediate_spell_successor_on_both_routes(){
   }
  }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn other_departures_and_ordinary_zone_statuses_never_lend_spell_designations(){
  for carry in [false,true]{

@@ -158,7 +158,7 @@ fn parse_mana_life_payment_line<'a>(
         opt(primitives::comma()),
         primitives::phrase(&["you", "may", "pay"]),
         primitives::number_token
-            .verify_map(|life| u8::try_from(life).ok().filter(|life| *life > 0)),
+            .verify_map(|life| crate::util::narrowed_u8(life).filter(|life| *life > 0)),
         primitives::phrase(&["life", "rather", "than", "pay", "that", "mana"]),
         primitives::sentence_end(),
     )

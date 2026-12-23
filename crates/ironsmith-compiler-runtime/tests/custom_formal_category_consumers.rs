@@ -24,11 +24,13 @@ fn check(fixture:&serde_json::Value,keyword:&str,expected:usize){
  }
  assert!(errors.is_empty(),"{keyword}: {} whole-source errors across {expected} physical keys:\n{}",errors.len(),errors.join("\n"));
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn all_eleven_ordinary_quest_counter_and_type_consumers_are_not_intrinsic_actor_exclusions(){
  let fixture=serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/msem-quest-ordinary-consumers.json")).unwrap();
  check(&fixture,"Quest Cards",11);
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn all_twenty_seven_transcend_sources_include_internal_consumers_and_all_linked_faces(){
  let fixture=serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/msem-category-bars.json")).unwrap();

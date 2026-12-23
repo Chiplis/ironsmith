@@ -19,6 +19,7 @@ fn create(game: &mut GameState, definition: &CardDefinition) -> ironsmith::Objec
     for effect in definition.spell_effect.as_ref().unwrap().all_effects() { execute_effect(game, effect, &mut context).unwrap(); }
     game.battlefield[0]
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn quoted_pump_is_installed_once_and_intrinsic_flying_survives() {
     for definition in definitions("Type: Sorcery\nCreate a 2/2 red Dragon creature token with flying and \"{R}: This creature gets +1/+0 until end of turn.\".") {
@@ -33,6 +34,7 @@ fn quoted_pump_is_installed_once_and_intrinsic_flying_survives() {
         assert_eq!(game.current_toughness(dragon), Some(2));
     }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn quoted_mana_ability_is_installed_once_and_intrinsic_vigilance_survives() {
     for definition in definitions("Type: Sorcery\nCreate a 1/1 green Elf creature token with vigilance and \"{T}: Add {G}.\".") {

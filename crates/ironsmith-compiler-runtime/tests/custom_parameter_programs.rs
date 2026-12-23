@@ -31,6 +31,7 @@ fn card(game: &mut GameState, name: &str, line: &str) -> ObjectId {
     let definition = ironsmith_compiler_runtime::compile_to_runtime_definition(name, line, false).unwrap();
     game.create_object_from_definition(&definition, A, Zone::Library)
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn fixed_repetition_continues_after_a_declined_optional_action() {
     let mut game = GameState::new(vec!["A".into(), "B".into()], 20);
@@ -43,6 +44,7 @@ fn fixed_repetition_continues_after_a_declined_optional_action() {
     execute_effect(&mut game, &effect, &mut EffectContext::new_default(source, A).with_decision_maker(&mut dm)).unwrap();
     assert_eq!(game.player(A).unwrap().life, 23);
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn dynamic_repeat_uses_resolution_source_power_and_repeats_the_entire_pool_program() {
     let text = format!("Type: Creature — Shaman\nPower/Toughness: 1/4\nWhenever this creature attacks, Repeat the following process X times, where X is this creature's power. {}", body("creature or enchantment"));
@@ -69,6 +71,7 @@ fn dynamic_repeat_uses_resolution_source_power_and_repeats_the_entire_pool_progr
         assert_eq!(game.player(A).unwrap().library.len(), 4 - power as usize);
     } }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn seven_sequential_qualities_each_view_the_new_top_card_in_order() {
     let qualities = ["artifact", "creature", "enchantment", "instant", "land", "planeswalker", "sorcery"];

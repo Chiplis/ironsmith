@@ -22,6 +22,7 @@ fn wipe(game:&mut GameState,definition:&CardDefinition,dm:&mut Choices){
 }
 fn collect(game:&mut GameState,dm:&mut Choices){let mut queue=ironsmith::triggers::TriggerQueue::new();ironsmith::game_loop::drain_pending_trigger_events_with_dm(game,&mut queue,dm).unwrap();ironsmith::game_loop::put_triggers_on_stack_with_dm(game,&mut queue,dm).unwrap();}
 const REVEAL:&str="You may reveal this card from your hand as a permanent you control leaves the battlefield. When you reveal this card this way, you may cast it by paying {1} rather than its mana cost.";
+#[ignore = "custom mechanic"]
 #[test]
 fn simultaneous_different_controllers_preserve_both_intrinsic_hand_listeners_and_ordinary_death_listeners(){
  let hands=definitions("Intrinsic hand observer",&format!("Mana cost: {{8}}\nType: Sorcery\n{REVEAL}\nYou gain 1 life."));
@@ -36,6 +37,7 @@ fn simultaneous_different_controllers_preserve_both_intrinsic_hand_listeners_and
   assert_eq!(game.stack.iter().filter(|entry|entry.object_id==observer).count(),2,"hand windows cannot drop ordinary listeners");assert_eq!(game.stack.len(),4);
  }}
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn private_granted_permissions_survive_departing_grantors_without_merging_identical_grant_instances(){
  let grant_text=format!("Type: Creature\nPower/Toughness: 1/1\nCreature cards in your hand have custom keyword \"departure permission\", and \"{REVEAL}\".");

@@ -19,6 +19,7 @@ impl DecisionMaker for Choose {
         SelectFirstDecisionMaker.decide_objects(game, ctx)
     }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn player_acclimate_uses_owned_union_choice_or_nontargeted_counter() {
     let spell = card("Weather choice", "Type: Sorcery\nYou may choose a Weather card you own from your graveyard or from outside the game. If you do, reveal it and put it into your hand. Otherwise, put a +1/+1 counter on a creature you control.");

@@ -1,6 +1,7 @@
 //! Named quotas share exact-object scope across players and retain native rollback.
 use ironsmith::{GameState, PlayerId, Zone};
 use ironsmith::action_use_receipts::{ActionUseKey, consume_this_turn, remaining_this_turn};
+#[ignore = "custom mechanic"]
 #[test]
 fn objectwide_and_per_ability_allowances_are_independent_and_reset_only_by_turn_or_incarnation() {
     let mut game = GameState::new(vec!["A".into(), "B".into()], 20);

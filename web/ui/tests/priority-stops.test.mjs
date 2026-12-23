@@ -94,7 +94,6 @@ test('combat step stops remain independent of a broad combat stop and rearm for 
   stops.cycleStop('phase:Combat', combat('begin combat'));
   stops.cycleStop('phase:Combat', combat('begin combat'));
   stops.cycleStop('step:DeclareBlockers', combat('begin combat'));
-  stops.cycleStop('step:DeclareBlockers', combat('begin combat'));
   assert.match(stops.stopReason(combat('begin combat')), /Combat/);
   stops.beforeCommand(pass, combat('begin combat'));
   assert.equal(stops.stopReason(combat('declare attackers')), null);
@@ -293,6 +292,8 @@ test('seat stops override defaults independently and persist every mode', async 
   for (const player of [0, 1, 2, 3]) {
     const expected = player === 0 ? { 'phase:Main': 'always', 'phase:Main2': 'can_act' }
       : { 'phase:Main': 'can_act', 'phase:End': 'can_act' };
+    expected['step:DeclareAttackers'] = 'can_act';
+    expected['step:DeclareBlockers'] = 'can_act';
     for (const key of PRIORITY_STOP_KEYS) assert.equal(priorityStopMode(controller.getSnapshot().stops, key, player), expected[key]);
   }
   controller.cycleStop('phase:Main', state(), 1);
@@ -403,3 +404,30 @@ test('policy countdown pauses, defers, expires once and cancels on changed prior
  stops.armWindow(pending.id);clock+=3000;
  assert.equal(stops.expire(pending.id,{...onStack(11),decision:{kind:'priority',player:1}}),false);
 });
+
+for (const active_player of [0, 1]) {
+  test(`default post-attack priority on player ${active_player}'s turn precedes blocks`, () => {
+    const stops = createPriorityStops({ phaseStopsEnabled: true, initialStops: {} });
+    const combat = state({ active_player, phase: 'combat phase', step: 'declare attackers step' });
+    const declaring = { ...combat, decision: { kind: 'attackers', player: active_player } };
+    stops.beforeCommand({ type: 'declare_attackers' }, declaring);
+    assert.equal(stops.stopReason(combat, false), null);
+    assert.equal(stops.stopReason(combat, null), CHECKING_PLAYABLE_ACTIONS);
+    assert.equal(stops.stopReason(combat, true), 'stop at DeclareAttackers');
+    stops.cycleStop('step:DeclareAttackers', combat, active_player);
+    stops.cycleStop('step:DeclareAttackers', combat, active_player);
+    assert.equal(stops.stopReason(combat, true), null);
+  });
+
+  test(`default post-block priority on player ${active_player}'s turn survives declaring blocks`, () => {
+    const stops = createPriorityStops({ phaseStopsEnabled: true, initialStops: {} });
+    const combat = state({ active_player, phase: 'combat phase', step: 'declare blockers step' });
+    const declaring = { ...combat, decision: { kind: 'blockers', player: 1 - active_player } };
+    stops.beforeCommand({ type: 'declare_blockers', declarations: [] }, declaring);
+    assert.equal(stops.stopReason(combat, false), null);
+    assert.equal(stops.stopReason(combat, null), CHECKING_PLAYABLE_ACTIONS);
+    assert.equal(stops.stopReason(combat, true), 'stop at DeclareBlockers');
+    stops.beforeCommand(pass, combat);
+    assert.equal(stops.stopReason(combat, true), null);
+  });
+}

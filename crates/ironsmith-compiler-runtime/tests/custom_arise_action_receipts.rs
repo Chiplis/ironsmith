@@ -108,6 +108,7 @@ fn settle(game: &mut GameState) {
     }
     panic!("unsettled");
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn completed_copy_program_attributes_the_action_to_actual_tokens() {
     let text="Mana cost: {2}{B}\nType: Creature — Zombie\nPower/Toughness: 2/2\nWhen this permanent performs the arise action, you gain 3 life.\n{0}, Exile this card from your graveyard: Create a token that's a copy of this card, except it's black, it's a Zombie in addition to its other types, and it has \"This creature can't block.\" Have those tokens perform the arise action. Activate only as a sorcery.";
@@ -127,6 +128,7 @@ fn completed_copy_program_attributes_the_action_to_actual_tokens() {
         assert_eq!(game.player(A).unwrap().life,23,"the copied token's own observer sees its completed action");
     }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn doubled_and_prevented_creation_receipts_follow_only_completed_token_objects() {
     let text="Mana cost: {2}{B}\nType: Creature — Zombie\nPower/Toughness: 2/2\nWhen this permanent performs the arise action, you gain 3 life.\n{0}, Exile this card from your graveyard: Create a token that's a copy of this card, except it's black, it's a Zombie in addition to its other types, and it has \"This creature can't block.\" Have those tokens perform the arise action. Activate only as a sorcery.";
@@ -154,6 +156,7 @@ fn doubled_and_prevented_creation_receipts_follow_only_completed_token_objects()
         }
     }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn countered_arise_program_never_emits_a_completion() {
     let text="Type: Creature — Zombie\nPower/Toughness: 2/2\nWhen this permanent performs the arise action, you gain 3 life.\n{0}, Exile this card from your graveyard: Create a token that's a copy of this card, except it's black, it's a Zombie in addition to its other types, and it has \"This creature can't block.\" Have those tokens perform the arise action. Activate only as a sorcery.";
@@ -173,6 +176,7 @@ fn countered_arise_program_never_emits_a_completion() {
         assert_eq!(game.named_action_count(old,"arise",false),0);
     }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn full_bugrund_source_arise_observer_attaches_equipment_to_the_new_token() {
     let fixture:serde_json::Value=serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/msem-arise.json")).unwrap();

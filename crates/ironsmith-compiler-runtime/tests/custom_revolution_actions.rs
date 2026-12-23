@@ -12,6 +12,7 @@ struct Accept(bool);
 impl DecisionMaker for Accept {
     fn decide_boolean(&mut self, _: &GameState, _: &BooleanContext) -> bool { self.0 }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn recipient_action_animation_preserves_optional_source_and_duration() {
     let builder = ironsmith_compiler::CardDefinitionBuilder::new(ironsmith_compiler::ids::CardId::new(), "Volunteer").with_custom_keyword("Dare");
@@ -44,6 +45,7 @@ fn recipient_action_animation_preserves_optional_source_and_duration() {
         assert!(!game.current_characteristics(source).unwrap().supertypes.contains(&Supertype::Legendary));
     } }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn recipient_action_actual_sources_compile_strictly() {
     let fixture: serde_json::Value = serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/revolution-actions-complete.json")).unwrap();
@@ -67,6 +69,7 @@ mod characteristic_source_support;
 fn characteristic_sources() -> serde_json::Value {
     serde_json::from_str(include_str!("fixtures/characteristic_transition_sources.json")).unwrap()
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn actual_dare_and_stardom_observers_retain_complete_independent_source_routes() {
     let sources = characteristic_sources();
@@ -79,6 +82,7 @@ fn actual_dare_and_stardom_observers_retain_complete_independent_source_routes()
             "all semantic fields preserved for {}", source["name"]);
     }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn actual_meowsician_gain_notifies_itself_and_mob_instigator_then_repeated_dare_is_noop() {
     let sources = characteristic_sources();

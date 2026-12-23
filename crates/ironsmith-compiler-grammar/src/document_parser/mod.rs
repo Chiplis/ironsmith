@@ -4425,6 +4425,13 @@ fn parse_card_text_to_semantic_document(
     }
     let mut preprocessed =
         preprocess_document_with_provenance(card, text.as_str(), context.provenance().clone())?;
+    context.oracle_short_name = crate::util::record_oracle_short_self_name(
+        &card_name,
+        preprocessed.items.iter().filter_map(|item| match item {
+            PreprocessedItem::Line(line) => Some(line.info.source_tokens.as_slice()),
+            PreprocessedItem::Metadata(_) => None,
+        }),
+    );
     // Preflight checks read the authored token stream of every line the
     // document phase produced — the same words, tokenized once.
     let authored_lines: Vec<&[OwnedLexToken]> = preprocessed

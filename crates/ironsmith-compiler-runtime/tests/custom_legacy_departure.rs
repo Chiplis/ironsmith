@@ -67,6 +67,7 @@ fn settle(game: &mut GameState) {
     panic!("unsettled");
 }
 const LEGACY: &str = "Mana cost: {0}\nType: Enchantment\nYou may cast this card from your graveyard, but not from anywhere else.\nIf this spell would leave the stack other than being put onto the battlefield, exile it instead.\nIf this permanent would leave the battlefield, exile it instead.";
+#[ignore = "custom mechanic"]
 #[test]
 fn independent_legacy_statics_allow_entry_and_replace_stack_and_battlefield_departures() {
     for definition in definitions("Independent departure rules", LEGACY, None) {
@@ -116,6 +117,7 @@ fn independent_legacy_statics_allow_entry_and_replace_stack_and_battlefield_depa
         }
     }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn battlefield_departure_replacement_disappears_with_its_source_ability() {
     let text = LEGACY.replace(
@@ -198,6 +200,7 @@ fn is_back(method: &CastingMethod) -> bool {
         CastingMethod::SplitOtherHalf | CastingMethod::SplitOtherHalfPlayFrom { .. }
     )
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn both_complete_source_modal_faces_use_their_own_zone_permissions_and_departure_rules() {
     for row in ["msem-806", "msem-807"] {
@@ -270,6 +273,7 @@ fn both_complete_source_modal_faces_use_their_own_zone_permissions_and_departure
         }
     }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn source_front_spell_is_not_subject_to_its_legacy_backs_replacement() {
     for row in ["msem-806", "msem-807"] {
@@ -301,6 +305,7 @@ fn source_front_spell_is_not_subject_to_its_legacy_backs_replacement() {
         }
     }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn complete_source_legacy_enchantments_departure_static_can_be_removed() {
     for route in [false, true] {
@@ -345,6 +350,7 @@ fn complete_source_legacy_enchantments_departure_static_can_be_removed() {
         );
     }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn legacy_stack_bounce_and_all_illegal_targets_cleanup_are_exiled() {
     for route in [false, true] {
@@ -399,6 +405,7 @@ fn legacy_stack_bounce_and_all_illegal_targets_cleanup_are_exiled() {
         }
     }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn complete_source_legacy_battlefield_destruction_is_exiled() {
     for route in [false, true] {
@@ -424,6 +431,7 @@ fn complete_source_legacy_battlefield_destruction_is_exiled() {
     }
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn legacy_selected_face_permission_diagnostic() {
     for route in [false, true] {

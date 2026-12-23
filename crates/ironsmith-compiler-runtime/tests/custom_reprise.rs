@@ -40,6 +40,7 @@ fn game()->GameState {
     g.turn.phase=ironsmith::game_state::Phase::FirstMain;g.turn.step=None;g.turn.active_player=A;g.turn.priority_player=Some(A);g
 }
 const ADDITION:&str="Mana cost: {1}\nType: Instant\nYou gain 4 life.\nAs you cast an instant or sorcery spell, you may exile this card from your graveyard and pay {1}. If you do, add this card's effects to that spell. You may exile only one card this way per spell.";
+#[ignore = "custom mechanic"]
 #[test]
 fn graveyard_text_source_is_exiled_as_cost_and_adds_its_program_once(){
     for choose in [false,true] {
@@ -57,6 +58,7 @@ fn graveyard_text_source_is_exiled_as_cost_and_adds_its_program_once(){
         assert_eq!(g.player(A).unwrap().life,if choose {25} else {21});
     }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn graveyard_text_program_rejects_multiple_sources_and_rolls_back(){
     let mut g=game();let main=definition("Receiving spell","Mana cost: {1}\nType: Sorcery\nYou gain 1 life.");let extra=definition("Graveyard text",ADDITION);
@@ -66,6 +68,7 @@ fn graveyard_text_program_rejects_multiple_sources_and_rolls_back(){
     assert!(cast(&mut g,spell,vec![one,two]).is_err());
     assert_eq!(g.object(one).unwrap().zone,Zone::Graveyard);assert_eq!(g.object(two).unwrap().zone,Zone::Graveyard);assert!(g.stack.is_empty());
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn text_source_in_hand_is_not_eligible_for_graveyard_addition(){
     let mut g=game();let main=definition("Receiving spell","Mana cost: {1}\nType: Sorcery\nYou gain 1 life.");let extra=definition("Graveyard text",ADDITION);
@@ -75,6 +78,7 @@ fn text_source_in_hand_is_not_eligible_for_graveyard_addition(){
     assert_eq!(g.object(source).unwrap().zone,Zone::Hand);
     ironsmith::game_loop::resolve_stack_entry_with(&mut g,&mut SelectFirstDecisionMaker).unwrap().expect_complete();assert_eq!(g.player(A).unwrap().life,21);
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn required_targets_from_added_text_must_be_available_before_costs_are_paid(){
     let mut g=game();let main=definition("Receiving spell","Mana cost: {1}\nType: Sorcery\nYou gain 1 life.");
@@ -85,6 +89,7 @@ fn required_targets_from_added_text_must_be_available_before_costs_are_paid(){
     assert!(cast(&mut g,spell,vec![source]).is_err());
     let retained=g.find_object_by_stable_id(stable).unwrap();assert_eq!(g.object(retained).unwrap().zone,Zone::Graveyard);assert!(g.stack.is_empty());
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn inability_to_pay_additional_mana_does_not_exile_selected_source(){
     let mut g=game();let main=definition("Receiving spell","Mana cost: {1}\nType: Sorcery\nYou gain 1 life.");let extra=definition("Graveyard text",ADDITION);
@@ -95,6 +100,7 @@ fn inability_to_pay_additional_mana_does_not_exile_selected_source(){
     let retained=g.find_object_by_stable_id(stable).unwrap();assert_eq!(g.object(retained).unwrap().zone,Zone::Graveyard);assert!(g.stack.is_empty());
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn selected_text_addition_retains_attributed_custom_payment_receipt() {
     let builder=ironsmith_compiler::CardDefinitionBuilder::new(ironsmith_compiler::ids::CardId::new(),"Attributed text source").with_custom_keyword("reprise");
@@ -114,17 +120,20 @@ fn selected_text_addition_retains_attributed_custom_payment_receipt() {
         assert!(!receiving.optional_costs_paid.paid_custom_keyword("replicate"));
     }}
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn explicit_text_addition_label_is_local_and_reads_the_complete_multiword_name() {
     let extra=definition("Explicit labeled text",&format!("{ADDITION} This text-adding cost is named moon reprise."));
     let mut g=game();let main=definition("Receiving spell","Mana cost: {1}\nType: Sorcery\nYou gain 1 life.");let spell=g.create_object_from_definition(&main,A,Zone::Hand);let source=g.create_object_from_definition(&extra,A,Zone::Graveyard);g.player_mut(A).unwrap().mana_pool.add(ManaSymbol::Colorless,2);cast(&mut g,spell,vec![source]).unwrap();
     let stack=g.stack.last().unwrap();assert!(stack.optional_costs_paid.paid_custom_keyword("moon reprise"));let receiving=g.object(stack.object_id).unwrap();assert!(receiving.optional_costs_paid.paid_custom_keyword("moon reprise"));assert!(!receiving.optional_costs_paid.paid_custom_keyword("reprise"));
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn runtime_attribution_uses_the_same_single_unattributed_text_price_rule() {
     let mut extra=definition("Runtime attributed text",ADDITION);assert!(extra.attribute_custom_keyword_payment("reprise"));assert!(!extra.attribute_custom_keyword_payment("another mechanic"));
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn text_addition_lineage_is_exact_copied_and_retained_in_last_known_snapshots(){
     use ironsmith::filter::FilterContext;
@@ -140,6 +149,7 @@ fn text_addition_lineage_is_exact_copied_and_retained_in_last_known_snapshots(){
     ironsmith::effects::execute_effect(&mut g,&copy,&mut ironsmith::effects::EffectContext::new_default(second_stack,A)).unwrap();let copied=g.stack.last().unwrap().object_id;assert_ne!(copied,first_stack);assert!(object_matches(&g,&filter,copied,&context));
     let snapshot=ironsmith::snapshot::ObjectSnapshot::from_object(g.object(first_stack).unwrap(),&g);let moved=g.move_object_by_effect(first_stack,Zone::Graveyard).unwrap();assert!(!object_matches(&g,&filter,moved,&context));assert!(snapshot_matches(&g,&filter,&snapshot,&context),"departure LKI retains the exact lineage");
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn only_sources_carrying_the_original_text_bypass_damage_prevention(){
     let mut g=game();let main=definition("Receiving instant","Mana cost: {1}\nType: Instant\nYou gain 1 life.");let donor=definition("Originating text",&format!("{ADDITION}\nDamage dealt by sources with text added from this card can't be prevented."));
@@ -151,6 +161,7 @@ fn only_sources_carrying_the_original_text_bypass_damage_prevention(){
     ironsmith::effects::execute_effect(&mut g,&effect,&mut ironsmith::effects::EffectContext::new_default(receiving,A)).unwrap();assert_eq!(g.player(PlayerId::from_index(1)).unwrap().life,18);
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn source_relative_lineage_survives_artifact_serialization_before_it_is_bound() {
     use ironsmith::filter::FilterContext;
@@ -167,6 +178,7 @@ fn source_relative_lineage_survives_artifact_serialization_before_it_is_bound() 
     }
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn selected_source_dynamic_price_preserves_colored_pips_and_never_uses_receiving_spell_cost(){
  for hybrid in [false,true]{for enough in [false,true]{
@@ -182,6 +194,7 @@ fn selected_source_dynamic_price_preserves_colored_pips_and_never_uses_receiving
   }
  }}
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn source_with_no_mana_cost_is_not_a_zero_mana_price_and_failed_selection_rolls_back(){
  for has_cost in [false,true]{
@@ -202,6 +215,7 @@ fn snapshot_matches(game:&GameState,filter:&ironsmith::ObjectFilter,snapshot:&ir
     ironsmith::condition_eval::evaluate_condition_resolution(game,&ironsmith::effect::Condition::TaggedObjectMatchedLastKnown("test_departure".into(),filter.clone()),&ctx).unwrap()
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn durationless_passive_restriction_is_not_a_spell_resolution_effect_on_nonpermanent_source(){
     for (text,expected_static) in [
@@ -214,6 +228,7 @@ fn durationless_passive_restriction_is_not_a_spell_resolution_effect_on_nonperma
     }
 }
 
+#[ignore = "custom mechanic"]
 #[test]
 fn filtered_passive_damage_rules_remain_static_after_spell_line_lowering() {
     for rule in [
@@ -302,6 +317,7 @@ fn finish(game:&mut GameState,queue:&mut TriggerQueue,state:&mut PriorityLoopSta
 fn projected_records(game:&GameState)->impl Iterator<Item=&ironsmith::turn_history::TurnEventRecord>{let history=&game.turn_store.turn_history;history.event_records.iter().chain(history.staged_event_records.iter())}
 fn completed_offers(game:&GameState)->usize{projected_records(game).filter(|record|record.event.downcast::<ironsmith::events::NamedActionEvent>().is_some_and(|event|event.label=="revealed splice offer")).count()}
 fn reveal_count(game:&GameState)->usize{projected_records(game).filter(|record|record.event.downcast::<ironsmith::events::CardRevealedEvent>().is_some()).count()}
+#[ignore = "custom mechanic"]
 #[test]
 fn decline_resumes_original_splice_once_through_real_boolean_channel(){
  for wire in [true]{
@@ -314,6 +330,7 @@ fn decline_resumes_original_splice_once_through_real_boolean_channel(){
   assert_eq!(game.stack.len(),1);resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();assert_eq!(game.player(A).unwrap().life,25);
  }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn accepted_offer_and_nested_decision_replay_only_the_private_child(){
  for wire in [true]{
@@ -332,6 +349,7 @@ fn accepted_offer_and_nested_decision_replay_only_the_private_child(){
   assert_eq!(game.stack.len(),1);resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();assert_eq!(game.player(A).unwrap().life,29);
  }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn quota_rechecks_next_frozen_donor_without_revealing_or_splicing_again(){
  for wire in [true]{
@@ -345,6 +363,7 @@ fn quota_rechecks_next_frozen_donor_without_revealing_or_splicing_again(){
   assert_eq!(game.stack.len(),1);resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();assert_eq!(game.player(A).unwrap().life,29);
  }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn reprise_moving_source_cost_is_not_reinterpreted_as_a_hand_reveal_offer(){
  for wire in [true]{

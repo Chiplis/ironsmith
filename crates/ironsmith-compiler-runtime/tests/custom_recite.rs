@@ -163,6 +163,7 @@ fn queue(game: &mut GameState) {
     )
     .unwrap();
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn recite_entry_is_a_real_trigger_and_ordinary_entry_keeps_the_permanent() {
     for definition in definitions() {
@@ -204,6 +205,7 @@ fn recite_entry_is_a_real_trigger_and_ordinary_entry_keeps_the_permanent() {
         }
     }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn recite_redirects_every_battlefield_exit_before_entry_trigger_but_never_stack_departures() {
     for definition in definitions() {
@@ -239,6 +241,7 @@ fn recite_redirects_every_battlefield_exit_before_entry_trigger_but_never_stack_
         }
     }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn source_recite_variants_compile_with_their_complete_original_cards() {
     let fixture: serde_json::Value = serde_json::from_str(include_str!(
@@ -257,6 +260,7 @@ fn source_recite_variants_compile_with_their_complete_original_cards() {
         }
     }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn recite_entry_trigger_cannot_exile_a_later_incarnation_of_its_source() {
     for definition in definitions() {

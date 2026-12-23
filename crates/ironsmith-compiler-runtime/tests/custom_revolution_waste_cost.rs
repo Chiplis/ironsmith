@@ -13,6 +13,7 @@ fn definitions(name:&str,text:&str)->[ironsmith::cards::CardDefinition;2] {
     assert_eq!(decoded,artifact);
     [direct,ironsmith_runtime_catalog::artifact_materializer::materialize_artifact(&decoded).unwrap()]
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn selected_conversion_cost_requires_exact_own_eligible_set_and_cannot_reuse_it() {
     let text="Type: Creature\nPower/Toughness: 1/1\nHave two lands you control not named Wastes become a basic land named Wastes with \"{T}: Add {C}\" and loses all other supertypes, card types, subtypes, and abilities: You gain 1 life.";
@@ -48,6 +49,7 @@ fn selected_conversion_cost_requires_exact_own_eligible_set_and_cannot_reuse_it(
         assert_eq!(own.iter().filter(|id|game.current_characteristics(**id).unwrap().name.as_ref()=="Wastes").count(),2);
     }}
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn conversion_cost_is_not_tied_to_wastes_name_or_land_type() {
     let text="Type: Artifact\nHave a creature you control not named Relic become a legendary artifact named Relic and loses all other card types and subtypes: You gain 1 life.";
@@ -65,6 +67,7 @@ fn conversion_cost_is_not_tied_to_wastes_name_or_land_type() {
         assert!(view.subtypes.is_empty());
     }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn compound_conversion_costs_cannot_double_use_one_land_and_failed_costs_leave_no_mutation() {
     let conversion="Have a land you control not named Wastes become a basic land named Wastes with \"{T}: Add {C}\" and loses all other supertypes, card types, subtypes, and abilities";

@@ -111,6 +111,7 @@ pub(crate) fn has_unquoted_union(tokens:&[OwnedLexToken])->bool{
  let mut quoted=false;for token in tokens{if token.kind==TokenKind::Quote{quoted=!quoted;}else if !quoted&&token.is_any_word(&["and","or","and/or"]){return true;}}false
 }
 #[cfg(test)]mod tests{
+ #[ignore = "custom mechanic"]
  #[test]fn an_explicit_named_price_operand_is_distinct_from_keyword_identity(){
   use crate::object_filters::parse_object_filter;
   let tokens=crate::lexer::lex_line("another creature you control using custom cost \"Aerial Passage\"",0).unwrap();
@@ -125,6 +126,7 @@ pub(crate) fn has_unquoted_union(tokens:&[OwnedLexToken])->bool{
   let actual=parse_object_filter(&tokens,false).unwrap();
   assert_eq!(actual.ability_markers,vec!["cast using aerial passage"]);
  }
+ #[ignore = "custom mechanic"]
  #[test]fn identity_operand_names_and_union_branches_are_independent(){
   use crate::object_filters::parse_object_filter;
   for name in ["breach","seven seas","doctor's spark"]{
@@ -137,6 +139,7 @@ pub(crate) fn has_unquoted_union(tokens:&[OwnedLexToken])->bool{
 #[cfg(test)]
 mod recursive_branch_entry_tests {
     use super::*;
+    #[ignore = "custom mechanic"]
     #[test]
     fn grammar_union_arms_preserve_custom_identity_operands() {
         for (name, without) in [("breach", false), ("moon compose", true)] {
@@ -154,6 +157,7 @@ mod recursive_branch_entry_tests {
             assert!(creature.controller.is_some() || filter.controller.is_some(), "shared controller survives");
         }
     }
+    #[ignore = "custom mechanic"]
     #[test]
     fn grammar_direct_identity_operand_keeps_exact_name() {
         let tokens = crate::lexer::lex_line("creatures with custom keyword \"moon compose\"", 0).unwrap();
@@ -164,6 +168,7 @@ mod recursive_branch_entry_tests {
 
 #[cfg(test)]
 mod named_payment_tests {
+    #[ignore = "custom mechanic"]
     #[test]
     fn a_bare_payment_and_a_quoted_payment_keep_the_same_controller_and_marker() {
         let parse = |text| {

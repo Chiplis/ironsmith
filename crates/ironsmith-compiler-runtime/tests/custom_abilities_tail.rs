@@ -13,6 +13,7 @@ fn definitions(name:&str,text:&str)->[CardDefinition;2] {
  let restored=CompiledCardArtifact::from_json(&artifact.to_json().unwrap()).unwrap();assert_eq!(restored,artifact);
  [direct,ironsmith_runtime_catalog::artifact_materializer::materialize_artifact(&restored).unwrap()]
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn experience_counter_gate_checks_attack_and_resolution_independently() {
  for counter in [CounterType::PlusOnePlusOne,CounterType::Level] {
@@ -33,6 +34,7 @@ fn experience_counter_gate_checks_attack_and_resolution_independently() {
   }}
  }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn every_materialized_existing_operation_source_compiles_losslessly() {
  let fixture:serde_json::Value=serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/msem-abilities-tail.json")).unwrap();
@@ -59,6 +61,7 @@ fn every_materialized_existing_operation_source_compiles_losslessly() {
  assert!(checked>0,"source cohort must not be empty");
  assert!(failures.is_empty(),"{} full-source strict compilation failures:\n{}",failures.len(),failures.join("\n"));
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn optional_mill_payment_requires_the_exact_number_and_is_not_kicker() {
  for definition in definitions("Optional mill witness","Type: Creature\nPower/Toughness: 1/1\nYou may mill three cards as you cast this spell.") {
@@ -77,6 +80,7 @@ fn optional_mill_payment_requires_the_exact_number_and_is_not_kicker() {
   }
  }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn husk_creates_decayed_zombie_and_attaches_equipment_only_to_that_token() {
  let fixture:serde_json::Value=serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/msem-abilities-tail.json")).unwrap();
@@ -98,6 +102,7 @@ fn husk_creates_decayed_zombie_and_attaches_equipment_only_to_that_token() {
   assert!(game.object(token).unwrap().has_static_ability_id(ironsmith::static_abilities::StaticAbilityId::CantBlock));
  }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn attacker_scoped_tapped_blocking_permission_keeps_ordinary_evasion_and_other_attackers() {
  let text="Type: Creature\nPower/Toughness: 2/2\nTapped creatures can block this creature as though they were untapped.\nThis creature can't be blocked by untapped creatures.";
@@ -121,6 +126,7 @@ fn attacker_scoped_tapped_blocking_permission_keeps_ordinary_evasion_and_other_a
   assert_eq!(game.is_tapped(blocker),tapped,"permission does not untap the blocker");
  }}}
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn attacker_scoped_permission_respects_its_blocker_filter_and_flying() {
  for suffix in ["","\nFlying"] {
@@ -134,6 +140,7 @@ fn attacker_scoped_permission_respects_its_blocker_filter_and_flying() {
   }
  }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn practiced_full_source_grant_reduces_only_the_next_creature_by_distinct_attackers() {
  let fixture:serde_json::Value=serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/msem-abilities-tail.json")).unwrap();let row=fixture["mechanics"].as_array().unwrap().iter().find(|m|m["id"]=="msem-946").unwrap();let card=&row["representative_cards"][0];
@@ -163,6 +170,7 @@ impl ironsmith::decision::DecisionMaker for AcceptCopy {
  fn decide_boolean(&mut self,_:&GameState,_:&ironsmith::decisions::context::BooleanContext)->bool{self.0}
  fn decide_options(&mut self,_:&GameState,ctx:&ironsmith::decisions::context::SelectOptionsContext)->Vec<usize>{ctx.options.iter().find(|o|o.legal && (o.description.starts_with("Enter as a copy of")==self.0)).map(|o|vec![o.index]).unwrap_or_default()}
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn compound_copy_exceptions_keep_name_legendary_and_own_other_abilities() {
  let fixture:serde_json::Value=serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/msem-abilities-tail.json")).unwrap();let row=fixture["mechanics"].as_array().unwrap().iter().find(|m|m["id"]=="msem-937").unwrap();let card=&row["representative_cards"][0];

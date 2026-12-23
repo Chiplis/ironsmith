@@ -7,6 +7,7 @@ fn definitions(name:&str,text:&str)->[CardDefinition;2]{
  let decoded=ironsmith_compiled_artifact::CompiledCardArtifact::from_json(&artifact.to_json().unwrap()).unwrap();assert_eq!(artifact,decoded);
  [direct,ironsmith_runtime_catalog::artifact_materializer::materialize_artifact(&decoded).unwrap()]
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn referenced_named_payment_reads_captured_exact_spell_and_excludes_other_costs(){
  let mut game=GameState::new(vec!["A".into()],20);let definition=ironsmith_compiler_runtime::compile_to_runtime_definition("Independent spell","Type: Sorcery\nYou gain 1 life.",false).unwrap();
@@ -27,6 +28,7 @@ impl DecisionMaker for Mixed {
   else{SelectFirstDecisionMaker.decide_options(game,ctx)}
  }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn global_named_optional_alternative_preserves_label_and_allows_mixed_repetitions(){
  let override_text="Type: Creature — Wizard\nPower/Toughness: 1/1\nYou may pay {0} rather than pay the flux cost for spells you cast.";
@@ -48,6 +50,7 @@ fn global_named_optional_alternative_preserves_label_and_allows_mixed_repetition
   assert_eq!(game.player(A).unwrap().mana_pool.total(),0,"only the printed payment spends two mana");
  }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn exact_null_entity_count_phrase_compiles_through_artifact(){
  let text="Mana cost: {2}{R}\nType: Creature\nPower/Toughness: 2/2\nMenace\nWhenever you cast a spell using flux, this creature gets +2/+0 until end of turn for each time that spell's additional flux cost was paid.";

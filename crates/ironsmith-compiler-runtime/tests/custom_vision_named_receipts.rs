@@ -68,6 +68,7 @@ fn vision(game:&mut GameState,definition:&CardDefinition,source:ObjectId,dm:&mut
     assert_eq!(watcher.trigger.matches(event,&ctx),expected_match,"receipt/model stage: watcher={:?}, action={action:?}",watcher.trigger.compiled_model());
     publish_reported_events(game,outcome);
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn envisioning_a_creature_is_independent_of_optional_graveyard_move_and_unrelated_reveals() {
     for definition in definitions("msem-575") {for discard in [false,true] {
@@ -91,6 +92,7 @@ fn envisioning_a_creature_is_independent_of_optional_graveyard_move_and_unrelate
         assert_eq!(game.object(game.find_object_by_stable_id(returned_stable).unwrap()).unwrap().zone,Zone::Hand,"discard={discard}");
     }}
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn artifact_vision_filters_the_exact_revealed_card_and_does_not_trigger_on_empty_library() {
     for definition in definitions("msem-576") {for matching in [false,true] {

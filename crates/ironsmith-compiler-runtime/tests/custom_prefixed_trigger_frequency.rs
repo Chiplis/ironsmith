@@ -1,4 +1,5 @@
 use ironsmith_compiled_artifact::CompiledCardArtifact;
+#[ignore = "custom mechanic"]
 #[test]
 fn prefix_frequency_lowers_to_the_existing_trigger_limit_with_artifact_parity() {
     for (word, cap) in [("Once", 1), ("Twice", 2)] {

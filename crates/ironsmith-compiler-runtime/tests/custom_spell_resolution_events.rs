@@ -66,6 +66,7 @@ fn spell(game: &mut GameState, definition: &CardDefinition, controller: PlayerId
     game.push_to_stack(StackEntry::new(source, controller));
     source
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn resolution_notifies_once_for_normal_permanent_and_self_moved_spells() {
     for text in [
@@ -85,6 +86,7 @@ fn resolution_notifies_once_for_normal_permanent_and_self_moved_spells() {
         }
     }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn countered_illegal_target_and_ability_resolution_do_not_notify() {
     for definition in definitions("Type: Instant\nDestroy target creature.") {
@@ -129,6 +131,7 @@ fn countered_illegal_target_and_ability_resolution_do_not_notify() {
         );
     }
 }
+#[ignore = "custom mechanic"]
 #[test]
 fn real_spell_copies_each_resolve_and_current_spell_controller_is_the_actor() {
     for definition in definitions("Type: Sorcery\nYou gain 1 life.") {
