@@ -123,6 +123,7 @@ impl Root {
             .iter()
             .map(|(k, v)| (k.as_str(), v))
             .collect();
+        let rates = self.opposing_rates();
         let evidence = coach::Evidence::at(&self.duel.game, &self.agent.lists, self.actor.index());
         let _settings = crate::planner::AnalysisSettings::enter();
         let mut rng = Rng(m.view ^ 0xb5d2_69ad_0931_a186);
@@ -135,7 +136,7 @@ impl Root {
                 self.actor.index(),
                 Rng(salt),
                 1.,
-                None,
+                rates.as_ref(),
                 true,
                 Some(&evidence),
             ) else {

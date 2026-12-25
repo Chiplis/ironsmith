@@ -27,13 +27,16 @@ test('desktop payment covers the middle strip, keeps controls visible and opens 
       await page.evaluate(() => document.fonts.ready);
       await page.waitForTimeout(250);
       const brand = await page.locator('.navigation-utility-controls').boundingBox();
+      const column = await page.locator('[data-human-action-dock]').boundingBox();
+      const strip = await page.locator('.table-phase-divider').boundingBox();
       const playersBox = await page.locator('.phase-track-legend').boundingBox();
       const untap = await page.locator('[data-phase-name="Untap"] .phase-track-stop-icon').boundingBox();
-      assert.ok(brand.x > 1400);
+      assert.ok(brand.x > 1400 && brand.y > 900, 'the brand stands in the bottom-right corner');
+      assert.ok(column.y >= strip.y - 8 && column.y + column.height <= strip.y + strip.height && column.x + column.width <= strip.x + strip.width, 'the buttons stand in the middle strip');
       assert.ok(untap.x >= playersBox.x + playersBox.width);
       const cleanup = await page.locator('[data-phase-name="Cleanup"]').boundingBox();
       const label = await page.locator('[data-phase-name="Cleanup"] .phase-track-step-label').boundingBox();
-      assert.ok(brand.x - label.x - label.width >= 75);
+      assert.ok(column.x - label.x - label.width >= 75);
       assert.ok(cleanup.x > untap.x);
       const wordmark = page.locator('.topbar-brand-menu-trigger');
       assert.equal((await wordmark.textContent()).trim(), 'IronSmith');
@@ -59,15 +62,12 @@ test('desktop payment covers the middle strip, keeps controls visible and opens 
         const actions = await page.locator('.desktop-payment-actions').boundingBox();
         const hold = await page.locator('.desktop-payment-action--hold').boundingBox();
         const cancel = await page.locator('.desktop-payment-action--cancel').boundingBox();
-        const aside = await page.locator('.phase-track-aside').boundingBox();
         assert.equal(await page.locator('.mana-payment-menu-anchor').count(), 0);
         assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width);
-        // The actions cover the stop legend, or share the strip with the pips
-        // when the viewport is too narrow for a legend.
+        // The pips run up to the action column at the strip's right end.
         assert.ok(Math.abs(lane.x - strip.x) < 1);
-        assert.ok(Math.abs(lane.x + lane.width - actions.x) < 1, JSON.stringify({scenario,width,lane,actions}));
-        if (aside) assert.ok(Math.abs(actions.x - aside.x) < 1);
-        assert.ok(Math.abs(actions.x + actions.width - strip.x - strip.width) < 1);
+        assert.ok(Math.abs(lane.x + lane.width + 14 - actions.x) < 1, JSON.stringify({scenario,width,lane,actions}));
+        assert.ok(Math.abs(actions.x + actions.width + 14 - strip.x - strip.width) < 1);
         const header = await editor.locator('.mana-payment-editor-header').boundingBox();
         const padded = {y: track.y - 6, height: track.height + 12};
         assert.ok(Math.abs(lane.y + header.height - padded.y) < 1 && Math.abs(lane.height - header.height - padded.height) < 1);
@@ -77,7 +77,7 @@ test('desktop payment covers the middle strip, keeps controls visible and opens 
         const band = await page.locator('.table-phase-divider').evaluate(el => { const cs = getComputedStyle(el, '::before'); return { mask: cs.maskImage, width: parseFloat(cs.width), height: parseFloat(cs.height) }; });
         assert.match(band.mask, /linear-gradient/);
         assert.ok(Math.abs(band.width - strip.width) < 1 && Math.abs(band.height - padded.height) < 1, JSON.stringify(band));
-        assert.ok(pay.x >= actions.x && pay.x + pay.width <= hold.x);
+        assert.ok(Math.abs(pay.x - hold.x) < 1 && hold.y >= pay.y + pay.height);
         assert.ok(Math.abs(hold.x - cancel.x) < 1 && cancel.y >= hold.y + hold.height);
         for (const box of [pay, hold, cancel]) {
           assert.ok(box.x + box.width <= width && box.y >= actions.y && box.y + box.height <= actions.y + actions.height);

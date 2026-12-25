@@ -248,12 +248,11 @@ pub(crate) struct Reader {
 }
 
 impl Reader {
-    /// The reader IronSmith ships with (`ironsmith-duel-ai/reader.bin`,
-    /// fitted by train_reader.py; README "Reader").
+    /// The reader embedded by the UI or the frozen benchmark runner.
     pub(super) fn shipped() -> Option<&'static Self> {
         static MODEL: std::sync::OnceLock<Option<Reader>> = std::sync::OnceLock::new();
         MODEL
-            .get_or_init(|| Self::parse(include_bytes!("../../../../ironsmith-duel-ai/reader.bin")).ok())
+            .get_or_init(|| Self::parse(crate::READER_WEIGHTS).ok())
             .as_ref()
     }
 

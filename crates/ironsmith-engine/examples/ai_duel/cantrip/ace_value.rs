@@ -63,7 +63,7 @@ impl Side {
         }
     }
 
-    fn terms(&self, enemy: i32) -> [f32; 14] {
+    pub(super) fn terms(&self, enemy: i32) -> [f32; 14] {
         [
             u8::from(self.active) as f32,
             self.life.min(28) as f32 / 10.,
@@ -84,11 +84,29 @@ impl Side {
 }
 
 impl Model {
+    #[allow(dead_code)]
+    pub fn from_file(path: &str) -> Result<&'static Self, String> {
+        let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+        let (coefficients, cards): ([f32; 29], BTreeMap<String, [f32; 2]>) =
+            serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
+        if coefficients
+            .iter()
+            .chain(cards.values().flatten())
+            .any(|v| !v.is_finite() || v.abs() > 20.)
+        {
+            return Err("invalid card value parameters".into());
+        }
+        Ok(Box::leak(Box::new(Self {
+            coefficients,
+            cards,
+        })))
+    }
+
     pub fn load() -> Result<&'static Self, String> {
         static WEIGHTS: OnceLock<Result<Model, String>> = OnceLock::new();
         WEIGHTS
             .get_or_init(|| {
-                let (coefficients, cards) = serde_json::from_str(include_str!("ace-value.json"))
+                let (coefficients, cards) = serde_json::from_slice(crate::CARD_WEIGHTS)
                     .map_err(|e| e.to_string())?;
                 Ok(Self {
                     coefficients,

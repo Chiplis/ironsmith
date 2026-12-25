@@ -1,0 +1,230 @@
+/* The action column: every decision's buttons, stacked at the right end of the
+   middle strip beside the prompt they answer. The main action is always the
+   top button, in the same place and the same size, whatever the decision is.
+
+   One color per meaning, everywhere on the table:
+     --action-main  the next step (Pass, Keep hand, Pay, Submit, Attack)
+     --action-alt   any other choice (Mulligan, End turn, Pay & hold, toggles)
+     --action-back  backing out (Cancel, Surrender)
+   Cyan marks cards that can be used and gold marks the brand; neither is ever
+   a button's fill. */
+:root {
+  --action-main: #914cff;
+  --action-ink: #c9acff; /* the main color as text: prompt labels, chosen options */
+  --action-alt: #5d6475;
+  --action-back: #bb3d67;
+}
+
+@media (min-width:1024px), (min-width:721px) and (min-height:541px) {
+  .table-shell[data-focused-hud="true"] {
+    --action-column-width:clamp(168px, 14vw, 224px);
+    --action-column-inset:14px;
+    /* What the strip's own content leaves free at its right end. */
+    --action-column-reserve:calc(var(--action-column-width) + 2 * var(--action-column-inset));
+    --middle-brand-width:var(--action-column-width);
+  }
+}
+
+/* Declared first in index.css, so these win over every other layer's and
+   every unlayered !important rule for the dock. */
+@layer action-column {
+  @media (min-width:1024px), (min-width:721px) and (min-height:541px) {
+    .table-shell[data-focused-hud="true"] .battlefield-human-action-dock {
+      --action-gap:5px;
+      --action-main-h:44px;
+      --action-alt-h:34px;
+      --action-label-size:12; /* px; dock-label-fit.js shrinks long labels from it */
+      position:absolute !important;
+      top:calc(var(--phase-strip-top, 12px) - var(--phase-strip-pad, 6px)) !important;
+      right:var(--action-column-inset) !important;
+      bottom:auto !important;
+      left:auto !important;
+      z-index:30110 !important;
+      display:block !important;
+      width:var(--action-column-width) !important;
+      min-width:0 !important;
+      max-width:none !important;
+      translate:none !important;
+      scale:none !important;
+      transition:none !important;
+      pointer-events:none;
+
+      /* Every wrapper between the dock and its buttons is a plain stack. */
+      & :is(.battlefield-human-decision-dock, .battlefield-human-decision-panel, .battlefield-human-decision-panel > div,
+        .priority-inline-panel, .action-strip-layout, .action-strip-command-region, .action-strip-cancel-region,
+        .decision-quick-controls, .combat-decision-toolbar) {
+        position:static !important;
+        inset:auto !important;
+        display:flex !important;
+        flex-flow:column nowrap !important;
+        flex:none !important;
+        align-items:stretch !important;
+        justify-content:flex-start !important;
+        gap:var(--action-gap) !important;
+        width:100% !important;
+        min-width:0 !important;
+        max-width:none !important;
+        height:auto !important;
+        min-height:0 !important;
+        max-height:none !important;
+        margin:0 !important;
+        padding:0 !important;
+        border:0 !important;
+        background:none !important;
+        box-shadow:none !important;
+        backdrop-filter:none !important;
+        overflow:visible !important;
+      }
+      /* The main action leads the stack even when an alternative is listed
+         before it (Serum Powder beside Keep hand). */
+      & .action-strip-layout > * { order:0 !important; }
+      & .action-strip-layout > .action-strip-command-region--pregame { order:1 !important; }
+      & .action-strip-main-region {
+        position:relative !important;
+        display:grid !important;
+        flex:none !important;
+        width:100% !important;
+        min-width:0 !important;
+        max-width:none !important;
+        height:auto !important;
+        min-height:0 !important;
+        max-height:none !important;
+        margin:0 !important;
+        padding:0 !important;
+      }
+      & .action-strip-main-region > * { grid-area:1 / 1 !important; }
+
+      /* Buttons: the main action is taller; everything under it matches. */
+      & button:is(.decision-main-button, .decision-cancel-button, .decision-phase-pass, .trigger-matching-control,
+        .mana-payment-reset-button, .surrender-confirm-yes, .surrender-confirm-no, .desktop-payment-action) {
+        position:relative !important;
+        box-sizing:border-box !important;
+        display:flex !important;
+        align-items:center !important;
+        justify-content:center !important;
+        flex:none !important;
+        width:100% !important;
+        min-width:0 !important;
+        max-width:none !important;
+        height:var(--action-alt-h) !important;
+        min-height:var(--action-alt-h) !important;
+        max-height:none !important;
+        margin:0 !important;
+        padding:2px 16px !important;
+        font-family:var(--ironsmith-ui-font) !important;
+        font-size:calc(var(--action-label-size) * 1px) !important;
+        font-weight:800 !important;
+        letter-spacing:.07em !important;
+        line-height:1.1 !important;
+        text-align:center !important;
+        text-transform:uppercase !important;
+        white-space:normal !important;
+        text-wrap:balance;
+        pointer-events:auto;
+      }
+      & button.decision-main-button:not(.action-strip-mulligan-button, .action-strip-resolve-all-button, .action-strip-pregame-button),
+      & button.desktop-payment-action--pay {
+        height:var(--action-main-h) !important;
+        min-height:var(--action-main-h) !important;
+        --action-label-size:14;
+      }
+      & .action-strip-main-region:has(> button.decision-main-button:not(.action-strip-mulligan-button, .action-strip-resolve-all-button, .action-strip-pregame-button)) {
+        --action-label-size:14;
+      }
+      & .action-strip-main-title-text {
+        font-size:calc(var(--action-label-size) * 1px) !important;
+        transition:none !important;
+      }
+      & .action-strip-main-text-stack {
+        position:relative !important;
+        inset:auto !important;
+        display:flex !important;
+        align-items:center !important;
+        justify-content:center !important;
+        box-sizing:border-box !important;
+        width:100% !important;
+        min-width:0 !important;
+        max-width:none !important;
+        height:100% !important;
+        margin:0 !important;
+        padding:2px 16px !important;
+        transform:none !important;
+        pointer-events:none;
+      }
+      & .action-strip-main-title-row { position:static !important; width:100% !important; }
+      /* A phase-change label (Main I -> Attackers) replaces the title, leaving
+         only the shortcut key in its row. */
+      & .action-strip-main-title-row:not(:has(.action-strip-main-title-text)) { display:contents !important; }
+      & .action-strip-current-phase.action-strip-phase-flow {
+        position:static !important;
+        flex-wrap:wrap;
+        gap:2px 5px;
+        max-width:100%;
+      }
+      & .priority-shortcut-hint, & .desktop-payment-action__key {
+        position:absolute !important;
+        right:5px !important;
+        bottom:4px !important;
+        min-width:9px !important;
+        margin:0 !important;
+        padding:0 2px !important;
+        border:1px solid currentColor !important;
+        border-radius:2px !important;
+        font:600 8px/9px ui-monospace, monospace !important;
+        letter-spacing:0 !important;
+        text-transform:none !important;
+        opacity:.6 !important;
+      }
+      & .decision-phase-pass--placeholder { display:none !important; }
+      & .decision-quick-controls:not(:has(> :not(.decision-phase-pass--placeholder))) { display:none !important; }
+
+      /* Messages that come with the buttons sit under them on a plate, so
+         they read over the battlefield. */
+      & .surrender-confirmation {
+        display:flex !important;
+        flex-direction:column !important;
+        align-items:stretch !important;
+        gap:var(--action-gap) !important;
+        height:auto !important;
+        padding:0 !important;
+        pointer-events:auto;
+      }
+      & .surrender-confirmation > span { flex:none !important; text-align:center; text-shadow:0 1px 3px #000; }
+      & .combat-decision-meta {
+        display:flex !important;
+        flex-direction:column !important;
+        gap:2px !important;
+        padding:6px 8px !important;
+        background:var(--payment-strip-surface) !important;
+        text-align:center;
+      }
+
+      /* Payment: Pay, Pay & hold, Cancel, then the payment's own extras. */
+      & .desktop-payment-actions-host, & .desktop-payment-actions, & .desktop-payment-actions__body {
+        display:flex !important;
+        flex-direction:column !important;
+        gap:var(--action-gap) !important;
+        width:100% !important;
+        padding:0 !important;
+      }
+      & .desktop-mana-payment-actions { width:100% !important; max-width:none !important; }
+      & .mana-payment-editor-footer { padding:0 !important; gap:var(--action-gap) !important; }
+      & .mana-payment-menu-row { min-height:0 !important; pointer-events:auto; }
+      & .mana-payment-menu-row:not(:has(.mana-payment-warning-trigger)) { display:none !important; }
+      & .mana-payment-warning-trigger { position:static !important; transform:none !important; margin-inline:auto; color:#f5d586; }
+    }
+
+    /* The brand takes the corner the buttons left, between the hand and the
+       zone column. */
+    .table-shell[data-focused-hud="true"] > .navigation-utility-controls {
+      position:absolute !important;
+      top:auto !important;
+      left:auto !important;
+      right:76px !important;
+      bottom:14px !important;
+      z-index:190 !important;
+      width:auto !important;
+      margin:0 !important;
+    }
+  }
+}

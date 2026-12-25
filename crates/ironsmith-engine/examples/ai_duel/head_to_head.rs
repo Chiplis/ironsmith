@@ -63,7 +63,9 @@ pub fn card_texts(args: &[String]) -> Result<(), String> {
     let n = data["decks"].as_array().map_or(0, Vec::len);
     let mut out = serde_json::Map::new();
     for i in 0..n {
-        let Ok(mut decks) = catalog::decks(&data, [i, i]) else { continue };
+        let Ok(mut decks) = catalog::decks(&data, [i, i]) else {
+            continue;
+        };
         let linked = link_faces(&data, &mut decks).unwrap_or_default();
         for def in decks.iter().flatten().chain(linked.iter().flatten()) {
             out.entry(def.name().to_owned())
@@ -74,9 +76,59 @@ pub fn card_texts(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
+// Experimental first-seven weights belong only to the native trial controller.
+// Initial hand features are computed before taking either intervention.
+struct LondonHead {
+    coefficients: [f64; 36],
+    margin: f64,
+}
+
+impl LondonHead {
+    fn load(path: &str) -> Result<Option<Self>, String> {
+        let data: Value = serde_json::from_slice(&std::fs::read(path).map_err(|e| e.to_string())?)
+            .map_err(|e| e.to_string())?;
+        let Some(head) = data.get("london_trial") else {
+            return Ok(None);
+        };
+        let values: Vec<f64> =
+            serde_json::from_value(head["coefficients"].clone()).map_err(|e| e.to_string())?;
+        let margin = head["margin"].as_f64().ok_or("missing London margin")?;
+        if head["schema"] != "paired-seven-v1"
+            || !(0.0..=1.).contains(&margin)
+            || values.iter().any(|w| !w.is_finite() || w.abs() > 5.)
+        {
+            return Err("invalid London trial weights".into());
+        }
+        Ok(Some(Self {
+            coefficients: values.try_into().map_err(|_| "expected 36 coefficients")?,
+            margin,
+        }))
+    }
+
+    fn choose(&self, hand: [i32; 32], prior: bool, special: Option<bool>) -> bool {
+        let features = hand.into_iter().chain([
+            1,
+            i32::from(prior),
+            i32::from(special == Some(true)),
+            i32::from(special == Some(false)),
+        ]);
+        let gain: f64 = self
+            .coefficients
+            .iter()
+            .zip(features)
+            .map(|(w, v)| w * f64::from(v))
+            .sum();
+        if gain.abs() <= self.margin {
+            prior
+        } else {
+            gain > 0.
+        }
+    }
+}
+
 pub fn run(args: &[String]) -> Result<(), String> {
-    let [file, left, right, checkpoint] = args else {
-        return Err("head-to-head DECKS.json LEFT RIGHT V115.json".into());
+    let [file, left, right, checkpoint, extra @ ..] = args else {
+        return Err("head-to-head DECKS.json LEFT RIGHT V115.json [CANDIDATE.json]".into());
     };
     let data: Value = serde_json::from_slice(&std::fs::read(file).map_err(|e| e.to_string())?)
         .map_err(|e| e.to_string())?;
@@ -91,10 +143,29 @@ pub fn run(args: &[String]) -> Result<(), String> {
     catalog::register_dungeons()?;
     let mut decks = catalog::decks(&data, pair)?;
     let linked = link_faces(&data, &mut decks)?;
-    let model: &'static Model = Box::leak(Box::new(Model::load(checkpoint)?));
-    if model.value.is_some() || model.combat.as_ref().is_some_and(|m| m.lookahead) {
-        return Err("requires a public-state direct pilot".into());
-    }
+    let pilot = |path: &str| -> Result<&'static Model, String> {
+        let model = Model::load(path)?;
+        if model.value.is_some() || model.combat.as_ref().is_some_and(|m| m.lookahead) {
+            return Err("requires a public-state direct pilot".into());
+        }
+        Ok(Box::leak(Box::new(model)))
+    };
+    let model = pilot(checkpoint)?;
+    let candidate = match extra {
+        [] => None,
+        [path] => Some(pilot(path)?),
+        _ => return Err("expected at most one candidate pilot".into()),
+    };
+    let london_head = extra
+        .first()
+        .map(|p| LondonHead::load(p))
+        .transpose()?
+        .flatten();
+    let card_sampler = std::env::var_os("IRONSMITH_CARD_RECORD")
+        .map(|_| crate::guide::CardSampler::load(None))
+        .transpose()?
+        .map(Rc::new);
+    let london = std::env::var_os("IRONSMITH_LONDON").is_some();
     ironsmith::game_loop::set_priority_analysis_bounded(true);
     ironsmith::game_loop::set_priority_analysis_bounded_proof_budget(0);
     for line in io::stdin().lock().lines() {
@@ -108,15 +179,45 @@ pub fn run(args: &[String]) -> Result<(), String> {
         ];
         let mut seats = [Seat::Network(model); 2];
         let mut guides = [None, None];
+        let mut openings = [false; 2];
+        let mut forced = [None; 2];
+        let mut use_head = [false; 2];
         for (i, &spec) in bots.iter().enumerate() {
             // "ironsmith:budget=288,worlds=5" tunes one controller's search.
             let (bot, knobs) = match spec.split_once(':') {
                 Some((bot, k)) => (bot, crate::guide::Knobs::parse(k)?),
                 None => (spec, Default::default()),
             };
+            // Select the direct pilot by controller, never by seat. Guide::prepare
+            // copies that seat's pilot for both sides of its private simulations.
+            let bot = if bot == "ironsmith-trial" {
+                seats[i] = Seat::Network(candidate.ok_or("trial needs candidate pilot")?);
+                use_head[i] = london_head.is_some();
+                "ironsmith"
+            } else {
+                bot
+            };
+            openings[i] = bot == "ironsmith" && knobs.opening;
             let new = |kind| Guide::with_knobs(lists, kind, knobs);
             match bot {
                 "v115" => (),
+                "v115-ui" => openings[i] = true,
+                "v115-keep" | "v115-redraw" => {
+                    if !london
+                        || pair.iter().any(|&j| {
+                            !matches!(
+                                data["decks"][j]["split"].as_str(),
+                                Some("train" | "validation")
+                            )
+                        })
+                    {
+                        return Err(
+                            "opening trials require London training or validation games".into()
+                        );
+                    }
+                    openings[i] = true;
+                    forced[i] = Some(bot == "v115-redraw");
+                }
                 "ironsmith" => guides[i] = Some(new(PolicyKind::IronSmith)?),
                 "ace" => guides[i] = Some(new(PolicyKind::Ace)?),
                 "guide-long" => guides[i] = Some(new(PolicyKind::GuideLong)?),
@@ -138,13 +239,33 @@ pub fn run(args: &[String]) -> Result<(), String> {
         let samples: Rc<std::cell::RefCell<Vec<(u32, usize, Vec<f32>)>>> = Default::default();
         let seen = Rc::new(std::cell::Cell::new(u32::MAX));
         let log = samples.clone();
+        let record_hands = std::env::var_os("IRONSMITH_HAND_RECORD").is_some();
+        let hands = Rc::new(std::cell::RefCell::new(Vec::new()));
+        let hand_log = hands.clone();
+        let sampler = card_sampler.clone();
+        let cards = Rc::new(std::cell::RefCell::new(Vec::new()));
+        let card_log = cards.clone();
         agent.guide = Some(Rc::new(move |a, g, r, q, state, c| {
             if record && seen.get() != g.turn.turn_number {
                 seen.set(g.turn.turn_number);
                 let value = crate::guide_value::Value::get().expect("value heads");
-                for p in [ironsmith::PlayerId::from_index(0), ironsmith::PlayerId::from_index(1)] {
+                for p in [
+                    ironsmith::PlayerId::from_index(0),
+                    ironsmith::PlayerId::from_index(1),
+                ] {
                     if let Some(x) = value.features(g, p) {
-                        log.borrow_mut().push((g.turn.turn_number, p.index(), x.to_vec()));
+                        if record_hands {
+                            if let Some(row) =
+                                crate::guide::hand_prior::sample(g, &a.lists, p.index())
+                            {
+                                hand_log.borrow_mut().push(row);
+                            }
+                        }
+                        if let Some(sampler) = &sampler {
+                            card_log.borrow_mut().push(sampler.card_sample(g, p));
+                        }
+                        log.borrow_mut()
+                            .push((g.turn.turn_number, p.index(), x.to_vec()));
                     }
                 }
             }
@@ -158,6 +279,43 @@ pub fn run(args: &[String]) -> Result<(), String> {
         for def in linked.iter().flatten() {
             game.register_linked_face_definition(def);
         }
+        // Apply the same London policy and per-seat shuffle streams to both
+        // network players. Leave historical no-redraw experiments reproducible.
+        let mut intervention = None;
+        let mut mulligans = [0; 2];
+        if london {
+            for (i, &seat) in seats.iter().enumerate() {
+                let p = ironsmith::PlayerId::from_index(i as u8);
+                if crate::opening::enabled(&agent, p) {
+                    let plan = crate::opening::Plan::new(seat, &lists.starting()[i]);
+                    let first = if openings[i] {
+                        crate::opening::competitive_redraw(&game, p, &lists)
+                    } else {
+                        None
+                    };
+                    let first = if forced[i].is_some() || use_head[i] {
+                        let hand =
+                            crate::opening::visible_seven(&game, p).ok_or("expected seven")?;
+                        let prior = first
+                            .unwrap_or_else(|| crate::opening::wants_redraw(&game, p, plan, true));
+                        if let Some(action) = forced[i] {
+                            intervention = Some(json!({"seat":i,"hand":hand,
+                                "prior":prior,"special":first,"redraw":action}));
+                            Some(action)
+                        } else {
+                            Some(london_head.as_ref().unwrap().choose(hand, prior, first))
+                        }
+                    } else {
+                        first
+                    };
+                    let n = crate::opening::redraw_with_first(&mut game, p, seed, plan, first)?;
+                    mulligans[i] = n;
+                    if n > 0 {
+                        agent.events[i].insert("mulligans", n as _);
+                    }
+                }
+            }
+        }
         game.set_random_seed(seed);
         let result = crate::duel::play((game, lists), &mut agent);
         let (winner, error) = match result {
@@ -169,7 +327,9 @@ pub fn run(args: &[String]) -> Result<(), String> {
         let coverage = guides.each_ref().map(|g| g.as_ref().map(Guide::coverage));
         let skips = guides.each_ref().map(|g| g.as_ref().map(Guide::skips));
         let menus = guides.each_ref().map(|g| g.as_ref().map(Guide::take_menus));
-        let reader = guides.each_ref().map(|g| g.as_ref().map(Guide::reader_moves));
+        let reader = guides
+            .each_ref()
+            .map(|g| g.as_ref().map(Guide::reader_moves));
         let samples: Vec<Value> = samples
             .borrow()
             .iter()
@@ -182,11 +342,19 @@ pub fn run(args: &[String]) -> Result<(), String> {
                 json!({"turn": turn, "seat": seat, "y": y, "x": x})
             })
             .collect();
-        println!(
-            "{}",
-            json!({"seed":seed,"pair":pair,"bots":bots,"winner":winner,"error":error,
-            "stats":stats,"finishes":finishes,"coverage":coverage,"skips":skips,"menus":menus,"reader":reader,"samples":samples,"ms":start.elapsed().as_millis()})
-        );
+        let mut report = json!({"seed":seed,"pair":pair,"bots":bots,"winner":winner,"error":error,
+            "stats":stats,"finishes":finishes,"coverage":coverage,"skips":skips,"menus":menus,"reader":reader,"samples":samples,"ms":start.elapsed().as_millis()});
+        if record_hands {
+            report["hands"] = json!(*hands.borrow());
+        }
+        if card_sampler.is_some() {
+            report["cards"] = json!(*cards.borrow());
+        }
+        if let Some(mut trial) = intervention {
+            trial["mulligans"] = json!(mulligans);
+            report["opening"] = trial;
+        }
+        println!("{report}");
     }
     Ok(())
 }

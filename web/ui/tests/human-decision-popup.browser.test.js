@@ -34,8 +34,11 @@ test(
       const strip = await page.locator(".table-phase-divider").boundingBox();
       const legend = await page.locator(".phase-track-aside").boundingBox();
       const order = await win.boundingBox();
+      // The prompt ends where the action column's margin begins.
+      const column = await page.locator("[data-human-action-dock]").boundingBox();
+      const promptRight = column.x - (strip.x + strip.width - column.x - column.width);
       assert.ok(order.x > strip.x && order.x < legend.x, "four cards extend left only as far as needed");
-      assert.ok(Math.abs(order.x + order.width - strip.x - strip.width) <= 1);
+      assert.ok(Math.abs(order.x + order.width - promptRight) <= 1);
       assert.equal(await win.locator(".decision-stage-chip").textContent(), "Choose");
       assert.equal(await win.locator(".action-strip-decision-title").textContent(), "Order");
       assert.equal(await body.locator(".decision-section-header:visible").count(), 0);
@@ -62,7 +65,7 @@ test(
         await win.waitFor({ timeout: 30000 });
         await page.waitForTimeout(450);
         const bounds = await win.boundingBox();
-        assert.ok(Math.abs(bounds.x - strip.x) <= 1 && Math.abs(bounds.width - strip.width) <= 1, `${kind}: fills the strip`);
+        assert.ok(Math.abs(bounds.x - strip.x) <= 1 && Math.abs(bounds.x + bounds.width - promptRight) <= 1, `${kind}: fills the strip up to the action column`);
         assert.equal(bounds.height, order.height, `${kind}: extra choices do not grow the prompt vertically`);
         assert.ok(await win.locator(".decision-stage-chip").isVisible(), `${kind}: the stage is named`);
         assert.ok(await win.locator(".action-strip-decision-title").isVisible(), `${kind}: the title is visible`);

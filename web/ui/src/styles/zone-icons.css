@@ -376,14 +376,14 @@
   min-height: 34px !important;
   padding: 0 !important;
   border: 1px solid var(--fc-line) !important;
-  border-bottom: 2px solid #a986dd !important;
+  border-color: #3d4350 !important;
   border-radius: 3px !important;
   background: var(--fc-surface) !important;
   color: var(--fc-ink) !important;
 }
 .table-shell[data-focused-hud="true"] .zone-priority-controls button:not(.loop-shortcut-action):is(:hover, [aria-pressed="true"]) {
-  border-color: #c3a1ff !important;
-  background: rgba(57, 36, 95, 0.95) !important;
+  border-color: #aeb5c4 !important;
+  background: #2b303b !important;
 }
 .table-shell[data-focused-hud="true"] .zone-priority-controls button.battlefield-auto-pass-toggle[data-enabled="true"]:is([data-resolve-mode="safe"], [data-resolve-mode="all"]) {
   border-color: var(--resolve-glow) !important;

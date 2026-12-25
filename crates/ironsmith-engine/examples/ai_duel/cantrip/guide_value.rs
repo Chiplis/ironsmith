@@ -69,7 +69,53 @@ impl Head {
     }
 }
 
+/// Contextual combination of the position, race and card models.
+/// Training and the feature order are in train_blend.py.
+pub(super) struct Blend {
+    weights: [[f32; 3]; 7],
+}
+
+impl Blend {
+    pub(super) fn from_file(path: &str) -> Result<&'static Self, String> {
+        let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+        let mut data: serde_json::Value = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
+        let blend = Self {
+            weights: serde_json::from_value(data["weights"].take()).map_err(|e| e.to_string())?,
+        };
+        if data["schema"] != "search-blend-v1"
+            || blend.weights.iter().flatten().any(|v| !v.is_finite() || v.abs() > 5.)
+        {
+            return Err("invalid search blend".into());
+        }
+        Ok(Box::leak(Box::new(blend)))
+    }
+
+    fn score(&self, x: &[f32; RACE], probabilities: [f32; 3]) -> Option<f32> {
+        let gates = [
+            1.,
+            (1. - 2. * x[110]).clamp(0., 1.),
+            (x[110] - 0.5).clamp(0., 1.),
+            (x[14] + x[48]).min(1.),
+            (1. - 2. * x[0].min(x[34])).clamp(0., 1.),
+            (1. - 2. * x[8].min(x[42])).clamp(0., 1.),
+            (0.5 * (x[5] + x[39])).min(1.),
+        ];
+        let logits = probabilities.map(|p| {
+            let p = p.clamp(0.001, 0.999);
+            (p / (1. - p)).ln()
+        });
+        let mut z = 0.;
+        for (gate, row) in gates.into_iter().zip(self.weights) {
+            for (weight, value) in row.into_iter().zip(logits) {
+                z += gate * weight * value;
+            }
+        }
+        z.is_finite().then(|| 1. / (1. + (-z).exp()))
+    }
+}
+
 pub(super) struct Value {
+    joint: bool,
     heads: Vec<Head>,
     roles: BTreeMap<String, u16>,
 }
@@ -78,19 +124,23 @@ impl Value {
     pub(super) fn get() -> Result<&'static Self, String> {
         static MODEL: OnceLock<Result<Value, String>> = OnceLock::new();
         MODEL
-            .get_or_init(|| Self::parse(include_bytes!("../../../../ironsmith-duel-ai/guide-long.bin")))
+            .get_or_init(|| Self::parse(crate::GUIDE_WEIGHTS))
             .as_ref()
             .map_err(Clone::clone)
     }
 
     fn parse(bytes: &[u8]) -> Result<Self, String> {
-        let mut input = bytes.strip_prefix(b"ISGUIDE1").ok_or("wrong guide format")?;
+        let (joint, mut input) = if let Some(rest) = bytes.strip_prefix(b"ISWORLD1") {
+            (true, rest)
+        } else {
+            (false, bytes.strip_prefix(b"ISGUIDE1").ok_or("wrong guide format")?)
+        };
         let mut heads = Vec::new();
         for width in [POSITION, POSITION, POSITION, POSITION, RACE, RACE, RACE] {
             heads.push(Head::load(&mut input, width)?);
         }
         let roles = serde_json::from_slice(input).map_err(|e| e.to_string())?;
-        Ok(Self { heads, roles })
+        Ok(Self { joint, heads, roles })
     }
 
     /// A refitted value file for offline comparisons; lives for the process.
@@ -100,11 +150,44 @@ impl Value {
         Ok(Box::leak(Box::new(Self::parse(&bytes)?)))
     }
 
-    pub(super) fn score(&self, g: &GameState, seat: PlayerId) -> Option<f32> {
+    /// Call only inside playouts after coach::sample_visible replaced unknown cards.
+    pub(super) fn score_sample(&self, g: &GameState, seat: PlayerId) -> Option<f32> {
+        let mut own = self.features(g, seat)?;
+        if !self.joint {
+            return self.predict(&own);
+        }
+        let mut other = self.features(g, g.players[seat.index() ^ 1].id)?;
+        // train_world_value.joint replaces the redundant board differences.
+        own[68..76].copy_from_slice(&other[102..110]);
+        own[76..81].copy_from_slice(&other[197..202]);
+        own[81..102].copy_from_slice(&other[203..224]);
+        other[68..76].copy_from_slice(&own[102..110]);
+        other[76..81].copy_from_slice(&own[197..202]);
+        other[81..102].copy_from_slice(&own[203..224]);
+        Some((self.predict(&own)? + 1. - self.predict(&other)?) * 0.5)
+    }
+
+    pub(super) fn contextual(
+        &self,
+        g: &GameState,
+        seat: PlayerId,
+        cards: f32,
+        blend: &Blend,
+    ) -> Option<f32> {
         let x = self.features(g, seat)?;
+        let [position, race] = self.parts(&x);
+        blend.score(&x, [position, race, cards])
+    }
+
+    fn parts(&self, x: &[f32; RACE]) -> [f32; 2] {
         let average =
-            |heads: &[Head]| heads.iter().map(|h| h.score(&x)).sum::<f32>() / heads.len() as f32;
-        let score = 0.65 * average(&self.heads[..4]) + 0.35 * average(&self.heads[4..]);
+            |heads: &[Head]| heads.iter().map(|h| h.score(x)).sum::<f32>() / heads.len() as f32;
+        [average(&self.heads[..4]), average(&self.heads[4..])]
+    }
+
+    fn predict(&self, x: &[f32; RACE]) -> Option<f32> {
+        let [position, race] = self.parts(x);
+        let score = 0.65 * position + 0.35 * race;
         score.is_finite().then_some(score)
     }
 

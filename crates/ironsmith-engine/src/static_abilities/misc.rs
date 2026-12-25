@@ -2483,7 +2483,21 @@ impl StaticAbilityKind for EntersTappedUnlessCondition {
         // also the only reading every peer can follow when hand cards are
         // hidden (see `game_state::hidden_hand_choices`).
         if let Some((filter, rest)) = split_hand_reveal_condition(&self.condition) {
-            let action = ReplacementAction::InteractiveRevealCardOrEnterTapped { filter };
+            // The compiler represents Behold as two matching subtype filters.
+            // Unlike an ordinary reveal land, controlling the permanent gives
+            // the player another choice, not an automatic exemption.
+            let behold = match (&rest, filter.subtypes.as_slice()) {
+                (Some(Condition::YouControl(controlled)), [subtype])
+                    if !filter.has_explicit_card_noun()
+                        && filter == crate::filter::ObjectFilter::default().with_subtype(*subtype)
+                        && *controlled == filter.clone().in_zone(crate::zone::Zone::Battlefield) =>
+                {
+                    Some(*subtype)
+                }
+                _ => None,
+            };
+            let action = ReplacementAction::InteractiveRevealCardOrEnterTapped { filter, behold };
+            let rest = rest.filter(|_| behold.is_none());
             return Some(match rest {
                 None => ReplacementEffect::with_matcher(
                     source,

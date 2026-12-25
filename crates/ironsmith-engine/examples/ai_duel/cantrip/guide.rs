@@ -3,12 +3,20 @@
 //! branches get their own decision hooks and cannot recurse into the guide.
 #[path = "ace.rs"]
 mod ace;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use ace::Student as CardSampler;
 #[path = "ace_value.rs"]
 mod ace_value;
+#[path = "hand_prior.rs"]
+pub(crate) mod hand_prior;
 #[path = "basilisk/mod.rs"]
 mod basilisk;
 #[path = "lethal.rs"]
 mod lethal;
+#[path = "attachment.rs"]
+mod attachment;
+#[path = "strategy.rs"]
+mod strategy;
 #[path = "race.rs"]
 mod race;
 #[path = "reader.rs"]
@@ -44,6 +52,11 @@ pub(super) struct Guide {
 /// Search effort for one controller. Defaults are the shipped IronSmith.
 #[derive(Clone, Copy)]
 pub(super) struct Knobs {
+    pub opening: bool,
+    pub responses: bool,
+    pub strategy: bool,
+    pub proactive: bool,
+    pub attachments: bool,
     /// Ace probes per game (menus searched outside the networks).
     pub budget: u32,
     /// Ensemble probes per game.
@@ -54,6 +67,9 @@ pub(super) struct Knobs {
     pub keep: usize,
     /// Candidate moves scored in the first world.
     pub cands: usize,
+    card_value: Option<&'static ace_value::Model>,
+    blend: Option<&'static crate::guide_value::Blend>,
+    retention: Option<&'static hand_prior::Prior>,
     /// Replacement leaf value heads (`value=PATH`).
     pub value: Option<&'static Value>,
     /// Name-free move scorer: the shipped one by default for IronSmith,
@@ -72,11 +88,19 @@ pub(super) struct Knobs {
 impl Default for Knobs {
     fn default() -> Self {
         Self {
+            opening: true,
+            responses: true,
+            strategy: true,
+            proactive: true,
+            attachments: true,
             budget: BUDGET,
             probes: 32,
             worlds: 3,
             keep: 2,
             cands: 5,
+            card_value: None,
+            blend: None,
+            retention: None,
             value: None,
             reader: reader::Reader::shipped(),
             reader_set: false,
@@ -96,6 +120,18 @@ impl Knobs {
                 k.value = Some(Value::from_file(v)?);
                 continue;
             }
+            if key == "retention" {
+                k.retention = Some(hand_prior::Prior::load(v)?);
+                continue;
+            }
+            if key == "blend" {
+                k.blend = Some(crate::guide_value::Blend::from_file(v)?);
+                continue;
+            }
+            if key == "cardvalue" {
+                k.card_value = Some(ace_value::Model::from_file(v)?);
+                continue;
+            }
             if key == "reader" {
                 k.reader = match v {
                     "off" => None,
@@ -106,6 +142,11 @@ impl Knobs {
             }
             let n: u32 = v.parse().map_err(|_| format!("bad knob {kv}"))?;
             match key {
+                "proactive" => k.proactive = n != 0,
+                "opening" => k.opening = n != 0,
+                "responses" => k.responses = n != 0,
+                "strategy" => k.strategy = n != 0,
+                "attachments" => k.attachments = n != 0,
                 "budget" => k.budget = n,
                 "probes" => k.probes = n,
                 "worlds" => k.worlds = n.max(2),
@@ -203,6 +244,7 @@ struct Root {
 struct Menu {
     actor: PlayerId,
     source: Option<ObjectId>,
+    stack_card: Option<ObjectId>,
     items: Vec<Item>,
     base: usize,
     view: u64,
@@ -280,6 +322,8 @@ impl Guide {
         mut knobs: Knobs,
     ) -> Result<Self, String> {
         let tactical = kind == PolicyKind::IronSmith;
+        knobs.strategy &= tactical;
+        knobs.responses &= tactical;
         if !tactical && !knobs.reader_set {
             // The shipped reader belongs to IronSmith; older policies stay as
             // they were measured.
@@ -301,7 +345,7 @@ impl Guide {
                 },
                 tactical,
                 ensemble,
-                ace: ace.then(ace::Student::load).transpose()?,
+                ace: ace.then(|| ace::Student::load(knobs.card_value)).transpose()?,
                 defs,
                 value: match knobs.value {
                     Some(v) => v,
@@ -403,6 +447,10 @@ impl Guide {
             prefix: vec![],
             pending: Default::default(),
         });
+        let opportunity = (self.policy.tactical
+            && self.policy.knobs.proactive
+            && matches!(ctx, DecisionContext::Priority(_)))
+        .then(|| ctx.clone());
         let stats = self.stats.clone();
         let obs = Rc::new(std::cell::Cell::new(Observation::at(priority)));
         a.port = Some(Box::new(Port {
@@ -421,6 +469,7 @@ impl Guide {
                 let menu = Menu {
                     actor,
                     source,
+                    stack_card: strategy::stack_card(g, source),
                     items: items.to_vec(),
                     base,
                     view: fingerprint(g, actor),
@@ -436,9 +485,22 @@ impl Guide {
                     && root
                         .pending
                         .front()
-                        .is_some_and(|(expected, _)| expected == &menu)
+                        .is_some_and(|(expected, _)| {
+                            expected == &menu
+                                || (root.policy.knobs.strategy && strategy::same_prompt(expected, &menu))
+                        })
                 {
                     root.decide(g, &menu, &mut stats)
+                } else if root.policy.knobs.strategy
+                    && let Some(i) = strategy::decision(g, &menu, root.policy.knobs.responses)
+                {
+                    root.pending.clear();
+                    i
+                } else if root.prefix.is_empty()
+                    && let Some(ctx) = &opportunity
+                    && let Some(i) = strategy::opportunity(g, &menu, ctx, &root.agent, root.policy.knobs.responses)
+                {
+                    i
                 } else if root.policy.ensemble {
                     root.pending.clear();
                     let pick = root.ensemble(g, &menu, &mut stats, obs.get(), seq);
@@ -459,6 +521,16 @@ impl Guide {
                         }
                         None => pick,
                     }
+                } else {
+                    pick
+                };
+                let pick = if root.policy.knobs.responses {
+                    strategy::reserve_trick(g, &menu, pick)
+                } else {
+                    pick
+                };
+                let pick = if root.policy.tactical && root.policy.knobs.attachments {
+                    attachment::choose(g, &menu, pick)
                 } else {
                     pick
                 };
@@ -583,7 +655,7 @@ struct Line {
 impl Root {
     fn decide(&mut self, g: &GameState, m: &Menu, stats: &mut Stats) -> usize {
         if let Some((menu, pick)) = self.pending.pop_front() {
-            if menu == *m {
+            if menu == *m || (self.policy.knobs.strategy && strategy::same_prompt(&menu, m)) {
                 stats.changes += u32::from(pick != m.base);
                 return pick;
             }
@@ -662,6 +734,7 @@ impl Root {
             .iter()
             .map(|(k, v)| (k.as_str(), v))
             .collect();
+        let rates = self.opposing_rates();
         let evidence = coach::Evidence::at(&self.duel.game, &self.agent.lists, self.actor.index());
         let _settings = crate::planner::AnalysisSettings::enter();
         for _ in 0..4 {
@@ -673,7 +746,7 @@ impl Root {
                 self.actor.index(),
                 Rng(salt),
                 1.,
-                None,
+                rates.as_ref(),
                 true,
                 Some(&evidence),
             ) {
@@ -813,28 +886,49 @@ impl Root {
                     return basilisk::simulated(g, p, source, items, base, obs.get(), seq);
                 }
                 if t.index >= t.path.len() && t.inspected {
+                    if policy.knobs.strategy
+                        && p == actor
+                        && matches!(items[base], Item::Cast(_) | Item::Target(_))
+                    {
+                        let follow = Menu {
+                            actor: p,
+                            source,
+                            stack_card: None,
+                            items: items.to_vec(),
+                            base,
+                            view: 0,
+                        };
+                        return strategy::decision(g, &follow, policy.knobs.responses).unwrap_or(base);
+                    }
                     return base;
                 }
                 let menu = Menu {
                     actor: p,
                     source,
+                    stack_card: strategy::stack_card(g, source),
                     items: items.to_vec(),
                     base,
                     view: fingerprint(g, p),
                 };
                 if let Some((expected, pick)) = t.path.get(t.index).cloned() {
-                    if expected != menu {
+                    if expected != menu
+                        && !(policy.knobs.strategy && strategy::same_prompt(&expected, &menu))
+                    {
                         t.failed = true;
                         return base;
                     }
                     t.index += 1;
                     return pick;
                 }
-                t.inspected = true;
-                if p == actor && g.turn.turn_number == turn {
-                    t.next = Some(menu);
+                if !t.inspected && p == actor && g.turn.turn_number == turn {
+                    t.next = Some(menu.clone());
                 }
-                base
+                t.inspected = true;
+                if policy.knobs.strategy && p == actor {
+                    strategy::decision(g, &menu, policy.knobs.responses).unwrap_or(base)
+                } else {
+                    base
+                }
             }),
         }));
         let mut cursor = None;
@@ -885,8 +979,14 @@ impl Root {
                     Some(GameResult::Winner(w)) => u8::from(w == actor) as f32,
                     Some(GameResult::Draw) => 0.5,
                     Some(GameResult::Remaining(_)) => return None,
+                    None if self.policy.knobs.blend.is_some() => {
+                        let blend = self.policy.knobs.blend?;
+                        let student = self.policy.ace.as_ref()?;
+                        let cards = student.blend(&d.game, actor, 0., 1.)?;
+                        self.policy.value.contextual(&d.game, actor, cards, blend)?
+                    }
                     None => {
-                        let guide = self.policy.value.score(&d.game, actor)?;
+                        let guide = self.policy.value.score_sample(&d.game, actor)?;
                         if let Some(student) = &self.policy.ace {
                             student.evaluate(&d.game, actor, guide)?
                         } else {

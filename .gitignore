@@ -15,6 +15,7 @@ scripts/__pycache__*
 !/crates/ironsmith-engine/examples/ai_duel/forge/reference/*.txt
 *.json
 !/crates/ironsmith-duel-ai/duel-v*.json
+!/crates/ironsmith-duel-ai/card-value.json
 !/crates/ironsmith-engine/examples/ai_duel/cantrip/ace-value.json
 !/crates/ironsmith-engine/examples/ai_duel/cantrip/ace-timing.json
 !/crates/ironsmith-engine/examples/ai_duel/cantrip/basilisk/cards.json

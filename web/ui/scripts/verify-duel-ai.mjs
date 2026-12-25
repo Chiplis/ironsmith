@@ -1,5 +1,6 @@
 // Exercise the generated worker and WASM together. Run after a Vite production build.
 import assert from 'node:assert/strict';
+import { verifyDuelWeights } from './duel-ai-weights.mjs';
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { readFile, readdir } from 'node:fs/promises';
@@ -25,12 +26,7 @@ async function verifyEngine() {
   // wasm-opt can split zero-filled spans across data segments. Check the
   // complete weight files after the worker binary initializes its memory.
   const { memory } = await initEngine({ module_or_path: bundled });
-  const initialized = Buffer.from(memory.buffer);
-  const networks = 'ironsmith-engine/examples/ai_duel/cantrip/basilisk';
-  for (const asset of ['ironsmith-duel-ai/guide-long.bin', `${networks}/b3.f32le`, `${networks}/b4.f32le`]) {
-    const weights = await readFile(path.resolve(ui, '../../crates', asset));
-    assert.ok(weights.length > 0 && initialized.includes(weights), `Missing IronSmith weights in production worker: ${asset}`);
-  }
+  await verifyDuelWeights(memory);
   // Different engine builds can carry the same network but disagree on
   // legal actions and how to dispatch them. Test the exact engine we ship.
   const expected = createHash('sha256').update(bundled).digest('hex');

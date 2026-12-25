@@ -164,6 +164,7 @@ impl Plan {
             Menu {
                 actor: p,
                 source,
+                stack_card: strategy::stack_card(g, source),
                 items: items.to_vec(),
                 base,
                 view: fingerprint(g, p),
@@ -225,6 +226,7 @@ impl Root {
             .iter()
             .map(|(k, v)| (k.as_str(), v))
             .collect();
+        let rates = self.opposing_rates();
         let evidence = coach::Evidence::at(&self.duel.game, &self.agent.lists, self.actor.index());
         let _settings = crate::planner::AnalysisSettings::enter();
         for i in options {
@@ -239,7 +241,7 @@ impl Root {
                     self.actor.index(),
                     Rng(salt),
                     1.,
-                    None,
+                    rates.as_ref(),
                     true,
                     Some(&evidence),
                 )

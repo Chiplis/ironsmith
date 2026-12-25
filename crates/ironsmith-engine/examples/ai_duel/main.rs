@@ -1,6 +1,12 @@
 //! Small, deterministic training environment for an IronSmith DecisionMaker.
 //! See README.md for the deliberately restricted decks and training commands.
 include!("shared.rs");
+
+// Keep the native benchmark opponent frozen at UI build 11.
+const GUIDE_WEIGHTS: &[u8] = include_bytes!("../../../ironsmith-duel-ai/guide-long.bin");
+const READER_WEIGHTS: &[u8] = include_bytes!("../../../ironsmith-duel-ai/reader.bin");
+const CARD_WEIGHTS: &[u8] = include_bytes!("cantrip/ace-value.json");
+
 #[path = "cantrip/guide.rs"]
 mod guide;
 #[path = "cantrip/guide_value.rs"]

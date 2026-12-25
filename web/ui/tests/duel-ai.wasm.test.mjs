@@ -3,8 +3,11 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import initEngine, { WasmGame } from '../../wasm_demo/pkg/engine.js';
 import { buildOpponentDecisionCommand } from '../src/lib/opponent-decision.js';
+import { verifyDuelWeights } from '../scripts/duel-ai-weights.mjs';
 
-await initEngine({ module_or_path: await readFile(new URL('../../wasm_demo/pkg/engine_bg.wasm', import.meta.url)) });
+const { memory } = await initEngine({ module_or_path: await readFile(new URL('../../wasm_demo/pkg/engine_bg.wasm', import.meta.url)) });
+
+test('IronSmith embeds the six-format checkpoint', () => verifyDuelWeights(memory));
 
 test('IronSmith searches, plays both seats and resets between games', async () => {
   assert.equal(WasmGame.prototype.enableDuelAi.length, 1);
@@ -276,6 +279,40 @@ test('IronSmith verifies sacrifice chains before committing the board', async ()
       assert.equal(state.players[1].life, wins ? 0 : 6, outlet);
       assert.equal(Boolean(state.game_over), wins, outlet);
       game.disableDuelAi();
+    }
+  } finally {
+    game.free();
+  }
+});
+
+test('IronSmith puts creature buffs on allies and disabling Auras on enemies', async () => {
+  const game = new WasmGame();
+  try {
+    const routes = ['plains', 'grizzly-bears', 'colossal-dreadmaw', 'holy-strength', 'pacifism'];
+    const sources = await Promise.all(routes.map(async route =>
+      JSON.parse(await readFile(new URL(`../public/cards/${route}.json`, import.meta.url)))));
+    assert.deepEqual(JSON.parse(game.registerExternalCardSourcesJson(JSON.stringify(sources))).failed, []);
+    for (const aura of ['Holy Strength', 'Pacifism']) {
+      const decks = [Array(60).fill('Plains'), Array(60).fill('Plains')];
+      game.startMatch({ playerNames: ['AI', 'You'], startingLife: 20, seed: 87, format: 'normal', decks, startingPlayer: 0 });
+      const ally = game.addCardToZone(0, 'Grizzly Bears', 'battlefield', true);
+      const foe = game.addCardToZone(1, 'Colossal Dreadmaw', 'battlefield', true);
+      game.addCardToZone(0, 'Plains', 'battlefield', true);
+      game.addCardToZone(0, 'Plains', 'battlefield', true);
+      game.addCardToZone(0, aura, 'hand', true);
+      game.setPerspective(1);
+      game.enableDuelAi(0);
+      let state = game.uiState();
+      let command;
+      for (let step = 0; step < 30 && state.turn_number <= 1; step++) {
+        command = state.decision.player === 0
+          ? game.getDuelAiCommand()
+          : await buildOpponentDecisionCommand({ ...state, duel_ai_seat: null }, game, { automated: true });
+        if (command.type === 'select_targets') break;
+        state = game.dispatchForAutomation(command);
+      }
+      assert.equal(command?.type, 'select_targets', aura);
+      assert.deepEqual(command.targets, [{ kind: 'object', object: Number(aura === 'Holy Strength' ? ally : foe) }], aura);
     }
   } finally {
     game.free();

@@ -695,21 +695,6 @@
     background: transparent !important;
   }
 
-  /* Brand (the menu) and links sit at the left end of the phase row,
-     between the two fields, where no player's header can run into them.
-     The divider also reserves the combat row below the tracker, so the
-     block hangs from its bottom to centre on the tracker's icons. */
-  .table-shell[data-focused-hud="true"] .navigation-utility-controls,
-  html[data-full-cards] .navigation-utility-controls {
-    position: absolute !important;
-    top: auto !important;
-    right: auto !important;
-    left: 14px !important;
-    bottom: -4px !important;
-    z-index: 230 !important;
-    width: auto !important;
-    margin: 0 !important;
-  }
 }
 
 /* Action sizing. play-workspace.css pins every primary action to 190px from
@@ -1027,37 +1012,4 @@
   line-height: 9px;
   font-weight: 600;
   opacity: 0.6;
-}
-
-/* The pass button's width comes from an invisible copy of every caption it
-   can show (PassPhaseFlowSizer), so it stays one size from phase to phase and
-   always fits its whole label. It no longer stretches into free dock space. */
-.action-strip-phase-flow-sizer {
-  display: flex !important;
-  height: 0 !important;
-  overflow: hidden;
-  visibility: hidden;
-  pointer-events: none;
-  /* Room for the label's inset and the corner shortcut badge. */
-  padding: 0 22px !important;
-}
-.action-strip-phase-flow-sizer__slot { display: grid; }
-.action-strip-phase-flow-sizer__slot > * { grid-area: 1 / 1; }
-/* Inside the dock-sizing layer, whose !important rules outrank the
-   unlayered and later-layered 190px pins. */
-@layer fc-dock-sizing {
-  .table-shell[data-focused-hud="true"] .battlefield-human-action-dock .priority-inline-panel.priority-inline-panel.priority-inline-panel.priority-inline-panel.priority-inline-panel > .action-strip-layout.action-strip-layout.action-strip-layout:has(.action-strip-phase-flow-sizer),
-  .table-shell[data-focused-hud="true"] .battlefield-human-action-dock .action-strip-layout .action-strip-command-region.action-strip-command-region.action-strip-command-region.action-strip-command-region.action-strip-command-region:has(> .action-strip-main-region > .action-strip-phase-flow-sizer),
-  .table-shell[data-focused-hud="true"] .battlefield-human-action-dock .action-strip-layout .action-strip-main-region.action-strip-main-region.action-strip-main-region.action-strip-main-region.action-strip-main-region.action-strip-main-region:has(> .action-strip-phase-flow-sizer) {
-    flex: none !important;
-    width: max-content !important;
-    min-width: 0 !important;
-    max-width: none !important;
-  }
-}
-
-/* Stand-in for an unavailable End turn: takes its width, shows nothing. */
-.table-shell[data-focused-hud="true"] .battlefield-human-action-dock .decision-quick-controls button.decision-phase-pass--placeholder {
-  visibility: hidden !important;
-  pointer-events: none !important;
 }

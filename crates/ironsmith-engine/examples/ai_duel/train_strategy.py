@@ -300,6 +300,11 @@ def build(data, games, old):
         validation=curve,
         fit=measure(net, full),
     )
+    return export_pilot(old, net, full, epoch, report)
+
+
+def export_pilot(old, net, full, epoch, report):
+    """Replace only the three fitted heads in an existing pilot."""
     out = deepcopy(old)
     out["card_priority"].update(
         export(net["priority"], full["priority"][0][:, 0], CARD, {"epochs": epoch})

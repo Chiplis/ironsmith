@@ -2,7 +2,7 @@ import HandPriorityAction from '@/components/decisions/HandPriorityAction';
 import useHandPriorityAction from '@/hooks/useHandPriorityAction';
 import TriggerMatchingControl from '@/components/decisions/TriggerMatchingControl';
 import { currentPriorityPhaseLabel } from "@/lib/constants";
-import { passPhaseFlow, passPhaseFlowLabels, priorityStepKey } from "@/lib/priority-stops";
+import { passPhaseFlow, priorityStepKey } from "@/lib/priority-stops";
 import { resolvableTriggerGroup } from '@/lib/resolve-group.js';
 import PriorityShortcutHint from "@/components/decisions/PriorityShortcutHint";
 import { animateEffect as animate } from "@/lib/motion/native-effects";
@@ -2469,22 +2469,6 @@ function ActionStripMainTitleText({ children }) {
   );
 }
 
-// Invisible copy of every caption the pass button can show: it holds the
-// button at the widest one's width, so the button never resizes between phases.
-function PassPhaseFlowSizer({ labels }) {
-  return (
-    <span className="action-strip-phase-flow action-strip-phase-flow-sizer" aria-hidden="true">
-      <span className="action-strip-phase-flow-sizer__slot action-strip-phase-flow__from">
-        {labels.from.map((label) => <span key={label}>{label}</span>)}
-      </span>
-      <span className="action-strip-phase-flow__arrow">→</span>
-      <span className="action-strip-phase-flow-sizer__slot action-strip-phase-flow__to">
-        {labels.to.map((label) => <span key={label}>{label}</span>)}
-      </span>
-    </span>
-  );
-}
-
 function PriorityBar({
   anchor = null,
   inline = false,
@@ -2583,7 +2567,6 @@ function PriorityBar({
   const passFlow = passCurrentLabel === "Pass"
     ? passPhaseFlow(state, priorityStops, t)
     : null;
-  const passFlowLabels = useMemo(() => passPhaseFlowLabels(t), [t]);
   const passPhaseLabel = passFlow
     ? `${passFlow.from} → ${passFlow.to}`
     : passCurrentLabel === "Pass" ? currentPriorityPhaseLabel(state?.phase, priorityStepKey(state), t) : "";
@@ -2850,7 +2833,7 @@ function PriorityBar({
       type="button"
       variant="ghost"
       size="sm"
-      className={cn("decision-neon-button decision-neon-button--danger decision-cancel-button h-full min-w-[82px] shrink-0 self-stretch rounded-none px-2 text-[clamp(10px,0.82vw,13px)] font-bold uppercase tracking-wide", ported && "topbar-ported-decision-button", dockSubmitFooter && !decisionDetailsExpanded && "decision-cancel-button--compact")}
+      className={cn("decision-neon-button decision-neon-button--danger decision-cancel-button h-full min-w-[82px] shrink-0 self-stretch rounded-none px-2 text-[clamp(10px,0.82vw,13px)] font-bold uppercase tracking-wide", ported && "topbar-ported-decision-button", dockSubmitFooter && !stripHost && !decisionDetailsExpanded && "decision-cancel-button--compact")}
       aria-label={t("decision.cancel")}
       title={`${t("decision.cancel")} (ESC)`}
       disabled={!canCancelDecision}
@@ -2864,7 +2847,7 @@ function PriorityBar({
         cancelDecision();
       }}
     >
-      {dockSubmitFooter && !decisionDetailsExpanded ? <X size={15} aria-hidden="true" /> : t("decision.cancel")}
+      {dockSubmitFooter && !stripHost && !decisionDetailsExpanded ? <X size={15} aria-hidden="true" /> : t("decision.cancel")}
     </Button>
   );
   const renderExpandedPrimaryControl = (ported = false, belowToolbar = false) => (
@@ -3009,15 +2992,14 @@ function PriorityBar({
     return (
       <div ref={inlineRootRef} className="pointer-events-none absolute inset-0 z-[120] flex items-stretch">
         <div className="priority-inline-panel priority-inline-panel--segmented priority-inline-panel--main-only pointer-events-auto relative flex h-full w-full">
-          {canCancelDecision ? <div className="combat-floating-hint">{renderCancelControl()}</div> : null}
           <div className="action-strip-layout action-strip-layout--segmented flex min-h-[46px] items-stretch gap-2">
             <div className="action-strip-command-region shrink-0 self-stretch" style={decisionButtonStyle}>
               <div className="action-strip-main-region h-full w-[132px] shrink-0 self-stretch" style={decisionButtonStyle}>
                 {renderExpandedPrimaryControl(false, true)}
-                <PassPhaseFlowSizer labels={passFlowLabels} />
               </div>
             </div>
           </div>
+          {canCancelDecision ? <div className="action-strip-cancel-region">{renderCancelControl()}</div> : null}
           <TriggerMatchingControl
             canAct={canAct}
             className="trigger-matching-control block h-auto min-h-8 min-w-0 shrink whitespace-normal wrap-anywhere px-1.5 py-1 text-xs leading-tight"
@@ -3203,7 +3185,6 @@ function PriorityBar({
                         </Button>                        )}
 
                       </PeerWaitPopover>
-                      <PassPhaseFlowSizer labels={passFlowLabels} />
                       {!peerWaiting && !handAction.active && !postActionPriorityWindow && (
                         <div className="action-strip-main-text-stack absolute left-2 top-2 z-20">
                           <div className="action-strip-main-title-row">
@@ -3328,8 +3309,8 @@ function PriorityBar({
               </div>
           ) : stripHost ? (
             <>
-              {/* The prompt grows left across the middle strip. Its actions
-                  stay here, where Pass stands. */}
+              {/* The prompt grows left across the middle strip, from the
+                  action column that holds its buttons. */}
               {createPortal(
                 <section
                   className="desktop-decision-window"
@@ -3349,18 +3330,17 @@ function PriorityBar({
                 </section>,
                 stripHost,
               )}
-              {/* Same slots as Pass: the main action keeps the pass button's
-                  place and width; Cancel stands to its left. */}
+              {/* The main action keeps the pass button's slot; Cancel stands
+                  under it. */}
               <div className="action-strip-layout action-strip-layout--segmented desktop-decision-window-actions flex min-h-[46px] items-stretch gap-2">
-                {state?.cancelable ? (
-                  <div className="action-strip-cancel-region shrink-0 self-stretch">{renderCancelControl()}</div>
-                ) : null}
                 <div className="action-strip-command-region shrink-0 self-stretch" style={decisionButtonStyle}>
                   <div className="action-strip-main-region h-full w-[132px] shrink-0 self-stretch" style={decisionButtonStyle}>
                     {renderExpandedPrimaryControl(false, true)}
-                    <PassPhaseFlowSizer labels={passFlowLabels} />
                   </div>
                 </div>
+                {state?.cancelable ? (
+                  <div className="action-strip-cancel-region shrink-0 self-stretch">{renderCancelControl()}</div>
+                ) : null}
               </div>
               {quickControls}
             </>
@@ -3525,7 +3505,6 @@ function PriorityBar({
                         )}
                       </Button>}
                     </PeerWaitPopover>
-                    <PassPhaseFlowSizer labels={passFlowLabels} />
                     {!peerWaiting && !handAction.active && (
                       <div className="action-strip-main-text-stack absolute left-2 top-2 z-20">
                         <div className="action-strip-main-title-row">
@@ -3812,7 +3791,6 @@ function CombatBar({ anchor = null, inline = false, replaceMiddleControls = fals
     multiplayer,
     playerAccentOverrides,
   } = useGame();
-  const passFlowLabels = useMemo(() => passPhaseFlowLabels(t), [t]);
   const { style: decisionButtonStyle, isLocal: localDecisionButton } =
     useDecisionButtonAccent(state, decision, playerAccentOverrides);
   const decisionIdentity = [
@@ -3878,18 +3856,19 @@ function CombatBar({ anchor = null, inline = false, replaceMiddleControls = fals
     return (
       <div className="pointer-events-none absolute inset-0 z-[120] flex items-stretch">
         <div className="priority-inline-panel priority-inline-panel--segmented priority-inline-panel--main-only combat-floating-controls pointer-events-auto relative flex h-full w-full">
-          {canCancelDecision && <div className="combat-floating-hint">
-            <Button variant="ghost" size="sm" onClick={() => cancelDecision()}>{t("decision.cancel")}</Button>
-          </div>}
           <div className="action-strip-layout action-strip-layout--segmented flex min-h-[46px] items-stretch gap-2">
             <div className="action-strip-command-region shrink-0 self-stretch" style={decisionButtonStyle}>
               <div className="action-strip-main-region h-full w-[132px] shrink-0 self-stretch" style={decisionButtonStyle}>
                 {primaryControl}
-                {/* Same width as the pass button, so the main action keeps one slot. */}
-                <PassPhaseFlowSizer labels={passFlowLabels} />
               </div>
             </div>
           </div>
+          {canCancelDecision && <div className="action-strip-cancel-region">
+            <Button type="button" variant="ghost" size="sm"
+              className="decision-neon-button decision-neon-button--danger decision-cancel-button font-bold uppercase"
+              title={`${t("decision.cancel")} (ESC)`}
+              onClick={() => cancelDecision()}>{t("decision.cancel")}</Button>
+          </div>}
           {quickControls}
           <DecisionRouter decision={decision} canAct={canAct} combatInline onCombatActionChange={handleCombatActionChange} />
         </div>

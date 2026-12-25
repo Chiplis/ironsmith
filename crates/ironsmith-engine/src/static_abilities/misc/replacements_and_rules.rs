@@ -4027,6 +4027,7 @@ impl StaticAbilityKind for RevealCardOrEnterTappedReplacement {
             controller,
             ThisWouldEnterBattlefieldMatcher,
             ReplacementAction::InteractiveRevealCardOrEnterTapped {
+                behold: None,
                 filter: self.filter.clone(),
             },
         ))

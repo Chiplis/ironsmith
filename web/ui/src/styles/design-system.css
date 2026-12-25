@@ -7278,8 +7278,8 @@ html[data-hand-pointer-suspended="true"] * {
     .mobile-decision-secondary-button, .mana-payment-reset-button,
     :is(.priority-inline-panel, .topbar-main-decision-host, .mana-payment-editor-footer) .decision-cancel-button,
     .battlefield-human-action-dock .decision-phase-pass, .battlefield-decision-disclosure-toggle, .combat-decision-minimize,
-    .trigger-matching-control, .surrender-confirm-yes, .surrender-confirm-no) {
-    --decision-tone: var(--decision-main-accent, #914cff);
+    .trigger-matching-control, .surrender-confirm-yes, .surrender-confirm-no, .desktop-payment-action) {
+    --decision-tone: var(--decision-main-accent, var(--action-main));
     --decision-rim: color-mix(in srgb, var(--decision-tone) 48%, white);
     --decision-glow: color-mix(in srgb, var(--decision-tone) 42%, transparent);
     --decision-face: linear-gradient(180deg,
@@ -7299,23 +7299,27 @@ html[data-hand-pointer-suspended="true"] * {
     transform: none !important;
     animation: none !important;
 
-    &.decision-phase-pass {
-      --decision-tone: #138b91;
+    /* Only the next step is filled and lit. Other choices, and backing out,
+       are quiet plates in their own color (see action-column.css). */
+    &:is(.decision-phase-pass, .action-strip-resolve-all-button, .action-strip-pregame-button,
+      .action-strip-mulligan-button, .mana-payment-pay-hold, .desktop-payment-action--hold,
+      .mobile-decision-secondary-button, .trigger-matching-control, .surrender-confirm-no,
+      .battlefield-decision-disclosure-toggle, .combat-decision-minimize, .mana-payment-reset-button) {
+      --decision-tone: var(--action-alt);
     }
-    &:is(.action-strip-resolve-all-button, .action-strip-pregame-button, .mana-payment-pay-hold,
-      .mobile-decision-secondary-button, .trigger-matching-control) {
-      --decision-tone: #526ccc;
+    &:is(.decision-cancel-button, .mobile-decision-cancel, .surrender-confirm-yes) {
+      --decision-tone: var(--action-back);
     }
-    &:is(.decision-cancel-button, .mobile-decision-cancel, .action-strip-mulligan-button) {
-      --decision-tone: #bb3d67;
-    }
-    &:is(.surrender-confirm-yes, .surrender-confirm-no) {
-      --decision-tone: color-mix(in srgb, var(--decision-main-accent) 40%, #160b23);
-      --decision-rim: var(--decision-main-accent);
-      color: var(--decision-main-accent) !important;
-    }
-    &:is(.battlefield-decision-disclosure-toggle, .combat-decision-minimize, .mana-payment-reset-button) {
-      --decision-tone: #626385;
+    &:is(.decision-phase-pass, .action-strip-resolve-all-button, .action-strip-pregame-button,
+      .action-strip-mulligan-button, .mana-payment-pay-hold, .desktop-payment-action--hold,
+      .mobile-decision-secondary-button, .trigger-matching-control, .surrender-confirm-no,
+      .battlefield-decision-disclosure-toggle, .combat-decision-minimize, .mana-payment-reset-button,
+      .decision-cancel-button, .mobile-decision-cancel, .surrender-confirm-yes) {
+      --decision-rim: color-mix(in srgb, var(--decision-tone) 82%, white);
+      --decision-glow: transparent;
+      --decision-face: linear-gradient(180deg,
+        color-mix(in srgb, var(--decision-tone) 42%, #12141a),
+        color-mix(in srgb, var(--decision-tone) 24%, #12141a));
     }
 
     & > :is(span, kbd) {

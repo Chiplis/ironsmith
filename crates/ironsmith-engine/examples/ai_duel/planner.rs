@@ -26,10 +26,16 @@ pub(crate) fn knob(name: &str, default: usize) -> usize {
     static KNOBS: OnceLock<std::collections::HashMap<String, usize>> = OnceLock::new();
     KNOBS
         .get_or_init(|| {
-            ["PLANNER_ROOTS", "PLANNER_WIDTH", "PLANNER_FORCE", "PLANNER_ATTACK"]
-                .into_iter()
-                .filter_map(|k| Some((k.to_string(), std::env::var(k).ok()?.parse().ok()?)))
-                .collect()
+            [
+                "PLANNER_ROOTS",
+                "PLANNER_WIDTH",
+                "PLANNER_FORCE",
+                "PLANNER_ATTACK",
+                "PLANNER_MATCHED",
+            ]
+            .into_iter()
+            .filter_map(|k| Some((k.to_string(), std::env::var(k).ok()?.parse().ok()?)))
+            .collect()
         })
         .get(name)
         .copied()
@@ -349,6 +355,18 @@ fn search(
     let mut tree = Tree::from([(0, edges(scores))]);
     let mut world = None;
     let width = menu.len();
+    // During dataset collection compare every root on identical hidden
+    // worlds. Discard the menu if even one continuation fails.
+    let repeats = if a.planner.collect {
+        knob("PLANNER_MATCHED", 0).min(8)
+    } else {
+        0
+    };
+    let budget = if repeats == 0 {
+        budget
+    } else {
+        repeats * width
+    };
     for i in 0..budget {
         if i % width == 0 {
             let salt =
@@ -359,7 +377,11 @@ fn search(
             s.set_random_seed(salt);
             world = Some(s);
         }
-        let pick = if i < width { i } else { select(&tree[&0]) };
+        let pick = if repeats > 0 || i < width {
+            i % width
+        } else {
+            select(&tree[&0])
+        };
         let mut bot = Agent::predictor(model, &a.lists);
         bot.spells = true;
         bot.used_sources = a.used_sources.clone();
@@ -380,6 +402,8 @@ fn search(
         let mut trial = bot.planner.trial.take()?;
         if let Some(v) = value {
             trial.backup(v);
+        } else if repeats > 0 {
+            return None;
         }
         tree = trial.tree;
     }
@@ -509,8 +533,12 @@ pub fn choose(
     };
     let selective = allocation != Allocation::Standard;
     let later = g.turn.phase != Phase::FirstMain || a.planner.last == Some(t);
-    if later
-        && (!selective
+    let matched = a.planner.collect && knob("PLANNER_MATCHED", 0) > 0;
+    if matched && g.turn.phase != Phase::FirstMain {
+        return base;
+    }
+    if (later || matched)
+        && ((!selective && !matched)
             || !ids
                 .get(1)
                 .is_some_and(|&i| matches!(actions[i], LegalAction::CastSpell { .. })))

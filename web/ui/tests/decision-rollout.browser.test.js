@@ -5,7 +5,7 @@ import { createServer } from 'vite';
 
 const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGP4DwQACfsD/fteaysAAAAASUVORK5CYII=', 'base64');
 
-test('decision prompts roll onto the middle strip while the action dock stays still in one row', async () => {
+test('decision prompts roll onto the middle strip while the action column stays still', async () => {
   const server = await createServer({ server: { host: '127.0.0.1', port: 0 }, logLevel: 'silent' });
   await server.listen();
   const browser = await chromium.launch();
@@ -38,8 +38,7 @@ test('decision prompts roll onto the middle strip while the action dock stays st
             duration: animation.effect.getTiming().duration,
           }));
         });
-        const expected = ['desktop-decision-strip-roll'];
-        if (kind === 'mana_payment') expected.push('desktop-mana-strip-roll');
+        const expected = [kind === 'mana_payment' ? 'desktop-mana-strip-roll' : 'desktop-decision-strip-roll'];
         assert.deepEqual(rolls.map(roll => roll.name).sort(), expected);
         for (const roll of rolls) {
           assert.ok(roll.duration > 0);
@@ -50,25 +49,25 @@ test('decision prompts roll onto the middle strip while the action dock stays st
       await page.waitForFunction(() => getComputedStyle(document.querySelector('.battlefield-human-decision-panel')).translate === 'none');
       assert.equal(await panel.evaluate(node => getComputedStyle(node).translate), 'none', 'container settles without an inline offset');
       if (['targets', 'select_options', 'attackers'].includes(kind)) {
-        // The prompt opens on the middle strip; the dock keeps one row of buttons.
+        // The prompt opens on the middle strip; the action column keeps one stack of buttons.
         const win = page.locator('.table-phase-divider .desktop-decision-window');
         await win.waitFor();
         assert.equal(await page.locator('.battlefield-decision-disclosure-toggle').count(), 0, `${kind} has nothing to fold`);
         const fitsDock = async () => panel.evaluate(node => {
           const bounds = node.getBoundingClientRect();
           const buttons = [...node.querySelectorAll('button')].filter(b => b.offsetParent).map(b => b.getBoundingClientRect());
-          // The main action keeps the pass button's slot, which reaches left of
-          // the dock lane; buttons must stay on screen and never overlap.
-          const sorted = [...buttons].sort((a, b) => a.left - b.left);
-          const inside = sorted.every((b, i) => b.left >= 0 && b.right <= innerWidth && (i === 0 || b.left >= sorted[i - 1].right - 1));
-          return { height: bounds.height, buttons: sorted.map(b => [Math.round(b.left), Math.round(b.right)]), inside };
+          // Buttons share both edges, stay on screen and never overlap.
+          const sorted = [...buttons].sort((a, b) => a.top - b.top);
+          const inside = sorted.every((b, i) => b.left === sorted[0].left && b.right === sorted[0].right && b.right <= innerWidth
+            && (i === 0 || b.top >= sorted[i - 1].bottom));
+          return { height: bounds.height, buttons: sorted.map(b => [Math.round(b.top), Math.round(b.bottom)]), inside };
         });
         const wide = await fitsDock();
-        assert.ok(wide.height <= 72 && wide.inside, `${kind} dock is one row: ${JSON.stringify(wide)}`);
+        assert.ok(wide.height <= 128 && wide.inside, `${kind} buttons are one stack: ${JSON.stringify(wide)}`);
         await page.setViewportSize({ width: 1024, height: 850 });
         await page.waitForTimeout(350);
         const narrow = await fitsDock();
-        assert.ok(narrow.height <= 72 && narrow.inside, `${kind} dock fits the narrow table: ${JSON.stringify(narrow)}`);
+        assert.ok(narrow.height <= 128 && narrow.inside, `${kind} stack fits the narrow table: ${JSON.stringify(narrow)}`);
         assert.ok(await win.isVisible(), `${kind} window stays open at 1024px`);
         await page.setViewportSize({ width: 1365, height: 850 });
       }

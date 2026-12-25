@@ -1,6 +1,12 @@
 //! Stateful, two-seat inference using the exact policy and combat planner from training.
 #![allow(dead_code)]
 include!("shared.rs");
+
+// Six-format checkpoint tested in spellbench/CARD_VALUE.md.
+const GUIDE_WEIGHTS: &[u8] = include_bytes!("spellbench/diverse-deep.bin");
+const READER_WEIGHTS: &[u8] = include_bytes!("spellbench/diverse-reader.bin");
+const CARD_WEIGHTS: &[u8] = include_bytes!("../../../ironsmith-duel-ai/card-value.json");
+
 pub use forge::{ForgeController, Profile as ForgeProfile};
 
 #[path = "cantrip/guide.rs"]
@@ -132,6 +138,10 @@ impl Opponent {
     pub fn new(decks: [&[CardDefinition]; 2]) -> Result<Self, String> {
         let mut agent = Agent::new([Seat::Network(direct_pilot()?); 2], 0, false);
         agent.spells = true;
+        agent.competitive_opening = [guide::Knobs::default().opening; 2];
+        for (memory, deck) in agent.forge.iter_mut().zip(decks) {
+            memory.register_deck(deck);
+        }
         agent.lists = interaction::Lists::new(decks);
         agent.planner.budget = Some(0);
         Ok(Self {

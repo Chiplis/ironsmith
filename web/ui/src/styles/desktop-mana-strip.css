@@ -1,9 +1,5 @@
 /* The desktop divider keeps its height while payment covers its chrome. */
 @media (min-width:1024px), (min-width:721px) and (min-height:541px) {
-  .table-shell[data-focused-hud="true"] > .table-phase-divider > .navigation-utility-controls {
-    left:auto !important;
-    right:14px !important;
-  }
   .table-shell.table-shell[data-focused-hud="true"] > .table-phase-divider > .topbar-phase-shell {
     --phase-track-start:clamp(28px, 2.8vw, 48px);
     --phase-track-end:calc(var(--middle-brand-width, 121px) + clamp(100px, 7vw, 160px));
@@ -39,9 +35,8 @@
   .desktop-mana-payment {
     position:absolute;
     left:0;
-    /* The window spans the strip up to the stops legend, whose box measures
-       this reserve (see TutorialAside). */
-    right:var(--phase-aside-reserve, 0px);
+    /* The window spans the strip up to the action column. */
+    right:var(--action-column-reserve, 0px);
     top:calc(var(--phase-strip-top, 0px) - var(--phase-strip-pad, 6px) - var(--strip-window-header, 22px));
     height:calc(max(var(--phase-strip-height, 57px), 50px) + 2 * var(--phase-strip-pad, 6px) + var(--strip-window-header, 22px));
     z-index:240;
@@ -50,6 +45,9 @@
     justify-content:flex-end;
     pointer-events:none;
   }
+  /* A tutorial step being read stays in view: the window stops at its slot,
+     which measures this reserve (see TutorialAside). */
+  .table-phase-divider[data-tutorial-open="true"] > .desktop-mana-payment { right:var(--phase-aside-reserve, 0px); }
   .table-phase-divider:not([data-phase-strip="true"]) > .desktop-mana-payment { visibility:hidden; }
   .desktop-mana-payment-panel {
     position:relative;
@@ -101,7 +99,7 @@
   .desktop-mana-payment .mana-payment-editor-header > * { flex:0 1 auto; min-width:0; }
   .desktop-mana-payment .mana-payment-editor-heading { display:contents; }
   .desktop-mana-payment .mana-payment-editor-heading .mana-payment-source-picker { order:9; flex:0 0 auto; display:grid; place-items:center; width:22px; height:18px; min-height:0; margin-left:auto; }
-  .desktop-mana-payment .mana-plan-eyebrow { flex:0 0 auto; font-size:9px; font-weight:700; letter-spacing:.14em; color:#d8c18c; white-space:nowrap; }
+  .desktop-mana-payment .mana-plan-eyebrow { flex:0 0 auto; font-size:9px; font-weight:700; letter-spacing:.14em; color:var(--action-ink); white-space:nowrap; }
   .desktop-mana-payment .mana-payment-editor-title { margin:0; font-size:13px; font-weight:700; line-height:1.2; color:#f0f1f3; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .desktop-mana-payment .mana-payment-editor-header > .mana-payment-editor-cost { flex:0 0 auto; }
   .desktop-mana-payment .mana-payment-editor-cost { border:0; padding:0; gap:3px; }
@@ -114,7 +112,7 @@
      window's width up to a comfortable reading size. */
   .desktop-mana-payment .mana-payment-pip-list { flex:1 1 auto; min-width:0; flex-direction:row; gap:6px; align-items:center; margin-right:auto; }
   .desktop-mana-payment .mana-payment-pip-row { position:relative; flex:1 1 0; min-width:112px; max-width:250px; height:calc(100% - 12px); min-height:26px; max-height:38px; padding:0 2px 0 8px; display:flex; align-items:center; gap:8px; cursor:pointer; border:1px solid #ffffff1c; border-radius:6px; background:#ffffff0d; }
-  .desktop-mana-payment .mana-payment-pip-row:hover, .desktop-mana-payment .mana-payment-pip-row:has([aria-expanded="true"]) { border-color:#d8c18c8c; background:#ffffff17; }
+  .desktop-mana-payment .mana-payment-pip-row:hover, .desktop-mana-payment .mana-payment-pip-row:has([aria-expanded="true"]) { border-color:#c9acff8c; background:#ffffff17; }
   /* An open chip squares its bottom corners: its menu hangs flush beneath it. */
   .desktop-mana-payment .mana-payment-pip-row:has([aria-expanded="true"]) { border-bottom-left-radius:0; border-bottom-right-radius:0; }
   .desktop-mana-payment .mana-payment-pip-row.is-pending { border-style:dashed; }
@@ -131,7 +129,7 @@
   .desktop-mana-payment .mana-payment-source-picker { color:#b0b5bf; border-radius:4px; }
   .desktop-mana-payment .mana-payment-source-picker:hover:not(:disabled),
   .desktop-mana-payment .mana-payment-source-picker[aria-expanded="true"] { background:#ffffff1f; color:#f0f1f3; }
-  .desktop-mana-payment :is(button, [role="button"]):focus-visible { outline:2px solid #d8c18c; outline-offset:2px; }
+  .desktop-mana-payment :is(button, [role="button"]):focus-visible { outline:2px solid var(--action-ink); outline-offset:2px; }
   .desktop-mana-payment .mana-payment-editor-busy { font-size:10px; }
   /* Floating mana before and after, one line each at the window's right end. */
   .desktop-mana-payment .mana-plan-pool { margin:0; flex:0 0 auto; flex-direction:row; align-items:center; align-self:center; gap:8px; margin-left:6px; padding:0 4px 0 12px; border:0 !important; border-left:1px solid #ffffff1c !important; border-radius:0; background:transparent !important; white-space:nowrap; }

@@ -42,9 +42,16 @@ export default function TutorialAside({ legend, accent }) {
     if (step.done && !done && step.done(state, seats, priorityStops)) markTutorialStepDone(tutorial.step);
   });
 
-  // The mana payment window lies over the strip from its left end up to this
-  // box, so the legend, or the tutorial step being read, stays in view.
+  // The mana payment window lies over the strip up to the action column, but
+  // stops at this box while a tutorial step is being read in it.
   const asideRef = useRef(null);
+  const tutorialOpen = tutorial.mode !== 'idle';
+  useLayoutEffect(() => {
+    const divider = asideRef.current?.closest('.table-phase-divider');
+    if (!divider || !tutorialOpen) return undefined;
+    divider.dataset.tutorialOpen = 'true';
+    return () => { delete divider.dataset.tutorialOpen; };
+  }, [tutorialOpen]);
   useLayoutEffect(() => {
     const aside = asideRef.current;
     const divider = aside?.closest('.table-phase-divider');

@@ -12,6 +12,8 @@ import MobileArenaCardFace from "./MobileArenaCardFace";
 import LandManaStrip from "./LandManaStrip";
 import { permanentManaColors } from "@/lib/land-mana-colors";
 import BattlefieldGroupBadge from "./BattlefieldGroupBadge";
+import ZoneIcon from "@/components/board/ZoneIcon";
+import { boardChosenValues } from "@/lib/board-chosen-values";
 import useUiText from "@/i18n/useUiText";
 import { translateUiText as ui } from "@/i18n/catalog";
 import { cardFrameFaceIndex } from "@/lib/card-frame-snapshot.mjs";
@@ -1438,7 +1440,11 @@ export default function GameCard({
 
   const chosenValues = variant === "battlefield" && card?.chosen_values?.length > 0 && (
     <div className="battlefield-chosen-values" aria-label={ui("Chosen values")}>
-      {card.chosen_values.map(value => <span key={value} title={value}>{value}</span>)}
+      {boardChosenValues(card.chosen_values).map(({ value, title, exiled }) => (
+        <span key={value} title={title} aria-label={title} data-exiled={exiled || undefined}>
+          {exiled && <ZoneIcon zone="exile" />}{value}
+        </span>
+      ))}
     </div>
   );
   const portraitMana = usePortraitBattlefield ? permanentManaColors(card, manaChoices) : [];

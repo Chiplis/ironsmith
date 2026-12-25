@@ -68,6 +68,7 @@ pub struct Agent<'a> {
     /// Hybrid seats: decision kinds a network seat hands to Forge, as a
     /// bitmask of the DELEGATE_* constants.
     pub forge_delegate: [u8; 2],
+    pub(crate) competitive_opening: [bool; 2],
     pub self_play: bool,
     pub collect_combat: bool,
     pub observe: bool,
@@ -244,6 +245,7 @@ impl<'a> Agent<'a> {
             forge_decisions: vec![],
             forge_teacher: false,
             forge_delegate: [0; 2],
+            competitive_opening: [false; 2],
             self_play: false,
             collect_combat: false,
             observe: false,
@@ -1804,12 +1806,20 @@ impl Agent<'_> {
             && ctx.actions.contains(&KeepOpeningHand)
             && ctx.actions.contains(&TakeMulligan)
             && safe(&TakeMulligan)
-            && crate::opening::wants_redraw(
-                game,
-                ctx.player,
-                crate::opening::Plan::new(self.seats[seat], &self.lists.starting()[seat]),
-                !self.events[seat].contains_key("mulligans"),
-            )
+            && {
+                let first = !self.events[seat].contains_key("mulligans");
+                let decision = if first && self.competitive_opening[seat] {
+                    crate::opening::competitive_redraw(game, ctx.player, &self.lists)
+                } else {
+                    None
+                };
+                decision.unwrap_or_else(|| crate::opening::wants_redraw(
+                    game,
+                    ctx.player,
+                    crate::opening::Plan::new(self.seats[seat], &self.lists.starting()[seat]),
+                    first,
+                ))
+            }
         {
             *self.events[seat].entry("mulligans").or_default() += 1;
             return TakeMulligan;

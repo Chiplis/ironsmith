@@ -85,6 +85,7 @@ impl Root {
             .iter()
             .map(|(k, v)| (k.as_str(), v))
             .collect();
+        let rates = self.opposing_rates();
         let evidence = coach::Evidence::at(&self.duel.game, &self.agent.lists, self.actor.index());
         let _settings = crate::planner::AnalysisSettings::enter();
         let mut lines = Vec::<Proposal>::new();
@@ -107,7 +108,7 @@ impl Root {
                 self.actor.index(),
                 Rng(salt),
                 1.,
-                None,
+                rates.as_ref(),
                 true,
                 Some(&evidence),
             ) else {
@@ -316,7 +317,7 @@ use ironsmith::game_state::Phase;
 use std::sync::OnceLock;
 type Timing = BTreeMap<String, f32>;
 static TIMING: OnceLock<Result<Timing, String>> = OnceLock::new();
-pub(super) struct Student {
+pub(crate) struct Student {
     evaluator: &'static Model,
     timing: &'static Timing,
 }
@@ -364,7 +365,7 @@ fn timing(table: &Timing, g: &GameState, m: &Menu, item: Item) -> f32 {
 }
 
 impl Student {
-    pub(super) fn load() -> Result<Self, String> {
+    pub(crate) fn load(replacement: Option<&'static Model>) -> Result<Self, String> {
         let timing = TIMING
             .get_or_init(|| {
                 serde_json::from_str(include_str!("ace-timing.json")).map_err(|e| e.to_string())
@@ -373,13 +374,23 @@ impl Student {
             .map_err(Clone::clone)?;
         Ok(Self {
             timing,
-            evaluator: Model::load()?,
+            evaluator: replacement.unwrap_or(Model::load()?),
         })
     }
     pub(super) fn evaluate(&self, g: &GameState, p: PlayerId, guide: f32) -> Option<f32> {
         self.blend(g, p, guide, 0.35)
     }
     pub(super) fn blend(&self, g: &GameState, p: PlayerId, guide: f32, weight: f32) -> Option<f32> {
+        let sides = self.sides(g, p)?;
+        let hand = g.players[p.index()]
+            .hand
+            .iter()
+            .filter_map(|&id| g.object(id).map(|o| o.name.as_str()));
+        let learned = self.evaluator.score(&sides, hand);
+        Some((1. - weight) * guide + weight * learned)
+    }
+
+    fn sides(&self, g: &GameState, p: PlayerId) -> Option<[Side; 2]> {
         let mut sides = [p.index(), p.index() ^ 1].map(|i| {
             let s = &g.players[i];
             Side::new(s.life, s.hand.len(), s.id == g.turn.active_player)
@@ -400,11 +411,24 @@ impl Student {
                 g.calculated_toughness(id).unwrap_or(0),
             );
         }
-        let hand = g.players[p.index()]
-            .hand
-            .iter()
-            .filter_map(|&id| g.object(id).map(|o| o.name.as_str()));
-        let learned = self.evaluator.score(&sides, hand);
-        Some((1. - weight) * guide + weight * learned)
+        Some(sides)
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn card_sample(&self, g: &GameState, p: PlayerId) -> Option<serde_json::Value> {
+        let sides = self.sides(g, p)?;
+        let mut terms = vec![1.];
+        let mut field = [vec![], vec![]];
+        for i in 0..2 {
+            terms.extend(sides[i].terms(sides[1 - i].life));
+        }
+        for &id in &g.battlefield {
+            field[usize::from(g.controller_of(g.object(id)?) != p)].push(g.object(id)?.name.as_str());
+        }
+        let hand = g.players[p.index()].hand.iter()
+            .map(|&id| g.object(id).map(|o| o.name.as_str()))
+            .collect::<Option<Vec<_>>>()?;
+        let prior = self.evaluator.score(&sides, hand.iter().copied());
+        Some(serde_json::json!({"terms":terms,"field":field,"hand":hand,"prior":prior}))
     }
 }

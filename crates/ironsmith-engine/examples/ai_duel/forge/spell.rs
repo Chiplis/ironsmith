@@ -60,7 +60,7 @@ use ironsmith::{
 use ironsmith_core::effect_capabilities::EffectKind as K;
 
 #[derive(Default, Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Role {
+pub(crate) enum Role {
     #[default]
     Other,
     Burn(i32),

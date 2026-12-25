@@ -1231,10 +1231,14 @@ pub(super) fn apply_trait_replacement(
             }
         }
 
-        ReplacementAction::InteractiveRevealCardOrEnterTapped { filter } => {
+        ReplacementAction::InteractiveRevealCardOrEnterTapped { filter, behold } => {
             let controller = effect.controller;
-            let (matching_cards, hidden_hand_choice) =
-                hand_replacement_choice_candidates(game, controller, filter);
+            let (matching_cards, hidden_hand_choice) = match behold {
+                Some(subtype) => crate::effects::composition::behold::candidates(
+                    game, controller, effect.source, *subtype,
+                ),
+                None => hand_replacement_choice_candidates(game, controller, filter),
+            };
             if matching_cards.is_empty() && !hidden_hand_choice {
                 return Ok(match apply_trait_enter_tapped(&event) {
                     Some(modified) => TraitApplyResult::Modified(modified),
@@ -1260,15 +1264,20 @@ pub(super) fn apply_trait_replacement(
                     crate::decisions::context::SelectObjectsContext::new(
                         controller,
                         Some(effect.source),
-                        format!(
-                            "Reveal {} from your hand? (If you don't, {} enters tapped)",
-                            describe_discard_filter_card_phrase(filter),
-                            source_name
-                        ),
+                        match behold {
+                            Some(subtype) => format!(
+                                "Behold a {subtype}? Choose a {subtype} you control or reveal a {subtype} card from your hand. Otherwise, {source_name} enters tapped."
+                            ),
+                            None => format!(
+                                "Reveal {} from your hand? (If you don't, {} enters tapped)",
+                                describe_discard_filter_card_phrase(filter),
+                                source_name
+                            ),
+                        },
                         candidates,
                         0,
                         Some(1),
-                    ),
+                    ).require_explicit_choice(),
                     hidden_hand_choice,
                 ),
             );

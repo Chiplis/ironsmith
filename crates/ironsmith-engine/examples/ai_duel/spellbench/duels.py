@@ -6,6 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import itertools
 import json
+import os
 from math import comb
 from pathlib import Path
 import random
@@ -31,20 +32,22 @@ def schedule(size, first, rounds):
             yield first + 2 * (r * len(pairs) + i), list(pair)
 
 
-def panel_schedule(decks, first, rounds):
+def panel_schedule(decks, first, rounds, mirrors=0):
     """Every mainboard plays one random opponent in its format per round."""
     groups = {}
     for i, deck in enumerate(decks):
         groups.setdefault(deck["format"], []).append(i)
-    if any(len(v) % 2 for v in groups.values()):
-        raise ValueError("need an even number of decks per format")
+    if mirrors < 0 or any(mirrors > len(v) or (len(v) - mirrors) % 2 for v in groups.values()):
+        raise ValueError("need an even number of remaining decks per format after mirrors")
     for r in range(rounds):
         rng = random.Random(first + r)
         pairs = []
         for name in sorted(groups):
             indices = groups[name].copy()
             rng.shuffle(indices)
-            pairs.extend(zip(indices[::2], indices[1::2]))
+            pairs.extend((i, i) for i in indices[:mirrors])
+            rest = indices[mirrors:]
+            pairs.extend(zip(rest[::2], rest[1::2]))
         rng.shuffle(pairs)
         for i, pair in enumerate(pairs):
             yield first + 2 * (r * len(pairs) + i), list(pair)
@@ -57,11 +60,29 @@ def run(args):
     pool = json.loads(args.pool.read_bytes())["decks"] if native else None
     n = len(pool) if native else 8
     player = getattr(args, "player", "ace")
-    if player in ("basilisk", "ironsmith") and not native:
+    weights = {}
+    pilot = getattr(args, "candidate_pilot", None)
+    if pilot is not None:
+        if not native or player != "ironsmith":
+            raise ValueError("candidate pilot requires native --player ironsmith")
+        weights["pilot"] = digest(pilot)
+        player = "ironsmith-trial"
+    for option in ("value", "reader", "cardvalue", "blend", "retention"):
+        path = getattr(args, f"candidate_{option}", None)
+        if path is not None:
+            if not native or getattr(args, "player", None) != "ironsmith" or "," in str(path):
+                raise ValueError("candidate checkpoints require native --player ironsmith and comma-free paths")
+            weights[option] = digest(path)
+            player += ("," if ":" in player else ":") + f"{option}={path.resolve()}"
+    iron = player.split(":")[0] in ("ironsmith", "ironsmith-trial")
+    if (player == "basilisk" or iron) and not native:
         raise ValueError("basilisk requires the IronSmith arena")
-    if player == "ironsmith":
-        allowed = ("basilisk", "ace", *IRON)
-        defaults = ("basilisk",)
+    if iron:
+        allowed = ("ironsmith:attachments=0,strategy=0,proactive=0,responses=0,opening=0",
+                   "ironsmith:attachments=0", "basilisk", "ace", *IRON)
+        if weights:
+            allowed = ("ironsmith", *allowed)
+        defaults = ("ironsmith",) if weights else ("basilisk",)
     elif player == "basilisk":
         allowed = (*IRON, "ace")
         defaults = ("guide-long", "ace")
@@ -73,10 +94,20 @@ def run(args):
         raise ValueError("need a nonnegative seed and positive schedule sizes")
     if len(set(opponents)) != len(opponents) or not set(opponents) <= set(allowed):
         raise ValueError("duplicate or unknown opponent")
+    mirrors = getattr(args, "mirrors_per_format", 0)
+    if mirrors and not getattr(args, "panel", False):
+        raise ValueError("--mirrors-per-format requires --panel")
+    london = getattr(args, "london", False)
+    if london and (not native or any(bot.startswith("forge") for bot in opponents)):
+        raise ValueError("--london requires two native network players")
+    env = os.environ.copy()
+    env.pop("IRONSMITH_LONDON", None)
+    if london:
+        env["IRONSMITH_LONDON"] = "1"
     if getattr(args, "panel", False):
         if not native:
             raise ValueError("--panel requires an IronSmith deck pool")
-        deals = panel_schedule(pool, args.first, args.rounds)
+        deals = panel_schedule(pool, args.first, args.rounds, mirrors)
     else:
         deals = schedule(n, args.first, args.rounds)
     schedule_rows = [[seed, pair] for seed, pair in deals]
@@ -85,6 +116,10 @@ def run(args):
     args.out.mkdir(parents=True, exist_ok=True)
     manifest = dict(engine="ironsmith" if native else "mtg-kernel", binary=digest(args.binary),
                     opponents=list(opponents), schedule=schedule_rows, timeout=args.timeout)
+    if weights:
+        manifest.update(candidate_weights=weights)
+    if london:
+        manifest.update(london=True)
     if player != "ace":
         manifest.update(player=player)
     if native:
@@ -99,6 +134,8 @@ def run(args):
         cmd = [str(args.binary.resolve())]
         if native:
             cmd += ["head-to-head", str(args.pool.resolve()), *map(str, pair), str(args.v115.resolve())]
+            if pilot is not None:
+                cmd.append(str(pilot.resolve()))
         return cmd
 
     if args.retry_timeouts:
@@ -121,7 +158,7 @@ def run(args):
                     continue
                 players = [player, bot] if i == 0 else [bot, player]
                 try:
-                    rerun = subprocess.run(command(pair), input=json.dumps([seed, players]) + "\n",
+                    rerun = subprocess.run(command(pair), env=env, input=json.dumps([seed, players]) + "\n",
                                            check=True, capture_output=True, text=True,
                                            timeout=args.retry_timeouts)
                     result = json.loads(rerun.stdout)
@@ -154,7 +191,7 @@ def run(args):
         cmd = command(requests[0][1])
         inputs = [json.dumps([s, b] if native else [s, p, b, False]) for s, p, b in requests]
         try:
-            proc = subprocess.run(cmd, input="\n".join(inputs) + "\n", text=True,
+            proc = subprocess.run(cmd, env=env, input="\n".join(inputs) + "\n", text=True,
                                   capture_output=True, timeout=args.timeout * len(inputs))
             lines = proc.stdout.splitlines()
             error = f"exit {proc.returncode} {proc.stderr[-400:]}"
@@ -290,7 +327,20 @@ if __name__ == "__main__":
     p.add_argument("--workers", type=int, default=2)
     p.add_argument("--limit", type=int)
     p.add_argument("--timeout", type=int, default=180)
-    p.add_argument("--player", choices=("ace", "basilisk", "ironsmith"), default="ace")
+    p.add_argument("--london", action="store_true", help="apply both network pilots' mulligan policies")
+    p.add_argument("--mirrors-per-format", type=int, default=0,
+                   help="play this many randomly chosen lists against themselves in each format")
+    p.add_argument("--candidate-pilot", type=Path, help="replace only the candidate direct pilot")
+    p.add_argument("--candidate-retention", type=Path, help="estimate opposing hand composition for the candidate")
+    p.add_argument("--candidate-blend", type=Path, help="load a contextual blend for the candidate only")
+    p.add_argument("--candidate-cardvalue", type=Path, help="load card values for the candidate only")
+    p.add_argument("--candidate-value", type=Path, help="load value heads for the candidate only")
+    p.add_argument("--candidate-reader", type=Path, help="load a move reader for the candidate only")
+    p.add_argument("--player", choices=("ace", "basilisk", "ironsmith",
+                   "ironsmith:strategy=0,proactive=0,responses=0,opening=0",
+                   "ironsmith:strategy=1,proactive=1,responses=0,opening=0",
+                   "ironsmith:strategy=1,proactive=1,responses=1",
+                   "ironsmith:strategy=1,proactive=1,responses=1,opening=1"), default="ace")
     p.add_argument("--opponents", nargs="+")
     args = p.parse_args()
     if args.retry_timeouts is not None and (not args.binary or args.retry_timeouts <= 0):

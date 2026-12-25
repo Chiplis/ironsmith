@@ -451,6 +451,8 @@ pub enum ReplacementAction {
     /// 2. Otherwise prompt the controller to reveal one matching card
     /// 3. If they reveal, the permanent enters untapped; if they decline, tapped
     InteractiveRevealCardOrEnterTapped {
+        /// Behold also allows choosing a matching permanent you control.
+        behold: Option<crate::types::Subtype>,
         /// The hand card that may be revealed.
         filter: crate::target::ObjectFilter,
     },

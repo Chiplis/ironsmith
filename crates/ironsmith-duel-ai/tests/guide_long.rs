@@ -127,9 +127,10 @@ fn choice(hidden: &str, deferred: bool) -> (String, [u32; 3]) {
 #[test]
 fn ironsmith_searches_out_of_catalog_spells_without_peeking() {
     let baseline = choice(THEIRS[0], true);
-    assert_eq!(baseline.0, "Duel 2 3/1");
+    // The six-format evaluator keeps the pilot’s four-mana creature.
+    assert_eq!(baseline.0, "Duel 4 4/4");
     assert!(baseline.1[0] > 0 && baseline.1[1] >= 2);
-    assert_eq!(baseline.1[2], 1);
+    assert_eq!(baseline.1[2], 0);
     assert_eq!(baseline, choice(THEIRS[1], false));
     assert_eq!(baseline, choice(THEIRS[0], true));
 }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
 
-test('pregame actions float above Keep hand, navigation is ordered, and compact dragging preserves the card face', async () => {
+test('pregame actions stack with Keep hand, navigation is ordered, and compact dragging preserves the card face', async () => {
   const vite=await createServer({server:{host:'127.0.0.1',port:0},logLevel:'silent'});
   await vite.listen(); const browser=await chromium.launch();
   try {
@@ -13,16 +13,16 @@ test('pregame actions float above Keep hand, navigation is ordered, and compact 
     const pregame=page.locator('.action-strip-pregame-button'); await pregame.waitFor();
     await page.waitForTimeout(600);
     const a=await pregame.boundingBox(); const keep=await page.getByRole('button',{name:'Keep hand',exact:true}).boundingBox();
-    assert.ok(a.y+a.height<=keep.y && keep.y-a.y-a.height<=12);
+    assert.ok(a.y>=keep.y+keep.height && a.y-keep.y-keep.height<=12, JSON.stringify({a,keep}));
     assert.equal(a.width,keep.width);
     assert.equal(await page.locator('.battlefield-human-decision-panel').evaluate(n=>getComputedStyle(n).backgroundColor),'rgba(0, 0, 0, 0)');
-    assert.match(await pregame.evaluate(n=>getComputedStyle(n).backgroundImage),/57, 125, 196/);
-    assert.deepEqual(await page.locator('.home-navigation button').allTextContents(),['Play','Build']);
-    const menu=await page.getByRole('button',{name:'Open navigation menu',exact:true}).boundingBox();
-    const brand=await page.locator('.navigation-utility-controls h1').boundingBox();
+    const tone=n=>getComputedStyle(n).backgroundImage;
+    assert.notEqual(await pregame.evaluate(tone),await page.getByRole('button',{name:'Keep hand',exact:true}).evaluate(tone),'only the main action takes the main color');
+    assert.deepEqual(await page.locator('.home-navigation button').allTextContents(),['Lobby','Build']);
+    const brand=await page.locator('.topbar-brand-menu-trigger').boundingBox();
     const discord=await page.getByRole('link',{name:'Ironsmith on Discord'}).boundingBox();
     const learn=await page.getByRole('button',{name:'Learn',exact:true}).boundingBox();
-    assert.ok(menu.x<brand.x && learn.x>discord.x);
+    assert.ok(brand.x>keep.x-60 && brand.y>keep.y && discord.y>=brand.y && learn.x>discord.x);
     assert.ok(await page.getByText('Controlling',{exact:true}).isVisible());
     const row=page.locator('[data-battlefield-drop-grid="true"]').first();
     const slots=await row.evaluate(n=>{const counts={};for(const c of n.querySelectorAll(':scope > .battlefield-row-card')){const r=c.style.gridRow;counts[r]=(counts[r]||0)+1;}return {columns:Number(n.dataset.battlefieldGridColumns),counts:Object.values(counts)};});

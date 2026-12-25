@@ -3,7 +3,7 @@ import useUiText from "@/i18n/useUiText";
 import PlayNavigation from "@/components/layout/PlayNavigation";
 import PriorityHoldControl from "@/components/decisions/PriorityHoldControl";
 import { useCastPlayerHovered } from "@/context/DragContext";
-import { cloneElement, useCallback, useLayoutEffect, useRef, useState } from "react";
+import { cloneElement, useCallback, useRef, useState } from "react";
 import { useGame } from "@/context/GameContext";
 import useDecisionControlMotion from "@/hooks/useDecisionControlMotion";
 import useDecisionRollout from "@/hooks/useDecisionRollout";
@@ -32,22 +32,7 @@ import { cn } from "@/lib/utils";
 import { usePointerClickGuard } from "@/lib/usePointerClickGuard";
 import { playerDisplayName, samePlayerId } from "@/lib/player-display";
 import { useI18n } from "@/i18n/I18nContext";
-import { anchorDecisionDock } from "@/lib/floating-dock-position";
-import { ZONE_PILES_MOVED_EVENT } from "./PlayerZonePiles";
 import { canShowPhasePass } from "@/lib/opening-hand-actions";
-
-// Reserve the entire local zone column, including its visible labels.
-const FLOATING_DOCK_PROTECTED_ZONES = '[data-local-zone-piles="true"] > :is(.zone-icon-row, .zone-pile-slot, .zone-priority-controls)';
-
-function visibleRect(element) {
-  if (!element || !element.isConnected) return null;
-  const style = window.getComputedStyle(element);
-  if (style.display === "none" || style.visibility === "hidden" || Number(style.opacity) === 0) return null;
-  const rect = element.getBoundingClientRect();
-  if (rect.width <= 0 || rect.height <= 0) return null;
-  if (rect.right <= 0 || rect.bottom <= 0 || rect.left >= window.innerWidth || rect.top >= window.innerHeight) return null;
-  return { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom };
-}
 
 function playerAccentStyle(accent) {
   const resolvedAccent = accent || DEFAULT_PLAYER_ACCENT;
@@ -61,37 +46,6 @@ function playerAccentStyle(accent) {
 function sanitizeDeckCards(cards) {
   if (!Array.isArray(cards)) return [];
   return cards.map((card) => String(card || "").trim()).filter(Boolean);
-}
-
-function decisionContentPreferredWidth(decision) {
-  if (!decision) return "420px";
-  const optionLabels = [
-    ...(Array.isArray(decision.candidates) ? decision.candidates : []),
-    ...(Array.isArray(decision.options) ? decision.options : []),
-  ].flatMap((option) => [option?.name, option?.label, option?.description]);
-  const longestText = [
-    decision.description,
-    decision.context_text,
-    decision.consequence_text,
-    decision.reason,
-    ...optionLabels,
-  ].reduce((longest, value) => Math.max(longest, String(value || "").trim().length), 0);
-  const preferredWidth = Math.max(
-    420,
-    Math.min(480, 420 + Math.max(0, longestText - 48) * 1.2),
-  );
-  return `${Math.round(preferredWidth)}px`;
-}
-
-function decisionCompactPreferredWidth(decision) {
-  if (!decision) return "320px";
-  const summaryLength = [
-    decision.description,
-    decision.context_text,
-    decision.consequence_text,
-    decision.reason,
-  ].reduce((longest, value) => Math.max(longest, String(value || "").trim().length), 0);
-  return `${Math.round(Math.max(320, Math.min(390, 320 + Math.max(0, summaryLength - 44) * 1.2)))}px`;
 }
 
 export default function TableCore({
@@ -133,7 +87,6 @@ export default function TableCore({
   const { t } = useI18n();
   const { registerPointerDown, shouldHandleClick } = usePointerClickGuard();
   const tableRef = useRef(null);
-  const humanActionDockRef = useRef(null);
   const phaseDividerRef = useRef(null);
   const decisionRolloutRef = useDecisionRollout([
     state?.decision?.kind, state?.decision?.player, state?.decision?.source_id,
@@ -144,7 +97,7 @@ export default function TableCore({
   const [paymentFooterHost, setPaymentFooterHost] = useState(null);
   // The middle strip's window for decision prompts (see DecisionPopupLayer).
   const [decisionStripHost, setDecisionStripHost] = useState(null);
-  const [humanActionDockPosition, setHumanActionDockPosition] = useState(null);
+  const [paymentActionsHost, setPaymentActionsHost] = useState(null);
   const {
     portraitCompactViewport,
     landscapeMobileViewport,
@@ -249,145 +202,7 @@ export default function TableCore({
     });
   }, [multiplayer?.players, state?.players, state?.sticker_sheets]);
 
-  const phaseBrandRef = useRef(null);
   usePhaseStripBand(phaseDividerRef, focusedHudDesktop);
-  useLayoutEffect(() => {
-    const brand = phaseBrandRef.current;
-    const table = tableRef.current;
-    if (!brand || !table) return;
-    const divider = brand.parentElement;
-    const phaseGroup = divider.querySelector('.phase-track-group');
-    const logo = brand.querySelector('.topbar-brand-menu-trigger');
-    const links = brand.querySelector('.topbar-brand-links');
-    const measure = () => {
-      table.style.setProperty('--middle-brand-width', `${brand.getBoundingClientRect().width}px`);
-      // Align the logo itself with a local phase icon, leaving its links below.
-      // Measure the rendered icon so its upward offset and font sizing count.
-      const icon = divider.querySelector('.phase-track--sequence:not(.phase-track--combat) .phase-track-stop-icon');
-      if (icon && logo) {
-        const iconRect = icon.getBoundingClientRect();
-        const top = iconRect.top + iconRect.height / 2 - divider.getBoundingClientRect().top
-          - logo.getBoundingClientRect().height / 2;
-        table.style.setProperty('--phase-brand-top', `${top}px`);
-        const label = icon.closest('.phase-track-cell')?.querySelector('.phase-track-step-label');
-        if (label && links) {
-          const labelRect = label.getBoundingClientRect();
-          const linksTop = labelRect.top + labelRect.height / 2 - divider.getBoundingClientRect().top
-            - top - links.getBoundingClientRect().height / 2;
-          table.style.setProperty('--phase-links-top', `${linksTop}px`);
-        }
-      }
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(brand);
-    if (phaseGroup) observer.observe(phaseGroup);
-    if (logo) observer.observe(logo);
-    if (links) observer.observe(links);
-    return () => observer.disconnect();
-  }, [focusedHudDesktop, state?.phase, state?.step, state?.perspective, state?.players?.length]);
-  useLayoutEffect(() => {
-    const dock = humanActionDockRef.current;
-    const table = tableRef.current;
-    if (!focusedHudDesktop || !dock || !table) return undefined;
-
-    let frame = 0;
-    let handMotionUntil = 0;
-    const handRoot = (document.querySelector("[data-bottom-dock] .hand-zone-row") || table.querySelector(".hand-zone-row"));
-    const handObserver = new MutationObserver(() => {
-      handMotionUntil = performance.now() + 400;
-      schedule();
-    });
-    if (handRoot) handObserver.observe(handRoot, { attributes: true, attributeFilter: ["style", "class"], childList: true, subtree: true });
-    const observedElements = new Set();
-    const resizeObserver = typeof ResizeObserver === "function"
-      ? new ResizeObserver(schedule)
-      : null;
-    const observe = (element) => {
-      if (!resizeObserver || !element || observedElements.has(element)) return;
-      observedElements.add(element);
-      resizeObserver.observe(element);
-    };
-    const update = () => {
-      frame = 0;
-      if (!dock.isConnected) return;
-      const dockWidth = dock.offsetWidth;
-      const dockHeight = dock.offsetHeight;
-      if (!dockWidth || !dockHeight) return;
-      const dockExtrasHeight = Math.max(0,
-        dockHeight - (decisionRolloutRef.current?.offsetHeight || dockHeight));
-
-      const zoneElements = [...document.querySelectorAll(FLOATING_DOCK_PROTECTED_ZONES)]
-        .filter((element) => element !== dock && !dock.contains(element));
-      const zoneRail = table.querySelector('[data-local-zone-piles="true"]');
-      observe(zoneRail);
-      const commandPile = document.querySelector('[data-local-zone-piles="true"] [data-zone-pile="command"]');
-      observe(commandPile);
-      const commandRect = commandPile && visibleRect(commandPile);
-      const commandZoneMidpoint = commandRect ? (commandRect.top + commandRect.bottom) / 2 : null;
-      zoneElements.forEach(observe);
-      observe(dock);
-      observe(table);
-      const protectedZones = zoneElements.flatMap(element => [element, ...element.querySelectorAll(".zone-pile, .zone-pile-label")]).map(visibleRect).filter(Boolean);
-      // The desktop hand is a sibling of the table. Include visible card
-      // transforms so a fanned or enlarged edge card stays clear of the dock.
-      const hand = (document.querySelector("[data-bottom-dock] .hand-zone-row") || table.querySelector(".hand-zone-row"));
-      observe(hand);
-      const handCards = [...(hand?.querySelectorAll(".hand-layout-item") || [])];
-      handCards.forEach(observe);
-      const reservedFan = hand?.querySelector('[data-hand-reserved-half-width]');
-      const reservedRect = reservedFan && visibleRect(reservedFan);
-      // Packed hands compress inside a fixed envelope. Animated card edges
-      // would make the dock resize as the last card straightens.
-      const handRects = reservedRect ? [] : handCards
-        .flatMap(element => [element, ...element.querySelectorAll(".game-card")])
-        .map(visibleRect).filter(Boolean);
-      const handRight = reservedRect
-        ? (reservedRect.left + reservedRect.right) / 2 + Number(reservedFan.dataset.handReservedHalfWidth)
-        : handRects.reduce((right, rect) => Math.max(right, rect.right), 0);
-      // Invisible draw slots still reserve the fan envelope. Revealing a
-      // card must not move the action button a second time.
-      const handTop = reservedRect
-        ? reservedRect.top
-        : handRects.reduce((top, rect) => Math.min(top, rect.top), window.innerHeight);
-      const next = anchorDecisionDock({
-        viewportWidth: window.innerWidth,
-        viewportHeight: window.innerHeight,
-        dockWidth,
-        dockHeight,
-        protectedZones,
-        handRight,
-        handTop,
-        commandZoneMidpoint,
-        contentTop: table.querySelector(".battlefield-panel--self")?.getBoundingClientRect().top ?? 48,
-      });
-      next.panelMaxHeight = Math.max(1, next.maxHeight - dockExtrasHeight);
-      setHumanActionDockPosition((previous) => (
-        previous?.panelMaxHeight === next.panelMaxHeight && previous?.left === next.left && previous?.top === next.top
-          && previous?.maxWidth === next.maxWidth && previous?.maxHeight === next.maxHeight
-          ? previous
-          : next
-      ));
-      if (performance.now() < handMotionUntil) schedule();
-    };
-    function schedule() {
-      if (frame) return;
-      frame = window.requestAnimationFrame(update);
-    }
-
-    schedule();
-    window.addEventListener("resize", schedule);
-    window.addEventListener("scroll", schedule, true);
-    window.addEventListener(ZONE_PILES_MOVED_EVENT, schedule);
-    return () => {
-      if (frame) window.cancelAnimationFrame(frame);
-      resizeObserver?.disconnect();
-      handObserver.disconnect();
-      window.removeEventListener("resize", schedule);
-      window.removeEventListener("scroll", schedule, true);
-      window.removeEventListener(ZONE_PILES_MOVED_EVENT, schedule);
-    };
-  }, [decisionRolloutRef, focusedHudDesktop, dockNavigationUtilities, deckLoadingMode, puzzleSetupMode, state?.players, state?.decision, state?.phase, state?.step, surrenderRequested]);
 
   if (!players.length) {
     return <main className="table-gradient table-shell rounded-none min-h-0" />;
@@ -621,33 +436,21 @@ export default function TableCore({
       onInspect={onInspect}
     />
   );
+  // Every decision's buttons stand here, in one column at the middle strip's
+  // right end (action-column.css): the main action on top, the rest under it.
   const humanActionDockElement = focusedHudDesktop ? (
     <div
-      ref={humanActionDockRef}
       className="battlefield-human-action-dock"
       data-human-action-dock
       data-mana-payment={decision?.kind === "mana_payment" && !surrenderRequested ? "true" : undefined}
-      style={{
-        "--decision-panel-content-width": decisionContentPreferredWidth(decision),
-        "--decision-panel-compact-width": decisionCompactPreferredWidth(decision),
-        ...(humanActionDockPosition
-          ? {
-            left: `${humanActionDockPosition.left}px`,
-            top: `${humanActionDockPosition.top}px`,
-            maxWidth: `${humanActionDockPosition.maxWidth}px`,
-            "--decision-dock-lane-width": `${humanActionDockPosition.maxWidth}px`,
-            "--dock-max-height": `${humanActionDockPosition.panelMaxHeight ?? humanActionDockPosition.maxHeight}px`,
-            right: "auto",
-            bottom: "auto",
-            visibility: "visible",
-          }
-          : { visibility: "hidden" }),
-      }}
     >
       <div className="battlefield-human-decision-dock">
         <div ref={decisionRolloutRef} className="table-action-bar battlefield-human-decision-panel">
           {decision?.kind === 'mana_payment' && !surrenderRequested ? (
-            <div ref={setPaymentFooterHost} className="desktop-mana-payment-actions" />
+            <>
+              <div ref={setPaymentActionsHost} className="desktop-payment-actions-host" />
+              <div ref={setPaymentFooterHost} className="desktop-mana-payment-actions" />
+            </>
           ) : <DecisionPopupLayer
             priorityInline
             dockSubmitFooter
@@ -729,22 +532,19 @@ export default function TableCore({
         <div ref={phaseDividerRef} className="table-phase-divider">
           {/* Reserve both tracker rows so combat never resizes either field. */}
           <div className="topbar-phase-shell" inert={decision?.kind === "mana_payment" && !surrenderRequested}><PhaseTrack compact reserveCombatSpace /></div>
-          {/* Brand (the menu), then the site links, at the row's right end. */}
-          {middleUtilityControls && <div ref={phaseBrandRef} className="navigation-utility-controls" inert={decision?.kind === "mana_payment" && !surrenderRequested}>
-            {cloneElement(middleUtilityControls, { brandMenu: true, showLearn: true })}
-          </div>}
           {decision?.kind === 'mana_payment' && !surrenderRequested && (
             <DesktopManaPaymentStrip>
               <ManaPaymentDecision
                 decision={decision}
                 footerHost={paymentFooterHost}
-                actionsHost={decisionStripHost}
+                actionsHost={paymentActionsHost}
                 quickControls={humanQuickControlsElement}
                 canAct={samePlayerId(decision.player, perspective) && !multiplayer?.submittingAction && !multiplayer?.peerWait}
               />
             </DesktopManaPaymentStrip>
           )}
           <div ref={setDecisionStripHost} className="desktop-decision-strip" />
+          {humanActionDockElement}
         </div>
       )}
       {planarZoneElement}
@@ -781,7 +581,12 @@ export default function TableCore({
           ? 16
           : (sharedMiddleElement ? sharedMiddleBattlefieldInset : 0)}
       />
-      {humanActionDockElement}
+      {/* The brand opens the menu, with the site links under it. */}
+      {focusedHudDesktop && middleUtilityControls ? (
+        <div className="navigation-utility-controls" inert={decision?.kind === "mana_payment" && !surrenderRequested}>
+          {cloneElement(middleUtilityControls, { brandMenu: true, showLearn: true })}
+        </div>
+      ) : null}
       <OpenDecklistModal
         decklist={openDecklist}
         onClose={() => setOpenDecklist(null)}

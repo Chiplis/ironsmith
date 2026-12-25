@@ -44,12 +44,14 @@ fn metamorphic_alteration_attached_copy_line_reaches_its_static_rule() {
     assert!(debug.contains("AttachedIsCopyOfChosenObject"), "{debug}");
 }
 
-/// Behold a Jace: enters tapped unless a Jace card is in hand or a Jace is
-/// controlled (CR 701.66).
+fn theorists_sanctum() -> ironsmith::cards::CardDefinition {
+    p70_compile("Theorist's Sanctum",
+        "Type: Land — Island\n({T}: Add {U}.)\nAs this land enters, you may behold a Jace. If you don't, this land enters tapped. (To behold a Jace, choose a Jace you control or reveal a Jace card from your hand.)\n{2}{U}, {T}: Empower Jace 2.")
+}
+
 #[test]
 fn theorists_sanctum_behold_gate_enters_tapped_unless_jace() {
-    let definition = p70_compile("Theorist's Sanctum",
-        "Type: Land — Island\n({T}: Add {U}.)\nAs this land enters, you may behold a Jace. If you don't, this land enters tapped. (To behold a Jace, choose a Jace you control or reveal a Jace card from your hand.)\n{2}{U}, {T}: Empower Jace 2.");
+    let definition = theorists_sanctum();
     let debug = compact_debug(&definition);
     assert!(debug.contains("EntersTappedUnlessCondition"), "{debug}");
     assert!(debug.contains("Jace"), "{debug}");
@@ -148,4 +150,94 @@ fn professor_hojo_draws_when_an_activated_ability_targets_your_creature() {
     let debug = compact_debug(&definition);
     assert!(debug.contains("ActivatedAbility"), "{debug}");
     assert!(debug.contains("FirstTargetingActivationDuringYourTurn"), "{debug}");
+}
+
+#[test]
+fn theorists_sanctum_offers_optional_behold_on_fetch_and_land_play() {
+    use ironsmith::decisions::context::SelectObjectsContext;
+    use ironsmith::effects::{EffectContext, execute_effect};
+    use ironsmith::special_actions::{SpecialAction, perform};
+    use ironsmith::{GameState, ObjectId, PlayerId, Zone};
+
+    #[derive(Debug)]
+    struct Choose {
+        land: ObjectId,
+        jace: ObjectId,
+        accept: bool,
+        prompts: usize,
+        viewers: Vec<PlayerId>,
+    }
+    impl ironsmith::decision::DecisionMaker for Choose {
+        fn view_cards(
+            &mut self,
+            _: &GameState,
+            viewer: PlayerId,
+            cards: &[ObjectId],
+            ctx: &ironsmith::decisions::context::ViewCardsContext,
+        ) {
+            if cards.contains(&self.jace) {
+                assert!(ctx.public);
+                self.viewers.push(viewer);
+            }
+        }
+
+        fn decide_objects(&mut self, _: &GameState, ctx: &SelectObjectsContext) -> Vec<ObjectId> {
+            if ctx.candidates.iter().any(|c| c.id == self.land) {
+                return vec![self.land];
+            }
+            assert!(ctx.description.contains("Behold"), "{}", ctx.description);
+            assert_eq!((ctx.min, ctx.max), (0, Some(1)));
+            assert!(ctx.require_explicit_choice);
+            assert_eq!(ctx.candidates.len(), 1);
+            assert_eq!(ctx.candidates[0].id, self.jace);
+            self.prompts += 1;
+            self.accept.then_some(self.jace).into_iter().collect()
+        }
+    }
+
+    let sanctum = theorists_sanctum();
+    let delta = p70_compile("Polluted Delta",
+        "Type: Land\n{T}, Pay 1 life, Sacrifice this land: Search your library for an Island or Swamp card, put it onto the battlefield, then shuffle.");
+    let jace = p70_compile("Jace Beleren",
+        "Mana cost: {1}{U}{U}\nType: Legendary Planeswalker — Jace\nLoyalty: 3\n+2: Each player draws a card.\n−1: Target player draws a card.\n−10: Target player mills twenty cards.");
+    let alice = PlayerId::from_index(0);
+    for from in [Zone::Library, Zone::Hand] {
+        for zone in [Zone::Battlefield, Zone::Hand, Zone::Graveyard] {
+            for accept in [true, false] {
+                let mut game = GameState::new(vec!["Alice".into(), "Bob".into()], 20);
+                let land = game.create_object_from_definition(&sanctum, alice, from);
+                let stable = game.object(land).unwrap().stable_id;
+                let jace = game.create_object_from_definition(&jace, alice, zone);
+                let mut dm = Choose { land, jace, accept, prompts: 0, viewers: vec![] };
+                if from == Zone::Library {
+                    let source = game.create_object_from_definition(&delta, alice, Zone::Graveyard);
+                    let activation = delta.abilities.iter().find_map(|ability| match &ability.kind {
+                        ironsmith::ability::AbilityKind::Activated(ability) => Some(ability),
+                        _ => None,
+                    }).unwrap();
+                    let mut ctx = EffectContext::new(source, alice, &mut dm);
+                    for effect in activation.effects.all_effects() {
+                        execute_effect(&mut game, effect, &mut ctx).unwrap();
+                    }
+                } else {
+                    game.turn.phase = ironsmith::game_state::Phase::FirstMain;
+                    game.turn.step = None;
+                    game.turn.active_player = alice;
+                    game.turn.priority_player = Some(alice);
+                    perform(SpecialAction::PlayLand { card_id: land }, &mut game, alice, &mut dm).unwrap();
+                }
+                let entered = game.find_object_by_stable_id(stable).unwrap();
+                assert_eq!(game.object(entered).unwrap().zone, Zone::Battlefield);
+                let eligible = zone != Zone::Graveyard;
+                assert_eq!(dm.prompts, usize::from(eligible), "{from:?} {zone:?}");
+                assert_eq!(game.is_tapped(entered), !(accept && eligible), "{from:?} {zone:?}");
+                assert_eq!(game.object(jace).unwrap().zone, zone);
+                if accept && zone == Zone::Hand {
+                    assert_eq!(dm.viewers, [alice, PlayerId::from_index(1)]);
+                } else {
+                    assert!(dm.viewers.is_empty());
+                }
+            }
+        }
+    }
 }

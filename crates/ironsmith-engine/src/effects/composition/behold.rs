@@ -59,7 +59,7 @@ fn hand_filter(chooser: PlayerId, subtype: Subtype) -> ObjectFilter {
 /// hand identities (peer matches; symmetric across peers, see
 /// `game_state::hidden_hand_choices`). When it does, this peer's hidden-card
 /// placeholders stay choosable: only the owner knows whether they match.
-fn candidates(
+pub(crate) fn candidates(
     game: &GameState,
     chooser: PlayerId,
     source: ObjectId,

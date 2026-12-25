@@ -2433,7 +2433,7 @@ pub fn parse_as_enters_reveal_from_hand_line(
 /// "As this land enters, you may behold a Jace. If you don't, this land
 /// enters tapped." (Theorist's Sanctum): beholding (CR 701.66) is choosing a
 /// matching permanent you control or revealing a matching card from your
-/// hand, so the land enters untapped exactly when either exists. The line is
+/// hand. The replacement offers both as one optional choice. The line is
 /// a two-sentence compound like the reveal lands, so the compound reader
 /// (`parse_reveal_card_or_enter_tapped_line`) consults this first.
 pub(crate) fn parse_behold_or_enters_tapped_line(tokens: &[OwnedLexToken]) -> Option<StaticAbility> {

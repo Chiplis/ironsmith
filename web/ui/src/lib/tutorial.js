@@ -69,7 +69,7 @@ export const TUTORIAL_STEPS = [
     body: 'Spells wait on the stack, shown at the left, so that players can respond; the newest one resolves first. Press Resolve, or Space, to let the Bolt land.',
     done: (state, seats) => !inHand(seats, 'Lightning Bolt') && settled(state) },
   { title: 'The main button',
-    body: 'The button at the bottom right always names your next move, and Space presses it. Pass moves on to the next stop; End Turn skips the rest of your turn.' },
+    body: 'The purple button at the right of this strip always names your next move, and Space presses it. Pass moves on to the next stop; End Turn skips the rest of your turn.' },
   { title: 'Attack',
     body: 'Press Pass to move to combat. Click Grizzly Bears to send it at {0}, then confirm on the same button. Runeclaw Bear just arrived, so it cannot attack this turn.',
     done: (state, seats) => secondTurn(state, seats) || !sameSeat(state.active_player, seats.me.id)

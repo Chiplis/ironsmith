@@ -1,3 +1,4 @@
+@layer action-column;
 @import "./styles/base-and-cards.css";
 @import "./styles/effects-and-decisions.css";
 @import "./styles/board-theme.css";
@@ -23,6 +24,7 @@
 @import "./styles/desktop-mana-strip.css";
 @import "./styles/desktop-decision-strip.css";
 @import "./styles/action-lighting.css";
+@import "./styles/action-column.css";
 @import "./styles/player-hud.css";
 @import "./styles/workspace.css";
 @import "./styles/build-workspace.css";
@@ -40,12 +42,4 @@
 .surrender-button:hover:not(:disabled) {
   color: #ffd4d4 !important;
   box-shadow: inset 0 0 14px #9e354544, 0 0 12px #9e354555 !important;
-}
-.surrender-confirm-yes {
-  --decision-main-accent: #ff8585;
-  --decision-main-rgb: 255, 133, 133;
-}
-.surrender-confirm-no {
-  --decision-main-accent: #85efac;
-  --decision-main-rgb: 133, 239, 172;
 }

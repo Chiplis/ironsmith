@@ -125,7 +125,16 @@ use ironsmith::{
     game_state::{Phase, Step, Target},
 };
 use ironsmith_core::StaticAbilityId as Key;
-use spell::{Plan, Role};
+use spell::Plan;
+pub(crate) use spell::Role;
+
+pub(crate) fn spell_role(program: &ironsmith::resolution::ResolutionProgram) -> Role {
+    Plan::from_program(program).at(0)
+}
+
+pub(crate) fn friendly_aura(o: &Object) -> bool {
+    spell::aura_role(o) == Role::Grow
+}
 
 #[derive(Clone, Default)]
 pub(crate) struct Memory {

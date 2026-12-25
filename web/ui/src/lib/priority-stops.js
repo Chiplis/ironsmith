@@ -488,21 +488,3 @@ export function passPhaseFlow(state, stops = {}, t = null) {
   const byPhase = selected[`phase:${targetPhase}`] && targetPhase !== phase;
   return { from, to: shortStepLabel(targetPhase, byPhase ? null : targetStep, t), nextTurn: false };
 }
-
-/**
- * Every label passPhaseFlow can show, so the pass button can be as wide as
- * the widest one and keep its size from phase to phase.
- */
-export function passPhaseFlowLabels(t = null) {
-  const steps = [
-    ...['Upkeep', 'Draw', 'Main'].map(phase => [phase, null]),
-    ...COMBAT_STEPS.map(step => ['Combat', step]),
-    ['Main2', null], ['End', null], ['Cleanup', null],
-  ];
-  const labels = [...new Set(steps.map(([phase, step]) => shortStepLabel(phase, step, t)))];
-  const next = t ? t('game.advance.nextTurn') : null;
-  return {
-    from: labels,
-    to: [...labels, next && next !== 'game.advance.nextTurn' ? next : 'Next Turn'],
-  };
-}

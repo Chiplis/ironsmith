@@ -506,6 +506,94 @@ impl Plan {
         }
     }
 }
+// Reconsider only the first seven. Use the registered list to distinguish
+// decks that need an enabler from those that can play an ordinary curve.
+pub(crate) fn competitive_redraw(
+    g: &GameState,
+    p: PlayerId,
+    lists: &crate::interaction::Lists,
+) -> Option<bool> {
+    let hand = inspect(g, p)?;
+    if hand.len() != 7 {
+        return None;
+    }
+    let deck = &lists.starting()[p.index()];
+    let copies = |name: &str| deck.get(name).copied().unwrap_or_default();
+    let has = |name: &str| {
+        hand.iter()
+            .any(|&(id, _)| g.object(id).is_some_and(|o| o.name.as_str() == name))
+    };
+    let any = |names: &[&str]| names.iter().any(|name| has(name));
+    let sources = hand.iter().filter(|(_, c)| c.source).count();
+    let lands = hand.iter().filter(|(_, c)| c.land).count();
+    let filter = hand.iter().any(|(_, c)| c.draw && c.cost <= 1)
+        || any(&[
+            "Brainstorm",
+            "Ponder",
+            "Preordain",
+            "Faithless Looting",
+            "Careful Study",
+        ]);
+    if copies("Bazaar of Baghdad") >= 3
+        && copies("Golgari Grave-Troll") + copies("Stinkweed Imp") + copies("Hollow One") >= 4
+    {
+        return Some(!has("Bazaar of Baghdad"));
+    }
+    if sources == 0 {
+        return Some(true);
+    }
+    let tron = ["Urza's Tower", "Urza's Mine", "Urza's Power Plant"];
+    if tron.iter().all(|name| copies(name) >= 3) {
+        let pieces = tron.iter().filter(|name| has(name)).count();
+        let search = any(&["Expedition Map", "Sylvan Scrying", "Ancient Stirrings"]);
+        return Some(pieces + usize::from(search) < 2 && !filter);
+    }
+    if copies("Reanimate") + copies("Exhume") + copies("Animate Dead") >= 6 {
+        let revive = any(&["Reanimate", "Exhume", "Animate Dead"]);
+        let setup = any(&[
+            "Entomb",
+            "Faithless Looting",
+            "Careful Study",
+            "Putrid Imp",
+            "Unmarked Grave",
+        ]);
+        return Some(!(revive && setup || filter));
+    }
+    if copies("Show and Tell") >= 3 {
+        let cheat = any(&["Show and Tell", "Sneak Attack"]);
+        let payoff = any(&[
+            "Emrakul, the Aeons Torn",
+            "Griselbrand",
+            "Atraxa, Grand Unifier",
+            "Omniscience",
+        ]);
+        return Some(!(cheat && payoff || filter));
+    }
+    if any(&["Ancestral Recall", "Black Lotus", "Time Walk"])
+        && (1..=4).contains(&lands)
+        && sources >= 2
+    {
+        return Some(false);
+    }
+    let cheap_bodies: usize = lists
+        .profiles(p.index())
+        .filter(|(_, _, f)| {
+            f.contains_key("type.creature") && f.get("mana_value").copied().unwrap_or(0.) <= 2.
+        })
+        .map(|(_, n, _)| n)
+        .sum();
+    if cheap_bodies >= 16 && !filter {
+        let early = hand
+            .iter()
+            .filter(|(_, c)| c.threat && c.cost <= sources)
+            .count();
+        if early == 0 || lands >= 4 && early < 2 {
+            return Some(true);
+        }
+    }
+    None
+}
+
 pub fn wants_redraw(g: &GameState, p: PlayerId, plan: Plan, first: bool) -> bool {
     if first && plan.combo && g.players[p.index()].hand.len() == 7 {
         return crate::combo::redraw(g, p);
@@ -1297,6 +1385,28 @@ fn development_redraw(
 #[cfg(test)]
 mod development_tests {
     use super::*;
+    #[test]
+    fn early_threat_requirement_depends_on_registered_curve() {
+        use crate::finishers::tests::{compile, land, puzzle};
+        let p = PlayerId::from_index(0);
+        let forest = land("Forest", crate::Subtype::Forest);
+        let large = compile("Large", "Mana cost: {6}\nType: Creature — Beast\nPower/Toughness: 6/6");
+        let small = compile("Small", "Mana cost: {G}\nType: Creature — Beast\nPower/Toughness: 1/1");
+        let mut hand = vec![forest.clone(); 3];
+        hand.extend(vec![large; 4]);
+        let (g, _) = puzzle(&hand, &[], &[]);
+        let mut deck = hand.clone();
+        deck.extend(vec![small.clone(); 16]);
+        let lists = crate::interaction::Lists::new([&deck, &[]]);
+        assert_eq!(competitive_redraw(&g, p, &lists), Some(true));
+        deck.pop();
+        let slower = crate::interaction::Lists::new([&deck, &[]]);
+        assert_eq!(competitive_redraw(&g, p, &slower), None);
+        hand[6] = small;
+        let (ready, _) = puzzle(&hand, &[], &[]);
+        assert_eq!(competitive_redraw(&ready, p, &lists), None);
+    }
+
     #[test]
     fn redraw_value_rejects_invalid_and_tied_predictions() {
         let mut v = serde_json::json!({"schema":"redraw-difference-v1","bias":0,"weights":[1]});

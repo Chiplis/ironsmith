@@ -1347,6 +1347,23 @@ enum InteractiveReplacementResponse {
     Options(Vec<usize>),
 }
 
+// Only Behold offers battlefield objects alongside hand cards. Check the
+// offered list after reservations so an unrelated permanent cannot qualify.
+fn entry_object_response(
+    game: &GameState,
+    ctx: &crate::decisions::context::SelectObjectsContext,
+    selected: Vec<crate::ids::ObjectId>,
+    reveal_or_tap: bool,
+) -> InteractiveReplacementResponse {
+    if reveal_or_tap && let [id] = selected.as_slice()
+        && game.battlefield.contains(id)
+        && ctx.candidates.iter().any(|candidate| candidate.legal && candidate.id == *id)
+    {
+        return InteractiveReplacementResponse::Accept;
+    }
+    InteractiveReplacementResponse::Objects(selected)
+}
+
 fn continue_interactive_replacement(
     game: &mut GameState,
     response: &InteractiveReplacementResponse,
@@ -1616,6 +1633,10 @@ fn handle_reveal_card_or_enter_tapped(
     provenance: crate::provenance::ProvNodeId,
     decisions: &mut dyn DecisionMaker,
 ) -> Result<InteractiveReplacementResult, crate::effects::ExecutionError> {
+    if matches!(response, InteractiveReplacementResponse::Accept) {
+        // Choosing a controlled permanent satisfies Behold without a reveal.
+        return Ok(InteractiveReplacementResult::enters_battlefield());
+    }
     let InteractiveReplacementResponse::Objects(cards) = response else {
         return Ok(InteractiveReplacementResult::enters_tapped());
     };
@@ -1635,6 +1656,15 @@ fn handle_reveal_card_or_enter_tapped(
         return Ok(InteractiveReplacementResult::enters_tapped());
     }
     game.mark_hidden_cards_publicly_revealed(&[card_id]);
+    for index in 0..game.players.len() {
+        crate::effects::cards::public_reveal_view(
+            game, decisions, PlayerId::from_index(index as u8), controller,
+            object_id, Zone::Hand, &[card_id], "Reveal a card from hand",
+        );
+        if decisions.awaiting_choice() {
+            return Ok(InteractiveReplacementResult::enters_battlefield());
+        }
+    }
     let snapshot = game
         .object(card_id)
         .map(|object| crate::snapshot::ObjectSnapshot::from_object(object, game));
@@ -11643,8 +11673,9 @@ fn prepare_etb_replacements_inner(
                                     ctx.candidates.retain(|candidate| {
                                         !reserved_objects.contains(&candidate.id)
                                     });
-                                    InteractiveReplacementResponse::Objects(
-                                        dm.decide_objects(game, &ctx),
+                                    entry_object_response(
+                                        game, &ctx, dm.decide_objects(game, &ctx),
+                                        redirect_zone == Zone::Battlefield && filter.is_some() && sacrifice_count.is_none(),
                                     )
                                 }
                                 crate::decisions::context::DecisionContext::SelectOptions(ctx) => {
@@ -11843,7 +11874,10 @@ fn prepare_etb_replacements_inner(
                         crate::decisions::context::DecisionContext::SelectObjects(mut ctx) => {
                             ctx.candidates
                                 .retain(|candidate| !reserved_objects.contains(&candidate.id));
-                            InteractiveReplacementResponse::Objects(dm.decide_objects(game, &ctx))
+                            entry_object_response(
+                                game, &ctx, dm.decide_objects(game, &ctx),
+                                redirect_zone == Zone::Battlefield && filter.is_some() && sacrifice_count.is_none(),
+                            )
                         }
                         crate::decisions::context::DecisionContext::SelectOptions(ctx) => {
                             InteractiveReplacementResponse::Options(dm.decide_options(game, &ctx))

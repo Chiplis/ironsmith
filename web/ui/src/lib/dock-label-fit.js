@@ -1,6 +1,5 @@
-// Fits the labels of the bottom-right action dock to their buttons. A
-// button's width depends on its neighbours (End turn, ») and the dock's
-// capped width, and a label's length on the phase and the language, so a
+// Fits the labels of the action column's buttons to their width, which is
+// fixed. A label's length depends on the phase and the language, so a
 // fixed font size either cuts long words ("ATACANTES") or wastes room. Each
 // label steps its font down from the theme's size until it fits on at most
 // two lines; past a readable floor it takes a third line instead (the button
@@ -10,11 +9,13 @@ const LABELS = [
   ".action-strip-main-title-text",
   ".decision-main-button:not(.priority-hold-window)",
   ".decision-phase-pass",
+  ".desktop-payment-action",
   ".decision-cancel-button",
   ".mana-payment-pay-button",
   ".action-strip-submit-button",
 ].join(", ");
-const MAX_SIZE = 13;
+// The column's stylesheet sets one size for the main action, one for the rest.
+const DEFAULT_SIZE = 13;
 // Below this a label stops shrinking to save a line and wraps to a third.
 const TWO_LINE_FLOOR = 10.5;
 // Only a single word wider than its button shrinks down to this.
@@ -34,7 +35,7 @@ function lineCountFits(label) {
 
 function fitLabel(label) {
   if (!label.isConnected || label.clientWidth === 0) return;
-  let size = MAX_SIZE;
+  let size = parseFloat(getComputedStyle(label).getPropertyValue("--action-label-size")) || DEFAULT_SIZE;
   const apply = () => label.style.setProperty("font-size", `${size}px`, "important");
   apply();
   while (!(widthFits(label) && lineCountFits(label)) && size > TWO_LINE_FLOOR) {

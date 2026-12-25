@@ -344,14 +344,8 @@ export default function ManaPaymentDecision({ decision, canAct, inlineSubmit = t
     </div>
     {footerHost === undefined ? footer : footerHost ? createPortal(footer, footerHost) : null}
     {stripActions && createPortal(
-      <section className="desktop-decision-window desktop-payment-actions" data-decision-kind="mana_payment"
+      <section className="desktop-payment-actions" data-decision-kind="mana_payment"
         role="group" aria-label={ui('Pay for {0}', { 0: payment.source_name || decision?.subject || ui('this spell') })}>
-        <header className="desktop-decision-window__header">
-          <div className="action-strip-decision-meta"><div>
-            <span className="decision-stage-chip">{ui('Pay')}</span>
-            <span className="action-strip-decision-title">{payment.source_name || decision?.subject}</span>
-          </div></div>
-        </header>
         <div className="desktop-payment-actions__body">
           <button type="button" className="desktop-payment-action desktop-payment-action--pay" data-space-primary-action
             disabled={payButtonsDisabled || payDisabled} onClick={pay}>

@@ -23,6 +23,17 @@ class MatchTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             list(panel_schedule(decks[:-1], 42, 2))
 
+    def test_mixed_panel_uses_each_deck_once(self):
+        decks = [{"format": name} for name in ["one"] * 8 + ["two"] * 8]
+        rows = list(panel_schedule(decks, 42, 1, mirrors=4))
+        self.assertEqual(len(rows), 12)
+        self.assertCountEqual([i for _, pair in rows for i in set(pair)], range(16))
+        for fmt in ("one", "two"):
+            self.assertEqual(sum(a == b and decks[a]["format"] == fmt for _, (a, b) in rows), 4)
+        for invalid in (-2, 3, 10):
+            with self.assertRaises(ValueError):
+                list(panel_schedule(decks, 42, 1, mirrors=invalid))
+
     def test_ordered_pairs_and_fresh_deals(self):
         deals = list(schedule(8, 38, 2))
         self.assertEqual(deals, list(schedule(8, 38, 2)))
@@ -56,6 +67,84 @@ class MatchTests(unittest.TestCase):
             path.write_text(path.read_text() + "7\t1\t2\t10\n")
             with self.assertRaises(ValueError):
                 audit(path)
+
+    def test_only_candidate_loads_weights_and_retry_checks_hash(self):
+        with TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+            out = Path(tmp)
+            pool = out / "pool.json"
+            pool.write_text(json.dumps({"decks": [{"name": "test"}]}))
+            weights = out / "value.bin"
+            weights.write_bytes(b"first")
+            args = SimpleNamespace(pool=pool, binary=pool, v115=pool, first=28, timeout=5,
+                                   rounds=1, workers=1, opponents=None, limit=None, out=out,
+                                   export=None, retry_timeouts=10, player="ironsmith",
+                                   candidate_value=weights)
+            run(args)
+            manifest = json.loads((out / "schedule.json").read_text())
+            self.assertEqual(manifest["player"], f"ironsmith:value={weights.resolve()}")
+            self.assertEqual(manifest["opponents"], ["ironsmith"])
+            weights.write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError, "inputs changed"):
+                run(args)
+
+    def test_sampler_and_blend_only_apply_to_candidate(self):
+        with TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+            out = Path(tmp)
+            pool = out / "pool.json"
+            pool.write_text(json.dumps({"decks": [{"name": "test"}]}))
+            prior = out / "prior.json"
+            prior.write_bytes(b"initial model")
+            args = SimpleNamespace(pool=pool, binary=pool, v115=pool, first=28, timeout=5,
+                                   rounds=1, workers=1, opponents=None, limit=None, out=out,
+                                   export=None, retry_timeouts=10, player="ironsmith",
+                                   candidate_retention=prior, candidate_blend=pool)
+            run(args)
+            manifest = json.loads((out / "schedule.json").read_text())
+            self.assertEqual(manifest["player"],
+                             f"ironsmith:blend={pool.resolve()},retention={prior.resolve()}")
+            self.assertEqual(manifest["opponents"], ["ironsmith"])
+            prior.write_bytes(b"new fit")
+            with self.assertRaisesRegex(ValueError, "inputs changed"):
+                run(args)
+
+    def test_card_values_belong_to_candidate_only(self):
+        with TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+            out = Path(tmp)
+            pool = out / "pool.json"
+            pool.write_text(json.dumps({"decks": [{"name": "test"}]}))
+            cards = out / "cards.json"
+            cards.write_bytes(b"first")
+            args = SimpleNamespace(pool=pool, binary=pool, v115=pool, first=28, timeout=5,
+                                   rounds=1, workers=1, opponents=None, limit=None, out=out,
+                                   export=None, retry_timeouts=10, player="ironsmith",
+                                   candidate_cardvalue=cards)
+            run(args)
+            manifest = json.loads((out / "schedule.json").read_text())
+            self.assertEqual(manifest["player"], f"ironsmith:cardvalue={cards.resolve()}")
+            self.assertEqual(manifest["opponents"], ["ironsmith"])
+            cards.write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError, "inputs changed"):
+                run(args)
+
+    def test_trial_pilot_is_separate_and_frozen_on_retry(self):
+        with TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+            out = Path(tmp)
+            pool = out / 'pool.json'
+            pool.write_text(json.dumps({'decks': [{'name': 'test'}]}))
+            pilot = out / 'trial.json'
+            pilot.write_bytes(b'first')
+            args = SimpleNamespace(pool=pool, binary=pool, v115=pool, first=28, timeout=5,
+                                   rounds=1, workers=1, opponents=None, limit=None, out=out,
+                                   export=None, retry_timeouts=10, player='ironsmith',
+                                   candidate_pilot=pilot)
+            run(args)
+            manifest = json.loads((out/'schedule.json').read_text())
+            self.assertEqual(manifest['player'], 'ironsmith-trial')
+            self.assertEqual(manifest['opponents'], ['ironsmith'])
+            self.assertNotEqual(manifest['candidate_weights']['pilot'], manifest['model'])
+            pilot.write_bytes(b'changed')
+            with self.assertRaisesRegex(ValueError, 'inputs changed'):
+                run(args)
 
     def test_retry_manifest_survives_json_round_trip(self):
         with TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):

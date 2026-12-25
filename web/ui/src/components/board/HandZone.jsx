@@ -238,8 +238,8 @@ function useLocalPreviewHeight(enabled, viewportWidth, viewportHeight) {
   return enabled ? height : null;
 }
 
-// Where the bottom-left navigation (Lobby, Build) ends. The desktop hand
-// keeps its right edge for the decision dock and grows left up to here.
+// Where the bottom-left navigation (Lobby, Build) ends; the desktop hand
+// never grows past it.
 function useNavigationRightEdge(enabled) {
   const [right, setRight] = useState(null);
   useLayoutEffect(() => {
@@ -267,6 +267,8 @@ function useNavigationRightEdge(enabled) {
 
 // Clears the fan's outermost card, whose rotation reaches past its slot.
 const HAND_NAVIGATION_GAP = 30;
+// Narrower than this, a screen-centred hand gives way to a lane-centred one.
+const HAND_CENTRED_MIN_ROOM = 520;
 // Space between the real hand and the cards playable from other zones.
 const HAND_ZONE_GAP_RATIO = 0.45;
 
@@ -859,19 +861,20 @@ export default function HandZone({
     // one and are handled above).
     if ((layout === "fan" || layout === "mobile-fan") && viewportWidth > 0) {
       // Fixed desktop hand width: centred, leaving room on the right for the
-      // decision dock. Cards squeeze together inside it (see
+      // brand and the zone column. Cards squeeze together inside it (see
       // computeManabrewSpread) instead of growing the row.
       const reserve = handSideReserve(viewportWidth);
-      // The right edge stays where the dock expects it; the left edge starts
-      // just past the navigation (Lobby, Build), which never moves.
+      // The fan is centred on the screen while that leaves it room beside the
+      // navigation (Lobby, Build); a cramped one is centred in its lane.
       const left = navigationRight == null ? reserve : navigationRight + HAND_NAVIGATION_GAP;
       const right = viewportWidth - reserve;
+      const centredRoom = 2 * Math.min(viewportWidth / 2 - left, right - viewportWidth / 2);
+      const centred = centredRoom >= HAND_CENTRED_MIN_ROOM;
       const packWidth = Math.min(
         dimensions.spreadWidth,
-        Math.max(dimensions.cardW * 2, right - left - 32)
+        Math.max(dimensions.cardW * 2, (centred ? centredRoom : right - left) - 32)
       );
-      // Centre the packed fan in its lane, never past the reserved right edge.
-      const centerShift = Math.round(Math.min(right - packWidth / 2 - 16, (left + right) / 2) - viewportWidth / 2);
+      const centerShift = centred ? 0 : Math.round((left + right - viewportWidth) / 2);
       const hoverScale = localPreviewHeight == null ? dimensions.hoverScale : Math.min(
         localPreviewHeight / dimensions.cardH,
         (localPreviewHeight * 63 / 88) / dimensions.cardW
@@ -880,7 +883,6 @@ export default function HandZone({
     }
     return dimensions;
   }, [handScale, viewportHeight, viewportWidth, layout, availableWidth, localPreviewHeight, navigationRight, hasZoneGap]);
-  // The shell is centred on the screen; the lane's own centre may sit left of that.
   useLayoutEffect(() => {
     const shell = handListRef.current?.closest(".hand-reveal-shell");
     if (!shell) return undefined;

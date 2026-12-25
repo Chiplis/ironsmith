@@ -1,0 +1,4 @@
+# Small replay checkpoints for the published benchmarks.
+!/diverse-blend.json
+!/diverse-london.json
+!/diverse-retention.json

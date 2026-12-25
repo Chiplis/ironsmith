@@ -3994,6 +3994,7 @@ impl GameState {
             .entry(permanent_id)
             .or_default()
             .push(exiled_card_id);
+        self.object_store.render_changes.record(permanent_id);
     }
 
     /// Get the cards imprinted on a permanent.
@@ -4046,6 +4047,8 @@ impl GameState {
                 .entry(source_id)
                 .or_default();
             *revision = revision.saturating_add(1);
+            // The source's view names the cards it holds in exile.
+            self.object_store.render_changes.record(source_id);
         }
     }
 
@@ -4341,6 +4344,7 @@ impl GameState {
     ) {
         let owner = self.exile_tracking.linked_exile_pair_aliases.get(&owner)
             .cloned().unwrap_or(owner);
+        self.object_store.render_changes.record(owner.host);
         let members = self
             .exile_tracking_mut()
             .linked_exile_pairs
@@ -4497,6 +4501,30 @@ impl GameState {
             .get(&source_id)
             .map(|v| v.as_slice())
             .unwrap_or(&[])
+    }
+
+    /// The cards in exile that `source_id` still refers to: imprinted on it,
+    /// exiled by one of its linked abilities (CR 607), or returning when it
+    /// leaves. A card it merely exiled in passing (graveyard hate) is not one.
+    pub fn held_exiled_cards(&self, source_id: ObjectId) -> Vec<ObjectId> {
+        let tracking = &self.exile_tracking;
+        self.get_exiled_with_source_links(source_id)
+            .iter()
+            .copied()
+            .filter(|id| self.object(*id).is_some_and(|object| object.zone == Zone::Exile))
+            .filter(|id| {
+                tracking.linked_exile_pairs_incomplete
+                    || self.get_imprinted_cards(source_id).contains(id)
+                    || tracking
+                        .exiled_with_source_return_zones
+                        .get(&source_id)
+                        .is_some_and(|zones| zones.contains_key(id))
+                    || tracking
+                        .linked_exile_pairs
+                        .iter()
+                        .any(|(owner, members)| owner.host == source_id && members.contains(id))
+            })
+            .collect()
     }
 
     /// Monotonic successful-exile revision for one source object identity.

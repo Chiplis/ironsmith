@@ -10,7 +10,20 @@ uses the [Basilisk ensemble](../ironsmith-engine/examples/ai_duel/spellbench/ENS
 on supported menus and [Ace search](../ironsmith-engine/examples/ai_duel/spellbench/README.md)
 to compare alternatives to the v115 pilot on other menus. It samples
 hidden cards from the original decklists and the acting player's knowledge.
-The comparison bots are available in the offline arena.
+For creature Auras, [target selection](../ironsmith-engine/examples/ai_duel/cantrip/attachment.rs)
+uses Forge's classification of the compiled card. It holds a buff when
+only opposing creatures are available and directs disabling Auras at
+opposing creatures. This is a heuristic. An unusual Aura can have both
+benefits and drawbacks. The [arena comparison](../ironsmith-engine/examples/ai_duel/spellbench/CREATURES.md)
+isolates this check with the other tactical changes disabled.
+
+The UI runs the [sixth six-format checkpoint](../ironsmith-engine/examples/ai_duel/spellbench/CARD_VALUE.md).
+It combines the retrained position and race networks, move reader and card
+evaluator with the [build 11 tactics](../ironsmith-engine/examples/ai_duel/spellbench/COMPETITIVE.md).
+It won 50 of 96 scheduled games against build 11, with 43 losses and three
+timeouts. The guide and reader alone also won 50 games, with 46 losses.
+The completed-game percentage broke the tie. These results fall short of
+60% and do not establish a statistically significant advantage.
 
 The [browser search](../ironsmith-engine/examples/ai_duel/cantrip/guide.rs)
 starts at a replayable priority or combat checkpoint. It accepts continuations
@@ -20,6 +33,16 @@ The [offline results](../ironsmith-engine/examples/ai_duel/cantrip/JEPA-campaign
 apply to the frozen research driver. Measure browser playing strength separately.
 
 ## Rebuild the embedded weights
+
+The UI embeds `spellbench/diverse-deep.bin` and `spellbench/diverse-reader.bin`
+from the [six-format run](../ironsmith-engine/examples/ai_duel/spellbench/DIVERSE.md).
+Restore the matching card evaluator from the repository root with
+
+```sh
+gzip -dc crates/ironsmith-engine/examples/ai_duel/spellbench/diverse-cards.json.gz > crates/ironsmith-duel-ai/card-value.json
+```
+
+## Rebuild the frozen benchmark guide
 
 Use the training environment and working directory containing `v115.json`,
 `names.json`, `texts.json` and the pinned Cantrip dependency. Set `REPO` to

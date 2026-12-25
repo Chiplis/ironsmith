@@ -565,7 +565,7 @@ impl IncrementalBattlefieldGroups {
                         && *player == game.current_controller(id).unwrap_or(object.owner)
                         && key.summoning_sick == game.is_summoning_sick(id)
                         && key.force_single_object
-                            == (protected.contains(&id) || view.face_down).then_some(id.0)
+                            == stands_alone(game, protected, &view, id).then_some(id.0)
                 });
                 if !unchanged {
                     regrouped.push(id);
@@ -638,6 +638,8 @@ impl IncrementalBattlefieldGroups {
                 .iter()
                 .copied()
                 .chain(object.attached_to.and_then(|target| target.object_id()))
+                // A held card leaving exile or turning over changes this view.
+                .chain(game.held_exiled_cards(id))
                 .collect();
             for dependency in dependencies.iter().copied() {
                 self.dependents.entry(dependency).or_default().insert(id);
@@ -662,7 +664,7 @@ impl IncrementalBattlefieldGroups {
                 characteristic_signature: view.characteristic_signature.clone(),
                 counter_signature: view.counter_signature.clone(),
                 token: view.token,
-                force_single_object: (protected.contains(&id) || view.face_down).then_some(id.0),
+                force_single_object: stands_alone(game, protected, &view, id).then_some(id.0),
             };
             self.membership.insert(id, (player, key.clone(), label));
             self.member_views.insert(id, view.clone());
@@ -2201,9 +2203,8 @@ fn grouped_battlefield_for_ids(
         total += 1;
 
         let view = object_view_cache.battlefield_view(game, obj);
-        // A face-down permanent may be known to this perspective while an
-        // identical-looking one is not, so each stays its own entry.
-        let force_single = (protected_ids.contains(&obj.id) || view.face_down).then_some(obj.id.0);
+        let force_single =
+            stands_alone(game, protected_ids, &view, obj.id).then_some(obj.id.0);
         let key = BattlefieldGroupKey {
             chosen_values: view.chosen_values.clone(),
             lane: view.lane,
@@ -2554,12 +2555,49 @@ impl PartialEq for PermanentViewIdentity {
 }
 impl Eq for PermanentViewIdentity {}
 
+/// Whether a permanent is never merged with others that look like it. A
+/// face-down permanent, or one holding a face-down exiled card, may be known
+/// to a perspective while an identical-looking one is not.
+fn stands_alone(
+    game: &GameState,
+    protected: &HashSet<ObjectId>,
+    view: &PermanentObjectView,
+    id: ObjectId,
+) -> bool {
+    protected.contains(&id)
+        || view.face_down
+        || game.held_exiled_cards(id).into_iter().any(|held| game.is_face_down(held))
+}
+
+/// "Exiled: Orim's Chant" for each card this permanent holds in exile, in name
+/// order. Face-down cards are only counted, whoever is looking.
+fn held_exile_values(game: &GameState, id: ObjectId) -> Vec<String> {
+    let mut names = std::collections::BTreeMap::<String, usize>::new();
+    let mut face_down = 0usize;
+    for held in game.held_exiled_cards(id) {
+        if game.is_face_down(held) {
+            face_down += 1;
+        } else if let Some(object) = game.object(held) {
+            *names.entry(object.name.to_string()).or_default() += 1;
+        }
+    }
+    let label = |name: &str, count: usize| match count {
+        1 => format!("Exiled: {name}"),
+        _ => format!("Exiled: {name} ×{count}"),
+    };
+    let mut values: Vec<_> = names.iter().map(|(name, count)| label(name, *count)).collect();
+    if face_down > 0 {
+        values.push(label("face-down card", face_down));
+    }
+    values
+}
+
 // Public choices only: secret choices are stored separately by the engine.
 fn public_chosen_values(game: &GameState, id: ObjectId) -> Vec<String> {
     if game.is_face_down(id) {
         return Vec::new();
     }
-    let mut values = Vec::new();
+    let mut values = held_exile_values(game, id);
     for (sides, results) in game.all_stored_die_results(id) {
         let values_text = results.iter().map(u32::to_string).collect::<Vec<_>>().join(", ");
         values.push(format!("Stored d{sides} results: {values_text}"));
@@ -4606,6 +4644,58 @@ mod tests {
         game.set_secret_chosen_subtype(secret, alice, Subtype::Goblin);
         game.set_secret_chosen_player(secret, alice, bob);
         assert!(public_chosen_values(&game, secret).is_empty());
+    }
+
+    #[test]
+    fn copies_holding_different_exiled_cards_are_shown_apart() {
+        let mut game = GameState::new(vec!["Alice".into(), "Bob".into()], 20);
+        let alice = PlayerId::from_index(0);
+        let card = |name: &str, kind| CardBuilder::new(CardId::new(), name).card_types(vec![kind]).build();
+        let scepter = card("Isochron Scepter", CardType::Artifact);
+        let chant = card("Orim's Chant", CardType::Instant);
+        let charts = card("Consult the Star Charts", CardType::Instant);
+        let first = game.create_object_from_card(&scepter, alice, Zone::Battlefield);
+        let second = game.create_object_from_card(&scepter, alice, Zone::Battlefield);
+        let mut exile = |game: &mut GameState, card| game.create_object_from_card(card, alice, Zone::Exile);
+        let views = SnapshotObjectViewCache::default();
+        let none = HashSet::new();
+        let shown = |game: &GameState| {
+            let mut groups = views.groups.borrow_mut();
+            groups.update(game, &none, &views);
+            let (output, _) = groups.for_player(alice);
+            output.iter().map(|group| (group.member_ids.clone(), group.chosen_values.clone())).collect::<Vec<_>>()
+        };
+        assert_eq!(shown(&game).len(), 1);
+
+        // Exiled in passing: not something the permanent refers back to.
+        let passing = exile(&mut game, &charts);
+        game.add_exiled_with_source_link(first, passing);
+        assert_eq!(shown(&game).len(), 1);
+
+        let first_chant = exile(&mut game, &chant);
+        game.add_exiled_with_source_link(first, first_chant);
+        game.imprint_card(first, first_chant);
+        let held = exile(&mut game, &charts);
+        game.add_exiled_with_source_link(second, held);
+        game.imprint_card(second, held);
+        let groups = shown(&game);
+        assert_eq!(groups.len(), 2);
+        assert!(groups.contains(&(vec![first.0], vec!["Exiled: Orim's Chant".into()])));
+        assert!(groups.contains(&(vec![second.0], vec!["Exiled: Consult the Star Charts".into()])));
+
+        // A held card turned face down is counted, never named.
+        game.set_face_down(held);
+        assert!(shown(&game).contains(&(vec![second.0], vec!["Exiled: face-down card".into()])));
+
+        // A held card leaving exile is no longer shown.
+        game.move_object_by_effect(held, Zone::Graveyard);
+        assert!(shown(&game).contains(&(vec![second.0], vec![])));
+
+        // Copies holding the same card still stack.
+        let second_chant = exile(&mut game, &chant);
+        game.add_exiled_with_source_link(second, second_chant);
+        game.imprint_card(second, second_chant);
+        assert_eq!(shown(&game).len(), 1);
     }
 
     #[test]

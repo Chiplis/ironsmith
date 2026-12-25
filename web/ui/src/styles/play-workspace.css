@@ -14,6 +14,9 @@
 .home-navigation .home-action:hover:not(:disabled) { filter: brightness(1.1); }
 .home-navigation .home-action:focus-visible { outline: 2px solid #f5d586; outline-offset: 3px; }
 .home-navigation .home-action:disabled { opacity: .45; cursor: not-allowed; }
+/* On the table the brightest button is the decision to make, so Lobby is
+   outlined there instead of filled. */
+.table-shell .home-navigation .home-action-play { border-color: #f5d58699; background: #1d1b17; color: #f5d586; }
 .learn-placeholder { display: grid; gap: 24px; padding: 32px; }
 
 /* Full viewport on every Play tab, including a lobby already in progress. */
@@ -477,9 +480,8 @@
 }
 .navigation-utility-controls .topbar-brand-links svg { width: 16px; height: 16px; }
 
-/* The desktop hand's lane runs from Build to the decision dock, so its
-   centre can sit left of the screen's (HandZone publishes the shift).
-   Opening the target picker moves the shell, not its card faces. */
+/* On narrow screens the hand is centred in its lane, not on the screen
+   (HandZone publishes the shift). */
 @property --hand-center-shift { syntax: "<length>"; inherits: false; initial-value: 0px; }
 
 [data-hand-dock-lane] > .hand-reveal-shell {
