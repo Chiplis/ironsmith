@@ -168,7 +168,6 @@ fn scenario(
     Ok(json!({"actual":actual,"trace":dm.trace}))
 }
 #[test]
-#[ignore = "manual expected-result audit; a passing exporter is not a card pass"]
 fn report_attachment_outcome() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let inventory =

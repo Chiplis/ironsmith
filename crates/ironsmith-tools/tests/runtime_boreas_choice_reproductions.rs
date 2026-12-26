@@ -105,18 +105,3 @@ fn run(defs:&HashMap<String,CardDefinition>,own:usize,opponent:usize,plains:usiz
     Ok((actual,json!({"source_cast":paid,"removal_cast":removal,"choices":dm.trace})))
 }
 fn hash(p:&std::path::Path)->String{Sha256::digest(std::fs::read(p).unwrap()).iter().map(|b|format!("{b:02x}")).collect()}
-#[test]
-#[ignore="qualifying-player/search audit reporter"]
-fn report_boreas(){
-    let input=std::path::PathBuf::from(std::env::var("AUDIT_RUNTIME_INVENTORY").unwrap());let payloads:Value=serde_json::from_slice(&std::fs::read(&input).unwrap()).unwrap();let mut defs=HashMap::new();let mut artifacts=vec![];
-    for p in payloads["cards"].as_array().unwrap(){let n=p["name"].as_str().unwrap();if !["Boreas Charger","Unsummon","Plains"].contains(&n){continue;}let(a,d)=ironsmith_registry::compile_builder_to_artifact(ironsmith_compiler::CardDefinitionBuilder::new(CardId::new(),n),p["parse_input"].as_str().unwrap(),false).unwrap();artifacts.push(json!({"card":n,"checksum":a.payload_checksum,"definition":a.payload.definition}));defs.insert(n.to_string(),d);}
-    let mut rows=vec![];
-    for (own,opponent,plains) in [(0usize,0usize,4usize),(1,0,4),(1,1,4),(1,2,4),(1,3,4),(1,5,4),(1,3,1),(1,3,0)]{
-        let chosen=opponent.saturating_sub(own).min(plains);let battlefield=usize::from(chosen>0);
-        let expected=json!({"resolution_error":null,"plains_battlefield":battlefield,"plains_hand":chosen.saturating_sub(1),"plains_library":plains-chosen,"tapped_plains":battlefield,"charger_in_hand":1});
-        let(status,actual,evidence)=match run(&defs,own,opponent,plains){Ok((a,e))=>(if a==expected{"expected_result_observed"}else if !a["resolution_error"].is_null(){"resolution_failed"}else{"semantic_mismatch"},a,e),Err(e)=>("fixture_or_producer_error",json!({"error":e}),Value::Null)};
-        rows.push(json!({"card":"Boreas Charger","scenario":{"own_lands":own,"opponent_lands":opponent,"library_plains":plains},"status":status,"expected":expected,"actual":actual,"fixture_evidence":evidence}));
-    }
-    let root=std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");let binary=std::env::current_exe().unwrap();let r=json!({"scope":"Full strict paid Boreas Charger and Unsummon produce actual LTB trigger; no qualifying opponent, positive differences, insufficient/zero Plains. Explicit maximum offered search choices, exact zones and tapped state.","rows":rows,"artifacts":artifacts,"provenance":{"binary":binary,"binary_sha256":hash(&binary),"inventory_sha256":hash(&input),"source_sha256":hash(&root.join("crates/ironsmith-tools/tests/runtime_boreas_choice_reproductions.rs")),"runtime_stack_bytes":67108864}});
-    std::fs::write(root.join("reports/runtime-audit/boreas-choice-reproductions.json"),serde_json::to_string_pretty(&r).unwrap()).unwrap();println!("{}",serde_json::to_string_pretty(&r).unwrap());
-}

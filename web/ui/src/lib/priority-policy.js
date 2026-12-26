@@ -9,6 +9,7 @@ export const STACK_PRIORITY_MODES = ['hold', 'countdown', 'pass'];
 export const STACK_PRIORITY_LABELS = {hold: 'Hold', countdown: 'Countdown', pass: 'Pass'};
 
 export const YIELD_LABELS = {
+  next_turn: 'Pass until the turn ends or something enters the stack',
   responses: 'Pass until a response is needed this turn',
   turn: 'Yield through this turn',
   no_play: 'Yield when no play is possible',
@@ -81,8 +82,18 @@ export function createPriorityPolicy({ stops, storage = playPreferenceStorage() 
       }
       if (state.game_over) { current.yield = null; current.maintain = false; }
       current.rules = current.rules.filter(rule => rule.turn == null || rule.turn === state.turn_number);
+      if (current.interruptedStack && !state.stack_objects?.length && !state.stack_size) current.interruptedStack = false;
       const intent = current.yield;
       if (!intent) continue;
+      if (intent.mode === 'next_turn') {
+        // Observe every seat so a trigger during the opponent's priority also ends the yield.
+        if (intent.turn !== state.turn_number || !same(intent.active, state.active_player)) {
+          current.yield = null;
+        } else if (state.stack_size > 0 || state.stack_objects?.length) {
+          current.yield = null;
+          current.interruptedStack = true;
+        }
+      }
       if (['responses', 'turn', 'stack'].includes(intent.mode) && intent.turn !== state.turn_number) current.yield = null;
       if (intent.mode === 'until') {
         const here = intent.key.startsWith('step:') ? `step:${priorityStepKey(state)}` : `phase:${normalizePhaseStep(state.phase, state.step)}`;
@@ -170,13 +181,20 @@ export function createPriorityPolicy({ stops, storage = playPreferenceStorage() 
       // spells and non-mana abilities payable using available mana sources.
       return canAct === false && decision.analysis_complete !== false ? command : null;
     }
-    if (intent && ['turn', 'until', 'stack'].includes(intent.mode)) return command;
+    if (intent && ['turn', 'until', 'stack', 'next_turn'].includes(intent.mode)) return command;
     const top = state.stack_objects?.[0];
     if (Number(state.stack_size || 0) > 0) {
       if (!top) return null;
       const rule = ruleFor(state, top, 'yield');
+      if (current.interruptedStack) {
+        // A stack addition ends Next Turn even with immediate passing enabled.
+        const manual = rule ? rule.yield === false : current.stackMode === 'hold';
+        if (canAct === false && !manual) stops?.requestPriorityWindow(state, false);
+        else stops?.cancelPriorityWindow();
+        return null;
+      }
       const mode = rule ? (rule.yield === 'countdown' ? 'countdown' : rule.yield ? 'pass' : 'hold') : intent?.mode === 'responses' ? (same(top.controller, state.perspective) ? 'pass' : 'hold') : current.stackMode;
-      if (mode === 'countdown') { stops?.requestPriorityWindow(state); return null; }
+      if (mode === 'countdown') { stops?.requestPriorityWindow(state, canAct); return null; }
       stops?.cancelPriorityWindow();
       return mode === 'pass' ? command : null;
     }
@@ -204,7 +222,13 @@ export function createPriorityPolicy({ stops, storage = playPreferenceStorage() 
       writePlayPreference(combatKey, savedCombat, storage);
       publish();
     },
-    needsAnalysis(state) { return seat(state?.perspective).yield?.mode === 'no_play' || stops?.awaitsCanAct(state); },
+    needsAnalysis(state) {
+      const current = seat(state?.perspective);
+      if (current.yield?.mode === 'no_play') return true;
+      if (state?.decision?.kind !== 'priority') return false;
+      if (state?.stack_size > 0) return current.stackMode === 'countdown' || !!current.interruptedStack;
+      return current.yield?.mode !== 'next_turn' && stops?.awaitsCanAct(state);
+    },
     startGroup(state) {
       const group = createResolveGroup(state);
       if (!group || state.game_over || !same(state.decision?.player, state.perspective)) return false;
@@ -222,12 +246,22 @@ export function createPriorityPolicy({ stops, storage = playPreferenceStorage() 
     start(mode, state, target = {}) {
       if (!state || state.game_over) return;
       const current = seat(state.perspective);
+      if (mode === 'next_turn' && (same(state.perspective, state.active_player) || state.stack_size > 0
+        || state.stack_objects?.length || current.fullControl)) return;
+      current.interruptedStack = false;
       current.held = null; current.maintain = false; current.resolveGroup = null;
       const here = target.key?.startsWith('step:') ? `step:${priorityStepKey(state)}` : `phase:${normalizePhaseStep(state.phase, state.step)}`;
-      current.yield = { mode, turn: state.turn_number, actor: state.perspective,
+      current.yield = { mode, turn: state.turn_number, active: state.active_player, actor: state.perspective,
         left: (!target.anyPlayer && !same(target.player, state.active_player)) || target.key !== here,
         start: windowKey(state), stack: stackIds(state), ...target };
       stops?.resume(state);
+      publish();
+    },
+    cancelNextTurn(state) {
+      const current = seat(state.perspective);
+      if (current.yield?.mode !== 'next_turn') return;
+      current.yield = null;
+      current.maintain = true;
       publish();
     },
     beforeCommand(command, state, { maintain = false } = {}) {
@@ -236,6 +270,7 @@ export function createPriorityPolicy({ stops, storage = playPreferenceStorage() 
       const checkpoint = { ...current, rules: [...current.rules], resolveGroup: structuredClone(current.resolveGroup) };
       if (current.resolveGroup) rememberGroupChoice(current.resolveGroup, state, command);
       current.held = null;
+      current.interruptedStack = false;
       const actionKind = command.action_ref?.kind
         || state.decision?.actions?.find(action => action.index === command.action_index)?.kind;
       if (command.type === 'cancel_decision' || (command.type === 'priority_action' && actionKind !== 'pass_priority')) current.resolveGroup = null;
@@ -252,6 +287,7 @@ export function createPriorityPolicy({ stops, storage = playPreferenceStorage() 
     rollback(checkpoint, state) { if (checkpoint) seats.set(id(state.perspective), checkpoint); publish(); },
     clear(state) {
       const current = seat(state?.perspective);
+      current.interruptedStack = false;
       current.coinChoice = null;
       coinChoices.delete(id(state?.perspective));
       writePlayPreference(coinKey, Object.fromEntries(coinChoices), storage);
@@ -267,6 +303,7 @@ export function createPriorityPolicy({ stops, storage = playPreferenceStorage() 
     setStackMode(mode, state) {
       if (!STACK_PRIORITY_MODES.includes(mode)) return;
       const current = seat(state?.perspective);
+      current.interruptedStack = false;
       current.stackMode = mode;
       savedModes.set(id(state?.perspective), mode);
       writePlayPreference(modesKey, Object.fromEntries(savedModes), storage);

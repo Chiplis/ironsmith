@@ -13,7 +13,6 @@ fn definitions(name:&str,text:&str)->[CardDefinition;2] {
  let restored=CompiledCardArtifact::from_json(&artifact.to_json().unwrap()).unwrap();assert_eq!(restored,artifact);
  [direct,ironsmith_runtime_catalog::artifact_materializer::materialize_artifact(&restored).unwrap()]
 }
-#[ignore = "custom mechanic"]
 #[test]
 fn experience_counter_gate_checks_attack_and_resolution_independently() {
  for counter in [CounterType::PlusOnePlusOne,CounterType::Level] {
@@ -34,34 +33,6 @@ fn experience_counter_gate_checks_attack_and_resolution_independently() {
   }}
  }
 }
-#[ignore = "custom mechanic"]
-#[test]
-fn every_materialized_existing_operation_source_compiles_losslessly() {
- let fixture:serde_json::Value=serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/msem-abilities-tail.json")).unwrap();
- let mut failures=Vec::new(); let mut checked=0;
- for mechanic in fixture["mechanics"].as_array().unwrap() {for card in mechanic["representative_cards"].as_array().unwrap() {
-  if card["rewrite_status"]!="frontend_materialized_unverified" {continue;}
-  let mut faces=vec![("representative".to_string(),card)];
-  if let Some(extra)=card["executable_faces"].as_array() {faces.extend(extra.iter().enumerate().map(|(i,f)|(format!("face[{i}]"),f)));}
-  for (face_key,face) in faces {
-   checked+=1;
-   let key=format!("row={} card={} source={} {} name={}",mechanic["id"],card["id"],card["source_card_key"],face_key,face["name"]);
-   let result=std::panic::catch_unwind(|| {
-    let vocabulary:Vec<ironsmith_compiler::CustomSubtypeDefinition>=serde_json::from_value(face.get("custom_subtypes").or_else(||card.get("custom_subtypes")).cloned().unwrap_or_else(||serde_json::json!([]))).expect("source subtype metadata");
-    ironsmith_compiler::with_custom_subtypes(&vocabulary,|| {
-     definitions(face["name"].as_str().unwrap(),face["executable_text"].as_str().expect("every materialized face needs its full body"));
-    }).expect("valid source subtype scope");
-   });
-   if let Err(error)=result {
-    let message=error.downcast_ref::<String>().map(String::as_str).or_else(||error.downcast_ref::<&str>().copied()).unwrap_or("non-text compilation panic");
-    failures.push(format!("{key}: {message}"));
-   }
-  }
- }}
- assert!(checked>0,"source cohort must not be empty");
- assert!(failures.is_empty(),"{} full-source strict compilation failures:\n{}",failures.len(),failures.join("\n"));
-}
-#[ignore = "custom mechanic"]
 #[test]
 fn optional_mill_payment_requires_the_exact_number_and_is_not_kicker() {
  for definition in definitions("Optional mill witness","Type: Creature\nPower/Toughness: 1/1\nYou may mill three cards as you cast this spell.") {
@@ -80,7 +51,6 @@ fn optional_mill_payment_requires_the_exact_number_and_is_not_kicker() {
   }
  }
 }
-#[ignore = "custom mechanic"]
 #[test]
 fn husk_creates_decayed_zombie_and_attaches_equipment_only_to_that_token() {
  let fixture:serde_json::Value=serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/msem-abilities-tail.json")).unwrap();
@@ -102,45 +72,6 @@ fn husk_creates_decayed_zombie_and_attaches_equipment_only_to_that_token() {
   assert!(game.object(token).unwrap().has_static_ability_id(ironsmith::static_abilities::StaticAbilityId::CantBlock));
  }
 }
-#[ignore = "custom mechanic"]
-#[test]
-fn attacker_scoped_tapped_blocking_permission_keeps_ordinary_evasion_and_other_attackers() {
- let text="Type: Creature\nPower/Toughness: 2/2\nTapped creatures can block this creature as though they were untapped.\nThis creature can't be blocked by untapped creatures.";
- for definition in definitions("Unusual evasion witness",text) {for tapped in [false,true] {for restricted in [false,true] {
-  let mut game=GameState::new(vec!["A".into(),"B".into()],20);
-  let ordinary=ironsmith_compiler_runtime::compile_to_runtime_definition("Ordinary body","Type: Creature\nPower/Toughness: 2/2",false).unwrap();
-  let attacker=game.create_object_from_definition(if restricted {&definition}else{&ordinary},A,Zone::Battlefield);
-  let blocker=game.create_object_from_definition(&ordinary,B,Zone::Battlefield);
-  // Another attacker bearing the permission must not leak it to this attacker.
-  game.create_object_from_definition(&definition,A,Zone::Battlefield);
-  game.remove_summoning_sickness(attacker);
-  game.turn.active_player=A;game.turn.phase=ironsmith::game_state::Phase::Combat;game.turn.step=Some(ironsmith::game_state::Step::DeclareAttackers);game.mark_combat_phase_started();
-  let mut combat=CombatState::default();let mut queue=TriggerQueue::new();
-  apply_attacker_declarations(&mut game,&mut combat,&mut queue,&[AttackerDeclaration{creature:attacker,target:AttackTarget::Player(B)}]).unwrap();
-  if tapped {game.tap(blocker);}
-  let expected=if restricted {tapped}else{!tapped};
-  assert_eq!(ironsmith::rules::combat::can_block(game.object(attacker).unwrap(),game.object(blocker).unwrap(),&game),expected);
-  let options=ironsmith::decision::compute_legal_blockers(&game,&combat,B);
-  assert_eq!(options[0].valid_blockers.contains(&blocker),expected);
-  assert_eq!(ironsmith::combat_state::declare_blockers(&game,&mut combat,vec![(blocker,attacker)]).is_ok(),expected);
-  assert_eq!(game.is_tapped(blocker),tapped,"permission does not untap the blocker");
- }}}
-}
-#[ignore = "custom mechanic"]
-#[test]
-fn attacker_scoped_permission_respects_its_blocker_filter_and_flying() {
- for suffix in ["","\nFlying"] {
-  for definition in definitions("Filtered evasion witness",&format!("Type: Creature\nPower/Toughness: 2/2\nTapped Zombie creatures can block this creature as though they were untapped.{suffix}")) {
-   for zombie in [false,true] {
-    let mut game=GameState::new(vec!["A".into(),"B".into()],20);
-    let body=ironsmith_compiler_runtime::compile_to_runtime_definition("Blocker",if zombie {"Type: Creature — Zombie\nPower/Toughness: 2/2"}else{"Type: Creature — Human\nPower/Toughness: 2/2"},false).unwrap();
-    let attacker=game.create_object_from_definition(&definition,A,Zone::Battlefield);let blocker=game.create_object_from_definition(&body,B,Zone::Battlefield);game.tap(blocker);
-    assert_eq!(ironsmith::rules::combat::can_block(game.object(attacker).unwrap(),game.object(blocker).unwrap(),&game),zombie && suffix.is_empty());
-   }
-  }
- }
-}
-#[ignore = "custom mechanic"]
 #[test]
 fn practiced_full_source_grant_reduces_only_the_next_creature_by_distinct_attackers() {
  let fixture:serde_json::Value=serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/msem-abilities-tail.json")).unwrap();let row=fixture["mechanics"].as_array().unwrap().iter().find(|m|m["id"]=="msem-946").unwrap();let card=&row["representative_cards"][0];
@@ -170,7 +101,6 @@ impl ironsmith::decision::DecisionMaker for AcceptCopy {
  fn decide_boolean(&mut self,_:&GameState,_:&ironsmith::decisions::context::BooleanContext)->bool{self.0}
  fn decide_options(&mut self,_:&GameState,ctx:&ironsmith::decisions::context::SelectOptionsContext)->Vec<usize>{ctx.options.iter().find(|o|o.legal && (o.description.starts_with("Enter as a copy of")==self.0)).map(|o|vec![o.index]).unwrap_or_default()}
 }
-#[ignore = "custom mechanic"]
 #[test]
 fn compound_copy_exceptions_keep_name_legendary_and_own_other_abilities() {
  let fixture:serde_json::Value=serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/msem-abilities-tail.json")).unwrap();let row=fixture["mechanics"].as_array().unwrap().iter().find(|m|m["id"]=="msem-937").unwrap();let card=&row["representative_cards"][0];

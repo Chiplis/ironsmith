@@ -708,7 +708,6 @@ fn source_trial(
     )
 }
 #[test]
-#[ignore = "Twenty own-tap-symbol and single chosen-resource cost paths"]
 fn report_single_tap_source_costs() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let input = root.join("reports/runtime-audit/single-tap-source-frozen-inputs.json");

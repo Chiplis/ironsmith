@@ -282,7 +282,6 @@ fn audit(
 }
 
 #[test]
-#[ignore = "scans the local card catalog"]
 fn catalog_target_consistency() {
     let mut paths: Vec<_> = std::fs::read_dir(catalog())
         .unwrap()

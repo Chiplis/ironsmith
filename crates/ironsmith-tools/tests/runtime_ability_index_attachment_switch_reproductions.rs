@@ -506,7 +506,6 @@ fn run(
     )
 }
 #[test]
-#[ignore = "manual scoped conditional index state transition report"]
 fn report_attachment_switch_activations() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let inventory =

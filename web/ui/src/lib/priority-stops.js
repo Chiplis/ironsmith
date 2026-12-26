@@ -40,14 +40,17 @@ const TURN_STOPS = [
 ];
 
 export const CAN_ACT_STOP = 'can_act';
-const COMBAT_STOPS = { 'step:DeclareAttackers': CAN_ACT_STOP, 'step:DeclareBlockers': CAN_ACT_STOP };
-const OWN_TURN_STOPS = { ...COMBAT_STOPS, 'phase:Main': 'always', 'phase:Main2': CAN_ACT_STOP };
-const OPPONENT_TURN_STOPS = { ...COMBAT_STOPS, 'phase:Main': CAN_ACT_STOP, 'phase:End': CAN_ACT_STOP };
+const SHARED_TURN_STOPS = {
+  'phase:Main': CAN_ACT_STOP,
+  'step:DeclareAttackers': CAN_ACT_STOP, 'step:DeclareBlockers': CAN_ACT_STOP,
+};
+const OWN_TURN_STOPS = { ...SHARED_TURN_STOPS, 'phase:Main2': CAN_ACT_STOP };
+const OPPONENT_TURN_STOPS = { ...SHARED_TURN_STOPS, 'phase:End': CAN_ACT_STOP };
 function defaultStopMode(key, player, perspective = 0) {
   const ownTurn = player == null || Number(player) === Number(perspective);
   return (ownTurn ? OWN_TURN_STOPS : OPPONENT_TURN_STOPS)[key] ?? 'off';
 }
-export const PRIORITY_STOP_MODES = Object.freeze([CAN_ACT_STOP, 'always', 'off']);
+export const PRIORITY_STOP_MODES = Object.freeze([CAN_ACT_STOP, 'off']);
 export const PRIORITY_STOP_KEYS = Object.freeze([
   ...PHASE_TRACK.filter(phase => !UNSTOPPABLE_PHASES.includes(phase)).map(phase => `phase:${phase}`),
   ...COMBAT_STEPS.map(step => `step:${step}`),
@@ -58,7 +61,7 @@ export const CHECKING_PLAYABLE_ACTIONS = 'checking playable actions';
 export const playerPriorityStopKey = (key, player) => `player:${player}:${key}`;
 export function priorityStopMode(stops, key, player, perspective) {
   const mode = stops[playerPriorityStopKey(key, player)] ?? stops[key] ?? defaultStopMode(key, player, perspective);
-  return mode === 'off' ? undefined : mode;
+  return mode === 'off' ? undefined : CAN_ACT_STOP;
 }
 export function priorityStopsForPlayer(stops, player, perspective) {
   return Object.fromEntries(PRIORITY_STOP_KEYS.flatMap(key => {
@@ -69,7 +72,7 @@ export function priorityStopsForPlayer(stops, player, perspective) {
 
 // An untapped creature without summoning sickness means the advance will stop
 // at your own attack declaration. Like the engine's decision, this is a hint
-// for the label only: an "always" stop or the declaration itself ends the advance.
+// for the label only: the declaration itself ends the advance.
 export function hasPotentialAttackers(state) {
   if (state?.active_player == null || Number(state.active_player) !== Number(state.perspective)) return false;
   const player = (state.players || []).find(entry => Number(entry?.id) === Number(state.active_player));
@@ -88,23 +91,18 @@ function remainingPriorityStops(state) {
   return TURN_STOPS.slice(current + 1);
 }
 
-// Conditional stops can interrupt before this destination; the button must
-// account for those separately rather than promising to reach this stop.
-export function nextSelectedPriorityStop(state, stops = {}) {
-  stops = Object.fromEntries(Object.entries(priorityStopsForPlayer(stops, state?.active_player, state?.perspective))
-    .filter(([, mode]) => mode === 'always'));
-  if (hasPotentialAttackers(state)) stops['step:DeclareAttackers'] = 'always';
-  const phase = normalizePhaseStep(state?.phase, state?.step);
-  return remainingPriorityStops(state).find(([candidatePhase, candidateStep]) =>
-    (candidatePhase !== phase && stops[`phase:${candidatePhase}`])
-    || (candidateStep && stops[`step:${candidateStep}`])) || null;
+// Only a declaration has a predictable destination. Phase stops depend on playability.
+export function nextSelectedPriorityStop(state) {
+  return hasPotentialAttackers(state)
+    ? remainingPriorityStops(state).find(([, step]) => step === 'DeclareAttackers') ?? null
+    : null;
 }
 
 export function selectedPriorityAdvanceLabel(state, stops, passing, t) {
   if (passing) return t('action.skippingPhase', {
     phase: currentPriorityPhaseLabel(state?.phase, priorityStepKey(state), t),
   });
-  const target = nextSelectedPriorityStop(state, stops || {});
+  const target = nextSelectedPriorityStop(state);
   stops = priorityStopsForPlayer(stops || {}, state?.active_player, state?.perspective);
   const phase = normalizePhaseStep(state?.phase, state?.step);
   const remaining = remainingPriorityStops(state);
@@ -115,18 +113,7 @@ export function selectedPriorityAdvanceLabel(state, stops, passing, t) {
   if (mayStopEarlier) return t('action.continueFromPhase', {
     phase: currentPriorityPhaseLabel(state?.phase, priorityStepKey(state), t),
   });
-  stops = Object.fromEntries(Object.entries(stops).filter(([, mode]) => mode === 'always'));
-  if (hasPotentialAttackers(state)) stops['step:DeclareAttackers'] = 'always';
-  if (target && !stops?.[`phase:${target[0]}`]
-    && ['DeclareAttackers', 'DeclareBlockers'].includes(target[1])) {
-    return t(`game.step.${target[1]}`);
-  }
-  const destination = target
-    ? target[1] && !stops?.[`phase:${target[0]}`]
-      ? t(`game.step.${target[1]}`)
-      : t(`game.track.${target[0]}`)
-    : t('game.advance.nextTurn');
-  return t('action.goToPhase', { phase: destination });
+  return target ? t('game.step.DeclareAttackers') : t('action.goToPhase', { phase: t('game.advance.nextTurn') });
 }
 
 // Saved choices override the default modes above. They are remembered per browser.
@@ -145,7 +132,8 @@ export function readStoredPriorityStops(storage = globalThis.localStorage) {
       && PRIORITY_STOP_KEYS.includes(key.replace(/^player:\d+:/, ''));
     if (saved?.version === 3 && saved.stops && typeof saved.stops === 'object') {
       return Object.fromEntries(Object.entries(saved.stops).filter(([key, mode]) =>
-        validKey(key) && PRIORITY_STOP_MODES.includes(mode)));
+        validKey(key) && (mode === 'always' || PRIORITY_STOP_MODES.includes(mode)))
+        .map(([key, mode]) => [key, mode === 'always' ? CAN_ACT_STOP : mode]));
     }
     // Older saves only listed "always" stops; unspecified stops use the defaults.
     const legacy = saved?.version === 2 && saved.stops && typeof saved.stops === 'object'
@@ -153,7 +141,7 @@ export function readStoredPriorityStops(storage = globalThis.localStorage) {
       : (Array.isArray(saved) ? saved : []);
     return Object.fromEntries(legacy
       .filter(key => typeof key === 'string' && validKey(key) && !LEGACY_DEFAULT_STOPS.has(key))
-      .map(key => [key, 'always']));
+      .map(key => [key, CAN_ACT_STOP]));
   } catch {
     return { ...DEFAULT_PRIORITY_STOPS };
   }
@@ -186,8 +174,6 @@ export function createPriorityStops({
   // player has since put something on the stack. Once that response leaves
   // the stack, the board has changed and the step's stops apply again.
   let consumedBy = null, respondedTo = false;
-  // An unconditional attack stop is satisfied by the declaration itself.
-  let attackersDeclaredIn = null;
   let sequence = 0;
   let snapshot = { stops, window };
   const publish = () => {
@@ -248,13 +234,11 @@ export function createPriorityStops({
   const modeOf = (base, state) => PRIORITY_STOP_KEYS.includes(base)
     && priorityStopMode(stops, base, state?.active_player, state?.perspective);
   // canAct: true/false once known, null while the payment analysis is running.
-  // An unknown answer holds rather than risk skipping a response window. Other
-  // decisions (attackers, blockers) are required anyway, so only "always" holds them.
-  const selectedStop = (state, canAct) => candidates(state)
-    .map(([base, visit]) => ({ base, visit, key: stopKey(base, state), mode: modeOf(base, state) }))
-    .find(({ key, visit, base, mode }) => mode && !consumed.has(`${key}|${visit}`)
-      && !(mode === 'always' && base === 'step:DeclareAttackers' && attackersDeclaredIn === phaseSerial)
-      && (mode === 'always' || (state?.decision?.kind === 'priority' && canAct !== false)));
+  // Keep priority until payment analysis rules out every meaningful action.
+  const selectedStop = (state, canAct) => state?.decision?.kind === 'priority' && canAct !== false
+    && candidates(state)
+      .map(([base, visit]) => ({ base, visit, key: stopKey(base, state), mode: modeOf(base, state) }))
+      .find(({ key, visit, mode }) => mode && !consumed.has(`${key}|${visit}`));
   const stopReason = (state, canAct = state?.decision?.can_act ?? null) => {
     observe(state);
     if (!isLocalTurnDecision(state)) return null;
@@ -265,12 +249,10 @@ export function createPriorityStops({
     return stop.mode === CAN_ACT_STOP && canAct == null
       ? CHECKING_PLAYABLE_ACTIONS : `stop at ${stop.base.split(':').at(-1)}`;
   };
-  // Only an "I can act" stop needs the answer; "always" and no stop do not.
   const awaitsCanAct = (state, canAct = state?.decision?.can_act ?? null) =>
     canAct == null && stopReason(state, null) === CHECKING_PLAYABLE_ACTIONS;
   const releaseStops = state => {
     observe(state);
-    if (state?.decision?.kind === 'attackers') attackersDeclaredIn = phaseSerial;
     for (const [base, visit] of candidates(state)) {
       const key = stopKey(base, state);
       const mode = modeOf(base, state);
@@ -316,7 +298,7 @@ export function createPriorityStops({
       observe(state);
       stops = { ...stops };
       const mode = priorityStopMode(stops, key, player, state?.perspective) ?? 'off';
-      const next = { [CAN_ACT_STOP]: 'always', always: 'off', off: CAN_ACT_STOP }[mode] ?? CAN_ACT_STOP;
+      const next = mode === CAN_ACT_STOP ? 'off' : CAN_ACT_STOP;
       const fallback = defaultStopMode(key, player, state?.perspective);
       const inherited = player == null ? fallback : stops[key] ?? fallback;
       const base = key;
@@ -333,7 +315,7 @@ export function createPriorityStops({
     },
     beforeCommand(command, state) {
       observe(state);
-      const checkpoint = { stops: { ...stops }, consumed: new Set(consumed), attackersDeclaredIn, consumedBy, respondedTo };
+      const checkpoint = { stops: { ...stops }, consumed: new Set(consumed), consumedBy, respondedTo };
       if (isLocalTurnDecision(state)) {
         const pass = state.decision?.actions?.find(action => action.kind === 'pass_priority');
         // Passing over a non-empty stack asks for the top object to resolve;
@@ -367,10 +349,22 @@ export function createPriorityStops({
       heldKey = null;
       if (window) { window = null; publish(); }
     },
-    requestPriorityWindow(state) {
+    requestPriorityWindow(state, canAct = state.decision?.can_act) {
       observe(state);
-      if (!isLocalPriority(state) || state.game_over || heldKey || window) return;
-      window = { id: ++sequence, kind: 'policy-resolve', key: priorityKey(state), startedAt: null, duration: PRIORITY_HOLD_WINDOW_MS };
+      if (!isLocalPriority(state) || state.game_over || heldKey) return;
+      const noPlay = canAct === false;
+      const duration = noPlay ? PRIORITY_HOLD_WINDOW_MS / 2 : PRIORITY_HOLD_WINDOW_MS;
+      if (window) {
+        // A later payment result can shorten an already visible countdown.
+        if (window.kind !== 'policy-resolve' || window.duration === duration) return;
+        // The old hover handler owns the previous id. Carry over elapsed time,
+        // but let surfaces eligible for the new window acquire their own pause.
+        const elapsedMs = priorityWindowElapsed(window, now());
+        window = { ...window, duration, noPlay, id: ++sequence, elapsedMs,
+          startedAt: window.startedAt === null ? null : now() - elapsedMs, pausedAt: null, rewind: null };
+      } else {
+        window = { id: ++sequence, kind: 'policy-resolve', key: priorityKey(state), startedAt: null, duration, noPlay };
+      }
       publish();
     },
     cancelPriorityWindow() {
@@ -429,7 +423,7 @@ export function createPriorityStops({
     },
     rollbackAction(checkpoint, state) {
       if (checkpoint) {
-        stops = checkpoint.stops; consumed = checkpoint.consumed; attackersDeclaredIn = checkpoint.attackersDeclaredIn;
+        stops = checkpoint.stops; consumed = checkpoint.consumed;
         consumedBy = checkpoint.consumedBy ?? null; respondedTo = checkpoint.respondedTo ?? false;
       }
       window = null;
@@ -440,7 +434,7 @@ export function createPriorityStops({
     reset() {
       window = null; heldKey = null; phaseVisit = ''; stepVisit = ''; consumed = new Set();
       consumedBy = null; respondedTo = false;
-      attackersDeclaredIn = null; publish();
+      publish();
     },
   };
 }
@@ -467,7 +461,7 @@ function shortStepLabel(phase, step, t) {
 /**
  * The pass button's "current → next" caption: the step priority sits in now,
  * and the earliest later step this turn where it can come back to you (an
- * "always" or "I can act" stop, or your own attack declaration). Past the
+ * "I can act" stop, or your own attack declaration). Past the
  * last such stop a pass runs into the next turn.
  */
 export function passPhaseFlow(state, stops = {}, t = null) {
@@ -476,7 +470,7 @@ export function passPhaseFlow(state, stops = {}, t = null) {
   const step = priorityStepKey(state);
   const from = shortStepLabel(phase, phase === 'Combat' ? step : null, t);
   const selected = priorityStopsForPlayer(stops || {}, state?.active_player, state?.perspective);
-  if (hasPotentialAttackers(state)) selected['step:DeclareAttackers'] ??= 'always';
+  if (hasPotentialAttackers(state)) selected['step:DeclareAttackers'] ??= CAN_ACT_STOP;
   const target = remainingPriorityStops(state).find(([candidatePhase, candidateStep]) =>
     (candidatePhase !== phase && selected[`phase:${candidatePhase}`])
     || (candidateStep && selected[`step:${candidateStep}`]));

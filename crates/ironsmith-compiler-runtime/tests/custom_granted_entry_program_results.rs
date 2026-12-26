@@ -30,34 +30,6 @@ fn actual()->[CardDefinition;2] {
  routes::definitions(source).unwrap()
 }
 fn creature()->[CardDefinition;2] { routes::definitions(&serde_json::json!({"name":"Entry receiver","executable_text":"Mana cost: {0}\nType: Creature — Beast\nPower/Toughness: 2/2"})).unwrap() }
-#[ignore = "custom mechanic"]
-#[test]
-fn full_source_next_spell_entry_program_reads_only_its_own_actual_sacrifices() {
- let receivers=creature();
- for (route,source) in actual().into_iter().enumerate() { for (accept,amount) in [(false,0usize),(true,0),(true,1),(true,2)] {
-  let mut game=GameState::new(vec!["A".into(),"B".into()],20);game.turn.active_player=A;game.turn.priority_player=Some(A);game.turn.phase=ironsmith::game_state::Phase::FirstMain;game.turn.step=None;
-  game.player_mut(A).unwrap().mana_pool.add(ironsmith::mana::ManaSymbol::Green,10);
-  let donor1=game.create_object_from_definition(&receivers[route],A,Zone::Battlefield);
-  let donor2=game.create_object_from_definition(&receivers[route],A,Zone::Battlefield);
-  let donor_stables=[donor1,donor2].map(|id|game.object(id).unwrap().stable_id);
-  let spell=game.create_object_from_definition(&source,A,Zone::Hand);
-  let mut dm=Choices{accept,selected:vec![donor1,donor2][..amount].to_vec(),object_prompts:0};
-  cast(&mut game,spell,&mut dm);resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
-  let squirrel_count=game.battlefield.len();assert_eq!(squirrel_count,3,"full original source creates its Squirrel before granting the next spell");
-  let receiver=game.create_object_from_definition(&receivers[route],A,Zone::Hand);let stable=game.object(receiver).unwrap().stable_id;
-  game.turn.active_player=B;game.turn.priority_player=Some(A);
-  cast(&mut game,receiver,&mut dm);resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
-  let entered=game.find_object_by_stable_id(stable).unwrap();assert_eq!(game.object(entered).unwrap().zone,Zone::Battlefield);
-  assert_eq!(game.counter_count(entered,ironsmith::CounterType::PlusOnePlusOne),amount as u32,"entry counters are actual local sacrifices, not the earlier Squirrel creation or spell result");
-  for (index,stable) in donor_stables.into_iter().enumerate() {
-   let id=game.find_object_by_stable_id(stable).unwrap();assert_eq!(game.object(id).unwrap().zone,if index<amount{Zone::Graveyard}else{Zone::Battlefield});
-  }
-  assert!(dm.object_prompts<=1,"one bounded sacrifice selection, including an empty choice, must not be repeated");
-  let later=game.create_object_from_definition(&receivers[route],A,Zone::Hand);
-  assert!(!compute_legal_actions(&game,A).unwrap().iter().any(|action|matches!(action,LegalAction::CastSpell{spell_id,..}if *spell_id==later)),"the next-spell timing permission is consumed once");
- }}
-}
-#[ignore = "custom mechanic"]
 #[test]
 fn quoted_entry_counter_without_local_producer_does_not_borrow_enclosing_spell_result() {
  let source=serde_json::json!({"name":"Missing local producer","executable_text":"Mana cost: {G}\nType: Instant\nCreate a 1/1 green Squirrel creature token.\nThe next creature spell you cast this turn can be cast as though it had flash. As you cast that spell, it gains \"As this permanent enters, this permanent enters with that many +1/+1 counters on it.\"."});

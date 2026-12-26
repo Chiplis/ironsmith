@@ -396,7 +396,6 @@ fn run(def: &CardDefinition, mode: usize) -> Result<Value, String> {
     )
 }
 #[test]
-#[ignore = "manual scoped static tagged attachment report"]
 fn report_static_tagged_attachments() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let inventory =

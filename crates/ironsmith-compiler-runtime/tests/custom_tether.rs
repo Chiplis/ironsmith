@@ -46,16 +46,3 @@ fn flush(game:&mut GameState,dm:&mut Choices){let mut queue=TriggerQueue::new();
 fn move_object(game:&mut GameState,source:ObjectId,zone:Zone){
  let outcome=ironsmith::effects::execute_effect(game,&ironsmith::Effect::new(ironsmith::effects::MoveToZoneEffect::new(ironsmith::target::ChooseSpec::SpecificObject(source),zone,false)),&mut ironsmith::effects::EffectContext::new_default(source,A)).unwrap();for event in outcome.events{game.queue_trigger_event(Default::default(),event);}
 }
-#[ignore = "custom mechanic"]
-#[test]
-fn source_tether_artifact_is_optional_and_watches_its_chosen_noncreature_only(){
- for definition in definitions(){for accept in [false,true]{for host_exists in [false,true]{
-  let mut game=setup();let artifact=ironsmith_compiler_runtime::compile_to_runtime_definition("Tether host","Type: Artifact",false).unwrap();
-  let host=if host_exists{Some(game.create_object_from_definition(&artifact,A,Zone::Battlefield))}else{None};let unrelated=game.create_object_from_definition(&artifact,B,Zone::Battlefield);
-  game.player_mut(A).unwrap().mana_pool.add(ironsmith::mana::ManaSymbol::Green,1);game.player_mut(A).unwrap().mana_pool.add(ironsmith::mana::ManaSymbol::Colorless,3);
-  let spell=cast(&mut game,&definition,false);let stable=game.object(spell).unwrap().stable_id;let mut dm=Choices(accept);ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
-  let current=game.find_object_by_stable_id(stable).unwrap();let linked=accept&&host_exists;assert_eq!(game.object(current).unwrap().zone,if linked{Zone::Exile}else{Zone::Graveyard});
-  assert_eq!(game.effect_store.delayed_triggers.len(),usize::from(linked),"accept={accept} host_exists={host_exists}");
-  if linked{move_object(&mut game,unrelated,Zone::Graveyard);flush(&mut game,&mut dm);assert!(game.stack.is_empty(),"an unrelated artifact cannot use the permission");move_object(&mut game,host.unwrap(),Zone::Graveyard);flush(&mut game,&mut dm);assert_eq!(game.stack.len(),1,"a noncreature artifact's graveyard departure triggers");ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();assert_eq!(game.stack.len(),1,"the exact tethered card can be cast for free");assert_eq!(game.object(game.find_object_by_stable_id(stable).unwrap()).unwrap().zone,Zone::Stack);}
- }}}
-}

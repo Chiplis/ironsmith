@@ -307,7 +307,6 @@ fn record(rows:&mut Vec<Value>,name:&str,scenario:String,expected:Value,result:R
  rows.push(json!({"card":name,"scenario":scenario,"status":if unavailable{"unavailable_optional_cost_probe"}else{status},"expected":expected,"actual":actual,"diagnostics":diag}));
 }
 #[test]
-#[ignore="manual strict paid-cast tap/gift trigger audit; inspect report row statuses"]
 fn report_tap_gift_outcome_execution(){
  let root=std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
  let paths=[std::env::current_exe().unwrap(),ironsmith_tools::default_cards_path(),root.join("crates/ironsmith-tools/tests/runtime_tap_gift_outcome_reproductions.rs")];

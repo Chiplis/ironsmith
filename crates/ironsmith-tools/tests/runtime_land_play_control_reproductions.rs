@@ -440,7 +440,6 @@ fn strip_card_id(v: &Value) -> Value {
     v
 }
 #[test]
-#[ignore = "strict paid controller and extra-land-permission outcomes"]
 fn report_land_play_control() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let input = root.join("reports/runtime-audit/land-play-control-frozen-inputs.json");

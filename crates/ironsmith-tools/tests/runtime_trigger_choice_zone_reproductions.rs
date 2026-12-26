@@ -656,17 +656,3 @@ fn generate_trigger_choice_zone_report() {
         rows,
     );
 }
-
-#[test]
-#[ignore = "opt-in expected-result audit reporter; test success is not a semantics pass"]
-fn report_trigger_choice_zone_cases() {
-    // Compiled card data and scenario fixtures are large in unoptimized test builds.
-    // Keep the reporter stack budget explicit; startup overflow is not card evidence.
-    std::thread::Builder::new()
-        .name("trigger-choice-zone-audit".into())
-        .stack_size(64 * 1024 * 1024)
-        .spawn(generate_trigger_choice_zone_report)
-        .unwrap()
-        .join()
-        .unwrap();
-}

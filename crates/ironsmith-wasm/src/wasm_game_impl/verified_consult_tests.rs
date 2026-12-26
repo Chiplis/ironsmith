@@ -478,7 +478,6 @@ fn verified_mill_consult_peek_opens_the_whole_run_in_one_answer() {
 /// is quadratic in the number of revealed cards. Every seat pays this about
 /// three times per answer (token authorization, quorum dry run, apply).
 #[test]
-#[ignore]
 fn verified_consult_engine_replay_benchmark() {
     let _id_counter_guard = crate::test_id_counter_guard();
     for size in [20usize, 40, 60] {

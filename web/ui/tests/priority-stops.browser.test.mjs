@@ -63,8 +63,8 @@ const actions = [
 const priority = (snapshot_id, overrides = {}) => ({
   snapshot_id, turn_number: 1, active_player: 0, perspective: 0, priority_player: 0,
   phase: 'first main phase', step: null, stack_size: 0, stack_objects: [],
-  // Default "I can act" stops stay quiet unless a scenario says the seat can act.
-  decision: { kind: 'priority', player: 0, analysis_complete: true, can_act: false, actions }, ...overrides,
+  // This fixture offers both a cast and an activation.
+  decision: { kind: 'priority', player: 0, analysis_complete: true, can_act: true, actions }, ...overrides,
 });
 const ALL_STOPS = ['phase:Upkeep', 'phase:Draw', 'phase:Main', 'phase:Combat', 'phase:Main2', 'phase:End',
   'step:BeginCombat', 'step:DeclareAttackers', 'step:DeclareBlockers', 'step:FirstStrikeDamage', 'step:CombatDamage', 'step:EndCombat'];
@@ -118,6 +118,19 @@ test('real provider uses persistent stops and Ctrl hold without countdowns', { t
     await load(priority(20,{stack_size:1,stack_objects:[{id:50,controller:1,name:'Opponent spell'}]}));
     await page.waitForTimeout(250);
     assert.equal(await page.evaluate(()=>window.submissions.length),0,'opponent spell always gets a response');
+    assert.equal(await page.evaluate(()=>window.context.postActionPriorityWindow.duration),2000);
+    const button = page.locator('.priority-hold-window');
+    await button.hover();
+    await page.waitForFunction(()=>window.context.postActionPriorityWindow?.pausedAt != null);
+    await page.evaluate(()=>window.publish({...window.currentState,snapshot_id:21,
+      decision:{...window.currentState.decision,can_act:false,actions:window.currentState.decision.actions.slice(0,1)}}));
+    await page.waitForFunction(()=>window.context.postActionPriorityWindow?.duration===1000);
+    await button.evaluate(node=>node.addEventListener('mousemove',()=>{window.movedOverButton=true;},{once:true}));
+    await button.hover({position:{x:10,y:10}});
+    assert.equal(await page.evaluate(()=>window.movedOverButton),true);
+    assert.equal(await page.evaluate(()=>window.context.postActionPriorityWindow.pausedAt),null);
+    await page.waitForFunction(()=>window.submissions.length===1);
+    assert.equal(await page.evaluate(()=>window.submissions[0].command.action_ref.kind),'pass_priority');
     await load(priority(30));
     await page.keyboard.down('Control');
     await page.evaluate(()=>window.context.dispatch({type:'priority_action',action_ref:{kind:'cast_spell',spell_id:7,casting_method:{kind:'normal'}}}));

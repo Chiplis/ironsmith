@@ -470,7 +470,6 @@ fn normalize(v: &Value, p: &str, ids: &mut Vec<String>) -> Value {
     }
 }
 #[test]
-#[ignore = "strict paid Martyr reveal and sacrifice costs"]
 fn report_martyr_costs() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let input = root.join("reports/runtime-audit/martyr-reveal-cost-frozen-inputs.json");

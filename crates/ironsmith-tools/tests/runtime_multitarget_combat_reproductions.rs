@@ -463,7 +463,6 @@ fn trial(
     ))
 }
 #[test]
-#[ignore = "strict multi-target combat and activation outcomes"]
 fn report_multitarget_combat() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let paths = [

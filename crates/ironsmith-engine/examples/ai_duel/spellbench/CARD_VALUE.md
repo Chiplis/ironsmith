@@ -3,7 +3,7 @@
 The [sixth test](diverse-cards.tsv) produced **50 wins, 43 losses and
 three timeouts** against the frozen build 11 UI policy. That is 52.1%
 of the scheduled games. Even winning all three timeouts would fall
-five wins short of 58. No extended retries were run. This checkpoint is now the sole IronSmith UI default. The arena retains the frozen build 11 opponent.
+five wins short of 58. No extended retries were run. The [manual tuning run](MANUAL.md) used this checkpoint as its baseline and superseded it in the UI. The arena retains the frozen build 11 opponent.
 
 | Format | Wins | Losses | Timeouts |
 | --- | ---: | ---: | ---: |

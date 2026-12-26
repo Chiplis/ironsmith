@@ -199,7 +199,6 @@ fn probe(def: &CardDefinition) -> Result<Value, String> {
     )
 }
 #[test]
-#[ignore = "manual screened family audit; inspect report classifications"]
 fn report_noncast_x_execution() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let screen = root.join("reports/runtime-audit/noncast-x-candidates.json");

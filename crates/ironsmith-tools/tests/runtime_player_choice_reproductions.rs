@@ -469,7 +469,6 @@ fn record(
     rows.push(json!({"card":name,"scenario":scenario,"status":status,"expected":expected,"actual":actual,"diagnostics":diagnostics}));
 }
 #[test]
-#[ignore = "manual strict paid-action expected-result audit"]
 fn report_player_choice_execution() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let paths = [

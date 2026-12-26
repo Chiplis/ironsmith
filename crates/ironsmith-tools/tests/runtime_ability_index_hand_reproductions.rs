@@ -180,7 +180,6 @@ fn run(def: &CardDefinition, opponent_turn: bool, _: usize) -> Result<Value,Stri
     Ok(json!({"expected":expected,"actual":actual,"state_evidence":{"source_zone":"Hand","active_player":g.turn.active_player.0,"source":source.0,"legal_actions":format!("{actions:?}")},"execution_trace":dm.trace}))
 }
 #[test]
-#[ignore = "manual scoped activation-index report"]
 fn report_ability_index_hand() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let inventory =

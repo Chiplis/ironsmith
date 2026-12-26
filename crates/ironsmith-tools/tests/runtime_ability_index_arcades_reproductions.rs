@@ -261,7 +261,6 @@ fn run(def: &CardDefinition, serra: &CardDefinition, mode: usize, _: usize) -> R
  Ok(json!({"expected":expected,"actual":actual,"state_evidence":{"mode":mode,"source_cast_paid":paid,"serra_cast_paid":paid_serra,"current_abilities_before_pump":before_abilities},"execution_trace":dm.trace}))
 }
 #[test]
-#[ignore = "manual scoped activation-index report"]
 fn report_ability_index_arcades() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let inventory =

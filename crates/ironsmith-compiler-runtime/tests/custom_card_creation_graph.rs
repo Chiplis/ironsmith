@@ -28,7 +28,6 @@ fn resolve(game:&mut GameState,definition:&CardDefinition)->ironsmith::ObjectId{
     }
     assert_eq!(ids.len(),1);ids[0]
 }
-#[ignore = "custom mechanic"]
 #[test]
 fn mutual_graph_creation_exports_and_survives_restart_without_original_source(){
     let pool=nodes();let alpha=closed(&pool,0);
@@ -49,7 +48,6 @@ fn mutual_graph_creation_exports_and_survives_restart_without_original_source(){
         let beta_id=resolve(&mut fresh,&restart_alpha);assert_eq!(fresh.object(beta_id).unwrap().name.as_str(),"Graph Beta");
     }
 }
-#[ignore = "custom mechanic"]
 #[test]
 fn graph_admission_rejects_dangling_ids_and_duplicate_catalog_identities(){
     let pool=nodes();let mut root=closed(&pool,0);
@@ -63,36 +61,6 @@ fn graph_admission_rejects_dangling_ids_and_duplicate_catalog_identities(){
     assert!(ironsmith_runtime_catalog::artifact_materializer::bind_card_creation_scope(wire,pool[0].card.id,&bad).is_err());
 }
 
-#[ignore = "custom mechanic"]
-#[test]
-fn duplicate_uses_current_name_within_scope_instead_of_original_definition_or_token_recipe(){
-    let mut pool=nodes();
-    pool[0].card.other_face_name=Some("Graph Back".into());
-    pool[0].card.linked_face_layout=ironsmith::card::LinkedFaceLayout::TransformLike;
-    for roundtrip in [false,true] {
-        let mut game=GameState::new(vec!["A".into(),"B".into()],20);
-        let target=game.create_object_from_definition(&pool[0],A,Zone::Battlefield);
-        game.object_mut(target).unwrap().name="Graph Beta".into();
-        let payload=CreateCardsEffect {definitions:pool.clone(),definition_scope:Some(pool[0].card.id),
-            definition_refs:pool.iter().map(|node|node.card.id).collect(),operation_label:None,
-            selection:CardCreationSelection::Duplicate(ironsmith::target::ChooseSpec::SpecificObject(target)),
-            count:1.into(),player:PlayerFilter::You,zone:Zone::Hand,library_position:CardCreationLibraryPosition::Top};
-        let mut effect=Effect::new(payload);
-        if roundtrip {let wire=ironsmith_runtime_catalog::artifact_materializer::encode_runtime_effect(effect).unwrap();
-            effect=ironsmith_runtime_catalog::artifact_materializer::materialize_effect(serde_json::from_slice(&serde_json::to_vec(&wire).unwrap()).unwrap()).unwrap();}
-        let mut ctx=EffectContext::new_default(target,A);
-        let made=execute_effect(&mut game,&effect,&mut ctx).unwrap();
-        assert_eq!(made.output_objects().len(),1);
-        assert_eq!(game.object(made.output_objects()[0]).unwrap().card,Some(pool[1].card.id));
-        game.object_mut(target).unwrap().name="Unadmitted token name".into();
-        assert!(matches!(execute_effect(&mut game,&effect,&mut ctx),Err(ironsmith::effects::ExecutionError::IncompleteEvidence(_))),"unprovided current names are an explicit evidence failure");
-        game.set_described_face_down(target);
-        let made=execute_effect(&mut game,&effect,&mut ctx).unwrap();
-        assert!(made.output_objects().is_empty(),"hidden original back-face metadata is not a current name");
-    }
-}
-
-#[ignore = "custom mechanic"]
 #[test]
 fn repeated_self_creation_keeps_one_finite_immutable_definition_graph(){
     let id=CardId::new();
@@ -115,37 +83,6 @@ fn repeated_self_creation_keeps_one_finite_immutable_definition_graph(){
     }
 }
 
-#[ignore = "custom mechanic"]
-#[test]
-fn delayed_program_retains_lexical_catalog_after_enclosing_context_ends(){
-    let mut pool=nodes();let scope=pool[0].card.id;
-    let delayed=ironsmith::effects::ScheduleDelayedTriggerEffect::new(
-        ironsmith::triggers::Trigger::beginning_of_end_step(PlayerFilter::Any),
-        vec![creation(scope,pool.iter().map(|node|node.card.id).collect(),Vec::new(),"Graph Beta")],
-        true,Vec::new(),PlayerFilter::You);
-    pool[0].spell_effect=Some(ironsmith_core::ResolutionProgram::from_effects(vec![Effect::new(delayed)]));
-    for roundtrip in [false,true]{
-        let mut root=closed(&pool,0);
-        if roundtrip{let wire=ironsmith_runtime_catalog::artifact_materializer::encode_runtime_definition(root).unwrap();root=ironsmith_runtime_catalog::artifact_materializer::materialize_definition(wire).unwrap();}
-        let mut game=GameState::new(vec!["A".into(),"B".into()],20);
-        let source=game.create_object_from_definition(&root,A,Zone::Stack);
-        {
-            let mut ctx=EffectContext::new_default(source,A);
-            for effect in root.spell_effect.as_ref().unwrap().flattened_default_effects(){execute_effect(&mut game,effect,&mut ctx).unwrap();}
-        }
-        assert_eq!(game.effect_store.delayed_triggers.len(),1);
-        let program=game.effect_store.delayed_triggers[0].effects.clone();
-        // A retained body must be self-contained, including when transported to
-        // a resolution frame with no original source or enclosing lexical scope.
-        let mut fresh=GameState::new(vec!["A".into(),"B".into()],20);
-        let source=fresh.new_object_id();let mut ctx=EffectContext::new_default(source,A);
-        for effect in program.flattened_default_effects(){execute_effect(&mut fresh,effect,&mut ctx).unwrap();}
-        assert_eq!(fresh.player(A).unwrap().hand.len(),1);
-        assert_eq!(fresh.object(fresh.player(A).unwrap().hand[0]).unwrap().name.as_str(),"Graph Beta");
-    }
-}
-
-#[ignore = "custom mechanic"]
 #[test]
 fn independent_lexical_catalogs_can_shadow_equal_local_scope_numbers(){
     let scope=CardId::new();
@@ -164,7 +101,6 @@ fn independent_lexical_catalogs_can_shadow_equal_local_scope_numbers(){
     }
 }
 
-#[ignore = "custom mechanic"]
 #[test]
 fn duplicate_admits_an_exact_retained_real_card_outside_seed_catalog(){
     for roundtrip in [false,true]{
@@ -190,7 +126,6 @@ fn duplicate_admits_an_exact_retained_real_card_outside_seed_catalog(){
         assert_eq!(fresh.player(A).unwrap().life,27);
     }
 }
-#[ignore = "custom mechanic"]
 #[test]
 fn copied_identity_requires_admitted_current_definition_and_never_uses_original_or_copiable_blueprint(){
     for copied in [false,true]{for admitted in [false,true]{

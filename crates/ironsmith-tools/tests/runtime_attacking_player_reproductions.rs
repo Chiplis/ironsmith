@@ -153,27 +153,3 @@ fn run(defs: &HashMap<String,CardDefinition>, name: &str, attacking: u8, power: 
     Ok((actual,evidence))
 }
 fn hash(p:&std::path::Path)->String{Sha256::digest(std::fs::read(p).unwrap()).iter().map(|b|format!("{b:02x}")).collect()}
-#[test]
-#[ignore="audit reporter, not a whole-card correctness test"]
-fn report_attacking_player_context(){
-    let input=std::path::PathBuf::from(std::env::var("AUDIT_RUNTIME_INVENTORY").unwrap());
-    let payloads:Value=serde_json::from_slice(&std::fs::read(&input).unwrap()).unwrap();
-    let mut defs=HashMap::new();let mut artifacts=vec![];
-    for p in payloads["cards"].as_array().unwrap(){let n=p["name"].as_str().unwrap();if !["Contested Game Ball","Souls of the Faultless","Shock"].contains(&n){continue;}
-        let(a,d)=ironsmith_registry::compile_builder_to_artifact(ironsmith_compiler::CardDefinitionBuilder::new(CardId::new(),n),p["parse_input"].as_str().unwrap(),false).unwrap();artifacts.push(json!({"card":n,"checksum":a.payload_checksum}));defs.insert(n.to_string(),d);
-    }
-    let mut rows=vec![];
-    for name in ["Contested Game Ball","Souls of the Faultless"] {
-        for (attacking,power,combat,defender) in [(1,0,true,0),(1,1,true,0),(1,3,true,0),(1,4,true,0),(2,2,true,0),(1,2,false,0)].into_iter().chain(if name=="Contested Game Ball" {vec![(1,2,true,2)]}else{vec![]}) {
-            let mut life=vec![20,20,20];let survived=!(name=="Souls of the Faultless"&&combat&&power>=4);
-            let transferred=name=="Contested Game Ball"&&combat&&power>0&&defender==0;
-            if combat {if name=="Souls of the Faultless"{life[0]+=power;life[attacking as usize]-=power;}else{life[defender as usize]-=power;}} else if name=="Contested Game Ball"{life[0]-=2;}
-            let expected=json!({"resolution_error":null,"life":life,"source_on_battlefield":survived,"source_controller":if survived {Some(if transferred {attacking}else{0})}else{None},"source_tapped":if survived {Some(name=="Contested Game Ball"&&!transferred)}else{None}});
-            let(status,actual,evidence)=match run(&defs,name,attacking,power,combat,defender){Ok((a,e))=>(if a==expected{"expected_result_observed"}else if !a["resolution_error"].is_null(){"resolution_failed"}else{"semantic_mismatch"},a,e),Err(e)=>("fixture_or_producer_error",json!({"error":e}),Value::Null)};
-            rows.push(json!({"card":name,"scenario":{"attacker":attacking,"power":power,"combat":combat,"defender":defender},"expected":expected,"actual":actual,"status":status,"fixture_evidence":evidence}));
-        }
-    }
-    let root=std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");let binary=std::env::current_exe().unwrap();
-    let report=json!({"scope":"Strict canonical paid sources, actual Game Ball paid draw/tap activation, next-turn attacker declarations, legal blocking and normal combat damage with complete CombatState, normal priority resolution; noncombat/zero/third-player controls.","rows":rows,"artifacts":artifacts,"provenance":{"inventory_sha256":hash(&input),"binary":binary,"binary_sha256":hash(&binary),"source_sha256":hash(&root.join("crates/ironsmith-tools/tests/runtime_attacking_player_reproductions.rs")),"runtime_stack_bytes":67108864}});
-    std::fs::write(root.join("reports/runtime-audit/attacking-player-context-reproductions.json"),serde_json::to_string_pretty(&report).unwrap()).unwrap();println!("{}",serde_json::to_string_pretty(&report).unwrap());
-}

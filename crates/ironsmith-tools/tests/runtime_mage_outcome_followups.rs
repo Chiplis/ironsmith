@@ -401,7 +401,6 @@ fn futurist_case(
     ))
 }
 #[test]
-#[ignore = "manual expected outcomes, paid actions and strict canonical artifacts"]
 fn report_mage_outcome_followups() {
     let case = std::env::var("FOLLOWUP_CASE").unwrap_or("coat-same".into());
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");

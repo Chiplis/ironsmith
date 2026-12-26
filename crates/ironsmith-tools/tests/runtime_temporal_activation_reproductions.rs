@@ -231,7 +231,6 @@ fn run(def: &CardDefinition, index: usize, time: &str) -> Result<(Value, Value),
     ))
 }
 #[test]
-#[ignore = "audit observations, no whole-card correctness assertion"]
 fn report_temporal_activation() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let inventory =

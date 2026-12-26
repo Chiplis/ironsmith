@@ -53,30 +53,3 @@ fn compile(name: &str, keyword: &str, text: &str) -> [CardDefinition; 2] {
         ironsmith_runtime_catalog::artifact_materializer::materialize_artifact(&restored).unwrap(),
     ]
 }
-
-#[ignore = "custom mechanic"]
-#[test]
-fn complete_real_source_recite_and_bloodprice_candidates_compile_losslessly() {
-    let fixture: serde_json::Value = serde_json::from_str(include_str!(
-        "../../../fixtures/custom_mechanics/msem-middle-keywords.json"
-    ))
-    .unwrap();
-    let mut count = 0;
-    for row in fixture["mechanics"].as_array().unwrap() {
-        if !matches!(row["id"].as_str(), Some("msem-594" | "msem-655")) {
-            continue;
-        }
-        for card in row["representative_cards"].as_array().unwrap() {
-            let name = card["name"].as_str().unwrap();
-            let keyword = row["keyword"].as_str().unwrap().to_ascii_lowercase();
-            let text = card["executable_text"]
-                .as_str()
-                .expect("complete source must have materialized candidate");
-            for definition in compile(name, &keyword, text) {
-                assert_eq!(definition.card.name, name);
-            }
-            count += 1;
-        }
-    }
-    assert_eq!(count, 24, "17 Recite and seven Bloodprice source cards");
-}

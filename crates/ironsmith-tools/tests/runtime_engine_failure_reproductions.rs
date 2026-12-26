@@ -518,7 +518,6 @@ fn record(
 }
 
 #[test]
-#[ignore = "manual audit records observed defects; report generation is not a semantics pass"]
 fn report_canonical_cards_implicated_by_engine_failures() {
     let names = [
         "Ninja of the Deep Hours",
@@ -819,7 +818,6 @@ fn delayed_sacrifice_after_controller_change(
 }
 
 #[test]
-#[ignore = "manual audit records observed defects; report generation is not a semantics pass"]
 fn report_canonical_delayed_sacrifice_controller_family() {
     let names = ["Animate Dead", "Dance of the Dead", "Necromancy"]
         .map(str::to_owned)
@@ -1004,7 +1002,6 @@ fn seifer_blocker_threshold(
 }
 
 #[test]
-#[ignore = "manual audit records observed defects; report generation is not a semantics pass"]
 fn report_canonical_glissa_and_seifer_thresholds() {
     let names = ["Glissa's Retriever", "Seifer, Balamb Rival"]
         .map(str::to_owned)
@@ -1384,7 +1381,6 @@ fn barrins_spite_same_controller(definition: &CardDefinition) -> Result<Value, S
 }
 
 #[test]
-#[ignore = "manual audit records observed defects; report generation is not a semantics pass"]
 fn report_rich_legal_candidate_scenarios() {
     let names = [
         "Plargg, Dean of Chaos // Augusta, Dean of Order",
@@ -1640,7 +1636,6 @@ fn portcullis_delayed_return(
 }
 
 #[test]
-#[ignore = "manual audit records observed defects; report generation is not a semantics pass"]
 fn report_canonical_delayed_return_candidates() {
     let names = ["Tatsumasa, the Dragon's Fang", "Portcullis"]
         .map(str::to_owned)
@@ -1762,7 +1757,6 @@ fn bat_duration_return(definition: &CardDefinition, accept: bool) -> Result<Valu
 }
 
 #[test]
-#[ignore = "manual audit records observed defects; report generation is not a semantics pass"]
 fn report_canonical_bat_duration_return() {
     let name = "Deep-Cavern Bat";
     let payload = ironsmith_tools::load_card_payloads_by_name(
@@ -2200,7 +2194,6 @@ fn bristlebud_attack(
 }
 
 #[test]
-#[ignore = "manual audit records observed defects; report generation is not a semantics pass"]
 fn report_actual_x_and_resource_trigger_paths() {
     let names = [
         "Ajani's Anguish",
@@ -2521,7 +2514,6 @@ fn dire_strain_optional(
 }
 
 #[test]
-#[ignore = "manual audit records observed defects; report generation is not a semantics pass"]
 fn report_optional_reference_context_paths() {
     let names = [
         "Captain Marvel, Shooting Star",
@@ -2878,7 +2870,6 @@ fn fade_away_controller_choice(
 }
 
 #[test]
-#[ignore = "manual audit records observed defects; report generation is not a semantics pass"]
 fn report_multiplayer_object_controller_contexts() {
     let names = [
         "Chaos Mutation",
@@ -3236,7 +3227,6 @@ fn pendant_owner_controller(
 }
 
 #[test]
-#[ignore = "manual audit records observed defects; report generation is not a semantics pass"]
 fn report_optional_etb_and_owner_contexts() {
     let names = [
         "Solitude",
@@ -3551,7 +3541,6 @@ fn elven_passage_resource(
 }
 
 #[test]
-#[ignore = "manual audit records observed defects; report generation is not a semantics pass"]
 fn report_optional_resource_contexts() {
     let names = [
         "Mind Raker",
@@ -3926,7 +3915,6 @@ fn unexpected_request_equipment(
 }
 
 #[test]
-#[ignore = "manual audit records observed defects; report generation is not a semantics pass"]
 fn report_remaining_target_cost_and_optional_contexts() {
     let names = [
         "Incriminate",
@@ -4277,7 +4265,6 @@ fn omen_of_fire_board(
 }
 
 #[test]
-#[ignore = "manual audit records observed defects; report generation is not a semantics pass"]
 fn report_path_vote_and_omen_contexts() {
     let names = [
         "Path of the Animist",
@@ -4478,7 +4465,6 @@ fn new_way_forward_damage(
 }
 
 #[test]
-#[ignore = "manual audit records observed defects; report generation is not a semantics pass"]
 fn report_new_way_forward_actual_damage() {
     let name = "New Way Forward";
     let names = vec![name.to_owned()];
@@ -4830,7 +4816,6 @@ fn synthetic_next_endstep(
 }
 
 #[test]
-#[ignore = "manual audit records observed defects; report generation is not a semantics pass"]
 fn report_remaining_target_zone_and_delayed_contexts() {
     let names = [
         "Settle the Wreckage",

@@ -387,7 +387,6 @@ fn gitrog(defs: &HashMap<String, CardDefinition>, case: &str) -> Result<(Value, 
     ))
 }
 #[test]
-#[ignore = "manual bounded native reductions of MAGE layer and Gitrog timeouts"]
 fn report_mage_layer_gitrog() {
     let case = std::env::var("MAGE_NATIVE_CASE").unwrap_or("coat-two".into());
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");

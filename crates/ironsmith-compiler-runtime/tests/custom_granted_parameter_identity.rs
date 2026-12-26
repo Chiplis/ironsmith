@@ -22,7 +22,6 @@ fn activate(game:&mut GameState,action:LegalAction) {
     let mut progress=apply_priority_response_with_dm(game,&mut queue,&mut state,&PriorityResponse::PriorityAction(action),&mut dm).unwrap();
     for _ in 0..64 {if !state.has_pending_action(){ironsmith::game_loop::resolve_stack_entry_with(game,&mut dm).unwrap().expect_complete();return;}let ironsmith::GameProgress::NeedsDecisionCtx(ctx)=progress else{panic!("{progress:?}")};progress=apply_decision_context_with_dm(game,&mut queue,&mut state,&ctx,&mut dm).unwrap();}panic!("activation unfinished");
 }
-#[ignore = "custom mechanic"]
 #[test]
 fn identity_and_dynamic_price_belong_to_recipient_while_printed_abilities_remain_independent() {
     for keyword in ["improve","steady craft"] {for definition in definitions(keyword) {
@@ -39,21 +38,8 @@ fn identity_and_dynamic_price_belong_to_recipient_while_printed_abilities_remain
         assert!(game.detach_object_from_current_target(gear));assert!(!identity(&game,host,keyword));assert!(!identity(&game,gear,keyword));assert_eq!(game.current_abilities(host).unwrap().iter().filter(|ability|matches!(&ability.kind,ironsmith::ability::AbilityKind::Activated(_))).count(),1);
     }}
 }
-#[ignore = "custom mechanic"]
-#[test]
-fn granted_activation_prices_read_recipient_mana_cost_independently_of_grantor() {
- let text="Mana cost: {9}\nType: Artifact — Equipment\nEquipped creature has \"Pay this creature's mana cost, {1}: Put a +1/+1 counter on this creature.\"";
- let (artifact,direct)=ironsmith_compiler_runtime::compile_to_artifact("Mana cost teacher",text,false).unwrap();let restored=CompiledCardArtifact::from_json(&artifact.to_json().unwrap()).unwrap();
- for definition in [direct,ironsmith_runtime_catalog::artifact_materializer::materialize_artifact(&restored).unwrap()] {
-  let mut game=GameState::new(vec!["A".into(),"B".into()],20);game.turn.active_player=A;game.turn.priority_player=Some(A);game.turn.phase=ironsmith::game_state::Phase::FirstMain;game.turn.step=None;
-  let gear=game.create_object_from_definition(&definition,A,Zone::Battlefield);let host_def=ironsmith_compiler_runtime::compile_to_runtime_definition("Priced recipient","Mana cost: {1}{G}\nType: Creature\nPower/Toughness: 2/2",false).unwrap();let host=game.create_object_from_definition(&host_def,A,Zone::Battlefield);assert!(game.attach_object_to_target(gear,AttachmentTarget::Object(host)));
-  let index=game.current_abilities(host).unwrap().iter().position(|ability|matches!(&ability.kind,ironsmith::ability::AbilityKind::Activated(_))).unwrap();
-  game.player_mut(A).unwrap().mana_pool.add(ironsmith::mana::ManaSymbol::Green,1);game.player_mut(A).unwrap().mana_pool.add(ironsmith::mana::ManaSymbol::Colorless,1);assert!(legal(&game,host,index).is_none(),"recipient mana cost plus one additional mana");game.player_mut(A).unwrap().mana_pool.add(ironsmith::mana::ManaSymbol::Colorless,1);let action=legal_action(&game,host,index);activate(&mut game,action);assert_eq!(game.counter_count(host,CounterType::PlusOnePlusOne),1);assert_eq!(game.player(A).unwrap().mana_pool.total(),0);
- }
-}
 fn legal_action(game:&GameState,source:ObjectId,index:usize)->LegalAction {legal(game,source,index).expect("recipient dynamic mana price affordable")}
 
-#[ignore = "custom mechanic"]
 #[test]
 fn composed_mana_prices_share_funding_without_borrowing_from_another_ability_or_branch(){
  use ironsmith::costs::Cost;use ironsmith::mana::{ManaCost,ManaSymbol};

@@ -6620,7 +6620,10 @@ pub(crate) fn describe_untap_restriction_for_subject(
     };
     let controller_next_step = if subject.controller_is_you {
         "your next untap step"
-    } else if subject.pronoun_controller_step {
+    } else if subject.pronoun_controller_step
+        || (subject.plural
+            && cant.duration_surface == crate::effect::RestrictionDurationSurface::NextUntapSteps(1))
+    {
         "their controller's next untap step"
     } else if subject.plural {
         "their controllers' next untap steps"

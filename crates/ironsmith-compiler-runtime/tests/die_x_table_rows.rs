@@ -32,7 +32,6 @@ fn a_bound_x_governs_only_its_program() {
 }
 
 #[test]
-#[ignore = "Wand of Wonder's traversal and counted cast are not yet supported"]
 fn wand_of_wonder_rows_bind_x_for_the_cast() {
     for definition in support::definitions("Wand of Wonder", WAND_OF_WONDER) {
         let binds = support::find_all::<BindXValueEffect>(&definition);

@@ -1,11 +1,15 @@
 //! Stateful, two-seat inference using the exact policy and combat planner from training.
+// The shared modules' unit tests need the compiler and catalog, so they run in
+// the engine's `ai_duel` example. `--all-targets` ignores `test = false` and
+// would build them again here without those dependencies.
+#![cfg(not(test))]
 #![allow(dead_code)]
 include!("shared.rs");
 
-// Six-format checkpoint tested in spellbench/CARD_VALUE.md.
+// Card-value candidate from spellbench/MANUAL.md. Keep the benchmark baseline separate.
 const GUIDE_WEIGHTS: &[u8] = include_bytes!("spellbench/diverse-deep.bin");
 const READER_WEIGHTS: &[u8] = include_bytes!("spellbench/diverse-reader.bin");
-const CARD_WEIGHTS: &[u8] = include_bytes!("../../../ironsmith-duel-ai/card-value.json");
+const CARD_WEIGHTS: &[u8] = include_bytes!("../../../ironsmith-duel-ai/card-value-tuned.json");
 
 pub use forge::{ForgeController, Profile as ForgeProfile};
 
@@ -138,7 +142,9 @@ impl Opponent {
     pub fn new(decks: [&[CardDefinition]; 2]) -> Result<Self, String> {
         let mut agent = Agent::new([Seat::Network(direct_pilot()?); 2], 0, false);
         agent.spells = true;
-        agent.competitive_opening = [guide::Knobs::default().opening; 2];
+        let mut knobs = guide::Knobs::default();
+        knobs.manual = guide::TUNED_CONFIRMATION;
+        agent.competitive_opening = [knobs.opening; 2];
         for (memory, deck) in agent.forge.iter_mut().zip(decks) {
             memory.register_deck(deck);
         }
@@ -147,7 +153,7 @@ impl Opponent {
         Ok(Self {
             agent,
             turn: None,
-            guide: guide::Guide::new(decks, guide::PolicyKind::IronSmith)?,
+            guide: guide::Guide::with_knobs(decks, guide::PolicyKind::IronSmith, knobs)?,
         })
     }
 

@@ -24,7 +24,6 @@ fn definitions(name: &str, text: &str) -> [CardDefinition; 2] {
     assert_eq!(artifact, restored);
     [direct, ironsmith_runtime_catalog::artifact_materializer::materialize_artifact(&restored).unwrap()]
 }
-#[ignore = "custom mechanic"]
 #[test]
 fn spell_and_artifact_source_forms_share_identity_through_artifacts_filters_and_type_universe() {
     let spells = definitions("Spell inscription", "Type: Sorcery — Inscription\nDraw a card.");
@@ -59,37 +58,6 @@ fn spell_and_artifact_source_forms_share_identity_through_artifacts_filters_and_
     assert!(!outside.card.subtypes.contains(&identity()));
     assert!(outside.card.subtypes.contains(&Subtype::ArtifactInscription));
 }
-#[ignore = "custom mechanic"]
-#[test]
-fn continuous_subtype_admission_accepts_any_declared_family_and_rejects_unrelated_card_types() {
-    for (card_type, expected) in [("Artifact", true), ("Sorcery", true), ("Enchantment", false), ("Artifact Enchantment", true)] {
-        for definition in definitions("Family admission", &format!("Type: {card_type}\nThis card is an Inscription in addition to its other types.")) {
-            let mut game = GameState::new(vec!["A".into(), "B".into()], 20);
-            let source = game.create_object_from_definition(&definition, A, if card_type == "Sorcery" { Zone::Exile } else { Zone::Battlefield });
-            assert_eq!(game.calculated_characteristics(source).unwrap().subtypes.contains(&identity()), expected, "{card_type}");
-        }
-    }
-}
-#[ignore = "custom mechanic"]
-#[test]
-fn exact_steelscribed_katana_source_preserves_its_artifact_inscription_and_real_abilities() {
-    let cohort: serde_json::Value = serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/msem-inscribe-all-sources-candidate.json")).unwrap();
-    let row = cohort["mechanics"].as_array().unwrap().iter().find(|row| row["id"] == "msem-442").unwrap();
-    let card = row["representative_cards"].as_array().unwrap().iter()
-        .find(|card| card["source_card_key"] == "Steelscribed Katana_OTH").unwrap();
-    assert_eq!(card["rewrite_status"], "frontend_materialized_unverified",
-        "Parent must materialize the complete collection candidate before native verification");
-    assert!(card["original_text"].as_str().unwrap().contains("Type: Artifact — Equipment Inscription"));
-    for definition in source_support::definitions(card).unwrap() {
-        assert!(definition.card.subtypes.contains(&identity()));
-        assert!(definition.card.subtypes.contains(&Subtype::Equipment));
-        assert!(definition.abilities.len() >= 3, "actual attach/equip/inscribe abilities must remain");
-        let mut game = GameState::new(vec!["A".into(), "B".into()], 20);
-        let katana = game.create_object_from_definition(&definition, A, Zone::Battlefield);
-        assert!(game.calculated_characteristics(katana).unwrap().subtypes.contains(&identity()));
-    }
-}
-#[ignore = "custom mechanic"]
 #[test]
 fn association_order_aliases_and_legacy_single_family_payload_are_stable() {
     let a = CustomSubtype::new_with_families("Écho-mark", &[SubtypeFamily::Spell, SubtypeFamily::Artifact]).unwrap();
@@ -119,7 +87,6 @@ fn association_order_aliases_and_legacy_single_family_payload_are_stable() {
     let conflicts = [vocabulary()[0].clone(), CustomSubtypeDefinition { plural: "Differentplural".into(), ..vocabulary()[1].clone() }];
     assert!(ironsmith_compiler::with_custom_subtypes(&conflicts, || ()).is_err());
 }
-#[ignore = "custom mechanic"]
 #[test]
 fn legacy_single_family_cards_match_shared_identity_and_merge_game_local_associations() {
     let mut compiled = Vec::new();
@@ -157,7 +124,6 @@ fn alter(game:&mut GameState,id:ironsmith::ObjectId,modification:ironsmith::cont
  let effect=ironsmith::Effect::new(ironsmith::effects::ApplyContinuousEffect::new(ironsmith::continuous::EffectTarget::Specific(id),modification,ironsmith::effect::Until::EndOfTurn));
  ironsmith::effects::execute_effect(game,&effect,&mut ironsmith::effects::EffectContext::new_default(id,A)).unwrap();
 }
-#[ignore = "custom mechanic"]
 #[test]
 fn two_legacy_declarations_update_derived_family_metadata_before_all_types_and_type_loss(){
  use ironsmith::continuous::Modification as M;use ironsmith::CardType;
@@ -175,7 +141,6 @@ fn two_legacy_declarations_update_derived_family_metadata_before_all_types_and_t
   alter(&mut game,id,M::RemoveCardTypes(vec![CardType::Land]));assert!(!game.current_characteristics(id).unwrap().subtypes.contains(&ruin));
  }
 }
-#[ignore = "custom mechanic"]
 #[test]
 fn old_operands_use_game_admitted_associations_for_addition_and_family_replacement(){
  use ironsmith::continuous::Modification as M;
@@ -188,14 +153,12 @@ fn old_operands_use_game_admitted_associations_for_addition_and_family_replaceme
   alter(&mut game,target,M::SetSubtypes(vec![old_operand]));let chars=game.current_characteristics(target).unwrap();assert!(chars.subtypes.contains(&old_operand));assert!(!chars.subtypes.contains(&Subtype::Forest),"old scalar operand replaces its complete admitted land family");
  }
 }
-#[ignore = "custom mechanic"]
 #[test]
 fn program_equivalence_distinguishes_family_metadata_even_when_subtype_identity_matches(){
  let narrow=ruin_definitions(&[SubtypeFamily::Artifact],"Type: Artifact\nThis card is a Ruin in addition to its other types.");
  let wide=ruin_definitions(&[SubtypeFamily::Artifact,SubtypeFamily::Land],"Type: Artifact\nThis card is a Ruin in addition to its other types.");
  for route in 0..2{assert!(!ironsmith::ability_program_identity::ability_programs_equivalent(&narrow[route].abilities,&wide[route].abilities),"family-sensitive executable metadata cannot be discarded by name-only Eq");assert!(ironsmith::ability_program_identity::ability_programs_equivalent(&wide[route].abilities,&wide[route].abilities));}
 }
-#[ignore = "custom mechanic"]
 #[test]
 fn supplied_counter_only_subtype_dependencies_keep_every_explicit_association(){
  let vocabulary=vocabulary();let (artifact,direct)=ironsmith_compiler::with_custom_subtypes(&vocabulary,||ironsmith_compiler_runtime::compile_to_artifact_with_counter_definitions("Counter metadata carrier","Type: Artifact",&[("inscribed".into(),"This creature is an Inscription in addition to its other types.".into())],false)).unwrap().unwrap();

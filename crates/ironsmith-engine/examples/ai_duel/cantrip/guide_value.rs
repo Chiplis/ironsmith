@@ -167,6 +167,24 @@ impl Value {
         Some((self.predict(&own)? + 1. - self.predict(&other)?) * 0.5)
     }
 
+    // Price threats that can connect through the available blockers. Use
+    // only the same public features as the learned position evaluator.
+    pub(super) fn pressure(&self, g: &GameState, seat: PlayerId) -> Option<f32> {
+        let x = self.features(g, seat)?;
+        let [position, race] = self.parts(&x);
+        let score = |i: usize| {
+            let side = &x[34 * i..];
+            let other = &x[34 * (1 - i)..];
+            let damage = x[POSITION + 26 * i + 11] * 5.;
+            let clock = (damage / (other[0] * 20.).max(1.)).min(1.);
+            0.30 * side[5] + 0.22 * side[9] + 0.15 * side[13] + 0.12 * side[14]
+                + 0.10 * side[19] + 0.12 * side[20] + 0.16 * side[23] + 0.48 * clock
+                + 0.19 * side[1] + 0.06 * side[7]
+        };
+        let material = (0.5 + score(0) - score(1)).clamp(0.01, 0.99);
+        Some(0.35 * position + 0.30 * race + 0.35 * material)
+    }
+
     pub(super) fn contextual(
         &self,
         g: &GameState,

@@ -264,7 +264,6 @@ fn witness(name: &str, kind: CardType, cost: u8, with_x: bool) -> CardDefinition
 }
 
 #[test]
-#[ignore="manual bounded exact life-payment replacement check"]
 fn report_ashiok_timeout(){
  let case=std::env::var("ASHIOK_CASE").unwrap_or("5".into());let size:usize=case.parse().unwrap_or(5);let present=case!="absent";
  let root=std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");let paths=[std::env::current_exe().unwrap(),ironsmith_tools::default_cards_path(),root.join("crates/ironsmith-tools/tests/runtime_ashiok_timeout_reproductions.rs")];let before:Vec<_>=paths.iter().map(|p|hash(p)).collect();

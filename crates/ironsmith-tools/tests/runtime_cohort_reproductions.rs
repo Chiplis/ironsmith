@@ -155,19 +155,3 @@ fn run(defs:&HashMap<String,CardDefinition>,name:&str,mode:&str)->Result<(Value,
     Ok((actual,json!({"source_cast":source_cast,"companion_cast":companion_cast,"state_before":before,"offered_actions":format!("{actions:?}"),"announcement":response,"state_after":{"life":g.players.iter().map(|p|p.life).collect::<Vec<_>>(),"hand":g.player(PlayerId(0)).unwrap().hand.len(),"library":g.player(PlayerId(0)).unwrap().library.len(),"target_tapped":g.is_tapped(target)},"choices":dm.trace})))
 }
 fn hash(p:&std::path::Path)->String{Sha256::digest(std::fs::read(p).unwrap()).iter().map(|b|format!("{b:02x}")).collect()}
-#[test]
-#[ignore="audit reporter, inspect reviewed outcomes; not blanket card correctness"]
-fn report_cohort(){
-    let input=std::path::PathBuf::from(std::env::var("AUDIT_RUNTIME_INVENTORY").unwrap());let payloads:Value=serde_json::from_slice(&std::fs::read(&input).unwrap()).unwrap();let mut defs=HashMap::new();let mut artifacts=vec![];
-    let names=["Akoum Flameseeker","Drana's Chosen","Malakir Soothsayer","Munda's Vanguard","Ondu War Cleric","Spawnbinder Mage","Stoneforge Acolyte","Zada's Commando","Zulaport Chainmage"];
-    for p in payloads["cards"].as_array().unwrap(){let n=p["name"].as_str().unwrap();if !names.contains(&n)&&n!="Cliffside Lookout"{continue;}let(a,d)=ironsmith_registry::compile_builder_to_artifact(ironsmith_compiler::CardDefinitionBuilder::new(CardId::new(),n),p["parse_input"].as_str().unwrap(),false).unwrap();artifacts.push(json!({"card":n,"checksum":a.payload_checksum,"definition":a.payload.definition}));defs.insert(n.to_string(),d);}
-    let mut rows=vec![];
-    for name in names{for mode in ["ready_ally","new_ally","no_ally","tapped_ally","opponent_ally","nonally","source_new"]{
-        let valid=["ready_ally","new_ally"].contains(&mode);let companion=mode!="no_ally";
-        let expected=json!({"activation_offered":valid,"activation_error":null,"source_tapped":valid,"companion_tapped":if companion{Some(valid||mode=="tapped_ally")}else{None},"companion_zone":if companion{Some("Battlefield")}else{None}});
-        let(status,actual,evidence)=match run(&defs,name,mode){Ok((a,e))=>(if a==expected{"expected_result_observed"}else if !a["activation_error"].is_null(){if valid{"action_failed"}else{"unpayable_action_offered"}}else{"semantic_mismatch"},a,e),Err(e)=>("fixture_or_producer_error",json!({"error":e}),Value::Null)};
-        rows.push(json!({"card":name,"scenario":{"companion_mode":mode},"status":status,"expected":expected,"actual":actual,"fixture_evidence":evidence}));
-    }}
-    let root=std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");let binary=std::env::current_exe().unwrap();let r=json!({"scope":"Exact canonical paid Cohort sources and Cliffside Lookout companion, actual next-turn transitions, ready/new/tapped/opponent/non-Ally/absent resource controls; printed source tap cost is never bypassed. Outcomes focus on legality and cost payment; effect state is recorded as evidence, not a whole-card oracle.","rows":rows,"artifacts":artifacts,"provenance":{"binary":binary,"binary_sha256":hash(&binary),"inventory_sha256":hash(&input),"source_sha256":hash(&root.join("crates/ironsmith-tools/tests/runtime_cohort_reproductions.rs")),"runtime_stack_bytes":67108864}});
-    std::fs::write(root.join("reports/runtime-audit/cohort-reproductions.json"),serde_json::to_string_pretty(&r).unwrap()).unwrap();println!("{}",serde_json::to_string_pretty(&r).unwrap());
-}

@@ -705,7 +705,6 @@ fn normalize(v: &Value, p: &str, ids: &mut Vec<String>) -> Value {
     }
 }
 #[test]
-#[ignore = "intrinsic unattach costs, full canonical sources and actual paid equip"]
 fn report_unattach_intrinsic_costs() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let input = root.join("reports/runtime-audit/unattach-cost-frozen-inputs.json");

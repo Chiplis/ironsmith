@@ -105,25 +105,3 @@ fn run(defs:&HashMap<String,CardDefinition>,name:&str,amounts:&[u32],mode:&str)-
     Ok((actual,json!({"cast":cast,"response":response,"choices":dm.trace,"requested_targets":format!("{requested_targets:?}"),"requested_distribution":amounts})))
 }
 fn hash(p:&std::path::Path)->String{Sha256::digest(std::fs::read(p).unwrap()).iter().map(|b|format!("{b:02x}")).collect()}
-#[test]
-#[ignore="distribution audit reporter; inspect expected and actual states"]
-fn report_distribution_additional(){
-    let input=std::path::PathBuf::from(std::env::var("AUDIT_RUNTIME_INVENTORY").unwrap());let payloads:Value=serde_json::from_slice(&std::fs::read(&input).unwrap()).unwrap();let mut defs=HashMap::new();let mut artifacts=vec![];let mut compile_rows=vec![];
-    let names=["Boulderfall","Flameshot","Forked Lightning","Pyrokinesis","Spreading Flames","Violent Eruption","Volley of Boulders","Avacyn's Judgment","Mythos of Vadrok"];
-    for p in payloads["cards"].as_array().unwrap(){let n=p["name"].as_str().unwrap();if !names.contains(&n)&&n!="Unsummon"{continue;}match ironsmith_registry::compile_builder_to_artifact(ironsmith_compiler::CardDefinitionBuilder::new(CardId::new(),n),p["parse_input"].as_str().unwrap(),false){Ok((a,d))=>{artifacts.push(json!({"card":n,"checksum":a.payload_checksum,"definition":a.payload.definition}));defs.insert(n.to_string(),d);},Err(e)=>compile_rows.push(json!({"card":n,"status":"compile_unavailable","error":format!("{e:?}"),"full_input":p["parse_input"]}))}}
-    let mut rows=vec![];
-    for name in names{if !defs.contains_key(name){continue;}
-        let(total,cost): (u32,u32)=match name{"Boulderfall"=>(5,8),"Flameshot"=>(3,4),"Forked Lightning"=>(4,4),"Pyrokinesis"=>(4,6),"Spreading Flames"=>(6,7),"Violent Eruption"=>(4,4),"Volley of Boulders"=>(6,9),"Avacyn's Judgment"=>(2,2),"Mythos of Vadrok"=>(5,4),_=>unreachable!()};
-        let mut splits=vec![vec![total],vec![total-1,1]];
-        if total>2{splits.push(vec![1,total-1]);splits.push(vec![1,1,total-2]);}
-        if total>=4&&name!="Forked Lightning"{splits.push(vec![1,1,1,total-3]);}
-        for (mode,amounts) in splits.into_iter().map(|v|("stable",v)).chain([("remove_one",vec![1,total-1]),("remove_all",vec![total])]){
-            let damage:Vec<_>=(0..4).map(|i|if mode!="stable"&&i==0{0}else{amounts.get(i).copied().unwrap_or(0)}).collect();
-            let expected=json!({"error":null,"first_creature_on_battlefield":mode=="stable","life":[20,20,20],"creature_damage":damage,"hand":usize::from(mode!="stable"),"library":8});
-            let(status,actual,evidence)=match run(&defs,name,&amounts,mode){Ok((a,e))=>(if !e["cast"].is_null()&&e["cast"]["mana_paid"]!=cost{"fixture_payment_error"}else if a==expected{"expected_result_observed"}else if !a["error"].is_null(){"execution_failed"}else{"semantic_mismatch"},a,e),Err(e)=>("fixture_or_producer_error",json!({"error":e}),Value::Null)};
-            rows.push(json!({"card":name,"scenario":{"distribution":amounts,"targets":mode},"status":status,"expected":expected,"actual":actual,"fixture_evidence":evidence}));
-        }
-    }
-    let root=std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");let binary=std::env::current_exe().unwrap();let r=json!({"scope":"Strict canonical paid fixed-total divided damage spells; explicit legal targets and exact positive announced distributions; target-by-target marked-damage and life assertions, three players. Normal casting costs only; alternative/madness/flashback and Mythos additional restriction clauses are not certified. Actual paid Unsummon responses remove one or all targets; remaining damage keeps the announced split. Does not use SelectFirst's empty distribution response.","rows":rows,"compile_rows":compile_rows,"artifacts":artifacts,"provenance":{"binary":binary,"binary_sha256":hash(&binary),"inventory_sha256":hash(&input),"source_sha256":hash(&root.join("crates/ironsmith-tools/tests/runtime_damage_distribution_additional_reproductions.rs")),"runtime_stack_bytes":67108864}});
-    std::fs::write(root.join("reports/runtime-audit/damage-distribution-additional-reproductions.json"),serde_json::to_string_pretty(&r).unwrap()).unwrap();println!("{}",serde_json::to_string_pretty(&r).unwrap());
-}

@@ -496,7 +496,6 @@ fn normalize(v: &Value, p: &str, ids: &mut Vec<String>) -> Value {
     }
 }
 #[test]
-#[ignore = "paid static combat predicate semantics"]
 fn report_static_combat_predicates() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let input = root.join("reports/runtime-audit/static-combat-predicate-frozen-inputs.json");

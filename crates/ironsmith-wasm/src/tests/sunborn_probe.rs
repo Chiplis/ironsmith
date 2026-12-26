@@ -10,7 +10,6 @@ fn card(name: &str, text: &str) -> ironsmith::CardDefinition {
 /// Eleven Exalted Sunborns and Followed Footsteps: the upkeep copy becomes
 /// 2^11 = 2,048 tokens. Times every dispatch the browser would make.
 #[test]
-#[ignore = "timing probe; run with --ignored --nocapture"]
 fn sunborn_footsteps_upkeep_probe() {
     let _guard = crate::test_id_counter_guard();
     let count: usize = std::env::var("SUNBORNS").ok().and_then(|v| v.parse().ok()).unwrap_or(11);
@@ -121,7 +120,6 @@ fn pass(wasm: &mut WasmGame) {
 /// token copies from the first as additional doublers. Passes priority
 /// through the whole turn cycle in between, timing every dispatch.
 #[test]
-#[ignore = "timing probe; run with --ignored --nocapture"]
 fn sunborn_footsteps_second_batch_probe() {
     let _guard = crate::test_id_counter_guard();
     let mut wasm = sunborn_footsteps_game(11);
@@ -160,7 +158,6 @@ fn sunborn_footsteps_second_batch_probe() {
 /// resolving dispatch (deferred priority analysis, as in the browser) and the
 /// background priority analysis over every source on the board.
 #[test]
-#[ignore = "timing probe; run with --ignored --nocapture"]
 fn sunborn_footsteps_analysis_probe() {
     let _guard = crate::test_id_counter_guard();
     let batches: usize = std::env::var("BATCHES").ok().and_then(|v| v.parse().ok()).unwrap_or(2);
@@ -357,7 +354,6 @@ fn replacement_added_tokens_are_matched_apart_from_the_grouped_copies() {
 /// Footsteps on Alice's side. Times the upkeep batch for each seed in
 /// `SEEDS` (e.g. "1-20"). Cards come from the real catalog.
 #[test]
-#[ignore = "timing probe; run with --ignored --nocapture"]
 fn random_board_sunborn_probe() {
     use ironsmith::types::CardType;
     let _guard = crate::test_id_counter_guard();

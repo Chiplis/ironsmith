@@ -21,7 +21,11 @@ test('one phase track with a stop dot per player, from either seat', { timeout: 
       const mainTrack = page.locator('.phase-track--sequence:not(.phase-track--combat)');
       assert.equal(await mainTrack.locator('.phase-track-stop-icon').count(), phases.length, 'one icon per phase');
       const order = await mainTrack.locator('[data-stop-player]').evaluateAll(nodes => nodes.map(node => [node.dataset.stopPlayer, node.dataset.stopPhase]));
-      assert.deepEqual(order, phases.flatMap(phase => [seat, 1 - seat].map(player => [String(player), phase])), 'dots follow turn order from the local seat');
+      assert.deepEqual(order, phases.slice(1, -1).flatMap(phase => [seat, 1 - seat].map(player => [String(player), phase])), 'dots follow turn order from the local seat');
+      for (const player of [seat, 1 - seat]) {
+        const main2 = mainTrack.locator(`[data-stop-phase="Main2"][data-stop-player="${player}"]`);
+        assert.equal(await main2.getAttribute('data-stop'), player === seat ? 'can_act' : 'off');
+      }
       // The dots sit between the icon and the label.
       const layout = await mainTrack.locator('[data-phase-name="Upkeep"]').evaluate(cell => {
         const y = selector => cell.querySelector(selector).getBoundingClientRect().top;
@@ -30,7 +34,7 @@ test('one phase track with a stop dot per player, from either seat', { timeout: 
       assert.ok(layout[0] < layout[1] && layout[1] < layout[2], `icon, dots, label: ${layout}`);
       const dot = player => mainTrack.locator(`[data-stop-phase="Upkeep"][data-stop-player="${player}"]`);
       const accent = await dot(seat).evaluate(node => getComputedStyle(node, '::before').borderTopColor);
-      for (const [mode, fill] of [['can_act', 'rgb(255, 255, 255)'], ['always', accent], ['off', 'rgba(0, 0, 0, 0)']]) {
+      for (const [mode, fill] of [['can_act', accent], ['off', 'rgba(0, 0, 0, 0)']]) {
         await dot(seat).click();
         assert.equal(await dot(seat).getAttribute('data-stop'), mode);
         assert.equal(await dot(seat).evaluate(node => getComputedStyle(node, '::before').backgroundColor), fill);
@@ -65,6 +69,11 @@ test('one phase track with a stop dot per player, from either seat', { timeout: 
         await page.locator('.phase-track-group--players').screenshot({ path: 'test-results/phase-turn-groups/stops.png' });
       }
     }
+    await page.goto(`${base}?singleOpponent&utilities&perspective=1&playableHand`);
+    const next = page.getByRole('button', { name: 'Next Turn', exact: true });
+    await next.click({ timeout: 8000 });
+    await page.getByRole('button', { name: 'Hold Priority', exact: true }).click({ timeout: 8000 });
+    assert.equal(await next.getAttribute('aria-pressed'), 'false');
     for (const count of [3, 4]) {
       await page.goto(`${base}?playerCount=${count}&utilities`);
       await page.locator('.phase-track-group--players').waitFor();

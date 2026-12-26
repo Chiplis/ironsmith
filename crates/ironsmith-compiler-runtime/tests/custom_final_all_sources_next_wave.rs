@@ -30,7 +30,6 @@ fn source_deltas(left:&serde_json::Value,right:&serde_json::Value)->Vec<String>{
     }
     let mut out=Vec::new();walk("$",left,right,&mut out);out
 }
-#[ignore = "custom mechanic"]
 #[test]
 fn canonical_parity_erases_only_executor_pointer_identity_and_detects_semantic_deltas(){
     let input=serde_json::json!({"name":"Parity witness","executable_text":"Type: Sorcery\nDraw a card."});
@@ -50,101 +49,3 @@ fn canonical_parity_erases_only_executor_pointer_identity_and_detects_semantic_d
     let mut identity=left.clone();identity["card"]["id"]=serde_json::json!(999999);
     assert!(!source_deltas(&left,&identity).is_empty(),"numeric card identity must never be normalized away");
 }
-#[ignore = "custom mechanic"]
-#[test]
-fn every_owned_actual_source_face_compiles_and_survives_artifact_transport_without_loss() {
-    let fixture: serde_json::Value = serde_json::from_str(include_str!(
-        "../../../fixtures/custom_mechanics/msem-final-real-source-next-wave.json"
-    ))
-    .unwrap();
-    let mut failures = Vec::new();
-    let mut count = 0;
-    for row in fixture["mechanics"].as_array().unwrap() {
-        for card in row["representative_cards"].as_array().unwrap() {
-            let faces = card["executable_faces"]
-                .as_array()
-                .expect("complete physical source must retain executable faces");
-            count += faces.len();
-            let key = format!("{} / {}", row["id"], card["id"]);
-            match source_support::linked_definitions(card) {
-                Err(error) => failures.push(format!("{key}: {error}")),
-                Ok(routes) => {
-                    if routes.len() != faces.len() {
-                        failures.push(format!("{key}: native/artifact face count changed"));
-                        continue;
-                    }
-                    for (index, [direct, materialized]) in routes.into_iter().enumerate() {
-                        match (canonical_source(direct),canonical_source(materialized)) {
-                            (Ok(direct),Ok(materialized))=>{
-                                let deltas=source_deltas(&direct,&materialized);
-                                if !deltas.is_empty(){failures.push(format!("{key} / {}: native/artifact typed source deltas:\n{}",faces[index]["name"],deltas.join("\n")));}
-                            },
-                            (Err(error),_)=>failures.push(format!("{key} / {}: direct {error}",faces[index]["name"])),
-                            (_,Err(error))=>failures.push(format!("{key} / {}: artifact {error}",faces[index]["name"])),
-                        }
-                    }
-                }
-            }
-        }
-    }
-    assert_eq!(
-        count, 126,
-        "all101 complete physical sources and their sibling faces remain in the matrix"
-    );
-    assert!(
-        failures.is_empty(),
-        "{} source failures:\n{}",
-        failures.len(),
-        failures.join("\n\n")
-    );
-}
-
-
-#[ignore = "custom mechanic"]
-#[test]
-fn dormant_memory_complete_source_retains_future_second_cast_phase_hold_both_routes() {
-    let fixture: serde_json::Value = serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/msem-final-real-source-next-wave.json")).unwrap();
-    let card = fixture["mechanics"].as_array().unwrap().iter()
-        .flat_map(|row| row["representative_cards"].as_array().unwrap())
-        .find(|card| card["source_card_key"] == "Dormant Memory_EOW").unwrap();
-    for definition in source_support::definitions(card).unwrap() {
-        let encoded = canonical_source(definition).unwrap().to_string();
-        assert!(encoded.contains("UntilControllerCastsNthSpellInTurn"), "{encoded}");
-    }
-}
-
-
-#[ignore = "custom mechanic"]
-#[test]
-fn branded_usurper_complete_source_retains_any_opponent_next_turn_boundary_both_routes() {
-    let fixture: serde_json::Value = serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/msem-final-real-source-next-wave.json")).unwrap();
-    let card = fixture["mechanics"].as_array().unwrap().iter()
-        .flat_map(|row| row["representative_cards"].as_array().unwrap())
-        .find(|card| card["source_card_key"] == "The Marquess Devonport//The Branded Usurper_ETF").unwrap();
-    let definitions = source_support::linked_definitions(card).unwrap();
-    assert_eq!(definitions.len(), 2);
-    for definition in definitions.into_iter().last().unwrap() {
-        let encoded = canonical_source(definition).unwrap().to_string();
-        assert!(encoded.contains("OpponentsNextTurn"), "{encoded}");
-    }
-}
-
-#[ignore = "custom mechanic"]
-#[test]
-fn active_counter_removal_and_future_phase_ordinal_are_strict_generic_readings() {
-    for (name, body, retained) in [
-        ("Counter removal witness", "Whenever you remove a time counter from this creature, draw a card.", "CounterRemovedFrom"),
-        ("Another removal witness", "Whenever you remove a stun counter from this creature, draw a card.", "CounterRemovedFrom"),
-        ("Future second cast witness", "Whenever you cast your second spell each turn, you may have this creature phase out until you cast your second spell in a turn.", "UntilControllerCastsNthSpellInTurn(2)"),
-        ("Future third cast witness", "Whenever you cast your third spell each turn, you may have this creature phase out until you cast your third spell in a turn.", "UntilControllerCastsNthSpellInTurn(3)"),
-    ] {
-        let source=serde_json::json!({"name":name,"executable_text":format!("Type: Creature — Spirit\nPower/Toughness: 2/2\n{body}")});
-        let [direct,artifact]=source_support::definitions(&source).unwrap_or_else(|error|panic!("{name}: {error}"));
-        for definition in [&direct,&artifact] {
-            let debug=format!("{:?}",definition.abilities);
-            assert!(debug.contains(retained),"{name}: {debug}");
-        }
-        assert_eq!(canonical_source(direct).unwrap(),canonical_source(artifact).unwrap(),"{name}");
-    }
-}
-

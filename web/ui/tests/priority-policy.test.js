@@ -19,7 +19,7 @@ test('default pauses follow the local seat and wait for playability only at cond
  for (const active_player of [2, 0, 3]) {
   const ownTurn = active_player === 2;
   for (const [phase, step, mode] of [
-   ['FirstMain', null, ownTurn ? 'always' : 'can_act'],
+   ['FirstMain', null, 'can_act'],
    ['NextMain', null, ownTurn ? 'can_act' : 'off'],
    ['Ending', 'End', ownTurn ? 'off' : 'can_act'],
   ]) {
@@ -28,7 +28,7 @@ test('default pauses follow the local seat and wait for playability only at cond
    const label = `player ${active_player}, ${phase}`;
    assert.equal(policy.needsAnalysis(state), mode === 'can_act', label);
    assert.equal(policy.evaluate(state) === null, mode !== 'off', label);
-   assert.equal(policy.evaluate(state, false) === null, mode === 'always', label);
+   assert.equal(policy.evaluate(state, false) === null, false, label);
    assert.equal(policy.evaluate(state, true) === null, mode !== 'off', label);
   }
  }
@@ -70,10 +70,10 @@ test('Ctrl hold survives payment and stops when the action reaches the stack', (
  policy.beforeCommand({ type: 'priority_action', action_ref: pass.action_ref }, state); assert.ok(policy.evaluate(state));
 });
 test('clear stops immediately, clears preferences, and preserves phase stops', () => {
- const { policy, stops } = setup(); stops.setStop('phase:End','always',base(),1); policy.start('turn',base());
+ const { policy, stops } = setup(); stops.setStop('phase:End','can_act',base(),1); policy.start('turn',base());
  policy.setRule(entry(),'source',{ yield: true, answer: 'yes' },base()); policy.setGroupTriggers(true,base()); policy.clear(base());
  assert.equal(policy.evaluate(base()),null); assert.equal(policy.status(base()).rules.length,0); assert.equal(policy.status(base()).groupTriggers,false);
- assert.equal(stops.getSnapshot().stops['player:1:phase:End'],'always');
+ assert.equal(stops.getSnapshot().stops['player:1:phase:End'],'can_act');
 });
 test('source and name preferences use structural identities and expire when requested', () => {
  const { policy } = setup(); policy.setRule(entry(),'source',{ yield: true },base()); assert.ok(policy.evaluate(stack()));
@@ -240,15 +240,14 @@ test('enabled attack protection stops legal attacks even during turn yield; off 
 });
 test('every configured combat stop preserves attack declaration, including conditional and scoped stops', () => {
  for (const key of ['phase:Combat', 'step:BeginCombat', 'step:DeclareAttackers', 'step:DeclareBlockers', 'step:FirstStrikeDamage', 'step:CombatDamage', 'step:EndCombat']) {
-  for (const mode of ['always', 'can_act']) {
-   const { policy, stops } = setup(); const state = attackDecision();
-   policy.setCombatParticipationStop('attackers', false, state);
-   stops.setStop(key, mode, state, 0);
-   assert.equal(policy.evaluate(state), null, `${key}: ${mode}`);
-   stops.setStop(key, 'off', state, 0);
-   stops.setStop(key, mode, state, 1);
-   assert.ok(policy.evaluate(state), 'another player’s combat stop does not apply');
-  }
+  const mode = 'can_act';
+  const { policy, stops } = setup(); const state = attackDecision();
+  policy.setCombatParticipationStop('attackers', false, state);
+  stops.setStop(key, mode, state, 0);
+  assert.equal(policy.evaluate(state), null, `${key}: ${mode}`);
+  stops.setStop(key, 'off', state, 0);
+  stops.setStop(key, mode, state, 1);
+  assert.ok(policy.evaluate(state), 'another player’s combat stop does not apply');
  }
 });
 test('combat protection uses legal options, preserves required attacks and unknown data', () => {
@@ -264,7 +263,7 @@ test('combat protection uses legal options, preserves required attacks and unkno
 test('empty fields no longer override phase stops or full control', () => {
  const { policy, stops } = setup();
  const state = base({ phase: 'Combat', step: 'BeginCombat', players: [{ id: 0, battlefield: [] }] });
- stops.setStop('phase:Combat', 'always', state, 0);
+ stops.setStop('phase:Combat', 'can_act', state, 0);
  assert.equal(policy.evaluate(state), null);
  stops.setStop('phase:Combat', 'off', state, 0);
  assert.ok(policy.evaluate(state));
@@ -330,4 +329,58 @@ test('remembered coin calls do not answer unrelated, optional, repeatable, or il
    { options: [decision.options[0], { ...decision.options[1], legal: false }] },
  ]) assert.equal(policy.evaluate(base({ decision: { ...decision, ...change } })), null);
  assert.equal(policy.evaluate(base({ decision, game_over: {} })), null);
+});
+
+test('Next Turn ends on any stack addition, including a friendly trigger while another seat acts', () => {
+ for (const controller of [0, 1]) {
+  const { policy, stops } = setup();
+  const state = base({ active_player: 1 });
+  policy.start('next_turn', state);
+  assert.ok(policy.evaluate(state));
+  assert.equal(policy.evaluate({ ...state, decision: { kind: 'blockers', player: 0 } }), null);
+  const response = { ...stack(entry({ controller })), active_player: 1 };
+  policy.observe({ ...response, decision: { ...response.decision, player: 1 } });
+  assert.equal(policy.status(response).yield, null);
+  assert.equal(policy.evaluate(response, null), null);
+  assert.equal(policy.evaluate(response, true), null);
+  assert.equal(stops.getSnapshot().window, null);
+  assert.equal(policy.evaluate(response, false), null);
+  assert.equal(stops.getSnapshot().window.duration, 1000);
+  assert.equal(policy.evaluate(state), null, 'normal phase stops resume');
+ }
+});
+
+test('Next Turn expires at the turn boundary and Hold Priority keeps other preferences', () => {
+ const { policy } = setup();
+ const state = base({ active_player: 1, phase: 'Beginning', step: 'Upkeep' });
+ policy.start('next_turn', base());
+ assert.equal(policy.status(base()).yield, null);
+ policy.start('next_turn', state);
+ assert.equal(policy.status({ ...state, turn_number: 2 }).yield, null);
+ const next = { ...state, turn_number: 2 };
+ policy.setCoinChoice('Heads', next);
+ policy.start('next_turn', next);
+ policy.cancelNextTurn({ ...next, decision: { ...next.decision, player: 1 } });
+ assert.equal(policy.evaluate(next), null);
+ assert.equal(policy.status(next).coinChoice, 'Heads');
+ assert.equal(policy.status(next).yield, null);
+});
+
+test('only a confirmed lack of plays shortens the stack countdown', () => {
+ let clock = 0;
+ const stops = createPriorityStops({ now: () => clock });
+ const policy = createPriorityPolicy({ stops });
+ const state = stack();
+ policy.evaluate(state, null);
+ const first = stops.getSnapshot().window;
+ assert.equal(first.duration, 2000);
+ stops.armWindow(first.id);
+ clock = 500;
+ policy.evaluate(state, false);
+ const short = stops.getSnapshot().window;
+ assert.equal(short.duration, first.duration / 2);
+ clock = 999;
+ assert.equal(stops.expire(short.id, state), false);
+ clock++;
+ assert.equal(stops.expire(short.id, state), true);
 });

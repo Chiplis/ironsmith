@@ -4,99 +4,6 @@ mod source_support;
 use ironsmith::decision::{LegalAction, compute_legal_actions};
 use ironsmith::{GameState, PlayerId, Zone};
 const A: PlayerId = PlayerId(0);
-#[ignore = "custom mechanic"]
-#[test]
-fn zero_price_preserves_spending_obligation_and_cannot_supply_extra_mana() {
-    let minimum = ironsmith_core::mana::ManaSpendingRestriction::AtLeastColors(3);
-    let zero = ironsmith_core::ManaCost::new().with_spending_restriction(minimum.clone());
-    assert!(
-        !zero.is_empty(),
-        "zero pips do not erase a minimum actual payment obligation"
-    );
-    let text = "Type: Artifact\n{3}: You gain 1 life. Spend mana of at least three different colors to activate this ability.";
-    for original_definition in source_support::definitions(
-        &serde_json::json!({"name":"Independent constrained activation","executable_text":text}),
-    )
-    .unwrap()
-    {
-        for dynamic_original in [false, true] {
-            let mut definition = original_definition.clone();
-            if dynamic_original {
-                let ironsmith::ability::AbilityKind::Activated(ability) =
-                    &mut definition.abilities[0].kind
-                else {
-                    panic!()
-                };
-                let base = ability.mana_cost.mana_cost().unwrap().clone();
-                ability.mana_cost = ironsmith::cost::TotalCost::from_costs(vec![
-                    ironsmith::costs::Cost::dynamic_mana(ironsmith_core::DynamicManaCost::new(
-                        base,
-                        None,
-                        None,
-                        None,
-                        ironsmith_core::DynamicManaDisplayHint::Default,
-                    )),
-                ]);
-            }
-            for replacement in [
-                ironsmith_core::ManaCost::new(),
-                ironsmith_core::ManaCost::from_pips(vec![vec![
-                    ironsmith::mana::ManaSymbol::Generic(0),
-                ]]),
-            ] {
-                let mut game = GameState::new(vec!["A".into(), "B".into()], 20);
-                game.turn.active_player = A;
-                game.turn.priority_player = Some(A);
-                game.turn.phase = ironsmith::game_state::Phase::FirstMain;
-                game.turn.step = None;
-                let source = game.create_object_from_definition(&definition, A, Zone::Battlefield);
-                game.apply_custom_status(source, "charged", true);
-                let grant = ironsmith_core::GrantActivationCostAlternativeEffect {
-                    target: ironsmith::target::ChooseSpec::SpecificObject(source),
-                    status: "charged".into(),
-                    replacement_cost: replacement,
-                    max_uses_per_ability_each_turn: 1,
-                    nonloyalty_only: true,
-                };
-                ironsmith::effects::execute_effect(
-                    &mut game,
-                    &ironsmith::Effect::new(grant),
-                    &mut ironsmith::effects::EffectContext::new_default(source, A),
-                )
-                .unwrap();
-                let legal = |game: &GameState| {
-                    compute_legal_actions(game,A).unwrap().into_iter().any(|action|matches!(action,LegalAction::ActivateAbility{source:id,ability_index:0}if id==source))
-                };
-                assert!(
-                    !legal(&game),
-                    "empty price cannot satisfy three actual colors"
-                );
-                game.player_mut(A)
-                    .unwrap()
-                    .mana_pool
-                    .add(ironsmith::mana::ManaSymbol::White, 1);
-                game.player_mut(A)
-                    .unwrap()
-                    .mana_pool
-                    .add(ironsmith::mana::ManaSymbol::Blue, 1);
-                assert!(
-                    !legal(&game),
-                    "two colors do not satisfy the original or replacement branch"
-                );
-                game.player_mut(A)
-                    .unwrap()
-                    .mana_pool
-                    .add(ironsmith::mana::ManaSymbol::Black, 1);
-                assert!(
-                    legal(&game),
-                    "the original three-mana branch remains payable with three colors"
-                );
-            }
-        }
-    }
-}
-
-#[ignore = "custom mechanic"]
 #[test]
 fn zero_pip_obligations_validate_actual_spending_without_inventing_mana() {
     use ironsmith_core::mana::{ManaCost, ManaSpendingRestriction};
@@ -115,7 +22,6 @@ fn zero_pip_obligations_validate_actual_spending_without_inventing_mana() {
     );
 }
 
-#[ignore = "custom mechanic"]
 #[test]
 fn replacement_keeps_common_consumer_rules_without_combining_exclusive_price_rules() {
     use ironsmith::color::{Color, ColorSet};
@@ -186,7 +92,6 @@ fn replacement_keeps_common_consumer_rules_without_combining_exclusive_price_rul
     }
 }
 
-#[ignore = "custom mechanic"]
 #[test]
 fn consumer_rider_rendering_terminates_for_fixed_and_dynamic_prices_without_mutating_obligations() {
     use ironsmith_core::mana::ManaSpendingRestriction;

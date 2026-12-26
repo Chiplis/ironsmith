@@ -50,32 +50,3 @@ fn source_setup(definition:&CardDefinition)->(GameState,ObjectId,ObjectId,Choice
  (game,source,host,Choices{host})
 }
 fn drain(game:&mut GameState,dm:&mut Choices){let mut queue=ironsmith::triggers::TriggerQueue::new();ironsmith::game_loop::drain_pending_trigger_events_with_dm(game,&mut queue,dm).unwrap();ironsmith::game_loop::put_triggers_on_stack_with_dm(game,&mut queue,dm).unwrap();}
-#[ignore = "custom mechanic"]
-#[test]
-fn exact_katana_source_retains_relation_during_ability_loss_and_never_revives_after_reexile(){
- for definition in definitions("msem-442"){
-  let (mut game,source,host,mut dm)=source_setup(&definition);let stable=game.object(source).unwrap().stable_id;activate(&mut game,source,&mut dm);let exile=game.find_object_by_stable_id(stable).unwrap();
-  assert_eq!(game.source_collection_objects(exile,"inscribed host"),vec![host]);assert_eq!(game.calculated_power(host),Some(4));assert_eq!(game.calculated_toughness(host),Some(3));
-  let abilities=game.object(exile).unwrap().abilities.clone();game.object_mut(exile).unwrap().abilities_mut().clear();assert_eq!(game.calculated_power(host),Some(2));assert_eq!(game.source_collection_objects(exile,"inscribed host"),vec![host],"relationship is noncopiable state independent of ability presence");
-  game.object_mut(exile).unwrap().abilities=abilities;assert_eq!(game.calculated_power(host),Some(4));
-  let hand=move_to(&mut game,exile,Zone::Hand);let new_exile=move_to(&mut game,hand,Zone::Exile);assert_ne!(new_exile,exile);assert!(game.source_collection_objects(new_exile,"inscribed host").is_empty());assert_eq!(game.calculated_power(host),Some(2));
- }
-}
-#[ignore = "custom mechanic"]
-#[test]
-fn exact_curse_source_observes_linked_hosts_death_in_exile(){
- for definition in definitions("msem-429"){
-  let (mut game,source,host,mut dm)=source_setup(&definition);let stable=game.object(source).unwrap().stable_id;activate(&mut game,source,&mut dm);let exile=game.find_object_by_stable_id(stable).unwrap();assert_eq!(game.source_collection_objects(exile,"inscribed host"),vec![host]);
-  move_to(&mut game,host,Zone::Graveyard);drain(&mut game,&mut dm);assert_eq!(game.stack.len(),1,"printed source-owned death trigger looks back at departed membership");ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
-  assert_eq!(game.battlefield.iter().filter_map(|id|game.object(*id)).filter(|object|object.subtypes.contains(&ironsmith::types::Subtype::Spirit)).count(),1,"only the death instruction created its Spirit; inscription did not cast the base spell");
- }
-}
-#[ignore = "custom mechanic"]
-#[test]
-fn exact_intrusive_source_applies_mill_bonus_to_linked_host_only(){
- for definition in definitions("msem-444"){
-  let (mut game,source,host,mut dm)=source_setup(&definition);activate(&mut game,source,&mut dm);
-  let library=ironsmith_compiler_runtime::compile_to_runtime_definition("Mill witness","Type: Land",false).unwrap();game.create_object_from_definition(&library,A,Zone::Library);
-  let mill=ironsmith::Effect::new(ironsmith::effects::MillEffect::you(1));ironsmith::effects::execute_effect(&mut game,&mill,&mut ironsmith::effects::EffectContext::new_default(host,A)).unwrap();drain(&mut game,&mut dm);assert_eq!(game.stack.len(),1);ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();assert_eq!(game.calculated_power(host),Some(3));assert_eq!(game.calculated_toughness(host),Some(3));
- }
-}

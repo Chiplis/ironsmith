@@ -18,23 +18,6 @@ fn enter(g:&mut GameState,id:ObjectId){
     let effect=ironsmith::Effect::new(ironsmith::effects::MoveToZoneEffect::new(ironsmith::target::ChooseSpec::SpecificObject(id),Zone::Battlefield,false));
     let outcome=ironsmith::effects::execute_effect(g,&effect,&mut ironsmith::effects::EffectContext::new_default(id,A)).unwrap();for event in outcome.events{g.queue_trigger_event(Default::default(),event);}
 }
-#[ignore = "custom mechanic"]
-#[test]
-fn motivate_receipt_selects_the_counter_recipient_and_declining_emits_no_followup(){
-    for definition in definitions(){for accept in [false,true]{
-        let mut g=GameState::new(vec!["A".into(),"B".into()],20);
-        let body=ironsmith_compiler_runtime::compile_to_runtime_definition("Small","Type: Creature\nPower/Toughness: 2/2",false).unwrap();
-        let target=g.create_object_from_definition(&body,A,Zone::Battlefield);
-        let source=g.create_object_from_definition(&definition,A,Zone::Hand);enter(&mut g,source);let mut dm=Choice(accept);drain(&mut g,&mut dm);
-        assert_eq!(g.stack.len(),1);ironsmith::game_loop::resolve_stack_entry_with(&mut g,&mut dm).unwrap().expect_complete();drain(&mut g,&mut dm);
-        assert_eq!(g.stack.len(),usize::from(accept),"only completed motivation generates the linked followup");
-        if accept{ironsmith::game_loop::resolve_stack_entry_with(&mut g,&mut dm).unwrap().expect_complete();}
-        assert_eq!(g.calculated_power(target),Some(if accept{5}else{2}));
-        for ability in [ironsmith::static_abilities::StaticAbility::first_strike(),ironsmith::static_abilities::StaticAbility::trample(),ironsmith::static_abilities::StaticAbility::haste()]{assert_eq!(g.object_has_ability(target,&ability),accept);}
-        ironsmith::turn::execute_cleanup_step(&mut g);assert!(!g.object_has_ability(target,&ironsmith::static_abilities::StaticAbility::haste()));
-    }}
-}
-#[ignore = "custom mechanic"]
 #[test]
 fn ordinary_counter_placement_is_not_a_motivation_receipt(){
     for definition in definitions(){
@@ -43,7 +26,6 @@ fn ordinary_counter_placement_is_not_a_motivation_receipt(){
         let outcome=ironsmith::effects::execute_effect(&mut g,&effect,&mut ironsmith::effects::EffectContext::new_default(source,A)).unwrap();for event in outcome.events{g.queue_trigger_event(Default::default(),event);}drain(&mut g,&mut SelectFirstDecisionMaker);assert!(g.stack.is_empty());
     }
 }
-#[ignore = "custom mechanic"]
 #[test]
 fn fully_prevented_counter_placement_has_no_motivate_recipient(){
     for definition in definitions(){

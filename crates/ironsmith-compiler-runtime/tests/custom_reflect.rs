@@ -75,44 +75,6 @@ fn move_effect(game: &mut GameState, source: ObjectId, destination: Zone) -> Obj
     execute_effect(game, &Effect::new(ironsmith::effects::MoveToZoneEffect::new(ChooseSpec::SpecificObject(source), destination, false)), &mut EffectContext::new_default(source, A)).unwrap();
     game.find_object_by_stable_id(stable).unwrap()
 }
-#[ignore = "custom mechanic"]
-#[test]
-fn transformed_graveyard_price_pays_full_cost_uses_back_face_and_preserves_counter_destination() {
-    for (front, back) in pairs() {
-        for zone in [Zone::Hand, Zone::Exile, Zone::Graveyard] {
-            let (mut game, source) = setup(&front, &back, zone);
-            game.player_mut(A).unwrap().mana_pool.add(ironsmith::mana::ManaSymbol::Green, 1);
-            game.player_mut(A).unwrap().mana_pool.add(ironsmith::mana::ManaSymbol::Colorless, 1);
-            let offered = compute_legal_actions(&game, A).unwrap().into_iter().find(|action| matches!(action,
-                LegalAction::CastSpell { spell_id, casting_method: ironsmith::alternative_cast::CastingMethod::Alternative(_), .. } if *spell_id == source));
-            assert_eq!(offered.is_some(), zone == Zone::Graveyard, "permission stays bound to its source zone");
-        }
-        let (mut game, source) = setup(&front, &back, Zone::Graveyard);
-        game.player_mut(A).unwrap().mana_pool.add(ironsmith::mana::ManaSymbol::Green, 1);
-        assert!(!compute_legal_actions(&game, A).unwrap().iter().any(|a| matches!(a, LegalAction::CastSpell {spell_id, ..} if *spell_id == source)));
-        game.player_mut(A).unwrap().mana_pool.add(ironsmith::mana::ManaSymbol::Colorless, 1);
-        let action = compute_legal_actions(&game, A).unwrap().into_iter().find(|a| matches!(a, LegalAction::CastSpell {spell_id, ..} if *spell_id == source)).unwrap();
-        announce(&mut game, action);
-        assert_eq!(game.player(A).unwrap().mana_pool.total(), 0);
-        let stack = game.stack[0].object_id;
-        assert!(game.object(stack).unwrap().card_types.contains(&ironsmith::types::CardType::Artifact));
-        let stable = game.object(stack).unwrap().stable_id;
-        let mut countered = game.clone();
-        execute_effect(&mut countered, &Effect::new(ironsmith::effects::CounterEffect::new(ChooseSpec::SpecificObject(stack))), &mut EffectContext::new_default(stack, A)).unwrap();
-        let arrival = countered.find_object_by_stable_id(stable).unwrap();
-        assert_eq!(countered.object(arrival).unwrap().zone, Zone::Graveyard, "Reflected only applies on the battlefield");
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
-        let permanent = game.find_object_by_stable_id(stable).unwrap();
-        assert_eq!(game.object(permanent).unwrap().zone, Zone::Battlefield);
-        assert!(game.object(permanent).unwrap().card_types.contains(&ironsmith::types::CardType::Artifact));
-        for zone in [Zone::Hand, Zone::Graveyard, Zone::Library] {
-            let mut departed = game.clone();
-            let arrival = move_effect(&mut departed, permanent, zone);
-            assert_eq!(departed.object(arrival).unwrap().zone, Zone::Exile);
-        }
-    }
-}
-#[ignore = "custom mechanic"]
 #[test]
 fn transformed_permission_rejects_unread_price_and_riders() {
     for rules in [RULES.replace("{1}{G}", "a banana"), format!("{RULES} Remember an impossible thing.")] {

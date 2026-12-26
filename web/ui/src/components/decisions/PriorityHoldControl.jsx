@@ -12,7 +12,7 @@ export default function PriorityHoldControl({ compact = false, battlefield = fal
   const mode = status.stackMode || DEFAULT_STACK_PRIORITY_MODE;
   return <>
     <button type="button" className="priority-stack-mode" aria-label={ui('Stack priority: {0}', { 0: ui(STACK_PRIORITY_LABELS[mode]) })}
-      title={ui('Stack priority: {0}. H: Hold; C: Countdown (two seconds); P: Pass immediately. Click to change.', { 0: ui(STACK_PRIORITY_LABELS[mode]) })}
+      title={ui('Stack priority: {0}. H: Hold; C: Countdown (one second without a play, two otherwise); P: Pass immediately. Click to change.', { 0: ui(STACK_PRIORITY_LABELS[mode]) })}
       onClick={event => {
         event.stopPropagation();
         priorityPolicy?.setStackMode(STACK_PRIORITY_MODES[(STACK_PRIORITY_MODES.indexOf(mode) + 1) % 3], state);
@@ -34,7 +34,7 @@ export default function PriorityHoldControl({ compact = false, battlefield = fal
     {status.resolveGroup && <button type="button" className="priority-control-status" onClick={clearPriorityYields}
       title={ui('Resolve group active — repeat only identical choices. Click to cancel.')} aria-label={ui('Cancel resolve group')}>
       <span className={battlefield ? 'sr-only' : undefined}>{ui('Resolve group ×')}</span>{battlefield && <X size={14}/>}</button>}
-    {status.yield && <button type="button" className="priority-control-status" onClick={clearPriorityYields}
+    {status.yield && status.yield.mode !== 'next_turn' && <button type="button" className="priority-control-status" onClick={clearPriorityYields}
       title={ui('{0}. Click to clear yields', { 0: yieldDescription(status.yield, state, ui) })} aria-label={ui('Cancel active yield')}>
       {battlefield && <X size={14}/>}<span className={battlefield ? 'sr-only' : undefined}>{yieldDescription(status.yield, state, ui)} ×</span></button>}
   </>;

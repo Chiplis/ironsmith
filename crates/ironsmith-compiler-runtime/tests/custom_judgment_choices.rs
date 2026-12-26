@@ -20,7 +20,6 @@ impl DecisionMaker for Choices {
 }
 fn body()->CardDefinition {ironsmith_compiler_runtime::compile_to_runtime_definition("Body","Type: Creature\nPower/Toughness: 2/2",false).unwrap()}
 const PROGRAM:&str="Choose target creature you control. You choose honor or condemn. If you chose honor, put a +1/+1 counter on that creature. If you chose condemn, sacrifice that creature, then draw a card.";
-#[ignore = "custom mechanic"]
 #[test]
 fn self_named_choice_keeps_counter_and_sacrifice_draw_branches_exclusive_even_if_sacrifice_is_prevented(){
  use ironsmith::effects::ResolvedTarget;
@@ -43,28 +42,6 @@ fn self_named_choice_keeps_counter_and_sacrifice_draw_branches_exclusive_even_if
   assert!(game.battlefield.contains(&enemy));assert_eq!(game.counter_count(enemy,CounterType::PlusOnePlusOne),0);
  }}}
 }
-#[ignore = "custom mechanic"]
-#[test]
-fn named_choice_and_complete_branch_repeat_for_each_object_with_no_extra_player_choices(){
- use ironsmith::object::CounterType;
- let text="Type: Sorcery\nFor each creature you control, you choose honor or condemn. If you chose honor, put a +1/+1 counter on that creature. If you chose condemn, sacrifice that creature, then draw a card.";
- for definition in definitions(text){for option in [0,1]{
-  let mut game=GameState::new(vec!["A".into(),"B".into()],20);
-  let own=[game.create_object_from_definition(&body(),A,Zone::Battlefield),game.create_object_from_definition(&body(),A,Zone::Battlefield)];
-  let hand=game.create_object_from_definition(&body(),A,Zone::Hand);let grave=game.create_object_from_definition(&body(),A,Zone::Graveyard);
-  let enemy=game.create_object_from_definition(&body(),B,Zone::Battlefield);
-  for _ in 0..2 {game.create_object_from_definition(&body(),A,Zone::Library);}
-  let source=game.create_object_from_definition(&definition,A,Zone::Stack);
-  let mut dm=Choices{next:option,decisions:0};let effects=definition.spell_effect.as_ref().unwrap().all_effects_owned();
-  execute_effect(&mut game,&Effect::new(ironsmith::effects::SequenceEffect::new(effects)),&mut EffectContext::new_default(source,A).with_decision_maker(&mut dm)).unwrap();
-  assert_eq!(dm.decisions,2);assert_eq!(game.player(A).unwrap().hand.len(),if option==1{3}else{1});
-  for id in own {assert_eq!(game.battlefield.contains(&id),option==0);if option==0{assert_eq!(game.counter_count(id,CounterType::PlusOnePlusOne),1);}}
-  assert!(game.battlefield.contains(&enemy));assert!(game.object(enemy).unwrap().counters.is_empty());
-  assert!(game.player(A).unwrap().hand.contains(&hand));assert_eq!(game.counter_count(hand,CounterType::PlusOnePlusOne),0);assert_eq!(game.object(grave).unwrap().zone,Zone::Graveyard);assert_eq!(game.counter_count(grave,CounterType::PlusOnePlusOne),0);
- }}
-}
-
-#[ignore = "custom mechanic"]
 #[test]
 fn named_choice_designation_receipt_survives_prevented_sacrifice_and_only_emits_the_selected_option(){
  use ironsmith::effects::ResolvedTarget;

@@ -109,18 +109,3 @@ fn run(defs:&HashMap<String,CardDefinition>,producer:&str,caster:u8)->Result<(Va
     Ok((actual,json!({"producer_cast":producer_cast,"backdraft_cast":response,"life_before_backdraft":life_before,"choices":dm.trace,"active_player":caster,"qualifying_sorcery_caster":if ["None","Shock"].contains(&producer){Value::Null}else{json!(caster)}})))
 }
 fn hash(p:&std::path::Path)->String{Sha256::digest(std::fs::read(p).unwrap()).iter().map(|b|format!("{b:02x}")).collect()}
-#[test]
-#[ignore="actual-history reporter, inspect expected versus actual states"]
-fn report_backdraft(){
-    let input=std::path::PathBuf::from(std::env::var("AUDIT_RUNTIME_INVENTORY").unwrap());let payloads:Value=serde_json::from_slice(&std::fs::read(&input).unwrap()).unwrap();let mut defs=HashMap::new();let mut artifacts=vec![];
-    for p in payloads["cards"].as_array().unwrap(){let n=p["name"].as_str().unwrap();if !["Backdraft","Firebolt","Lava Spike","Flame Slash","Lava Axe","Divination","Shock"].contains(&n){continue;}let(a,d)=ironsmith_registry::compile_builder_to_artifact(ironsmith_compiler::CardDefinitionBuilder::new(CardId::new(),n),p["parse_input"].as_str().unwrap(),false).unwrap();artifacts.push(json!({"card":n,"checksum":a.payload_checksum,"definition":a.payload.definition}));defs.insert(n.to_string(),d);}
-    let mut rows=vec![];
-    for (producer,damage) in [("Firebolt",2),("Lava Spike",3),("Flame Slash",4),("Lava Axe",5),("Divination",0),("None",0),("Shock",2)]{for caster in [0,1]{
-        let mut life=vec![20,20,20];if producer!="Shock"{life[caster as usize]-=damage/2;}if producer!="Flame Slash"{life[if caster==0{1}else{0}]-=damage;}
-        let expected=json!({"resolution_error":null,"life":life});
-        let(status,actual,evidence)=match run(&defs,producer,caster){Ok((a,e))=>(if a==expected{"expected_result_observed"}else if !a["resolution_error"].is_null(){"resolution_failed"}else{"semantic_mismatch"},a,e),Err(e)=>("fixture_or_producer_error",json!({"error":e}),Value::Null)};
-        rows.push(json!({"card":"Backdraft","scenario":{"producer":producer,"active_player":caster,"qualifying_sorcery_caster":if ["None","Shock"].contains(&producer){Value::Null}else{json!(caster)},"damage_from_producer":damage},"status":status,"expected":expected,"actual":actual,"fixture_evidence":evidence}));
-    }}
-    let root=std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");let binary=std::env::current_exe().unwrap();let r=json!({"scope":"Strict canonical paid source sorceries and paid Backdraft cast; actual damage or draw history, explicit player-choice callbacks, three players, normal priority resolution. Single qualifying sorcery removes ambiguity over spell selection; no-spell and actual instant-only branches test legal resolution when no player qualifies.","rows":rows,"artifacts":artifacts,"provenance":{"binary":binary,"binary_sha256":hash(&binary),"inventory_sha256":hash(&input),"source_sha256":hash(&root.join("crates/ironsmith-tools/tests/runtime_backdraft_reproductions.rs")),"runtime_stack_bytes":67108864}});
-    std::fs::write(root.join("reports/runtime-audit/backdraft-reproductions.json"),serde_json::to_string_pretty(&r).unwrap()).unwrap();println!("{}",serde_json::to_string_pretty(&r).unwrap());
-}

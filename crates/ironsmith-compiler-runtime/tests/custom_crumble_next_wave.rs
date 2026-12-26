@@ -31,7 +31,6 @@ fn settle(game: &mut GameState) {
     }
     panic!("trigger processing did not settle");
 }
-#[ignore = "custom mechanic"]
 #[test]
 fn crumble_selected_price_adds_entry_counters_then_upkeeps_copy_and_last_counter_sacrifices_and_draws()
  {

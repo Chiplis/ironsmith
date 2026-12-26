@@ -26,6 +26,9 @@ mod r#mechanics_audit_fixes_triggers;
 #[path = "../qualified_mixed_target_lists.rs"]
 mod r#qualified_mixed_target_lists;
 
+#[path = "../reference_timing.rs"]
+mod r#reference_timing;
+
 #[path = "../runtime_ability_index_active_grant_reproductions.rs"]
 mod r#runtime_ability_index_active_grant_reproductions;
 

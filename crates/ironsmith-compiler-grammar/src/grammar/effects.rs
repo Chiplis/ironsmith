@@ -2581,7 +2581,15 @@ pub fn parse_cant_effect_sentence_with_grammar_entrypoint_lexed(
         return Ok(None);
     };
     let duration = prepared_clause.duration;
-    let duration_surface = prepared_clause.duration_surface;
+    // A plural subject can share one controller. Preserve the authored
+    // singular step without extending the restriction beyond that step.
+    let duration_surface = if duration == crate::effect::Until::ControllersNextUntapStep
+        && matches!(parser_words.as_slice(), [.., "their", _, "next", "untap", "step"])
+    {
+        crate::effect::RestrictionDurationSurface::NextUntapSteps(1)
+    } else {
+        prepared_clause.duration_surface
+    };
     let clause_tokens = prepared_clause.clause_tokens;
 
     // "damage that would reduce your life total to less than 1 reduces it to

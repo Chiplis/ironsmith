@@ -47,6 +47,7 @@ impl ForgeController {
 
     /// The decisions made since the last call, oldest first, each with
     /// the port module that answered and whether Forge logic made it.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub fn take_decisions(&mut self) -> Vec<DecisionSource> {
         std::mem::take(&mut self.decisions)
     }
@@ -111,6 +112,7 @@ impl ForgeController {
     }
     /// Enable Forge's simulation picker for one seat. Other seats retain
     /// their own policy and never receive this player's deck information.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub fn set_simulation_seat(
         &mut self,
         player: PlayerId,
@@ -123,6 +125,7 @@ impl ForgeController {
     /// Run before opening hands, with the complete starting deck and
     /// outside-game candidate IDs. Forge shuffles only legal candidates,
     /// using Collections.shuffle independently from the game RNG.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub fn assign_companion(
         &mut self,
         g: &mut GameState,
@@ -166,6 +169,7 @@ impl ForgeController {
     /// both lists in deck order and any (main, sideboard) name pairs from
     /// the match plan. The caller opts in by invoking this method. A false
     /// result leaves both lists alone. A true result can include zero swaps.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub fn sideboard(
         &mut self,
         player: PlayerId,
@@ -189,6 +193,7 @@ impl ForgeController {
     }
 
     /// Priority searches, scored lines and departures from the profile.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub fn search_counts(&self, player: PlayerId) -> [u32; 3] {
         self.seats
             .get(player.index())

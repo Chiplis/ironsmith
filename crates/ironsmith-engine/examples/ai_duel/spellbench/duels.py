@@ -88,6 +88,22 @@ def run(args):
         defaults = ("guide-long", "ace")
     else:
         allowed = defaults = IRON if native else KERNEL
+    manual = getattr(args, "manual", None)
+    if manual is not None:
+        if (not 0 <= manual < 512 or not iron or not native
+                or set(weights) - {"pilot", "cardvalue"} or args.opponents or not args.london):
+            raise ValueError("manual runs require IronSmith with shared guide and reader, native decks and London")
+        folder = Path(__file__).resolve().parent
+        shared = dict(value=folder/"diverse-deep.bin", reader=folder/"diverse-reader.bin",
+                      cardvalue=folder.parents[3]/"ironsmith-duel-ai/card-value.json")
+        player += ("," if ":" in player else ":") + f"manual={manual}"
+        if getattr(args, "reader_fallback", None) is not None:
+            if not 0 <= args.reader_fallback <= 100:
+                raise ValueError("reader confidence must be a percentage")
+            player += f",mode=5,conf={args.reader_fallback}"
+        allowed = defaults = ("ironsmith",)
+    elif getattr(args, "reader_fallback", None) is not None:
+        raise ValueError("fallback experiment requires --manual")
     opponents = args.opponents or defaults
     if (n < 1 or args.rounds < 1 or args.workers < 1 or args.timeout < 1
             or (args.limit is not None and args.limit < 1) or args.first < 0):
@@ -102,6 +118,9 @@ def run(args):
         raise ValueError("--london requires two native network players")
     env = os.environ.copy()
     env.pop("IRONSMITH_LONDON", None)
+    env.pop("IRONSMITH_MATCH_WEIGHTS", None)
+    if manual is not None:
+        env["IRONSMITH_MATCH_WEIGHTS"] = ",".join(f"{k}={v}" for k, v in shared.items())
     if london:
         env["IRONSMITH_LONDON"] = "1"
     if getattr(args, "panel", False):
@@ -116,6 +135,8 @@ def run(args):
     args.out.mkdir(parents=True, exist_ok=True)
     manifest = dict(engine="ironsmith" if native else "mtg-kernel", binary=digest(args.binary),
                     opponents=list(opponents), schedule=schedule_rows, timeout=args.timeout)
+    if manual is not None:
+        manifest["shared_weights"] = {k: digest(v) for k, v in shared.items()}
     if weights:
         manifest.update(candidate_weights=weights)
     if london:
@@ -330,6 +351,8 @@ if __name__ == "__main__":
     p.add_argument("--london", action="store_true", help="apply both network pilots' mulligan policies")
     p.add_argument("--mirrors-per-format", type=int, default=0,
                    help="play this many randomly chosen lists against themselves in each format")
+    p.add_argument("--reader-fallback", type=int, help="reader confidence on unscored choices")
+    p.add_argument("--manual", type=int, metavar="FLAGS", help="manual tuning flags vs frozen six-format UI")
     p.add_argument("--candidate-pilot", type=Path, help="replace only the candidate direct pilot")
     p.add_argument("--candidate-retention", type=Path, help="estimate opposing hand composition for the candidate")
     p.add_argument("--candidate-blend", type=Path, help="load a contextual blend for the candidate only")

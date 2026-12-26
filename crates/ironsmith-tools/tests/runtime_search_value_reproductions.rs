@@ -263,7 +263,6 @@ fn hash(path: &std::path::Path) -> String {
         .collect()
 }
 #[test]
-#[ignore = "audit reporter; inspect row status, not test exit status"]
 fn report_runtime_search_value_reproductions() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let binary = std::env::current_exe().unwrap();

@@ -84,7 +84,6 @@ fn battlefield_sandbox(definition: &CardDefinition) -> Result<(), String> {
 }
 
 #[test]
-#[ignore = "expensive: generic runtime smoke over IRONSMITH_RUNTIME_SMOKE_NAMES"]
 fn runtime_smoke_names() {
     let Ok(names_path) = std::env::var("IRONSMITH_RUNTIME_SMOKE_NAMES") else {
         eprintln!("IRONSMITH_RUNTIME_SMOKE_NAMES unset; nothing to smoke");

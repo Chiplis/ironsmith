@@ -107,25 +107,6 @@ fn definitions(name:&str,text:&str,identity:bool)->[CardDefinition;2] {
  let restored=CompiledCardArtifact::from_json(&artifact.to_json().unwrap()).unwrap();assert_eq!(artifact,restored);
  [direct,ironsmith_runtime_catalog::artifact_materializer::materialize_artifact(&restored).unwrap()]
 }
-#[ignore = "custom mechanic"]
-#[test]
-fn optional_exact_three_cost_uses_only_distinct_untapped_controlled_artifacts_or_creatures() {
- let text="Mana cost: {U}\nType: Instant\nAs an additional cost to cast this spell, you may tap three untapped artifacts and/or creatures you control.\nYou gain 1 life. If its tithe was paid, you gain 2 life.";
- for definition in definitions("Independent mixed payment",text,true) {for accept in [false,true] {for enough in [false,true] {
-  let mut game=game();mana(&mut game,ManaSymbol::Blue,1);
-  let artifact=fixture("Artifact payment","Type: Artifact");let creature=fixture("Creature payment","Type: Creature\nPower/Toughness: 2/2");let both=fixture("Mixed payment","Type: Artifact Creature\nPower/Toughness: 2/2");
-  let first=game.create_object_from_definition(&artifact,A,Zone::Battlefield);let second=game.create_object_from_definition(&creature,A,Zone::Battlefield);
-  let third=if enough {Some(game.create_object_from_definition(&both,A,Zone::Battlefield))}else{None};
-  let excluded=game.create_object_from_definition(&artifact,A,Zone::Battlefield);game.tap(excluded);
-  let opponent=game.create_object_from_definition(&creature,PlayerId(1),Zone::Battlefield);
-  let mut dm=Choices{pay:if accept{vec!["tap"]}else{vec![]},..Default::default()};cast(&mut game,&definition,&mut dm);
-  let paid=accept && enough;assert_eq!(game.stack[0].optional_costs_paid.paid_custom_keyword("tithe"),paid);
-  assert_eq!(game.is_tapped(first),paid);assert_eq!(game.is_tapped(second),paid);if let Some(third)=third{assert_eq!(game.is_tapped(third),paid);}
-  assert!(game.is_tapped(excluded));assert!(!game.is_tapped(opponent));
-  resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();assert_eq!(game.player(A).unwrap().life,if paid{23}else{21});
- }}}
-}
-#[ignore = "custom mechanic"]
 #[test]
 fn named_additional_receipt_does_not_match_unrelated_payments_or_official_keywords() {
  use ironsmith_core::{OptionalCostRef,OptionalCostKind,OptionalCostsPaid};

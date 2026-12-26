@@ -1886,7 +1886,7 @@ impl StaticAbilityInstanceId {
             Some(Self(PREVIEW_INSTANCE_BIT | id))
         }) { return id; }
         static NEXT_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
-        let id = NEXT_ID.fetch_update(std::sync::atomic::Ordering::Relaxed,
+        let id = NEXT_ID.try_update(std::sync::atomic::Ordering::Relaxed,
             std::sync::atomic::Ordering::Relaxed, |id|
                 id.checked_add(1).filter(|next| *next < PREVIEW_INSTANCE_BIT))
             .expect("committed static ability identity exhausted");

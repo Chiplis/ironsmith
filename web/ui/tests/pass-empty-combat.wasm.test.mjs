@@ -58,7 +58,7 @@ test('combat policy defaults to choosing legal attackers, then skips them only w
       assert.equal(policy.status(state).stopWithAttackers, true, 'attacker icon starts enabled');
       assert.equal(policy.status(state).stopWithBlockers, true, 'blocker icon starts enabled');
       if (scenario !== 'default') policy.setCombatParticipationStop('attackers', false, { ...state, perspective: 0 });
-      if (scenario === 'off-with-damage-stop') stops.setStop('step:CombatDamage', 'always', state, 0);
+      if (scenario === 'off-with-damage-stop') stops.setStop('step:CombatDamage', 'can_act', state, 0);
       let declared = false, stoppedAtAttackers = false, reachedMain = false;
       for (let i = 0; i < 40; i++) {
         state = game.uiState();

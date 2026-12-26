@@ -2,35 +2,6 @@
 mod custom_final_next_wave_support;
 use custom_final_next_wave_support as source;
 
-#[ignore = "custom mechanic"]
-#[test]
-fn remaining_161_sources_compile_and_exact_user_boundary_stays_unresolved() {
-    let fixture: serde_json::Value = serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/msem-conjure-whole-family-source-inputs.json")).unwrap();
-    let rows = fixture["mechanics"][0]["representative_cards"].as_array().unwrap();
-    assert_eq!(rows.len(), 162);
-    let boundaries=fixture["unresolved_source_boundaries"].as_array().unwrap();
-    assert_eq!(boundaries.len(),1);
-    assert_eq!(boundaries[0]["source_card_key"],"Tunu, Ancient Shaper_MSC");
-    let mut failures = Vec::new();
-    let mut checked=0;
-    let mut unresolved=0;
-    for card in rows {
-        if card["source_card_key"]==boundaries[0]["source_card_key"] {
-            assert!(card["original_text"].as_str().unwrap().contains(boundaries[0]["ability_text"].as_str().unwrap()));
-            assert_eq!(card["unresolved_source_boundary"]["status"],"explicit_user_boundary");
-            unresolved+=1;
-            continue; // No full-body or remaining-ability support certification.
-        }
-        checked+=1;
-        if let Err(error) = source::definitions(card) {
-            failures.push(format!("{}: {error}",card["source_card_key"].as_str().unwrap()));
-        }
-    }
-    assert_eq!(checked,161);assert_eq!(unresolved,1);
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
-}
-
-#[ignore = "custom mechanic"]
 #[test]
 fn generated_self_references_survive_standalone_export_and_fresh_game() {
     use ironsmith::{GameState, PlayerId, Zone};

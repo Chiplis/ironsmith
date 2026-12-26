@@ -58,7 +58,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .par_iter()
             .flat_map_iter(|payload| {
                 payload.faces.iter().enumerate().map(move |(index, face)| {
-                    let (mut snapshot, audit, _) = compile_authoritative_snapshot_with_audit(face);
+                    let (snapshot, audit, _) = compile_authoritative_snapshot_with_audit(face);
                     
                     let mut value = serde_json::to_value(&snapshot).expect("snapshot serializes");
                     value["registry_card"] = serde_json::Value::from(payload.name.clone());

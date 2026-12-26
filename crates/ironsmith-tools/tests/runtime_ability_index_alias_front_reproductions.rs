@@ -326,7 +326,6 @@ fn run(def:&CardDefinition,defs:&std::collections::HashMap<&str,CardDefinition>,
  advance_turn(&mut g,&mut q,&mut dm)?;if mode==1{advance_turn(&mut g,&mut q,&mut dm)?;}let land_count=g.battlefield.iter().filter(|id|g.current_controller(**id)==Some(PlayerId(0))&&g.current_has_card_type(**id,CardType::Land)).count();if land_count!=1{return Err("actual Forest missing".into());}let a=activation(&mut g,&mut q,&mut dm,source)?;let expected=json!({"activation":good_activation(6),"first_strike":mode==1,"power":4,"toughness":4});let actual=json!({"activation":a,"first_strike":g.object_has_static_ability_id(source,K::FirstStrike),"power":g.calculated_power(source),"toughness":g.calculated_toughness(source)});Ok(json!({"expected":expected,"actual":actual,"state_evidence":{"source_paid":paid,"actual_land_count":land_count,"active_player":g.turn.active_player.index(),"alias_scope":"Exact combined frozen payload parsed via canonical parse_name. Only ordinary front pump and turn condition, no top-library land play."},"execution_trace":dm.trace}))
 }
 #[test]
-#[ignore = "manual scoped conditional index state transition report"]
 fn report_alias_front_activations() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let inventory =

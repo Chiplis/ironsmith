@@ -151,6 +151,10 @@ pub fn run(args: &[String]) -> Result<(), String> {
         Ok(Box::leak(Box::new(model)))
     };
     let model = pilot(checkpoint)?;
+    // Same frozen UI networks in both seats, independent of any tuning flags.
+    let shared = crate::guide::Knobs::parse(
+        &std::env::var("IRONSMITH_MATCH_WEIGHTS").unwrap_or_default(),
+    )?;
     let candidate = match extra {
         [] => None,
         [path] => Some(pilot(path)?),
@@ -162,7 +166,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
         .transpose()?
         .flatten();
     let card_sampler = std::env::var_os("IRONSMITH_CARD_RECORD")
-        .map(|_| crate::guide::CardSampler::load(None))
+        .map(|_| crate::guide::ace::Student::load(None))
         .transpose()?
         .map(Rc::new);
     let london = std::env::var_os("IRONSMITH_LONDON").is_some();
@@ -180,13 +184,14 @@ pub fn run(args: &[String]) -> Result<(), String> {
         let mut seats = [Seat::Network(model); 2];
         let mut guides = [None, None];
         let mut openings = [false; 2];
+        let mut manual = [0; 2];
         let mut forced = [None; 2];
         let mut use_head = [false; 2];
         for (i, &spec) in bots.iter().enumerate() {
             // "ironsmith:budget=288,worlds=5" tunes one controller's search.
             let (bot, knobs) = match spec.split_once(':') {
-                Some((bot, k)) => (bot, crate::guide::Knobs::parse(k)?),
-                None => (spec, Default::default()),
+                Some((bot, k)) => (bot, shared.with_options(k)?),
+                None => (spec, shared),
             };
             // Select the direct pilot by controller, never by seat. Guide::prepare
             // copies that seat's pilot for both sides of its private simulations.
@@ -197,6 +202,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
             } else {
                 bot
             };
+            manual[i] = knobs.manual;
             openings[i] = bot == "ironsmith" && knobs.opening;
             let new = |kind| Guide::with_knobs(lists, kind, knobs);
             match bot {
@@ -228,6 +234,9 @@ pub fn run(args: &[String]) -> Result<(), String> {
         let guides = Rc::new(guides);
         let mut agent = Agent::new(seats, 0, false);
         agent.spells = true;
+        for i in 0..2 {
+            agent.forge_delegate[i] = crate::guide::delegation(manual[i]);
+        }
         agent.planner.budget = Some(0);
         for (memory, deck) in agent.forge.iter_mut().zip(lists) {
             memory.register_deck(deck)
@@ -292,6 +301,11 @@ pub fn run(args: &[String]) -> Result<(), String> {
                         crate::opening::competitive_redraw(&game, p, &lists)
                     } else {
                         None
+                    };
+                    let first = if manual[i] & 8 != 0 {
+                        crate::opening::mana_redraw(&game, p).or(first)
+                    } else {
+                        first
                     };
                     let first = if forced[i].is_some() || use_head[i] {
                         let hand =

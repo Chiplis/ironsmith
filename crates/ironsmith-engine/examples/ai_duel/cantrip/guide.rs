@@ -2,9 +2,7 @@
 //! A checkpoint belongs to a single priority or combat window. Hypothetical
 //! branches get their own decision hooks and cannot recurse into the guide.
 #[path = "ace.rs"]
-mod ace;
-#[cfg(not(target_arch = "wasm32"))]
-pub(crate) use ace::Student as CardSampler;
+pub(crate) mod ace;
 #[path = "ace_value.rs"]
 mod ace_value;
 #[path = "hand_prior.rs"]
@@ -49,9 +47,14 @@ pub(super) struct Guide {
     stats: Rc<RefCell<Stats>>,
 }
 
-/// Search effort for one controller. Defaults are the shipped IronSmith.
+/// Allow a smaller risk-adjusted gain after three sampled worlds.
+pub(crate) const TUNED_CONFIRMATION: u32 = 4;
+
+/// The arena starts from the frozen six-format baseline.
 #[derive(Clone, Copy)]
 pub(super) struct Knobs {
+    /// Flags in spellbench/MANUAL.md. The UI enables only TUNED_CONFIRMATION.
+    pub manual: u32,
     pub opening: bool,
     pub responses: bool,
     pub strategy: bool,
@@ -88,6 +91,7 @@ pub(super) struct Knobs {
 impl Default for Knobs {
     fn default() -> Self {
         Self {
+            manual: 0,
             opening: true,
             responses: true,
             strategy: true,
@@ -110,10 +114,21 @@ impl Default for Knobs {
     }
 }
 
+pub(crate) fn delegation(manual: u32) -> u8 {
+    use crate::agent::{DELEGATE_CHOICES, DELEGATE_COMBAT, DELEGATE_TARGETS};
+    u8::from(manual & 16 != 0) * DELEGATE_CHOICES
+        | u8::from(manual & 64 != 0) * DELEGATE_COMBAT
+        | u8::from(manual & 128 != 0) * DELEGATE_TARGETS
+}
+
 impl Knobs {
     /// `budget=288,worlds=5` etc. Unknown keys are errors.
     pub(super) fn parse(spec: &str) -> Result<Self, String> {
-        let mut k = Self::default();
+        Self::default().with_options(spec)
+    }
+
+    pub(super) fn with_options(mut self, spec: &str) -> Result<Self, String> {
+        let k = &mut self;
         for kv in spec.split(',').filter(|s| !s.is_empty()) {
             let (key, v) = kv.split_once('=').ok_or_else(|| format!("bad knob {kv}"))?;
             if key == "value" {
@@ -142,6 +157,7 @@ impl Knobs {
             }
             let n: u32 = v.parse().map_err(|_| format!("bad knob {kv}"))?;
             match key {
+                "manual" if n < 512 => k.manual = n,
                 "proactive" => k.proactive = n != 0,
                 "opening" => k.opening = n != 0,
                 "responses" => k.responses = n != 0,
@@ -157,7 +173,7 @@ impl Knobs {
                 _ => return Err(format!("unknown knob {key}")),
             }
         }
-        Ok(k)
+        Ok(self)
     }
 }
 
@@ -436,6 +452,8 @@ impl Guide {
         // players use only the direct policy, just as in browser games.
         let mut agent = a.clone();
         agent.guide = None;
+        // Neither seat's private search should inherit the other's delegation.
+        agent.forge_delegate = [delegation(self.policy.knobs.manual & 192); 2];
         agent.guide_runner = None;
         agent.seats = [agent.seats[ctx.player().index()]; 2];
         let root = RefCell::new(Root {
@@ -491,6 +509,12 @@ impl Guide {
                         })
                 {
                     root.decide(g, &menu, &mut stats)
+                } else if root.policy.knobs.manual & 256 != 0
+                    && root.prefix.is_empty()
+                    && let Some(ctx) = &opportunity
+                    && let Some(i) = strategy::develop(g, &menu, ctx, &root.agent)
+                {
+                    i
                 } else if root.policy.knobs.strategy
                     && let Some(i) = strategy::decision(g, &menu, root.policy.knobs.responses)
                 {
@@ -531,6 +555,11 @@ impl Guide {
                 };
                 let pick = if root.policy.tactical && root.policy.knobs.attachments {
                     attachment::choose(g, &menu, pick)
+                } else {
+                    pick
+                };
+                let pick = if root.policy.knobs.manual & 1 != 0 {
+                    strategy::tempo(g, &menu, pick)
                 } else {
                     pick
                 };
@@ -986,9 +1015,17 @@ impl Root {
                         self.policy.value.contextual(&d.game, actor, cards, blend)?
                     }
                     None => {
-                        let guide = self.policy.value.score_sample(&d.game, actor)?;
+                        let guide = if self.policy.knobs.manual & 32 != 0 {
+                            self.policy.value.pressure(&d.game, actor)?
+                        } else {
+                            self.policy.value.score_sample(&d.game, actor)?
+                        };
                         if let Some(student) = &self.policy.ace {
-                            student.evaluate(&d.game, actor, guide)?
+                            if self.policy.knobs.manual & 2 != 0 {
+                                student.blend(&d.game, actor, guide, 0.15)?
+                            } else {
+                                student.evaluate(&d.game, actor, guide)?
+                            }
                         } else {
                             guide
                         }

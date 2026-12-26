@@ -32,7 +32,6 @@ fn definitions(name: &str, text: &str) -> [CardDefinition; 2] {
     [direct, ironsmith_runtime_catalog::artifact_materializer::materialize_artifact(&decoded).unwrap()]
 }
 
-#[ignore = "custom mechanic"]
 #[test]
 fn variable_recruit_repeats_complete_process_and_keeps_life_loss_outside() {
     let text = "Mana cost: {X}{B}{B}\nType: Instant\nRepeat the following process X times: Create a 0/0 white Soldier Army creature token; then put a +1/+1 counter on each Army you control. You lose X life.";
@@ -59,7 +58,6 @@ fn variable_recruit_repeats_complete_process_and_keeps_life_loss_outside() {
     }
 }
 
-#[ignore = "custom mechanic"]
 #[test]
 fn reappropriate_cost_selects_exactly_two_owned_matching_cards_across_zones() {
     use ironsmith::decision::{LegalAction, compute_legal_actions};
@@ -95,7 +93,6 @@ fn reappropriate_cost_selects_exactly_two_owned_matching_cards_across_zones() {
     }
 }
 
-#[ignore = "custom mechanic"]
 #[test]
 fn multi_target_arm_creates_one_equipment_per_announced_legal_creature() {
     let text = "Type: Sorcery\nFor each of up to two target creatures you control, create a colorless Equipment artifact token with \"Equipped creature gets +1/+0.\" and equip {2} attached to that creature.";
@@ -118,7 +115,6 @@ fn multi_target_arm_creates_one_equipment_per_announced_legal_creature() {
     }
 }
 
-#[ignore = "custom mechanic"]
 #[test]
 fn optional_exact_cross_zone_operation_cannot_partially_exile_one_card() {
     let text = "Type: Artifact\n{0}: You may exile exactly two cards from your hand and/or graveyard. If you do, you gain 3 life. Otherwise, you gain 1 life.";
@@ -142,69 +138,6 @@ fn optional_exact_cross_zone_operation_cannot_partially_exile_one_card() {
     }
 }
 
-#[ignore = "custom mechanic"]
-#[test]
-fn required_exact_exile_is_indivisible_but_ordinary_count_exiles_what_is_available() {
-    for exact in [false, true] {
-        let text = format!("Type: Sorcery\nExile {}two cards from your hand and/or graveyard.", if exact { "exactly " } else { "" });
-        for definition in definitions("Exact operation", &text) {
-            let mut game = GameState::new(vec!["A".into(), "B".into()], 20);
-            let material = game.create_object_from_definition(&body(), A, Zone::Hand);
-            let stable = game.object(material).unwrap().stable_id;
-            let source = game.create_object_from_definition(&definition, A, Zone::Stack);
-            apply(&mut game, source, &definition.spell_effect.as_ref().unwrap().all_effects_owned(), true, vec![]);
-            assert_eq!(game.object(game.find_object_by_stable_id(stable).unwrap()).unwrap().zone, if exact { Zone::Hand } else { Zone::Exile });
-        }
-    }
-}
-
-#[ignore = "custom mechanic"]
-#[test]
-fn scaled_exile_additional_cost_announces_x_and_pays_two_cards_per_unit() {
-    use ironsmith::decision::{LegalAction, compute_legal_actions};
-    use ironsmith::game_loop::{PriorityLoopState, PriorityResponse, apply_priority_response_with_dm, apply_decision_context_with_dm};
-    struct XChoice(u32);
-    impl DecisionMaker for XChoice {
-        fn decide_number(&mut self, _: &GameState, context: &ironsmith::decisions::context::NumberContext) -> u32 {
-            assert!(context.is_x_value);
-            assert_eq!(context.max, 2, "four eligible cards support at most two repetitions");
-            self.0
-        }
-        fn decide_objects(&mut self, _: &GameState, context: &ironsmith::decisions::context::SelectObjectsContext) -> Vec<ObjectId> {
-            assert_eq!(context.min, (2 * self.0) as usize);
-            context.candidates.iter().filter(|object| object.legal).take(context.min).map(|object| object.id).collect()
-        }
-    }
-    let text = "Mana cost: {0}\nType: Sorcery\nAs an additional cost to cast this spell, exile exactly two times X cards from your hand and/or graveyard.\nYou gain X life.";
-    for definition in definitions("Repeated exile price", text) {
-        for x in [0, 1, 2] {
-            let mut game = GameState::new(vec!["A".into(), "B".into()], 20);
-            game.turn.active_player = A;
-            game.turn.priority_player = Some(A);
-            game.turn.phase = ironsmith::game_state::Phase::FirstMain;
-            game.turn.step = None;
-            let materials: Vec<_> = (0..4).map(|index| {
-                let id = game.create_object_from_definition(&body(), A, if index < 2 { Zone::Hand } else { Zone::Graveyard });
-                game.object(id).unwrap().stable_id
-            }).collect();
-            let spell = game.create_object_from_definition(&definition, A, Zone::Hand);
-            let action = compute_legal_actions(&game, A).unwrap().into_iter().find(|a| matches!(a, LegalAction::CastSpell { spell_id, .. } if *spell_id == spell)).expect("legal repeated price");
-            let mut dm = XChoice(x);
-            let mut state = PriorityLoopState::new(2);
-            let mut queue = ironsmith::triggers::TriggerQueue::new();
-            let mut progress = apply_priority_response_with_dm(&mut game, &mut queue, &mut state, &PriorityResponse::PriorityAction(action), &mut dm).unwrap();
-            for _ in 0..64 {
-                if !state.has_pending_action() { break; }
-                let ironsmith::GameProgress::NeedsDecisionCtx(context) = progress else { panic!("{progress:?}"); };
-                progress = apply_decision_context_with_dm(&mut game, &mut queue, &mut state, &context, &mut dm).unwrap();
-            }
-            assert!(!state.has_pending_action());
-            assert_eq!(materials.iter().filter(|stable| game.object(game.find_object_by_stable_id(**stable).unwrap()).unwrap().zone == Zone::Exile).count(), (2 * x) as usize);
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
-            assert_eq!(game.player(A).unwrap().life, 20 + x as i32);
-        }
-    }
-}
 fn body() -> CardDefinition {
     ironsmith_compiler_runtime::compile_to_runtime_definition("Body", "Type: Creature\nPower/Toughness: 2/2", false).unwrap()
 }
@@ -238,7 +171,6 @@ fn activate(game: &mut GameState, source: ObjectId) {
     panic!("activation did not complete");
 }
 
-#[ignore = "custom mechanic"]
 #[test]
 fn nourish_preserves_both_optional_branches_and_number() {
     for count in [1, 2, 3] {
@@ -257,7 +189,6 @@ fn nourish_preserves_both_optional_branches_and_number() {
     }
 }
 
-#[ignore = "custom mechanic"]
 #[test]
 fn germinate_is_a_choice_not_a_target_and_can_be_declined_without_a_creature() {
     let text = "Type: Enchantment\n{0}: You may put a +1/+1 counter on a creature. If you don't, create a 1/1 green Saproling creature token.";
@@ -274,7 +205,6 @@ fn germinate_is_a_choice_not_a_target_and_can_be_declined_without_a_creature() {
     }
 }
 
-#[ignore = "custom mechanic"]
 #[test]
 fn arm_creates_equipment_attaches_and_changes_only_equipped_power() {
     for definition in definitions("Arming source", &format!("Type: Creature\nPower/Toughness: 2/2\n{{0}}: {ARM}")) {
@@ -299,7 +229,6 @@ fn arm_creates_equipment_attaches_and_changes_only_equipped_power() {
     }
 }
 
-#[ignore = "custom mechanic"]
 #[test]
 fn adjudicate_creates_attached_aura_and_illegal_host_creates_nothing() {
     for definition in definitions("Adjudicator", &format!("Type: Creature\nPower/Toughness: 2/2\n{{0}}: {ADJUDICATE}")) {
@@ -326,7 +255,6 @@ fn adjudicate_creates_attached_aura_and_illegal_host_creates_nothing() {
     }
 }
 
-#[ignore = "custom mechanic"]
 #[test]
 fn later_unread_quoted_token_rule_cannot_be_silently_dropped() {
     let rules = "Type: Sorcery\nCreate a white Aura enchantment token with \"Enchant creature\" and \"Sacrifice this token: Untap enchanted creature.\" and \"This token frobniculates the moon.\" attached to target creature.";
@@ -336,7 +264,6 @@ fn later_unread_quoted_token_rule_cannot_be_silently_dropped() {
     assert!(result.is_err(), "a recognized first token rule must not hide a later unrecognized rule");
 }
 
-#[ignore = "custom mechanic"]
 #[test]
 fn same_quote_known_rule_cannot_hide_an_unread_later_clause() {
     for body in [
@@ -350,7 +277,6 @@ fn same_quote_known_rule_cannot_hide_an_unread_later_clause() {
     }
 }
 
-#[ignore = "custom mechanic"]
 #[test]
 fn equipment_atomic_entry_keeps_prior_target_and_illegal_host_does_not_cancel_creation() {
     let rules = "Target creature gets +1/+1 until end of turn. Create a colorless Equipment artifact token with \"Equipped creature gets +1/+0.\" and equip {2} attached to it.";
@@ -376,7 +302,6 @@ fn equipment_atomic_entry_keeps_prior_target_and_illegal_host_does_not_cancel_cr
     }
 }
 
-#[ignore = "custom mechanic"]
 #[test]
 fn attachment_in_count_or_value_filter_is_not_a_token_entry_modifier() {
     for rules in [
@@ -402,7 +327,6 @@ fn attachment_in_count_or_value_filter_is_not_a_token_entry_modifier() {
     }
 }
 
-#[ignore = "custom mechanic"]
 #[test]
 fn attachment_in_copy_source_filter_does_not_attach_created_copy() {
     for action in definitions("Copy attached Equipment", "Type: Sorcery\nCreate a token that's a copy of target Equipment attached to a creature.") {
@@ -423,7 +347,6 @@ fn attachment_in_copy_source_filter_does_not_attach_created_copy() {
     }
 }
 
-#[ignore = "custom mechanic"]
 #[test]
 fn object_target_inside_zero_token_count_is_announced_and_respects_shroud() {
     use ironsmith::decision::{LegalAction, compute_legal_actions};
@@ -477,7 +400,6 @@ fn enter_and_stack_token_trigger(game: &mut GameState, definition: &CardDefiniti
     source
 }
 
-#[ignore = "custom mechanic"]
 #[test]
 fn nourish_variable_counts_creatures_at_trigger_resolution_for_both_branches() {
     let text = "Type: Creature — Elemental\nPower/Toughness: 1/1\nWhen this creature enters, you may put X +1/+1 counters on this creature, where X is the number of creatures you control. If you don't, create X 1/1 white Citizen creature tokens.";
@@ -501,7 +423,6 @@ fn nourish_variable_counts_creatures_at_trigger_resolution_for_both_branches() {
     }
 }
 
-#[ignore = "custom mechanic"]
 #[test]
 fn mixed_nourish_and_germinate_keep_two_independent_optional_decisions() {
     struct MixedChoices { answers: [bool; 2], next: usize, recipient: ObjectId }

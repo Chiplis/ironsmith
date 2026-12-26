@@ -1123,7 +1123,6 @@ fn special_trial(
     )
 }
 #[test]
-#[ignore = "Six special single chosen-resource cost paths"]
 fn report_single_tap_special_six() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let input = root.join("reports/runtime-audit/single-tap-special-six-frozen-inputs.json");

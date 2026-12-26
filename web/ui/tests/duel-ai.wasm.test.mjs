@@ -7,7 +7,7 @@ import { verifyDuelWeights } from '../scripts/duel-ai-weights.mjs';
 
 const { memory } = await initEngine({ module_or_path: await readFile(new URL('../../wasm_demo/pkg/engine_bg.wasm', import.meta.url)) });
 
-test('IronSmith embeds the six-format checkpoint', () => verifyDuelWeights(memory));
+test('IronSmith embeds the tuned six-format checkpoint', () => verifyDuelWeights(memory));
 
 test('IronSmith searches, plays both seats and resets between games', async () => {
   assert.equal(WasmGame.prototype.enableDuelAi.length, 1);

@@ -334,7 +334,6 @@ fn scenario(
     ))
 }
 #[test]
-#[ignore = "manual strict paid-cast processor expected-result audit"]
 fn report_processor_execution() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let paths = [

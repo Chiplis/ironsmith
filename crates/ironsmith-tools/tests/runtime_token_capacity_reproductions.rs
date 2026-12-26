@@ -342,7 +342,6 @@ fn scenario(
     ))
 }
 #[test]
-#[ignore = "small bounded production replacement/capacity outcomes, not MAGE arbitrary caps"]
 fn report_token_capacity_reductions() {
     let case = std::env::var("CAPACITY_CASE").unwrap_or("manufactor-1".into());
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");

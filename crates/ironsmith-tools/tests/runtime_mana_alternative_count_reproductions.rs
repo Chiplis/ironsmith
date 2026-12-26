@@ -262,13 +262,3 @@ fn generate_report() {
         println!("{row}");
     }
 }
-#[test]
-#[ignore = "opt-in expected-result audit reporter; passing only means report generated"]
-fn report_repeated_mana_alternatives() {
-    std::thread::Builder::new()
-        .stack_size(64 * 1024 * 1024)
-        .spawn(generate_report)
-        .unwrap()
-        .join()
-        .unwrap();
-}

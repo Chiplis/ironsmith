@@ -359,7 +359,6 @@ fn run(def: &CardDefinition, land: &CardDefinition, mode: usize) -> Result<Value
     )
 }
 #[test]
-#[ignore = "manual scoped static recipient report"]
 fn report_static_recipient_conditions() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let inventory =

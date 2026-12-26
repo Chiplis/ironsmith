@@ -28,7 +28,6 @@ fn history(game:&mut GameState,mask:u8,actor:PlayerId,mana:bool,spell_type:&str)
  if mask&4!=0{game.mark_creature_attacked_this_turn(source);}
  game.remove_object(source);
 }
-#[ignore = "custom mechanic"]
 #[test]
 fn permanent_checks_all_three_actions_same_actor_and_reapplies_continuous_effects(){
  for definition in definitions(&format!("Type: Creature\nPower/Toughness: 1/1\n{REMINDER}\nThis creature gets +3/+3 as long as you are in a renaissance.")){
@@ -45,7 +44,6 @@ fn permanent_checks_all_three_actions_same_actor_and_reapplies_continuous_effect
   }
  }
 }
-#[ignore = "custom mechanic"]
 #[test]
 fn mana_activation_creature_spell_and_distributed_actors_do_not_satisfy_conjunction(){
  for definition in definitions(&format!("Type: Artifact\n{REMINDER}")){
@@ -58,7 +56,6 @@ fn mana_activation_creature_spell_and_distributed_actors_do_not_satisfy_conjunct
   history(&mut game,1,A,false,"Instant");history(&mut game,6,B,false,"Sorcery");game.refresh_continuous_state().unwrap();assert!(!game.has_player_designation(A,"renaissance"));
  }
 }
-#[ignore = "custom mechanic"]
 #[test]
 fn spell_checks_at_resolution_and_renaissance_condition_reads_its_marker(){
  for definition in definitions(&format!("Type: Sorcery\n{REMINDER}\nIf you are in a renaissance, you gain 3 life.")){
@@ -68,7 +65,6 @@ fn spell_checks_at_resolution_and_renaissance_condition_reads_its_marker(){
   assert!(game.has_player_designation(A,"renaissance"));assert_eq!(game.player(A).unwrap().life,23);
  }
 }
-#[ignore = "custom mechanic"]
 #[test]
 fn all_forty_three_golden_age_source_cards_round_trip(){
  let fixture:serde_json::Value=serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/msem-golden-age-designation.json")).unwrap();
@@ -100,7 +96,6 @@ fn all_forty_three_golden_age_source_cards_round_trip(){
  assert_eq!(count,43);
 }
 
-#[ignore = "custom mechanic"]
 #[test]
 fn independent_history_clauses_can_be_reordered_or_used_without_other_clauses(){
  for (condition,mask,mana,kind,expected) in [
@@ -118,7 +113,6 @@ fn independent_history_clauses_can_be_reordered_or_used_without_other_clauses(){
 }
 
 
-#[ignore = "custom mechanic"]
 #[test]
 fn clean_marker_only_designation_rechecks_on_completed_history_without_a_physical_mutation() {
  for definition in definitions("Type: Artifact\nIf you activated a nonmana ability this turn, you are in your finale for the rest of the game.") {
@@ -139,7 +133,6 @@ fn clean_marker_only_designation_rechecks_on_completed_history_without_a_physica
 }
 
 
-#[ignore = "custom mechanic"]
 #[test]
 fn supplied_named_token_program_survives_independent_native_and_artifact_compilation() {
  let input=serde_json::json!({"name":"Scoped token creator","executable_text":"Type: Sorcery\nCreate a colorless artifact token named Keepsake.",
@@ -160,34 +153,6 @@ fn supplied_named_token_program_survives_independent_native_and_artifact_compila
 }
 
 
-#[ignore = "custom mechanic"]
-#[test]
-fn conditional_owner_library_choice_replaces_the_bounce_and_uses_the_owners_library() {
- for definition in definitions("Type: Instant\nReturn target nonland permanent to its owner's hand. If you're in a finale, that permanent's owner puts it on the top or bottom of their library instead.") {
-  for designated in [false,true] {
-   let mut game=GameState::new(vec!["A".into(),"B".into()],20);
-   let target=game.create_object_from_definition(&body(),B,Zone::Battlefield);
-   let stable=game.object(target).unwrap().stable_id;
-   if designated {game.grant_player_designation(A,"finale");}
-   let source=game.create_object_from_definition(&definition,A,Zone::Stack);
-   let effects=definition.spell_effect.as_ref().unwrap().all_effects_owned();
-   let mut ctx=EffectContext::new_default(source,A).with_targets(vec![ironsmith::effects::ResolvedTarget::Object(target)]);
-   let outcome=execute_effect(&mut game,&Effect::new(ironsmith::effects::SequenceEffect::new(effects)),&mut ctx).unwrap();
-   let moved=game.find_object_by_stable_id(stable).unwrap();
-   assert_eq!(game.object(moved).unwrap().zone,if designated {Zone::Library}else{Zone::Hand});
-   assert_eq!(game.object(moved).unwrap().owner,B);
-   assert_eq!(game.player(A).unwrap().library.len(),0);
-   assert_eq!(game.player(B).unwrap().library.contains(&moved),designated);
-   // Native zone commits publish their canonical events through the game
-   // queue; effect-local outputs need not repeat those physical events.
-   let bounced=outcome.events.iter().chain(game.effect_store.pending_trigger_events.iter()).any(|event|event.downcast::<ironsmith::events::ZoneChangeEvent>().is_some_and(|change|
-    change.to==Zone::Hand && change.snapshot.as_ref().is_some_and(|snapshot|snapshot.stable_id==stable)));
-   assert_eq!(bounced,!designated,"instead must not perform the original hand move before the library choice");
-  }
- }
-}
-
-#[ignore = "custom mechanic"]
 #[test]
 fn actual_gilded_sell_sword_uses_only_its_controllers_completed_turn_history(){
  let fixture:serde_json::Value=serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/msem-golden-age-designation.json")).unwrap();

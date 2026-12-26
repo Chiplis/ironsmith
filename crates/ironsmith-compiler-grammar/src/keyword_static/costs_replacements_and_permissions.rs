@@ -12008,7 +12008,6 @@ mod attached_compound_lock_tests {
 #[cfg(test)]
 mod cost_program_ownership_tests {
     use super::*;
-    #[ignore = "custom mechanic"]
     #[test]
     fn nested_granted_cost_rules_are_not_static_source_rules() {
         for text in [
@@ -12049,5 +12048,3 @@ fn parse_activator_scoped_reduction(tokens: &[OwnedLexToken]) -> Result<Option<S
     Ok(Some(StaticAbility::reduce_activated_ability_costs_with_display(ObjectFilter::default(),amount as u32,floor,render_token_slice(tokens))
         .with_activated_ability_cost_condition(crate::static_abilities::ActivatedAbilityCostCondition::Activator(activator))))
 }
-
-

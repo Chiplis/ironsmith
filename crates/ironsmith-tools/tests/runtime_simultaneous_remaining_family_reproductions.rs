@@ -538,7 +538,6 @@ fn run(
     )
 }
 #[test]
-#[ignore = "manual scoped audit capture"]
 fn report_remaining_simultaneous() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let inventory =

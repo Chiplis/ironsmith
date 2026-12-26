@@ -15,8 +15,8 @@ test("main phase with a ready attacker passes to the attack declaration", () => 
 });
 
 test("without attackers the pass runs to the next selected stop", () => {
-  assert.deepEqual(passPhaseFlow(state("FirstMain", null)), { from: "Main I", to: "Main II", nextTurn: false });
-  assert.deepEqual(passPhaseFlow(state("FirstMain", null), { "phase:Main2": "off", "step:BeginCombat": "always" }),
+  assert.deepEqual(passPhaseFlow(state("FirstMain", null)), { from: "Main I", to: "Attackers", nextTurn: false });
+  assert.deepEqual(passPhaseFlow(state("FirstMain", null), { "phase:Main2": "off", "step:BeginCombat": "can_act" }),
     { from: "Main I", to: "Combat", nextTurn: false });
 });
 

@@ -74,5 +74,8 @@ mod r#runtime_word_claim_semantics;
 #[path = "../saurons_ransom.rs"]
 mod r#saurons_ransom;
 
+#[path = "../the_wrath_of_khan.rs"]
+mod r#the_wrath_of_khan;
+
 #[path = "../unsized_object_templates.rs"]
 mod r#unsized_object_templates;

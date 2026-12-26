@@ -506,6 +506,34 @@ impl Plan {
         }
     }
 }
+// Candidate-only first seven adjustment for the native benchmark.
+pub(crate) fn mana_redraw(g: &GameState, p: PlayerId) -> Option<bool> {
+    let hand = inspect(g, p)?;
+    if hand.len() != 7 || hand.iter().any(|(id, _)| {
+        g.object(*id).is_some_and(|o| matches!(o.name.as_str(),
+            "Bazaar of Baghdad" | "Black Lotus" | "Ancient Tomb" | "Urza's Tower"
+            | "Urza's Mine" | "Urza's Power Plant" | "Lion's Eye Diamond"))
+    }) {
+        return None;
+    }
+    let cards = hand.iter().map(|(_, c)| *c).collect::<Vec<_>>();
+    let x = first_seven(&cards, g.turn.active_player == p);
+    let cycle = hand.iter().any(|(id, _)| g.object(*id).is_some_and(|o|
+        matches!(o.name.as_str(), "Lórien Revealed" | "Troll of Khazad-dûm" |
+        "Oliphaunt" | "Generous Ent" | "Eagles of the North")));
+    if x[1] == 1 && x[13] == 0 && !cycle && x[22] == 0 {
+        // A single source needs actual early pressure or a way to find land.
+        return Some(x[21] == 0 || x[20] < 2);
+    }
+    if x[2] + x[3] == 1 && x[20] >= 2 && x[21] + x[22] > 0 && x[23] == 0 {
+        return Some(false);
+    }
+    if x[4] + x[5] == 1 && x[20] == 0 && x[25] == 0 {
+        return Some(true);
+    }
+    None
+}
+
 // Reconsider only the first seven. Use the registered list to distinguish
 // decks that need an enabler from those that can play an ordinary curve.
 pub(crate) fn competitive_redraw(

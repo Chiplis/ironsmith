@@ -301,7 +301,6 @@ fn scenario(defs:&HashMap<String,CardDefinition>,name:&str,rounds:usize,accept:b
     Ok((actual,json!({"initial":initial,"events":events,"choices":dm.trace})))
 }
 #[test]
-#[ignore="manual strict paid-cast counter trigger audit; inspect report row statuses"]
 fn report_counter_outcome_execution(){
  let root=std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
  let paths=[std::env::current_exe().unwrap(),ironsmith_tools::default_cards_path(),root.join("crates/ironsmith-tools/tests/runtime_counter_outcome_reproductions.rs")];

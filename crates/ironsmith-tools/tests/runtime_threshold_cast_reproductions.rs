@@ -183,7 +183,6 @@ fn hash(path: &std::path::Path) -> String {
         .collect()
 }
 #[test]
-#[ignore = "report generation only; inspect expected/actual rows"]
 fn report_threshold_casts() {
     let path = ironsmith_tools::default_cards_path();
     let names = ["The Capitoline Triad", "Sound the Trumpets"].map(str::to_string);

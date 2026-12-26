@@ -4656,7 +4656,7 @@ mod tests {
         let charts = card("Consult the Star Charts", CardType::Instant);
         let first = game.create_object_from_card(&scepter, alice, Zone::Battlefield);
         let second = game.create_object_from_card(&scepter, alice, Zone::Battlefield);
-        let mut exile = |game: &mut GameState, card| game.create_object_from_card(card, alice, Zone::Exile);
+        let exile = |game: &mut GameState, card| game.create_object_from_card(card, alice, Zone::Exile);
         let views = SnapshotObjectViewCache::default();
         let none = HashSet::new();
         let shown = |game: &GameState| {

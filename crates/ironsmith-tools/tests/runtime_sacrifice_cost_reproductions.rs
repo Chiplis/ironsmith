@@ -185,7 +185,6 @@ fn probe(def: &CardDefinition, available: usize, wanted: usize) -> Value {
     json!({"actual":{"cast_error":error,"reached_stack":game.stack.iter().any(|entry| game.object(entry.object_id).is_some_and(|o| o.name == def.name())),"mana_paid":before-game.player(alice()).unwrap().mana_pool.total(),"sacrificed":count(Zone::Graveyard),"witnesses_remaining":count(Zone::Battlefield)},"choices":dm.choices})
 }
 #[test]
-#[ignore = "manual expected-result audit; inspect JSON row statuses"]
 fn report_sacrifice_cost_execution() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let paths = [

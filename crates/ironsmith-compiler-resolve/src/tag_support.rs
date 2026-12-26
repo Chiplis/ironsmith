@@ -2288,6 +2288,11 @@ pub fn effect_references_it_tag(effect: &EffectAst) -> bool {
 
     match effect {
         EffectAst::SubjectVerb(subject_verb) => match &subject_verb.action {
+            // The amount is evaluated before the keyword's own land target
+            // can be an antecedent. Import the event object if it is read.
+            SubjectVerbActionAst::KeywordActions(KeywordActionAst::Earthbend { counters, .. }) => {
+                value_references_tag(counters, crate::tag::CompilerReferenceTag::It.as_str())
+            }
             SubjectVerbActionAst::Damage(DamageActionAst::DealDamageBySources { sources, amount, target, .. }) => {
                 let tag=crate::tag::CompilerReferenceTag::It.as_str();
                 value_references_tag(amount,tag) || target_references_tag(target,tag)

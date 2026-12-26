@@ -9,7 +9,7 @@ move reader. The archived weights are for offline testing only.
 
 ## Promotion decision
 
-The sixth checkpoint was promoted by request below the original target. The closest candidate won 50 of 96
+The sixth checkpoint became the baseline for [manual tuning](MANUAL.md). The closest candidate won 50 of 96
 scheduled games, eight wins short of the 58 required. Each test used
 48 distinct mainboards across six formats. No lists were reused between
 tests or included in the 450 training lists.

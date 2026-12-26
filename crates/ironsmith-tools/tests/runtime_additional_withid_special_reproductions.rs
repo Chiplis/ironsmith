@@ -740,7 +740,6 @@ fn trial(
     )
 }
 #[test]
-#[ignore = "Explicit fixed additional choose/WithId cost family audit"]
 fn report_additional_withid_special() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let input = root.join("reports/runtime-audit/additional-withid-special-frozen-inputs.json");

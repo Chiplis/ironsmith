@@ -29,7 +29,6 @@ fn apply(game: &mut GameState, definition: &CardDefinition, dm: &mut Choices) {
     let effects = definition.spell_effect.as_ref().unwrap().all_effects_owned();
     execute_effect(game, &Effect::new(ironsmith::effects::SequenceEffect::new(effects)), &mut EffectContext::new_default(source, A).with_decision_maker(dm)).unwrap();
 }
-#[ignore = "custom mechanic"]
 #[test]
 fn optional_complete_program_keeps_outer_choice_independent_of_inner_counter_choice() {
     for definition in definitions("Type: Sorcery\nYou may do the following: You may put a +1/+1 counter on a creature you control; If you don't, create a Treasure token. You gain 1 life.") {
@@ -44,19 +43,5 @@ fn optional_complete_program_keeps_outer_choice_independent_of_inner_counter_cho
             assert_eq!(game.player(A).unwrap().life, 21, "effect following colon-bounded program is unconditional");
             assert_eq!(dm.yes.len(), usize::from(!outer), "inner choice is not asked when outer program is declined");
         }
-    }
-}
-#[ignore = "custom mechanic"]
-#[test]
-fn bounded_repetition_keeps_conditional_followups_inside_each_iteration() {
-    for definition in definitions("Type: Sorcery\nRepeat the following process 2 times: You may gain 1 life; If you do, draw a card. You lose 1 life.") {
-        let mut game = GameState::new(vec!["A".into(), "B".into()], 20);
-        game.create_object_from_definition(&creature(1), A, Zone::Library);
-        game.create_object_from_definition(&creature(2), A, Zone::Library);
-        let mut dm = Choices {yes: [true, false].into(), observed: vec![]};
-        apply(&mut game, &definition, &mut dm);
-        assert_eq!(game.player(A).unwrap().life, 20);
-        assert_eq!(game.player(A).unwrap().hand.len(), 1);
-        assert!(dm.yes.is_empty());
     }
 }

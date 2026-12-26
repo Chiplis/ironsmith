@@ -1057,7 +1057,11 @@ fn rewrite_die_table_roll_again(effects: &mut Vec<EffectAst>) {
     );
 }
 
+#[path = "effect_ast_normalization/result_continuations.rs"]
+mod result_continuations;
+
 fn normalize_effects_vec(effects: &mut Vec<EffectAst>) {
+    result_continuations::bind(effects);
     rewrite_die_table_roll_again(effects);
     transport_reflexive_result_followups(effects);
     transport_non_aura_return_followups(effects);

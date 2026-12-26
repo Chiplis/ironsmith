@@ -316,7 +316,7 @@ pub(crate) use self::normalize_common::{
     describe_turn_history_for_each_basis, describe_value, party_size_multiplier,
 };
 pub use self::oracle_style::canonical_compiled_lines;
-pub use self::render_effects::compile_effect_list;
+pub use self::render_effects::sequences_and_votes::compile_effect_list;
 pub(crate) use self::render_effects::{describe_effect, describe_for_each_multiplier_and_basis};
 
 pub(crate) fn pluralize_noun_phrase_for_trigger(phrase: &str) -> String {

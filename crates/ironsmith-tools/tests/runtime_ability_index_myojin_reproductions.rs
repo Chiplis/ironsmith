@@ -452,7 +452,6 @@ fn run(def: &CardDefinition, mode: usize) -> Result<Value, String> {
     )
 }
 #[test]
-#[ignore = "manual scoped conditional index state transition report"]
 fn report_myojin_activations() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let inventory =

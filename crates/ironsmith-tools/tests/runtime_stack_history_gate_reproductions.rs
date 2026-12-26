@@ -210,7 +210,6 @@ fn scenario(def: &CardDefinition, n: usize) -> Result<(Value, Value), String> {
     ))
 }
 #[test]
-#[ignore = "audit observations; no whole-card correctness assertion"]
 fn report_stack_history_gates() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let inventory =

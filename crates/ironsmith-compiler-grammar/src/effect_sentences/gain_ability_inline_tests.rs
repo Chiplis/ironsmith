@@ -1705,7 +1705,6 @@ fn grant_recipient_demonstrative_preserves_noun_without_new_current_type_constra
 
 
 
-#[ignore = "custom mechanic"]
 #[test]
 fn custom_keyword_identity_component_is_bounded_and_composes_with_real_activation() {
     for name in ["improve","steady craft"] {
@@ -1723,7 +1722,6 @@ fn custom_keyword_identity_component_is_bounded_and_composes_with_real_activatio
 
 
 
-#[ignore = "custom mechanic"]
 #[test]
 fn quoted_identity_operand_and_labeled_trigger_remain_two_complete_grants() {
     for separator in [", and ", " and "] {

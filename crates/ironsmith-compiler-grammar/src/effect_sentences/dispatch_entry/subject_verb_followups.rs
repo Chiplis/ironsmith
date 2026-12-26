@@ -2860,7 +2860,7 @@ const POST_PARSE_SUBJECT_VERB_FOLLOWUP_RULES: &[SubjectVerbPostParseRuleDef] = &
     ),
     post_followup_rule!(
         "delayed-trigger-result-followup",
-        &["if", "when", "it"],
+        &["if", "when", "it", "untap"],
         post_rule_delayed_trigger_result_followup
     ),
     post_followup_rule!(

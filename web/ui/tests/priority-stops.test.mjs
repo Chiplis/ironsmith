@@ -2,17 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CHECKING_PLAYABLE_ACTIONS, createPriorityStops } from '../src/lib/priority-stops.js';
 
-// Conditional stops stay quiet unless a test says the seat can act.
+// Use an actionable priority window unless a test specifies otherwise.
 const state = (changes = {}) => ({
   turn_number: 2, active_player: 1, perspective: 0, phase: 'beginning phase', step: 'upkeep',
-  stack_size: 0, stack_objects: [], decision: { kind: 'priority', player: 0, actions: [], can_act: false }, ...changes,
+  stack_size: 0, stack_objects: [], decision: { kind: 'priority', player: 0, actions: [], can_act: true }, ...changes,
 });
 const pass = { type: 'priority_action', action_ref: { kind: 'pass_priority' } };
 const cast = { type: 'priority_action', action_ref: { kind: 'cast_spell' } };
 const onStack = (id = 10) => state({ stack_size: 1, stack_objects: [{ id, controller: 0 }] });
-test('tracker cycles off (default) / I can act / every time', () => {
+test('tracker toggles off (default) / I can act', () => {
   const stops = createPriorityStops({ phaseStopsEnabled: true });
-  for (const expected of ['can_act', 'always', undefined]) {
+  for (const expected of ['can_act', undefined]) {
     stops.cycleStop('phase:Upkeep', state());
     assert.equal(stops.getSnapshot().stops['phase:Upkeep'], expected);
   }
@@ -32,7 +32,6 @@ test('I can act stops hold only when the seat can act, and wait while that is un
   stops.beforeCommand(pass, canAct(true));
   assert.equal(stops.stopReason(canAct(true)), null, 'acting consumes the stop for this step');
   stops.cycleStop('phase:Upkeep', state());
-  stops.cycleStop('phase:Upkeep', state());
   assert.equal(stops.stopReason(canAct(true)), null, 'off never stops');
   assert.equal(stops.awaitsCanAct(canAct(null)), false);
 });
@@ -49,7 +48,6 @@ test('I can act counts down on an opponent turn only once the seat can act', () 
 
 test('recurring stops do not retrigger in the same step, but return next turn', () => {
   const stops = createPriorityStops({ phaseStopsEnabled: true });
-  stops.cycleStop('phase:Upkeep', state());
   stops.cycleStop('phase:Upkeep', state());
   stops.beforeCommand(pass, state());
   assert.equal(stops.stopReason(onStack()), null);
@@ -92,8 +90,7 @@ test('combat step stops remain independent of a broad combat stop and rearm for 
   const stops = createPriorityStops({ phaseStopsEnabled: true });
   const combat = step => state({ phase: 'combat phase', step });
   stops.cycleStop('phase:Combat', combat('begin combat'));
-  stops.cycleStop('phase:Combat', combat('begin combat'));
-  stops.cycleStop('step:DeclareBlockers', combat('begin combat'));
+  stops.cycleStop('step:DeclareAttackers', combat('begin combat'));
   assert.match(stops.stopReason(combat('begin combat')), /Combat/);
   stops.beforeCommand(pass, combat('begin combat'));
   assert.equal(stops.stopReason(combat('declare attackers')), null);
@@ -114,7 +111,6 @@ test('mana activations never create a post-action timer', () => {
 test('cancelling a cast clears its pending window without consuming future step stops', () => {
   const stops = createPriorityStops({ phaseStopsEnabled: true });
   stops.cycleStop('phase:Draw', state());
-  stops.cycleStop('phase:Draw', state());
   stops.beforeCommand(cast, state());
   stops.cancelAction();
   stops.observe(state());
@@ -124,7 +120,6 @@ test('cancelling a cast clears its pending window without consuming future step 
 
 test('failed submissions restore a stop instead of silently consuming it', () => {
   const stops = createPriorityStops({ phaseStopsEnabled: true });
-  stops.cycleStop('phase:Upkeep', state());
   stops.cycleStop('phase:Upkeep', state());
   const checkpoint = stops.beforeCommand(pass, state());
   assert.equal(stops.stopReason(state()), null);
@@ -137,7 +132,6 @@ test('first-strike and regular damage have distinct recurring stops', () => {
   const stops = createPriorityStops({ phaseStopsEnabled: true });
   const damage = state({ phase: 'combat phase', step: 'combat damage', combat_damage_step: 'first_strike' });
   for (const key of ['FirstStrikeDamage', 'CombatDamage']) {
-    stops.cycleStop(`step:${key}`, state());
     stops.cycleStop(`step:${key}`, state());
   }
   assert.equal(stops.stopReason(damage), 'stop at FirstStrikeDamage');
@@ -156,7 +150,7 @@ for (const [key, current] of [
 ]) {
   test(`${key} uses the shared countdown on an opponent's turn`, () => {
     let clock = 100;
-    const stops = createPriorityStops({ phaseStopsEnabled: true, now: () => clock, initialStops: { [key]: 'always' } });
+    const stops = createPriorityStops({ phaseStopsEnabled: true, now: () => clock, initialStops: { [key]: 'can_act' } });
     stops.observe(current);
     const window = stops.getSnapshot().window;
     assert.equal(window.kind, 'phase-stop');
@@ -175,7 +169,7 @@ for (const [key, current] of [
 }
 
 test('holding an opponent phase stop cancels its timer; disabling keeps the stop manual', () => {
-  const stops = createPriorityStops({ phaseStopsEnabled: true, initialStops: { 'phase:Upkeep': 'always' } });
+  const stops = createPriorityStops({ phaseStopsEnabled: true, initialStops: { 'phase:Upkeep': 'can_act' } });
   stops.observe(state());
   assert.equal(stops.hold(state()), true);
   stops.observe(state());
@@ -190,8 +184,8 @@ test('holding an opponent phase stop cancels its timer; disabling keeps the stop
 
 test('phase timers never skip own-turn stops, blockers choices, or stack responses', () => {
   for (const current of [state({ active_player: 0 }), onStack(), state({ decision: { kind: 'blockers', player: 0 } })]) {
-    const stops = createPriorityStops({ phaseStopsEnabled: true, initialStops: { 'phase:Upkeep': 'always' } });
-    assert.equal(stops.stopReason(current), 'stop at Upkeep');
+    const stops = createPriorityStops({ phaseStopsEnabled: true, initialStops: { 'phase:Upkeep': 'can_act' } });
+    assert.equal(stops.stopReason(current), current.decision.kind === 'priority' ? 'stop at Upkeep' : null);
     assert.equal(stops.getSnapshot().window, null);
   }
 });
@@ -207,7 +201,7 @@ for (const kind of ['cast_spell', 'activate_ability']) {
 
 test('phase countdown survives analysis updates but cannot pass stale priority', () => {
   let clock = 0;
-  const stops = createPriorityStops({ phaseStopsEnabled: true, now: () => clock, initialStops: { 'phase:Upkeep': 'always' } });
+  const stops = createPriorityStops({ phaseStopsEnabled: true, now: () => clock, initialStops: { 'phase:Upkeep': 'can_act' } });
   stops.observe(state());
   const id = stops.getSnapshot().window.id;
   stops.armWindow(id);
@@ -266,7 +260,7 @@ test('white holds whenever any spell is on the stack, including below abilities'
 
 test('yellow removes every countdown; changing modes applies immediately', () => {
   const stops = createPriorityStops({ resolveMode: 'off', phaseStopsEnabled: true,
-    initialStops: { 'phase:Upkeep': 'always' } });
+    initialStops: { 'phase:Upkeep': 'can_act' } });
   stops.observe(onStack());
   assert.ok(stops.getSnapshot().window);
   stops.setResolveMode('safe');
@@ -290,26 +284,24 @@ test('seat stops override defaults independently and persist every mode', async 
   const controller = createPriorityStops({ storage });
   assert.deepEqual(controller.getSnapshot().stops, DEFAULT_PRIORITY_STOPS);
   for (const player of [0, 1, 2, 3]) {
-    const expected = player === 0 ? { 'phase:Main': 'always', 'phase:Main2': 'can_act' }
+    const expected = player === 0 ? { 'phase:Main': 'can_act', 'phase:Main2': 'can_act' }
       : { 'phase:Main': 'can_act', 'phase:End': 'can_act' };
     expected['step:DeclareAttackers'] = 'can_act';
     expected['step:DeclareBlockers'] = 'can_act';
     for (const key of PRIORITY_STOP_KEYS) assert.equal(priorityStopMode(controller.getSnapshot().stops, key, player), expected[key]);
   }
   controller.cycleStop('phase:Main', state(), 1);
-  assert.equal(readStoredPriorityStops(storage)['player:1:phase:Main'], 'always');
-  controller.cycleStop('phase:Main', state(), 1);
+  assert.equal(readStoredPriorityStops(storage)['player:1:phase:Main'], 'off');
   let stops = controller.getSnapshot().stops;
   assert.equal(priorityStopMode(stops, 'phase:Main', 1), undefined);
-  assert.equal(priorityStopMode(stops, 'phase:Main', 0), 'always');
+  assert.equal(priorityStopMode(stops, 'phase:Main', 0), 'can_act');
   assert.equal(priorityStopMode(readStoredPriorityStops(storage), 'phase:Main', 1), undefined);
   controller.cycleStop('phase:End', state(), 0);
-  controller.cycleStop('phase:End', state(), 0);
   stops = readStoredPriorityStops(storage);
-  assert.equal(priorityStopMode(stops, 'phase:End', 0), 'always');
+  assert.equal(priorityStopMode(stops, 'phase:End', 0), 'can_act');
   assert.equal(priorityStopMode(stops, 'phase:End', 1), 'can_act');
   assert.equal(priorityStopsForPlayer(stops, 1)['phase:Main'], undefined);
-  assert.equal(priorityStopsForPlayer(stops, 0)['phase:End'], 'always');
+  assert.equal(priorityStopsForPlayer(stops, 0)['phase:End'], 'can_act');
   controller.cycleStop('phase:Main', state(), 1);
   assert.equal(controller.getSnapshot().stops['player:1:phase:Main'], undefined, 'back to the default');
 });
@@ -318,8 +310,8 @@ test('cycling a different seat uses its own defaults and restores any saved glob
   const controller = createPriorityStops({ initialStops: { 'phase:End': 'off' } });
   const current = state({ perspective: 2, active_player: 2 });
   for (const [key, expected] of [
-    ['phase:Main', ['always', 'off', undefined]],
-    ['phase:End', ['can_act', 'always', undefined]],
+    ['phase:Main', ['off', undefined]],
+    ['phase:End', ['can_act', undefined]],
   ]) {
     for (const mode of expected) {
       controller.cycleStop(key, current, 0);
@@ -329,14 +321,14 @@ test('cycling a different seat uses its own defaults and restores any saved glob
   assert.deepEqual(controller.getSnapshot().stops, { 'phase:End': 'off' });
 });
 
-test('version 2 saves keep deliberate every-time stops and inherit the current defaults', async () => {
+test('version 2 saves convert deliberate every-time stops and inherit the current defaults', async () => {
   const { priorityStopMode, readStoredPriorityStops } = await import('../src/lib/priority-stops.js');
   const storage = { getItem: () => JSON.stringify({ version: 2, stops: {
     'phase:Main': 'always', 'phase:Main2': 'always', 'step:DeclareBlockers': 'always', 'player:1:phase:End': 'off' } }) };
   const stops = readStoredPriorityStops(storage);
-  assert.equal(priorityStopMode(stops, 'phase:Main', 0), 'always');
+  assert.equal(priorityStopMode(stops, 'phase:Main', 0), 'can_act');
   assert.equal(priorityStopMode(stops, 'phase:Main2', 0), 'can_act');
-  assert.equal(priorityStopMode(stops, 'step:DeclareBlockers', 0), 'always');
+  assert.equal(priorityStopMode(stops, 'step:DeclareBlockers', 0), 'can_act');
   assert.equal(priorityStopMode(stops, 'phase:End', 1), 'can_act');
 });
 
@@ -415,7 +407,6 @@ for (const active_player of [0, 1]) {
     assert.equal(stops.stopReason(combat, null), CHECKING_PLAYABLE_ACTIONS);
     assert.equal(stops.stopReason(combat, true), 'stop at DeclareAttackers');
     stops.cycleStop('step:DeclareAttackers', combat, active_player);
-    stops.cycleStop('step:DeclareAttackers', combat, active_player);
     assert.equal(stops.stopReason(combat, true), null);
   });
 
@@ -431,3 +422,10 @@ for (const active_player of [0, 1]) {
     assert.equal(stops.stopReason(combat, true), null);
   });
 }
+
+test('existing saved stops become conditional and explicit off overrides survive', async () => {
+  const { readStoredPriorityStops } = await import('../src/lib/priority-stops.js');
+  const stops = { 'player:1:phase:Main2': 'off', 'phase:Upkeep': 'always', 'phase:End': 'can_act' };
+  const saved = readStoredPriorityStops({ getItem: () => JSON.stringify({ version: 3, stops }) });
+  assert.deepEqual(saved, { ...stops, 'phase:Upkeep': 'can_act' });
+});

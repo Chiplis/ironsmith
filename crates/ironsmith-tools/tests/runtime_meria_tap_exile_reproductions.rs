@@ -749,7 +749,6 @@ fn meria_trial(defs: &HashMap<String, CardDefinition>, variant: &str) -> Result<
     )
 }
 #[test]
-#[ignore = "Single tap direct-effect cost outcomes and actual resource controls"]
 fn report_meria_tap_exile() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let input = root.join("reports/runtime-audit/meria-tap-exile-frozen-inputs.json");

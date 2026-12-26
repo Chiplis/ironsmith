@@ -644,7 +644,6 @@ fn normalize(v: &Value, p: &str, ids: &mut Vec<String>) -> Value {
     }
 }
 #[test]
-#[ignore = "remaining canonical counter-removal costs"]
 fn report_counter_cost_remaining() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let input = root.join("reports/runtime-audit/counter-cost-remaining-frozen-inputs.json");

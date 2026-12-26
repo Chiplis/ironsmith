@@ -1598,12 +1598,14 @@ fn try_compile_timing_and_control_effect_inner(
                 );
                 return Ok(Some((vec![effect], Vec::new())));
             }
-            // "At this turn's next end of combat, ...": the step trigger has no
+            // The next beginning or end of combat this turn has no
             // event object, so its body keeps the scheduling instruction's
             // references (as an unqualified end-of-combat delay does), and
             // the registration expires at end of turn.
-            if matches!(trigger_without_intro(trigger), TriggerSpec::EndOfCombat)
-                && *one_shot
+            if matches!(
+                trigger_without_intro(trigger),
+                TriggerSpec::EndOfCombat | TriggerSpec::BeginningOfCombat(_)
+            ) && *one_shot
                 && !*until_end_of_combat
                 && !*attach_to_previous_ability
             {
@@ -1611,7 +1613,7 @@ fn try_compile_timing_and_control_effect_inner(
                     compile_delayed_effects_preserving_outer_context(effects, ctx)?;
                 let effect = Effect::new(
                     crate::effects::ScheduleDelayedTriggerEffect::new(
-                        ironsmith_core::DelayedTriggerSpec::EndOfCombat,
+                        compile_delayed_trigger_spec(trigger)?,
                         delayed_effects,
                         true,
                         Vec::new(),
@@ -2703,7 +2705,16 @@ fn compile_conditional_ast(
     // A trailing condition's `it` ("Exile target creature if its power ...")
     // names the target its own consequence announces, even when an earlier
     // antecedent (an additional-cost reveal) is still in scope.
-    let antecedent_choice = if predicate_references_it
+    // A postcondition gates the modification, not the announced target.
+    // Publish its identity even when the condition itself does not read it,
+    // so a later action can use that object on either path.
+    let exports_modified_target = trailing
+        && matches!(true_choices.as_slice(), [choice] if choice.is_target()
+            && choose_spec_targets_object(choice)
+            && tagged_alias_for_choice(&true_effects, choice).is_some())
+        && true_effects.iter().any(|e| e.downcast_ref::<crate::effects::TaggedEffect>()
+            .is_some_and(|t| t.effect.downcast_ref::<crate::effects::ApplyContinuousEffect>().is_some()));
+    let antecedent_choice = if (predicate_references_it || exports_modified_target)
         && (trailing || (saved_last_tag.is_none() && !saved_source_object_antecedent))
     {
         let mut antecedent_choice = None;

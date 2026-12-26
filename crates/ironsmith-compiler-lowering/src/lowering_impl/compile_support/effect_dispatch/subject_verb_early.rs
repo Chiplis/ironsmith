@@ -962,7 +962,7 @@ pub(super) fn compile_subject_verb_early(
         SubjectVerbActionAst::KeywordActions(KeywordActionAst::Discover { count }) => {
             // "Discover X, where X is the exiled card's mana value" reads a
             // paid or earlier object; bind that reference like other amounts.
-            compile_subject_verb_player_value_effect(
+            let (mut effects, choices) = compile_subject_verb_player_value_effect(
                 role,
                 player,
                 count,
@@ -973,7 +973,15 @@ pub(super) fn compile_subject_verb_early(
                 true,
                 Effect::discover,
                 Effect::discover_player,
-            )
+            )?;
+            // Discover exports the card that was cast or moved to hand.
+            if let Some(tag) = ctx.take_reserved_object_result_tag("discovered")
+                && let Some(discover) = effects.pop()
+            {
+                effects.push(discover.tag(tag.clone()));
+                ctx.last_object_tag = Some(tag);
+            }
+            Ok((effects, choices))
         }
         SubjectVerbActionAst::KeywordActions(KeywordActionAst::Fateseal { count }) => {
             compile_subject_verb_player_value_effect(
@@ -2110,7 +2118,7 @@ pub(super) fn compile_subject_verb_early(
             if !individual_targets
                 && ctx.auto_tag_object_targets
                 && target.is_target()
-                && target.count().is_single()
+                && target.count().max == Some(1)
                 && selected_object_filter(&target).is_some()
             {
                 // Keep an explicitly targeted Attach destination available to

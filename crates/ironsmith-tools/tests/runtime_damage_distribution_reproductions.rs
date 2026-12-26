@@ -105,23 +105,3 @@ fn run(defs:&HashMap<String,CardDefinition>,name:&str,amounts:&[u32],mode:&str)-
     Ok((actual,json!({"cast":cast,"response":response,"choices":dm.trace,"requested_targets":format!("{requested_targets:?}"),"requested_distribution":amounts})))
 }
 fn hash(p:&std::path::Path)->String{Sha256::digest(std::fs::read(p).unwrap()).iter().map(|b|format!("{b:02x}")).collect()}
-#[test]
-#[ignore="distribution audit reporter; inspect expected and actual states"]
-fn report_distribution(){
-    let input=std::path::PathBuf::from(std::env::var("AUDIT_RUNTIME_INVENTORY").unwrap());let payloads:Value=serde_json::from_slice(&std::fs::read(&input).unwrap()).unwrap();let mut defs=HashMap::new();let mut artifacts=vec![];
-    let names=["Arc Lightning","Flames of the Firebrand","Electrolyze","Forked Bolt","Pyrotechnics","Twin Bolt","Chandra's Pyrohelix","Magic Missile"];
-    for p in payloads["cards"].as_array().unwrap(){let n=p["name"].as_str().unwrap();if !names.contains(&n)&&n!="Unsummon"{continue;}let(a,d)=ironsmith_registry::compile_builder_to_artifact(ironsmith_compiler::CardDefinitionBuilder::new(CardId::new(),n),p["parse_input"].as_str().unwrap(),false).unwrap();artifacts.push(json!({"card":n,"checksum":a.payload_checksum,"definition":a.payload.definition}));defs.insert(n.to_string(),d);}
-    let mut rows=vec![];
-    for name in names{
-        let(total,cost)=match name{"Arc Lightning"|"Flames of the Firebrand"|"Magic Missile"=>(3,3),"Electrolyze"=>(2,3),"Forked Bolt"=>(2,1),"Pyrotechnics"=>(4,5),_=>(2,2)};
-        let splits:Vec<Vec<u32>>=match total{2=>vec![vec![2],vec![1,1]],3=>vec![vec![3],vec![2,1],vec![1,2],vec![1,1,1]],_=>vec![vec![4],vec![3,1],vec![1,3],vec![2,2],vec![2,1,1],vec![1,1,1,1]]};
-        for (mode,amounts) in splits.into_iter().map(|v|("stable",v)).chain([("remove_one",vec![1,total-1]),("remove_all",vec![total])]){
-            let mut life=vec![20,20,20];if mode=="stable"{life[1]-=amounts[0] as i32;if amounts.len()>1{life[2]-=amounts[1] as i32;}}else if mode=="remove_one"{life[1]-=amounts[1] as i32;}
-            let draw=usize::from(name=="Electrolyze"&&mode!="remove_all");let expected=json!({"error":null,"first_creature_on_battlefield":mode=="stable","life":life,"creature_damage":[amounts.get(2).copied().unwrap_or(0),amounts.get(3).copied().unwrap_or(0)],"hand":draw+usize::from(mode!="stable"),"library":8-draw});
-            let(status,actual,evidence)=match run(&defs,name,&amounts,mode){Ok((a,e))=>(if !e["cast"].is_null()&&e["cast"]["mana_paid"]!=cost{"fixture_payment_error"}else if a==expected{"expected_result_observed"}else if !a["error"].is_null(){"execution_failed"}else{"semantic_mismatch"},a,e),Err(e)=>("fixture_or_producer_error",json!({"error":e}),Value::Null)};
-            rows.push(json!({"card":name,"scenario":{"distribution":amounts,"targets":mode},"status":status,"expected":expected,"actual":actual,"fixture_evidence":evidence}));
-        }
-    }
-    let root=std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");let binary=std::env::current_exe().unwrap();let r=json!({"scope":"Strict canonical paid fixed-total divided damage spells; explicit legal targets and exact positive announced distributions; target-by-target life and marked-damage assertions, Electrolyze draw, three players. Actual paid Unsummon responses remove one or all targets; remaining damage keeps the announced split. Does not use SelectFirst's empty distribution response.","rows":rows,"artifacts":artifacts,"provenance":{"binary":binary,"binary_sha256":hash(&binary),"inventory_sha256":hash(&input),"source_sha256":hash(&root.join("crates/ironsmith-tools/tests/runtime_damage_distribution_reproductions.rs")),"runtime_stack_bytes":67108864}});
-    std::fs::write(root.join("reports/runtime-audit/damage-distribution-reproductions.json"),serde_json::to_string_pretty(&r).unwrap()).unwrap();println!("{}",serde_json::to_string_pretty(&r).unwrap());
-}

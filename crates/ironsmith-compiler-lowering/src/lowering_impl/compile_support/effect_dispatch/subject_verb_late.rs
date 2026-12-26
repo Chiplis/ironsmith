@@ -846,13 +846,18 @@ pub(super) fn compile_subject_verb_late(
                 };
                 specs.push(ChooseSpec::EachPlayer(player.clone()));
             }
-            Ok((
-                vec![Effect::new(crate::effects::DealDamageToRecipientsEffect {
-                    amount,
-                    recipients: specs,
-                })],
-                Vec::new(),
-            ))
+            let mut damage = Effect::new(crate::effects::DealDamageToRecipientsEffect {
+                amount,
+                recipients: specs,
+            });
+            // "Creatures dealt damage this way" requires the actual affected
+            // set, including prevention, not the full list of recipients.
+            if ctx.auto_tag_object_targets {
+                let tag = reserved_or_next_object_tag(ctx, "damaged");
+                damage = damage.tag(tag.clone());
+                ctx.last_object_tag = Some(tag);
+            }
+            Ok((vec![damage], Vec::new()))
         }
         SubjectVerbActionAst::Damage(DamageActionAst::DealDamageEach { amount, filter }) => {
             let outer_env = current_reference_env(ctx);

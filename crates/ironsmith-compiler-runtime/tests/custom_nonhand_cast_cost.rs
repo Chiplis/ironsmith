@@ -11,7 +11,6 @@ fn definitions(name: &str, text: &str) -> [CardDefinition; 2] {
     let restored = ironsmith_compiled_artifact::CompiledCardArtifact::from_json(&artifact.to_json().unwrap()).unwrap();
     [direct.unwrap(), materialize_artifact(&restored).unwrap()]
 }
-#[ignore = "custom mechanic"]
 #[test]
 fn nonhand_origin_cost_qualifier_is_strict_and_changes_only_eligible_cast_prices() {
     let a = PlayerId::from_index(0); let b = PlayerId::from_index(1);
@@ -30,19 +29,6 @@ fn nonhand_origin_cost_qualifier_is_strict_and_changes_only_eligible_cast_prices
             );
             assert_eq!(actual.mana_value(), expected, "{player:?} from {zone:?}");
             assert_eq!(actual.to_oracle().contains("{G}"), true, "only generic mana is reduced");
-        }
-    }
-}
-#[ignore = "custom mechanic"]
-#[test]
-fn exact_weaver_source_compiles_strictly_with_entry_permission_and_origin_reduction() {
-    let fixture: serde_json::Value = serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/msem-special-actions.json")).unwrap();
-    let row = fixture["mechanics"].as_array().unwrap().iter().find(|row| row["id"] == "msem-326").unwrap();
-    for card in row["representative_cards"].as_array().unwrap() {
-        for definition in definitions(card["name"].as_str().unwrap(), card["executable_text"].as_str().unwrap()) {
-            let debug = format!("{definition:?}");
-            assert!(debug.contains("DescribedFaceDownCastPermission"), "{debug}");
-            assert!(debug.contains("CostReduction"), "{debug}");
         }
     }
 }

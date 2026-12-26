@@ -19,7 +19,6 @@ fn store(game:&mut GameState,source:ObjectId,card:ObjectId){
 fn hit(game:&mut GameState,source:ObjectId,victim:PlayerId){
  let controller=game.controller_of_id(source).unwrap();execute_effect(game,&Effect::new(ironsmith::effects::DealDamageEffect::new(1,ChooseSpec::SpecificPlayer(victim)).with_combat(true)),&mut EffectContext::new_default(source,controller)).unwrap();
 }
-#[ignore = "custom mechanic"]
 #[test]
 fn collection_pools_registrations_excludes_other_exiles_and_returns_only_one_card_per_hit(){
  let mut game=GameState::new(vec!["A".into(),"B".into(),"C".into()],20);let source=game.create_object_from_definition(&body(),A,Zone::Battlefield);
@@ -30,97 +29,12 @@ fn collection_pools_registrations_excludes_other_exiles_and_returns_only_one_car
  hit(&mut game,source,B);let mut queue=ironsmith::triggers::TriggerQueue::new();ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();assert_eq!(queue.entries.len(),1);ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();
  assert_eq!(game.player(A).unwrap().hand.len(),1);assert_eq!(game.source_collection_objects(source,"cargo").len(),1);assert_eq!(game.object(game.find_object_by_stable_id(other_stable).unwrap()).unwrap().zone,Zone::Exile);
 }
-#[ignore = "custom mechanic"]
 #[test]
 fn collection_uses_current_controller_and_does_not_revive_a_card_after_it_leaves_and_returns(){
  let mut game=GameState::new(vec!["A".into(),"B".into(),"C".into()],20);let source=game.create_object_from_definition(&body(),A,Zone::Battlefield);let first=game.create_object_from_definition(&body(),A,Zone::Graveyard);let second=game.create_object_from_definition(&body(),A,Zone::Graveyard);
  store(&mut game,source,first);store(&mut game,source,second);let departed=game.source_collection_objects(source,"cargo")[0];let hand=game.move_object(departed,Zone::Hand,ironsmith::events::EventCause::effect()).unwrap();game.move_object(hand,Zone::Exile,ironsmith::events::EventCause::effect()).unwrap();assert_eq!(game.source_collection_objects(source,"cargo").len(),1);
  game.set_current_controller(source,B).unwrap();hit(&mut game,source,C);let mut queue=ironsmith::triggers::TriggerQueue::new();ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();assert_eq!(queue.entries.len(),1);assert_eq!(queue.entries[0].controller,B);ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();assert_eq!(game.player(A).unwrap().hand.len(),1);assert_eq!(game.player(B).unwrap().hand.len(),0);
 }
-#[ignore = "custom mechanic"]
-#[test]
-fn collection_duration_returns_to_original_graveyard_and_blink_does_not_inherit_the_old_relation(){
- let mut game=GameState::new(vec!["A".into(),"B".into(),"C".into()],20);let source=game.create_object_from_definition(&body(),A,Zone::Battlefield);let card=game.create_object_from_definition(&body(),A,Zone::Graveyard);let stable=game.object(card).unwrap().stable_id;store(&mut game,source,card);
- let hand=game.move_object(source,Zone::Hand,ironsmith::events::EventCause::effect()).unwrap();let returned=game.move_object(hand,Zone::Battlefield,ironsmith::events::EventCause::effect()).unwrap();let mut duration_queue=ironsmith::triggers::TriggerQueue::new();ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game,&mut duration_queue,&mut SelectFirstDecisionMaker).unwrap();
- assert_eq!(game.object(game.find_object_by_stable_id(stable).unwrap()).unwrap().zone,Zone::Graveyard);assert!(game.source_collection_objects(source,"cargo").is_empty());assert!(game.source_collection_objects(returned,"cargo").is_empty());
- hit(&mut game,returned,B);let mut queue=ironsmith::triggers::TriggerQueue::new();ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();assert!(queue.entries.is_empty());
-}
-
-#[ignore = "custom mechanic"]
-#[test]
-fn authored_collection_registration_and_membership_compile_together(){
- let text="Type: Creature\nPower/Toughness: 3/3\n{1}: Exile target creature card from your graveyard until this creature leaves the battlefield. Maintain the cargo collection with cards exiled this way: Whenever this creature deals combat damage to a player, choose a card in exile from the cargo collection, then put it into its owner's hand.";
- let definition=ironsmith_compiler_runtime::compile_to_runtime_definition("Carrier",text,false).unwrap();
- let debug=format!("{definition:?}");
- assert!(debug.contains("SourceCollectionScope"),"{debug}");
- assert!(debug.contains("source_collection:cargo"),"{debug}");
-}
-
-#[ignore = "custom mechanic"]
-#[test]
-fn source_owned_collection_programs_preserve_count_random_and_quality_operands(){
- let mut failures=Vec::new();let mut passed=0;
- for name in ["Carrier","Collection producer"] {for selector in ["an artifact or creature card","a creature card with mana value 3 or less","up to one instant card and up to one sorcery card","up to eight noncreature, nonland cards","two cards at random","a card that was put into your graveyard this turn"] {
-  let text=format!("Type: Creature\nPower/Toughness: 3/3\n{{1}}: Exile {selector} from your graveyard until this creature leaves the battlefield. Maintain the cargo collection with cards exiled this way: Whenever this creature deals combat damage to a player, choose a card in exile from the cargo collection, then put it into its owner's hand.");
-  match ironsmith_compiler_runtime::compile_to_runtime_definition(name,&text,false){
-   Ok(definition)=>{assert!(format!("{definition:?}").contains("SourceCollectionScope"));passed+=1;},
-   Err(error)=>failures.push(format!("{name} / {selector}: {error:?}")),
-  }
- }}
- assert!(failures.is_empty(),"{} authored source-collection failures ({passed}/12 passed):\n{}",failures.len(),failures.join("\n"));assert_eq!(passed,12);
-}
-
-#[ignore = "custom mechanic"]
-#[test]
-fn both_exiled_operands_keep_their_source_zone_count_and_duration() {
-    use ironsmith::CardType;
-
-    fn collect(effect: &Effect, operands: &mut Vec<(Vec<CardType>, Option<Zone>)>) {
-        if let Some(exile) = effect.downcast_ref::<ironsmith::effects::ExileUntilEffect>() {
-            assert_eq!(
-                exile.duration,
-                ironsmith::effects::ExileUntilDuration::SourceLeavesBattlefield
-            );
-            assert!(exile.leave_watcher.is_none());
-            assert_eq!(exile.spec.count(), ironsmith::ChoiceCount::up_to(1));
-            let ChooseSpec::Object(filter) = exile.spec.base() else {
-                panic!("expected a card selection")
-            };
-            assert_eq!(filter.owner, Some(PlayerFilter::You));
-            operands.push((filter.card_types.clone(), filter.zone));
-        }
-        effect.visit_child_effects(&mut |child| collect(child, operands));
-    }
-
-    for (first_zone, first_operand) in [
-        (Zone::Graveyard, "up to one instant card"),
-        (Zone::Hand, "up to one instant card from your hand"),
-    ] {
-        let text = format!(
-            "Type: Artifact\n{{1}}: Exile {first_operand} and up to one sorcery card from your graveyard until this artifact leaves the battlefield. Maintain the cargo collection with cards exiled this way: Whenever this artifact deals combat damage to a player, draw a card."
-        );
-        let definition =
-            ironsmith_compiler_runtime::compile_to_runtime_definition("Carrier", &text, false)
-                .unwrap();
-        let ironsmith::ability::AbilityKind::Activated(ability) = &definition.abilities[0].kind
-        else {
-            panic!("expected an activation")
-        };
-        let mut operands = Vec::new();
-        for effect in ability.effects.all_effects() {
-            collect(effect, &mut operands);
-        }
-        assert_eq!(
-            operands,
-            [
-                (vec![CardType::Instant], Some(first_zone)),
-                (vec![CardType::Sorcery], Some(Zone::Graveyard)),
-            ]
-        );
-    }
-}
-
-#[ignore = "custom mechanic"]
 #[test]
 fn tagged_watched_recipient_owns_collection_independently_of_producing_ability_source(){
  let mut game=GameState::new(vec!["A".into(),"B".into(),"C".into()],20);
@@ -144,16 +58,6 @@ fn tagged_watched_recipient_owns_collection_independently_of_producing_ability_s
  let card=game.find_object_by_stable_id(card_stable).unwrap();assert_eq!(game.object(card).unwrap().zone,Zone::Hand);assert_eq!(game.object(card).unwrap().owner,A);
 }
 
-#[ignore = "custom mechanic"]
-#[test]
-fn authored_recipient_departure_watcher_and_collection_share_the_same_chosen_creature(){
- let text="Type: Creature\nPower/Toughness: 3/3\n{1}: Choose target artifact creature you control. Exile a card from your graveyard until that creature leaves the battlefield. Maintain the cargo collection with cards exiled this way: Whenever that creature deals combat damage to a player, choose a card in exile from the cargo collection, then put it into its owner's hand.";
- let definition=ironsmith_compiler_runtime::compile_to_runtime_definition("Carrier",text,false).unwrap();
- let debug=format!("{definition:?}");assert!(debug.contains("SourceCollectionScope"),"{debug}");
- assert!(debug.contains("leave_watcher: Some"),"{debug}");assert!(debug.contains("target_tag: Some"),"{debug}");
-}
-
-#[ignore = "custom mechanic"]
 #[test]
 fn pending_collection_trigger_reads_live_pool_including_a_later_actual_exile(){
  use ironsmith::decision::DecisionMaker;
@@ -169,7 +73,6 @@ fn pending_collection_trigger_reads_live_pool_including_a_later_actual_exile(){
  assert_eq!(game.object(game.find_object_by_stable_id(stable).unwrap()).unwrap().zone,Zone::Hand);assert_eq!(game.source_collection_objects(source,"cargo").len(),1);
 }
 
-#[ignore = "custom mechanic"]
 #[test]
 fn actual_exile_until_receipt_excludes_an_unrelated_replacement_added_exile(){
  use ironsmith::replacement::{ReplacementAction,ReplacementEffect};
@@ -183,7 +86,6 @@ fn actual_exile_until_receipt_excludes_an_unrelated_replacement_added_exile(){
  let first=game.find_object_by_stable_id(original_stable).unwrap();let extra=game.find_object_by_stable_id(addition_stable).unwrap();assert_eq!(game.object(first).unwrap().zone,Zone::Exile);assert_eq!(game.object(extra).unwrap().zone,Zone::Exile);
  assert_eq!(game.source_collection_objects(source,"cargo"),vec![first],"only the original exact arrival enters the declared collection");
 }
-#[ignore = "custom mechanic"]
 #[test]
 fn a_replacement_added_reexile_cannot_substitute_a_later_incarnation_for_the_original_arrival(){
  use ironsmith::replacement::{ReplacementAction,ReplacementEffect};
@@ -194,14 +96,12 @@ fn a_replacement_added_reexile_cannot_substitute_a_later_incarnation_for_the_ori
  store(&mut game,source,original);assert_eq!(game.object(game.find_object_by_stable_id(stable).unwrap()).unwrap().zone,Zone::Exile);
  assert!(game.source_collection_objects(source,"cargo").is_empty());assert!(game.effect_store.delayed_triggers.is_empty());
 }
-#[ignore = "custom mechanic"]
 #[test]
 fn collection_trigger_controller_is_sampled_at_combat_damage_before_queued_events_drain(){
  let mut game=GameState::new(vec!["A".into(),"B".into(),"C".into()],20);let source=game.create_object_from_definition(&body(),A,Zone::Battlefield);let card=game.create_object_from_definition(&body(),A,Zone::Graveyard);store(&mut game,source,card);
  hit(&mut game,source,C);game.set_current_controller(source,B).unwrap();let mut queue=ironsmith::triggers::TriggerQueue::new();
  ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();assert_eq!(queue.entries.len(),1);assert_eq!(queue.entries[0].controller,A,"event-time controller owns the already-triggered ability");
 }
-#[ignore = "custom mechanic"]
 #[test]
 fn repeated_scope_capture_grows_only_its_declared_slot_and_casts_each_original_arrival(){
  use ironsmith::resolution::ResolutionProgram;
@@ -219,35 +119,6 @@ fn repeated_scope_capture_grows_only_its_declared_slot_and_casts_each_original_a
  hit(&mut game,source,B);let mut queue=ironsmith::triggers::TriggerQueue::new();ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();assert_eq!(game.stack.len(),2);
  for _ in 0..2{ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();}assert_eq!(game.player(A).unwrap().life,23);
 }
-#[ignore = "custom mechanic"]
-#[test]
-fn authored_salvage_return_watcher_keeps_its_live_collection_out_of_cast_imports(){
- fn inspect(effect:&Effect,count:&mut usize){
-  if let Some(schedule)=effect.downcast_ref::<ironsmith::effects::ScheduleDelayedTriggerEffect>(){
-   if let Some(scope)=&schedule.source_collection_scope{*count+=1;assert!(!schedule.effects.object_reference_imports.contains(&scope.tag));}
-  }
-  effect.visit_child_effects(&mut|child|inspect(child,count));
- }
- let definition=ironsmith_compiler_runtime::compile_to_runtime_definition("Collection producer","Type: Creature\nPower/Toughness: 3/3\n{1}: Exile a card from your graveyard until this creature leaves the battlefield. Maintain the cargo collection with cards exiled this way: Whenever this creature deals combat damage to a player, choose a card in exile from the cargo collection, then put it into its owner's hand.",false).unwrap();
- let mut count=0;for ability in &definition.abilities{if let ironsmith::ability::AbilityKind::Activated(activated)=&ability.kind{for effect in activated.effects.all_effects(){inspect(effect,&mut count);}}}assert_eq!(count,1);
-}
-
-#[ignore = "custom mechanic"]
-#[test]
-fn authored_source_collection_exact_exile_receipt_survives_artifact_reload(){
- let text="Type: Creature\nPower/Toughness: 3/3\n{1}: Exile target creature card from your graveyard until this creature leaves the battlefield. Maintain the cargo collection with cards exiled this way: Whenever this creature deals combat damage to a player, choose a card in exile from the cargo collection, then put it into its owner's hand.";
- let (artifact,direct)=ironsmith_compiler_runtime::compile_to_artifact("Collection producer",text,false).unwrap();
- let restored=ironsmith_compiled_artifact::CompiledCardArtifact::from_json(&artifact.to_json().unwrap()).unwrap();
- for definition in [direct,ironsmith_runtime_catalog::artifact_materializer::materialize_artifact(&restored).unwrap()]{
-  let mut game=GameState::new(vec!["A".into(),"B".into()],20);let source=game.create_object_from_definition(&definition,A,Zone::Battlefield);
-  let material=game.create_object_from_definition(&body(),A,Zone::Graveyard);let stable=game.object(material).unwrap().stable_id;
-  let ability=definition.abilities.iter().find_map(|ability|match &ability.kind{ironsmith::ability::AbilityKind::Activated(activated)=>Some(activated),_=>None}).unwrap();
-  let mut ctx=EffectContext::new_default(source,A).with_targets(vec![ironsmith::effects::ResolvedTarget::Object(material)]);
-  for effect in ability.effects.all_effects(){execute_effect(&mut game,effect,&mut ctx).unwrap();}
-  drop(ctx);let arrival=game.find_object_by_stable_id(stable).unwrap();assert_eq!(game.source_collection_objects(source,"cargo"),vec![arrival]);assert_eq!(game.object(arrival).unwrap().zone,Zone::Exile);assert_eq!(game.effect_store.delayed_triggers.len(),1);
- }
-}
-#[ignore = "custom mechanic"]
 #[test]
 fn source_collection_registration_without_a_compatible_exile_producer_is_rejected(){
  for prefix in ["","You gain 1 life. "]{

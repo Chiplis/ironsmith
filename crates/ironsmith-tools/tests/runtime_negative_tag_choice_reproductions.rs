@@ -452,7 +452,6 @@ fn normalized_definition(value: &Value, path: &str, ignored: &mut Vec<String>) -
     }
 }
 #[test]
-#[ignore = "strict paid negative-tag route probes"]
 fn report_negative_tag_choices() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let input = root.join("reports/runtime-audit/negative-tag-choice-frozen-inputs.json");

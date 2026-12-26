@@ -234,7 +234,11 @@ impl Root {
             }
             let Some(leader) = lines.first() else { break };
             if worlds >= confirm || (worlds == confirm - 1 && leader.evidence.rank() >= 0.09) {
-                if leader.evidence.confirmed() {
+                if leader.evidence.confirmed()
+                    || (knobs.manual & TUNED_CONFIRMATION != 0
+                        && worlds >= 3
+                        && leader.evidence.rank() >= 0.012)
+                {
                     stats.changes += u32::from(leader.choice != m.base);
                     self.pending.extend(leader.next.iter().cloned());
                     return leader.choice;

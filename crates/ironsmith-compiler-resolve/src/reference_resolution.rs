@@ -2457,7 +2457,11 @@ fn advance_reference_frame_for_effect(
                     maybe_tag_target(target, frame, id_gen, "damaged")?;
                 }
                 SubjectVerbActionAst::Damage(DamageActionAst::DealDamageToRecipients { .. }) => {
-                    // A union is not a new singular object/player antecedent.
+                    // A mixed group can supply an object set for a later
+                    // "dealt damage this way" filter.
+                    if frame.auto_tag_object_targets {
+                        frame.last_object_tag = Some(next_reference_tag(id_gen, "damaged"));
+                    }
                 }
                 SubjectVerbActionAst::Damage(DamageActionAst::DealDamageEach { filter, .. }) => {
                     if frame.auto_tag_object_targets {
@@ -2927,7 +2931,15 @@ fn advance_reference_frame_for_effect(
                             frame.snapshot_bindings.set_antecedent(SnapshotAntecedent::SourceSuperseded, Some(previous));
                         }
                     }
-                    let sacrificed_tag = if target.is_some() {
+                    // Sacrificing an already identified permanent does not
+                    // create a selection. Keep its controller available even
+                    // if that player declines the sacrifice.
+                    let sacrificed_tag = if matches!(target, Some(TargetAst::Tagged(tag, _))
+                        if tag.as_str() == crate::tag::CompilerReferenceTag::It.as_str())
+                        && subject_verb.subject.player == PlayerAst::ItsController
+                    {
+                        None
+                    } else if target.is_some() {
                         Some(next_reference_tag(id_gen, "sacrificed"))
                     } else if filter.source {
                         // Source sacrifice lowers directly to SacrificeTargetEffect(Source) and

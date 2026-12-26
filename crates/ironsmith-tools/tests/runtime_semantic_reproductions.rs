@@ -411,7 +411,6 @@ fn record(
 }
 
 #[test]
-#[ignore = "manual audit emits observed semantic mismatches; inspect report statuses"]
 fn report_semantic_execution_results() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let fingerprint_paths = [

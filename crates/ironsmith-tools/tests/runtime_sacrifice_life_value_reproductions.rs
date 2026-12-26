@@ -211,7 +211,6 @@ fn run(
     )
 }
 #[test]
-#[ignore = "manual expected-result audit"]
 fn report_sacrifice_life_values() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let inventory =

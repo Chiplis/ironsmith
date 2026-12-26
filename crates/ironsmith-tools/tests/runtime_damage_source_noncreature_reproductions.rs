@@ -512,13 +512,3 @@ fn generate() {
     )
     .unwrap();
 }
-#[test]
-#[ignore = "canonical noncreature entry source-removal Oracle outcome reporter"]
-fn report_damage_source_noncreature() {
-    std::thread::Builder::new()
-        .stack_size(64 * 1024 * 1024)
-        .spawn(generate)
-        .unwrap()
-        .join()
-        .unwrap();
-}

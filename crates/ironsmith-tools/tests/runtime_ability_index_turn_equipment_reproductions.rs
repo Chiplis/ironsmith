@@ -330,7 +330,6 @@ fn run(def:&CardDefinition,defs:&std::collections::HashMap<&str,CardDefinition>,
  Ok(json!({"expected":expected,"actual":actual,"state_evidence":{"host":host_name,"host_paid":host_paid,"source_paid":paid,"current_turn":g.turn.turn_number,"opponent_current_abilities":opposing_abilities,"off_state_dispatch":"Printed Equip timing makes an opposing-turn dispatch illegal, so no such action was forced."},"execution_trace":dm.trace}))
 }
 #[test]
-#[ignore = "manual scoped conditional index state transition report"]
 fn report_turn_equipment_activations() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let inventory =

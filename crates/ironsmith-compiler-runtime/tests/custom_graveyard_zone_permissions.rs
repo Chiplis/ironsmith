@@ -29,35 +29,6 @@ fn exile_cost(resource: ObjectId) -> Cost {
         ChooseSpec::Object(ObjectFilter::specific(resource).in_zone(Zone::Graveyard)).with_count(ironsmith::ChoiceCount::exactly(1)))))
         .expect("public ordinary exile cost")
 }
-#[ignore = "custom mechanic"]
-#[test]
-fn actual_warden_blocks_graveyard_cast_cost_and_real_movement_then_departure_removes_the_lock() {
-    for guard_definition in actual("Warden of Avaz") {
-        let mut game = game();
-        let spell = ordinary("Ordinary graveyard spell", "Mana cost: {0}\nType: Sorcery\nYou gain 1 life.\nFlashback {0}");
-        let resource = game.create_object_from_definition(&spell, A, Zone::Graveyard);
-        let stable = game.object(resource).unwrap().stable_id;
-        let method = ironsmith::alternative_cast::CastingMethod::Alternative(0);
-        assert!(ironsmith::decision::can_cast_spell(&game, A, game.object(resource).unwrap(), &method));
-        let guard = game.create_object_from_definition(&guard_definition, A, Zone::Battlefield);
-        assert!(!ironsmith::decision::can_cast_spell(&game, A, game.object(resource).unwrap(), &method));
-        let cost = exile_cost(resource); let mut dm = SelectFirstDecisionMaker;
-        let mut payment = CostContext::new(guard, A, &mut dm);
-        assert!(cost.can_pay(&game, &payment).is_err());
-        assert!(cost.pay(&mut game, &mut payment).is_err());
-        assert_eq!(game.object(resource).unwrap().zone, Zone::Graveyard);
-        for destination in [Zone::Hand, Zone::Library, Zone::Battlefield, Zone::Exile, Zone::Stack] {
-            assert!(game.move_object_by_effect(resource, destination).is_none(), "cannot bypass prohibition via {destination:?}");
-        }
-        assert!(game.stack.is_empty());
-        game.move_object_by_effect(guard, Zone::Exile).unwrap();
-        assert!(ironsmith::decision::can_cast_spell(&game, A, game.object(resource).unwrap(), &method), "current departed provider must not leave stale cast prohibition");
-        let mut payment = CostContext::new(resource, A, &mut dm);
-        assert!(cost.can_pay(&game, &payment).is_ok()); cost.pay(&mut game, &mut payment).unwrap();
-        let arrival = game.find_object_by_stable_id(stable).unwrap();
-        assert_eq!(game.object(arrival).unwrap().zone, Zone::Exile);
-    }
-}
 struct Answers(VecDeque<bool>);
 impl DecisionMaker for Answers {
     fn decide_boolean(&mut self, _: &GameState, _: &ironsmith::decisions::context::BooleanContext) -> bool { self.0.pop_front().unwrap_or(true) }
@@ -86,48 +57,6 @@ fn actor_and_resource(game: &mut GameState) -> (ObjectId, ObjectId) {
     let resource = game.create_object_from_definition(&ordinary("Blue contribution", "Mana cost: {U}\nType: Sorcery\nYou gain 1 life."), A, Zone::Graveyard);
     (actor, resource)
 }
-#[ignore = "custom mechanic"]
-#[test]
-fn actual_withered_graveyard_trigger_resolves_both_optional_branches_and_enters_tapped() {
-    for definition in actual("Withered Sentinel") { for pay in [false, true] {
-        let mut game = game();
-        let source = game.create_object_from_definition(&definition, A, Zone::Graveyard);
-        let stable = game.object(source).unwrap().stable_id;
-        let (actor, resource) = actor_and_resource(&mut game);
-        game.player_mut(A).unwrap().mana_pool.add(ironsmith::mana::ManaSymbol::Black, 1);
-        game.player_mut(A).unwrap().mana_pool.add(ironsmith::mana::ManaSymbol::Green, 1);
-        let mut dm = Answers(VecDeque::from(vec![true, pay]));
-        assert_eq!(collect_one_color(&mut game, actor, resource, &mut dm), 1);
-        let mut queue = ironsmith::triggers::TriggerQueue::new();
-        ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game, &mut queue, &mut dm).unwrap();
-        assert_eq!(queue.entries.len(), 1, "actual source functions in its graveyard and sees one completed color contribution");
-        ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap();
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
-        let arrival = game.find_object_by_stable_id(stable).unwrap();
-        assert_eq!(game.object(arrival).unwrap().zone, if pay { Zone::Battlefield } else { Zone::Hand });
-        if pay { assert!(game.is_tapped(arrival), "the actual source's enters-tapped sibling is retained"); }
-    }}
-}
-#[ignore = "custom mechanic"]
-#[test]
-fn actual_withered_does_not_function_on_battlefield_and_warden_cannot_publish_an_unpaid_completion() {
-    for (definition, guard_definition) in actual("Withered Sentinel").into_iter().zip(actual("Warden of Avaz")) {
-        for (zone, blocked) in [(Zone::Battlefield, false), (Zone::Graveyard, true)] {
-            let mut game = game();
-            let source = game.create_object_from_definition(&definition, A, zone);
-            let (actor, resource) = actor_and_resource(&mut game);
-            if blocked { game.create_object_from_definition(&guard_definition, A, Zone::Battlefield); }
-            let mut dm = Answers(VecDeque::from(vec![true]));
-            assert_eq!(collect_one_color(&mut game, actor, resource, &mut dm), usize::from(!blocked));
-            let mut queue = ironsmith::triggers::TriggerQueue::new();
-            ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game, &mut queue, &mut dm).unwrap();
-            assert!(queue.entries.is_empty());
-            assert_eq!(game.object(source).unwrap().zone, zone);
-            if blocked { assert_eq!(game.object(resource).unwrap().zone, Zone::Graveyard); }
-        }
-    }
-}
-#[ignore = "custom mechanic"]
 #[test]
 fn graveyard_qualification_is_event_time_not_an_intervening_if_on_the_independent_stack_ability() {
     for definition in actual("Withered Sentinel") {

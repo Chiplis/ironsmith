@@ -365,7 +365,6 @@ fn record(
     );
 }
 #[test]
-#[ignore = "manual expected-result audit; inspect row statuses"]
 fn report_mage_followup_execution() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let paths = [

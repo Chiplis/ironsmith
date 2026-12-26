@@ -330,7 +330,6 @@ mod tests {
     /// Timing probe: N token-doubling creatures enter through the
     /// simultaneous battlefield-entry batch.
     #[test]
-    #[ignore = "timing probe; run with --ignored --nocapture"]
     fn batch_put_scaling_probe() {
         let count: usize = std::env::var("ENTRANTS").ok().and_then(|v| v.parse().ok()).unwrap_or(128);
         let mut game = setup_game();

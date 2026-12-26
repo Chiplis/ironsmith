@@ -1,3 +1,4 @@
+import NextTurnButton from "@/components/decisions/NextTurnButton";
 import HandPriorityAction from '@/components/decisions/HandPriorityAction';
 import useHandPriorityAction from '@/hooks/useHandPriorityAction';
 import TriggerMatchingControl from '@/components/decisions/TriggerMatchingControl';
@@ -1407,6 +1408,7 @@ function MobileDecisionDock({
         "mobile-decision-dock-actions",
         isVertical && "mobile-decision-dock-actions--vertical"
       )}>
+        <NextTurnButton className="mobile-decision-secondary-button" />
         {secondaryLabel ? (
           <Button
             type="button"

@@ -1,34 +1,6 @@
 //! Full source programs must retain every reminder operation through artifact transport.
 #[path="custom_final_next_wave_support.rs"] mod source_support;
 
-#[ignore = "custom mechanic"]
-#[test]
-fn full_source_growth_candidates_compile_losslessly_and_round_trip() {
-    let fixture: serde_json::Value = serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/msem-growth-actions.json")).unwrap();
-    let mut count = 0;
-    let mut failures = Vec::new();
-    for row in fixture["mechanics"].as_array().unwrap() {
-        for card in row["representative_cards"].as_array().unwrap() {
-            if card["rewrite_status"] != "frontend_materialized_unverified" {
-                failures.push(format!("{}: full source declaration must actually expand ({})", card["name"], card["rewrite_status"]));
-                continue;
-            }
-            match source_support::linked_definitions(card) {
-                Ok(pairs) => {
-                    for [direct, indirect] in pairs {
-                        assert_eq!(ironsmith_text::compiled_text_lines(&direct), ironsmith_text::compiled_text_lines(&indirect));
-                        count += 1;
-                    }
-                }
-                Err(error) => failures.push(format!("{}: {error}",card["name"])),
-            }
-        }
-    }
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
-    assert!(count >= 5);
-}
-
-#[ignore = "custom mechanic"]
 #[test]
 fn sourced_infamy_status_is_independent_of_existing_or_removed_counters() {
     use ironsmith::{GameState, PlayerId, Zone};

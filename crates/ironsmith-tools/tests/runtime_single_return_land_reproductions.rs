@@ -791,7 +791,6 @@ fn normalize(v: &Value, p: &str, ids: &mut Vec<String>) -> Value {
     }
 }
 #[test]
-#[ignore = "single land-return costs, paid sources and actual land plays"]
 fn report_single_return_land_costs() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let input = root.join("reports/runtime-audit/single-return-cost-frozen-inputs.json");

@@ -86,6 +86,11 @@ fn measure(anthem: bool) {
 }
 
 fn main() {
+    // This standalone benchmark has no libtest cases for nextest to discover.
+    if std::env::args_os().any(|arg| arg == "--list") {
+        return;
+    }
+
     measure(false);
     measure(true);
 }

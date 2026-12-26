@@ -40,8 +40,8 @@ test('four verified seats advance together and honor a signed out-of-turn revoca
     for (let i = 0; i < 160 && !/first main/i.test(state.phase); i++) {
       const actor = state.decision.player;
       const view = await byIndex[actor].engine('uiState');
-      const stops = { 'phase:Main': 'off', ['player:' + actor + ':phase:Main']: 'always' };
-      stops['player:' + ((actor + 2) % 4) + ':step:BeginCombat'] = 'always';
+      const stops = { 'phase:Main': 'off', ['player:' + actor + ':phase:Main']: 'can_act' };
+      stops['player:' + ((actor + 2) % 4) + ':step:BeginCombat'] = 'can_act';
       const policy = sharedPriorityPolicy(view, policies[actor].status(view), stops, true);
       const command = chooseCommand(view.decision);
       assert.ok(command, 'expected a pregame choice or priority');

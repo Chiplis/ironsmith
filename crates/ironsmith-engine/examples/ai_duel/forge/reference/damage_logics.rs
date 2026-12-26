@@ -474,7 +474,6 @@ fn damage_logic_recognizers_stay_narrow() {
 }
 
 #[test]
-#[ignore]
 fn dump_damage_logic_cards() {
     let mut out = String::new();
     for (name, text) in CARDS {

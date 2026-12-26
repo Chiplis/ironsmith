@@ -1,3 +1,7 @@
+// This script links the whole card compiler, so Apple's linker notes that the
+// unwind table exceeds 16 MB. That only slows panics in this short-lived tool.
+#![allow(linker_messages)]
+
 use std::env;
 use std::fs;
 use std::path::PathBuf;

@@ -61,7 +61,7 @@ export default function PriorityPreferences() {
           {STACK_PRIORITY_MODES.map(mode => <option key={mode} value={mode}>{ui(STACK_PRIORITY_LABELS[mode])}</option>)}
         </select>
       </label>
-      <p className="priority-help">{ui('Hold waits for your response. Countdown gives you two seconds to hold or hover to pause. Pass yields immediately. Ability-specific preferences override this setting.')}</p>
+      <p className="priority-help">{ui('Hold waits for your response. Countdown gives you two seconds, or one second if you cannot act. Hover over the button to pause when you can respond. Pass yields immediately. Ability preferences take precedence.')}</p>
       <div className="priority-current" role="status">{status.resolveGroup ? ui('Resolve group — repeating only identical choices')
         : status.fullControl ? ui('Full control — every priority stays manual')
         : status.holdNextAction ? ui('Priority will be held after your next spell or ability')
@@ -83,7 +83,7 @@ export default function PriorityPreferences() {
         {(state.players || []).map(player => <div key={player.id} className="priority-stop-list"><strong>{ui('{0}’s turn', { 0: player.name })}</strong>
           {PRIORITY_STOP_KEYS.map(key => <div key={key}>
             <span>{ui(stopLabel(key))}</span>
-            <Button variant="ghost" onClick={() => cyclePriorityStop?.(key, player.id)}>{ui({always:'Always',can_act:'If I can act'}[priorityStopMode(priorityStops, key, player.id, state.perspective)] || 'Off')}</Button>
+            <Button variant="ghost" onClick={() => cyclePriorityStop?.(key, player.id)}>{ui(priorityStopMode(priorityStops, key, player.id, state.perspective) ? 'If I can act' : 'Off')}</Button>
             <Button variant="ghost" onClick={() => execute(() => startPriorityYield('until', { key, player: player.id }))}>{ui('Yield until here')}</Button>
           </div>)}</div>)}
       </details>

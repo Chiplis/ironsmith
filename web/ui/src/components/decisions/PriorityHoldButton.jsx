@@ -11,8 +11,8 @@ export default function PriorityHoldButton({ className = '', disabled = false })
   const ui = useUiText();
   const { postActionPriorityWindow: window, holdPostActionPriority } = useGame();
   const buttonRef = useRef(null);
-  // Hovering rewinds the countdown; leaving starts it over.
-  const hoverPause = usePriorityHoverPause({ enabled: !disabled, requireMovement: true, rewind: true });
+  // Keep clicks available even when there is no play and hovering cannot pause.
+  const hoverPause = usePriorityHoverPause({ enabled: !disabled && !window?.noPlay, requireMovement: true });
   const windowRef = useRef(window);
   useLayoutEffect(() => {
     windowRef.current = window;

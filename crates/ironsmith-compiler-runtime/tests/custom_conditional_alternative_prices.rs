@@ -52,7 +52,6 @@ fn cast(game: &mut GameState, definition: &CardDefinition, alternative: bool) {
     }
     panic!("cast did not finish");
 }
-#[ignore = "custom mechanic"]
 #[test]
 fn opponent_life_loss_includes_payment_and_survives_life_regain() {
     let definition = definition();
@@ -71,7 +70,6 @@ fn opponent_life_loss_includes_payment_and_survives_life_regain() {
         }
     }
 }
-#[ignore = "custom mechanic"]
 #[test]
 fn own_life_loss_does_not_enable_price_and_normal_price_remains_available() {
     let definition = definition();

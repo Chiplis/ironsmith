@@ -298,7 +298,6 @@ fn kiora(def: &CardDefinition, kraken: bool, mana_cost: u8) -> Result<(Value, Va
     ))
 }
 #[test]
-#[ignore = "manual strict paid-cast expected-result audit"]
 fn report_spell_trigger_x_family() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let paths = [

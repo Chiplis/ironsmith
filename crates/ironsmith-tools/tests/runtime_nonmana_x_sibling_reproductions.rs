@@ -565,7 +565,6 @@ fn normalize(v: &Value, p: &str, ids: &mut Vec<String>) -> Value {
     }
 }
 #[test]
-#[ignore = "strict paid fixed-mana/nonmana-X bounds"]
 fn report_nonmana_x_siblings() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let input = root.join("reports/runtime-audit/nonmana-x-sibling-frozen-inputs.json");

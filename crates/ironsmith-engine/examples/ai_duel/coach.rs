@@ -98,6 +98,7 @@ pub struct DrawHistory {
     snapshots: Vec<(usize, Vec<(ironsmith::ObjectId, String)>)>,
 }
 impl DrawHistory {
+    #[cfg_attr(not(test), allow(dead_code))]
     pub fn observe(&mut self, g: &GameState, actor: usize) {
         assert_eq!(*self.viewer.get_or_insert(actor), actor);
         let player = &g.players[actor];
@@ -209,6 +210,7 @@ impl Evidence {
 
     // A paused native prompt can follow several draws within the same
     // resolution. Only the viewer sees the order in their own hand.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub fn at_prompt(g: &GameState, lists: &Lists, actor: usize) -> Self {
         let mut info = Self::at(g, lists, actor);
         info.own_hand = g.players[actor]

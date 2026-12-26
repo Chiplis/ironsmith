@@ -331,7 +331,6 @@ fn run(def:&CardDefinition,defs:&std::collections::HashMap<&str,CardDefinition>,
  Ok(json!({"expected":expected,"actual":actual,"state_evidence":{"source_paid":paid,"current_turn":g.turn.turn_number,"off_state_dispatch":"Ordinary loyalty timing prohibits opposing-turn activation; no missing or illegal action was forced."},"execution_trace":dm.trace}))
 }
 #[test]
-#[ignore = "manual scoped conditional index state transition report"]
 fn report_turn_loyalty_activations() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let inventory =

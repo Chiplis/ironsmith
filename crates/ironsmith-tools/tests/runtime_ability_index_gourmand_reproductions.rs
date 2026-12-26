@@ -333,7 +333,6 @@ fn run(def:&CardDefinition,defs:&std::collections::HashMap<&str,CardDefinition>,
  Ok(json!({"expected":expected,"actual":actual,"state_evidence":{"source_paid":paid,"level_activations":levels,"raccoon_characteristics":tokens.iter().map(|id|json!({"id":format!("{id:?}"),"power":g.calculated_power(*id),"toughness":g.calculated_toughness(*id)})).collect::<Vec<_>>(),"trigger_order_limit":"At level3 both life-gain triggers may be ordered; this comparison asserts one Raccoon and the pre-existing Bear counter, not the new token counter."},"execution_trace":dm.trace}))
 }
 #[test]
-#[ignore = "manual scoped conditional index state transition report"]
 fn report_gourmand_activations() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let inventory =

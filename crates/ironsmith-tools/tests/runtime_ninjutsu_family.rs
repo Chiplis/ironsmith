@@ -178,7 +178,6 @@ fn execute(definition: &CardDefinition) -> Value {
 }
 
 #[test]
-#[ignore = "manual family audit records expected versus actual; report generation is not card correctness"]
 fn report_all_catalog_ninjutsu_return_costs() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let db_path = root.join("reports/engine-status.sqlite3");

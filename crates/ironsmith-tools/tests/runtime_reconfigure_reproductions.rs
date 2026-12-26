@@ -147,19 +147,3 @@ fn run(defs:&HashMap<String,CardDefinition>,name:&str,mode:&str)->Result<(Value,
     Ok((actual,json!({"source_cast":source_cast,"attachment_producer":producer,"initial_attachment":format!("{initial_attachment:?}"),"offered_actions":format!("{actions:?}"),"selected_action":format!("{chosen:?}"),"announcement":announced,"choices":dm.trace,"dispatcher_current_ability":advertised_lookup,"current_abilities_before_dispatch":current_abilities,"source_base_abilities":format!("{:?}",g.object(source).unwrap().abilities)})))
 }
 fn hash(p:&std::path::Path)->String{Sha256::digest(std::fs::read(p).unwrap()).iter().map(|b|format!("{b:02x}")).collect()}
-#[test]
-#[ignore="audit reporter, inspect outcomes and fixture validity"]
-fn report_reconfigure(){
-    let input=std::path::PathBuf::from(std::env::var("AUDIT_RUNTIME_INVENTORY").unwrap());let payloads:Value=serde_json::from_slice(&std::fs::read(&input).unwrap()).unwrap();let mut defs=HashMap::new();let mut artifacts=vec![];
-    let names=["The Reality Chip","Rabbit Battery","Lizard Blades"];
-    for p in payloads["cards"].as_array().unwrap(){let n=p["name"].as_str().unwrap();if !names.contains(&n)&&n!="Hammer of Nazahn"{continue;}let(a,d)=ironsmith_registry::compile_builder_to_artifact(ironsmith_compiler::CardDefinitionBuilder::new(CardId::new(),n),p["parse_input"].as_str().unwrap(),false).unwrap();artifacts.push(json!({"card":n,"checksum":a.payload_checksum,"definition":a.payload.definition}));defs.insert(n.to_string(),d);}
-    let mut rows=vec![];
-    for name in names{for mode in ["attach","detach","end_step","opponent_turn"]{
-        let valid=["attach","detach"].contains(&mode);let cost=match name{"The Reality Chip"=>3,"Rabbit Battery"=>1,_=>2};
-        let expected=json!({"activation_offered":valid,"activation_error":null,"attached_to_witness":mode=="attach","mana_paid":if valid{cost}else{0}});
-        let(status,actual,evidence)=match run(&defs,name,mode){Ok((a,e))=>(if e["setup_failure"]==true{"fixture_or_producer_error"}else if a==expected{"expected_result_observed"}else if !a["activation_error"].is_null(){"action_failed"}else{"semantic_mismatch"},a,e),Err(e)=>("fixture_or_producer_error",json!({"error":e}),Value::Null)};
-        rows.push(json!({"card":name,"scenario":{"action":mode},"status":status,"expected":expected,"actual":actual,"fixture_evidence":evidence}));
-    }}
-    let root=std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");let binary=std::env::current_exe().unwrap();let r=json!({"scope":"Exact canonical paid sources and Hammer of Nazahn attachment producer. Actual advertised reconfigure dispatch in own main, own endstep and opponent turn; attach/detach payment and attachment assertions. No injected attachment or effect context.","rows":rows,"artifacts":artifacts,"provenance":{"binary":binary,"binary_sha256":hash(&binary),"inventory_sha256":hash(&input),"source_sha256":hash(&root.join("crates/ironsmith-tools/tests/runtime_reconfigure_reproductions.rs")),"runtime_stack_bytes":67108864}});
-    std::fs::write(root.join("reports/runtime-audit/reconfigure-reproductions.json"),serde_json::to_string_pretty(&r).unwrap()).unwrap();println!("{}",serde_json::to_string_pretty(&r).unwrap());
-}

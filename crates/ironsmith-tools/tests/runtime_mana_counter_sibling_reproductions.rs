@@ -524,13 +524,3 @@ fn generate() {
     )
     .unwrap();
 }
-#[test]
-#[ignore = "canonical expected-result audit reporter"]
-fn report_mana_counter_sibling_cases() {
-    std::thread::Builder::new()
-        .stack_size(64 * 1024 * 1024)
-        .spawn(generate)
-        .unwrap()
-        .join()
-        .unwrap();
-}

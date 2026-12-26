@@ -138,7 +138,6 @@ fn hash(path: &std::path::Path) -> String {
 }
 
 #[test]
-#[ignore = "audit reporter; passing means report generated, not card correctness"]
 fn report_runtime_value_context_reproductions() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let name = "Suffer the Past";

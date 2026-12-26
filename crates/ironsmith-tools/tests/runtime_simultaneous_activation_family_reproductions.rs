@@ -472,7 +472,6 @@ fn run(def: &CardDefinition, seats: usize, accept: bool, negative: bool) -> Resu
     )
 }
 #[test]
-#[ignore = "audit observations, scoped assertions only"]
 fn report_simultaneous_activations() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let inventory =

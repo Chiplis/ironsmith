@@ -216,7 +216,6 @@ fn find(g: &GameState, name: &str, zone: Zone) -> Result<ObjectId, String> {
 }
 
 #[test]
-#[ignore="manual paid equipment attribution after Mantle interaction"]
 fn report_konda_banner(){
  let root=std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");let paths=[std::env::current_exe().unwrap(),ironsmith_tools::default_cards_path(),root.join("crates/ironsmith-tools/tests/runtime_konda_banner_reproductions.rs")];let before:Vec<_>=paths.iter().map(|p|hash(p)).collect();
  let names=["Konda's Banner","Skylasher","Grim Guardian","Isamaru, Hound of Konda"].map(str::to_owned).to_vec();let payloads=ironsmith_tools::load_card_payloads_by_names(ironsmith_tools::default_cards_path().to_str().unwrap(),&names).unwrap();let mut defs=HashMap::new();let mut compilation=vec![];

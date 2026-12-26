@@ -176,22 +176,3 @@ fn add(rows:&mut Vec<Value>,name:&str,scenario:Value,expected:Value,result:Resul
     rows.push(json!({"card":name,"scenario":scenario,"expected":expected,"actual":actual,"status":status,"fixture_evidence":evidence}));
 }
 fn hash(p:&std::path::Path)->String{Sha256::digest(std::fs::read(p).unwrap()).iter().map(|b|format!("{b:02x}")).collect()}
-#[test]
-#[ignore="expected-result audit reporter"]
-fn report_aura_reflexive_context(){
-    let input=std::path::PathBuf::from(std::env::var("AUDIT_RUNTIME_INVENTORY").unwrap());let payloads:Value=serde_json::from_slice(&std::fs::read(&input).unwrap()).unwrap();let mut defs=HashMap::new();let mut artifacts=vec![];
-    for p in payloads["cards"].as_array().unwrap(){let n=p["name"].as_str().unwrap();if !["Quantum Entanglement","Fraying Sanity","Overencumbered","Thought Scour"].contains(&n){continue;}let(a,d)=ironsmith_registry::compile_builder_to_artifact(ironsmith_compiler::CardDefinitionBuilder::new(CardId::new(),n),p["parse_input"].as_str().unwrap(),false).unwrap();artifacts.push(json!({"card":n,"checksum":a.payload_checksum,"definition":a.payload.definition}));defs.insert(n.to_string(),d);}
-    let mut rows=vec![];
-    for (target,mill,active,old) in [(1,None,0,0),(1,Some(1),0,0),(1,Some(2),0,0),(2,Some(2),0,0),(1,Some(1),1,0),(1,None,0,3)]{
-        let milled=usize::from(mill==Some(target))*2;
-        add(&mut rows,"Fraying Sanity",json!({"enchanted":target,"milled_player":mill,"active":active,"previous_graveyard":old}),json!({"resolution_error":null,"enchanted_graveyard":old+2*milled,"enchanted_library":16-2*milled}),fraying(&defs,target,mill,active,old));
-    }
-    for (accept,creature,end,own) in [(false,true,false,true),(true,true,false,true),(false,false,false,true),(true,false,false,true),(true,true,true,true),(false,true,true,true),(true,true,true,false)]{
-        add(&mut rows,"Quantum Entanglement",json!({"accept":accept,"own_creature":creature,"end_step":end,"own_turn":own}),json!({"resolution_error":null,"target_blinked":accept&&creature&&(!end||own),"target_battlefield":true}),quantum(&defs,accept,creature,end,own));
-    }
-    for (p,accept,combat,extra,other) in [(1,false,false,0,false),(1,true,false,0,false),(2,false,false,0,false),(2,true,false,0,false),(1,false,true,0,false),(1,true,true,0,false),(2,false,true,2,false),(2,true,true,2,false),(1,false,true,0,true),(1,true,true,0,true),(2,false,true,2,true),(2,true,true,2,true)]{
-        add(&mut rows,"Overencumbered",json!({"enchanted":p,"optional_policy":accept,"begin_combat":combat,"extra_artifacts":extra,"other_players_turn":other}),json!({"resolution_error":null,"enchanted_token_count":3,"other_token_count":0,"mana_paid":if combat{json!(if accept&&!other{3+extra}else{0})}else{Value::Null},"attack_accepted":if combat{json!(accept||other)}else{Value::Null}}),overencumbered(&defs,p,accept,combat,extra,other));
-    }
-    let root=std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");let binary=std::env::current_exe().unwrap();let report=json!({"scope":"Strict canonical paid Aura/enchantment casts and actual Thought Scour; normal priority resolution. End-step positions use engine step-trigger generation after explicit turn transitions, with current-turn graveyard history intact.","rows":rows,"artifacts":artifacts,"provenance":{"inventory_sha256":hash(&input),"binary":binary,"binary_sha256":hash(&binary),"source_sha256":hash(&root.join("crates/ironsmith-tools/tests/runtime_aura_reflexive_context_reproductions.rs")),"runtime_stack_bytes":67108864}});
-    std::fs::write(root.join("reports/runtime-audit/aura-reflexive-context-reproductions.json"),serde_json::to_string_pretty(&report).unwrap()).unwrap();println!("{}",serde_json::to_string_pretty(&report).unwrap());
-}

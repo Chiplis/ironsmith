@@ -2333,7 +2333,26 @@ pub fn graveyard_cast_with_exile_replacement_and_surcharge(
         Some(start) => target_filter_tokens.drain(start..start + 4).collect(),
         None => Vec::new(),
     };
-    let Ok(mut filter) = parse_object_filter_lexed(&target_filter_tokens, false) else {
+    // A dynamic mana-value expression can contain another permanent
+    // noun (e.g. counters on this artifact). Parse its bound with the
+    // permission parser, preserving the announcement and cast procedure.
+    let dynamic = if !chosen_not_targeted && shape.without_paying_mana_cost
+        && first_view.parse_phrase_start(&["mana", "value", "equal", "to"]).is_some()
+    {
+        match crate::permission_helpers::parse_cast_with_tagged_mana_value_limit_clause_impl(first)? {
+            Some(EffectAst::Permissions(PermissionEffectAst::MayCastMatchingSpellWithoutPayingManaCost {
+                filter, zone: Zone::Graveyard, ..
+            })) => Some(filter.in_zone(Zone::Graveyard)),
+            _ => None,
+        }
+    } else {
+        None
+    };
+    let mut filter = if let Some(filter) = dynamic {
+        filter
+    } else if let Ok(filter) = parse_object_filter_lexed(&target_filter_tokens, false) {
+        filter
+    } else {
         return Ok(None);
     };
     if other_type_start.is_some() {
@@ -2348,10 +2367,10 @@ pub fn graveyard_cast_with_exile_replacement_and_surcharge(
         // "of the other type", removed above: the shares-no-type relation.
         crate::word_claims::claim_tokens(&other_type_tokens);
     }
-    let spell_card = filter
-        .card_types
-        .iter()
+    let spell_type = |f: &ObjectFilter| f.card_types.iter()
         .any(|card_type| matches!(card_type, CardType::Instant | CardType::Sorcery));
+    let spell_card = spell_type(&filter)
+        || (!filter.any_of.is_empty() && filter.any_of.iter().all(spell_type));
     // The graveyard's owner may be another player ("from an opponent's
     // graveyard", "from that player's graveyard"); the filter carries it.
     if filter.zone != Some(Zone::Graveyard) || !spell_card {

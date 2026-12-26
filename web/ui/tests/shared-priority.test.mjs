@@ -21,10 +21,11 @@ function setup(state, initialStops = {}) {
 
 test('only unconditional public permission leaves the client, with per-player combat and main phase stops', () => {
   const state = base();
-  const { get } = setup(state, { 'player:2:step:FirstStrikeDamage': 'always', 'player:3:phase:Combat': 'can_act' });
+  const { get } = setup(state, { 'player:2:step:FirstStrikeDamage': 'can_act', 'player:3:phase:Combat': 'can_act' });
   const before = get();
   assert.deepEqual(before, { windows: [
-    2047 ^ 4 ^ 1024, 2047 ^ 4 ^ 512, 2047 ^ 4 ^ 1024 ^ 64, 2047 ^ 4 ^ 1024 ^ 504,
+    2047 ^ 4 ^ 16 ^ 32 ^ 1024, 2047 ^ 4 ^ 16 ^ 32 ^ 512,
+    2047 ^ 4 ^ 16 ^ 32 ^ 64 ^ 1024, 2047 ^ 4 ^ 504 ^ 1024,
   ], stack: 'hold' });
   state.players = [{ id: 1, hand_cards: [{ name: 'Private card' }] }];
   state.decision.can_act = true;
@@ -50,7 +51,7 @@ test('first grant rides an existing command and both replay normalizers preserve
   assert.equal(withSharedPriority(pass, state, get()), pass);
   assert.equal(sharedPriorityEdit(state, get()), null);
   state.decision.player = 3;
-  stops.setStop('phase:Upkeep', 'always', state, 0);
+  stops.setStop('phase:Upkeep', 'can_act', state, 0);
   const edit = sharedPriorityEdit(state, get());
   assert.deepEqual(edit, { type: 'set_priority_policy', player: 1, policy: get() });
   assert.equal(isDecisionCommandCompatible(state.decision, edit), true);
@@ -114,4 +115,19 @@ test('permission update rejects unbounded, unknown, cross-seat, and nondecision 
   assert.equal(isDecisionCommandCompatible(state.decision, { type: 'cancel_decision', priority_policy: policy }), false);
   assert.equal(isDecisionCommandCompatible(state.decision, { type: 'set_priority_policy', player: 1, policy, priority_policy: policy }), false);
   assert.equal(sharedPriorityPolicy({ ...state, priority_policies: undefined }, {}, {}, true), null);
+});
+
+test('Next Turn keeps shared passes revocable and stops at a stack addition even in Pass mode', () => {
+  const state = base();
+  const { policy, get } = setup(state);
+  policy.setStackMode('pass', state);
+  policy.start('next_turn', state);
+  const hold = { windows: [0, 0, 0, 0], stack: 'hold' };
+  assert.deepEqual(get(), hold);
+  assert.ok(policy.evaluate(state));
+  state.stack_size = 1;
+  state.stack_objects = [{ id: 12, controller: 0 }];
+  assert.deepEqual(get(), hold);
+  assert.equal(policy.evaluate(state, true), null);
+  assert.equal(policy.status(state).yield, null);
 });

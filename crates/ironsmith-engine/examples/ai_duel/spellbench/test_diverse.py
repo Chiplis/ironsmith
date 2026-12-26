@@ -7,6 +7,7 @@ import unittest
 
 from diverse import FORMATS, modal_lands, pool_payload
 from duels import panel_schedule
+from manual_values import adjust
 
 
 ROOT = Path(__file__).resolve().parent
@@ -18,12 +19,34 @@ class BenchmarkTests(unittest.TestCase):
         self.pools = {row['split']: row['ids'] for row in
                       map(json.loads, manifest.read_text().splitlines())}
 
+    def test_ui_card_values_match_manual_candidate(self):
+        ai = ROOT.parents[3] / 'ironsmith-duel-ai'
+        baseline = json.loads((ai / 'card-value.json').read_bytes())
+        expected = json.dumps(adjust(baseline), separators=(',', ':')).encode()
+        self.assertEqual((ai / 'card-value-tuned.json').read_bytes(), expected)
+
     def test_disjoint_catalog_ids_and_equal_test_counts(self):
         ids = [key.split('/')[1] for keys in self.pools.values() for key in keys]
         self.assertEqual(len(ids), len(set(ids)))
         for split in ('test', 'confirm', 'third', 'fourth', 'fifth', 'sixth', 'seventh'):
             counts = Counter(key.split('/')[0] for key in self.pools[split])
             self.assertEqual(counts, dict.fromkeys(FORMATS, 8))
+
+    def test_manual_panels_and_outcomes(self):
+        from manual_report import results
+        trials = [
+            ("tempo", "manual1", 580000000, 43, 51, 2),
+            ("values", "manual2", 590000000, 50, 43, 3),
+            ("fallback", "manual3", 600000000, 42, 53, 1),
+        ]
+        for label, split, first, wins, losses, timeouts in trials:
+            decks = [dict(format=key.split("/")[0]) for key in self.pools[split]]
+            with (ROOT / f"manual-{label}-test.tsv").open() as src:
+                rows = csv.reader(src, delimiter="\t")
+                self.assertEqual(next(rows), ["seed", "deck0", "deck1", "ironsmith"])
+                counts, formats = results(decks, rows, first, 2)
+            self.assertEqual(counts, dict(win=wins, loss=losses, timeout=timeouts))
+            self.assertEqual({k: v.total() for k, v in formats.items()}, dict.fromkeys(FORMATS, 16))
 
     def test_link_only_two_land_faces(self):
         faces = [dict(name=k, type_line='Land') for k in ('Front','Back')]

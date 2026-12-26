@@ -481,13 +481,3 @@ fn generate() {
     )
     .unwrap();
 }
-#[test]
-#[ignore = "canonical divided damage expected-result reporter"]
-fn report_ability_damage_distribution() {
-    std::thread::Builder::new()
-        .stack_size(64 * 1024 * 1024)
-        .spawn(generate)
-        .unwrap()
-        .join()
-        .unwrap();
-}

@@ -864,55 +864,15 @@ fn source_214_layer_1_mutate_and_keep_cdas_mutate_under_and_cda_types_add_land_t
 fn source_215_layer_1_facedown_card_and_copy_effect_facedown_air_elemental_copying_rorix_bladewing_via_nanogene_conversion_and_ethereal_ambush() { adapter::run_case(215); }
 
 // upstream line 3853: Layer 1 -- Dependencies -- Normal Card copying Normal Card -- No modifiers -- Metamorphic Alteration, Choosing a Rorix Bladewing, Enchanting an Aegis Turtle
-#[test]
-#[ignore = "Skipped in pinned upstream; see source inventory"]
-fn source_216_layer_1_dependencies_normal_card_copying_normal_card_no_modifiers_metamorphic_alteration_choosing_a_rorix_bladewing_enchanting_an_aegis_turtle() { adapter::run_case(216); }
-
 // upstream line 3873: Layer 1 -- Dependencies -- Gain Ability From Copy Effect -- Copy Enchantment becoming a Metamorphic Alteration, Choosing a Rorix Bladewing, Enchanting an Aegis Turtle
-#[test]
-#[ignore = "Skipped in pinned upstream; see source inventory"]
-fn source_217_layer_1_dependencies_gain_ability_from_copy_effect_copy_enchantment_becoming_a_metamorphic_alteration_choosing_a_rorix_bladewing_enchanting_an_aegis_turtle() { adapter::run_case(217); }
-
 // upstream line 3896: Layer 1 -- Dependencies -- Lose Ability from Copy Effect -- Token Metamorphic Alteration, Choosing a Rorix Bladewing, Enchanting an Aegis Turtle, becoming a Flight (via Brudiclad, Telchor Engineer)
-#[test]
-#[ignore = "Skipped in pinned upstream; see source inventory"]
-fn source_218_layer_1_dependencies_lose_ability_from_copy_effect_token_metamorphic_alteration_choosing_a_rorix_bladewing_enchanting_an_aegis_turtle_becoming_a_flight_via_brudiclad_telchor_engineer() { adapter::run_case(218); }
-
 // upstream line 3922: Layer 1 -- Dependencies -- Lose Ability from Copy Effect -- (Token Metamorphic Alteration, Choosing a Rorix Bladewing, Enchanting an Aegis Turtle), becoming a Metamorphic Alteration (via Brudiclad, Telchor Engineer)
-#[test]
-#[ignore = "Skipped in pinned upstream; see source inventory"]
-fn source_219_layer_1_dependencies_lose_ability_from_copy_effect_token_metamorphic_alteration_choosing_a_rorix_bladewing_enchanting_an_aegis_turtle_becoming_a_metamorphic_alteration_via_brudiclad_telchor_engineer() { adapter::run_case(219); }
-
 // upstream line 3948: Layer 1 -- Quicksilver Gargantuan copying a Consulate Dreadnought (no CDA) -- Is a non-creature Vehicle, Won't override P/T
-#[test]
-#[ignore = "Skipped in pinned upstream; see source inventory"]
-fn source_220_layer_1_quicksilver_gargantuan_copying_a_consulate_dreadnought_no_cda_is_a_non_creature_vehicle_won_t_override_p_t() { adapter::run_case(220); }
-
 // upstream line 3949: Layer 1 -- Quicksilver Gargantuan copying a Lumbering Worldwagon (w/ CDA) -- Is a non-creature Vehicle, Won't override P/T or CDA
-#[test]
-#[ignore = "Skipped in pinned upstream; see source inventory"]
-fn source_221_layer_1_quicksilver_gargantuan_copying_a_lumbering_worldwagon_w_cda_is_a_non_creature_vehicle_won_t_override_p_t_or_cda() { adapter::run_case(221); }
-
 // upstream line 3950: Layer 1 -- Quicksilver Gargantuan copying an animated Arctic Treeline (via Animate Land)-- Is a non-creature Land, Won't set P/T
-#[test]
-#[ignore = "Skipped in pinned upstream; see source inventory"]
-fn source_222_layer_1_quicksilver_gargantuan_copying_an_animated_arctic_treeline_via_animate_land_is_a_non_creature_land_won_t_set_p_t() { adapter::run_case(222); }
-
 // upstream line 3951: Layer 1 -- Imposter Mech copying a Brimstone Dragon (no CDA) -- Is a creature, but becomes a non-creature -- Keeps P/T
-#[test]
-#[ignore = "Skipped in pinned upstream; see source inventory"]
-fn source_223_layer_1_imposter_mech_copying_a_brimstone_dragon_no_cda_is_a_creature_but_becomes_a_non_creature_keeps_p_t() { adapter::run_case(223); }
-
 // upstream line 3952: Layer 1 -- Imposter Mech copying a Burrowguard Mentor (w/ CDA) -- Is a creature, but becomes a non-creature -- Keeps P/T CDA
-#[test]
-#[ignore = "Skipped in pinned upstream; see source inventory"]
-fn source_224_layer_1_imposter_mech_copying_a_burrowguard_mentor_w_cda_is_a_creature_but_becomes_a_non_creature_keeps_p_t_cda() { adapter::run_case(224); }
-
 // upstream line 3953: Layer 1 -- Imposter Mech copying a Lumbering Worldwagon (w/ CDA) -- Is a non-creature Vehicle, stays a non-creature, Won't override P/T or CDA
-#[test]
-#[ignore = "Skipped in pinned upstream; see source inventory"]
-fn source_225_layer_1_imposter_mech_copying_a_lumbering_worldwagon_w_cda_is_a_non_creature_vehicle_stays_a_non_creature_won_t_override_p_t_or_cda() { adapter::run_case(225); }
-
 // upstream line 3959: Token Lookup -- Treasure Token
 #[test]
 fn source_226_token_lookup_treasure_token() { adapter::run_case(226); }

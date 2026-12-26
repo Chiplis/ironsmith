@@ -717,7 +717,6 @@ fn mana_trial(
     )
 }
 #[test]
-#[ignore = "Sixteen mana single-tap costs and exact actual pool changes"]
 fn report_single_tap_mana_costs() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let input = root.join("reports/runtime-audit/single-tap-mana-frozen-inputs.json");

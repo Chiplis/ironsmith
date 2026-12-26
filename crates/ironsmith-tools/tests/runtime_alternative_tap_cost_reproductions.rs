@@ -690,7 +690,6 @@ fn trial(
     )
 }
 #[test]
-#[ignore = "full canonical typed tap-payment choices and exact legal selectors"]
 fn report_alternative_tap_costs() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let input = root.join("reports/runtime-audit/alternative-tap-cost-frozen-inputs.json");

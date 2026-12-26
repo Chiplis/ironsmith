@@ -1,26 +1,37 @@
+import { getPlayerAccent, playerAccentVars } from "./player-colors.js";
+
 export function decisionButtonPlayerId(state, decision = state?.decision) {
   return (
-    decision?.player
+    state?.active_player
+    ?? decision?.player
     ?? state?.priority_player
     ?? state?.perspective
     ?? null
   );
 }
 
-// Main actions use a consistent violet accent, independent of player identity.
-export function decisionButtonAccentVars() {
+export function getDecisionButtonAccent(state, decision = state?.decision, playerAccentOverrides) {
+  return getPlayerAccent(
+    state?.players,
+    decisionButtonPlayerId(state, decision),
+    state?.perspective,
+    playerAccentOverrides,
+  );
+}
+
+export function decisionButtonAccentVars(state, decision = state?.decision, playerAccentOverrides) {
+  const accent = getDecisionButtonAccent(state, decision, playerAccentOverrides);
   return {
-    "--decision-main-accent": "#914cff",
-    "--decision-main-rgb": "145, 76, 255",
-    "--player-accent": "#914cff",
-    "--panel-accent": "#914cff",
-    "--player-accent-rgb": "145, 76, 255",
+    ...playerAccentVars(accent),
+    "--decision-main-accent": accent.hex,
+    "--decision-main-rgb": accent.rgb,
+    "--panel-accent": accent.hex,
   };
 }
 
-export function useDecisionButtonAccent(state, decision = state?.decision) {
+export function useDecisionButtonAccent(state, decision = state?.decision, playerAccentOverrides) {
   return {
-    style: decisionButtonAccentVars(),
+    style: decisionButtonAccentVars(state, decision, playerAccentOverrides),
     isLocal: isLocalDecisionButton(state, decision),
   };
 }

@@ -107,22 +107,3 @@ fn run(defs: &HashMap<String,CardDefinition>, name: &str, fixture: &str) -> Resu
     };
     Ok(json!({"keyword":g.current_has_static_ability_id(target,keyword),"power":g.calculated_power(target),"toughness":g.calculated_toughness(target),"hand":g.player(PlayerId(0)).unwrap().hand.len(),"stack":g.stack.len()}))
 }
-#[test]
-#[ignore = "isolated audit reporter; passing does not certify card behavior"]
-fn report_rune_case() {
-    let name=std::env::var("AUDIT_RUNE_NAME").unwrap();
-    let fixture=std::env::var("AUDIT_RUNE_FIXTURE").unwrap();
-    let input:Value=serde_json::from_slice(&std::fs::read(std::env::var("AUDIT_RUNE_INPUT").unwrap()).unwrap()).unwrap();
-    let mut defs=HashMap::new();
-    for p in input["cards"].as_array().unwrap() {
-        let n=p["name"].as_str().unwrap();
-        let (artifact,def)=ironsmith_registry::compile_builder_to_artifact(ironsmith_compiler::CardDefinitionBuilder::new(CardId::new(),n),p["parse_input"].as_str().unwrap(),false).unwrap();
-        emit("compiled",json!({"name":n,"artifact_checksum":artifact.payload_checksum}));
-        defs.insert(n.to_string(),def);
-    }
-    emit("fixture_start",json!({"card":name,"fixture":fixture}));
-    match run(&defs,&name,&fixture) {
-        Ok(actual) => emit("finished",json!({"actual":actual})),
-        Err(error) => emit("finished",json!({"execution_or_fixture_error":error})),
-    }
-}

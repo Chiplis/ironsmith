@@ -232,7 +232,6 @@ fn cast(
 }
 
 #[test]
-#[ignore="manual bounded actual-cast layer timestamp interaction audit"]
 fn report_humility_march_lattice(){
  let case=std::env::var("LAYER_CASE").unwrap_or("HML-1".into());let root=std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");let paths=[std::env::current_exe().unwrap(),ironsmith_tools::default_cards_path(),root.join("crates/ironsmith-tools/tests/runtime_humility_march_lattice_reproductions.rs")];let before:Vec<_>=paths.iter().map(|p|hash(p)).collect();
  let names=["Humility","March of the Machines","Mycosynth Lattice","Island"].map(str::to_owned).to_vec();let payloads=ironsmith_tools::load_card_payloads_by_names(ironsmith_tools::default_cards_path().to_str().unwrap(),&names).unwrap();let mut defs=HashMap::new();let mut compilation=vec![];

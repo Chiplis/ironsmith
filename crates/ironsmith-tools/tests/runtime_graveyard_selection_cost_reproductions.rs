@@ -514,7 +514,6 @@ fn normalize(v: &Value, p: &str, ids: &mut Vec<String>) -> Value {
     }
 }
 #[test]
-#[ignore = "strict paid variable and fixed graveyard-selection cost gates"]
 fn report_graveyard_selection_costs() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let input = root.join("reports/runtime-audit/graveyard-selection-cost-frozen-inputs.json");

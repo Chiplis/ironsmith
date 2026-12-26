@@ -392,7 +392,6 @@ fn planar_case(
     Ok(actual)
 }
 #[test]
-#[ignore = "manual report generation; passing is not semantic correctness"]
 fn report_remaining_planechase_contexts() {
     let names = ["Start the TARDIS", "Susan Foreman", "TARDIS"]
         .map(str::to_owned)
@@ -638,7 +637,6 @@ fn combat_case(def: &CardDefinition, kind: &str, trace: &mut Vec<Value>) -> Resu
     Ok(json!({"activation_offered":offered,"activation_announced":announced}))
 }
 #[test]
-#[ignore = "manual report generation; passing is not semantic correctness"]
 fn report_combat_activation_gates() {
     let mut cases = Vec::new();
     for name in [
@@ -707,7 +705,6 @@ fn report_combat_activation_gates() {
 }
 
 #[test]
-#[ignore = "manual report generation; passing is not semantic correctness"]
 fn report_remaining_attack_history_gates() {
     let cases = [
         ("Kongming's Contraptions", "attacks_someone_else", false),

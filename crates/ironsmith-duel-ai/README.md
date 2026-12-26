@@ -17,13 +17,13 @@ opposing creatures. This is a heuristic. An unusual Aura can have both
 benefits and drawbacks. The [arena comparison](../ironsmith-engine/examples/ai_duel/spellbench/CREATURES.md)
 isolates this check with the other tactical changes disabled.
 
-The UI runs the [sixth six-format checkpoint](../ironsmith-engine/examples/ai_duel/spellbench/CARD_VALUE.md).
-It combines the retrained position and race networks, move reader and card
-evaluator with the [build 11 tactics](../ironsmith-engine/examples/ai_duel/spellbench/COMPETITIVE.md).
-It won 50 of 96 scheduled games against build 11, with 43 losses and three
-timeouts. The guide and reader alone also won 50 games, with 46 losses.
-The completed-game percentage broke the tie. These results fall short of
-60% and do not establish a statistically significant advantage.
+The UI runs the [manually tuned card evaluator](../ironsmith-engine/examples/ai_duel/spellbench/MANUAL.md)
+with the six-format guide and move reader. After sampling at least three
+worlds, search can also accept a move with an evidence rank of at least
+0.012. This candidate won 50 of 96 scheduled games against the previous
+[six-format checkpoint](../ironsmith-engine/examples/ai_duel/spellbench/CARD_VALUE.md),
+with 43 losses and three timeouts. The result falls short of 60% and
+does not establish a statistically significant advantage.
 
 The [browser search](../ironsmith-engine/examples/ai_duel/cantrip/guide.rs)
 starts at a replayable priority or combat checkpoint. It accepts continuations
@@ -36,10 +36,11 @@ apply to the frozen research driver. Measure browser playing strength separately
 
 The UI embeds `spellbench/diverse-deep.bin` and `spellbench/diverse-reader.bin`
 from the [six-format run](../ironsmith-engine/examples/ai_duel/spellbench/DIVERSE.md).
-Restore the matching card evaluator from the repository root with
+Restore the baseline and generate the tuned card evaluator from the repository root with
 
 ```sh
 gzip -dc crates/ironsmith-engine/examples/ai_duel/spellbench/diverse-cards.json.gz > crates/ironsmith-duel-ai/card-value.json
+python3 -B crates/ironsmith-engine/examples/ai_duel/spellbench/manual_values.py crates/ironsmith-duel-ai/card-value-tuned.json
 ```
 
 ## Rebuild the frozen benchmark guide

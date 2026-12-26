@@ -611,7 +611,6 @@ fn normalize(v: &Value, p: &str, ids: &mut Vec<String>) -> Value {
     }
 }
 #[test]
-#[ignore = "strict paid nonmana-X spell contexts"]
 fn report_nonmana_x_spells() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let input = root.join("reports/runtime-audit/nonmana-x-spell-frozen-inputs.json");

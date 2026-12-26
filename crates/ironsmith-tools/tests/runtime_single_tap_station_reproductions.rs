@@ -626,7 +626,6 @@ fn station_trial(
 }
 
 #[test]
-#[ignore = "31 canonical Station single-tap cost paths, positive gaps and independent unavailable controls"]
 fn report_single_tap_station_costs() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let input = root.join("reports/runtime-audit/single-tap-station-frozen-inputs.json");

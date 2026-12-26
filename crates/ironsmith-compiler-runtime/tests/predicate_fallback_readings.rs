@@ -1,6 +1,5 @@
 //! cf8/p06 predicate readings: full frozen bodies on the direct and artifact
 //! routes, plus the runtime gate the prepared designation adds.
-//! Source-authored, deliberately unrun.
 use ironsmith::cards::CardDefinition;
 use ironsmith::condition_eval::{ExternalEvaluationContext, evaluate_condition_external};
 use ironsmith::effect::Condition;
@@ -69,10 +68,66 @@ fn negated_copulas_deny_the_positive_reading() {
     assert_cluster(&[
         ("Twinned Vision", &["Not(", "CastFromZone(CastOriginCondition", "zone: Hand", "your_zone: true", "by_you: false"]),
         ("Sphinx of Lost Truths", &["Not(", "Kicked"]),
-        ("Court of Vantress", &["Not(", "PlayerIsMonarch"]),
         ("Dose of Dawnglow", &["Not("]),
         ("Luminarch Ascension", &["Not("]),
     ]);
+
+    // Complementary monarch clauses lower to the two arms of one condition.
+    use ironsmith::ability::AbilityKind;
+    use ironsmith::continuous::EffectTarget;
+    use ironsmith::effects::{
+        ApplyContinuousEffect, ConditionalEffect, CreateTokenCopyEffect, MayEffect,
+        RuntimeModification,
+    };
+    use ironsmith::target::PlayerFilter;
+
+    fn optional(arm: &[ironsmith::Effect]) -> &ironsmith::Effect {
+        let [effect] = arm else {
+            panic!("expected one optional effect")
+        };
+        let may = effect.downcast_ref::<MayEffect>().expect("optional copy");
+        let [copy] = may.effects.as_slice() else {
+            panic!("expected one copy action")
+        };
+        copy
+    }
+
+    for definition in definitions("Court of Vantress") {
+        let branch = definition
+            .abilities
+            .iter()
+            .find_map(|ability| {
+                let AbilityKind::Triggered(trigger) = &ability.kind else {
+                    return None;
+                };
+                trigger
+                    .effects
+                    .all_effects()
+                    .into_iter()
+                    .find_map(|effect| effect.downcast_ref::<ConditionalEffect>())
+            })
+            .expect("conditional upkeep effect");
+        assert!(matches!(
+            branch.condition,
+            Condition::PlayerIsMonarch {
+                player: PlayerFilter::You
+            }
+        ));
+        let monarch = optional(&branch.if_true);
+        let token = monarch
+            .downcast_ref::<CreateTokenCopyEffect>()
+            .expect("monarch creates a token");
+        let nonmonarch = optional(&branch.if_false);
+        let copy = nonmonarch
+            .downcast_ref::<ApplyContinuousEffect>()
+            .expect("nonmonarch copies in place");
+        assert!(matches!(copy.target, EffectTarget::Source));
+        assert!(matches!(
+            copy.runtime_modifications.as_slice(),
+            [RuntimeModification::CopyOf { source, preserve_source_abilities: true, .. }]
+                if source == &token.target
+        ));
+    }
 }
 
 #[test]

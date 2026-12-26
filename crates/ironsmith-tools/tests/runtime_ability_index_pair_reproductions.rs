@@ -237,7 +237,6 @@ fn run(def: &CardDefinition, companion: &CardDefinition, paired: bool, _: usize)
     Ok(json!({"expected":expected,"actual":actual,"state_evidence":{"payments":payments,"witness":witness.0,"sources":ids.iter().map(|id|id.0).collect::<Vec<_>>(),"paired":paired},"execution_trace":dm.trace}))
 }
 #[test]
-#[ignore = "manual scoped activation-index report"]
 fn report_ability_index_pair() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let inventory =

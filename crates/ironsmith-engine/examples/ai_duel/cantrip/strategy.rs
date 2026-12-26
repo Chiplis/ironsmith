@@ -307,6 +307,98 @@ pub(super) fn opportunity(
     }
 }
 
+// Consult the scripted planner on sequencing, without overriding an
+// available land drop, pending spell payment or a verified finish.
+pub(super) fn develop(g: &GameState, m: &Menu, ctx: &DecisionContext, a: &Agent<'_>) -> Option<usize> {
+    use ironsmith::decision::LegalAction;
+    let DecisionContext::Priority(c) = ctx else { return None };
+    let p = m.actor;
+    if m.items.iter().any(|&x| land(x)) || g.stack.last().is_some_and(|x| x.controller == p) {
+        return None;
+    }
+    if g.stack.is_empty() && (g.turn.active_player != p || g.turn.step.is_some()) {
+        return None;
+    }
+    let mut memory = a.forge[p.index()].clone();
+    let advice = crate::forge::priority(g, c, || crate::forge::starting_lands(&a.lists, p),
+        &mut memory, &a.payments.exhausted(p))?;
+    let item = match advice {
+        LegalAction::CastSpell {spell_id, casting_method: ironsmith::CastingMethod::Normal, ..}
+            if g.players[p.index()].hand.contains(&spell_id) && !hold(g, m, spell_id) => Item::Cast(spell_id),
+        LegalAction::ActivateAbility {source, ability_index}
+            if !g.current_ability(source, ability_index)?.is_mana_ability()
+            && !g.is_face_down(source) => Item::Activate(source, ability_index),
+        _ => return None,
+    };
+    let idx = m.items.iter().position(|&x| x == item)?;
+    (idx != m.base).then_some(idx)
+}
+
+// Spend idle mana only from the offered actions. Never inspect a library
+// or the opponent's hand to decide whether to cycle or use a burn spell.
+pub(super) fn tempo(g: &GameState, m: &Menu, pick: usize) -> usize {
+    let p = m.actor;
+    let us = &g.players[p.index()];
+    let them = &g.players[p.index() ^ 1];
+    let at_end = g.turn.active_player != p && g.turn.step == Some(Step::End);
+    if matches!(m.items[pick], Item::Card(_) | Item::Done)
+        && m.source.and_then(|id| g.object(id)).is_some_and(|o| o.name.as_str() == "Collected Company")
+    {
+        // Do not leave a second eligible creature behind.
+        let best = m.items.iter().enumerate().filter_map(|(i, item)| {
+            let Item::Card(id) = *item else { return None };
+            let o = g.object(id)?;
+            if !o.is_creature() || o.owner != p || o.zone != Zone::Library {
+                return None;
+            }
+            let mv = o.mana_cost.as_ref().map_or(0, |cost| cost.mana_value());
+            (mv <= 3).then_some((mv, i == pick, i))
+        }).max();
+        return best.map_or(pick, |(_, _, i)| i);
+    }
+    if m.items[pick] != Item::Pass || !g.stack.is_empty() {
+        return pick;
+    }
+    let main = g.turn.active_player == p && g.turn.step.is_none();
+    if !main && !at_end {
+        return pick;
+    }
+    let lands = g.battlefield.iter().filter(|&&id| {
+        g.object(id).is_some_and(|o| g.controller_of(o) == p && o.is_land())
+    }).count();
+    let land_in_hand = us.hand.iter().any(|&id| g.object(id).is_some_and(|o| o.is_land()));
+    let mut best = (0, pick);
+    for (i, item) in m.items.iter().enumerate() {
+        let score = match *item {
+            Item::Activate(id, _) if us.hand.contains(&id) && lands < 5 && !land_in_hand &&
+                (at_end || main && us.lands_played_this_turn == 0)
+                && g.object(id).is_some_and(|o| matches!(o.name.as_str(),
+                    "Lórien Revealed" | "Oliphaunt" | "Generous Ent" | "Troll of Khazad-dûm" | "Eagles of the North")) => 70,
+            Item::Cast(id) if us.hand.contains(&id) => {
+                let Some(o) = g.object(id) else { continue };
+                if main && o.is_creature() && o.mana_cost.as_ref().is_some_and(|c| c.mana_value() > 0) {
+                    25
+                } else if at_end {
+                    match o.name.as_str() {
+                        "Lightning Bolt" | "Lava Dart" | "Galvanic Blast" | "Shock" | "Burst Lightning"
+                        | "Play with Fire" | "Lightning Strike" | "Skewer the Critics" => {
+                            if them.life <= 6 { 100 } else { 30 }
+                        }
+                        "Consider" | "Opt" | "Brainstorm" | "Think Twice" | "Memory Deluge"
+                        | "Impulse" | "Deduce" if us.library.len() > 4 => 50,
+                        _ => 0,
+                    }
+                } else { 0 }
+            }
+            _ => 0,
+        };
+        if score > best.0 {
+            best = (score, i);
+        }
+    }
+    best.1
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -422,5 +514,16 @@ mod tests {
 #[test]
 fn default_uses_the_competitive_policy() {
     let k = Knobs::default();
+    assert_eq!(k.manual, 0);
     assert!(k.opening && k.strategy && k.responses && k.proactive && k.attachments);
+}
+
+
+#[test]
+fn trial_flags_do_not_change_the_opponent() {
+    let baseline = Knobs::parse("mode=1").unwrap();
+    let trial = baseline.with_options("manual=4,mode=5,conf=55").unwrap();
+    assert_eq!((baseline.manual, baseline.reader_mode), (0, 1));
+    assert_eq!((trial.manual, trial.reader_mode, trial.reader_conf), (4, 5, 55));
+    assert!(baseline.with_options("manual=512").is_err());
 }

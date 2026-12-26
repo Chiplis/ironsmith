@@ -372,7 +372,6 @@ fn trial(
     ))
 }
 #[test]
-#[ignore = "strict split-target expected board outcomes"]
 fn report_multitarget_split() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let paths = [

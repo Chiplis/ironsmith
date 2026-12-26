@@ -11,6 +11,35 @@ from duels import audit, panel_schedule, report, run, schedule, summarize
 
 
 class MatchTests(unittest.TestCase):
+    def test_scheduled_wins_include_partial_pairs(self):
+        from manual_report import results
+        decks = [dict(format='one')]*4
+        rows = [[s, a, b, code] for (s, (a, b)), code in
+                zip(panel_schedule(decks, 10, 1), ('0T', '11'), strict=True)]
+        counts, formats = results(decks, rows, 10, 1)
+        self.assertEqual(counts, dict(win=2, loss=1, timeout=1))
+        self.assertEqual(formats['one'], counts)
+        with self.assertRaises(ValueError):
+            results(decks, rows[:1], 10, 1)
+
+    def test_manual_runner_pins_shared_ui_weights(self):
+        with TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+            out = Path(tmp)
+            pool = out / "pool.json"
+            pool.write_text(json.dumps({"decks": [{"name": "test"}]}))
+            args = SimpleNamespace(pool=pool, binary=pool, v115=pool, first=28, timeout=5,
+                                   rounds=1, workers=1, opponents=None, limit=None, out=out,
+                                   export=None, retry_timeouts=10, player="ironsmith",
+                                   manual=7, london=True)
+            run(args)
+            meta = json.loads((out / "schedule.json").read_text())
+            self.assertEqual(meta["player"], "ironsmith:manual=7")
+            self.assertEqual(meta["opponents"], ["ironsmith"])
+            self.assertEqual(set(meta["shared_weights"]), {"value", "reader", "cardvalue"})
+            args.candidate_reader = pool
+            with self.assertRaises(ValueError):
+                run(args)
+
     def test_panel_uses_every_deck_within_format_per_round(self):
         decks = [{"format": name} for name in ["one", "two", "two", "one", "one", "one"]]
         rows = list(panel_schedule(decks, 42, 2))

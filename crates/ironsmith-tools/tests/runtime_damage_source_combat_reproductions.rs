@@ -544,13 +544,3 @@ fn generate() {
     )
     .unwrap();
 }
-#[test]
-#[ignore = "canonical fixed combat-trigger damage expected-result reporter"]
-fn report_damage_source_combat() {
-    std::thread::Builder::new()
-        .stack_size(64 * 1024 * 1024)
-        .spawn(generate)
-        .unwrap()
-        .join()
-        .unwrap();
-}

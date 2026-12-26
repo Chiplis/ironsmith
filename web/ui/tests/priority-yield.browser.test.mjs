@@ -8,13 +8,14 @@ const fixture = `import React from 'react';
 import {createRoot} from 'react-dom/client';
 import {GameProvider,useGame} from '/src/context/GameContext.jsx';
 import {I18nProvider} from '/src/i18n/I18nContext.jsx';
+import NextTurnButton from '/src/components/decisions/NextTurnButton.jsx';
 import DecisionPopupLayer from '/src/components/overlays/DecisionPopupLayer.jsx';
 import {HoverProvider} from '/src/context/HoverContext.jsx';
 import {TooltipProvider} from '/src/components/ui/tooltip.jsx';
 import '/src/index.css';
 function Probe(){const c=useGame();window.context=c;
 if(new URLSearchParams(location.search).has('ui') && c.state?.decision) return React.createElement(HoverProvider,null,React.createElement(TooltipProvider,null,React.createElement('div',{style:{height:80,width:700}},React.createElement(DecisionPopupLayer,{priorityInline:true}))));
-return React.createElement('div',null,
+return React.createElement('div',null,React.createElement(NextTurnButton),
 React.createElement('button',{className:'decision-main-button','data-secondary-priority-action':'true',onClick:c.startResolveAll},'Resolve all'),
 React.createElement('button',{className:'decision-main-button',onClick:c.startPhaseAdvance},'Resolve'),
 React.createElement('button',{onClick:c.startPhaseAdvance},c.phasePassing?'Pause':'Advance'),
@@ -69,11 +70,18 @@ test('provider validates each automatic pass, stops for new stack entries and pr
       decision:{...window.currentState.decision,player:0}}));
     await page.waitForTimeout(250);
     assert.equal(await page.evaluate(()=>window.submissions.length),1,'new stack object stops a stack yield');
+    await load(priority(4, {active_player:1}));
+    await page.getByRole('button',{name:'Next Turn',exact:true}).click();
+    await page.waitForFunction(()=>window.submissions.length===1);
+    await page.getByRole('button',{name:'Hold Priority',exact:true}).click();
+    await page.evaluate(state=>window.publish(state),priority(6,{active_player:1,phase:'Beginning',step:'Draw'}));
+    await page.waitForTimeout(200);
+    assert.equal(await page.evaluate(()=>window.submissions.length),1,'Hold Priority interrupts the yield');
     await load(priority(5,{priority_policies:[null,null]}));
     await page.getByRole('button',{name:'Advance',exact:true}).click();
     await page.waitForFunction(()=>window.submissions.length===1);
     assert.equal(await page.evaluate(()=>window.submissions[0].priority_policy.stack),'hold');
-    await page.evaluate(()=>window.context.setPriorityStop('phase:Upkeep','always',0));
+    await page.evaluate(()=>window.context.setPriorityStop('phase:Upkeep','can_act',0));
     await page.waitForFunction(()=>window.submissions.length===2);
     const edit=await page.evaluate(()=>window.submissions[1]);
     assert.equal(edit.type,'set_priority_policy');

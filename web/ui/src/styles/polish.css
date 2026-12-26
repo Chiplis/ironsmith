@@ -2,13 +2,13 @@
 @property --decision-main-accent {
   syntax: "<color>";
   inherits: true;
-  initial-value: #914cff;
+  initial-value: #4da3ff;
 }
 
 @property --decision-main-rgb {
   syntax: "<number>#";
   inherits: true;
-  initial-value: 145, 76, 255;
+  initial-value: 77, 163, 255;
 }
 
 /* The local-turn pulse animates `filter`, not box-shadow: the base rule paints

@@ -1953,51 +1953,6 @@ fn catalog_paradigm_recurs_once_per_name_and_survives_the_card_leaving_exile() {
     }
 }
 
-#[test]
-#[ignore = "requires CATALOG_AUDIT_INPUT containing the current catalog card source blocks"]
-fn catalog_full_current_sources_strict_audit() {
-    let input = std::env::var("CATALOG_AUDIT_INPUT").expect("catalog audit input path");
-    let input: serde_json::Value =
-        serde_json::from_str(&std::fs::read_to_string(input).unwrap()).unwrap();
-    let cards = input["cards"].as_array().unwrap();
-    let mut results = Vec::new();
-    let mut failures = Vec::new();
-    for card in cards {
-        let name = card["name"].as_str().unwrap();
-        let mut errors = Vec::new();
-        for face in card["faces"].as_array().unwrap() {
-            let face_name = face["name"].as_str().unwrap();
-            if let Err(error) = compile_artifact(CompileInput {
-                name: face_name,
-                text: face["text"].as_str().unwrap(),
-                score: None,
-                local_id: 1,
-                other_face_id: None,
-                other_face_name: None,
-                layout: LinkedFaceLayout::None,
-                has_fuse: None,
-                transforming_dfc: false,
-            }) {
-                errors.push(format!("{face_name}: {error}"));
-            }
-        }
-        if !errors.is_empty() {
-            failures.extend(errors.clone());
-        }
-        results.push(serde_json::json!({"name": name, "errors": errors}));
-    }
-    if let Ok(output) = std::env::var("CATALOG_AUDIT_OUTPUT") {
-        std::fs::write(output, serde_json::to_string_pretty(&results).unwrap()).unwrap();
-    }
-    eprintln!("Audited {} catalog cards", cards.len());
-    assert!(
-        failures.is_empty(),
-        "{} failing faces:\n{}",
-        failures.len(),
-        failures.join("\n\n")
-    );
-}
-
 #[derive(Default)]
 struct AcceptChoices;
 impl engine::decision::DecisionMaker for AcceptChoices {

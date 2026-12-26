@@ -200,7 +200,6 @@ fn attackers(ours: &str, theirs: &str, life: i32) -> usize {
 // Fixed hands and six vanilla creatures per side, including the original
 // benchmark positions and the independent second seed.
 #[test]
-#[ignore = "192 combat decisions, run in an optimized build"]
 fn paired_combat_sweep() {
     for seed in [0xf658_4a97_30c1_ef12, 0x3642_a6c4_184d_4b84] {
         combat_sweep(seed);

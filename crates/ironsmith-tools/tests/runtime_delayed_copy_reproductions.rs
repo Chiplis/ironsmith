@@ -257,7 +257,6 @@ fn record(
 }
 
 #[test]
-#[ignore = "manual expected-result audit; inspect JSON row statuses"]
 fn report_delayed_copy_execution() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let paths = [

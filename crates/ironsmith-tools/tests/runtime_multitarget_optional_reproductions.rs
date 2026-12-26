@@ -318,7 +318,6 @@ fn trial(
     ))
 }
 #[test]
-#[ignore = "canonical multi-target optional-cost semantic audit"]
 fn report_multitarget_optional() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let paths = [

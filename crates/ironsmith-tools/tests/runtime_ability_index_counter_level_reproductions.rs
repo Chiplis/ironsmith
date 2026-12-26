@@ -385,7 +385,6 @@ fn run(def: &CardDefinition, defs: &std::collections::HashMap<&str,CardDefinitio
     Ok(json!({"expected":expected,"actual":actual,"state_evidence":evidence,"execution_trace":dm.trace}))
 }
 #[test]
-#[ignore = "manual scoped conditional index state transition report"]
 fn report_counter_level_activations() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let inventory =

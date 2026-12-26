@@ -662,13 +662,3 @@ fn generate_report() {
         rows,
     );
 }
-#[test]
-#[ignore = "opt-in expected-result audit reporter"]
-fn report_optional_tag_candidate_cases() {
-    std::thread::Builder::new()
-        .stack_size(64 * 1024 * 1024)
-        .spawn(generate_report)
-        .unwrap()
-        .join()
-        .unwrap();
-}

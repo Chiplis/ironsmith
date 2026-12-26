@@ -7,7 +7,7 @@ export async function verifyDuelWeights(memory) {
   const assets = [
     `${models}/spellbench/diverse-deep.bin`,
     `${models}/spellbench/diverse-reader.bin`,
-    'ironsmith-duel-ai/card-value.json',
+    'ironsmith-duel-ai/card-value-tuned.json',
     `${models}/cantrip/basilisk/b3.f32le`,
     `${models}/cantrip/basilisk/b4.f32le`,
   ];

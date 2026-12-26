@@ -388,7 +388,6 @@ fn all_three_resolution_failures_roll_back_and_recover_the_same_stacked_receipt(
     }}
 }
 #[test]
-#[ignore = "four full bodies remain partial until their disclosed owners close"]
 fn remaining_frozen_bodies_must_retain_relations_without_parse_loss() {
     for name in ["Creeping Dread", "Holistic Wisdom", "Reality Scramble", "Wild Magic Surge"] {
         for definition in definitions(name) { assert!(definition.canonical_text.to_lowercase().contains("shares a card type")); }

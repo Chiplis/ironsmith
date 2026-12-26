@@ -185,7 +185,6 @@ fn fingerprint(path: &std::path::Path) -> String {
         .collect()
 }
 #[test]
-#[ignore = "report generation only; inspect outcome statuses"]
 fn report_count_semantics() {
     let names = [
         "Ancient Cornucopia",

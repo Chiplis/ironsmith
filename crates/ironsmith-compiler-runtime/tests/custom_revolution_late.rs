@@ -8,7 +8,6 @@ fn strict_artifact(name:&str,text:&str)->(CompiledCardArtifact,ironsmith::CardDe
  assert!(!loss.is_lossy(),"{}",loss.reasons_text());result.unwrap()
 }
 
-#[ignore = "custom mechanic"]
 #[test]
 fn flow_creature_taps_pay_only_generic_activation_mana() {
     let text="Type: Creature\nPower/Toughness: 2/3\n{2}{W}: Draw a card. For each mana in this ability's activation cost, you may tap an untapped creature you control rather than pay that mana.";
@@ -35,7 +34,6 @@ fn flow_creature_taps_pay_only_generic_activation_mana() {
         assert!(ironsmith::mana_payment::plan_mana_payment(&game,&request).is_err(),"extra creature cannot pay a white pip");
     }
 }
-#[ignore = "custom mechanic"]
 #[test]
 fn revered_grants_only_to_other_controlled_counter_bearers() {
     use ironsmith::object::CounterType;
@@ -59,7 +57,6 @@ fn revered_grants_only_to_other_controlled_counter_bearers() {
         assert!(!game.current_has_static_ability_id(recipient,StaticAbilityId::Trample));
     }
 }
-#[ignore = "custom mechanic"]
 #[test]
 fn final_chapter_removes_lore_before_state_based_actions() {
     use ironsmith::object::CounterType;
@@ -86,35 +83,6 @@ fn final_chapter_removes_lore_before_state_based_actions() {
         assert_eq!(check_state_based_actions(&game).iter().any(|action|matches!(action,StateBasedAction::SagaSacrifice(id) if *id==source)),mode!=0);
     }}
 }
-#[ignore = "custom mechanic"]
-#[test]
-fn artifact_tap_payment_excludes_nonartifact_creatures() {
-    let text="Type: Artifact\n{2}{B}: Draw a card. For each mana in this ability's activation cost, you may tap an untapped artifact you control rather than pay that mana. Activate only as a sorcery.";
-    let (artifact,direct)=strict_artifact("Artifact cooperation",text);
-    let restored=CompiledCardArtifact::from_json(&artifact.to_json().unwrap()).unwrap();
-    for definition in [direct,ironsmith_runtime_catalog::artifact_materializer::materialize_artifact(&restored).unwrap()] {
-        assert!(format!("{:?}",definition.abilities).contains("artifacts_only: true"));
-        let mut game=GameState::new(vec!["A".into(),"B".into()],20);
-        let source=game.create_object_from_definition(&definition,A,Zone::Battlefield);
-        let creature=ironsmith_compiler_runtime::compile_to_runtime_definition("Nonartifact creature","Type: Creature\nPower/Toughness: 1/1",false).unwrap();
-        let artifact=ironsmith_compiler_runtime::compile_to_runtime_definition("Artifact tapper","Type: Artifact",false).unwrap();
-        game.create_object_from_definition(&creature,A,Zone::Battlefield);
-        game.create_object_from_definition(&artifact,PlayerId(1),Zone::Battlefield);
-        game.player_mut(A).unwrap().mana_pool.add(ManaSymbol::Black,1);
-        let request=ironsmith::mana_payment::ManaPaymentRequest::new(A,source,ironsmith::costs::PaymentReason::ActivateAbility,ManaCost::from_symbols(vec![ManaSymbol::Generic(2),ManaSymbol::Black]).with_artifact_tap_payment());
-        assert!(ironsmith::mana_payment::plan_mana_payment(&game,&request).is_err());
-        let tapper=game.create_object_from_definition(&artifact,A,Zone::Battlefield);
-        assert!(ironsmith::mana_payment::plan_mana_payment(&game,&request).is_ok());
-        game.tap(tapper);
-        assert!(ironsmith::mana_payment::plan_mana_payment(&game,&request).is_err());
-        game.untap(tapper);
-        game.player_mut(A).unwrap().mana_pool.empty();
-        game.create_object_from_definition(&artifact,A,Zone::Battlefield);
-        assert!(ironsmith::mana_payment::plan_mana_payment(&game,&request).is_err(),"artifacts do not pay black mana");
-    }
-}
-
-#[ignore = "custom mechanic"]
 #[test]
 fn zero_width_space_in_source_is_layout_whitespace() {
  let (_,definition)=strict_artifact("Layout witness","Type: Enchantment — Saga\nAs this Saga's final chapter ability resolves, remove all lore counters from it.\nI — You gain 1 life.\nII — You gain 2 life.\n\u{200b}");

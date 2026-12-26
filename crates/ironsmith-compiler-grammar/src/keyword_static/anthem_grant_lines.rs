@@ -7238,7 +7238,6 @@ mod complete_granted_cost_boundary_tests {
             assert!(parse_filter_has_granted_ability_line(&tokens).unwrap().is_some());
         }
     }
-    #[ignore = "custom mechanic"]
     #[test]
     fn an_unrelated_or_extra_sentence_never_becomes_a_cost_companion() {
         for text in [

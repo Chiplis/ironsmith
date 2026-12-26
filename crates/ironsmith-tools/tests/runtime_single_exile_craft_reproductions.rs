@@ -477,13 +477,3 @@ fn generate() {
     )
     .unwrap();
 }
-#[test]
-#[ignore = "canonical single-exile-craft expected-result reporter"]
-fn report_single_exile_craft() {
-    std::thread::Builder::new()
-        .stack_size(64 * 1024 * 1024)
-        .spawn(generate)
-        .unwrap()
-        .join()
-        .unwrap();
-}

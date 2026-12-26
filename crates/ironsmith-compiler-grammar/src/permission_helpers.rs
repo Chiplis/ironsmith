@@ -2526,7 +2526,7 @@ fn parse_cast_with_tagged_mana_value_limit_clause(
     parse_cast_with_tagged_mana_value_limit_clause_impl(tokens)
 }
 
-fn parse_cast_with_tagged_mana_value_limit_clause_impl(
+pub(crate) fn parse_cast_with_tagged_mana_value_limit_clause_impl(
     tokens: &[OwnedLexToken],
 ) -> Result<Option<EffectAst>, CardTextError> {
     fn parse_cast_with_prefixed_mana_value_limit(

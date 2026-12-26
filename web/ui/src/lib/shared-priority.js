@@ -32,6 +32,8 @@ export function sharedPriorityPolicy(state, status, stops, enabled) {
   const hold = { windows, stack: 'hold' };
   const intent = status.yield;
   if (!enabled || status.fullControl || status.maintain || status.resolveGroup || intent?.mode === 'no_play') return hold;
+  // Next Turn must remain interruptible between any two empty-stack passes.
+  if (intent?.mode === 'next_turn' || status.interruptedStack) return hold;
   // The owner is the only peer who can evaluate a card-specific rule.
   const rules = status.rules.some(rule => rule.yield != null);
   if (intent?.mode === 'stack') {

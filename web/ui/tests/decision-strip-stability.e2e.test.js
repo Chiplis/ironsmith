@@ -86,6 +86,8 @@ test(
           }
         }
 
+        const activeLife = document.querySelector(".battlefield-life.turn-lit");
+        const turnRgb = getComputedStyle(activeLife).getPropertyValue("--player-accent-rgb").trim();
         const accent = getComputedStyle(btn).getPropertyValue("--decision-main-accent").trim();
 
         // High graphics animates the light on the local button independently of its label.
@@ -113,6 +115,7 @@ test(
           accentRegistered,
           rgbRegistered,
           accent,
+          turnRgb,
           animation,
           firstFrame,
           nextFrame,
@@ -125,13 +128,9 @@ test(
       assert.equal(checks.error, undefined, checks.error || "");
       assert.equal(checks.accentRegistered, true, "--decision-main-accent should be registered via @property");
       assert.equal(checks.rgbRegistered, true, "--decision-main-rgb should be registered via @property");
-      assert.match(
-        checks.accent,
-        /^rgb\(145, 76, 255\)$/,
-        "local decision accent should compute to the registered (interpolable) violet"
-      );
+      assert.equal(checks.accent, `rgb(${checks.turnRgb})`, "button should match the turn owner’s life total");
       assert.equal(checks.animation, "action-light-cycle");
-      assert.notEqual(checks.firstFrame, checks.nextFrame, "the violet highlight should move");
+      assert.notEqual(checks.firstFrame, checks.nextFrame, "the accent highlight should move");
       assert.equal(checks.passes, 4, "should have clicked pass four times");
       assert.equal(checks.sameNode, true, "pass button must not remount across priority passes");
       assert.equal(checks.taggedSurvived, true, "pass button DOM node should survive decision churn");

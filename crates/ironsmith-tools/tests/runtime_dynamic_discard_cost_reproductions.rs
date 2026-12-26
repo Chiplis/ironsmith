@@ -115,15 +115,3 @@ fn run(defs:&HashMap<String,CardDefinition>,name:&str,resources:usize)->Result<(
  Ok((json!({"cast_available":true}),json!({"cast_available":offered}),json!({"stage":"legal action discovery before announcement; X0 legal regardless of available discard resources; X is not announced or paid","state":state,"paid_control":paid_control,"control_choices":control.trace})))
 }
 fn hash(p:&std::path::Path)->String{Sha256::digest(std::fs::read(p).unwrap()).iter().map(|b|format!("{b:02x}")).collect()}
-#[test]
-#[ignore="dynamic discard additional-cost audit reporter"]
-fn report_dynamic_discard_cost(){
- let input=std::path::PathBuf::from(std::env::var("AUDIT_RUNTIME_INVENTORY").unwrap());let payloads:Value=serde_json::from_slice(&std::fs::read(&input).unwrap()).unwrap();let mut defs=HashMap::new();let mut artifacts=vec![];let mut compile_rows=vec![];
- for p in payloads["cards"].as_array().unwrap(){let n=p["name"].as_str().unwrap();if !NAMES.contains(&n)&&!["Lightning Bolt","Plains","Grizzly Bears"].contains(&n){continue;}
- match ironsmith_registry::compile_builder_to_artifact(ironsmith_compiler::CardDefinitionBuilder::new(CardId::new(),n),p["parse_input"].as_str().unwrap(),false){Ok((a,d))=>{artifacts.push(json!({"card":n,"checksum":a.payload_checksum,"definition":a.payload.definition}));defs.insert(n.to_string(),d);},Err(e)=>compile_rows.push(json!({"card":n,"status":"compile_unavailable","error":format!("{e:?}")})),}}
- let mut rows=vec![];
- for name in NAMES{if !defs.contains_key(name){continue;}for resources in [0,3]{let(status,expected,actual,evidence)=match run(&defs,name,resources){Ok((e,a,f))=>(if e==a{"expected_result_observed"}else{"semantic_mismatch"},e,a,f),Err(e)=>("fixture_or_producer_error",Value::Null,json!({"error":e}),Value::Null)};
- rows.push(json!({"card":name,"scenario":{"extra_resource_sets":resources,"intended_x":0},"status":status,"expected":expected,"actual":actual,"fixture_evidence":evidence}));}}
- let root=std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");let binary=std::env::current_exe().unwrap();let r=json!({"scope":"All13 frozen typed non-Fixed DiscardEffect mandatory additional-cost spell candidates. Full canonical metadata, own main empty stack,72mana; intended X0 needs no discard resources or X targets. Zero/three sets of canonical hand, graveyard and battlefield resources. Actual paid Lightning Bolt control in each state. Tests discovery; no source spell announcement/payment/execution is claimed.","rows":rows,"compile_unavailable":compile_rows,"artifacts":artifacts,"provenance":{"binary":binary,"binary_sha256":hash(&binary),"inventory_sha256":hash(&input),"source_sha256":hash(&root.join("crates/ironsmith-tools/tests/runtime_dynamic_discard_cost_reproductions.rs")),"runtime_stack_bytes":67108864}});
- std::fs::write(root.join("reports/runtime-audit/dynamic-discard-cost-reproductions.json"),serde_json::to_string_pretty(&r).unwrap()).unwrap();println!("{}",serde_json::to_string_pretty(&r).unwrap());
-}

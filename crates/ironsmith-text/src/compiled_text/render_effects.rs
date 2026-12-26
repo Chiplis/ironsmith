@@ -382,7 +382,7 @@ mod roll_result_surfaces;
 #[path = "render_effects/search_reveal_and_sacrifice.rs"]
 mod search_reveal_and_sacrifice;
 #[path = "render_effects/sequences_and_votes.rs"]
-mod sequences_and_votes;
+pub(super) mod sequences_and_votes;
 #[path = "render_effects/single_effects_early.rs"]
 mod single_effects_early;
 #[path = "render_effects/single_effects_late.rs"]

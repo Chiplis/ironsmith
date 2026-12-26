@@ -308,6 +308,29 @@ pub(super) fn post_rule_delayed_trigger_result_followup(
     sentence_tokens: &[OwnedLexToken],
     sentence_effects: &mut Vec<EffectAst>,
 ) -> Result<Option<PostParseFollowupResult>, CardTextError> {
+    // A delayed change of control can continue across sentence boundaries.
+    // Keep its untap and ability riders in the same resolution as the change.
+    if crate::tag_support::effects_reference_it_tag(sentence_effects)
+        && matches!(
+            sentence_effects.as_slice(),
+            [EffectAst::SubjectVerb(SubjectVerbEffectAst {
+                action: SubjectVerbActionAst::PermanentState(PermanentStateActionAst::Untap { .. })
+                    | SubjectVerbActionAst::Grants(GrantActionAst::GrantAbilitiesToTarget { .. }),
+                ..
+            })]
+        )
+        && let Some(body) = state.effects.last_mut().and_then(trailing_delayed_trigger_effects_mut)
+        && matches!(
+            body.first(),
+            Some(EffectAst::SubjectVerb(SubjectVerbEffectAst {
+                action: SubjectVerbActionAst::Control(ControlActionAst::GainControl { .. }),
+                ..
+            }))
+        )
+    {
+        body.append(sentence_effects);
+        return Ok(Some(PostParseFollowupResult::Handled { consumed_sentences: 1 }));
+    }
     if crate::lexer::parser_token_word_refs(sentence_tokens).word_windows(2).any(|words| words == ["that", "combat"])
         && (crate::tag_support::effects_reference_it_tag(sentence_effects)
             || crate::tag_support::effects_reference_tag(sentence_effects, crate::tag::CompilerReferenceTag::SourceExiled.as_str()))

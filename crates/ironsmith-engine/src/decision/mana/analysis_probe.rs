@@ -286,7 +286,6 @@ pub(crate) fn measure_slices(board: &ProbeBoard) -> SliceReport {
 /// Where the un-budgetable part of a slice goes. Everything here is re-paid on
 /// every slice, so it sets the floor on slice wall time.
 #[test]
-#[ignore = "manual performance probe"]
 fn priority_analysis_fixed_cost_breakdown() {
     let board = probe_board(60, 12, 30, 300);
     let _ = crate::game_loop::analyze_priority_context(&board.game, board.player).expect("fixture has complete replacement state");
@@ -352,7 +351,6 @@ fn priority_analysis_fixed_cost_breakdown() {
 }
 
 #[test]
-#[ignore = "manual performance probe"]
 fn priority_analysis_slice_cost_report() {
     println!(
         "{:>6} {:>10} {:>5} {:>6} {:>11} {:>11} {:>8} {:>13} {:>8} {:>7}",
@@ -473,88 +471,6 @@ fn ability_is_offered(game: &GameState, player: PlayerId, adept: ObjectId) -> bo
         })
 }
 
-/// The Cauldron's permission makes every mana source able to pay every colored
-/// pip. That is exactly the input that maximizes the payment planner's branching
-/// factor, so this probe measures the planner (not the affordability solver) on
-/// boards with and without the permission.
-#[test]
-#[ignore = "manual performance probe"]
-fn agatha_payment_planner_report() {
-    use crate::mana_payment::{ManaPaymentRequest, check_mana_payment, plan_mana_payment};
-    println!(
-        "{:>8} {:>6} {:>5} {:>12} {:>12} {:>10} {:>9} {:>7}",
-        "cauldron", "lands", "cost", "check_ms", "plan_ms", "plans", "nodes", "limited"
-    );
-    for lands in [8usize, 10, 12, 14, 16] {
-        for with_cauldron in [false, true] {
-            let (game, player, adept) =
-                mono_color_board(ManaSymbol::Green, ManaSymbol::Blue, lands, with_cauldron);
-            // {2}{U}{U}: generic pips are what force the planner to consider
-            // every source, and the colored pips are what the permission
-            // unlocks on an all-green board.
-            let cost = ManaCost::from_pips(vec![
-                vec![ManaSymbol::Generic(2)],
-                vec![ManaSymbol::Blue],
-                vec![ManaSymbol::Blue],
-            ]);
-            let mut request = ManaPaymentRequest::new(
-                player,
-                adept,
-                crate::costs::PaymentReason::ActivateAbility,
-                cost,
-            );
-            request.allow_mana_abilities = true;
-
-            let started = Instant::now();
-            let check = check_mana_payment(&game, &request);
-            let check_ms = started.elapsed().as_secs_f64() * 1000.0;
-
-            let started = Instant::now();
-            let plans = plan_mana_payment(&game, &request);
-            let plan_ms = started.elapsed().as_secs_f64() * 1000.0;
-            let perf = crate::mana_payment::last_mana_payment_perf();
-
-            // The affordability solver answers the same yes/no question without
-            // simulating activations on cloned states.
-            let view = crate::derived_view::DerivedGameView::new(&game);
-            let started = Instant::now();
-            let affordable = super::can_pay_mana_cost_with_available_sources(
-                &game,
-                player,
-                Some(adept),
-                &request.cost,
-                0,
-                crate::costs::PaymentReason::ActivateAbility,
-                &crate::player::ManaSpendPolicy::default(),
-                crate::mana::ManaLifePayments::NONE,
-                &view,
-            );
-            let solver_ms = started.elapsed().as_secs_f64() * 1000.0;
-            println!(
-                "{:>8} {:>6} {:>5} {:>12.2} {:>12.2} {:>10} {:>9} {:>7} | solver {:>8.3} ms -> {}",
-                with_cauldron,
-                lands,
-                "2UU",
-                check_ms,
-                plan_ms,
-                plans.as_ref().map(Vec::len).unwrap_or(0),
-                perf.visited_nodes,
-                perf.search_limited,
-                solver_ms,
-                affordable
-            );
-            assert_eq!(
-                affordable,
-                check.is_ok(),
-                "solver and planner must agree on payability (lands={lands}, cauldron={with_cauldron})"
-            );
-            // The menu offers the ability either way; affordability is settled
-            // by the payment flow measured above, not by enumeration.
-            assert!(ability_is_offered(&game, player, adept));
-        }
-    }
-}
-
 /// A board where no two mana sources are interchangeable: every land is a
 /// distinct colour pair and every rock a distinct output set. Choice collapsing
 /// cannot help here, so this is the honest worst case for the planner's search
@@ -644,7 +560,6 @@ fn heterogeneous_board(
 }
 
 #[test]
-#[ignore = "manual performance probe"]
 fn heterogeneous_payment_planner_report() {
     use crate::mana_payment::{ManaPaymentRequest, plan_mana_payment};
     println!(

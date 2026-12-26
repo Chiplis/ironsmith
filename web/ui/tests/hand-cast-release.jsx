@@ -142,16 +142,26 @@ export function Fixture() {
   // The engine's part of the exchange: casting Unsummon asks for a target.
   const [decision, setDecision] = useState(priorityDecision);
 
+  const [activePlayer, setActivePlayer] = useState(0);
   const [tappedCount, setTappedCount] = useState(0);
   const [played, setPlayed] = useState(false);
   useEffect(() => {
+    if (lighting) {
+      window.__setPriority = (player, turnOwner) => {
+        setActivePlayer(turnOwner);
+        setDecision({ ...priorityDecision, player });
+      };
+    }
     if (piles) window.__setTappedCount = setTappedCount;
-    return () => { delete window.__setTappedCount; };
+    return () => {
+      delete window.__setTappedCount;
+      delete window.__setPriority;
+    };
   }, []);
   const state = useMemo(() => ({
     perspective: 0,
-    priority_player: 0,
-    active_player: 0,
+    priority_player: decision.player,
+    active_player: activePlayer,
     snapshot_id: 1 + tappedCount,
     phase: "Main",
     step: "Main",
@@ -189,7 +199,7 @@ export function Fixture() {
       command_cards: [],
       mana_pool: {},
     })),
-  }), [decision, tappedCount, played]);
+  }), [activePlayer, decision, tappedCount, played]);
 
   const dispatch = useCallback(async (command) => {
     window.__dispatched.push(command);
@@ -203,7 +213,7 @@ export function Fixture() {
     // casting anything yet.
     game: { previewCastTargets: async () => targetsDecision },
     multiplayer: { mode: "idle" },
-    playerAccentOverrides: {},
+    playerAccentOverrides: lighting ? { 0: "#22c55e", 1: "#f28c28" } : {},
     matchClockStore: { subscribe: () => () => {}, getSnapshot: () => null },
     holdRule: "never",
     setHoldRule: () => {},

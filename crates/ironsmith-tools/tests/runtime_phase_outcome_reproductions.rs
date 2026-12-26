@@ -213,7 +213,6 @@ fn record(
     rows.push(json!({"card":card,"scenario":scenario,"status":status,"expected":expected,"actual":actual}));
 }
 #[test]
-#[ignore = "manual expected-result audit; inspect JSON row statuses"]
 fn report_phase_outcome_execution() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let paths = [

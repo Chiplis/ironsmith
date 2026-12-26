@@ -216,7 +216,6 @@ fn count(g: &GameState, name: &str, zone: Zone) -> usize {
 }
 
 #[test]
-#[ignore="manual exact equipment attachment restriction versus spell casting audit"]
 fn report_equipment_cast_restriction(){
  let root=std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");let paths=[std::env::current_exe().unwrap(),ironsmith_tools::default_cards_path(),root.join("crates/ironsmith-tools/tests/runtime_equipment_cast_restriction_reproductions.rs")];let before:Vec<_>=paths.iter().map(|p|hash(p)).collect();
  let names=["Konda's Banner","Gate Smasher","O-Naginata","Short Sword"].map(str::to_owned).to_vec();let payloads=ironsmith_tools::load_card_payloads_by_names(ironsmith_tools::default_cards_path().to_str().unwrap(),&names).unwrap();let mut defs=HashMap::new();let mut compilation=vec![];

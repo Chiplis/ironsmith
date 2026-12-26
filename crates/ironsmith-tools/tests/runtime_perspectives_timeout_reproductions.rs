@@ -260,7 +260,6 @@ fn witness(name: &str, kind: CardType, cost: u8, with_x: bool) -> CardDefinition
 }
 
 #[test]
-#[ignore="manual per-case bounded native follow-up to imported timeout"]
 fn report_perspectives_timeout(){
  let case=std::env::var("PERSPECTIVES_CASE").unwrap_or("pool-six-two".into());
  let root=std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");

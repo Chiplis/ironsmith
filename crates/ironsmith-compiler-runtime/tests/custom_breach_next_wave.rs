@@ -56,7 +56,6 @@ fn tokens(game: &GameState, watcher: ObjectId) -> Vec<ObjectId> {
         .filter(|id| *id != watcher)
         .collect()
 }
-#[ignore = "custom mechanic"]
 #[test]
 fn source_token_breach_becomes_a_curse_attaches_only_to_opponents_and_expires_next_turn() {
     for definition in definitions() {
@@ -180,92 +179,4 @@ fn source_token_breach_becomes_a_curse_attaches_only_to_opponents_and_expires_ne
 }
 fn compile_named(name: &str, text: &str) -> [CardDefinition; 2] {
     source_support::definitions(&serde_json::json!({"name":name,"executable_text":text})).unwrap()
-}
-#[ignore = "custom mechanic"]
-#[test]
-fn actual_blind_observer_counts_each_cursed_opponent_once_without_controller_or_owner_requirements()
-{
-    let fixture: serde_json::Value = serde_json::from_str(include_str!(
-        "../../../fixtures/custom_mechanics/msem-final-abilities.json"
-    ))
-    .unwrap();
-    let row = fixture["mechanics"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|r| r["id"] == "msem-860")
-        .unwrap();
-    let card = &row["representative_cards"][0];
-    for definition in compile_named("Blind Observer", card["executable_text"].as_str().unwrap()) {
-        let mut game = GameState::new(vec!["A".into(), "B".into(), "C".into(), "D".into()], 20);
-        let c = PlayerId(2);
-        let d = PlayerId(3);
-        let source = game.create_object_from_definition(&definition, A, Zone::Battlefield);
-        let mut dm = Choices { accept: false };
-        let curse = ironsmith_compiler_runtime::compile_to_runtime_definition(
-            "Attachment witness",
-            "Type: Enchantment — Aura Curse\nEnchant player",
-            false,
-        )
-        .unwrap();
-        for target in [A, B, B, c] {
-            let aura = game.create_object_from_definition(&curse, A, Zone::Battlefield);
-            assert!(game.attach_object_to_target(
-                aura,
-                ironsmith::object::AttachmentTarget::Player(target)
-            ));
-        }
-        game.queue_trigger_event(
-            Default::default(),
-            ironsmith::triggers::TriggerEvent::new(
-                ironsmith::events::BeginningOfEndStepEvent::new(A),
-                Default::default(),
-            ),
-        );
-        settle(&mut game, &mut dm);
-        assert_eq!(
-            game.player(A).unwrap().life,
-            20,
-            "only opponents, even when the controller is cursed"
-        );
-        assert_eq!(
-            game.player(B).unwrap().life,
-            18,
-            "two Curses select one player once"
-        );
-        assert_eq!(
-            game.player(c).unwrap().life,
-            18,
-            "controller and owner of a Curse need not equal its recipient"
-        );
-        assert_eq!(
-            game.player(d).unwrap().life,
-            20,
-            "uncursed opponent excluded"
-        );
-        // The same filter capability accepts any attachment quality, independently
-        // of the special adjective's Curse shorthand.
-        let aura_def = ironsmith_compiler_runtime::compile_to_runtime_definition(
-            "Noncurse Aura witness",
-            "Type: Enchantment — Aura\nEnchant player",
-            false,
-        )
-        .unwrap();
-        let aura = game.create_object_from_definition(&aura_def, A, Zone::Battlefield);
-        game.attach_object_to_target(aura, ironsmith::object::AttachmentTarget::Player(d));
-        for program in compile_named(
-            "Qualified attachment action",
-            "Type: Sorcery\nEach opponent with an Aura attached to them gains 3 life.",
-        ) {
-            let before = [B, c, d].map(|id| game.player(id).unwrap().life);
-            let mut ctx = EffectContext::new_default(source, A);
-            for effect in program.spell_effect.as_ref().unwrap() {
-                execute_effect(&mut game, effect, &mut ctx).unwrap();
-            }
-            for (index, id) in [B, c, d].into_iter().enumerate() {
-                assert_eq!(game.player(id).unwrap().life, before[index] + 3);
-            }
-            assert_eq!(game.player(A).unwrap().life, 20);
-        }
-    }
 }

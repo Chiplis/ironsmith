@@ -360,7 +360,6 @@ fn run(def:&CardDefinition,defs:&std::collections::HashMap<&str,CardDefinition>,
  Ok(json!({"expected":expected,"actual":actual,"state_evidence":evidence,"execution_trace":dm.trace,"diagnostic_only":insufficient}))
 }
 #[test]
-#[ignore = "manual scoped conditional index state transition report"]
 fn report_tap_copy_activations() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let inventory =

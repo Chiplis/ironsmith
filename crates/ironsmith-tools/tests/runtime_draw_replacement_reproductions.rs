@@ -233,7 +233,6 @@ fn draw_scenario(
 }
 
 #[test]
-#[ignore = "manual expected-result audit; inspect JSON row statuses"]
 fn report_draw_replacement_execution() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let paths = [

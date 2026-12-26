@@ -1,3 +1,4 @@
+import NextTurnButton from "@/components/decisions/NextTurnButton";
 import PriorityShortcutHint from "@/components/decisions/PriorityShortcutHint";
 import useUiText from "@/i18n/useUiText";
 import PlayNavigation from "@/components/layout/PlayNavigation";
@@ -27,6 +28,7 @@ import ManaPool from "@/components/left-rail/ManaPool";
 import LobbyChat from "@/components/right-rail/LobbyChat";
 import PlayerPerspectiveMenu from "./PlayerPerspectiveMenu";
 import StackTimelineRail from "@/components/right-rail/StackTimelineRail";
+import { getDecisionButtonAccent } from "@/lib/decision-button-style";
 import { DEFAULT_PLAYER_ACCENT, getPlayerAccent } from "@/lib/player-colors";
 import { cn } from "@/lib/utils";
 import { usePointerClickGuard } from "@/lib/usePointerClickGuard";
@@ -236,7 +238,7 @@ export default function TableCore({
     <div className="battlefield-human-quick-controls decision-quick-controls">
       {/* Keep the hidden placeholder inert. Toggling :disabled here also
           invalidates the decision dock's :has() rules on every stack change. */}
-      {isActivePlayer && canShowPhasePass(state) ? <button
+      {!isActivePlayer ? <NextTurnButton /> : canShowPhasePass(state) ? <button
         type="button"
         className="decision-phase-pass"
         aria-pressed={Boolean(phasePassing)}
@@ -324,7 +326,7 @@ export default function TableCore({
             )}
           </div>
         </div>
-        {!focusedHudDesktop ? <PriorityHoldControl /> : null}
+        {!focusedHudDesktop ? <><NextTurnButton /><PriorityHoldControl /></> : null}
         {!focusedHudDesktop && <div className="local-player-mana-dock">
         <ManaPool
           pool={me.mana_pool}
@@ -438,10 +440,12 @@ export default function TableCore({
   );
   // Every decision's buttons stand here, in one column at the middle strip's
   // right end (action-column.css): the main action on top, the rest under it.
+  const decisionAccent = getDecisionButtonAccent(state, decision, playerAccentOverrides);
   const humanActionDockElement = focusedHudDesktop ? (
     <div
       className="battlefield-human-action-dock"
       data-human-action-dock
+      style={{ "--decision-main-accent": decisionAccent.hex, "--decision-main-rgb": decisionAccent.rgb }}
       data-mana-payment={decision?.kind === "mana_payment" && !surrenderRequested ? "true" : undefined}
     >
       <div className="battlefield-human-decision-dock">

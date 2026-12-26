@@ -603,13 +603,3 @@ fn generate() {
     )
     .unwrap();
 }
-#[test]
-#[ignore = "canonical self-sacrifice effect-cost expected-result reporter"]
-fn report_self_sacrifice_effect_cost() {
-    std::thread::Builder::new()
-        .stack_size(64 * 1024 * 1024)
-        .spawn(generate)
-        .unwrap()
-        .join()
-        .unwrap();
-}

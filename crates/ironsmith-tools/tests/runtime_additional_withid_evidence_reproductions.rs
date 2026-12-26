@@ -536,7 +536,6 @@ fn trial(defs: &HashMap<String, CardDefinition>, case: &Value, variant: &str) ->
     Ok(json!({"card":"Urgent Necropsy","scenario":variant,"status":if offered{"offered_requires_followthrough"}else{"outcome_mismatch"},"expected":{"cast_offered":true,"intended_target_mana_value":wanted_mv,"intended_evidence_mana_value":evidence_mv},"actual":{"cast_offered":offered,"source_action_dispatched":false,"total_cost_check":total_check,"component_checks":component_checks,"ordinary_control":ordinary_control},"checks":checks,"fixture_evidence":{"path":case["path"],"consumer_path":case["consumer_path"],"state_at_probe":state,"history":history,"decision_trace":d.trace}}))
 }
 #[test]
-#[ignore = "Explicit fixed additional choose/WithId cost family audit"]
 fn report_additional_withid_evidence() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let input = root.join("reports/runtime-audit/additional-withid-evidence-frozen-inputs.json");

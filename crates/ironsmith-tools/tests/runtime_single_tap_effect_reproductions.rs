@@ -553,7 +553,6 @@ fn effect_trial(
     )
 }
 #[test]
-#[ignore = "Single tap direct-effect cost outcomes and actual resource controls"]
 fn report_single_tap_effect_costs() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let input = root.join("reports/runtime-audit/single-tap-effect-frozen-inputs.json");

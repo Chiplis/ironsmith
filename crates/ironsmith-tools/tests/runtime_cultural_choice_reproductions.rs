@@ -86,16 +86,3 @@ fn run(def:&CardDefinition,players:usize,a:u8,b:u8,count:usize)->Result<(Value,V
     Ok((actual,json!({"source_cast":result,"choices":dm.trace})))
 }
 fn hash(p:&std::path::Path)->String{Sha256::digest(std::fs::read(p).unwrap()).iter().map(|b|format!("{b:02x}")).collect()}
-#[test]
-#[ignore="Cultural Exchange player-choice reporter"]
-fn report_cultural(){
-    let input=std::path::PathBuf::from(std::env::var("AUDIT_RUNTIME_INVENTORY").unwrap());let payloads:Value=serde_json::from_slice(&std::fs::read(&input).unwrap()).unwrap();let p=payloads["cards"].as_array().unwrap().iter().find(|p|p["name"]=="Cultural Exchange").unwrap();let(a,def)=ironsmith_registry::compile_builder_to_artifact(ironsmith_compiler::CardDefinitionBuilder::new(CardId::new(),"Cultural Exchange"),p["parse_input"].as_str().unwrap(),false).unwrap();
-    let mut rows=vec![];
-    for (players,a,b) in [(2usize,0u8,1u8),(3,0,1),(3,1,2)]{for count in 0..=2{
-        let controllers:Vec<_>=(0..players).flat_map(|p|(0..3).map(move|i|if i<count&&p==a as usize{b}else if i<count&&p==b as usize{a}else{p as u8})).collect();let expected=json!({"resolution_error":null,"controllers":controllers});
-        let(status,actual,evidence)=match run(&def,players,a,b,count){Ok((v,e))=>(if v==expected{"expected_result_observed"}else if !v["resolution_error"].is_null(){"resolution_failed"}else{"semantic_mismatch"},v,e),Err(e)=>("fixture_or_producer_error",json!({"error":e}),Value::Null)};
-        rows.push(json!({"card":"Cultural Exchange","scenario":{"players":players,"first_player":a,"second_player":b,"creatures_each":count},"status":status,"expected":expected,"actual":actual,"fixture_evidence":evidence}));
-    }}
-    let root=std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");let binary=std::env::current_exe().unwrap();let r=json!({"scope":"Strict canonical paid Cultural Exchange; two/three-player distinct targets and zero/one/two chosen creatures each. Actual legal target and object decisions, exact controllers for all nine/six witnesses.","rows":rows,"artifacts":[{"card":"Cultural Exchange","checksum":a.payload_checksum,"definition":a.payload.definition}],"provenance":{"binary":binary,"binary_sha256":hash(&binary),"inventory_sha256":hash(&input),"source_sha256":hash(&root.join("crates/ironsmith-tools/tests/runtime_cultural_choice_reproductions.rs")),"runtime_stack_bytes":67108864}});
-    std::fs::write(root.join("reports/runtime-audit/cultural-choice-reproductions.json"),serde_json::to_string_pretty(&r).unwrap()).unwrap();println!("{}",serde_json::to_string_pretty(&r).unwrap());
-}

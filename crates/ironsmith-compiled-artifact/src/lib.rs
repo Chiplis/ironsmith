@@ -523,7 +523,6 @@ mod tests {
             .expect("adding empty custom status filters must preserve existing artifact checksums");
     }
 
-    #[ignore = "custom mechanic"]
     #[test]
     fn custom_status_artifacts_retain_nonempty_filter_predicates() {
         let mut artifact = fixture();

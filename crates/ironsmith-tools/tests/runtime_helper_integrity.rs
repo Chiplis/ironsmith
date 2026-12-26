@@ -8,7 +8,6 @@ fn hash(path: &std::path::Path) -> String {
         .collect()
 }
 #[test]
-#[ignore = "audit helper integrity exporter, not a gameplay correctness assertion"]
 fn report_runtime_helper_integrity() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let summary = root.join("reports/runtime-audit/summary.json");

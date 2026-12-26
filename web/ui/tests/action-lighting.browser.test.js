@@ -89,7 +89,7 @@ test("action lights follow availability, graphics quality and motion preferences
       const style = getComputedStyle(el);
       return [style.backgroundColor, style.backgroundBlendMode];
     });
-    assert.deepEqual(highlight, ["rgb(145, 76, 255)", "luminosity"], "the sprite supplies light over violet");
+    assert.deepEqual(highlight, ["rgb(34, 197, 94)", "luminosity"], "the sprite supplies light over the local accent");
     await button.evaluate(el => el.setAttribute("aria-disabled", "true"));
     assert.equal(await current.count(), 0);
     await button.evaluate(el => el.setAttribute("aria-disabled", "false"));
@@ -104,6 +104,15 @@ test("action lights follow availability, graphics quality and motion preferences
       assert.equal(await current.isVisible(), quality === "high");
       assert.equal(await playable.locator(".card-action-border").isVisible(), quality !== "high");
     }
+    await page.evaluate(() => window.__setPriority(1, 1));
+    await page.locator("button.decision-main-button[data-local-action=false]:disabled:visible").first().waitFor();
+    assert.equal(await current.count(), 0);
+    await page.evaluate(() => window.__setPriority(0, 1));
+    await current.waitFor();
+    await page.waitForFunction(() => {
+      const light = document.querySelector('button.decision-main-button[data-local-action="true"]:enabled > .action-current');
+      return light && getComputedStyle(light).backgroundColor === "rgb(242, 140, 40)";
+    });
     await button.click();
     await page.waitForFunction(() => window.__dispatched.some(command => command.action_index === 3));
     assert.deepEqual(errors, []);

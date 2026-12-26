@@ -341,7 +341,6 @@ fn run(def:&CardDefinition,defs:&std::collections::HashMap<&str,CardDefinition>,
  let expected=json!({"activation":good_activation(6),"own_flying":true,"opponent_flying":false,"back_power":5,"back_toughness":5,"back_flying":true});let actual=json!({"activation":transition,"own_flying":front_own,"opponent_flying":front_opponent,"back_power":g.calculated_power(back),"back_toughness":g.calculated_toughness(back),"back_flying":g.object_has_static_ability_id(back,K::Flying)});Ok(json!({"expected":expected,"actual":actual,"state_evidence":evidence,"execution_trace":dm.trace}))
 }
 #[test]
-#[ignore = "manual scoped conditional index state transition report"]
 fn report_linked_transition_activations() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let inventory =

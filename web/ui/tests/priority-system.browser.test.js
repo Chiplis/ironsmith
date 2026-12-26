@@ -12,11 +12,11 @@ test('priority controls, keyboard, ability rules, stops and mobile layout', {tim
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/tests/priority-system.html`);
   // Both callbacks are provided by the fixture, as in the real game. Hand
-  // clicks must use the three-state cycle, not the binary set-stop shortcut.
+  // clicks must use the two-state toggle.
   const aliceStop = page.locator('[data-stop-player="0"][data-stop-phase="Upkeep"]');
   const bobStop = page.locator('[data-stop-player="1"][data-stop-phase="Upkeep"]');
   const aliceAccent = await aliceStop.evaluate(el => getComputedStyle(el, '::before').borderTopColor);
-  for (const [mode, fill] of [['can_act', 'rgb(255, 255, 255)'], ['always', aliceAccent], ['off', 'rgba(0, 0, 0, 0)']]) {
+  for (const [mode, fill] of [['can_act', aliceAccent], ['off', 'rgba(0, 0, 0, 0)']]) {
     await aliceStop.click();
     assert.equal(await aliceStop.getAttribute('data-stop'), mode);
     assert.equal(await aliceStop.evaluate(el => getComputedStyle(el, '::before').backgroundColor), fill);

@@ -504,7 +504,6 @@ fn run(
     Ok(out)
 }
 #[test]
-#[ignore = "manual scoped activation-index report"]
 fn report_ability_index_followups() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let inventory =

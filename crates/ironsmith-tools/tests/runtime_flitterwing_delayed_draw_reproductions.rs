@@ -504,13 +504,3 @@ fn generate() {
     )
     .unwrap();
 }
-#[test]
-#[ignore = "canonical Flitterwing delayed draw expected-result reporter"]
-fn report_flitterwing_delayed_draw() {
-    std::thread::Builder::new()
-        .stack_size(64 * 1024 * 1024)
-        .spawn(generate)
-        .unwrap()
-        .join()
-        .unwrap();
-}

@@ -26,14 +26,13 @@ const phaseIcons = {
   Untap: RotateCcwSquare, Upkeep: Sunrise, Draw: Layers, Main: Sparkles,
   Combat: Axe, Main2: Sparkles, End: Sunset, Cleanup: BrushCleaning,
 };
-const STOP_STATUS = { always: 'Stop every time', can_act: 'Stop when I can act' };
+const STOP_STATUS = { can_act: 'Stop when I can act' };
 // The legend on the right of the strip: one sample dot per state, in the
 // order a click cycles them.
-const STOP_LEGEND = [['off', 'No stop'], ['can_act', 'Stop if I can act'], ['always', 'Stop every time']];
+const STOP_LEGEND = [['off', 'No stop'], ['can_act', 'Stop if I can act']];
 
 // One icon per phase. Between the icon and its label sits one dot per player,
-// bordered in that player's color: hollow = no stop on their turn, white =
-// stop if I can act, filled = stop every time. Clicking a dot cycles it.
+// bordered in that player's color: hollow = no stop on their turn, filled = stop if I can act.
 export default function PhaseTrack({ compact = false, reserveCombatSpace = false }) {
   const { state, priorityStops = DEFAULT_PRIORITY_STOPS, cyclePriorityStop, priorityPolicy, playerAccentOverrides, surrenderRequested } = useGame();
   const priorityStatus = usePrioritySettings();
@@ -155,7 +154,7 @@ export default function PhaseTrack({ compact = false, reserveCombatSpace = false
       data-active-turn={ownsTurn(player) ? 'true' : undefined}
       aria-label={`${owner}${label}: ${disabled ? 'No priority during untap' : status}`}
       aria-pressed={Boolean(mode)}
-      title={`${timing} — ${name}: ${disabled ? 'No priority during untap' : `${status}. ${entry === 'Combat' ? 'Hover over Combat to set individual step stops. ' : ''}Click to cycle: no stop, if I can act (white), every time (filled). Right-click for future yields and advanced stops.`}`}
+      title={`${timing} — ${name}: ${disabled ? 'No priority during untap' : `${status}. ${entry === 'Combat' ? 'Hover over Combat to set individual step stops. ' : ''}Click to toggle Stop if I can act. Right-click for future yields and advanced stops.`}`}
       onContextMenu={event => openPriorityMenu(event, key, player)}
       onClick={() => cyclePriorityStop?.(key, realPlayers ? player.id : undefined)} />;
   };
@@ -247,7 +246,7 @@ export default function PhaseTrack({ compact = false, reserveCombatSpace = false
       {reserveCombatSpace && <TutorialAside accent={self ? accentOf(self) : undefined} legend={
         <div className="phase-track-guide">
           <ul className="phase-track-stop-legend" aria-label={ui('Stop dots under each phase')}
-            title={ui('Each phase has one dot per player. Click a dot to cycle it; right-click for more.')}>
+            title={ui('Each phase has one dot per player. Click a dot to toggle it; right-click for more.')}>
             {STOP_LEGEND.map(([mode, meaning]) => <li key={mode} className="phase-track-stop-legend-row">
               <span className="phase-track-stop-legend-sample" aria-hidden="true">
                 <span className="phase-track-stop-legend-dot" data-stop={mode} />

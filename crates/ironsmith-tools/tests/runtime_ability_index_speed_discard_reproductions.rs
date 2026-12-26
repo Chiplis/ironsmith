@@ -352,7 +352,6 @@ fn run(def:&CardDefinition,defs:&std::collections::HashMap<&str,CardDefinition>,
  Ok(json!({"expected":expected,"actual":actual,"state_evidence":{"source_paid":paid,"initial_opponent_hands":hands,"before_hands":before_hands,"after_hands":after_hands,"opponent_graveyards":(1..count).map(|n|g.player(PlayerId(n as u8)).unwrap().graveyard.iter().map(|id|g.object(*id).unwrap().name.to_string()).collect::<Vec<_>>()).collect::<Vec<_>>(),"exiled_names":exiled_names,"exiled_object_ids":all_exiled.iter().map(|id|format!("{id:?}")).collect::<Vec<_>>(),"ability_trace":format!("{:?}",g.current_abilities(source)),"play_permission_scope":"Only advertised own-turn plays checked here; actual as-though payment is separate."},"execution_trace":dm.trace}))
 }
 #[test]
-#[ignore = "manual scoped conditional index state transition report"]
 fn report_speed_discard_activations() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let inventory =

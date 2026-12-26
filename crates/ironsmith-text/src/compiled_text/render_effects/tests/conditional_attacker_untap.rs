@@ -70,12 +70,18 @@ fn conditional_tapped_attackers_keep_the_next_untap_restriction() {
 
 #[test]
 fn conditional_attacker_untap_text() {
-    let definition = CardDefinitionBuilder::new(CardId::new(), "Clinging Mists")
-        .card_types(vec![CardType::Instant])
-        .parse_text(TEXT)
-        .unwrap();
-    assert_eq!(
-        crate::compiled_text::compiled_text_lines(&definition).join("\n"),
-        TEXT
+    let plural = TEXT.replace(
+        "their controller's next untap step",
+        "their controllers' next untap steps",
     );
+    for text in [TEXT, plural.as_str()] {
+        let definition = CardDefinitionBuilder::new(CardId::new(), "Clinging Mists")
+            .card_types(vec![CardType::Instant])
+            .parse_text(text)
+            .unwrap();
+        assert_eq!(
+            crate::compiled_text::compiled_text_lines(&definition).join("\n"),
+            text
+        );
+    }
 }

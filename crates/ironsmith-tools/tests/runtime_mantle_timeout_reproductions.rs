@@ -227,7 +227,6 @@ fn cast(
 }
 
 #[test]
-#[ignore="manual bounded paid Mantle outcome and termination check"]
 fn report_mantle_timeout(){
  let case=std::env::var("MANTLE_CASE").unwrap_or("none".into());
  let root=std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");

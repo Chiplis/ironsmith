@@ -399,7 +399,6 @@ fn run(def: &CardDefinition, opponent_turn: bool) -> Result<Value, String> {
     )
 }
 #[test]
-#[ignore = "manual scoped turn-conditioned ability index report"]
 fn report_turn_grant_activations() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let inventory =

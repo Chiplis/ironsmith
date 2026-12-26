@@ -505,13 +505,3 @@ fn generate() {
     )
     .unwrap();
 }
-#[test]
-#[ignore = "canonical prepare-entry expected-result reporter"]
-fn report_prepare_entry() {
-    std::thread::Builder::new()
-        .stack_size(64 * 1024 * 1024)
-        .spawn(generate)
-        .unwrap()
-        .join()
-        .unwrap();
-}

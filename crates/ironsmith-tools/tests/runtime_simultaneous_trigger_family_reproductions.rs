@@ -345,7 +345,6 @@ fn run(
     Ok(json!({"actual":actual,"execution_trace":dm.trace,"state_evidence":states}))
 }
 #[test]
-#[ignore = "manual scoped trigger audit"]
 fn report_simultaneous_trigger_family() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let inventory =

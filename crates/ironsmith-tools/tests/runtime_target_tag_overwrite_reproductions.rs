@@ -313,7 +313,6 @@ fn trial(
     ))
 }
 #[test]
-#[ignore = "strict paid target-tag aggregate semantics"]
 fn report_target_tag_overwrites() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let input = root.join("reports/runtime-audit/target-tag-overwrite-frozen-inputs.json");

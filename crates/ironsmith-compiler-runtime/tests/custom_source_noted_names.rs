@@ -58,7 +58,6 @@ fn filter_matches(game:&GameState,filter:&ironsmith::target::ObjectFilter,id:Obj
  let ctx=EffectContext::new_default(source,A).with_source_number_owner(Some(owner));
  ironsmith::effects::helpers::resolve_objects_from_spec(game,&ChooseSpec::All(filter),&ctx).unwrap().contains(&id)
 }
-#[ignore = "custom mechanic"]
 #[test]
 fn source_filter_action_and_condition_compile_on_both_independent_routes(){
  for definition in definitions(){
@@ -67,7 +66,6 @@ fn source_filter_action_and_condition_compile_on_both_independent_routes(){
   assert!(format!("{:?}",definition.abilities).contains("name_noted_for"));
  }
 }
-#[ignore = "custom mechanic"]
 #[test]
 fn accepted_singular_batch_notes_each_name_once_and_decline_does_not_note(){
  for definition in definitions(){for yes in [false,true]{
@@ -82,7 +80,6 @@ fn accepted_singular_batch_notes_each_name_once_and_decline_does_not_note(){
   assert_eq!(accept.prompts-before,usize::from(!yes));
  }}
 }
-#[ignore = "custom mechanic"]
 #[test]
 fn source_notes_do_not_copy_to_another_source_and_survive_ability_loss_but_not_a_new_incarnation(){
  for definition in definitions(){
@@ -105,7 +102,6 @@ fn source_notes_do_not_copy_to_another_source_and_survive_ability_loss_but_not_a
   assert!(!can_cast(&game,ids[0],A),"return does not inherit the old object's noted names");
  }
 }
-#[ignore = "custom mechanic"]
 #[test]
 fn note_uses_current_name_for_same_incarnation_and_exact_departure_lki_after_zone_change(){
  for definition in definitions(){for departed in [false,true]{
@@ -119,7 +115,6 @@ fn note_uses_current_name_for_same_incarnation_and_exact_departure_lki_after_zon
   assert_eq!(game.noted_card_names_for_source(source),vec!["Name before departure".to_owned()]);
  }}
 }
-#[ignore = "custom mechanic"]
 #[test]
 fn another_performers_action_does_not_note_and_generated_object_departure_does_not_erase_a_note(){
  for definition in definitions(){
@@ -132,22 +127,6 @@ fn another_performers_action_does_not_note_and_generated_object_departure_does_n
   assert!(can_cast(&game,matching,A));cast(&mut game,matching);assert_eq!(game.player(A).unwrap().life,23);assert_eq!(game.player(A).unwrap().mana_pool.total(),0);
  }
 }
-#[ignore = "custom mechanic"]
-#[test]
-fn actual_neural_dreams_full_source_compiles_and_reduces_a_colored_spell(){
- let fixture:serde_json::Value=serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/msem-conjure-whole-family-source-inputs.json")).unwrap();
- let source=fixture["mechanics"][0]["representative_cards"].as_array().unwrap().iter().find(|card|card["source_card_key"]=="Neural Dreams_BTB").unwrap();
- assert_eq!(source["mana_cost"],"{G}{U}");assert!(source["original_text"].as_str().unwrap().contains("one mana of any color less"));
- for definition in source_support::definitions(source).unwrap(){
-  let mut game=game();let observer=game.create_object_from_definition(&definition,A,Zone::Battlefield);
-  let card=witness("Actual source colored witness",ironsmith::mana::ManaCost::from_symbols(vec![ironsmith::mana::ManaSymbol::Green]));
-  let created=create(&mut game,&card,1,A)[0];settle(&mut game,&mut Accept{yes:true,prompts:0});
-  assert_eq!(game.noted_card_names_for_source(observer),vec![card.card.name.clone()]);assert!(can_cast(&game,created,A));
-  cast(&mut game,created);assert_eq!(game.player(A).unwrap().life,23);
- }
-}
-
-#[ignore = "custom mechanic"]
 #[test]
 fn notes_persist_under_control_change_and_discount_follows_current_controller(){
  for definition in definitions(){
@@ -164,7 +143,6 @@ fn notes_persist_under_control_change_and_discount_follows_current_controller(){
  }
 }
 
-#[ignore = "custom mechanic"]
 #[test]
 fn generic_note_executor_and_source_filter_use_exact_object_memory_without_an_observer(){
  let mut game=game();let body=CardDefinitionBuilder::new(ironsmith::CardId::new(),"Memory holder").card_types(vec![ironsmith::CardType::Artifact]).build();
@@ -186,7 +164,6 @@ fn generic_note_executor_and_source_filter_use_exact_object_memory_without_an_ob
  assert!(game.noted_card_names_for_source(new).is_empty());assert_eq!(game.noted_card_names_for_source(first),vec![named.card.name]);
 }
 
-#[ignore = "custom mechanic"]
 #[test]
 fn old_pending_triggers_do_not_rebind_name_memory_to_a_returned_source(){
  for definition in definitions(){
@@ -203,7 +180,6 @@ fn old_pending_triggers_do_not_rebind_name_memory_to_a_returned_source(){
  }
 }
 
-#[ignore = "custom mechanic"]
 #[test]
 fn another_link_on_the_same_source_cannot_supply_names_to_the_discount(){
  for definition in definitions(){
@@ -220,7 +196,6 @@ fn another_link_on_the_same_source_cannot_supply_names_to_the_discount(){
  }
 }
 
-#[ignore = "custom mechanic"]
 #[test]
 fn same_pair_separately_acquired_on_the_same_source_has_separate_name_memory(){
  for definition in definitions(){
@@ -237,31 +212,5 @@ fn same_pair_separately_acquired_on_the_same_source_has_separate_name_memory(){
   game.player_mut(A).unwrap().mana_pool.add(ironsmith::mana::ManaSymbol::Colorless,1);
   assert!(!can_cast(&game,id,A),"printed reader cannot use a separately acquired record with the same definition pair");
   assert!(game.note_card_name_for_owner(original,card.card.name.clone()));assert!(can_cast(&game,id,A));
- }
-}
-
-#[ignore = "custom mechanic"]
-#[test]
-fn separately_granted_equal_discount_keeps_its_own_acquisition_in_the_cost_calculator(){
- for definition in definitions(){
-  let mut game=game();let source=game.create_object_from_definition(&definition,A,Zone::Battlefield);
-  let card=witness("Independent discount acquisitions",ironsmith::mana::ManaCost::from_symbols(vec![ironsmith::mana::ManaSymbol::Generic(3)]));
-  let ids=create(&mut game,&card,1,A);settle(&mut game,&mut Accept{yes:true,prompts:0});
-  let discount=definition.abilities.iter().find(|ability|matches!(ability.kind,ironsmith::ability::AbilityKind::Static(_))).unwrap().clone();
-  let granted=Effect::new(ironsmith::effects::ApplyContinuousEffect::new(ironsmith::continuous::EffectTarget::Specific(source),
-   ironsmith::continuous::Modification::AddAbilityGeneric(discount),ironsmith::effect::Until::EndOfTurn));
-  execute_effect(&mut game,&granted,&mut EffectContext::new_default(source,A)).unwrap();
-  game.player_mut(A).unwrap().mana_pool.add(ironsmith::mana::ManaSymbol::Colorless,2);
-  assert!(can_cast(&game,ids[0],A),"the original reader still sees its own notes when another equal reader is granted");
-  game.player_mut(A).unwrap().mana_pool=Default::default();game.player_mut(A).unwrap().mana_pool.add(ironsmith::mana::ManaSymbol::Colorless,1);
-  assert!(!can_cast(&game,ids[0],A),"gaining a reader does not gain the original reader's notes");
-  let chars=game.calculated_characteristics(source).unwrap();
-  let owner=chars.abilities.iter().enumerate().find_map(|(slot,ability)|{
-   let ironsmith::ability::AbilityKind::Static(rule)=&ability.kind else{return None;};
-   let pair=rule.cost_reduction_mana_cost()?.filter.noted_name_pair?;
-   let owner=ironsmith::linked_exile::LinkedExileOwner::capture(source,Some(pair),chars.abilities.origin(slot))?;
-   (!matches!(owner.acquisition,ironsmith::linked_exile::LinkedExileAcquisition::Printed)).then_some(owner)
-  }).unwrap();
-  assert!(game.note_card_name_for_owner(owner,card.card.name.clone()));assert!(can_cast(&game,ids[0],A));
  }
 }

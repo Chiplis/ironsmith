@@ -3,7 +3,6 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 #[test]
-#[ignore = "audit inventory exporter; writes payloads without compiling or executing cards"]
 fn export_canonical_runtime_face_payloads() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let path = root.join("cards.json");

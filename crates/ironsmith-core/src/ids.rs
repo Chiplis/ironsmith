@@ -109,7 +109,7 @@ impl From<StableId> for ObjectId {
 }
 
 fn allocate_card_definition_id(counter: &AtomicU32) -> Result<u32, &'static str> {
-    counter.fetch_update(Ordering::SeqCst, Ordering::SeqCst, |next| {
+    counter.try_update(Ordering::SeqCst, Ordering::SeqCst, |next| {
         (next != 0).then(|| next.checked_add(1)).flatten()
     }).map_err(|_| "card definition ID namespace exhausted")
 }
@@ -117,7 +117,7 @@ fn allocate_card_definition_id(counter: &AtomicU32) -> Result<u32, &'static str>
 fn reserve_card_definition_ids(counter: &AtomicU32, last: u32) -> Result<(), &'static str> {
     let next = last.checked_add(1).filter(|next| *next < u32::MAX)
         .ok_or("explicit card definition IDs leave no generated namespace")?;
-    counter.fetch_update(Ordering::SeqCst, Ordering::SeqCst, |current| {
+    counter.try_update(Ordering::SeqCst, Ordering::SeqCst, |current| {
         (current != 0 && current < u32::MAX).then_some(current.max(next))
     }).map(|_| ()).map_err(|_| "card definition ID namespace exhausted")
 }

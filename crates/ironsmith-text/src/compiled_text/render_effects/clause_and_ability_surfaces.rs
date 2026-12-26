@@ -16351,7 +16351,6 @@ fn describe_triggered_resolution_text_inner(
     effects = rewrite_damaged_player_reference_for_damage_trigger(triggered, effects);
     effects = rewrite_triggering_artifact_reference_for_tap_or_ability_trigger(triggered, effects);
     effects = rewrite_source_no_counter_resolution_surface(effects, subject);
-    effects = effects;
     effects = rewrite_triggering_source_damage_subject(triggered, effects);
     effects = normalize_ability_self_reference_surface(&effects, resolution_subject);
     if trigger_is_this_attacks(&triggered.trigger)

@@ -20,7 +20,7 @@
   stroke: #c9b4e6; stroke-width: 1.5; fill: none; pointer-events: none;
 }
 /* One dot per player between the phase icon and its label, bordered in that
-   player's color: hollow = no stop, white = if I can act, filled = every time. */
+   player's color: hollow = no stop, filled = if I can act. */
 .phase-track-player-stops { display: flex; align-items: center; justify-content: center; gap: 1px; min-height: 11px; }
 .phase-track-player-stop {
   display: grid; place-items: center; width: 11px; height: 11px; padding: 0; border: 0;
@@ -30,8 +30,7 @@
   content: ""; box-sizing: border-box; width: 8px; height: 8px; border-radius: 50%;
   border: 1.5px solid var(--stop-accent, #4da3ff); background: transparent;
 }
-.phase-track-player-stop[data-stop="can_act"]::before { background: #ffffff; box-shadow: 0 0 3px #ffffffaa; }
-.phase-track-player-stop[data-stop="always"]::before { background: var(--stop-accent, #4da3ff); box-shadow: 0 0 3px var(--stop-accent, #4da3ff); }
+.phase-track-player-stop[data-stop="can_act"]::before { background: var(--stop-accent, #4da3ff); box-shadow: 0 0 3px var(--stop-accent, #4da3ff); }
 .phase-track-player-stop:hover:not(:disabled)::before { transform: scale(1.2); }
 .phase-track-player-stop:disabled { cursor: default; opacity: .35; }
 .phase-track-player-stop:focus-visible { outline: 1px solid #f6d64a; outline-offset: 0; }
@@ -201,8 +200,7 @@
   box-sizing: border-box; width: 8px; height: 8px; border-radius: 50%;
   border: 1.5px solid var(--stop-accent, #4da3ff); background: transparent;
 }
-.phase-track-stop-legend-dot[data-stop="can_act"] { background: #ffffff; box-shadow: 0 0 3px #ffffffaa; }
-.phase-track-stop-legend-dot[data-stop="always"] { background: var(--stop-accent, #4da3ff); box-shadow: 0 0 3px var(--stop-accent, #4da3ff); }
+.phase-track-stop-legend-dot[data-stop="can_act"] { background: var(--stop-accent, #4da3ff); box-shadow: 0 0 3px var(--stop-accent, #4da3ff); }
 .phase-track-stop-legend-meaning { color: #e6dcf5; }
 /* The legend's slot also hosts the tutorial: a fixed-width box right of the
    strip, so swapping the legend for tutorial text never moves the phases. */

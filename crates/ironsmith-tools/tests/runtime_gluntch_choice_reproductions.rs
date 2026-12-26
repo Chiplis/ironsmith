@@ -119,19 +119,3 @@ fn run(defs:&HashMap<String,CardDefinition>,players:usize,first:u8,own_end:bool,
     Ok((actual,json!({"source_cast":paid,"active_player":g.turn.active_player.0,"choices":dm.trace})))
 }
 fn hash(p:&std::path::Path)->String{Sha256::digest(std::fs::read(p).unwrap()).iter().map(|b|format!("{b:02x}")).collect()}
-#[test]
-#[ignore="end-step player-choice audit reporter"]
-fn report_gluntch(){
-    let input=std::path::PathBuf::from(std::env::var("AUDIT_RUNTIME_INVENTORY").unwrap());let payloads:Value=serde_json::from_slice(&std::fs::read(&input).unwrap()).unwrap();let mut defs=HashMap::new();let mut artifacts=vec![];
-    for p in payloads["cards"].as_array().unwrap(){let n=p["name"].as_str().unwrap();if n!="Gluntch, the Bestower"{continue;}let(a,d)=ironsmith_registry::compile_builder_to_artifact(ironsmith_compiler::CardDefinitionBuilder::new(CardId::new(),n),p["parse_input"].as_str().unwrap(),false).unwrap();artifacts.push(json!({"card":n,"checksum":a.payload_checksum,"definition":a.payload.definition}));defs.insert(n.to_string(),d);}
-    let mut rows=vec![];
-    for (players,first,own_end,no_creature) in [(2,0,true,false),(2,1,true,false),(3,0,true,false),(3,1,true,false),(3,2,true,false),(2,0,false,false),(3,0,false,false),(2,1,true,true),(3,1,true,true)]{
-        let mut counters=vec![0;players];let mut hand=vec![0;players];let mut treasures=vec![0;players];
-        if own_end{if !no_creature{counters[first as usize]=2;}let second=(0..players).find(|p|*p!=first as usize).unwrap();hand[second]=1;if let Some(third)=(0..players).find(|p|*p!=first as usize&&*p!=second){treasures[third]=2;}}
-        let expected=json!({"resolution_error":null,"plus_one_counters_by_player":counters,"hand":hand,"treasures":treasures});
-        let(status,actual,evidence)=match run(&defs,players,first,own_end,no_creature){Ok((a,e))=>(if a==expected{"expected_result_observed"}else if !a["resolution_error"].is_null(){"resolution_failed"}else{"semantic_mismatch"},a,e),Err(e)=>("fixture_or_producer_error",json!({"error":e}),Value::Null)};
-        rows.push(json!({"card":"Gluntch, the Bestower","scenario":{"players":players,"first_player":first,"own_end_step":own_end,"first_player_has_no_creature":no_creature},"status":status,"expected":expected,"actual":actual,"fixture_evidence":evidence}));
-    }
-    let root=std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");let binary=std::env::current_exe().unwrap();let r=json!({"scope":"Strict paid Gluntch and real end-step trigger generation; two/three-player distinct-choice exhaustion, all choices supplied through legal callbacks, empty-creature first-player and other-player-endstep controls. Exact per-player counters/cards/Treasures.","rows":rows,"artifacts":artifacts,"provenance":{"binary":binary,"binary_sha256":hash(&binary),"inventory_sha256":hash(&input),"source_sha256":hash(&root.join("crates/ironsmith-tools/tests/runtime_gluntch_choice_reproductions.rs")),"runtime_stack_bytes":67108864}});
-    std::fs::write(root.join("reports/runtime-audit/gluntch-choice-reproductions.json"),serde_json::to_string_pretty(&r).unwrap()).unwrap();println!("{}",serde_json::to_string_pretty(&r).unwrap());
-}

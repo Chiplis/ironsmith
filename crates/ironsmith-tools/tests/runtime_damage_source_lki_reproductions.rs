@@ -585,13 +585,3 @@ fn generate() {
     )
     .unwrap();
 }
-#[test]
-#[ignore = "canonical source-LKI expected-result audit reporter"]
-fn report_damage_source_lki() {
-    std::thread::Builder::new()
-        .stack_size(64 * 1024 * 1024)
-        .spawn(generate)
-        .unwrap()
-        .join()
-        .unwrap();
-}
