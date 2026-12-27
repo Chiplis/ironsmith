@@ -1,9 +1,10 @@
+import { observeLayout } from "@/lib/observe-layout";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useStackCast } from "@/context/StackCastContext";
 import { useCombatArrows } from "@/context/useCombatArrows";
 import { cancelMotion } from "@/lib/motion/anime";
 import { animateEffect as animate } from "@/lib/motion/native-effects";
-import { getCardElement, getCardRect, getPlayerTargetRect, centerOf } from "@/hooks/useCardPositions";
+import { getCardElement, getPlayerTargetRect, centerOf } from "@/hooks/useCardPositions";
 
 const ARROW_DASH_ARRAY = "12 6";
 const STACK_ROUTE_GAP = 6;
@@ -167,7 +168,7 @@ function calculatePaths(arrows) {
     const result = [];
     for (const arrow of arrows) {
       const fromEl = getCardElement(arrow.fromId);
-      const fromRect = getCardRect(arrow.fromId);
+      const fromRect = fromEl?.getBoundingClientRect();
       let toRect = null;
       let toEl = null;
       let targetIsPlayerAnchor = false;
@@ -176,7 +177,7 @@ function calculatePaths(arrows) {
         targetIsPlayerAnchor = !!toRect;
       } else if (arrow.toId != null) {
         toEl = getCardElement(arrow.toId);
-        toRect = getCardRect(arrow.toId);
+        toRect = toEl?.getBoundingClientRect();
         if (!toRect && arrow.toFallbackPlayerId != null) {
           toRect = getPlayerTargetRect(arrow.toFallbackPlayerId);
           targetIsPlayerAnchor = !!toRect;
@@ -251,40 +252,31 @@ export default function ArrowOverlay() {
   useEffect(() => {
     if (!overlayActive) return;
 
-    let frameId = 0;
-    const recalc = () => {
+    return observeLayout(() => {
+      let moved = false;
       const measured = new Map(calculatePaths(arrows).map((path) => [path.key, path]));
       for (const arrow of arrows) {
         const path = measured.get(arrow.key) || { key: arrow.key, d: "" };
         const node = pathRefs.current.get(path.key);
-        if (node && node.getAttribute("d") !== path.d) node.setAttribute("d", path.d);
+        if (node && node.getAttribute("d") !== path.d) {
+          node.setAttribute("d", path.d);
+          moved = true;
+        }
       }
       const live = dragArrowRef.current;
       const node = livePathRef.current;
       if (live && node) {
         const fromEl = getCardElement(live.fromId);
-        const rect = getCardRect(live.fromId);
+        const rect = fromEl?.getBoundingClientRect();
         const from = rect && (fromEl?.getAttribute("data-arrow-anchor") === "stack"
           ? pointAfterRect(rect, { x: live.x, y: live.y }, 10) : centerOf(rect));
         const d = from ? curvedArrowPath(from.x, from.y, live.x, live.y) : "";
         if (node.getAttribute("d") !== d) node.setAttribute("d", d);
       }
-    };
-    const tick = () => {
-      recalc();
-      frameId = window.requestAnimationFrame(tick);
-    };
-
-    frameId = window.requestAnimationFrame(tick);
-    window.addEventListener("resize", recalc);
-    window.addEventListener("scroll", recalc, true);
-    return () => {
-      if (frameId) {
-        window.cancelAnimationFrame(frameId);
-      }
-      window.removeEventListener("resize", recalc);
-      window.removeEventListener("scroll", recalc, true);
-    };
+      // The live tip follows a mutable ref. Static arrows need full-rate
+      // measurements only while the endpoints are actually travelling.
+      return moved || Boolean(live && node);
+    }, ["ironsmith:battlefield-layout-fitted", "transitionrun", "animationstart"]);
   }, [overlayActive, arrows, dragArrowRef]);
 
   useLayoutEffect(() => {

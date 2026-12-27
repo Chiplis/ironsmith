@@ -29,7 +29,7 @@ export function createForgeScene(host, quality = 'high') {
   let disposed = false, lost = false, width = 1, height = 1, pixelRatio = 0;
   let placements = [];
   let shaderRevision = 0, compiledRevision = -1, compiling = false, compileError = null;
-  let zoneConfiguration = '';
+  let zoneConfiguration = '', lastDrawn = '', visibleZones = '';
   function warmShaders() {
     if (compiling || lost || disposed || compiledRevision === shaderRevision) return;
     const revision = shaderRevision;
@@ -116,6 +116,8 @@ export function createForgeScene(host, quality = 'high') {
     layout(layout, zones) {
       const nextPixelRatio = effectPixelRatio(layout.width, layout.height, window.devicePixelRatio || 1, quality);
       if (width !== layout.width || height !== layout.height || pixelRatio !== nextPixelRatio) {
+        // Resizing clears the drawing buffer even if we resize back before drawing.
+        lastDrawn = '';
         pixelRatio = nextPixelRatio;
         width = Math.max(1, layout.width); height = Math.max(1, layout.height);
         renderer.setPixelRatio(pixelRatio);
@@ -126,15 +128,21 @@ export function createForgeScene(host, quality = 'high') {
         daylight.position.set(width * .15, height * .25, 750);
         daylight.target.position.set(width * .55, -height * .65, -60);
       }
-      const nextZoneConfiguration = JSON.stringify([...zones].map(([key, zone]) => [key, zone.type, zone.battlefield]));
+      const shrines = [...zones].filter(([, zone]) => ['exile', 'command', 'stack', 'graveyard', 'library'].includes(zone.type));
+      const nextZoneConfiguration = JSON.stringify(shrines.map(([key, zone]) => [key, zone.type]));
       if (nextZoneConfiguration !== zoneConfiguration) { zoneConfiguration = nextZoneConfiguration; shaderRevision++; }
-      sanctuary.layout(new Map([...zones].map(([key, zone]) => [key, { ...zone, rect: projection.rect(zone.rect, -22) }])));
+      visibleZones = JSON.stringify(shrines.map(([key, zone]) => [key, zone.type, zone.rect]));
+      sanctuary.layout(new Map(shrines.map(([key, zone]) => [key, { ...zone, rect: projection.rect(zone.rect, -22) }])));
       placements = placeForgeScenery(width, height, [...layout.obstacles, ...[...zones.values()].map(z => z.rect)]);
     },
     signal() {},
     interact() { return false; },
     draw() {
       if (lost || disposed) return;
+      // Card/toolbar mutations often leave every visible mesh unchanged.
+      // Keep the previous canvas until a mesh, asset or projection changes.
+      const signature = JSON.stringify([shaderRevision, visibleZones, placements.map(p => p.size > 26 ? p : null)]);
+      if (lastDrawn === signature) return false;
       props.forEach((prop, index) => {
         const target = placements[index]; if (!target) return;
         // Keep scenery clear of cards without animating the background.
@@ -153,6 +161,7 @@ export function createForgeScene(host, quality = 'high') {
         return false; // Completion wakes the controller, including an idle board.
       }
       renderer.render(scene, camera);
+      lastDrawn = signature;
       return false;
     },
     dispose() {

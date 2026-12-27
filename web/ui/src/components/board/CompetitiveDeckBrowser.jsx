@@ -4,7 +4,7 @@ import { memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMem
 import useUiText from "@/i18n/useUiText";
 import { Button } from "@/components/ui/button";
 import { deckCatalogEntryToMtgoText, importDeckCatalogEntry } from "@/lib/deck-catalog-import";
-import { loadCatalogDeckDetail, loadCatalogIndex, searchCatalogEntries } from "@/lib/catalog-client";
+import { loadCatalogDeckDetail, loadCatalogIndex, filterCatalogEntries, searchCatalogEntries } from "@/lib/catalog-client";
 import { parseDeckList } from "@/lib/decklists";
 import { DeckArt, ManaPips } from "@/components/deck/DeckCatalogParts";
 import { completeManaProfile, entryColors } from "@/lib/deck-catalog-view";
@@ -53,9 +53,7 @@ function isMajorCollectionEntry(entry) {
 function sortDeckEntries(entries, sortMode, usageCounts) {
   return [...entries].sort((left, right) => {
     if (sortMode === "usage") {
-      const leftKey = String(left?.archetype || left?.name || "").trim().toLocaleLowerCase("en-US");
-      const rightKey = String(right?.archetype || right?.name || "").trim().toLocaleLowerCase("en-US");
-      return (usageCounts.get(rightKey) || 0) - (usageCounts.get(leftKey) || 0)
+      return (usageCounts.get(right) || 0) - (usageCounts.get(left) || 0)
         || String(right.date || "").localeCompare(String(left.date || ""))
         || String(left.id || "").localeCompare(String(right.id || ""));
     }
@@ -70,6 +68,7 @@ function sortDeckEntries(entries, sortMode, usageCounts) {
 }
 
 function matchesManaFilters(entry, activeMana, manaMatchMode) {
+  if (!activeMana.length && manaMatchMode !== "exact") return true;
   const colors = entryColors(entry);
   if (manaMatchMode === "exact") {
     const coloredColors = colors.filter((color) => color !== "C");
@@ -263,35 +262,53 @@ export default function CompetitiveDeckBrowser({ onSelect, targetName = "", save
   // from the growing validated subset would move already-visible rows.
   const recentIds = useMemo(() => buildRecentIds(catalog?.decks || []), [catalog]);
   const usageCounts = useMemo(() => {
+    if (sortMode !== "usage") return null;
     const counts = new Map();
+    const keys = new Map();
     for (const entry of catalog?.decks || []) {
       const key = String(entry?.archetype || entry?.name || "").trim().toLocaleLowerCase("en-US");
+      keys.set(entry, key);
       if (key) counts.set(key, (counts.get(key) || 0) + 1);
     }
-    return counts;
-  }, [catalog]);
-  const searchResults = useMemo(
-    () => searchCatalogEntries(catalog?.decks, deferredQuery, { limit: catalog?.decks?.length || 500, searchIndex: catalog?.searchIndex }),
-    [catalog, deferredQuery],
+    return new Map([...keys].map(([entry, key]) => [entry, counts.get(key) || 0]));
+  }, [catalog, sortMode]);
+  const sortedCatalog = useMemo(
+    () => sortDeckEntries(catalog?.decks || [], sortMode, usageCounts),
+    [catalog, sortMode, usageCounts],
   );
+  const searchResults = useMemo(() => {
+    // Placement has no ID tie-breaker. Keep search relevance for decks
+    // finishing in the same place on the same day.
+    if (sortMode === "placement" && deferredQuery) {
+      const matches = searchCatalogEntries(catalog?.decks, deferredQuery, {
+        limit: sortedCatalog.length, searchIndex: catalog?.searchIndex,
+      });
+      return sortDeckEntries(matches, sortMode, usageCounts);
+    }
+    return filterCatalogEntries(sortedCatalog, deferredQuery, catalog?.searchIndex);
+  }, [sortedCatalog, catalog, deferredQuery, sortMode, usageCounts]);
   const orderedCandidates = useMemo(() => {
-    const matches = searchResults.filter(entry => matchesManaFilters(entry, activeMana, manaMatchMode))
+    return searchResults.filter(entry => matchesManaFilters(entry, activeMana, manaMatchMode))
       .filter(entry => {
         if (view === FEATURED_COLLECTION) return isMajorCollectionEntry(entry);
         if (view === "last-20-events") return isRecentEntry(entry, recentIds);
         if (view === "mono-color") return entry?.collections?.includes("mono-color");
         return true;
       });
-    return sortDeckEntries(matches, sortMode, usageCounts);
-  }, [searchResults, activeMana, manaMatchMode, view, recentIds, sortMode, usageCounts]);
+  }, [searchResults, activeMana, manaMatchMode, view, recentIds]);
   const orderedCatalog = useMemo(() => {
     const visible = new Set(orderedCandidates);
-    return [...orderedCandidates, ...sortDeckEntries((catalog?.decks || []).filter(entry => !visible.has(entry)), sortMode, usageCounts)];
-  }, [orderedCandidates, catalog, sortMode, usageCounts]);
+    return [...orderedCandidates, ...sortedCatalog.filter(entry => !visible.has(entry))];
+  }, [orderedCandidates, sortedCatalog]);
   // Local lists need no detail requests. Settle them before catalog suggestions
   // so recent decks never arrive late and displace an existing suggestion.
   const legalityEntries = useMemo(() => [...allSavedPresets, ...recentDecks, ...orderedCatalog], [allSavedPresets, recentDecks, orderedCatalog]);
-  const { legal, checking, error: legalityError } = useLegalDeckEntries(legalityEntries, legalityFormat, allowUnreleased);
+  // The extra legal row keeps the scroll sentinel mounted. Saved and recent
+  // decks precede the catalog, so reserve room for all of them as well.
+  const validationLimit = allSavedPresets.length + recentDecks.length + rowLimit + 1;
+  const { legal, checking, error: legalityError } = useLegalDeckEntries(
+    legalityEntries, legalityFormat, allowUnreleased, validationLimit,
+  );
   const legalCatalog = useMemo(() => orderedCatalog.flatMap(entry => legal ? (legal.get(entry) ? [legal.get(entry)] : []) : [entry]), [orderedCatalog, legal]);
   const legalRecent = useMemo(() => recentDecks.flatMap(entry => legal ? (legal.get(entry) ? [legal.get(entry)] : []) : [entry]), [recentDecks, legal]);
   const savedPresets = useMemo(() => allSavedPresets.flatMap(entry => legal ? (legal.get(entry) ? [legal.get(entry)] : []) : [entry]), [allSavedPresets, legal]);
@@ -429,7 +446,7 @@ export default function CompetitiveDeckBrowser({ onSelect, targetName = "", save
           <div className="flex flex-wrap items-center gap-1" aria-label={ui("Catalog filters")}>
             {availableMana.map((color) => {
               const isActive = activeMana.includes(color);
-              return <Button key={color} type="button" variant="ghost" size="sm" className={`h-8 w-8 max-w-8 rounded-full px-1 transition-colors ${isActive ? "bg-[var(--flat-gold-hover)]" : "hover:bg-[var(--flat-control)]"}`} aria-label={ui("Filter by {0} mana", { 0: color })} aria-pressed={isActive} onClick={() => toggleMana(color)}><ManaSymbol sym={color} size={17} /></Button>;
+              return <Button key={color} type="button" variant="ghost" size="sm" className={`h-8 w-8 max-w-8 rounded-full px-1 transition-colors ${isActive ? "bg-[var(--flat-gold-hover)]" : "hover:bg-[var(--flat-control)]"}`} aria-label={ui("Filter by {0} mana", { 0: color })} aria-pressed={isActive} onClick={() => toggleMana(color)}><ManaSymbol sym={color} size={17} interactive={false} /></Button>;
             })}
             {activeMana.length ? <Button type="button" variant="ghost" size="sm" className="h-7 px-1.5 text-[10px] font-semibold text-[var(--flat-ink-mute)] transition-colors hover:text-[var(--flat-ink)]" onClick={clearFilters}>{ui("Clear")}</Button> : null}
           </div>

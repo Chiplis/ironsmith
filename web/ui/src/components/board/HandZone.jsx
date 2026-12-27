@@ -1457,12 +1457,18 @@ export default function HandZone({
     }
   }, [handleHoverLeave, hoveredHandObjectId, isExpanded]);
 
-  const resolveHandHoverObjectId = useCallback((clientX, clientY) => {
+  const resolveHandHoverObjectId = useCallback((clientX, clientY, target) => {
     const handList = handListRef.current;
     if (!handList || typeof document === "undefined" || typeof document.elementsFromPoint !== "function") {
       return null;
     }
 
+    // The pointer event already identifies the topmost hit. Only walk the
+    // whole paint stack to look under a selection or through a gap in the fan.
+    const direct = target?.closest?.(".game-card.hand-card");
+    const directId = direct?.dataset.objectId;
+    if (directId && directId !== selectedObjectIdKey && hoverableHandObjectIds.has(directId)
+      && handList.contains(direct)) return directId;
     let selectedCandidate = null;
     for (const element of document.elementsFromPoint(clientX, clientY)) {
       const cardEl = element?.closest?.(".game-card.hand-card");
@@ -1497,7 +1503,7 @@ export default function HandZone({
     // change. Layout-generated boundary events must never release the lock.
     if (keyboardNavigationRef.current) return;
 
-    const objectId = resolveHandHoverObjectId(event.clientX, event.clientY);
+    const objectId = resolveHandHoverObjectId(event.clientX, event.clientY, event.target);
     pointerHoverTargetRef.current = objectId;
     if (objectId == null) {
       if (hoveredHandObjectId != null) {

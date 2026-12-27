@@ -993,7 +993,15 @@
   z-index: 2;
 }
 
-/* Flying lifts the card with an inline `translate`; keep it smooth. */
+.game-card > .keyword-aura--shadow {
+  background: black;
+  filter: blur(7px);
+  scale: .97;
+  opacity: .422;
+  translate: 3.15px 14px;
+}
+
+/* Flying lifts the card with an independent translate animation. */
 .game-card:has(> .keyword-aura) {
   will-change: transform, translate;
 }

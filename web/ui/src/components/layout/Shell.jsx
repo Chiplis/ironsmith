@@ -50,7 +50,7 @@ import {
   startingBoardKey,
 } from "@/lib/starting-board";
 import { markStartupFoils } from "@/lib/foil-cards";
-import { installDockLabelFit } from "@/lib/dock-label-fit";
+import { TableCoveredContext } from "@/context/TableCoveredContext";
 import { syncFullCardsFlag } from "@/lib/full-cards-flag";
 import useBattlefieldAppearance from "@/hooks/useBattlefieldAppearance";
 
@@ -58,7 +58,6 @@ export default function Shell({ hidden }) {
   const ui = useUiText();
   useEffect(() => installMainDecisionShortcut(document), []);
   useEffect(() => installHandToggleShortcut(document), []);
-  useEffect(() => installDockLabelFit(), []);
   const [battlefieldAppearance] = useBattlefieldAppearance();
   useEffect(() => syncFullCardsFlag(battlefieldAppearance), [battlefieldAppearance]);
   const {
@@ -912,6 +911,7 @@ export default function Shell({ hidden }) {
               ? "app-shell w-full h-[100dvh] p-2 grid grid-rows-[auto_auto_minmax(0,1fr)] gap-2"
               : "app-shell w-full h-[100dvh] p-2 grid grid-rows-[auto_minmax(0,1fr)] gap-2"
       }
+      data-table-covered={lobbyOpen || undefined}
       data-borderless-preview={borderlessPreview ? "true" : "false"}
       data-mobile-overlay-shell={landscapeMobileViewport ? "true" : "false"}
     >
@@ -922,32 +922,34 @@ export default function Shell({ hidden }) {
       ) : null}
       {!dockToolbarsInTable ? topbarElement : null}
       {renderTopLevelAddCardBar ? addCardBarElement : null}
-      <TableErrorBoundary resetKey={state}>
-        <Workspace
-          onChangePerspective={state?.duel_ai_seat != null ? null : handleChangePerspective}
-          zoneViews={zoneViews}
-          setZoneViews={setZoneViews}
-          deckLoadingMode={deckLoadingMode}
-          puzzleSetupMode={puzzleSetupMode}
-          onLoadDecks={handleLoadCustomDecks}
-          onTestDecks={handleLoadCustomDecks}
-          onCancelDeckLoading={() => setDeckLoadingMode(false)}
-          onLoadPuzzle={(payload, successMessage) => runWasmInteraction(
-            () => loadPuzzle(payload, successMessage)
-          )}
-          onCancelPuzzleSetup={() => setPuzzleSetupMode(false)}
-          notices={[]}
-          onDismissNotice={dismissNotice}
-          mobileOpponentIndex={mobileOpponentIndex}
-          setMobileOpponentIndex={setMobileOpponentIndex}
-          mobileViewMode={mobileViewMode}
-          setMobileViewMode={setMobileViewMode}
-          middleUtilityControls={dockToolbarsInTable ? utilityControlsElement : null}
-          middleTopbar={dockToolbarsInTable ? topbarElement : null}
-          middleAddCardBar={null}
-          dockStackRail
-        />
-      </TableErrorBoundary>
+      <TableCoveredContext.Provider value={lobbyOpen}>
+        <TableErrorBoundary resetKey={state}>
+          <Workspace
+            onChangePerspective={state?.duel_ai_seat != null ? null : handleChangePerspective}
+            zoneViews={zoneViews}
+            setZoneViews={setZoneViews}
+            deckLoadingMode={deckLoadingMode}
+            puzzleSetupMode={puzzleSetupMode}
+            onLoadDecks={handleLoadCustomDecks}
+            onTestDecks={handleLoadCustomDecks}
+            onCancelDeckLoading={() => setDeckLoadingMode(false)}
+            onLoadPuzzle={(payload, successMessage) => runWasmInteraction(
+              () => loadPuzzle(payload, successMessage)
+            )}
+            onCancelPuzzleSetup={() => setPuzzleSetupMode(false)}
+            notices={[]}
+            onDismissNotice={dismissNotice}
+            mobileOpponentIndex={mobileOpponentIndex}
+            setMobileOpponentIndex={setMobileOpponentIndex}
+            mobileViewMode={mobileViewMode}
+            setMobileViewMode={setMobileViewMode}
+            middleUtilityControls={dockToolbarsInTable ? utilityControlsElement : null}
+            middleTopbar={dockToolbarsInTable ? topbarElement : null}
+            middleAddCardBar={null}
+            dockStackRail
+          />
+        </TableErrorBoundary>
+      </TableCoveredContext.Provider>
       <LogDrawer open={logOpen} onOpenChange={setLogOpen} />
       {!multiplayer.matchStarted ? <PerspectiveHandoffBanner /> : null}
       <KeyboardShortcutsOverlay />

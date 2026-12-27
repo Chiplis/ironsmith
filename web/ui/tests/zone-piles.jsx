@@ -10,6 +10,8 @@ import ActionPopover from "../src/components/overlays/ActionPopover";
 import PlayerZonePiles from "../src/components/board/PlayerZonePiles";
 import "../src/index.css";
 
+const matchClockStore = { subscribe: () => () => {}, getSnapshot: () => null };
+
 function Fixture() {
   const { hoverCard, clearHover } = useHover();
   const optionHover = new URLSearchParams(location.search).has("option-hover");
@@ -37,7 +39,7 @@ function Fixture() {
     state.decision = {kind:"select_objects",player:0,candidates:[{id:41,legal:false},{id:42,legal:true}]};
   }
   if (optionHover) state.decision = {kind:"select_options",player:0,options:[{index:0,object_id:19},{index:1,object_id:31}]};
-  return <GameContext.Provider value={{state}}>
+  return <GameContext.Provider value={{state, matchClockStore}}>
     {new URLSearchParams(location.search).has("glossary") && selected != null && (
       <aside data-card-hover-preview="true" data-visible="true" data-preview-object-id={selected}
         style={{position:"fixed",left:400,top:200,zIndex:30010,background:"white",padding:30}}>

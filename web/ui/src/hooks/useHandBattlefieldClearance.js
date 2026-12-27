@@ -16,7 +16,7 @@ export default function useHandBattlefieldClearance(handRef, layoutKey, suspende
     const scope = above ? shell.closest("[data-opponent-zone]") || doc : doc;
     let offset = 0;
     let frame = 0;
-    let trackUntil = 0;
+    let settledTimer;
     const previousTranslate = shell.style.translate;
     const translate = next => {
       if (offset === next) return;
@@ -59,12 +59,13 @@ export default function useHandBattlefieldClearance(handRef, layoutKey, suspende
         const rect = rectOf(field);
         if (!rect) continue;
         if (field.battlefieldScene) {
+          const { scrollLeft, scrollTop, clientWidth, clientHeight } = field;
           for (const bounds of field.battlefieldScene.bounds()) {
             const clipped = {
-              left: rect.left + Math.max(0, bounds.left - field.scrollLeft),
-              right: rect.left + Math.min(field.clientWidth, bounds.right - field.scrollLeft),
-              top: rect.top + Math.max(0, bounds.top - field.scrollTop),
-              bottom: rect.top + Math.min(field.clientHeight, bounds.bottom - field.scrollTop),
+              left: rect.left + Math.max(0, bounds.left - scrollLeft),
+              right: rect.left + Math.min(clientWidth, bounds.right - scrollLeft),
+              top: rect.top + Math.max(0, bounds.top - scrollTop),
+              bottom: rect.top + Math.min(clientHeight, bounds.bottom - scrollTop),
             };
             if (clipped.left < clipped.right && clipped.top < clipped.bottom) obstacles.push(clipped);
           }
@@ -100,12 +101,19 @@ export default function useHandBattlefieldClearance(handRef, layoutKey, suspende
       }
       next = above ? Math.min(0, Math.floor(next)) : Math.max(0, Math.ceil(next));
       restingOffset.current = next;
+      const moved = next !== offset;
       translate(next);
-      if (view.performance.now() < trackUntil) frame = view.requestAnimationFrame(measure);
+      if (moved) frame = view.requestAnimationFrame(measure);
     };
-    const schedule = () => {
-      trackUntil = view.performance.now() + 500;
+    const requestMeasure = () => {
       if (!frame) frame = view.requestAnimationFrame(measure);
+    };
+    // Scene motion already signals each frame. For CSS transitions, follow
+    // changes in clearance and check the final pose after the spring settles.
+    const schedule = () => {
+      requestMeasure();
+      view.clearTimeout(settledTimer);
+      settledTimer = view.setTimeout(requestMeasure, 500);
     };
     // Sheets and dialogs (the lobby, deck browsers, settings) never move the
     // battlefield; their own rendering and scrolling must not make every hand
@@ -118,6 +126,7 @@ export default function useHandBattlefieldClearance(handRef, layoutKey, suspende
       if (records.some(({ target, attributeName }) =>
         !(target === shell && attributeName === "style") && !target.closest?.(".battlefield-scene")
         && !inDialog(target)
+        && (!above || scope.contains(target) || target.contains(scope))
       )) schedule();
     });
     const scrolled = event => { if (!inDialog(event.target)) schedule(); };
@@ -131,6 +140,7 @@ export default function useHandBattlefieldClearance(handRef, layoutKey, suspende
     schedule();
     return () => {
       view.cancelAnimationFrame(frame);
+      view.clearTimeout(settledTimer);
       mutations.disconnect();
       resize.disconnect();
       view.removeEventListener("resize", schedule);

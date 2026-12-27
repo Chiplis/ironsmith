@@ -23,22 +23,20 @@ const cardArtRequests = new Map();
 // not run tools/deck-catalog/sync.mjs serves no catalog at all.
 const CATALOG_MISSING_MESSAGE = "No deck catalog found. Run tools/deck-catalog/sync.mjs to download decks.";
 
-function searchTokens(query) {
-  return catalogQueryTokens(query);
+function tokensFor(normalized) {
+  return [...new Set(normalized.split(/\s+/).filter(token => token.length >= 2))];
 }
 
 export function catalogQueryTokens(query) {
-  return [...new Set(normalize(query).split(/\s+/).filter((token) => token.length >= 2))];
+  return tokensFor(normalize(query));
 }
 
-export function catalogSearchScore(entry, query) {
-  const normalizedQuery = normalize(query);
+function scoreEntry(entry, normalizedQuery, tokens) {
   if (!normalizedQuery) return 0;
-  const tokens = catalogQueryTokens(query);
   const name = normalize(entry?.name);
   const archetype = normalize(entry?.archetype);
-  const event = normalize(entry?.event);
-  const cards = normalize((entry?.cardNames || entry?.cards || []).join(" "));
+  const event = tokens.length ? normalize(entry?.event) : "";
+  const cards = tokens.length ? normalize((entry?.cardNames || entry?.cards || []).join(" ")) : "";
   let score = 0;
   if (name === normalizedQuery) score += 1000;
   if (archetype === normalizedQuery) score += 800;
@@ -53,8 +51,30 @@ export function catalogSearchScore(entry, query) {
   return score;
 }
 
-export function searchCatalogEntries(entries, query, { limit = 30, searchIndex } = {}) {
-  const tokens = searchTokens(query);
+export function catalogSearchScore(entry, query) {
+  const normalized = normalize(query);
+  return scoreEntry(entry, normalized, tokensFor(normalized));
+}
+
+// Loaded index entries are immutable. Reuse their normalized text across
+// keystrokes, without retaining a catalog after it is released.
+const searchText = new WeakMap();
+function matchesTokens(entry, tokens) {
+  if (!tokens.length) return true;
+  let text = searchText.get(entry);
+  if (text == null) {
+    text = normalize([
+      entry?.name, entry?.archetype, entry?.event, entry?.format,
+      ...(entry?.colors || []), ...(entry?.mechanics || []), ...(entry?.tags || []), ...(entry?.cardNames || []),
+    ].join(" "));
+    if (entry && typeof entry === "object") searchText.set(entry, text);
+  }
+  return tokens.every(token => text.includes(token));
+}
+
+// Browsers that provide their own sort only need the matching entries.
+export function filterCatalogEntries(entries, query, searchIndex) {
+  const tokens = catalogQueryTokens(query);
   let candidates = Array.isArray(entries) ? entries : [];
   const hasPostingsForEveryToken = tokens.length > 0
     && searchIndex?.tokens
@@ -67,22 +87,20 @@ export function searchCatalogEntries(entries, query, { limit = 30, searchIndex }
     );
     candidates = candidates.filter((entry) => matchingIds.has(entry?.id));
   }
-  const results = candidates.filter((entry) => {
-    const haystack = normalize([
-      entry?.name,
-      entry?.archetype,
-      entry?.event,
-      entry?.format,
-      ...(entry?.colors || []),
-      ...(entry?.mechanics || []),
-      ...(entry?.tags || []),
-      ...(entry?.cardNames || []),
-    ].join(" "));
-    return tokens.every((token) => haystack.includes(token));
-  });
+  return candidates.filter(entry => matchesTokens(entry, tokens));
+}
+
+export function searchCatalogEntries(entries, query, { limit = 30, searchIndex } = {}) {
+  const results = filterCatalogEntries(entries, query, searchIndex);
+  const normalized = normalize(query);
+  const tokens = tokensFor(normalized);
+  const scores = new Map();
+  if (normalized) {
+    for (const entry of results) scores.set(entry, scoreEntry(entry, normalized, tokens));
+  }
   return results
     .sort((left, right) => {
-      const scoreOrder = catalogSearchScore(right, query) - catalogSearchScore(left, query);
+      const scoreOrder = normalized ? scores.get(right) - scores.get(left) : 0;
       if (scoreOrder) return scoreOrder;
       const dateOrder = String(right.date || "").localeCompare(String(left.date || ""));
       return dateOrder || (Number(left.placement || 9999) - Number(right.placement || 9999));

@@ -70,6 +70,7 @@ export default function ActionPopover({
   const ui = useUiText();
   const ref = useRef(null);
   const openedAtRef = useRef(0);
+  const pressedRow = useRef(null);
   const closeTimerRef = useRef(null);
   const { hoverCard, clearHover, setHoverLinkedObjects } = useHoverActions();
   const [phase, setPhase] = useState("entering");
@@ -306,8 +307,14 @@ export default function ActionPopover({
                 borderTop: showDivider ? `1px solid ${palette.rowDivider}` : undefined,
                 background: hoveredIdx === i ? palette.rowHoverBg : "transparent",
               }}
+              onPointerDown={e => { pressedRow.current = e.currentTarget; }}
+              onPointerCancel={() => { pressedRow.current = null; }}
               onClick={(e) => {
-                if (rowDisabled || (Date.now() - openedAtRef.current) < 160) return;
+                // Suppress a release carried over from opening the picker,
+                // but accept a fresh press even on a fast frame.
+                const deliberate = pressedRow.current === e.currentTarget;
+                pressedRow.current = null;
+                if (rowDisabled || (!deliberate && Date.now() - openedAtRef.current < 160)) return;
                 e.preventDefault();
                 e.stopPropagation();
                 dispatchHandActionHover(null);

@@ -20,7 +20,7 @@ function fallbackCircle(label, size) {
   );
 }
 
-function wrapSymbolWithTooltip(sym, rendered, ui) {
+function wrapSymbolWithTooltip(sym, rendered, ui, interactive) {
   const tooltip = describeGameSymbol(sym, ui);
   const label = tooltip?.title || `{${String(sym || "").toUpperCase()}}`;
 
@@ -34,7 +34,7 @@ function wrapSymbolWithTooltip(sym, rendered, ui) {
     </span>
   );
 
-  if (!tooltip) return wrapped;
+  if (!tooltip || !interactive) return wrapped;
 
   return (
     <ComicTooltip
@@ -156,9 +156,9 @@ function describeGameSymbol(sym, ui) {
 }
 
 
-export function ManaSymbol({ sym, size = 14 }) {
+export function ManaSymbol({ sym, size = 14, interactive = true }) {
   const ui = useUiText();
-  const withTooltip = rendered => wrapSymbolWithTooltip(sym, rendered, ui);
+  const withTooltip = rendered => wrapSymbolWithTooltip(sym, rendered, ui, interactive);
   if (!sym) return null;
   const key = sym.toUpperCase();
 
@@ -166,7 +166,7 @@ export function ManaSymbol({ sym, size = 14 }) {
   // (e.g. Spanish Pyretic Ritual's {RRR}). Each letter is a separate symbol.
   // Only expand plain mana letters; hybrid, Phyrexian and numeric codes stay whole.
   if (/^[WUBRGC]{2,}$/.test(key)) {
-    return <>{[...key].map((code, index) => <ManaSymbol key={index} sym={code} size={size} />)}</>;
+    return <>{[...key].map((code, index) => <ManaSymbol key={index} sym={code} size={size} interactive={interactive} />)}</>;
   }
 
   const source = manaSymbolUrl(key);

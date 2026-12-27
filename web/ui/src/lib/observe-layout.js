@@ -1,6 +1,6 @@
 // Anchors can move without resizing. Track motion at frame rate, then check
 // infrequently for position-only changes once the layout has settled.
-export function observeLayout(measure) {
+export function observeLayout(measure, extraEvents = []) {
   let frame;
   let timer;
   let stable = 0;
@@ -25,7 +25,7 @@ export function observeLayout(measure) {
     stop();
     if (!document.hidden) tick();
   }
-  const events = ["resize", "scroll", "ironsmith:zone-piles-moved", "ironsmith:stack-lane-changed"];
+  const events = ["resize", "scroll", "ironsmith:zone-piles-moved", "ironsmith:stack-lane-changed", ...extraEvents];
   for (const event of events) window.addEventListener(event, wake, true);
   document.addEventListener("visibilitychange", visibility);
   tick();

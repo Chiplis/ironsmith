@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { searchCatalogEntries } from "../src/lib/catalog-client.js";
+import { filterCatalogEntries, searchCatalogEntries } from "../src/lib/catalog-client.js";
 
 const entries = [
   { id: "energy", name: "Boros Energy", archetype: "Boros Energy", cardNames: ["Guide of Souls"], date: "2026-09-18", placement: 2 },
@@ -37,4 +37,15 @@ test("ranks exact deck names ahead of card-only matches", () => {
     { id: "name-match", name: "Dimir Control", cardNames: ["Counterspell"] },
   ], "Dimir Control");
   assert.deepEqual(results.map((entry) => entry.id), ["name-match", "card-match"]);
+});
+
+test("filtering a sorted catalog preserves its order while ranked search keeps relevance", () => {
+  const catalog = [
+    { id: "first", name: "Island", cardNames: ["Café"], tags: ["blue"] },
+    { id: "second", name: "Cafe", tags: ["blue"] },
+  ];
+  assert.deepEqual(filterCatalogEntries(catalog, "cafe blue"), catalog);
+  assert.deepEqual(filterCatalogEntries(catalog, "Café"), catalog);
+  assert.deepEqual(searchCatalogEntries(catalog, "Café"), [catalog[1], catalog[0]]);
+  assert.equal(catalog[0].id, "first");
 });

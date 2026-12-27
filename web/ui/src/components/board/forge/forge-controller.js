@@ -9,6 +9,7 @@ export function mountForgeBoard(root, host, scene, initialSignal, quality = 'hig
   let sceneLayoutDirty = true, sceneAnimating = false;
   let dirty = true, reset = true, locked = false, frame = 0, lastMeasure = -Infinity, lastDraw = -Infinity;
   let disposed = false, contextLost = false, flightActive = false, lastSignal = initialSignal;
+  let settleTimer;
   const observed = new Set();
   const resize = new ResizeObserver(() => { dirty = true; wake(); });
   const mutations = new MutationObserver(records => {
@@ -25,8 +26,7 @@ export function mountForgeBoard(root, host, scene, initialSignal, quality = 'hig
   function tick(now) {
     frame = 0;
     if (disposed || document.hidden) return;
-    const settling = [...zones.values()].some(zone => zone.removing || zone.rect !== zone.requested);
-    if ((dirty || settling) && now - lastMeasure >= 100) {
+    if (dirty && now - lastMeasure >= 100) {
       const nextLayout = measure();
       const resized = !layout || nextLayout.width !== layout.width || nextLayout.height !== layout.height;
       layout = nextLayout;
@@ -36,6 +36,16 @@ export function mountForgeBoard(root, host, scene, initialSignal, quality = 'hig
       if (reset || resized) displayed = new Map(zones);
       reset = false; dirty = false; lastMeasure = now;
       syncObserved();
+      // Hold outgoing space without polling the whole DOM at 10 Hz. Any
+      // intervening mutation, resize, flight end or unlock wakes us sooner.
+      clearTimeout(settleTimer);
+      if (!locked && !flightActive) {
+        let release = Infinity;
+        for (const zone of zones.values()) {
+          if (zone.removing || zone.rect !== zone.requested) release = Math.min(release, zone.releaseAt);
+        }
+        if (Number.isFinite(release)) settleTimer = setTimeout(onScroll, Math.max(1, release - now));
+      }
     }
     let moving = false;
     let drew = false;
@@ -70,8 +80,7 @@ export function mountForgeBoard(root, host, scene, initialSignal, quality = 'hig
       host.dataset.motion = reduced ? 'reduced' : 'animated';
 
     }
-    const pending = [...zones.values()].some(zone => zone.removing || zone.rect !== zone.requested);
-    if (sceneAnimating || dirty || (pending && !locked && !flightActive) || moving || !drew) wake();
+    if (sceneAnimating || dirty || moving || !drew) wake();
   }
   function onVisibility() {
     if (document.hidden) { cancelAnimationFrame(frame); frame = 0; }
@@ -103,7 +112,7 @@ export function mountForgeBoard(root, host, scene, initialSignal, quality = 'hig
       signal = nextSignal; locked = interactionLocked; dirty = true; wake();
     },
     dispose() {
-      disposed = true; cancelAnimationFrame(frame); resize.disconnect(); mutations.disconnect();
+      disposed = true; clearTimeout(settleTimer); cancelAnimationFrame(frame); resize.disconnect(); mutations.disconnect();
       document.removeEventListener('visibilitychange', onVisibility); media.removeEventListener('change', onMotion);
       root.removeEventListener('scroll', onScroll, true); root.removeEventListener('click', onClick);
       host.removeEventListener('forgeassetsready', onScroll);

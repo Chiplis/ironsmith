@@ -6,6 +6,7 @@
 // tilt, hover growth and stacking order all apply with no overlay math, and
 // cards that cover each other occlude each other's auras correctly.
 
+import { alignCardAnimation } from "../graphics-quality.js";
 import { KeywordFxRenderer } from "./keyword-fx-renderer.js";
 import { FX, BACK_FX } from "./flags.js";
 
@@ -19,10 +20,19 @@ let unavailable = false;
 let frame = null;
 let lastPaint = 0;
 let quality = "high";
+let motionPreference;
 const epoch = performance.now();
 
-function reducedMotion() {
-  return typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+function invalidate() {
+  for (const entry of entries) entry.dirty = true;
+  schedule();
+}
+
+function watchRenderer() {
+  renderer.ready.then(invalidate, error => {
+    unavailable = true;
+    console.warn("[keyword fx] shader failed", error);
+  });
 }
 
 function hexToRgb(hex) {
@@ -48,24 +58,20 @@ function ensureRenderer() {
     renderer = null;
   });
   canvas.addEventListener("webglcontextrestored", () => {
-    try { renderer = new KeywordFxRenderer(canvas); schedule(); }
+    try { renderer = new KeywordFxRenderer(canvas); watchRenderer(); }
     catch { unavailable = true; }
   });
-  renderer.ready.then(schedule, error => {
-    unavailable = true;
-    console.warn("[keyword fx] shader failed", error);
-  });
+  watchRenderer();
   return true;
 }
 
 function schedule() {
-  if (frame == null && entries.size && typeof requestAnimationFrame === "function") {
+  if (frame == null && entries.size && !document.hidden && typeof requestAnimationFrame === "function") {
     frame = requestAnimationFrame(tick);
   }
 }
 
 function frameInterval() {
-  if (reducedMotion()) return 1000;
   return quality === "low" ? 1000 / 24 : 1000 / 48;
 }
 
@@ -88,15 +94,70 @@ function noise1(t) {
 // A flying card drifts on its own random path: every card gets its own noise
 // streams and its own pace from its seed, so no two cards move together.
 // Returns {x, y} with y as height above the table.
-function flyingMotion(entry, time, still) {
-  const seed = entry.spec.seed;
-  if (still) return { x: 0, y: 9 };
+function flyingMotion(seed, time) {
   const k = seed * 9973;
   const pace = 0.8 + 0.4 * hash1(k + 3.1);
   const t = time * pace;
   return {
     x: 5.5 * noise1(t * 0.32 + k) + 1.5 * noise1(t * 0.9 + k * 1.7 + 40),
     y: 9 + 3.6 * noise1(t * 0.38 + k * 2.3 + 80) + 1.0 * noise1(t * 1.1 + k * 0.6 + 120),
+  };
+}
+
+// Flight only needs a soft silhouette. Give the compositor the path of the
+// card and its counter-moving shadow instead of copying WebGL tiles every
+// frame. Renew the path in contiguous segments so different birds never sync.
+export function animateFlyingCard(shadow, seed) {
+  const card = shadow.closest(".game-card");
+  const entry = { card };
+  const motion = matchMedia("(prefers-reduced-motion: reduce)");
+  function layout() {
+    const box = faceBox(entry);
+    Object.assign(shadow.style, {
+      left: `${box.x}px`, top: `${box.y}px`, width: `${box.width}px`, height: `${box.height}px`,
+      borderRadius: entry.face ? getComputedStyle(entry.face).borderRadius : "4.5%",
+      transformOrigin: `${card.offsetWidth / 2 - box.x}px ${card.offsetHeight / 2 - box.y}px`,
+    });
+  }
+  layout();
+  const observer = new ResizeObserver(layout);
+  observer.observe(card);
+  if (entry.face) observer.observe(entry.face);
+  const originalTranslate = card.style.translate;
+  let flight, shade;
+  function stop() {
+    if (flight) flight.onfinish = null;
+    flight?.cancel();
+    shade?.cancel();
+    card.style.translate = originalTranslate;
+  }
+  function start() {
+    stop();
+    if (motion.matches) {
+      card.style.translate = "0 -9px";
+      return;
+    }
+    const startTime = (performance.now() - epoch) / 1000;
+    const poses = [], shadows = [];
+    for (let i = 0; i <= 120; i++) {
+      const { x, y } = flyingMotion(seed, startTime + i / 8);
+      poses.push({ translate: `${x}px ${-y}px` });
+      shadows.push({ translate: `${y * .35 - x}px ${y + 5}px`, opacity: .62 - y * .022 });
+    }
+    // Match the 25 fps rim light instead of compositing at display refresh rate.
+    const timing = { duration: 15000, easing: "steps(375, end)", fill: "both" };
+    flight = card.animate(poses, timing);
+    shade = shadow.animate(shadows, timing);
+    flight.ready.then(alignCardAnimation, () => {});
+    shade.ready.then(alignCardAnimation, () => {});
+    flight.onfinish = start;
+  }
+  start();
+  motion.addEventListener("change", start);
+  return () => {
+    observer.disconnect();
+    motion.removeEventListener("change", start);
+    stop();
   };
 }
 
@@ -154,62 +215,54 @@ function faceRadii(entry, face, width, height) {
 
 function tick(now) {
   frame = null;
-  if (!entries.size || !renderer) return;
-  if (now - lastPaint < frameInterval() && !Array.from(entries).some(entry => entry.dirty)) {
+  if (!entries.size || !renderer?.initialized || document.hidden) return;
+  if (now - lastPaint < frameInterval() && !Array.from(entries).some(entry => entry.visible && entry.dirty)) {
     schedule();
     return;
   }
   lastPaint = now;
-  const still = reducedMotion();
+  const still = motionPreference.matches;
   const time = still ? 0 : (now - epoch) / 1000;
   const scale = pixelScale();
-  const viewW = window.innerWidth, viewH = window.innerHeight;
 
   // Reads first: sizes and visibility for every card.
   const jobs = [];
   for (const entry of entries) {
     const { card } = entry;
-    if (!card.isConnected) continue;
+    if (!entry.visible || !card.isConnected) continue;
     if (!card.offsetWidth || !card.offsetHeight) continue;
     const face = faceBox(entry);
     const { width, height } = face;
     if (!width || !height) continue;
-    const rect = card.getBoundingClientRect();
-    const pad = 40;
-    if (rect.right < -pad || rect.bottom < -pad || rect.left > viewW + pad || rect.top > viewH + pad) continue;
     jobs.push({ entry, width, height, face, cardWidth: card.offsetWidth, cardHeight: card.offsetHeight });
   }
 
   // Pack every visible layer into the atlas.
   const tiles = [];
-  let x = 0, y = 0, row = 0;
+  let x = 0, y = 0, row = 0, atlasWidth = 0;
   for (const job of jobs) {
     const { entry, width, height } = job;
-    // Flying needs room for a shadow that drifts and blurs with the lift.
-    const flying = entry.spec.flags & FX.flying;
-    const margin = flying ? 42 : Math.round(Math.min(26, Math.max(12, Math.min(width, height) * 0.2)));
+    const margin = Math.round(Math.min(26, Math.max(12, Math.min(width, height) * 0.2)));
     const size = [width + margin * 2, height + margin * 2];
     const w = Math.max(1, Math.round(size[0] * scale)), h = Math.max(1, Math.round(size[1] * scale));
-    const motion = entry.spec.flags & FX.flying ? flyingMotion(entry, time, still) : { x: 0, y: 0 };
-    const lift = motion.y, drift = motion.x;
-    job.margin = margin; job.size = size; job.lift = lift; job.drift = drift;
+    job.margin = margin; job.size = size;
     job.radii = faceRadii(entry, job.face, width, height);
     for (const [layer, target] of [[0, entry.back], [1, entry.front]]) {
       if (!target) continue;
       if (x + w > ATLAS_WIDTH) { x = 0; y += row; row = 0; }
       tiles.push({ x, y, w, h, size, card: [width, height], radii: job.radii, flags: entry.spec.flags, layer, seed: entry.spec.seed,
-        lift, drift, protection: entry.spec.protection, target, job });
-      x += w; row = Math.max(row, h);
+        protection: entry.spec.protection, target });
+      x += w; atlasWidth = Math.max(atlasWidth, x); row = Math.max(row, h);
     }
   }
   if (tiles.length) {
-    renderer.ensureSize(ATLAS_WIDTH, y + row);
-    renderer.render(tiles, time);
+    renderer.ensureSize(atlasWidth, y + row);
+    if (!renderer.render(tiles, time)) return;
   }
 
   // Writes: lay out each aura canvas and copy its tile out of the atlas.
   for (const job of jobs) {
-    const { entry, margin, size, lift, drift, face, cardWidth, cardHeight } = job;
+    const { entry, margin, size, face, cardWidth, cardHeight } = job;
     const left = face.x - margin, top = face.y - margin;
     const key = `${left}:${top}:${size[0]}:${size[1]}:${cardWidth}:${cardHeight}`;
     if (entry.layoutKey !== key) {
@@ -225,11 +278,6 @@ function tick(now) {
         target.style.height = `${size[1]}px`;
       }
     }
-    const translate = lift || drift ? `${drift.toFixed(2)}px ${(-lift).toFixed(2)}px` : "";
-    if (entry.translate !== translate) {
-      entry.translate = translate;
-      entry.card.style.translate = translate;
-    }
     entry.dirty = false;
   }
   for (const tile of tiles) {
@@ -239,7 +287,7 @@ function tick(now) {
     context.clearRect(0, 0, tile.w, tile.h);
     context.drawImage(canvas, tile.x, tile.y, tile.w, tile.h, 0, 0, tile.w, tile.h);
   }
-  schedule();
+  if (!still && jobs.length) schedule();
 }
 
 export function setKeywordFxQuality(value) {
@@ -249,18 +297,40 @@ export function setKeywordFxQuality(value) {
 // Registers one card's aura canvases; returns {update(spec), dispose()}.
 export function registerKeywordAura({ card, back, front, spec }) {
   if (!card || !front || !ensureRenderer()) return { update() {}, dispose() {} };
-  const entry = { card, back, front, spec: normalize(spec), dirty: true, layoutKey: null, translate: "" };
+  if (!entries.size) {
+    motionPreference = matchMedia("(prefers-reduced-motion: reduce)");
+    motionPreference.addEventListener("change", invalidate);
+    document.addEventListener("visibilitychange", invalidate);
+  }
+  const entry = { card, back, front, spec: normalize(spec), dirty: true, layoutKey: null, visible: false };
   entries.add(entry);
-  schedule();
+  // Let the browser account for scroll containers and clipping, including
+  // rows outside a crowded battlefield. Static effects wake only on changes.
+  const wake = () => { entry.dirty = true; schedule(); };
+  const visibility = new IntersectionObserver(records => {
+    entry.visible = records.at(-1).isIntersecting;
+    if (entry.visible) wake();
+  }, { rootMargin: "40px" });
+  visibility.observe(card);
+  const resize = new ResizeObserver(wake);
+  resize.observe(card);
+  const face = card.querySelector(":scope > .game-card-surface .arena-permanent");
+  if (face) resize.observe(face);
   return {
     update(next) {
       entry.spec = normalize(next);
-      entry.dirty = true;
-      schedule();
+      wake();
     },
     dispose() {
+      visibility.disconnect();
+      resize.disconnect();
       entries.delete(entry);
-      if (entry.translate) card.style.translate = "";
+      if (!entries.size) {
+        motionPreference.removeEventListener("change", invalidate);
+        document.removeEventListener("visibilitychange", invalidate);
+        if (frame != null) cancelAnimationFrame(frame);
+        frame = null;
+      }
     },
   };
 }

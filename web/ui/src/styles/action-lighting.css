@@ -3,13 +3,34 @@
   from { background-position-y: 0%; }
   to { background-position-y: 100%; }
 }
-@keyframes hand-rim-row {
-  from { transform: translateX(0); }
-  to { transform: translateX(-87.5%); }
-}
+/* Keep both axes on a single compositor animation. Each pair covers one
+   sprite row with eight equal steps. Jump to the next row between steps,
+   keeping the last valid frame visible right up to the boundary. */
 @keyframes hand-rim-lap {
-  from { translate: 0 0; }
-  to { translate: 0 calc(-1100% / 12); }
+  0% { transform: translate(0, 0%); }
+  8.3332% { transform: translate(-87.5%, 0%); animation-timing-function: step-end; }
+  8.3333% { transform: translate(0, -8.333333%); }
+  16.6666% { transform: translate(-87.5%, -8.333333%); animation-timing-function: step-end; }
+  16.6667% { transform: translate(0, -16.666667%); }
+  24.9999% { transform: translate(-87.5%, -16.666667%); animation-timing-function: step-end; }
+  25% { transform: translate(0, -25%); }
+  33.3332% { transform: translate(-87.5%, -25%); animation-timing-function: step-end; }
+  33.3333% { transform: translate(0, -33.333333%); }
+  41.6666% { transform: translate(-87.5%, -33.333333%); animation-timing-function: step-end; }
+  41.6667% { transform: translate(0, -41.666667%); }
+  49.9999% { transform: translate(-87.5%, -41.666667%); animation-timing-function: step-end; }
+  50% { transform: translate(0, -50%); }
+  58.3332% { transform: translate(-87.5%, -50%); animation-timing-function: step-end; }
+  58.3333% { transform: translate(0, -58.333333%); }
+  66.6666% { transform: translate(-87.5%, -58.333333%); animation-timing-function: step-end; }
+  66.6667% { transform: translate(0, -66.666667%); }
+  74.9999% { transform: translate(-87.5%, -66.666667%); animation-timing-function: step-end; }
+  75% { transform: translate(0, -75%); }
+  83.3332% { transform: translate(-87.5%, -75%); animation-timing-function: step-end; }
+  83.3333% { transform: translate(0, -83.333333%); }
+  91.6666% { transform: translate(-87.5%, -83.333333%); animation-timing-function: step-end; }
+  91.6667% { transform: translate(0, -91.666667%); }
+  100% { transform: translate(-87.5%, -91.666667%); }
 }
 
 .hand-rim-light { display: none; }
@@ -103,15 +124,17 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  /* 8 frames per row, 12 rows per lap. Both axes share the same delay. */
   [data-action-lighting] .hand-rim-viewport::before {
-    animation:
-      hand-rim-row 320ms steps(8, jump-none) infinite,
-      hand-rim-lap 3840ms steps(12, jump-none) infinite;
+    animation: hand-rim-lap 3840ms steps(8, jump-none) infinite;
     animation-delay: var(--light-offset, 0s);
   }
   [data-action-lighting] :is(.battlefield-life.turn-lit, [data-active-turn="true"] .mobile-mtga-hud-life)::after,
   [data-action-lighting] .action-current {
     animation: action-light-cycle var(--light-period) steps(48, jump-none) var(--light-offset, 0s) 1;
   }
+}
+
+/* The full-screen Play sheet leaves the match mounted for a quick return. */
+[data-table-covered] .hand-rim-viewport::before {
+  animation-play-state: paused;
 }

@@ -1,3 +1,4 @@
+import { installDockLabelFit } from "@/lib/dock-label-fit";
 import NextTurnButton from "@/components/decisions/NextTurnButton";
 import PriorityShortcutHint from "@/components/decisions/PriorityShortcutHint";
 import useUiText from "@/i18n/useUiText";
@@ -452,6 +453,7 @@ export default function TableCore({
   const decisionAccent = getDecisionButtonAccent(state, decision, playerAccentOverrides);
   const humanActionDockElement = focusedHudDesktop ? (
     <div
+      ref={installDockLabelFit}
       className="battlefield-human-action-dock"
       data-human-action-dock
       style={{ "--decision-main-accent": decisionAccent.hex, "--decision-main-rgb": decisionAccent.rgb }}

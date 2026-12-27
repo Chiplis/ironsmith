@@ -489,31 +489,12 @@ function resolveInspectorTargetRect(targetToken, targetScope = "foreground") {
   return normalizeRect(target?.getBoundingClientRect?.());
 }
 
-function resolveInspectorImageElement(targetToken) {
-  const target = resolveInspectorTargetElement(targetToken, "inspector")
-    || resolveInspectorTargetElement(targetToken, "foreground");
+function inspectorImage(target) {
   if (!target) return null;
   if (target.tagName === "IMG") return target;
   if (typeof target.querySelector !== "function") return null;
   return target.querySelector("img.hover-art-foreground-image")
     || target.querySelector("img");
-}
-
-function resolveLargestInspectorMaskElement(effects) {
-  let bestElement = null;
-  let bestArea = 0;
-  for (const effect of effects) {
-    if (!effect.targetToken) continue;
-    const target = resolveInspectorTargetElement(effect.targetToken, effect.targetScope);
-    if (!target) continue;
-    const rect = target.getBoundingClientRect();
-    const area = rect.width * rect.height;
-    if (area > bestArea) {
-      bestArea = area;
-      bestElement = target;
-    }
-  }
-  return bestElement;
 }
 
 function fallbackTargetRect(sourceRect) {
@@ -820,29 +801,35 @@ function effectKindUniformArray(effects) {
   return values;
 }
 
-function freshTargetRect(effect) {
-  if (effect.travelsToInspector && effect.targetToken) {
-    const fresh = resolveInspectorTargetRect(effect.targetToken, effect.targetScope);
-    if (fresh) return capTargetRectToSourceScale(effect.rect, fresh);
-  }
-  return effect.targetRect || effect.rect;
-}
-
-function freshClipRect(effect) {
-  if (effect.travelsToInspector && effect.targetToken) {
-    const fresh = resolveInspectorTargetRect(effect.targetToken, effect.targetScope);
-    if (fresh) return fresh;
-  }
-  return effect.clipRect || effect.targetRect || effect.rect;
-}
-
-function findInspectorImageElement(effects) {
+// A moving destination supplies the shader's target, clip, mask and
+// texture. Sample it once per frame so all four agree during a transition.
+function effectDestinations(effects) {
+  const targetRects = [], clipRects = [];
+  let inspectorImgElement = null, inspectorMaskRect = null, largest = 0;
   for (const effect of effects) {
-    if (!effect.targetToken) continue;
-    const img = resolveInspectorImageElement(effect.targetToken);
-    if (img && img.complete && img.naturalWidth > 0) return img;
+    const { targetToken, targetScope } = effect;
+    const target = targetToken && resolveInspectorTargetElement(targetToken, targetScope);
+    const rect = target ? normalizeRect(target.getBoundingClientRect()) : null;
+    const fresh = effect.travelsToInspector && rect;
+    targetRects.push(fresh ? capTargetRectToSourceScale(effect.rect, rect) : effect.targetRect || effect.rect);
+    clipRects.push(fresh || effect.clipRect || effect.targetRect || effect.rect);
+    if (rect && rect.width * rect.height > largest) {
+      inspectorMaskRect = rect;
+      largest = rect.width * rect.height;
+    }
+    if (targetToken && !inspectorImgElement) {
+      // Inspector artwork takes precedence over a foreground crop. A zone
+      // pile is its own image host in both scopes.
+      let host = target;
+      if (!targetToken.startsWith("zone:")) {
+        if (targetScope === "inspector") host ||= resolveInspectorTargetElement(targetToken, "foreground");
+        else host = resolveInspectorTargetElement(targetToken, "inspector") || target;
+      }
+      const img = inspectorImage(host);
+      if (img?.complete && img.naturalWidth > 0) inspectorImgElement = img;
+    }
   }
-  return null;
+  return { targetRects, clipRects, inspectorImgElement, inspectorMaskRect };
 }
 
 function ShaderCanvas({ effects, quality }) {
@@ -1013,15 +1000,8 @@ function ShaderCanvas({ effects, quality }) {
         }
 
         const sourceRects = activeEffects.map((effect) => effect.rect);
-        const targetRects = activeEffects.map(freshTargetRect);
-        const clipRects = activeEffects.map(freshClipRect);
-
-        const inspectorImgElement = findInspectorImageElement(activeEffects);
+        const { targetRects, clipRects, inspectorImgElement, inspectorMaskRect } = effectDestinations(activeEffects);
         if (inspectorImgElement) tryUploadInspectorImage(inspectorImgElement);
-        const inspectorMaskElement = resolveLargestInspectorMaskElement(activeEffects);
-        const inspectorMaskRect = inspectorMaskElement
-          ? normalizeRect(inspectorMaskElement.getBoundingClientRect())
-          : null;
         const inspectorActive = inspectorMaskRect != null;
 
         gl.clearColor(0, 0, 0, 0);

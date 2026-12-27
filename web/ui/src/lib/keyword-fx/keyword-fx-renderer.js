@@ -26,8 +26,6 @@ uniform vec2 u_size;      // tile size, css px
 uniform vec2 u_card;      // card size, css px
 uniform float u_time;     // seconds
 uniform float u_seed;
-uniform float u_lift;     // current flying lift, css px
-uniform float u_drift;    // current flying sideways drift, css px
 uniform int u_flags;
 uniform int u_layer;      // 0 = behind the card, 1 = over it
 uniform vec3 u_protection;
@@ -133,16 +131,6 @@ void main() {
   vec4 acc = vec4(0.0);
 
   if (u_layer == 0) {
-    if ((u_flags & ${FX.flying}) != 0) {
-      // The card floats; its shadow stays on the table below it, so it
-      // slides against the card's drift.
-      float drop = u_lift + 5.0;
-      float blur = 7.0 + u_lift * 0.9;
-      vec2 qs = q - vec2(u_lift * 0.35 - u_drift, drop);
-      float s = faceShape(qs, halfSize * 0.97, cornerRadius(qs) * 0.97);
-      float shadow = 1.0 - smoothstep(-blur, blur, s);
-      over(acc, vec3(0.0), shadow * (0.62 - u_lift * 0.022));
-    }
     if ((u_flags & ${FX.attacking}) != 0) {
       float outside = max(d, 0.0);
       float flicker = 0.75 + 0.25 * noise(vec2(around * 0.05, t * 3.0));
@@ -256,7 +244,7 @@ export class KeywordFxRenderer {
     this.program = this.job.program;
     this.ready = this.job.ready.then(ok => {
       if (!ok || this.disposed) return false;
-      const names = ["u_size", "u_card", "u_time", "u_seed", "u_lift", "u_drift", "u_flags", "u_layer", "u_protection", "u_radius_x", "u_radius_y"];
+      const names = ["u_size", "u_card", "u_time", "u_seed", "u_flags", "u_layer", "u_protection", "u_radius_x", "u_radius_y"];
       this.uniforms = Object.fromEntries(names.map(name => [name, gl.getUniformLocation(this.program, name)]));
       this.initialized = true;
       return true;
@@ -280,7 +268,7 @@ export class KeywordFxRenderer {
     }
   }
 
-  // tiles: [{x, y, w, h (device px, top-left origin), size, card, radii: [[x TL,TR,BR,BL], [y ...]], flags, layer, seed, lift, drift, protection}]
+  // tiles: [{x, y, w, h (device px, top-left origin), size, card, radii: [[x TL,TR,BR,BL], [y ...]], flags, layer, seed, protection}]
   render(tiles, time) {
     if (!this.initialized || this.disposed) return false;
     const { gl, uniforms: u } = this;
@@ -295,8 +283,6 @@ export class KeywordFxRenderer {
       gl.uniform2f(u.u_size, tile.size[0], tile.size[1]);
       gl.uniform2f(u.u_card, tile.card[0], tile.card[1]);
       gl.uniform1f(u.u_seed, tile.seed);
-      gl.uniform1f(u.u_lift, tile.lift);
-      gl.uniform1f(u.u_drift, tile.drift);
       gl.uniform1i(u.u_flags, tile.flags);
       gl.uniform1i(u.u_layer, tile.layer);
       gl.uniform3fv(u.u_protection, tile.protection);

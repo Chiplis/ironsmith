@@ -16,7 +16,9 @@ export function placeForgeScenery(width, height, obstacles) {
       for (const r of used) {
         const dx = Math.max(r.left - x, 0, x - r.right);
         const dy = Math.max(r.top - y, 0, y - r.bottom);
-        radius = Math.min(radius, Math.hypot(dx, dy) - 12);
+        if (dx >= radius + 12 || dy >= radius + 12) continue;
+        radius = Math.min(radius, Math.sqrt(dx * dx + dy * dy) - 12);
+        if (radius <= 0) break;
       }
       radius = Math.max(0, radius);
       const score = radius - Math.abs(y / height - preferred) * maximum * 0.35;

@@ -98,13 +98,18 @@ export default function PhaseTrack({ compact = false, reserveCombatSpace = false
       if (node) observer.observe(node);
     }
     const events = ['transitionend', 'animationend', 'load'];
-    for (const type of events) document.addEventListener(type, schedule, true);
+    // Card art and previews load and animate independently of the strip.
+    const onLayoutEvent = event => {
+      if (event.target.closest?.(".game-card, .battlefield-scene, [role=dialog], .hand-reveal-shell")) return;
+      schedule();
+    };
+    for (const type of events) document.addEventListener(type, onLayoutEvent, true);
     document.fonts?.ready.then(schedule);
     return () => {
       disposed = true;
       scheduleLegendMeasure.current = null;
       observer.disconnect();
-      for (const type of events) document.removeEventListener(type, schedule, true);
+      for (const type of events) document.removeEventListener(type, onLayoutEvent, true);
       cancelAnimationFrame(frame);
     };
   }, [hasLegend, compact]);

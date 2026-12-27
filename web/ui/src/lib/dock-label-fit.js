@@ -48,9 +48,9 @@ function fitLabel(label) {
   }
 }
 
-export function installDockLabelFit() {
+// React runs the returned cleanup when the dock ref detaches.
+export function installDockLabelFit(dock) {
   if (typeof window === "undefined" || typeof ResizeObserver === "undefined") return () => {};
-  let dock = null;
   let frame = 0;
   const resize = new ResizeObserver(() => schedule());
   const mutations = new MutationObserver(() => schedule());
@@ -65,24 +65,11 @@ export function installDockLabelFit() {
     if (!frame) frame = requestAnimationFrame(fitAll);
   }
 
-  function attach(next) {
-    resize.disconnect();
-    mutations.disconnect();
-    dock = next;
-    if (!dock) return;
-    resize.observe(dock);
-    mutations.observe(dock, { childList: true, subtree: true, characterData: true });
-    schedule();
-  }
-
-  // The dock mounts and unmounts with games; a cheap check finds it again.
-  const finder = window.setInterval(() => {
-    const current = document.querySelector(".battlefield-human-action-dock");
-    if (current !== dock) attach(current);
-  }, 1000);
+  resize.observe(dock);
+  mutations.observe(dock, { childList: true, subtree: true, characterData: true });
+  schedule();
 
   return () => {
-    window.clearInterval(finder);
     if (frame) cancelAnimationFrame(frame);
     resize.disconnect();
     mutations.disconnect();

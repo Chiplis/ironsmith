@@ -1,3 +1,4 @@
+import { observeLayout } from "@/lib/observe-layout";
 import { createPortal } from "react-dom";
 import useUiText from "@/i18n/useUiText";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -171,19 +172,17 @@ export default function ManaPaymentDecision({ decision, canAct, inlineSubmit = t
   const payMenu = inlineSubmit;
   const [payAnchor, setPayAnchor] = useState(null);
   const [payAnchorRect, setPayAnchorRect] = useState(null);
-  // The dock slides and rolls in under the anchor, so it is followed each
-  // frame; the menu re-renders only when the anchor actually moves.
+  // Follow the rollout, then sleep between position checks.
   useLayoutEffect(() => {
     if (!payAnchor) return undefined;
-    let frame = 0;
-    const track = () => {
+    let previous;
+    return observeLayout(() => {
       const box = payAnchor.getBoundingClientRect();
-      const next = { left: box.left, top: box.top, right: box.right, bottom: box.bottom, width: box.width, height: box.height };
-      setPayAnchorRect(prev => (sameRect(prev, next) ? prev : next));
-      frame = requestAnimationFrame(track);
-    };
-    frame = requestAnimationFrame(track);
-    return () => cancelAnimationFrame(frame);
+      if (sameRect(previous, box)) return false;
+      previous = { left: box.left, top: box.top, right: box.right, bottom: box.bottom, width: box.width, height: box.height };
+      setPayAnchorRect(previous);
+      return true;
+    }, ["transitionrun", "animationstart"]);
   }, [payAnchor]);
   const payActions = useMemo(() => [
     { kind: 'pay', label: ui('Pay'), spacePrimary: true, disabled: payDisabled },

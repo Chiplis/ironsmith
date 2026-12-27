@@ -35,20 +35,35 @@ test('Commander lobbies offer all 500 decks and apply partners separately', asyn
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage({viewport: {width: 1000, height: 800}});
+    let requests = 0;
     const commanderDecks = Array.from({length: 500}, (_, i) => ({ ...decks[0], id: `commander-${i}`, format: 'commander', name: `Partners ${i}`, detail: `details/commander-${i}.json` }));
     await page.route('**/catalog/commander/index.json', (route) => route.fulfill({json: { ...index, format: 'commander', decks: commanderDecks }}));
     await page.route('**/catalog/commander/search-index.json', (route) => route.fulfill({status: 404, body: ''}));
-    await page.route('**/catalog/commander/details/*.json', (route) => route.fulfill({json: {
-      id: 'commander-0', format: 'commander', name: 'Partners', mainboard: [{name: 'Island', count: 98}],
-      commander: [{name: "Kraum, Ludevic's Opus", count: 1}, {name: 'Tymna the Weaver', count: 1}], sideboard: [],
-    }}));
+    await page.route('**/catalog/commander/details/*.json', (route) => {
+      requests++;
+      return route.fulfill({json: {
+        id: 'commander-0', format: 'commander', name: 'Partners', mainboard: [{name: 'Island', count: 98}],
+        commander: [{name: "Kraum, Ludevic's Opus", count: 1}, {name: 'Tymna the Weaver', count: 1}], sideboard: [],
+      }});
+    });
     await page.route('**/cards/*.json', (route) => route.fulfill({status: 404, body: ''}));
     await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/tests/lobby-deck-picker.html?format=commander`, {waitUntil: 'domcontentloaded'});
     await page.locator('[data-deck-row]').first().waitFor();
-    await page.waitForFunction(() => document.querySelectorAll('[data-deck-row]').length === 500);
+    await page.waitForFunction(() => !document.querySelector('[data-deck-catalog] [role=status]').textContent);
+    assert.ok(requests < 60, 'opening the picker should only validate the first page and lookahead');
+    const list = page.locator('[data-deck-catalog-list]');
+    // The catalog grows on scroll. Exhaust it to verify that limiting
+    // validation never hides later entries or stalls at a page boundary.
+    while (await list.locator('[data-deck-row]').count() < 500) {
+      const previous = await list.locator('[data-deck-row]').count();
+      await list.evaluate(node => { node.scrollTop = node.scrollHeight; });
+      await page.waitForFunction(n => document.querySelectorAll('[data-deck-row]').length > n
+        && !document.querySelector('[data-deck-catalog] [role=status]').textContent, previous, { timeout: 10000 });
+    }
+    assert.equal(requests, 500, 'each deck detail is fetched just once');
     assert.equal(await page.locator('[data-deck-row]').count(), 500);
-    const formats = await page.locator('select option').evaluateAll((options) => options.map((option) => option.value));
-    for (const format of ['commander', 'standard', 'vintage', 'legacy', 'pauper', 'pioneer', 'modern']) assert.ok(formats.includes(format));
+    assert.equal(await page.getByRole('combobox', { name: 'Format', exact: true }).count(), 0,
+      'the lobby fixes the format for all pages');
     await page.locator('[data-deck-row]').first().getByRole('button', {name: 'Use'}).click();
     await page.waitForFunction(() => Boolean(window.__applied));
     const applied = await page.evaluate(() => window.__applied);

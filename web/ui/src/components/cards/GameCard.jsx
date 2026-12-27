@@ -1,3 +1,4 @@
+import { alignCardAnimation } from "@/lib/graphics-quality";
 import { handManaCostPresentation } from "@/lib/hand-mana-cost";
 import { customCardAssets, customCardImageUrl } from "@/lib/custom-card-assets";
 import { withOfficialOracleText } from "@/lib/hand-oracle-text";
@@ -1688,7 +1689,11 @@ export default function GameCard({
       {/* Keep the hand's layers mounted as payment checks toggle availability. */}
       {variant === "hand" && (
         <span className={showHandRim ? "hand-rim-light" : undefined} hidden={!showHandRim} aria-hidden="true">
-          {showHandRim && <span className="hand-rim-viewport" />}
+          {showHandRim && <span className="hand-rim-viewport" onAnimationStart={event => {
+            for (const animation of event.currentTarget.getAnimations({ subtree: true })) {
+              if (animation.animationName === "hand-rim-lap") alignCardAnimation(animation);
+            }
+          }} />}
         </span>
       )}
       {keywordAura && (
