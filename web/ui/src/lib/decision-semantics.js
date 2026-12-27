@@ -3,6 +3,13 @@
 const reasonOf = decision => String(decision?.reason || '').trim().toLowerCase();
 const promptOf = decision => String(decision?.description || '').trim().toLowerCase();
 
+export function isColorChoiceDecision(decision) {
+  return decision?.kind === 'select_options' && (
+    decision.choice_kind === 'colors' || reasonOf(decision) === 'choose color'
+    || /^choose (?:a )?colors?[.]?$/.test(promptOf(decision))
+  );
+}
+
 export function isOrderingDecision(decision) {
   if (decision?.choice_kind) return ['order', 'trigger_order'].includes(decision.choice_kind);
   return ['ordering', 'order triggers', 'order blockers', 'order attackers'].includes(reasonOf(decision));

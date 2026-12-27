@@ -1,34 +1,8 @@
 //! Named ability counters use ordinary marker occurrence registration and transfers.
-use ironsmith::{CardDefinition,GameState,ObjectId,PlayerId,Zone,Effect};
+use ironsmith::{GameState, ObjectId, PlayerId, Zone};
 use ironsmith::object::CounterType;
-use ironsmith::effects::{execute_effect,EffectContext};
-use ironsmith::target::ChooseSpec;
-use ironsmith::decision::{SelectFirstDecisionMaker,AttackerDeclaration};
-use ironsmith::combat_state::{CombatState,AttackTarget};
-use ironsmith::triggers::TriggerQueue;
 use ironsmith_compiled_artifact::CompiledCardArtifact;
 const A:PlayerId=PlayerId(0);const B:PlayerId=PlayerId(1);
-fn bodies()->[CardDefinition;2] {
- // Names are supplied identities; only compiled reminder programs determine behavior.
- let definitions:Vec<_>=[
-  ("distorted","Tapped creatures can block this creature as though they were untapped.\nThis creature can't be blocked by untapped creatures."),
-  ("respawn","When this creature dies, if this creature attacked this turn, return this card to its owner's hand."),
-  ("custom flight lesson","Flying"),
- ].into_iter().map(|(name,reminder)|(name.to_string(),reminder.to_string())).collect();
- let (artifact,direct)=ironsmith_compiler_runtime::compile_to_artifact_with_counter_definitions("Counter host","Type: Creature\nPower/Toughness: 3/3",&definitions,false).unwrap();
- let restored=CompiledCardArtifact::from_json(&artifact.to_json().unwrap()).unwrap();assert_eq!(restored,artifact);
- [direct,ironsmith_runtime_catalog::artifact_materializer::materialize_artifact(&restored).unwrap()]
-}
-fn has(game:&GameState,id:ObjectId,name:&str)->bool {
- let chars=game.calculated_characteristics_arc(id).unwrap();
- if name=="respawn" {return chars.abilities.iter().any(|a|matches!(a.kind,ironsmith::ability::AbilityKind::Triggered(_)));}
- chars.static_abilities.iter().any(|a|match name {
-  "ward {2}"=>a.ward_cost().is_some(),
-  "custom flight lesson"=>a.id()==ironsmith::static_abilities::StaticAbilityId::Flying,
-  "distorted"=>a.id()==ironsmith::static_abilities::StaticAbilityId::CanBeBlockedAsThoughBlockersWereUntapped,
-  _=>false,
- })
-}
 #[test]
 fn arbitrary_supplied_names_have_only_their_compiled_program_and_conflicts_are_atomic() {
  let flight=ironsmith_compiler_runtime::compile_to_runtime_definition("Flight program","Type: Creature\nPower/Toughness: 1/1\nFlying",false).unwrap();
@@ -45,10 +19,6 @@ fn arbitrary_supplied_names_have_only_their_compiled_program_and_conflicts_are_a
   assert!(!chars.abilities.iter().any(|a|matches!(a.kind,ironsmith::ability::AbilityKind::Triggered(_))));
   assert!(!chars.static_abilities.iter().any(|a|a.id()==ironsmith::static_abilities::StaticAbilityId::Reach || a.id()==ironsmith::static_abilities::StaticAbilityId::CanBeBlockedAsThoughBlockersWereUntapped));
  }
-}
-struct LastLegalOption;
-impl ironsmith::decision::DecisionMaker for LastLegalOption {
- fn decide_options(&mut self,_:&GameState,ctx:&ironsmith::decisions::context::SelectOptionsContext)->Vec<usize>{ctx.options.iter().rev().find(|o|o.legal).map(|o|vec![o.index]).unwrap_or_default()}
 }
 #[test]
 fn intrinsic_named_counter_meanings_and_identity_only_programs_cannot_be_redefined(){

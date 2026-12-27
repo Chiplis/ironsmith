@@ -11,6 +11,10 @@ import { TooltipProvider } from "../src/components/ui/tooltip";
 import Workspace from "../src/components/layout/Workspace";
 import "../src/index.css";
 
+const params = new URLSearchParams(window.location.search);
+const pseudo = params.has("pseudo");
+const ability = params.has("ability");
+const untargeted = params.has("untargeted");
 const keyboardPermanent = new URLSearchParams(window.location.search).has("permanent");
 const piles = new URLSearchParams(window.location.search).has("piles");
 function forests(tappedCount) {
@@ -35,6 +39,10 @@ const unsummon = {
   oracle_text: "Return target creature to its owner's hand.",
   semantic_score: 1,
 };
+const bolt = params.has("bolt");
+if (bolt) Object.assign(unsummon, {
+  name: "Lightning Bolt", mana_cost: "{R}", oracle_text: "Lightning Bolt deals 3 damage to any target.",
+});
 const bears = {
   id: 20,
   stable_id: 20,
@@ -53,9 +61,10 @@ const bears = {
 const castAction = {
   index: 0,
   object_id: 5,
-  kind: "cast_spell",
-  label: "Cast Unsummon",
-  drag_requires_targets: !keyboardPermanent,
+  kind: ability ? "activate_ability" : "cast_spell",
+  from_zone: pseudo ? "exile" : "hand",
+  label: `Cast ${unsummon.name}`,
+  drag_requires_targets: !keyboardPermanent && !untargeted,
   drag_requires_modes: false,
   action_ref: { kind: "cast_spell", spell_id: 5 },
 };
@@ -94,13 +103,15 @@ const targetsDecision = {
   kind: "targets",
   player: 0,
   source_id: 90,
-  description: "Choose targets for Unsummon",
+  description: `Choose targets for ${unsummon.name}`,
   requirements: [{
-    description: "target creature",
-    min_targets: 1,
-    max_targets: 1,
+    description: bolt ? "any target" : "target creature",
+    min_targets: params.has("double") ? 2 : 1,
+    max_targets: params.has("double") ? 2 : 1,
     legal_targets: [
       { kind: "object", object: 20, name: "Grizzly Bears" },
+      ...(bolt ? [{kind:"player", player:0, name:"Alice"}] : []),
+      ...(params.has("mixed") ? [{kind:"object", object:77, name:"Graveyard card"}] : []),
       ...(keyboardTargets ? [{ kind: "player", player: 1, name: "Bob" }] : []),
     ],
   }],
@@ -166,19 +177,25 @@ export function Fixture() {
     phase: "Main",
     step: "Main",
     cancelable: true,
+    mana_payment: decision.kind === "mana_payment" ? {
+      source_name: "Lightning Bolt", can_confirm: true, planning_complete: true,
+      request_hash: "test", plan_id: "test", pips: [["R"]], pool_before: {red:1},
+      pool_after_activations: {red:1}, pool_after_payment:{}, planned_sources:[],
+      available_sources:[], allocations:[], warnings:[], life_to_pay:0,
+    } : null,
     decision,
     // The cast sits on the stack while it asks for a target, which is what
     // the targeting arrow anchors itself to.
-    stack_objects: decision.kind === "targets"
+    stack_objects: decision.kind === "targets" || decision.kind === "mana_payment" || ((pseudo || untargeted) && played)
       ? [{
         id: 90,
         stable_id: 5,
-        name: "Unsummon",
+        name: unsummon.name,
         controller: 0,
         source_stable_id: 5,
-        inspect_object_id: 90,
-        ability_kind: null,
-        source_ability_text: "Return target creature to its owner's hand.",
+        inspect_object_id: ability ? 5 : 90,
+        ability_kind: ability ? "Activated" : null,
+        source_ability_text: unsummon.oracle_text,
         targets: [],
       }]
       : [],
@@ -188,14 +205,14 @@ export function Fixture() {
       name: id ? "Bob" : "Alice",
       life: 20,
       can_view_hand: id === 0,
-      hand_cards: id === 0 && !played && decision.kind === "priority" ? hand : [],
-      hand_size: id === 0 && !played && decision.kind === "priority" ? hand.length : 0,
+      hand_cards: !pseudo && id === 0 && !played && decision.kind === "priority" ? hand : [],
+      hand_size: !pseudo && id === 0 && !played && decision.kind === "priority" ? hand.length : 0,
       battlefield: id === 1 ? [bears] : piles ? [
         ...forests(tappedCount),
         ...(played ? [{ ...bears, id: 50, stable_id: 5, owner: 0, controller: 0 }] : []),
       ] : [],
       graveyard_cards: [],
-      exile_cards: [],
+      exile_cards: pseudo && id === 0 && (!played || ability) ? [{...unsummon, show_in_pseudo_hand: true}] : [],
       command_cards: [],
       mana_pool: {},
     })),
@@ -203,6 +220,14 @@ export function Fixture() {
 
   const dispatch = useCallback(async (command) => {
     window.__dispatched.push(command);
+    if (command.type === "select_targets" && params.has("pay")) {
+      setDecision({kind:"mana_payment", player:0, source_id:90, description:"Pay {R}"});
+    }
+    if (command?.type === "priority_action" && (pseudo || untargeted)) {
+      setPlayed(true);
+      setDecision(untargeted ? { ...priorityDecision, actions: [] } : targetsDecision);
+      return;
+    }
     if (command?.type === "priority_action" && piles && keyboardPermanent) setPlayed(true);
     if (command?.type === "priority_action" && !keyboardPermanent) setDecision(targetsDecision);
   }, []);

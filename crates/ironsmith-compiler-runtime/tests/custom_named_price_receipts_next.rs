@@ -1,13 +1,7 @@
 //! Price decorators publish one semantic completion after the complete native cost.
 use ironsmith::{Effect,GameState,PlayerId,Zone};
-use ironsmith::costs::CostContext;
-use ironsmith::decision::SelectFirstDecisionMaker;
 const A:PlayerId=PlayerId(0);
 fn body(mana:&str)->ironsmith::CardDefinition{ironsmith_compiler_runtime::compile_to_runtime_definition("Resource",&format!("Mana cost: {mana}\nType: Creature\nPower/Toughness: 2/2"),false).unwrap()}
-fn pairs(text:&str)->[ironsmith::CardDefinition;2]{
- let (result,loss)=ironsmith_compiler::parse_loss::capture(||ironsmith_compiler::word_claims::with_enforcement_options(true,true,||ironsmith_compiler_runtime::compile_to_artifact("Named price",text,false)));
- assert!(!loss.is_lossy(),"{}",loss.reasons_text());let (artifact,direct)=result.unwrap();let decoded=ironsmith_compiled_artifact::CompiledCardArtifact::from_json(&artifact.to_json().unwrap()).unwrap();[direct,ironsmith_runtime_catalog::artifact_materializer::materialize_artifact(&decoded).unwrap()]
-}
 #[test]
 fn named_price_effect_is_an_acknowledged_payment_not_an_optional_offer(){
  use ironsmith::effects::{EffectContext,execute_effect};

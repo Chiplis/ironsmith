@@ -5,6 +5,21 @@ mod r#actor_tap_step_triggers;
 #[path = "../adjective_led_entry_counter_subjects.rs"]
 mod r#adjective_led_entry_counter_subjects;
 
+#[path = "../base_power_values.rs"]
+mod r#base_power_values;
+
+#[path = "../battlefield_destination_references.rs"]
+mod r#battlefield_destination_references;
+
+#[path = "../boseiju_channel.rs"]
+mod r#boseiju_channel;
+
+#[path = "../cast_only_from_graveyard.rs"]
+mod r#cast_only_from_graveyard;
+
+#[path = "../collection_casts.rs"]
+mod r#collection_casts;
+
 #[path = "../complete_protection_bodies.rs"]
 mod r#complete_protection_bodies;
 
@@ -14,20 +29,122 @@ mod r#compound_self_predicates;
 #[path = "../compound_static_bodies.rs"]
 mod r#compound_static_bodies;
 
+#[path = "../counted_activation_caps.rs"]
+mod r#counted_activation_caps;
+
+#[path = "../counted_counter_transfers.rs"]
+mod r#counted_counter_transfers;
+
+#[path = "../counter_exile_permission_cards.rs"]
+mod r#counter_exile_permission_cards;
+
+#[path = "../counter_qualified_return.rs"]
+mod r#counter_qualified_return;
+
 #[path = "../counter_removal_references.rs"]
 mod r#counter_removal_references;
+
+#[path = "../custom_ability_counter_bindings.rs"]
+mod r#custom_ability_counter_bindings;
+
+#[path = "../custom_accomplice_full_sources.rs"]
+mod r#custom_accomplice_full_sources;
+
+#[path = "../custom_activation_consumer_constraints.rs"]
+mod r#custom_activation_consumer_constraints;
+
+#[path = "../custom_bounded_object_program.rs"]
+mod r#custom_bounded_object_program;
+
+#[path = "../custom_card_creation_graph.rs"]
+mod r#custom_card_creation_graph;
 
 #[path = "../custom_cast_exile_lifetime.rs"]
 mod r#custom_cast_exile_lifetime;
 
+#[path = "../custom_coordinated_object_groups.rs"]
+mod r#custom_coordinated_object_groups;
+
+#[path = "../custom_early_casting_whole_sources.rs"]
+mod r#custom_early_casting_whole_sources;
+
+#[path = "../custom_filtered_face_down_entry.rs"]
+mod r#custom_filtered_face_down_entry;
+
+#[path = "../custom_judge_optional_recipients.rs"]
+mod r#custom_judge_optional_recipients;
+
+#[path = "../custom_optional_text_subset_compiler.rs"]
+mod r#custom_optional_text_subset_compiler;
+
+#[path = "../custom_player_actions.rs"]
+mod r#custom_player_actions;
+
+#[path = "../custom_pledge_sources_next.rs"]
+mod r#custom_pledge_sources_next;
+
+#[path = "../custom_prefixed_trigger_frequency.rs"]
+mod r#custom_prefixed_trigger_frequency;
+
+#[path = "../custom_quoted_named_tap_prohibition.rs"]
+mod r#custom_quoted_named_tap_prohibition;
+
+#[path = "../custom_recurring_damage_prevention.rs"]
+mod r#custom_recurring_damage_prevention;
+
 #[path = "../custom_resource_token_composition.rs"]
 mod r#custom_resource_token_composition;
+
+#[path = "../custom_source_metadata_admission.rs"]
+mod r#custom_source_metadata_admission;
+
+#[path = "../custom_stitch_source_operations_next.rs"]
+mod r#custom_stitch_source_operations_next;
+
+#[path = "../custom_unbounded_next_cast.rs"]
+mod r#custom_unbounded_next_cast;
+
+#[path = "../day_night_effects.rs"]
+mod r#day_night_effects;
+
+#[path = "../day_night_starts_day_named_source.rs"]
+mod r#day_night_starts_day_named_source;
+
+#[path = "../declared_any_target_programs.rs"]
+mod r#declared_any_target_programs;
 
 #[path = "../delayed_damage_event_watchers.rs"]
 mod r#delayed_damage_event_watchers;
 
+#[path = "../enter_blocking_named_attacker.rs"]
+mod r#enter_blocking_named_attacker;
+
 #[path = "../enter_copy_exceptions.rs"]
 mod r#enter_copy_exceptions;
+
+#[path = "../every_land_type_additions.rs"]
+mod r#every_land_type_additions;
+
+#[path = "../excess_damage_values.rs"]
+mod r#excess_damage_values;
+
+#[path = "../filtered_discard_triggers.rs"]
+mod r#filtered_discard_triggers;
+
+#[path = "../for_each_quantities.rs"]
+mod r#for_each_quantities;
+
+#[path = "../forced_attack_requirements.rs"]
+mod r#forced_attack_requirements;
+
+#[path = "../grouped_hand_costs.rs"]
+mod r#grouped_hand_costs;
+
+#[path = "../intervening_predicate_cohort.rs"]
+mod r#intervening_predicate_cohort;
+
+#[path = "../katilda_mana_colors.rs"]
+mod r#katilda_mana_colors;
 
 #[path = "../level_up_triggers.rs"]
 mod r#level_up_triggers;
@@ -35,11 +152,26 @@ mod r#level_up_triggers;
 #[path = "../linked_exile_bane_broker.rs"]
 mod r#linked_exile_bane_broker;
 
+#[path = "../live_static_condition_scopes.rs"]
+mod r#live_static_condition_scopes;
+
+#[path = "../multiblock_permissions.rs"]
+mod r#multiblock_permissions;
+
+#[path = "../once_per_turn_hand_free_casts.rs"]
+mod r#once_per_turn_hand_free_casts;
+
+#[path = "../open_subject_filtered_entry_replacements.rs"]
+mod r#open_subject_filtered_entry_replacements;
+
 #[path = "../opponent_only_activation.rs"]
 mod r#opponent_only_activation;
 
 #[path = "../p12_exhaust_next_activation_copy.rs"]
 mod r#p12_exhaust_next_activation_copy;
+
+#[path = "../p12_first_time_token_copy_replacement.rs"]
+mod r#p12_first_time_token_copy_replacement;
 
 #[path = "../p12_fortified_host.rs"]
 mod r#p12_fortified_host;
@@ -47,11 +179,17 @@ mod r#p12_fortified_host;
 #[path = "../permanent_lifecycle_triggers.rs"]
 mod r#permanent_lifecycle_triggers;
 
+#[path = "../permanent_zone_change_triggers.rs"]
+mod r#permanent_zone_change_triggers;
+
 #[path = "../possessive_switch_pt.rs"]
 mod r#possessive_switch_pt;
 
 #[path = "../previously_damaged_target_player.rs"]
 mod r#previously_damaged_target_player;
+
+#[path = "../prior_damage_quantities.rs"]
+mod r#prior_damage_quantities;
 
 #[path = "../put_from_looked_hand.rs"]
 mod r#put_from_looked_hand;
@@ -65,11 +203,38 @@ mod r#scoped_counter_replacements;
 #[path = "../shadow_block_as_though_had_shadow.rs"]
 mod r#shadow_block_as_though_had_shadow;
 
+#[path = "../source_filtered_targeting.rs"]
+mod r#source_filtered_targeting;
+
+#[path = "../speculative_probe_loss_ownership.rs"]
+mod r#speculative_probe_loss_ownership;
+
+#[path = "../static_reading_ownership.rs"]
+mod r#static_reading_ownership;
+
 #[path = "../temporary_additional_land_caps.rs"]
 mod r#temporary_additional_land_caps;
+
+#[path = "../temporary_damage_prevention.rs"]
+mod r#temporary_damage_prevention;
+
+#[path = "../temporary_source_damage_multipliers.rs"]
+mod r#temporary_source_damage_multipliers;
+
+#[path = "../unless_payment_results.rs"]
+mod r#unless_payment_results;
+
+#[path = "../unprepare_effects.rs"]
+mod r#unprepare_effects;
+
+#[path = "../variable_mana_payments.rs"]
+mod r#variable_mana_payments;
 
 #[path = "../villainous_and_recipient_routing.rs"]
 mod r#villainous_and_recipient_routing;
 
 #[path = "../whole_line_static_rule_regressions.rs"]
 mod r#whole_line_static_rule_regressions;
+
+#[path = "../x_payment_maximum_followup.rs"]
+mod r#x_payment_maximum_followup;

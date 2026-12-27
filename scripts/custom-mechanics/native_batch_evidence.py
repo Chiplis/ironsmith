@@ -2,10 +2,32 @@
 import hashlib
 import json
 from pathlib import Path
+import re
 import subprocess
+import tomllib
 
 ROOT_INPUTS = ('crates', 'vendor', 'fixtures/custom_mechanics', 'scripts/custom-mechanics', 'web/ui/src/lib')
 EXTRA_INPUTS = ('Cargo.toml', 'Cargo.lock', '.cargo/config.toml')
+
+def native_test_sources(crate):
+    """Map logical source names to (source file, Cargo target, libtest prefix)."""
+    sources = {}
+    manifest = tomllib.loads((crate / 'Cargo.toml').read_text())
+    for entry in manifest.get('test', []):
+        target = entry['name']
+        path = crate / entry.get('path', f'tests/{target}.rs')
+        if path.parent != crate / 'tests/suites':
+            sources[target] = (path, target, '')
+            continue
+        # Match the generator's path/module pair, excluding the coverage guard.
+        for relative, module in re.findall(
+            r'^#\[path = "\.\./(\w+(?:/main)?\.rs)"\]\nmod r#(\w+);$',
+            path.read_text(), re.MULTILINE,
+        ):
+            if module in sources:
+                raise ValueError(f'duplicate native test module: {module}')
+            sources[module] = (crate / 'tests' / relative, target, module + '::')
+    return sources
 
 def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()

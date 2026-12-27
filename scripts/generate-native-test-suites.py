@@ -13,7 +13,7 @@ import sys
 import tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGES = {"ironsmith-compiler-runtime": 24, "ironsmith-tools": 16}
+PACKAGES = {"ironsmith-compiler-runtime": 8, "ironsmith-tools": 4}
 BEGIN = "# BEGIN GENERATED NATIVE TEST SUITES"
 END = "# END GENERATED NATIVE TEST SUITES"
 

@@ -38,9 +38,12 @@ test("keyboard casting browses legal targets with frames and places permanents i
     assert.match(await page.locator('[data-keyboard-target]:focus').textContent(), /Bob/);
     await page.keyboard.press("ArrowLeft");
     await page.keyboard.press("Space");
-    await page.waitForFunction(() => document.querySelector('[data-keyboard-target][aria-pressed="true"]'));
-    assert.equal(await page.evaluate(() => window.__dispatched.filter(command => command.type === "select_targets").length), 0);
+    await page.waitForFunction(() => window.__dispatched.some(command => command.type === "select_targets"));
+    assert.equal(await page.evaluate(() => window.__dispatched.filter(command => command.type === "select_targets").length), 1);
 
+    // The compact battlefield chooses placement automatically. Use the
+    // manual portrait grid for the cell navigation assertions below.
+    await page.evaluate(() => localStorage.setItem("ironsmith.battlefieldAppearance", JSON.stringify({compactCards:false})));
     await open("permanent");
     const active = page.locator('[data-battlefield-drop-grid="true"] [data-battlefield-drop-slot][data-active="true"]');
     await page.keyboard.press("ArrowRight");

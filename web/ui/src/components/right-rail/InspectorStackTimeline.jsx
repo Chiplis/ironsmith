@@ -60,6 +60,7 @@ export default function InspectorStackTimeline({
   const ui = useUiText();
   const {
     state,
+    dispatch,
     effectOrderingState,
     moveEffectOrderingItem,
   } = useGame();
@@ -123,7 +124,7 @@ export default function InspectorStackTimeline({
     if (timelineEntries[index].__leaving) return "";
     index = timelineEntries.slice(0, index).filter(entry => !entry.__leaving).length;
     if (replacementOrderingActive) {
-      if (index < pendingOrderingEntries.length) return index === 0 ? "Apply first" : `#${index + 1}`;
+      if (index < pendingOrderingEntries.length) return `#${index + 1}`;
       return index === pendingOrderingEntries.length ? "Resolving" : `#${liveEntryCount - index}`;
     }
     if (index !== 0) return `#${liveEntryCount - index}`;
@@ -133,6 +134,14 @@ export default function InspectorStackTimeline({
 
   const renderEntry = (entry, index) => {
     const isPending = Boolean(entry.__effect_ordering);
+    const replacement = entry.__replacement_ordering && decision.options.find(
+      option => option.index === entry.__effect_ordering_option_index
+    );
+    const applyReplacement = () => {
+      if (canAct && replacement.legal !== false) {
+        dispatch({ type: "select_options", option_indices: [replacement.index] }, replacement.description);
+      }
+    };
     // A pending effect can be previewed and inspected through the object it
     // came from, once the engine has named one for it.
     const canInspect = !entry.__leaving && (!isPending || stackInspectObjectId(entry) != null);
@@ -161,19 +170,13 @@ export default function InspectorStackTimeline({
             && activeStackInspectId != null
             && String(activeStackInspectId) === String(stackInspectObjectId(entry))
           }
-          onClick={canInspect ? onInspectObject : undefined}
-          reorderControls={isPending
+          onClick={replacement && canAct ? applyReplacement : canInspect ? onInspectObject : undefined}
+          reorderControls={isPending && !replacementOrderingActive
             ? {
                 canMoveLeft: canAct && index > 0,
                 canMoveRight: canAct && index < (pendingOrderingEntries.length - 1),
                 onMoveLeft: () => moveEffectOrderingItem(index, -1),
                 onMoveRight: () => moveEffectOrderingItem(index, 1),
-                ...(replacementOrderingActive ? {
-                  leftLabel: ui("Move {0} earlier", { 0: entry.name }),
-                  rightLabel: ui("Move {0} later", { 0: entry.name }),
-                  leftTitle: "Apply earlier",
-                  rightTitle: "Apply later",
-                } : {}),
               }
             : null}
         />

@@ -1,7 +1,5 @@
 //! Historical object names gate global candidate spell prices, never the granting source alone.
-#[path="custom_final_next_wave_support.rs"] mod support;
 use ironsmith::{GameState,ObjectId,PlayerId,Zone};
-use ironsmith::decision::{LegalAction,compute_legal_actions};
 use ironsmith::effects::{EffectContext,execute_effect};
 use ironsmith::target::{ChooseSpec,ObjectFilter,PlayerFilter};
 const A:PlayerId=PlayerId(0);const B:PlayerId=PlayerId(1);
@@ -18,7 +16,6 @@ fn complete(game:&mut GameState,source:ObjectId,object:ObjectId,label:&str,playe
  assert!(outcome.events.iter().any(|event|event.downcast::<ironsmith::events::NamedActionEvent>().is_some()));
  for event in outcome.events{game.queue_trigger_event(event.provenance(),event);}
 }
-fn can_cast(game:&GameState,id:ObjectId,player:PlayerId)->bool{compute_legal_actions(game,player).unwrap().into_iter().any(|action|matches!(action,LegalAction::CastSpell{spell_id,..}if spell_id==id))}
 #[test]
 fn retained_split_card_both_names_match_and_unrelated_names_do_not(){
  let mut game=GameState::new(vec!["A".into(),"B".into()],20);

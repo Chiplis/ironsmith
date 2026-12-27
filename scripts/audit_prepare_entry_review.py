@@ -12,7 +12,7 @@ def strip(x):
 def diff(a,b,path=''):
  if isinstance(a,dict)and isinstance(b,dict):return sum((diff(a.get(k),b.get(k),path+'/'+k)for k in sorted(a.keys()|b.keys())),[])
  return []if a==b else[dict(path=path,before=a,after=b)]
-d=read(prefix+'-reproductions.json');proc=read(prefix+'-process.json');assert proc['exit_code']==0 and proc['binary_sha256_before']==proc['binary_sha256_after']==d['provenance']['binary_sha256'];assert sha(root/'crates/ironsmith-tools/tests/runtime_prepare_entry_reproductions.rs')==d['provenance']['source_sha256'];assert sha(root/'crates/ironsmith-tools/tests/support/canonical_linked_fixture.rs')==d['provenance']['helper_sha256']
+d=read(prefix+'-reproductions.json');proc=read(prefix+'-process.json');assert proc['exit_code']==0 and proc['binary_sha256_before']==proc['binary_sha256_after']==d['provenance']['binary_sha256'];assert sha(root/'crates/ironsmith-tools/tests/audit_sources/runtime_prepare_entry_reproductions.rs')==d['provenance']['source_sha256'];assert sha(root/'crates/ironsmith-tools/tests/support/canonical_linked_fixture.rs')==d['provenance']['helper_sha256']
 artifacts={a['card']:a for a in read(prefix+'-artifacts.json')};linked={};changes=[]
 for f in d['linkage_families']:
  for i,(before,after)in enumerate(zip(f['unlinked_artifacts'],f['linked_artifacts'])):

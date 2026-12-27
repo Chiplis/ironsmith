@@ -36,7 +36,7 @@ def main():
     assert len(selected) == 6
     inputs = folder / "exact-selected-inputs.json"
     inputs.write_text(json.dumps({"cards": selected}, ensure_ascii=False) + "\n")
-    source = ROOT / "crates/ironsmith-tools/tests/runtime_rune_reproductions.rs"
+    source = ROOT / "crates/ironsmith-tools/tests/audit_sources/runtime_rune_reproductions.rs"
     before = {str(p): digest(p) for p in (binary, source, inventory, inputs)}
     cases = [(n, f) for n in NAMES for f in ["creature", "land", "equipment_before", "equipment_after", "equipment_unequipped"]]
     cases += [("Rune of Flight", "equipment_control")]

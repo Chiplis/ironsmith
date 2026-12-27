@@ -201,6 +201,8 @@ export function forgetArrivals() {
 export function playArrival({ node, entry, state, inspectId, owner, rgb, pileNode, occurrenceKey, onMotion }) {
   let cancelled = false;
   const key = occurrenceKey ?? entry.__timeline_key;
+  // A hand drop carries its painted face directly to this slot.
+  if (entry.__dropped) arrived.add(key);
   if (arrived.has(key)) {
     // Already made its entrance (a re-issued entry, a remounted pile).
     node.style.opacity = "";

@@ -11,7 +11,7 @@ test("the dock counts the two decisions as three cards are divided among three d
     const page = await browser.newPage({ viewport: { width: 1710, height: 620 } });
     await page.route("https://**/*", route => route.fulfill({ status: 404, body: "" }));
     await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}/tests/zone-piles-table.html?decisionDock&choiceSteps`);
-    const dock = page.locator("[data-human-action-dock]");
+    const dock = page.locator(".desktop-decision-window");
     const title = dock.locator(".action-strip-decision-title");
     const summary = dock.locator(".action-strip-decision-inline-summary");
     await summary.waitFor({ state: "visible" });
@@ -19,7 +19,7 @@ test("the dock counts the two decisions as three cards are divided among three d
     assert.match(await summary.textContent(), /Dwarf card or Equipment card.*into your hand/);
     assert.doesNotMatch(await summary.textContent(), /library/);
     assert.equal(await summary.evaluate(el => el.scrollWidth <= el.clientWidth + 1), true);
-    const none = dock.getByRole("button", { name: /Choose none/i });
+    const none = page.getByRole("button", { name: /^Skip$/i });
     await none.waitFor();
     await none.click();
     assert.deepEqual(JSON.parse(await page.locator("output").last().textContent()), {
@@ -33,8 +33,7 @@ test("the dock counts the two decisions as three cards are divided among three d
     assert.equal(await options.count(), 3);
     const candidate = dock.locator('[data-decision-option-object="7101"]');
     await candidate.click();
-    assert.equal(await candidate.getAttribute("aria-pressed"), "true");
-    await dock.locator(".decision-submit-button").click();
+    assert.equal(await page.locator(".decision-submit-button").count(), 0);
     assert.deepEqual(JSON.parse(await page.locator("output").last().textContent()), {
       type: "select_objects", object_ids: [7101],
     });

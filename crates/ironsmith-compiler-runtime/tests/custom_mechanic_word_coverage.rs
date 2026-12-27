@@ -42,59 +42,11 @@ fn ambush_does_not_silently_discard_casting_and_entry_rules() {
     }
 }
 
-const COMBAT_PRICE: &str = "During your declare attackers step, any time you could cast an instant, you may cast this spell from your hand for {3}{R} rather than pay its mana cost. This cost is reduced by {1} for each attacking creature. If you cast this spell this way, it enters tapped and attacking.";
-
-fn combat_definition() -> ironsmith::cards::CardDefinition {
-    ironsmith_compiler::word_claims::with_enforcement_options(true, true, || {
-        compile_to_runtime_definition("Combat entrant", &format!("Mana cost: {{6}}{{R}}\nType: Creature — Human\nPower/Toughness: 3/3\n{COMBAT_PRICE}"), false)
-    }).unwrap()
-}
-
 use ironsmith::alternative_cast::CastingMethod;
 use ironsmith::decision::{LegalAction, SelectFirstDecisionMaker, compute_legal_actions};
-use ironsmith::game_loop::{
-    PriorityLoopState, PriorityResponse, apply_decision_context_with_dm,
-    apply_priority_response_with_dm, resolve_stack_entry_with,
-};
-use ironsmith::game_state::{Phase, Step};
-use ironsmith::mana::ManaSymbol;
-use ironsmith::{GameProgress, GameState, ObjectId, PlayerId, Zone};
+use ironsmith::game_loop::{PriorityLoopState, PriorityResponse, apply_decision_context_with_dm, apply_priority_response_with_dm};
+use ironsmith::{GameProgress, GameState, ObjectId, PlayerId};
 const A: PlayerId = PlayerId(0);
-const B: PlayerId = PlayerId(1);
-
-fn setup(attackers: usize) -> (GameState, ObjectId) {
-    let mut game = GameState::new(vec!["A".into(), "B".into()], 20);
-    game.turn.active_player = A;
-    game.turn.priority_player = Some(A);
-    game.turn.phase = Phase::Combat;
-    game.turn.step = Some(Step::DeclareAttackers);
-    game.combat = Some(Default::default());
-    let body = compile_to_runtime_definition(
-        "Vigilant attacker",
-        "Type: Creature\nPower/Toughness: 2/2\nVigilance",
-        false,
-    )
-    .unwrap();
-    for _ in 0..attackers {
-        let id = game.create_object_from_definition(&body, A, Zone::Battlefield);
-        game.combat
-            .as_mut()
-            .unwrap()
-            .attackers
-            .push(ironsmith::combat_state::AttackerInfo {
-                creature: id,
-                target: ironsmith::AttackTarget::Player(B),
-            });
-        assert!(!game.is_tapped(id));
-    }
-    let id = game.create_object_from_definition(&combat_definition(), A, Zone::Hand);
-    (game, id)
-}
-fn fund(game: &mut GameState, generic: u32) {
-    let pool = &mut game.player_mut(A).unwrap().mana_pool;
-    pool.add(ManaSymbol::Red, 1);
-    pool.add(ManaSymbol::Colorless, generic);
-}
 fn action(game: &GameState, id: ObjectId, alternative: bool) -> Option<LegalAction> {
     compute_legal_actions(game, A).unwrap().into_iter().find(|action| matches!(action,
         LegalAction::CastSpell { spell_id, casting_method, .. } if *spell_id == id &&

@@ -1,5 +1,4 @@
 //! Complete retained keyword payloads, not reconstructed marker abilities.
-#[path="custom_final_next_wave_support.rs"] mod source_support;
 use ironsmith::{CardDefinition,Effect,GameState,PlayerId,Zone};
 use ironsmith::effects::{EffectContext,execute_effect};
 use ironsmith::target::ChooseSpec;
@@ -11,10 +10,6 @@ fn snapshot(game:&GameState,id:ironsmith::ObjectId)->ironsmith::snapshot::Object
 }
 fn static_payloads(game:&mut GameState,id:ironsmith::ObjectId,kind:StaticAbilityId)->Vec<ironsmith::static_abilities::StaticAbility>{
     game.refresh_continuous_state().unwrap();game.current_abilities(id).unwrap_or_default().into_iter().filter_map(|ability|match ability.kind{ironsmith::ability::AbilityKind::Static(ability)if ability.id()==kind=>Some(ability),_=>None}).collect()
-}
-fn card()->serde_json::Value{
-    let f:serde_json::Value=serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/revolution-accomplice-source-complete.json")).unwrap();
-    f["mechanics"].as_array().unwrap().iter().flat_map(|row|row["representative_cards"].as_array().unwrap()).find(|card|card["name"]=="The Masked Benefactor").unwrap().clone()
 }
 #[test]
 fn historical_copy_requires_native_ability_evidence_but_accepts_authoritative_empty_packet() {

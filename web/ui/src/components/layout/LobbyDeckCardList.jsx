@@ -1,12 +1,10 @@
+import NamedCardFrame from "@/components/cards/NamedCardFrame";
 import useUiText from "@/i18n/useUiText";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import MiniatureCardFrame from "@/components/cards/MiniatureCardFrame";
-import { useScryfallImage } from "@/hooks/useScryfallImageUrl";
 import { useTranslatedCardName } from "@/i18n/useTranslatedCardName";
 import { placeCardPreview } from "@/lib/card-preview-placement";
 import { parseCommanderList, parseDeckList, parseSideboardList, parseStickerList } from "@/lib/decklists";
-import { fetchCardFaceSource } from "@/lib/scryfall";
 
 // A read-only view of the deck a player brings to a lobby seat: one row per
 // unique card, grouped into commander / main deck / sideboard. Hovering or
@@ -34,20 +32,6 @@ function problemFor(cardProblems, name) {
   const lower = name.toLowerCase();
   const key = Object.keys(cardProblems).find((entry) => entry.toLowerCase() === lower);
   return key ? String(cardProblems[key] || "") : "";
-}
-
-// The same name-only frame the inspector uses for a known face-down card:
-// printed characteristics are loaded by name, art from Scryfall.
-function NamedCardFrame({ name }) {
-  const [loaded, setLoaded] = useState({ name: "", card: null });
-  useEffect(() => {
-    let active = true;
-    fetchCardFaceSource(name).then((card) => { if (active) setLoaded({ name, card: card || null }); }).catch(() => {});
-    return () => { active = false; };
-  }, [name]);
-  const image = useScryfallImage(name, "art_crop");
-  const source = loaded.name === name ? loaded.card : null;
-  return <MiniatureCardFrame card={source || { name }} imageUrl={image.url} />;
 }
 
 function previewPlacement(list, row) {

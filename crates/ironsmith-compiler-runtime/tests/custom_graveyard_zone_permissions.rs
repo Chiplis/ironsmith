@@ -2,8 +2,7 @@
 //! Requires source95's complete fixture materialized by the parent frontend.
 #[path = "custom_final_next_wave_support.rs"] mod source_support;
 use ironsmith::{CardDefinition, Effect, GameState, ObjectId, PlayerId, Zone};
-use ironsmith::costs::{Cost,CostContext};
-use ironsmith::decision::{DecisionMaker, SelectFirstDecisionMaker};
+use ironsmith::decision::DecisionMaker;
 use ironsmith::effects::{EffectContext, execute_effect};
 use ironsmith::target::{ChooseSpec, ObjectFilter, PlayerFilter};
 use std::collections::VecDeque;
@@ -23,11 +22,6 @@ fn game() -> GameState {
     game.turn.active_player = A; game.turn.priority_player = Some(A);
     game.turn.phase = ironsmith::Phase::FirstMain; game.turn.step = None;
     game
-}
-fn exile_cost(resource: ObjectId) -> Cost {
-    Cost::try_effect(Effect::new(ironsmith::effects::ExileEffect::with_spec(
-        ChooseSpec::Object(ObjectFilter::specific(resource).in_zone(Zone::Graveyard)).with_count(ironsmith::ChoiceCount::exactly(1)))))
-        .expect("public ordinary exile cost")
 }
 struct Answers(VecDeque<bool>);
 impl DecisionMaker for Answers {

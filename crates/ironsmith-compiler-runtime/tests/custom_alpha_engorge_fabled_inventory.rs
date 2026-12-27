@@ -3,7 +3,7 @@
 #[path = "custom_final_next_wave_support.rs"]
 mod source;
 use ironsmith::{CardDefinition, GameState, ObjectId, PlayerId, Zone};
-use ironsmith::decision::{DecisionMaker, SelectFirstDecisionMaker};
+use ironsmith::decision::DecisionMaker;
 use serde_json::Value;
 const A: PlayerId = PlayerId(0);
 fn fixture() -> Value {
@@ -25,11 +25,6 @@ fn enter(game: &mut GameState, id: ObjectId, dm: &mut dyn DecisionMaker) -> Obje
     assert!(!receipt.pending);receipt.original.into_result().unwrap().new_id
 }
 
-fn wire(definition: CardDefinition) -> Result<Value, String> {
-    let definition=ironsmith_runtime_catalog::artifact_materializer::encode_runtime_definition(definition)
-        .map_err(|error|format!("complete runtime encoding: {error:?}"))?;
-    serde_json::to_value(definition).map_err(|error|error.to_string())
-}
 #[test]
 fn actual_meadow_macaque_choice_adds_status_only_when_accepted_and_counter_removal_keeps_it() {
     struct Choice(bool);
@@ -64,22 +59,6 @@ fn settle(game:&mut GameState,dm:&mut dyn DecisionMaker) {
         ironsmith::game_loop::resolve_stack_entry_with(game,dm).unwrap().expect_complete();
     }
     panic!("source scenario did not settle");
-}
-fn announce(game:&mut GameState,action:ironsmith::decision::LegalAction,dm:&mut impl DecisionMaker) {
-    use ironsmith::game_loop::{PriorityLoopState,PriorityResponse,apply_priority_response_with_dm,apply_decision_context_with_dm};
-    let mut queue=ironsmith::triggers::TriggerQueue::new();let mut state=PriorityLoopState::new(2);
-    let mut progress=apply_priority_response_with_dm(game,&mut queue,&mut state,&PriorityResponse::PriorityAction(action),dm).unwrap();
-    for _ in 0..64 {
-        if !state.has_pending_action(){return;}
-        let ironsmith::GameProgress::NeedsDecisionCtx(ctx)=progress else{panic!("{progress:?}")};
-        progress=apply_decision_context_with_dm(game,&mut queue,&mut state,&ctx,dm).unwrap();
-    }
-    panic!("source announcement did not finish");
-}
-fn cast_action(game:&GameState,id:ObjectId,alternative:bool)->Option<ironsmith::decision::LegalAction> {
-    ironsmith::decision::compute_legal_actions(game,A).unwrap().into_iter().find(|action|matches!(action,
-        ironsmith::decision::LegalAction::CastSpell{spell_id,casting_method,..} if *spell_id==id
-            && matches!(casting_method,ironsmith::alternative_cast::CastingMethod::Alternative(_))==alternative))
 }
 #[test]
 fn xiejuan_status_transition_observes_actual_entry_choice_and_other_creatures() {

@@ -134,7 +134,8 @@ function buildPlayableMaps(state, player) {
     // Card from another zone (graveyard flashback, exile, etc.)
     // Keep this list focused on cast/play actions so battlefield activations
     // don't show up as extra pseudo-hand cards.
-    if (action.kind === "cast_spell" || action.kind === "play_land") {
+    if (action.kind === "cast_spell" || action.kind === "play_land"
+      || (action.kind === "activate_ability" && cardSnapshotById.get(objId)?.show_in_pseudo_hand)) {
       if (!extraPlayable.has(objId)) {
         const card = cardSnapshotById.get(objId);
         extraPlayable.set(objId, {

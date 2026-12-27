@@ -177,6 +177,3 @@ fn source_token_breach_becomes_a_curse_attaches_only_to_opponents_and_expires_ne
         }
     }
 }
-fn compile_named(name: &str, text: &str) -> [CardDefinition; 2] {
-    source_support::definitions(&serde_json::json!({"name":name,"executable_text":text})).unwrap()
-}

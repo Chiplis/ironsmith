@@ -218,7 +218,7 @@ function canViewHandForPlayer(state, playerId) {
   );
 }
 
-export function buildStackTargetPresentation(state, zoneViews = [], selectedObjectId = null) {
+export function buildStackTargetPresentation(state, zoneViews = [], selectedObjectId = null, paymentTargets = null) {
   const stackObjects = getVisibleStackObjects(state);
   const activeStackObject = resolveActiveStackObject(stackObjects, selectedObjectId);
   if (!activeStackObject) {
@@ -236,7 +236,9 @@ export function buildStackTargetPresentation(state, zoneViews = [], selectedObje
   const temporaryZones = new Set();
   const arrows = [];
 
-  for (const [targetIndex, target] of (activeStackObject.targets || []).entries()) {
+  const targets = paymentTargets && activeStackObject === state.stack_objects?.[0] && !activeStackObject.targets?.length
+    ? paymentTargets : activeStackObject.targets || [];
+  for (const [targetIndex, target] of targets.entries()) {
     if (target?.kind === "player" && target.player != null) {
       arrows.push({
         fromId: activeStackObject.id,

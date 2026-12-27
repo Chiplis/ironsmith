@@ -8,23 +8,164 @@ mod r#aggregate_damage_quantities;
 #[path = "../animation_still_lands.rs"]
 mod r#animation_still_lands;
 
+#[path = "../anthem_also_adverb.rs"]
+mod r#anthem_also_adverb;
+
 #[path = "../blocker_landwalk_permission.rs"]
 mod r#blocker_landwalk_permission;
+
+#[path = "../bounded_number_choices.rs"]
+mod r#bounded_number_choices;
+
+#[path = "../campaign_boundary_12_8_25.rs"]
+mod r#campaign_boundary_12_8_25;
+
+#[path = "../cast_event_quantities.rs"]
+mod r#cast_event_quantities;
+
+#[path = "../cast_spell_graveyard_rider.rs"]
+mod r#cast_spell_graveyard_rider;
+
+#[path = "../cast_timing_combat_bodies.rs"]
+mod r#cast_timing_combat_bodies;
+
+#[path = "../chosen_parity_protection.rs"]
+mod r#chosen_parity_protection;
+
+#[path = "../chosen_type_domain_regressions.rs"]
+mod r#chosen_type_domain_regressions;
 
 #[path = "../conditional_life_gain.rs"]
 mod r#conditional_life_gain;
 
-#[path = "../custom_death_knell_full_sources.rs"]
-mod r#custom_death_knell_full_sources;
+#[path = "../conditional_self_replacement.rs"]
+mod r#conditional_self_replacement;
+
+#[path = "../control_transition_triggers.rs"]
+mod r#control_transition_triggers;
+
+#[path = "../coordinated_stat_continuations.rs"]
+mod r#coordinated_stat_continuations;
+
+#[path = "../counter_kind_put_another.rs"]
+mod r#counter_kind_put_another;
+
+#[path = "../counter_kind_put_or_remove.rs"]
+mod r#counter_kind_put_or_remove;
+
+#[path = "../custom_actions_linked_whole_sources.rs"]
+mod r#custom_actions_linked_whole_sources;
+
+#[path = "../custom_actions_status_whole_sources.rs"]
+mod r#custom_actions_status_whole_sources;
+
+#[path = "../custom_align_glitch_respawn_whole_sources.rs"]
+mod r#custom_align_glitch_respawn_whole_sources;
+
+#[path = "../custom_attain_next_wave.rs"]
+mod r#custom_attain_next_wave;
+
+#[path = "../custom_chosen_quality.rs"]
+mod r#custom_chosen_quality;
+
+#[path = "../custom_chronicle_progression.rs"]
+mod r#custom_chronicle_progression;
+
+#[path = "../custom_conjure_graph_sources.rs"]
+mod r#custom_conjure_graph_sources;
+
+#[path = "../custom_counter_copy_dependencies.rs"]
+mod r#custom_counter_copy_dependencies;
+
+#[path = "../custom_counter_status_lifetimes.rs"]
+mod r#custom_counter_status_lifetimes;
+
+#[path = "../custom_delayed_exact_capture.rs"]
+mod r#custom_delayed_exact_capture;
+
+#[path = "../custom_encourage_relation.rs"]
+mod r#custom_encourage_relation;
+
+#[path = "../custom_favored_indulgence_sources.rs"]
+mod r#custom_favored_indulgence_sources;
+
+#[path = "../custom_gallery.rs"]
+mod r#custom_gallery;
+
+#[path = "../custom_gestalt_merge.rs"]
+mod r#custom_gestalt_merge;
+
+#[path = "../custom_granted_parameter_identity.rs"]
+mod r#custom_granted_parameter_identity;
+
+#[path = "../custom_graveyard_zone_permissions.rs"]
+mod r#custom_graveyard_zone_permissions;
 
 #[path = "../custom_judgment_choices.rs"]
 mod r#custom_judgment_choices;
 
+#[path = "../custom_malign.rs"]
+mod r#custom_malign;
+
+#[path = "../custom_msem_creation_receipts.rs"]
+mod r#custom_msem_creation_receipts;
+
+#[path = "../custom_named_operation_expansion_bindings.rs"]
+mod r#custom_named_operation_expansion_bindings;
+
+#[path = "../custom_oath_source_operations.rs"]
+mod r#custom_oath_source_operations;
+
+#[path = "../custom_operation_token_grant_reader.rs"]
+mod r#custom_operation_token_grant_reader;
+
+#[path = "../custom_recruit_full_sources.rs"]
+mod r#custom_recruit_full_sources;
+
 #[path = "../custom_revolution_late_results.rs"]
 mod r#custom_revolution_late_results;
 
+#[path = "../custom_revolution_standard_effects.rs"]
+mod r#custom_revolution_standard_effects;
+
+#[path = "../custom_source_collections.rs"]
+mod r#custom_source_collections;
+
+#[path = "../custom_spell_resolution_events.rs"]
+mod r#custom_spell_resolution_events;
+
+#[path = "../custom_temporary_copy_ability_loss.rs"]
+mod r#custom_temporary_copy_ability_loss;
+
+#[path = "../custom_token_cost_choices.rs"]
+mod r#custom_token_cost_choices;
+
+#[path = "../discard_another_card.rs"]
+mod r#discard_another_card;
+
+#[path = "../discard_cost_values.rs"]
+mod r#discard_cost_values;
+
+#[path = "../dynamic_anthem_values.rs"]
+mod r#dynamic_anthem_values;
+
 #[path = "../dynamic_control_bounds.rs"]
 mod r#dynamic_control_bounds;
+
+#[path = "../each_opponent_exile_until_total.rs"]
+mod r#each_opponent_exile_until_total;
+
+#[path = "../each_player_additional_land_plays.rs"]
+mod r#each_player_additional_land_plays;
+
+#[path = "../effect_refactoring_wiring.rs"]
+mod r#effect_refactoring_wiring;
+
+#[path = "../elliptical_conditions.rs"]
+mod r#elliptical_conditions;
+
+#[path = "../event_instead_and_this_way_readings.rs"]
+mod r#event_instead_and_this_way_readings;
 
 #[path = "../exact_play_permission_carriers.rs"]
 mod r#exact_play_permission_carriers;
@@ -32,14 +173,80 @@ mod r#exact_play_permission_carriers;
 #[path = "../exert_player_tenure.rs"]
 mod r#exert_player_tenure;
 
+#[path = "../filtered_lure_requirements.rs"]
+mod r#filtered_lure_requirements;
+
+#[path = "../flash_timing_permissions.rs"]
+mod r#flash_timing_permissions;
+
+#[path = "../flashback_cost_reference.rs"]
+mod r#flashback_cost_reference;
+
+#[path = "../hand_reveal_filtered_counts.rs"]
+mod r#hand_reveal_filtered_counts;
+
+#[path = "../independent_casting_prices.rs"]
+mod r#independent_casting_prices;
+
+#[path = "../independent_reference_pair_moves.rs"]
+mod r#independent_reference_pair_moves;
+
+#[path = "../intrinsic_land_mana_origins.rs"]
+mod r#intrinsic_land_mana_origins;
+
+#[path = "../keyword_action_bodies.rs"]
+mod r#keyword_action_bodies;
+
+#[path = "../land_cast_cross_restrictions.rs"]
+mod r#land_cast_cross_restrictions;
+
+#[path = "../life_gain_replacements.rs"]
+mod r#life_gain_replacements;
+
+#[path = "../live_name_hand_selectors.rs"]
+mod r#live_name_hand_selectors;
+
+#[path = "../look_hand_listed_followups.rs"]
+mod r#look_hand_listed_followups;
+
+#[path = "../looked_cast_dynamic_cap.rs"]
+mod r#looked_cast_dynamic_cap;
+
 #[path = "../lossy_metadata.rs"]
 mod r#lossy_metadata;
 
 #[path = "../mana_output_replacements.rs"]
 mod r#mana_output_replacements;
 
+#[path = "../monarch_attack_participants.rs"]
+mod r#monarch_attack_participants;
+
+#[path = "../named_untap_step_tagged_set.rs"]
+mod r#named_untap_step_tagged_set;
+
+#[path = "../opponents_who_declined_damage.rs"]
+mod r#opponents_who_declined_damage;
+
+#[path = "../optional_copy_from_revealed_hand.rs"]
+mod r#optional_copy_from_revealed_hand;
+
+#[path = "../outside_game_casts.rs"]
+mod r#outside_game_casts;
+
 #[path = "../p12_coordinated_fight.rs"]
 mod r#p12_coordinated_fight;
+
+#[path = "../p12_copy_cards_then_cast.rs"]
+mod r#p12_copy_cards_then_cast;
+
+#[path = "../p12_copy_keeps_own_color.rs"]
+mod r#p12_copy_keeps_own_color;
+
+#[path = "../p12_count_values.rs"]
+mod r#p12_count_values;
+
+#[path = "../p12_event_triggers.rs"]
+mod r#p12_event_triggers;
 
 #[path = "../p12_granted_flashback_mana_cost.rs"]
 mod r#p12_granted_flashback_mana_cost;
@@ -50,23 +257,56 @@ mod r#p12_shared_loyalty_abilities;
 #[path = "../passive_damage_recipients.rs"]
 mod r#passive_damage_recipients;
 
+#[path = "../per_color_target_groups.rs"]
+mod r#per_color_target_groups;
+
 #[path = "../permanents_to_graveyard_this_turn.rs"]
 mod r#permanents_to_graveyard_this_turn;
 
 #[path = "../player_protection_grants.rs"]
 mod r#player_protection_grants;
 
+#[path = "../players_lost_life_counts.rs"]
+mod r#players_lost_life_counts;
+
+#[path = "../predefined_token_definitions.rs"]
+mod r#predefined_token_definitions;
+
+#[path = "../qualified_lure_requirements.rs"]
+mod r#qualified_lure_requirements;
+
 #[path = "../random_targets.rs"]
 mod r#random_targets;
+
+#[path = "../relative_hand_quantities.rs"]
+mod r#relative_hand_quantities;
 
 #[path = "../resolving_spell_destination.rs"]
 mod r#resolving_spell_destination;
 
+#[path = "../retarget_new_target_restrictions.rs"]
+mod r#retarget_new_target_restrictions;
+
 #[path = "../reused_token_prototypes.rs"]
 mod r#reused_token_prototypes;
 
+#[path = "../ripple_casts.rs"]
+mod r#ripple_casts;
+
+#[path = "../second_sunrise.rs"]
+mod r#second_sunrise;
+
+#[path = "../serial_object_qualifiers.rs"]
+mod r#serial_object_qualifiers;
+
 #[path = "../shared_characteristic_antecedents.rs"]
 mod r#shared_characteristic_antecedents;
+
+#[path = "../snc_exiled_land_mana_grants.rs"]
+mod r#snc_exiled_land_mana_grants;
+
+#[path = "../source_number_bodies.rs"]
+mod r#source_number_bodies;
 
 #[path = "../tapped_attacking_entry_riders.rs"]
 mod r#tapped_attacking_entry_riders;
@@ -77,5 +317,20 @@ mod r#target_event_participants;
 #[path = "../temporary_prevention_secondary_bodies.rs"]
 mod r#temporary_prevention_secondary_bodies;
 
+#[path = "../timed_event_program_replacement.rs"]
+mod r#timed_event_program_replacement;
+
+#[path = "../token_word_roles.rs"]
+mod r#token_word_roles;
+
 #[path = "../toughness_damage_assignment.rs"]
 mod r#toughness_damage_assignment;
+
+#[path = "../trap_alternative_costs.rs"]
+mod r#trap_alternative_costs;
+
+#[path = "../type_qualified_typecycling.rs"]
+mod r#type_qualified_typecycling;
+
+#[path = "../typed_text_changes.rs"]
+mod r#typed_text_changes;

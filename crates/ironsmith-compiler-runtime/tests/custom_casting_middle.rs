@@ -1,9 +1,7 @@
 //! Native witnesses for independent MSEM damage consequences and graveyard costs.
 //! Parent runs these tests; this source does not claim execution evidence.
-use ironsmith::{CardDefinition, Effect, GameState, ObjectId, PlayerId, Zone};
+use ironsmith::{CardDefinition, GameState, ObjectId, PlayerId, Zone};
 use ironsmith::decision::{LegalAction, SelectFirstDecisionMaker, compute_legal_actions};
-use ironsmith::effects::{DealDamageEffect, EffectContext, execute_effect};
-use ironsmith::target::ChooseSpec;
 use ironsmith_compiled_artifact::CompiledCardArtifact;
 #[path="custom_final_next_wave_support.rs"] mod source_support;
 const A: PlayerId = PlayerId(0);
@@ -20,9 +18,6 @@ fn definitions(text: &str) -> [CardDefinition; 2] {
 }
 fn body(extra: &str) -> CardDefinition {
     ironsmith_compiler_runtime::compile_to_runtime_definition("Scenario creature", &format!("Type: Creature\nPower/Toughness: 2/8\n{extra}"), false).unwrap()
-}
-fn damage(game: &mut GameState, source: ObjectId, recipient: ObjectId, amount: i32) {
-    execute_effect(game, &Effect::new(DealDamageEffect::new(amount, ChooseSpec::SpecificObject(recipient))), &mut EffectContext::new_default(source, A)).unwrap();
 }
 fn activation(game: &GameState, source: ObjectId) -> Option<LegalAction> {
     compute_legal_actions(game, A).unwrap().into_iter().find(|action| matches!(action, LegalAction::ActivateAbility {source: id, ..} if *id == source))

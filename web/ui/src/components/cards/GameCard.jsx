@@ -1438,15 +1438,20 @@ export default function GameCard({
     ? card.member_stable_ids
     : [stableId].filter(Boolean);
 
-  const chosenValues = variant === "battlefield" && card?.chosen_values?.length > 0 && (
-    <div className="battlefield-chosen-values" aria-label={ui("Chosen values")}>
-      {boardChosenValues(card.chosen_values).map(({ value, title, exiled }) => (
+  const badges = variant === "battlefield" && card?.chosen_values?.length
+    ? boardChosenValues(card.chosen_values) : null;
+  // Held cards stay with the other indicators. Remembered choices follow the name.
+  const renderValues = (items, placement) => items.length > 0 && (
+    <div className="battlefield-chosen-values" data-placement={placement} aria-label={ui("Chosen values")}>
+      {items.map(({ value, title, exiled }) => (
         <span key={value} title={title} aria-label={title} data-exiled={exiled || undefined}>
           {exiled && <ZoneIcon zone="exile" />}{value}
         </span>
       ))}
     </div>
   );
+  const chosenValues = badges && renderValues(badges.filter(item => !item.exiled), "name");
+  const heldCards = badges && renderValues(badges.filter(item => item.exiled), "indicators");
   const portraitMana = usePortraitBattlefield ? permanentManaColors(card, manaChoices) : [];
   const portraitStats = usePortraitBattlefield && battlefieldPowerToughness(card);
   const battlefieldIndicators = variant === "battlefield" && (
@@ -1710,7 +1715,7 @@ export default function GameCard({
           <span className={showActionBorder || isLegalTarget ? "card-action-border" : undefined}
             hidden={!showActionBorder && !isLegalTarget} aria-hidden="true" />
         )}
-        {!useArenaBattlefield && chosenValues}
+        {!useArenaBattlefield && <>{chosenValues}{heldCards}</>}
         {chosenObjectId != null && (
           <SelectionCheckBadge objectId={chosenObjectId} />
         )}
@@ -1759,10 +1764,10 @@ export default function GameCard({
           </div>
         )}
         {useArenaBattlefield ? (
-          <MobileArenaCardFace card={resolvedBattlefieldCard} name={displayName} artUrl={artUrl}
+          <MobileArenaCardFace chosenValues={chosenValues} card={resolvedBattlefieldCard} name={displayName} artUrl={artUrl}
             pending={!artResolved} primary={numericPrimaryBattlefieldInfo}
             manaChoices={manaChoices} manaStripOpen={manaStripOpen} onManaChoice={onManaChoice}>
-            {chosenValues}
+            {heldCards}
             {battlefieldIndicators}
           </MobileArenaCardFace>
         ) : useTokenBattlefield ? (

@@ -3,7 +3,6 @@ use ironsmith::{GameState, ObjectId, PlayerId, Zone, GameProgress};
 use ironsmith::decision::{DecisionMaker, LegalAction, SelectFirstDecisionMaker, compute_legal_actions};
 use ironsmith::decisions::context::SelectObjectsContext;
 use ironsmith::game_loop::{PriorityLoopState, PriorityResponse, apply_priority_response_with_dm, apply_decision_context_with_dm};
-use ironsmith::mana::ManaSymbol;
 const A: PlayerId=PlayerId::from_index(0);
 fn definition(name:&str,text:&str)->ironsmith::CardDefinition {
     ironsmith_compiler::word_claims::with_enforcement_options(true,true,||ironsmith_compiler_runtime::compile_to_runtime_definition(name,text,false)).unwrap_or_else(|e|panic!("{name}: {e}"))
@@ -39,20 +38,8 @@ fn game()->GameState {
     let mut g=GameState::new(vec!["A".into(),"B".into()],20);
     g.turn.phase=ironsmith::game_state::Phase::FirstMain;g.turn.step=None;g.turn.active_player=A;g.turn.priority_player=Some(A);g
 }
-const ADDITION:&str="Mana cost: {1}\nType: Instant\nYou gain 4 life.\nAs you cast an instant or sorcery spell, you may exile this card from your graveyard and pay {1}. If you do, add this card's effects to that spell. You may exile only one card this way per spell.";
 // Public selection and frozen-condition APIs exercise the same predicates
 // without importing the engine's private ObjectFilterExt implementation.
-fn object_matches(game:&GameState,filter:&ironsmith::ObjectFilter,id:ObjectId,context:&ironsmith::filter::FilterContext)->bool{
-    let object=game.object(id).unwrap();let mut filter=filter.clone();filter.zone=Some(object.zone);
-    let ctx=ironsmith::effects::EffectContext::new_default(context.source.unwrap_or(id),context.you.unwrap_or(A));
-    ironsmith::effects::helpers::resolve_objects_from_spec(game,&ironsmith::target::ChooseSpec::All(filter),&ctx).unwrap().contains(&id)
-}
-fn snapshot_matches(game:&GameState,filter:&ironsmith::ObjectFilter,snapshot:&ironsmith::snapshot::ObjectSnapshot,context:&ironsmith::filter::FilterContext)->bool{
-    let mut ctx=ironsmith::effects::EffectContext::new_default(context.source.unwrap_or(snapshot.object_id),context.you.unwrap_or(A));
-    ctx.tagged_objects.insert("test_departure".into(),vec![snapshot.clone()]);
-    ironsmith::condition_eval::evaluate_condition_resolution(game,&ironsmith::effect::Condition::TaggedObjectMatchedLastKnown("test_departure".into(),filter.clone()),&ctx).unwrap()
-}
-
 #[test]
 fn filtered_passive_damage_rules_remain_static_after_spell_line_lowering() {
     for rule in [

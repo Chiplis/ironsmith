@@ -5,6 +5,9 @@ mod r#a_killer_among_us;
 #[path = "../aang_airbending_master.rs"]
 mod r#aang_airbending_master;
 
+#[path = "../captain_howler_linked_draw.rs"]
+mod r#captain_howler_linked_draw;
+
 #[path = "../copular_characteristic_statics.rs"]
 mod r#copular_characteristic_statics;
 
@@ -14,29 +17,113 @@ mod r#copy_entry_alias_catalog;
 #[path = "../coveted_jewel.rs"]
 mod r#coveted_jewel;
 
+#[path = "../dance_of_the_dead.rs"]
+mod r#dance_of_the_dead;
+
+#[path = "../declared_any_target_programs.rs"]
+mod r#declared_any_target_programs;
+
+#[path = "../emiel_the_blessed.rs"]
+mod r#emiel_the_blessed;
+
 #[path = "../encore.rs"]
 mod r#encore;
 
 #[path = "../event_object_quantities.rs"]
 mod r#event_object_quantities;
 
+#[path = "../excess_damage_values.rs"]
+mod r#excess_damage_values;
+
+#[path = "../gaddock_teeg.rs"]
+mod r#gaddock_teeg;
+
+#[path = "../hullbreacher.rs"]
+mod r#hullbreacher;
+
+#[path = "../intervening_predicate_cohort.rs"]
+mod r#intervening_predicate_cohort;
+
+#[path = "../lifetime_pass_holder.rs"]
+mod r#lifetime_pass_holder;
+
+#[path = "../live_static_condition_scopes.rs"]
+mod r#live_static_condition_scopes;
+
+#[path = "../loop_shortcut_corpus.rs"]
+mod r#loop_shortcut_corpus;
+
+#[path = "../mechanics_audit_casting.rs"]
+mod r#mechanics_audit_casting;
+
+#[path = "../mechanics_audit_counters.rs"]
+mod r#mechanics_audit_counters;
+
 #[path = "../mechanics_audit_targeting.rs"]
 mod r#mechanics_audit_targeting;
+
+#[path = "../multiblock_permissions.rs"]
+mod r#multiblock_permissions;
 
 #[path = "../negative_characteristics.rs"]
 mod r#negative_characteristics;
 
+#[path = "../nonmana_unless_counter_payments.rs"]
+mod r#nonmana_unless_counter_payments;
+
+#[path = "../once_upon_a_time.rs"]
+mod r#once_upon_a_time;
+
+#[path = "../opponent_hand_library_top_bodies.rs"]
+mod r#opponent_hand_library_top_bodies;
+
+#[path = "../prior_damage_quantities.rs"]
+mod r#prior_damage_quantities;
+
+#[path = "../ravenous_trap.rs"]
+mod r#ravenous_trap;
+
+#[path = "../runtime_ability_index_attachment_switch_reproductions.rs"]
+mod r#runtime_ability_index_attachment_switch_reproductions;
+
+#[path = "../runtime_ability_index_earned_grant_reproductions.rs"]
+mod r#runtime_ability_index_earned_grant_reproductions;
+
+#[path = "../runtime_ability_index_followup_reproductions.rs"]
+mod r#runtime_ability_index_followup_reproductions;
+
+#[path = "../runtime_ability_index_island_attack_reproductions.rs"]
+mod r#runtime_ability_index_island_attack_reproductions;
+
+#[path = "../runtime_ability_index_land_mill_reproductions.rs"]
+mod r#runtime_ability_index_land_mill_reproductions;
+
+#[path = "../runtime_ability_index_rule_reproductions.rs"]
+mod r#runtime_ability_index_rule_reproductions;
+
+#[path = "../runtime_ability_index_speed_discard_reproductions.rs"]
+mod r#runtime_ability_index_speed_discard_reproductions;
+
 #[path = "../runtime_ability_index_station_reproductions.rs"]
 mod r#runtime_ability_index_station_reproductions;
+
+#[path = "../runtime_ability_index_type_equipment_reproductions.rs"]
+mod r#runtime_ability_index_type_equipment_reproductions;
+
+#[path = "../runtime_additional_withid_simple_reproductions.rs"]
+mod r#runtime_additional_withid_simple_reproductions;
+
+#[path = "../runtime_additional_withid_special_reproductions.rs"]
+mod r#runtime_additional_withid_special_reproductions;
 
 #[path = "../runtime_ashiok_timeout_reproductions.rs"]
 mod r#runtime_ashiok_timeout_reproductions;
 
-#[path = "../runtime_combat_tap_reproductions.rs"]
-mod r#runtime_combat_tap_reproductions;
+#[path = "../runtime_behavior_regressions.rs"]
+mod r#runtime_behavior_regressions;
 
-#[path = "../runtime_damage_distribution_additional_reproductions.rs"]
-mod r#runtime_damage_distribution_additional_reproductions;
+#[path = "../runtime_counter_cost_remaining_reproductions.rs"]
+mod r#runtime_counter_cost_remaining_reproductions;
 
 #[path = "../runtime_delayed_copy_reproductions.rs"]
 mod r#runtime_delayed_copy_reproductions;
@@ -44,8 +131,8 @@ mod r#runtime_delayed_copy_reproductions;
 #[path = "../runtime_engine_failure_reproductions.rs"]
 mod r#runtime_engine_failure_reproductions;
 
-#[path = "../runtime_fixed_tap_sibling_reproductions.rs"]
-mod r#runtime_fixed_tap_sibling_reproductions;
+#[path = "../runtime_konda_banner_reproductions.rs"]
+mod r#runtime_konda_banner_reproductions;
 
 #[path = "../runtime_mage_followup_reproductions.rs"]
 mod r#runtime_mage_followup_reproductions;
@@ -53,35 +140,80 @@ mod r#runtime_mage_followup_reproductions;
 #[path = "../runtime_mage_outcome_followups.rs"]
 mod r#runtime_mage_outcome_followups;
 
+#[path = "../runtime_multitarget_combat_reproductions.rs"]
+mod r#runtime_multitarget_combat_reproductions;
+
+#[path = "../runtime_negative_tag_choice_reproductions.rs"]
+mod r#runtime_negative_tag_choice_reproductions;
+
 #[path = "../runtime_ninjutsu_family.rs"]
 mod r#runtime_ninjutsu_family;
 
-#[path = "../runtime_rest_tag_reproductions.rs"]
-mod r#runtime_rest_tag_reproductions;
+#[path = "../runtime_nonmana_x_sibling_reproductions.rs"]
+mod r#runtime_nonmana_x_sibling_reproductions;
 
-#[path = "../runtime_sacrifice_cost_sibling_reproductions.rs"]
-mod r#runtime_sacrifice_cost_sibling_reproductions;
+#[path = "../runtime_nonmana_x_spell_reproductions.rs"]
+mod r#runtime_nonmana_x_spell_reproductions;
+
+#[path = "../runtime_sacrifice_cost_reproductions.rs"]
+mod r#runtime_sacrifice_cost_reproductions;
 
 #[path = "../runtime_simultaneous_remaining_family_reproductions.rs"]
 mod r#runtime_simultaneous_remaining_family_reproductions;
 
-#[path = "../runtime_single_exile_special_reproductions.rs"]
-mod r#runtime_single_exile_special_reproductions;
+#[path = "../runtime_single_tap_effect_reproductions.rs"]
+mod r#runtime_single_tap_effect_reproductions;
 
-#[path = "../runtime_single_special_seven_reproductions.rs"]
-mod r#runtime_single_special_seven_reproductions;
+#[path = "../runtime_single_tap_mana_reproductions.rs"]
+mod r#runtime_single_tap_mana_reproductions;
 
-#[path = "../runtime_spell_web_return_reproductions.rs"]
-mod r#runtime_spell_web_return_reproductions;
+#[path = "../runtime_single_tap_station_reproductions.rs"]
+mod r#runtime_single_tap_station_reproductions;
 
 #[path = "../runtime_stack_history_gate_reproductions.rs"]
 mod r#runtime_stack_history_gate_reproductions;
 
+#[path = "../runtime_station_threshold_event_reproductions.rs"]
+mod r#runtime_station_threshold_event_reproductions;
+
+#[path = "../runtime_unattach_intrinsic_reproductions.rs"]
+mod r#runtime_unattach_intrinsic_reproductions;
+
+#[path = "../runtime_ward_waterbend_reproductions.rs"]
+mod r#runtime_ward_waterbend_reproductions;
+
+#[path = "../scalar_counter_quantities.rs"]
+mod r#scalar_counter_quantities;
+
 #[path = "../scoped_hand_size.rs"]
 mod r#scoped_hand_size;
+
+#[path = "../sephiroth_target_opponent_legality.rs"]
+mod r#sephiroth_target_opponent_legality;
 
 #[path = "../single_source_damage_set.rs"]
 mod r#single_source_damage_set;
 
+#[path = "../standstill.rs"]
+mod r#standstill;
+
+#[path = "../tibalts_trickery.rs"]
+mod r#tibalts_trickery;
+
+#[path = "../tithe.rs"]
+mod r#tithe;
+
+#[path = "../transmute_artifact.rs"]
+mod r#transmute_artifact;
+
+#[path = "../triumph_of_saint_katherine.rs"]
+mod r#triumph_of_saint_katherine;
+
+#[path = "../vision_charm.rs"]
+mod r#vision_charm;
+
 #[path = "../ward_source_power.rs"]
 mod r#ward_source_power;
+
+#[path = "../waterbend_payment_bodies.rs"]
+mod r#waterbend_payment_bodies;

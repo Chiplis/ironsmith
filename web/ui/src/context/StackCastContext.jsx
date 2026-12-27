@@ -1,3 +1,4 @@
+import useHandStackFlight from "@/hooks/useHandStackFlight";
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { GameContext } from "./GameContext.shared";
@@ -28,32 +29,40 @@ function pendingSpell(state, actions) {
     && String(action.object_id) === String(move.old_object_id)) ? spell : null;
 }
 
-// The engine owns the stack immediately. Only its visual arrival waits for
-// the local selections, which may be complete well before the player submits.
+// Click and keyboard casts wait for local selections. Hand drops
+// mount their real stack slot immediately so the held frame can fly to it.
 export function StackCastProvider({ children }) {
   const state = useContext(GameContext)?.state;
   const decision = state?.decision;
   const [actions, setActions] = useState(null);
   if (decision?.kind === "priority" && actions !== decision.actions) setActions(decision.actions);
-  // Preserve both ends of the hand gesture across pointerup. The engine may
-  // still be processing the priority action when the button comes up.
-  const [released, setReleased] = useState(null);
-  if (released && decision !== released.decision && decision?.kind !== "targets") setReleased(null);
-  const handAim = released && (decision === released.decision
-    || String(decision?.source_id) === String(released.objectId)
-    || String(state?.stack_objects?.[0]?.stable_id) === String(released.stableId))
-    ? released : null;
+  // Pending stack snapshots omit targets until payment completes. Retain
+  // only the picks submitted for this specific stack occurrence.
+  const [submitted, setSubmitted] = useState(null);
+  const top = state?.stack_objects?.[0];
+  const occurrence = top?.target_object_id ?? top?.id;
+  const rememberTargets = useCallback((id, targets) => {
+    if (id != null && String(id) === String(top?.id)) {
+      setSubmitted({ occurrence, targets });
+    }
+  }, [occurrence, top?.id]);
+  if (submitted && (submitted.occurrence !== occurrence || decision?.kind === "priority"
+    || top?.targets?.length || state?.game_over)) setSubmitted(null);
+  const paymentTargets = decision?.kind !== "targets" ? submitted?.targets : null;
   const [ready, setReady] = useState(null);
+  const { beginDrop, entry: droppedEntry, travelling, dropPointer } = useHandStackFlight(state);
   const pending = pendingSpell(state, actions);
   // Cost prompts can follow targeting. Keep the entrance for this occurrence
   // through those prompts, even when quick-submit also advances the engine.
   if (ready && ready.id !== state?.stack_objects?.[0]?.id) setReady(null);
-  const waiting = pending && ready?.id !== pending.id ? pending : null;
+  const waiting = pending && pending !== droppedEntry && ready?.id !== pending.id ? pending : null;
   const completeTargets = useCallback(point => {
     if (waiting) setReady({ id: waiting.id, point });
   }, [waiting]);
-  const value = useMemo(() => ({ waiting, ready, completeTargets, handAim, setHandAim: setReleased }),
-    [waiting, ready, completeTargets, handAim]);
+  const value = useMemo(() => ({
+    waiting, ready, completeTargets, rememberTargets, paymentTargets,
+    beginDrop, droppedEntry, travelling, dropPointer,
+  }), [waiting, ready, completeTargets, rememberTargets, paymentTargets, beginDrop, droppedEntry, travelling, dropPointer]);
 
   return (
     <StackCastContext.Provider value={value}>
@@ -62,8 +71,8 @@ export function StackCastProvider({ children }) {
         // Keep the live and committed aiming arrows anchored at the hand
         // without reserving a slot or intercepting clicks over older spells.
         <span aria-hidden="true" data-arrow-anchor="stack" data-object-id={waiting.id}
-          style={{ position: "fixed", pointerEvents: "none", left: handAim?.sourcePoint.x ?? "50%",
-            top: handAim?.sourcePoint.y ?? "94%" }} />,
+          style={{ position: "fixed", pointerEvents: "none", left: "50%",
+            top: "94%" }} />,
         document.body
       )}
     </StackCastContext.Provider>

@@ -5,35 +5,203 @@ mod r#activated_keyword_identity;
 #[path = "../anthem_affected_counts.rs"]
 mod r#anthem_affected_counts;
 
+#[path = "../anthem_player_count.rs"]
+mod r#anthem_player_count;
+
+#[path = "../attached_attack_as_though_haste.rs"]
+mod r#attached_attack_as_though_haste;
+
+#[path = "../attack_specific_player_requirement.rs"]
+mod r#attack_specific_player_requirement;
+
+#[path = "../avatar_destiny_body.rs"]
+mod r#avatar_destiny_body;
+
+#[path = "../basic_land_characteristics.rs"]
+mod r#basic_land_characteristics;
+
+#[path = "../bioshift_source_gate.rs"]
+mod r#bioshift_source_gate;
+
+#[path = "../blocker_count_restrictions.rs"]
+mod r#blocker_count_restrictions;
+
+#[path = "../bounded_damage_redirection.rs"]
+mod r#bounded_damage_redirection;
+
+#[path = "../campaign_boundary_13_9_26.rs"]
+mod r#campaign_boundary_13_9_26;
+
+#[path = "../cf8_attached_quoted_grants.rs"]
+mod r#cf8_attached_quoted_grants;
+
+#[path = "../cf8_integration_followups.rs"]
+mod r#cf8_integration_followups;
+
 #[path = "../chomanno_full_body.rs"]
 mod r#chomanno_full_body;
+
+#[path = "../chosen_type_landwalk_grants.rs"]
+mod r#chosen_type_landwalk_grants;
+
+#[path = "../combat_damage_defending_player.rs"]
+mod r#combat_damage_defending_player;
+
+#[path = "../combat_participant_conditions.rs"]
+mod r#combat_participant_conditions;
+
+#[path = "../compound_characteristic_transitions.rs"]
+mod r#compound_characteristic_transitions;
 
 #[path = "../conditional_life_loss_bodies.rs"]
 mod r#conditional_life_loss_bodies;
 
+#[path = "../constrained_x_payment.rs"]
+mod r#constrained_x_payment;
+
 #[path = "../controller_life_doubling.rs"]
 mod r#controller_life_doubling;
+
+#[path = "../copied_base_power_draw.rs"]
+mod r#copied_base_power_draw;
+
+#[path = "../counted_manifest_and_attraction_opening.rs"]
+mod r#counted_manifest_and_attraction_opening;
+
+#[path = "../counter_removal_followups.rs"]
+mod r#counter_removal_followups;
 
 #[path = "../cumulative_action_costs.rs"]
 mod r#cumulative_action_costs;
 
+#[path = "../custom_collect_partition_replacement.rs"]
+mod r#custom_collect_partition_replacement;
+
 #[path = "../custom_collection_color_protection.rs"]
 mod r#custom_collection_color_protection;
 
-#[path = "../custom_selected_cast_characteristics.rs"]
-mod r#custom_selected_cast_characteristics;
+#[path = "../custom_contextual_durations.rs"]
+mod r#custom_contextual_durations;
+
+#[path = "../custom_copy_status_predicates.rs"]
+mod r#custom_copy_status_predicates;
+
+#[path = "../custom_creed_permission_authority.rs"]
+mod r#custom_creed_permission_authority;
+
+#[path = "../custom_crumble_composition.rs"]
+mod r#custom_crumble_composition;
+
+#[path = "../custom_experience_complete.rs"]
+mod r#custom_experience_complete;
+
+#[path = "../custom_final_all_sources_next_wave.rs"]
+mod r#custom_final_all_sources_next_wave;
+
+#[path = "../custom_inscribe_subtype_lifetime.rs"]
+mod r#custom_inscribe_subtype_lifetime;
+
+#[path = "../custom_intrinsic_paid_actions.rs"]
+mod r#custom_intrinsic_paid_actions;
+
+#[path = "../custom_invoke.rs"]
+mod r#custom_invoke;
+
+#[path = "../custom_judge_actor_receipts.rs"]
+mod r#custom_judge_actor_receipts;
+
+#[path = "../custom_module.rs"]
+mod r#custom_module;
+
+#[path = "../custom_optional_text_fragments.rs"]
+mod r#custom_optional_text_fragments;
+
+#[path = "../custom_owned_late_whole_source.rs"]
+mod r#custom_owned_late_whole_source;
+
+#[path = "../custom_rediscover.rs"]
+mod r#custom_rediscover;
+
+#[path = "../custom_reprise.rs"]
+mod r#custom_reprise;
+
+#[path = "../custom_resource_binding_preview.rs"]
+mod r#custom_resource_binding_preview;
+
+#[path = "../custom_resource_tokens.rs"]
+mod r#custom_resource_tokens;
+
+#[path = "../custom_results_table.rs"]
+mod r#custom_results_table;
+
+#[path = "../custom_reverberate_sources_complete.rs"]
+mod r#custom_reverberate_sources_complete;
+
+#[path = "../custom_revolution_actions.rs"]
+mod r#custom_revolution_actions;
+
+#[path = "../custom_revolution_counter.rs"]
+mod r#custom_revolution_counter;
+
+#[path = "../custom_revolution_late.rs"]
+mod r#custom_revolution_late;
+
+#[path = "../custom_selected_cast_redirects.rs"]
+mod r#custom_selected_cast_redirects;
+
+#[path = "../custom_source_collection_records.rs"]
+mod r#custom_source_collection_records;
+
+#[path = "../custom_statuses.rs"]
+mod r#custom_statuses;
+
+#[path = "../custom_subtype_family_associations.rs"]
+mod r#custom_subtype_family_associations;
+
+#[path = "../custom_token_actions.rs"]
+mod r#custom_token_actions;
+
+#[path = "../custom_token_attachment_prevention.rs"]
+mod r#custom_token_attachment_prevention;
 
 #[path = "../damage_history_filter_bodies.rs"]
 mod r#damage_history_filter_bodies;
 
+#[path = "../deepway_static_history.rs"]
+mod r#deepway_static_history;
+
 #[path = "../delirium_graveyard_lookups.rs"]
 mod r#delirium_graveyard_lookups;
+
+#[path = "../die_result_programs.rs"]
+mod r#die_result_programs;
 
 #[path = "../die_x_table_rows.rs"]
 mod r#die_x_table_rows;
 
+#[path = "../divided_prevention_triggers.rs"]
+mod r#divided_prevention_triggers;
+
+#[path = "../dynamic_base_pt_quantities.rs"]
+mod r#dynamic_base_pt_quantities;
+
+#[path = "../dynamic_characteristic_statics.rs"]
+mod r#dynamic_characteristic_statics;
+
+#[path = "../enter_attacking_named_player.rs"]
+mod r#enter_attacking_named_player;
+
+#[path = "../essence_leak_body.rs"]
+mod r#essence_leak_body;
+
+#[path = "../explicit_ability_choice_lists.rs"]
+mod r#explicit_ability_choice_lists;
+
 #[path = "../filtered_unpreventability.rs"]
 mod r#filtered_unpreventability;
+
+#[path = "../filtered_zone_permissions.rs"]
+mod r#filtered_zone_permissions;
 
 #[path = "../gain_all_basic_land_types.rs"]
 mod r#gain_all_basic_land_types;
@@ -47,26 +215,116 @@ mod r#graveyard_piles;
 #[path = "../guessed_free_casts.rs"]
 mod r#guessed_free_casts;
 
+#[path = "../halved_rad_counters.rs"]
+mod r#halved_rad_counters;
+
+#[path = "../hand_and_exile_partition.rs"]
+mod r#hand_and_exile_partition;
+
 #[path = "../implied_creature_keyword_animation.rs"]
 mod r#implied_creature_keyword_animation;
+
+#[path = "../landwalk_block_override.rs"]
+mod r#landwalk_block_override;
+
+#[path = "../life_change_triggers.rs"]
+mod r#life_change_triggers;
+
+#[path = "../linked_exile_rogue_class.rs"]
+mod r#linked_exile_rogue_class;
+
+#[path = "../lost_keyword_families.rs"]
+mod r#lost_keyword_families;
+
+#[path = "../loyalty_activation_allowances.rs"]
+mod r#loyalty_activation_allowances;
+
+#[path = "../mana_color_reachability.rs"]
+mod r#mana_color_reachability;
+
+#[path = "../mana_payment_predicate_restrictions.rs"]
+mod r#mana_payment_predicate_restrictions;
+
+#[path = "../multi_color_designations.rs"]
+mod r#multi_color_designations;
+
+#[path = "../multi_player_designations.rs"]
+mod r#multi_player_designations;
 
 #[path = "../multi_source_damage.rs"]
 mod r#multi_source_damage;
 
+#[path = "../native_keyword_token_profiles.rs"]
+mod r#native_keyword_token_profiles;
+
 #[path = "../opponent_chosen_modes.rs"]
 mod r#opponent_chosen_modes;
+
+#[path = "../p12_attached_anthem_restriction.rs"]
+mod r#p12_attached_anthem_restriction;
+
+#[path = "../p12_flashback_x_minimum.rs"]
+mod r#p12_flashback_x_minimum;
+
+#[path = "../p12_function_word_names.rs"]
+mod r#p12_function_word_names;
+
+#[path = "../p12_instead_that_token_and_dice_per_mana.rs"]
+mod r#p12_instead_that_token_and_dice_per_mana;
+
+#[path = "../p12_land_token.rs"]
+mod r#p12_land_token;
+
+#[path = "../p12_negated_copy_source_name.rs"]
+mod r#p12_negated_copy_source_name;
 
 #[path = "../p12_virtuous_role.rs"]
 mod r#p12_virtuous_role;
 
+#[path = "../partial_next_time_prevention.rs"]
+mod r#partial_next_time_prevention;
+
+#[path = "../pending_lki_identity.rs"]
+mod r#pending_lki_identity;
+
+#[path = "../prevention_follow_up_repeat.rs"]
+mod r#prevention_follow_up_repeat;
+
+#[path = "../qualified_player_draws.rs"]
+mod r#qualified_player_draws;
+
 #[path = "../random_hand_reveal_values.rs"]
 mod r#random_hand_reveal_values;
+
+#[path = "../reference_and_result_bindings.rs"]
+mod r#reference_and_result_bindings;
+
+#[path = "../repeat_process_cumulative.rs"]
+mod r#repeat_process_cumulative;
 
 #[path = "../repeated_doubling.rs"]
 mod r#repeated_doubling;
 
+#[path = "../resolution_instead_alternatives.rs"]
+mod r#resolution_instead_alternatives;
+
+#[path = "../return_destination_extensions.rs"]
+mod r#return_destination_extensions;
+
+#[path = "../runtime_behavior_artifact_roundtrip.rs"]
+mod r#runtime_behavior_artifact_roundtrip;
+
+#[path = "../scoped_action_prohibitions.rs"]
+mod r#scoped_action_prohibitions;
+
 #[path = "../scoped_mana_spend_permissions.rs"]
 mod r#scoped_mana_spend_permissions;
+
+#[path = "../source_damage_history.rs"]
+mod r#source_damage_history;
+
+#[path = "../source_must_be_blocked_lowering.rs"]
+mod r#source_must_be_blocked_lowering;
 
 #[path = "../source_untap_triggers.rs"]
 mod r#source_untap_triggers;
@@ -74,11 +332,32 @@ mod r#source_untap_triggers;
 #[path = "../split_damage_occurrence.rs"]
 mod r#split_damage_occurrence;
 
+#[path = "../static_combat_requirements.rs"]
+mod r#static_combat_requirements;
+
 #[path = "../static_damage_prevention.rs"]
 mod r#static_damage_prevention;
 
 #[path = "../static_reader_ambiguities.rs"]
 mod r#static_reader_ambiguities;
+
+#[path = "../target_player_reference_bindings.rs"]
+mod r#target_player_reference_bindings;
+
+#[path = "../target_type_coordination.rs"]
+mod r#target_type_coordination;
+
+#[path = "../temporary_mana_rules.rs"]
+mod r#temporary_mana_rules;
+
+#[path = "../temporary_prevention_bindings.rs"]
+mod r#temporary_prevention_bindings;
+
+#[path = "../those_players_shuffle_once.rs"]
+mod r#those_players_shuffle_once;
+
+#[path = "../timed_draw_replacements.rs"]
+mod r#timed_draw_replacements;
 
 #[path = "../triggered_object_predicates.rs"]
 mod r#triggered_object_predicates;
@@ -94,3 +373,6 @@ mod r#venture_dispatch;
 
 #[path = "../viewer_face_down_play.rs"]
 mod r#viewer_face_down_play;
+
+#[path = "../x_tap_costs.rs"]
+mod r#x_tap_costs;

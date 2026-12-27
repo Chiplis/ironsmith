@@ -8,7 +8,6 @@ import { useGame } from "@/context/GameContext";
 import { useHover } from "@/context/HoverContext";
 import { useCombatArrowControls } from "@/context/useCombatArrows";
 import { useStackCast } from "@/context/StackCastContext";
-import { useDragSession } from "@/context/DragContext";
 import { Button } from "@/components/ui/button";
 import { deadZoneAimPoint } from "@/lib/aim-dead-zone";
 import { castHoverTargetAtPoint } from "@/lib/hand-drag-intent";
@@ -220,10 +219,6 @@ function findMatchingVisibleStackSource(state, decision) {
 // Anything the player could be doing other than aiming: a control, a panel,
 // the inspector, a popover. A click on one of those is not a click on dead
 // space, so it must never abandon the cast being aimed.
-// Long enough to cover the click a browser fires after a gesture's pointerup,
-// short enough that the player's next real click still lands.
-const RELEASE_CLICK_GRACE_MS = 400;
-
 const TARGETING_CHROME = [
   "button",
   "a",
@@ -445,7 +440,7 @@ function ActiveRequirementTargets({
           style={decisionOptionAccentVars(accent)}
           disabled={!canAct || isUnavailable}
           onPointerDown={(event) => {
-            if (!canAct || isUnavailable || !registerPointerDown(event)) return;
+            if (event.pointerType === "touch" || !canAct || isUnavailable || !registerPointerDown(event)) return;
             event.preventDefault();
             choose();
           }}
@@ -590,7 +585,8 @@ function ActiveRequirementTargets({
 
 export default function TargetsDecision({
   decision,
-  canAct,
+  canAct: enabled,
+  boardTargets = false,
   inspectorOracleTextHeight = 0,
   inlineSubmit = true,
   onSubmitActionChange = null,
@@ -608,9 +604,8 @@ export default function TargetsDecision({
     endDragArrow,
   } = useCombatArrowControls();
   const { registerPointerDown, shouldHandleClick } = usePointerClickGuard();
-  const { waiting, completeTargets, handAim, setHandAim } = useStackCast();
-  const handDragState = useDragSession();
-  const handCastTargetGestureActive = Boolean(handDragState?.castIntent);
+  const { waiting, completeTargets, travelling, dropPointer, rememberTargets } = useStackCast();
+  const canAct = enabled && !travelling;
   const stripLayout = layout === "strip";
   const compactStripLayout =
     stripLayout
@@ -626,7 +621,6 @@ export default function TargetsDecision({
       || button.getBoundingClientRect();
     const point = centerOf(rect);
     updateDragArrow(point.x, point.y);
-    handAim?.motion.set(point);
     if (objectId != null) {
       hoverCard(objectId);
       showAnchoredCardPreview(objectId, rect);
@@ -634,9 +628,9 @@ export default function TargetsDecision({
       clearHover();
       clearAnchoredCardPreview();
     }
-  }, [clearAnchoredCardPreview, clearHover, handAim, hoverCard, showAnchoredCardPreview, updateDragArrow]);
+  }, [clearAnchoredCardPreview, clearHover, hoverCard, showAnchoredCardPreview, updateDragArrow]);
   useEffect(() => {
-    if (!canAct || handCastTargetGestureActive) return undefined;
+    if (!canAct) return undefined;
     const onKeyDown = event => {
       if (!castNavigationKeyAllowed(event) || !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
       const buttons = [...(targetControlsRef.current?.querySelectorAll('[data-keyboard-target]:not(:disabled)') || [])]
@@ -653,7 +647,7 @@ export default function TargetsDecision({
     };
     document.addEventListener("keydown", onKeyDown, true);
     return () => document.removeEventListener("keydown", onKeyDown, true);
-  }, [canAct, handCastTargetGestureActive]);
+  }, [canAct]);
   useEffect(() => {
     const resumePointer = () => {
       if (!keyboardPreviewRef.current) return;
@@ -753,7 +747,15 @@ export default function TargetsDecision({
   );
 
   // Advancing past a requirement does not satisfy its minimum.
+  const single = requirements.length === 1
+    && (requirements[0].max_targets ?? requirements[0].legal_targets?.length) === 1;
+  const submitLabel = single ? ui("Skip") : `Submit Targets (${allSelections.length})`;
   const canSubmit = allMinsMet && compatibleTargets(requirements, selectionsByReq);
+  // A variable number of targets needs a way to finish before the limit.
+  const full = requirements.every((req, i) =>
+    selectionsByReq[i].length >= (req.max_targets ?? req.legal_targets?.length ?? 1));
+  const showSubmit = boardTargets ? canSubmit && !full
+    : !single || (requirements[0].min_targets === 0 && !allSelections.length);
   const targetPoint = useRef(null);
   // Board, player and menu picks reach us through different handlers. Capture
   // the press before any of them can commit a selection or quick-submit it.
@@ -965,30 +967,12 @@ export default function TargetsDecision({
     }
   }, []);
 
-  // A hand gesture ends with a pointerup, and the browser may follow that with
-  // a click on whatever the release landed over. That click belongs to the
-  // release, not to a fresh decision. Waiting it out rather than swallowing
-  // the next click matters: the card being cast leaves the hand mid-gesture,
-  // so the release often has no common element left to fire a click on at all,
-  // and a swallowed click would be the player's real one.
-  const gestureEndedAtRef = useRef(-Infinity);
-  const gestureActiveRef = useRef(false);
-  useEffect(() => {
-    if (handCastTargetGestureActive) {
-      gestureActiveRef.current = true;
-    } else if (gestureActiveRef.current) {
-      gestureActiveRef.current = false;
-      gestureEndedAtRef.current = performance.now();
-    }
-  }, [handCastTargetGestureActive]);
-
   // Letting go over dead space keeps the arrow live; clicking dead space is
   // what abandons the cast. A click on a card, a player or a zone is left to
   // that thing's own handler, which is what picks a target.
   useEffect(() => {
     if (
-      handCastTargetGestureActive
-      || !canAct
+      !canAct
       || requirements.length === 0
       || allDone
       || liveTargetSourceId == null
@@ -997,7 +981,6 @@ export default function TargetsDecision({
 
     const onClick = (event) => {
       if (event.button != null && event.button !== 0) return;
-      if (performance.now() - gestureEndedAtRef.current < RELEASE_CLICK_GRACE_MS) return;
       const target = event.target;
       if (typeof target?.closest !== "function") return;
       if (!target.closest("[data-drop-zone]") || target.closest(TARGETING_CHROME)) return;
@@ -1011,7 +994,6 @@ export default function TargetsDecision({
     allDone,
     canAct,
     cancelDecision,
-    handCastTargetGestureActive,
     liveTargetSourceId,
     requirements.length,
     state?.cancelable,
@@ -1019,13 +1001,11 @@ export default function TargetsDecision({
 
   useLayoutEffect(() => {
     if (
-      handCastTargetGestureActive
-      || !canAct
+      !canAct
       || requirements.length === 0
       || allDone
       || liveTargetSourceId == null
     ) {
-      if (handAim) setHandAim(null);
       endDragArrow();
       return undefined;
     }
@@ -1035,14 +1015,12 @@ export default function TargetsDecision({
       ? centerOf(sourceRect)
       : { x: window.innerWidth * 0.5, y: window.innerHeight * 0.5 };
 
-    // A fresh keyboard aim starts in dead space. A hand drag has already
-    // aimed somewhere, so its tip stays at the release until the next move.
-    const aim = handAim?.point || deadZoneAimPoint({ from: sourceCenter }) || sourceCenter;
+    // A keyboard aim starts in dead space. Drops start at the current pointer.
+    const aim = dropPointer?.current || deadZoneAimPoint({ from: sourceCenter }) || sourceCenter;
     startDragArrow(liveTargetSourceId, aim.x, aim.y, liveTargetColor);
 
     const onPointerMove = (event) => {
       updateDragArrow(event.clientX, event.clientY);
-      handAim?.motion.set({ x: event.clientX, y: event.clientY });
     };
 
     document.addEventListener("pointermove", onPointerMove);
@@ -1054,9 +1032,7 @@ export default function TargetsDecision({
     allDone,
     canAct,
     endDragArrow,
-    handAim,
-    setHandAim,
-    handCastTargetGestureActive,
+    dropPointer,
     liveTargetColor,
     liveTargetSourceId,
     requirements.length,
@@ -1123,11 +1099,13 @@ export default function TargetsDecision({
     // request when the target decision disappears.
     clearHover();
     clearAnchoredCardPreview();
+    const targets = allSelections.map(toDispatchTarget);
+    rememberTargets?.(liveTargetSourceId, targets);
     dispatch(
-      { type: "select_targets", targets: allSelections.map(toDispatchTarget) },
+      { type: "select_targets", targets },
       "Targets selected"
     );
-  }, [dispatch, allSelections, canAct, canSubmit, clearHover, clearAnchoredCardPreview]);
+  }, [dispatch, allSelections, canAct, canSubmit, clearHover, clearAnchoredCardPreview, rememberTargets, liveTargetSourceId]);
 
   const handleSubmit = useCallback(() => {
     setAutoSubmitTarget(null);
@@ -1151,7 +1129,9 @@ export default function TargetsDecision({
     setAutoSubmitTarget(null);
     clearHover();
     clearAnchoredCardPreview();
-    dispatch({ type: "select_targets", targets: next.flat().map(toDispatchTarget) }, "Targets selected");
+    const targets = next.flat().map(toDispatchTarget);
+    rememberTargets?.(liveTargetSourceId, targets);
+    dispatch({ type: "select_targets", targets }, "Targets selected");
   };
 
   // Placed through the very handler a click on the opponent runs, so a forced
@@ -1187,33 +1167,40 @@ export default function TargetsDecision({
     submitSelections();
   }, [canAct, canSubmit, forcedTargetsByReq, selectionsByReq, requirements, submitSelections]);
 
-  // Dragging only requests auto-submit. Submit the committed selection through
-  // the same handler as the menu, and cancel if selection or legality changes.
+  // All input surfaces commit through the same validated selection. Give a
+  // drag release time to finish before advancing to the next prompt.
+  const pickedRef = useRef(false);
   useEffect(() => {
-    if (
-      !autoSubmitTarget
-      || !canAct
-      || !canSubmit
-      || !targetDropCompletesDecision(decision, autoSubmitTarget)
-      || allSelections.length !== 1
-      || !targetsMatch(allSelections[0], autoSubmitTarget)
-    ) return undefined;
-    gestureSubmitTimerRef.current = setTimeout(handleSubmit, 180);
+    if (pickedRef.current || forcedSubmittedRef.current || !canAct || !canSubmit) return;
+    if (boardTargets) {
+      if (!full || !allSelections.length) return;
+    } else if (!single || autoPlacedRef.current || allSelections.length !== 1) return;
+    const commit = () => {
+      pickedRef.current = true;
+      submitSelections();
+    };
+    if (boardTargets || !autoSubmitTarget) {
+      commit();
+      return;
+    }
+    if (!targetDropCompletesDecision(decision, autoSubmitTarget)
+      || !targetsMatch(allSelections[0], autoSubmitTarget)) return;
+    gestureSubmitTimerRef.current = setTimeout(commit, 180);
     return () => {
       clearTimeout(gestureSubmitTimerRef.current);
       gestureSubmitTimerRef.current = null;
     };
-  }, [autoSubmitTarget, canAct, canSubmit, decision, allSelections, handleSubmit]);
+  }, [boardTargets, full, single, autoSubmitTarget, canAct, canSubmit, decision, allSelections, submitSelections]);
 
   useEffect(() => {
-    if (!onSubmitActionChange) return undefined;
+    if (!showSubmit || !onSubmitActionChange) return undefined;
     onSubmitActionChange({
-      label: `Submit Targets (${allSelections.length})`,
+      label: submitLabel,
       disabled: !canAct || !canSubmit,
       onSubmit: handleSubmit,
     });
     return () => onSubmitActionChange(null);
-  }, [onSubmitActionChange, allSelections.length, canAct, canSubmit, handleSubmit]);
+  }, [showSubmit, onSubmitActionChange, submitLabel, canAct, canSubmit, handleSubmit]);
 
   if (requirements.length === 0) return null;
 
@@ -1361,7 +1348,7 @@ export default function TargetsDecision({
                     // Only the genuinely last pick may submit in one click. A
                     // later optional requirement ("up to one target") still
                     // has to be offered, so it counts as pending until full.
-                    canSubmitLastTarget={canAct && isActive
+                    canSubmitLastTarget={!single && canAct && isActive
                       && reqSelections.length === reqMax - 1
                       && requirements.every((other, idx) => idx === reqIdx
                         || (selectionsByReq[idx] || []).length >= (idx > reqIdx
@@ -1369,7 +1356,7 @@ export default function TargetsDecision({
                           : (other.min_targets ?? 1)))}
                     onAimTarget={handleAimTarget}
                     onSkipRequirement={handleSkipRequirement}
-                    showSkip={isActive && (isOptional || currentMet) && !allDone}
+                    showSkip={!single && isActive && (isOptional || currentMet) && !allDone}
                     skipLabel={isOptional ? ui("Skip (optional)") : <>{ui("Next requirement") + " "}<ArrowRight className="size-3 inline" /></>}
                     stripLayout={stripLayout && !compactStripLayout}
                     state={state}
@@ -1383,7 +1370,7 @@ export default function TargetsDecision({
         </div>
       </div>
 
-      {inlineSubmit && (
+      {inlineSubmit && showSubmit && (
         <div className={cn("w-full shrink-0", stripLayout && !compactStripLayout ? "pt-0" : "pt-1")}>
           <Button
             variant="ghost"
@@ -1402,7 +1389,7 @@ export default function TargetsDecision({
               if (!canAct || !canSubmit || !shouldHandleClick(event)) return;
               handleSubmit();
             }}
-          >{ui("Submit Targets (")}{allSelections.length})
+          >{ui(submitLabel)}
           </Button>
         </div>
       )}

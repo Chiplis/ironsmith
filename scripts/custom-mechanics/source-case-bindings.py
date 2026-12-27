@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Read-only reviewed source/case bindings; never runs Cargo or infers coverage from names."""
-import argparse,hashlib,json,re,tomllib
+import argparse,hashlib,json,re
 from pathlib import Path
 
 def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
@@ -69,7 +69,9 @@ def historical_observations(root, descriptors):
 
 def main():
  ap=argparse.ArgumentParser(description=__doc__);ap.add_argument('--root',type=Path,required=True);ap.add_argument('--targets',type=Path,action='append',required=True);ap.add_argument('--observed-results',type=Path,action='append',default=[]);ap.add_argument('--output-dir',type=Path,required=True);a=ap.parse_args();root=a.root.resolve();out=a.output_dir;out.mkdir(parents=True,exist_ok=True)
- testdir=root/'crates/ironsmith-compiler-runtime/tests';cargo=tomllib.loads((testdir.parent/'Cargo.toml').read_text());registered={t['name'] for t in cargo.get('test',[])}
+ from native_batch_evidence import native_test_sources
+ testdir=root/'crates/ironsmith-compiler-runtime/tests'
+ registered=native_test_sources(testdir.parent)
  names=set()
  for p in a.targets:
   data=json.loads(p.read_text());names.update(data if isinstance(data,list) else data['targets'])

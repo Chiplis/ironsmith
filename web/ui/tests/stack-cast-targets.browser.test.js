@@ -72,11 +72,11 @@ test("spell frames and flights wait for mandatory target choices", { timeout: 12
     assert.deepEqual(await launches(), [point]);
   });
 
-  await t.test("quick-submit also starts at the click", async () => {
+  await t.test("single-target submission starts at the click", async () => {
     await open();
     await show(targets(requirement));
     assert.equal(await card.count(), 0);
-    await checkLaunch(await click(page.locator(".decision-target-quick-submit").first()));
+    await checkLaunch(await click(option("Bob")));
     assert.equal(await page.evaluate(() => window.submitted.type), "select_targets");
   });
 

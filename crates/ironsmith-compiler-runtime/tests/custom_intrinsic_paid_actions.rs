@@ -1,10 +1,5 @@
-use ironsmith::{CardType, GameState, PlayerId, Zone};
-use ironsmith::ability::AbilityKind;
-use ironsmith::decision::SelectFirstDecisionMaker;
-use ironsmith::mana::ManaSymbol;
-use ironsmith::special_actions::{SpecialAction, can_perform_check, perform};
+use ironsmith::Zone;
 #[path = "custom_final_next_wave_support.rs"] mod source_support;
-const A: PlayerId = PlayerId::from_index(0);
 fn definitions(name: &str, text: &str) -> [ironsmith::cards::CardDefinition; 2] {
     source_support::definitions(&serde_json::json!({"name":name,"executable_text":text}))
         .unwrap_or_else(|error|panic!("{name}: {error}"))
@@ -13,12 +8,6 @@ fn source_definitions(source: &serde_json::Value) -> [ironsmith::cards::CardDefi
     source_support::definitions(source).unwrap_or_else(|error|panic!("{}: {error}",source["name"]))
 }
 
-fn action(game: &GameState, source: ironsmith::ObjectId) -> SpecialAction {
-    let index = game.current_characteristics(source).unwrap().abilities.iter().position(|ability| matches!(&ability.kind,
-        AbilityKind::Static(rule) if matches!(rule.compiled_model().map(|model| &model.payload),
-            Some(ironsmith_core::StaticAbilityPayload::IntrinsicImmediateAction { .. })))).unwrap();
-    SpecialAction::PerformIntrinsicAction { source_id: source, ability_index: index }
-}
 #[test]
 fn supplied_source_vocabulary_is_transported_on_both_routes_and_stays_local() {
     let source=serde_json::json!({"name":"Local source vocabulary probe",

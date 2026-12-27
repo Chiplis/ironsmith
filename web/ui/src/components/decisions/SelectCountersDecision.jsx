@@ -16,17 +16,31 @@ export default function SelectCountersDecision({ decision, canAct, inlineSubmit 
   // Memoized: a new choice object each render would re-announce Submit to the
   // parent every render, and that parent update re-renders this forever.
   const choice = useMemo(() => parseCounterAllocationChoice(decision, entries), [decision, entries]);
+  const single = decision.max_total === "1";
+  const showSubmit = !single || decision.min_total === "0";
+  const label = single ? ui("Skip") : ui("Submit");
   const canSubmit = Boolean(canAct && choice);
   const submit = useCallback(() => {
     if (canSubmit) dispatch(choice.command, `Removed ${choice.total} counters`);
   }, [canSubmit, choice, dispatch]);
   useEffect(() => {
-    if (!onSubmitActionChange) return undefined;
-    onSubmitActionChange({ label: "Submit", disabled: !canSubmit, onSubmit: submit });
+    if (!showSubmit || !onSubmitActionChange) return undefined;
+    onSubmitActionChange({ label, disabled: !canSubmit, onSubmit: submit });
     return () => onSubmitActionChange(null);
-  }, [onSubmitActionChange, canSubmit, submit]);
+  }, [showSubmit, label, onSubmitActionChange, canSubmit, submit]);
   return <div className="flex h-full min-h-0 flex-col gap-2">
     <DecisionSummary decision={decision} hideDescription={hideDescription} layout={layout} />
+    {single ? <div className={layout === "strip" ? "decision-strip-options-row" : "flex flex-col gap-1"}>
+      {(decision.options || []).map(option => {
+        const pick = parseCounterAllocationChoice(decision, [{ index: option.index, value: "1" }]);
+        return <div key={option.index} className="decision-target-option">
+          <Button variant="ghost" className="decision-option-row" disabled={!canAct || !pick}
+            onClick={() => dispatch(pick.command, option.description)}>
+            <SymbolText text={option.description} />
+          </Button>
+        </div>;
+      })}
+    </div> : <>
     <div id={`${inputId}-range`} className="decision-helper-text">{decision.min_total} – {decision.max_total}</div>
     <ScrollArea className="flex-1 min-h-0">
       <div className={layout === "strip" ? "decision-allocation-rows flex min-w-max gap-3" : "flex flex-col gap-2"}>
@@ -41,6 +55,7 @@ export default function SelectCountersDecision({ decision, canAct, inlineSubmit 
         </label>)}
       </div>
     </ScrollArea>
-    {inlineSubmit && <Button variant="ghost" size="sm" className="decision-submit-button" disabled={!canSubmit} onClick={submit}>{ui("Submit")}</Button>}
+    </>}
+    {inlineSubmit && showSubmit && <Button variant="ghost" size="sm" className="decision-submit-button" disabled={!canSubmit} onClick={submit}>{label}</Button>}
   </div>;
 }

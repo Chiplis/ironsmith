@@ -20,12 +20,6 @@ fn definitions(id: &str) -> Vec<[CardDefinition; 2]> {
 fn independent_definitions(name:&str,text:&str)->[CardDefinition;2] {
     source_support::definitions(&serde_json::json!({"name":name,"executable_text":text})).unwrap()
 }
-struct LastChoice;
-impl ironsmith::decision::DecisionMaker for LastChoice {
-    fn decide_options(&mut self,_:&GameState,ctx:&ironsmith::decisions::context::SelectOptionsContext)->Vec<usize>{
-        ctx.options.iter().rev().find(|option|option.legal).map(|option|vec![option.index]).unwrap_or_default()
-    }
-}
 #[test]
 fn activator_scoped_reducer_retains_one_total_mana_floor_and_colored_pips(){
     use ironsmith::decision::{compute_legal_actions,LegalAction};use ironsmith::mana::ManaSymbol;

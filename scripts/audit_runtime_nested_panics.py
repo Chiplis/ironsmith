@@ -39,7 +39,7 @@ def main():
     if not binary.exists():
         shutil.copy2(compiled, binary)
     inventory = REPORT / "corpus/267a16aff3b321196397d0b4/inventory.json"
-    source = ROOT / "crates/ironsmith-tools/tests/runtime_nested_panic_reproductions.rs"
+    source = ROOT / "crates/ironsmith-tools/tests/audit_sources/runtime_nested_panic_reproductions.rs"
     before = {str(p): digest(p) for p in (binary, source, inventory)}
 
     def run(item):

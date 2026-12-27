@@ -2,7 +2,7 @@
 #[path="custom_final_next_wave_support.rs"] mod source_support;
 use ironsmith::{CardDefinition,Effect,GameState,ObjectId,PlayerId,Zone};
 use ironsmith::ability::AbilityKind;
-use ironsmith::decision::{DecisionMaker,SelectFirstDecisionMaker};
+use ironsmith::decision::SelectFirstDecisionMaker;
 use ironsmith::effects::{EffectContext,execute_effect};
 use ironsmith::effects::ResolvedTarget;
 const A:PlayerId=PlayerId(0);const B:PlayerId=PlayerId(1);

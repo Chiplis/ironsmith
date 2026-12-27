@@ -132,6 +132,19 @@
   background: #211e19e6;
   font-family: Georgia, serif;
 }
+/* Share the artwork row so the choice follows the actual name bar height. */
+.arena-permanent > .battlefield-chosen-values[data-placement="name"] {
+  grid-area: 2 / 1;
+  position: relative;
+  inset: auto;
+  align-self: start;
+  margin-top: 1px;
+  min-width: 0;
+}
+.arena-permanent > .battlefield-chosen-values span {
+  font-size: clamp(8px, 10cqi, 10px);
+  padding: 0 2px;
+}
 .arena-permanent-indicators .battlefield-chosen-values {
   position: static;
   flex-wrap: nowrap;

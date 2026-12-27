@@ -2,38 +2,197 @@
 #[path = "../activated_cost_reduction_restriction_tail.rs"]
 mod r#activated_cost_reduction_restriction_tail;
 
+#[path = "../activation_threshold_bodies.rs"]
+mod r#activation_threshold_bodies;
+
+#[path = "../assign_damage_pronouns.rs"]
+mod r#assign_damage_pronouns;
+
 #[path = "../attachment_copy_host_references.rs"]
 mod r#attachment_copy_host_references;
 
 #[path = "../attack_block_or_crew_restriction.rs"]
 mod r#attack_block_or_crew_restriction;
 
+#[path = "../attack_permanents_ban.rs"]
+mod r#attack_permanents_ban;
+
 #[path = "../attacked_player_activation.rs"]
 mod r#attacked_player_activation;
+
+#[path = "../binary_card_piles.rs"]
+mod r#binary_card_piles;
+
+#[path = "../blight_x_costs.rs"]
+mod r#blight_x_costs;
 
 #[path = "../blinding_powder_body.rs"]
 mod r#blinding_powder_body;
 
+#[path = "../causal_event_participants.rs"]
+mod r#causal_event_participants;
+
+#[path = "../chosen_source_shields_and_redirects.rs"]
+mod r#chosen_source_shields_and_redirects;
+
+#[path = "../combat_history_target_counts.rs"]
+mod r#combat_history_target_counts;
+
+#[path = "../commander_bounded_menu.rs"]
+mod r#commander_bounded_menu;
+
+#[path = "../conditional_anaphoric_restrictions.rs"]
+mod r#conditional_anaphoric_restrictions;
+
+#[path = "../conditional_attack_requirements.rs"]
+mod r#conditional_attack_requirements;
+
+#[path = "../conditional_damage_amounts.rs"]
+mod r#conditional_damage_amounts;
+
+#[path = "../conditional_fog_exceptions.rs"]
+mod r#conditional_fog_exceptions;
+
+#[path = "../copular_characteristic_statics.rs"]
+mod r#copular_characteristic_statics;
+
+#[path = "../counted_untap_steps.rs"]
+mod r#counted_untap_steps;
+
+#[path = "../counter_linked_animation.rs"]
+mod r#counter_linked_animation;
+
+#[path = "../custom_abilities_tail.rs"]
+mod r#custom_abilities_tail;
+
+#[path = "../custom_activation_color_history.rs"]
+mod r#custom_activation_color_history;
+
+#[path = "../custom_breach_next_wave.rs"]
+mod r#custom_breach_next_wave;
+
+#[path = "../custom_casting_middle_whole_sources.rs"]
+mod r#custom_casting_middle_whole_sources;
+
+#[path = "../custom_conditional_alternative_prices.rs"]
+mod r#custom_conditional_alternative_prices;
+
+#[path = "../custom_crumble_next_wave.rs"]
+mod r#custom_crumble_next_wave;
+
+#[path = "../custom_deploy_next_wave.rs"]
+mod r#custom_deploy_next_wave;
+
+#[path = "../custom_endgame_source_readers.rs"]
+mod r#custom_endgame_source_readers;
+
 #[path = "../custom_exact_source_zone.rs"]
 mod r#custom_exact_source_zone;
+
+#[path = "../custom_gorge_subject_completion.rs"]
+mod r#custom_gorge_subject_completion;
+
+#[path = "../custom_initial_zone_restrictions_and_trigger_providers.rs"]
+mod r#custom_initial_zone_restrictions_and_trigger_providers;
+
+#[path = "../custom_motivate_receipts.rs"]
+mod r#custom_motivate_receipts;
+
+#[path = "../custom_msem_middle_keywords.rs"]
+mod r#custom_msem_middle_keywords;
+
+#[path = "../custom_msem_rouse_actions.rs"]
+mod r#custom_msem_rouse_actions;
+
+#[path = "../custom_multitude.rs"]
+mod r#custom_multitude;
+
+#[path = "../custom_named_action_participants.rs"]
+mod r#custom_named_action_participants;
+
+#[path = "../custom_named_action_state.rs"]
+mod r#custom_named_action_state;
+
+#[path = "../custom_named_operation_completion.rs"]
+mod r#custom_named_operation_completion;
+
+#[path = "../custom_permanent_links.rs"]
+mod r#custom_permanent_links;
+
+#[path = "../custom_planeswalk_receipts.rs"]
+mod r#custom_planeswalk_receipts;
+
+#[path = "../custom_real_card_creation.rs"]
+mod r#custom_real_card_creation;
+
+#[path = "../custom_realm_category.rs"]
+mod r#custom_realm_category;
+
+#[path = "../custom_reprieve_pursuit_fullsource.rs"]
+mod r#custom_reprieve_pursuit_fullsource;
+
+#[path = "../custom_retained_keyword_abilities.rs"]
+mod r#custom_retained_keyword_abilities;
+
+#[path = "../custom_satrapy_activation.rs"]
+mod r#custom_satrapy_activation;
 
 #[path = "../custom_source_subtypes.rs"]
 mod r#custom_source_subtypes;
 
-#[path = "../custom_tithe_permanent.rs"]
-mod r#custom_tithe_permanent;
+#[path = "../custom_spirited.rs"]
+mod r#custom_spirited;
 
-#[path = "../custom_unveil_source_events.rs"]
-mod r#custom_unveil_source_events;
+#[path = "../custom_tail_seven_complete_sources.rs"]
+mod r#custom_tail_seven_complete_sources;
+
+#[path = "../custom_token_resource_full_sources.rs"]
+mod r#custom_token_resource_full_sources;
+
+#[path = "../custom_token_simultaneous_tap.rs"]
+mod r#custom_token_simultaneous_tap;
+
+#[path = "../custom_vision_named_receipts.rs"]
+mod r#custom_vision_named_receipts;
+
+#[path = "../custom_waste_revive_whole_sources.rs"]
+mod r#custom_waste_revive_whole_sources;
+
+#[path = "../custom_zero_named_completion.rs"]
+mod r#custom_zero_named_completion;
+
+#[path = "../damage_for_each_multiplier.rs"]
+mod r#damage_for_each_multiplier;
 
 #[path = "../damage_numeric_representation.rs"]
 mod r#damage_numeric_representation;
 
+#[path = "../damaged_by_source_this_turn.rs"]
+mod r#damaged_by_source_this_turn;
+
+#[path = "../dash_materialization.rs"]
+mod r#dash_materialization;
+
+#[path = "../delayed_player_attack_declarations.rs"]
+mod r#delayed_player_attack_declarations;
+
 #[path = "../departed_object_controller_player.rs"]
 mod r#departed_object_controller_player;
 
+#[path = "../dice_replacements.rs"]
+mod r#dice_replacements;
+
 #[path = "../discard_the_rest.rs"]
 mod r#discard_the_rest;
+
+#[path = "../elided_damage_recipients.rs"]
+mod r#elided_damage_recipients;
+
+#[path = "../empower_jace.rs"]
+mod r#empower_jace;
+
+#[path = "../end_combat_triggers.rs"]
+mod r#end_combat_triggers;
 
 #[path = "../event_object_quantities.rs"]
 mod r#event_object_quantities;
@@ -41,17 +200,47 @@ mod r#event_object_quantities;
 #[path = "../explicit_target_exile_pairs.rs"]
 mod r#explicit_target_exile_pairs;
 
+#[path = "../granted_sneak_and_madness.rs"]
+mod r#granted_sneak_and_madness;
+
+#[path = "../join_forces.rs"]
+mod r#join_forces;
+
+#[path = "../keyword_action_alternatives.rs"]
+mod r#keyword_action_alternatives;
+
 #[path = "../labeled_trigger_body_references.rs"]
 mod r#labeled_trigger_body_references;
+
+#[path = "../linked_exile_intellect_devourer.rs"]
+mod r#linked_exile_intellect_devourer;
 
 #[path = "../linked_exile_static_permissions.rs"]
 mod r#linked_exile_static_permissions;
 
+#[path = "../modal_trigger_intervening_if.rs"]
+mod r#modal_trigger_intervening_if;
+
 #[path = "../negative_characteristics.rs"]
 mod r#negative_characteristics;
 
+#[path = "../outside_game_put.rs"]
+mod r#outside_game_put;
+
+#[path = "../p12_attack_player_requirement.rs"]
+mod r#p12_attack_player_requirement;
+
 #[path = "../p12_last_chosen_card_abilities.rs"]
 mod r#p12_last_chosen_card_abilities;
+
+#[path = "../p12_targeted_room_unlock.rs"]
+mod r#p12_targeted_room_unlock;
+
+#[path = "../pack_tactics.rs"]
+mod r#pack_tactics;
+
+#[path = "../paid_upkeep_triggers.rs"]
+mod r#paid_upkeep_triggers;
 
 #[path = "../passive_tap_state_triggers.rs"]
 mod r#passive_tap_state_triggers;
@@ -65,11 +254,59 @@ mod r#player_attack_declarations;
 #[path = "../player_option_choices.rs"]
 mod r#player_option_choices;
 
+#[path = "../random_selection_bodies.rs"]
+mod r#random_selection_bodies;
+
+#[path = "../reinforce_x_amount.rs"]
+mod r#reinforce_x_amount;
+
+#[path = "../repeat_process_choice_history.rs"]
+mod r#repeat_process_choice_history;
+
+#[path = "../scalar_counter_quantities.rs"]
+mod r#scalar_counter_quantities;
+
+#[path = "../scoped_damage_redirection.rs"]
+mod r#scoped_damage_redirection;
+
+#[path = "../scoped_hand_size.rs"]
+mod r#scoped_hand_size;
+
+#[path = "../shared_card_type_references.rs"]
+mod r#shared_card_type_references;
+
 #[path = "../single_source_damage_set.rs"]
 mod r#single_source_damage_set;
 
+#[path = "../skip_untap_steps.rs"]
+mod r#skip_untap_steps;
+
+#[path = "../source_graveyard_cast_trailing_conditions.rs"]
+mod r#source_graveyard_cast_trailing_conditions;
+
+#[path = "../source_lifetime_control.rs"]
+mod r#source_lifetime_control;
+
+#[path = "../static_prevention_regressions.rs"]
+mod r#static_prevention_regressions;
+
+#[path = "../target_player_name_choice.rs"]
+mod r#target_player_name_choice;
+
+#[path = "../this_turn_and_next_turn.rs"]
+mod r#this_turn_and_next_turn;
+
+#[path = "../token_equip_qualifier.rs"]
+mod r#token_equip_qualifier;
+
 #[path = "../typed_activation_modifiers.rs"]
 mod r#typed_activation_modifiers;
+
+#[path = "../vote_winner_object_filters.rs"]
+mod r#vote_winner_object_filters;
+
+#[path = "../ward_source_power.rs"]
+mod r#ward_source_power;
 
 #[path = "../without_either_keyword.rs"]
 mod r#without_either_keyword;

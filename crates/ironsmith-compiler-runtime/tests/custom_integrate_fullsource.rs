@@ -54,10 +54,3 @@ fn sacrificed_source_reads_its_last_known_relationship_collection(){
   assert_eq!(game.player(A).unwrap().life,21);
  }
 }
-
-const CAPTURE_PROGRAM:&str="Type: Sorcery\nPerform the archive action on the top two cards of your library as follows: [Exile the proposed objects. For each card exiled this way, do the following: [You may do the following: [Choose a nonland permanent; Link the iterated card to the chosen permanent under the archive relationship.]]].";
-fn actual(name:&str)->[ironsmith::CardDefinition;2]{
- let fixture:serde_json::Value=serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/revolution-integrate-complete.json")).unwrap();
- let card=fixture["mechanics"].as_array().unwrap().iter().flat_map(|row|row["representative_cards"].as_array().unwrap()).find(|card|card["name"]==name).unwrap();
- support::definitions(card).unwrap()
-}

@@ -1,3 +1,5 @@
+import { isTriggerOrderingDecision } from "@/lib/trigger-ordering";
+import DecisionStripBody from "@/components/decisions/DecisionStripBody";
 import NextTurnButton from "@/components/decisions/NextTurnButton";
 import HandPriorityAction from '@/components/decisions/HandPriorityAction';
 import useHandPriorityAction from '@/hooks/useHandPriorityAction';
@@ -23,7 +25,7 @@ import SurrenderConfirmation from "@/components/decisions/SurrenderConfirmation"
 import DecisionRouter from "@/components/decisions/DecisionRouter";
 import CombatDecisionWindow from "@/components/overlays/CombatDecisionWindow";
 import { choiceStepKey } from "@/lib/decision-key";
-import { isOrderingDecision } from "@/lib/decision-semantics";
+import { isColorChoiceDecision, isOrderingDecision } from "@/lib/decision-semantics";
 import { useTranslatedDecisionText } from "@/i18n/useTranslatedDecisionText";
 import { DECISION_REASON_KEYS } from "@/i18n/decisionPhrases";
 import { useI18n } from "@/i18n/I18nContext";
@@ -57,7 +59,6 @@ import {
 import {
   presentOptionalReplacementDecision,
   defaultEffectOrderingOrder,
-  isEffectOrderingDecision,
   normalizeEffectOrderingOrder,
   effectOrderingOptionIndices,
   effectOrderingSubmitLabel,
@@ -998,12 +999,12 @@ function buildBattlefieldObjectIdSet(players) {
   return ids;
 }
 
-function canUseMobileBoardSelection(state, decision) {
+function canUseBoardSelection(state, decision) {
   if (!decision) return false;
   const battlefieldObjectIds = buildBattlefieldObjectIdSet(state?.players);
 
   if (decision.kind === "targets") {
-    return (decision.requirements || []).every((req) =>
+    return decision.requirements?.length > 0 && decision.requirements.every((req) =>
       (req.legal_targets || []).every((target) => (
         target?.kind === "player"
           || (target?.kind === "object" && target.object != null && battlefieldObjectIds.has(String(target.object)))
@@ -1408,7 +1409,7 @@ function MobileDecisionDock({
         "mobile-decision-dock-actions",
         isVertical && "mobile-decision-dock-actions--vertical"
       )}>
-        <NextTurnButton className="mobile-decision-secondary-button" />
+        {decision?.kind !== "targets" && <NextTurnButton className="mobile-decision-secondary-button" />}
         {secondaryLabel ? (
           <Button
             type="button"
@@ -1443,7 +1444,12 @@ function MobileDecisionDock({
             ))}
           </div>
         )}
-        <PeerWaitPopover peerWait={peerWait}>
+        {primaryLabel == null && !peerWaiting && subtitleText && (
+          <span className="mobile-decision-primary-subtitle" role="status">
+            <SymbolText text={normalizeDecisionText(subtitleText)} />
+          </span>
+        )}
+        {(primaryLabel != null || peerWaiting) && <PeerWaitPopover peerWait={peerWait}>
           {handAction.active && !peerWaiting ? (
             <HandPriorityAction action={handAction} disabled={peerWaitLocked} style={decisionButtonStyle} className="mobile-decision-primary-button" />
           ) : postActionPriorityWindow && decision?.kind === "priority" && !peerWaiting ? (
@@ -1486,7 +1492,7 @@ function MobileDecisionDock({
             <PriorityShortcutHint number="1" />
           </Button>          )}
 
-        </PeerWaitPopover>
+        </PeerWaitPopover>}
       </div>
     </div>
   );
@@ -1925,7 +1931,7 @@ function MobileBattleDecisionLayer({
   );
   const submitAction = submitState.key === decisionIdentity ? submitState.action : null;
   const combatAction = combatActionState.key === decisionIdentity ? combatActionState.action : null;
-  const effectOrderingDecision = isEffectOrderingDecision(decision);
+  const effectOrderingDecision = isTriggerOrderingDecision(decision);
   const effectOrderingSubmitAction = useMemo(() => {
     if (!effectOrderingDecision) return null;
     const order = effectOrderingState?.order?.length
@@ -1947,7 +1953,7 @@ function MobileBattleDecisionLayer({
     && typeof effectiveSubmitAction.onSubmit === "function";
   const boardSelectionDecision = (
     (decision?.kind === "targets" || decision?.kind === "select_objects")
-    && canUseMobileBoardSelection(state, decision)
+    && canUseBoardSelection(state, decision)
   );
 
   if (!decision) return null;
@@ -2203,8 +2209,8 @@ function MobileBattleDecisionLayer({
       <>
         <MobileDecisionDock
           title={decision.choice_step ? resolveDecisionTitle(decision, t) : ui(canAct ? "Your Action" : "Opponent Action")}
-          subtitle={decision.choice_step ? toolbarDecisionSummary : ui(boardSelectionSubtitle)}
-          primaryLabel={effectiveSubmitAction?.label || t("decision.submitPlain")}
+          subtitle={decision.kind === "targets" ? "" : decision.choice_step ? toolbarDecisionSummary : ui(boardSelectionSubtitle)}
+          primaryLabel={effectiveSubmitAction?.label ?? null}
           primaryDisabled={!canSubmitFocused}
           onPrimary={() => effectiveSubmitAction?.onSubmit?.()}
           secondaryLabel={canCancelDecision ? t("decision.cancel") : ""}
@@ -2217,6 +2223,7 @@ function MobileBattleDecisionLayer({
         <div className="hidden" aria-hidden="true">
           <DecisionRouter
             decision={decision}
+            boardTargets={decision.kind === "targets"}
             canAct={canAct}
             selectedObjectId={selectedObjectId}
             inlineSubmit={false}
@@ -2620,7 +2627,7 @@ function PriorityBar({
 
   const showInlineViewedCards = Boolean(viewedCardsIdentity)
     && !["select_objects", "select_options", "targets"].includes(decision?.kind);
-  const effectOrderingDecision = isEffectOrderingDecision(decision);
+  const effectOrderingDecision = isTriggerOrderingDecision(decision);
   const showStripDecisionSummary = (
     decision?.kind === "targets"
     && !effectOrderingDecision
@@ -3012,17 +3019,21 @@ function PriorityBar({
     );
   }
 
+  const boardTargets = Boolean(stripHost && canAct && decision?.kind === "targets"
+    && canUseBoardSelection(state, decision));
+  const colorPrompt = stripHost && isColorChoiceDecision(decision) && !decision.choice_step
+    && decision.max === 1 && toolbarDecisionSummary;
   const decisionTitle = stripHost && isOrderingDecision(decision) && !decision.choice_step
     ? ui("Order")
     : resolveDecisionTitle(decision, t);
   const decisionMetaContent = (
                     <div className="action-strip-decision-meta flex min-w-0 flex-1 flex-col justify-center px-1">
                       <div className="flex min-w-0 items-baseline gap-2">
-                        <span className="decision-stage-chip">{decisionStageLabel(decision, t)}</span>
+                        {!colorPrompt && <span className="decision-stage-chip">{decisionStageLabel(decision, t)}</span>}
                         <div className="action-strip-decision-title text-[11px] font-bold uppercase tracking-[0.14em]">
-                          <SymbolText text={decisionTitle} style={{ whiteSpace: "inherit" }} />
+                          <SymbolText text={colorPrompt || decisionTitle} style={{ whiteSpace: "inherit" }} />
                         </div>
-                        {toolbarDecisionSummary && (
+                        {!colorPrompt && toolbarDecisionSummary && (
                           <div
                             className="action-strip-decision-inline-summary truncate text-[11px]"
                             aria-live="polite"
@@ -3032,7 +3043,7 @@ function PriorityBar({
                           </div>
                         )}
                       </div>
-                      {!toolbarDecisionSummary && decision?.source_name && (
+                      {(!toolbarDecisionSummary || colorPrompt) && decision?.source_name && (
                         <div className="action-strip-decision-source truncate text-[11px]">
                           <DecisionCardNameTrigger
                             objectId={decision?.source_id}
@@ -3089,6 +3100,7 @@ function PriorityBar({
                         hideDescription
                         layout="strip"
                         showStripSummary={false}
+                        boardTargets={boardTargets}
                         toolbarSearchTarget={stripHost ? decisionToolbarSearchTarget : null}
                       />
                     </>
@@ -3311,9 +3323,11 @@ function PriorityBar({
               </div>
           ) : stripHost ? (
             <>
-              {/* The prompt grows left across the middle strip, from the
-                  action column that holds its buttons. */}
-              {createPortal(
+              {/* Keep selection, arrows and keyboard navigation mounted when
+                  every legal target is directly accessible on the table. */}
+              {boardTargets ? (
+                <div className="sr-only pointer-events-none">{decisionOptionsContent}</div>
+              ) : createPortal(
                 <section
                   className="desktop-decision-window"
                   data-decision-kind={decision?.kind || undefined}
@@ -3326,9 +3340,7 @@ function PriorityBar({
                       className="action-strip-decision-toolbar-search desktop-decision-window__search min-w-0"
                     />
                   </header>
-                  <div id="battlefield-decision-options" className="desktop-decision-window__body action-strip-decision-content">
-                    {decisionOptionsContent}
-                  </div>
+                  <DecisionStripBody key={decisionIdentity}>{decisionOptionsContent}</DecisionStripBody>
                 </section>,
                 stripHost,
               )}
@@ -3344,7 +3356,7 @@ function PriorityBar({
                   <div className="action-strip-cancel-region shrink-0 self-stretch">{renderCancelControl()}</div>
                 ) : null}
               </div>
-              {quickControls}
+              {!boardTargets && quickControls}
             </>
           ) : (
             <div

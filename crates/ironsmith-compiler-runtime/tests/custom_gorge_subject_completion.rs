@@ -4,7 +4,7 @@
 use ironsmith_compiler_runtime::compile_builder_to_runtime_definition;
 use ironsmith::decision::{DecisionMaker, SelectFirstDecisionMaker};
 use ironsmith::decisions::context::{BooleanContext, SelectOptionsContext};
-use ironsmith::{GameState, ObjectId, PlayerId, Zone};
+use ironsmith::{GameState, PlayerId, Zone};
 fn definition(name: &str, text: &str) -> ironsmith::cards::CardDefinition {
     let builder = ironsmith_compiler::CardDefinitionBuilder::new(ironsmith_compiler::ids::CardId::new(), name).with_custom_keyword("Gorge");
     ironsmith_compiler::word_claims::with_enforcement_options(true, true, || compile_builder_to_runtime_definition(builder, text, false)).unwrap()
@@ -16,15 +16,6 @@ impl DecisionMaker for Payment {
         ctx.options.iter().find(|option| option.index == self.mode && option.legal).map(|option| vec![option.index])
             .unwrap_or_else(|| SelectFirstDecisionMaker.decide_options(game, ctx))
     }
-}
-fn enter(game: &mut GameState, card: &ironsmith::cards::CardDefinition) -> ObjectId {
-    let a = PlayerId::from_index(0); let hand = game.create_object_from_definition(card, a, Zone::Hand);
-    let stable = game.object(hand).unwrap().stable_id;
-    let effect = ironsmith::Effect::new(ironsmith::effects::MoveToZoneEffect::new(ironsmith::target::ChooseSpec::SpecificObject(hand), Zone::Battlefield, false));
-    let mut ctx = ironsmith::effects::EffectContext::new_default(hand, a);
-    let result = ironsmith::effects::execute_effect(game, &effect, &mut ctx).unwrap();
-    for event in result.events { game.queue_trigger_event(Default::default(), event); }
-    game.find_object_by_stable_id(stable).unwrap()
 }
 #[test]
 fn gorge_group_candidate_keeps_optional_payments_and_rewards_inside_each_recipient() {
@@ -61,8 +52,6 @@ fn gorge_group_candidate_keeps_optional_payments_and_rewards_inside_each_recipie
     }
 }
 
-fn fixture()->serde_json::Value {serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/revolution-gorge.json")).unwrap()}
-fn super_definition(name:&str,text:&str)->ironsmith::CardDefinition{ironsmith_compiler_runtime::compile_to_runtime_definition(name,text,false).unwrap()}
 #[test]
 fn quoted_alternative_payment_does_not_hide_an_unknown_action_tail(){
  let input=serde_json::json!({"name":"Unknown price tail","executable_text":"Type: Sorcery\nYou may pay the cost \"Discard a nonland card or invent a creature\". If you do, draw a card."});

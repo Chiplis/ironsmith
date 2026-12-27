@@ -1,8 +1,9 @@
 //! Complete source equations, strict independent routes; no excluded Lucid augmentation.
+#[path = "custom_final_next_wave_support.rs"]
 mod custom_final_next_wave_support;
 use ironsmith::{CardDefinition,GameState,PlayerId,Zone};
-use ironsmith::decision::{DecisionMaker,LegalAction,SelectFirstDecisionMaker,compute_legal_actions};
-use serde_json::Value;use std::collections::BTreeSet;
+use ironsmith::decision::{LegalAction, SelectFirstDecisionMaker, compute_legal_actions};
+use serde_json::Value;
 const A:PlayerId=PlayerId(0);
 fn fixture()->Value {serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/msem-tail-seven-complete-sources.json")).unwrap()}
 fn source(key:&str)->Value {fixture()["mechanics"].as_array().unwrap().iter().flat_map(|r|r["representative_cards"].as_array().unwrap()).find(|c|c["source_card_key"]==key).unwrap().clone()}
@@ -26,4 +27,3 @@ fn actual_sylph_multitude_is_one_alternative_total_price_and_only_paid_cast_has_
   for id in creatures{assert!(game.object(*id).unwrap().has_static_ability_id(ironsmith::static_abilities::StaticAbilityId::Vigilance));}
  }}
 }
-struct Choice(usize);impl DecisionMaker for Choice{fn decide_options(&mut self,_:&GameState,ctx:&ironsmith::decisions::context::SelectOptionsContext)->Vec<usize>{ctx.options.iter().find(|o|o.legal&&o.index==self.0).or_else(||ctx.options.iter().find(|o|o.legal)).map(|o|vec![o.index]).unwrap_or_default()}}

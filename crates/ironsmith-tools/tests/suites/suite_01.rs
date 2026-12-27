@@ -11,11 +11,20 @@ mod r#activation_functional_zones;
 #[path = "../alternative_paid_ability_references.rs"]
 mod r#alternative_paid_ability_references;
 
+#[path = "../aluren.rs"]
+mod r#aluren;
+
+#[path = "../amped_raptor.rs"]
+mod r#amped_raptor;
+
 #[path = "../angels_grace.rs"]
 mod r#angels_grace;
 
 #[path = "../aven_mindcensor.rs"]
 mod r#aven_mindcensor;
+
+#[path = "../blank_goblin.rs"]
+mod r#blank_goblin;
 
 #[path = "../combat_blocked_status.rs"]
 mod r#combat_blocked_status;
@@ -26,14 +35,56 @@ mod r#conditional_animation_pt;
 #[path = "../continuous_reference_quantities.rs"]
 mod r#continuous_reference_quantities;
 
+#[path = "../damage_history_quantities.rs"]
+mod r#damage_history_quantities;
+
+#[path = "../damage_reference_quantities.rs"]
+mod r#damage_reference_quantities;
+
+#[path = "../deadly_cover_up.rs"]
+mod r#deadly_cover_up;
+
+#[path = "../demonic_counsel.rs"]
+mod r#demonic_counsel;
+
 #[path = "../duration_source_prevention.rs"]
 mod r#duration_source_prevention;
+
+#[path = "../extrema_quantities.rs"]
+mod r#extrema_quantities;
 
 #[path = "../flash_of_insight.rs"]
 mod r#flash_of_insight;
 
+#[path = "../foretell_state_and_grants.rs"]
+mod r#foretell_state_and_grants;
+
+#[path = "../frenzied_baloth.rs"]
+mod r#frenzied_baloth;
+
+#[path = "../glittering_prevention_bodies.rs"]
+mod r#glittering_prevention_bodies;
+
+#[path = "../hammerheim.rs"]
+mod r#hammerheim;
+
+#[path = "../imposter_mech.rs"]
+mod r#imposter_mech;
+
 #[path = "../lavinia_azorius_renegade.rs"]
 mod r#lavinia_azorius_renegade;
+
+#[path = "../mechanics_audit_20260927_actions.rs"]
+mod r#mechanics_audit_20260927_actions;
+
+#[path = "../mechanics_audit_20260927_costs.rs"]
+mod r#mechanics_audit_20260927_costs;
+
+#[path = "../mechanics_audit_combat.rs"]
+mod r#mechanics_audit_combat;
+
+#[path = "../mechanics_audit_fixes_actions.rs"]
+mod r#mechanics_audit_fixes_actions;
 
 #[path = "../mechanics_audit_fixes_costs.rs"]
 mod r#mechanics_audit_fixes_costs;
@@ -41,38 +92,128 @@ mod r#mechanics_audit_fixes_costs;
 #[path = "../mechanics_audit_fixes_faces.rs"]
 mod r#mechanics_audit_fixes_faces;
 
+#[path = "../niko_defies_destiny.rs"]
+mod r#niko_defies_destiny;
+
+#[path = "../overload.rs"]
+mod r#overload;
+
+#[path = "../parser_refactor_semantics.rs"]
+mod r#parser_refactor_semantics;
+
+#[path = "../planar_nexus.rs"]
+mod r#planar_nexus;
+
 #[path = "../prevention_evidence_bodies.rs"]
 mod r#prevention_evidence_bodies;
 
-#[path = "../runtime_damage_source_event_reproductions.rs"]
-mod r#runtime_damage_source_event_reproductions;
+#[path = "../ram_through.rs"]
+mod r#ram_through;
 
-#[path = "../runtime_damage_source_noncreature_reproductions.rs"]
-mod r#runtime_damage_source_noncreature_reproductions;
+#[path = "../renderer_semantic_regressions.rs"]
+mod r#renderer_semantic_regressions;
+
+#[path = "../runtime_ability_index_arcades_reproductions.rs"]
+mod r#runtime_ability_index_arcades_reproductions;
+
+#[path = "../runtime_ability_index_counter_level_reproductions.rs"]
+mod r#runtime_ability_index_counter_level_reproductions;
+
+#[path = "../runtime_ability_index_counter_timing_reproductions.rs"]
+mod r#runtime_ability_index_counter_timing_reproductions;
+
+#[path = "../runtime_ability_index_devotion_reproductions.rs"]
+mod r#runtime_ability_index_devotion_reproductions;
+
+#[path = "../runtime_ability_index_myojin_reproductions.rs"]
+mod r#runtime_ability_index_myojin_reproductions;
+
+#[path = "../runtime_ability_index_restriction_reproductions.rs"]
+mod r#runtime_ability_index_restriction_reproductions;
+
+#[path = "../runtime_ability_index_state_grant_reproductions.rs"]
+mod r#runtime_ability_index_state_grant_reproductions;
+
+#[path = "../runtime_ability_index_turn_grant_reproductions.rs"]
+mod r#runtime_ability_index_turn_grant_reproductions;
+
+#[path = "../runtime_attachment_outcome_reproductions.rs"]
+mod r#runtime_attachment_outcome_reproductions;
+
+#[path = "../runtime_counter_outcome_reproductions.rs"]
+mod r#runtime_counter_outcome_reproductions;
 
 #[path = "../runtime_draw_replacement_reproductions.rs"]
 mod r#runtime_draw_replacement_reproductions;
 
-#[path = "../runtime_extended_escape_reproductions.rs"]
-mod r#runtime_extended_escape_reproductions;
+#[path = "../runtime_foundry_reproductions.rs"]
+mod r#runtime_foundry_reproductions;
 
-#[path = "../runtime_hand_reveal_cost_reproductions.rs"]
-mod r#runtime_hand_reveal_cost_reproductions;
+#[path = "../runtime_helper_integrity.rs"]
+mod r#runtime_helper_integrity;
 
-#[path = "../runtime_linked_face_cost_reproductions.rs"]
-mod r#runtime_linked_face_cost_reproductions;
+#[path = "../runtime_humility_march_lattice_reproductions.rs"]
+mod r#runtime_humility_march_lattice_reproductions;
+
+#[path = "../runtime_mantle_attachment_legality_reproductions.rs"]
+mod r#runtime_mantle_attachment_legality_reproductions;
+
+#[path = "../runtime_martyr_reveal_cost_reproductions.rs"]
+mod r#runtime_martyr_reveal_cost_reproductions;
 
 #[path = "../runtime_meria_tap_exile_reproductions.rs"]
 mod r#runtime_meria_tap_exile_reproductions;
 
-#[path = "../runtime_spell_tap_flashback_reproductions.rs"]
-mod r#runtime_spell_tap_flashback_reproductions;
+#[path = "../runtime_multitarget_optional_reproductions.rs"]
+mod r#runtime_multitarget_optional_reproductions;
+
+#[path = "../runtime_multitarget_split_reproductions.rs"]
+mod r#runtime_multitarget_split_reproductions;
+
+#[path = "../runtime_optional_waterbend_reproductions.rs"]
+mod r#runtime_optional_waterbend_reproductions;
+
+#[path = "../runtime_sacrifice_life_value_reproductions.rs"]
+mod r#runtime_sacrifice_life_value_reproductions;
+
+#[path = "../runtime_static_tagged_attachment_reproductions.rs"]
+mod r#runtime_static_tagged_attachment_reproductions;
+
+#[path = "../runtime_station_threshold_static_reproductions.rs"]
+mod r#runtime_station_threshold_static_reproductions;
+
+#[path = "../runtime_tap_gift_outcome_reproductions.rs"]
+mod r#runtime_tap_gift_outcome_reproductions;
 
 #[path = "../runtime_target_tag_overwrite_reproductions.rs"]
 mod r#runtime_target_tag_overwrite_reproductions;
 
+#[path = "../runtime_word_claim_semantics.rs"]
+mod r#runtime_word_claim_semantics;
+
+#[path = "../saurons_ransom.rs"]
+mod r#saurons_ransom;
+
+#[path = "../sphere_of_law.rs"]
+mod r#sphere_of_law;
+
+#[path = "../standard_bearer.rs"]
+mod r#standard_bearer;
+
 #[path = "../target_characteristic_comparisons.rs"]
 mod r#target_characteristic_comparisons;
 
+#[path = "../the_wrath_of_khan.rs"]
+mod r#the_wrath_of_khan;
+
+#[path = "../unsized_object_templates.rs"]
+mod r#unsized_object_templates;
+
+#[path = "../vendilion_clique.rs"]
+mod r#vendilion_clique;
+
 #[path = "../venture_registry.rs"]
 mod r#venture_registry;
+
+#[path = "../workspace_boundaries.rs"]
+mod r#workspace_boundaries;

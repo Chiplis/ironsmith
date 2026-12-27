@@ -1,4 +1,5 @@
 //! Full physical Reverberate corpus and intrinsic mana/nonmana/permanent spell witnesses.
+#[path = "custom_final_next_wave_support.rs"]
 mod custom_final_next_wave_support;
 use custom_final_next_wave_support::definitions;
 fn sources()->Vec<serde_json::Value>{

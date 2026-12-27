@@ -1,6 +1,6 @@
 //! Generic complete-line readers exposed by the full Endgame source cohort.
 use ironsmith::{CardDefinition,GameState,ObjectId,PlayerId,Zone};
-use ironsmith::decision::{LegalAction,SelectFirstDecisionMaker,compute_legal_actions};
+use ironsmith::decision::{LegalAction, compute_legal_actions};
 use ironsmith_compiled_artifact::CompiledCardArtifact;
 const A:PlayerId=PlayerId(0);
 fn definitions(text:&str)->[CardDefinition;2]{
@@ -9,9 +9,6 @@ fn definitions(text:&str)->[CardDefinition;2]{
 }
 fn game()->GameState{let mut game=GameState::new(vec!["A".into(),"B".into()],20);game.turn.active_player=A;game.turn.priority_player=Some(A);game.turn.phase=ironsmith::Phase::FirstMain;game.turn.step=None;game}
 fn actions(game:&GameState,source:ObjectId)->Vec<LegalAction>{compute_legal_actions(game,A).unwrap().into_iter().filter(|action|matches!(action,LegalAction::ActivateAbility{source:id,..}if *id==source)||matches!(action,LegalAction::CastSpell{spell_id,..}if *spell_id==source)).collect()}
-fn announce(game:&mut GameState,action:LegalAction){
- use ironsmith::game_loop::{PriorityLoopState,PriorityResponse,apply_priority_response_with_dm,apply_decision_context_with_dm};let mut state=PriorityLoopState::new(2);let mut queue=ironsmith::triggers::TriggerQueue::new();let mut dm=SelectFirstDecisionMaker;let mut progress=apply_priority_response_with_dm(game,&mut queue,&mut state,&PriorityResponse::PriorityAction(action),&mut dm).unwrap();for _ in 0..64{if !state.has_pending_action(){break;}let ironsmith::GameProgress::NeedsDecisionCtx(ctx)=progress else{panic!("{progress:?}")};progress=apply_decision_context_with_dm(game,&mut queue,&mut state,&ctx,&mut dm).unwrap();}assert!(!state.has_pending_action());
-}
 #[test]
 fn complete_named_count_definition_owns_its_words_with_any_comma_spacing(){
  for separator in [", ",","," , "]{for definition in definitions(&format!("Type: Artifact\nIf you control 0 or more tapped permanents{separator}you are in your finale for the rest of the game.")){

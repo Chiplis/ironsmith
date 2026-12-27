@@ -1,4 +1,5 @@
 //! Complete source-input gates; execution belongs to the parent integration wave.
+#[path = "custom_final_next_wave_support.rs"]
 mod custom_final_next_wave_support;
 use custom_final_next_wave_support as source;
 

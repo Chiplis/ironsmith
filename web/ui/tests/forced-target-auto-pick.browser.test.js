@@ -32,21 +32,11 @@ const placedTargets = (page) => page.$$eval(
 
 const submitButton = (page) => page.locator(".decision-submit-button");
 
-async function submitState(page) {
-  const button = submitButton(page);
-  return {
-    label: (await button.textContent()).replace(/\s+/g, " ").trim(),
-    enabled: await button.isEnabled(),
-  };
-}
-
 test("the only legal opponent is placed and submitted automatically", { timeout: 120000 }, async () => {
   await withFixture("forced-opponent", async (page) => {
     await page.waitForSelector('.decision-option-row[aria-pressed="true"]', { timeout: 10000 });
     assert.deepEqual(await placedTargets(page), ["Bob"], "the lone opponent is placed");
-    assert.deepEqual(await submitState(page), { label: "Submit Targets (1)", enabled: true },
-      "the count advances and the button turns on, exactly as after a click");
-
+    assert.equal(await submitButton(page).count(), 0);
     await page.waitForFunction(() => window.__dispatches.length === 1);
     await page.waitForTimeout(300);
     assert.equal(await page.evaluate(() => window.__dispatches.length), 1, "submits exactly once");
@@ -66,7 +56,7 @@ test("an auto-placed target is the same state a manual click produces", { timeou
       await page.waitForSelector('.decision-option-row[aria-pressed="true"]', { timeout: 10000 });
       captured = {
         placed: await placedTargets(page),
-        submit: await submitState(page),
+        submit: await submitButton(page).count(),
         // allDone is what a completed requirement looks like; a manual click
         // advances past the requirement and so must the automatic one.
         activeRequirements: await page.$$eval(
@@ -112,6 +102,8 @@ test("an optional target is a choice even when only one is legal", { timeout: 12
     assert.deepEqual(await placedTargets(page), [],
       "'up to one target' must stay up to the player");
     assert.equal(await page.evaluate(() => window.__dispatched), null);
+    await page.getByRole("button", { name: /^skip$/i }).click();
+    assert.deepEqual(await page.evaluate(() => window.__dispatched), { type: "select_targets", targets: [] });
   });
 });
 
@@ -229,13 +221,16 @@ test("clicking a stack tile leaves the hovered card frame exactly as it was", { 
 });
 
 for (const layout of ["panel", "strip"]) {
-  test(`optional last-target Submit selects and submits atomically (${layout})`, { timeout: 120000 }, async () => {
+  test(`optional target clicks and last-pick shortcuts submit once (${layout})`, { timeout: 120000 }, async () => {
     await withFixture("optional-one", async (page) => {
       const bob = page.locator('.decision-option-row[aria-pressed]').filter({ hasText: "Bob" });
       await bob.hover();
       assert.equal(await page.evaluate(() => window.__dispatched), null);
       assert.deepEqual(await placedTargets(page), []);
-      await page.getByRole("button", { name: "Select Bob and submit targets", exact: true }).click();
+      assert.equal(await page.locator(".decision-target-quick-submit").count(), 0);
+      assert.equal(await page.getByRole("button", { name: /^skip$/i }).count(), 1);
+      await bob.click();
+      await page.waitForFunction(() => window.__dispatches.length === 1);
       assert.deepEqual(await page.evaluate(() => window.__dispatched), {
         type: "select_targets", targets: [{ kind: "player", player: 1 }],
       });
@@ -305,6 +300,8 @@ test("a shared type limits the second target and removing the first restores opt
     assert.equal(await pick("Equipment").isDisabled(), true);
     assert.equal(await pick("Construct").isEnabled(), true);
     assert.equal(await pick("Giant").isEnabled(), true);
+    // Leave the button's 100 ms duplicate-press guard before deselecting.
+    await page.waitForTimeout(120);
     await pick("Bear").click();
     await pick("Equipment").click();
     assert.equal(await pick("Giant").isDisabled(), true);

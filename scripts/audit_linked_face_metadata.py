@@ -14,7 +14,7 @@ def differences(a,b,path=''):
  if a==b:return[]
  return[dict(path=path,before=a,after=b)]
 d=load(PREFIX+'-reproductions.json');process=load(PREFIX+'-process.json');assert process['exit_code']==0 and process['binary_sha256_before']==process['binary_sha256_after']==d['provenance']['binary_sha256']
-assert sha(ROOT/'crates/ironsmith-tools/tests/runtime_linked_face_cost_reproductions.rs')==d['provenance']['source_sha256'];assert sha(ROOT/'crates/ironsmith-tools/tests/support/canonical_linked_fixture.rs')==d['provenance']['helper_sha256']
+assert sha(ROOT/'crates/ironsmith-tools/tests/audit_sources/runtime_linked_face_cost_reproductions.rs')==d['provenance']['source_sha256'];assert sha(ROOT/'crates/ironsmith-tools/tests/support/canonical_linked_fixture.rs')==d['provenance']['helper_sha256']
 artifacts=load(PREFIX+'-artifacts.json');all_artifacts=artifacts[:];deltas=[];linked={}
 for f in d['linkage_families']:
  all_artifacts.extend(f['unlinked_artifacts'])

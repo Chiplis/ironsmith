@@ -1,1 +1,0 @@
-use ironsmith_compiled_artifact::CompiledCardArtifact;

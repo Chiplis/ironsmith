@@ -1,7 +1,5 @@
 import useGameSounds from "@/hooks/useGameSounds";
 import useUiText from "@/i18n/useUiText";
-import { zoneHasLegalTargets } from "@/lib/zone-piles";
-import { createFrameStore } from "@/lib/frame-store";
 import { createCardVisualSnapshotCache } from "@/lib/card-visual-snapshot";
 import { objectExistsInState } from "@/lib/inspector-selection";
 import { startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -17,7 +15,6 @@ import useGraphicsQuality from "@/hooks/useGraphicsQuality";
 import ForgeBoard from "@/components/board/ForgeBoard";
 import CardStackPile from "@/components/right-rail/CardStackPile";
 import useCardStackMode from "@/hooks/useCardStackMode";
-import { noteCastDrag, noteCastRelease } from "@/lib/stack-cast-origins";
 import TableCore from "@/components/board/TableCore";
 import HandZone from "@/components/board/HandZone";
 import RematchDeckView from "@/components/board/RematchDeckView";
@@ -47,14 +44,8 @@ import { buildCombatStateArrows } from "@/lib/combat-arrows";
 import { samePlayerId } from "@/lib/player-display";
 import { sameActionRef } from "@/lib/sync-commands";
 import {
-  dropTargetCandidateFromElements,
-  legalTargetForDropCandidates,
-  castIntentSourcePoint,
   castMayNeedTargets,
   plainRect,
-  pointIsOutsideRect,
-  shouldBeginTargetCastIntent,
-  targetDecisionAllowsNoTargets,
 } from "@/lib/hand-drag-intent";
 import { requestObjectSelection } from "@/lib/object-selection";
 import { useHandOpen, useHandShellLift } from "@/lib/hand-open";
@@ -134,14 +125,6 @@ function activeBattlefieldPlacementSlot() {
   if (!Number.isFinite(row) || !Number.isFinite(column)) return null;
   return { row, column, anchorRect: plainRect(slot.getBoundingClientRect()), automatic: slot.hasAttribute("data-placement-id"),
     region: slot.getAttribute("data-placement-region") || null };
-}
-
-function dropTargetCandidateAtPoint(x, y) {
-  if (typeof document === "undefined") return null;
-  const elements = typeof document.elementsFromPoint === "function"
-    ? document.elementsFromPoint(x, y)
-    : [document.elementFromPoint(x, y)].filter(Boolean);
-  return dropTargetCandidateFromElements(elements);
 }
 
 function getTrackedZoneCards(player, zone) {
@@ -756,8 +739,7 @@ export default function Workspace({
   const [pinnedInspectorObjectId, setPinnedInspectorObjectId] = useState(null);
   const [suppressFallbackInspector, setSuppressFallbackInspector] = useState(false);
   const [handActionMenu, setHandActionMenu] = useState(null);
-  const { setHandAim } = useStackCast();
-  const [pendingCastTargetDrop, setPendingCastTargetDrop] = useState(null);
+  const { beginDrop, paymentTargets } = useStackCast();
   const [zoneActivityByPlayer, setZoneActivityByPlayer] = useState({});
   const [transientInspectorPreviews, setTransientInspectorPreviews] = useState([]);
   const [transientInspectorPreviewIndex, setTransientInspectorPreviewIndex] = useState(0);
@@ -773,7 +755,6 @@ export default function Workspace({
   useEffect(() => () => cardVisualSnapshots.dispose(), [cardVisualSnapshots]);
   const processedRuntimeZoneTransitionIdsRef = useRef(new Set());
   const transitionInspectorRevealTimerRef = useRef(null);
-  const castIntentDispatchKeyRef = useRef(null);
   const {
     game,
     state,
@@ -793,7 +774,7 @@ export default function Workspace({
     updateCombatStateArrows,
     updateStackArrows,
   } = useCombatArrowControls();
-  const { endDrag, markCastIntent, resumeDrag, setCastTargetPreview, startDrag } = useDragActions();
+  const { endDrag, startDrag } = useDragActions();
   const dragState = useDragSession();
   const {
     clearPendingPlacement,
@@ -829,7 +810,7 @@ export default function Workspace({
   const selectedObjectIsValid = objectExistsInState(state, selectedObjectId);
   const decision = state?.decision || null;
   const combatDeclarationActive = decision?.kind === "attackers" || decision?.kind === "blockers";
-  const targetHighlightDecision = decision?.kind === "targets" ? decision : dragState?.castIntent?.targetDecision;
+  const targetHighlightDecision = decision?.kind === "targets" ? decision : null;
   const legalTargetObjectIds = useMemo(() => {
     const ids = new Set();
     if (!targetHighlightDecision || targetHighlightDecision.kind !== "targets") return ids;
@@ -855,8 +836,8 @@ export default function Workspace({
     return ids;
   }, [targetHighlightDecision]);
   const stackTargetPresentation = useMemo(
-    () => buildStackTargetPresentation(state, zoneViews, focusedStackObjectId ?? selectedObjectId),
-    [focusedStackObjectId, selectedObjectId, state, zoneViews]
+    () => buildStackTargetPresentation(state, zoneViews, paymentTargets ? null : focusedStackObjectId ?? selectedObjectId, paymentTargets),
+    [focusedStackObjectId, selectedObjectId, state, zoneViews, paymentTargets]
   );
   // Hovering a decision option that stands for a card in a pile opens that
   // pile, so the card has something on screen to highlight and to sit beside.
@@ -913,7 +894,7 @@ export default function Workspace({
     setTransientInspectorPreviewIndex(0);
   }, []);
 
-  const targetingModeActive = Boolean(dragState?.castIntent) || decision?.kind === "targets";
+  const targetingModeActive = decision?.kind === "targets";
   const previousTargetingModeRef = useRef(false);
   useEffect(() => {
     const wasTargeting = previousTargetingModeRef.current;
@@ -1201,6 +1182,11 @@ export default function Workspace({
       return undefined;
     }
 
+    if (paymentTargets) {
+      // The source and targets are already mounted when the payment menu opens.
+      updateStackArrows(stackTargetPresentation.arrows);
+      return undefined;
+    }
     let firstFrameId = 0;
     let secondFrameId = 0;
     firstFrameId = window.requestAnimationFrame(() => {
@@ -1218,6 +1204,7 @@ export default function Workspace({
     combatDeclarationActive,
     effectiveZoneViews,
     stackArrowSignature,
+    paymentTargets,
     stackTargetPresentation.arrows,
     updateStackArrows,
   ]);
@@ -1469,7 +1456,7 @@ export default function Workspace({
     [setStatus]
   );
 
-  const triggerPriorityCardAction = useCallback((requestedAction, card = null, placementSlot = null) => {
+  const triggerPriorityCardAction = useCallback((requestedAction, card = null, placementSlot = null, stackDrop = false) => {
     const currentDecision = state?.decision || null;
     if (currentDecision?.kind !== "priority") return false;
     const liveAction = (currentDecision.actions || []).find((action) => (
@@ -1484,7 +1471,7 @@ export default function Workspace({
       card
       && (liveAction.kind === "cast_spell" || liveAction.kind === "play_land")
     ) {
-      if (!castMayNeedTargets(liveAction)) {
+      if (!stackDrop && !castMayNeedTargets(liveAction)) {
         finishRelease = settleHeldCard(card.id, liveAction.kind === "play_land" && graphicsQuality !== "off");
       }
       if (placementSlot && !placementSlot.automatic) commitPlacementSlot(card, placementSlot);
@@ -1507,63 +1494,6 @@ export default function Workspace({
     clearPendingPlacement();
     return true;
   }, [cancelDecision, clearPendingPlacement, commitPlacementSlot, dispatch, graphicsQuality, isSnapshotRendered, reservePlacement, state?.decision]);
-
-  useEffect(() => {
-    if (!dragState) {
-      castIntentDispatchKeyRef.current = null;
-      return undefined;
-    }
-
-    const beginIntentIfOutsideHand = (event) => {
-      if (dragState.castIntent || !shouldBeginTargetCastIntent(dragState.actions)) return;
-      if (!pointIsOutsideRect(
-        dragState.sourceContainerRect,
-        event?.clientX ?? dragState.currentX,
-        event?.clientY ?? dragState.currentY,
-      )) return;
-
-      const action = dragState.actions[0];
-      const dispatchKey = `${dragState.objectId}:${dragState.startX}:${dragState.startY}`;
-      if (castIntentDispatchKeyRef.current === dispatchKey) return;
-      castIntentDispatchKeyRef.current = dispatchKey;
-      const sourcePoint = castIntentSourcePoint({ ...dragState,
-        currentX: event?.clientX ?? dragState.currentX,
-        currentY: event?.clientY ?? dragState.currentY,
-      });
-      markCastIntent(sourcePoint);
-      // A unique cast can enter the engine's targeting decision immediately.
-      // When several payment/cast paths exist, keep this as a provisional
-      // target gesture until the player chooses one at the release point.
-      if (dragState.actions.length === 1) {
-        triggerPriorityCardAction(action, dragState.card, null);
-      }
-    };
-
-    const frameId = requestAnimationFrame(beginIntentIfOutsideHand);
-    document.addEventListener("pointermove", beginIntentIfOutsideHand, { passive: true });
-    return () => {
-      cancelAnimationFrame(frameId);
-      document.removeEventListener("pointermove", beginIntentIfOutsideHand);
-    };
-  }, [
-    dragState,
-    markCastIntent,
-    triggerPriorityCardAction,
-  ]);
-
-  const previewObjectId = dragState?.objectId;
-  const previewActions = dragState?.actions;
-  const previewCastIntent = dragState?.castIntent;
-  useEffect(() => {
-    if (!previewCastIntent || previewActions.length < 2 || previewCastIntent.targetDecision) return;
-    let cancelled = false;
-    game.previewCastTargets(previewActions, state?.perspective ?? 0).then((targetDecision) => {
-      if (!cancelled) setCastTargetPreview(previewObjectId, previewCastIntent.startedAt, targetDecision);
-    }).catch((error) => {
-      if (!cancelled) setStatus(`Target preview failed: ${error?.message || error}`, true);
-    });
-    return () => { cancelled = true; };
-  }, [game, previewCastIntent, previewObjectId, previewActions, state?.perspective, setCastTargetPreview, setStatus]);
 
   const requestHandCardAction = useCallback(({
     objectId,
@@ -1620,139 +1550,13 @@ export default function Workspace({
     return () => window.removeEventListener(HAND_KEYBOARD_CAST_EVENT, onKeyboardCast);
   }, [requestHandCardAction]);
 
-  useEffect(() => {
-    if (!pendingCastTargetDrop) return;
-    if (decision == null) return;
-    if (decision.kind === "priority") {
-      if (!pendingCastTargetDrop.sawIntermediateDecision) return;
-      const clearFrameId = requestAnimationFrame(() => {
-        setPendingCastTargetDrop(null);
-      });
-      return () => cancelAnimationFrame(clearFrameId);
-    }
-    const frameId = requestAnimationFrame(() => {
-      // Payment and additional-cost decisions can sit between declaring the
-      // cast and choosing targets. Keep the remembered release target through
-      // those steps, but note that returning to priority means the cast was
-      // cancelled and the gesture should be discarded.
-      if (decision.kind !== "targets") {
-        setPendingCastTargetDrop((current) => (
-          current && !current.sawIntermediateDecision
-            ? { ...current, sawIntermediateDecision: true }
-            : current
-        ));
-        return;
-      }
-      if (!samePlayerId(decision.player, state?.perspective)) {
-        setPendingCastTargetDrop(null);
-        return;
-      }
-
-      if (pendingCastTargetDrop.candidate?.kind === "zone") {
-        setPendingCastTargetDrop(null);
-        if (zoneHasLegalTargets(state, decision, pendingCastTargetDrop.candidate)) {
-          window.dispatchEvent(new CustomEvent("ironsmith:open-target-zone", {
-            detail: pendingCastTargetDrop.candidate,
-          }));
-        }
-        return;
-      }
-
-      const currentCandidate = dropTargetCandidateAtPoint(
-        pendingCastTargetDrop.x,
-        pendingCastTargetDrop.y,
-      );
-      const target = legalTargetForDropCandidates(decision, [
-        pendingCastTargetDrop.candidate,
-        currentCandidate,
-      ]);
-      setPendingCastTargetDrop(null);
-      // The release looked like a target when it happened but is not one now
-      // that the engine has asked. Leave the decision open to be aimed again
-      // rather than throwing the cast away.
-      if (!target) return;
-
-      window.dispatchEvent(new CustomEvent("ironsmith:target-choice", {
-        detail: {
-          target,
-          submitIfComplete: true,
-          fromHandDrag: true,
-          point: { x: pendingCastTargetDrop.x, y: pendingCastTargetDrop.y },
-        },
-      }));
-    });
-    return () => cancelAnimationFrame(frameId);
-  }, [decision, pendingCastTargetDrop, state]);
-
   // Handle drag drop — if user drops on the battlefield area, dispatch the action
   useEffect(() => {
     const onPointerUp = (e) => {
       const placementSlot = activeBattlefieldPlacementSlot();
       const ds = endDrag();
       if (!ds || !ds.actions || ds.actions.length === 0) return;
-      // The card stack launches the spell's comet from here.
-      noteCastRelease(ds.cardName, e.clientX, e.clientY);
       const el = document.elementFromPoint(e.clientX, e.clientY);
-      if (ds.castIntent) {
-        if (ds.actions.length === 1 && (decision?.kind === "targets" || decision?.kind === "priority")) {
-          setHandAim({
-            decision,
-            objectId: ds.objectId,
-            stableId: ds.card?.stable_id ?? ds.objectId,
-            sourcePoint: ds.castIntent.sourcePoint,
-            motion: createFrameStore(),
-            point: { x: e.clientX, y: e.clientY },
-          });
-        }
-        const candidate = dropTargetCandidateAtPoint(e.clientX, e.clientY);
-        const targetDecision = state?.decision?.kind === "targets"
-          ? state.decision
-          : ds.castIntent.targetDecision;
-        const optionalTargets = targetDecisionAllowsNoTargets(targetDecision);
-        const missedTarget = !optionalTargets && (!candidate || (targetDecision?.kind === "targets"
-          && !legalTargetForDropCandidates(targetDecision, [candidate])
-          && !zoneHasLegalTargets(state, targetDecision, candidate)));
-        clearHover();
-        // Letting go over dead space is not a decision to cancel. The cast
-        // stays where it is and its targeting arrow goes back to following the
-        // mouse, so the player can keep aiming; only a deliberate click on
-        // dead space cancels it. A provisional gesture — several ways to cast
-        // the card — has started nothing in the engine, so it just ends.
-        if (missedTarget) {
-          setPendingCastTargetDrop(null);
-          // With one way to cast it the spell is already on the stack, so the
-          // decision's own arrow takes over the aiming. With several, nothing
-          // has entered the engine yet and there would be nothing to aim at,
-          // so the gesture keeps going without the button until a click picks
-          // a target or a second release over dead space lets it go.
-          if (ds.actions.length > 1 && !ds.held) resumeDrag(ds);
-          return;
-        }
-        const pendingTargetDrop = {
-          candidate,
-          x: e.clientX,
-          y: e.clientY,
-          sourceObjectId: ds.objectId,
-        };
-        setPendingCastTargetDrop(pendingTargetDrop);
-        if (ds.actions.length > 1) {
-          requestHandCardAction({
-            objectId: ds.objectId,
-            cardName: ds.cardName,
-            card: ds.card,
-            actions: ds.actions,
-            anchorRect: {
-              left: e.clientX,
-              top: e.clientY,
-              right: e.clientX,
-              bottom: e.clientY,
-              width: 0,
-              height: 0,
-            },
-          });
-        }
-        return;
-      }
       const currentDecision = state?.decision || null;
       if (currentDecision?.kind !== "priority") {
         return;
@@ -1787,6 +1591,8 @@ export default function Workspace({
         (currentDecision.actions || []).map((action) => Number(action?.index))
       );
 
+      const stackDrop = ds.actions.some(action =>
+        action.kind === "cast_spell" || action.kind === "activate_ability");
       if (ds.actions.length === 1) {
         const onlyAction = ds.actions[0];
         if (!currentActionIndices.has(Number(onlyAction?.index))) {
@@ -1797,11 +1603,13 @@ export default function Workspace({
         if (!Number.isFinite(dx) || !Number.isFinite(dy) || ((dx * dx) + (dy * dy)) < SINGLE_ACTION_AUTO_DROP_MIN_DISTANCE_SQ) {
           return;
         }
-        if (!castMayNeedTargets(onlyAction)) window.__castParticles?.(e.clientX, e.clientY, ds.glowKind || "spell");
-        triggerPriorityCardAction(onlyAction, ds.card, placementSlot);
+        if (stackDrop) beginDrop(ds, e);
+        else if (!castMayNeedTargets(onlyAction)) window.__castParticles?.(e.clientX, e.clientY, ds.glowKind || "spell");
+        triggerPriorityCardAction(onlyAction, ds.card, placementSlot, stackDrop);
         return;
       }
 
+      if (stackDrop) beginDrop(ds, e);
       // Multiple possible actions use the same small action-only picker as a
       // hand click. The card itself remains the readable full-card surface.
       if (nonDesktopViewport) {
@@ -1812,8 +1620,8 @@ export default function Workspace({
           return;
         }
         if (liveActions.length === 1) {
-          if (!castMayNeedTargets(liveActions[0])) window.__castParticles?.(e.clientX, e.clientY, ds.glowKind || "spell");
-          triggerPriorityCardAction(liveActions[0], ds.card, placementSlot);
+          if (!stackDrop && !castMayNeedTargets(liveActions[0])) window.__castParticles?.(e.clientX, e.clientY, ds.glowKind || "spell");
+          triggerPriorityCardAction(liveActions[0], ds.card, placementSlot, stackDrop);
           clearHover();
           return;
         }
@@ -1855,12 +1663,10 @@ export default function Workspace({
 
     const onPointerCancel = () => {
       endDrag();
-      setPendingCastTargetDrop(null);
     };
 
     const onWindowBlur = () => {
       endDrag();
-      setPendingCastTargetDrop(null);
     };
 
     document.addEventListener("pointerup", onPointerUp);
@@ -1873,12 +1679,10 @@ export default function Workspace({
     };
   }, [
     clearHover,
-    decision,
     endDrag,
-    setHandAim,
+    beginDrop,
     nonDesktopViewport,
     requestHandCardAction,
-    resumeDrag,
     state,
     triggerPriorityCardAction,
   ]);
@@ -1913,11 +1717,6 @@ export default function Workspace({
   ]);
 
   const cardStackMode = useCardStackMode();
-  const castDragName = dragState?.cardName ?? null;
-  useEffect(() => {
-    noteCastDrag(castDragName);
-  }, [castDragName]);
-
   const closeFloatingCardPreview = useCallback(() => {
     setSelectedObjectId(null);
     setPinnedInspectorObjectId(null);
@@ -1981,7 +1780,6 @@ export default function Workspace({
           onClose={() => {
             setHandActionMenu(null);
             clearPendingPlacement();
-            setPendingCastTargetDrop(null);
           }}
           variant="game"
         />

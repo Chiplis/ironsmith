@@ -1,12 +1,8 @@
 //! Directed relationships preserve distinct local durations and shared bounds.
-use ironsmith::{CardDefinition,Effect,GameState,ObjectId,PlayerId,Zone};
+use ironsmith::{Effect, GameState, ObjectId, PlayerId, Zone};
 use ironsmith::effects::{EffectContext,execute_effect};
 use ironsmith::target::ChooseSpec;
-#[path="custom_final_next_wave_support.rs"] mod source_routes;
 const A:PlayerId=PlayerId(0);const B:PlayerId=PlayerId(1);
-fn definitions(name:&str,text:&str)->[CardDefinition;2]{
- source_routes::definitions(&serde_json::json!({"name":name,"executable_text":text})).unwrap()
-}
 fn object(game:&mut GameState,owner:PlayerId,types:&str)->ObjectId{let def=ironsmith_compiler_runtime::compile_to_runtime_definition(types,&format!("Type: {types}\n{}",if types.contains("Creature"){"Power/Toughness: 2/2"}else{""}),false).unwrap();game.create_object_from_definition(&def,owner,Zone::Battlefield)}
 // Use the ordinary public continuous-effect owner so current type changes
 // and link-duration invalidation are observed in the same gameplay world.
@@ -76,19 +72,4 @@ fn typed_link_filter_words_rewrite_without_renaming_opaque_relation_identity(){
  let link=rewritten.downcast_ref::<ironsmith::effects::LinkPermanentsEffect>().unwrap();
  for spec in [&link.source,&link.target]{let ChooseSpec::Object(filter)=spec else{panic!("object operand changed kind")};assert_eq!(filter.colors,Some(ironsmith::color::ColorSet::BLUE));}
  assert_eq!(link.relation,"black relation");assert!(link.require_creatures);
-}
-fn exact_source()->serde_json::Value{
- let fixture:serde_json::Value=serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/msem-overclock-links.json")).unwrap();fixture["mechanics"][0]["representative_cards"][0].clone()
-}
-fn enter_for_source(game:&mut GameState,card:&CardDefinition)->ObjectId{
- let hand=game.create_object_from_definition(card,A,Zone::Hand);let stable=game.object(hand).unwrap().stable_id;
- let outcome=execute_effect(game,&Effect::new(ironsmith::effects::MoveToZoneEffect::new(ChooseSpec::SpecificObject(hand),Zone::Battlefield,false)),&mut EffectContext::new_default(hand,A)).unwrap();
- for event in outcome.events{game.queue_trigger_event(Default::default(),event);}
- game.find_object_by_stable_id(stable).unwrap()
-}
-fn resolve_entry_triggers(game:&mut GameState){
- let mut queue=ironsmith::triggers::TriggerQueue::new();let mut dm=ironsmith::decision::SelectFirstDecisionMaker;
- ironsmith::game_loop::drain_pending_trigger_events_with_dm(game,&mut queue,&mut dm).unwrap();
- ironsmith::game_loop::put_triggers_on_stack_with_dm(game,&mut queue,&mut dm).unwrap();
- while !game.stack.is_empty(){ironsmith::game_loop::resolve_stack_entry_with(game,&mut dm).unwrap().expect_complete();ironsmith::game_loop::drain_pending_trigger_events_with_dm(game,&mut queue,&mut dm).unwrap();ironsmith::game_loop::put_triggers_on_stack_with_dm(game,&mut queue,&mut dm).unwrap();}
 }

@@ -1,4 +1,5 @@
 //! Complete physical source admission; native and artifact routes compile independently.
+#[path = "custom_final_next_wave_support.rs"]
 mod custom_final_next_wave_support;
 use custom_final_next_wave_support::definitions;
 use serde_json::Value;
@@ -13,8 +14,6 @@ fn full_family(fixture:&str,keyword:&str,expected:&[&str])->Vec<Value> {
  assert_eq!(actual,expected,"exact physical family inventory");assert_eq!(sources.len(),actual.len(),"no duplicate source keys");sources
 }
 const MALIGN:&[&str]=&["msem:Angelic Tactician_LIP", "msem:Charging Lance_LIP", "msem:Dogmatic Tactician_LIP", "msem:Fanatical Vanguard_LIP", "msem:Hateful Hunter_LIP", "msem:Instinctive Commander_LIP", "msem:Lurid Battlemaster_LIP", "msem:Rallied Purifier_LIP", "msem:Reckless Slayer_LIP", "msem:Vengeful Purifier_LIP", "msem:Vicious Orator_LIP", "msem:Vinza, Adamant Firebrand_LIP"];
-const UNITE:&[&str]=&["revolution:Caller of the Great Bears_KUT", "revolution:Combat-Form Instructor_KUT", "revolution:Courtyard Sanctifier_KUT", "revolution:Cunning Pal Rai Yuk_KUT", "revolution:Guru of Tumbling Stone_KUT", "revolution:Monastery Flagdancers_KUT", "revolution:Paro Katsang Avenger_KUT", "revolution:Pass Pilgrim_KUT", "revolution:Rakshasa Initiate_KUT", "revolution:Seekers of Khembul_KUT", "revolution:Snow-Pass Guardian_KUT", "revolution:Spirit of the First Dawn_KUT", "revolution:Sunflare Disciple_KUT", "revolution:Sunrise Mentor_KUT", "revolution:Tender of the Heartglade_KUT", "revolution:Combat-Form Instructor (Avatar)_PRO_KUT", "revolution:Guru of Tumbling Stone (Avatar)_PRO_KUT", "revolution:Monastery Flagdancers (Avatar)_PRO_KUT", "revolution:Sunflare Disciple (Avatar)_PRO_KUT"];
-
 use ironsmith::{CardDefinition,Effect,GameState,ObjectId,PlayerId,Zone};
 use ironsmith::decision::AttackerDeclaration;
 use ironsmith::combat_state::{AttackTarget,CombatState};
@@ -65,10 +64,4 @@ fn full_source_malign_grant_adds_an_independent_entry_instance_and_ends_with_pro
   let second=enter(&mut game,&recipient,A);assert_eq!(game.counter_count(second,CounterType::PlusOnePlusOne),1);
   assert_eq!(game.counter_count(first,CounterType::PlusOnePlusOne),2,"existing counters survive grant removal");
  }
-}
-
-struct UniteChoices { accept:bool, chosen:Vec<ObjectId> }
-impl ironsmith::decision::DecisionMaker for UniteChoices {
- fn decide_boolean(&mut self,_:&GameState,_:&ironsmith::decisions::context::BooleanContext)->bool{self.accept}
- fn decide_objects(&mut self,_:&GameState,ctx:&ironsmith::decisions::context::SelectObjectsContext)->Vec<ObjectId>{ctx.candidates.iter().filter(|candidate|candidate.legal&&self.chosen.contains(&candidate.id)).map(|candidate|candidate.id).collect()}
 }

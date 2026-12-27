@@ -1,6 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
 import { startTransition, createContext, useLayoutEffect, useContext, useEffect, useState, useCallback, useMemo, useRef, useSyncExternalStore } from "react";
-import { castHoverTargetAtPoint } from "@/lib/hand-drag-intent";
 
 import { StackCastProvider } from "./StackCastContext";
 import { createFrameStore } from "@/lib/frame-store";
@@ -118,56 +117,12 @@ export function DragProvider({ children }) {
   const updateDrag = useCallback((x, y) => {
     const prev = dragStateRef.current;
     if (!prev || (prev.currentX === x && prev.currentY === y)) return;
-    const hit = prev.castIntent ? castHoverTargetAtPoint(x, y) : null;
-    const hoverChanged = JSON.stringify(prev.hoverCandidate ?? null) !== JSON.stringify(hit);
-    const next = { ...prev, currentX: x, currentY: y,
-      hoverCandidate: hoverChanged ? hit : prev.hoverCandidate };
+    const next = { ...prev, currentX: x, currentY: y };
     dragStateRef.current = next;
-    // Pointer and hover changes belong to frame subscribers. Publishing a new
+    // Pointer changes belong to frame subscribers. Publishing a new
     // session here rerenders every battlefield card when the target changes.
     motion.set(next);
   }, [motion]);
-
-  const markCastIntent = useCallback((sourcePoint) => {
-    setDragState((prev) => {
-      if (!prev || prev.castIntent) return prev;
-      const next = {
-        ...prev,
-        hoverCandidate: castHoverTargetAtPoint(prev.currentX, prev.currentY),
-        castIntent: {
-          sourcePoint,
-          startedAt: Date.now(),
-        },
-      };
-      dragStateRef.current = next;
-      return next;
-    });
-  }, [setDragState]);
-
-  const setCastTargetPreview = useCallback((objectId, startedAt, targetDecision) => {
-    setDragState((prev) => {
-      if (!prev?.castIntent || prev.objectId !== objectId || prev.castIntent.startedAt !== startedAt) return prev;
-      const next = { ...prev, castIntent: { ...prev.castIntent, targetDecision } };
-      dragStateRef.current = next;
-      return next;
-    });
-  }, [setDragState]);
-
-  /**
-   * Put a released gesture back in the player's hands without the button.
-   *
-   * A card with more than one way to be cast has not entered the engine yet,
-   * so letting go over dead space leaves nothing to keep aiming at. Rather
-   * than throw the cast away, the gesture itself carries on: the aim follows
-   * the bare pointer until a click picks a target or drops it.
-   */
-  const resumeDrag = useCallback((snapshot) => {
-    if (!snapshot) return null;
-    const next = { ...snapshot, keyboard: true, held: true };
-    dragStateRef.current = next;
-    setDragState(next);
-    return next;
-  }, [setDragState]);
 
   const endDrag = useCallback(() => {
     const state = dragStateRef.current;
@@ -177,8 +132,8 @@ export function DragProvider({ children }) {
   }, [setDragState]);
 
   const actions = useMemo(
-    () => ({ startDrag, updateDrag, markCastIntent, setCastTargetPreview, resumeDrag, endDrag }),
-    [startDrag, updateDrag, markCastIntent, setCastTargetPreview, resumeDrag, endDrag]
+    () => ({ startDrag, updateDrag, endDrag }),
+    [startDrag, updateDrag, endDrag]
   );
 
   const commitPlacementSlot = useCallback((card, slot) => {
@@ -336,8 +291,8 @@ export function useDragActions() {
 
 export function useDrag() {
   const dragState = useDragState();
-  const { startDrag, updateDrag, markCastIntent, endDrag } = useDragActions();
-  return { dragState, startDrag, updateDrag, markCastIntent, endDrag };
+  const { startDrag, updateDrag, endDrag } = useDragActions();
+  return { dragState, startDrag, updateDrag, endDrag };
 }
 
 export function usePlacementSlots() {

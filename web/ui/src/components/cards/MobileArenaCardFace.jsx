@@ -27,7 +27,7 @@ function IndicatorRow({ children }) {
   return <div className="arena-permanent-indicators" ref={ref}>{children}</div>;
 }
 
-export default function MobileArenaCardFace({ card, name, artUrl, pending, primary, manaChoices, manaStripOpen, onManaChoice, children }) {
+export default function MobileArenaCardFace({ card, name, artUrl, pending, primary, manaChoices, manaStripOpen, onManaChoice, chosenValues, children }) {
   const ui = useUiText();
   const kind = arenaPermanentKind(card);
   const manaColors = manaStripOpen && manaChoices?.length
@@ -42,6 +42,7 @@ export default function MobileArenaCardFace({ card, name, artUrl, pending, prima
     style={{ '--arena-frame': arenaFrameColor(card) }}>
     {!token && <div className="arena-permanent-name" data-summoning-sick={nameSick || undefined}
       title={nameSick ? `${name || card.name} — ${ui('Summoning sickness')}` : name || card.name}>{name || card.name}</div>}
+    {chosenValues}
     <div className="arena-permanent-art" data-summoning-sick={nameSick || undefined}>
       <LoadingCardArt src={cardArtCropUrl(artUrl)} sourceKey={artUrl} pending={pending}
         colors={cardArtColors(card)} variant="battlefield" alt="" draggable={false} />

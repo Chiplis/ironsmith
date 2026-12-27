@@ -1,11 +1,8 @@
 //! Actual source clauses plus independent initial-state and trigger-provider negatives.
-#[path="custom_final_next_wave_support.rs"] mod support;
 use ironsmith::{GameState,CardDefinition,PlayerId,ObjectId,Zone,Effect};
 use ironsmith::effects::{execute_effect,EffectContext};
 use ironsmith::effect::{Restriction,Until};
 const A:PlayerId=PlayerId(0);const B:PlayerId=PlayerId(1);
-const FIND:&str="This turn, players can't search libraries, bring cards from outside the game into game zones, or move cards that began the game face down in the command zone out of the command zone. (An unlocked puzzlebox cannot be unlocked again.)\nDraw a card.";
-fn routes(name:&str,text:&str)->[CardDefinition;2]{support::definitions(&serde_json::json!({"name":name,"executable_text":text})).unwrap()}
 fn blank()->CardDefinition{ironsmith_compiler_runtime::compile_to_runtime_definition("Ordinary witness","Type: Creature — Fox\nPower/Toughness: 2/2",false).unwrap()}
 fn prohibit(game:&mut GameState,source:ObjectId){execute_effect(game,&Effect::cant_until(Restriction::MoveBetweenZones{from:Zone::Command,to:None,initial_state:Some((Zone::Command,true)),cards_only:true},Until::EndOfTurn),&mut EffectContext::new_default(source,A)).unwrap();}
 #[test]

@@ -2,11 +2,32 @@
 #[path = "../aminatou_body.rs"]
 mod r#aminatou_body;
 
+#[path = "../attached_combat_conjunctions.rs"]
+mod r#attached_combat_conjunctions;
+
+#[path = "../attached_control_bodies.rs"]
+mod r#attached_control_bodies;
+
+#[path = "../attachment_prohibitions.rs"]
+mod r#attachment_prohibitions;
+
+#[path = "../attacked_turn_permissions.rs"]
+mod r#attacked_turn_permissions;
+
 #[path = "../bare_object_noun_counter_recipients.rs"]
 mod r#bare_object_noun_counter_recipients;
 
+#[path = "../bounded_named_deck_limits.rs"]
+mod r#bounded_named_deck_limits;
+
 #[path = "../cast_timing_windows.rs"]
 mod r#cast_timing_windows;
+
+#[path = "../chosen_counter_kinds.rs"]
+mod r#chosen_counter_kinds;
+
+#[path = "../color_disjunction_targets.rs"]
+mod r#color_disjunction_targets;
 
 #[path = "../combat_blocked_status.rs"]
 mod r#combat_blocked_status;
@@ -17,20 +38,131 @@ mod r#combat_defending_actor_references;
 #[path = "../command_zone_surfaces.rs"]
 mod r#command_zone_surfaces;
 
+#[path = "../comparative_opponent_restrictions.rs"]
+mod r#comparative_opponent_restrictions;
+
+#[path = "../conditional_animation_pt.rs"]
+mod r#conditional_animation_pt;
+
+#[path = "../continuous_reference_quantities.rs"]
+mod r#continuous_reference_quantities;
+
 #[path = "../counted_number_references.rs"]
 mod r#counted_number_references;
+
+#[path = "../counter_exile_complete_frozen_cards.rs"]
+mod r#counter_exile_complete_frozen_cards;
+
+#[path = "../craft_material_costs.rs"]
+mod r#craft_material_costs;
+
+#[path = "../craft_material_slots.rs"]
+mod r#craft_material_slots;
+
+#[path = "../custom_abound.rs"]
+mod r#custom_abound;
+
+#[path = "../custom_cache_linked.rs"]
+mod r#custom_cache_linked;
+
+#[path = "../custom_casting_middle.rs"]
+mod r#custom_casting_middle;
+
+#[path = "../custom_category_bars.rs"]
+mod r#custom_category_bars;
+
+#[path = "../custom_colossal.rs"]
+mod r#custom_colossal;
+
+#[path = "../custom_deception.rs"]
+mod r#custom_deception;
+
+#[path = "../custom_face_state_selections_next.rs"]
+mod r#custom_face_state_selections_next;
+
+#[path = "../custom_improve.rs"]
+mod r#custom_improve;
+
+#[path = "../custom_integrate_fullsource.rs"]
+mod r#custom_integrate_fullsource;
+
+#[path = "../custom_links_slipstream_sources.rs"]
+mod r#custom_links_slipstream_sources;
+
+#[path = "../custom_malign_unite_sources.rs"]
+mod r#custom_malign_unite_sources;
+
+#[path = "../custom_mana_life_payment.rs"]
+mod r#custom_mana_life_payment;
+
+#[path = "../custom_msem_optional_program.rs"]
+mod r#custom_msem_optional_program;
 
 #[path = "../custom_named_action_source_zones_next.rs"]
 mod r#custom_named_action_source_zones_next;
 
+#[path = "../custom_named_activation_counters.rs"]
+mod r#custom_named_activation_counters;
+
+#[path = "../custom_parameter_programs.rs"]
+mod r#custom_parameter_programs;
+
+#[path = "../custom_revolution_action_source_endgate.rs"]
+mod r#custom_revolution_action_source_endgate;
+
+#[path = "../custom_slipstream.rs"]
+mod r#custom_slipstream;
+
+#[path = "../custom_tithe.rs"]
+mod r#custom_tithe;
+
+#[path = "../custom_traverse.rs"]
+mod r#custom_traverse;
+
+#[path = "../damage_history_quantities.rs"]
+mod r#damage_history_quantities;
+
+#[path = "../delayed_damage_event_watchers_gameplay.rs"]
+mod r#delayed_damage_event_watchers_gameplay;
+
+#[path = "../discarded_this_turn_counts.rs"]
+mod r#discarded_this_turn_counts;
+
+#[path = "../divided_damage_prevention.rs"]
+mod r#divided_damage_prevention;
+
+#[path = "../domain_landwalk.rs"]
+mod r#domain_landwalk;
+
+#[path = "../draw_from_bottom_rule.rs"]
+mod r#draw_from_bottom_rule;
+
 #[path = "../dungeon_game_noun_alias.rs"]
 mod r#dungeon_game_noun_alias;
+
+#[path = "../duration_source_prevention.rs"]
+mod r#duration_source_prevention;
+
+#[path = "../dynamic_keyword_amounts.rs"]
+mod r#dynamic_keyword_amounts;
 
 #[path = "../earthbend_where_x.rs"]
 mod r#earthbend_where_x;
 
+#[path = "../exile_play_mana_spend_permissions.rs"]
+mod r#exile_play_mana_spend_permissions;
+
 #[path = "../extra_turn_bodies.rs"]
 mod r#extra_turn_bodies;
+
+#[path = "../first_activation_cost_alternatives.rs"]
+mod r#first_activation_cost_alternatives;
+
+#[path = "../first_draw_reveals.rs"]
+mod r#first_draw_reveals;
+
+#[path = "../first_turns_cast_prohibition.rs"]
+mod r#first_turns_cast_prohibition;
 
 #[path = "../granted_provoke.rs"]
 mod r#granted_provoke;
@@ -41,11 +173,38 @@ mod r#increment_keyword;
 #[path = "../its_controller_manifest_dread.rs"]
 mod r#its_controller_manifest_dread;
 
+#[path = "../keyword_choice_grants.rs"]
+mod r#keyword_choice_grants;
+
+#[path = "../kheru_complete_morph_counter_permission.rs"]
+mod r#kheru_complete_morph_counter_permission;
+
 #[path = "../leading_condition_targets.rs"]
 mod r#leading_condition_targets;
 
+#[path = "../library_mana_abilities.rs"]
+mod r#library_mana_abilities;
+
+#[path = "../library_top_card_reference.rs"]
+mod r#library_top_card_reference;
+
+#[path = "../life_unit_quantities.rs"]
+mod r#life_unit_quantities;
+
+#[path = "../linked_exile_intet.rs"]
+mod r#linked_exile_intet;
+
+#[path = "../linked_exile_private_inspection.rs"]
+mod r#linked_exile_private_inspection;
+
+#[path = "../lose_all_player_counters.rs"]
+mod r#lose_all_player_counters;
+
 #[path = "../mana_gated_restriction_pair.rs"]
 mod r#mana_gated_restriction_pair;
+
+#[path = "../next_play_and_flashback.rs"]
+mod r#next_play_and_flashback;
 
 #[path = "../ordinary_face_down_bodies.rs"]
 mod r#ordinary_face_down_bodies;
@@ -53,20 +212,68 @@ mod r#ordinary_face_down_bodies;
 #[path = "../owner_same_name_cast_restriction.rs"]
 mod r#owner_same_name_cast_restriction;
 
+#[path = "../p05_dependant_exile_pool_permissions.rs"]
+mod r#p05_dependant_exile_pool_permissions;
+
+#[path = "../p12_attack_caused_trigger_copy.rs"]
+mod r#p12_attack_caused_trigger_copy;
+
+#[path = "../p12_characteristic_token_modes.rs"]
+mod r#p12_characteristic_token_modes;
+
+#[path = "../p12_copy_exception_keywords.rs"]
+mod r#p12_copy_exception_keywords;
+
+#[path = "../p12_copy_name_exception.rs"]
+mod r#p12_copy_name_exception;
+
+#[path = "../p12_return_transformed_attached.rs"]
+mod r#p12_return_transformed_attached;
+
+#[path = "../p12_room_lock_and_door_mana.rs"]
+mod r#p12_room_lock_and_door_mana;
+
+#[path = "../p12_tapped_and_attacking_copy.rs"]
+mod r#p12_tapped_and_attacking_copy;
+
 #[path = "../p12_trigger_subject_relatives.rs"]
 mod r#p12_trigger_subject_relatives;
+
+#[path = "../p12_turned_face_up_this_turn.rs"]
+mod r#p12_turned_face_up_this_turn;
+
+#[path = "../p12_where_x_history_values.rs"]
+mod r#p12_where_x_history_values;
 
 #[path = "../player_counter_anthems.rs"]
 mod r#player_counter_anthems;
 
+#[path = "../predicate_fallback_readings.rs"]
+mod r#predicate_fallback_readings;
+
 #[path = "../prevention_evidence_bodies.rs"]
 mod r#prevention_evidence_bodies;
+
+#[path = "../prevention_source_riders.rs"]
+mod r#prevention_source_riders;
 
 #[path = "../public_revealed_hand_bodies.rs"]
 mod r#public_revealed_hand_bodies;
 
+#[path = "../reselect_attack_target.rs"]
+mod r#reselect_attack_target;
+
+#[path = "../ring_bearer_references.rs"]
+mod r#ring_bearer_references;
+
 #[path = "../saga_modal_chapters.rs"]
 mod r#saga_modal_chapters;
+
+#[path = "../scaled_for_each_mill.rs"]
+mod r#scaled_for_each_mill;
+
+#[path = "../search_partition_destinations.rs"]
+mod r#search_partition_destinations;
 
 #[path = "../semantic_reference_bindings.rs"]
 mod r#semantic_reference_bindings;
@@ -74,8 +281,29 @@ mod r#semantic_reference_bindings;
 #[path = "../shared_object_verb_pairs.rs"]
 mod r#shared_object_verb_pairs;
 
+#[path = "../source_and_each_exile.rs"]
+mod r#source_and_each_exile;
+
 #[path = "../source_exiled_name_restrictions.rs"]
 mod r#source_exiled_name_restrictions;
 
+#[path = "../source_must_be_blocked.rs"]
+mod r#source_must_be_blocked;
+
 #[path = "../step_scoped_static_permissions.rs"]
 mod r#step_scoped_static_permissions;
+
+#[path = "../suspended_counter_bodies.rs"]
+mod r#suspended_counter_bodies;
+
+#[path = "../tagged_reference_surfaces.rs"]
+mod r#tagged_reference_surfaces;
+
+#[path = "../target_characteristic_comparisons.rs"]
+mod r#target_characteristic_comparisons;
+
+#[path = "../titania_alternative_cost.rs"]
+mod r#titania_alternative_cost;
+
+#[path = "../token_template_follow_ups.rs"]
+mod r#token_template_follow_ups;

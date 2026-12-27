@@ -61,9 +61,3 @@ fn recipient_action_actual_sources_compile_strictly() {
         }
     }
 }
-
-#[path = "custom_final_next_wave_support.rs"]
-mod characteristic_source_support;
-fn characteristic_sources() -> serde_json::Value {
-    serde_json::from_str(include_str!("fixtures/characteristic_transition_sources.json")).unwrap()
-}

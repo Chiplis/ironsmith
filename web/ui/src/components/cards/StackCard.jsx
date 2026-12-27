@@ -3,6 +3,7 @@ import usePriorityHoverPause from "@/hooks/usePriorityHoverPause";
 import { knownFaceDownNames } from "@/lib/look-pile";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useGame } from "@/context/GameContext";
+import { useStackCast } from "@/context/StackCastContext";
 import { useCastObjectHovered, useCastTargeting } from "@/context/DragContext";
 import { useHoverActions } from "@/context/HoverContext";
 import { resolveStackInspectObjectId } from "@/lib/inspector-selection";
@@ -61,6 +62,8 @@ export default function StackCard({
   // decision may be the engine's own (one way to cast the card puts it on the
   // stack at once) or the preview a provisional gesture carries.
   const castIntent = useCastTargeting();
+  const { travelling, droppedEntry } = useStackCast();
+  const receivingDrop = travelling && !isLeaving && droppedEntry.id === entry.id;
   const liveTargetDecision = state?.decision?.kind === "targets" ? state.decision : null;
   const targetDecision = liveTargetDecision || castIntent?.targetDecision || null;
   const targetingMode = Boolean(castIntent) || Boolean(liveTargetDecision);
@@ -218,6 +221,7 @@ export default function StackCard({
   const sharedProps = {
     ref: rootRef,
     "data-object-id": entry.id,
+    "data-receiving-drop": receivingDrop || undefined,
     "data-target-object-ids": targetObjectIdKey,
     "data-card-image-url": artUrl || "",
     "data-card-name": name,

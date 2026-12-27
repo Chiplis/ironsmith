@@ -148,6 +148,7 @@ export default function TableCore({
     legalTargetPlayerIds.has(Number(me?.id)) || legalTargetPlayerIds.has(Number(me?.index));
   const canPickTargetFromBoard = state?.decision?.kind === "targets"
     && samePlayerId(state?.decision?.player, state?.perspective);
+  const canTargetSelf = canPickTargetFromBoard && isPlayerLegalTarget;
   const dispatchPlayerTargetChoice = useCallback(() => {
     if (!canPickTargetFromBoard || !isPlayerLegalTarget) return;
     const targetPlayer = legalTargetPlayerIds.has(Number(me?.id))
@@ -305,7 +306,18 @@ export default function TableCore({
             {me.life}
           </span>
           <div className="player-header-name-stack">
-            {canChoosePerspective ? (
+            {canTargetSelf ? (
+              <button
+                type="button"
+                className="battlefield-name min-w-0 cursor-pointer text-[16px] uppercase tracking-wider font-bold"
+                data-player-target={me.id}
+                data-player-target-name={me.id}
+                onPointerDown={handlePlayerTargetPointerDown}
+                onClick={handlePlayerTargetClick}
+              >
+                {playerDisplayName(players, me)}
+              </button>
+            ) : canChoosePerspective ? (
               <PlayerPerspectiveMenu
                 label={t("action.playingAs")}
                 currentId={state?.perspective ?? me?.id ?? 0}

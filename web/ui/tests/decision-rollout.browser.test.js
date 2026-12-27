@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
@@ -19,13 +20,21 @@ test('decision prompts roll onto the middle strip while the action column stays 
       const kind = scenario.split('&')[0];
       await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/tests/diagnostics-layout.html?kind=${scenario}`, { waitUntil: 'domcontentloaded', timeout: 60000 });
       const panel = page.locator('.battlefield-human-decision-panel');
-      await panel.waitFor();
+      // A required single target submits on click and has no action button.
+      const panelState = scenario === 'targets' ? 'attached' : 'visible';
+      await panel.waitFor({state: panelState});
       await page.waitForTimeout(650);
       await page.getByRole('button', { name: 'Toggle decision', exact: true }).click();
       await page.waitForTimeout(100);
       await page.getByRole('button', { name: 'Toggle decision', exact: true }).click();
-      await panel.waitFor();
+      await panel.waitFor({state: panelState});
       assert.equal(await panel.evaluate(node => node.getAnimations().length), 0, 'the dock does not move');
+      if (scenario === 'targets&scenario=optional-target') {
+        assert.equal(await page.locator('.desktop-decision-window').count(),0);
+        await page.getByRole('button', {name:/^skip$/i}).waitFor();
+        await page.locator('.decision-cancel-button:visible').first().waitFor();
+        continue;
+      }
       if (kind !== 'priority') {
         const windows = page.locator('.table-phase-divider .desktop-decision-window, .desktop-mana-payment-panel');
         await windows.first().waitFor();
@@ -52,6 +61,12 @@ test('decision prompts roll onto the middle strip while the action column stays 
         // The prompt opens on the middle strip; the action column keeps one stack of buttons.
         const win = page.locator('.table-phase-divider .desktop-decision-window');
         await win.waitFor();
+        if (await win.locator('.decision-strip-options-row').count()) {
+          const track = await page.locator('.topbar-phase-shell .phase-track:not(.phase-track--combat)').first().boundingBox();
+          const prompt = await win.boundingBox();
+          assert.ok(Math.abs(prompt.y + prompt.height / 2 - track.y - track.height / 2) < 1,
+            `${scenario} centers the header and choices together on the phase track`);
+        }
         assert.equal(await page.locator('.battlefield-decision-disclosure-toggle').count(), 0, `${kind} has nothing to fold`);
         const fitsDock = async () => panel.evaluate(node => {
           const bounds = node.getBoundingClientRect();
@@ -73,6 +88,27 @@ test('decision prompts roll onto the middle strip while the action column stays 
       }
     }
     await page.emulateMedia({ reducedMotion: 'reduce' });
+    const url = `http://127.0.0.1:${server.httpServer.address().port}/tests/diagnostics-layout.html?kind=select_options&scenario=`;
+    const win = page.locator('.desktop-decision-window');
+    await page.goto(url + 'single-color');
+    await win.waitFor();
+    assert.equal(await win.locator('.decision-option-color-symbol').count(), 5);
+    assert.ok((await win.boundingBox()).width < 360);
+    await win.getByRole('button', {name:'Blue'}).click();
+    assert.deepEqual(await page.evaluate(() => window.__dispatched), {type:'select_options', option_indices:[1]});
+
+    await page.goto(url + 'type-search');
+    const body = win.locator('.desktop-decision-window__body');
+    await body.getByRole('button', {name:'Type 4', exact:true}).hover();
+    const moved = amount => page.waitForFunction(x =>
+      document.querySelector('.desktop-decision-window__body').scrollLeft >= x, amount, {timeout:2500});
+    await page.mouse.wheel(0, 300);
+    await moved(290);
+    await page.mouse.wheel(300, 0);
+    await moved(590);
+    await page.mouse.wheel(0, -600);
+    await page.waitForFunction(() => document.querySelector('.desktop-decision-window__body').scrollLeft === 0, null, {timeout:2500});
+    assert.equal(await page.evaluate(() => window.__dispatched), undefined);
     await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/tests/diagnostics-layout.html?kind=mana_payment`, { waitUntil: 'domcontentloaded', timeout: 60000 });
     await page.locator('.mana-payment-editor').waitFor();
     await page.locator('.desktop-payment-actions').waitFor();

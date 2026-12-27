@@ -1,4 +1,5 @@
 //! Four independent abilities share only the named casting receipt for entry.
+#[path = "custom_final_next_wave_support.rs"]
 mod custom_final_next_wave_support;
 use custom_final_next_wave_support::definitions;
 use ironsmith::{CardDefinition,GameState,PlayerId,ObjectId,Zone,GameProgress};

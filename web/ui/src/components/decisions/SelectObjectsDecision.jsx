@@ -83,9 +83,20 @@ export default function SelectObjectsDecision({
     && candidates.some((c) => String(c.id) === String(hoveredObjectId));
   const showHeader = !stripLayout;
 
+  const single = max === 1;
+  const showSubmit = !single || isObjectSelectionValid(decision, []);
+  const submitObjects = useCallback((ids) => {
+    if (!canAct || !isObjectSelectionValid(decision, ids)) return;
+    clearHover();
+    clearHoverLinkedObjects();
+    dispatch({ type: "select_objects", object_ids: ids }, `Selected ${ids.length} object(s)`);
+    clearChoices?.();
+  }, [canAct, decision, clearHover, clearHoverLinkedObjects, dispatch, clearChoices]);
+
   const chooseObject = useCallback((id, mode = "toggle") => {
+    if (single && mode !== "remove") return submitObjects([id]);
     applyChoice?.({ objectId: id, mode, max });
-  }, [applyChoice, max]);
+  }, [applyChoice, max, single, submitObjects]);
 
   useEffect(() => {
     const onExternalObjectChoice = (event) => {
@@ -124,27 +135,20 @@ export default function SelectObjectsDecision({
   const submitRangeLabel = allowPartialCompletion
     ? `0-${max}`
     : (min === max ? min : `${min}-${max}`);
-  const optionalSingle = decision.choice_step?.text && min === 0 && max === 1;
-  const submitLabel = optionalSingle && canSubmit
-    ? t(selected.length === 0 ? "decision.chooseNone" : "decision.submitPlain")
+  const submitLabel = single ? ui("Skip")
     : t("decision.submit", { progress: `${selected.length}/${submitRangeLabel}` });
-  const handleSubmit = useCallback(() => {
-    dispatch(
-      { type: "select_objects", object_ids: selectedIds },
-      `Selected ${selectedIds.length} object(s)`
-    );
-    clearChoices?.();
-  }, [clearChoices, dispatch, selectedIds]);
+  const handleSubmit = useCallback(() => submitObjects(single ? [] : selectedIds),
+    [single, submitObjects, selectedIds]);
 
   useEffect(() => {
-    if (!onSubmitActionChange) return undefined;
+    if (!showSubmit || !onSubmitActionChange) return undefined;
     onSubmitActionChange({
       label: submitLabel,
       disabled: !canAct || !canSubmit,
       onSubmit: handleSubmit,
     });
     return () => onSubmitActionChange(null);
-  }, [onSubmitActionChange, submitLabel, canAct, canSubmit, handleSubmit]);
+  }, [showSubmit, onSubmitActionChange, submitLabel, canAct, canSubmit, handleSubmit]);
 
   useEffect(() => {
     if (hideTimerRef.current) {
@@ -222,18 +226,16 @@ export default function SelectObjectsDecision({
               const chooseGroup = () => chooseObject(nextGroupedCardChoice(members, selected, max));
               const nextId = nextGroupedCardChoice(members, selected, max);
               const nextSelection = [...selectedIds, nextId];
-              const canQuickSubmit = canAct && selected.length === max - 1
+              const canQuickSubmit = !single && canAct && selected.length === max - 1
                 && nextId != null && !isObjectChosen(selected, nextId)
                 && isObjectSelectionValid(decision, nextSelection);
               const submitGroup = () => {
                 if (!canQuickSubmit) return;
-                clearHover();
-                clearHoverLinkedObjects();
-                dispatch({ type: "select_objects", object_ids: nextSelection }, `Selected ${nextSelection.length} object(s)`);
-                clearChoices?.();
+                submitObjects(nextSelection);
               };
               const isUnavailable = !isSelected && selected.length >= max;
-              const isDisabled = !canAct || !c.legal || isUnavailable;
+              const isDisabled = !canAct || c.legal === false || isUnavailable
+                || (single && !isObjectSelectionValid(decision, [nextId]));
               const controllerId = c?.object_controller != null
                 ? Number(c.object_controller)
                 : objectControllerById.get(String(c.id));
@@ -267,15 +269,7 @@ export default function SelectObjectsDecision({
                   )}
                   style={decisionOptionAccentVars(accent)}
                   disabled={isDisabled}
-                  onPointerDown={(event) => {
-                    if (isDisabled || event.button !== 0) return;
-                    event.preventDefault();
-                    chooseGroup();
-                  }}
-                  onClick={(event) => {
-                    if (isDisabled || event.detail !== 0) return;
-                    chooseGroup();
-                  }}
+                  onClick={chooseGroup}
                   onFocus={() => {
                     hoverCard(c.id);
                     setHoverLinkedObjects([c.id]);
@@ -309,7 +303,7 @@ export default function SelectObjectsDecision({
           </div>
         </div>
       </div>
-      {inlineSubmit && (
+      {inlineSubmit && showSubmit && (
         <div className="w-full shrink-0 pt-1">
           <Button
             variant="ghost"

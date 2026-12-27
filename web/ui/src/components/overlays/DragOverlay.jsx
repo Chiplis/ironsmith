@@ -1,9 +1,8 @@
-import { memo, useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import { memo, useLayoutEffect, useRef } from "react";
 import { heldCardMotion } from "@/lib/motion/held-card";
 import "./held-card.css";
 import GameCard from "@/components/cards/GameCard";
 import useBattlefieldAppearance from "@/hooks/useBattlefieldAppearance";
-import { useStackCast } from "@/context/StackCastContext";
 import { useDragFrame, useDragState } from "@/context/DragContext";
 import MiniatureCardFrame from "@/components/cards/MiniatureCardFrame";
 import { useScryfallImage } from "@/hooks/useScryfallImageUrl";
@@ -95,25 +94,14 @@ function placementArrowPath(source, target) {
   return `M ${startX} ${startY} C ${startX + bend} ${startY - rise}, ${endX - bend} ${endY + rise * 0.45}, ${endX} ${endY}`;
 }
 
-const noAim = () => null;
-const noSubscription = () => () => {};
-
 export default function DragOverlay() {
   const dragState = useDragState();
-  const { handAim } = useStackCast();
-  // Keep one SVG and its running dash animation across pointerup. Only the
-  // source of tip updates changes when the target decision takes over.
-  const tip = useSyncExternalStore(
-    handAim?.motion.subscribe ?? noSubscription,
-    handAim?.motion.getSnapshot ?? noAim,
-    noAim,
-  ) ?? handAim?.point;
   const [appearance] = useBattlefieldAppearance();
   const held = useRef(null);
   const motion = useRef(null);
   const placement = dragState && battlefieldPlacementForDrag(dragState);
   const isBattlefieldMove = placement?.kind === "move_battlefield";
-  const heldId = !dragState?.castIntent && !dragState?.keyboard && !isBattlefieldMove
+  const heldId = !dragState?.keyboard && !isBattlefieldMove
     ? dragState?.objectId : null;
   useLayoutEffect(() => {
     if (heldId == null || !held.current) return;
@@ -124,7 +112,7 @@ export default function DragOverlay() {
   useLayoutEffect(() => {
     if (dragState) motion.current?.move(dragState.currentX, dragState.currentY);
   }, [dragState]);
-  if (!dragState && !handAim) return null;
+  if (!dragState) return null;
 
   const {
     glowKind,
@@ -135,37 +123,29 @@ export default function DragOverlay() {
     hiddenSourcePoint,
     startX,
     startY,
-    castIntent,
     keyboard,
-  } = dragState || {
-    castIntent: handAim,
-    currentX: tip.x,
-    currentY: tip.y,
-  };
+  } = dragState;
   const placementTarget = placement ? placementTargetAtPoint(currentX, currentY) : null;
-  const color = castIntent ? "#67c7ff" : (GLOW_COLORS[glowKind] || "#c8d2dc");
-  const sourcePoint = castIntent?.sourcePoint || hiddenSourcePoint || rectBoundaryPointToward(
+  const color = (GLOW_COLORS[glowKind] || "#c8d2dc");
+  const sourcePoint = hiddenSourcePoint || rectBoundaryPointToward(
     sourceContainerRect || sourceRect,
     startX,
     startY,
     currentX,
     currentY,
   );
-  // Pointer drags carry the full card. Keyboard placement and targeted
-  // casts point an arrow at the destination.
+  // Only keyboard placement uses a hand-origin arrow.
   const placingPermanent = !isBattlefieldMove && Boolean(placement);
   const overPlacementGrid = placingPermanent && !keyboard && Boolean(placementTarget?.inside);
-  const arrowTarget = castIntent
-    ? { x: currentX, y: currentY }
-    : (placingPermanent && keyboard
+  const arrowTarget = placingPermanent && keyboard
       ? (placementTarget?.inside ? placementTarget : { x: currentX, y: currentY })
-      : null);
+      : null;
 
   if (arrowTarget) {
     const path = placementArrowPath(sourcePoint, arrowTarget);
     return (
       <svg
-        className={`${castIntent ? "cast-intent-drag-arrow" : "placement-drag-arrow"} fixed inset-0 h-screen w-screen pointer-events-none`}
+        className={`placement-drag-arrow fixed inset-0 h-screen w-screen pointer-events-none`}
         viewBox={`0 0 ${window.innerWidth} ${window.innerHeight}`}
         aria-hidden="true"
       >

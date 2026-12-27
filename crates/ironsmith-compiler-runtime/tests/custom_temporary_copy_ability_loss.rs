@@ -1,7 +1,6 @@
 //! Timed layer-six copy modifiers apply before entry without erasing the copied text.
-#[path="custom_final_next_wave_support.rs"] mod source_support;
 use ironsmith::{GameState,ObjectId,PlayerId,Zone};
-use ironsmith::decision::{LegalAction,SelectFirstDecisionMaker,compute_legal_actions};
+use ironsmith::decision::SelectFirstDecisionMaker;
 const A:PlayerId=PlayerId(0);
 fn game()->GameState{let mut g=GameState::new(vec!["A".into(),"B".into()],20);g.turn.active_player=A;g.turn.priority_player=Some(A);g.turn.phase=ironsmith::Phase::FirstMain;g.turn.step=None;g}
 fn donor(g:&mut GameState)->ObjectId{let d=ironsmith_compiler_runtime::compile_to_runtime_definition("Independent copied text","Type: Creature\nPower/Toughness: 2/2\nFlying\nWhen this creature enters, you gain 7 life.",false).unwrap();g.create_object_from_definition(&d,A,Zone::Battlefield)}

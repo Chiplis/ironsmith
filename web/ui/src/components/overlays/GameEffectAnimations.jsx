@@ -1454,7 +1454,7 @@ const EFFECT_COMPONENTS = {
 
 function GameEffectAnimationsContent({ suspended = false, quality, stackPile }) {
   const { state } = useGame();
-  const { waiting, ready } = useStackCast();
+  const { waiting, ready, droppedEntry } = useStackCast();
   const pendingFlight = useRef(null);
   const [effects, setEffects] = useState([]);
   const previousVitalsRef = useRef(null);
@@ -1493,6 +1493,12 @@ function GameEffectAnimationsContent({ suspended = false, quality, stackPile }) 
       previousViewedSignature: previousViewedSignatureRef.current,
       frameToken: String(state.snapshot_id ?? performance.now()),
     });
+    // The held frame already flies to the rail for a hand drop.
+    if (droppedEntry && !droppedEntry.ability_kind) {
+      const index = events.findIndex(event => event.toZone === "stack"
+        && event.stableId === String(droppedEntry.stable_id));
+      if (index >= 0) events.splice(index, 1);
+    }
     // The mobile rail uses a zone flight instead of the desktop comet.
     // Retain just this cast's transition until its target picks are ready.
     if (stackPile || suspended || reducedMotion) {
@@ -1543,7 +1549,7 @@ function GameEffectAnimationsContent({ suspended = false, quality, stackPile }) 
       previousRectsByStableId,
     }));
     return () => cancelAnimationFrame(rectFrame);
-  }, [addSpawnedEffects, ready, reducedMotion, stackPile, state, suspended, waiting]);
+  }, [addSpawnedEffects, droppedEntry, ready, reducedMotion, stackPile, state, suspended, waiting]);
 
   // Debug/E2E hook: inject raw events through the same spawn path, e.g.
   // window.dispatchEvent(new CustomEvent("ironsmith:game-effect-animations-debug",

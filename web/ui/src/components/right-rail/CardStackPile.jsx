@@ -600,7 +600,7 @@ export default function CardStackPile({
   const { state, postActionPriorityWindow } = useGame();
   usePointerRestPause(postActionPriorityWindow);
   const stackObjects = usePresentedStackObjects(state);
-  const { ready } = useStackCast();
+  const { ready, droppedEntry } = useStackCast();
   rememberVisibleCards(state);
   // The engine re-issues an entry under a new id as its casting completes
   // or its targets are chosen. Same occurrence, same card: the old one goes
@@ -612,9 +612,10 @@ export default function CardStackPile({
     return stackObjects.map((entry, index) => ({
       ...entry,
       __occurrence: keys[index],
+      __dropped: entry === droppedEntry,
       __targetPoint: ready && !entry.ability_kind && ready.id === entry.id ? ready.point : null,
     }));
-  }, [stackObjects, ready]);
+  }, [stackObjects, ready, droppedEntry]);
   const presentEntries = useStackPresence(keyedObjects, PILE_EXIT_MS);
   const entries = useMemo(() => {
     const live = new Set(keyedObjects.map((entry) => entry.__occurrence));

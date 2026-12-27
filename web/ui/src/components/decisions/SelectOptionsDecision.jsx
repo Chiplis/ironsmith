@@ -1,10 +1,11 @@
+import useHorizontalWheelScroll from "@/hooks/useHorizontalWheelScroll";
 import { isCoinCallDecision } from '@/lib/priority-policy.js';
 import { Checkbox } from '@/components/ui/checkbox';
 import ChoiceWithSubmit from "./ChoiceWithSubmit";
 import TriggerMatchingControl from './TriggerMatchingControl';
 import PriorityShortcutHint from "./PriorityShortcutHint";
 import DecisionObjectLabel from "./DecisionObjectLabel";
-import { isOrderingDecision, isDistributionDecision, isCounterOptionsDecision, isPaymentDecision, isSpellCastFlowDecision } from "@/lib/decision-semantics";
+import { isColorChoiceDecision, isOrderingDecision, isDistributionDecision, isCounterOptionsDecision, isPaymentDecision, isSpellCastFlowDecision } from "@/lib/decision-semantics";
 import useUiText from "@/i18n/useUiText";
 import { translateUiText as ui } from "@/i18n/catalog";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -56,23 +57,6 @@ function isLifePaymentOptionDescription(text) {
   return /^\s*pay\b.*\blife\b/i.test(String(text || ""));
 }
 
-function isCastOptionDescription(text) {
-  return /^\s*cast\b/i.test(String(text || ""));
-}
-
-function isPlayOptionDescription(text) {
-  return /^\s*play\b/i.test(String(text || ""));
-}
-
-function isColorChoiceDecision(decision) {
-  if (!decision || decision.kind !== "select_options") return false;
-  return (
-    String(decision.reason || "")
-      .trim()
-      .toLowerCase() === "choose color"
-  );
-}
-
 function isFinishManaAbilitiesOption(option) {
   return String(option?.description || "")
     .trim()
@@ -86,72 +70,17 @@ function isManaAbilityWindowDecision(decision) {
     && (decision.options || []).some(isFinishManaAbilitiesOption);
 }
 
-function buildContextualOptions(
-  options,
-  hoveredObjectId,
-   { fallbackToAll = false, includedObjectIds = null } = {},
-) {
-  const inclusionIds = includedObjectIds instanceof Set ? includedObjectIds : null;
-  const filteredOptions = inclusionIds && inclusionIds.size > 0
-    ? options.filter((opt) => {
-        const objectIds = optionObjectIds(opt);
-        return objectIds.length === 0 || objectIds.some((id) => inclusionIds.has(id));
-      })
-    : options;
-  const hasObjectBoundOptions = filteredOptions.some((opt) => optionObjectIds(opt).length > 0);
-  if (!hasObjectBoundOptions) {
-    return {
-      options: filteredOptions,
-      waitingForHover: false,
-    };
+// The inspector panel follows its hovered object. Standalone prompts always
+// show the whole list, including when the pointer crosses a linked card.
+function buildContextualOptions(options, hoveredObjectId, showAll) {
+  if (showAll || !options.some(opt => optionObjectIds(opt).length > 0)) {
+    return { options, waitingForHover: false };
   }
-
-  const hasHoveredObject = hoveredObjectId != null;
-  const hasMatchedHover =
-    hasHoveredObject &&
-    filteredOptions.some(
-      (opt) => optionReferencesObject(opt, hoveredObjectId),
-    );
-
-  if (fallbackToAll && !hasMatchedHover) {
-    return {
-      options: filteredOptions,
-      waitingForHover: false,
-    };
-  }
-
-  const contextualOptions = filteredOptions.filter((opt) => {
-    if (optionObjectIds(opt).length === 0) return true;
-    return hasMatchedHover && optionReferencesObject(opt, hoveredObjectId);
-  });
-
+  const matches = opt => hoveredObjectId != null && optionReferencesObject(opt, hoveredObjectId);
   return {
-    options: contextualOptions,
-    waitingForHover: !hasMatchedHover,
+    options: options.filter(opt => !optionObjectIds(opt).length || matches(opt)),
+    waitingForHover: !options.some(matches),
   };
-}
-
-function buildObjectFamilyIds(players, objectId) {
-  const ids = new Set();
-  if (objectId == null) return ids;
-
-  const objectKey = String(objectId);
-  ids.add(objectKey);
-
-  for (const player of players || []) {
-    for (const card of player?.battlefield || []) {
-      const rootId = card?.id != null ? String(card.id) : null;
-      const memberIds = Array.isArray(card?.member_ids)
-        ? card.member_ids.map((memberId) => String(memberId))
-        : [];
-      const familyIds = rootId ? [rootId, ...memberIds] : memberIds;
-      if (!familyIds.includes(objectKey)) continue;
-      for (const id of familyIds) ids.add(id);
-      return ids;
-    }
-  }
-
-  return ids;
 }
 
 function optionsSignature(options) {
@@ -238,7 +167,7 @@ function optionLabelContent(
   if (colorCode) {
     return (
       <span className="decision-option-color-symbol flex w-full items-center justify-center" role="img" aria-label={normalizedText} title={normalizedText}>
-        <ManaSymbol sym={colorCode} size={28} />
+        <ManaSymbol sym={colorCode} size={40} />
       </span>
     );
   }
@@ -324,48 +253,6 @@ function useAnimatedRows(rows, showRows, hideDelayMs = 180) {
   return visibleRows;
 }
 
-function useHorizontalWheelScroll(enabled) {
-  const nodeRef = useRef(null);
-
-  const attachRef = useCallback((node) => {
-    nodeRef.current = node;
-  }, []);
-
-  const handleWheel = useCallback(
-    (event) => {
-      if (!enabled) return;
-      const node = nodeRef.current;
-      if (!node) return;
-      if (node.scrollWidth <= node.clientWidth + 1) return;
-
-      const primaryDelta =
-        Math.abs(event.deltaX) > Math.abs(event.deltaY)
-          ? event.deltaX
-          : event.deltaY;
-      if (Math.abs(primaryDelta) < 0.5) return;
-
-      event.preventDefault();
-      node.scrollBy({
-        left: primaryDelta,
-        behavior: "auto",
-      });
-    },
-    [enabled],
-  );
-
-  useEffect(() => {
-    const node = nodeRef.current;
-    if (!enabled || !node) return undefined;
-
-    node.addEventListener("wheel", handleWheel, { passive: false });
-    return () => {
-      node.removeEventListener("wheel", handleWheel);
-    };
-  }, [enabled, handleWheel]);
-
-  return attachRef;
-}
-
 function HoverHint({ text }) {
   return (
     <div className="decision-helper-text decision-helper-text--muted px-1 pb-0.5 text-[12px] italic leading-snug">
@@ -416,7 +303,7 @@ function OptionButton({
       data-decision-option-object={opt?.object_id != null ? String(opt.object_id) : undefined}
       disabled={disabled}
       onPointerDown={(e) => {
-        if (disabled || !registerPointerDown(e)) return;
+        if (e.pointerType === "touch" || disabled || !registerPointerDown(e)) return;
         // Trigger as early as possible so option picks are not lost to
         // document-level pointerup handlers used by hand-drag interactions.
         e.preventDefault();
@@ -481,7 +368,6 @@ function useExternalSubmitAction(onSubmitActionChange, action) {
 export default function SelectOptionsDecision({
   decision,
   canAct,
-  selectedObjectId = null,
   inspectorOracleTextHeight = 0,
   inlineSubmit = true,
   onSubmitActionChange = null,
@@ -490,7 +376,7 @@ export default function SelectOptionsDecision({
   toolbarSearchTarget = null,
 }) {
   // Dispatch to sub-type based on decision metadata
-  if (isOrderingDecision(decision) || isReplacementOrderingDecision(decision)) {
+  if (isOrderingDecision(decision)) {
     return (
       <OrderingDecision
         decision={decision}
@@ -502,6 +388,24 @@ export default function SelectOptionsDecision({
       />
     );
   }
+  // One unit is a single choice even for repeatable, distribution and counter menus.
+  const min = decision.min ?? decision.min_choices ?? 1;
+  const max = decision.max ?? decision.max_choices ?? 1;
+  if (max === 1 && min <= 1) {
+    return (
+      <SingleSelectDecision
+        optional={min === 0}
+        inlineSubmit={inlineSubmit}
+        decision={decision}
+        canAct={canAct}
+        onSubmitActionChange={onSubmitActionChange}
+        hideDescription={hideDescription}
+        layout={layout}
+        toolbarSearchTarget={toolbarSearchTarget}
+      />
+    );
+  }
+
   if (isDistributionDecision(decision)) {
     return (
       <DistributeDecision
@@ -544,28 +448,10 @@ export default function SelectOptionsDecision({
     );
   }
 
-  const min = decision.min ?? 1;
-  const max = decision.max ?? 1;
-
-  if (min === 1 && max === 1) {
-    return (
-      <SingleSelectDecision
-        decision={decision}
-        canAct={canAct}
-        selectedObjectId={selectedObjectId}
-        onSubmitActionChange={onSubmitActionChange}
-        hideDescription={hideDescription}
-        layout={layout}
-        toolbarSearchTarget={toolbarSearchTarget}
-      />
-    );
-  }
-
   return (
     <MultiSelectDecision
       decision={decision}
       canAct={canAct}
-      selectedObjectId={selectedObjectId}
       inspectorOracleTextHeight={inspectorOracleTextHeight}
       inlineSubmit={inlineSubmit}
       onSubmitActionChange={onSubmitActionChange}
@@ -576,9 +462,10 @@ export default function SelectOptionsDecision({
 }
 
 function SingleSelectDecision({
+  optional,
+  inlineSubmit,
   decision,
   canAct,
-  selectedObjectId = null,
   onSubmitActionChange = null,
   hideDescription = false,
   layout = "panel",
@@ -593,14 +480,12 @@ function SingleSelectDecision({
     if (coinCall && rememberCoinChoice) priorityPolicy?.setCoinChoice(option.description, state);
     dispatch({ type: "select_options", option_indices: [option.index] }, option.description);
   }, [canAct, coinCall, rememberCoinChoice, priorityPolicy, state, dispatch]);
-  const { t } = useI18n();
   // Option labels quote the source card's costs, so they follow its localized text.
   const localizeDecisionText = useTranslatedDecisionText(decision);
   const {
     hoveredObjectId,
     hoverCard,
     clearHover,
-    showAnchoredCardPreview,
   } = useHover();
   const { attachScrollableRef } =
     useHoverSuppressedWhileScrolling({
@@ -627,7 +512,14 @@ function SingleSelectDecision({
     () => buildObjectControllerById(state),
     [state],
   );
-  const options = useMemo(() => decision.options || [], [decision.options]);
+  const options = useMemo(() => {
+    const choices = decision.options || [];
+    if (!isReplacementOrderingDecision(decision)) return choices;
+    return choices.map(option => ({
+      ...option,
+      object_id: option.object_id ?? option.related_object_ids?.[0],
+    }));
+  }, [decision]);
   useEffect(() => {
     const onLookCardChoice = (event) => {
       if (!canAct) return;
@@ -646,12 +538,12 @@ function SingleSelectDecision({
   const searchQuery =
     searchState.key === searchResetKey ? searchState.query : "";
   const paymentDecision = useMemo(
-    () => isPaymentDecision(decision),
-    [decision],
+    () => !optional && isPaymentDecision(decision),
+    [decision, optional],
   );
   const manaAbilityWindowDecision = useMemo(
-    () => isManaAbilityWindowDecision(decision),
-    [decision],
+    () => !optional && isManaAbilityWindowDecision(decision),
+    [decision, optional],
   );
   const castFlowDecision = useMemo(
     () => isSpellCastFlowDecision(decision),
@@ -698,9 +590,7 @@ function SingleSelectDecision({
     !hideDescription && !(stripLayout && colorChoiceDecision);
   const canSubmitPayment =
     canAct && !!autoSubmitPayOption && autoSubmitPayOption.legal !== false;
-  const paymentProgressLabel = canSubmitPayment
-    ? t("decision.submit", { progress: "1/1" })
-    : t("decision.submit", { progress: "0/1" });
+  const paymentProgressLabel = autoSubmitPayOption?.description || ui("Pay");
   const submitPayment = useCallback(() => {
     if (!autoSubmitPayOption || autoSubmitPayOption.legal === false) return;
     dispatch(
@@ -789,58 +679,12 @@ function SingleSelectDecision({
   const renderedSearchField = searchField && stripLayout && toolbarSearchTarget
     ? createPortal(searchField, toolbarSearchTarget)
     : searchField;
-  const selectedObjectFamilyIds = useMemo(
-    () => buildObjectFamilyIds(state?.players, selectedObjectId),
-    [selectedObjectId, state?.players]
-  );
   const [menuHovered, setMenuHovered] = useState(false);
   const activeObjectId = menuHovered ? null : hoveredObjectId ?? null;
-  const legalDisplayOptions = useMemo(
-    () => displayOptions.filter((opt) => opt.legal !== false),
-    [displayOptions],
-  );
-  const singleLegalOption = useMemo(
-    () => (legalDisplayOptions.length === 1 ? legalDisplayOptions[0] : null),
-    [legalDisplayOptions],
-  );
-  const canSubmitSingle = canAct && !!singleLegalOption;
-  const submitSingle = useCallback(() => {
-    if (!singleLegalOption || singleLegalOption.legal === false) return;
-    submitOption(singleLegalOption);
-  }, [submitOption, singleLegalOption]);
-  const singleSubmitLabel = useMemo(() => {
-    if (!singleLegalOption) return t("decision.submitPlain");
-    const description = String(singleLegalOption.description || "").trim();
-    if (castFlowDecision && isCastOptionDescription(description)) return t("decision.cast");
-    if (castFlowDecision && isPlayOptionDescription(description)) return t("decision.play");
-    return t("decision.submit", { progress: "1/1" });
-  }, [singleLegalOption, castFlowDecision, t]);
   const contextual = useMemo(
-    () => {
-      // Keep menu rows stable while the pointer inspects their cards.
-      // A mana-ability window is a single global payment step. Its sources
-      // must not be narrowed to the permanent that started the activation or
-      // to the card currently under the pointer.
-      if (manaAbilityWindowDecision || menuHovered) {
-        return {
-          options: displayOptions,
-          waitingForHover: false,
-        };
-      }
-      return buildContextualOptions(displayOptions, activeObjectId, {
-        fallbackToAll: stripLayout,
-        includedObjectIds: stripLayout && hoveredObjectId == null ? selectedObjectFamilyIds : null,
-      });
-    },
-    [
-      activeObjectId,
-      displayOptions,
-      hoveredObjectId,
-      manaAbilityWindowDecision,
-      menuHovered,
-      selectedObjectFamilyIds,
-      stripLayout,
-    ],
+    () => buildContextualOptions(displayOptions, activeObjectId,
+      stripLayout || mobileOverlayLayout || manaAbilityWindowDecision || menuHovered),
+    [displayOptions, activeObjectId, stripLayout, mobileOverlayLayout, manaAbilityWindowDecision, menuHovered],
   );
   const animatedVisibleOptions = useAnimatedRows(
     contextual.options,
@@ -854,7 +698,11 @@ function SingleSelectDecision({
   const showHoverHint =
     contextual.waitingForHover && options.some((opt) => opt.object_id != null);
   const showHeader = !stripLayout && !mobileOverlayLayout;
+  const skip = useCallback(() => {
+    if (canAct && optional) dispatch({ type: "select_options", option_indices: [] }, "Skipped");
+  }, [canAct, optional, dispatch]);
   const submitAction = useMemo(() => {
+    if (optional) return { label: ui("Skip"), disabled: !canAct, onSubmit: skip };
     if (manaAbilityWindowDecision) {
       return {
         label: "Finish Activating Mana Abilities",
@@ -862,7 +710,7 @@ function SingleSelectDecision({
         onSubmit: finishManaAbilities,
       };
     }
-    if (paymentDecision) {
+    if (paymentDecision && autoSubmitPayOption) {
       return {
         label:
           spellCastPaymentDecision || castFlowDecision
@@ -872,15 +720,9 @@ function SingleSelectDecision({
         onSubmit: submitPayment,
       };
     }
-    if (singleLegalOption) {
-      return {
-        label: singleSubmitLabel,
-        disabled: !canSubmitSingle,
-        onSubmit: submitSingle,
-      };
-    }
     return null;
   }, [
+    optional, skip, canAct, ui, autoSubmitPayOption,
     manaAbilityWindowDecision,
     canFinishManaAbilities,
     finishManaAbilities,
@@ -890,10 +732,6 @@ function SingleSelectDecision({
     paymentProgressLabel,
     canSubmitPayment,
     submitPayment,
-    singleLegalOption,
-    singleSubmitLabel,
-    canSubmitSingle,
-    submitSingle,
   ]);
   useExternalSubmitAction(onSubmitActionChange, submitAction);
 
@@ -946,6 +784,8 @@ function SingleSelectDecision({
                 : mobileOverlayLayout
                   ? "w-full divide-y divide-[rgba(128,107,78,0.28)] overflow-y-auto"
                   : "w-full divide-y divide-[rgba(128,107,78,0.28)] max-h-[220px] overflow-y-auto",
+              stripLayout && options.length > 0 && options.every(opt =>
+                opt.object_id == null && opt.description?.length <= 16) && "decision-options-short",
             )}
           >
             {visibleOptions.map((opt) => {
@@ -960,10 +800,10 @@ function SingleSelectDecision({
                       {optionLabelContent(
                         objectNameById,
                         opt,
-                        showAnchoredCardPreview,
+                        null,
                         localizeDecisionText,
                     decision.choice_kind === "boolean" ? (opt.index === 1 ? "3" : opt.index === 0 ? "4" : null) : null,
-                    decision.choice_kind === "colors",
+                    colorChoiceDecision,
                       )}
                       {opt.group_count > 1 && (
                         <span
@@ -989,11 +829,6 @@ function SingleSelectDecision({
                   )}
                   onMouseEnter={() => objId && hoverCard(objId)}
                   onMouseLeave={() => objId && clearHover()}
-                  onSubmit={() => {
-                    if (!canAct || opt.legal === false) return;
-                    clearHover();
-                    submitOption(opt);
-                  }}
                   onClick={() => {
                     const selectedOption = opt.grouped_options?.find(
                       (candidate) => candidate.legal !== false,
@@ -1020,6 +855,7 @@ function SingleSelectDecision({
           </div>
         </div>
       </div>
+      {inlineSubmit && optional && <SubmitButton canAct={canAct} onClick={skip}>{ui("Skip")}</SubmitButton>}
     </div>
   );
 }
@@ -1027,7 +863,6 @@ function SingleSelectDecision({
 function MultiSelectDecision({
   decision,
   canAct,
-  selectedObjectId = null,
   inspectorOracleTextHeight = 0,
   inlineSubmit = true,
   onSubmitActionChange = null,
@@ -1088,10 +923,6 @@ function MultiSelectDecision({
     [rawOptions, paymentDecision],
   );
   const [selected, setSelected] = useState(new Set());
-  const selectedObjectFamilyIds = useMemo(
-    () => buildObjectFamilyIds(state?.players, selectedObjectId),
-    [selectedObjectId, state?.players]
-  );
   const [menuHovered, setMenuHovered] = useState(false);
   const activeObjectId = menuHovered ? null : hoveredObjectId ?? null;
   const min = decision.min ?? 0;
@@ -1103,12 +934,8 @@ function MultiSelectDecision({
     return Math.max(180, Math.min(360, dynamicMax));
   }, [inspectorOracleTextHeight]);
   const contextual = useMemo(
-    () =>
-      menuHovered ? { options, waitingForHover: false } : buildContextualOptions(options, activeObjectId, {
-        fallbackToAll: stripLayout,
-        includedObjectIds: stripLayout && hoveredObjectId == null ? selectedObjectFamilyIds : null,
-      }),
-    [activeObjectId, hoveredObjectId, menuHovered, options, selectedObjectFamilyIds, stripLayout],
+    () => buildContextualOptions(options, activeObjectId, stripLayout || mobileOverlayLayout || menuHovered),
+    [options, activeObjectId, stripLayout, mobileOverlayLayout, menuHovered],
   );
   const visibleOptions = useAnimatedRows(
     contextual.options,
@@ -1243,7 +1070,7 @@ function MultiSelectDecision({
                     showAnchoredCardPreview,
                     localizeDecisionText,
                     decision.choice_kind === "boolean" ? (opt.index === 1 ? "3" : opt.index === 0 ? "4" : null) : null,
-                    decision.choice_kind === "colors",
+                    colorChoiceDecision,
                   )}
                   canAct={canAct}
                   isHighlighted={isHighlighted}
@@ -1336,7 +1163,6 @@ function OrderingDecision({
   );
   const trivialOrdering = options.length <= 1;
   const effectOrdering = isEffectOrderingDecision(decision);
-  const replacementOrdering = isReplacementOrderingDecision(decision);
   const effectOrderingKey = buildEffectOrderingKey(decision);
   // Without a visible stack rail the pending cards have nowhere to render, so
   // the decision lists (and reorders) the triggers itself.
@@ -1396,9 +1222,9 @@ function OrderingDecision({
   const handleSubmit = useCallback(() => {
     dispatch(
       { type: "select_options", option_indices: effectOrderingOptionIndices(decision, order) },
-      replacementOrdering ? "Replacement selected" : "Order submitted",
+      "Order submitted",
     );
-  }, [decision, dispatch, order, replacementOrdering]);
+  }, [decision, dispatch, order]);
   const submitAction = useMemo(
     () =>
       trivialOrdering
@@ -1483,10 +1309,8 @@ function OrderingDecision({
         stripLayout ? "min-w-[280px] px-3 py-2" : "px-3 py-2.5",
       )}
     >
-      <div className="decision-section-header text-[12px] font-bold uppercase tracking-[0.14em]">{ui(replacementOrdering ? "Replacement effects" : "Order In Stack")}</div>
-      <div className="mt-1 text-[13px] leading-snug text-[#e5d6b8]">{ui(replacementOrdering
-        ? "Use the arrows to put the replacement you want to apply first at the top, then choose Apply First. Remaining effects are checked again after it applies."
-        : "Use the arrows on the stack cards to arrange these triggers. The leftmost arrow moves a trigger closer to the top of the stack.")}</div>
+      <div className="decision-section-header text-[12px] font-bold uppercase tracking-[0.14em]">{ui("Order In Stack")}</div>
+      <div className="mt-1 text-[13px] leading-snug text-[#e5d6b8]">{ui("Use the arrows on the stack cards to arrange these triggers. The leftmost arrow moves a trigger closer to the top of the stack.")}</div>
     </div>
   );
 
@@ -1518,7 +1342,7 @@ function OrderingDecision({
               />
             </div>
           )}
-          <SectionHeader text={ui(replacementOrdering ? "Replacement order" : effectOrdering ? "Stack Order" : "Order")} />
+          <SectionHeader text={ui(effectOrdering ? "Stack Order" : "Order")} />
           {effectOrderingHintOnly ? effectOrderingHint : (
             <div
               className="decision-ordering-options-scroll"
@@ -1540,7 +1364,7 @@ function OrderingDecision({
                 layout={layout}
               />
             )}
-            <SectionHeader text={ui(replacementOrdering ? "Replacement order" : effectOrdering ? "Stack Order" : "Order")} />
+            <SectionHeader text={ui(effectOrdering ? "Stack Order" : "Order")} />
             {effectOrderingHintOnly ? effectOrderingHint : standardRows}
           </div>
         </ScrollArea>

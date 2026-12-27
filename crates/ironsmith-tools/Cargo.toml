@@ -230,10 +230,6 @@ name = "probe_tap_differential"
 path = "src/bin/probe_tap_differential.rs"
 test = false
 
-[[test]]
-name = "loop_shortcut_corpus"
-path = "tests/loop_shortcut_corpus.rs"
-
 # BEGIN GENERATED NATIVE TEST SUITES
 # Regenerate with python3 scripts/generate-native-test-suites.py.
 
@@ -252,52 +248,4 @@ path = "tests/suites/suite_02.rs"
 [[test]]
 name = "suite_03"
 path = "tests/suites/suite_03.rs"
-
-[[test]]
-name = "suite_04"
-path = "tests/suites/suite_04.rs"
-
-[[test]]
-name = "suite_05"
-path = "tests/suites/suite_05.rs"
-
-[[test]]
-name = "suite_06"
-path = "tests/suites/suite_06.rs"
-
-[[test]]
-name = "suite_07"
-path = "tests/suites/suite_07.rs"
-
-[[test]]
-name = "suite_08"
-path = "tests/suites/suite_08.rs"
-
-[[test]]
-name = "suite_09"
-path = "tests/suites/suite_09.rs"
-
-[[test]]
-name = "suite_10"
-path = "tests/suites/suite_10.rs"
-
-[[test]]
-name = "suite_11"
-path = "tests/suites/suite_11.rs"
-
-[[test]]
-name = "suite_12"
-path = "tests/suites/suite_12.rs"
-
-[[test]]
-name = "suite_13"
-path = "tests/suites/suite_13.rs"
-
-[[test]]
-name = "suite_14"
-path = "tests/suites/suite_14.rs"
-
-[[test]]
-name = "suite_15"
-path = "tests/suites/suite_15.rs"
 # END GENERATED NATIVE TEST SUITES

@@ -64,6 +64,7 @@ window.__commands = [];
 window.__inspections = [];
 
 function Fixture() {
+  const [stripHost, setStripHost] = useState(null);
   const [order, setOrder] = useState([0, 1]);
   const state = useMemo(() => ({
     perspective: spectator ? 1 : 0, active_player: 0, priority_player: 0,
@@ -89,8 +90,11 @@ function Fixture() {
     }),
   }), [order, state]);
   return <GameContext.Provider value={value}><HoverProvider><DragProvider><TooltipProvider>
+    {!mobile && <div style={{position:"relative",height:200,"--phase-strip-top":"130px"}}>
+      <div className="desktop-decision-strip" ref={setStripHost} />
+    </div>}
     <div className="topbar-main-decision-host" data-topbar-main-decision-host="true" style={{ position: "relative", margin: 20, width: 180, height: 60 }}>
-      <DecisionPopupLayer priorityInline mobileBattle={mobile} mobileBattleDockInline />
+      <DecisionPopupLayer stripHost={stripHost} priorityInline mobileBattle={mobile} mobileBattleDockInline />
     </div>
     <div style={{ position: "relative", width: params.has("narrow") ? 250 : 380, height: 500, margin: 20 }}>
       <StackTimelineRail inlineFlow onInspectObject={id => window.__inspections.push(id)} />

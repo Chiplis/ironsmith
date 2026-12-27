@@ -172,28 +172,6 @@ fn announce(game: &mut GameState, spell: ObjectId, dm: &mut Choice) {
     }
     panic!("casting did not finish");
 }
-fn flush(game: &mut GameState, dm: &mut Choice) {
-    let mut queue = ironsmith::triggers::TriggerQueue::new();
-    ironsmith::game_loop::drain_pending_trigger_events_with_dm(game, &mut queue, dm).unwrap();
-    ironsmith::game_loop::put_triggers_on_stack_with_dm(game, &mut queue, dm).unwrap();
-}
-fn relocate(game: &mut GameState, id: ObjectId, zone: Zone) -> ObjectId {
-    let stable = game.object(id).unwrap().stable_id;
-    let result = ironsmith::effects::execute_effect(
-        game,
-        &ironsmith::Effect::new(ironsmith::effects::MoveToZoneEffect::new(
-            ironsmith::target::ChooseSpec::SpecificObject(id),
-            zone,
-            false,
-        )),
-        &mut ironsmith::effects::EffectContext::new_default(id, A),
-    )
-    .unwrap();
-    for event in result.events {
-        game.queue_trigger_event(Default::default(), event);
-    }
-    game.find_object_by_stable_id(stable).unwrap()
-}
 #[test]
 fn actual_confusion_payment_controls_draw_without_a_harness_designation() {
     for definition in definitions("msem-690") {

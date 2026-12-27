@@ -819,8 +819,9 @@ cargo run -p ironsmith-cli --bin ironsmith
   `test:deck-catalog`.
 - **Ported XMage tests:** `./run-mage-tests.sh [--no-build] [--concurrency N]`.
 
-The two largest Rust test packages group their existing source files into 40
-integration-test executables instead of about 1,000. Files stay in `tests/`, so
+Native integration tests use 8 suites in `ironsmith-compiler-runtime` and 4
+in `ironsmith-tools`. Add test files to `tests/` without standalone `[[test]]`
+entries in Cargo.toml. The generator includes them as modules so
 relative fixture and helper paths remain intact. Stable hash assignments avoid
 reshuffling existing tests when a file is added. Nextest still discovers and runs
 each individual test separately. After adding or removing a file, run

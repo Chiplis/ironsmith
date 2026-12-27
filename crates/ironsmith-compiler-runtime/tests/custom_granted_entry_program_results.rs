@@ -1,9 +1,9 @@
 //! Complete quoted entry programs keep their own sacrifice-result scope.
 #[path = "custom_final_next_wave_support.rs"] mod routes;
-use ironsmith::{CardDefinition,GameState,ObjectId,PlayerId,Zone};
+use ironsmith::{CardDefinition, GameState, ObjectId, PlayerId};
 use ironsmith::decision::{DecisionMaker,LegalAction,compute_legal_actions};
-use ironsmith::game_loop::{PriorityLoopState,PriorityResponse,apply_priority_response_with_dm,apply_decision_context_with_dm,resolve_stack_entry_with};
-const A:PlayerId=PlayerId(0);const B:PlayerId=PlayerId(1);
+use ironsmith::game_loop::{PriorityLoopState, PriorityResponse, apply_priority_response_with_dm, apply_decision_context_with_dm};
+const A:PlayerId=PlayerId(0);
 struct Choices { accept:bool, selected:Vec<ObjectId>, object_prompts:usize }
 impl DecisionMaker for Choices {
  fn decide_boolean(&mut self,_:&GameState,_:&ironsmith::decisions::context::BooleanContext)->bool { self.accept }
@@ -22,12 +22,6 @@ fn cast(game:&mut GameState,card:ObjectId,dm:&mut Choices) {
   progress=apply_decision_context_with_dm(game,&mut queue,&mut state,&context,dm).unwrap();
  }
  panic!("cast did not complete");
-}
-fn actual()->[CardDefinition;2] {
- let fixture:serde_json::Value=serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/msem-final-real-source-next-wave.json")).unwrap();
- let source=fixture["mechanics"].as_array().unwrap().iter().flat_map(|row|row["representative_cards"].as_array().unwrap()).find(|card|card["source_card_key"]=="Skittish Prey_EOW").unwrap();
- assert!(source["original_text"].as_str().unwrap().contains("gains voracious 2"));
- routes::definitions(source).unwrap()
 }
 fn creature()->[CardDefinition;2] { routes::definitions(&serde_json::json!({"name":"Entry receiver","executable_text":"Mana cost: {0}\nType: Creature — Beast\nPower/Toughness: 2/2"})).unwrap() }
 #[test]

@@ -83,17 +83,13 @@ test("choice previews clear the middle strip and fade in place, including on sho
       const druid = await page.locator('.game-card[data-object-id="20"]').boundingBox();
       const strip = await page.locator(".desktop-decision-window").boundingBox();
       const choice = await row.boundingBox();
-      const action = await submit.boundingBox();
+      assert.equal(await submit.count(), 0);
       assert.ok(frame.y >= strip.y + strip.height && frame.y + frame.height <= height);
       assert.ok(frame.x >= druid.x + druid.width || frame.x + frame.width <= druid.x,
         "the permanent remains visible beside its preview");
-      const label = await row.locator(".decision-object-label").boundingBox();
-      assert.ok(action.y >= choice.y && action.y + action.height <= choice.y + choice.height);
-      assert.ok(action.x >= label.x + label.width && action.x + action.width <= choice.x + choice.width,
-        "Submit fits inside the option without covering the label");
+      assert.ok(choice.y >= strip.y && choice.y + choice.height <= strip.y + strip.height);
       assert.equal(await preview.locator(".inspector-priority-settings").count(), 0);
-      await submit.hover();
-      assert.deepEqual(await preview.boundingBox(), frame, "Submit is part of the same preview");
+
       await preview.evaluate(node => {
         window.exitFrames = [];
         const sample = () => {

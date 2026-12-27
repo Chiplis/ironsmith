@@ -43,17 +43,9 @@ fn group_filters_use_exact_source_membership_through_public_selector(){
  assert_eq!(selected,vec![ids[1]],"only the exact source's member is selected; neither outsider nor owner qualifies");
 }
 
-struct StoryChoices(Vec<ObjectId>);
-impl ironsmith::decision::DecisionMaker for StoryChoices {
- fn decide_number(&mut self,_:&GameState,ctx:&ironsmith::decisions::context::NumberContext)->u32{assert!(ctx.min<=1&&ctx.max>=1);1}
- fn decide_targets(&mut self,_:&GameState,ctx:&ironsmith::decisions::context::TargetsContext)->Vec<ironsmith::Target>{self.0.iter().map(|id|{let target=ironsmith::Target::Object(*id);assert!(ctx.requirements[0].legal_targets.contains(&target));target}).collect()}
-}
 #[test]
 fn ordinary_copy_and_zone_reentry_do_not_copy_group_membership(){
  let(mut game,ids)=setup();game.link_object_group(Some(ids[0]),&[ids[1]],true);let stable=game.object(ids[1]).unwrap().stable_id;
  execute_effect(&mut game,&Effect::create_token_copy(ChooseSpec::SpecificObject(ids[1])),&mut EffectContext::new_default(ids[0],A)).unwrap();let copy=game.battlefield.iter().copied().find(|id|game.object(*id).unwrap().kind==ironsmith::ObjectKind::Token).unwrap();assert!(game.object_group_members_with(copy).is_empty());
  execute_effect(&mut game,&Effect::move_to_zone(ChooseSpec::SpecificObject(ids[1]),Zone::Graveyard,false),&mut EffectContext::new_default(ids[0],A)).unwrap();let graveyard=game.find_object_by_stable_id(stable).unwrap();execute_effect(&mut game,&Effect::move_to_zone(ChooseSpec::SpecificObject(graveyard),Zone::Battlefield,false),&mut EffectContext::new_default(ids[0],A)).unwrap();let returned=game.find_object_by_stable_id(stable).unwrap();assert_ne!(returned,ids[1]);assert!(game.object_group_members_with(returned).is_empty());assert!(game.object_group_members_with(ids[1]).contains(&ids[1]),"historical identity is distinct from its returned card");
 }
-
-#[path = "custom_final_next_wave_support.rs"]
-mod token_addition_source_support;

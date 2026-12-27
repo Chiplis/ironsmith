@@ -80,3 +80,39 @@ test('shared phase track, full control, public choices and double-click hand pla
     assert.deepEqual(errors, []);
   } finally { await browser.close(); await vite.close(); }
 });
+
+
+test('remembered choices sit under the name on compact and portrait battlefield cards', async () => {
+  const vite = await createServer({server:{host:'127.0.0.1',port:0}, logLevel:'error'});
+  await vite.listen();
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({viewport:{width:1440,height:900}, reducedMotion:'reduce'});
+    await page.route('https://**/*', route => route.abort());
+    const url = `http://127.0.0.1:${vite.httpServer.address().port}/tests/zone-piles-table.html?singleOpponent&chosenValues`;
+    await page.addInitScript(() => localStorage.setItem('ironsmith.battlefieldAppearance', JSON.stringify({compactCards:!location.search.includes('portrait')})));
+    for (const compactCards of [true, false]) {
+      await page.goto(compactCards ? url : url + "&portrait");
+      for (const name of ['Cavern of Souls', 'Omniscience']) {
+        const card = page.locator(`.field-card[data-card-name="${name}"]`).first();
+        const badge = card.locator('.battlefield-chosen-values[data-placement="name"]');
+        await badge.waitFor({timeout:5000});
+        if (name === 'Cavern of Souls') {
+          await card.hover({force:true});
+          const preview = page.locator('.floating-card-preview .inspector-chosen-values').filter({hasText:'Type: Human'});
+          await preview.waitFor({timeout:5000});
+          assert.ok(await preview.evaluate(node => node.offsetTop < node.offsetParent.clientHeight * .25));
+          await page.mouse.move(0,0);
+        }
+        const bounds = await card.boundingBox();
+        const choice = await badge.boundingBox();
+        if (compactCards) {
+          const title = await card.locator('.arena-permanent-name').boundingBox();
+          assert.ok(Math.abs(choice.y - title.y - title.height) < 3);
+        }
+        assert.ok(choice.y > bounds.y && choice.y < bounds.y + bounds.height * .4);
+        assert.ok(choice.x >= bounds.x && choice.x + choice.width <= bounds.x + bounds.width + 1);
+      }
+    }
+  } finally { await browser.close(); await vite.close(); }
+});

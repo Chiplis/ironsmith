@@ -29,3 +29,7 @@
     to { scale: 1; translate: 0 0; }
   }
 }
+[data-receiving-drop] {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}

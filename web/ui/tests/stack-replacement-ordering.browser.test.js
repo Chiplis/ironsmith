@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { createServer } from "vite";
 
-test("replacement choices share trigger arrows and require explicit single-effect confirmation", async () => {
+test("replacement choices apply directly and trigger ordering still submits the full order", async () => {
   const vite = await createServer({ server: { host: "127.0.0.1", port: 0 }, logLevel: "silent" });
   await vite.listen();
   const browser = await chromium.launch();
@@ -114,7 +114,7 @@ test("replacement choices share trigger arrows and require explicit single-effec
       assert.equal(await pending.count(), 2);
       assert.deepEqual(await pending.locator(".stack-card-title").allTextContents(), ["Opposition Agent", "Opposition Agent"]);
       assert.deepEqual(await page.locator(".stack-panel-title").allTextContents(), ["Replacement effects", "Stack"], "replacement choices are separated from the real stack");
-      assert.equal(await pending.nth(0).locator(".stack-card-position").textContent(), "Apply first");
+      assert.equal(await pending.nth(0).locator(".stack-card-position").textContent(), "#1");
       assert.match(await pending.nth(0).textContent(), /Bob/);
       assert.match(await pending.nth(1).textContent(), /Carol/);
       for (const [index, name] of ["Bob", "Carol"].entries()) {
@@ -132,23 +132,10 @@ test("replacement choices share trigger arrows and require explicit single-effec
       assert.notEqual(await pending.nth(0).getAttribute("style"), await pending.nth(1).getAttribute("style"), "source controllers have distinct accents");
       assert.equal(await page.locator('.stack-card[data-pending-trigger="true"]').count(), 0);
       assert.deepEqual(await page.evaluate(() => window.__commands), []);
-      if (query.includes("spectator")) {
-        assert.equal(await pending.locator(".stack-card-reorder-button:not(:disabled)").count(), 0);
-      } else {
-        await pending.nth(0).locator(".stack-card-reorder-button-down").click();
-        assert.deepEqual(await pending.evaluateAll(nodes => nodes.map(node => node.dataset.objectId)), ["replacement-order-1", "replacement-order-0"]);
-        assert.deepEqual(await page.evaluate(() => window.__commands), [], "reordering does not submit");
-        assert.deepEqual(await page.evaluate(() => window.__inspections), [], "arrows do not inspect");
-        assert.equal(await pending.nth(0).locator(".stack-card-reorder-button-up").isDisabled(), true);
-        assert.equal(await pending.nth(1).locator(".stack-card-reorder-button-down").isDisabled(), true);
-        await pending.nth(0).hover();
-        await page.waitForFunction(() => document.querySelector('[data-card-hover-preview][data-visible="true"][data-preview-object-id="41"]'));
-        await pending.nth(0).click();
-        assert.deepEqual(await page.evaluate(() => window.__inspections), [41], "a replacement tile inspects its own source");
-        assert.deepEqual(await page.evaluate(() => window.__commands), [], "inspecting a replacement does not apply it");
-        const applyButton = page.getByRole("button", { name: /Apply First/i });
-        assert.equal(await applyButton.locator(".sr-only").count(), 0, "the confirmation label is visibly rendered");
-        await applyButton.click();
+      assert.equal(await pending.locator(".stack-card-reorder-button").count(), 0);
+      assert.equal(await page.getByRole("button", { name: /Apply First|Submit/i }).count(), 0);
+      if (!query.includes("spectator")) {
+        await pending.nth(1).click();
         assert.deepEqual(await page.evaluate(() => window.__commands), [{ type: "select_options", option_indices: [1] }]);
       }
       assert.deepEqual(errors, []);

@@ -231,15 +231,19 @@ function calculatePaths(arrows) {
 
 
 export default function ArrowOverlay() {
-  const { arrows, dragArrow, dragArrowRef } = useCombatArrows();
+  const { arrows: allArrows, dragArrow, dragArrowRef } = useCombatArrows();
   const livePathRef = useRef(null);
   const pathRefs = useRef(new Map());
   const pathAnimationsRef = useRef(new Map());
   const animatedKeysRef = useRef(new Set());
   // DragOverlay keeps the hand arrow mounted while the target decision
   // drives its tip. Only draw a second live path for ordinary decisions.
-  const { handAim } = useStackCast();
-  const showLive = Boolean(dragArrow && !handAim);
+  const { droppedEntry, travelling } = useStackCast();
+  // Hide only this arrival's paths. Existing spells keep their target lines.
+  const flyingId = travelling ? String(droppedEntry.id) : null;
+  const arrows = useMemo(() => flyingId == null ? allArrows
+    : allArrows.filter(arrow => String(arrow.fromId) !== flyingId), [allArrows, flyingId]);
+  const showLive = Boolean(dragArrow && String(dragArrow.fromId) !== flyingId);
   const overlayActive = arrows.length > 0 || showLive;
   const paths = arrows.map((arrow) => ({ ...arrow, d: "", color: arrow.color || "#ff3b30" }));
   const pathKeys = useMemo(() => arrows.map((arrow) => arrow.key), [arrows]);

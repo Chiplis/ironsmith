@@ -17,7 +17,6 @@ import { decisionKey } from "@/lib/decision-key";
 export default function DecisionRouter({
   decision: engineDecision,
   canAct,
-  selectedObjectId = null,
   inspectorOracleTextHeight = 0,
   inlineSubmit = true,
   onSubmitActionChange = null,
@@ -27,6 +26,7 @@ export default function DecisionRouter({
   showStripSummary = true,
   onCombatActionChange = null,
   toolbarSearchTarget = null,
+  boardTargets = false,
 }) {
   const ui = useUiText();
   const { state } = useGame();
@@ -42,6 +42,7 @@ export default function DecisionRouter({
     case "targets":
       return (
         <TargetsDecision
+          boardTargets={boardTargets}
           key={key}
           decision={decision}
           canAct={canAct}
@@ -92,7 +93,6 @@ export default function DecisionRouter({
           key={key}
           decision={decision}
           canAct={canAct}
-          selectedObjectId={selectedObjectId}
           inspectorOracleTextHeight={inspectorOracleTextHeight}
           inlineSubmit={inlineSubmit}
           onSubmitActionChange={onSubmitActionChange}

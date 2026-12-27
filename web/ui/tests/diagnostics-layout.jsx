@@ -74,6 +74,10 @@ export function Fixture(){
    options:['Concealed Courtyard','Takenuma, Abandoned Mire','Parhelion II',"Raffine's Informant"]
      .map((description,index)=>({index,description,legal:true})),
  };
+ if (scenario === 'type-search') decisions.select_options = {
+   kind:'select_options', player:0, description:'Choose one', min:1, max:1,
+   options:Array.from({length:250}, (_,index)=>({index,description:'Type '+index,legal:true})),
+ };
  if (scenario === 'single-color') decisions.select_options = {kind:'select_options',player:0,description:'Choose a color',reason:'Choose color',min:1,max:1,options:auditOptions.map(opt=>({...opt,repeatable:false}))};
  decisions.number = {kind:'number',player:0,description:'Choose a value for X',min:0,max:20};
  decisions.text_input = {kind:'text_input',player:0,description:'Name a card'};

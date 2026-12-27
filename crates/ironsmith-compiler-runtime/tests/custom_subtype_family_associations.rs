@@ -2,8 +2,6 @@
 use ironsmith::{CardDefinition, GameState, PlayerId, Zone};
 use ironsmith_core::{Subtype, SubtypeFamily};
 use ironsmith_core::custom_subtypes::{CustomSubtype, CustomSubtypeDefinition};
-#[path = "custom_final_next_wave_support.rs"]
-mod source_support;
 const A: PlayerId = PlayerId(0);
 fn vocabulary() -> [CustomSubtypeDefinition; 2] {
     [SubtypeFamily::Spell, SubtypeFamily::Artifact].map(|family| CustomSubtypeDefinition {

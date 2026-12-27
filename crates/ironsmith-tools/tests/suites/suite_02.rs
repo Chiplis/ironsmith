@@ -2,14 +2,56 @@
 #[path = "../aang_a_lot_to_learn.rs"]
 mod r#aang_a_lot_to_learn;
 
+#[path = "../aang_last_airbender.rs"]
+mod r#aang_last_airbender;
+
+#[path = "../aang_swift_savior.rs"]
+mod r#aang_swift_savior;
+
+#[path = "../abaddon_despoiler.rs"]
+mod r#abaddon_despoiler;
+
+#[path = "../abby_merciless.rs"]
+mod r#abby_merciless;
+
+#[path = "../aberrant_return.rs"]
+mod r#aberrant_return;
+
+#[path = "../ability_loss_templates.rs"]
+mod r#ability_loss_templates;
+
+#[path = "../abomination_terrifying_titan.rs"]
+mod r#abomination_terrifying_titan;
+
+#[path = "../abstract_performance.rs"]
+mod r#abstract_performance;
+
 #[path = "../ad_nauseam.rs"]
 mod r#ad_nauseam;
 
 #[path = "../aim_scientists.rs"]
 mod r#aim_scientists;
 
+#[path = "../animate_dead.rs"]
+mod r#animate_dead;
+
+#[path = "../aven_interrupter.rs"]
+mod r#aven_interrupter;
+
+#[path = "../basic_land_characteristics.rs"]
+mod r#basic_land_characteristics;
+
 #[path = "../biomancers_familiar.rs"]
 mod r#biomancers_familiar;
+
+#[path = "../black_dragon_gate.rs"]
+mod r#black_dragon_gate;
+
+#[path = "../campfire.rs"]
+mod r#campfire;
+
+#[path = "../card_selection_scope.rs"]
+mod r#card_selection_scope;
 
 #[path = "../compound_characteristic_transitions.rs"]
 mod r#compound_characteristic_transitions;
@@ -23,6 +65,18 @@ mod r#counter_recipient_trigger_groups;
 #[path = "../cursed_scroll.rs"]
 mod r#cursed_scroll;
 
+#[path = "../damage_multiplier_scopes.rs"]
+mod r#damage_multiplier_scopes;
+
+#[path = "../deadpool_trading_card.rs"]
+mod r#deadpool_trading_card;
+
+#[path = "../deem_inferior.rs"]
+mod r#deem_inferior;
+
+#[path = "../deep_cavern_bat.rs"]
+mod r#deep_cavern_bat;
+
 #[path = "../deepway_static_history.rs"]
 mod r#deepway_static_history;
 
@@ -32,11 +86,41 @@ mod r#dynamic_base_pt_quantities;
 #[path = "../dynamic_characteristic_statics.rs"]
 mod r#dynamic_characteristic_statics;
 
+#[path = "../echo_inspector.rs"]
+mod r#echo_inspector;
+
+#[path = "../essence_leak_body.rs"]
+mod r#essence_leak_body;
+
+#[path = "../flash_photography.rs"]
+mod r#flash_photography;
+
 #[path = "../foil.rs"]
 mod r#foil;
 
+#[path = "../galadriels_dismissal.rs"]
+mod r#galadriels_dismissal;
+
+#[path = "../grab_the_prize.rs"]
+mod r#grab_the_prize;
+
+#[path = "../hollow_one.rs"]
+mod r#hollow_one;
+
 #[path = "../hope_of_ghirapur.rs"]
 mod r#hope_of_ghirapur;
+
+#[path = "../laelia_blade_reforged.rs"]
+mod r#laelia_blade_reforged;
+
+#[path = "../land_grant.rs"]
+mod r#land_grant;
+
+#[path = "../life_history_quantities.rs"]
+mod r#life_history_quantities;
+
+#[path = "../life_total_quantities.rs"]
+mod r#life_total_quantities;
 
 #[path = "../mana_payment_predicate_restrictions.rs"]
 mod r#mana_payment_predicate_restrictions;
@@ -44,11 +128,35 @@ mod r#mana_payment_predicate_restrictions;
 #[path = "../mechanics_audit_20260927_systems.rs"]
 mod r#mechanics_audit_20260927_systems;
 
+#[path = "../monstrous_emergence.rs"]
+mod r#monstrous_emergence;
+
+#[path = "../multi_source_damage.rs"]
+mod r#multi_source_damage;
+
 #[path = "../necromancy.rs"]
 mod r#necromancy;
 
+#[path = "../ordinal_fraction_quantities.rs"]
+mod r#ordinal_fraction_quantities;
+
+#[path = "../pack_tactics_snapshot.rs"]
+mod r#pack_tactics_snapshot;
+
+#[path = "../paired_pt_animation.rs"]
+mod r#paired_pt_animation;
+
 #[path = "../prismatic_strands.rs"]
 mod r#prismatic_strands;
+
+#[path = "../runtime_ability_index_alias_front_reproductions.rs"]
+mod r#runtime_ability_index_alias_front_reproductions;
+
+#[path = "../runtime_ability_index_anthem_reproductions.rs"]
+mod r#runtime_ability_index_anthem_reproductions;
+
+#[path = "../runtime_ability_index_cost_transition_reproductions.rs"]
+mod r#runtime_ability_index_cost_transition_reproductions;
 
 #[path = "../runtime_ability_index_equipment_grant_reproductions.rs"]
 mod r#runtime_ability_index_equipment_grant_reproductions;
@@ -62,35 +170,116 @@ mod r#runtime_ability_index_mana_wrapper_reproductions;
 #[path = "../runtime_ability_index_reproductions.rs"]
 mod r#runtime_ability_index_reproductions;
 
-#[path = "../runtime_cohort_reproductions.rs"]
-mod r#runtime_cohort_reproductions;
+#[path = "../runtime_ability_index_turn_equipment_reproductions.rs"]
+mod r#runtime_ability_index_turn_equipment_reproductions;
 
-#[path = "../runtime_eladamri_tap_reproductions.rs"]
-mod r#runtime_eladamri_tap_reproductions;
+#[path = "../runtime_ability_index_zone_stack_reproductions.rs"]
+mod r#runtime_ability_index_zone_stack_reproductions;
 
-#[path = "../runtime_fixed_exile_simple_reproductions.rs"]
-mod r#runtime_fixed_exile_simple_reproductions;
+#[path = "../runtime_additional_withid_evidence_reproductions.rs"]
+mod r#runtime_additional_withid_evidence_reproductions;
 
-#[path = "../runtime_mixed_tap_cost_reproductions.rs"]
-mod r#runtime_mixed_tap_cost_reproductions;
+#[path = "../runtime_additional_withid_simple_controls_reproductions.rs"]
+mod r#runtime_additional_withid_simple_controls_reproductions;
 
-#[path = "../runtime_reconfigure_reproductions.rs"]
-mod r#runtime_reconfigure_reproductions;
+#[path = "../runtime_cast_counter_reproductions.rs"]
+mod r#runtime_cast_counter_reproductions;
 
-#[path = "../runtime_rest_library_reproductions.rs"]
-mod r#runtime_rest_library_reproductions;
+#[path = "../runtime_combat_gate_reproductions.rs"]
+mod r#runtime_combat_gate_reproductions;
+
+#[path = "../runtime_count_semantic_reproductions.rs"]
+mod r#runtime_count_semantic_reproductions;
+
+#[path = "../runtime_face_payload_export.rs"]
+mod r#runtime_face_payload_export;
+
+#[path = "../runtime_graveyard_selection_cost_reproductions.rs"]
+mod r#runtime_graveyard_selection_cost_reproductions;
+
+#[path = "../runtime_land_play_control_reproductions.rs"]
+mod r#runtime_land_play_control_reproductions;
+
+#[path = "../runtime_perspectives_timeout_reproductions.rs"]
+mod r#runtime_perspectives_timeout_reproductions;
+
+#[path = "../runtime_player_choice_reproductions.rs"]
+mod r#runtime_player_choice_reproductions;
+
+#[path = "../runtime_remaining_outcome_reproductions.rs"]
+mod r#runtime_remaining_outcome_reproductions;
+
+#[path = "../runtime_search_value_reproductions.rs"]
+mod r#runtime_search_value_reproductions;
+
+#[path = "../runtime_semantic_reproductions.rs"]
+mod r#runtime_semantic_reproductions;
+
+#[path = "../runtime_simultaneous_action_reproductions.rs"]
+mod r#runtime_simultaneous_action_reproductions;
+
+#[path = "../runtime_single_return_land_reproductions.rs"]
+mod r#runtime_single_return_land_reproductions;
+
+#[path = "../runtime_smoke_names.rs"]
+mod r#runtime_smoke_names;
+
+#[path = "../runtime_static_combat_predicate_reproductions.rs"]
+mod r#runtime_static_combat_predicate_reproductions;
+
+#[path = "../runtime_temporal_activation_reproductions.rs"]
+mod r#runtime_temporal_activation_reproductions;
 
 #[path = "../runtime_threshold_cast_reproductions.rs"]
 mod r#runtime_threshold_cast_reproductions;
 
+#[path = "../runtime_unattach_granted_reproductions.rs"]
+mod r#runtime_unattach_granted_reproductions;
+
+#[path = "../runtime_value_reproductions.rs"]
+mod r#runtime_value_reproductions;
+
+#[path = "../sanctifier_en_vec.rs"]
+mod r#sanctifier_en_vec;
+
+#[path = "../shatterskull_smashing.rs"]
+mod r#shatterskull_smashing;
+
+#[path = "../solitary_confinement.rs"]
+mod r#solitary_confinement;
+
+#[path = "../source_comparison_returns.rs"]
+mod r#source_comparison_returns;
+
+#[path = "../spider_punk.rs"]
+mod r#spider_punk;
+
+#[path = "../static_color_bodies.rs"]
+mod r#static_color_bodies;
+
+#[path = "../tangle_wire.rs"]
+mod r#tangle_wire;
+
+#[path = "../tapped_object_comparisons.rs"]
+mod r#tapped_object_comparisons;
+
 #[path = "../temporary_prevention_bindings.rs"]
 mod r#temporary_prevention_bindings;
 
+#[path = "../unable_to_scream.rs"]
+mod r#unable_to_scream;
+
 #[path = "../wandering_emperor.rs"]
 mod r#wandering_emperor;
+
+#[path = "../winter_moon.rs"]
+mod r#winter_moon;
 
 #[path = "../world_war_hulk.rs"]
 mod r#world_war_hulk;
 
 #[path = "../zipped_self_damage.rs"]
 mod r#zipped_self_damage;
+
+#[path = "../zone_history_quantities.rs"]
+mod r#zone_history_quantities;

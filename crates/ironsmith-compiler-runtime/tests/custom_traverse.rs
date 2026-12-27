@@ -64,12 +64,3 @@ fn aggregate_payment_requires_own_untapped_power_and_sorcery_timing() {
         assert_eq!(game.player(A).unwrap().life, 23);
     }
 }
-
-
-fn named_payment_definitions(label: &str) -> [CardDefinition; 2] {
-    let text = format!("Type: Enchantment\nTap any number of untapped creatures you control with total power 4 or greater as payment named \"{label}\": Give this permanent the traversed status. Sacrifice this permanent. Activate only as a sorcery.");
-    let direct = ironsmith_compiler::word_claims::with_enforcement_options(true,true, || ironsmith_compiler_runtime::compile_to_runtime_definition("Named aggregate payment",&text,false)).unwrap();
-    let (artifact,_) = ironsmith_compiler::word_claims::with_enforcement_options(true,true, || ironsmith_compiler_runtime::compile_to_artifact("Named aggregate payment",&text,false)).unwrap();
-    let artifact = ironsmith_compiled_artifact::CompiledCardArtifact::from_json(&artifact.to_json().unwrap()).unwrap();
-    [direct,ironsmith_runtime_catalog::artifact_materializer::materialize_artifact(&artifact).unwrap()]
-}

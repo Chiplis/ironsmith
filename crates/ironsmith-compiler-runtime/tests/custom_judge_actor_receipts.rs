@@ -58,15 +58,6 @@ fn resolve(game:&mut GameState,definition:&CardDefinition,recipient:ObjectId,opt
   assert!(!ironsmith::effect::EffectPredicate::NamedActionCompleted{label:"condemn".into()}.evaluate_outcome(&result));
  }
 }
-fn actual(name:&str)->[CardDefinition;2]{
- let input:serde_json::Value=serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/msem-actions-status-whole-source-complete.json")).unwrap();
- let source=input["mechanics"].as_array().unwrap().iter().flat_map(|row|row["representative_cards"].as_array().unwrap()).find(|card|card["name"]==name).unwrap();
- // Judge sources print "judge"; observers (Suhra and Fori) print the
- // honor/condemn verbs the judge action performs.
- let original=source["original_text"].as_str().unwrap();
- assert!(original.contains("judge")||(original.contains("honor")&&original.contains("condemn")));
- source_support::definitions(source).unwrap()
-}
 #[test]fn explicit_owner_actor_is_distinct_from_current_controller(){
  let source=serde_json::json!({"name":"Owner-scoped operation","executable_text":"Type: Sorcery\nChoose target creature. Its owner performs the consent action as follows: [Draw a card]. You gain 1 life."});
  for definition in source_support::definitions(&source).unwrap(){

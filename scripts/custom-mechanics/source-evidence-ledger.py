@@ -11,9 +11,8 @@ import functools
 import hashlib
 import json
 import re
-import tomllib
 from pathlib import Path
-from native_batch_evidence import read_native_batch
+from native_batch_evidence import native_test_sources, read_native_batch
 
 
 @functools.lru_cache(maxsize=None)
@@ -173,9 +172,8 @@ def main():
                     'candidate_row_id': candidate_row['id'], 'candidate_card_sha256': json_digest(card),
                     'original_face_names': names, 'executable_face_names': [face.get('name') for face in executable],
                     'frontend_complete': complete, 'expected_in_supplied_inventory': physical in row['expected_sources']})
-    cargo = root / 'crates/ironsmith-compiler-runtime/Cargo.toml'
-    registered = {item['name']: root / 'crates/ironsmith-compiler-runtime' / item.get('path', f'tests/{item["name"]}.rs')
-                  for item in tomllib.loads(cargo.read_text()).get('test', [])}
+    registered = native_test_sources(root / 'crates/ironsmith-compiler-runtime')
+    suite_targets = {binary for _, binary, prefix in registered.values() if prefix}
     current_code = code_digest(root)
     runs = []
     run_inputs = [(path, run, None) for path in args.runs for run in read_json(path).get('runs', [])]
@@ -190,8 +188,10 @@ def main():
             else:
                 text = re.sub(r'\x1b\[[0-9;]*m', '', log.read_text())
                 passed = set(re.findall(r'^test (\S+)\s+\.\.\.\s+ok\s*$', text, re.MULTILINE))
-                target_runs = re.findall(r'Running tests/([^\s/]+)\.rs\b', text)
-                if target_runs != [run.get('target')]:
+                target_runs = re.findall(r'Running tests/([^\s]+)\.rs\b', text)
+                binary = run.get('target')
+                expected = f'suites/{binary}' if binary in suite_targets else binary
+                if target_runs != [expected]:
                     reasons.append('log does not identify the declared native target')
                 if not re.search(r'test result: ok\.\s+\d+ passed;\s+0 failed;', text):
                     reasons.append('no successful native test summary')
@@ -226,7 +226,7 @@ def main():
                     continue
                 errors = []
                 target = binding.get('target')
-                test_file = registered.get(target)
+                test_file, binary, prefix = registered.get(target, (None, None, ''))
                 if not test_file or not test_file.is_file():
                     errors.append('native target is not registered')
                 elif digest(test_file) != binding.get('test_file_sha256'):
@@ -269,8 +269,8 @@ def main():
                     if not file.is_file() or digest(file) != binding.get('route_adapter_sha256'):
                         errors.append('route adapter changed')
                     required_inputs[adapter] = binding.get('route_adapter_sha256')
-                qualifying = [run for run in runs if run.get('target') == target and run['qualified']
-                              and set(cases).issubset(run['passed_cases'])
+                qualifying = [run for run in runs if run.get('target') == binary and run['qualified']
+                              and {prefix + case for case in cases}.issubset(run['passed_cases'])
                               and all(run.get('inputs_sha256', {}).get(name) == value for name, value in required_inputs.items())]
                 evidence.append({'target': target, 'kind': binding.get('kind'), 'cases': cases,
                                  'binding': binding['descriptor'], 'historical_case_observations': binding.get('historical_case_observations', []), 'routes': routes, 'strict_source_contract': strict_contract, 'independent_native_artifact': independent, 'validation_errors': errors,

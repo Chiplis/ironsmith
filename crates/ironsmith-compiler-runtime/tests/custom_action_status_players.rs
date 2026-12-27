@@ -1,5 +1,5 @@
 //! Self player actions retain the same existing unless-payment semantics.
-use ironsmith::{CardDefinition, Effect, GameState, ObjectId, PlayerId, Zone};
+use ironsmith::{CardDefinition, Effect, GameState, PlayerId, Zone};
 use ironsmith::decision::SelectFirstDecisionMaker;
 use ironsmith::effects::{EffectContext, execute_effect};
 use ironsmith_compiled_artifact::CompiledCardArtifact;
@@ -69,14 +69,6 @@ fn bounty_granted_death_trigger_is_owned_by_the_marked_permanent_and_counter_gat
     }}
 }
 
-#[derive(Default)]
-struct CounterChoices { sizes: Vec<usize> }
-impl ironsmith::decision::DecisionMaker for CounterChoices {
-    fn decide_options(&mut self, _: &GameState, ctx: &ironsmith::decisions::context::SelectOptionsContext) -> Vec<usize> {
-        self.sizes.push(ctx.options.len());
-        ctx.options.iter().find(|o|o.legal).map(|o| vec![o.index]).unwrap_or_default()
-    }
-}
 #[test]
 fn prowess_counter_grants_keyword_and_loses_it_when_the_last_counter_is_removed() {
     use ironsmith::object::CounterType;
@@ -95,35 +87,3 @@ fn prowess_counter_grants_keyword_and_loses_it_when_the_last_counter_is_removed(
     game.refresh_continuous_state().unwrap();
     assert!(!game.calculated_characteristics(recipient).unwrap().static_abilities.iter().any(|a|a.id()==StaticAbilityId::Prowess));
 }
-
-
-mod custom_final_next_wave_support;
-struct UpgradePerformer { recipient: ObjectId, object_choices: usize, kind_choices: usize }
-impl ironsmith::decision::DecisionMaker for UpgradePerformer {
- fn decide_objects(&mut self,_:&GameState,ctx:&ironsmith::decisions::context::SelectObjectsContext)->Vec<ObjectId>{
-  assert_eq!(ctx.player,B,"enchanted player chooses the source controller's creature");
-  assert!(ctx.candidates.iter().filter(|o|o.legal).any(|o|o.id==self.recipient));
-  self.object_choices+=1;vec![self.recipient]
- }
- fn decide_options(&mut self,_:&GameState,ctx:&ironsmith::decisions::context::SelectOptionsContext)->Vec<usize>{
-  assert_eq!(ctx.player,B,"the same performer chooses the absent counter kind");
-  self.kind_choices+=1;ctx.options.iter().find(|o|o.legal).map(|o|vec![o.index]).unwrap_or_default()
- }
-}
-
-#[derive(Default)]
-struct UpgradeReplacementChoices { accept:bool, offers:Vec<PlayerId>, counter_menus:Vec<PlayerId> }
-impl ironsmith::decision::DecisionMaker for UpgradeReplacementChoices {
- fn decide_boolean(&mut self,_:&GameState,ctx:&ironsmith::decisions::context::BooleanContext)->bool {self.offers.push(ctx.player);self.accept}
- fn decide_options(&mut self,_:&GameState,ctx:&ironsmith::decisions::context::SelectOptionsContext)->Vec<usize> {
-  self.counter_menus.push(ctx.player);ctx.options.iter().find(|option|option.legal).map(|option|vec![option.index]).unwrap_or_default()
- }
-}
-fn actual_affluent_definitions()->[CardDefinition;2] {
- let fixture:serde_json::Value=serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/msem-middle-whole-source-input.json")).unwrap();
- let card=fixture["mechanics"].as_array().unwrap().iter().flat_map(|row|row["representative_cards"].as_array().unwrap())
-  .find(|card|card["source_card_key"]=="Affluent Cetanthrope_AKD").unwrap();
- assert!(card["original_text"].as_str().unwrap().contains("If you would upgrade a creature you control, you may put a +1/+1 counter on it instead."));
- custom_final_next_wave_support::definitions(card).unwrap()
-}
-const UPGRADE_ENVELOPE:&str="Type: Sorcery\nPerform the upgrade action on target creature as follows, completing the action only if all choices were available: [Choose a kind of counter that the proposed objects doesn't have on it from among flying and lifelink; Put a counter of that kind on the proposed objects].";

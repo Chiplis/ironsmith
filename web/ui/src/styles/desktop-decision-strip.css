@@ -102,7 +102,7 @@
   .desktop-decision-window__search:empty { display:none; }
   .desktop-decision-window__search { flex:0 0 180px; }
 
-  /* Body: the band. Options read left to right in columns and scroll down. */
+  /* The body owns scrolling so the prompt stays in view. */
   .desktop-decision-window__body {
     display:flex;
     flex-direction:column;
@@ -372,4 +372,179 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .desktop-decision-window { animation:none !important; }
+}
+
+@media (min-width:1024px), (min-width:721px) and (min-height:541px) {
+  /* Center the full choice window, including its header, on the phase track. */
+  .desktop-decision-strip:has(.decision-strip-options-row) {
+    --choice-height:clamp(98px, 13vh, 124px);
+    --window-height:calc(var(--choice-height) + var(--strip-window-header, 22px) + 20px);
+    height:var(--window-height);
+    top:calc(var(--phase-strip-top, 0px) + (var(--phase-strip-height, 57px) - var(--window-height)) / 2);
+  }
+  .desktop-decision-window__body:has(.decision-strip-options-row) {
+    overflow:auto hidden !important;
+    overscroll-behavior-x:contain;
+    padding:5px 8px;
+  }
+  .desktop-decision-window__body::-webkit-scrollbar { height:7px; }
+  .desktop-decision-window .decision-strip-options-row {
+    flex-flow:row nowrap !important;
+    align-items:center !important;
+    gap:7px !important;
+    width:max-content !important;
+    min-width:100% !important;
+  }
+  .desktop-decision-window .decision-strip-options-row > :is(.decision-target-option, .decision-card-group) {
+    flex:0 0 auto !important;
+    width:var(--dw-column, 150px) !important;
+  }
+  .desktop-decision-window .decision-strip-options-row .decision-target-option,
+  .desktop-decision-window .decision-target-option > button:first-child {
+    height:var(--choice-height, 94px) !important;
+  }
+  .desktop-decision-window .decision-target-option:not(.has-quick-submit) > button:first-child {
+    padding:6px 9px !important;
+    justify-content:center !important;
+  }
+  .desktop-decision-window .decision-target-option > button:first-child :is(.decision-option-label, .decision-object-label-text) {
+    white-space:normal !important;
+    overflow-wrap:anywhere;
+  }
+  .desktop-decision-window .decision-strip-options-row > :is(.decision-card-group,.decision-target-option):has(.decision-choice-frame) {
+    width:calc(var(--choice-height, 94px) * .72) !important;
+    position:relative;
+  }
+  .desktop-decision-window .decision-target-option:has(.decision-choice-frame) > button:first-child {
+    position:relative;
+    padding:0 !important;
+    border-radius:7px !important;
+    background:#171720 !important;
+  }
+  .desktop-decision-window .decision-choice-frame {
+    position:absolute;
+    inset:0;
+    pointer-events:none;
+  }
+  .desktop-decision-window .decision-target-option > button:first-child .decision-object-label:has(.decision-choice-frame) {
+    display:flex;
+    gap:3px;
+    align-items:start;
+    justify-content:stretch;
+    align-self:stretch;
+    padding:4px;
+    width:100% !important;
+  }
+  .desktop-decision-window .decision-object-label:has(.decision-choice-frame) > :not(.decision-choice-frame) {
+    position:relative;
+    z-index:2;
+    background:#090913e8;
+    border-radius:3px;
+    padding:2px;
+  }
+  .desktop-decision-window .decision-target-option > button:first-child .decision-object-label:has(.decision-choice-frame) > :is(.decision-object-label-text,.decision-frame-title) {
+    position:absolute;
+    inset:3px 2px auto;
+    width:auto !important;
+    font-size:11px !important;
+    line-height:1.1;
+    max-height:3.6em;
+    text-align:left !important;
+  }
+  .desktop-decision-window .decision-strip-options-row > .decision-target-option:has(.decision-frame-title) {
+    width:calc(var(--choice-height) * .72 + 174px) !important;
+  }
+  .desktop-decision-window .decision-object-label:has(.decision-frame-title) {
+    --frame-width:calc(var(--choice-height) * .72);
+  }
+  .desktop-decision-window .decision-object-label:has(.decision-frame-title) .decision-choice-frame {
+    width:var(--frame-width);
+  }
+  .desktop-decision-window .decision-target-option > button:first-child .decision-object-label:has(.decision-frame-title) > .decision-frame-title {
+    width:calc(var(--frame-width) - 4px) !important;
+  }
+  .desktop-decision-window .decision-target-option > button:first-child .decision-object-label:has(.decision-frame-title) > .decision-object-label-text {
+    inset:6px 6px auto calc(var(--frame-width) + 5px);
+    max-height:calc(var(--choice-height) - 14px);
+    background:none;
+    line-height:1.25;
+  }
+  .desktop-decision-window .decision-object-label:has(.decision-frame-title) .decision-object-name {
+    white-space:nowrap;
+  }
+  .desktop-decision-window .decision-object-label:has(.decision-choice-frame) > :is(.decision-object-zone,.decision-object-count) {
+    position:absolute;
+    bottom:3px;
+    right:calc(100% - var(--frame-width, 100%) + 3px);
+  }
+  .desktop-decision-window .decision-object-label:has(.decision-choice-frame) > .decision-object-count {
+    right:auto;
+    left:3px;
+  }
+  .desktop-decision-window .decision-target-option:has(.decision-choice-frame) > button:first-child:is(:hover,:focus-visible,[aria-pressed="true"]):enabled {
+    border-color:#ffc957 !important;
+    box-shadow:0 0 0 1px #ffc957 !important;
+  }
+  .desktop-decision-window .decision-target-option:has(.decision-choice-frame) > .decision-target-quick-submit {
+    z-index:3;
+    background:#433470;
+  }
+  .desktop-decision-window .decision-card-group:has(.decision-choice-frame) .decision-card-group-remove {
+    position:absolute;
+    z-index:4;
+    top:38%;
+    right:2px;
+    background:#241d39;
+  }
+}
+
+.decision-name-fit {
+  display:block;
+  min-width:0;
+  width:100%;
+  overflow:hidden;
+  line-height:1.25;
+}
+.decision-name-fit > span {
+  display:block;
+  width:max-content;
+  max-width:none;
+}
+.decision-option-row .decision-name-fit,
+.decision-option-row .decision-name-fit * {
+  white-space:nowrap !important;
+  overflow-wrap:normal !important;
+}
+.decision-option-row .decision-name-fit > span * {
+  font-size:inherit !important;
+}
+
+@media (min-width:1024px), (min-width:721px) and (min-height:541px) {
+  .desktop-decision-strip:has(.decision-options-short) {
+    --choice-height:48px;
+  }
+  .table-phase-divider > .desktop-decision-strip:has(.decision-options-short) {
+    min-width:0;
+  }
+  .desktop-decision-window .decision-options-short {
+    justify-content:center !important;
+  }
+  .desktop-decision-window .decision-options-short > .decision-target-option {
+    width:max-content !important;
+    min-width:76px !important;
+  }
+  .desktop-decision-window .decision-options-short > .decision-target-option:has(.decision-option-color-symbol):not(.has-quick-submit) {
+    width:48px !important;
+    min-width:48px !important;
+  }
+  .desktop-decision-window .decision-options-short .decision-target-option:not(.has-quick-submit) > button:first-child:has(.decision-option-color-symbol) {
+    padding:3px !important;
+    border-radius:50% !important;
+    background:transparent !important;
+    border-color:transparent !important;
+  }
+  .desktop-decision-window .decision-options-short .decision-target-option > button:first-child:has(.decision-option-color-symbol):is(:hover:not(:disabled),:focus-visible,.is-selected) {
+    border-color:#ffda72 !important;
+    box-shadow:0 0 8px #ffda7266 !important;
+  }
 }

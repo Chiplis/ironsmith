@@ -13,7 +13,23 @@ test("actual counter decision controls submit sparse quantities and enforce comp
   await plus.fill("");await plus.fill("4294967295");await charge.fill("");await charge.fill("4294967295");await page.getByRole("button",{name:"Submit",exact:true}).click();assert.deepEqual(await page.evaluate(()=>window.__commands),[{type:"select_counters",allocations:[{index:1,count:4294967295},{index:0,count:4294967295}]}]);
   await page.evaluate(()=>window.__setDecision({min_total:"3",max_total:"5"}));await page.waitForFunction(()=>document.querySelector('input[aria-label="Charge counters"]')?.value==="3");await charge.fill("2");assert.equal(await page.getByRole("button",{name:"Submit",exact:true}).isDisabled(),true);await charge.fill("6");assert.equal(await page.getByRole("button",{name:"Submit",exact:true}).isDisabled(),true);await charge.fill("3");assert.equal(await page.getByRole("button",{name:"Submit",exact:true}).isDisabled(),false);
   await charge.fill("4294967296");assert.equal(await page.getByRole("button",{name:"Submit",exact:true}).isDisabled(),true);
-  await page.evaluate(()=>window.__setDecision({min_total:"8589934590",max_total:"8589934590"}));await page.waitForFunction(()=>[...document.querySelectorAll("input")].every(node=>node.value==="4294967295"));assert.equal(await page.getByRole("button",{name:"Submit",exact:true}).isDisabled(),false);assert.deepEqual(errors,[]);await page.close();
+  await page.evaluate(()=>window.__setDecision({min_total:"8589934590",max_total:"8589934590"}));await page.waitForFunction(()=>[...document.querySelectorAll("input")].every(node=>node.value==="4294967295"));assert.equal(await page.getByRole("button",{name:"Submit",exact:true}).isDisabled(),false);
+  for (const min_total of ["0","1"]) {
+    await page.evaluate(min_total=>window.__setDecision({min_total,max_total:"1"}), min_total);
+    const pick=page.getByRole("button",{name:"Charge counters",exact:true});
+    await pick.waitFor();
+    assert.equal(await page.getByRole("button",{name:/submit/i}).count(),0);
+    const skip=page.getByRole("button",{name:/^skip$/i});
+    await skip.waitFor({state:min_total==="0"?"visible":"detached"});
+    assert.equal(await skip.count(),min_total==="0"?1:0);
+    if(min_total==="0") await skip.click();
+    else await pick.click();
+  }
+  assert.deepEqual(await page.evaluate(()=>window.__commands.slice(1)),[
+    {type:"select_counters",allocations:[]},
+    {type:"select_counters",allocations:[{index:0,count:1}]},
+  ]);
+  assert.deepEqual(errors,[]);await page.close();
  }
  const page=await browser.newPage();await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}/tests/counter-choice.html?spectator`);await page.getByRole("textbox",{name:"Charge counters",exact:true}).waitFor();assert.equal(await page.getByRole("textbox",{name:"Charge counters",exact:true}).isDisabled(),true);assert.equal(await page.getByRole("button",{name:"Submit",exact:true}).isDisabled(),true);await page.close();
  }finally{await browser.close();await vite.close();}

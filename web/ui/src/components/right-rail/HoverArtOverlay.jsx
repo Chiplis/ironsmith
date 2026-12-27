@@ -1,3 +1,4 @@
+import { isExiledValue } from "@/lib/board-chosen-values";
 import { findAbilityPreference } from '@/lib/ability-preferences';
 import { handManaCostPresentation } from "@/lib/hand-mana-cost";
 import { animateEffect as animate } from "@/lib/motion/native-effects";
@@ -2381,11 +2382,14 @@ export default function HoverArtOverlay({
   );
 
   const chosenValues = details?.chosen_values || cardSnapshot?.chosen_values || [];
-  const chosenValuesBadge = chosenValues.length > 0 ? (
-    <div className="inspector-chosen-values" aria-label={ui("Chosen values")}>
-      {chosenValues.map(value => <span key={value}>{value}</span>)}
-    </div>
-  ) : null;
+  const chosenValuesBadge = chosenValues.length > 0 && [false, true].map(exiled => {
+    const values = chosenValues.filter(value => isExiledValue(value) === exiled);
+    return values.length > 0 && (
+      <div key={String(exiled)} className="inspector-chosen-values" data-exiled={exiled || undefined} aria-label={ui("Chosen values")}>
+        {values.map(value => <span key={value}>{value}</span>)}
+      </div>
+    );
+  });
 
   const abilities = details?.ability_preferences;
   const abilityPreferencesButton = useMemo(() => showAbilityPreferences && abilities?.length ? (

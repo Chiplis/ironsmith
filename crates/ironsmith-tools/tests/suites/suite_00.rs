@@ -2,56 +2,200 @@
 #[path = "../../../../scripts/native-test-suite-coverage.rs"]
 mod suite_coverage;
 
+#[path = "../abomination_world_ravager.rs"]
+mod r#abomination_world_ravager;
+
+#[path = "../absorb_identity.rs"]
+mod r#absorb_identity;
+
 #[path = "../aggregate_damage_quantities.rs"]
 mod r#aggregate_damage_quantities;
+
+#[path = "../allosaurus_shepherd.rs"]
+mod r#allosaurus_shepherd;
+
+#[path = "../berserk.rs"]
+mod r#berserk;
+
+#[path = "../bounded_number_choices.rs"]
+mod r#bounded_number_choices;
 
 #[path = "../cast_event_quantities.rs"]
 mod r#cast_event_quantities;
 
+#[path = "../complete_anthem_tails.rs"]
+mod r#complete_anthem_tails;
+
+#[path = "../deep_analysis.rs"]
+mod r#deep_analysis;
+
 #[path = "../dynamic_anthem_values.rs"]
 mod r#dynamic_anthem_values;
+
+#[path = "../dynamic_control_bounds.rs"]
+mod r#dynamic_control_bounds;
+
+#[path = "../dynamic_token_quantities.rs"]
+mod r#dynamic_token_quantities;
 
 #[path = "../exert_player_tenure.rs"]
 mod r#exert_player_tenure;
 
+#[path = "../extract_a_confession.rs"]
+mod r#extract_a_confession;
+
+#[path = "../gilded_drake.rs"]
+mod r#gilded_drake;
+
+#[path = "../goblin_welder.rs"]
+mod r#goblin_welder;
+
+#[path = "../jeweled_amulet.rs"]
+mod r#jeweled_amulet;
+
 #[path = "../loki_god_of_mischief.rs"]
 mod r#loki_god_of_mischief;
+
+#[path = "../lossy_metadata.rs"]
+mod r#lossy_metadata;
+
+#[path = "../mechanics_audit_fixes_triggers.rs"]
+mod r#mechanics_audit_fixes_triggers;
+
+#[path = "../metamorphosis_fanatic.rs"]
+mod r#metamorphosis_fanatic;
 
 #[path = "../mishras_factory.rs"]
 mod r#mishras_factory;
 
+#[path = "../outrageous_robbery.rs"]
+mod r#outrageous_robbery;
+
+#[path = "../qualified_mixed_target_lists.rs"]
+mod r#qualified_mixed_target_lists;
+
+#[path = "../reference_timing.rs"]
+mod r#reference_timing;
+
+#[path = "../reflexive_target_context.rs"]
+mod r#reflexive_target_context;
+
+#[path = "../relative_hand_quantities.rs"]
+mod r#relative_hand_quantities;
+
+#[path = "../reveal_in_hand_morph_costs.rs"]
+mod r#reveal_in_hand_morph_costs;
+
+#[path = "../runtime_ability_index_active_grant_reproductions.rs"]
+mod r#runtime_ability_index_active_grant_reproductions;
+
+#[path = "../runtime_ability_index_gourmand_reproductions.rs"]
+mod r#runtime_ability_index_gourmand_reproductions;
+
+#[path = "../runtime_ability_index_hand_reproductions.rs"]
+mod r#runtime_ability_index_hand_reproductions;
+
+#[path = "../runtime_ability_index_pair_reproductions.rs"]
+mod r#runtime_ability_index_pair_reproductions;
+
+#[path = "../runtime_ability_index_turn_loyalty_reproductions.rs"]
+mod r#runtime_ability_index_turn_loyalty_reproductions;
+
+#[path = "../runtime_alternative_tap_cost_reproductions.rs"]
+mod r#runtime_alternative_tap_cost_reproductions;
+
+#[path = "../runtime_damage_batch_reproductions.rs"]
+mod r#runtime_damage_batch_reproductions;
+
 #[path = "../runtime_equipment_cast_restriction_reproductions.rs"]
 mod r#runtime_equipment_cast_restriction_reproductions;
 
-#[path = "../runtime_extended_alternate_exile_reproductions.rs"]
-mod r#runtime_extended_alternate_exile_reproductions;
+#[path = "../runtime_mage_layer_gitrog_reproductions.rs"]
+mod r#runtime_mage_layer_gitrog_reproductions;
 
 #[path = "../runtime_mantle_full_timeout_reproductions.rs"]
 mod r#runtime_mantle_full_timeout_reproductions;
 
-#[path = "../runtime_rune_reproductions.rs"]
-mod r#runtime_rune_reproductions;
+#[path = "../runtime_mantle_timeout_reproductions.rs"]
+mod r#runtime_mantle_timeout_reproductions;
 
-#[path = "../runtime_single_exile_remaining_reproductions.rs"]
-mod r#runtime_single_exile_remaining_reproductions;
+#[path = "../runtime_noncast_x_reproductions.rs"]
+mod r#runtime_noncast_x_reproductions;
 
-#[path = "../runtime_single_exile_simple_reproductions.rs"]
-mod r#runtime_single_exile_simple_reproductions;
+#[path = "../runtime_phase_outcome_reproductions.rs"]
+mod r#runtime_phase_outcome_reproductions;
+
+#[path = "../runtime_processor_reproductions.rs"]
+mod r#runtime_processor_reproductions;
+
+#[path = "../runtime_simultaneous_activation_family_reproductions.rs"]
+mod r#runtime_simultaneous_activation_family_reproductions;
+
+#[path = "../runtime_simultaneous_trigger_family_reproductions.rs"]
+mod r#runtime_simultaneous_trigger_family_reproductions;
+
+#[path = "../runtime_single_tap_mana_edge_reproductions.rs"]
+mod r#runtime_single_tap_mana_edge_reproductions;
+
+#[path = "../runtime_single_tap_source_reproductions.rs"]
+mod r#runtime_single_tap_source_reproductions;
+
+#[path = "../runtime_single_tap_special_six_reproductions.rs"]
+mod r#runtime_single_tap_special_six_reproductions;
+
+#[path = "../runtime_spell_trigger_x_family.rs"]
+mod r#runtime_spell_trigger_x_family;
+
+#[path = "../runtime_static_recipient_condition_reproductions.rs"]
+mod r#runtime_static_recipient_condition_reproductions;
 
 #[path = "../runtime_tap_copy_reproductions.rs"]
 mod r#runtime_tap_copy_reproductions;
 
+#[path = "../runtime_token_capacity_reproductions.rs"]
+mod r#runtime_token_capacity_reproductions;
+
+#[path = "../runtime_x_context_reproductions.rs"]
+mod r#runtime_x_context_reproductions;
+
 #[path = "../sacred_ground.rs"]
 mod r#sacred_ground;
+
+#[path = "../spell_copy_prohibitions.rs"]
+mod r#spell_copy_prohibitions;
+
+#[path = "../status_db_binaries.rs"]
+mod r#status_db_binaries;
+
+#[path = "../swift_reconfiguration.rs"]
+mod r#swift_reconfiguration;
 
 #[path = "../tezzeret_the_seeker.rs"]
 mod r#tezzeret_the_seeker;
 
+#[path = "../toughness_damage_assignment.rs"]
+mod r#toughness_damage_assignment;
+
 #[path = "../trigger_execution_contracts.rs"]
 mod r#trigger_execution_contracts;
+
+#[path = "../ur_dragon_body.rs"]
+mod r#ur_dragon_body;
+
+#[path = "../urzas_bauble.rs"]
+mod r#urzas_bauble;
 
 #[path = "../valgavoth_terror_eater.rs"]
 mod r#valgavoth_terror_eater;
 
+#[path = "../vines_of_vastwood.rs"]
+mod r#vines_of_vastwood;
+
+#[path = "../winter_orb.rs"]
+mod r#winter_orb;
+
 #[path = "../ziffle_batch_discard_draw.rs"]
 mod r#ziffle_batch_discard_draw;
+
+#[path = "../zone_shuffle_references.rs"]
+mod r#zone_shuffle_references;

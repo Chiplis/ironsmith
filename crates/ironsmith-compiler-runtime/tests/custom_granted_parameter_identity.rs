@@ -38,8 +38,6 @@ fn identity_and_dynamic_price_belong_to_recipient_while_printed_abilities_remain
         assert!(game.detach_object_from_current_target(gear));assert!(!identity(&game,host,keyword));assert!(!identity(&game,gear,keyword));assert_eq!(game.current_abilities(host).unwrap().iter().filter(|ability|matches!(&ability.kind,ironsmith::ability::AbilityKind::Activated(_))).count(),1);
     }}
 }
-fn legal_action(game:&GameState,source:ObjectId,index:usize)->LegalAction {legal(game,source,index).expect("recipient dynamic mana price affordable")}
-
 #[test]
 fn composed_mana_prices_share_funding_without_borrowing_from_another_ability_or_branch(){
  use ironsmith::costs::Cost;use ironsmith::mana::{ManaCost,ManaSymbol};

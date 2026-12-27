@@ -107,9 +107,9 @@ test(
       await page.waitForTimeout(400);
       await page.mouse.up();
 
-      const submit = page.getByRole("button", { name: /^Submit Targets \(/ });
+      const submit = page.getByRole("button", { name: /^Skip$/i });
       await submit.waitFor({ timeout: 15000 });
-      assert.equal(await submit.textContent(), "Submit Targets (0)");
+      assert.equal(await submit.textContent(), "Skip");
       assert.equal(await submit.isEnabled(), true);
 
       // Submitting none of them casts the spell rather than cancelling it: the
