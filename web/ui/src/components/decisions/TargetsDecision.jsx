@@ -180,42 +180,6 @@ function buildTargetNameMaps(state) {
   return { objectNames, playerNames };
 }
 
-function normalizeNumericId(value) {
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : null;
-}
-
-function stackObjectMatchesDecisionSource(stackObject, decision) {
-  if (!stackObject || !decision) return false;
-
-  const decisionSourceId = normalizeNumericId(decision?.source_id);
-  const decisionSourceName = String(decision?.source_name || "").trim().toLowerCase();
-  const topStackId = normalizeNumericId(stackObject?.id);
-  const topInspectId = normalizeNumericId(stackObject?.inspect_object_id);
-  const topName = String(stackObject?.name || "").trim().toLowerCase();
-
-  if (
-    decisionSourceId != null
-    && (decisionSourceId === topStackId || decisionSourceId === topInspectId)
-  ) {
-    return true;
-  }
-
-  return Boolean(decisionSourceName && topName && decisionSourceName === topName);
-}
-
-function findMatchingVisibleStackSource(state, decision) {
-  const visibleStackObjects = getVisibleStackObjects(state);
-  if (visibleStackObjects.length === 0) return null;
-
-  const exactMatch = visibleStackObjects.find((stackObject) =>
-    stackObjectMatchesDecisionSource(stackObject, decision)
-  );
-  if (exactMatch) return exactMatch;
-
-  return visibleStackObjects[0] || null;
-}
-
 // Anything the player could be doing other than aiming: a control, a panel,
 // the inspector, a popover. A click on one of those is not a click on dead
 // space, so it must never abandon the cast being aimed.
@@ -235,14 +199,18 @@ const TARGETING_CHROME = [
 ].join(", ");
 
 function resolveTargetDecisionSourceId(state, decision) {
-  const matchingStackObject = findMatchingVisibleStackSource(state, decision);
-  const decisionSourceId = normalizeNumericId(decision?.source_id);
-
-  if (matchingStackObject) {
-    return normalizeNumericId(matchingStackObject?.id);
+  const entries = getVisibleStackObjects(state);
+  const id = decision?.source_id;
+  // A trigger can be choosing targets before it has a stack entry. In that
+  // case its permanent is the source, even if another spell is on the stack.
+  if (id != null) {
+    const entry = entries.find(item => [item.id, item.inspect_object_id, item.target_object_id]
+      .some(key => key != null && String(key) === String(id)));
+    return Number(entry?.id ?? id);
   }
-
-  return decisionSourceId;
+  const name = decision?.source_name?.trim().toLowerCase();
+  const entry = name ? entries.find(item => item.name?.trim().toLowerCase() === name) : entries[0];
+  return entry?.id == null ? null : Number(entry.id);
 }
 
 function isGenericObjectName(name, objectId = null) {

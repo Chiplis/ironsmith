@@ -20,7 +20,7 @@ async function pressOpenBattlefield(page) {
 }
 const scenarioApi = `const e2eApi = {
   scenarioState: () => state,
-  setupPayment: ({ card, lands, failAnalysis }) => runWasmInteraction(async () => {
+  setupPayment: ({ card, lands, failAnalysis, extraHand = [] }) => runWasmInteraction(async () => {
     setAutoPassEnabled(false);
     setHoldRule("always");
     await game.resetEmpty(["Alice", "Bob"], 20);
@@ -28,6 +28,7 @@ const scenarioApi = `const e2eApi = {
       await game.addCardToZone(0, name, "battlefield", true);
     }
     await game.addCardToZone(0, card, "hand", true);
+    for (const name of extraHand) await game.addCardToZone(0, name, "hand", true);
     for (const seat of [0, 1]) await game.addCardToZone(seat, "Island", "library", true);
     await game.finishPuzzleSetup();
     let next = await game.uiState();
@@ -56,6 +57,9 @@ async function withPayment(scenario, run) {
       transform(code, id) {
         if (!id.endsWith("/context/GameContext.jsx")) return;
         assert.ok(code.includes("const e2eApi = {"));
+        // Widen the race window so hand pricing runs while the target is queued.
+        if (scenario.cooldown) code = code.replace("createWasmInteractionGate()",
+          `createWasmInteractionGate({ debounceMs: ${scenario.cooldown} })`);
         return code.replace("const e2eApi = {", scenarioApi);
       },
     }],
@@ -78,7 +82,7 @@ async function withPayment(scenario, run) {
       const state = window.__ironsmithE2E.scenarioState();
       return state?.phase === "first main phase" && state.decision?.analysis_complete !== false;
     });
-    await page.waitForTimeout(300);
+    await page.waitForTimeout((scenario.cooldown || 0) + 300);
     await run(page);
     assert.deepEqual(errors, []);
   } finally {
@@ -177,3 +181,33 @@ test("Islandcycling stays private through edits and Cancel, then Pay commits the
     assert.equal(paid.cancelable, false);
   });
 });
+
+for (const pay of [false, true]) {
+  test(`Orchard completes its forced target during hand pricing after ${pay ? "Pay for Flash" : "a direct tap"}`, { timeout: 90000 }, async () => {
+    const cooldown = 1500;
+    await withPayment({
+      card: "Flash", lands: ["Forbidden Orchard", "Boseiju, Who Endures"], cooldown,
+      extraHand: [...Array(5).fill("Island"), "Atraxa, Grand Unifier"],
+    }, async page => {
+      await page.evaluate(pay => {
+        const api = window.__ironsmithE2E;
+        const state = api.scenarioState();
+        const player = state.players[0];
+        const card = pay ? player.hand_cards.find(c => c.name === "Flash")
+          : player.battlefield.find(c => c.name === "Forbidden Orchard");
+        const action = state.decision.actions.find(a => a.object_id === card.id);
+        return api.dispatch({ type: "priority_action", action_ref: action.action_ref });
+      }, pay);
+      await page.waitForTimeout(cooldown + 150);
+      if (pay) await page.locator(".desktop-payment-action--pay").click();
+      else await page.getByRole("button", { name: "Blue", exact: true }).click();
+      await page.waitForFunction(() => {
+        const state = window.__ironsmithE2E.scenarioState();
+        return state.decision.kind === "priority" && state.stack_objects[0]?.name === "Forbidden Orchard";
+      }, null, { timeout: 10000 });
+      const stack = await page.evaluate(() => window.__ironsmithE2E.scenarioState().stack_objects);
+      assert.equal(stack[0].targets[0].player, 1);
+      if (pay) assert.deepEqual(stack.find(o => o.name === "Flash").targets, []);
+    });
+  });
+}

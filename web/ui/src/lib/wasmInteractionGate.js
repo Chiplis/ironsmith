@@ -46,3 +46,19 @@ export function createWasmInteractionGate({
     },
   };
 }
+
+// Forced targets can arrive while Pay is still finishing. They are submitted
+// once, so dropping the command during the input cooldown strands the prompt.
+export function runTargetSubmission(gate, task, stateRef, isSnapshotRendered) {
+  const snapshot = stateRef.current;
+  if (snapshot?.decision?.kind !== "targets") return;
+  // Background hand pricing republishes the view with new player data while
+  // preserving the pending decision. Only abandon a pick if its owner or
+  // decision changed, including another occurrence of the same trigger.
+  return gate.runWhenReady(task, () => {
+    const current = stateRef.current;
+    return current?.decision === snapshot.decision
+      && current.snapshot_id === snapshot.snapshot_id
+      && current.perspective === snapshot.perspective;
+  }, isSnapshotRendered);
+}

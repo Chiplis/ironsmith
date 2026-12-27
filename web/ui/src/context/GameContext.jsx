@@ -47,6 +47,7 @@ import {
 import {
   DEFAULT_WASM_INTERACTION_DEBOUNCE_MS,
   createWasmInteractionGate,
+  runTargetSubmission,
 } from "@/lib/wasmInteractionGate";
 import {
   describeDecisionCommandMismatch,
@@ -1601,7 +1602,9 @@ export function GameProvider({ children }) {
       // for rendering, but become obsolete when another snapshot replaces theirs.
       const maintainRequested = maintainPriorityRef.current;
       const loopSnapshotId = expectedLoopSnapshotId ?? stateRef.current?.snapshot_id;
-      const runInteraction = waitForLoopReady
+      const runInteraction = command.type === "select_targets" && !waitForLoopReady
+        ? (task) => runTargetSubmission(wasmInteractionGateRef.current, task, stateRef, isSnapshotRendered)
+        : waitForLoopReady
         ? (task) => wasmInteractionGateRef.current.runWhenReady(task,
           () => stateRef.current?.snapshot_id === loopSnapshotId && Boolean(stateRef.current?.loop_shortcut),
           isSnapshotRendered)

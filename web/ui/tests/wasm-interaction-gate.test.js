@@ -1,6 +1,28 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createWasmInteractionGate } from "../src/lib/wasmInteractionGate.js";
+import { createWasmInteractionGate, runTargetSubmission } from "../src/lib/wasmInteractionGate.js";
+
+test("a forced target survives hand pricing during the preceding click cooldown", async () => {
+  let now = 0;
+  const gate = createWasmInteractionGate({ now: () => now });
+  const stateRef = { current: { snapshot_id: 6, perspective: 0, decision: { kind: "targets" } } };
+  await gate.run(() => "tapped");
+  const pending = runTargetSubmission(gate, () => "selected", stateRef, () => true);
+  stateRef.current = { ...stateRef.current, players: [{ hand_mana_costs: [] }] };
+  now = 101;
+  assert.equal(await pending, "selected");
+});
+
+test("a target queued behind Pay cannot answer a replacement prompt", async () => {
+  let now = 0;
+  const gate = createWasmInteractionGate({ now: () => now });
+  const stateRef = { current: { decision: { kind: "targets", source_id: 2 } } };
+  await gate.run(() => "paid");
+  const pending = runTargetSubmission(gate, () => assert.fail("stale pick"), stateRef, () => true);
+  stateRef.current = { decision: { kind: "targets", source_id: 3 } };
+  now = 101;
+  await pending;
+});
 
 test("queued loop commands wait for rendering and discard obsolete snapshots", async () => {
   const gate = createWasmInteractionGate({ debounceMs: 0 });

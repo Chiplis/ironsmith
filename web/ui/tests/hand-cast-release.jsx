@@ -9,6 +9,8 @@ import { ObjectSelectionProvider } from "../src/context/ObjectSelectionContext";
 import { I18nProvider } from "../src/i18n/I18nContext";
 import { TooltipProvider } from "../src/components/ui/tooltip";
 import Workspace from "../src/components/layout/Workspace";
+import { createWasmInteractionGate, runTargetSubmission } from "../src/lib/wasmInteractionGate";
+import { useGameSnapshot } from "../src/hooks/useGameSnapshot";
 import "../src/index.css";
 
 const params = new URLSearchParams(window.location.search);
@@ -128,7 +130,8 @@ window.__dispatched = [];
 export function ArrowProbe() {
   const controls = useCombatArrowControls();
   useEffect(() => { window.__combatControlUpdates += 1; }, [controls]);
-  const { dragArrow, dragArrowRef } = useCombatArrows();
+  const { dragArrow, dragArrowRef, arrows } = useCombatArrows();
+  useEffect(() => { window.__arrows = arrows; }, [arrows]);
   useEffect(() => { window.__getArrow = () => dragArrowRef.current; }, [dragArrowRef]);
   useEffect(() => {
     window.__arrow = dragArrow ? { ...dragArrow } : null;
@@ -149,7 +152,19 @@ export function DragProbe() {
   return null;
 }
 
-export function Fixture() {
+function EngineFixture() {
+  const {state, stateRef, setState, isSnapshotRendered} = useGameSnapshot(window.__initialState);
+  const [gate] = useState(() => createWasmInteractionGate({now: () => window.__clock ?? 0}));
+  const dispatch = useCallback(command => {
+    const task = async () => setState(await window.__engineDispatch(command));
+    return command.type === "select_targets"
+      ? runTargetSubmission(gate, task, stateRef, isSnapshotRendered)
+      : gate.run(task);
+  }, [gate, isSnapshotRendered, setState, stateRef]);
+  return <Fixture engine={{state, dispatch}} />;
+}
+
+export function Fixture({engine}) {
   // The engine's part of the exchange: casting Unsummon asks for a target.
   const [decision, setDecision] = useState(priorityDecision);
 
@@ -246,7 +261,8 @@ export function Fixture() {
     dispatchInBackground: async () => {},
     cancelDecision: () => { window.__cancelled += 1; setDecision(priorityDecision); },
     setStatus: () => {},
-  }), [dispatch, state]);
+    ...engine,
+  }), [dispatch, state, engine]);
 
   return (
     <I18nProvider>
@@ -271,4 +287,4 @@ export function Fixture() {
   );
 }
 
-createRoot(document.getElementById("root")).render(<Fixture />);
+createRoot(document.getElementById("root")).render(window.__initialState ? <EngineFixture /> : <Fixture />);
