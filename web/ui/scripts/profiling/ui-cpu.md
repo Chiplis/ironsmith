@@ -1,6 +1,26 @@
 # IronSmith UI CPU benchmark
 
-The comparison uses production builds of `a3fbdae91` and the optimized workspace. Each build ran three times in fresh headless Chrome 159.0.8154.113 sessions at 1440 × 900, DPR 1, on Apple M3 with hardware acceleration (ANGLE Metal). Both builds used the same local WASM, assets, Modern catalog and two-player puzzle. The trial order was optimized, original, original, optimized, optimized, original. The puzzle starts with 27 permanents and seven cards in hand. External HTTPS requests were blocked.
+## Animated battlefield and GPU process
+
+This follow-up compares the previous optimization in `5ec579d9e` with the card filter changes. It uses the same hardware and puzzle as the full benchmark below. Each of six fresh Chrome sessions measured two consecutive 10-second intervals after warmup. The order was previous, updated, updated, previous, previous, updated. The figures below are medians of the three 20-second totals for each build.
+
+| CPU time during 20 seconds of idle gameplay | Previous | Updated | Change |
+| --- | ---: | ---: | ---: |
+| Chrome GPU process | 5.205 s | 3.086 s | −40.7% |
+| All Chrome processes | 6.953 s | 4.567 s | −34.3% |
+| Renderer main thread | 0.177 s | 0.183 s | +0.006 s |
+
+GPU process CPU time ranged from 4.841 to 5.593 seconds before and 2.778 to 3.103 seconds after. Main-thread samples overlapped. The GPU process number counts CPU work coordinating rendering. It cannot tell us how busy the GPU hardware was.
+
+Cards used to apply brightness and saturation filters at their neutral values even while idle. Damage and control changes now apply their filters only during the flash. Power/toughness and group badges retain their tinted backgrounds without blurring the scene underneath them.
+
+Separate 2.4-second Chrome traces recorded 60 frames each. Chrome's `DirectRenderer::DrawRenderPass` count fell from 3,643 to 523, or 60.7 to 8.7 passes per frame. The six animated glows, flying card and shadow kept their existing timing. The benchmark checks the glow, flight, shadow position and opacity at the boundaries of both intervals.
+
+Use `PROFILE_IDLE=1` with the commands below to repeat the idle comparison. Add the `table` and `warm` values in each run's `metrics.json` before taking medians. The `GPU` and `cpu` fields are in milliseconds.
+
+## Full benchmark before the card filter changes
+
+The comparison uses production builds of `a3fbdae91` and `5ec579d9e`. Each build ran three times in fresh headless Chrome 159.0.8154.113 sessions at 1440 × 900, DPR 1, on Apple M3 with hardware acceleration (ANGLE Metal). Both builds used the same local WASM, assets, Modern catalog and two-player puzzle. The trial order was optimized, original, original, optimized, optimized, original. The puzzle starts with 27 permanents and seven cards in hand. External HTTPS requests were blocked.
 
 | Workload | CPU s before | CPU s after | Saved | Main ms before | Main ms after | Saved |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |

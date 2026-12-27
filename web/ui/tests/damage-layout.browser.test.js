@@ -12,6 +12,29 @@ test('compact battlefield shows loyalty once and marked damage beside P/T and th
  assert.equal(await cards.nth(1).locator('.battlefield-damage-badge').innerText(),'1');
  assert.equal(await cards.nth(2).locator('.battlefield-damage-badge').count(),0);
  const creature = cards.nth(1);
+ // An idle creature should not keep a filter surface or blur the backdrop
+ // through its badges. Both kinds of flash must still work on demand.
+ const filters = await creature.evaluate(async card => {
+   const { animateEffect } = await import('/src/lib/motion/native-effects.js');
+   const filter = () => getComputedStyle(card).filter;
+   const badges = [...card.querySelectorAll('.battlefield-pt-badge, .battlefield-group-badge')];
+   const idle = filter();
+   card.classList.add('control-change-arrival');
+   const arrival = filter();
+   card.classList.remove('control-change-arrival');
+   const flash = animateEffect(card, {
+     '--card-flash-brightness': 1.5, '--card-flash-saturate': 1.4, duration: 200, ease: 'linear',
+   });
+   flash.pause();
+   flash.currentTime = 100;
+   const damage = filter();
+   flash.cancel();
+   return { idle, arrival, damage, after: filter(), blurred: badges.some(node => getComputedStyle(node).backdropFilter !== 'none') };
+ });
+ assert.deepEqual(filters, {
+   idle: 'none', arrival: 'brightness(1.45) saturate(1)', damage: 'brightness(1.25) saturate(1.2)',
+   after: 'none', blurred: false,
+ });
  for (const width of [150, 90, 64]) {
   await creature.evaluate((card, width) => { card.style.width = card.style.minWidth = width + 'px'; }, width);
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));

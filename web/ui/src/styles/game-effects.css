@@ -531,6 +531,7 @@
 
 .game-card.control-change-arrival {
   --card-flash-brightness: 1.45;
+  filter: brightness(var(--card-flash-brightness)) saturate(var(--card-flash-saturate));
   box-shadow:
     0 0 12px 4px rgba(140, 200, 255, 0.65),
     0 0 30px 9px rgba(140, 200, 255, 0.3) !important;

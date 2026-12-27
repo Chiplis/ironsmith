@@ -1,5 +1,6 @@
 // From web/ui: node scripts/profiling/ui-cpu.mjs [captured build directory]
 // Set PROFILE_OUTPUT to keep a named production build for alternating trials.
+// PROFILE_IDLE=1 measures two 10 s windows, including a flight segment change.
 // PROFILE_CPU=1 also records diagnostic JS profiles (omit for timed runs).
 import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, readdir, symlink, writeFile } from 'node:fs/promises';
@@ -25,7 +26,7 @@ const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', 
 const errors = [];
 const samples = {};
 let browser, page;
-try {
+async function benchmark() {
   browser = await chromium.launch({ channel: process.env.PROFILE_CHANNEL || 'chrome' });
   console.log(browser.version(), outDir, output);
   page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
@@ -79,6 +80,27 @@ try {
   const count = () => page.locator('.battlefield-row-card').count();
   assert.equal(await count(), 27);
   assert.equal(await page.locator('.hand-rim-light').count(), 6);
+  if (process.env.PROFILE_IDLE) {
+    // Sample only at the boundaries. Checking every frame would itself wake
+    // the main thread and hide compositor-only improvements.
+    const pose = () => page.evaluate(() => {
+      const shadow = document.querySelector('.keyword-aura--shadow');
+      return {
+        glow: getComputedStyle(document.querySelector('.hand-rim-viewport'), '::before').transform,
+        flight: getComputedStyle(shadow.closest('.game-card')).translate,
+        shadow: getComputedStyle(shadow).translate,
+        opacity: getComputedStyle(shadow).opacity,
+      };
+    });
+    let previous = await pose();
+    for (const name of ['table', 'warm']) {
+      await measure(name, () => pause(10000));
+      const current = await pose();
+      for (const key of Object.keys(current)) assert.notEqual(current[key], previous[key], key + ' should move');
+      previous = current;
+    }
+    return;
+  }
   await measure('table', () => pause(10000));
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await pause(1000);
@@ -168,6 +190,10 @@ try {
   await page.keyboard.press('Escape');
   await page.locator('.play-workspace').waitFor({ state: 'hidden' });
   await page.waitForFunction(() => document.getAnimations().some(a => a.animationName === 'hand-rim-lap' && a.playState === 'running'));
+}
+
+try {
+  await benchmark();
   assert.deepEqual(errors, []);
   await writeFile(resolve(output, 'metrics.json'), JSON.stringify(samples, null, 2));
 } catch (error) {
@@ -175,7 +201,6 @@ try {
   await page?.screenshot({ path: resolve(output, 'failure.png') });
   throw error;
 } finally {
-  await browser?.close();
   server.httpServer.closeAllConnections();
-  await server.close();
+  await Promise.all([server.close(), browser?.close()]);
 }
