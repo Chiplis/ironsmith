@@ -42,7 +42,7 @@ python3 scripts/wymi/inventory.py
 python3 scripts/wymi/inventory.py --check --upstream /path/to/wymi
 python3 scripts/wymi/run.py --output reports/wymi
 # Or execute only the native suite:
-cargo test -p ironsmith-compiler-runtime --test wymi_complete --profile test-fast
+cargo test -p ironsmith-compiler-runtime --test suite_05 --profile test-fast wymi_complete::
 ```
 
 Bun and the upstream repository are needed only to regenerate the frozen input.

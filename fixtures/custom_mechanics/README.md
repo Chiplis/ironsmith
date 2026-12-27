@@ -82,25 +82,14 @@ source rule. Use ordinary cast/entry/trigger resolution when that integration is
 the behavior being tested. Do not substitute direct state mutation for the event
 that the rule is intended to observe.
 
-The current native cohort and regression targets can be run together:
+Run all custom integration modules and the reminder identity tests together.
 
 ```sh
-cargo test -p ironsmith-compiler-runtime --no-fail-fast \
-  --test custom_casting_costs --test custom_revolution_counter \
-  --test custom_revolution_gorge --test custom_revolution_standard_effects \
-  --test custom_token_actions --test custom_resource_tokens \
-  --test custom_token_quote_dedup --test custom_statuses \
-  --test custom_player_actions --test custom_departure_actions \
-  --test custom_serial_event_triggers --test custom_satrapy_activation \
-  --test custom_deception --test custom_selected_cast_redirects \
-  --test custom_abound --test custom_rediscover --test custom_metadata_fidelity \
-  --test custom_parameter_programs --test custom_revive \
-  --test custom_mechanic_word_coverage
-cargo test -p ironsmith-compiler-runtime --lib reminder_identity_tests
+cargo nextest run --cargo-profile test-fast -p ironsmith-compiler-runtime --no-fail-fast \
+  -E 'test(/^custom_/) | test(/^reminder_identity_tests::/)'
 ```
 
-These targets are a growing set of scenarios, not proof that the entire inventory
-works. Preserve failures and pending variants in the coverage report; never
+These scenarios cover part of the inventory. Preserve failures and pending variants in the coverage report; never
 replace the complete inventory with the subset covered by these tests.
 
 ## Frontend expansion adapter
