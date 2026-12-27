@@ -1117,6 +1117,7 @@ impl SnapshotObjectViewCache {
             .as_ref()
             .map(|chars| chars.name.to_owned_string())
             .unwrap_or_else(|| obj.name.to_string());
+        let name = permanent_display_name(game, obj.id, name);
         let (power, toughness) = snapshot_power_toughness(obj, current.as_deref());
         let power_toughness = format_power_toughness(power, toughness);
         let power_toughness_without_counters =
@@ -4161,6 +4162,15 @@ impl GameSnapshot {
     }
 }
 
+/// A Room with both doors locked has no name (CR 709.5). Show its printed
+/// halves so the client can identify the card and its art.
+fn permanent_display_name(game: &GameState, id: ObjectId, name: String) -> String {
+    if !name.is_empty() {
+        return name;
+    }
+    ironsmith::special_actions::fully_locked_room_display_name(game, id).unwrap_or(name)
+}
+
 pub(super) fn build_object_details_snapshot(
     game: &GameState,
     id: ObjectId,
@@ -4176,6 +4186,7 @@ pub(super) fn build_object_details_snapshot(
     let current_name = current.as_ref()
         .map(|chars| chars.name.to_string())
         .unwrap_or_else(|| obj.name.to_string());
+    let current_name = permanent_display_name(game, id, current_name);
     let current_controller = game.current_controller(id).unwrap_or(obj.owner);
     let current_supertypes = current.as_ref()
         .map(|chars| chars.supertypes.to_vec())
@@ -4229,9 +4240,18 @@ pub(super) fn build_object_details_snapshot(
     // layered rules surface, preserving copies and actual ability loss.
     let compiled_text = if let Some(current) = current.as_ref() {
         if current.abilities.as_slice() == obj.abilities.as_slice() {
+            // The card text covers only the half first unlocked; a fully
+            // unlocked Room has both halves' rules (CR 709.5).
+            let other_half = obj.split_combined.as_ref()
+                .filter(|_| game.is_room_fully_unlocked(id)
+                    && !current.compiled_card_text.is_empty()
+                    && current.compiled_card_text == obj.compiled_card_text)
+                .map(|combined| combined.other_half_compiled_text.as_ref())
+                .unwrap_or_default();
             let lines = current
                 .compiled_card_text
                 .lines()
+                .chain(other_half.lines())
                 .map(str::trim)
                 .filter(|line| !line.is_empty())
                 .map(str::to_string)
@@ -6214,6 +6234,37 @@ retain_original_types: false, retain_original_name: false,
             assert_eq!(alice_snapshot.ante_cards.len(), 1);
             assert_eq!(alice_snapshot.ante_cards[0].id, object_id.0);
         }
+    }
+
+    #[test]
+    fn a_fully_locked_room_is_shown_with_both_printed_names() {
+        // CR 709.5d: a Room put onto the battlefield without being cast has
+        // neither door unlocked, so it has no name in the game.
+        let _id_counter_guard = crate::test_id_counter_guard();
+        let mut game = GameState::new(vec!["Alice".to_string(), "Bob".to_string()], 20);
+        let alice = PlayerId::from_index(0);
+        let ids = [CardId::from_raw(90_030), CardId::from_raw(90_031)];
+        let names = ["Front Door", "Back Door"];
+        let halves = [0, 1].map(|half| {
+            let definition = CardDefinitionBuilder::new(ids[half], names[half])
+                .card_types(vec![CardType::Enchantment])
+                .subtypes(vec![Subtype::Room])
+                .other_face(ids[1 - half])
+                .other_face_name(names[1 - half])
+                .linked_face_layout(ironsmith::card::LinkedFaceLayout::Split)
+                .build();
+            game.register_linked_face_definition(&definition);
+            definition
+        });
+        let room = game.create_object_from_definition(&halves[0], alice, Zone::Battlefield);
+        game.mark_room_entered_with_no_unlocked_door(room);
+        game.refresh_continuous_state().expect("continuous state");
+
+        assert_eq!(game.current_characteristics(room).unwrap().name.to_string(), "");
+        let details = build_object_details_snapshot(&game, room, None).expect("room details");
+        assert_eq!(details.name, "Front Door // Back Door");
+        let (permanents, _) = grouped_battlefield_for_player(&game, alice, &HashSet::new());
+        assert_eq!(permanents[0].name, "Front Door // Back Door");
     }
 
     #[test]

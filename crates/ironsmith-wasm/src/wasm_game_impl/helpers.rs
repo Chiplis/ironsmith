@@ -1004,7 +1004,10 @@ fn describe_action_with_face_up_cost(game: &GameState, action: &LegalAction, fac
             ironsmith::special_actions::SpecialAction::UnlockRoomDoor { room_id, door } => {
                 let door_name = ironsmith::special_actions::room_door_name(game, *room_id, *door)
                     .unwrap_or_else(|| object_name(game, *room_id));
-                format!("Unlock {door_name}")
+                match ironsmith::special_actions::room_unlock_cost_display(game, *room_id, *door) {
+                    Some(cost) => format!("{cost}: Unlock {door_name}"),
+                    None => format!("Unlock {door_name}"),
+                }
             }
             ironsmith::special_actions::SpecialAction::RollPlanarDie => game
                 .planar_die_roll_cost(game.turn.priority_player.unwrap_or(game.turn.active_player))

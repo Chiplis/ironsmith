@@ -221,6 +221,19 @@ pub fn room_door_name(game: &GameState, room_id: ObjectId, door: RoomDoor) -> Op
     }
 }
 
+/// Both printed half names of a Room with neither door unlocked. Such a Room
+/// has no name in the game (CR 709.5), but players still need to know which
+/// card they are looking at. This is for display only.
+pub fn fully_locked_room_display_name(game: &GameState, room_id: ObjectId) -> Option<String> {
+    if game.is_face_down(room_id) || locked_room_doors(game, room_id).len() != 2 {
+        return None;
+    }
+    let mut doors = [RoomDoor::Current, RoomDoor::Linked];
+    doors.sort_by_key(|door| room_door_is_right(game, room_id, *door));
+    let [left, right] = doors.map(|door| room_door_name(game, room_id, door));
+    Some(format!("{} // {}", left?, right?))
+}
+
 /// The doors of a Room that are currently locked.
 pub fn locked_room_doors(game: &GameState, room_id: ObjectId) -> Vec<RoomDoor> {
     if game.copied_room_halves(room_id).is_some() {
