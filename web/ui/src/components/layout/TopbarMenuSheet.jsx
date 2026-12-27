@@ -23,6 +23,9 @@ import { Activity, CircleHelp, ExternalLink, UserPlus, X, Github, Keyboard, Menu
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import AddCardSheet from "./AddCardSheet";
 import SurrenderButton from "./SurrenderButton";
+import SocialLinks from "./SocialLinks";
+import { LearnButton } from "./PlayNavigation";
+import CardCreationControls from "./CardCreationControls";
 import CreateCardForgeSheet from "./CreateCardForgeSheet";
 import VerifyMatchSheet from "./VerifyMatchSheet";
 import DiagnosticsSheet from "./DiagnosticsSheet";
@@ -33,7 +36,7 @@ import { playerDisplayName } from "@/lib/player-display";
 import { getPlayerAccent } from "@/lib/player-colors";
 import { UI_FONT_OPTIONS } from "@/lib/ui-fonts";
 import { useI18n } from "@/i18n/I18nContext";
-import { openKeyboardShortcuts, useShowShortcutsOnStart } from "@/lib/shortcuts-overlay";
+import { openKeyboardShortcuts, useShortcutHints } from "@/lib/shortcuts-overlay";
 import { MAX_TABLE_SEATS, MIN_TABLE_SEATS, defaultSeatName } from "@/lib/table-setup";
 
 const MENU_TABS = [
@@ -111,7 +114,7 @@ export default function TopbarMenuSheet({
     setFollowActivePlayer,
   } = useGame();
   const priorityStatus = usePrioritySettings();
-  const [showShortcutsOnStart, setShowShortcutsOnStart] = useShowShortcutsOnStart();
+  const [shortcutHints, setShortcutHints] = useShortcutHints();
   const { locale, locales, setLocale, t } = useI18n();
   const [graphicsQuality, setGraphicsQuality] = useGraphicsQuality();
   const [battlefieldAppearance, setBattlefieldAppearance] = useBattlefieldAppearance();
@@ -207,9 +210,9 @@ export default function TopbarMenuSheet({
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
         {triggerIcon === "brand" ? (
-          <button type="button" className="toolbar-brand topbar-brand topbar-brand-menu-trigger"
+          <button type="button" className="topbar-brand-menu-trigger"
             aria-label={ui(t("app.openNavigationMenu"))} title={ui(t("app.menu"))}>
-            {ui("IronSmith")}
+            <Menu size={17} aria-hidden="true" />
           </button>
         ) : <Button
           variant="secondary"
@@ -246,8 +249,9 @@ export default function TopbarMenuSheet({
                 {inMatch ? <SurrenderButton className="settings-button" onClick={() => setOpen(false)} /> : null}
                 <Button onClick={handleOpenLobby}>
                   <Users className="size-3.5" />
-                  {lobbyBusy ? t("action.openLobby") : t("action.createLobby")}
+                  {ui("Lobby")}
                 </Button>
+                {!inMatch && <CardCreationControls onAddCardNotice={onAddCardNotice} />}
                 {onGenerateRandomGame ? (
                   <RandomGameSheet
                     onGenerate={onGenerateRandomGame}
@@ -264,6 +268,10 @@ export default function TopbarMenuSheet({
                   <Puzzle className="size-3.5" />
                   {puzzleSetupMode ? t("action.closePuzzle") : t("action.puzzleSetup")}
                 </Button>
+                <div className="flex items-center gap-2">
+                  <LearnButton onOpen={() => setOpen(false)} />
+                  <SocialLinks />
+                </div>
               </div>
             </MenuSection>
             <MenuSection title={t("settings.match.title")}>
@@ -429,10 +437,10 @@ export default function TopbarMenuSheet({
                 </label>
                 <label className="settings-check">
                   <Checkbox
-                    checked={showShortcutsOnStart}
-                    onCheckedChange={(value) => setShowShortcutsOnStart(Boolean(value))}
+                    checked={shortcutHints}
+                    onCheckedChange={(value) => setShortcutHints(Boolean(value))}
                   />
-                  {ui("Show shortcuts at start")}
+                  {ui("Show shortcut hints")}
                 </label>
                 <Button variant="secondary" onClick={() => {
                   setOpen(false);

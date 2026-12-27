@@ -20,8 +20,7 @@ import { OPEN_SHORTCUTS_EVENT } from "../src/lib/shortcuts-overlay";
 import { DEFAULT_UI_FONT, uiFontStack } from "../src/lib/ui-fonts";
 import "../src/index.css";
 
-// The shortcuts overlay opens itself when a game starts; here it opens on demand.
-localStorage.setItem("ironsmith.showShortcutsOnStart", "false");
+
 
 const players = [
   { id: 0, name: "Alice", life: 20, hand_size: 7, library_size: 53, battlefield: [], graveyard_cards: [], exile_cards: [] },
@@ -115,7 +114,7 @@ export function Fixture() {
         ) : null}
         <LoopShortcutDialogs />
         <PriorityPreferences />
-        <KeyboardShortcutsOverlay onOpenLobby={() => { window.__openedLobby = true; }} />
+        <KeyboardShortcutsOverlay />
       </GameContext.Provider>
     </I18nProvider>
   );

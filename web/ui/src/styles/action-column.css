@@ -214,14 +214,12 @@
       & .mana-payment-warning-trigger { position:static !important; transform:none !important; margin-inline:auto; color:#f5d586; }
     }
 
-    /* The brand takes the corner the buttons left, between the hand and the
-       zone column. */
     .table-shell[data-focused-hud="true"] > .navigation-utility-controls {
       position:absolute !important;
-      top:auto !important;
+      top:4px !important;
       left:auto !important;
-      right:76px !important;
-      bottom:14px !important;
+      right:6px !important;
+      bottom:auto !important;
       z-index:190 !important;
       width:auto !important;
       margin:0 !important;

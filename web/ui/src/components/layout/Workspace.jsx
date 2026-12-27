@@ -729,7 +729,7 @@ export default function Workspace({
   middleUtilityControls = null,
   middleTopbar = null,
   middleAddCardBar = null,
-  zoneActionControls = null,
+  dockStackRail = false,
 }) {
   const ui = useUiText();
   const [battlefieldAppearance] = useBattlefieldAppearance();
@@ -1902,7 +1902,7 @@ export default function Workspace({
             middleUtilityControls={middleUtilityControls}
             middleTopbar={middleTopbar}
             middleAddCardBar={middleAddCardBar}
-            zoneActionControls={zoneActionControls}
+            dockStackRail={dockStackRail}
             middleInspectorDock={null}
           />
         )}

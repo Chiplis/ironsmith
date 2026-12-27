@@ -65,11 +65,11 @@ test('lobby selects exactly one official or saved custom format', async t => {
   await page.addInitScript(() => localStorage.setItem('ironsmith-community-library-v1', JSON.stringify({ formats: [{ name: 'Custom night', includedSets: [], excludedSets: [], includedCards: ['Plains'], excludedCards: [], customSets: [], customCards: [] }], sets: [] })));
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/tests/fixtures/relay-lobby.html`);
   assert.equal(await page.getByRole('button', { name: 'Community', exact: true }).count(), 0);
-  await page.getByLabel('Official', { exact: true }).selectOption('commander');
+  await page.getByLabel('Format', { exact: true }).selectOption('commander');
   await page.getByLabel('Custom', { exact: true }).selectOption('Custom night');
-  assert.equal(await page.getByLabel('Official', { exact: true }).inputValue(), '');
+  assert.equal(await page.getByLabel('Format', { exact: true }).inputValue(), '');
   assert.equal(await page.getByLabel('Connection', { exact: true }).isDisabled(), true);
-  await page.getByLabel('Official', { exact: true }).selectOption('modern');
+  await page.getByLabel('Format', { exact: true }).selectOption('modern');
   assert.equal(await page.getByLabel('Custom', { exact: true }).inputValue(), '');
   assert.equal(await page.getByLabel('Connection', { exact: true }).isDisabled(), false);
   await page.getByRole('button', { name: 'Create Lobby', exact: true }).click();

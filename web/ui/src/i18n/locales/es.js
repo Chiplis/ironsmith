@@ -1,5 +1,18 @@
 // All interface copy for es. Preserve interpolation placeholders.
 export const messages = {
+  "New game": "Nueva partida",
+  "Show shortcut hints": "Mostrar pistas de teclado",
+  "Open hand": "Abrir mano",
+  "Game type": "Tipo de partida",
+  "Game settings": "Ajustes de partida",
+  "Edit deck": "Editar mazo",
+  "Paste deck": "Pegar mazo",
+  "Back to lobby": "Volver a la sala",
+  "Back to decks": "Volver a los mazos",
+  "Leave IronSmith’s deck empty for a mirror match.": "Deja vacío el mazo de IronSmith para jugar con mazos idénticos.",
+  "Toggle stop": "Cambiar parada",
+  "Right-click for options": "Clic derecho para ver opciones",
+  "Menu": "Menú",
   "Add a preparation ability to the main card, for example: This creature enters prepared.": "A\u00f1ade una habilidad de preparaci\u00f3n a la carta principal, por ejemplo: Esta criatura entra preparada.",
   "Omen": "Augurio",
   "Prepared": "Preparado",

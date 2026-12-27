@@ -18,6 +18,7 @@ import {
 } from "@/lib/decklists";
 import { PUBLIC_FORMATS, usesCommanders } from "@/lib/relay/formats";
 import { deckFormatProblems, loadFormatCatalog } from "@/lib/relay/format-legality";
+import { catalogFormats } from "@/lib/catalog-formats";
 import CompetitiveDeckBrowser from "./CompetitiveDeckBrowser";
 import PreservingTextarea from "@/components/ui/PreservingTextarea";
 
@@ -82,6 +83,8 @@ export default function DeckLoadingView({ onTestDecks, onCancel, embedded = fals
     state,
     setStatus,
   } = useGame();
+  const [browsing, setBrowsing] = useState(false);
+  const [catalogFormat, setCatalogFormat] = useState("modern");
   const [firstPlayer, setFirstPlayer] = useState("random");
   const players = useMemo(
     () => Array.from({ length: vsAi ? 2 : GOLDFISH_SEAT_COUNT }, (_, index) => {
@@ -282,7 +285,7 @@ export default function DeckLoadingView({ onTestDecks, onCancel, embedded = fals
     setCatalogTargetIndex((current) => Math.min(current, Math.max(0, count - 1)));
   }, []);
 
-  // The catalog's format dropdown decides the match: Commander decks start a
+  // The format selector decides the match. Commander decks start a
   // Commander game (up to x4), every other format plays Normal.
   const handleFormatChange = useCallback((catalogFormat) => {
     // Pauper EDH keeps its own id so the goldfish starts with its life total
@@ -291,6 +294,7 @@ export default function DeckLoadingView({ onTestDecks, onCancel, embedded = fals
       : usesCommanders(catalogFormat) ? MATCH_FORMAT_COMMANDER : MATCH_FORMAT_NORMAL;
     const modes = PLAYER_COUNT_MODES[usesCommanders(nextFormat) ? MATCH_FORMAT_COMMANDER : nextFormat] || PLAYER_COUNT_MODES[MATCH_FORMAT_NORMAL];
     const nextMax = modes[modes.length - 1];
+    setCatalogFormat(catalogFormat);
     setFormat(nextFormat);
     setEditorPlayerCount((current) => Math.min(current, nextMax));
     setCatalogTargetIndex((current) => Math.min(current, Math.max(0, nextMax - 1)));
@@ -456,30 +460,34 @@ export default function DeckLoadingView({ onTestDecks, onCancel, embedded = fals
           </div>
         </div>
       ) : null}
-      <div className={`flex shrink-0 flex-wrap items-center justify-between gap-3 ${embedded ? "mb-2" : "mb-3 pb-3"}`}>
-        <div className="min-w-0">
-          {embedded ? null : <h1 className="text-[18px] font-bold text-[var(--flat-ink)]">{ui("Goldfish")}</h1>}
-          <div className={`text-[12px] font-semibold text-[var(--flat-ink-soft)] ${embedded ? "" : "mt-1"}`}>{vsAi
-            ? ui("Choose your deck, then pick one for IronSmith. Leave its slot empty to play a mirror match.")
-            : ui("Select decks from the catalog or paste lists to assign them to players.")}</div>
-        </div>
+      <div className="game-setup-nav">
+        {!embedded && <h1>{ui("Goldfish")}</h1>}
+        {!browsing && <label>{ui("Format")}
+          <select aria-label={ui("Format")} value={catalogFormat} onChange={event => handleFormatChange(event.target.value)}>
+            {catalogFormats.map(({ id, label }) => <option key={id} value={id}>{ui(label)}</option>)}
+          </select>
+        </label>}
+        <Button key={String(browsing)} variant="secondary" onClick={() => setBrowsing(value => !value)}>
+          {ui(browsing ? "Back to decks" : "Browse decks")}
+        </Button>
+        {browsing && <span>{targetPlayerName} · {ui(catalogFormats.find(option => option.id === catalogFormat).label)}</span>}
+        {!browsing && vsAi && <span>{ui("Leave IronSmith’s deck empty for a mirror match.")}</span>}
       </div>
 
       <section
-        className="mb-2 flex flex-col gap-2 lg:min-h-0 lg:flex-1 lg:flex-row"
+        className={`flex flex-col gap-2 lg:min-h-0 lg:flex-1 lg:flex-row ${browsing ? "" : "mb-2"}`}
         aria-label={ui("Deck catalog and player decks")}
         data-deck-workspace=""
       >
-        <div className="flex min-h-[360px] min-w-0 flex-col bg-[var(--flat-panel)] p-2.5 lg:min-h-0 lg:w-[67%] lg:shrink-0">
+        {browsing ? <div className="flex min-h-[360px] min-w-0 flex-col bg-[var(--flat-panel)] px-2.5 pt-2.5 lg:min-h-0 lg:flex-1">
           <CompetitiveDeckBrowser
-            onFormatChange={handleFormatChange}
-            onSelect={handleCatalogSelect}
+            initialFormat={catalogFormat}
+            lockFormat
+            onSelect={deck => { handleCatalogSelect(deck); setBrowsing(false); }}
             targetName={targetPlayerName}
             savedDecks={savedPresets}
           />
-        </div>
-
-        <div className="flex min-w-0 flex-col gap-2 bg-[var(--flat-panel)] p-2.5 lg:min-h-0 lg:flex-1">
+        </div> : <div className="deck-assignment flex min-w-0 flex-col gap-2 bg-[var(--flat-panel)] p-2.5 lg:min-h-0 lg:flex-1">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-[12px] font-bold text-[var(--flat-ink-bright)]" title={ui("Pick a player and assign their deck. You can paste a list, use a catalog deck, or import from MTGO.")}>{ui("Players / deck assignment")}</h2>
             {vsAi ? (
@@ -592,9 +600,9 @@ export default function DeckLoadingView({ onTestDecks, onCancel, embedded = fals
             </div>
           ) : null}
 
-          <div className="grid shrink-0 gap-1.5 bg-[var(--flat-inset)] p-2.5">
+          <details className="shrink-0 bg-[var(--flat-inset)] p-2.5">
+            <summary className="cursor-pointer">{ui("Save configuration")}</summary>
             <div className="flex flex-wrap items-center gap-1" role="group" aria-label={ui("Formats this deck is legal in")} data-preset-formats="">
-              <h3 className="mr-2 text-[11px] font-bold text-[var(--flat-ink-bright)]" title={ui("Save every player's deck as one configuration.")}>{ui("Save configuration")}</h3>
               {Object.values(PUBLIC_FORMATS).map(({ id, label }) => (
                 <button
                   key={id}
@@ -634,11 +642,11 @@ export default function DeckLoadingView({ onTestDecks, onCancel, embedded = fals
               onClick={() => runAction("saved-save", handleSavePreset)}
             >{actionBusy === "saved-save" ? <ActionSpinner /> : ui("Save")}</Button>
             </div>
-          </div>
-        </div>
+          </details>
+        </div>}
       </section>
 
-      <div className={`flex shrink-0 flex-wrap items-center justify-end gap-2 pt-2 ${embedded ? "" : "pb-4 pr-40 lg:pb-0"}`}>
+      {!browsing && <div className={`flex shrink-0 flex-wrap items-center justify-end gap-2 pt-2 ${embedded ? "" : "pb-4 pr-40 lg:pb-0"}`}>
         {savedPresets.length ? (
           <div className="mr-auto flex min-w-0 items-center gap-2">
             <select
@@ -678,9 +686,9 @@ export default function DeckLoadingView({ onTestDecks, onCancel, embedded = fals
           variant="ghost"
           size="sm"
           className="h-10 rounded-sm px-5 text-[12px] font-bold flat-button-primary"
-          disabled={Boolean(actionBusy) || (vsAi && !cardCounts[0])}
+          disabled={Boolean(actionBusy) || (vsAi ? !cardCounts[0] : !totalCards)}
           onClick={() => runAction("test", handleTestInGame)}
-        >{actionBusy === "test" ? <ActionSpinner /> : vsAi ? ui("Start duel") : ui("Build lobby")}</Button>
+        >{actionBusy === "test" ? <ActionSpinner /> : vsAi ? ui("Start duel") : ui("Start game")}</Button>
         <Button
           type="button"
           variant="ghost"
@@ -689,7 +697,7 @@ export default function DeckLoadingView({ onTestDecks, onCancel, embedded = fals
           disabled={Boolean(actionBusy)}
           onClick={onCancel}
         >{ui("Cancel")}</Button>
-      </div>
+      </div>}
     </main>
   );
 }

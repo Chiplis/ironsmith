@@ -1,3 +1,4 @@
+import { observeLayout } from "@/lib/observe-layout";
 import { frameCardForEntry } from '@/lib/stack-entry-frame.js';
 import useUiText from "@/i18n/useUiText";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -92,26 +93,21 @@ function sameRect(a, b) {
   return ["left", "top", "width", "height"].every((key) => Math.round(a[key]) === Math.round(b[key]));
 }
 
-// Polled each frame while the pile is up: the dock moves with decision bars
-// and zone piles without resizing.
 function usePileFrame(active) {
   const [frame, setFrame] = useState(null);
   useLayoutEffect(() => {
-    let id = null;
-    const tick = () => {
+    if (!active) {
+      const id = requestAnimationFrame(() => setFrame(measureFrame()));
+      return () => cancelAnimationFrame(id);
+    }
+    let previous;
+    return observeLayout(() => {
       const next = measureFrame();
-      setFrame((previous) => (
-        previous && sameRect(previous.dock, next.dock) && sameRect(previous.table, next.table)
-          ? previous
-          : next
-      ));
-      if (active) id = requestAnimationFrame(tick);
-    };
-    // Seed the empty pile once so the first spell can mount with the rest
-    // of the table. Still check the live dock before paint on activation.
-    if (active) tick();
-    else id = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(id);
+      if (previous && sameRect(previous.dock, next.dock) && sameRect(previous.table, next.table)) return false;
+      previous = next;
+      setFrame(next);
+      return true;
+    });
   }, [active]);
   return frame;
 }

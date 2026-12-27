@@ -1,5 +1,18 @@
 // All interface copy for en. Preserve interpolation placeholders.
 export const messages = {
+  "New game": "New game",
+  "Show shortcut hints": "Show shortcut hints",
+  "Open hand": "Open hand",
+  "Game type": "Game type",
+  "Game settings": "Game settings",
+  "Edit deck": "Edit deck",
+  "Paste deck": "Paste deck",
+  "Back to lobby": "Back to lobby",
+  "Back to decks": "Back to decks",
+  "Leave IronSmith’s deck empty for a mirror match.": "Leave IronSmith’s deck empty for a mirror match.",
+  "Toggle stop": "Toggle stop",
+  "Right-click for options": "Right-click for options",
+  "Menu": "Menu",
   "Add a preparation ability to the main card, for example: This creature enters prepared.": "Add a preparation ability to the main card, for example: This creature enters prepared.",
   "Omen": "Omen",
   "Prepared": "Prepared",

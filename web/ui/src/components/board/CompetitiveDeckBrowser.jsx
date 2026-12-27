@@ -1,3 +1,4 @@
+import { catalogFormats } from "@/lib/catalog-formats";
 import { readRecentlyPlayedDecks, pickFeaturedDecks, rememberDeckChoice } from "@/lib/recent-decks";
 import { memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import useUiText from "@/i18n/useUiText";
@@ -21,17 +22,6 @@ const selectStyle = {
 };
 const FEATURED_COLLECTION = "last-major-events";
 const manaOptions = ["W", "U", "B", "R", "G", "C"];
-const catalogFormats = [
-  { id: "commander", label: "Commander" },
-  { id: "paupercommander", label: "Pauper EDH" },
-  { id: "vintage", label: "Vintage" },
-  { id: "modern", label: "Modern" },
-  { id: "pioneer", label: "Pioneer" },
-  { id: "standard", label: "Standard" },
-  { id: "legacy", label: "Legacy" },
-  { id: "pauper", label: "Pauper" },
-];
-
 function ActionSpinner() {
   return <svg viewBox="0 0 20 20" className="h-3.5 w-3.5 animate-spin" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" strokeOpacity="0.25" strokeWidth="2" /><path d="M17 10a7 7 0 0 0-7-7" fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="2" /></svg>;
 }
@@ -430,11 +420,11 @@ export default function CompetitiveDeckBrowser({ onSelect, targetName = "", save
         </label>
       </div>
       <div className="deck-filters flex flex-wrap items-end gap-3">
-        <label className="grid gap-1 text-[10px] font-bold text-[var(--flat-ink-mute)]">{ui("Format")}
-          <select className={selectClass.replace("w-full", "w-auto min-w-[136px]")} style={selectStyle} value={catalogFormat} disabled={lockFormat} title={lockFormat ? ui("This lobby's format") : undefined} onChange={(event) => { setCatalogFormat(event.target.value); onFormatChange?.(event.target.value); resetScroll(); }}>
+        {!lockFormat && <label className="grid gap-1 text-[10px] font-bold text-[var(--flat-ink-mute)]">{ui("Format")}
+          <select className={selectClass.replace("w-full", "w-auto min-w-[136px]")} style={selectStyle} value={catalogFormat} onChange={(event) => { setCatalogFormat(event.target.value); onFormatChange?.(event.target.value); resetScroll(); }}>
             {catalogFormats.map((formatOption) => <option key={formatOption.id} value={formatOption.id}>{formatOption.label}</option>)}
           </select>
-        </label>
+        </label>}
         {availableMana.length ? <div className="grid min-w-0 gap-1 text-[10px] font-bold text-[var(--flat-ink-mute)]">{ui("Colors")}
           <div className="flex flex-wrap items-center gap-1" aria-label={ui("Catalog filters")}>
             {availableMana.map((color) => {

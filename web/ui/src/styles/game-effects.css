@@ -1064,7 +1064,7 @@
   .battlefield-life.turn-lit, .mobile-mtga-avatar--active-turn {
     animation: turn-ignite 750ms ease-out;
   }
-  .table-atmosphere { animation: table-breathe 7s ease-in-out infinite alternate; }
+  .table-atmosphere { opacity: .85; }
 }
 @media (prefers-reduced-motion: reduce) {
   .table-atmosphere::before, .table-atmosphere::after { transition: none; }
@@ -1076,7 +1076,6 @@
 @keyframes turn-ignite {
   30% { filter: drop-shadow(0 0 11px var(--turn-light)) brightness(1.5); }
 }
-@keyframes table-breathe { from { opacity: .65; } to { opacity: 1; } }
 
 /* Battlefield arrivals (lib/motion/arrival-fx.js): under the stack comets. */
 .arrival-fx-canvas {

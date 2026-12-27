@@ -166,24 +166,31 @@ test('compact object choices use the height beside the deck and clear the visibl
   } finally {await browser.close();await vite.close();}
 });
 
-test('desktop utilities sit below navigation and active mana stays inside the decision dock at double size', async () => {
+test('desktop menu sits at the upper edge and active mana stays beside life at double size', async () => {
   const vite = await createServer({server:{host:'127.0.0.1',port:0},logLevel:'silent'});
   await vite.listen();
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage();
-    for (const width of [1600, 1280]) {
+    for (const [width, query] of [[1600, ''], [1280, ''], [1280, '&singleOpponent']]) {
       await page.setViewportSize({width,height:900});
-      await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}/tests/zone-piles-table.html?decisionDock&utilities&activeMana`);
-      await page.locator('[data-human-action-dock]').waitFor({state:'visible'});
+      await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}/tests/zone-piles-table.html?decisionDock&utilities&activeMana${query}`);
+      await page.locator('.table-shared-player-header .decision-mana-dock img').first().waitFor();
       await page.waitForTimeout(500);
-      const navigation = await page.locator('.home-navigation').boundingBox();
-      const utilities = await page.locator('.navigation-utility-controls').boundingBox();
-      assert.ok(utilities.y >= navigation.y + navigation.height);
-      const panel = await page.locator('.battlefield-human-decision-dock').boundingBox();
+      assert.equal(await page.locator('.home-navigation').count(), 0);
+      const trigger = page.getByRole('button', { name: 'Open navigation menu' });
+      assert.equal(await trigger.innerText(), '');
+      assert.ok(await trigger.locator('svg').isVisible());
+      const menu = await trigger.boundingBox();
+      const table = await page.locator('.table-shell').boundingBox();
+      const rightGap = table.x + table.width - menu.x - menu.width;
+      assert.ok(menu.y >= table.y && menu.y - table.y <= 6 && rightGap >= 0 && rightGap <= 8, JSON.stringify({menu, table}));
+      const library = await page.locator('[data-opponent-zone-piles] [data-zone-pile="library"]').last().boundingBox();
+      assert.ok(menu.y + menu.height < library.y, JSON.stringify({menu, library}));
+      const dock = await page.locator('.table-shared-player-header').boundingBox();
+      const life = await page.locator('.table-shared-player-header .battlefield-life').boundingBox();
       const mana = await page.locator('.decision-mana-dock').boundingBox();
-      assert.ok(mana.y >= panel.y + panel.height);
-      const dock = await page.locator('[data-human-action-dock]').boundingBox();
+      assert.ok(mana.x >= life.x + life.width && mana.y < life.y + life.height);
       const symbols = await page.locator('.decision-mana-dock img').evaluateAll(nodes => nodes.map(n=>n.getBoundingClientRect().toJSON()));
       assert.equal(symbols.length, 6);
       for (const symbol of symbols) {

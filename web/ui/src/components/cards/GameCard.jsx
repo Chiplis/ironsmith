@@ -1687,7 +1687,9 @@ export default function GameCard({
       {attacking && <span className="combat-crest" aria-hidden="true" />}
       {/* Keep the hand's layers mounted as payment checks toggle availability. */}
       {variant === "hand" && (
-        <span className={showHandRim ? "hand-rim-light" : undefined} hidden={!showHandRim} aria-hidden="true" />
+        <span className={showHandRim ? "hand-rim-light" : undefined} hidden={!showHandRim} aria-hidden="true">
+          {showHandRim && <span className="hand-rim-viewport" />}
+        </span>
       )}
       {keywordAura && (
         <KeywordAura flags={keywordAura.flags} seed={keywordAura.seed} protection={keywordAura.protection} />

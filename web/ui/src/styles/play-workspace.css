@@ -1,24 +1,3 @@
-/* The board has three destinations; action size communicates their hierarchy. */
-.table-shell .home-navigation { display: flex; align-items: center; gap: 7px; }
-.table-shell .home-navigation .home-action, .learn-placeholder .home-action {
-  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
-  height: 34px; padding: 0 15px; border: 1px solid #46494f;
-  background: #181a1e; color: #f4f4f5; border-radius: 6px;
-  font: 600 15px/1 var(--ironsmith-ui-font);
-  cursor: pointer; transition: filter 140ms, border-color 140ms;
-}
-.table-shell .home-navigation .home-action-play, .learn-placeholder .home-action-play {
-  height: 42px; min-width: 108px; font-size: 16px; font-weight: 700; border-color: transparent;
-  background: #f5d586; color: #1c180f;
-}
-.home-navigation .home-action:hover:not(:disabled) { filter: brightness(1.1); }
-.home-navigation .home-action:focus-visible { outline: 2px solid #f5d586; outline-offset: 3px; }
-.home-navigation .home-action:disabled { opacity: .45; cursor: not-allowed; }
-/* On the table the brightest button is the decision to make, so Lobby is
-   outlined there instead of filled. */
-.table-shell .home-navigation .home-action-play { border-color: #f5d58699; background: #1d1b17; color: #f5d586; }
-.learn-placeholder { display: grid; gap: 24px; padding: 32px; }
-
 /* Full viewport on every Play tab, including a lobby already in progress. */
 .lobby-sheet.play-workspace {
   width: 100dvw !important; max-width: none !important; height: 100dvh !important;
@@ -102,14 +81,8 @@
 .play-workspace .play-session-controls > section button { min-height: 28px; }
 .play-workspace .play-session-controls > section input { min-width: 0; width: 100%; }
 
-/* Navigation and utilities form one left-hand group; available mana belongs
-   to the measured decision dock, so it stays clear of cards as it grows. */
+/* The hand measures the player header, including active mana and chat. */
 @media (min-width: 1024px), (min-width: 721px) and (min-height: 541px) {
-  .table-shell[data-focused-hud="true"] .table-shared-player-header .player-header-card-controls {
-    flex-direction: column !important;
-    align-items: flex-start !important;
-    gap: 7px !important;
-  }
   .navigation-utility-controls { display: flex; pointer-events: auto; }
   .navigation-utility-controls .topbar-minor-controls--utility { justify-content: flex-start; gap: 5px; }
   .table-shell[data-focused-hud="true"] .navigation-utility-controls .toolbar-brand {
@@ -119,7 +92,6 @@
   .decision-mana-dock .mana-pool-inline { justify-content: flex-end; align-items: center; gap: 6px; margin: 0; min-height: 20px; }
   .decision-mana-dock .mana-pool-chip { flex: 0 0 auto; gap: 4px; padding: 2px; }
   .decision-mana-dock .mana-pool-chip[data-mana-active="true"] > span:last-child { font-size: 16px; color: #f2eaff; }
-  .decision-mana-dock .mana-pool-chip[data-mana-active="false"] { opacity: .4; }
 }
 @media (min-width: 1024px), (min-width: 721px) and (min-height: 541px) {
   .decision-mana-dock .mana-pool-inline {
@@ -136,8 +108,7 @@
   }
 }
 @media (min-width: 1024px), (min-width: 721px) and (min-height: 541px) {
-  /* Offline chat renders no content; its old slot must not lift the identity
-     away from the navigation beneath it. */
+  /* Offline chat needs no space in the player header. */
   .table-shell[data-focused-hud="true"] .player-header-chat-dock:empty { display: none !important; }
 }
 
@@ -229,12 +200,6 @@
   }
 }
 
-.table-shell .navigation-utility-controls .home-action-learn {
-  display: inline-flex; align-items: center; gap: 5px; padding: 0 4px;
-  color: #e4ddf5; background: transparent; border: 0;
-  font: 700 10px/1 var(--ironsmith-ui-font); text-transform: uppercase;
-  cursor: pointer; white-space: nowrap;
-}
 @layer decision-stability {
   @media (min-width: 1024px), (min-width: 721px) and (min-height: 541px) {
     .table-shell[data-focused-hud="true"] .battlefield-human-decision-panel:has(.action-strip-pregame-button),
@@ -415,71 +380,6 @@
   }
 }
 
-/* Build reads as a word on wide screens. */
-.table-shell .home-navigation .home-action-build > .home-action-icon { display: none; }
-
-/* Tablets share the desktop table; Lobby and Build drop to their icons so
-   the centred hand clears them. */
-@media (max-width: 1023px) {
-  .table-shell .home-navigation .home-action-play { min-width: 0; padding-inline: 12px; }
-  .table-shell .home-navigation .home-action-build { height: 42px; padding-inline: 12px; }
-  .table-shell .home-navigation .home-action-build > .home-action-icon { display: block; }
-  .table-shell .home-navigation :is(.home-action-play, .home-action-build) > .home-action-label {
-    position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
-  }
-}
-
-/* The brand opens the menu; the site links sit in a row beneath it. */
-/* The column is as wide as the name; the links spread across that width so
-   the first and last icons line up with its edges. */
-.navigation-utility-controls .topbar-minor-controls--brand-menu {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 4px;
-}
-.navigation-utility-controls .topbar-brand-menu-trigger {
-  /* The wordmark speaks in the same face as the rest of the interface. */
-  font-family: var(--ironsmith-ui-font, "Rajdhani", system-ui, sans-serif) !important;
-  font-weight: 700;
-  font-variant: normal;
-  text-transform: none;
-  display: block;
-  padding: 0 2px;
-  border: 0;
-  background: transparent;
-  font-size: 22px;
-  letter-spacing: .01em;
-  cursor: pointer;
-  transition: filter 140ms, text-shadow 140ms;
-}
-.navigation-utility-controls .topbar-brand-menu-trigger:hover,
-.navigation-utility-controls .topbar-brand-menu-trigger:focus-visible {
-  outline: none;
-  filter: brightness(1.2);
-  text-shadow: 0 0 10px rgba(255, 214, 140, .55);
-}
-.navigation-utility-controls .topbar-brand-links {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-/* Same box for every link, so the outer icons meet the name's edges and the
-   middle one sits at its centre. */
-.navigation-utility-controls .topbar-brand-links > :is(a, button, .stone-pill, .home-action-learn) {
-  display: grid !important;
-  place-items: center;
-  width: 18px !important;
-  min-width: 18px !important;
-  height: 18px !important;
-  padding: 0 !important;
-  margin: 0 !important;
-  border: 0 !important;
-  background: transparent !important;
-  box-shadow: none !important;
-}
-.navigation-utility-controls .topbar-brand-links svg { width: 16px; height: 16px; }
-
 /* On narrow screens the hand is centred in its lane, not on the screen
    (HandZone publishes the shift). */
 @property --hand-center-shift { syntax: "<length>"; inherits: false; initial-value: 0px; }
@@ -507,4 +407,65 @@
     .table-shell[data-focused-hud="true"] .battlefield-human-action-dock .mana-payment-submit-row[data-pay-hold="true"] > .mana-payment-secondary-controls.mana-payment-secondary-controls { grid-column:1 / -1 !important; grid-row:2 !important; }
     .table-shell[data-focused-hud="true"] .battlefield-human-action-dock .mana-payment-submit-row[data-pay-hold="true"] > .mana-payment-secondary-controls > .decision-cancel-button.decision-cancel-button { height:30px !important; min-height:30px !important; }
   }
+}
+
+.navigation-utility-controls .topbar-brand-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  color: #ddd;
+  border-radius: 6px;
+  background: #11151ddd;
+  border: 1px solid #ffffff30;
+}
+.navigation-utility-controls .topbar-brand-menu-trigger:is(:hover, :focus-visible) {
+  color: #ffe4a3;
+  border-color: #f5d58699;
+}
+.game-setup-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  flex: none;
+  gap: 12px;
+  margin-block: 8px;
+}
+.game-setup-nav label { display: flex; align-items: center; gap: 12px; }
+.game-setup-nav label select { width: auto !important; min-width: 170px; }
+.play-workspace .play-setup-grid.new-game,
+.play-workspace .lobby-sheet-active-grid {
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 1120px);
+  margin-inline: auto;
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+}
+.new-game > .play-session-controls,
+.new-game > .play-deck-sidebar,
+.deck-assignment,
+.play-workspace .lobby-sheet-active-grid .lobby-sheet-sidebar {
+  width: min(100%, 680px);
+  margin-inline: auto;
+  max-width: 680px;
+}
+.new-game > .play-session-controls {
+  padding: clamp(14px, 3vw, 30px);
+  border-radius: 10px;
+  background: var(--flat-panel);
+}
+.new-game .game-connection summary { cursor: pointer; color: var(--flat-ink-bright); padding-block: 6px; }
+.new-game .play-session-controls .lobby-sheet-setup-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.new-game .lobby-sheet-setup-fields > label:has(input[placeholder]) { grid-column: 1/-1; }
+.new-game > .play-deck-discovery, .new-game > .play-deck-sidebar,
+.play-workspace .lobby-sheet-active-grid > .lobby-sheet-discovery { flex: 1; }
+.play-workspace .lobby-sheet-active-grid .lobby-sheet-sidebar { overflow-y: auto; flex: 1; }
+@media (max-width: 780px), (max-height: 560px) {
+  .play-workspace .play-setup-grid.new-game, .play-workspace .lobby-sheet-active-grid { flex: none; }
+  .new-game > .play-deck-discovery, .play-workspace .lobby-sheet-active-grid > .lobby-sheet-discovery { min-height: 520px; }
 }

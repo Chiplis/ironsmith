@@ -31,7 +31,8 @@ test("action lights follow availability, graphics quality and motion preferences
 
     // The life total carries the player colour instead of the turn sun.
     assert.equal(await turn.evaluate(el => getComputedStyle(el, "::after").display), "none");
-    for (const [light, sheet, pseudo] of [[rim.first(), "rim", "::before"], [current, "current", null]]) {
+    const viewportLight = rim.first().locator(".hand-rim-viewport");
+    for (const [light, sheet, pseudo] of [[viewportLight, "rim", "::before"], [current, "current", null]]) {
       const result = await light.evaluate(async (el, pseudo) => {
         const style = getComputedStyle(el, pseudo);
         const image = new Image();
@@ -40,12 +41,12 @@ test("action lights follow availability, graphics quality and motion preferences
         return [style.display, style.pointerEvents, style.animationName, image.src];
       }, pseudo);
       assert.deepEqual(result.slice(0, 2), ["block", "none"]);
-      assert.equal(result[2], sheet === "rim" ? "hand-rim-row, action-light-cycle" : "action-light-cycle");
+      assert.equal(result[2], sheet === "rim" ? "hand-rim-row, hand-rim-lap" : "action-light-cycle");
       assert.ok(result[3].endsWith(`/${sheet}.webp`));
     }
     // Seek the actual CSS animation. Each quarter lap should bring the
     // brightest part of the glow to the next edge in clockwise order.
-    const lap = await rim.first().evaluate(async el => {
+    const lap = await viewportLight.evaluate(async el => {
       const style = getComputedStyle(el, "::before");
       const image = new Image();
       image.src = style.backgroundImage.match(/url\("(.+?)"\)/)[1];
@@ -55,14 +56,17 @@ test("action lights follow availability, graphics quality and motion preferences
       const height = canvas.height = image.height / 12;
       const ctx = canvas.getContext("2d", { willReadFrequently: true });
       const animations = el.getAnimations({ subtree: true });
+      if (animations.length !== 2 || animations.some(a => a.effect.getTiming().iterations !== Infinity)) {
+        throw new Error("The rim must keep moving after the first lap");
+      }
       const edges = [];
       for (let frame = 0; frame < 96; frame++) {
         for (const animation of animations) {
           animation.pause();
-          animation.currentTime = (frame + .5) * 40 + animation.effect.getTiming().delay;
+          animation.currentTime = (96 + frame + .5) * 40 + animation.effect.getTiming().delay;
         }
-        const col = Math.round(parseFloat(style.backgroundPositionX) * 7 / 100);
-        const row = Math.round(parseFloat(style.backgroundPositionY) * 11 / 100);
+        const col = Math.round(-new DOMMatrix(style.transform).m41 * 8 / parseFloat(style.width));
+        const row = Math.round(-parseFloat(style.translate.split(" ")[1] || "0") * 12 / 100);
         if (row * 8 + col !== frame) throw new Error(`Unexpected rim position at frame ${frame}`);
         ctx.clearRect(0, 0, width, height);
         ctx.drawImage(image, -col * width, -row * height);
@@ -95,7 +99,7 @@ test("action lights follow availability, graphics quality and motion preferences
     await button.evaluate(el => el.setAttribute("aria-disabled", "false"));
     await current.waitFor();
     await page.emulateMedia({ reducedMotion: "reduce" });
-    assert.equal(await page.evaluate(() => document.getAnimations().some(a => ["hand-rim-row", "action-light-cycle"].includes(a.animationName))), false);
+    assert.equal(await page.evaluate(() => document.getAnimations().some(a => ["hand-rim-row", "hand-rim-lap", "action-light-cycle"].includes(a.animationName))), false);
     assert.ok(await rim.first().isVisible());
     assert.ok(await current.isVisible());
     for (const quality of ["low", "off", "high"]) {

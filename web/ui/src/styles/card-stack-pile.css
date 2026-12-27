@@ -77,7 +77,7 @@
   height: 100%;
   transform-origin: left bottom;
   scale: calc(1 + max(0, var(--card-stack-countdown-start) / var(--card-stack-zoom) - 1) * var(--card-stack-countdown));
-  animation: card-stack-float 5.6s ease-in-out infinite;
+  animation: card-stack-float 5.6s ease-in-out 1;
   animation-delay: calc(var(--card-stack-depth, 0) * -1.35s);
   will-change: transform;
 }
@@ -191,11 +191,11 @@
     0 0 0 1.5px rgba(var(--glow-rgb), 1),
     0 0 18px 4px rgba(var(--glow-rgb), 0.85),
     0 0 48px 14px rgba(var(--glow-rgb), 0.4);
-  animation: card-stack-breathe 2.6s ease-in-out infinite;
+  animation: card-stack-breathe 2.6s ease-in-out 1;
 }
 
 .card-stack-slot[data-viewed="true"] .card-stack-rim::before {
-  animation: card-stack-rim 3.4s linear infinite;
+  animation: card-stack-rim 3.4s linear 1;
 }
 
 .card-stack-slot[data-pulled="true"] .card-stack-glow,

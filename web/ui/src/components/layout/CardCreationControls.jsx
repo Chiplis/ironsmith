@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Hammer } from "lucide-react";
 import { useGame } from "@/context/GameContext";
 import useUiText from "@/i18n/useUiText";
 import CreateCardForgeSheet from "./CreateCardForgeSheet";
@@ -7,7 +6,7 @@ import SurrenderButton from "./SurrenderButton";
 
 const triggerPill = "stone-pill table-zone-action-button inline-flex items-center justify-center rounded-none px-2.5 py-0.5 text-[13px] font-medium uppercase transition-all select-none hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45";
 
-export default function CardCreationControls({ onAddCardNotice, navigation = false }) {
+export default function CardCreationControls({ onAddCardNotice }) {
   const { state, multiplayer } = useGame();
   const ui = useUiText();
   const [zone, setZone] = useState("battlefield");
@@ -36,15 +35,10 @@ export default function CardCreationControls({ onAddCardNotice, navigation = fal
         trigger={(
           <button
             type="button"
-            className={navigation ? "home-action home-action-build" : triggerPill}
+            className={triggerPill}
             disabled={addLocked}
-            aria-label={navigation ? ui("Build") : undefined}
-            title={navigation ? ui("Build") : undefined}
           >
-            {navigation ? <>
-              <Hammer size={15} aria-hidden="true" className="home-action-icon" />
-              <span className="home-action-label">{ui("Build")}</span>
-            </> : ui("Build")}
+            {ui("Build")}
           </button>
         )}
       />

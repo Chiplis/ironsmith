@@ -4,8 +4,12 @@
   to { background-position-y: 100%; }
 }
 @keyframes hand-rim-row {
-  from { background-position-x: 0%; }
-  to { background-position-x: 100%; }
+  from { transform: translateX(0); }
+  to { transform: translateX(-87.5%); }
+}
+@keyframes hand-rim-lap {
+  from { translate: 0 0; }
+  to { translate: 0 calc(-1100% / 12); }
 }
 
 .hand-rim-light { display: none; }
@@ -32,11 +36,21 @@
     0 0 9px 1px #168aff99;
 }
 /* Match the shader's 21px gutter around a 150 x 210 card. */
-[data-action-lighting] .hand-card > .hand-rim-light::before {
-  content: "";
+[data-action-lighting] .hand-rim-viewport {
   position: absolute;
+  pointer-events: none !important;
   inset: -10% -14%;
-  background: url("../assets/lighting/rim.webp") 0 0 / 800% 1200% no-repeat;
+  overflow: hidden;
+}
+/* Slide the sheet under a one-frame window. The compositor can move it
+   without repainting the card or animating background-position. */
+[data-action-lighting] .hand-rim-viewport::before {
+  content: "";
+  pointer-events: none;
+  display: block;
+  width: 800%;
+  height: 1200%;
+  background: url("../assets/lighting/rim.webp") 0 0 / 100% 100% no-repeat;
 }
 .hand-layout-item:nth-child(even) .hand-rim-light { --light-offset: -1.28s; }
 .hand-layout-item:nth-child(3n) .hand-rim-light { --light-offset: -2.56s; }
@@ -90,14 +104,14 @@
 
 @media (prefers-reduced-motion: no-preference) {
   /* 8 frames per row, 12 rows per lap. Both axes share the same delay. */
-  [data-action-lighting] .hand-rim-light::before {
+  [data-action-lighting] .hand-rim-viewport::before {
     animation:
       hand-rim-row 320ms steps(8, jump-none) infinite,
-      action-light-cycle 3840ms steps(12, jump-none) infinite;
+      hand-rim-lap 3840ms steps(12, jump-none) infinite;
     animation-delay: var(--light-offset, 0s);
   }
   [data-action-lighting] :is(.battlefield-life.turn-lit, [data-active-turn="true"] .mobile-mtga-hud-life)::after,
   [data-action-lighting] .action-current {
-    animation: action-light-cycle var(--light-period) steps(48, jump-none) var(--light-offset, 0s) infinite;
+    animation: action-light-cycle var(--light-period) steps(48, jump-none) var(--light-offset, 0s) 1;
   }
 }

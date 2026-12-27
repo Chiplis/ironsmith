@@ -1,5 +1,3 @@
-import { LearnButton } from "./PlayNavigation";
-import SocialLinks from "./SocialLinks";
 import TopbarMenuSheet from "./TopbarMenuSheet";
 
 export default function TopbarUtilityControls({
@@ -17,8 +15,6 @@ export default function TopbarUtilityControls({
   onAddCardNotice,
   showBrand = false,
   menuFirst = false,
-  showLearn = false,
-  // The brand itself opens the menu, with the site links in a row beneath it.
   brandMenu = false,
 }) {
   const menu = (
@@ -38,15 +34,10 @@ export default function TopbarUtilityControls({
       triggerIcon={brandMenu ? "brand" : "menu"}
     />
   );
-  const links = <>
-    <SocialLinks />
-    {showLearn ? <LearnButton iconOnly={brandMenu} /> : null}
-  </>;
   if (brandMenu) {
     return (
       <div className="topbar-minor-controls topbar-minor-controls--utility topbar-minor-controls--brand-menu">
         {menu}
-        <div className="topbar-brand-links">{links}</div>
       </div>
     );
   }
@@ -56,7 +47,6 @@ export default function TopbarUtilityControls({
       {showBrand ? (
         <h1 className="toolbar-brand topbar-brand m-0 whitespace-nowrap font-bold">Ironsmith</h1>
       ) : null}
-      {links}
       {!menuFirst ? menu : null}
     </div>
   );

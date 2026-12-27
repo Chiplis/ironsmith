@@ -27,14 +27,13 @@
     --fc-stack-max-w: 340px;
   }
 
-  /* FullCardsManaRail renders the local pool outside the table. */
   .table-shell[data-focused-hud="true"][data-battlefield-style="full"] .battlefield-panel--opponents .opponent-battlefield-mana-rail {
     border-right: 0 !important;
   }
 
   /* ---------------------------------------------------------------------
      Local player bar: the mirror of the opponent's top bar. One row along
-     the bottom edge, in reading order: life, name, Lobby, Compile, Add card.
+     the bottom edge, in reading order: life, name, available mana and chat.
      Shared by both battlefield appearances.
      --------------------------------------------------------------------- */
   .table-shell[data-focused-hud="true"] .table-shared-player-header {
@@ -50,8 +49,6 @@
     height: auto !important;
     min-height: 38px !important;
     flex-direction: row !important;
-    /* Lobby and Build hold a fixed slot right after the name, so the bar
-       never wraps; the hand measures where it ends and clears it. */
     flex-wrap: nowrap !important;
     align-items: center !important;
     align-content: flex-start !important;
@@ -75,18 +72,6 @@
     padding-right: 4px;
   }
 
-  .table-shell[data-focused-hud="true"] .table-shared-player-header .player-header-card-controls {
-    position: static !important;
-    display: flex !important;
-    flex: 0 0 auto !important;
-    align-items: center !important;
-    gap: 6px !important;
-    width: auto !important;
-    margin: 0 !important;
-    transform: none !important;
-  }
-
-  /* Lobby keeps its slot as the anchor its chat grows up from. */
   .table-shell[data-focused-hud="true"] .table-shared-player-header .player-header-chat-dock {
     position: relative !important;
     width: 66px !important;
@@ -563,74 +548,11 @@
     max-height: var(--fc-action-h) !important;
   }
 
-  /* The local mana pool is a left rail mirroring the opponent's: same edge,
-     a column of chips, centred as far from the bottom as theirs is from the
-     top. FullCardsManaRail renders it outside the action dock, whose
-     translate/scale animations would carry a fixed child along with them;
-     the dock's own copy is hidden. */
-  .table-shell[data-focused-hud="true"] .battlefield-human-action-dock .decision-mana-dock {
-    display: none !important;
+  .table-shell[data-focused-hud="true"] .table-shared-player-header .decision-mana-dock {
+    max-width: min(28vw, 270px);
+    align-items: center;
   }
-
-  .fc-local-mana-rail {
-    position: fixed;
-    left: 3px;
-    bottom: 167px;
-    z-index: 150;
-    display: flex;
-    width: 38px;
-    justify-content: center;
-    padding: 4px 2px;
-    transform: translateY(50%);
-    pointer-events: auto;
-  }
-
-  .fc-local-mana-rail .mana-pool-inline {
-    display: flex;
-    flex-direction: column;
-    flex-wrap: nowrap;
-    align-items: stretch;
-    justify-content: center;
-    gap: 4px;
-    width: 34px;
-    margin: 0;
-  }
-
-  /* Bare symbols, like the opponent's rail: no plate, border or shadow. */
-  .fc-local-mana-rail .mana-pool-chip {
-    position: relative;
-    flex: 0 0 auto;
-    justify-content: center;
-    gap: 0;
-    padding: 2px;
-    border: 0 !important;
-    background: transparent !important;
-    box-shadow: none !important;
-  }
-
-  .fc-local-mana-rail .mana-pool-chip[data-mana-active="false"] {
-    opacity: 0.4;
-  }
-
-  /* The count rides the symbol's corner, as in the dock's own pool. */
-  .fc-local-mana-rail .mana-pool-chip > span:last-child {
-    position: absolute;
-    right: -2px;
-    bottom: -1px;
-    z-index: 1;
-    min-width: 15px;
-    padding: 2px 3px;
-    border-radius: 3px;
-    background: #171321;
-    box-shadow: 0 0 0 1px #a889d355;
-    color: #f2eaff;
-    font-size: 12px;
-    line-height: 1;
-  }
-
-  .fc-local-mana-rail .mana-pool-chip[data-mana-active="false"] > span:last-child {
-    display: none;
-  }
+  .table-shared-player-header .decision-mana-dock:empty { display: none; }
 
   /* While the clock is enabled (white "safe" or gold "all" glow), tiny motes of
      that glow drift up from it and fade, like an aura. Two layers of uneven

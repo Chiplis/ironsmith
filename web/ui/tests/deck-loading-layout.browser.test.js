@@ -62,7 +62,8 @@ test('Vintage white filter includes decks with incomplete card metadata', async 
       }},
     ];
     await page.route('**/catalog/vintage/index.json', route => route.fulfill({json: {...index, format: 'vintage', decks}}));
-    await page.locator('[data-deck-catalog] select').first().selectOption('vintage');
+    await page.getByLabel('Format', {exact: true}).selectOption('vintage');
+    await page.getByRole('button', {name: 'Browse decks', exact: true}).click();
     const list = page.locator('[data-deck-catalog-list]');
     await page.waitForFunction(() => document.querySelectorAll('[data-deck-row]').length === 2);
     const white = page.getByRole('button', {name: 'Filter by W mana', exact: true});
@@ -88,9 +89,10 @@ test('three suggested decks stay visible and assign to the selected player', asy
   try {
     const {page, errors} = await openWorkspace(server, browser);
     const workspace = page.locator('[data-deck-workspace]');
-    assert.equal(await workspace.locator('[data-deck-catalog]').count(), 1);
+    assert.equal(await workspace.locator('[data-deck-catalog]').count(), 0);
     assert.equal(await workspace.locator('[data-player-tabs]').count(), 1);
 
+    await page.getByRole('button', {name: 'Browse decks', exact: true}).click();
     // First-time visitors get three distinct suggestions, fixed above the list.
     const featured = page.locator('[data-featured-decks] [data-featured-deck]');
     await featured.first().waitFor();
@@ -108,10 +110,10 @@ test('three suggested decks stay visible and assign to the selected player', asy
     );
     assert.equal(await page.locator('[data-catalog-tab="last-major-events"]').getAttribute('aria-pressed'), 'true');
 
+    await page.getByRole('button', {name: 'Back to decks', exact: true}).click();
     // Normal goldfish tops out at two players; Commander opens up x4.
     assert.equal(await page.getByRole('button', {name: 'x4'}).count(), 0);
-    await page.locator('[data-deck-catalog] select').first().selectOption('commander');
-    await featured.first().waitFor();
+    await page.getByLabel('Format', {exact: true}).selectOption('commander');
 
     // The player tabs pick who a catalog deck is assigned to.
     await page.getByRole('button', {name: 'x4'}).click();
@@ -119,6 +121,7 @@ test('three suggested decks stay visible and assign to the selected player', asy
     assert.equal(await tabs.count(), 4);
     await tabs.nth(2).click();
     assert.equal(await page.locator('[data-player-panel="2"]').count(), 1);
+    await page.getByRole('button', {name: 'Browse decks', exact: true}).click();
     await featured.first().getByRole('button', {name: 'Use'}).click();
     // Assigning moves the target on to the next player still without a deck,
     // so the panel follows and the filled player keeps a marker on its tab.
@@ -147,16 +150,11 @@ test('the list shows at least five decks and the panel keeps copy and clear at t
   const browser = await chromium.launch();
   try {
     const {page, errors} = await openWorkspace(server, browser);
+    await page.getByRole('button', {name: 'Browse decks', exact: true}).click();
     await page.locator('[data-deck-row]').first().waitFor();
-
-    // The catalog column owns most of the width now that one player deck shows
-    // at a time, and the freed vertical space has to reach five decks.
-    const [catalogWidth, panelWidth] = await Promise.all([
-      page.locator('[data-deck-catalog]').evaluate((node) => node.getBoundingClientRect().width),
-      page.locator('[data-player-tabs]').evaluate((node) => node.parentElement.getBoundingClientRect().width),
-    ]);
-    const share = catalogWidth / (catalogWidth + panelWidth);
-    assert.ok(share > 0.65 && share < 0.75, `catalog should take about seventy percent (${Math.round(catalogWidth)} vs ${Math.round(panelWidth)})`);
+    assert.equal(await page.locator('[data-player-tabs]').count(), 0);
+    const catalog = await page.locator('[data-deck-catalog]').boundingBox();
+    assert.ok(catalog.width > page.viewportSize().width * 0.85);
 
     // Search, filters and deck editing use the same outlined fields as Build.
     const fields = await page.locator('[data-deck-workspace] :is(input, select, textarea)').evaluateAll(nodes =>
@@ -178,7 +176,7 @@ test('the list shows at least five decks and the panel keeps copy and clear at t
     // The screen owns its height: leftover space under the footer is a row of
     // decks the list could have had.
     const belowFooter = await page.evaluate(() => {
-      const footer = document.querySelector('[data-deck-workspace]').nextElementSibling.getBoundingClientRect();
+      const footer = document.querySelector('[data-deck-catalog]').getBoundingClientRect();
       return Math.round(window.innerHeight - footer.bottom);
     });
     assert.ok(belowFooter <= 16, `the workspace should reach the bottom (${belowFooter}px left over)`);
@@ -190,6 +188,16 @@ test('the list shows at least five decks and the panel keeps copy and clear at t
     assert.equal(columns, 2);
     assert.equal(await page.locator('[data-deck-row] button').count(), await page.locator('[data-deck-row]').count());
 
+    // A deck names the card its art comes from; one without art still gets a
+    // tile rather than an empty hole.
+    await page.waitForFunction(() => document.querySelectorAll('[data-deck-art="loaded"]').length > 0);
+    assert.ok(await page.locator('[data-deck-art="placeholder"]').count() > 0);
+
+    await page.locator('[data-catalog-tab="saved"]').click();
+    await assert.doesNotReject(page.getByText('You have no saved decks yet.').waitFor());
+    await page.locator('[data-catalog-tab="all"]').click();
+    await page.locator('[data-featured-decks]').waitFor();
+    await page.getByRole('button', {name: 'Back to decks', exact: true}).click();
     // No assignment tabs; the deck list is always the panel's body, with copy
     // and clear above it.
     assert.equal(await page.locator('[data-assign-tab]').count(), 0);
@@ -201,15 +209,6 @@ test('the list shows at least five decks and the panel keeps copy and clear at t
     assert.ok(copyTop < textareaTop, 'copy should sit above the deck list');
     await assert.doesNotReject(panel.getByRole('button', {name: /Clear Alice/}).waitFor());
 
-    // A deck names the card its art comes from; one without art still gets a
-    // tile rather than an empty hole.
-    await page.waitForFunction(() => document.querySelectorAll('[data-deck-art="loaded"]').length > 0);
-    assert.ok(await page.locator('[data-deck-art="placeholder"]').count() > 0);
-
-    await page.locator('[data-catalog-tab="saved"]').click();
-    await assert.doesNotReject(page.getByText('You have no saved decks yet.').waitFor());
-    await page.locator('[data-catalog-tab="all"]').click();
-    await page.locator('[data-featured-decks]').waitFor();
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
@@ -223,7 +222,9 @@ test('the workspace reads its copy from the translation catalog', async () => {
   const browser = await chromium.launch();
   try {
     const {page, errors} = await openWorkspace(server, browser, {locale: 'es'});
-    for (const label of ['Explorar mazos', 'Prueba un mazo', 'Jugadores / asignación de mazos', 'Todos los mazos', 'Mis mazos']) {
+    await page.getByText('Jugadores / asignación de mazos', {exact:true}).waitFor();
+    await page.getByRole('button', {name:'Explorar mazos'}).click();
+    for (const label of ['Explorar mazos', 'Prueba un mazo', 'Todos los mazos', 'Mis mazos']) {
       await assert.doesNotReject(page.getByText(label, {exact: true}).first().waitFor(), label);
     }
     await assert.doesNotReject(page.getByPlaceholder('Buscar por nombre, arquetipo, carta, evento…').waitFor());
@@ -246,6 +247,7 @@ test('Goldfish catalog scrolls inside the lobby and suggestions stay compact', a
       await page.setViewportSize(viewport);
       await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/tests/deck-loading-layout.html?embedded`);
       await page.getByRole('button',{name:'x1',exact:true}).click();
+      await page.getByRole('button', {name: 'Browse decks', exact: true}).click();
       const list = page.locator('[data-deck-catalog-list]');
       await list.locator('[data-deck-row]').first().waitFor();
       const bounds = await list.boundingBox();

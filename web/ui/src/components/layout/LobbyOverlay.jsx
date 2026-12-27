@@ -4,7 +4,6 @@ import { CommunityFormatSummary } from "./CommunityFormatEditor";
 import { normalizeCommunityFormat, validateCommunityDeck } from "@/lib/community-format";
 import SaveLobbyDeck from "./SaveLobbyDeck";
 import useUiText from "@/i18n/useUiText";
-import SocialLinks from "./SocialLinks";
 import PublicLobbySearch from './PublicLobbySearch';
 import { PUBLIC_FORMATS, isLegalityFormat, relayBaseUrl, usesCommanders } from '@/lib/relay/formats';
 import { validateFormatDeck, deckConfigurationProblems, formatCatalogDate, loadFormatCatalog } from '@/lib/relay/format-legality';
@@ -68,11 +67,10 @@ const startButtonClass =
 const panelClass = "lobby-sheet-panel fantasy-sheet-section grid gap-4 p-4";
 const infoTextClass = "grid gap-1 text-[13px] leading-6 text-muted-foreground";
 const lobbyModes = [
-  ["create", "Create"],
+  ["create", "New game"],
   ["join", "Join"],
   ["tournaments", "Tournaments"],
-  ["goldfish", "Goldfish"],
-  ["ai", "Play vs AI"],
+
 ];
 const securityModeOptions = [
   {
@@ -240,6 +238,8 @@ export default function LobbyOverlay({
   const [relayOnly, setRelayOnly] = useState(() => readRelayOnlyPreference());
   const tournamentCertificates = useMemo(() => listTournamentCertificates(), []);
   const [createTournamentId, setCreateTournamentId] = useState(() => tournamentCertificates[0]?.tournamentId || "");
+  const [step, setStep] = useState("setup");
+  const [browseActive, setBrowseActive] = useState(false);
   const [mode, setMode] = useState(
     ["join", "tournaments", "goldfish", "ai"].includes(initialMode) ? initialMode : "create"
   );
@@ -292,13 +292,14 @@ export default function LobbyOverlay({
   const joinCommanderText = String(initialJoinCommanderText || "");
 
   const lobbyActive = multiplayer.mode !== "idle";
+  const editingHostDeck = !lobbyActive && mode === "create" && step === "edit";
   useEffect(() => {
-    if (lobbyActive || mode !== "create") return;
+    if (!editingHostDeck) return;
     const timer = setTimeout(() => preloadArtPlan(lobbyArtPlan({
       localDeckText: createDeckText, localCommanderText: createCommanderText,
     }), { knownOnly: true }), 400);
     return () => clearTimeout(timer);
-  }, [lobbyActive, mode, createDeckText, createCommanderText]);
+  }, [editingHostDeck, createDeckText, createCommanderText]);
   const playerCount = multiplayer.players.length;
   const readyPlayers = multiplayer.players.filter(
     (player) => player.connected !== false && player.ready
@@ -341,11 +342,14 @@ export default function LobbyOverlay({
   );
 
   const createFormatChosen = Boolean(createFormat) || isCustomFormat;
+  const newGame = ["create", "goldfish", "ai"].includes(mode);
+  const canBrowse = !multiplayer.matchStarted && !startPending
+    && !multiplayer.communityFormat && activeFormat !== MATCH_FORMAT_PLANECHASE;
   const lobbyChecksLegality = lobbyActive && (isLegalityFormat(activeFormat) || Boolean(multiplayer.communityFormat));
   // Any deck being edited also needs the catalog: it tells which legal cards
   // still need deck-list configuration (circled colors), in every format.
   const catalogReady = useFormatCatalogReady(
-    lobbyChecksLegality || isLegalityFormat(createFormat) || lobbyActive || createDeckCount > 0
+    lobbyActive || (editingHostDeck && createDeckCount > 0)
   );
   const lobbyAllowsUnreleased = multiplayer.allowUnreleased === true;
   // The local seat's deck against the lobby format, card by card; the host
@@ -361,13 +365,13 @@ export default function LobbyOverlay({
     ? deckConfigurationProblems(parseDeckList(multiplayer.localDeckText || ''),
       parseCommanderList(multiplayer.localCommanderText || ''), parseSideboardList(multiplayer.localDeckText || ''))
     : null;
-  const createDeckConfiguration = !lobbyActive && catalogReady && createDeckCount > 0
+  const createDeckConfiguration = editingHostDeck && catalogReady && createDeckCount > 0
     ? deckConfigurationProblems(parseDeckList(createDeckText), parseCommanderList(createCommanderText),
       parseSideboardList(createDeckText))
     : null;
-  const createDeckStatus = isCustomFormat && createDeckCount > 0
+  const createDeckStatus = editingHostDeck && isCustomFormat && createDeckCount > 0
     ? validateCommunityDeck(communityFormat, parseDeckList(createDeckText), [], parseSideboardList(createDeckText))
-    : !lobbyActive && isLegalityFormat(createFormat) && catalogReady && createDeckCount > 0
+    : editingHostDeck && isLegalityFormat(createFormat) && catalogReady && createDeckCount > 0
     ? validateFormatDeck(createFormat, parseDeckList(createDeckText), parseCommanderList(createCommanderText),
       parseSideboardList(createDeckText), undefined, { allowUnreleased })
     : null;
@@ -489,13 +493,13 @@ export default function LobbyOverlay({
           {!lobbyActive && (
             <nav aria-label={ui("Play")} className="workspace-nav">
               {lobbyModes.map(([id, label]) => (
-                <button type="button" key={id} aria-pressed={mode === id} onClick={() => setMode(id)}>
+                <button type="button" key={id} aria-pressed={id === "create" ? newGame : mode === id} onClick={() => { setMode(id); setStep("setup"); }}>
                   {ui(label)}
                 </button>
               ))}
             </nav>
           )}
-          <div className="lobby-links"><SocialLinks size="icon" /></div>
+
           <SheetDescription className="sr-only">{mode === "ai" && !lobbyActive
             ? ui("Play a local duel against IronSmith. Both decklists are known to the AI. Your hand stays hidden.")
             : mode === "goldfish" && !lobbyActive
@@ -517,15 +521,30 @@ export default function LobbyOverlay({
               </div>}
           {!lobbyActive ? (
             <div className="lobby-sheet-setup grid gap-4">
+              {newGame && <div className="game-setup-nav">
+                <label>{ui("Game type")}
+                  <select aria-label={ui("Game type")} value={mode} onChange={event => { setMode(event.target.value); setStep("setup"); }}>
+                    <option value="create">{ui("Multiplayer")}</option>
+                    <option value="goldfish">{ui("Goldfish")}</option>
+                    <option value="ai">{ui("Play vs AI")}</option>
+                  </select>
+                </label>
+                {mode === "create" && step !== "setup" && <>
+                  <Button variant="secondary" onClick={() => setStep("setup")}>{ui("Game settings")}</Button>
+                  {!isCustomFormat && <Button key={step} variant="secondary" onClick={() => setStep(step === "browse" ? "edit" : "browse")}>
+                    {ui(step === "browse" ? "Edit deck" : "Browse decks")}
+                  </Button>}
+                </>}
+              </div>}
               {mode === "goldfish" || mode === "ai" ? (
                 <DeckLoadingView key={mode} embedded vsAi={mode === "ai"} onTestDecks={onStartGoldfish} onCancel={handleClose} />
               ) : mode === "tournaments" ? <TournamentPanel /> : mode === "create" ? (
-                <div className="play-setup-grid">
-                  <div className="play-session-controls">
+                <div className="play-setup-grid new-game" data-step={step}>
+                  {step === "setup" && <div className="play-session-controls">
                     <div className="lobby-sheet-setup-fields grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-                      <label className={`${labelClass} col-span-full`}>{ui("Official")}<select
+                      <label className={`${labelClass} col-span-full`}>{ui("Format")}<select
                           className={inputClass}
-                          aria-label={ui("Official")}
+                          aria-label={ui("Format")}
                           aria-invalid={!createFormatChosen}
                           value={isCustomFormat ? "" : createFormat}
                           onChange={(event) => handleCreateFormatChange(event.target.value)}
@@ -538,7 +557,7 @@ export default function LobbyOverlay({
                           </> : null}
                         </select>
                       </label>
-                      <label className={`${labelClass} col-span-full`}>{ui("Custom")}<select
+                      {(customFormats.length > 0 || isCustomFormat) && <label className={`${labelClass} col-span-full`}>{ui("Custom")}<select
                         className={inputClass} aria-label={ui("Custom")} value={communityFormat?.name || ""}
                         disabled={!customFormatsReady || !customFormats.length}
                         onChange={event => {
@@ -550,8 +569,7 @@ export default function LobbyOverlay({
                         }}>
                         <option value="" disabled>{ui(customFormatsError ? "Library unavailable" : !customFormatsReady ? "Loading formats…" : customFormats.length ? "Choose a custom format…" : "No saved custom formats")}</option>
                         {customFormats.map(format => <option key={format.name} value={format.name}>{format.name}</option>)}
-                      </select></label>
-                      <p className="text-xs text-muted-foreground col-span-full">{ui("Choose one format: Official or Custom. Create and import custom formats in Build → Formats.")}</p>
+                      </select></label>}
                       {customFormatsError && <p role="alert" className="text-sm text-red-300 col-span-full">{customFormatsError}</p>}
                       <label className={labelClass}>{ui("Your Name")}<input
                           className={inputClass}
@@ -593,7 +611,9 @@ export default function LobbyOverlay({
                         </label>
                       ) : null}
                     </div>
-              <div className={`${panelClass} lobby-sheet-connection-panel min-h-0 overflow-y-auto`}>
+              <details className="game-connection">
+                <summary>{ui("Connection")} · {ui(transport === "peerjs" ? "Peer-to-peer" : transport === "websocket" ? "WebSocket lobby" : "Tournament match")} · {ui(securityModeName(createSecurityMode))}</summary>
+              <div className={`${panelClass} lobby-sheet-connection-panel`}>
                 <label className={labelClass}>{ui("Connection")}<select disabled={isCustomFormat} aria-label={ui("Connection")} className={inputClass} value={transport} onChange={event => {
                     const value = event.target.value;
                     setTransport(value);
@@ -667,12 +687,19 @@ export default function LobbyOverlay({
                   </div>
                 </fieldset>}
               </div>
-                  </div>
-                  <div className="play-deck-discovery">
-                    {isCustomFormat ? <div className="grid min-h-0 content-start gap-3 overflow-auto">
-                      <p className="text-sm text-muted-foreground">{ui('This saved card pool applies to every player. Custom formats use Trusted peer-to-peer rooms. Paste your deck to check its legality.')}</p>
-                      <CommunityFormatSummary format={communityFormat} />
-                    </div> : createFormatChosen ? (
+              </details>
+                    <p className="text-sm text-muted-foreground">{ui(securityModeSummary(createSecurityMode))}</p>
+                    {isCustomFormat && <CommunityFormatSummary format={communityFormat} />}
+                    {createDeckCount > 0 && <span>{ui("Main deck:")} {createDeckCount}</span>}
+                    <div className="flex flex-wrap gap-2">
+                      <Button disabled={!createFormatChosen} onClick={handleCreate}>{ui("Create Lobby")}</Button>
+                      {!isCustomFormat && <Button variant="secondary" disabled={!createFormatChosen} onClick={() => setStep("browse")}>{ui("Browse decks")}</Button>}
+                      <Button variant="secondary" disabled={!createFormatChosen} onClick={() => setStep("edit")}>
+                        {ui(createDeckCount ? "Edit deck" : "Paste deck")}
+                      </Button>
+                    </div>
+                  </div>}
+                  {step === "browse" && <div className="play-deck-discovery">
                       <CompetitiveDeckPicker
                         format={createFormat === MATCH_FORMAT_NORMAL || createFormat === MATCH_FORMAT_PLANECHASE ? "modern" : createFormat}
                         lockFormat={isLegalityFormat(createFormat)}
@@ -680,15 +707,11 @@ export default function LobbyOverlay({
                         onApply={({ deckText, commanderText }) => {
                           setCreateDeckText(deckText);
                           setCreateCommanderText(commanderText);
+                          setStep("edit");
                         }}
                       />
-                    ) : (
-                      <div className={`${panelClass} lobby-sheet-format-first`}>
-                        <span className={infoTextClass}>{ui("Choose the lobby's format first. Deck browsing and every seat's deck then follow that format.")}</span>
-                      </div>
-                    )}
-                  </div>
-                  <div className="play-deck-sidebar">
+                  </div>}
+                  {step === "edit" && <div className="play-deck-sidebar">
                     <label className={`${labelClass} lobby-sheet-main-deck-field`}>{ui("Main Deck")}<PreservingTextarea
                         className={`${textareaClass} lobby-sheet-main-deck`}
                         value={createDeckText}
@@ -717,7 +740,8 @@ export default function LobbyOverlay({
                           }
                         />
                       </label>
-                    ) : null}                  <div className={panelClass}>
+                    ) : null}
+                    <div className={panelClass}>
                     <div className={infoTextClass}>
                       <span>{ui("Format:") + " "}{isCustomFormat ? communityFormat.name || ui("Community constructed") : createFormatChosen ? ui(formatName(createFormat)) : ui("not chosen")}</span>
                       {createDeckStatus ? (
@@ -742,7 +766,6 @@ export default function LobbyOverlay({
                       <span>{ui("Mode:") + " "}{ui(securityModeName(createSecurityMode))}</span>
                       <span>{ui(securityModeSummary(createSecurityMode))}</span>
                       {createFormatChosen ? <span>{ui(formatDeckRequirement(createFormat))}</span> : null}
-                      <span>{ui("The host can start the match once every seat is filled and ready.")}</span>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                       <SaveLobbyDeck deckText={createDeckText} commanderText={usesCommanders(createFormat) || createFormat === MATCH_FORMAT_PLANECHASE ? createCommanderText : ""} format={createFormat} playerName={playerName} />
@@ -755,7 +778,7 @@ export default function LobbyOverlay({
                       >{ui("Create Lobby")}</Button>
                     </div>
                   </div>
-                  </div>
+                  </div>}
                 </div>
               ) : (
                 <div className="play-setup-grid is-join">
@@ -802,18 +825,19 @@ export default function LobbyOverlay({
             </div>
           ) : (
             <div className="lobby-sheet-active-grid">
-              <div className="lobby-sheet-discovery">
+              {canBrowse && <Button key={String(browseActive)} className="self-start" variant="secondary" onClick={() => setBrowseActive(value => !value)}>
+                {ui(browseActive ? "Back to lobby" : "Browse decks")}
+              </Button>}
+              {canBrowse && browseActive ? <div className="lobby-sheet-discovery">
                 {/* A player who already joined can still swap to a catalog
                     deck, to one the host prepared, or to their own list. */}
                 <LobbyDeckCatalogPicker
                   format={activeFormat}
                   allowUnreleased={lobbyAllowsUnreleased}
                   disabled={multiplayer.matchStarted || startPending}
-                  onChange={updateLobbyDeck}
+                  onChange={deck => { setBrowseActive(false); return updateLobbyDeck(deck); }}
                 />
-              </div>
-
-              <div className="lobby-sheet-sidebar">
+              </div> : <div className="lobby-sheet-sidebar">
                 {!multiplayer.matchStarted ? (
                   <div className="lobby-sheet-name lobby-sheet-panel fantasy-sheet-section grid gap-2 p-4">
                     <LobbyNameField
@@ -927,7 +951,7 @@ export default function LobbyOverlay({
                     onClick={() => leaveLobby("Lobby closed")}
                   >{ui("Leave Lobby")}</Button>
                 </div>
-              </div>
+              </div>}
             </div>
           )}
 

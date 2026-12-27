@@ -33,8 +33,9 @@ for (const { playerCount, securityMode, quotaFailure } of cases) test(`${playerC
   });
   const deck = deckUrlParam('60 Mountain');
   const host = await openFullUiPage(contexts[0], `${baseUrl}/?name=Host&deck=${deck}&securityMode=${securityMode}`, 'quota-host');
+  await host.locator('.topbar-brand-menu-trigger').click();
   await host.getByRole('button', { name: 'Lobby', exact: true }).click();
-  await host.getByText('Host or join').waitFor();
+  await host.getByLabel('Format', { exact: true }).selectOption('normal');
   await host.getByRole('combobox', { name: 'Players', exact: true }).selectOption(String(playerCount));
   await host.getByRole('button').filter({ hasText: /CREATE LOBBY/i }).last().click();
   const lobby = await waitForFullUiSnapshot(host, s => s.multiplayer.mode === 'lobby' && s.multiplayer.lobbyId, 'host creates Verified lobby');

@@ -18,11 +18,9 @@ test('pregame actions stack with Keep hand, navigation is ordered, and compact d
     assert.equal(await page.locator('.battlefield-human-decision-panel').evaluate(n=>getComputedStyle(n).backgroundColor),'rgba(0, 0, 0, 0)');
     const tone=n=>getComputedStyle(n).backgroundImage;
     assert.notEqual(await pregame.evaluate(tone),await page.getByRole('button',{name:'Keep hand',exact:true}).evaluate(tone),'only the main action takes the main color');
-    assert.deepEqual(await page.locator('.home-navigation button').allTextContents(),['Lobby','Build']);
+    assert.equal(await page.locator('.home-navigation, .topbar-discord-trigger, .topbar-github-trigger').count(), 0);
     const brand=await page.locator('.topbar-brand-menu-trigger').boundingBox();
-    const discord=await page.getByRole('link',{name:'Ironsmith on Discord'}).boundingBox();
-    const learn=await page.getByRole('button',{name:'Learn',exact:true}).boundingBox();
-    assert.ok(brand.x>keep.x-60 && brand.y>keep.y && discord.y>=brand.y && learn.x>discord.x);
+    assert.ok(brand.x>keep.x-60 && brand.y<keep.y);
     assert.ok(await page.getByText('Controlling',{exact:true}).isVisible());
     const row=page.locator('[data-battlefield-drop-grid="true"]').first();
     const slots=await row.evaluate(n=>{const counts={};for(const c of n.querySelectorAll(':scope > .battlefield-row-card')){const r=c.style.gridRow;counts[r]=(counts[r]||0)+1;}return {columns:Number(n.dataset.battlefieldGridColumns),counts:Object.values(counts)};});

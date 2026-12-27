@@ -239,27 +239,26 @@ function useLocalPreviewHeight(enabled, viewportWidth, viewportHeight) {
   return enabled ? height : null;
 }
 
-// Where the bottom-left navigation (Lobby, Build) ends; the desktop hand
-// never grows past it.
-function useNavigationRightEdge(enabled) {
+// Keep the fanned hand clear of life, name, and chat, including long player names.
+function usePlayerRightEdge(enabled) {
   const [right, setRight] = useState(null);
   useLayoutEffect(() => {
     if (!enabled) return undefined;
     let observed = null;
     const observer = new ResizeObserver(() => measure());
     const measure = () => {
-      const nav = document.querySelector('.table-shell[data-focused-hud="true"] .home-navigation');
-      if (nav !== observed) {
+      const header = document.querySelector('.table-shell[data-focused-hud="true"] .table-shared-player-header [data-my-zone-header-content]');
+      if (header !== observed) {
         if (observed) observer.unobserve(observed);
-        if (nav) observer.observe(nav);
-        observed = nav;
+        if (header) observer.observe(header);
+        observed = header;
       }
-      const rect = nav?.getBoundingClientRect();
+      const rect = header?.getBoundingClientRect();
       setRight(rect && rect.width > 0 ? Math.round(rect.right) : null);
     };
     measure();
     window.addEventListener("resize", measure);
-    // The navigation mounts with the table, possibly after the hand.
+    // The player header mounts with the table, possibly after the hand.
     const retry = setTimeout(measure, 500);
     return () => { clearTimeout(retry); observer.disconnect(); window.removeEventListener("resize", measure); };
   }, [enabled]);
@@ -267,7 +266,7 @@ function useNavigationRightEdge(enabled) {
 }
 
 // Clears the fan's outermost card, whose rotation reaches past its slot.
-const HAND_NAVIGATION_GAP = 30;
+const HAND_PLAYER_GAP = 30;
 // Narrower than this, a screen-centred hand gives way to a lane-centred one.
 const HAND_CENTRED_MIN_ROOM = 520;
 // Space between the real hand and the cards playable from other zones.
@@ -838,7 +837,7 @@ export default function HandZone({
   const localPreviewHeight = useLocalPreviewHeight(
     (layout === 'fan' || layout === 'mobile-fan') && !(availableWidth > 0), viewportWidth, viewportHeight
   );
-  const navigationRight = useNavigationRightEdge(
+  const playerRight = usePlayerRightEdge(
     (layout === "fan" || layout === "mobile-fan") && !(availableWidth > 0)
   );
   // Cards playable from another zone sit apart from the real hand: a fixed
@@ -862,12 +861,12 @@ export default function HandZone({
     // one and are handled above).
     if ((layout === "fan" || layout === "mobile-fan") && viewportWidth > 0) {
       // Fixed desktop hand width: centred, leaving room on the right for the
-      // brand and the zone column. Cards squeeze together inside it (see
+      // zone column. Cards squeeze together inside it (see
       // computeManabrewSpread) instead of growing the row.
       const reserve = handSideReserve(viewportWidth);
       // The fan is centred on the screen while that leaves it room beside the
-      // navigation (Lobby, Build); a cramped one is centred in its lane.
-      const left = navigationRight == null ? reserve : navigationRight + HAND_NAVIGATION_GAP;
+      // player identity; a cramped one is centred in its lane.
+      const left = playerRight == null ? reserve : playerRight + HAND_PLAYER_GAP;
       const right = viewportWidth - reserve;
       const centredRoom = 2 * Math.min(viewportWidth / 2 - left, right - viewportWidth / 2);
       const centred = centredRoom >= HAND_CENTRED_MIN_ROOM;
@@ -883,7 +882,7 @@ export default function HandZone({
       return { ...dimensions, packWidth, hoverScale, centerShift };
     }
     return dimensions;
-  }, [handScale, viewportHeight, viewportWidth, layout, availableWidth, localPreviewHeight, navigationRight, hasZoneGap]);
+  }, [handScale, viewportHeight, viewportWidth, layout, availableWidth, localPreviewHeight, playerRight, hasZoneGap]);
   useLayoutEffect(() => {
     const shell = handListRef.current?.closest(".hand-reveal-shell");
     if (!shell) return undefined;

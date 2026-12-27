@@ -32,7 +32,7 @@ const ZONE_TARGET_GROW_MS = 220;
 const LOCAL_PILES_MAX_LIFT = 160;
 const LOCAL_PILES_CLEARANCE = 20;
 export const ZONE_PILES_MOVED_EVENT = "ironsmith:zone-piles-moved";
-const LOCAL_MANA_RAILS = "[data-my-zone] .my-zone-mana-rail, .fc-local-mana-rail, .local-player-mana-dock";
+const LOCAL_MANA_RAILS = "[data-my-zone] .my-zone-mana-rail, .local-player-mana-dock";
 
 // `variant` picks the trigger: "art" shows the top card (the command zone),
 // "icon" a zone glyph with its count, and "eye" the cards this perspective

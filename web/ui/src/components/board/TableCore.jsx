@@ -1,7 +1,6 @@
 import NextTurnButton from "@/components/decisions/NextTurnButton";
 import PriorityShortcutHint from "@/components/decisions/PriorityShortcutHint";
 import useUiText from "@/i18n/useUiText";
-import PlayNavigation from "@/components/layout/PlayNavigation";
 import PriorityHoldControl from "@/components/decisions/PriorityHoldControl";
 import { useCastPlayerHovered } from "@/context/DragContext";
 import { cloneElement, useCallback, useRef, useState } from "react";
@@ -75,6 +74,7 @@ export default function TableCore({
   middleTopbar = null,
   middleAddCardBar = null,
   zoneActionControls = null,
+  dockStackRail = Boolean(zoneActionControls),
   middleInspectorDock = null,
 }) {
   const ui = useUiText();
@@ -137,7 +137,7 @@ export default function TableCore({
     ? compactPriorityBarHeight
     : (expandedActionBar ? desktopDecisionBarHeight : 18);
   const mergeActionBarIntoMyZone = nonDesktopViewport || tabletCompactViewport;
-  const dockStackRailInBoard = !mergeActionBarIntoMyZone && Boolean(zoneActionControls);
+  const dockStackRailInBoard = !mergeActionBarIntoMyZone && dockStackRail;
   const sharedMiddleControls = !mergeActionBarIntoMyZone
     && (focusedHudDesktop || Boolean(middleTopbar || middleAddCardBar));
   const isActivePlayer = Number(state?.active_player) === Number(me?.id);
@@ -339,7 +339,11 @@ export default function TableCore({
           </div>
         </div>
         {!focusedHudDesktop ? <><NextTurnButton /><PriorityHoldControl /></> : null}
-        {!focusedHudDesktop && <div className="local-player-mana-dock">
+        {focusedHudDesktop ? (
+          <div className="decision-mana-dock" aria-label={ui("Your mana pool")}>
+            <ManaPool pool={me.mana_pool} player={me} compact activeScale={2} />
+          </div>
+        ) : <div className="local-player-mana-dock">
         <ManaPool
           pool={me.mana_pool}
           player={me}
@@ -349,8 +353,6 @@ export default function TableCore({
         />
         </div>}
         {focusedHudDesktop ? (
-          // Chat tab sits right after the player's name, between it and the
-          // hand; the panel opens upward from there.
           <div className="player-header-chat-dock">
             <LobbyChat />
           </div>
@@ -361,11 +363,6 @@ export default function TableCore({
           </div>
         ) : null}
       </div>
-      {focusedHudDesktop ? (
-        <div className="player-header-card-controls">
-          <PlayNavigation onOpenLobby={zoneActionControls?.props?.onOpenLobby} onAddCardNotice={zoneActionControls?.props?.onAddCardNotice} />
-        </div>
-      ) : null}
       {!dockStackRailInBoard ? (
         <StackTimelineRail
           selectedObjectId={selectedObjectId}
@@ -475,9 +472,6 @@ export default function TableCore({
             stripHost={decisionStripHost}
           />}
         </div>
-      </div>
-      <div className="decision-mana-dock">
-        <ManaPool pool={me.mana_pool} player={me} alwaysVisible compact activeScale={2} />
       </div>
     </div>
   ) : null;
@@ -597,10 +591,9 @@ export default function TableCore({
           ? 16
           : (sharedMiddleElement ? sharedMiddleBattlefieldInset : 0)}
       />
-      {/* The brand opens the menu, with the site links under it. */}
       {focusedHudDesktop && middleUtilityControls ? (
         <div className="navigation-utility-controls" inert={decision?.kind === "mana_payment" && !surrenderRequested}>
-          {cloneElement(middleUtilityControls, { brandMenu: true, showLearn: true })}
+          {cloneElement(middleUtilityControls, { brandMenu: true })}
         </div>
       ) : null}
       <OpenDecklistModal

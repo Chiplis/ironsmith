@@ -177,7 +177,7 @@ test('the game menu fits small screens and shares typography and fidelity with B
   assert.equal(await page.getByRole('menuitemcheckbox').first().evaluate(el => getComputedStyle(el).fontFamily.split(',')[0]), expected[0]);
 });
 
-test('shortcuts fit the viewport and launch the practice table with the current players', async () => {
+test('shortcut reference opens on demand and shows one group at a time', async () => {
   const vite = await createServer({ server: { host: '127.0.0.1', port: 0, watch: null }, logLevel: 'silent' });
   await vite.listen();
   const browser = await chromium.launch();
@@ -185,54 +185,29 @@ test('shortcuts fit the viewport and launch the practice table with the current 
     const page = await browser.newPage();
     await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}/tests/flat-modals.html`);
     await page.locator('[data-open="shortcuts"]').click();
-    const panel = page.getByRole('dialog', { name: 'Welcome to IronSmith' });
+    const panel = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
     await panel.waitFor();
     await page.evaluate(() => document.fonts.ready);
-    const hideOnStart = panel.locator('header').getByRole('checkbox', { name: "Don't show this when a game starts" });
-    assert.equal(await hideOnStart.isChecked(), true);
-    await hideOnStart.click();
-    assert.equal(await page.evaluate(() => localStorage.getItem('ironsmith.showShortcutsOnStart')), 'true');
-    const start = panel.getByRole('button', { name: 'Play tutorial' });
-    const versusBot = panel.getByRole('button', { name: 'Play vs bot' });
-    const online = panel.getByRole('button', { name: 'Play online' });
+    assert.equal(await panel.getByRole("checkbox").count(), 0);
     for (const [width, height] of [[1440, 900], [1280, 720], [1024, 600], [390, 844], [812, 375]]) {
       await page.setViewportSize({ width, height });
-      assert.deepEqual(await panel.boundingBox(), { x: 0, y: 0, width, height });
-      assert.ok(await hideOnStart.isVisible());
-      const picker = panel.locator('.keyboard-shortcuts-picker button');
-      const compact = width < 960;
-      assert.equal(await picker.first().isVisible(), compact);
+      const box = await panel.boundingBox();
+      assert.ok(box.width < width && box.height < height);
       for (const name of ['Essentials', 'Hand and casting', 'Priority and yields']) {
-        if (compact) await panel.getByRole('button', { name }).click();
+        await panel.getByRole('button', { name }).click();
         const group = panel.getByRole('region', { name });
         assert.ok(await group.isVisible());
         assert.ok(await group.locator('kbd').count() >= 7);
-        const fits = await panel.evaluate(element =>
-          [element, element.querySelector('.keyboard-shortcuts-content')].every(node =>
-            node.scrollHeight <= node.clientHeight && node.scrollWidth <= node.clientWidth));
-        assert.ok(fits, `${name} should fit at ${width}×${height}`);
-        await start.click({ trial: true });
-        await versusBot.click({ trial: true });
-        await online.click({ trial: true });
+        assert.equal(await panel.getByRole("region").count(), 1);
+        assert.ok(await panel.evaluate(node => node.scrollWidth <= node.clientWidth));
       }
     }
     await page.keyboard.press('Escape');
     await panel.waitFor({ state: 'detached' });
     await page.keyboard.press('?');
     await panel.waitFor();
-    assert.equal(await hideOnStart.isChecked(), false);
-    await page.evaluate(async () => {
-      const { setTutorialLoader } = await import('/src/lib/tutorial.js');
-      window.practiceGames = [];
-      setTutorialLoader(game => { window.practiceGames.push(game); return true; });
-    });
-    await start.click();
-    await panel.waitFor({ state: 'detached' });
-    await page.keyboard.press('?');
-    await panel.getByRole('button', { name: 'Resume tutorial' }).click();
-    await panel.waitFor({ state: 'detached' });
-    assert.deepEqual(await page.evaluate(() => window.practiceGames.map(game =>
-      game.players.map(player => player.name))), [['Alice', 'Bob']]);
+    await page.keyboard.press("?");
+    await panel.waitFor({ state: "detached" });
   } finally {
     await browser.close();
     await vite.close();

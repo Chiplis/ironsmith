@@ -33,13 +33,13 @@ import LobbyOverlay from "./LobbyOverlay";
 import { readStoredPlayerName } from "@/lib/player-name";
 import AddCardBar from "./AddCardBar";
 import DiagnosticsSheet from "./DiagnosticsSheet";
-import TableActionControls from "./TableActionControls";
 import Workspace from "./Workspace";
 import LoadingSmith from "./LoadingSmith";
 import TableErrorBoundary from "./TableErrorBoundary";
 import MobileLandscapeGate from "./MobileLandscapeGate";
 import LogDrawer from "@/components/overlays/LogDrawer";
 import PerspectiveHandoffBanner from "@/components/overlays/PerspectiveHandoffBanner";
+import ShortcutHints from "@/components/overlays/ShortcutHints";
 import KeyboardShortcutsOverlay from "@/components/overlays/KeyboardShortcutsOverlay";
 import { copyTextToClipboard } from "@/lib/clipboard";
 import {
@@ -51,7 +51,6 @@ import {
 } from "@/lib/starting-board";
 import { markStartupFoils } from "@/lib/foil-cards";
 import { installDockLabelFit } from "@/lib/dock-label-fit";
-import FullCardsManaRail from "@/components/board/FullCardsManaRail";
 import { syncFullCardsFlag } from "@/lib/full-cards-flag";
 import useBattlefieldAppearance from "@/hooks/useBattlefieldAppearance";
 
@@ -902,28 +901,6 @@ export default function Shell({ hidden }) {
       utilityControls={utilityControlsElement}
     />
   );
-  const zoneActionControlsElement = (
-    <TableActionControls
-      compact={false}
-      onAddCardNotice={pushNotice}
-      onOpenPuzzleSetup={() => {
-        setDeckLoadingMode(false);
-        setPuzzleSetupMode((mode) => !mode);
-      }}
-      onGenerateRandomGame={(payload, successMessage) => {
-        setDeckLoadingMode(false);
-        setPuzzleSetupMode(false);
-        return runWasmInteraction(() => loadPuzzle(payload, successMessage));
-      }}
-      onOpenLobby={() => {
-        setDeckLoadingMode(false);
-        setPuzzleSetupMode(false);
-        setLobbyOpen(true);
-      }}
-      puzzleSetupMode={puzzleSetupMode}
-    />
-  );
-
   return (
     <div
       className={
@@ -968,17 +945,13 @@ export default function Shell({ hidden }) {
           middleUtilityControls={dockToolbarsInTable ? utilityControlsElement : null}
           middleTopbar={dockToolbarsInTable ? topbarElement : null}
           middleAddCardBar={null}
-          zoneActionControls={zoneActionControlsElement}
+          dockStackRail
         />
       </TableErrorBoundary>
       <LogDrawer open={logOpen} onOpenChange={setLogOpen} />
       {!multiplayer.matchStarted ? <PerspectiveHandoffBanner /> : null}
-      <KeyboardShortcutsOverlay onOpenLobby={() => {
-        setDeckLoadingMode(false);
-        setPuzzleSetupMode(false);
-        setLobbyOpen(true);
-      }} />
-      <FullCardsManaRail />
+      <KeyboardShortcutsOverlay />
+      <ShortcutHints />
       {lobbyOpen ? (
         <LobbyOverlay
           key={lobbyOverlayInitial.mode}

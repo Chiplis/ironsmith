@@ -1,3 +1,4 @@
+import { observeLayout } from "@/lib/observe-layout";
 import { zonePreviewLayout as placeZonePreview } from "@/lib/zone-preview-layout";
 import { classifyViewport } from "@/lib/viewport-layout";
 import { placeCardPreview } from "@/lib/card-preview-placement";
@@ -715,8 +716,8 @@ function CardPreviewSurface({
   const [stackAnchorRect, setStackAnchorRect] = useState(null);
   useLayoutEffect(() => {
     if (!stackPreview) return undefined;
-    let frame;
-    const measure = () => {
+    let last;
+    return observeLayout(() => {
       const rect = [...document.querySelectorAll('[data-stack-preview-anchor]')]
         .map(element => element.getBoundingClientRect())
         .find(bounds => bounds.width > 0 && bounds.height > 0);
@@ -730,27 +731,28 @@ function CardPreviewSurface({
         if (table.style.getPropertyValue('--stack-inspector-width') !== nextWidth) table.style.setProperty('--stack-inspector-width', nextWidth);
       }
       const next = rect ? { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom, entryBottom: topEntry?.bottom } : null;
-      setStackAnchorRect(previous => JSON.stringify(previous) === JSON.stringify(next) ? previous : next);
-      frame = requestAnimationFrame(measure);
-    };
-    frame = requestAnimationFrame(measure);
-    return () => cancelAnimationFrame(frame);
+      const signature = JSON.stringify(next);
+      if (signature === last) return false;
+      last = signature;
+      setStackAnchorRect(next);
+      return true;
+    });
   }, [stackPreview]);
   // Collision adjustment and scrolling can move a popover without resizing it.
   const [, setZoneBounds] = useState(null);
   useLayoutEffect(() => {
     if (renderedObjectId == null) return undefined;
-    let frame;
-    const measure = () => {
+    let last;
+    return observeLayout(() => {
       const source = [...document.querySelectorAll("[data-zone-card][data-object-id]")]
         .find(element => element.dataset.objectId === String(renderedObjectId));
       const rect = (source?.closest(".zone-pile-menu") ?? source)?.getBoundingClientRect();
       const next = [rect?.left, rect?.top, rect?.right, rect?.bottom, window.innerWidth, window.innerHeight, ...previewObstacleBounds().flatMap(r => [r.left, r.top, r.right, r.bottom])].join(",");
-      setZoneBounds(previous => previous === next ? previous : next);
-      frame = requestAnimationFrame(measure);
-    };
-    measure();
-    return () => cancelAnimationFrame(frame);
+      if (next === last) return false;
+      last = next;
+      setZoneBounds(next);
+      return true;
+    });
   }, [renderedObjectId, stackPreview]);
   const decisionPlacement = useDecisionPlacement(renderedObjectId, requestedObjectId, size, previewFrames);
   const showAbilityPreferences = !automaticOnly && lockedObjectId === renderedObjectId && !decisionPlacement;

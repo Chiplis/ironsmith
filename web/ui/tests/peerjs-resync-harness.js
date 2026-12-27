@@ -1065,13 +1065,11 @@ export async function startFullUiPeerMatch({
     `${baseUrl}/?name=${encodeURIComponent(hostName)}&deck=${hostDeck}${securityQuery}`,
     hostLabel
   );
-  const openLobby = hostPage.getByRole("button", { name: "Lobby", exact: true });
-  await openLobby.waitFor({ timeout: 120000 });
-  const closeShortcuts = hostPage.getByRole("button", { name: "Close keyboard shortcuts" });
-  if (await closeShortcuts.isVisible()) await closeShortcuts.click();
-  await openLobby.click();
+  await hostPage.locator(".topbar-brand-menu-trigger").click({ timeout: 120000 });
+  await hostPage.getByRole("button", { name: "Lobby", exact: true }).click();
+  await hostPage.locator(".game-connection summary").click();
   await hostPage.getByLabel("Connection", { exact: true }).selectOption("peerjs");
-  await hostPage.getByLabel("Official", { exact: true }).selectOption("normal");
+  await hostPage.getByLabel("Format", { exact: true }).selectOption("normal");
   await hostPage.getByRole("button", { name: "Create Lobby", exact: true }).click();
   const lobby = await waitForFullUiSnapshot(hostPage,
     snap => snap.multiplayer.mode === 'lobby' && snap.multiplayer.lobbyId,
