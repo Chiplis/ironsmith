@@ -186,3 +186,15 @@ path = "tests/deferred_mana_priority.rs"
 [[test]]
 name = "engine_contracts"
 path = "tests/engine_contracts.rs"
+
+[[test]]
+name = "rulings"
+path = "tests/rulings/main.rs"
+
+[[test]]
+name = "complex_rulings"
+path = "tests/complex_rulings/main.rs"
+
+[[test]]
+name = "rulings_corpus"
+path = "tests/rulings_corpus/main.rs"

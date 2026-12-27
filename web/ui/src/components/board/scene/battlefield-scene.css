@@ -11,6 +11,10 @@
 }
 .battlefield-row[data-scene-layout="true"]::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .battlefield-scene { position: absolute; top: 0; left: 0; pointer-events: none; }
+/* Three sets preserve-3d on the camera wrapper. All card hosts share z=0
+   under the orthographic camera and stack by z-index. Flattening this one
+   wrapper avoids a separate render pass for each flyer and its shadow. */
+.battlefield-scene :has(> .battlefield-scene-object) { transform-style: flat !important; }
 /* A card that was just hovered stays on top until it has shrunk back. */
 .battlefield-scene-object { pointer-events: none; z-index: var(--scene-layer, 20); transition: z-index 0s 400ms; }
 .battlefield-scene-object > .game-card {

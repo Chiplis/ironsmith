@@ -44,6 +44,9 @@ test('Three battlefield animates fixed-size faces, keeps hit targets attached an
       await page.waitForTimeout(70);
       await page.waitForFunction(() => document.querySelector('.battlefield-row').dataset.sceneMoving === 'false');
       const crowded = await measure();
+      const cardPlanes = await page.locator('.battlefield-scene-object').evaluateAll(objects =>
+        [...new Set(objects.map(node => getComputedStyle(node.parentElement).transformStyle))]);
+      assert.deepEqual(cardPlanes, ['flat'], 'card hosts share a plane even when the scene scales down');
       await page.screenshot({ path: '/tmp/battlefield-scene-crowded.png' });
       assert.ok(await page.evaluate(() => window.sceneSamples.some(sample => sample.moving === 'true')), JSON.stringify({ before, crowded, samples: await page.evaluate(() => window.sceneSamples.slice(-12)) }));
       assert.ok(crowded.width < before.width, 'dense board scales down');

@@ -1,6 +1,7 @@
 // From web/ui: node scripts/profiling/ui-cpu.mjs [captured build directory]
 // Set PROFILE_OUTPUT to keep a named production build for alternating trials.
 // PROFILE_IDLE=1 measures two 10 s windows, including a flight segment change.
+// PROFILE_CROWDED=1 runs the idle workload with 64 permanents, 20 flyers and 10 playable cards.
 // PROFILE_CPU=1 also records diagnostic JS profiles (omit for timed runs).
 import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, readdir, symlink, writeFile } from 'node:fs/promises';
@@ -18,9 +19,18 @@ if (!process.argv[2]) {
   for (const file of await readdir('public')) await symlink(resolve('public', file), resolve(outDir, file));
 }
 const field = ['Forest', 'Island', 'Mountain', 'Plains', 'Swamp', 'Sol Ring', 'Llanowar Elves', 'Elvish Mystic', 'Grizzly Bears', 'Runeclaw Bear', 'Hill Giant'];
+const crowded = process.env.PROFILE_CROWDED === '1';
+const fullField = [
+  ...field, 'Birds of Paradise', 'Serra Angel', 'Shivan Dragon', 'Air Elemental', 'Sengir Vampire',
+  'Ornithopter', 'Wind Drake', 'Storm Crow', 'Mahamoti Djinn', 'Aven Fisher', 'Arcane Signet',
+  'Wall of Roots', 'Wall of Wood', 'Fellwar Stone', 'Savannah Lions', 'Elvish Archdruid',
+  'Silvercoat Lion', 'Centaur Courser', 'Craw Wurm', 'Seal of Fire', 'Mind Stone',
+];
+const hand = ['Memnite', 'Ornithopter', 'Welding Jar', 'Island', 'Lightning Bolt', 'Giant Growth', 'Counterspell'];
+if (crowded) hand.push("Mishra's Bauble", "Tormod's Crypt", 'Black Lotus', 'Mox Jet');
 const puzzle = encodePuzzlePayload({ version: 1, players: [
-  { name: 'Alice', life: 20, zones: { battlefield: [...field, 'Seal of Fire', 'Arcane Signet', 'Birds of Paradise', 'Wall of Roots'], hand: ['Memnite', 'Ornithopter', 'Welding Jar', 'Island', 'Lightning Bolt', 'Giant Growth', 'Counterspell'], library: Array(12).fill('Forest') } },
-  { name: 'Bob', life: 20, zones: { battlefield: [...field, 'Wall of Wood'], library: Array(12).fill('Forest') } },
+  { name: 'Alice', life: 20, zones: { battlefield: crowded ? fullField : [...field, 'Seal of Fire', 'Arcane Signet', 'Birds of Paradise', 'Wall of Roots'], hand, library: Array(12).fill('Forest') } },
+  { name: 'Bob', life: 20, zones: { battlefield: crowded ? fullField : [...field, 'Wall of Wood'], library: Array(12).fill('Forest') } },
 ] });
 const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 0 } });
 const errors = [];
@@ -51,10 +61,28 @@ async function benchmark() {
   }
   async function measure(name, action) {
     if (process.env.PROFILE_CPU) await cdp.send('Profiler.start');
+    // Count frames in the compositor instead of waking the page with rAF.
+    // A busy GPU can otherwise look cheaper simply by drawing fewer frames.
+    let frames = 0;
+    const countFrames = ({ value }) => {
+      for (const event of value) if (event.name === 'DrawFrame') frames++;
+    };
+    if (crowded) {
+      cdp.on('Tracing.dataCollected', countFrames);
+      await cdp.send('Tracing.start', { categories: '-*,disabled-by-default-devtools.timeline.frame' });
+    }
     const start = await read();
     await action();
     const end = await read();
     const sample = {};
+    if (crowded) {
+      const complete = new Promise(resolve => cdp.once('Tracing.tracingComplete', resolve));
+      await cdp.send('Tracing.end');
+      await complete;
+      cdp.off('Tracing.dataCollected', countFrames);
+      assert.ok(frames, 'expected the compositor to draw frames');
+      sample.drawnFrames = frames;
+    }
     for (const key of ['Timestamp', 'cpu', 'renderer', 'GPU', 'TaskDuration', 'ScriptDuration', 'LayoutDuration', 'RecalcStyleDuration', 'LayoutCount', 'RecalcStyleCount']) {
       sample[key] = Math.round((end[key] - start[key]) * (key.endsWith('Count') ? 1 : 1000));
     }
@@ -76,27 +104,38 @@ async function benchmark() {
   const toggle = page.getByRole('button', { name: /^Stack priority:/ }).first();
   for (let i = 0; i < 2 && await toggle.getAttribute('aria-label') !== 'Stack priority: Hold'; i++) await toggle.click();
   await button('Stack priority: Hold').waitFor();
-  await rest(5000);
+  await rest(crowded ? 15000 : 5000);
   const count = () => page.locator('.battlefield-row-card').count();
-  assert.equal(await count(), 27);
-  assert.equal(await page.locator('.hand-rim-light').count(), 6);
-  if (process.env.PROFILE_IDLE) {
+  assert.equal(await count(), crowded ? 64 : 27);
+  assert.equal(await page.locator('.hand-rim-light').count(), crowded ? 10 : 6);
+  if (crowded || process.env.PROFILE_IDLE) {
     // Sample only at the boundaries. Checking every frame would itself wake
     // the main thread and hide compositor-only improvements.
     const pose = () => page.evaluate(() => {
-      const shadow = document.querySelector('.keyword-aura--shadow');
+      const shadows = [...document.querySelectorAll('.keyword-aura--shadow')];
+      const rims = [...document.querySelectorAll('.hand-rim-viewport')];
       return {
-        glow: getComputedStyle(document.querySelector('.hand-rim-viewport'), '::before').transform,
-        flight: getComputedStyle(shadow.closest('.game-card')).translate,
-        shadow: getComputedStyle(shadow).translate,
-        opacity: getComputedStyle(shadow).opacity,
+        glow: rims.map(el => getComputedStyle(el, '::before').transform),
+        flight: shadows.map(el => getComputedStyle(el.closest('.game-card')).translate),
+        shadow: shadows.map(el => getComputedStyle(el).translate),
+        opacity: shadows.map(el => getComputedStyle(el).opacity),
       };
     });
+    if (crowded) {
+      assert.equal(await page.locator('.battlefield-row').evaluateAll(rows =>
+        rows.every(row => row.scrollHeight <= row.clientHeight && row.scrollWidth <= row.clientWidth)
+      ), true, 'all permanents should fit without scrolling');
+    }
     let previous = await pose();
+    assert.equal(previous.flight.length, crowded ? 20 : 1);
+    assert.equal(previous.glow.length, crowded ? 10 : 6);
     for (const name of ['table', 'warm']) {
       await measure(name, () => pause(10000));
       const current = await pose();
-      for (const key of Object.keys(current)) assert.notEqual(current[key], previous[key], key + ' should move');
+      for (const key of Object.keys(current)) {
+        assert.equal(current[key].length, previous[key].length);
+        current[key].forEach((value, i) => assert.notEqual(value, previous[key][i], key + ' ' + i + ' should move'));
+      }
       previous = current;
     }
     return;
