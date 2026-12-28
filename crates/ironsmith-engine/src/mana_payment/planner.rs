@@ -8720,6 +8720,78 @@ mod tests {
     }
 
     #[test]
+    fn the_quantity_bound_counts_mana_for_each_permanent() {
+        use crate::effect::{Effect, Value};
+        use crate::target::{ObjectFilter, PlayerFilter};
+        let fresh = game;
+        // Priest of Titania: one mana for each creature.
+        let (mut game, alice) = fresh();
+        plain_lands(&mut game, alice, ManaSymbol::Green, 1);
+        for _ in 0..3 {
+            let card = CardBuilder::new(CardId::new(), "Creature").card_types(vec![CardType::Creature]).build();
+            game.create_object_from_card(&card, alice, Zone::Battlefield);
+        }
+        let priest = mana_land(&mut game, alice, "Priest", &[], false, None);
+        game.object_mut(priest).unwrap().abilities_mut().push(crate::Ability::mana_with_effects(
+            crate::TotalCost::free(),
+            vec![Effect::new(crate::effects::AddScaledManaEffect::new(
+                vec![ManaSymbol::Green],
+                Value::Count(ObjectFilter::creature()),
+                PlayerFilter::You,
+            ))],
+        ));
+        game.refresh_continuous_state().unwrap();
+        assert_bound_is_exact(&game, alice, 4);
+    }
+
+    #[test]
+    fn the_quantity_bound_counts_mana_for_each_counter_on_its_source() {
+        use crate::costs::Cost;
+        use crate::effect::{Effect, Value};
+        use crate::target::{ChooseSpec, PlayerFilter};
+        let fresh = game;
+        let charges = || Value::CountersOnSource(crate::CounterType::Charge);
+        // Everflowing Chalice, and Astral Cornucopia with its choice of a color.
+        let chalice = || vec![Effect::new(crate::effects::AddScaledManaEffect::new(
+            vec![ManaSymbol::Colorless], charges(), PlayerFilter::You,
+        ))];
+        let cornucopia = || vec![
+            Effect::new(crate::effects::ChooseColorEffect::new(PlayerFilter::You)),
+            Effect::new(crate::effects::AddManaOfChosenColorEffect::new(charges(), PlayerFilter::You)),
+        ];
+        for effects in [chalice(), cornucopia()] {
+            for counters in [0, 3] {
+                for (pays_life, adds_a_counter) in [(false, false), (true, false), (false, true)] {
+                    let (mut game, alice) = fresh();
+                    plain_lands(&mut game, alice, ManaSymbol::Red, 1);
+                    mana_land(&mut game, alice, "Other land", &[vec![ManaSymbol::Green]], false, Some(pays_life));
+                    let source = mana_land(&mut game, alice, "Counter source", &[], false, None);
+                    game.object_mut(source).unwrap().add_counters(crate::CounterType::Charge, counters);
+                    game.object_mut(source).unwrap().abilities_mut().push(
+                        crate::Ability::mana_with_effects(crate::TotalCost::free(), effects.clone()));
+                    if adds_a_counter {
+                        // Its cost makes the source worth one more: left to the search.
+                        let helper = mana_land(&mut game, alice, "Helper", &[], false, None);
+                        let put = Cost::validated_effect(Effect::put_counters(
+                            crate::CounterType::Charge, 1, ChooseSpec::SpecificObject(source),
+                        ));
+                        game.object_mut(helper).unwrap().abilities_mut().push(crate::Ability::mana_with_effects(
+                            crate::TotalCost::from_costs(vec![put]), vec![Effect::add_mana(vec![ManaSymbol::Blue])]));
+                    }
+                    game.refresh_continuous_state().unwrap();
+                    if adds_a_counter {
+                        let cost = ManaCost::new().add_generic(counters + 4);
+                        let request = request(&game, alice, ObjectId::from_raw(9_999), cost);
+                        assert!(!quantity_bound(&game, &request));
+                    } else {
+                        assert_bound_is_exact(&game, alice, counters + 2);
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
     fn large_delve_payment_is_not_lost_to_equivalent_pip_permutations() {
         let (mut game, alice) = game();
         let card = CardBuilder::new(CardId::new(), "Delve resource").build();
