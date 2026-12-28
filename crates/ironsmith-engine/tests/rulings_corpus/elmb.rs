@@ -25,7 +25,6 @@ struct Plan {
     targets: Vec<Target>,
     ids: Vec<ObjectId>,
     no: bool,
-    check_turn_order: bool,
     order: Vec<PlayerId>,
     booleans: Vec<PlayerId>,
     legal: Vec<Target>,

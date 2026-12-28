@@ -10,7 +10,6 @@ use ironsmith::game_loop::{
 use ironsmith::{CardDefinition, GameProgress, GameState, ObjectId, PlayerId, Zone};
 use ironsmith_compiled_artifact::CompiledCardArtifact;
 const A: PlayerId = PlayerId(0);
-const B: PlayerId = PlayerId(1);
 struct Choice {
     pay: bool,
     resource: ObjectId,

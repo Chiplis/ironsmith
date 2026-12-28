@@ -1613,10 +1613,12 @@ pub fn parse_exile_face_down_pile_then_restack(
         }),
     ];
     if let Some(predicate) = enough_cards {
-        effects = vec![EffectAst::Conditionals(ConditionalEffectAst::Conditional {
+        // The library is counted as the ability resolves. A plain conditional
+        // would be promoted to an intervening "if", and a short library would
+        // then keep the ability from triggering at all.
+        effects = vec![EffectAst::Conditionals(ConditionalEffectAst::TrailingIf {
             predicate,
-            if_false: Vec::new(),
-            if_true: effects,
+            effects,
         })];
     }
     Ok(Some(effects))

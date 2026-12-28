@@ -113,13 +113,18 @@ fn a_peer_accepts_a_declared_face_down_cast_of_a_hidden_hand_card() {
             wasm.game.turn.active_player = A; wasm.game.turn.priority_player = Some(A);
             wasm.game.turn.phase = ironsmith::game_state::Phase::FirstMain; wasm.game.turn.step = None;
             if lands {
-                for _ in 0..3 { wasm.game.create_object_from_definition(&ironsmith::cards::definitions::basic_mountain(), A, Zone::Battlefield); }
+                for _ in 0..3 { wasm.game.create_object_from_definition(&ironsmith_registry_test::cards::definitions::basic_mountain(), A, Zone::Battlefield); }
             } else { wasm.game.player_mut(A).unwrap().mana_pool.add(ManaSymbol::Colorless, 3); }
             let card = wasm.game.create_hidden_card_placeholder(A, Zone::Hand, 0, "ziffle:face-down:0".into());
             let reference = PriorityActionRef::CastSpell { spell_id: card.0, from_zone: "hand".into(),
                 casting_method: CastingMethodRef::FaceDown { face_down_kind: Some(kind.as_str().into()), face_down_permission_source: None } };
             let stale = priority(&wasm.game);
             assert!(resolve_priority_action(&wasm.game, &stale, None, Some(&reference)).unwrap().is_none());
+            // A peer asks what the command would disclose before running it.
+            let command = UiCommand::PriorityAction { action_index: None, action_ref: Some(reference.clone()) };
+            let context = DecisionContext::Priority(stale.clone());
+            assert!(wasm.declared_command_answer(&context, command).is_ok(), "{kind:?} lands={lands}");
+            assert_eq!(wasm.game.hidden_face_down_cast_claim(card), None, "asking declares nothing");
             let (claimed, public_kind) = face_down_cast_claim_for_action_ref(&reference).unwrap();
             wasm.game.set_hidden_face_down_cast_claim(claimed, public_kind);
             assert_eq!(wasm.game.hidden_face_down_cast_claim(card), Some(kind));

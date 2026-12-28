@@ -38,7 +38,7 @@ test(
       // The prompt spans the strip; its choices end where the action column begins.
       const column = await page.locator("[data-human-action-dock]").boundingBox();
       const fillsStrip = (bounds, label) => assert.ok(Math.abs(bounds.x - strip.x) <= 1
-        && Math.abs(bounds.width - strip.width) <= 1, `${label}: fills the strip`);
+        && Math.abs(bounds.width - strip.width) <= 1 && Math.abs(bounds.height - 150) <= 1, `${label}: fills the strip at its one size`);
       const choicesClearColumn = async label => {
         const area = await body.boundingBox();
         assert.ok(area.x + area.width <= column.x, `${label}: choices stop at the action column`);
@@ -73,7 +73,6 @@ test(
         const bounds = await win.boundingBox();
         fillsStrip(bounds, kind);
         await choicesClearColumn(kind);
-        assert.ok(bounds.height <= 152, `${kind}: extra choices do not grow the prompt vertically`);
         assert.ok(await win.locator(".decision-stage-chip").isVisible(), `${kind}: the stage is named`);
         assert.ok(await win.locator(".action-strip-decision-title").isVisible(), `${kind}: the title is visible`);
         assert.equal(await page.locator(".battlefield-decision-disclosure-toggle").count(), 0, `${kind}: options never fold away`);
@@ -156,7 +155,7 @@ test(
       const strip = await page.locator(".table-phase-divider").boundingBox();
       const column = await page.locator("[data-human-action-dock]").boundingBox();
       const fillsStrip = (bounds, label) => assert.ok(Math.abs(bounds.x - strip.x) <= 1
-        && Math.abs(bounds.width - strip.width) <= 1, `${label}: fills the strip`);
+        && Math.abs(bounds.width - strip.width) <= 1 && Math.abs(bounds.height - 150) <= 1, `${label}: fills the strip at its one size`);
 
       // The card asking for the decision is the heading, over its own art.
       await page.goto(base + "/tests/diagnostics-layout.html?kind=select_options&scenario=mana-colors");

@@ -302,17 +302,6 @@ fn trigger(g: &mut GameState, s: ObjectId, ts: Vec<Target>) {
     let q = pending(g, s);
     stack(g, q, s, 1, ts)
 }
-fn set(g: &mut GameState, x: ObjectId, n: i32) {
-    change(
-        g,
-        x,
-        Modification::SetPowerToughness {
-            power: n.into(),
-            toughness: n.into(),
-            sublayer: PtSublayer::Setting,
-        },
-    )
-}
 fn cast(g: &mut GameState, x: ObjectId) {
     let a = offer(g, x).unwrap();
     act(g, A, a, &mut First).unwrap()
@@ -328,9 +317,6 @@ fn all(g: &mut GameState) {
     let mut q = TriggerQueue::new();
     try_drain_pending_trigger_events(g, &mut q).unwrap();
     put_triggers_on_stack_with_dm(g, &mut q, &mut First).unwrap();
-}
-fn hit(g: &mut GameState, s: ObjectId, x: ObjectId) {
-    effect(g, s, A, Effect::deal_damage(1, Obj(x)))
 }
 fn typ(t: CardType) -> CardDefinition {
     body(1).card_types(vec![t]).build()
@@ -364,14 +350,6 @@ fn attach(g: &mut GameState, s: ObjectId, x: ObjectId) {
 fn single(g: &mut GameState, s: ObjectId, i: usize, ts: Vec<Target>) {
     announce(g, s, i, ts);
     pop(g)
-}
-fn sba(g: &mut GameState) {
-    for _ in 0..6 {
-        if !ironsmith::rules::state_based::apply_state_based_actions_with(g, &mut First).unwrap() {
-            return;
-        }
-    }
-    panic!("unstable state")
 }
 fn front(g: &mut GameState, c: &Case) -> ObjectId {
     g.create_object_from_definition(&c.def, A, ST)

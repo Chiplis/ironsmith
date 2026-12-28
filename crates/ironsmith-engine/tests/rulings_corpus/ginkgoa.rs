@@ -285,10 +285,6 @@ fn typed(g: &mut GameState, p: PlayerId, t: Subtype) -> ObjectId {
 fn grant(g: &mut GameState, id: ObjectId, a: StaticAbility) {
     change(g, id, Modification::AddAbility(a));
 }
-fn from(mut q: TriggerQueue, id: ObjectId) -> TriggerQueue {
-    q.entries.retain(|x| x.source == id);
-    q
-}
 fn cast(g: &mut GameState, d: &CardDefinition, p: PlayerId, x: u32, ts: Vec<Target>) {
     let id = g.create_object_from_definition(d, p, Zone::Stack);
     resolve(g, StackEntry::new(id, p).with_x(x).with_targets(ts));

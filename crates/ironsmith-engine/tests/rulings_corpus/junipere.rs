@@ -2,7 +2,7 @@
 use super::*;
 use Target::{Object as O, Player as P};
 use ironsmith::{
-    AbilityKind, AttackTarget, AttackerInfo,
+    AbilityKind, AttackerInfo,
     CardType::*,
     CombatState, DecisionMaker, Effect, ManaCost, StackEntry, StaticAbility, Step, Subtype, Target,
     TriggerQueue, Until,
@@ -39,9 +39,6 @@ fn change(g: &mut GameState, id: ObjectId, m: Modification) {
         ContinuousEffect::new(s, A, EffectTarget::Specific(id), m).until(Until::EndOfTurn),
     );
     refresh(g);
-}
-fn hide(g: &mut GameState, id: ObjectId) {
-    change(g, id, Modification::AddAbility(StaticAbility::shroud()));
 }
 fn invalid(g: &GameState) -> bool {
     validate_stack_entry_targets(g, g.stack.last().unwrap())
@@ -96,7 +93,6 @@ fn announce(g: &mut GameState, s: ObjectId, i: usize, ts: Vec<Target>) {
 use ironsmith::{
     LegalAction, compute_legal_actions,
     decisions::context::{NumberContext, SelectObjectsContext},
-    game_loop::execute_combat_damage_step,
 };
 struct Choice {
     ts: Vec<Target>,
@@ -148,27 +144,6 @@ fn pending(g: &mut GameState, id: ObjectId) -> TriggerQueue {
     q.entries.retain(|e| e.source == id);
     q
 }
-fn damage(g: &mut GameState, s: ObjectId, attacker: ObjectId) {
-    let mut t = CombatState::default();
-    t.attackers.push(AttackerInfo {
-        creature: attacker,
-        target: AttackTarget::Player(B),
-    });
-    execute_combat_damage_step(g, &t, false);
-    let mut q = pending(g, s);
-    assert_eq!(q.entries.len(), 1);
-    put_triggers_on_stack_with_dm(
-        g,
-        &mut q,
-        &mut Choice {
-            ts: vec![],
-            yes: true,
-            x: 0,
-        },
-    )
-    .unwrap();
-    assert_eq!(g.stack.len(), 1);
-}
 fn stock(g: &mut GameState, p: PlayerId, n: usize) {
     for _ in 0..n {
         g.create_object_from_definition(&body(1).build(), p, Zone::Library);
@@ -189,27 +164,11 @@ fn attack(g: &mut GameState, ds: &[(ObjectId, At)]) -> TriggerQueue {
     g.combat = Some(combat);
     q
 }
-fn block(g: &mut GameState, ds: &[(ObjectId, ObjectId)]) -> TriggerQueue {
-    g.turn.step = Some(Step::DeclareBlockers);
-    let mut combat = g.combat.take().unwrap();
-    let ds = ds
-        .iter()
-        .map(|&(b, x)| BlockerDeclaration {
-            blocker: b,
-            blocking: x,
-        })
-        .collect::<Vec<_>>();
-    let mut q = TriggerQueue::new();
-    apply_blocker_declarations(g, &mut combat, &mut q, &ds, B).unwrap();
-    g.combat = Some(combat);
-    q
-}
 use super::myriad::{act, fund};
 use ironsmith::{
     AttackTarget as At, AttackerDeclaration, ChooseSpec, ObjectKind, Supertype,
-    decision::BlockerDeclaration,
     game_loop::{
-        apply_attacker_declarations_with_dm, apply_blocker_declarations,
+        apply_attacker_declarations_with_dm,
         generate_and_queue_step_triggers,
     },
 };
@@ -275,8 +234,7 @@ fn effect(g: &mut GameState, id: ObjectId, p: PlayerId, e: Effect) {
 }
 use Zone::{Hand as H, Library as L};
 use ironsmith::{
-    Ability, ColorSet, continuous::PtSublayer, decisions::context::SelectOptionsContext,
-    events::SpellCastEvent, object::AttachmentTarget, triggers::TriggerEvent,
+    Ability, ColorSet, continuous::PtSublayer, decisions::context::SelectOptionsContext, object::AttachmentTarget,
 };
 const C: PlayerId = PlayerId(2);
 fn tokens(g: &GameState) -> Vec<ObjectId> {
@@ -344,16 +302,6 @@ fn pref(ts: Vec<Target>) -> Choice {
         ts,
     }
 }
-fn caster(g: &mut GameState, p: PlayerId, d: &CardDefinition) -> ObjectId {
-    let x = g.create_object_from_definition(d, p, ST);
-    g.push_to_stack(StackEntry::new(x, p));
-    let ev = TriggerEvent::new(
-        SpellCastEvent::from_completed_cast(x, p, H, g),
-        Default::default(),
-    );
-    g.queue_trigger_event(ev.provenance(), ev);
-    x
-}
 fn sub(g: &mut GameState, p: PlayerId, t: Subtype) -> ObjectId {
     g.create_object_from_definition(&body(2).subtypes(vec![t]).build(), p, BF)
 }
@@ -387,10 +335,6 @@ fn key(g: &GameState, x: ObjectId) -> ironsmith::ids::StableId {
 }
 fn returned(g: &GameState, k: ironsmith::ids::StableId) -> ObjectId {
     g.find_object_by_stable_id(k).unwrap()
-}
-fn endstep(g: &mut GameState) {
-    let mut q = phase(g, Phase::Ending, Step::End);
-    put_triggers_on_stack_with_dm(g, &mut q, &mut First).unwrap()
 }
 fn early(c: &Case) {
     let mut g = game();

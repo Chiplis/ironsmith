@@ -1598,6 +1598,25 @@ export function usePeerLobbyCryptoResync(base, servicesRef) {
     setState,
   ]);
 
+  // Runs `task` with the request's openings verified and installed, then puts
+  // the engine back at the accepted head whatever happens.
+  const withVerifiedRequestOpenings = useCallback(async (message, actorIndex, task) => {
+    const services = servicesRef.current;
+    const { command, openings } = message;
+    const shuffleProofs = message.shuffleProofs || [];
+    const snapshot = await services.createSequencedActionValidationSnapshot();
+    try {
+      await services.verifyAuditOpeningsAgainstManifests(openings, {
+        payload: matchStartPayloadRef.current, shuffleProofs,
+      });
+      await services.revealAuditOpenings(openings, { timing: "pre", command, shuffleProofs, updateState: false });
+      return await task(await services.remapCommandForLocalHiddenOpening(command, openings, actorIndex));
+    } finally {
+      try { await services.restoreSequencedActionValidationSnapshot(snapshot); }
+      finally { await snapshot.release?.(); }
+    }
+  }, [matchStartPayloadRef, servicesRef]);
+
   const authorizedCryptoMaterialRequirementsForRequest = useCallback(async (conn, message) => {
     let session = multiplayerRef.current;
     assertMatchNotDisputed(session, "Cryptographic material request");
@@ -1695,21 +1714,31 @@ export function usePeerLobbyCryptoResync(base, servicesRef) {
         { actionIntent, audit: { shuffleProofs: message.shuffleProofs || [] } });
     }
 	    const localSeat = resolveLocalCryptoPlayerIndex();
-	    let previewedRequirements = filterCryptoRequirementsForCommand(
-	      command,
-	      liveState,
-	      freshCryptoRequirementsForSequence(
-	        seq,
-        await timeAuthorization("preview_requirements", () => previewRequirementsForCommand(localCommand))
-	      )
-	    );
-    if ((message.shuffleProofs || []).some(isPrivateZiffleEpoch)
-      || (message.rngReveals || []).length
-      || previewedRequirements.some(requirement => String(requirement.type || "") === "fair_random")) {
-      previewedRequirements = await timeAuthorization("preview_ziffle", () => servicesRef.current.previewZiffleActionRequirements({
+    const previewRequest = async (previewCommand) => {
+      const requirements = filterCryptoRequirementsForCommand(
+        command,
+        liveState,
+        freshCryptoRequirementsForSequence(
+          seq,
+          await timeAuthorization("preview_requirements", () => previewRequirementsForCommand(previewCommand))
+        )
+      );
+      if (!(message.shuffleProofs || []).some(isPrivateZiffleEpoch)
+        && !(message.rngReveals || []).length
+        && !requirements.some(requirement => String(requirement.type || "") === "fair_random")) return requirements;
+      return timeAuthorization("preview_ziffle", () => servicesRef.current.previewZiffleActionRequirements({
         command, seq, shuffleProofs: message.shuffleProofs || [], openings: message.openings || [],
         rngReveals: message.rngReveals || [],
-      }, previewedRequirements));
+      }, requirements));
+    };
+    let previewedRequirements;
+    try {
+      previewedRequirements = await previewRequest(localCommand);
+    } catch (err) {
+      if (!(message.openings || []).length) throw err;
+      // The command publicly reveals the actor's own hidden cards, so this
+      // engine cannot run it until their verified openings are installed.
+      previewedRequirements = await withVerifiedRequestOpenings(message, actorIndex, previewRequest);
     }
 	    const locallyKnownRequestedPublicOpenRequirements = (
 	      Array.isArray(message.requirements) ? message.requirements : []
@@ -1759,6 +1788,7 @@ export function usePeerLobbyCryptoResync(base, servicesRef) {
 	    localRevealedOpeningForRequirement,
 		    resolveLocalCryptoPlayerIndex,
     verifyCurrentPublicCheckpointHash,
+    withVerifiedRequestOpenings,
 	  ]);
 
   const answerCryptoMaterialRequest = useCallback(async (conn, message) => {

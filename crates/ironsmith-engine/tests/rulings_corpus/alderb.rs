@@ -297,7 +297,6 @@ fn block(g: &mut GameState, ds: &[(ObjectId, ObjectId)]) -> TriggerQueue {
     g.combat = Some(combat);
     q
 }
-const M: CounterType = CounterType::MinusOneMinusOne;
 fn begin(g: &mut GameState, x: ObjectId) {
     g.remove_summoning_sickness(x);
     attack(g, &[x]);

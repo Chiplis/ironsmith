@@ -66,17 +66,15 @@ test('single picks and multi-pick shortcuts cover grouped searches, required cho
     const body=page.locator('.desktop-decision-window__body');
     await body.locator('.battlefield-prepared-frame').first().waitFor();
     await page.waitForTimeout(450);
-    const assertCentered = async () => {
-      const offset = await page.locator('.desktop-decision-strip').evaluate(strip => {
-        const style = getComputedStyle(strip);
-        const middle = parseFloat(style.getPropertyValue('--phase-strip-top'))
-          + (parseFloat(style.getPropertyValue('--phase-strip-height')) || 57) / 2;
+    const assertPlaced = async () => {
+      const { top, height } = await page.locator('.desktop-decision-strip').evaluate(strip => {
         const rect = strip.getBoundingClientRect();
-        return rect.top + rect.height / 2 - strip.offsetParent.getBoundingClientRect().top - middle;
+        return { height: rect.height, top: rect.top - strip.offsetParent.getBoundingClientRect().top
+          - parseFloat(getComputedStyle(strip).getPropertyValue('--phase-strip-top')) };
       });
-      assert.ok(Math.abs(offset) < 1, 'choice window is centered on the phase track');
+      assert.ok(Math.abs(height - 150) < 1 && Math.abs(top + 20) < 1, 'every choice opens the strip at its one size and place');
     };
-    await assertCentered();
+    await assertPlaced();
     const fitted = () => body.locator('.decision-name-fit').evaluateAll(nodes => nodes.map(node => ({
       fits: node.scrollWidth <= node.clientWidth && getComputedStyle(node.firstChild).whiteSpace === 'nowrap',
       size: parseFloat(getComputedStyle(node.firstChild).fontSize),
@@ -86,9 +84,9 @@ test('single picks and multi-pick shortcuts cover grouped searches, required cho
     assert.ok(sizes[1].size < sizes[0].size, 'longer names shrink to fit a single line');
     await page.setViewportSize({width:1200,height:640});
     await page.waitForTimeout(120);
-    await assertCentered();
+    await assertPlaced();
     const narrow = await fitted();
-    assert.ok(narrow.every(item => item.fits) && narrow[1].size < sizes[1].size);
+    assert.deepEqual(narrow, sizes, 'a shorter window leaves the strip and its cards the same size');
     assert.ok(await body.evaluate(node=>node.scrollWidth>node.clientWidth && node.scrollHeight<=node.clientHeight+1));
     await body.hover();
     await page.mouse.wheel(0,320);

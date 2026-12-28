@@ -110,16 +110,6 @@ fn stats(g: &GameState, x: ObjectId, p: i32, t: i32) {
 fn put(g: &mut GameState, n: &str) -> ObjectId {
     place(g, &named(n), A, BF)
 }
-fn activate(g: &mut GameState, src: ObjectId, i: usize, x: Option<ObjectId>) {
-    stage(
-        g,
-        src,
-        false,
-        i,
-        x.into_iter().map(Target::Object).collect(),
-    );
-    solve(g);
-}
 fn activate_action(g: &GameState, id: ObjectId) -> Option<LegalAction> {
     ironsmith::compute_legal_actions(g, A)
         .unwrap()

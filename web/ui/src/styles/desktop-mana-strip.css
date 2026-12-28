@@ -13,8 +13,13 @@
   .table-shell[data-focused-hud="true"] {
     --phase-strip-surface:rgb(9 9 17 / 52%);
     --phase-strip-pad:6px;
-    /* Windows on the strip (payment, tutorial) fill its band with their body
-       and carry their title bar above it, outside the strip. */
+    /* Every decision, payment included, opens a strip of this one size. It is
+       the tallest button stack (Pay, Pay & hold, Cancel: 122px) with the
+       action column's 14px inset above and below; the column starts 6px above
+       the phase track, so the strip starts 14px above that. */
+    --decision-strip-height:150px;
+    --decision-strip-rise:20px;
+    /* The title bar of the payment and tutorial windows. */
     --strip-window-header:22px;
     --payment-strip-surface:#111318;
     --payment-strip-edge:#2d3139;
@@ -38,8 +43,8 @@
     /* The window spans the whole strip; its content stops at the action
        column, which stands on its right end. */
     right:0;
-    top:calc(var(--phase-strip-top, 0px) - var(--phase-strip-pad, 6px) - var(--strip-window-header, 22px));
-    height:calc(max(var(--phase-strip-height, 57px), 50px) + 2 * var(--phase-strip-pad, 6px) + var(--strip-window-header, 22px));
+    top:calc(var(--phase-strip-top, 0px) - var(--decision-strip-rise, 20px));
+    height:var(--decision-strip-height, 150px);
     z-index:240;
     display:flex;
     align-items:stretch;

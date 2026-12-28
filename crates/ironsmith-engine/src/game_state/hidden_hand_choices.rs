@@ -1402,7 +1402,9 @@ impl GameState {
             .copied()
     }
 
-    pub(crate) fn clear_hidden_face_down_cast_claim(&mut self, id: ObjectId) {
+    /// Withdraw a public cast kind that was never dispatched, or that no
+    /// longer describes this object.
+    pub fn clear_hidden_face_down_cast_claim(&mut self, id: ObjectId) {
         if self.auxiliary_tracking.blind_face_down_declarations.contains_key(&id) {
             self.auxiliary_tracking_mut().blind_face_down_declarations.remove(&id);
         }

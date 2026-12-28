@@ -69,9 +69,8 @@ test('desktop payment covers the middle strip, keeps controls visible and opens 
         const content = await editor.boundingBox();
         assert.ok(Math.abs(content.x + content.width + 14 - actions.x) < 1, JSON.stringify({scenario,width,content,actions}));
         assert.ok(Math.abs(actions.x + actions.width + 14 - strip.x - strip.width) < 1);
-        const header = await editor.locator('.mana-payment-editor-header').boundingBox();
         const padded = {y: track.y - 6, height: track.height + 12};
-        assert.ok(Math.abs(lane.y + header.height - padded.y) < 1 && Math.abs(lane.height - header.height - padded.height) < 1);
+        assert.ok(Math.abs(lane.height - 150) < 1, 'payment is as tall as every other decision');
         for (const edge of ['x','width','y','height']) assert.ok(Math.abs(bounds[edge] - lane[edge]) < 1, JSON.stringify({scenario,width,edge,lane,bounds}));
         const surface = await page.locator('.desktop-mana-payment-panel').evaluate(el => getComputedStyle(el).backgroundColor);
         assert.equal(surface, 'rgb(17, 19, 24)');
@@ -82,6 +81,7 @@ test('desktop payment covers the middle strip, keeps controls visible and opens 
         assert.ok(Math.abs(hold.x - cancel.x) < 1 && cancel.y >= hold.y + hold.height);
         for (const box of [pay, hold, cancel]) {
           assert.ok(box.x + box.width <= width && box.y >= actions.y && box.y + box.height <= actions.y + actions.height);
+          assert.ok(box.y >= lane.y + 13 && box.y + box.height <= lane.y + lane.height - 13, 'the buttons stand inside the strip');
         }
         const scroll = editor.locator('.mana-payment-editor-scroll');
         await scroll.evaluate(el => { el.scrollLeft = el.scrollWidth; });

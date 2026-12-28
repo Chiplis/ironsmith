@@ -122,9 +122,6 @@ fn play(g: &mut GameState, def: &CardDefinition, ts: &[ObjectId], dm: Pick) -> O
     resolve(g, dm);
     g.find_object_by_stable_id(key).unwrap()
 }
-fn boost(g: &mut GameState, x: ObjectId) {
-    play(g, &d("Giant Growth"), &[x], Pick::default());
-}
 fn pending(g: &mut GameState) -> TriggerQueue {
     let mut q = TriggerQueue::new();
     try_drain_pending_trigger_events(g, &mut q).unwrap();
@@ -245,9 +242,6 @@ fn typ(g: &mut GameState, x: ObjectId, t: Subtype) {
 fn give(g: &mut GameState, n: &str, z: Zone) -> ObjectId {
     g.create_object_from_definition(&d(n), A, z)
 }
-fn stats(g: &GameState, x: ObjectId) -> (i32, i32) {
-    (g.current_power(x).unwrap(), g.current_toughness(x).unwrap())
-}
 fn entry(g: &mut GameState, c: &Case, t: Option<ObjectId>) -> ObjectId {
     let x = play(g, &c.def, &[], Pick::default());
     let q = pending(g);
@@ -256,14 +250,6 @@ fn entry(g: &mut GameState, c: &Case, t: Option<ObjectId>) -> ObjectId {
 }
 fn combat(g: &mut GameState, x: ObjectId, t: Option<ObjectId>) {
     step(g, x, Step::BeginCombat, t)
-}
-fn attackers(g: &mut GameState, x: ObjectId, ids: &[ObjectId]) {
-    for &id in ids {
-        g.remove_summoning_sickness(id);
-        g.untap(id);
-    }
-    let q = attack(g, ids);
-    stack(g, q, x, 1, None);
 }
 fn block(g: &mut GameState, ds: &[(ObjectId, ObjectId)]) -> TriggerQueue {
     g.turn.step = Some(Step::DeclareBlockers);

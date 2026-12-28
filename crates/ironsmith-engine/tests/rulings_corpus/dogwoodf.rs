@@ -149,9 +149,6 @@ fn probe(ty: CardType, n: u32) -> CardDefinition {
 fn put(g: &mut GameState, d: &CardDefinition, z: Zone) -> ObjectId {
     g.create_object_from_definition(d, A, z)
 }
-fn add(g: &mut GameState, t: CardType, n: u32) -> ObjectId {
-    put(g, &probe(t, n), BF)
-}
 fn body(g: &mut GameState, p: PlayerId) -> ObjectId {
     g.create_object_from_definition(&probe(Creature, 2), p, BF)
 }

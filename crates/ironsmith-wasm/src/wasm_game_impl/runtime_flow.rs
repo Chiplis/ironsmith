@@ -882,6 +882,7 @@ impl WasmGame {
             Ok(GameProgress::GameOver(_)) => "game_over_progress".to_string(),
             Err(_) => "apply_priority_response_error".to_string(),
         };
+        self.prompt_follows_action = live_dm.prompt_follows_action;
         let (pending_context, viewed_cards, audit_viewed_cards, pending_game) = live_dm.finish();
         self.pending_decision_game = pending_game;
         self.active_viewed_cards =
@@ -1044,6 +1045,7 @@ impl WasmGame {
                 )
             }
         };
+        self.prompt_follows_action = live_dm.prompt_follows_action;
         let (pending_context, viewed_cards, audit_viewed_cards, pending_game) = live_dm.finish();
         self.pending_decision_game = pending_game;
         self.active_viewed_cards =
@@ -1124,6 +1126,7 @@ impl WasmGame {
                 )
             }
         };
+        self.prompt_follows_action = live_dm.prompt_follows_action;
         let (pending_context, viewed_cards, audit_viewed_cards, pending_game) = live_dm.finish();
         self.pending_decision_game = pending_game;
         self.active_viewed_cards =
@@ -1344,6 +1347,7 @@ impl WasmGame {
         perf.priority_advance = last_priority_advance_perf();
 
         let finish_started_at = PerfTimer::start();
+        self.prompt_follows_action = replay_dm.prompt_follows_action;
         let (pending_context, viewed_cards, audit_viewed_cards, pending_game) = replay_dm.finish();
         // Untrusted isolated payment staging is never an audit world. Once
         // the retained root has its authenticated source face, native commit

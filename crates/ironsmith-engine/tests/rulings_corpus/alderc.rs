@@ -141,9 +141,6 @@ fn play(g: &mut GameState, def: &CardDefinition, ts: &[ObjectId], dm: Pick) -> O
     resolve(g, dm);
     g.find_object_by_stable_id(key).unwrap()
 }
-fn boost(g: &mut GameState, x: ObjectId) {
-    play(g, &d("Giant Growth"), &[x], Pick::default());
-}
 fn pending(g: &mut GameState) -> TriggerQueue {
     let mut q = TriggerQueue::new();
     try_drain_pending_trigger_events(g, &mut q).unwrap();
@@ -170,23 +167,6 @@ fn change(g: &mut GameState, x: ObjectId, m: Modification) {
     );
     g.refresh_continuous_state().unwrap();
 }
-fn animate(g: &mut GameState, x: ObjectId) {
-    for m in [
-        Modification::AddCardTypes(vec![CardType::Creature]),
-        Modification::SetPowerToughness {
-            power: 3.into(),
-            toughness: 3.into(),
-            sublayer: ironsmith::continuous::PtSublayer::Setting,
-        },
-    ] {
-        let src = g.new_object_id();
-        g.effect_store.continuous_effects.add_effect(
-            ContinuousEffect::new(src, A, EffectTarget::Specific(x), m).until(Until::EndOfTurn),
-        );
-    }
-    g.refresh_continuous_state().unwrap();
-    assert!(g.object_has_card_type(x, CardType::Creature));
-}
 fn permanent(g: &mut GameState, c: &Case) -> ObjectId {
     g.create_object_from_definition(&c.def, A, BF)
 }
@@ -204,27 +184,6 @@ fn step(g: &mut GameState, x: ObjectId, s: Step, t: Option<ObjectId>) {
     let mut q = TriggerQueue::new();
     generate_and_queue_step_triggers(g, &mut q);
     stack(g, q, x, 1, t.map(Target::Object));
-}
-fn action(g: &GameState, x: ObjectId, n: usize) -> Option<LegalAction> {
-    let i = g
-        .current_abilities(x)?
-        .iter()
-        .enumerate()
-        .filter(|(_, a)| matches!(&a.kind, AbilityKind::Activated(_)))
-        .nth(n)?
-        .0;
-    ironsmith::compute_legal_actions(g,A).unwrap().into_iter().find(|a|matches!(a,LegalAction::ActivateAbility{source,ability_index,..}if *source==x&&*ability_index==i))
-}
-fn activate(g: &mut GameState, x: ObjectId, n: usize, cost: &str, t: Option<ObjectId>) {
-    fund(g, cost);
-    g.turn.priority_player = Some(A);
-    g.refresh_continuous_state().unwrap();
-    let a = action(g, x, n).expect("expected activation");
-    let mut dm = Pick {
-        target: t.map(Target::Object),
-        ..Default::default()
-    };
-    act(g, A, a, &mut dm).unwrap();
 }
 fn attack(g: &mut GameState, ids: &[ObjectId]) -> TriggerQueue {
     g.turn.phase = Phase::Combat;
@@ -270,9 +229,6 @@ fn entry(g: &mut GameState, c: &Case, t: Option<ObjectId>) -> ObjectId {
     stack(g, q, x, 1, t.map(Target::Object));
     x
 }
-fn combat(g: &mut GameState, x: ObjectId, t: Option<ObjectId>) {
-    step(g, x, Step::BeginCombat, t)
-}
 fn attackers(g: &mut GameState, x: ObjectId, ids: &[ObjectId]) {
     for &id in ids {
         g.remove_summoning_sickness(id);
@@ -296,7 +252,6 @@ fn block(g: &mut GameState, ds: &[(ObjectId, ObjectId)]) -> TriggerQueue {
     g.combat = Some(combat);
     q
 }
-const M: CounterType = CounterType::MinusOneMinusOne;
 fn begin(g: &mut GameState, x: ObjectId) {
     g.remove_summoning_sickness(x);
     attack(g, &[x]);
@@ -365,23 +320,6 @@ fn put(g: &mut GameState, x: ObjectId, n: usize) {
     let q = pending(g);
     stack(g, q, x, n, None);
 }
-fn choice(g: &mut GameState, c: &Case, mode: usize, ts: &[ObjectId], dm: Pick) {
-    let s = g.create_object_from_definition(&c.def, A, Zone::Stack);
-    let mut e = StackEntry::new(s, A);
-    e.chosen_modes = Some(vec![mode]);
-    e.targets = ts.iter().copied().map(Target::Object).collect();
-    let req = ironsmith::game_loop::extract_target_requirements_from_program_with_modes(
-        g,
-        c.def.spell_effect.as_ref().unwrap(),
-        A,
-        Some(s),
-        e.chosen_modes.as_deref(),
-    );
-    e.target_assignments =
-        ironsmith::game_loop::build_target_assignments(&req, &e.targets, 0).unwrap();
-    g.push_to_stack(e);
-    resolve(g, dm);
-}
 use ironsmith::{CastingMethod, ColorSet, StaticAbility};
 fn start(g: &mut GameState, x: ObjectId, trig: bool, i: usize, ts: &[ObjectId]) {
     let mut e = ability(g, x, trig, i);
@@ -391,14 +329,6 @@ fn start(g: &mut GameState, x: ObjectId, trig: bool, i: usize, ts: &[ObjectId]) 
 fn attach(g: &mut GameState, x: ObjectId, y: ObjectId) {
     assert!(g.attach_object_to_target(x, AttachmentTarget::Object(y)));
     g.refresh_continuous_state().unwrap();
-}
-fn upkeep(g: &mut GameState, x: ObjectId, n: usize) {
-    g.turn.phase = Phase::Beginning;
-    g.turn.step = Some(Step::Upkeep);
-    g.mark_upkeep_began(A);
-    let mut q = TriggerQueue::new();
-    generate_and_queue_step_triggers(g, &mut q);
-    stack(g, q, x, n, None);
 }
 fn energy(g: &GameState) -> u32 {
     g.player(A).unwrap().counter_count(CounterType::Energy)

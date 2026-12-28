@@ -282,12 +282,6 @@ fn choose(y: ObjectId) -> Pick {
         ..Default::default()
     }
 }
-fn decline() -> Pick {
-    Pick {
-        decline: true,
-        ..Default::default()
-    }
-}
 fn spell(g: &mut GameState, c: &Case) -> ObjectId {
     g.create_object_from_definition(&c.def, A, Zone::Hand)
 }
@@ -334,10 +328,6 @@ fn field(g: &mut GameState, s: ObjectId) -> ObjectId {
 }
 fn dead(g: &mut GameState, s: ObjectId) -> ObjectId {
     g.move_object_by_effect(s, GY).unwrap()
-}
-fn draw(g: &mut GameState, x: ObjectId) {
-    g.push_to_stack(StackEntry::ability(x, A, vec![Effect::draw(1)]));
-    pop(g);
 }
 fn phase(g: &mut GameState, st: Step) {
     g.turn.phase = match st {

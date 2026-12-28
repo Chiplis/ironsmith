@@ -64,8 +64,8 @@ test('decision prompts roll onto the middle strip while the action column stays 
         if (await win.locator('.decision-strip-options-row').count()) {
           const track = await page.locator('.topbar-phase-shell .phase-track:not(.phase-track--combat)').first().boundingBox();
           const prompt = await win.boundingBox();
-          assert.ok(Math.abs(prompt.y + prompt.height / 2 - track.y - track.height / 2) < 1,
-            `${scenario} centers the header and choices together on the phase track`);
+          assert.ok(Math.abs(prompt.height - 150) < 1 && Math.abs(track.y - prompt.y - 20) < 1,
+            `${scenario} opens the strip at its one size and place`);
         }
         assert.equal(await page.locator('.battlefield-decision-disclosure-toggle').count(), 0, `${kind} has nothing to fold`);
         const fitsDock = async () => panel.evaluate(node => {

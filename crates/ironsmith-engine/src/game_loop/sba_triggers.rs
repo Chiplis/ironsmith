@@ -22,6 +22,34 @@ pub fn check_and_apply_sbas(
     check_and_apply_sbas_with(game, trigger_queue, &mut dm)
 }
 
+thread_local! {
+    static SETTLING: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
+/// Marks state-based actions and trigger placement for as long as it lives.
+struct Settling;
+
+impl Settling {
+    fn begin() -> Self {
+        SETTLING.with(|depth| depth.set(depth.get() + 1));
+        Self
+    }
+}
+
+impl Drop for Settling {
+    fn drop(&mut self) {
+        SETTLING.with(|depth| depth.set(depth.get() - 1));
+    }
+}
+
+/// Whether the game is performing state-based actions or putting triggers on
+/// the stack (CR 117.5). Neither happens while a spell, ability or special
+/// action is being announced and paid for, so a decision maker that is asked
+/// something now knows the last action is complete.
+pub fn settling_between_actions() -> bool {
+    SETTLING.with(|depth| depth.get() > 0)
+}
+
 /// Check and apply all state-based actions, generating trigger events.
 ///
 /// This runs repeatedly until no more SBAs need to be applied.
@@ -46,6 +74,7 @@ pub(super) fn check_and_apply_sbas_with_backup(
     if decision_maker.awaiting_choice() {
         return Ok(());
     }
+    let _settling = Settling::begin();
     let (resource_root, resource_meter) = game.begin_token_resource_scope();
     let mut checkpoint = None;
     let mut result =
@@ -430,6 +459,7 @@ pub fn put_triggers_on_stack_with_dm(
         game.clear_delayed_trigger_alternatives(None);
         return Ok(());
     }
+    let _settling = Settling::begin();
     let (root, meter) = game.begin_token_resource_scope();
     let checkpoint = game.clone();
     let queue_checkpoint = trigger_queue.clone();

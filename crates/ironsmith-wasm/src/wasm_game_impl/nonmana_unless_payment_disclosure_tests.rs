@@ -85,7 +85,7 @@ fn nonmana_unless_payment_fixture(name: &str, failing: std::sync::Arc<std::sync:
         disclosure_priority_matching(&mut wasm, |action| matches!(action, LegalAction::PassPriority));
     }
     let Some(DecisionContext::Boolean(offer)) = wasm.pending_decision.as_ref() else { panic!("payment offer") };
-    assert_eq!(offer.player, PlayerId(1));
+    assert_eq!(offer.player, PlayerId(1), "{name}: the targeting spell's controller pays");
     disclosure_command(&mut wasm, UiCommand::SelectOptions { option_indices: vec![1] }).unwrap();
     let Some(DecisionContext::SelectObjects(objects)) = wasm.pending_decision.as_ref() else { panic!("public payment choice") };
     assert_eq!(objects.player, PlayerId(1));
@@ -148,5 +148,37 @@ fn resolving_nonmana_unless_disclosure_uses_payer_not_counter_controller_and_ret
         assert_eq!(wasm.game.object(foreign).unwrap().zone, Zone::Hand);
         assert_eq!(wasm.game.turn_store.turn_history.event_kind_count(ironsmith::events::EventKind::SpellCountered), 0);
         assert!(!wasm.is_cancelable());
+    }
+}
+
+/// "That spell" is the spell doing the targeting; "it" is the permanent.
+#[test]
+fn a_targeted_permanent_tells_its_targeting_spell_from_itself() {
+    let _guard = crate::test_id_counter_guard();
+    for (name, body, life_lost, sacrificed) in [
+        ("Targeted punisher", "this creature deals 2 damage to that spell's controller.", 2, false),
+        ("Targeted drainer", "that spell's controller loses 5 life.", 5, false),
+        ("Targeted illusion", "sacrifice it.", 0, true),
+    ] {
+        let (mut wasm, _) = manual_payment_fixture();
+        for mana in [ManaSymbol::Colorless, ManaSymbol::Blue] {
+            wasm.game.player_mut(PlayerId(1)).unwrap().mana_pool.add(mana, 10);
+        }
+        let creature = ironsmith_registry_test::compile_to_runtime_definition(name, &format!(
+            "Mana cost: {{1}}\nType: Creature — Giant\nPower/Toughness: 4/3\nWhenever this creature becomes the target of a spell, {body}"), false).unwrap();
+        let creature = wasm.game.create_object_from_definition(&creature, PlayerId(0), Zone::Battlefield);
+        let instant = ironsmith_registry_test::compile_to_runtime_definition("Targeting witness",
+            "Mana cost: {U}\nType: Instant\nTap target creature.", false).unwrap();
+        let life = [0, 1].map(|player| wasm.game.player(PlayerId(player)).unwrap().life);
+        nonmana_unless_announce(&mut wasm, &instant, PlayerId(1), Some(Target::Object(creature)));
+        ironsmith::game_loop::try_drain_pending_trigger_events(&mut wasm.game, &mut wasm.trigger_queue).unwrap();
+        ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut wasm.game, &mut wasm.trigger_queue,
+            &mut ironsmith::decision::SelectFirstDecisionMaker).unwrap();
+        assert!(wasm.game.stack.last().unwrap().is_ability, "{name} triggers");
+        ironsmith::game_loop::resolve_stack_entry_with(&mut wasm.game,
+            &mut ironsmith::decision::SelectFirstDecisionMaker).unwrap().expect_complete();
+        assert_eq!(wasm.game.player(PlayerId(0)).unwrap().life, life[0], "{name}: its own controller is unharmed");
+        assert_eq!(wasm.game.player(PlayerId(1)).unwrap().life, life[1] - life_lost, "{name}");
+        assert_eq!(!wasm.game.battlefield.contains(&creature), sacrificed, "{name}");
     }
 }

@@ -2,7 +2,7 @@
 use super::myriad::fund;
 use super::*;
 use ironsmith::{
-    AbilityKind, AttackTarget as At, AttackerDeclaration, CardType as T, CombatState,
+    AttackTarget as At, AttackerDeclaration, CardType as T, CombatState,
     DecisionMaker, ManaCost, SelectObjectsContext, StackEntry, StaticAbility as S, Step, Subtype,
     Target, TriggerQueue, Until,
     continuous::{ContinuousEffect, EffectTarget, Modification, PtSublayer},
@@ -243,24 +243,6 @@ fn spell(g: &mut GameState, d: &CardDefinition, p: PlayerId, ts: Vec<Target>, n:
     }
     g.push_to_stack(StackEntry::new(x, p).with_targets(ts).with_x(n));
     x
-}
-fn ability(g: &mut GameState, x: ObjectId, trig: bool, ts: Vec<Target>) {
-    let (i, prog) = g
-        .current_abilities(x)
-        .unwrap()
-        .into_iter()
-        .enumerate()
-        .find_map(|(i, a)| match a.kind {
-            AbilityKind::Activated(a) if !trig => Some((i, a.effects)),
-            AbilityKind::Triggered(t) if trig => Some((i, t.effects)),
-            _ => None,
-        })
-        .unwrap();
-    g.push_to_stack(
-        StackEntry::ability(x, A, prog)
-            .with_ability_index(i)
-            .with_targets(ts),
-    );
 }
 fn activate(g: &mut GameState, x: ObjectId, dm: &mut Decide) {
     let action = ironsmith::compute_legal_actions(g, A)

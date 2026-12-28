@@ -27,12 +27,6 @@ struct Pick {
     number: Option<u32>,
 }
 impl Pick {
-    fn target(t: Target) -> Self {
-        Self {
-            target: Some(t),
-            ..Default::default()
-        }
-    }
 }
 impl DecisionMaker for Pick {
     fn decide_number(&mut self, g: &GameState, c: &NumberContext) -> u32 {

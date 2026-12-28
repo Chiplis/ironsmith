@@ -309,3 +309,20 @@ test('forged cancellation cannot retire an attempt or clear its pending record',
     /not signed/);
   assert.ok(h.record()); assert.equal(h.context.ignoredActionIntentKeysRef.current.size, 0);
 });
+
+test('a heartbeat with a short crypto budget does not forfeit an actor that goes quiet for a minute', async () => {
+  const h = harness({ delayObservation: false });
+  const c = h.context;
+  Object.assign(c, {
+    actionIntentKeyFromProtocolPayload: () => h.key, actionBroadcastResponseTimeoutMs: () => 120000,
+    extendZiffleRevealTokenWaitersForActionIntent: () => false, actionIntentProgressExtraFromMessage: () => ({}),
+    showActionIntentProgressWait() {}, payloadSizeBytes: () => 0,
+  });
+  vm.runInContext(implementation('handleActionIntentProgressMessage'), c);
+  await c.handleActionIntentProgressMessage({ type: 'action_intent_progress', requestId: 'beat',
+    senderIndex: 0, phase: 'payload_generation', responseTimeoutMs: 4000, actionIntent: h.intent });
+  for (let elapsed = 0; elapsed < 60000; elapsed += 2000) await h.advance(2000);
+  assert.equal(h.claims.length, 0);
+  await h.advance(62000); await h.advance(2000); await h.advance(6000);
+  assert.equal(h.claims.length, 1, 'real silence still times out');
+});

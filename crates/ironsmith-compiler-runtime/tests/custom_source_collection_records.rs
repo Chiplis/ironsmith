@@ -1,7 +1,7 @@
 //! Explicit relationship primitive composed with existing static collection filters.
 use ironsmith::{CardDefinition,GameState,PlayerId,Zone};
 use ironsmith::effects::{EffectContext, execute_effect};
-const A:PlayerId=PlayerId(0);const B:PlayerId=PlayerId(1);
+const A:PlayerId=PlayerId(0);
 fn definitions(text:&str)->[CardDefinition;2]{
     let (result,loss)=ironsmith_compiler::parse_loss::capture(||ironsmith_compiler::word_claims::with_enforcement_options(true,true,||ironsmith_compiler_runtime::compile_to_artifact("Source collection witness",text,false)));
     assert!(!loss.is_lossy(),"{}",loss.reasons_text());let (artifact,direct)=result.unwrap();

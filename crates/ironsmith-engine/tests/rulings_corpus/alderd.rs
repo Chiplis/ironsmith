@@ -244,9 +244,6 @@ fn bear(g: &mut GameState) -> ObjectId {
 fn give(g: &mut GameState, n: &str, z: Zone) -> ObjectId {
     g.create_object_from_definition(&d(n), A, z)
 }
-fn stats(g: &GameState, x: ObjectId) -> (i32, i32) {
-    (g.current_power(x).unwrap(), g.current_toughness(x).unwrap())
-}
 fn entry(g: &mut GameState, c: &Case, t: Option<ObjectId>) -> ObjectId {
     let x = play(g, &c.def, &[], Pick::default());
     let q = pending(g);

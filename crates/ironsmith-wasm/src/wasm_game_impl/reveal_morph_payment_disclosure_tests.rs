@@ -306,9 +306,8 @@ fn a_drafted_turn_up_is_cancelable_through_its_whole_payment_and_discloses_nothi
 fn an_unpayable_hidden_turn_up_is_withheld_only_where_it_cannot_be_drafted() {
     let _guard = crate::test_id_counter_guard();
     let (mut wasm, _) = manual_payment_fixture();
-    // Reveal a white card: nothing in this hand can pay.
     let source = reveal_morph_cast_for(&mut wasm, &reveal_morph_definition("Watcher of the Roost"), PlayerId(0), true);
-    reveal_morph_hand(&mut wasm, ironsmith::color::ColorSet::BLUE);
+    reveal_morph_hand(&mut wasm, ironsmith::color::ColorSet::WHITE);
     payment_disclosure_prepare_priority(&mut wasm);
     for (mode, proven, offered) in [(ActionDraftMode::Off, false, false), (ActionDraftMode::Off, true, true),
         (ActionDraftMode::Ready, false, true), (ActionDraftMode::Active, false, true)] {
@@ -322,4 +321,30 @@ fn an_unpayable_hidden_turn_up_is_withheld_only_where_it_cannot_be_drafted() {
         let DecisionView::Priority { actions, .. } = view else { unreachable!() };
         assert_eq!(actions.iter().any(|view| view.kind == "turn_face_up"), offered, "{mode:?} proven={proven}");
     }
+}
+
+#[test]
+fn a_draft_is_complete_once_a_trigger_of_its_cost_asks_for_a_target() {
+    let _guard = crate::test_id_counter_guard();
+    let (mut wasm, _) = manual_payment_fixture();
+    let put = |wasm: &mut WasmGame, name: &str, text: &str| {
+        let definition = ironsmith_registry_test::compile_to_runtime_definition(name, text, false).unwrap();
+        wasm.game.create_object_from_definition(&definition, PlayerId(0), Zone::Battlefield)
+    };
+    let seer = put(&mut wasm, "Viscera Seer",
+        "Mana cost: {B}\nType: Creature — Vampire Wizard\nPower/Toughness: 1/1\nSacrifice a creature: Scry 1.");
+    let fodder = put(&mut wasm, "Grizzly Bears", "Mana cost: {1}{G}\nType: Creature — Bear\nPower/Toughness: 2/2");
+    put(&mut wasm, "Blood Artist", "Mana cost: {1}{B}\nType: Creature — Vampire\nPower/Toughness: 0/1\n\
+        Whenever Blood Artist or another creature dies, target player loses 1 life and you gain 1 life.");
+    payment_disclosure_prepare_priority(&mut wasm);
+    wasm.set_action_draft_mode("active").unwrap();
+    let Some(DecisionContext::Priority(priority)) = wasm.pending_decision.as_ref() else { panic!("priority") };
+    let action_index = priority.actions.iter().position(|action|
+        matches!(action, LegalAction::ActivateAbility { source, .. } if *source == seer)).unwrap();
+    disclosure_command(&mut wasm, UiCommand::PriorityAction { action_index: Some(action_index), action_ref: None }).unwrap();
+    assert!(matches!(wasm.pending_decision, Some(DecisionContext::SelectObjects(_))), "{:?}", wasm.pending_decision);
+    assert!(wasm.is_cancelable(), "the cost is not paid yet");
+    disclosure_command(&mut wasm, disclosure_selection(fodder)).unwrap();
+    assert!(matches!(wasm.pending_decision, Some(DecisionContext::Targets(_))), "{:?}", wasm.pending_decision);
+    assert!(!wasm.is_cancelable(), "the ability is activated, only its trigger is left");
 }

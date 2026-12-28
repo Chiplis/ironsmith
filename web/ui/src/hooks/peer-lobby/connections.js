@@ -3925,7 +3925,10 @@ export function usePeerLobbyConnections(base, servicesRef) {
     const actionPayload = message.action || message.applyAction || message.apply_action || null;
     const phaseDefaultTimeoutMs = phase === "action_broadcast"
       ? actionBroadcastResponseTimeoutMs(actionPayload)
-      : ZIFFLE_REVEAL_TOKEN_TIMEOUT_MS_PER_CARD;
+      // The next heartbeat can be late because the actor's page is busy or in
+      // the background. The per-card crypto budget says nothing about that, so
+      // it must not decide when a silent actor forfeits.
+      : PROTOCOL_RESPONSE_TIMEOUT_MS;
     const advertisedTimeoutMs = Number(message.responseTimeoutMs ?? message.response_timeout_ms);
     const responseTimeoutMs = Number.isFinite(advertisedTimeoutMs) && advertisedTimeoutMs > 0
       ? Math.max(Math.floor(advertisedTimeoutMs), phaseDefaultTimeoutMs)

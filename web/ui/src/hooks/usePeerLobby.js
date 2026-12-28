@@ -1429,6 +1429,16 @@ export function usePeerLobby({
             shuffleProofs, rngReveals,
           }, { ...actionCryptoOptions, skipRandomness: true });
         }
+        // A peer authorizes its material by previewing this command. When the
+        // command itself reveals our hidden cards in public, that preview needs
+        // their openings, so they go out with the request.
+        const revealsOwnCards = command.type === "select_objects"
+          && preSubmitState?.decision?.reveal_policy === "public"
+          && cryptoRequirements.some((requirement) => String(requirement?.type || "") === "public_open"
+            && Number(requirement.owner) !== Number(session.localPlayerIndex));
+        const commandOpenings = revealsOwnCards
+          ? await buildLocalOpeningsForCommand(command, cryptoRequirements, actionCryptoOptions)
+          : [];
         let remoteCryptoMaterial = await runSubmissionPhase(
           "submit_action:collect_remote_crypto_material_pre",
           {
@@ -1446,6 +1456,7 @@ export function usePeerLobby({
               paymentDisclosure,
               shuffleProofs,
               rngReveals,
+              openings: commandOpenings,
               prevStateHash: preActionStateHash,
               publicCheckpointHash: preActionPublicCheckpointHash,
               actionIntent: signedActionIntent,

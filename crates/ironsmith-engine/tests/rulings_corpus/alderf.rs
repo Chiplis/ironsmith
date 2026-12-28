@@ -394,7 +394,6 @@ fn cast(g: &mut GameState, x: ObjectId, dm: &mut impl DecisionMaker) {
         .expect("castable");
     act(g, A, a, dm).unwrap();
 }
-const C: PlayerId = PlayerId(2);
 fn three() -> GameState {
     let mut g = GameState::new(vec!["A".into(), "B".into(), "C".into()], 20);
     g.turn.active_player = A;

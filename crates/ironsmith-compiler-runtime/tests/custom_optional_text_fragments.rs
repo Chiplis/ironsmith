@@ -1,6 +1,5 @@
 //! Complete source and layer3 behavior; parent runs after subset compiler integration.
 use ironsmith::{GameState,PlayerId,Zone};
-use ironsmith::continuous::Modification;
 use ironsmith_compiled_artifact::CompiledCardArtifact;
 fn compile(text:&str)->ironsmith::cards::CardDefinition {
  ironsmith_compiler_runtime::compile_to_artifact("Optional document",text,false).unwrap().1

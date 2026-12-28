@@ -214,11 +214,6 @@ fn activate(g: &GameState, x: ObjectId) -> Option<LegalAction> {
 fn zone(g: &GameState, k: StableId) -> Zone {
     g.object(now(g, k)).unwrap().zone
 }
-fn step(g: &mut GameState, x: ObjectId) {
-    let mut q = TriggerQueue::new();
-    ironsmith::generate_and_queue_step_triggers(g, &mut q);
-    from(g, q, x, 1);
-}
 struct Decline;
 impl DecisionMaker for Decline {
     fn decide_boolean(

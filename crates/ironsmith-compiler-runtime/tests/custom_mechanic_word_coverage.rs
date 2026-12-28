@@ -42,42 +42,6 @@ fn ambush_does_not_silently_discard_casting_and_entry_rules() {
     }
 }
 
-use ironsmith::alternative_cast::CastingMethod;
-use ironsmith::decision::{LegalAction, SelectFirstDecisionMaker, compute_legal_actions};
-use ironsmith::game_loop::{PriorityLoopState, PriorityResponse, apply_decision_context_with_dm, apply_priority_response_with_dm};
-use ironsmith::{GameProgress, GameState, ObjectId, PlayerId};
-const A: PlayerId = PlayerId(0);
-fn action(game: &GameState, id: ObjectId, alternative: bool) -> Option<LegalAction> {
-    compute_legal_actions(game, A).unwrap().into_iter().find(|action| matches!(action,
-        LegalAction::CastSpell { spell_id, casting_method, .. } if *spell_id == id &&
-        if alternative { matches!(casting_method, CastingMethod::Alternative(_)) } else { matches!(casting_method, CastingMethod::Normal) }))
-}
-fn cast(game: &mut GameState, id: ObjectId, alternative: bool) {
-    let action = action(game, id, alternative).expect("expected legal casting action");
-    let mut state = PriorityLoopState::new(2);
-    let mut queue = ironsmith::triggers::TriggerQueue::new();
-    let mut dm = SelectFirstDecisionMaker;
-    let mut progress = apply_priority_response_with_dm(
-        game,
-        &mut queue,
-        &mut state,
-        &PriorityResponse::PriorityAction(action),
-        &mut dm,
-    )
-    .unwrap();
-    for _ in 0..64 {
-        if state.pending_cast.is_none() && state.pending_method_selection.is_none() {
-            assert_eq!(game.stack.len(), 1);
-            return;
-        }
-        let GameProgress::NeedsDecisionCtx(ctx) = progress else {
-            panic!("{progress:?}")
-        };
-        progress =
-            apply_decision_context_with_dm(game, &mut queue, &mut state, &ctx, &mut dm).unwrap();
-    }
-    panic!("cast did not finish");
-}
 #[test]
 fn unknown_price_riders_and_filter_qualifiers_are_not_silently_consumed() {
     for rider in [

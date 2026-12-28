@@ -1,12 +1,5 @@
 //! Recipient-local turn prevention budgets are distinct from per-event absorb.
-use ironsmith::{CardDefinition, GameState, PlayerId, Zone};
-use ironsmith_compiled_artifact::CompiledCardArtifact;
-const A:PlayerId=PlayerId(0);const B:PlayerId=PlayerId(1);
-fn definitions(all_but:bool)->[CardDefinition;2]{
- let prefix=if all_but{"all but the first"}else{"the first"};let text=format!("Type: Creature\nPower/Toughness: 2/20\nPrevent {prefix} 1 damage that would be dealt to this creature each turn.");
- let (result,loss)=ironsmith_compiler::parse_loss::capture(||ironsmith_compiler::word_claims::with_enforcement_options(true,true,||ironsmith_compiler_runtime::compile_to_artifact("Selo",text,false)));
- assert!(!loss.is_lossy(),"{}",loss.reasons_text());let (artifact,direct)=result.unwrap();let decoded=CompiledCardArtifact::from_json(&artifact.to_json().unwrap()).unwrap();assert_eq!(decoded,artifact);[direct,ironsmith_runtime_catalog::artifact_materializer::materialize_artifact(&decoded).unwrap()]
-}
+use ironsmith::{GameState, PlayerId, Zone};
 #[path="custom_final_next_wave_support.rs"] mod level_source_support;
 #[test]
 fn named_source_trigger_in_level_band_keeps_the_enclosing_source_and_range() {

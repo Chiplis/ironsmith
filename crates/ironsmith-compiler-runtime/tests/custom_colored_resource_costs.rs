@@ -41,7 +41,7 @@ fn representative_target_relation_rejects_noninjective_partial_and_complete_sets
  use ironsmith::targeting::ResolvedTargetAggregateConstraint;
  for masks in [[1,1],[31,0],[3,1]]{
   let target1=Target::Object(ironsmith::ObjectId(10));let target2=Target::Object(ironsmith::ObjectId(11));
-  let constraint=ResolvedTargetAggregateConstraint{metric:ironsmith::effect::ChoiceAggregateMetric::DistinctColorRepresentatives,maximum:2,target_values:vec![(target1,masks[0]),(target2,masks[1])],one_per_card_type:None};
+  let constraint=ResolvedTargetAggregateConstraint{metric:ironsmith::effect::ChoiceAggregateMetric::DistinctColorRepresentatives,maximum:2,target_values:vec![(target1,masks[0]),(target2,masks[1])],one_per_card_type:None,distinct_values:None};
   assert_eq!(constraint.allows(&[target1,target2]),masks==[3,1]);assert_eq!(constraint.supports_minimum(2),masks==[3,1]);
  }
 }

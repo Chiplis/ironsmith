@@ -1,42 +1,6 @@
 //! Graveyard text additions reuse splice's transactional casting program.
-use ironsmith::{GameState, ObjectId, PlayerId, Zone, GameProgress};
-use ironsmith::decision::{DecisionMaker, LegalAction, SelectFirstDecisionMaker, compute_legal_actions};
-use ironsmith::decisions::context::SelectObjectsContext;
-use ironsmith::game_loop::{PriorityLoopState, PriorityResponse, apply_priority_response_with_dm, apply_decision_context_with_dm};
-const A: PlayerId=PlayerId::from_index(0);
 fn definition(name:&str,text:&str)->ironsmith::CardDefinition {
     ironsmith_compiler::word_claims::with_enforcement_options(true,true,||ironsmith_compiler_runtime::compile_to_runtime_definition(name,text,false)).unwrap_or_else(|e|panic!("{name}: {e}"))
-}
-struct Choices(Vec<ObjectId>);
-impl DecisionMaker for Choices {
-    fn decide_objects(&mut self,game:&GameState,ctx:&SelectObjectsContext)->Vec<ObjectId>{
-        if ctx.description.starts_with("Reveal cards to splice") {self.0.clone()} else {SelectFirstDecisionMaker.decide_objects(game,ctx)}
-    }
-}
-fn cast(game:&mut GameState,spell:ObjectId,choices:Vec<ObjectId>)->Result<(),String>{
-    let receiving_stable=game.object(spell).ok_or("receiving spell disappeared")?.stable_id;
-    let action=compute_legal_actions(game,A).map_err(|e|format!("{e:?}"))?.into_iter().find(|a|matches!(a,LegalAction::CastSpell{spell_id,..} if *spell_id==spell)).ok_or("no cast action")?;
-    let mut queue=ironsmith::triggers::TriggerQueue::new();
-    let mut state=PriorityLoopState::new(2);
-    let mut dm=Choices(choices);
-    let mut progress=apply_priority_response_with_dm(game,&mut queue,&mut state,&PriorityResponse::PriorityAction(action),&mut dm).map_err(|e|format!("{e:?}"))?;
-    for _ in 0..64 {
-        if !state.has_pending_action(){
-            // A normal priority cast can be canceled during mana payment and
-            // return ordinary priority progress after rolling back its proposal.
-            // Only a committed stack incarnation counts as a successful cast.
-            return if game.stack.iter().any(|entry| game.object(entry.object_id).is_some_and(|object|object.stable_id==receiving_stable)) {
-                Ok(())
-            } else {Err("receiving spell proposal was canceled".into())};
-        }
-        let GameProgress::NeedsDecisionCtx(ctx)=progress else{return Err(format!("{progress:?}"));};
-        progress=apply_decision_context_with_dm(game,&mut queue,&mut state,&ctx,&mut dm).map_err(|e|format!("{e:?}"))?;
-    }
-    Err("casting did not terminate".into())
-}
-fn game()->GameState {
-    let mut g=GameState::new(vec!["A".into(),"B".into()],20);
-    g.turn.phase=ironsmith::game_state::Phase::FirstMain;g.turn.step=None;g.turn.active_player=A;g.turn.priority_player=Some(A);g
 }
 // Public selection and frozen-condition APIs exercise the same predicates
 // without importing the engine's private ObjectFilterExt implementation.

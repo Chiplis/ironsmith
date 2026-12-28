@@ -4,7 +4,6 @@ use ironsmith::decision::DecisionMaker;
 use ironsmith::decisions::context::{BooleanContext, SelectObjectsContext, ViewCardsContext};
 use ironsmith::turn_runner::{TurnAction, TurnRunner};
 use serde_json::{Value, json};
-use sha2::{Digest, Sha256};
 
 struct AuditChoices {
     keep: Option<String>,
@@ -221,12 +220,6 @@ fn run(
         actual,
         json!({"opening_actions":format!("{actions:?}"),"opening_source":source.0,"first_upkeep_reached":upkeep,"choice_trace":dm.trace,"entry_route":"actual library draw7, advertised shell KeepOpeningHand/UsePregameAction/ContinuePregame methods, normal TurnRunner first upkeep and native priority. JS serialization/dispatch itself is not exercised."}),
     ))
-}
-fn hash(path: &std::path::Path) -> String {
-    Sha256::digest(std::fs::read(path).unwrap())
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
 }
 /// Keeping one looked-at card already in the library must not make every
 /// looked-at card count as "kept": the rest are still exiled.

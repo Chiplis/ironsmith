@@ -4640,6 +4640,8 @@ struct WasmReplayDecisionMaker {
     pending_game: Option<Box<GameState>>,
     viewed_cards: Option<ActiveViewedCards>,
     audit_viewed_cards: Vec<ActiveViewedCards>,
+    /// The pending prompt was raised after the action itself was complete.
+    prompt_follows_action: bool,
 }
 
 impl WasmReplayDecisionMaker {
@@ -4650,11 +4652,13 @@ impl WasmReplayDecisionMaker {
             pending_game: None,
             viewed_cards: None,
             audit_viewed_cards: Vec::new(),
+            prompt_follows_action: false,
         }
     }
 
     fn capture_once(&mut self, ctx: DecisionContext) {
         if self.pending_context.is_none() {
+            self.prompt_follows_action = ironsmith::game_loop::settling_between_actions();
             self.pending_context = Some(ctx);
         }
     }
@@ -5209,6 +5213,7 @@ pub struct WasmGame {
     pending_live_action_root: Option<PriorityResponse>,
     /// Whether this runtime holds announced actions back from the match.
     action_draft: wasm_game_impl::ActionDraftMode,
+    prompt_follows_action: bool,
     payment_disclosure: Option<wasm_game_impl::PaymentDisclosureCommitment>,
     payment_disclosure_generation: u64,
     /// Replayable suspended live priority computation plus any nested answers

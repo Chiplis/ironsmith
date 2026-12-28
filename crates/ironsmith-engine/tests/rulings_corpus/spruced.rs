@@ -218,14 +218,9 @@ fn step(g: &mut GameState, up: bool) -> TriggerQueue {
     ironsmith::generate_and_queue_step_triggers(g, &mut q);
     q
 }
-fn resolve_event(g: &mut GameState, s: ObjectId) {
-    let q = drain(g);
-    trig(g, q, s, None, 1);
-    resolve(g, true);
-}
 use ironsmith::{
     EffectContext, EffectExecutor,
-    decisions::context::{OrderContext, SelectObjectsContext, SelectOptionsContext},
+    decisions::context::{SelectObjectsContext, SelectOptionsContext},
     effects::{DealDamageEffect, DestroyEffect},
 };
 fn kill(g: &mut GameState, x: ObjectId) {
@@ -258,68 +253,6 @@ fn activate(g: &mut GameState, x: ObjectId) {
         .next()
         .expect("payable activation");
     act(g, A, a, &mut First).unwrap();
-}
-#[derive(Default)]
-struct Select {
-    target: Option<ObjectId>,
-    chooser: Option<PlayerId>,
-    reverse: bool,
-    orders: usize,
-}
-impl DecisionMaker for Select {
-    fn decide_proliferate(
-        &mut self,
-        _: &GameState,
-        c: &ironsmith::decisions::context::ProliferateContext,
-    ) -> ironsmith::decisions::specs::ProliferateResponse {
-        ironsmith::decisions::specs::ProliferateResponse {
-            permanents: c.eligible_permanents.iter().map(|e| e.0).collect(),
-            players: vec![],
-        }
-    }
-    fn decide_boolean(&mut self, _: &GameState, c: &BooleanContext) -> bool {
-        c.can_accept && !self.reverse
-    }
-    fn decide_options(&mut self, g: &GameState, c: &SelectOptionsContext) -> Vec<usize> {
-        if self.reverse && c.min == 1 {
-            if let Some(x) = c.options.iter().rev().find(|o| o.legal) {
-                return vec![x.index];
-            }
-        }
-        First.decide_options(g, c)
-    }
-    fn decide_objects(&mut self, g: &GameState, c: &SelectObjectsContext) -> Vec<ObjectId> {
-        self.chooser = Some(c.player);
-        if let Some(x) = self.target {
-            if c.candidates.iter().any(|t| t.id == x && t.legal) {
-                return vec![x];
-            }
-        }
-        First.decide_objects(g, c)
-    }
-    fn decide_targets(&mut self, g: &GameState, c: &TargetsContext) -> Vec<Target> {
-        if let Some(x) = self.target {
-            if c.requirements
-                .iter()
-                .any(|r| r.legal_targets.contains(&Target::Object(x)))
-            {
-                return vec![Target::Object(x)];
-            }
-        }
-        First.decide_targets(g, c)
-    }
-    fn decide_order(&mut self, g: &GameState, c: &OrderContext) -> Vec<ObjectId> {
-        self.orders += 1;
-        self.chooser = Some(c.player);
-        let mut ids = First.decide_order(g, c);
-        if self.reverse {
-            ids.reverse();
-        }
-        ids
-    }
-}
-fn pick(g: &mut GameState, dm: &mut Select) {
-    resolve_stack_entry_with(g, dm).unwrap().expect_complete();
 }
 fn tokens(g: &GameState, t: Subtype) -> usize {
     g.battlefield

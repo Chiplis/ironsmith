@@ -1,22 +1,8 @@
 //! Whole physical sources, strict claims, independent native/artifact routes.
 #[path="custom_final_next_wave_support.rs"] mod source_support;
 use serde_json::Value;
-use std::collections::BTreeSet;
 fn fixture(revive:bool)->Value {serde_json::from_str(if revive {include_str!("../../../fixtures/custom_mechanics/msem-revive-whole-source-inputs.json")}else{include_str!("../../../fixtures/custom_mechanics/revolution-waste-bound.json")}).unwrap()}
 fn cards(data:&Value)->Vec<&Value>{data["mechanics"].as_array().unwrap().iter().flat_map(|row|row["representative_cards"].as_array().unwrap()).collect()}
-fn key(card:&Value)->&str{card["raw_source_card_key"].as_str().or_else(||card["source_card_key"].as_str()).unwrap_or_else(||card["id"].as_str().unwrap()).trim_start_matches("rev:")}
-fn collect(revive:bool,count:usize){
- let data=fixture(revive);let cards=cards(&data);let mut keys=BTreeSet::new();let mut failures=Vec::new();
- for card in cards {let key=key(card);if !keys.insert(key){failures.push(format!("duplicate physical source {key}"));continue;}
-  assert_eq!(card["source_faces"].as_array().unwrap().len(),1,"full face evidence: {key}");
-  assert_eq!(card["source_shape"],"normal","unsupported layout must not be silently flattened: {key}");
-  assert!(card["original_text"].as_str().is_some_and(|text|!text.trim().is_empty()),"raw source {key}");
-  match source_support::linked_definitions(card){Ok(routes)=>{assert_eq!(routes.len(),1,"{key}");},Err(error)=>failures.push(format!("{key}: {error}"))}
- }
- assert_eq!(keys.len(),count,"authoritative physical scope, not row/seed count");
- let expected:BTreeSet<_>=if revive{EXPECTED_REVIVE}else{EXPECTED_WASTE}.iter().copied().collect();assert_eq!(keys,expected,"exact authoritative physical keys, not merely equal counts");
- assert!(failures.is_empty(),"{} complete-source failures:\n{}",failures.len(),failures.join("\n"));
-}
 fn named(name:&str)->[ironsmith::CardDefinition;2]{let data=fixture(true);let card=cards(&data).into_iter().find(|c|c["name"]==name).unwrap_or_else(||panic!("missing full source {name}"));source_support::definitions(card).unwrap()}
 const A:ironsmith::PlayerId=ironsmith::PlayerId(0);
 fn setup()->ironsmith::GameState{let mut game=ironsmith::GameState::new(vec!["A".into(),"B".into()],20);game.turn.active_player=A;game.turn.priority_player=Some(A);game.turn.phase=ironsmith::game_state::Phase::FirstMain;game.turn.step=None;game}
@@ -46,9 +32,6 @@ fn activate(game:&mut ironsmith::GameState,source:ironsmith::ObjectId){
  if let Some(host)=host{assert_eq!(auras[0].attached_to,Some(ironsmith::object::AttachmentTarget::Object(host)));assert!(auras[0].mana_cost.is_none());assert_eq!(game.calculated_power(host),Some(2));assert_eq!(game.calculated_toughness(host),Some(2));}
  }}
 }
-const EXPECTED_WASTE: &[&str] = &["Desperate Animist_VST", "Exiled Channeler_VST", "Forlorn Firstspear_VST", "Goresand Remnant_VST", "Harvester of Vigor_VST", "Landscape Decay_VST", "Leyline Feeder_VST", "Leyline Reaper_VST", "Leyline Router_VST", "Life Desecrator_VST", "Mirage Oddity_VST", "Radaran Reclaimer_VST", "Radaran Remnant_VST", "Radaran Stirrings_VST", "Radaran Undying_VST", "Rayak's Prelate_VST", "Realm Siphoner_VST", "Resigned Seraph_VST", "Ruinstorm Remnant_VST", "Sanctis Banneret_VST", "Sanctis Remnant_VST", "Sand Manipulator_VST", "Sandwarp_VST", "Saviour of the Lost_VST", "Sephius's Research_VST", "Sephius, Endtime Scholar_VST", "The Fall of Aethanis_VST", "The Source_VST", "Tradeway Remnant_VST"];
-
-const EXPECTED_REVIVE: &[&str] = &["Adamant Cultist_ORP", "Arisen Haploc_OPH", "Beleaguered Conquistador_MSY", "Bleak Cultist_ORP", "Blinded Necromancer_BYK", "Blooming Martyr_BYK", "Bone Pit Raptor_GNJ", "Cackling Seer_BYK", "Chantwood Cultist_ORP", "Contagious Host_OPH", "Crimson Hellmaw_GNJ", "Deathless Disciple_TOJ", "Descent from the Highlands_OTH", "Diseased Prophet_GNJ", "Eighth-Life Companion_OTH", "Emissary of the Wicked_GNJ", "Enduring Plague_OTH", "Eternal Nightwalker_ORP", "Everember Phoenix_BYK", "Exultation of Might_DHL", "Fallow Grave_ORP", "Fatethief_ORP", "Ferocity of the Redeemed_DHL", "Fhinon, the Dirgechanter_SWR", "Fidelity of the Pure_DHL", "Fleshwrithe Ghoul_GNJ", "Fortune Dealer_BYK", "Hadik, Might of Mortals_BYK", "Hollyberry Murder_BYK", "Ichorsap Dryad_BYK", "Ill-Fated Seer_BYK", "Kai'Jun, the Annihilator_GNJ", "Kai'Shi, Anguished One_GNJ", "Kalak Culler_OPH", "Kareki Retainer_TOJ", "Kareki Vanguard_TOJ", "Kenleigh, Liege of Redemption_HZN", "Kinjiru Blackguard_TOJ", "Kugoja, Perished Conduit_GNJ", "Lha Reckoner_OPH", "Lifebreather_OPH", "Lives Redeemed_TOJ", "Lizhao, Lord of the Yaogu_GNJ", "Lunar Defractor_OPH", "Moranai Survivalist_TOJ", "Mortal Tapestry_TOJ", "Moth-Heart Husk_BYK", "Profaner of Souls_TOJ", "Raikai Raider_TOJ", "Ravaging Ghoul_GNJ", "Reclaimed Kalak_OPH", "Red Flower Assassin_TOJ", "Remembrance of Light_DHL", "Remnant of the Hunt_BYK", "Resolution of Stone_DHL", "Revived Colpah_ORP", "Rotted Kalak_ORP", "Scion of Fecundity_DHL", "Settlement Scout_BYK", "Shattered Mirrorwalker_ORP", "Shengin Renegade_TOJ", "Shredskin Sky Horror_GNJ", "Sightless Blight_GNJ", "Silver-Dawn Elder_BYK", "Skeletal Shredwing_GNJ", "Spirit Keeper_TOJ", "Stargaze Spirit_OPH", "Still-Smoke Hunter_BYK", "Still-Smoke Stitcher_BYK", "Strength of the Patient_DHL", "Tomb Scavenger_GNJ", "Twisted Echo_ORP", "Undead Archivist_GNJ", "Undeath Comes_GNJ", "Wild Hermit_ORP", "Wings of the Moon_OPH"];
 
 #[test]fn ordinary_copy_token_with_revive_ability_is_not_a_revive_completion(){
  for route in 0..2{let mut game=setup();game.create_object_from_definition(&named("Kugoja, Perished Conduit")[route],A,ironsmith::Zone::Battlefield);game.create_object_from_definition(&named("Tomb Scavenger")[route],A,ironsmith::Zone::Battlefield);let original=game.create_object_from_definition(&named("Revived Colpah")[route],A,ironsmith::Zone::Battlefield);

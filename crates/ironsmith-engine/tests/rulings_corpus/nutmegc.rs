@@ -14,17 +14,7 @@ use ironsmith::{
     },
     object::AttachmentTarget,
 };
-const C: PlayerId = PlayerId(2);
 const P: CounterType = CounterType::PlusOnePlusOne;
-fn table(n: usize) -> GameState {
-    let mut g = GameState::new((0..n).map(|i| format!("Player {i}")).collect(), 40);
-    g.turn.active_player = A;
-    g.turn.turn_number = 2;
-    g.turn.priority_player = Some(A);
-    g.turn.phase = Phase::FirstMain;
-    g.turn.step = None;
-    g
-}
 fn named(name: &str, route: &str) -> CardDefinition {
     subject(&json!({"route":route,"faces":[name]})).remove(0)
 }
@@ -299,24 +289,6 @@ fn spell(g: &mut GameState, d: &CardDefinition, p: PlayerId, ts: Vec<Target>, n:
     }
     g.push_to_stack(StackEntry::new(x, p).with_targets(ts).with_x(n));
     x
-}
-fn ability(g: &mut GameState, x: ObjectId, trig: bool, ts: Vec<Target>) {
-    let (i, prog) = g
-        .current_abilities(x)
-        .unwrap()
-        .into_iter()
-        .enumerate()
-        .find_map(|(i, a)| match a.kind {
-            AbilityKind::Activated(a) if !trig => Some((i, a.effects)),
-            AbilityKind::Triggered(t) if trig => Some((i, t.effects)),
-            _ => None,
-        })
-        .unwrap();
-    g.push_to_stack(
-        StackEntry::ability(x, A, prog)
-            .with_ability_index(i)
-            .with_targets(ts),
-    );
 }
 fn activate(g: &mut GameState, x: ObjectId, dm: &mut Decide) {
     let action = ironsmith::compute_legal_actions(g, A)

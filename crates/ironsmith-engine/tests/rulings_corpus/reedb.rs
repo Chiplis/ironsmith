@@ -85,14 +85,6 @@ fn stage(g: &mut GameState, d: &CardDefinition, p: PlayerId, ts: Vec<Target>) ->
     g.push_to_stack(StackEntry::new(s, p).with_targets(ts));
     s
 }
-fn enter(g: &mut GameState, d: &CardDefinition, p: PlayerId) -> ObjectId {
-    let s = stage(g, d, p, vec![]);
-    let k = g.object(s).unwrap().stable_id;
-    resolve(g);
-    let x = g.find_object_by_stable_id(k).unwrap();
-    assert!(g.battlefield.contains(&x));
-    x
-}
 fn pend(g: &mut GameState) -> TriggerQueue {
     let mut q = TriggerQueue::new();
     try_drain_pending_trigger_events(g, &mut q).unwrap();

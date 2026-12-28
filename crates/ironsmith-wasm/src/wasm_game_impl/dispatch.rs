@@ -904,6 +904,39 @@ mod dispatch_tests {
     }
 
     #[test]
+    fn an_ordinary_draw_stays_open_in_its_prompt_and_after_the_answer_replays_it() {
+        let _id_counter_guard = crate::test_id_counter_guard();
+        let mut wasm = WasmGame::new();
+        wasm.initialize_empty_match(vec!["Alice".into(), "Bob".into()], 20, 1);
+        let owner = PlayerId::from_index(0);
+        for slot in 0..3 {
+            wasm.game.create_hidden_card_placeholder(owner, Zone::Library, slot, format!("ziffle:deck:{slot}"));
+        }
+        let checkpoint = wasm.capture_replay_checkpoint();
+        wasm.pending_replay_action = Some(PendingReplayAction {
+            checkpoint, root: ReplayRoot::Advance, nested_answers: Vec::new(),
+        });
+        // The prompt that follows the draw shows it; the match has not drawn yet.
+        let mut view = wasm.game.clone();
+        let drawn = view.draw_cards(owner, 1)[0];
+        wasm.pending_decision_game = Some(Box::new(view));
+        let reveal = wasm.validate_hidden_position_reveal(&RevealHiddenPositionInput {
+            owner: 0, object_id: Some(drawn.0), position: 2, original_slot: 7, card_name: "Mountain".into(),
+            position_commitment: Some("ziffle:deck:2".into()), commitment: Some("manifest:7".into()),
+            recompute_decision: false,
+        }).unwrap();
+        wasm.apply_validated_hidden_position_reveal(&reveal).unwrap();
+        let view = wasm.pending_decision_game.as_deref().unwrap();
+        assert_eq!(view.object(drawn).unwrap().name, "Mountain");
+        assert_eq!(view.hidden_card_info(drawn).unwrap().zone, Zone::Hand);
+        assert_eq!(wasm.hidden_card_opening_export(drawn).unwrap().card, "Mountain");
+        let mut replayed = (*wasm.pending_replay_action.as_ref().unwrap().checkpoint.game).clone();
+        let redrawn = replayed.draw_cards(owner, 1)[0];
+        assert_eq!(replayed.object(redrawn).unwrap().name, "Mountain");
+        assert_eq!(replayed.hidden_card_info(redrawn).unwrap().zone, Zone::Hand);
+    }
+
+    #[test]
     fn known_hidden_reveal_preserves_physical_identity_and_current_characteristics() {
         let _id_counter_guard = crate::test_id_counter_guard();
         for (printed_name, current_name, copies) in [
@@ -1690,6 +1723,7 @@ impl WasmGame {
             pending_action_checkpoint: None,
             pending_live_action_root: None,
             action_draft: ActionDraftMode::Off,
+            prompt_follows_action: false,
             payment_disclosure: None,
             payment_disclosure_generation: 0,
             pending_live_continuation: None,
@@ -3052,13 +3086,36 @@ impl WasmGame {
             }
             Ok(())
         };
-        if let Some(replay) = self.pending_replay_action.as_mut() { install(&mut replay.checkpoint)?; }
+        // An open prompt shows its own copy of the game and is answered by
+        // replaying from its checkpoint. The card may already exist in both (an
+        // ordinary draw), so open it there too or the answer hides it again.
+        let open = |game: &mut GameState| {
+            let Some((object_id, zone)) = hidden_position_continuation_target(game.hidden_card_entries(),
+                reveal.owner, reveal.input.position, reveal.input.position_commitment.as_deref()) else { return };
+            if !game.is_hidden_card_placeholder(object_id) { return; }
+            game.register_linked_face_family_from_catalog(&reveal.definition, registry);
+            if game.reveal_hidden_card_with_definition(object_id, &reveal.definition).is_some() {
+                game.set_hidden_card_info(object_id, ironsmith::game_state::HiddenCardInfo { zone, ..reveal.updated_info.clone() });
+            }
+        };
+        if let Some(view) = self.pending_decision_game.as_deref_mut() { open(view); }
+        if let Some(replay) = self.pending_replay_action.as_mut() {
+            install(&mut replay.checkpoint)?;
+            replay.checkpoint.id_counters.card = counters.card;
+            open(&mut replay.checkpoint.game);
+        }
         if let Some(continuation) = self.pending_live_continuation.as_mut() {
             install(&mut continuation.checkpoint)?;
             continuation.speculative_progress = None;
         }
-        if let Some(checkpoint) = self.pending_action_checkpoint.as_mut() { install(checkpoint)?; }
-        if let Some(checkpoint) = self.priority_epoch_checkpoint.as_mut() { install(checkpoint)?; }
+        for checkpoint in [&mut self.pending_action_checkpoint, &mut self.priority_epoch_checkpoint]
+            .into_iter()
+            .flatten()
+        {
+            install(checkpoint)?;
+            checkpoint.id_counters.card = counters.card;
+            open(&mut checkpoint.game);
+        }
         Ok(())
     }
 
@@ -4752,6 +4809,7 @@ impl WasmGame {
                 skip_triggers,
                 &mut replay_dm,
             );
+            self.prompt_follows_action = replay_dm.prompt_follows_action;
             let (pending_context, viewed_cards, audit_viewed_cards, pending_game) = replay_dm.finish();
             self.active_viewed_cards = viewed_cards;
             self.active_audit_viewed_cards = audit_viewed_cards;
@@ -5902,6 +5960,7 @@ impl WasmGame {
                     &response,
                     &mut live_dm,
                 );
+                self.prompt_follows_action = live_dm.prompt_follows_action;
                 let (pending_context, viewed_cards, audit_viewed_cards, pending_game) = live_dm.finish();
                 self.pending_decision_game = pending_game;
                 self.active_viewed_cards =

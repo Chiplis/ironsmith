@@ -2780,7 +2780,8 @@ export function usePeerLobbyValidation(base, servicesRef) {
             requestId: String(message.requestId || ""),
             requestPayload,
             requestPayloadHash: await sha256Hex(canonicalMultiplayerPayload(requestPayload)),
-            responseTimeoutMs: ziffleRevealTokenTimeoutMs(cardPositions.length, ceremony),
+            responseTimeoutMs: Math.max(
+              ziffleRevealTokenTimeoutMs(cardPositions.length, ceremony), PROTOCOL_RESPONSE_TIMEOUT_MS),
             requestedAtMs: Date.now(),
           })
         );
@@ -3085,9 +3086,9 @@ export function usePeerLobbyValidation(base, servicesRef) {
         setStatus(`Waiting for ${peerLabel} to generate hidden-card reveal payloads`);
         const requestId = makeZiffleRequestId("ziffle-reveal");
         const revealTokenTimeoutMs = ziffleRevealTokenTimeoutMs(positions.length, ceremony);
-        const responseTimeoutMs = actionAuthorization
-          ? revealTokenTimeoutMs
-          : Math.max(revealTokenTimeoutMs, PROTOCOL_RESPONSE_TIMEOUT_MS);
+        // An unanswered request becomes a forfeit claim, so the per-card budget
+        // may only extend the general response allowance, never shorten it.
+        const responseTimeoutMs = Math.max(revealTokenTimeoutMs, PROTOCOL_RESPONSE_TIMEOUT_MS);
         const requestDiagnostics = {
           requestId,
           localPeerId: String(session.localPeerId || ""),

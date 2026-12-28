@@ -448,7 +448,7 @@ impl WasmGame {
             return self.dispatch_routed_command(command, command_decode_ms);
         }
         let before = RuntimeSavepoint::capture(self);
-        let answer = self.command_to_replay_answer(&context, command.clone())?;
+        let answer = self.declared_command_answer(&context, command.clone())?;
         self.payment_disclosure_precheck(&answer)
             .map_err(|error| payment_disclosure_error(&error))?;
         self.commit_payment_command_disclosure(&context, &answer)
@@ -528,7 +528,7 @@ impl WasmGame {
                 .as_ref()
                 .map(|committed| committed.disclosed_objects.clone())
                 .unwrap_or_default();
-            let answer = self.command_to_replay_answer(&context, command)?;
+            let answer = self.declared_command_answer(&context, command)?;
             self.payment_disclosure_precheck(&answer)
                 .map_err(|error| payment_disclosure_error(&error))?;
             self.commit_payment_command_disclosure(&context, &answer)
@@ -651,12 +651,29 @@ impl WasmGame {
 }
 
 impl WasmGame {
+    /// Resolve a command that has not been dispatched yet. A hidden card cast
+    /// face down is legal only by the kind declared with the command, which
+    /// dispatch records. Honour it here without leaving a claim behind.
+    fn declared_command_answer(
+        &mut self, context: &DecisionContext, command: UiCommand,
+    ) -> Result<ReplayDecisionAnswer, JsValue> {
+        let undeclared = match &command {
+            UiCommand::PriorityAction { action_ref: Some(action_ref), .. } => face_down_cast_claim_for_action_ref(action_ref),
+            _ => None,
+        }.filter(|(spell, _)| self.game.hidden_face_down_cast_claim(*spell).is_none()
+            && self.game.object(*spell).is_some_and(|object| !matches!(object.zone, Zone::Battlefield | Zone::Stack)));
+        if let Some((spell, kind)) = undeclared { self.game.set_hidden_face_down_cast_claim(spell, kind); }
+        let answer = self.command_to_replay_answer(context, command);
+        if let Some((spell, _)) = undeclared { self.game.clear_hidden_face_down_cast_claim(spell); }
+        answer
+    }
+
     fn retain_payment_disclosure_command(&mut self, command: UiCommand) -> Result<JsValue, JsValue> {
         let context = self
             .pending_decision
             .clone()
             .ok_or_else(|| payment_disclosure_error("no payment decision to recover"))?;
-        let answer = self.command_to_replay_answer(&context, command)?;
+        let answer = self.declared_command_answer(&context, command)?;
         self.payment_disclosure_precheck(&answer)
             .map_err(|error| payment_disclosure_error(&error))?;
         self.commit_payment_command_disclosure(&context, &answer)

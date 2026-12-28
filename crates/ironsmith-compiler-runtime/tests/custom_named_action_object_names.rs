@@ -2,7 +2,7 @@
 use ironsmith::{GameState,ObjectId,PlayerId,Zone};
 use ironsmith::effects::{EffectContext,execute_effect};
 use ironsmith::target::{ChooseSpec,ObjectFilter,PlayerFilter};
-const A:PlayerId=PlayerId(0);const B:PlayerId=PlayerId(1);
+const A:PlayerId=PlayerId(0);
 // Public frozen-condition API: the engine's filter matcher is crate-private.
 fn snapshot_matches(game:&GameState,filter:&ObjectFilter,snapshot:&ironsmith::snapshot::ObjectSnapshot,source:ObjectId,you:PlayerId)->bool{
  let mut ctx=EffectContext::new_default(source,you);ctx.set_tagged_objects("test_snapshot",vec![snapshot.clone()]);

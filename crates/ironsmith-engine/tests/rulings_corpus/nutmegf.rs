@@ -430,61 +430,7 @@ fn draw(g: &mut GameState, n: i32) {
         g.queue_trigger_event(e.provenance(), e);
     }
 }
-fn start(g: &mut GameState, x: ObjectId) -> usize {
-    g.turn.phase = Phase::Combat;
-    g.turn.step = Some(Step::BeginCombat);
-    let mut q = TriggerQueue::new();
-    generate_and_queue_step_triggers(g, &mut q);
-    stack(g, q, x)
-}
-fn modes(g: &mut GameState, c: &Case, ms: Vec<usize>) {
-    let e = g.stack.last().unwrap();
-    if !e.targets.is_empty() {
-        let req = ironsmith::game_loop::extract_target_requirements_from_program_with_modes(
-            g,
-            c.def.spell_effect.as_ref().unwrap(),
-            A,
-            Some(e.object_id),
-            Some(&ms),
-        );
-        let assignments =
-            ironsmith::game_loop::build_target_assignments(&req, &e.targets, 0).unwrap();
-        g.stack.last_mut().unwrap().target_assignments = assignments;
-    }
-    g.stack.last_mut().unwrap().chosen_modes = Some(ms);
-}
-use ironsmith::{
-    combat_state::declare_blockers, decision::BlockerDeclaration,
-    game_loop::apply_blocker_declarations,
-};
-fn block(g: &mut GameState, ds: &[(ObjectId, ObjectId)]) -> TriggerQueue {
-    g.turn.step = Some(Step::DeclareBlockers);
-    let mut combat = g.combat.take().unwrap();
-    let ds = ds
-        .iter()
-        .map(|&(b, x)| BlockerDeclaration {
-            blocker: b,
-            blocking: x,
-        })
-        .collect::<Vec<_>>();
-    let mut q = TriggerQueue::new();
-    apply_blocker_declarations(g, &mut combat, &mut q, &ds, B).unwrap();
-    g.combat = Some(combat);
-    q
-}
-fn damage(g: &mut GameState) {
-    g.turn.step = Some(Step::CombatDamage);
-    let state = g.combat.clone().unwrap();
-    ironsmith::execute_combat_damage_step(g, &state, false);
-}
 
-fn legal(g: &GameState, ds: &[(ObjectId, ObjectId)]) -> bool {
-    let mut h = g.clone();
-    h.turn.step = Some(Step::DeclareBlockers);
-    let mut co = h.combat.take().unwrap();
-    h.combat = Some(co.clone());
-    declare_blockers(&h, &mut co, ds.to_vec()).is_ok()
-}
 fn upkeep(g: &mut GameState, x: ObjectId) {
     g.turn.phase = Phase::Beginning;
     g.turn.step = Some(Step::Upkeep);
@@ -506,40 +452,12 @@ fn step(g: &mut GameState, st: Step) -> TriggerQueue {
 fn runq(g: &mut GameState, mut q: TriggerQueue, d: &mut Decide) {
     put_triggers_on_stack_with_dm(g, &mut q, d).unwrap();
 }
-fn mana(g: &mut GameState, x: ObjectId, last: bool) {
-    let mut all = ironsmith::compute_legal_actions(g, A)
-        .unwrap()
-        .into_iter()
-        .filter_map(|a| match a {
-            LegalAction::ActivateManaAbility {
-                source,
-                ability_index,
-            } if source == x => Some(ability_index),
-            _ => None,
-        });
-    let idx = if last { all.last() } else { all.next() }.unwrap();
-    ironsmith::special_actions::perform_activate_mana_ability(
-        g,
-        A,
-        x,
-        idx,
-        &mut Decide {
-            red: last,
-            ..Default::default()
-        },
-    )
-    .unwrap();
-}
 fn action(g: &GameState, x: ObjectId) -> Vec<LegalAction> {
     ironsmith::compute_legal_actions(g, A)
         .unwrap()
         .into_iter()
         .filter(|a| matches!(a,LegalAction::ActivateAbility{source,..}if *source==x))
         .collect()
-}
-fn last(g: &mut GameState, x: ObjectId, d: &mut Decide) {
-    let a = action(g, x).pop().unwrap();
-    super::myriad::act(g, A, a, d).unwrap();
 }
 fn combat(g: &mut GameState) -> TriggerQueue {
     g.turn.step = Some(Step::CombatDamage);

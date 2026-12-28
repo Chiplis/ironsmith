@@ -483,6 +483,16 @@ fn controller_antecedent_tag(refs: &ReferenceEnv) -> Option<&TagKey> {
                     == crate::tag::CompilerReferenceTag::OffBattlefieldCardAntecedent.as_str()
         });
     if !is_off_battlefield_card {
+        // "Whenever this creature becomes the target of a spell, ... that
+        // spell's controller": the targeted permanent is this source, whose
+        // controller is "you", so the reference names the targeting spell.
+        if last.as_str() == crate::tag::CompilerReferenceTag::Triggering.as_str()
+            && let Some(spell) = refs
+                .snapshot_bindings
+                .antecedent(SnapshotAntecedent::TargetingSpell)
+        {
+            return Some(spell);
+        }
         return Some(last);
     }
     refs.snapshot_bindings

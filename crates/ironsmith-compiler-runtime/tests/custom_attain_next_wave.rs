@@ -3,20 +3,6 @@
 mod source_support;
 use ironsmith::{CardDefinition, GameState, PlayerId, Zone};
 const A: PlayerId = PlayerId(0);
-fn definitions(id: &str) -> Vec<[CardDefinition; 2]> {
-    let fixture: serde_json::Value = serde_json::from_str(include_str!(
-        "../../../fixtures/custom_mechanics/msem-final-abilities.json"
-    ))
-    .unwrap();
-    let row = fixture["mechanics"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|row| row["id"] == id)
-        .unwrap();
-    let card = &row["representative_cards"][0];
-    source_support::linked_definitions(card).unwrap()
-}
 fn independent_definitions(name:&str,text:&str)->[CardDefinition;2] {
     source_support::definitions(&serde_json::json!({"name":name,"executable_text":text})).unwrap()
 }

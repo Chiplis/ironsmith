@@ -1304,6 +1304,62 @@ fn default_trigger_last_object_prelude(
     }
 }
 
+fn is_targeted_by_spell_trigger(trigger: &TriggerSpec) -> bool {
+    match trigger {
+        TriggerSpec::WithIntro { trigger, .. } => is_targeted_by_spell_trigger(trigger),
+        TriggerSpec::ThisBecomesTargetedBySpell(_) => true,
+        _ => false,
+    }
+}
+
+/// "Whenever this creature becomes the target of a spell, counter that spell
+/// unless its controller discards a card." The event names two objects: "it"
+/// is the targeted permanent, and "that spell" the spell targeting it. The
+/// reader binds "that spell" to the triggering object, as in a cast trigger,
+/// while "it" is still unresolved here, so only the explicit form is rebound.
+fn bind_targeting_spell(effects: &mut [EffectAst], trigger: &TriggerSpec) {
+    use ironsmith_core::tag::TagKeyWalk;
+    if !is_targeted_by_spell_trigger(trigger) {
+        return;
+    }
+    let targeting = crate::tag::CompilerReferenceTag::TriggeringSource.key();
+    for effect in effects {
+        effect.map_tag_keys(&mut |key| {
+            if key.as_str() == crate::tag::CompilerReferenceTag::Triggering.as_str() {
+                *key = targeting.clone();
+            }
+        });
+    }
+}
+
+/// Record the targeting spell as the object of "that spell's controller".
+fn import_targeting_spell(imports: &mut ReferenceImports, trigger: &TriggerSpec) {
+    if is_targeted_by_spell_trigger(trigger) {
+        imports.snapshot_bindings.set_antecedent(
+            SnapshotAntecedent::TargetingSpell,
+            Some(crate::tag::CompilerReferenceTag::TriggeringSource.key()),
+        );
+    }
+}
+
+/// Whether the effect names the controller of its object antecedent.
+fn names_antecedent_controller(effect: &EffectAst) -> bool {
+    use ironsmith_core::tag::TagKeyWalk;
+    let mut found = false;
+    effect.clone().map_player_refs(&mut |reference| {
+        found |= matches!(
+            reference.downcast_ref::<crate::cards::builders::PlayerAst>(),
+            Some(crate::cards::builders::PlayerAst::ItsController)
+        ) || matches!(
+            reference.downcast_ref::<PlayerFilter>(),
+            Some(PlayerFilter::ControllerOf(crate::filter::ObjectRef::Tagged(tag)))
+                if tag.as_str() == crate::tag::CompilerReferenceTag::It.as_str()
+        );
+        found
+    });
+    found
+}
+
 /// A coordinated "destroy both creatures" body names the ability source in
 /// its first arm and the combat-event participant in its second. Compiling the
 /// source arm updates the ordinary last-object frame, so leaving the second
@@ -2926,6 +2982,15 @@ fn stage_effects_from_normalized(
     )?;
 
     if include_trigger_prelude {
+        let names_targeting_spell_controller = imports
+            .snapshot_bindings
+            .antecedent(SnapshotAntecedent::TargetingSpell)
+            .is_some()
+            && annotated.effects.iter().any(|annotated| {
+                annotated.in_env.known_last_object_tag().is_some_and(|tag| {
+                    tag.as_str() == crate::tag::CompilerReferenceTag::Triggering.as_str()
+                }) && names_antecedent_controller(&annotated.effect)
+            });
         let needs_triggering_prelude = annotated
             .effects
             .iter()
@@ -2970,7 +3035,7 @@ fn stage_effects_from_normalized(
             }
             prelude.insert(0, default_prelude);
         }
-        if references_triggering_source {
+        if references_triggering_source || names_targeting_spell_controller {
             prelude.insert(
                 0,
                 EffectPreludeTag::TriggeringSource(
@@ -3797,6 +3862,7 @@ pub fn stage_effects_with_trigger_context_for_lowering(
     imports.source_object_antecedent |= trigger.is_some_and(trigger_has_source_attack_antecedent);
     if let Some(trigger) = trigger {
         import_triggering_stack_targets(&mut imports, trigger);
+        import_targeting_spell(&mut imports, trigger);
         import_named_action_object_roles(&mut imports, trigger);
         import_triggering_attacker_kind(&mut imports, trigger);
     }
@@ -3804,6 +3870,7 @@ pub fn stage_effects_with_trigger_context_for_lowering(
     if let Some(trigger) = trigger {
         preserve_copy_reference_kind_from_trigger(&mut normalized, trigger);
         bind_entrant_transform(&mut normalized, trigger);
+        bind_targeting_spell(&mut normalized, trigger);
         bind_post_copy_cast_spell_exile_to_triggering_object(&mut normalized, trigger);
         bind_unblocked_trigger_attacker_combat_assignment(&mut normalized, trigger);
         bind_cast_trigger_entry_grants_to_source(&mut normalized, trigger);
@@ -4359,6 +4426,7 @@ pub fn stage_owned_triggered_effects_for_lowering(
     }
     preserve_copy_reference_kind_from_trigger(&mut normalized, &trigger);
     bind_entrant_transform(&mut normalized, &trigger);
+    bind_targeting_spell(&mut normalized, &trigger);
     bind_post_copy_cast_spell_exile_to_triggering_object(&mut normalized, &trigger);
     bind_source_and_trigger_object_destroy_pair(&mut normalized, &trigger);
     preserve_blocker_regeneration_followup_as_restriction(&mut normalized, &trigger);
@@ -4671,6 +4739,7 @@ pub fn stage_owned_triggered_effects_for_lowering(
             .set_antecedent(SnapshotAntecedent::SourceSuperseded, Some(event_tag));
     }
     import_triggering_stack_targets(&mut imports, &trigger);
+    import_targeting_spell(&mut imports, &trigger);
     let allow_life_event_value = trigger_allows_event_derived_life_value(&trigger)
         || intervening_if
             .as_ref()

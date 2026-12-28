@@ -27,7 +27,6 @@ struct Plan {
     no: bool,
     last: bool,
     empty: bool,
-    check_turn_order: bool,
     order: Vec<PlayerId>,
     booleans: Vec<PlayerId>,
     legal: Vec<Target>,
@@ -296,20 +295,6 @@ fn cast(g: &GameState, x: ObjectId) -> Option<LegalAction> {
         .unwrap()
         .into_iter()
         .find(|a| matches!(a,LegalAction::CastSpell{spell_id,..}if *spell_id==x))
-}
-fn assigned(g: &mut GameState, d: &CardDefinition, p: PlayerId, ts: Vec<Target>, n: u32) {
-    let x = g.create_object_from_definition(d, p, Stack);
-    let req = ironsmith::game_loop::extract_target_requirements_from_program_with_modes(
-        g,
-        d.spell_effect.as_ref().unwrap(),
-        p,
-        Some(x),
-        None,
-    );
-    let mut e = StackEntry::new(x, p).with_x(n).with_targets(ts);
-    e.target_assignments =
-        ironsmith::game_loop::build_target_assignments(&req, &e.targets, 0).unwrap();
-    g.push_to_stack(e);
 }
 fn blockers(g: &mut GameState, v: &[(ObjectId, ObjectId)]) {
     g.turn.step = Some(Step::DeclareBlockers);

@@ -103,9 +103,6 @@ fn go(g: &mut GameState, ids: &[ObjectId]) -> TriggerQueue {
         &ids.iter().map(|&x| (x, At::Player(B))).collect::<Vec<_>>(),
     )
 }
-fn count(q: &TriggerQueue, id: ObjectId) -> usize {
-    q.entries.iter().filter(|e| e.source == id).count()
-}
 fn targets(g: &mut GameState, q: TriggerQueue, id: ObjectId, n: usize) {
     assert_eq!(stack(g, q, id), n);
     assert_eq!(g.stack.len(), n);

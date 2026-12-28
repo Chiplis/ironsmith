@@ -33,16 +33,16 @@ fn strict_snapshot_and_full_quality_gate() {
     assert!(snapshot.similarity_score >= 0.99, "{snapshot:#?}");
 }
 
-/// Alice controls Triumph with a ten-card library; it is destroyed. Returns
+/// Alice controls Triumph; it is destroyed. Returns
 /// (library names top-first, exile count, Triumph's zone).
-fn dies() -> (Vec<String>, usize, Zone) {
+fn dies(library_size: usize) -> (Vec<String>, usize, Zone) {
     let alice = PlayerId::from_index(0);
     let mut game = GameState::new(vec!["Alice".into(), "Bob".into()], 20);
     game.turn.turn_number = 3;
     game.turn.active_player = alice;
     game.turn.priority_player = Some(alice);
     game.turn.phase = ironsmith::game_state::Phase::FirstMain;
-    for i in 0..10 {
+    for i in 0..library_size {
         game.create_object_from_definition(
             &CardDefinitionBuilder::new(CardId::new(), format!("Card {i}"))
                 .card_types(vec![CardType::Sorcery])
@@ -85,7 +85,7 @@ fn dies() -> (Vec<String>, usize, Zone) {
 
 #[test]
 fn it_and_the_top_six_cards_go_back_on_top() {
-    let (library, exiled, zone) = dies();
+    let (library, exiled, zone) = dies(10);
     assert_eq!(zone, Zone::Library);
     assert_eq!(exiled, 0);
     assert_eq!(library.len(), 11);
@@ -97,4 +97,14 @@ fn it_and_the_top_six_cards_go_back_on_top() {
     assert_eq!(top, expected, "the pile is the old top six plus Triumph");
     let rest: Vec<String> = library[7..].to_vec();
     assert_eq!(rest, ["Card 3", "Card 2", "Card 1", "Card 0"]);
+}
+
+/// With fewer than six cards in the library the ability still triggers, but
+/// exiles nothing and leaves the library alone.
+#[test]
+fn a_short_library_is_left_alone() {
+    let (library, exiled, zone) = dies(5);
+    assert_eq!(zone, Zone::Graveyard);
+    assert_eq!(exiled, 0);
+    assert_eq!(library, ["Card 4", "Card 3", "Card 2", "Card 1", "Card 0"]);
 }

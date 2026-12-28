@@ -193,10 +193,6 @@ fn pt(g: &mut GameState, x: ObjectId, a: i32, b: i32) {
         (Some(a), Some(b))
     );
 }
-fn out(g: &mut GameState, x: ObjectId) {
-    g.move_object_by_effect(x, Zone::Exile).unwrap();
-    g.refresh_continuous_state().unwrap();
-}
 fn bear(g: &mut GameState) -> ObjectId {
     add(g, BEAR, A)
 }

@@ -2516,23 +2516,66 @@ pub(crate) fn describe_face_down_pile_then_restack(effects: &[Effect]) -> Option
         }
         false
     }
-    let body = effects
-        .iter()
-        .filter(|effect| {
-            effect
-                .downcast_ref::<crate::effects::TagTriggeringObjectEffect>()
-                .is_none()
-        })
-        .collect::<Vec<_>>();
+    fn without_trigger_tags(effects: &[Effect]) -> Vec<&Effect> {
+        effects
+            .iter()
+            .filter(|effect| {
+                effect
+                    .downcast_ref::<crate::effects::TagTriggeringObjectEffect>()
+                    .is_none()
+            })
+            .collect()
+    }
+    /// The body of a one-sided check that `left` compares to `right`.
+    fn gated<'a>(
+        effect: &'a Effect,
+        expected: crate::effect::ValueComparisonOperator,
+    ) -> Option<(&'a crate::effect::Value, &'a crate::effect::Value, &'a [Effect])> {
+        let gate = effect.downcast_ref::<crate::effects::ConditionalEffect>()?;
+        let crate::effect::Condition::ValueComparison { left, operator, right } = &gate.condition else {
+            return None;
+        };
+        (*operator == expected && gate.if_false.is_empty())
+            .then_some((left, right, gate.if_true.as_slice()))
+    }
+    use crate::effect::{Value as PileValue, ValueComparisonOperator as Operator};
+    // The pile is exiled all or nothing: the printed "exile it and the top N
+    // cards" implies both the library check around the whole pile and the
+    // check that the object itself was exiled before the library cards are.
+    let mut required_cards = None;
+    let mut body = without_trigger_tags(effects);
+    if let [whole] = body.as_slice()
+        && let Some((PileValue::CardsInLibrary(PlayerFilter::You), required, inner)) =
+            gated(whole, Operator::GreaterThanOrEqual)
+    {
+        required_cards = Some(required);
+        body = without_trigger_tags(inner);
+    }
     let [target_exile_effect, library_exile_effect, if_effect] = body.as_slice() else {
         return None;
     };
+    let mut object_gate = None;
+    let library_exile_effect = match gated(library_exile_effect, Operator::Equal) {
+        Some((PileValue::TaggedSnapshotCount { tag, filter }, PileValue::Fixed(1), [inner]))
+            if *filter == Default::default() =>
+        {
+            object_gate = Some(tag);
+            inner
+        }
+        Some(_) => return None,
+        None => *library_exile_effect,
+    };
     let with_id = library_exile_effect.downcast_ref::<crate::effects::WithIdEffect>();
-    let library_exile = with_id.map_or(*library_exile_effect, |wrapper| &wrapper.effect)
+    let library_exile = with_id.map_or(library_exile_effect, |wrapper| &wrapper.effect)
         .downcast_ref::<crate::effects::ExileTopOfLibraryEffect>()?;
     let [pile_tag] = library_exile.accumulated_tags.as_slice() else {
         return None;
     };
+    if required_cards.is_some_and(|required| *required != library_exile.count)
+        || object_gate.is_some_and(|tag| tag != pile_tag)
+    {
+        return None;
+    }
     let target_exile = unwrap_basic_tag_wrappers(target_exile_effect)
         .downcast_ref::<crate::effects::ExileEffect>()?;
     let branch = if let Some(gate) = if_effect.downcast_ref::<crate::effects::IfEffect>() {

@@ -2,7 +2,7 @@
 use ironsmith::{GameState, ObjectId, PlayerId, Zone};
 use ironsmith::object::CounterType;
 use ironsmith_compiled_artifact::CompiledCardArtifact;
-const A:PlayerId=PlayerId(0);const B:PlayerId=PlayerId(1);
+const A:PlayerId=PlayerId(0);
 #[test]
 fn arbitrary_supplied_names_have_only_their_compiled_program_and_conflicts_are_atomic() {
  let flight=ironsmith_compiler_runtime::compile_to_runtime_definition("Flight program","Type: Creature\nPower/Toughness: 1/1\nFlying",false).unwrap();

@@ -77,6 +77,9 @@ impl WasmGame {
 
     pub(super) fn is_cancelable(&self) -> bool {
         if self.payment_disclosure.is_some() { return false; }
+        // A trigger or state-based choice comes after the drafted action, which
+        // is therefore complete and has to be made public.
+        if self.action_draft == ActionDraftMode::Active && self.prompt_follows_action { return false; }
         if self.resolution_payment_cancel_command().is_some() {
             return true;
         }
@@ -1097,6 +1100,29 @@ impl WasmGame {
         }
     }
 
+    /// The authored line behind each ability of a custom card. A custom
+    /// keyword's identity is an ability with no line of its own, so it is
+    /// skipped; the others stand in the authored order.
+    #[cfg(feature = "dynamic-compile")]
+    fn authored_ability_labels(definition: &CardDefinition, authored: &[String]) -> Vec<String> {
+        let is_identity = |ability: &ironsmith::ability::Ability| {
+            matches!(&ability.kind, ironsmith::ability::AbilityKind::Static(value)
+                if value.custom_keyword_name().is_some())
+        };
+        let printed = definition.abilities.iter().filter(|ability| !is_identity(ability)).count();
+        let mut lines = authored.iter();
+        if authored.len() == definition.abilities.len() {
+            authored.to_vec()
+        } else if authored.len() == printed {
+            definition.abilities.iter()
+                .map(|ability| if is_identity(ability) { None } else { lines.next() })
+                .map(|line| line.cloned().unwrap_or_default())
+                .collect()
+        } else {
+            Vec::new()
+        }
+    }
+
     fn compiled_ability_lines(definition: &CardDefinition) -> Vec<String> {
         if !definition.ability_labels.is_empty() {
             return ironsmith::runtime_display::dedupe_consecutive_lines(
@@ -1452,14 +1478,10 @@ impl WasmGame {
             if let Some(display) = face.display_oracle_text.as_deref() {
                 // Compilation above remains strict. Only the authored surface is
                 // restored; execution retains the expanded, typed effects.
-                definition.canonical_text = display.trim().to_string();
                 let lines: Vec<String> = display.lines().map(str::trim)
                     .filter(|line| !line.is_empty()).map(str::to_string).collect();
-                definition.ability_labels = if lines.len() == definition.abilities.len() {
-                    lines
-                } else {
-                    Vec::new()
-                };
+                definition.ability_labels = Self::authored_ability_labels(&definition, &lines);
+                definition.canonical_text = display.trim().to_string();
             }
             definition.card.linked_face_layout = draft.layout.linked_face_layout();
             definition.card.transforming_dfc = draft.layout == CustomCardLayoutInput::Transform;
@@ -1564,11 +1586,11 @@ impl WasmGame {
         let lines: Vec<String> = display.lines().map(str::trim)
             .filter(|line| !line.is_empty()).map(str::to_string).collect();
         if !lines.is_empty() {
-            let labels = if lines.len() == runtime.abilities.len() { lines.clone() } else { Vec::new() };
+            let labels = Self::authored_ability_labels(&runtime, &lines);
             runtime.canonical_text = lines.join("\n");
             runtime.ability_labels = labels.clone();
             compiler.canonical_text = runtime.canonical_text.clone();
-            compiler.ability_labels = if lines.len() == compiler.abilities.len() { labels } else { Vec::new() };
+            compiler.ability_labels = if labels.len() == compiler.abilities.len() { labels } else { Vec::new() };
         }
         Ok((compiler, runtime, counter_subtypes))
     }
@@ -2768,6 +2790,32 @@ mod custom_adventure_tests {
             ironsmith::runtime_display::compiled_text_lines(&runtime),
             vec!["{T}, Sacrifice this artifact: Add {W} or {G}.".to_string()]
         );
+    }
+
+    /// A custom keyword adds an identity ability that has no printed line. The
+    /// stack still names the other abilities by the lines the author wrote.
+    #[test]
+    fn custom_keyword_cards_and_tokens_keep_their_authored_ability_lines() {
+        let trigger = "Whenever this creature becomes the target of a spell you control, shift.";
+        let face = serde_json::json!({
+            "name": "Shifting Forge", "cardTypes": ["Creature"], "power": "2", "toughness": "2",
+            "customKeywordIdentities": ["shift"],
+            "oracleText": "Flying\nWhenever this creature becomes the target of a spell you control, put a +1/+1 counter on this creature.",
+            "displayOracleText": format!("Flying\n{trigger}"),
+        });
+        let assert_labels = |definition: &CardDefinition| {
+            assert!(definition.abilities.len() > 2, "the keyword identity is an extra ability");
+            assert_eq!(definition.ability_labels.len(), definition.abilities.len());
+            let index = definition.abilities.iter()
+                .position(|ability| matches!(ability.kind, ironsmith::ability::AbilityKind::Triggered(_)))
+                .expect("the trigger compiles");
+            assert_eq!(definition.ability_labels[index], trigger);
+            assert!(definition.ability_labels.iter().any(|label| label == "Flying"));
+        };
+        let token: CustomCardFaceInput = serde_json::from_value(face.clone()).unwrap();
+        assert_labels(&WasmGame::compile_custom_token_face(&token).unwrap().1);
+        let draft: CustomCardInput = serde_json::from_value(serde_json::json!({ "layout": "single", "faces": [face] })).unwrap();
+        assert_labels(&WasmGame::new().compile_custom_card_faces(&draft).unwrap()[0]);
     }
 
     #[test]

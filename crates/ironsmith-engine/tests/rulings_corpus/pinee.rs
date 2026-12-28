@@ -186,10 +186,6 @@ fn damage_step(g: &mut GameState, first: bool) -> TriggerQueue {
     try_drain_pending_trigger_events(g, &mut q).unwrap();
     q
 }
-fn attach(g: &mut GameState, s: ObjectId, x: ObjectId) {
-    assert!(g.attach_object_to_target(s, AttachmentTarget::Object(x)));
-    g.refresh_continuous_state().unwrap();
-}
 fn leave(g: &mut GameState, x: ObjectId) {
     g.move_object_by_effect(x, Zone::Exile).unwrap();
     g.refresh_continuous_state().unwrap();
@@ -210,12 +206,6 @@ fn table() -> GameState {
     g.turn.phase = Phase::FirstMain;
     g.turn.step = None;
     g
-}
-fn deal(g: &mut GameState, x: ObjectId, t: ChooseSpec, n: i32) -> TriggerQueue {
-    let p = g.current_controller(x).unwrap();
-    g.push_to_stack(StackEntry::ability(x, p, vec![Effect::deal_damage(n, t)]));
-    resolve(g, true);
-    pending(g)
 }
 fn fill(g: &mut GameState, p: PlayerId, z: Zone, n: usize) {
     for _ in 0..n {

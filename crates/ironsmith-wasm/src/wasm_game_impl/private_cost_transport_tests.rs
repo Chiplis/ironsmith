@@ -1,31 +1,8 @@
-fn private_transport_copy_owner_payment(owner:&WasmGame,peer:&mut WasmGame) {
-    fn fingerprint(replay:&PendingReplayAction)->(u64,u64){match &replay.nested_answers[0]{
-        ReplayDecisionAnswer::ManaPayment(ironsmith::mana_payment::ManaPaymentResponse::Confirm{plan_id,request_hash})=>(*plan_id,*request_hash),_=>panic!("recorded native confirmation")}}
-    let owner=owner.pending_replay_action.as_ref().unwrap();
-    let peer=peer.pending_replay_action.as_mut().unwrap();
-    assert_eq!(fingerprint(owner),fingerprint(peer),"owner and placeholder peer must propose the same authenticated payment question");
-    // The network carries the OWNER'S signed response, never a separately
-    // generated peer answer that could conceal prompt divergence.
-    peer.nested_answers=owner.nested_answers.clone();
-}
 fn private_transport_payment_answer(wasm:&WasmGame,reservation:&PrivateCostReservation)->ReplayDecisionAnswer {
     let mut dm=WasmReplayDecisionMaker::new(&[]);
     assert!(matches!(stage_private_action(&wasm.game,reservation,&mut dm).unwrap(),PrivateActionStage::AwaitingDecision));
     let Some(DecisionContext::ManaPayment(payment))=dm.pending_context else{panic!("native full price must ask the recorded mana question")};
     ReplayDecisionAnswer::ManaPayment(ironsmith::mana_payment::ManaPaymentResponse::Confirm{plan_id:payment.plan.id,request_hash:payment.plan.request_hash})
-}
-fn private_transport_definitions()->Vec<CardDefinition> {
-    let fixture:serde_json::Value=serde_json::from_str(include_str!("../../../../fixtures/custom_mechanics/msem-premonition-full-source.json")).unwrap();
-    let card=&fixture["mechanics"][0]["representative_cards"][0];
-    assert_eq!(card["source_card_key"],"Cultish Sorcerer_MSY");
-    let text=card["executable_text"].as_str().unwrap();
-    let (direct,loss)=ironsmith_compiler::parse_loss::capture(||ironsmith_registry_test::compile_to_runtime_definition("Cultish Sorcerer",text,false));
-    assert!(!loss.is_lossy(),"{}",loss.reasons_text());let direct=direct.unwrap();
-    let (artifact,loss)=ironsmith_compiler::parse_loss::capture(||ironsmith_compiler_runtime_build::compile_to_artifact("Cultish Sorcerer",text,false));
-    assert!(!loss.is_lossy(),"{}",loss.reasons_text());let (artifact,_)=artifact.unwrap();
-    let artifact=ironsmith_compiled_artifact::CompiledCardArtifact::from_json(&artifact.to_json().unwrap()).unwrap();
-    artifact.validate().unwrap();
-    vec![direct,ironsmith_runtime_catalog::artifact_materializer::materialize_artifact(&artifact).unwrap()]
 }
 fn private_transport_source(wasm:&mut WasmGame,definition:&CardDefinition)->(ObjectId,usize) {
     let source=wasm.game.create_object_from_definition(definition,PlayerId(0),Zone::Hand);
@@ -33,15 +10,6 @@ fn private_transport_source(wasm:&mut WasmGame,definition:&CardDefinition)->(Obj
     let index=definition.abilities.iter().position(|ability|matches!(&ability.kind,ironsmith::ability::AbilityKind::Static(rule)
         if matches!(rule.compiled_model().map(|model|&model.payload),Some(ironsmith_core::StaticAbilityPayload::IntrinsicImmediateAction{..})))).unwrap();
     (source,index)
-}
-fn private_transport_orchestrate_definitions(name:&str)->Vec<CardDefinition>{
-    let fixture:serde_json::Value=serde_json::from_str(include_str!("../../../../fixtures/custom_mechanics/msem-orchestrate-full-19.json")).unwrap();
-    let row=fixture["mechanics"][0]["representative_cards"].as_array().unwrap().iter().find(|row|row["name"]==name).unwrap();
-    let text=row["executable_text"].as_str().unwrap();
-    let (direct,loss)=ironsmith_compiler::parse_loss::capture(||ironsmith_compiler_runtime_build::compile_to_runtime_definition(name,text,false));assert!(!loss.is_lossy(),"{}",loss.reasons_text());
-    let (artifact,loss)=ironsmith_compiler::parse_loss::capture(||ironsmith_compiler_runtime_build::compile_to_artifact(name,text,false));assert!(!loss.is_lossy(),"{}",loss.reasons_text());let (artifact,_)=artifact.unwrap();
-    let restored=ironsmith_compiled_artifact::CompiledCardArtifact::from_json(&artifact.to_json().unwrap()).unwrap();restored.validate().unwrap();
-    vec![direct.unwrap(),ironsmith_runtime_catalog::artifact_materializer::materialize_artifact(&restored).unwrap()]
 }
 #[test]
 fn authenticated_private_action_body_pause_keeps_exact_pending_world_without_publishing_price_twice(){
@@ -88,4 +56,34 @@ fn authenticated_private_action_body_pause_keeps_exact_pending_world_without_pub
     assert_eq!(wasm.game.player(PlayerId(0)).unwrap().mana_pool.total(),0);
     assert_eq!(wasm.game.player(PlayerId(0)).unwrap().life,21);
     assert_eq!(wasm.game.object(wasm.game.find_object_by_stable_id(stable).unwrap()).unwrap().zone,Zone::Exile);
+}
+
+/// Drawing a card opens it by position first and by its committed face when
+/// it is played. A checkpoint that missed the first opening still held the
+/// drawn card under its ciphertext and rejected the second as changed.
+#[test]
+fn a_drawn_cards_position_opening_reaches_every_action_checkpoint(){
+    let _ids=crate::test_id_counter_guard();
+    let mut wasm=WasmGame::new();
+    wasm.initialize_empty_match(vec!["Alice".into(),"Bob".into()],20,1);
+    let position="ziffle:draw-deck:7";
+    let drawn=wasm.game.create_hidden_card_placeholder(PlayerId(0),Zone::Hand,7,position.into());
+    wasm.pending_action_checkpoint=Some(wasm.capture_replay_checkpoint());
+    wasm.priority_epoch_checkpoint=Some(wasm.capture_replay_checkpoint());
+    let input:RevealHiddenPositionInput=serde_json::from_value(serde_json::json!({
+        "owner":0,"objectId":drawn.0,"position":7,"originalSlot":40,"cardName":"Swamp",
+        "positionCommitment":position,"commitment":"private-slot-40",
+    })).unwrap();
+    wasm.ensure_card_definitions_loaded(["Swamp"]);
+    let reveal=wasm.validate_hidden_position_reveal(&input).unwrap();
+    wasm.apply_validated_hidden_position_reveal(&reveal).unwrap();
+    let info=wasm.game.hidden_card_info(drawn).unwrap().clone();
+    wasm.record_verified_public_hidden_opening_input(VerifiedPublicPrivateActionOpening{
+        object_id:drawn.0,owner:0,slot:info.slot,commitment:info.commitment,
+    }).unwrap();
+    for checkpoint in [&wasm.pending_action_checkpoint,&wasm.priority_epoch_checkpoint] {
+        let game=&checkpoint.as_ref().unwrap().game;
+        assert_eq!(game.object(drawn).unwrap().name,"Swamp");
+        assert!(!game.is_hidden_card_placeholder(drawn));
+    }
 }

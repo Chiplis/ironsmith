@@ -416,6 +416,16 @@ test("every casting method retains its identity across a JSON round trip", () =>
   }
 });
 
+test('an opponent accepts a pregame action its own menu hides, but only before the game', () => {
+  const command = { type: 'priority_action', action_ref: { kind: 'use_pregame_action', card_id: 7, ability_index: 0 } };
+  const menu = kind => ({ kind: 'priority', player: 1, analysis_complete: true, actions: [{ index: 0, kind, action_ref: { kind } }] });
+  for (const kind of ['keep_opening_hand', 'continue_pregame']) {
+    assert.equal(isDecisionCommandCompatible(menu(kind), command), true);
+    assert.equal(findPriorityActionForCommand(menu(kind), command), null);
+  }
+  assert.equal(isDecisionCommandCompatible(menu('pass_priority'), command), false);
+});
+
 test('deferred priority menus route structured actions to engine validation without inventing menu entries', () => {
   const decision = { kind: 'priority', player: 0, analysis_complete: false, actions: [] };
   for (const action_ref of [

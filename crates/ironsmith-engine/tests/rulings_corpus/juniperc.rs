@@ -2,7 +2,7 @@
 use super::*;
 use Target::{Object as O, Player as P};
 use ironsmith::{
-    AbilityKind, AttackTarget, AttackerInfo,
+    AbilityKind, AttackerInfo,
     CardType::*,
     CombatState, DecisionMaker, Effect, ManaCost, StackEntry, StaticAbility, Step, Subtype, Target,
     TriggerQueue, Until,
@@ -39,9 +39,6 @@ fn change(g: &mut GameState, id: ObjectId, m: Modification) {
         ContinuousEffect::new(s, A, EffectTarget::Specific(id), m).until(Until::EndOfTurn),
     );
     refresh(g);
-}
-fn hide(g: &mut GameState, id: ObjectId) {
-    change(g, id, Modification::AddAbility(StaticAbility::shroud()));
 }
 fn invalid(g: &GameState) -> bool {
     validate_stack_entry_targets(g, g.stack.last().unwrap())
@@ -148,27 +145,6 @@ fn pending(g: &mut GameState, id: ObjectId) -> TriggerQueue {
     q.entries.retain(|e| e.source == id);
     q
 }
-fn damage(g: &mut GameState, s: ObjectId, attacker: ObjectId) {
-    let mut t = CombatState::default();
-    t.attackers.push(AttackerInfo {
-        creature: attacker,
-        target: AttackTarget::Player(B),
-    });
-    execute_combat_damage_step(g, &t, false);
-    let mut q = pending(g, s);
-    assert_eq!(q.entries.len(), 1);
-    put_triggers_on_stack_with_dm(
-        g,
-        &mut q,
-        &mut Choice {
-            ts: vec![],
-            yes: true,
-            x: 0,
-        },
-    )
-    .unwrap();
-    assert_eq!(g.stack.len(), 1);
-}
 fn stock(g: &mut GameState, p: PlayerId, n: usize) {
     for _ in 0..n {
         g.create_object_from_definition(&body(1).build(), p, Zone::Library);
@@ -229,18 +205,6 @@ fn put(g: &mut GameState, c: &Case) -> ObjectId {
 }
 fn named(route: &str, n: &str) -> CardDefinition {
     subject(&json!({"route":route,"faces":[n]})).remove(0)
-}
-fn step(g: &mut GameState, p: PlayerId, step: Step) -> TriggerQueue {
-    g.turn.active_player = p;
-    g.turn.phase = if step == Step::End {
-        Phase::Ending
-    } else {
-        Phase::Beginning
-    };
-    g.turn.step = Some(step);
-    let mut q = TriggerQueue::new();
-    generate_and_queue_step_triggers(g, &mut q);
-    q
 }
 fn stack(g: &mut GameState, mut q: TriggerQueue, s: ObjectId, n: usize, ts: Vec<Target>) {
     q.entries.retain(|e| e.source == s);

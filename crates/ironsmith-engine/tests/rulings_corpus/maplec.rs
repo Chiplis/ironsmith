@@ -230,12 +230,6 @@ fn program(
     e.targets = ts;
     g.push_to_stack(e)
 }
-fn castable(g: &GameState, x: ObjectId) -> bool {
-    ironsmith::compute_legal_actions(g, A)
-        .unwrap()
-        .iter()
-        .any(|a| matches!(a,LegalAction::CastSpell{spell_id,..}if *spell_id==x))
-}
 fn ability(g: &mut GameState, s: ObjectId, a: bool, n: usize, ts: Vec<Target>) {
     program(g, s, a, n, ts, None)
 }

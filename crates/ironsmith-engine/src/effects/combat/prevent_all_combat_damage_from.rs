@@ -60,7 +60,7 @@ impl EffectExecutor for PreventAllCombatDamageFromEffect {
         // sources. The shield binds that player now and checks the source
         // at each damage event, including later entries and type changes.
         if !self.source.is_target()
-            && let (ChooseSpec::Object(objects) | ChooseSpec::All(objects)) = self.source.base()
+            && let ChooseSpec::Object(objects) | ChooseSpec::All(objects) = self.source.base()
             && matches!(objects.controller.as_ref(),
                 Some(crate::target::PlayerFilter::Target(_) | crate::target::PlayerFilter::AliasedTarget(_)))
             && objects.tagged_constraints.is_empty()

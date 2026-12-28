@@ -6,12 +6,11 @@
    decision has no buttons. */
 @media (min-width:1024px), (min-width:721px) and (min-height:541px) {
   .desktop-decision-strip {
-    --window-height:118px;
     position:absolute;
     left:0;
     right:0;
-    top:calc(var(--phase-strip-top, 0px) + (var(--phase-strip-height, 57px) - var(--window-height)) / 2);
-    height:var(--window-height);
+    top:calc(var(--phase-strip-top, 0px) - var(--decision-strip-rise, 20px));
+    height:var(--decision-strip-height, 150px);
     z-index:240;
     display:flex;
     pointer-events:none;
@@ -449,10 +448,9 @@
 }
 
 @media (min-width:1024px), (min-width:721px) and (min-height:541px) {
-  /* The strip grows with its choices, centered on the phase track. */
+  /* Card choices use the full height of the strip. */
   .desktop-decision-strip:has(.decision-strip-options-row) {
-    --choice-height:clamp(98px, 13vh, 124px);
-    --window-height:calc(var(--choice-height) + 28px);
+    --choice-height:calc(var(--decision-strip-height, 150px) - 28px);
   }
   .desktop-decision-window__body:has(.decision-strip-options-row) {
     overflow:auto hidden !important;
@@ -594,7 +592,6 @@
 @media (min-width:1024px), (min-width:721px) and (min-height:541px) {
   .desktop-decision-strip:has(.decision-options-short) {
     --choice-height:48px;
-    --window-height:118px;
   }
   .desktop-decision-window .decision-options-short {
     justify-content:flex-end !important;
@@ -636,7 +633,6 @@
      last column clear of the fade. */
   .desktop-decision-strip:has(.decision-options-many) {
     --choice-height:26px;
-    --window-height:150px;
   }
   .desktop-decision-window__body:has(.decision-options-many) { mask-image:linear-gradient(90deg, #000 calc(100% - 56px), transparent); }
   .desktop-decision-window .decision-options-many {

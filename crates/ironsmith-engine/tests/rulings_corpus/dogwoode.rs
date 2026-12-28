@@ -305,13 +305,6 @@ fn combat(id: ObjectId) -> CombatState {
     });
     t
 }
-fn step(g: &mut GameState) {
-    g.turn.phase = Phase::Ending;
-    g.turn.step = Some(Step::End);
-    let mut q = TriggerQueue::new();
-    ironsmith::generate_and_queue_step_triggers(g, &mut q);
-    stack(g, q);
-}
 fn printed(g: &mut GameState, s: ObjectId, trig: bool, n: usize, targets: Vec<Target>) {
     g.push_to_stack(entry(g, s, trig, n, targets));
     pop(g)

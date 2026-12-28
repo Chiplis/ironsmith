@@ -398,22 +398,6 @@ fn enter(g: &mut GameState, d: &CardDefinition, dm: &mut Decide) -> ObjectId {
     pop(g, dm);
     g.find_object_by_stable_id(k).unwrap()
 }
-fn draw(g: &mut GameState, n: i32) {
-    let src = g.new_object_id();
-    let result = ironsmith::effects::DrawCardsEffect::you(n)
-        .execute(g, &mut EffectContext::new(src, A, &mut Decide::default()))
-        .unwrap();
-    for e in result.events {
-        g.queue_trigger_event(e.provenance(), e);
-    }
-}
-fn start(g: &mut GameState, x: ObjectId) -> usize {
-    g.turn.phase = Phase::Combat;
-    g.turn.step = Some(Step::BeginCombat);
-    let mut q = TriggerQueue::new();
-    generate_and_queue_step_triggers(g, &mut q);
-    stack(g, q, x)
-}
 fn modes(g: &mut GameState, c: &Case, ms: Vec<usize>) {
     let e = g.stack.last().unwrap();
     if !e.targets.is_empty() {
@@ -448,11 +432,6 @@ fn block(g: &mut GameState, ds: &[(ObjectId, ObjectId)]) -> TriggerQueue {
     apply_blocker_declarations(g, &mut combat, &mut q, &ds, B).unwrap();
     g.combat = Some(combat);
     q
-}
-fn damage(g: &mut GameState) {
-    g.turn.step = Some(Step::CombatDamage);
-    let state = g.combat.clone().unwrap();
-    ironsmith::execute_combat_damage_step(g, &state, false);
 }
 
 fn legal(g: &GameState, ds: &[(ObjectId, ObjectId)]) -> bool {

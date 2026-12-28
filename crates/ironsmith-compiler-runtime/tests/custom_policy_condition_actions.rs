@@ -1,6 +1,6 @@
 //! Generic no-stack condition marking built from status, predicates and transform.
 use ironsmith::{GameState, PlayerId, Zone};
-const A:PlayerId=PlayerId(0);const B:PlayerId=PlayerId(1);
+const A:PlayerId=PlayerId(0);
 #[test]
 fn grouped_status_cleanup_preserves_other_applications_and_expiries() {
  let mut game=GameState::new(vec!["A".into(),"B".into()],20);let definition=ironsmith_compiler_runtime::compile_to_runtime_definition("Grouped state","Type: Enchantment",false).unwrap();let source=game.create_object_from_definition(&definition,A,Zone::Battlefield);

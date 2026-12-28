@@ -292,7 +292,6 @@ fn effect(g: &mut GameState, x: ObjectId, e: Effect) {
     g.push_to_stack(StackEntry::ability(x, A, vec![e]));
     resolve(g);
 }
-const C: PlayerId = PlayerId(2);
 fn three() -> GameState {
     let mut g = GameState::new(vec!["Alice".into(), "Bob".into(), "Carol".into()], 20);
     g.turn.active_player = A;

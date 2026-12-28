@@ -223,12 +223,6 @@ fn kill(g: &mut GameState, x: ObjectId) {
     g.move_object_by_effect(x, GY).unwrap();
     refresh(g)
 }
-fn count(g: &GameState, p: PlayerId, t: Subtype) -> usize {
-    g.battlefield
-        .iter()
-        .filter(|&&x| g.current_controller(x) == Some(p) && g.current_has_subtype(x, t))
-        .count()
-}
 fn record(g: &mut GameState, p: PlayerId, d: &CardDefinition) -> TriggerQueue {
     let x = g.create_object_from_definition(d, p, Zone::Stack);
     g.push_to_stack(StackEntry::new(x, p));
@@ -400,10 +394,6 @@ fn real(g: &mut GameState, c: &Case) -> ObjectId {
         g.register_linked_face_definition(f);
     }
     place(g, A, &c.def)
-}
-fn exile(g: &mut GameState, x: ObjectId) {
-    g.move_object_by_effect(x, Exile).unwrap();
-    refresh(g)
 }
 fn untap(g: &mut GameState, p: PlayerId) {
     g.turn.turn_number += 1;

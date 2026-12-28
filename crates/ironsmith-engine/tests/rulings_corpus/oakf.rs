@@ -328,11 +328,6 @@ fn three() -> GameState {
     g.turn.step = None;
     g
 }
-fn stage(g: &mut GameState, n: &str) {
-    let s = place(g, n, A, Stack);
-    g.push_to_stack(StackEntry::new(s, A));
-    resolve(g)
-}
 fn attack_one(g: &mut GameState, x: ObjectId, d: &mut Plan) {
     let mut q = attack(g, &[x]);
     stack(g, &mut q, d);

@@ -9,14 +9,6 @@ fn definition(name: &str, text: &str) -> ironsmith::cards::CardDefinition {
     let builder = ironsmith_compiler::CardDefinitionBuilder::new(ironsmith_compiler::ids::CardId::new(), name).with_custom_keyword("Gorge");
     ironsmith_compiler::word_claims::with_enforcement_options(true, true, || compile_builder_to_runtime_definition(builder, text, false)).unwrap()
 }
-struct Payment { accept: bool, mode: usize }
-impl DecisionMaker for Payment {
-    fn decide_boolean(&mut self, _: &GameState, _: &BooleanContext) -> bool { self.accept }
-    fn decide_options(&mut self, game: &GameState, ctx: &SelectOptionsContext) -> Vec<usize> {
-        ctx.options.iter().find(|option| option.index == self.mode && option.legal).map(|option| vec![option.index])
-            .unwrap_or_else(|| SelectFirstDecisionMaker.decide_options(game, ctx))
-    }
-}
 #[test]
 fn gorge_group_candidate_keeps_optional_payments_and_rewards_inside_each_recipient() {
     use ironsmith::effects::{EffectContext, ResolvedTarget};

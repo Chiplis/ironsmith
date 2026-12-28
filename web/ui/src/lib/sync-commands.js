@@ -106,6 +106,17 @@ export function isOwnPassCancellation(command, actor) {
           && command.interrupt_at >= 1 && command.interrupt_at <= command.iterations))));
 }
 
+const PREGAME_MENU_KINDS = new Set(["keep_opening_hand", "take_mulligan", "continue_pregame", "begin_game"]);
+
+// Opponents are not shown "begin the game with ..." actions, because even their
+// number describes a hidden hand. Using one is still legal: the engine checks
+// the pregame step, the source card and the ability itself.
+function isHiddenPregameAction(decision, command) {
+  return command.action_ref?.kind === "use_pregame_action"
+    && (decision.actions || []).some(action =>
+      PREGAME_MENU_KINDS.has(action?.action_ref?.kind || action?.kind));
+}
+
 export function isDecisionCommandCompatible(decision, command) {
   if (!command) return false;
   if (command.priority_policy !== undefined
@@ -136,6 +147,7 @@ export function isDecisionCommandCompatible(decision, command) {
       // path because their meaning depends on the completed menu.
       return command.type === "priority_action" && (
         Boolean(findPriorityActionForCommand(decision, command))
+        || isHiddenPregameAction(decision, command)
         || (decision.analysis_complete === false && [
           "play_land", "cast_spell", "open_exiled_card_for_play", "cast_exiled_card_face_down", "activate_ability", "activate_mana_ability",
           "turn_face_up", "special_action", "untap_land",

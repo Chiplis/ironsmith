@@ -369,22 +369,11 @@ fn do_action(g: &mut GameState, x: ObjectId, dm: &mut Picks) {
 fn push(g: &mut GameState, mut q: TriggerQueue, dm: &mut Picks) {
     put_triggers_on_stack_with_dm(g, &mut q, dm).unwrap();
 }
-fn at_combat(g: &mut GameState) -> TriggerQueue {
-    g.turn.phase = Phase::Combat;
-    g.turn.step = Some(Step::BeginCombat);
-    let mut q = TriggerQueue::new();
-    ironsmith::generate_and_queue_step_triggers(g, &mut q);
-    q
-}
 use ironsmith::ColorSet;
 fn hit(g: &mut GameState, x: ObjectId) -> TriggerQueue {
     start(g, &[x]);
     block(g, &[]);
     damage_step(g, false)
-}
-fn pend(g: &mut GameState, dm: &mut Picks) {
-    let q = pending(g);
-    push(g, q, dm);
 }
 use ironsmith::effects::{ApplyContinuousEffect, RuntimeModification};
 fn copy_as(g: &mut GameState, id: ObjectId, other: ObjectId) {

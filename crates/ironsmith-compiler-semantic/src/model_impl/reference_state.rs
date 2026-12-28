@@ -18,6 +18,8 @@ pub enum SnapshotAntecedent {
     TriggerEvent,
     /// The spell or ability whose targets the trigger names.
     TriggeringStackTargets,
+    /// The spell targeting this permanent, when the trigger names both.
+    TargetingSpell,
     /// The previous object displaced by an explicit source subject.
     SourceSuperseded,
     /// The affected object bound as `it` by an event replacement.

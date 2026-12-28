@@ -1,5 +1,4 @@
 //! All immutable Revolution Integrate sources, admitted through actual frontend metadata.
-#[path = "custom_final_next_wave_support.rs"] mod support;
 #[path = "cf8_p08/support.rs"] mod compiled;
 use ironsmith::{Effect, Zone};
 use ironsmith::effects::{EffectContext,execute_effect,LinkExiledCardsEffect};

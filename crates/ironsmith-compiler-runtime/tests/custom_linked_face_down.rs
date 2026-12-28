@@ -3,7 +3,6 @@ use ironsmith::{CardDefinition, Effect, GameState, PlayerId, Zone};
 use ironsmith::effects::{EffectContext, ResolvedTarget, execute_effect};
 use ironsmith_compiled_artifact::CompiledCardArtifact;
 const A: PlayerId = PlayerId(0);
-const B: PlayerId = PlayerId(1);
 fn definitions(text: &str) -> [CardDefinition; 2] { definitions_named("Described entry program", text) }
 fn definitions_named(name: &str, text: &str) -> [CardDefinition; 2] {
     let (result, loss) = ironsmith_compiler::parse_loss::capture(|| ironsmith_compiler::word_claims::with_enforcement_options(true, true, || ironsmith_compiler_runtime::compile_to_artifact(name, text, false)));

@@ -5,7 +5,7 @@ use ironsmith::{
     AbilityKind, AttackTarget as At, AttackerDeclaration, CardType as T, CombatState,
     DecisionMaker, ManaCost, SelectObjectsContext, StackEntry, Step, Subtype, Target, TriggerQueue,
     Until,
-    continuous::{ContinuousEffect, EffectTarget, Modification, PtSublayer},
+    continuous::{ContinuousEffect, EffectTarget, Modification},
     decision::SelectFirstDecisionMaker as First,
     decisions::context::{BooleanContext, SelectOptionsContext, TargetsContext},
     game_loop::{
@@ -14,7 +14,6 @@ use ironsmith::{
     },
     object::AttachmentTarget,
 };
-const C: PlayerId = PlayerId(2);
 const P: CounterType = CounterType::PlusOnePlusOne;
 fn table(n: usize) -> GameState {
     let mut g = GameState::new((0..n).map(|i| format!("Player {i}")).collect(), 40);
@@ -71,17 +70,6 @@ fn change(g: &mut GameState, id: ObjectId, m: Modification) {
     );
     g.refresh_continuous_state().unwrap();
 }
-fn set(g: &mut GameState, x: ObjectId, n: i32) {
-    change(
-        g,
-        x,
-        Modification::SetPowerToughness {
-            power: n.into(),
-            toughness: n.into(),
-            sublayer: PtSublayer::Setting,
-        },
-    );
-}
 fn attach(g: &mut GameState, s: ObjectId, x: ObjectId) {
     assert!(g.attach_object_to_target(s, AttachmentTarget::Object(x)));
     g.refresh_continuous_state().unwrap();
@@ -121,7 +109,7 @@ fn body(sub: Subtype, n: i32, mv: u32) -> CardDefinitionBuilder {
 }
 use Target::{Object as O, Player as Pl};
 use Zone::{Battlefield as F, Exile as X, Graveyard as G, Hand as H, Library as L, Stack as Z};
-use ironsmith::{Effect, EffectContext, EffectExecutor, LegalAction};
+use ironsmith::{Effect, LegalAction};
 #[derive(Default)]
 struct Decide {
     specific: Option<ObjectId>,
@@ -406,70 +394,7 @@ fn enter(g: &mut GameState, d: &CardDefinition, dm: &mut Decide) -> ObjectId {
     pop(g, dm);
     g.find_object_by_stable_id(k).unwrap()
 }
-fn draw(g: &mut GameState, n: i32) {
-    let src = g.new_object_id();
-    let result = ironsmith::effects::DrawCardsEffect::you(n)
-        .execute(g, &mut EffectContext::new(src, A, &mut Decide::default()))
-        .unwrap();
-    for e in result.events {
-        g.queue_trigger_event(e.provenance(), e);
-    }
-}
-fn start(g: &mut GameState, x: ObjectId) -> usize {
-    g.turn.phase = Phase::Combat;
-    g.turn.step = Some(Step::BeginCombat);
-    let mut q = TriggerQueue::new();
-    generate_and_queue_step_triggers(g, &mut q);
-    stack(g, q, x)
-}
-fn modes(g: &mut GameState, c: &Case, ms: Vec<usize>) {
-    let e = g.stack.last().unwrap();
-    if !e.targets.is_empty() {
-        let req = ironsmith::game_loop::extract_target_requirements_from_program_with_modes(
-            g,
-            c.def.spell_effect.as_ref().unwrap(),
-            A,
-            Some(e.object_id),
-            Some(&ms),
-        );
-        let assignments =
-            ironsmith::game_loop::build_target_assignments(&req, &e.targets, 0).unwrap();
-        g.stack.last_mut().unwrap().target_assignments = assignments;
-    }
-    g.stack.last_mut().unwrap().chosen_modes = Some(ms);
-}
-use ironsmith::{
-    combat_state::declare_blockers, decision::BlockerDeclaration,
-    game_loop::apply_blocker_declarations,
-};
-fn block(g: &mut GameState, ds: &[(ObjectId, ObjectId)]) -> TriggerQueue {
-    g.turn.step = Some(Step::DeclareBlockers);
-    let mut combat = g.combat.take().unwrap();
-    let ds = ds
-        .iter()
-        .map(|&(b, x)| BlockerDeclaration {
-            blocker: b,
-            blocking: x,
-        })
-        .collect::<Vec<_>>();
-    let mut q = TriggerQueue::new();
-    apply_blocker_declarations(g, &mut combat, &mut q, &ds, B).unwrap();
-    g.combat = Some(combat);
-    q
-}
-fn damage(g: &mut GameState) {
-    g.turn.step = Some(Step::CombatDamage);
-    let state = g.combat.clone().unwrap();
-    ironsmith::execute_combat_damage_step(g, &state, false);
-}
 
-fn legal(g: &GameState, ds: &[(ObjectId, ObjectId)]) -> bool {
-    let mut h = g.clone();
-    h.turn.step = Some(Step::DeclareBlockers);
-    let mut co = h.combat.take().unwrap();
-    h.combat = Some(co.clone());
-    declare_blockers(&h, &mut co, ds.to_vec()).is_ok()
-}
 fn upkeep(g: &mut GameState, x: ObjectId) {
     g.turn.phase = Phase::Beginning;
     g.turn.step = Some(Step::Upkeep);
@@ -521,19 +446,6 @@ fn action(g: &GameState, x: ObjectId) -> Vec<LegalAction> {
         .into_iter()
         .filter(|a| matches!(a,LegalAction::ActivateAbility{source,..}if *source==x))
         .collect()
-}
-fn last(g: &mut GameState, x: ObjectId, d: &mut Decide) {
-    let a = action(g, x).pop().unwrap();
-    super::myriad::act(g, A, a, d).unwrap();
-}
-fn combat(g: &mut GameState) -> TriggerQueue {
-    g.turn.step = Some(Step::CombatDamage);
-    let cs = g.combat.clone().unwrap();
-    let ev = ironsmith::execute_combat_damage_step(g, &cs, false);
-    let mut q = TriggerQueue::new();
-    ironsmith::game_loop::queue_combat_damage_triggers(g, &ev, &mut q);
-    try_drain_pending_trigger_events(g, &mut q).unwrap();
-    q
 }
 use ironsmith::{
     StaticAbility as S, TriggerEvent,

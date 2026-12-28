@@ -5050,7 +5050,18 @@ mod commander_draft_setup_tests {
             vec![CommanderDraftProductInput::CommanderLegends],
             repeated("Wastes", 58),
             repeated("The Prismatic Piper", 2),
-            Vec::new(),
+            repeated("Wastes", 58),
+        );
+        // Only the five typed basics come from outside the pool; Wastes has
+        // to be drafted like any other card.
+        let mut undrafted = piper.clone();
+        for pool in &mut undrafted.commander_draft.as_mut().unwrap().card_pools {
+            pool.clear();
+        }
+        assert!(
+            validate(&mut game, &undrafted)
+                .unwrap_err()
+                .contains("Wastes is not in that player's Commander Draft card pool")
         );
         validate(&mut game, &piper)
             .expect("Legends permits two Piper commander additions outside the pool");

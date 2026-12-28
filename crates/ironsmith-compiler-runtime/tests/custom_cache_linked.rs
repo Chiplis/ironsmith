@@ -4,8 +4,6 @@ mod custom_final_next_wave_support;
 use ironsmith::{CardDefinition, Effect, GameState, PlayerId, Zone};
 use ironsmith::effects::{EffectContext,execute_effect};
 const A:PlayerId=PlayerId(0);const B:PlayerId=PlayerId(1);
-fn fixture()->serde_json::Value{serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/revolution-cache-linked.json")).unwrap()}
-fn definitions(name:&str)->[CardDefinition;2]{let f=fixture();let source=f["mechanics"].as_array().unwrap().iter().flat_map(|m|m["representative_cards"].as_array().unwrap()).find(|c|c["name"]==name).unwrap();custom_final_next_wave_support::linked_definitions(source).unwrap().remove(0)}
 fn ordinary(name:&str,text:&str)->CardDefinition{ironsmith_compiler_runtime::compile_to_runtime_definition(name,text,false).unwrap()}
 fn game()->GameState{let mut g=GameState::new(vec!["A".into(),"B".into()],20);g.turn.active_player=A;g.turn.priority_player=Some(A);g.turn.phase=ironsmith::game_state::Phase::FirstMain;g.turn.step=None;g}
 #[test]
