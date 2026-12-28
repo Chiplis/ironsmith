@@ -2971,7 +2971,7 @@ fn activate_with_mana_triggers_retaining_state_with_outputs(
     Ok(outputs)
 }
 
-fn finish_mana_activation_with_outputs(
+pub(crate) fn finish_mana_activation_with_outputs(
     game: &mut GameState,
     activation: crate::events::AbilityActivatedEvent,
     decision_maker: &mut dyn crate::decision::DecisionMaker,

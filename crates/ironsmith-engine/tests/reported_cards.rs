@@ -18,6 +18,8 @@ const ALICE: PlayerId = PlayerId(0);
 const BOB: PlayerId = PlayerId(1);
 
 const FILLER: &str = "Mana cost: {9}\nType: Sorcery\nDraw a card.";
+const DRAIN_POWER: &str = "Mana cost: {U}{U}\nType: Sorcery\nTarget player activates a mana ability of each land they control. Then that player loses all unspent mana and you add the mana lost this way.";
+const HIGH_TIDE: &str = "Mana cost: {U}\nType: Instant\nUntil end of turn, whenever a player taps an Island for mana, that player adds an additional {U}.";
 const ISLAND: &str = "Type: Basic Land — Island\n({T}: Add {U}.)";
 
 /// Says yes, attacks with everything, and takes the preferred objects,
@@ -208,13 +210,7 @@ fn high_tide_mana_pays_for_the_next_spell() {
     let mut dm = Player::default();
     library(&mut g, ALICE, 5);
     put(&mut g, "Island", ISLAND, ALICE, Zone::Battlefield);
-    let tide = put(
-        &mut g,
-        "High Tide",
-        "Mana cost: {U}\nType: Instant\nUntil end of turn, whenever a player taps an Island for mana, that player adds an additional {U}.",
-        ALICE,
-        Zone::Hand,
-    );
+    let tide = put(&mut g, "High Tide", HIGH_TIDE, ALICE, Zone::Hand);
     let twice = put(
         &mut g,
         "Think Twice",
@@ -516,4 +512,52 @@ fn forgotten_creation_draw_count(exile_instead: bool) {
         "answers: {:#?}",
         dm.log
     );
+}
+
+#[test]
+fn drain_power_transfers_high_tide_mana_before_resolution_finishes() {
+    let mut g = game();
+    let island = put(&mut g, "Island", ISLAND, BOB, Zone::Battlefield);
+    let tide = put(&mut g, "High Tide", HIGH_TIDE, ALICE, Zone::Hand);
+    let drain = put(&mut g, "Drain Power", DRAIN_POWER, ALICE, Zone::Hand);
+    mana(&mut g, "UUU");
+    let mut dm = Player {
+        targets: vec![Target::Player(BOB)],
+        ..Default::default()
+    };
+    announce(&mut g, tide, &mut dm);
+    settle(&mut g, &mut dm);
+    announce(&mut g, drain, &mut dm);
+    settle(&mut g, &mut dm);
+    assert!(g.is_tapped(island));
+    assert_eq!(g.player(ALICE).unwrap().mana_pool.blue, 2);
+    assert_eq!(g.player(BOB).unwrap().mana_pool.total(), 0);
+}
+
+#[test]
+fn drain_power_leaves_ordinary_tap_triggers_for_the_stack() {
+    let mut g = game();
+    put(&mut g, "Island", ISLAND, BOB, Zone::Battlefield);
+    put(&mut g, "Island", ISLAND, BOB, Zone::Battlefield);
+    put(
+        &mut g,
+        "Manabarbs",
+        "Mana cost: {3}{R}\nType: Enchantment\nWhenever a player taps a land for mana, Manabarbs deals 1 damage to that player.",
+        ALICE,
+        Zone::Battlefield,
+    );
+    let drain = put(&mut g, "Drain Power", DRAIN_POWER, ALICE, Zone::Hand);
+    mana(&mut g, "UU");
+    let mut dm = Player {
+        targets: vec![Target::Player(BOB)],
+        ..Default::default()
+    };
+    announce(&mut g, drain, &mut dm);
+    resolve_stack_entry_with(&mut g, &mut dm)
+        .unwrap()
+        .expect_complete();
+    assert_eq!(g.player(ALICE).unwrap().mana_pool.blue, 2);
+    assert_eq!(g.player(BOB).unwrap().life, 20);
+    settle(&mut g, &mut dm);
+    assert_eq!(g.player(BOB).unwrap().life, 18);
 }
