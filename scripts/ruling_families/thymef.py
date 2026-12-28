@@ -1,0 +1,45 @@
+"""Yusri through Eowyn and earlier omissions."""
+
+CASES = {
+    'Wild-Magic Sorcerer': {75194: 'prior'},
+    'Will Kenrith': {75298: 'prior', 75312: 'prior'},
+    'Winds of Abandon': {75425: 'prior'},
+    'Yavimaya Bloomsage // Channel': {76341: 'prior'},
+    "Yusri, Fortune's Flame": {76585: 'yusri'},
+    'Zacama, Primal Calamity': {76589: 'yusri'},
+    'Zaffai, Thunder Conductor': {76611: 'yusri'},
+    'Zalto, Fire Giant Duke': {76622: 'yusri'},
+    'Zameck Guildmage': {76629: 'yusri'},
+    'Zara, Renegade Recruiter': {76652: 'zara'},
+    'Zariel, Archduke of Avernus': {76664: 'zara', 76665: 'zara'},
+    'Zaxara, the Exemplary': {76667: 'zara', 76668: 'zara', 76670: 'zara', 76671: 'zara'},
+    'Zealot il-Vec': {76672: 'zara'},
+    'Zenos yae Galvus // Shinryu, Transcendent Rival': {76726: 'zenos'},
+    'Zephyrim': {76739: 'zenos', 76744: 'zenos'},
+    'Zevlor, Elturel Exile': {76761: 'zenos'},
+    "Ziatora's Envoy": {76800: 'zenos'},
+    'Zidane, Tantalus Thief': {76802: 'zenos'},
+    'Zimone, Infinite Analyst': {76814: 'zenos'},
+    'Zirda, the Dawnwaker': {76859: 'zenos'},
+    'Zombie Apocalypse': {76924: 'zombies'},
+    'Zopandrel, Hunger Dominus': {76948: 'zombies'},
+    'Zoyowa Lava-Tongue': {76956: 'zombies'},
+    "Zoyowa's Justice": {76963: 'zombies'},
+    'Zuko, Conflicted': {76974: 'zombies'},
+    'Zul Ashur, Lich Lord': {76993: 'zombies'},
+    'Zur the Enchanter': {77002: 'zur'},
+    "Zur's Weirding": {77006: 'zur'},
+    'Zur, Eternal Schemer': {77008: 'zur'},
+    'Zurgo Bellstriker': {77010: 'zur'},
+    'Zurgo Stormrender': {77020: 'zur'},
+    'Zurgo and Ojutai': {77024: 'zur'},
+    'Zurzoth, Chaos Rider': {77027: 'zur'},
+    '_____ _____ Rocketship': {77034: 'zur'},
+    'Éomer, Marshal of Rohan': {80818: 'rohan'},
+    'Éowyn, Fearless Knight': {80820: 'rohan'},
+    'Éowyn, Shieldmaiden': {80823: 'rohan'},
+}
+
+
+def select(row, card):
+    return CASES.get(row["card"], {}).get(row["id"])

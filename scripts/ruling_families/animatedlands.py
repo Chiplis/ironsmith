@@ -1,0 +1,57 @@
+"""Land animations, mana abilities, and changes of type."""
+
+CASES = {
+    2458: ('Animate Artifact', 'animate'),
+    2465: ('Animate Wall', 'animate'),
+    9194: ('C.A.M.P.', 'animate'),
+    15442: ('Darksteel Garrison', 'animate'),
+    10412: ('Celestial Colonnade', 'animate'),
+    24877: ('Forsaken Monument', 'animate'),
+    26262: ('Genju of the Fields', 'animate'),
+    30053: ('Haunted Plate Mail', 'animate'),
+    35420: ('Jolrael, Voice of Zhalfir', 'animate'),
+    35849: ('Kamahl, Fist of Krosa', 'animate'),
+    37438: ('Kormus Bell', 'animate'),
+    37457: ('Koth of the Hammer', 'animate'),
+    38719: ('Life // Death', 'animate'),
+    38736: ('Life and Limb', 'animate'),
+    38737: ('Life and Limb', 'animate'),
+    42753: ("Mishra's Groundbreaker", 'animate'),
+    45583: ('Nissa, Worldwaker', 'animate'),
+    50193: ('Princess Yue', 'animate'),
+    50194: ('Princess Yue', 'animate'),
+    64773: ('Sylvan Awakening', 'animate'),
+    66092: ('Terra Eternal', 'animate'),
+    67696: ('Thelonite Druid', 'animate'),
+    67697: ('Thelonite Druid', 'animate'),
+    75899: ('Woodwraith Corrupter', 'animate'),
+    9252: ('Cactus Preserve', 'animate'),
+    3533: ('Armored Scrapgorger', 'mana'),
+    8400: ('Break the Ice', 'mana'),
+    11542: ('City of Shadows', 'mana'),
+    15560: ("Dawn's Reflection", 'mana'),
+    16711: ('Desolation', 'mana'),
+    21695: ('Everflowing Chalice', 'mana'),
+    24880: ('Forsaken Monument', 'mana'),
+    24881: ('Forsaken Monument', 'mana'),
+    43790: ('Mox Diamond', 'mana'),
+    47494: ('Overabundance', 'historical:zero'),
+    51379: ('Quirion Explorer', 'mana'),
+    54372: ('River of Tears', 'mana'),
+    74195: ("War's Toll", 'mana'),
+    74257: ('Warden of the Wall', 'mana'),
+    76703: ('Zendikar Resurgent', 'mana'),
+    9248: ('Cactus Preserve', 'mana'),
+    37910: ('Lake of the Dead', 'mana'),
+    43822: ('Mu Yanling, Sky Dancer', 'mana'),
+    62145: ('Squandered Resources', 'mana'),
+    71303: ('Undiscovered Paradise', 'mana'),
+    61902: ('Splinter', 'exile'),
+    21128: ('Eradicate', 'exile'),
+}
+
+
+def select(row, card):
+    scenario = CASES.get(row["id"])
+    if scenario and scenario[0] == row["card"]:
+        return scenario[1]

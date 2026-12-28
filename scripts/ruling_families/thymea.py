@@ -1,0 +1,45 @@
+"""Viridian Revel through Volrath’s Laboratory."""
+
+CASES = {
+    'Viridian Revel': {73170: 'first'},
+    'Virulent Sliver': {73275: 'first'},
+    'Vish Kal, Blood Arbiter': {73326: 'first'},
+    'Vishgraz, the Doomhive': {73333: 'first'},
+    'Vision Charm': {73335: 'charm'},
+    'Visions': {73342: 'first'},
+    'Visions of Dread': {73355: 'first'},
+    'Vithian Renegades': {73400: 'first'},
+    'Vito, Fanatic of Aclazotz': {73406: 'first', 73407: 'first'},
+    'Vivien on the Hunt': {73428: 'first'},
+    "Vivien's Jaguar": {73434: 'first'},
+    "Vivien, Monsters' Advocate": {73444: 'vizier'},
+    'Vizier of Deferment': {73463: 'vizier', 73464: 'vizier', 73465: 'vizier'},
+    'Vizier of Many Faces': {73473: 'vizier'},
+    'Vizier of Remedies': {73482: 'first', 73481: 'vizier'},
+    'Vizier of the Anointed': {73486: 'vizier'},
+    'Vodalian Mindsinger': {73528: 'vodalian'},
+    'Vodalian Mystic': {73535: 'vodalian'},
+    'Vodalian War Machine': {73542: 'vodalian'},
+    'Vodalian Wave-Knight': {73543: 'vodalian'},
+    'Voice of Many': {73546: 'vodalian'},
+    'Void': {73566: 'void', 73567: 'void'},
+    'Void Maw': {73601: 'void'},
+    'Void Stalker': {73612: 'void', 73614: 'void'},
+    'Void Winnower': {73619: 'void'},
+    'Voidslime': {73634: 'void'},
+    'Voidwielder': {73655: 'void'},
+    'Volatile Stormdrake': {73681: 'volatile', 73686: 'volatile', 73692: 'volatile'},
+    'Volcanic Offering': {73703: 'offering', 73704: 'offering', 73705: 'offering'},
+    'Volcanic Wind': {73736: 'final'},
+    'Volcano Hellion': {73739: 'final'},
+    'Voldaren Ambusher': {73741: 'final'},
+    'Voldaren Bloodcaster // Bloodbat Summoner': {73742: 'final'},
+    'Voldaren Estate': {73750: 'estate'},
+    'Voldaren Pariah // Abolisher of Bloodlines': {73754: 'final'},
+    'Volition Reins': {73772: 'final'},
+    "Volrath's Laboratory": {73792: 'final', 73793: 'final'},
+}
+
+
+def select(row, card):
+    return CASES.get(row["card"], {}).get(row["id"])

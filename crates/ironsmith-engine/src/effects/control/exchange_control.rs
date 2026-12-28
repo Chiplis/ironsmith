@@ -174,13 +174,18 @@ impl EffectExecutor for ExchangeControlEffect {
                 return Ok(EffectOutcome::resolved());
             }
 
-            let outcomes = crate::effects::continuous::commit_control_assignments(
+            let mut outcomes = crate::effects::continuous::commit_control_assignments(
                 game,
                 ctx,
                 &[(perm1_id, c2), (perm2_id, c1)],
                 crate::effects::continuous::ControlAssignmentPolicy::AllOrNothing,
             )?;
 
+            // "That creature" reads the first affected object. Put the other
+            // permanent first in the result without reordering control effects.
+            if matches!(self.permanent1.base(), ChooseSpec::Source) {
+                outcomes.reverse();
+            }
             Ok(EffectOutcome::aggregate(outcomes))
         } else {
             Ok(EffectOutcome::target_invalid())
@@ -392,10 +397,11 @@ mod tests {
         let result = effect.execute(&mut game, &mut ctx).unwrap();
 
         assert_eq!(result.status, crate::effect::OutcomeStatus::Succeeded);
-        assert_eq!(
-            game.effect_store.continuous_effects.effects_sorted().len(),
-            2
-        );
+        let effects = game.effect_store.continuous_effects.effects_sorted();
+        assert_eq!(effects.len(), 2);
+        assert_eq!(effects[0].applies_to, crate::continuous::EffectTarget::Specific(source));
+        assert_eq!(effects[1].applies_to, crate::continuous::EffectTarget::Specific(target));
+        assert_eq!(result.affected_objects(), Some([target, source].as_slice()));
     }
 
     #[test]

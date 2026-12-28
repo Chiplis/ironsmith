@@ -1,0 +1,52 @@
+"""Mill, reveal, and graveyard selection."""
+_CASES = {
+    3804: ('Ashcoat of the Shadow Swarm', "recover"),
+    8366: ('Breach the Multiverse', "recover"),
+    17020: ('Dig Up the Body', "recover"),
+    17744: ('Dogmeat, Ever Loyal', "recover"),
+    18757: ('Druidic Ritual', "recover"),
+    19365: ('Eccentric Farmer', "recover"),
+    27435: ('Glowspore Shaman', "recover"),
+    29707: ('Halo-Charged Skaab', "recover"),
+    29844: ('Harald Unites the Elves', "recover"),
+    33291: ('Inspiration from Beyond', "recover"),
+    36863: ("King Narfi's Betrayal", "recover"),
+    47557: ('Overlord of the Balemurk', "recover"),
+    48183: ('Path of the Schemer', "recover"),
+    49699: ('Port of Karfell', "recover"),
+    52450: ('Realmbreaker, the Invasion Tree', "recover"),
+    54856: ('Roots of Wisdom', "recover"),
+    56299: ('Sauron, Lord of the Rings', "recover"),
+    65566: ('Technomancer', "recover"),
+    68972: ('Tomb Fortress', "recover"),
+    70580: ('Tyvar, Jubilant Brawler', "recover"),
+    71110: ('Under the Skin', "recover"),
+    13031: ('Consuming Aberration', "reveal"),
+    16775: ('Destroy the Evidence', "reveal"),
+    30719: ('Hermit Druid', "reveal"),
+    42228: ('Mind Grind', "reveal"),
+    2320: ('Angel of Suffering', "angel"),
+    2321: ('Angel of Suffering', "angel"),
+    2322: ('Angel of Suffering', "angel"),
+    30171: ('Head of the Hunt', "grave"),
+    73924: ('Vren, the Relentless', "grave"),
+    68965: ('Tomakul Scrapsmith', "replace"),
+    68966: ('Tomakul Scrapsmith', "replace"),
+    74389: ('Wasteful Harvest', "replace"),
+    8912: ('Bruvac the Grandiloquent', "compare"),
+    67631: ('The Water Crystal', "compare"),
+    31165: ('Hit It!', "compare"),
+    16416: ("Demogorgon's Clutches", "order"),
+    71329: ('Unexpected Results', "return"),
+    71330: ('Unexpected Results', "return"),
+    69340: ("Tracker's Instincts", "mandatory"),
+    45997: ('Nylea, Keen-Eyed', "nylea"),
+    28861: ('Grindstone', "repeat"),
+    44505: ('Narcomoeba', "narco"),
+}
+
+
+def select(row, card):
+    subject, case = _CASES.get(row["id"], (None, None))
+    if subject == row["card"]:
+        return case

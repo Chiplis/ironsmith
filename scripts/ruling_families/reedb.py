@@ -1,0 +1,60 @@
+"""Artifact, combat and timing rulings through Temporal Aperture."""
+
+_CASES = {
+    64947: ("Szadek, Lord of Secrets", "prevent"),
+    65797: ("Temple Altisaur", "prevent"),
+    65799: ("Temple Altisaur", "prevent"),
+    65130: ("Tajuru Preserver", "engine"),
+    65236: ("Tam, the Possibility", "proliferate"),
+    65298: ("Tandem Lookout", "combat"),
+    65303: ("Tangle", "combat"),
+    65564: ("Technodrome", "combat"),
+    65655: ("Teferi's Veil", "combat"),
+    65355: ("Tapestry Warden", "station"),
+    65356: ("Tapestry Warden", "station"),
+    65357: ("Tapestry Warden", "station"),
+    65390: ("Tarmogoyf Nest", "land"),
+    65393: ("Tarnation Vista", "land"),
+    65398: ("Tarrian's Journal // The Tomb of Aclazotz", "tomb"),
+    65400: ("Tarrian's Journal // The Tomb of Aclazotz", "tomb"),
+    65402: ("Tarrian's Journal // The Tomb of Aclazotz", "tomb"),
+    65403: ("Tarrian's Journal // The Tomb of Aclazotz", "tomb"),
+    65404: ("Tasha Yar, Out of Time", "tasha"),
+    65406: ("Tasha, the Witch Queen", "tasha"),
+    65425: ("Taster of Wares", "goblins"),
+    65443: ("Tatterkite", "wither"),
+    65499: ("Tawnos, Solemn Survivor", "copies"),
+    65501: ("Tawnos, Solemn Survivor", "copies"),
+    65502: ("Tawnos, Solemn Survivor", "copies"),
+    65792: ("Tempestra, Dame of Games", "copies"),
+    65504: ("Tawnos, Urza's Apprentice", "ability"),
+    65524: ("Tayam, Luminous Enigma", "ability"),
+    65531: ("Tazri, Beacon of Unity", "unity"),
+    65536: ("Tazri, Beacon of Unity", "unity"),
+    65540: ("Tazri, Stalwart Survivor", "unity"),
+    65550: ("Teachings of the Archaics", "amount"),
+    65558: ("Team Avatar", "amount"),
+    65563: ("Tear Asunder", "exile"),
+    65575: ("Tectonic Giant", "exile"),
+    65614: ("Teferi's Puzzle Box", "box"),
+    65615: ("Teferi's Puzzle Box", "box"),
+    65616: ("Teferi's Realm", "realm"),
+    65617: ("Teferi's Realm", "realm"),
+    65647: ("Teferi's Response", "response"),
+    65656: ("Teferi, Hero of Dominaria", "loyalty"),
+    65671: ("Teferi, Master of Time", "loyalty"),
+    65690: ("Teferi, Who Slows the Sunset", "loyalty"),
+    65715: ("Tel-Jilad Stylus", "wish"),
+    65734: ("Tellah, Great Sage", "tell"),
+    65736: ("Teller of Tales", "tell"),
+    65841: ("Temporal Aperture", "aperture"),
+    65842: ("Temporal Aperture", "aperture"),
+    65843: ("Temporal Aperture", "aperture"),
+}
+
+
+def select(row, card):
+    entry = _CASES.get(row["id"])
+    if entry and entry[0] == row["card"]:
+        return entry[1]
+    return None

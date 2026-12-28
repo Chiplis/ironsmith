@@ -1,0 +1,63 @@
+"""Ice Floe through In Search of Greatness."""
+
+_CASES = {
+    32082: ('Ice Floe', "ice"),
+    32085: ('Ice Floe', "ice"),
+    32097: ('Ice Over', "ice"),
+    32108: ('Icebreaker Kraken', "ice"),
+    32142: ('Icewind Stalwart', "ice"),
+    32143: ('Icewrought Sentry', "ice"),
+    32153: ('Ichneumon Druid', "ice"),
+    32165: ('Ichor Shade', "ice"),
+    32166: ('Ichor Shade', "ice"),
+    32231: ('Idol of False Gods', "idol"),
+    32233: ('Idol of False Gods', "idol"),
+    32236: ('Idol of Oblivion', "idol"),
+    32270: ('Ignite the Future', "idol"),
+    32312: ('Ill-Gotten Gains', "idol"),
+    32317: ('Ill-Tempered Loner // Howlpack Avenger', "idol"),
+    32318: ('Ill-Tempered Loner // Howlpack Avenger', "idol"),
+    32321: ('Illicit Masquerade', "idol"),
+    32351: ('Illuminate History', "idol"),
+    32374: ('Illusionary Armor', "idol"),
+    32381: ('Illusionary Mask', "idol"),
+    32389: ('Illusionary Presence', "illusory"),
+    32390: ('Illusionary Presence', "illusory"),
+    32394: ("Illusionist's Bracers", "illusory"),
+    32401: ("Illusionist's Gambit", "illusory"),
+    32402: ("Illusionist's Gambit", "illusory"),
+    32403: ("Illusionist's Gambit", "illusory"),
+    32409: ('Illusions of Grandeur', "illusory"),
+    32411: ('Illusory Ambusher', "illusory"),
+    32415: ('Illusory Gains', "illusory"),
+    32417: ('Illusory Gains', "illusory"),
+    32418: ('Illusory Gains', "illusory"),
+    32436: ('Immaculate Magistrate', "immortal"),
+    32438: ('Immersturm Predator', "immortal"),
+    32443: ('Immerwolf', "immortal"),
+    32447: ('Imminent Doom', "immortal"),
+    32454: ('Immolation Shaman', "immortal"),
+    32455: ('Immolation Shaman', "immortal"),
+    32457: ('Immortal Coil', "immortal"),
+    32458: ('Immortal Coil', "immortal"),
+    32461: ('Immortal Coil', "immortal"),
+    32462: ('Immortal Coil', "immortal"),
+    32464: ('Immortal Servitude', "immortal"),
+    32528: ('Impatience', "impulse"),
+    32536: ('Impelled Giant', "impulse"),
+    32537: ('Impending Disaster', "impulse"),
+    32565: ('Imperial Recruiter', "impulse"),
+    32602: ('Impostor Syndrome', "impulse"),
+    32619: ('Improvisation Capstone', "impulse"),
+    32628: ('Impulse', "impulse"),
+    32630: ('Impulsive Maneuvers', "impulse"),
+    32656: ('In Search of Greatness', "impulse"),
+    32657: ('In Search of Greatness', "impulse"),
+}
+
+
+def select(row, card):
+    case = _CASES.get(row["id"])
+    if case and case[0] == row["card"]:
+        return case[1]
+    return None

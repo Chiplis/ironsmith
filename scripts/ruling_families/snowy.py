@@ -1,0 +1,58 @@
+"""Snow, land types and conditions during resolution."""
+
+CASES = {
+    8399: ('Break the Ice', 'types'),
+    12821: ('Conifer Wurm', 'types'),
+    13196: ('Conversion', 'types'),
+    15005: ('Cyclopean Tomb', 'types'),
+    25289: ('Frost Bite', 'types'),
+    27596: ('Goblin Caves', 'types'),
+    32137: ('Icequake', 'types'),
+    32393: ('Illusionary Terrain', 'types'),
+    40960: ("Marit Lage's Slumber", 'types'),
+    44513: ('Narfi, Betrayer King', 'types'),
+    48686: ('Phantasmal Terrain', 'types'),
+    54066: ('Rime Dryad', 'types'),
+    67700: ('Thelonite Monk', 'types'),
+    67739: ('Thermal Flux', 'types'),
+    75524: ("Winter's Rest", 'types'),
+    75689: ('Withering Wisps', 'types'),
+    76926: ('Zombie Musher', 'types'),
+    12078: ('Coalition Victory', 'types'),
+    47570: ('Overlord of the Hauntwoods', 'types'),
+    12887: ('Consecrate Land', 'types'),
+    46291: ('Obsidian Charmaw', 'types'),
+    31060: ('High Tide', 'types'),
+    391: ('Acidic Soil', 'lands'),
+    708: ('Aerial Surveyor', 'lands'),
+    2510: ('Ankh of Mishra', 'lands'),
+    5306: ('Barrel Down Sokenzan', 'lands'),
+    5371: ('Baru, Fist of Krosa', 'lands'),
+    19143: ('Dwarven Sea Clan', 'lands'),
+    37984: ('Landslide', 'lands'),
+    40639: ('Manabond', 'lands'),
+    48226: ('Patron of the Moon', 'lands'),
+    55080: ('Rubblehulk', 'lands'),
+    55092: ('Rude Awakening', 'lands'),
+    57738: ('Serendib Djinn', 'lands'),
+    62587: ('Steam Vines', 'lands'),
+    68815: ('Tithe', 'lands'),
+    70519: ('Typhoon', 'lands'),
+    3115: ('Archelos, Lagoon Mystic', 'entry'),
+    19456: ('Echoing Deeps', 'entry'),
+    61465: ('Spelunking', 'entry'),
+    67609: ('The Wandering Minstrel', 'entry'),
+    63309: ('Strict Proctor', 'entry'),
+    64226: ('Supply Caravan', 'entry'),
+    60467: ('Snow Day', 'entry'),
+    7127: ('Blood on the Snow', 'entry'),
+    7136: ('Blood on the Snow', 'entry'),
+    37959: ('Land Tax', 'entry'),
+    71627: ('Untamed Wilds', 'entry'),
+}
+
+
+def select(row, card):
+    scenario = CASES.get(row["id"])
+    if scenario and scenario[0] == row["card"]:
+        return scenario[1]

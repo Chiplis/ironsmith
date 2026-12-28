@@ -35,7 +35,7 @@ def select(row, card):
             return "day-cycle"
         return None
     # Aura attachment and spells on the back need different entry setups.
-    if any(s in back["type_line"] for s in ("Instant", "Sorcery", "Aura")):
+    if any(s in face["type_line"] for face in faces for s in ("Instant", "Sorcery", "Aura")):
         return None
     if text.startswith(("A nonmodal double-faced card enters with its front face up",
                         "A transforming double-faced card enters the battlefield with its front face up")):

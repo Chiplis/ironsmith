@@ -1,0 +1,50 @@
+"""Spell copying, storm and grants of cascade."""
+CASES = {
+    "Krark, the Thumbless": {"divide":[37538],"cast-copy":[37541],"flip":[37543,37546,37547,37551],"gone":[37544,37545],"order":[37549]},
+    "Fork": {"mode":[24814],"resolve-cost":[24817],"self":[24818],"buyback":[24819],"cost":[24823,24824,24827]},
+    "Gandalf, Westward Voyager":{"reveal":[25853,25861,25862,25864,25865],"token":[25854,25860],"divide":[25855]},
+    "Gandalf the White":{"death":[25822,25823],"flash":[25821]},
+    "Gandalf, Friend of the Shire":{"flash":[25829]},
+    "Gandalf's Sanction":{"excess":[25824,25825]},
+    "Gandalf, White Rider":{"bottom":[25866]},
+    "Archmage of Echoes":{"token":[3206,3207]},
+    "Donal, Herald of Wings":{"token":[17840,17841,17842]},
+    "Brass Knuckles":{"token":[8298]},
+    "Combadge":{"token":[12406],"cancel-token":[12407]},
+    "Reflections of Littjara":{"token":[52806,52808,52809],"kindred":[52807]},
+    "Thurid, Mare of Destiny":{"token":[68453,68454,68455],"put":[68456],"kindred":[68457]},
+    "Double Down":{"token":[17967,17968,17973],"kindred":[17970]},
+    "Double Major":{"token":[17974,17975]},
+    "Drafna, Founder of Lat-Nam":{"token":[18105]},
+    "Lithoform Engine":{"token":[39148,39159],"cost":[39155]},
+    "Tomb of Horrors Adventurer":{"token":[68988],"mode":[68992],"counter":[68999],"cost":[69001,69002]},
+    "Verazol, the Split Current":{"token":[72676,72682],"counter":[72673],"cost":[72674,72683],"limited":[72685]},
+    "Cloven Casting":{"cost":[12029,12032],"mode":[12030],"counter":[12033]},
+    "Storm King's Thunder":{"mode":[62999],"cost":[63001,63002],"counter":[63000]},
+    "Mirrorpool":{"cost":[42694,42695,42697]},
+    "Twinning Staff":{"divide":[70355],"staff":[70358],"cost":[70362]},
+    "Psychic Rebuttal":{"mastery":[50698,50701,50702,50705]},
+    "Crackling Spellslinger":{"storm":[13815,13817,13818],"cast":[13816]},
+    "Prismari, the Inspiration":{"storm":[50234,50236,50237],"double":[50235]},
+    "Ral, Crackling Wit":{"storm":[51779,51782,51783],"double":[51780]},
+    "Haze of Rage":{"haze":[30121,30122]},
+    "Wing Shards":{"shards":[75448,75450]},
+    "Dark Apostle":{"cascade":[15334]},
+    "Sloppity Bilepiper":{"cascade":[60172]},
+    "Yidris, Maelstrom Wielder":{"cascade":[76430,76431]},
+    "Zhulodok, Void Gorger":{"cascade":[76781]},
+    "Maelstrom Wanderer":{"cascade":[40209]},
+    "Maelstrom Nexus":{"cascade":[40193],"prior":[40194]},
+    "Wild-Magic Sorcerer":{"cascade":[75199,75201],"prior":[75195],"second":[75200]},
+    "The First Sliver":{"cascade":[66927]},
+    "Imoti, Celebrant of Bounty":{"sac":[32503],"remove":[32504]},
+    "Wildsear, Scouring Maw":{"sac":[75278],"remove":[75279]},
+    "Flamekin Herald":{"sac":[24132],"remove":[24133]},
+    "Aurora Phoenix":{"phoenix":[4346]},
+}
+
+
+def select(row, card):
+    for scenario, numbers in CASES.get(row["card"], {}).items():
+        if int(row["id"]) in numbers:
+            return scenario

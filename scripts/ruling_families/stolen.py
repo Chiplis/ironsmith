@@ -1,0 +1,43 @@
+_CASES = {
+    546: ('Admiral Beckett Brass', "pirates"),
+    547: ('Admiral Beckett Brass', "pirates"),
+    548: ('Admiral Beckett Brass', "pirates"),
+    551: ('Admiral Beckett Brass', "pirates"),
+    1990: ('Aminatou, the Fateshifter', "rotation"),
+    1992: ('Aminatou, the Fateshifter', "rotation"),
+    5249: ('Bard, King of Dale', "bard"),
+    5250: ('Bard, King of Dale', "bard"),
+    5251: ('Bard, King of Dale', "bard"),
+    5252: ('Bard, King of Dale', "bard"),
+    5256: ('Bard, King of Dale', "bard"),
+    6899: ('Blim, Comedic Genius', "gift"),
+    6900: ('Blim, Comedic Genius', "gift"),
+    6901: ('Blim, Comedic Genius', "gift"),
+    6902: ('Blim, Comedic Genius', "gift"),
+    6903: ('Blim, Comedic Genius', "gift"),
+    34415: ('Iroh, Tea Master', "gift"),
+    34416: ('Iroh, Tea Master', "gift"),
+    34417: ('Iroh, Tea Master', "gift"),
+    34420: ('Iroh, Tea Master', "gift"),
+    9767: ('Captivating Glance', "glance"),
+    9768: ('Captivating Glance', "glance"),
+    9769: ('Captivating Glance', "glance"),
+    9771: ('Captivating Glance', "glance"),
+    8808: ('Brooding Saurian', "aura"),
+    30633: ('Herald of Leshrac', "aura"),
+    45354: ('Nihiloor', "tap"),
+    45355: ('Nihiloor', "tap"),
+    45356: ('Nihiloor', "tap"),
+    45357: ('Nihiloor', "tap"),
+    45358: ('Nihiloor', "tap"),
+    46639: ('Olivia Voldaren', "expiry"),
+    60849: ('Sorin of House Markov // Sorin, Ravenous Neonate', "expiry"),
+    51985: ('Rangers of Ithilien', "ranger"),
+    51990: ("Rangers of Ithilien", "ranger"),
+    51986: ('Rangers of Ithilien', "ranger"),
+}
+
+
+def select(row, card):
+    name, scenario = _CASES.get(row["id"], (None, None))
+    return scenario if row["card"] == name else None

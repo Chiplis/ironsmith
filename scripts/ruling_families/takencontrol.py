@@ -1,0 +1,56 @@
+"""Control duration, multiplayer departures and choice timing."""
+
+CASES = {
+    1564: ('Alexios, Deimos of Kosmos', "alexios"),
+    1565: ('Alexios, Deimos of Kosmos', "alexios"),
+    1566: ('Alexios, Deimos of Kosmos', "alexios"),
+    1567: ('Alexios, Deimos of Kosmos', "alexios"),
+    1568: ('Alexios, Deimos of Kosmos', "alexios"),
+    1569: ('Alexios, Deimos of Kosmos', "alexios"),
+    4660: ('Axis of Mortality', "exchange"),
+    10951: ('Chaos Lord', "control"),
+    12772: ('Confiscation Coup', "control"),
+    15065: ('Dack Fayden', "control"),
+    15066: ('Dack Fayden', "control"),
+    17791: ('Dominating Vampire', "control"),
+    20634: ('Emrakul, the World Anew', "control"),
+    21893: ('Exert Influence', "control"),
+    22283: ('Eyes Everywhere', "control"),
+    26668: ("Giant's Grasp", "control"),
+    26669: ("Giant's Grasp", "control"),
+    26875: ('Gilt-Leaf Archdruid', "control"),
+    29107: ('Gruul Charm', "control"),
+    29934: ('Harness Infinity', "exchange"),
+    34788: ('Jace, Ingenious Mind-Mage', "control"),
+    36084: ('Karrthus, Tyrant of Jund', "control"),
+    36085: ('Karrthus, Tyrant of Jund', "control"),
+    36932: ('Kiora Bests the Sea God', "control"),
+    41158: ('Mass Manipulation', "control"),
+    51661: ('Rainbow Vale', "vale"),
+    51662: ('Rainbow Vale', "vale"),
+    51663: ('Rainbow Vale', "vale"),
+    51664: ('Rainbow Vale', "vale"),
+    51665: ('Rainbow Vale', "vale"),
+    51666: ('Rainbow Vale', "vale"),
+    54860: ('Rootwater Matriarch', "control"),
+    60889: ('Soul Conduit', "exchange"),
+    61118: ('Souvenir Snatcher', "control"),
+    61119: ('Souvenir Snatcher', "control"),
+    65920: ('Tempted by the Oriq', "control"),
+    67680: ('The Wretched', "wretched"),
+    67681: ('The Wretched', "wretched"),
+    67682: ('The Wretched', "wretched"),
+    67683: ('The Wretched', "wretched"),
+    67684: ('The Wretched', "wretched"),
+    67685: ('The Wretched', "wretched"),
+    67686: ('The Wretched', "wretched"),
+    67814: ('Thieving Skydiver', "control"),
+    68927: ('Tolarian Entrancer', "wretched"),
+    73527: ('Vodalian Mindsinger', "control"),
+}
+
+
+def select(row, card):
+    name, scenario = CASES.get(row["id"], (None, None))
+    if row["card"] == name:
+        return scenario

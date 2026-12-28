@@ -1,0 +1,58 @@
+"""Upkeep, draw step, main phases and turn transitions."""
+
+_CASES = {
+    12073: ("Coalition Relic", "mains"),
+    19641: ("Eladamri's Vineyard", "mains"),
+    25255: ("Frontier Siege", "mains"),
+    46623: ("Old One Eye", "recovery"),
+    40605: ("Mana Drain", "drain"),
+    49402: ("Plasm Capture", "drain"),
+    58010: ("Shadow of the Second Sun", "beginning"),
+    61518: ("Sphinx of the Second Sun", "beginning"),
+    43383: ("Monastery Siege", "draw_order"),
+    64785: ("Sylvan Library", "draw_order"),
+    64787: ("Sylvan Library", "draw_order"),
+    67515: ("The Theorist, Jace Beleren", "draw_order"),
+    55981: ("Sands of Time", "upkeep_mana"),
+    68054: ("Thran Turbine", "upkeep_mana"),
+    74819: ("Well of Knowledge", "well"),
+    9113: ("Burnout", "later_draw"),
+    30182: ("Heal", "later_draw"),
+    33057: ("Infuse", "later_draw"),
+    38886: ("Lightning Blow", "later_draw"),
+    50456: ("Prophecy", "later_draw"),
+    59954: ("Slaughter Pact", "pact"),
+    59955: ("Slaughter Pact", "pact"),
+    21799: ("Evolved Spinoderm", "upkeep_count"),
+    22873: ("Fasting", "upkeep_count"),
+    17883: ("Doom Foretold", "upkeep_count"),
+    21186: ("Erhnam Djinn", "upkeep_count"),
+    57224: ("Second Chance", "upkeep_count"),
+    51118: ("Quakebringer", "upkeep_count"),
+    76218: ("Xathrid Demon", "upkeep_count"),
+    41368: ("Mayael's Aria", "upkeep_response"),
+    69833: ("Triumph of Cruelty", "upkeep_response"),
+    69834: ("Triumph of Ferocity", "upkeep_response"),
+    50082: ("Primal Cocoon", "aura"),
+    69588: ("Traveling Plague", "aura"),
+    48205: ("Patient Rebuilding", "rebuilding"),
+    44349: ("Nafs Asp", "damage_later"),
+    55436: ("Sabertooth Cobra", "damage_later"),
+    55539: ("Sage of Hours", "sage"),
+    11760: ("Cleric of Chill Depths", "chill"),
+    72927: ("Vibrating Sphere", "turn_boundary"),
+    76250: ("Xenic Poltergeist", "turn_boundary"),
+    46296: ("Obsidian Fireheart", "fireheart"),
+    11067: ("Charnel Troll", "troll"),
+    75955: ("World at War", "war"),
+    75963: ("World at War", "war"),
+    41476: ("Medomai the Ageless", "extra"),
+    31262: ("Hokori, Dust Drinker", "hokori"),
+    30668: ("Herald's Horn", "sanctuary"),
+}
+
+
+def select(row, card):
+    test = _CASES.get(row["id"])
+    if test and test[0] == row["card"]:
+        return test[1]

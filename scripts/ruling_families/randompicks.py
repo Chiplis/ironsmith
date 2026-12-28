@@ -1,0 +1,51 @@
+"""Random choices, resolution windows, and Timesifter turn order."""
+_CASES = {
+    29829: ('Haphazard Bombardment', "aim"),
+    29830: ('Haphazard Bombardment', "aim"),
+    68686: ('Timesifter', "times"),
+    68687: ('Timesifter', "times"),
+    68688: ('Timesifter', "times"),
+    68689: ('Timesifter', "times"),
+    68691: ('Timesifter', "times"),
+    68692: ('Timesifter', "times"),
+    75236: ('Wildfire Devils', "fire"),
+    75238: ('Wildfire Devils', "fire"),
+    75239: ('Wildfire Devils', "fire"),
+    75240: ('Wildfire Devils', "fire"),
+    75241: ('Wildfire Devils', "fire"),
+    75242: ('Wildfire Devils', "fire"),
+    15740: ('Deadbridge Chant', "return"),
+    40460: ('Make a Wish', "return"),
+    52477: ('Reap the Past', "return"),
+    52479: ('Reap the Past', "return"),
+    64336: ('Surreal Memoir', "return"),
+    64340: ('Surreal Memoir', "return"),
+    65377: ('Tariel, Reckoner of Souls', "return"),
+    65378: ('Tariel, Reckoner of Souls', "return"),
+    75861: ('Woodland Sleuth', "return"),
+    24955: ('Fossil Find', "duplicate"),
+    24956: ('Fossil Find', "duplicate"),
+    24957: ('Fossil Find', "duplicate"),
+    64335: ('Surreal Memoir', "duplicate"),
+    64337: ('Surreal Memoir', "duplicate"),
+    56454: ('Scab-Clan Giant', "target"),
+    56455: ('Scab-Clan Giant', "target"),
+    75617: ('Witch Hunt', "target"),
+    56802: ('Scrambleverse', "scramble"),
+    56803: ('Scrambleverse', "scramble"),
+    18361: ('Drastic Revelation', "discard"),
+    18362: ('Drastic Revelation', "discard"),
+    18363: ('Drastic Revelation', "discard"),
+    52616: ('Reckless Handling', "discard"),
+    55049: ('Rowdy Crew', "discard"),
+    59722: ('Skullknocker Ogre', "hit"),
+    71765: ('Urgoros, the Empty One', "hit"),
+    9704: ('Capricious Hellraiser', "exile"),
+    10965: ('Chaos Wand', "exile"),
+}
+
+
+def select(row, card):
+    subject, case = _CASES.get(row["id"], (None, None))
+    if subject == row["card"]:
+        return case

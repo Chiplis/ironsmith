@@ -4,32 +4,37 @@ import re
 
 
 def select(row, card):
-    text = card.get("oracle_text", "")
+    text = (card.get("card_faces") or [card])[0].get("oracle_text", "")
     rule = " ".join(row["comment"].replace("’", "'").lower().split())
-    if re.search(
+    # These two effects ask for payment during resolution or grant a
+    # separate spell a price. Exercise the common payment step only.
+    shared = row["card"] in ("Waterbending Lesson", "Hama, the Bloodbender")
+    prefix = "shared:" if shared else ""
+    if shared or "Ward Waterbend" in text or re.search(
         r"(?im)^(?:exhaust — )?waterbend \{(?:\d+|X)\}|^as an additional cost to cast this spell, (?:you may )?waterbend \{",
         text,
     ):
         if rule.startswith('"waterbend [cost]" means "pay [cost].'):
-            return "waterbend"
+            return prefix + "waterbend"
         if rule.startswith(
             (
                 "even if the cost of the spell or ability that waterbend is part of",
                 "if a waterbend cost is part of the total cost",
             )
         ):
-            return "waterbend_limit"
+            return prefix + "waterbend_limit"
         if (
             rule.startswith(
                 "if an artifact or creature you control has a mana ability with {t}"
             )
             and "waterbend" in rule
         ):
-            return "waterbend_mana"
+            return prefix + "waterbend_mana"
         if rule.startswith(
             "you can tap any untapped creature or artifact you control to pay a waterbend cost"
         ):
-            return "waterbend_fresh"
+            return prefix + "waterbend_fresh"
+    text = card.get("oracle_text", "")
     if rule.startswith(
         "the cost to activate a creature's outlast ability includes"
     ) and re.search(r"^Outlast \{", text, re.M):

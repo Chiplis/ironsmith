@@ -657,10 +657,12 @@ fn resolve_tagged_players_from_context(
     ctx.get_tagged_players(tag.as_str())
         .cloned()
         .or_else(|| ctx.filter_context(game).tagged_players.get(tag).cloned())
-        // The history map is sparse. A creature which never attacked in
-        // that combat excludes no players from the subsequent choice.
-        .or_else(|| (tag.as_str() == ironsmith_core::tag::SOURCE_ATTACKED_DURING_YOUR_LAST_COMBAT_TAG)
-            .then(Vec::new))
+        // A creature without a record for its controller's last combat
+        // attacked nobody in it. That is an empty set, not a missing reference.
+        .or_else(|| {
+            (tag.as_str() == ironsmith_core::tag::SOURCE_ATTACKED_DURING_YOUR_LAST_COMBAT_TAG)
+                .then(Vec::new)
+        })
 }
 
 // ============================================================================

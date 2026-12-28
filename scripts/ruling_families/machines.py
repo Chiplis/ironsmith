@@ -1,0 +1,46 @@
+"""Named artifact animation, station and crew interactions in the frozen ruling snapshot."""
+
+CASES = {
+    'Adagia, Windswept Bastion': {502: 'station_sick', 503: 'station_copy'},
+    'Aerial Modification': {704: 'detached'},
+    'Behind the Mask': {5870: 'uncrewed'},
+    'Deep Space 9': {16113: 'station_sick', 16116: 'station_copy'},
+    'Depthshaker Titan': {16601: 'both', 16600: 'uncrewed'},
+    'Does Machines': {17708: 'retain', 17714: 'types', 17713: 'equip', 17715: 'sick', 17712: 'vehicle', 17711: 'station'},
+    'Donatello, Mutant Mechanic': {17855: 'retain', 17859: 'types', 17858: 'equip', 17860: 'sick', 17857: 'vehicle', 17856: 'station'},
+    'Dynamite Diver': {19169: 'pilot'},
+    'Ensoul Artifact': {20911: 'equip', 20912: 'sick'},
+    'Gearshift Ace': {26097: 'pilot'},
+    'Giant Ox': {26644: 'pilot'},
+    'Kenku Artificer': {36525: 'retain', 36526: 'types', 36523: 'equip', 36527: 'sick', 36524: 'vehicle'},
+    'Lifecraft Awakening': {38755: 'equip', 38756: 'permanent', 38757: 'zero', 38758: 'counters'},
+    'March of the Machines': {40858: 'types', 40859: 'equip', 40857: 'land', 40860: 'staff'},
+    'Mech Hangar': {41438: 'vehicle', 41439: 'uncrewed'},
+    "Mightstone's Animation": {42133: 'equip', 42134: 'sick'},
+    'Mindlink Mech': {42308: 'repeat', 42309: 'targets'},
+    'Mobilizer Mech': {43083: 'vehicle', 43085: 'uncrewed', 43084: 'repeat'},
+    'Pizza Face, Gastromancer': {49258: 'vehicle', 49257: 'station'},
+    'Siege Modification': {58972: 'detached'},
+    'Skilled Animator': {59572: 'retain', 59573: 'types', 59570: 'equip', 59574: 'sick', 59569: 'modify', 59571: 'overwrite'},
+    'Speedway Fanatic': {61312: 'pilot'},
+    'Suit Up': {63658: 'uncrewed'},
+    'Synthesizer Labship': {64899: 'sick', 64898: 'overwrite', 64897: 'vehicle', 64896: 'uncrewed'},
+    'Tezzeret the Schemer': {66302: 'equip', 66301: 'sick', 66300: 'overwrite', 66299: 'vehicle', 66303: 'permanent', 66304: 'count'},
+    'Tezzeret the Seeker': {66308: 'types', 66309: 'sick', 66310: 'overwrite', 66307: 'all', 66306: 'untap'},
+    "Tezzeret's Touch": {66329: 'equip', 66327: 'sick', 66326: 'overwrite', 66325: 'vehicle', 66328: 'detached'},
+    'Tezzeret, Agent of Bolas': {66332: 'equip', 66330: 'modify', 66331: 'overwrite', 66333: 'count'},
+    'Tezzeret, Betrayer of Flesh': {66336: 'vehicle', 66335: 'uncrewed'},
+    'Tezzeret, Cruel Captain': {66342: 'retain', 66343: 'sick', 66341: 'both', 66340: 'uncrewed'},
+    'Tezzeret, Cruel Machinist': {66351: 'retain', 66353: 'equip', 66355: 'sick', 66345: 'modify', 66350: 'overwrite', 66354: 'expiry', 66344: 'down', 66346: 'copy', 66347: 'back', 66352: 'up'},
+    'The Mechanist, Aerial Artisan': {67191: 'retain', 67192: 'sick', 67189: 'modify', 67190: 'overwrite'},
+    'Transwarp Hub': {69499: 'station_sick', 69502: 'station_copy'},
+    "Unctus's Retrofitter": {71083: 'retain', 71081: 'types', 71080: 'sick', 71078: 'overwrite'},
+    'Veteran Motorist': {72812: 'pilot', 72813: 'pilot'},
+    'Vronos, Masked Inquisitor': {73938: 'retain', 73936: 'sick', 73937: 'lose'},
+    'Workshop Elders': {75943: 'sick', 75945: 'permanent', 75944: 'grow'},
+    'Zoetic Glyph': {76909: 'equip', 76911: 'sick', 76901: 'modify'},
+}
+
+
+def select(row, card):
+    return CASES.get(row["card"], {}).get(row["id"])

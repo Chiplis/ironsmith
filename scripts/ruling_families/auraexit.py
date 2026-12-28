@@ -1,0 +1,45 @@
+"""Named aura movement, control, and departure rulings."""
+
+CASES = {
+    "Ajani's Chosen": {1305: 'attached', 1306: 'attached', 1307: 'attached', 1308: 'attached'},
+    'Aura Finesse': {4275: 'move_aura', 4276: 'move_aura', 4277: 'move_aura', 4278: 'move_aura'},
+    'Aura Graft': {4284: 'move_aura', 4285: 'move_aura', 4286: 'move_aura'},
+    'Blossombind': {7417: 'hurt', 7420: 'hurt'},
+    'Brink of Disaster': {8673: 'tap', 8674: 'tap', 8675: 'tap', 8676: 'tap'},
+    'Caught in the Brights': {10226: 'caught', 10227: 'caught'},
+    'Cryoshatter': {14297: 'tap', 14298: 'tap', 14299: 'tap', 14300: 'tap'},
+    'Curiosity': {14636: 'curiosity', 14637: 'curiosity', 14638: 'curiosity', 14639: 'curiosity', 14640: 'curiosity'},
+    'Curse of the Werefox': {14806: 'role', 14808: 'role'},
+    'Cut In': {14916: 'optional'},
+    'Dawn Evangel': {15546: 'dawn', 15547: 'dawn', 15548: 'dawn', 15549: 'dawn'},
+    'Ellivere of the Wild Court': {19997: 'role', 20000: 'role', 20002: 'role', 20003: 'role'},
+    'Enchantment Alteration': {20647: 'move_aura'},
+    'Eriette of the Charmed Apple': {21191: 'role', 21192: 'role'},
+    "Eriette's Whisper": {21199: 'optional'},
+    'Fealty to the Realm': {23047: 'control_aura', 23048: 'control_aura', 23050: 'control_aura', 23052: 'control_aura'},
+    'Forced Adaptation': {24714: 'adaptation', 24715: 'adaptation'},
+    'Fumble': {25385: 'move_aura', 25386: 'move_aura', 25387: 'move_aura'},
+    "Gadwick's First Duel": {25568: 'optional'},
+    'Gatherer of Graces': {26049: 'gather', 26050: 'gather'},
+    'Glamer Spinners': {27070: 'move_aura', 27071: 'move_aura', 27072: 'move_aura'},
+    'Glistening Oil': {27312: 'oil', 27313: 'oil'},
+    'Imprisoned in the Moon': {32608: 'moon', 32609: 'moon', 32611: 'moon', 32612: 'moon'},
+    'Living Lectern': {39253: 'optional'},
+    'Open the Vaults': {46956: 'return_aura', 46957: 'return_aura'},
+    'Pain for All': {47735: 'hurt'},
+    'Protective Parents': {50552: 'optional'},
+    'Psychic Possession': {50686: 'control_aura', 50687: 'control_aura', 50688: 'control_aura', 50689: 'control_aura', 50690: 'control_aura'},
+    'Relic Putrescence': {53006: 'tap', 53007: 'tap', 53008: 'tap', 53009: 'tap'},
+    'Rootwater Matriarch': {54858: 'control_aura', 54859: 'control_aura', 54860: 'control_aura', 54861: 'control_aura'},
+    'Saving Grace': {56384: 'hurt', 56386: 'hurt', 56387: 'hurt', 56388: 'hurt'},
+    'Shatter the Oath': {58279: 'optional'},
+    'Siona, Captain of the Pyleas': {59418: 'attached', 59419: 'attached', 59420: 'attached'},
+    'Splashy Spellcaster': {61881: 'optional'},
+    'Storm Herald': {62993: 'return_aura', 62994: 'return_aura', 62995: 'return_aura', 62996: 'return_aura'},
+    'Twisted Fealty': {70405: 'optional'},
+    "Witch's Mark": {75631: 'optional'},
+}
+
+
+def select(row, card):
+    return CASES.get(row["card"], {}).get(row["id"])

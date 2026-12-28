@@ -7,6 +7,16 @@ def select(row, card):
     text = row["comment"].lower().replace("’", "'")
     if not any(w in text for w in ("amass", "army", "ring-bearer", "ring tempts", "ring can tempt")):
         return None
+    # When the actual subject has a simple entry trigger, exercise it too.
+    oracle = card.get("oracle_text", "").lower()
+    if text.startswith("to amass ") and (m := re.search(
+        r"^when this creature enters, amass (zombie|orc|goblin)s (\d+)\.", oracle, re.M
+    )):
+        return f"etb_{m[1]}_{m[2]}"
+    if text.startswith("each time the ring tempts you, you must choose") and re.search(
+        r"^when this creature enters, the ring tempts you\.", oracle, re.M
+    ):
+        return "etb_ring"
     for prefix, scenario in (
         ("if the creature you choose as your ring-bearer was already your ring-bearer", "ring_repeat"),
         ("the ring can tempt you even if you don't control a creature", "ring_empty"),
@@ -25,6 +35,10 @@ def select(row, card):
         ("you draw two cards and amass x all while commence the endgame", "commence"),
     ):
         if text.startswith(prefix):
+            if scenario == "tagged":
+                m = re.search(r"\bamass (zombie|orc|goblin|sliver)s\b", oracle)
+                if m:
+                    return f"tagged_{m[1]}"
             return scenario
     if text.startswith("amass orcs works the same way, except you create"):
         return "mix_goblin" if "goblin" in text else "mix_zombie"

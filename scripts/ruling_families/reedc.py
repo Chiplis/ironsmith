@@ -1,0 +1,63 @@
+"""Temporal Cascade through Thalakos Drifters."""
+
+_CASES = {
+    65844: ("Temporal Cascade", "early"),
+    65846: ("Temporal Cleansing", "early"),
+    65870: ("Temporal Isolation", "early"),
+    65946: ("Temur Charm", "early"),
+    65971: ("Tenacious Underdog", "blitz"),
+    65972: ("Tenacious Underdog", "blitz"),
+    65973: ("Tenacious Underdog", "blitz"),
+    65974: ("Tenacious Underdog", "blitz"),
+    65975: ("Tenacious Underdog", "blitz"),
+    65984: ("Tender Wildguide", "early"),
+    66007: ("Teneb, the Harvester", "early"),
+    66013: ("Tenth District Hero", "early"),
+    66023: ("Tenured Concocter", "early"),
+    66026: ("Tephraderm", "early"),
+    66027: ("Terastodon", "early"),
+    66050: ("Tergrid, God of Fright // Tergrid's Lantern", "early"),
+    66079: ("Terminal Velocity", "early"),
+    66080: ("Terminus", "early"),
+    66102: ("Terra, Magical Adept // Esper Terra", "middle"),
+    66103: ("Terra, Magical Adept // Esper Terra", "middle"),
+    66104: ("Terra, Magical Adept // Esper Terra", "middle"),
+    66150: ("Territorial Gorger", "middle"),
+    66188: ("Terror Ballista", "middle"),
+    66194: ("Terror of Towashi", "middle"),
+    66196: ("Terror of Towashi", "middle"),
+    66206: ("Tesak, Judith's Hellhound", "middle"),
+    66229: ("Tester of the Tangential", "middle"),
+    66232: ("Tester of the Tangential", "middle"),
+    66233: ("Tethered Griffin", "middle"),
+    66234: ("Tethered Griffin", "middle"),
+    66239: ("Tetravus", "middle"),
+    66240: ("Tetravus", "middle"),
+    66241: ("Tetravus", "middle"),
+    66244: ("Tetsuo Umezawa", "middle"),
+    66245: ("Tetsuo Umezawa", "middle"),
+    66246: ("Tetsuo, Imperial Champion", "middle"),
+    66247: ("Tetzimoc, Primal Death", "middle"),
+    66252: ("Tetzin, Gnome Champion // The Golden-Gear Colossus", "middle"),
+    66258: ("Tevesh Szat, Doom of Fools", "late"),
+    66260: ("Tevesh Szat, Doom of Fools", "late"),
+    66262: ("Tevesh Szat, Doom of Fools", "late"),
+    66274: ("Teyo, Geometric Tactician", "late"),
+    66276: ("Teyo, Geometric Tactician", "late"),
+    66277: ("Teyo, Geometric Tactician", "late"),
+    66290: ("Teysa, Envoy of Ghosts", "late"),
+    66291: ("Teysa, Envoy of Ghosts", "late"),
+    66305: ("Tezzeret the Seeker", "late"),
+    66324: ("Tezzeret's Gatebreaker", "late"),
+    66358: ("Tezzeret, Master of Metal", "late"),
+    66369: ("Thada Adel, Acquisitor", "late"),
+    66374: ("Thalakos Dreamsower", "late"),
+    66378: ("Thalakos Drifters", "early"),
+}
+
+
+def select(row, card):
+    entry = _CASES.get(row["id"])
+    if entry and entry[0] == row["card"]:
+        return entry[1]
+    return None

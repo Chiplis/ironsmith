@@ -1,0 +1,62 @@
+"""Horizon Explorer through Ice Cave."""
+
+_CASES = {
+    31466: ('Horizon Explorer', "extras"),
+    31484: ('Hormagaunt Horde', "early"),
+    31528: ('Hornet Harasser', "early"),
+    31542: ('Horribly Awry', "early"),
+    31543: ('Horrid Shadowspinner', "early"),
+    31558: ('Hoshi Sato, Exolinguist', "extras"),
+    31566: ('Hostage Taker', "early"),
+    31596: ('Hotheaded Giant', "early"),
+    31617: ('Hour of Devastation', "early"),
+    31631: ('Hour of Promise', "early"),
+    31639: ('Hour of Revelation', "extras"),
+    31674: ('Howling Golem', "early"),
+    31704: ('Huatli, Poet of Unity // Roar of the Fifth People', "h_cards"),
+    31720: ('Hugs, Grisly Guardian', "h_cards"),
+    31729: ('Hulking Metamorph', "h_cards"),
+    31733: ('Hulking Metamorph', "h_cards"),
+    31783: ('Hungry Lynx', "h_cards"),
+    31786: ('Hungry Lynx', "h_cards"),
+    31787: ('Hungry Lynx', "h_cards"),
+    31819: ('Hunted Nightmare', "h_cards"),
+    31837: ("Hunter's Talent", "h_cards"),
+    31843: ('Hunting Kavu', "middle"),
+    31852: ('Hunting Velociraptor', "middle"),
+    31853: ('Hunting Velociraptor', "middle"),
+    31854: ('Hunting Wilds', "early"),
+    31855: ('Hunting Wilds', "early"),
+    31862: ('Huntmaster Liger', "middle"),
+    31865: ("Hurkyl's Recall", "middle"),
+    31866: ("Hurkyl's Recall", "middle"),
+    31867: ('Hurkyl, Master Wizard', "middle"),
+    31868: ('Hurkyl, Master Wizard', "middle"),
+    31869: ('Hurl Through Hell', "middle"),
+    31889: ('Hurska Sweet-Tooth', "middle"),
+    31890: ('Hurska Sweet-Tooth', "middle"),
+    31923: ('Hydra Trainer', "middle"),
+    31926: ('Hydra Trainer', "middle"),
+    31930: ('Hydro-Man, Fluid Felon', "middle"),
+    31956: ('Hylda of the Icy Crown', "middle"),
+    31959: ('Hypergenesis', "hyper"),
+    31960: ('Hypergenesis', "hyper"),
+    31961: ('Hypergenesis', "hyper"),
+    31977: ('Hyperion Blacksmith', "later"),
+    31979: ('Hypersonic Dragon', "later"),
+    31989: ('Hypnotic Siren', "later"),
+    31996: ('Hypnotic Specter', "extras"),
+    32011: ('Hyrax Tower Scout', "later"),
+    32012: ('Hysterical Blindness', "later"),
+    32039: ('Ian Malcolm, Chaotician', "later"),
+    32040: ('Ian the Reckless', "later"),
+    32042: ('Ib Halfheart, Goblin Tactician', "later"),
+    32075: ('Ice Cave', "later"),
+}
+
+
+def select(row, card):
+    case = _CASES.get(row["id"])
+    if case and case[0] == row["card"]:
+        return case[1]
+    return None

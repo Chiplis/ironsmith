@@ -37,7 +37,7 @@ pub use planner::payment_may_be_possible;
 pub(crate) use planner::proposal_is_current;
 pub(crate) use planner::{
      PAYMENT_UNIT_LIMIT, counter_payment_source_can_pay, payment_unit_count,
-     execute_mana_payment_plan_in_context_with_outputs,
+     execute_mana_payment_plan_in_context_with_outputs, finish_mana_activation_with_outputs,
 };
 
 mod waterbend;

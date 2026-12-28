@@ -178,17 +178,14 @@ impl UnlessActionEffect {
                 };
                 let mut concrete = discard.clone();
                 concrete.player = PlayerFilter::Specific(discarder);
-                // The detached cost probe has no spell targets. Resolve
-                // "their hand" in the original spell context as well.
-                if let Some(filter) = concrete.card_filter.as_mut()
-                    && let Some(owner) = filter.owner.as_ref()
-                    && matches!(owner, PlayerFilter::AliasedTarget(_) | PlayerFilter::Target(_))
-                    && let Ok(player) = resolve_player_filter(game, owner, ctx)
-                {
-                    filter.owner = Some(PlayerFilter::Specific(player));
-                }
-                if definitely_unpayable(CostExecutableEffect::can_execute_as_cost(
-                    &concrete, game, ctx.source, discarder,
+                // Both callers run this as a payment by the deciding player.
+                // Keep that context: the filter may name the announced target
+                // ("unless that player discards a land card").
+                if definitely_unpayable(concrete.check_cost_with_context(
+                    game,
+                    ctx,
+                    crate::costs::PaymentReason::Effect,
+                    true,
                 )) {
                     return true;
                 }

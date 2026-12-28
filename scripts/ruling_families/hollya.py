@@ -1,0 +1,55 @@
+"""Gods Willing to Grasp of the Hieromancer."""
+
+_CASES = {
+    27839: ("Gods Willing", "spells"),
+    27845: ("Godsend", "gold"),
+    27865: ("Gogo, Mysterious Mime", "gold"),
+    27868: ("Gogo, Mysterious Mime", "gold"),
+    27870: ("Golbez, Crystal Collector", "gold"),
+    27875: ("Goldberry, River-Daughter", "gold"),
+    27881: ("Goldbug, Humanity's Ally // Goldbug, Scrappy Scout", "gold"),
+    27888: ("Goldbug, Humanity's Ally // Goldbug, Scrappy Scout", "gold"),
+    27904: ("Golden Guardian // Gold-Forge Garrison", "gold"),
+    27905: ("Golden Guardian // Gold-Forge Garrison", "gold"),
+    27948: ("Goldnight Castigator", "gold"),
+    27949: ("Goldnight Commander", "gold"),
+    27958: ("Goldwardens' Gambit", "spells"),
+    27960: ("Golem Artisan", "gold"),
+    27962: ("Golem's Heart", "spells"),
+    28000: ("Goliath Daydreamer", "spells"),
+    28007: ("Goliath Hatchery", "poison"),
+    28008: ("Goliath Hatchery", "poison"),
+    28010: ("Goliath Hatchery", "poison"),
+    28021: ("Gollum the Abandoned", "gollum"),
+    28029: ("Gollum, Obsessed Stalker", "gollum"),
+    28030: ("Gollum, Obsessed Stalker", "gollum"),
+    28059: ("Goma Fada Vanguard", "later"),
+    28060: ("Gomazoa", "later"),
+    28061: ("Gomazoa", "later"),
+    28099: ("Gor Muldrak, Amphinologist", "later"),
+    28101: ("Gorbag of Minas Morgul", "later"),
+    28115: ("Gorex, the Tombshell", "spells"),
+    28116: ("Gorex, the Tombshell", "spells"),
+    28127: ("Gorilla Shaman", "later"),
+    28149: ("Gornog, the Red Reaper", "later"),
+    28152: ("Gornog, the Red Reaper", "later"),
+    28163: ("Gossamer Chains", "later"),
+    28170: ("Gossip's Talent", "later"),
+    28172: ("Gossip's Talent", "later"),
+    28173: ("Gossip's Talent", "later"),
+    28192: ("Gourmand's Talent", "later"),
+    28200: ("Grab the Reins", "spells"),
+    28219: ("Graceful Takedown", "spells"),
+    28258: ("Grakmaw, Skyclave Ravager", "later"),
+    28293: ("Grand Master of Flowers", "later"),
+    28294: ("Grand Warlord Radha", "later"),
+    28295: ("Grand Warlord Radha", "later"),
+    28335: ("Grasp of the Hieromancer", "later"),
+    28336: ("Grasp of the Hieromancer", "later"),
+}
+
+
+def select(row, card):
+    test = _CASES.get(row["id"])
+    if test and test[0] == row["card"]:
+        return test[1]

@@ -1,0 +1,48 @@
+"""Esika’s Chariot through Experimental Overload."""
+
+CASES = {
+    "Esika's Chariot": {21313: 'chariot', 21314: 'chariot', 21316: 'chariot'},
+    'Esika, God of the Tree // The Prismatic Bridge': {21318: 'front', 21323: 'front'},
+    'Esix, Fractal Bloom': {21338: 'copies', 21341: 'copies'},
+    'Esoteric Duplicator': {21345: 'copies', 21346: 'copies'},
+    'Esper Origins // Summon: Esper Maduin': {21357: 'front'},
+    'Esper Sentinel': {21372: 'triggers', 21374: 'triggers'},
+    'Espers to Magicite': {21379: 'copies', 21380: 'copies', 21382: 'copies'},
+    'Essence Flux': {21406: 'spells'},
+    'Essence Leak': {21412: 'triggers'},
+    'Essence of the Wild': {21438: 'essences'},
+    'Etali, Primal Conqueror // Etali, Primal Sickness': {21486: 'front'},
+    'Etched Slith': {21497: 'triggers'},
+    'Etchings of the Chosen': {21499: 'triggers'},
+    'Eternal Taskmaster': {21515: 'triggers'},
+    'Ether Well': {21538: 'spells'},
+    'Ethereal Forager': {21555: 'triggers'},
+    'Etherwrought Page': {21600: 'later', 21601: 'later'},
+    'Eumidian Wastewaker': {21648: 'triggers', 21649: 'triggers'},
+    'Eutropia the Twice-Favored': {21659: 'triggers', 21660: 'triggers'},
+    'Even the Odds': {21670: 'spells'},
+    "Eventide's Shadow": {21672: 'spells'},
+    'Everflame Eidolon': {21694: 'harm'},
+    'Everlasting Torment': {21708: 'harm', 21711: 'harm'},
+    'Evermind': {21712: 'spells', 21713: 'spells'},
+    'Everybody Lives!': {21734: 'spells'},
+    'Evil Twin': {21772: 'later'},
+    'Evolutionary Escalation': {21791: 'triggers', 21792: 'triggers'},
+    'Evolving Door': {21807: 'later', 21810: 'later'},
+    'Excava, the Risen Past': {21836: 'triggers', 21838: 'triggers'},
+    'Excavator': {21854: 'later'},
+    'Excise': {21860: 'spells'},
+    'Exclusion Ritual': {21864: 'later'},
+    'Excruciator': {21868: 'harm'},
+    "Exdeath, Void Warlock // Neo Exdeath, Dimension's End": {21874: 'front'},
+    'Exemplar of Strength': {21888: 'triggers'},
+    'Exert Influence': {21889: 'spells'},
+    'Exhumer Thrull': {21899: 'later'},
+    'Expedition Diviner': {21967: 'triggers'},
+    'Expel the Interlopers': {21981: 'spells'},
+    'Experimental Overload': {22060: 'spells'},
+}
+
+
+def select(row, card):
+    return CASES.get(row["card"], {}).get(row["id"])

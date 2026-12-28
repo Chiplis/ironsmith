@@ -296,7 +296,7 @@ def format_color_indicator_line(color_indicator):
     return "Color indicator: " + ", ".join(names)
 
 
-def build_block(card):
+def build_block(card, *, include_excluded=False):
     faces = card.get("card_faces") or []
     face = faces[0] if faces else None
 
@@ -315,7 +315,7 @@ def build_block(card):
     color_indicator = pick_field(card, face, "color_indicator")
     first_printed_set_name = card.get("first_printed_set_name")
 
-    if is_non_playable(card, type_line, oracle_text):
+    if not include_excluded and is_non_playable(card, type_line, oracle_text):
         return None
 
     lines = [f"Name: {name}"]

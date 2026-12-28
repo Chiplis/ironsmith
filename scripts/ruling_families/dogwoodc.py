@@ -1,0 +1,73 @@
+"""Crown to Cycle of Life and earlier deferred scenarios.
+
+12826 tests the historical card-copy exception against modern Oracle wording.
+"""
+
+_CASES = {
+    12826: ("Conjurer's Ban", "old"),
+    12920: ("Conspicuous Snoop", "old"),
+    12933: ("Conspiracy Unraveler", "old"),
+    12938: ("Conspiracy Unraveler", "old"),
+    12994: ("Consulate Surveillance", "old"),
+    13429: ("Corruption of Towashi", "old"),
+    13727: ("Coveted Jewel", "crown"),
+    14149: ("Crown of Doom", "crown"),
+    14150: ("Crown of Empires", "crown"),
+    14159: ("Crown of the Ages", "crown"),
+    14167: ("Crucible of the Spirit Dragon", "crown"),
+    14168: ("Crucible of the Spirit Dragon", "crown"),
+    14245: ("Crumble to Dust", "crown"),
+    14246: ("Crumbling Ashes", "crown"),
+    14249: ("Crumbling Colossus", "crown"),
+    14250: ("Crumbling Sanctuary", "crown"),
+    14251: ("Crumbling Sanctuary", "crown"),
+    14266: ("Crush Underfoot", "crown"),
+    14270: ("Crush of Tentacles", "crown"),
+    14296: ("Cryoshatter", "crown"),
+    14301: ("Cryotheory Adept", "crown"),
+    14323: ("Cryptek", "crown"),
+    14335: ("Cryptic Coat", "crown"),
+    14377: ("Cryptic Spires", "crystal"),
+    14379: ("Cryptic Spires", "crystal"),
+    14435: ("Crystalline Crawler", "crystal"),
+    14437: ("Crystalline Giant", "crystal"),
+    14438: ("Crystalline Giant", "crystal"),
+    14439: ("Crystalline Giant", "crystal"),
+    14441: ("Crystalline Nautilus", "crystal"),
+    14450: ("Crystalline Resonance", "crystal"),
+    14454: ("Crystalline Resonance", "old"),
+    14493: ("Culmination of Studies", "crystal"),
+    14494: ("Culmination of Studies", "crystal"),
+    14504: ("Cultbrand Cinder", "crystal"),
+    14526: ("Cultivator's Caravan", "crystal"),
+    14570: ("Cunning Nightbonder", "crystal"),
+    14575: ("Cunning Rhetoric", "crystal"),
+    14577: ("Cunning Rhetoric", "crystal"),
+    14604: ("Curator Beastie", "curious"),
+    14625: ("Curator of Sun's Creation", "curious"),
+    14652: ("Curious Forager", "curious"),
+    14659: ("Curious Homunculus // Voracious Reader", "curious"),
+    14667: ("Curious Obsession", "curious"),
+    14707: ("Curse of Echoes", "curious"),
+    14731: ("Curse of Leeches // Leeching Lurker", "curious"),
+    14765: ("Curse of Vengeance", "curious"),
+    14796: ("Curse of the Nightly Hunt", "curious"),
+    14828: ("Cursed Mirror", "curious"),
+    14840: ("Cursed Recording", "curious"),
+    14865: ("Cursed Wombat", "curious"),
+    14874: ("Curtain of Light", "curious"),
+    14890: ("Custodi Soulcaller", "curious"),
+    14920: ("Cut Short", "cyber"),
+    14921: ("Cut Short", "cyber"),
+    14922: ("Cut Short", "cyber"),
+    14957: ("Cybermen Squadron", "cyber"),
+    14959: ("Cybermen Squadron", "cyber"),
+    14961: ("Cybernetica Datasmith", "cyber"),
+    14967: ("Cycle of Life", "cyber"),
+}
+
+
+def select(row, card):
+    entry = _CASES.get(row["id"])
+    if entry and entry[0] == row["card"]:
+        return entry[1]

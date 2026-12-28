@@ -1757,19 +1757,18 @@ pub(crate) fn resolve_wide(
                                 .map(|objects| objects.len() as i64)
                                 // "You may tap X untapped Myr you control. If
                                 // you do, ... X damage": an optional action's
-                                // result is the objects it acted on.
+                                // result is the objects it acted on. A discard
+                                // is also recorded as a move to the graveyard,
+                                // so every object counts once.
                                 .or_else(|| {
-                                    let mut saw = false;
-                                    let count = outcome.instruction_result().execution_facts().iter().filter_map(
-                                        |fact| match fact {
-                                            crate::effect::ExecutionFact::ActionObjects { objects, .. } => {
-                                                saw = true;
-                                                Some(objects.len() as i64)
-                                            }
-                                            _ => None,
-                                        },
-                                    ).sum::<i64>();
-                                    saw.then_some(count)
+                                    let mut seen = None::<std::collections::HashSet<_>>;
+                                    for fact in outcome.instruction_result().execution_facts() {
+                                        if let crate::effect::ExecutionFact::ActionObjects { objects, .. } = fact {
+                                            seen.get_or_insert_default()
+                                                .extend(objects.iter().map(|object| object.stable_id));
+                                        }
+                                    }
+                                    seen.map(|objects| objects.len() as i64)
                                 })
                                 // "You may pay {X}. When you do, ... deals that
                                 // much damage": an acknowledged payment keeps

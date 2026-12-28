@@ -1,0 +1,46 @@
+"""Endrek Sahr through Escape Protocol."""
+
+CASES = {
+    'Endrek Sahr, Master Breeder': {20741: 'breeder', 20742: 'breeder'},
+    'Endurance Bobblehead': {20758: 'enduring'},
+    'Enduring Angel // Angelic Enforcer': {20761: 'enduring'},
+    'Enduring Renewal': {20782: 'enduring'},
+    'Enduring Tenacity': {20793: 'enduring'},
+    'Enemy of Enlightenment': {20803: 'enduring'},
+    'Energy Arc': {20812: 'battle', 20813: 'battle'},
+    'Energy Vortex': {20816: 'enduring'},
+    'Engulfing Slagwurm': {20828: 'battle', 20830: 'battle', 20831: 'battle'},
+    'Enigma Sphinx': {20837: 'enigma'},
+    'Enigma Thief': {20849: 'enigma', 20850: 'enigma', 20852: 'enigma'},
+    'Enlightened Confidant': {20858: 'library'},
+    'Enlightened Tutor': {20859: 'library'},
+    'Enslave': {20903: 'aura'},
+    'Entangling Vines': {20915: 'aura', 20916: 'aura'},
+    'Enter the Infinite': {20931: 'library'},
+    'Entrapment Maneuver': {20991: 'battle'},
+    'Eon Frolicker': {21025: 'eon'},
+    'Eon Hub': {21027: 'eon'},
+    "Ephara's Enlightenment": {21034: 'aura'},
+    'Ephara, God of the Polis': {21040: 'eon', 21041: 'eon'},
+    'Epic Experiment': {21068: 'epic', 21070: 'epic'},
+    'Equilibrium': {21095: 'era'},
+    'Era of Innovation': {21114: 'era'},
+    'Eradicate': {21126: 'era', 21127: 'era'},
+    'Eradicator Valkyrie': {21133: 'era'},
+    'Erase': {21137: 'era'},
+    "Erayo, Soratami Ascendant // Erayo's Essence": {21138: 'erayo', 21139: 'erayo', 21140: 'erayo', 21141: 'erayo'},
+    'Erdwal Ripper': {21143: 'battle'},
+    "Erebos's Emissary": {21150: 'aura'},
+    "Erebos's Titan": {21153: 'erebos'},
+    'Erebos, Bleak-Hearted': {21170: 'erebos'},
+    'Erg Raiders': {21185: 'erebos'},
+    'Erhnam Djinn': {21187: 'erebos'},
+    'Erica Ortegas, Plucky Pilot': {21190: 'erebos'},
+    'Ertai Resurrected': {21254: 'erebos'},
+    'Ertha Jo, Frontier Mentor': {21275: 'jo', 21276: 'jo', 21279: 'jo', 21281: 'jo'},
+    'Escape Protocol': {21286: 'escape', 21290: 'escape', 21291: 'escape'},
+}
+
+
+def select(row, card):
+    return CASES.get(row["card"], {}).get(row["id"])

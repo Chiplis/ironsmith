@@ -1,0 +1,57 @@
+"""Transformation timing, delayed returns and turning permanents face up."""
+
+_CASES = {
+    39: ('Aang, at the Crossroads // Aang, Destined Savior', "upkeep"),
+    244: ('Abuelo, Ancestral Echo', "blink"),
+    366: ('Accursed Witch // Infectious Curse', "aura"),
+    1052: ('Afflicted Deserter // Werewolf Ransacker', "copy"),
+    7335: ('Bloodsworn Squire // Bloodsworn Knight', "squire"),
+    8107: ('Bound by Moonsilver', "squire"),
+    8881: ('Brutal Cathar // Moonrage Brute', "cathar"),
+    8887: ('Brutal Cathar // Moonrage Brute', "cathar"),
+    13430: ('Corruption of Towashi', "transformation"),
+    13431: ('Corruption of Towashi', "transformation"),
+    14171: ('Crude Rampart', "attacking"),
+    14502: ('Cult of the Waxing Moon', "transformation"),
+    14503: ('Cult of the Waxing Moon', "transformation"),
+    15945: ('Deathmist Raptor', "trigger"),
+    17249: ('Dirgur Nemesis', "attacking"),
+    19042: ('Dusk Rose Reliquary', "blink"),
+    19539: ('Eerie Interlude', "blink"),
+    21408: ('Essence Flux', "blink"),
+    21906: ('Exit Specialist', "attacking"),
+    30993: ('Hide on the Ceiling', "blink"),
+    31411: ('Hooded Hydra', "threshold"),
+    32126: ('Icefeather Aven', "trigger"),
+    39486: ('Long Road Home', "blink"),
+    39780: ('Loyal Cathar // Unhallowed Cathar', "loyal"),
+    40190: ('Maelstrom Djinn', "trigger"),
+    43363: ('Monastery Flock', "attacking"),
+    43530: ('Moonmist', "moonmist"),
+    44033: ('Mutagen Connoisseur', "distinguish"),
+    44242: ('Mystic of the Hidden Way', "attacking"),
+    45780: ("Norn's Inquisitor", "transformation"),
+    45781: ("Norn's Inquisitor", "transformation"),
+    45793: ('Nosy Goblin', "illegal"),
+    45851: ('Noxious Dragon', "illegal"),
+    46381: ('Oculus Whelp', "distinguish"),
+    46382: ('Oculus Whelp', "whelp"),
+    47895: ('Panoptic Projektor', "trigger"),
+    47897: ('Panoptic Projektor', "threshold"),
+    49117: ('Pine Walker', "trigger"),
+    51026: ('Pyrotechnic Performer', "trigger"),
+    55775: ('Salt Road Ambushers', "trigger"),
+    57266: ('Secret Plans', "damage"),
+    58757: ('Showstopping Surprise', "damage"),
+    60133: ('Slipstream Serpent', "attacking"),
+    61008: ('Soul-Strike Technique', "same"),
+    63708: ('Sumala Sentry', "trigger"),
+    69264: ('Touch the Spirit Realm', "blink"),
+    72585: ('Vengeful Strangler // Strangling Grasp', "aura"),
+}
+
+
+def select(row, card):
+    case = _CASES.get(row["id"])
+    if case and row["card"] == case[0]:
+        return case[1]

@@ -46,7 +46,7 @@ def select(row, card):
             "A creature cast using suspend will enter the battlefield with haste."
         )
         and "Creature" in card["type_line"]
-        and not re.search(r"\bhaste\b", oracle, re.I)
+        and not re.search(r"\bhaste\b", re.sub(r"\([^)]*\)", "", oracle), re.I)
     ):
         return "haste"
     if rule.startswith(

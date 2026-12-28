@@ -1,0 +1,56 @@
+"""Foretell, suspend and free casting interactions."""
+
+_GROUPS = {
+    'Dream Devourer': ("devour", {18463, 18464, 18466, 18467, 18468, 18469, 18470}),
+    'Ethereal Valkyrie': ("devour", {21561, 21562, 21563, 21565, 21566, 21567, 21568}),
+    'Cosmos Charger': ("charger", {13496, 13497, 13499, 13500}),
+    'Ranar the Ever-Watchful': ("charger", {51931}),
+    'Karfell Harbinger': ("restricted", {35970, 35972, 35973}),
+    'Niko Defies Destiny': ("restricted", {45376, 45380, 45384}),
+    'Starnheim Unleashed': ("angels", {62400}),
+    "Baral's Expertise": ("expertise", {5181, 5182, 5183, 5184, 5187, 5188}),
+    "Kari Zev's Expertise": ("expertise", {35983, 35984, 35985, 35986, 35990}),
+    "Rishkar's Expertise": ("expertise", {54219, 54220, 54221, 54224, 54225, 54226, 54227}),
+    "Sram's Expertise": ("expertise", {62182, 62183, 62184, 62187}),
+    "Yahenni's Expertise": ("expertise", {76281, 76282, 76283, 76284, 76287}),
+    'Ancestral Vision': ("access", {2154}),
+    'Inevitable Betrayal': ("access", {32898}),
+    'Evermind': ("access", {21714}),
+    'Lotus Bloom': ("access", {39695}),
+    'Mox Tantalite': ("access", {43796}),
+    'Sol Talisman': ("access", {60555}),
+    'The Master of Keys': ("access", {67139}),
+    'Underworld Breach': ("access", {71263}),
+    'Future Sight': ("access", {25522}),
+    'Magus of the Future': ("access", {40379}),
+    "Yawgmoth's Will": ("access", {76380}),
+    "Orim's Chant": ("timing", {47194}),
+    'Quicken': ("timing", {51288}),
+    "Scout's Warning": ("timing", {56792}),
+    'Silence': ("timing", {59119}),
+    'Teferi, Mage of Zhalfir': ("timing", {65658, 65662}),
+    "Alrund's Epiphany": ("exile", {1800}),
+    'Delayed Blast Fireball': ("exile", {16347}),
+    'Rory Williams': ("exile", {54879, 54880, 54882}),
+    'Alaundo the Seer': ("suspend", {1498, 1499, 1500}),
+    'Delay': ("suspend", {16330, 16331}),
+    'Moderation': ("suspend", {43114}),
+    'Rift Elemental': ("suspend", {53941, 53942}),
+    'Riftmarked Knight': ("suspend", {53969}),
+    'Suspended Sentence': ("suspend", {64423}),
+    'Taigam, Master Opportunist': ("suspend", {65036, 65037, 65038, 65045}),
+    'The Wedding of River Song': ("suspend", {67637}),
+    'Trickbind': ("suspend", {69773}),
+    'Vampire Hexmage': ("suspend", {72073}),
+    'Baleful Mastery': ("mastery", {4986}),
+    'Devastating Mastery': ("mastery", {16842}),
+    'Fervent Mastery': ("mastery", {23421}),
+    'Ingenious Mastery': ("mastery", {33073}),
+    'Verdant Mastery': ("mastery", {72700}),
+}
+
+
+def select(row, card):
+    found = _GROUPS.get(row["card"])
+    if found and row["id"] in found[1]:
+        return found[0]

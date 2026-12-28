@@ -26,11 +26,8 @@ def select(row, card):
         if text.startswith(prefix):
             return scenario
     if text.startswith("If a prepare spell with one or more targets has no legal targets"):
-        # Use object targets that can actually leave their zone. Player-only
-        # and untargeted insets need a different interaction.
+        # A prepare spell that has no target cannot exercise CR 608.2b.
         spell = card["card_faces"][1]["oracle_text"].lower()
-        if "target" in spell and not any(
-            phrase in spell for phrase in ("target player", "target opponent", "any target")
-        ):
+        if "target " in spell:
             return "fizzle"
     return None
