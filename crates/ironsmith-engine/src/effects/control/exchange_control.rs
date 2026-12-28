@@ -174,10 +174,17 @@ impl EffectExecutor for ExchangeControlEffect {
                 return Ok(EffectOutcome::resolved());
             }
 
+            // The outcome lists the exchanged objects in this order, and a
+            // later "that creature" reads the first one. After an exchange
+            // with the source itself, that is the other permanent.
+            let mut assignments = [(perm1_id, c2), (perm2_id, c1)];
+            if matches!(self.permanent1.base(), ChooseSpec::Source) {
+                assignments.reverse();
+            }
             let outcomes = crate::effects::continuous::commit_control_assignments(
                 game,
                 ctx,
-                &[(perm1_id, c2), (perm2_id, c1)],
+                &assignments,
                 crate::effects::continuous::ControlAssignmentPolicy::AllOrNothing,
             )?;
 

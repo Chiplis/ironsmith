@@ -272,3 +272,36 @@ fn kolaghans_command_modes_in_printed_order() {
 fn kolaghans_command_modes_picked_the_other_way_round() {
     kolaghans_command(vec!["2 damage", "Destroy target artifact"]);
 }
+
+#[test]
+fn volatile_stormdrake_asks_for_the_stolen_creatures_mana_value() {
+    let mut g = game();
+    let giant = put(
+        &mut g,
+        "Six Drop",
+        "Mana cost: {4}{G}{G}\nType: Creature — Giant\nPower/Toughness: 6/6",
+        BOB,
+        Zone::Battlefield,
+    );
+    let drake = put(
+        &mut g,
+        "Volatile Stormdrake",
+        "Mana cost: {1}{U}\nType: Creature — Drake\nPower/Toughness: 3/2\nFlying, hexproof from activated and triggered abilities\nWhen this creature enters, exchange control of this creature and target creature an opponent controls. If you do, you get {E}{E}{E}{E}, then sacrifice that creature unless you pay an amount of {E} equal to its mana value.",
+        ALICE,
+        Zone::Hand,
+    );
+    mana(&mut g, "CU");
+    let mut dm = Player {
+        targets: vec![Target::Object(giant)],
+        ..Default::default()
+    };
+    announce(&mut g, drake, &mut dm);
+    settle(&mut g, &mut dm);
+    // Alice has four energy and would need six.
+    assert!(
+        !on_battlefield(&g, "Six Drop"),
+        "four energy cannot pay for mana value 6; answers: {:#?}",
+        dm.log
+    );
+    assert!(on_battlefield(&g, "Volatile Stormdrake"));
+}
