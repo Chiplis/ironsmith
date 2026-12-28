@@ -8632,6 +8632,93 @@ mod tests {
         }
     }
 
+    fn quantity_bound(game: &GameState, request: &ManaPaymentRequest) -> bool {
+        super::super::tally_bound::rules_out_payment(game, request, &DerivedGameView::new(game))
+    }
+
+    #[test]
+    fn a_sacrificed_treasure_may_change_power_but_not_abilities() {
+        use crate::static_abilities::{AnthemCountExpression, AnthemValue, GrantAbility, StaticAbility};
+        use crate::target::ObjectFilter;
+        let fresh = game;
+        let artifacts = || ObjectFilter::artifact().you_control();
+        for grants_an_ability in [false, true] {
+            let (mut game, alice) = fresh();
+            plain_lands(&mut game, alice, ManaSymbol::Red, 3);
+            let treasure = CardBuilder::new(CardId::new(), "Treasure").card_types(vec![CardType::Artifact]).build();
+            let treasure = game.create_object_from_card(&treasure, alice, Zone::Battlefield);
+            game.object_mut(treasure).unwrap().abilities_mut().push(crate::Ability::mana(
+                crate::TotalCost::from_costs(vec![crate::costs::Cost::tap(), crate::costs::Cost::sacrifice_self()]),
+                vec![ManaSymbol::Red],
+            ));
+            creature_with_bonus(&mut game, alice, AnthemValue::PerCount {
+                multiplier: 1,
+                count: AnthemCountExpression::MatchingFilter(artifacts()),
+            });
+            // A card with devoid in the hand.
+            let devoid = CardBuilder::new(CardId::new(), "Devoid card").card_types(vec![CardType::Creature]).build();
+            let devoid = game.create_object_from_card(&devoid, alice, Zone::Hand);
+            game.object_mut(devoid).unwrap().abilities_mut().push(crate::Ability::static_ability(
+                StaticAbility::make_colorless(ObjectFilter::source()),
+            ).in_zones(vec![Zone::Hand, Zone::Battlefield]));
+            // Goldspan Dragon and Lightning Greaves: what they grant can be
+            // lost with the Treasure, not gained.
+            use crate::static_abilities::{CompiledStaticAbility, StaticAbilityId};
+            let flying = || CompiledStaticAbility {
+                id: Some(StaticAbilityId::Flying),
+                label: "Flying".to_owned(),
+                payload: ironsmith_core::StaticAbilityPayload::None,
+            };
+            let to_artifacts = CompiledStaticAbility {
+                id: Some(StaticAbilityId::GrantObjectAbilityForFilter),
+                label: "Artifacts you control have flying".to_owned(),
+                payload: ironsmith_core::StaticAbilityPayload::GrantObjectAbilityForFilter(
+                    Box::new(ironsmith_core::GrantObjectAbilityForFilter::new(
+                        artifacts().in_zone(Zone::Battlefield),
+                        ironsmith_core::Ability {
+                            kind: ironsmith_core::AbilityKind::Static(flying()),
+                            functional_zones: vec![Zone::Battlefield],
+                            designations: Vec::new(),
+                        },
+                        "Artifacts you control have flying".to_owned(),
+                    )),
+                ),
+            };
+            let to_the_equipped = CompiledStaticAbility {
+                id: Some(StaticAbilityId::EquipmentGrant),
+                label: "Equipped creature has flying".to_owned(),
+                payload: ironsmith_core::StaticAbilityPayload::EquipmentGrant(vec![flying()]),
+            };
+            for grant in [to_artifacts, to_the_equipped] {
+                let source = CardBuilder::new(CardId::new(), "Grant").card_types(vec![CardType::Artifact]).build();
+                let source = game.create_object_from_card(&source, alice, Zone::Battlefield);
+                game.object_mut(source).unwrap().abilities_mut().push(crate::Ability::static_ability(
+                    StaticAbility::from_model(grant),
+                ));
+            }
+            // Walking Ballista: what happened as it entered is over.
+            let entered = CardBuilder::new(CardId::new(), "Entered with counters").card_types(vec![CardType::Artifact]).build();
+            let entered = game.create_object_from_card(&entered, alice, Zone::Battlefield);
+            game.object_mut(entered).unwrap().abilities_mut().push(crate::Ability::static_ability(
+                StaticAbility::enters_with_counters(crate::CounterType::PlusOnePlusOne, 2),
+            ));
+            if grants_an_ability {
+                let granter = CardBuilder::new(CardId::new(), "Granter").card_types(vec![CardType::Enchantment]).build();
+                let granter = game.create_object_from_card(&granter, alice, Zone::Battlefield);
+                game.object_mut(granter).unwrap().abilities_mut().push(crate::Ability::static_ability(
+                    StaticAbility::new(GrantAbility::new(ObjectFilter::creature(), StaticAbility::flying())),
+                ));
+            }
+            game.refresh_continuous_state().unwrap();
+            let source = game.new_object_id();
+            for amount in [4, 5] {
+                let request = request(&game, alice, source, ManaCost::new().add_generic(amount));
+                assert_eq!(quantity_bound(&game, &request), amount > 4 && !grants_an_ability);
+                assert_eq!(plan_first_mana_payment(&game, &request).is_ok(), amount == 4);
+            }
+        }
+    }
+
     #[test]
     fn large_delve_payment_is_not_lost_to_equivalent_pip_permutations() {
         let (mut game, alice) = game();

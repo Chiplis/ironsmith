@@ -22,6 +22,7 @@ use crate::derived_view::DerivedGameView;
 use crate::effect::Value;
 use crate::game_state::GameState;
 use crate::mana::ManaSymbol;
+use crate::target::ObjectFilter;
 use crate::zone::Zone;
 
 use super::ManaPaymentRequest;
@@ -57,6 +58,34 @@ fn fixed_amount(value: &Value) -> Option<u32> {
         Value::Fixed(n) => Some((*n).max(0) as u32),
         _ => None,
     }
+}
+
+/// Whether the filter asks only about the object itself: its types, colors
+/// and controller. A permanent that leaves can take an object out of the
+/// matches of such a filter, never put one in.
+pub(super) fn asks_about_one_object(filter: &ObjectFilter) -> bool {
+    let mut rest = filter.clone();
+    rest.zone = None;
+    rest.controller = None;
+    rest.owner = None;
+    rest.card_types.clear();
+    rest.all_card_types.clear();
+    rest.excluded_card_types.clear();
+    rest.subtypes.clear();
+    rest.all_subtypes.clear();
+    rest.excluded_subtypes.clear();
+    rest.supertypes.clear();
+    rest.excluded_supertypes.clear();
+    rest.type_or_subtype_union = false;
+    rest.union_surface = Default::default();
+    rest.colors = None;
+    rest.required_colors = None;
+    rest.excluded_colors = Default::default();
+    rest.colorless = false;
+    rest.token = false;
+    rest.nontoken = false;
+    rest.other = false;
+    rest == ObjectFilter::default()
 }
 
 /// Units one activation can add, each as the set of symbols it could be.
@@ -490,6 +519,12 @@ fn rules_out_payment_inner(
                 {
                     continue;
                 }
+                // A card back in a hand can be a source there (Elvish Spirit Guide).
+                if costs.iter().any(|cost| cost.effect_ref().is_some_and(|effect| {
+                    effect.downcast_ref::<crate::effects::ReturnToHandEffect>().is_some()
+                })) {
+                    return bail("returns-to-hand");
+                }
                 let taps = costs.iter().any(|cost| cost.requires_tap());
                 if taps && cannot_tap && controller == request.payer {
                     continue;
@@ -643,7 +678,12 @@ fn rules_out_payment_inner(
             return bail("unmet-condition");
         }
         if stateful
-            && !super::color_reachability::stable_characteristics(game, view)
+            && !(if skipped_object_count_condition {
+                // Power may differ, and such a count may ask about power.
+                super::color_reachability::stable_characteristics(game, view, !changes_only_life)
+            } else {
+                super::color_reachability::abilities_can_only_be_lost(game, view, !changes_only_life)
+            })
             && !life_cannot_matter()
         {
             crate::perf::tier_note("tally stateful", || format!(

@@ -110,7 +110,174 @@ pub(super) fn bound_sources<'a>(
     })
 }
 
-pub(super) fn stable_characteristics(game: &GameState, view: &DerivedGameView<'_>) -> bool {
+/// Whether paying changes no characteristic. `cards_move` says whether a counted
+/// activation can put a card into another zone (a sacrifice, a discard).
+pub(super) fn stable_characteristics(game: &GameState, view: &DerivedGameView<'_>, cards_move: bool) -> bool {
+    characteristics_are_stable(game, view, false, cards_move)
+}
+
+/// Abilities that act at another moment than a payment: as a permanent enters,
+/// in combat, on a spell being cast, on a draw. None of these ids emits a
+/// continuous effect today, whatever the cautious default of
+/// `may_generate_continuous_effects` leaves open; the caller also asks the
+/// ability itself, so one that gains an effect later stops counting as stable.
+/// Such a line is on nearly every board ("enters with X +1/+1 counters on it"),
+/// or on a card in a library ("this spell can't be copied").
+///
+/// Kinds that say what may be activated or tapped, and those that hand out
+/// abilities by another way (levels, grants), do not belong here.
+fn acts_at_another_moment(ability: &crate::static_abilities::StaticAbility) -> bool {
+    use crate::static_abilities::StaticAbilityId as Id;
+    matches!(
+        ability.id(),
+        // As it enters or is turned face up.
+        Id::EnterWithCounters
+        | Id::EnterWithCountersIfCondition
+        | Id::EntersPrepared
+        | Id::EntersTappedUnlessCondition
+        | Id::EntersTappedUnlessControlTwoOrMoreBasicLands
+        | Id::EntersTappedUnlessAPlayerHas13OrLessLife
+        | Id::EntersTappedUnlessTwoOrMoreOpponents
+        | Id::EnterAsCopyAsEnters
+        | Id::ChooseBasicLandTypeAsEnters
+        | Id::ChooseCardNameAsEnters
+        | Id::ChooseColorAsEnters
+        | Id::ChooseCreatureTypeAsEnters
+        | Id::ChooseLandTypeAsEnters
+        | Id::ChooseNamedOptionAsEnters
+        | Id::ChoosePlayerAsEnters
+        | Id::ChoosePowerToughnessAsEntersOrTurnsFaceUp
+        | Id::NoteLifeTotalAsEnters
+        | Id::RevealFromHandAsEnters
+        | Id::DiscardHandAsEnters
+        | Id::Morph
+        | Id::Megamorph
+        | Id::Disguise
+        // In combat.
+        | Id::Unblockable
+        | Id::CantBlock
+        | Id::CantAttack
+        | Id::CantAttackUnlessCondition
+        | Id::MustAttack
+        | Id::MustBlock
+        | Id::CantBeBlockedByMoreThan
+        | Id::CantBeBlockedExceptByNOrMore
+        | Id::CantBeBlockedByPowerOrLess
+        | Id::CantBeBlockedByPowerOrGreater
+        | Id::CantBeBlockedByLowerPowerThanSource
+        | Id::CanBlockAdditionalCreatureEachCombat
+        | Id::CanBlockFlying
+        | Id::CanBlockOnlyFlying
+        | Id::FlyingRestriction
+        | Id::FlyingOnlyRestriction
+        | Id::Landwalk
+        | Id::CantAttackYouUnlessControllerPaysPerAttacker
+        | Id::CantAttackYouOrPlaneswalkersUnlessControllerPaysPerAttacker
+        // While a spell is cast or copied.
+        | Id::CantBeCopied
+        | Id::ThisSpellCastRestriction
+        | Id::ThisSpellCostReductionManaCost
+        | Id::ThisSpellXMaximum
+        | Id::ThisSpellXMinimum
+        | Id::CostReduction
+        | Id::CostReductionManaCost
+        | Id::CostIncrease
+        | Id::CostIncreaseManaCost
+        | Id::Rebound
+        | Id::SplitSecond
+        | Id::ConditionalSpellKeyword
+        | Id::LookAtTopCardOfLibrary
+        // On draws, damage, tokens, counters and turns.
+        | Id::BoastTwiceEachTurn
+        | Id::CantHaveCountersPlaced
+        | Id::DamageCantBePrevented
+        | Id::DoesntUntap
+        | Id::DoubleCountersReplacement
+        | Id::DrawReplacementDouble
+        | Id::Dredge
+        | Id::EventAmountReplacement
+        | Id::ModifyDamageAmountReplacement
+        | Id::MayChooseNotToUntapDuringUntapStep
+        | Id::PreventAllCombatDamageToSelf
+        | Id::PreventAllDamageToSelf
+        | Id::TokenCreationTemplates
+        | Id::UntapDuringEachOtherPlayersUntapStep
+        | Id::UmbraArmor
+        | Id::YouCantLoseGame
+        | Id::OpponentsCantWinGame
+        | Id::PlayersCantGainLife
+        | Id::PregameAction
+        | Id::CanBeCommander
+        | Id::KeywordMarker
+        | Id::KeywordText
+    )
+}
+
+/// Devoid and changeling: a constant effect of an object on itself.
+fn describes_itself(ability: &crate::static_abilities::StaticAbility) -> bool {
+    ability.is_devoid()
+        || ability.id() == crate::static_abilities::StaticAbilityId::Changeling
+            && !crate::continuous::static_ability_has_condition(ability)
+}
+
+/// Abilities given at all times to the permanent the source is attached to
+/// (Lightning Greaves), or to permanents picked only by what they are
+/// ("Treasures you control have ...", Goldspan Dragon). No permanent enters,
+/// becomes attached or changes its types during a payment, so an activation can
+/// end such a grant (its source or the permanent leaves), never make one. What
+/// is given must not be a continuous effect itself: an attachment that takes
+/// abilities away gives them back when it leaves.
+fn grants_only_what_is_there(ability: &crate::static_abilities::StaticAbility) -> bool {
+    use ironsmith_core::StaticAbilityPayload as Payload;
+    let plain_static = |given: &crate::static_abilities::CompiledStaticAbility| {
+        !crate::static_abilities::StaticAbility::from_model(given.clone()).may_generate_continuous_effects()
+    };
+    let plain = |given: &ironsmith_core::AbilityKind<crate::static_abilities::CompiledStaticAbility, _, _, _, _>| match given {
+        ironsmith_core::AbilityKind::Static(given) => plain_static(given),
+        _ => true,
+    };
+    ability.compiled_model().is_some_and(|model| match &model.payload {
+        Payload::EquipmentGrant(given) => given.iter().all(plain_static),
+        Payload::AttachedAbilityGrant(grant) => {
+            grant.condition.is_none()
+                && std::iter::once(&grant.ability).chain(&grant.additional_abilities).all(|given| plain(&given.kind))
+        }
+        Payload::GrantObjectAbilityForFilter(grant) => {
+            grant.condition.is_none()
+                && grant.filter.zone == Some(Zone::Battlefield)
+                && super::tally_bound::asks_about_one_object(&grant.filter)
+                && std::iter::once(&grant.ability).chain(&grant.additional_abilities).all(|given| plain(&given.kind))
+        }
+        _ => false,
+    })
+}
+
+/// Whether no mana activation can add a mana ability anywhere. Weaker than
+/// `stable_characteristics` in two ways, for a bound that counts every ability
+/// there is now: power and toughness may change ("+X/+0, where X is the number
+/// of artifacts you control" when a Treasure is sacrificed), which make no
+/// ability come or go, and a granted ability may be lost.
+pub(super) fn abilities_can_only_be_lost(game: &GameState, view: &DerivedGameView<'_>, cards_move: bool) -> bool {
+    characteristics_are_stable(game, view, true, cards_move)
+}
+
+/// Whether the ability does not work where its card is, but would after a
+/// payment moved the card: Anger gives haste from the graveyard, so sacrificing
+/// or discarding it can make a creature with summoning sickness a mana source.
+/// Mana abilities take no card out of a library (CR 605.1a), and a cost that
+/// returns one to a hand is declined by the caller.
+fn starts_working_when_moved(zone: Zone, ability: &crate::ability::Ability) -> bool {
+    matches!(zone, Zone::Battlefield | Zone::Hand | Zone::Graveyard)
+        && !ability.functions_in(&zone)
+        && [Zone::Graveyard, Zone::Exile].iter().any(|zone| ability.functions_in(zone))
+}
+
+fn characteristics_are_stable(
+    game: &GameState,
+    view: &DerivedGameView<'_>,
+    only_additions_matter: bool,
+    cards_move: bool,
+) -> bool {
     // Explicit object targets and fixed scalar modifications cannot change from
     // paying mana, tapping, or recording a chosen color. Unknown descriptors are
     // intentionally excluded, including duration predicates and copy/text roots.
@@ -122,16 +289,34 @@ pub(super) fn stable_characteristics(game: &GameState, view: &DerivedGameView<'_
                 Modification::AddCardTypes(_) | Modification::RemoveCardTypes(_)
                 | Modification::SetCardTypes(_) | Modification::AddSubtypes(_)
                 | Modification::RemoveSubtypes(_) | Modification::SetSubtypes(_) => true,
+                Modification::ModifyPowerToughness { .. } => only_additions_matter,
                 Modification::SetPowerToughness { power: Value::Fixed(_), toughness: Value::Fixed(_), .. } => true,
                 Modification::AddAbility(ability) => ability.id() == crate::static_abilities::StaticAbilityId::Haste,
                 _ => false,
             }
     }) { return false; }
+    let may_change = |object: &crate::object::Object, ability: &crate::static_abilities::StaticAbility| {
+        ability.may_generate_continuous_effects()
+            && !(only_additions_matter
+                && (ability.only_modifies_power_and_toughness() || grants_only_what_is_there(ability)))
+            && !(acts_at_another_moment(ability) && ability
+                .generate_effects(object.id, game.controller_of(object), game).is_empty())
+            && !describes_itself(ability)
+    };
     let stable = |object: &crate::object::Object| {
+        // What a face-down permanent does after it leaves is not in its text.
+        if cards_move && object.zone == Zone::Battlefield && game.is_face_down(object.id) { return false; }
         let Some(abilities) = view.abilities_rc(object.id) else { return false; };
         object.abilities.iter().chain(abilities.iter()).all(|ability| {
-            !ability.functions_in(&object.zone) || !matches!(&ability.kind,
-                AbilityKind::Static(ability) if ability.may_generate_continuous_effects())
+            let starts = cards_move && starts_working_when_moved(object.zone, ability);
+            match &ability.kind {
+                AbilityKind::Static(fixed) => !(starts || ability.functions_in(&object.zone)) || !may_change(object, fixed),
+                // The bound counts mana abilities where the cards are now.
+                AbilityKind::Activated(activated) => !starts
+                    || !activated.is_runtime_mana_ability(game, object.id, game.controller_of(object)),
+                AbilityKind::Triggered(triggered) => !starts
+                    || !super::sources::may_be_triggered_mana_ability(&triggered.trigger, &triggered.effects),
+            }
         })
     };
     // Without layers, the replacement index covers every object with
@@ -149,7 +334,12 @@ pub(super) fn stable_characteristics(game: &GameState, view: &DerivedGameView<'_
             return game.objects_map().values().all(|object| stable(object));
         }
         let eligible = game.replacement_source_ids(&[]);
-        let result = eligible.iter().all(|&id| game.object(id).is_some_and(stable));
+        // The index leaves out text that does not work where the card is.
+        let result = eligible.iter().all(|&id| game.object(id).is_some_and(stable))
+            && (!cards_move || game.objects_map().values().all(|object| {
+                !object.abilities.iter().any(|ability| starts_working_when_moved(object.zone, ability))
+                    || stable(object)
+            }));
         #[cfg(feature = "paranoid-invariants")]
         assert_eq!(result, game.objects_map().values().all(|object| stable(object)),
             "mana closure lost a static source");
@@ -185,7 +375,7 @@ pub(super) fn has_relevant_cost_modifiers(game: &GameState, view: &DerivedGameVi
 fn reachable_colors(game: &GameState, request: &ManaPaymentRequest,
     view: &DerivedGameView<'_>) -> Option<Vec<ManaSymbol>> {
     if has_relevant_cost_modifiers(game, view)
-        || !stable_characteristics(game, view)
+        || !stable_characteristics(game, view, false)
         || super::sources::has_mana_modifying_replacements(game)
         || !game.effect_store.mana_spend_effects.permissions.is_empty()
         || !game.effect_store.granted_mana_abilities.is_empty()
@@ -201,6 +391,7 @@ fn reachable_colors(game: &GameState, request: &ManaPaymentRequest,
         (ManaSymbol::Green, pool.green), (ManaSymbol::Colorless, pool.colorless)]
         .into_iter().filter_map(|(symbol, amount)| (amount > 0).then_some(symbol)).collect::<Vec<_>>();
     if !request.allow_mana_abilities { return Some(colors); }
+    // Every activation counted here only taps and takes mana, so no card moves.
     // Scan every active ability, rather than only currently affordable ones:
     // another activation may fund an input cost. Other recipients and untapped
     // requirements are ignored to enlarge, never shrink, the reachable set.
