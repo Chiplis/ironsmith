@@ -18,6 +18,8 @@ const ALICE: PlayerId = PlayerId(0);
 const BOB: PlayerId = PlayerId(1);
 
 const FILLER: &str = "Mana cost: {9}\nType: Sorcery\nDraw a card.";
+const DRAIN_POWER: &str = "Mana cost: {U}{U}\nType: Sorcery\nTarget player activates a mana ability of each land they control. Then that player loses all unspent mana and you add the mana lost this way.";
+const HIGH_TIDE: &str = "Mana cost: {U}\nType: Instant\nUntil end of turn, whenever a player taps an Island for mana, that player adds an additional {U}.";
 const ISLAND: &str = "Type: Basic Land — Island\n({T}: Add {U}.)";
 
 /// Says yes, attacks with everything, and takes the preferred objects,
@@ -208,13 +210,7 @@ fn high_tide_mana_pays_for_the_next_spell() {
     let mut dm = Player::default();
     library(&mut g, ALICE, 5);
     put(&mut g, "Island", ISLAND, ALICE, Zone::Battlefield);
-    let tide = put(
-        &mut g,
-        "High Tide",
-        "Mana cost: {U}\nType: Instant\nUntil end of turn, whenever a player taps an Island for mana, that player adds an additional {U}.",
-        ALICE,
-        Zone::Hand,
-    );
+    let tide = put(&mut g, "High Tide", HIGH_TIDE, ALICE, Zone::Hand);
     let twice = put(
         &mut g,
         "Think Twice",
@@ -371,19 +367,40 @@ fn alices_turns(g: &mut GameState, dm: &mut Player, count: usize) -> Vec<i32> {
     life
 }
 
+fn put_hellkite(g: &mut GameState) {
+    put(
+        g,
+        "Territorial Hellkite",
+        "Mana cost: {2}{R}{R}\nType: Creature — Dragon\nPower/Toughness: 6/5\nFlying, haste\nAt the beginning of combat on your turn, choose an opponent at random that this creature didn't attack during your last combat. This creature attacks that player this combat if able. If you can't choose an opponent this way, tap this creature.",
+        ALICE,
+        Zone::Battlefield,
+    );
+}
+
+#[test]
+fn territorial_hellkite_defaults_to_the_required_opponent_in_multiplayer() {
+    let carol = PlayerId(2);
+    let mut g = GameState::new(vec!["Alice".into(), "Bob".into(), "Carol".into()], 20);
+    g.turn.active_player = ALICE;
+    g.turn.priority_player = Some(ALICE);
+    for player in [ALICE, BOB, carol] {
+        library(&mut g, player, 10);
+    }
+    put_hellkite(&mut g);
+    // Player uses the first offered defender, just like the UI. Either
+    // opponent can be chosen first, but the next combat must hit the other.
+    alices_turns(&mut g, &mut Player::default(), 2);
+    assert_eq!(g.player(BOB).unwrap().life, 14);
+    assert_eq!(g.player(carol).unwrap().life, 14);
+}
+
 #[test]
 fn territorial_hellkite_rests_after_an_attack() {
     let mut g = game();
     let mut dm = Player::default();
     library(&mut g, ALICE, 20);
     library(&mut g, BOB, 20);
-    put(
-        &mut g,
-        "Territorial Hellkite",
-        "Mana cost: {2}{R}{R}\nType: Creature — Dragon\nPower/Toughness: 6/5\nFlying, haste\nAt the beginning of combat on your turn, choose an opponent at random that this creature didn't attack during your last combat. This creature attacks that player this combat if able. If you can't choose an opponent this way, tap this creature.",
-        ALICE,
-        Zone::Battlefield,
-    );
+    put_hellkite(&mut g);
     // Two players: attack, then nobody is left to choose, then attack again.
     assert_eq!(
         alices_turns(&mut g, &mut dm, 3),
@@ -449,12 +466,30 @@ fn eshki_sees_the_dragon_cast_by_breaching_dragonstorm() {
 
 #[test]
 fn forgotten_creation_draws_as_many_as_were_discarded() {
+    forgotten_creation_draw_count(false);
+}
+
+#[test]
+fn forgotten_creation_counts_each_discard_once_when_exiled_instead() {
+    forgotten_creation_draw_count(true);
+}
+
+fn forgotten_creation_draw_count(exile_instead: bool) {
     let mut g = game();
     let mut dm = Player::default();
     library(&mut g, ALICE, 30);
     library(&mut g, BOB, 30);
-    for i in 0..4 {
-        put(&mut g, &format!("Held {i}"), FILLER, ALICE, Zone::Hand);
+    if exile_instead {
+        put(
+            &mut g,
+            "Rest in Peace",
+            "Mana cost: {1}{W}\nType: Enchantment\nWhen this enchantment enters, exile all graveyards.\nIf a card or token would be put into a graveyard from anywhere, exile it instead.",
+            ALICE,
+            Zone::Battlefield,
+        );
+    }
+    for _ in 0..4 {
+        put(&mut g, "Held", FILLER, ALICE, Zone::Hand);
     }
     put(
         &mut g,
@@ -466,6 +501,10 @@ fn forgotten_creation_draws_as_many_as_were_discarded() {
     g.turn.turn_number = 3;
     let before = g.player(ALICE).unwrap().library.len();
     alices_turns(&mut g, &mut dm, 1);
+    if exile_instead {
+        assert_eq!(g.exile.len(), 4);
+        assert!(g.player(ALICE).unwrap().graveyard.is_empty());
+    }
     // Four for the four discarded cards and one for the turn.
     assert_eq!(
         before - g.player(ALICE).unwrap().library.len(),
@@ -473,4 +512,52 @@ fn forgotten_creation_draws_as_many_as_were_discarded() {
         "answers: {:#?}",
         dm.log
     );
+}
+
+#[test]
+fn drain_power_transfers_high_tide_mana_before_resolution_finishes() {
+    let mut g = game();
+    let island = put(&mut g, "Island", ISLAND, BOB, Zone::Battlefield);
+    let tide = put(&mut g, "High Tide", HIGH_TIDE, ALICE, Zone::Hand);
+    let drain = put(&mut g, "Drain Power", DRAIN_POWER, ALICE, Zone::Hand);
+    mana(&mut g, "UUU");
+    let mut dm = Player {
+        targets: vec![Target::Player(BOB)],
+        ..Default::default()
+    };
+    announce(&mut g, tide, &mut dm);
+    settle(&mut g, &mut dm);
+    announce(&mut g, drain, &mut dm);
+    settle(&mut g, &mut dm);
+    assert!(g.is_tapped(island));
+    assert_eq!(g.player(ALICE).unwrap().mana_pool.blue, 2);
+    assert_eq!(g.player(BOB).unwrap().mana_pool.total(), 0);
+}
+
+#[test]
+fn drain_power_leaves_ordinary_tap_triggers_for_the_stack() {
+    let mut g = game();
+    put(&mut g, "Island", ISLAND, BOB, Zone::Battlefield);
+    put(&mut g, "Island", ISLAND, BOB, Zone::Battlefield);
+    put(
+        &mut g,
+        "Manabarbs",
+        "Mana cost: {3}{R}\nType: Enchantment\nWhenever a player taps a land for mana, Manabarbs deals 1 damage to that player.",
+        ALICE,
+        Zone::Battlefield,
+    );
+    let drain = put(&mut g, "Drain Power", DRAIN_POWER, ALICE, Zone::Hand);
+    mana(&mut g, "UU");
+    let mut dm = Player {
+        targets: vec![Target::Player(BOB)],
+        ..Default::default()
+    };
+    announce(&mut g, drain, &mut dm);
+    resolve_stack_entry_with(&mut g, &mut dm)
+        .unwrap()
+        .expect_complete();
+    assert_eq!(g.player(ALICE).unwrap().mana_pool.blue, 2);
+    assert_eq!(g.player(BOB).unwrap().life, 20);
+    settle(&mut g, &mut dm);
+    assert_eq!(g.player(BOB).unwrap().life, 18);
 }

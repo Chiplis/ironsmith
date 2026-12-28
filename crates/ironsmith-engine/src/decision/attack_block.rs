@@ -251,8 +251,11 @@ pub(crate) fn compute_legal_attackers_with_view(
             }
         }
 
-        let required_attack_players =
+        let mut required_attack_players =
             required_attack_players_for_attack_preview(game, perm, &abilities);
+        // The UI and fallback declarations use the first target. Rank temporary
+        // requirements alongside static ones without excluding other defenders.
+        required_attack_players.extend(game.required_attack_players_this_turn(perm_id));
         let required_player_targets = legal_targets
             .iter()
             .filter(|target| match target {
@@ -264,9 +267,6 @@ pub(crate) fn compute_legal_attackers_with_view(
             .cloned()
             .collect::<Vec<_>>();
 
-        let assigned_players = game
-            .required_attack_players_this_turn(perm_id)
-            .collect::<Vec<_>>();
         // "... attack Gideon Jura if able": a required planeswalker or battle
         // target ranks with the required players (CR 508.1d).
         let required_permanents = game
@@ -320,8 +320,7 @@ pub(crate) fn compute_legal_attackers_with_view(
             || game.effect_store.cant_effects.must_attack.contains_key(&perm_id)
             || !goaded_by.is_empty()
             || has_required_attack_target
-            || valid_targets.iter().any(is_required_permanent)
-            || valid_targets.iter().any(|target| matches!(target, AttackTarget::Player(player) if assigned_players.contains(player)));
+            || valid_targets.iter().any(is_required_permanent);
 
         if !valid_targets.is_empty() {
             options.push(AttackerOption {

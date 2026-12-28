@@ -9,7 +9,7 @@
 use crate::effect::EffectOutcome;
 use crate::effects::composition::scoped_choice::{SingleChoicePolicy, select_typed_option};
 use crate::effects::helpers::resolve_player_filter;
-use crate::effects::{EffectExecutor, ExecutionContext, ExecutionError};
+use crate::effects::{CompletedEffectOutputs, EffectExecutor, ExecutionContext, ExecutionError};
 use crate::game_state::GameState;
 use crate::ids::{ObjectId, PlayerId};
 use crate::types::CardType;
@@ -54,16 +54,18 @@ impl crate::effects::TargetingCapability for ActivateManaAbilityOfEachLandEffect
 }
 
 impl EffectExecutor for ActivateManaAbilityOfEachLandEffect {
-    fn execute(
+    #[crate::effects::project_effect_outcome]
+    fn execute_with_outputs(
         &self,
         game: &mut GameState,
         ctx: &mut ExecutionContext,
-    ) -> Result<EffectOutcome, ExecutionError> {
+    ) -> Result<CompletedEffectOutputs, ExecutionError> {
         let player = resolve_player_filter(game, &self.player, ctx)?;
         if game.player(player).is_none() {
             return Err(ExecutionError::InvalidTarget);
         }
         let mut activated = 0i32;
+        let mut children = Vec::new();
         for land in controlled_lands(game, player) {
             // An earlier activation may have moved or changed this land.
             if !game.battlefield.contains(&land) {
@@ -82,7 +84,10 @@ impl EffectExecutor for ActivateManaAbilityOfEachLandEffect {
                         .iter()
                         .enumerate()
                         .map(|(position, index)| {
-                            (*index, format!("{land_name}: mana ability {}", position + 1))
+                            (
+                                *index,
+                                format!("{land_name}: mana ability {}", position + 1),
+                            )
                         })
                         .collect::<Vec<_>>();
                     let chosen = select_typed_option(
@@ -94,7 +99,7 @@ impl EffectExecutor for ActivateManaAbilityOfEachLandEffect {
                         SingleChoicePolicy::First,
                     )?;
                     if ctx.decision_maker.awaiting_choice() {
-                        return Ok(EffectOutcome::count(activated));
+                        break;
                     }
                     let Some(index) = chosen else {
                         continue;
@@ -102,21 +107,47 @@ impl EffectExecutor for ActivateManaAbilityOfEachLandEffect {
                     index
                 }
             };
-            if crate::special_actions::perform_activate_mana_ability(
+            let completed = match crate::special_actions::perform_activate_mana_ability_restricted_colors_with_outputs(
+                game, player, land, ability_index, None, ctx.decision_maker,
+            ) {
+                Ok(completed) => completed,
+                Err(crate::special_actions::ActionError::ExecutionFailure { error, .. }) => {
+                    return Err(error);
+                }
+                Err(_) if ctx.decision_maker.awaiting_choice() => break,
+                Err(_) => continue,
+            };
+            if ctx.decision_maker.awaiting_choice() {
+                break;
+            }
+            let activation = completed.activation_notification.ok_or_else(|| {
+                ExecutionError::IncompleteEvidence(
+                    "completed land mana activation has no prepared notification".into(),
+                )
+            })?;
+            children.extend(completed.outputs);
+            // CR 605.4a: resolve mana triggers before the next land or the
+            // instruction that empties the pool. Ordinary triggers stay pending.
+            match crate::mana_payment::finish_mana_activation_with_outputs(
                 game,
-                player,
-                land,
-                ability_index,
-                &mut *ctx.decision_maker,
-            )
-            .is_ok()
-            {
-                activated += 1;
+                activation,
+                ctx.decision_maker,
+            ) {
+                Ok(outputs) => children.extend(outputs),
+                Err(crate::game_loop::GameLoopError::ExecutionFailed(error)) => return Err(error),
+                Err(crate::game_loop::GameLoopError::MandatoryLoopDraw) => {
+                    game.mark_mandatory_loop_draw();
+                    break;
+                }
+                Err(error) => return Err(ExecutionError::InternalError(error.to_string())),
             }
             if ctx.decision_maker.awaiting_choice() {
-                return Ok(EffectOutcome::count(activated));
+                break;
             }
+            activated += 1;
         }
-        Ok(EffectOutcome::count(activated))
+        let mut outputs = CompletedEffectOutputs::aggregate_only(EffectOutcome::count(activated));
+        outputs.retain_published_children(children);
+        Ok(outputs)
     }
 }
