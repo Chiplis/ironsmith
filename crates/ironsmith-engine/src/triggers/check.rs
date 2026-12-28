@@ -2546,8 +2546,12 @@ fn tagged_objects_for_trigger_event_impl(
             vec![ObjectSnapshot::from_object(spell, game)],
         );
         for (tag, snapshots) in &spell.cast_tagged_objects {
+            // A spell cast while an ability resolves carries that ability's
+            // references. They don't replace this event's own (CR 608.2k).
             if !snapshots.is_empty() {
-                tagged.insert(tag.clone(), snapshots.clone());
+                tagged
+                    .entry(tag.clone())
+                    .or_insert_with(|| snapshots.clone());
             }
         }
     }

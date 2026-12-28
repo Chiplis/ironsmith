@@ -452,7 +452,13 @@ fn execute_planned_mana_activations_with_outputs(
             ))
         })?;
         outputs.extend(completed.outputs);
-        queue_triggers_for_events(game, trigger_queue, completed.events)?;
+        // The plan already counts mana from temporary triggers such as High
+        // Tide's, so they have to see this activation too (CR 605.1b, 605.4a).
+        super::targeting::queue_triggers_for_events_including_delayed(
+            game,
+            trigger_queue,
+            completed.events,
+        )?;
         outputs.extend(queue_prepared_activation_notification_with_outputs(
             game,
             trigger_queue,
@@ -1955,6 +1961,11 @@ pub(super) fn apply_modes_response(
     modes: &[usize],
     decision_maker: &mut impl DecisionMaker,
 ) -> Result<GameProgress, GameLoopError> {
+    // CR 608.2c: chosen modes are followed in their printed order. The target
+    // requirements are collected in that same order, so that each mode
+    // resolves with its own targets.
+    let modes = printed_mode_order(modes);
+    let modes = modes.as_slice();
     if state.pending_cast.is_none()
         && let Some(mut pending) = state.pending_activation.take()
     {
@@ -1995,8 +2006,7 @@ pub(super) fn apply_modes_response(
         {
             record_dilemma(game, trigger_queue, pending.source, pending.activator)?;
         }
-        // CR 608.2c: chosen modes are followed in their printed order.
-        pending.chosen_modes = Some(printed_mode_order(modes));
+        pending.chosen_modes = Some(modes.to_vec());
         pending.remaining_requirements = extract_target_requirements_from_program_with_modes(
             game,
             &pending.effects,
@@ -2079,8 +2089,7 @@ pub(super) fn apply_modes_response(
     }
 
     // Store the chosen modes
-    // CR 608.2c: chosen modes are followed in their printed order.
-        pending.chosen_modes = Some(printed_mode_order(modes));
+    pending.chosen_modes = Some(modes.to_vec());
     if let Some(optional_cost_index) = required_optional_cost
         && !pending
             .required_optional_cost_indices
@@ -2132,7 +2141,7 @@ pub(super) fn apply_modes_response(
         let program = game.object(pending.spell_id)
             .and_then(|spell| spell.spell_effect_owned()).unwrap_or_default();
         let program = super::priority_cast::bind_next_cast_modes(game, program,
-            pending.caster, pending.spell_id, &printed_mode_order(modes))?;
+            pending.caster, pending.spell_id, modes)?;
         game.object_mut(pending.spell_id).expect("proposed spell exists").spell_effect = Some(program.into());
         game.refresh_continuous_state().map_err(crate::effects::ExecutionError::ContinuousDiscovery)?;
         pending.chosen_modes = main_modes;

@@ -198,3 +198,7 @@ path = "tests/complex_rulings/main.rs"
 [[test]]
 name = "rulings_corpus"
 path = "tests/rulings_corpus/main.rs"
+
+[[test]]
+name = "reported_cards"
+path = "tests/reported_cards.rs"

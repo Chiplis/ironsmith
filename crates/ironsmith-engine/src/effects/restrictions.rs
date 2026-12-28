@@ -842,6 +842,17 @@ impl EffectExecutor for CantEffect {
             // Validate the boundary even when no object currently satisfies it.
             game.initial_object_state(ctx.source)?;
         }
+        // "This creature attacks that player this combat if able. If you can't
+        // choose an opponent this way, ..." (Territorial Hellkite): with nobody
+        // chosen this does nothing, so the follow-up applies (CR 609.3).
+        if let Restriction::MustAttackPlayer {
+            player: crate::target::PlayerFilter::TaggedPlayer(tag),
+            ..
+        } = &self.restriction
+            && ctx.get_tagged_players(tag.as_str()).is_some_and(|players| players.is_empty())
+        {
+            return Ok(EffectOutcome::count(0));
+        }
         game.refresh_continuous_state().map_err(ExecutionError::ContinuousDiscovery)?;
         let duration = if let Until::ForAsLongAs(predicate) = &self.duration {
             let Some(predicate) = crate::effects::continuous::materialize_duration_predicate(
