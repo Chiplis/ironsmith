@@ -377,6 +377,35 @@ fn manual_entry_original(
     }
 }
 
+// Capture the arrival before other entry instructions can change the board.
+fn observe_session_entry(
+    game: &mut GameState,
+    trigger_queue: &mut TriggerQueue,
+    entry: &ironsmith::game_state::EntersResult,
+    from: Zone,
+    dm: &mut dyn DecisionMaker,
+) -> Result<(), String> {
+    let provenance = game
+        .provenance_graph_mut()
+        .alloc_root_event(ironsmith::events::EventKind::EnterBattlefield);
+    let mut event = ironsmith::effects::zones::battlefield_entry_observation(
+        game,
+        entry.new_id,
+        from,
+        entry.enters_tapped,
+        provenance,
+        Vec::new(),
+    )
+    .map_err(|error| error.to_string())?;
+    game.freeze_completed_entry_events(std::iter::once(&mut event))
+        .map_err(|error| error.to_string())?;
+    game.queue_trigger_event(provenance, event);
+    ironsmith::game_loop::try_drain_pending_trigger_events(game, trigger_queue)
+        .map_err(|error| error.to_string())?;
+    ironsmith::game_loop::handle_saga_enters_battlefield(game, entry.new_id, trigger_queue, dm)
+        .map_err(|error| error.to_string())
+}
+
 // All original entry metadata and bookkeeping is finished before its added
 // instructions run. Use the shared zone receipt executor so actual arrivals,
 // event context, source snapshots and replacement history remain bound.
@@ -4639,30 +4668,7 @@ impl WasmGame {
                         .object(entered_id)
                         .is_some_and(|object| object.zone == Zone::Battlefield)
                 {
-                    let provenance = game
-                        .provenance_graph_mut()
-                        .alloc_root_event(ironsmith::events::EventKind::EnterBattlefield);
-                    let mut event = ironsmith::effects::zones::battlefield_entry_observation(
-                        game,
-                        entered_id,
-                        Zone::Command,
-                        entry.enters_tapped,
-                        provenance,
-                        Vec::new(),
-                    )
-                    .map_err(|error| error.to_string())?;
-                    game.freeze_completed_entry_events(std::iter::once(&mut event))
-                        .map_err(|error| error.to_string())?;
-                    game.queue_trigger_event(provenance, event);
-                    ironsmith::game_loop::try_drain_pending_trigger_events(game, trigger_queue)
-                        .map_err(|error| error.to_string())?;
-                    ironsmith::game_loop::handle_saga_enters_battlefield(
-                        game,
-                        entered_id,
-                        trigger_queue,
-                        dm,
-                    )
-                    .map_err(|error| error.to_string())?;
+                    observe_session_entry(game, trigger_queue, &entry, Zone::Command, dm)?;
                 }
                 finish_manual_entry_receipt(game, temp_id, player_id, receipt, dm)?;
                 if !skip_triggers {
@@ -5706,7 +5712,14 @@ impl WasmGame {
         self.clear_active_resolving_stack_object();
         self.last_crypto_requirements.clear();
         self.pending_crypto_audit_before = Some(self.capture_crypto_audit_state());
-        self.pending_decision_game = None;
+        // An opening entry can ask about objects in its suspended game.
+        if self
+            .pregame
+            .as_ref()
+            .is_none_or(|p| p.pending_opening_entry.is_none())
+        {
+            self.pending_decision_game = None;
+        }
 
         let pending_ctx = self
             .pending_decision
