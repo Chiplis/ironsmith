@@ -392,3 +392,57 @@ fn territorial_hellkite_rests_after_an_attack() {
         dm.log
     );
 }
+
+#[test]
+fn eshki_sees_the_dragon_cast_by_breaching_dragonstorm() {
+    let mut g = game();
+    let mut dm = Player::default();
+    let lands = |g: &mut GameState| {
+        for _ in 0..4 {
+            put(g, "Island", ISLAND, ALICE, Zone::Library);
+        }
+    };
+    lands(&mut g);
+    put(
+        &mut g,
+        "Four Power Dragon",
+        "Mana cost: {4}{R}\nType: Creature — Dragon\nPower/Toughness: 4/4",
+        ALICE,
+        Zone::Library,
+    );
+    lands(&mut g);
+    put(
+        &mut g,
+        "Eshki, Temur's Roar",
+        "Mana cost: {G}{U}{R}\nType: Legendary Creature — Human Warrior\nPower/Toughness: 2/2\nWhenever you cast a creature spell, put a +1/+1 counter on Eshki. If that spell's power is 4 or greater, draw a card. If that spell's power is 6 or greater, Eshki deals damage equal to Eshki's power to each opponent.",
+        ALICE,
+        Zone::Battlefield,
+    );
+    let storm = put(
+        &mut g,
+        "Breaching Dragonstorm",
+        "Mana cost: {4}{R}\nType: Enchantment\nWhen this enchantment enters, exile cards from the top of your library until you exile a nonland card. You may cast it without paying its mana cost if that spell's mana value is 8 or less. If you don't, put that card into your hand.\nWhen a Dragon you control enters, return this enchantment to its owner's hand.",
+        ALICE,
+        Zone::Hand,
+    );
+    mana(&mut g, "CCCCR");
+    announce(&mut g, storm, &mut dm);
+    settle(&mut g, &mut dm);
+    assert!(
+        on_battlefield(&g, "Four Power Dragon"),
+        "the Dragon was cast; answers: {:#?}",
+        dm.log
+    );
+    let drawn = g
+        .player(ALICE)
+        .unwrap()
+        .hand
+        .iter()
+        .filter(|id| g.object(**id).unwrap().name == "Island")
+        .count();
+    assert_eq!(
+        drawn, 1,
+        "Eshki draws a card for a spell with power 4; answers: {:#?}",
+        dm.log
+    );
+}
