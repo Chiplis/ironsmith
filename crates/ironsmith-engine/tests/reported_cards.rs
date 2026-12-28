@@ -446,3 +446,31 @@ fn eshki_sees_the_dragon_cast_by_breaching_dragonstorm() {
         dm.log
     );
 }
+
+#[test]
+fn forgotten_creation_draws_as_many_as_were_discarded() {
+    let mut g = game();
+    let mut dm = Player::default();
+    library(&mut g, ALICE, 30);
+    library(&mut g, BOB, 30);
+    for i in 0..4 {
+        put(&mut g, &format!("Held {i}"), FILLER, ALICE, Zone::Hand);
+    }
+    put(
+        &mut g,
+        "Forgotten Creation",
+        "Mana cost: {3}{U}\nType: Creature — Zombie Horror\nPower/Toughness: 3/3\nSkulk\nAt the beginning of your upkeep, you may discard all the cards in your hand. If you do, draw that many cards.",
+        ALICE,
+        Zone::Battlefield,
+    );
+    g.turn.turn_number = 3;
+    let before = g.player(ALICE).unwrap().library.len();
+    alices_turns(&mut g, &mut dm, 1);
+    // Four for the four discarded cards and one for the turn.
+    assert_eq!(
+        before - g.player(ALICE).unwrap().library.len(),
+        5,
+        "answers: {:#?}",
+        dm.log
+    );
+}
