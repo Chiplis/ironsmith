@@ -114,16 +114,16 @@ test('the lobby picker shows catalog decks with art and applies one flatly', asy
     await page.waitForFunction(() => document.querySelectorAll('[data-deck-row]').length === 6);
     assert.equal(await rows.count(), 6);
 
-    // The sheet's chrome draws borders on controls with !important; the flat
-    // scope has to win inside it.
+    // The workspace outlines controls; everything around them stays flat.
     const strokes = await page.locator('.lobby-deck-picker, .lobby-deck-picker *').evaluateAll((nodes) => nodes.filter((node) => {
+      if (node.matches('input, select, textarea, button')) return false;
       const style = getComputedStyle(node);
       return ['Top', 'Right', 'Bottom', 'Left'].some((side) => parseFloat(style[`border${side}Width`]) > 0);
     }).length);
     assert.equal(strokes, 0);
     assert.equal(
       await page.locator('.lobby-deck-picker input').evaluate((node) => getComputedStyle(node).backgroundColor),
-      'rgb(5, 6, 7)',
+      'rgb(28, 30, 34)',
     );
 
     await rows.first().getByRole('button', {name: 'Use'}).click();

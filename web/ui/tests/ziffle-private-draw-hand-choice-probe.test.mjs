@@ -205,8 +205,13 @@ for (const { cardName, topName, acceptKinship } of scenarios) test(`${cardName} 
         }
         return reveals.length;
       };
-      const applyPublic = async (openings, timing) => onPeer(() => services.current.revealAuditOpenings(openings,
-        { timing, updateState: false, previewInspector: false }));
+      // As in a match, the acting seat also records its own public openings.
+      const applyPublic = async (openings, timing) => {
+        const apply = () => services.current.revealAuditOpenings(openings,
+          { timing, updateState: false, previewInspector: false });
+        await apply();
+        await onPeer(apply);
+      };
       const dispatchBoth = async (command, label) => {
         stage = `${label}:preview`;
         const requirements = await call('previewCryptoRequirements', command);
@@ -293,11 +298,21 @@ for (const { cardName, topName, acceptKinship } of scenarios) test(`${cardName} 
             throw new Error('Private look leaked the top card to the peer');
           }
           await dispatchBoth({ type: 'select_options', option_indices: [acceptKinship ? 1 : 0] }, 'kinship-reveal');
+          if (acceptKinship) {
+            // The owner confirms the exact card, which every peer must open.
+            const { candidates, min, max } = state.decision;
+            if (state.decision.kind !== 'select_objects' || candidates.length !== 1 || min !== 1 || max !== 1) {
+              throw new Error(`Expected the one looked-at card: ${JSON.stringify(state.decision)}`);
+            }
+            const { owner, zone, public_slot, public_commitment } = candidates[0].hidden_ref;
+            await dispatchBoth({ type: 'select_objects', object_ids: [candidates[0].id],
+              object_hidden_refs: [{ owner, zone, public_slot, public_commitment }] }, 'kinship-open');
+          }
           const finalOwner = await readFixture(call);
           const finalPeer = await readFixture(peer.call);
           return { cardName, topName, acceptKinship, stage: 'kinship-complete', error: null, stages,
             normalResolution, revealOffer, finalDecision: state.decision.kind,
-            wolfCount: finalOwner.objects.filter(object => object.name === 'Wolf' && object.zone === 'battlefield').length,
+            wolfCount: finalOwner.objects.filter(object => object.name === 'Wolf Token' && object.zone === 'battlefield').length,
             peerTopName: finalPeer.objects.find(object => object.id === hiddenTopId).name,
             owner: playerSummary(finalOwner), peer: playerSummary(finalPeer),
             hashesEqual: await publicHash(call) === await publicHash(peer.call) };
@@ -344,7 +359,7 @@ for (const { cardName, topName, acceptKinship } of scenarios) test(`${cardName} 
     assert.equal(look.privateCount, 1);
     assert.equal(look.peerDecision.description, 'Reveal it');
     assert.equal(look.openings.length, 0, 'looking reveals nothing publicly');
-    const reveal = result.stages.find(stage => stage.label === 'kinship-reveal');
+    const reveal = result.stages.find(stage => stage.label === (acceptKinship ? 'kinship-open' : 'kinship-reveal'));
     assert.equal(result.wolfCount, Number(acceptKinship));
     if (acceptKinship) {
       assert.equal(result.peerTopName, topName);

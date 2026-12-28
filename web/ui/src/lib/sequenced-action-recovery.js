@@ -1,8 +1,10 @@
+import { randomUUID } from "./random-uuid.js";
+
 // Recover public, signed action payloads only. The receiver's normal verifier
 // remains the authority for signatures, openings, RNG, clocks, and state hashes.
 export function createSequencedActionRecovery({ head, stateHash, matchId, send, apply,
   onWait = () => {}, onFailure = () => {}, onResolved = () => {},
-  requestId = () => crypto.randomUUID(), setTimer = setTimeout, clearTimer = clearTimeout,
+  requestId = () => randomUUID(), setTimer = setTimeout, clearTimer = clearTimeout,
   retryMs = 4000, maxAttempts = 3 }) {
   let current = null;
   const clear = () => { if (current?.timer) clearTimer(current.timer); current = null; };

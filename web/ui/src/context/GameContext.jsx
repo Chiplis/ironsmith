@@ -2186,6 +2186,8 @@ export function GameProvider({ children }) {
             setStatus("Waiting for the active player");
             return;
           }
+          // No sync follows a private draft, so nothing would release the queue.
+          if (currentState.__actionDraft && shouldSuppressImmediateCancel()) return;
           if (multiplayer.submittingAction || shouldSuppressImmediateCancel()) {
             queuedSyncedCancelRef.current = true;
             setStatus("Cancel queued while the current action syncs");

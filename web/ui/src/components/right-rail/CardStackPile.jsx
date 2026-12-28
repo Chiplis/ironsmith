@@ -614,8 +614,14 @@ export default function CardStackPile({
   }, [stackObjects, ready, droppedEntry]);
   const presentEntries = useStackPresence(keyedObjects, PILE_EXIT_MS);
   const entries = useMemo(() => {
-    const live = new Set(keyedObjects.map((entry) => entry.__occurrence));
-    return presentEntries.filter((entry) => !(entry.__leaving && live.has(entry.__occurrence)));
+    const shown = new Set(keyedObjects.map((entry) => entry.__occurrence));
+    return presentEntries.filter((entry) => {
+      if (!entry.__leaving) return true;
+      // An entry re-issued just before it left can be leaving twice at once.
+      if (shown.has(entry.__occurrence)) return false;
+      shown.add(entry.__occurrence);
+      return true;
+    });
   }, [keyedObjects, presentEntries]);
   const active = entries.length > 0;
   const frame = usePileFrame(active);

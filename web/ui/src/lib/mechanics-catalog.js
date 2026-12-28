@@ -93,18 +93,6 @@ export const REMINDER_TEMPLATES = [
     note: 'Paid instead of the mana cost while casting. Other text can check a mana price with the past participle, as in "if it was rushed". A card may also use a non-mana cost, as in "Rush—Sacrifice a creature."',
   },
   {
-    kind: 'Combat casting', keyword: 'ambush',
-    reminder: 'During your declare attackers step, any time you could cast an instant, you may cast this spell from your hand for {Cost} rather than pay its mana cost. This cost is reduced by {1} for each attacking creature. If you cast this spell this way, it enters tapped and attacking.',
-    usage: 'Ambush {3}{R}',
-    note: 'An alternative cost available after declaring attackers. Counts untapped attackers too. Only casting this way grants the discount and tapped-and-attacking entry.',
-  },
-  {
-    kind: 'Timed exile', keyword: 'foresee',
-    reminder: 'Rather than cast this card from your hand, you may pay {Cost} and exile it with {Number} progress counters on it. At the beginning of your upkeep, or whenever an artifact or creature you control enters, remove a progress counter. When the last is removed, you may cast it without paying its mana cost.',
-    usage: 'Foresee 3—{1}{U}',
-    note: 'Write {Number} where an amount goes. Each card then gives the amount and its price after the keyword, as Suspend does: "Foresee 3—{1}{U}". Any counter name works, and "or whenever …" adds more ways to remove one.',
-  },
-  {
     kind: 'Spell instruction', keyword: 'glimmer',
     reminder: 'Draw a card.',
     usage: 'Glimmer.',
@@ -151,7 +139,7 @@ export const FORM_FIELDS = [
       example('Flashback', 'costNoun', form => `its ${form} cost`),
       example('Warp', 'costNoun', form => `cast it for its ${form} cost`),
     ].filter(Boolean),
-    preview: form => `You may cast this spell for its ${form} cost.`,
+    preview: form => `When this creature enters, if its ${form} cost was paid, draw a card.`,
   },
   {
     field: 'variants',

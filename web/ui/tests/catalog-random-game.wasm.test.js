@@ -72,8 +72,7 @@ for (const handCount of [3, 1]) test(`opponent answers a real Mind Rot with ${ha
         const command = await buildOpponentDecisionCommand(state, game);
         assert.equal(command.object_ids.length, Math.min(2, handCount));
         state = game.dispatch(command);
-        discarded = true;
-        break;
+        continue;
       }
       let command;
       if (decision.kind === 'priority') {
@@ -84,6 +83,9 @@ for (const handCount of [3, 1]) test(`opponent answers a real Mind Rot with ${ha
         command = decision.player === state.perspective
           ? { type: 'priority_action', action_ref: action.action_ref }
           : await buildOpponentDecisionCommand(state, game);
+      } else if (decision.player === 1 && decision.kind === 'select_options') {
+        // Two cards discarded together: their owner orders them.
+        command = await buildOpponentDecisionCommand(state, game);
       } else if (decision.kind === 'targets') command = { type: 'select_targets', targets: [{ kind: 'player', player: 1 }] };
       else if (decision.kind === 'mana_payment') {
         command = await buildOpponentDecisionCommand({ ...state, perspective: 1 }, game);

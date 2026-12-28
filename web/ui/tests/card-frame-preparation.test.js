@@ -20,7 +20,7 @@ async function fixture({lang='es', localMask=false, englishMask=true, reject=fal
   globalThis.Image=class {async decode(){calls.push(`decode:${this.src}`);}};
   const transformed=source.replace(/^import .*;\n/gm,'')
     .replace(/async function prepareTypography\(printing\) \{[\s\S]*?\n\}/,'async function prepareTypography(printing) { return {lang:printing.lang}; }')
-    .replace("(await import('./card-region-catalog.generated.js')).default",'{}');
+    .replace("await Promise.all([import('./card-region-catalog.generated.js'), import('./card-region-history.generated.js')])",'[{default:[]},{default:[]}]');
   const module=await import(`data:text/javascript,${encodeURIComponent(`const {${Object.keys(globalThis.__frameMocks).join(',')}}=globalThis.__frameMocks;\n${transformed}\n// ${Math.random()}`)}`);
   return {module,calls,release};
 }

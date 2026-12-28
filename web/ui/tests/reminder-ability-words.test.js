@@ -10,7 +10,10 @@ test('generic ability-word headings preserve complete independent effect bodies'
  assert.equal(face.displayOracleText,text);assert.deepEqual(face.customKeywordIdentities,['resonance']);assert.equal(definition.declarationKind,'ability-word');
 });
 test('class references and quoted headings confer no source identity',()=>{
- for(const text of ['Search your library for a card with resonance, reveal it, put it into your hand, then shuffle.','This permanent has “Resonance — Draw a card.”','Resonance without its declaration delimiter']){
+ // The compiler reads "a card with <custom name>" by its quoted identity.
+ const search='Search your library for a card with resonance, reveal it, put it into your hand, then shuffle.';
+ const searched=expand(search);assert.equal(searched.oracleText,search.replace('resonance','custom keyword "resonance"'));assert.equal(searched.displayOracleText,search);assert.equal(searched.customKeywordIdentities,undefined);
+ for(const text of ['This permanent has “Resonance — Draw a card.”','Resonance without its declaration delimiter']){
   const face=expand(text);assert.equal(face.oracleText,text);assert.equal(face.customKeywordIdentities,undefined);
  }
 });

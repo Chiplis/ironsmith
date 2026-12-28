@@ -1044,6 +1044,10 @@ export const rules = {
     "title": "Potenciar a Jace",
     "summary": "Una acción de palabra clave que te da una ficha de planeswalker Jace y/o pone contadores de lealtad sobre una ficha de Jace que ya controlas."
   },
+  "action-701-72-assimilate": {
+    "title": "Asimilar",
+    "summary": "Ganar el control de una criatura y poner un contador +1/+1 sobre ella, o poner una carta de criatura en el campo de batalla bajo tu control con un contador +1/+1. En ambos casos, es una criatura artefacto Borg y no tiene otros tipos de criatura."
+  },
   "ability-702-193-power-up": {
     "title": "Potenciación",
     "summary": "Una habilidad activada de un solo uso que se encuentra en permanentes y cuesta menos durante el turno en que el permanente con la habilidad entró al campo de batalla."
@@ -1055,5 +1059,9 @@ export const rules = {
   "ability-702-195-storied": {
     "title": "Legendario de cuento",
     "summary": "Una palabra clave que hace que un jugador obtenga la designación de historia perdurable cuando controla tres o más permanentes que sean artefactos, Sagas y/o legendarios."
+  },
+  "ability-702-196-beam-me-up": {
+    "title": "Teletranspórtame",
+    "summary": "Habilidad que permite lanzar un instantáneo o un conjuro desde tu cementerio pagando un coste indicado y regresando una criatura que controlas a la mano de su propietario."
   }
 };

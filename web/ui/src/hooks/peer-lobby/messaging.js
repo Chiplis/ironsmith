@@ -1,3 +1,4 @@
+import { randomUUID } from "../../lib/random-uuid.js";
 import { normalizeCommunityFormat, assertCommunityMatch } from "../../lib/community-format.js";
 import { preloadGameArt } from "../../lib/known-card-art.js";
 import { describeColorNoteIssues, submissionColorNoteIssues } from "../../lib/deck-color-notes.js";
@@ -96,6 +97,7 @@ import {
   validationSideboardsForMatchPayload,
   verifyLiveAuditTranscript,
   verifySignedMatchGenesis,
+  buildSignedResyncEnvelope,
   verifySignedResyncEnvelope,
   waitForCryptoSeatBindingsFromSession,
   withDeckState,
@@ -184,7 +186,7 @@ function hostCheckedDeckReadiness(session, message) {
 export function usePeerLobbyMessaging(base, servicesRef) {
   // The session host may supply its own transport (see usePeerLobby's `createPeer` input).
   const createPeer = (...args) => (base.createPeer || defaultCreatePeer)(...args);
-  const { actionCryptoRequirementsRef, actionHistoryRef, applySyncedCommand, applyingSequencedActionsRef, auditEncryptionPublicKeyRef, auditKeyPairRef, auditPublicKeyRef, auditStateHashRef, awaitingStateResyncRef, clientConnectionsRef, clientMessageQueueRef, drainingPendingSequencedActionsRef, ensureDirectPeerConnectionsRef, gameRef, hostConnectionRef, hostMessageQueueRef, ignoredActionIntentKeysRef, initialPublicCheckpointHashRef, liveAuditTranscriptRef, localZiffleRevealInFlightRef, matchClockConfigRef, matchClockObservationExemptSequenceRef, matchStartPayloadRef, multiplayerRef, peerConnectionsRef, peerMessageQueueRef, peerOptionsRef, peerRef, peerServerLabelRef, pendingSequencedActionsRef, reconnectChallengesRef, relayedActionIdsRef, resyncingPeerIdsRef, setState, setStatus, stateRef } = base;
+  const { actionCryptoRequirementsRef, actionHistoryRef, applySyncedCommand, applyingSequencedActionsRef, auditEncryptionPublicKeyRef, auditKeyPairRef, auditPublicKeyRef, auditStateHashRef, awaitingStateResyncRef, resyncInProgressRef, clientConnectionsRef, clientMessageQueueRef, drainingPendingSequencedActionsRef, ensureDirectPeerConnectionsRef, gameRef, hostConnectionRef, hostMessageQueueRef, ignoredActionIntentKeysRef, initialPublicCheckpointHashRef, liveAuditTranscriptRef, localZiffleRevealInFlightRef, matchClockConfigRef, matchClockObservationExemptSequenceRef, matchStartPayloadRef, multiplayerRef, peerConnectionsRef, peerMessageQueueRef, peerOptionsRef, peerRef, peerServerLabelRef, pendingSequencedActionsRef, reconnectChallengesRef, relayedActionIdsRef, resyncingPeerIdsRef, setState, setStatus, stateRef } = base;
   const rematchStartInFlightRef = useRef(false);
   const reportCardSubstitutions = useCallback((substitutions) => {
     setStatus(`Unsupported cards replaced with basic lands: ${describeSubstitutions(substitutions)}`);
@@ -258,7 +260,6 @@ export function usePeerLobbyMessaging(base, servicesRef) {
   const lastForegroundRecoveryRef = useRef(0);
   const hostRecoveryGraceRef = useRef(null);
   const relayHostClaimRef = useRef(null);
-  const resyncInProgressRef = useRef(false);
   const resyncRetryRef = useRef({ attempts: 0, timer: null });
   const requestResync = useCallback((reason = "Resyncing with host...", { forceCheckpoint = true } = {}) => {
     const session = multiplayerRef.current;
@@ -352,10 +353,23 @@ export function usePeerLobbyMessaging(base, servicesRef) {
 
   const applyStateResync = useCallback(
     async (message) => {
+      // Play stays paused until a recovery succeeds, so each failure retries.
+      const pauseAndRetryRecovery = () => {
+        const retrying = scheduleResyncRetry();
+        setStatus(
+          retrying
+            ? "State recovery failed; retrying shortly."
+            : "State recovery failed. Play is paused; return to this tab or reconnect to retry.",
+          true
+        );
+      };
       // Trusted and Verified recovery both require the current outer carrier
       // and nested match before resetting local state or touching the engine.
       if (message?.protocolVersion !== PROTOCOL_VERSION
         || message?.match?.protocolVersion !== PROTOCOL_VERSION) {
+        // The answer to our own request was unusable: nothing was touched, but
+        // this seat is still waiting for one it can apply.
+        if (awaitingStateResyncRef.current) pauseAndRetryRecovery();
         throw new Error(`State resync requires audit protocol ${PROTOCOL_VERSION} on both message and match`);
       }
       awaitingStateResyncRef.current = true;
@@ -1007,13 +1021,7 @@ export function usePeerLobbyMessaging(base, servicesRef) {
         awaitingStateResyncRef.current = true;
         updateMultiplayer(prev => ({ ...prev, submittingAction: false }));
         resyncInProgressRef.current = false;
-        const retrying = scheduleResyncRetry();
-        setStatus(
-          retrying
-            ? "State recovery failed; retrying shortly."
-            : "State recovery failed. Play is paused; return to this tab or reconnect to retry.",
-          true
-        );
+        pauseAndRetryRecovery();
         throw error;
       } finally {
         resyncInProgressRef.current = false;
@@ -2131,6 +2139,9 @@ export function usePeerLobbyMessaging(base, servicesRef) {
 	      session.localDeckText,
 	      session.localCommanderText
 	    ), { communityFormat: session.communityFormat, game: gameRef.current, onSubstitute: reportCardSubstitutions });
+    // The host cannot recheck a private list, so this verdict stands until the
+    // deck changes: never send one made before the card list has loaded.
+    if (isLegalityFormat(session.format)) await loadFormatCatalog().catch(() => {});
     const deckError = await privateLobbyDeckError(gameRef.current, session.format, sessionSecurityMode(session), deckSubmission);
         const latest = multiplayerRef.current;
         if (latest.hostPeerId !== session.hostPeerId || latest.matchStarted || latest.mode === 'starting'
@@ -2356,7 +2367,7 @@ export function usePeerLobbyMessaging(base, servicesRef) {
     );
     const normalizedText = normalizeLobbyChatText(text);
     if (!player || player.connected === false || !normalizedText) return false;
-    const entry = { id: crypto.randomUUID(), peerId: player.peerId || peerId, name: player.name,
+    const entry = { id: randomUUID(), peerId: player.peerId || peerId, name: player.name,
       text: normalizedText, sentAt: Date.now() };
     receiveLobbyChat(entry);
     broadcastLobbyChat(entry);
@@ -4550,7 +4561,20 @@ export function usePeerLobbyMessaging(base, servicesRef) {
             // Start continuity from the persisted transcript rather than an old in-memory game.
             actionHistoryRef.current = [];
             updateMultiplayer(prev => ({ ...prev, lastAppliedSequence: 0, matchStarted: false }));
-            await applyStateResync(resume);
+            // A Verified resync must be signed by the match host. For this
+            // browser's own journal that is this seat, so it signs its copy.
+            await applyStateResync(isVerifiedMultiplayerSecurityMode(normalizedSecurityMode) ? {
+              ...resume,
+              resyncEnvelope: await buildSignedResyncEnvelope({
+                keyPair: auditKeyPairRef.current,
+                matchId: resume.match.auditMatchId,
+                signer: normalizePlayerIndex(resume.session.localPlayerIndex) ?? 0,
+                lastSequence: resume.lastSequence,
+                finalStateHash: resume.actions?.at(-1)?.audit?.nextStateHash
+                  || await initialAuditStateHashForMatch(resume.match),
+                actions: resume.actions || [],
+              }),
+            } : resume);
             await servicesRef.current.persistRelayCheckpoint();
             updateMultiplayer(prev => ({ ...prev, players: prev.players.map(player => ({
               ...player, connected: player.peerId === prev.localPeerId,

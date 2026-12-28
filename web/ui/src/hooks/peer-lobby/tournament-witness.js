@@ -330,6 +330,7 @@ export function usePeerLobbyTournamentWitness(base, servicesRef) {
     if (record?.status === "forfeit_submitted") return;
     challengesRef.current.set(forfeit.challengeId, { ...(record || {}), role: "claimant", status: "forfeit_submitted", forfeit: signedForfeit });
     recordWitnessEvidence({ type: "witness_forfeit", forfeit: signedForfeit });
+    if (!await services().takeForfeitClaimTurn(forfeit.accusedSeat)) return;
     const name = playerNameForIndex(matchPlayers(), forfeit.accusedSeat);
     await services().submitMultiplayerCommand({
       type: "forfeit_player",

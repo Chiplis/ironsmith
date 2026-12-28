@@ -36,7 +36,7 @@
 }
 @media(pointer:coarse) { .mana-payment-source-picker { min-height:44px; flex-basis:44px; } }
 
-.game-card.field-card.payment-source-option-hover { scale:1.2; z-index:50 !important; }
+.game-card.field-card.payment-source-option-hover { --field-hover-scale:1.2; scale:1.2; z-index:50 !important; }
 
 
 .table-shell[data-focused-hud="true"] .mana-payment-submit-row .mana-payment-pay-button {

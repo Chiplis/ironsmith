@@ -178,7 +178,9 @@ test('lobby UI selects public formats, constrains settings, searches and selects
   await page.screenshot({ path: '/private/tmp/ironsmith-relay-create.png', fullPage: true });
   await page.locator('.game-connection summary').click();
   await page.getByLabel('Connection', { exact: true }).selectOption('websocket');
-  assert.equal(await page.getByLabel('Format', { exact: true }).inputValue(), 'modern');
+  // Relay tables need a public format, and the host picks it: none is preselected.
+  assert.equal(await page.getByLabel('Format', { exact: true }).inputValue(), '');
+  await page.getByLabel('Format', { exact: true }).selectOption('modern');
   assert.equal(await page.getByLabel('Starting Life', { exact: true }).isDisabled(), true);
   assert.equal(await page.getByLabel('Players', { exact: true }).isDisabled(), true);
   await page.getByLabel('Format', { exact: true }).selectOption('commander');

@@ -1,4 +1,5 @@
 import { registerCustomCardAssets } from '@/lib/custom-card-assets';
+import { randomUUID } from '@/lib/random-uuid';
 import { prepareSetCard, setMechanics, setSubtypes } from '@/lib/set-workspace';
 import { saveCommunityItem } from '@/lib/community-library';
 import { claimBuildSession, releaseBuildSession, saveBuildSession } from '@/lib/build-session';
@@ -723,7 +724,7 @@ export default function CreateCardForgeSheet({
       savedDraft.presentation = draft.presentation;
       if (setCardEditing) {
         const prepared = await prepareSetCard(savedDraft, setMechanics(customSetDraft), input => game.previewCustomCard(input), setSubtypes(customSetDraft));
-        const card = { ...(setCardIndex === null ? {} : customSetDraft.customCards[setCardIndex]), id: setCardIndex === null ? `set:${crypto.randomUUID()}` : customSetDraft.customCards[setCardIndex].id, draft: prepared.draft };
+        const card = { ...(setCardIndex === null ? {} : customSetDraft.customCards[setCardIndex]), id: setCardIndex === null ? `set:${randomUUID()}` : customSetDraft.customCards[setCardIndex].id, draft: prepared.draft };
         const cards = [...customSetDraft.customCards];
         const index = setCardIndex === null ? cards.length : setCardIndex;
         cards[index] = card;

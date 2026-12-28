@@ -44,7 +44,7 @@ test('fallback discovery is independent of the keyword name and compiler diagnos
       const prepared = await prepareCustomCard(draft, async input => {
         calls++;
         if (!input.customMechanics.length) throw new Error(diagnostic);
-        assert.equal(input.faces[0].oracleText, 'Example deals 2 damage to any target, Draw a card.');
+        assert.equal(input.faces[0].oracleText, 'Example deals 2 damage to any target. Draw a card.');
         return { canCreate: true };
       });
       assert.equal(calls, 2);

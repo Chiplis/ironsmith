@@ -681,7 +681,7 @@ export function compileDraftInput(draft, definitions, options = {}) {
       text = text.replace(pattern, (match, prefix, _word, then, offset) => {
         if (!outsideQuotation(before, offset)) return match;
         if (/^unless\s+you\s+$/i.test(prefix) && !isSinglePlayerAction(def)) return match;
-        return `${prefix}${def.expansion.replace(/[.!?]+$/, '')}${then ? '. Then ' : ''}`;
+        return `${ownSentencePrefix(before, prefix, offset)}${def.expansion.replace(/[.!?]+$/, '')}${then ? '. Then ' : ''}`;
       });
     }
     for (const def of definitions) {
@@ -725,19 +725,27 @@ export function compileDraftInput(draft, definitions, options = {}) {
   }) };
 }
 
+// "Deals 2 damage to any target, shift." adds an instruction to a finished
+// one, and its meaning is a sentence of its own. After an opening clause
+// ("When this creature enters, shift") the comma belongs to that clause.
+const OPENING_CLAUSE = /^\W*(?:when|whenever|at|if|as|otherwise|until|during|for|then|each time|after|before|while|once|unless|instead)\b/i;
+function ownSentencePrefix(text, prefix, offset) {
+  if (!/,\s*$/.test(prefix)) return prefix;
+  const upTo = text.slice(0, offset) + prefix;
+  const sentence = upTo.slice(Math.max(...['.', '!', '?', '\n', ':', '—', '"', '“', '['].map(mark => upTo.lastIndexOf(mark))) + 1).trim();
+  if (!/\s/.test(sentence) || OPENING_CLAUSE.test(sentence)) return prefix;
+  return prefix.replace(/,\s*$/, '. ');
+}
+
 const OPTIONAL_ADDITIONAL_COST = /\b(?:As an additional cost(?: named ["'][^"']+["'])? to cast this spell, you may|You may pay an additional|As you cast this spell, you may pay the following additional cost any number of times)\b[^.]*/gi;
 // Both alternative-cost wordings: "You may cast this spell for {R} …" and
 // "You may pay {R} rather than pay this spell's mana cost."
 const ALTERNATIVE_PRICE = /\bYou may (?:(?:cast this (?:spell|card)\b[^.]*?\bfor)\s+((?:\{[^{}]+\})+)|((?:pay|exile|discard|sacrifice|return|tap|remove)\b[^.!?]*?) rather than pay this (?:spell|card)'s mana cost)/gi;
 const ALTERNATIVE_DEFINITION = /\bYou may (?:cast this (?:spell|card)\b[^.]*?\bfor\b|(?:pay|exile|discard|sacrifice|return|tap|remove)\b[^.]*?\brather than pay this (?:spell|card)'s mana cost\b)/i;
-// A timed exile's expanded special action, the described form of Suspend
-// ("Forge 4—{B}{B}"), and the reminder shape that defines one.
-const TIMED_EXILE = /\bIf you could begin to cast this card from your hand, you may pay (?:\{[^{}]+\})+ and exile it with \S+ [a-z][a-z -]* counters on it\. This action doesn't use the stack\b/gi;
-const TIMED_EXILE_DEFINITION = /\bRather than cast this card from your hand, you may pay \S+ and exile it with \S+ [a-z][a-z -]* counters on it\b/i;
 const PARTICIPLE_SUBJECTS = '(it|this spell|this creature|this permanent|this card)';
 
 // The single generic payment a definition creates on an expanded face: an
-// optional additional cost, an alternative price in mana, or a timed exile.
+// optional additional cost or an alternative price in mana.
 // Ambiguous payment owners have no unique receipt a form can name.
 
 const HAND_REVEAL_WINDOW = /\bYou may reveal this card from your hand as\b/i;
@@ -766,10 +774,6 @@ export function definitionPayment(text, def) {
     const prices=[...text.matchAll(HAND_REVEAL_PRICE)];
     if (prices.length!==1 || alternatives.length || optional.length) return null;
     return {kind:'alternative',cost:prices[0][1].replace(/^paying\s+/i,'').replace(/^exiling\b/i,'exile').replace(/^discarding\b/i,'discard').replace(/^sacrificing\b/i,'sacrifice')};
-  }
-  if (TIMED_EXILE_DEFINITION.test(def.reminder)) {
-    if ((text.match(TIMED_EXILE) || []).length !== 1 || alternatives.length || optional.length) return null;
-    return { kind: 'timed-exile' };
   }
   if (String(def.expansion || '').match(OPTIONAL_ADDITIONAL_COST)) {
     if (optional.length !== 1 || alternatives.length) return null;
@@ -812,7 +816,7 @@ function bindParticipleReferences(text, def, sourceName = '') {
   const named = () => sourceName ? new RegExp(`(^|(?:[.!?;,:\\n]|\\b(?:if|unless|when|whenever|while|and|or|then))\\s*)(${escape(sourceName)})\\s+(${verbs})\\s+(?:${words})\\b`, 'gi') : null;
   if (!pronouns().test(text) && !named()?.test(text)) return text;
   const payment = definitionPayment(text, def);
-  if (!def.statusPredicate && (!payment || payment.kind === 'timed-exile')) return text;
+  if (!def.statusPredicate && !payment) return text;
   const render = (subject,verb) => {
     if (def.statusPredicate) {
       const not=/^(?:was|is)$/i.test(verb)?'':'not ';

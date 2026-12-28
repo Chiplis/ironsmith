@@ -18,22 +18,16 @@ test('Sightsee full sources preserve a catalog-derived basic domain including sn
   assert.ok(pool.some(entry => entry.name === 'Snow-Covered Wastes'));
  }
 });
-test('counted Sightsee repeats the whole choose-and-create program', () => {
- const result = compileDraftInput({ faces: [{ name: 'Independent traveler', oracleText: 'When this creature enters, sightsee three times.' }] }, [definition]);
- const text = result.faces[0].oracleText;
- const head='Perform the sightsee action as follows: ';
- const blocks=text.split(head);
- assert.equal(blocks.shift(),'When this creature enters, ');
- assert.equal(blocks.length,3,'three independently completed Sightsee operations, not one bulk creation');
- const names=row.representative_cards[0].supplied_card_definitions.map(entry=>entry.name);
- for(const block of blocks){
-  assert.match(block,/^Choose /,'every operation makes a fresh name choice');
-  const pieces=block.trim().split('; ');
-  assert.equal(pieces.length,2,'one complete name menu followed by its own creation');
-  assert.match(pieces[0],/ as a card name$/);
-  for(const name of names) assert.equal(pieces[0].split(JSON.stringify(name)).length-1,1,`each fresh menu retains ${name}`);
-  assert.equal(pieces[1],'Create a real card with the chosen name in your hand as part of the named conjure action.');
- }
- assert.equal((text.match(/named conjure action/g)||[]).length,3,'each independent choice has its own nested Conjure completion');
- assert.doesNotMatch(text, /[Cc]reate .*token/);
+// Creating a real card is custom-only wording the rules engine no longer reads.
+test('Sightsee itself is rejected as unsupported wording', () => {
+ assert.throws(() => compileDraftInput({ faces: [{ name: 'Independent traveler', oracleText: 'When this creature enters, sightsee three times.' }] }, [definition]),
+  /"Independent traveler"'s expanded text uses real-card creation, which the rules engine doesn't read/);
+});
+test('a counted named action repeats its whole choose-and-create program', () => {
+ const program = validateMechanic({ ...definition, expansion: undefined, reminder: 'Choose a creature you control. Create a token that\'s a copy of that creature.' });
+ const text = compileDraftInput({ faces: [{ name: 'Independent traveler', oracleText: 'When this creature enters, sightsee three times.' }] }, [program]).faces[0].oracleText;
+ const blocks = text.split('Perform the sightsee action as follows: ');
+ assert.equal(blocks.shift(), 'When this creature enters, ');
+ assert.equal(blocks.length, 3, 'three independently completed operations, not one bulk creation');
+ for (const block of blocks) assert.match(block, /^Choose a creature you control; Create a token that's a copy of that creature\./);
 });

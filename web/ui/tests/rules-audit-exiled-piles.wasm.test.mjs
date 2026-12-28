@@ -223,12 +223,13 @@ for (const size of [0, 1, 5, 6, 9]) {
         }
         state = settle(game, state);
         const complete = size >= 6 && !removeSaint;
-        const taken = Math.min(size, 6);
-        assert.equal(state.players[0].library_size, complete ? size + 1 : size - taken);
+        // Without the creature and six library cards, nothing is exiled and the
+        // library stays as it is.
+        assert.equal(state.players[0].library_size, complete ? size + 1 : size);
         for (const viewer of [0, 1]) {
           game.setPerspective(viewer);
           const exile = game.uiState().players[0].exile_cards;
-          assert.equal(exile.filter(c => c.name === 'Hidden card').length, complete ? 0 : taken + Number(!removeSaint));
+          assert.equal(exile.filter(c => c.name === 'Hidden card').length, 0);
           assert.equal(exile.filter(c => c.name === saint).length, Number(removeSaint));
         }
       });

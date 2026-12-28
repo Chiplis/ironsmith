@@ -56,6 +56,9 @@ for (const securityMode of ["trusted", "verified"]) {
     for (const page of [host, guest]) await waitFor(page, () => window.__peerHarness.lobbyState().multiplayer.matchStarted);
     assert.equal(await startCount(host), 1);
 
+    // Only a finished Verified game can be replaced by the next one.
+    for (const page of [host, guest]) await page.evaluate(() => window.__peerHarness.finishGame(0));
+
     // A guest's Play again asks the host, who opens deck selection for both.
     await guest.evaluate(() => window.__peerHarness.startRematchSideboarding());
     for (const page of [host, guest]) {
@@ -102,13 +105,17 @@ for (const securityMode of ["trusted", "verified"]) {
       await waitFor(page, async () => (await window.__peerHarness.snapshot()).instrumentation.startMatch === 2);
       await waitFor(page, () => window.__peerHarness.lobbyState().multiplayer.rematch == null);
     }
-    // The next game is played with the decks chosen for it.
-    for (const page of [host, guest]) {
-      const players = (await page.evaluate(lobbyState)).multiplayer.players;
-      const deckOf = (name) => players.find((player) => player.name === name)?.deck || [];
-      assert.deepEqual([...new Set(deckOf("Host"))], ["Plains"]);
-      assert.deepEqual([...new Set(deckOf("Guest"))], ["Swamp"]);
-      assert.equal(deckOf("Guest").length, 60);
+    // The next game is played with the decks chosen for it. A Verified seat
+    // sees only the size of its opponent's list, never the cards.
+    for (const [page, own, ownText] of [[host, "Host", "60 Plains"], [guest, "Guest", "60 Swamp"]]) {
+      const { players, localDeckText } = (await page.evaluate(lobbyState)).multiplayer;
+      assert.equal(localDeckText, ownText);
+      for (const [name, card] of [["Host", "Plains"], ["Guest", "Swamp"]]) {
+        const player = players.find((candidate) => candidate.name === name);
+        assert.equal(player.deckCount, 60);
+        if (securityMode === "trusted") assert.deepEqual([...new Set(player.deck)], [card]);
+        else if (name !== own) assert.deepEqual(player.deck || [], []);
+      }
     }
     // A later rematch opens on the deck the last game used.
     await host.evaluate(() => window.__peerHarness.startRematchSideboarding());

@@ -12,6 +12,7 @@ const helpers = ['ziffleDeckHashFromCommitment', 'zifflePositionFromCommitment',
   .map(name => slice(shared, `export function ${name}(`, '\nexport ').replace('export ', '')).join('\n');
 const body = helpers
   + slice(source, '  function handIdsForRevealKey(', '  function isInspectorOnlyViewedCards(')
+  + slice(source, '  async function revealLocalSideboardPlaceholders(', '\n  }\n') + '\n  }\n'
   + slice(source, '  async function revealLocalZiffleHandInner(', '  async function buildZiffleCeremoniesForPayload(')
   + '\nreturn revealLocalZiffleHandInner;';
 

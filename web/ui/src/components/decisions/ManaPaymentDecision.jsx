@@ -357,7 +357,7 @@ export default function ManaPaymentDecision({ decision, canAct, inlineSubmit = t
           </button>
           <button type="button" className="desktop-payment-action desktop-payment-action--cancel decision-cancel-button"
             title={`${ui('Cancel')} (ESC)`} disabled={!canCancel} onClick={activeCancel || cancel}>
-            <span>{ui('Cancel')}</span><kbd className="desktop-payment-action__key">Esc</kbd>
+            <span>{ui('Cancel')}</span><kbd className="desktop-payment-action__key">{ui('Esc')}</kbd>
           </button>
         </div>
       </section>,

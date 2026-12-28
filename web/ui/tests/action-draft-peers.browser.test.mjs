@@ -1,20 +1,8 @@
-import { createReadStream, readFileSync } from 'node:fs';
-import path from 'node:path';
 import {
   assert, chromium, freePort, startPeerServer, closePeerServer, startHarnessServer,
   startFullUiPeerMatch, fullUiSnapshot, waitForFullUiPair, assertNoPageErrors,
   assertNoFullUiSyncFailuresWithDebug, test,
 } from './peerjs-resync-harness.js';
-
-// IRONSMITH_TEST_PKG points at a freshly built package without installing it.
-const pkg = process.env.IRONSMITH_TEST_PKG;
-const testPackage = pkg ? [{ name: 'test-package', enforce: 'pre',
-  load(id) { return /wasm_demo\/pkg\/engine\.js$/.test(id.split('?')[0]) ? readFileSync(path.join(pkg, 'engine.js'), 'utf8') : null; },
-  configureServer(server) { server.middlewares.use((request, response, next) => {
-    if (!/engine_bg\.wasm/.test(request.url) || /import/.test(request.url)) return next();
-    response.setHeader('content-type', 'application/wasm');
-    createReadStream(path.join(pkg, 'engine_bg.wasm')).pipe(response);
-  }); } }] : [];
 
 // Everything a peer could learn an action from, by its name on the wire.
 const ACTION_TRAFFIC = /provisional_action|apply_action|trusted_command|action_intent|crypto_material_request|ziffle_reveal/;
@@ -52,7 +40,7 @@ async function match(t, securityMode, hostDeckText) {
   const peerServer = await startPeerServer(peerPort);
   t.after(() => closePeerServer(peerServer));
   const { vite, baseUrl } = await startHarnessServer(peerPort,
-    { VITE_PEER_HEARTBEAT_TIMEOUT_MS: '30000' }, testPackage);
+    { VITE_PEER_HEARTBEAT_TIMEOUT_MS: '30000' });
   t.after(() => vite.close());
   const browser = await chromium.launch();
   t.after(() => browser.close());
@@ -84,11 +72,18 @@ async function match(t, securityMode, hostDeckText) {
   return { host, guest };
 }
 
+const clicked = new WeakMap();
 async function passFor({ host, guest }) {
   for (const [seat, page] of [host, guest].entries()) {
     const own = await live(page);
     trace(seat, own.turn_number, own.step ?? own.phase, own.decision?.player, own.decision?.kind);
     if (own.decision?.player !== seat) continue;
+    // One click per decision: a second one could land on whatever comes next.
+    const { multiplayer: { lastAppliedSequence, submittingAction } } = await fullUiSnapshot(page);
+    const key = [lastAppliedSequence, own.decision.kind, own.turn_number, own.step].join();
+    const last = clicked.get(page);
+    if (submittingAction || last?.key === key && Date.now() - last.at < 5000) continue;
+    clicked.set(page, { key, at: Date.now() });
     if (own.decision.kind === 'select_objects') {
       const { min = 0, candidates } = own.decision;
       await dispatch(page, { type: 'select_objects', object_ids: candidates.filter(card => card.legal !== false)
@@ -127,7 +122,8 @@ async function hostMainPhase({ host, guest }) {
 
 // Play lands and take turns until the host has what a scenario needs.
 async function hostTurnWith(pair, ready) {
-  for (let turn = 0; turn < 8; turn++) {
+  // The host may be asked something else before it can act, so count time.
+  for (const end = Date.now() + 150000; Date.now() < end;) {
     let state = await hostMainPhase(pair);
     const land = offered(state, 'play_land');
     if (land) {
@@ -142,7 +138,8 @@ async function hostTurnWith(pair, ready) {
     if (state.decision?.kind !== 'priority') continue;
     if (ready(state)) return state;
     trace('offered', state.turn_number, state.decision.actions.map(action =>
-      `${action.label}|${action.payment_proven}|${action.action_ref.casting_method?.kind ?? ''}`).join('; '));
+      `${action.label}|${action.payment_proven}|${action.action_ref.casting_method?.kind ?? ''}`).join('; '),
+      '| hand:', JSON.stringify(state.players[0].hand_cards?.map(card => card.name)));
     await dispatch(pair.host, { type: 'priority_action', action_ref: offered(state, 'pass_priority').action_ref });
     await until(async () => { await passFor(pair); return live(pair.host); },
       next => next.turn_number !== state.turn_number, 'the turn ends', 60000);
@@ -209,14 +206,18 @@ async function unseen(pair, label, act) {
 }
 
 async function cancel(page) {
-  await page.evaluate(() => window.__ironsmithE2E.cancelDecision());
-  return until(() => live(page), state => state.decision?.kind === 'priority', 'cancelled');
+  return until(async () => {
+    const state = await live(page);
+    if (state.decision?.kind === 'priority') return state;
+    await page.evaluate(() => window.__ironsmithE2E.cancelDecision());
+    return live(page);
+  }, state => state.decision?.kind === 'priority', 'cancelled', 20000);
 }
 
 for (const securityMode of ['verified', 'trusted']) {
   test(`${securityMode}: a spell or special action stays private until it is paid`, { timeout: 480000 }, async t => {
-    const pair = await match(t, securityMode, ['24 Mountain', ...['Demon Bolt', 'Crush the Weak', 'Dual Strike',
-      'Lightning Bolt', 'Shock', 'Lava Spike', 'Lightning Strike', 'Searing Spear', 'Incinerate'].map(name => `4 ${name}`)].join('\n'));
+    const pair = await match(t, securityMode, ['28 Mountain', ...['Demon Bolt', 'Crush the Weak', 'Dual Strike',
+      'Dwarven Reinforcements', 'Doomskar Titan', 'Lightning Bolt', 'Shock', 'Lava Spike'].map(name => `4 ${name}`)].join('\n'));
     const { host, guest } = pair;
     const burn = state => ['Lightning Bolt', 'Shock', 'Lava Spike'].map(name => offered(state, 'cast_spell', name)).find(Boolean);
     const state = await hostTurnWith(pair, next => offered(next, 'special_action') && burn(next)

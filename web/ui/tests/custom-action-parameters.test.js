@@ -30,12 +30,18 @@ test('binding preserves quoted text and rejects unknown operands or nested progr
   const def = definition();
   for (const text of [
     'This creature has "Instruct it flying."',
-    'Instruct it your choice of haste, menace, or vigilance. Then repeat this process X times.',
-    'Instruct it flying if you control a white permanent.',
+    'Instruct it your choice of haste or madeupability.',
     'Instruct another player flying.',
     'Instruct it madeupability.',
     'Instruct it\nflying.',
   ]) assert.equal(expandActionParameterDeclarations(text, def), text);
+});
+test('a choice of abilities and a condition become explicit bounded programs', () => {
+  const def = definition();
+  assert.equal(expandActionParameterDeclarations('Instruct it your choice of haste or menace.', def),
+    'Choose one of the following: [If it has haste, put a +1/+1 counter on it; Otherwise, put a haste counter on it] or [If it has menace, put a +1/+1 counter on it; Otherwise, put a menace counter on it].');
+  assert.equal(expandActionParameterDeclarations('Instruct it flying if you control a white permanent.', def),
+    'If you control a white permanent, do the following: [If it has flying, put a +1/+1 counter on it; Otherwise, put a flying counter on it].');
 });
 test('custom-card expansion retains the authored display and identity', () => {
   const def = definition();
@@ -117,12 +123,16 @@ test('target preludes declare the recipient before keyword predicates', () => {
   assert.equal(teach.objectBinding, undefined, 'the complete target prelude is visible in the reminder');
 });
 
-test('invalid compound action operands do not claim a custom identity', () => {
+test('a trailing condition governs the action instead of joining its operand', () => {
   const teach = validateMechanic({ keyword: 'Instruct {Object} {Ability}', reminder: 'Choose {Object}. If it has {Ability}, put a +1/+1 counter on it. Otherwise, put a {Ability} counter on it.' });
   const source = 'Whenever a creature enters, instruct it flying if a creature you control has flying.';
   const [pending] = compileDraftInput({ faces: [{ name: 'Genome', oracleText: source }] }, [teach]).faces;
-  assert.equal(pending.oracleText, source);
-  assert.equal(pending.customKeywordIdentities, undefined);
+  assert.equal(pending.oracleText, 'Whenever a creature enters, If a creature you control has flying, do the following: [Choose it; If it has flying, put a +1/+1 counter on it; Otherwise, put a flying counter on it].');
+  assert.equal(pending.displayOracleText, source);
+  assert.deepEqual(pending.customKeywordIdentities, ['instruct']);
+  const [invalid] = compileDraftInput({ faces: [{ name: 'Genome', oracleText: 'Whenever a creature enters, instruct it madeupability if a creature you control has flying.' }] }, [teach]).faces;
+  assert.equal(invalid.oracleText, 'Whenever a creature enters, instruct it madeupability if a creature you control has flying.');
+  assert.equal(invalid.customKeywordIdentities, undefined);
   assert.equal(expandActionParameterDeclarations('Instruct target attacking creature with lesser power flying.', teach), 'Choose target attacking creature with lesser power. If it has flying, put a +1/+1 counter on it. Otherwise, put a flying counter on it.');
 });
 

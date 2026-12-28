@@ -7,29 +7,30 @@ import { UI_NOTICE_EVENT } from "/src/lib/ui-notices.js";
 
 const ZIFFLE_PUBLIC_OPEN_OBJECT_ID = 4242;
 const ZIFFLE_PUBLIC_OPEN_POSITION = 53;
-const ZIFFLE_PUBLIC_OPEN_ORIGINAL_SLOT = 7;
 const ZIFFLE_PUBLIC_OPEN_CARD = "Mystical Tutor";
 const ZIFFLE_OPENED_LAND_OBJECT_ID = 4343;
 const ZIFFLE_OPENED_LAND_POSITION = 54;
-const ZIFFLE_OPENED_LAND_ORIGINAL_SLOT = 7;
-const ZIFFLE_OPENED_LAND_WRONG_REVEAL_SLOT = 13;
 const ZIFFLE_OPENED_LAND_CARD = "Island";
 const POST_PUBLIC_OPEN_OBJECT_ID = 4444;
-const POST_PUBLIC_OPEN_ORIGINAL_SLOT = 13;
 const POST_PUBLIC_OPEN_CARD = "Mystical Tutor";
 const LATE_PUBLIC_OPEN_OBJECT_ID = 4545;
-const LATE_PUBLIC_OPEN_ORIGINAL_SLOT = 17;
 const LATE_PUBLIC_OPEN_CARD = "Mountain";
+const SHUFFLED_LIBRARY_POSITIONS = [10, 11, 12];
+// Original slots this page may know: its own from the private manifest, other
+// seats' only once their reveal token arrived. Shared by runtime branches.
+const revealedOriginalSlots = new Map();
 
 function createFakeGame() {
   let matchConfig = null;
   let perspective = 0;
   let actionSequence = 0;
+  let gameOver = null;
   let nextObjectId = 1000;
   let battlefield = [];
   let addedHands = new Map();
   let zifflePublicOpenRevealed = false;
   let ziffleOpenedLandRevealed = false;
+  let openedLandCommitment = "";
   let postPublicOpenDispatched = false;
   let latePublicOpenDispatched = false;
   let omitOwnerOpenedLandPosition = false;
@@ -42,8 +43,8 @@ function createFakeGame() {
       const openedLandHiddenCard = openedLandVisibleToLocal
         ? {
             owner: 0,
-            slot: ZIFFLE_OPENED_LAND_ORIGINAL_SLOT,
-            commitment: privateCommitmentForSlot(0, ZIFFLE_OPENED_LAND_ORIGINAL_SLOT),
+            slot: originalSlotForPosition(ZIFFLE_OPENED_LAND_POSITION),
+            commitment: openedLandSlotCommitment(),
             ...(!omitOwnerOpenedLandPosition
               ? {
                   publicSlot: ZIFFLE_OPENED_LAND_POSITION,
@@ -99,11 +100,16 @@ function createFakeGame() {
   };
 
   const seatKeySalt = Math.random().toString(16).slice(2, 10);
-  const fakeHex = (label) => Array.from(String(label || "fixture"))
-    .map((char) => char.charCodeAt(0).toString(16).padStart(2, "0"))
-    .join("")
-    .padEnd(64, "0")
-    .slice(0, 64);
+  // Distinct for distinct labels, as real digests are.
+  const fakeHex = (label) => Array.from({ length: 8 }, (_, word) => {
+    let hash = 0x811c9dc5 ^ word;
+    for (const char of `${word}:${label || "fixture"}`) {
+      hash = Math.imul(hash ^ char.charCodeAt(0), 0x01000193) >>> 0;
+    }
+    return hash.toString(16).padStart(8, "0");
+  }).join("");
+  const fakeDeckHash = ({ context = "fixture", deckCount = 60, steps = [] }) =>
+    fakeHex(`verified:${context}:${deckCount}:${steps.length}`);
 
   const buildState = () => {
     const playerNames = matchConfig?.playerNames?.length
@@ -191,7 +197,7 @@ function createFakeGame() {
             type: "public_open",
             owner: 0,
             zone: "hidden_zone",
-            slot: LATE_PUBLIC_OPEN_ORIGINAL_SLOT,
+            ...committedSlotFields(LATE_PUBLIC_OPEN_CARD),
             objectId: LATE_PUBLIC_OPEN_OBJECT_ID,
             card: LATE_PUBLIC_OPEN_CARD,
           },
@@ -200,6 +206,7 @@ function createFakeGame() {
     return {
       snapshot_id: actionSequence,
       perspective,
+      game_over: gameOver,
       crypto_requirements: cryptoRequirements,
       players: playerNames.map((name, index) => ({
         id: index,
@@ -263,6 +270,29 @@ function createFakeGame() {
     )?.commitment || ""
   );
 
+  const ownerSharePrefix = (position) => `5151${Number(position).toString(16).padStart(6, "0")}`;
+  // Slots are assigned at random per match, so an owner finds a card's slot in
+  // its private manifest rather than in the decklist.
+  const originalSlotForCard = (card) => {
+    const secret = privateManifestForOwner(0)?.slotSecrets?.find((entry) => entry?.card === card);
+    return secret ? Number(secret.slot) : null;
+  };
+  // Only the owner's engine can name an object's committed slot in advance.
+  const committedSlotFields = (card) => {
+    const slot = Number(perspective) === 0 ? originalSlotForCard(card) : null;
+    return slot == null ? {} : { slot, commitment: privateCommitmentForSlot(0, slot) };
+  };
+  const openedLandSlotCommitment = () =>
+    privateCommitmentForSlot(0, originalSlotForPosition(ZIFFLE_OPENED_LAND_POSITION)) || openedLandCommitment;
+  // The other seats learn the slot from the verified opening itself.
+  const opensCard = (slot, commitment, card) => originalSlotForCard(card) == null
+    ? Boolean(commitment) : Number(slot) === originalSlotForCard(card);
+  const originalSlotForPosition = (position) => {
+    const card = Number(position) === ZIFFLE_PUBLIC_OPEN_POSITION ? ZIFFLE_PUBLIC_OPEN_CARD
+      : Number(position) === ZIFFLE_OPENED_LAND_POSITION ? ZIFFLE_OPENED_LAND_CARD : null;
+    return card == null ? null : originalSlotForCard(card) ?? revealedOriginalSlots.get(Number(position)) ?? null;
+  };
+
   return {
     validateMatchConfig: async () => ({ valid: true, issues: [] }),
     ziffleKeygen: async ({ context = "fixture", deckCount = 60 }) => ({
@@ -290,35 +320,46 @@ function createFakeGame() {
     ziffleRecoverKey: async ({ publicKeyHex = "" }) => ({
       secretKeyHex: fakeHex(`recovered:${publicKeyHex}`),
     }),
-    ziffleBuildShuffleStep: async ({ context = "fixture", deckCount = 60, shuffler = 0 }) => ({
+    ziffleBuildShuffleStep: async ({ context = "fixture", deckCount = 60, shuffler = 0, seal = null }) => ({
       shuffler: Number(shuffler || 0),
       deckHex: fakeHex(`deck:${context}:${deckCount}:${shuffler}`),
       proofHex: fakeHex(`shuffle:${context}:${deckCount}:${shuffler}`),
+      // A private-decklist match has each owner seal its own library.
+      ...(seal ? { seal: { sealer: Number(shuffler || 0) } } : {}),
     }),
-    ziffleVerifyShuffle: async ({ context = "fixture", deckCount = 60, steps = [] }) => ({
-      deckHash: fakeHex(`verified:${context}:${deckCount}:${steps.length}`),
-    }),
+    ziffleVerifyShuffle: async ({ context = "fixture", deckCount = 60, steps = [], inputDeck = null }) => {
+      const sealedStep = steps.find((step) => step?.seal);
+      const root = inputDeck?.epochs?.[0] || { context, deckCount, steps };
+      return {
+        deckHash: fakeDeckHash({ context, deckCount, steps }),
+        deckCount: Number(deckCount),
+        rootDeckHash: fakeDeckHash(root),
+        rootContext: String(root.context),
+        universeCount: Number(root.deckCount),
+        ...(sealedStep ? { sealedBy: Number(sealedStep.shuffler) } : {}),
+      };
+    },
     ziffleBuildRevealToken: async ({ context = "fixture", cardPosition = 0, player = 0 }) => ({
       player: Number(player || 0),
       cardPosition: Number(cardPosition || 0),
-      tokenHex: fakeHex(`reveal:${context}:${cardPosition}:${player}`),
+      // The owner's share is what lets the other seats decrypt the card.
+      tokenHex: Number(player) === 0 && originalSlotForPosition(cardPosition) != null
+        ? `${ownerSharePrefix(cardPosition)}${Number(originalSlotForPosition(cardPosition)).toString(16).padStart(54, "0")}`
+        : fakeHex(`reveal:${context}:${cardPosition}:${player}`),
       proofHex: fakeHex(`reveal-proof:${context}:${cardPosition}:${player}`),
     }),
-    ziffleRevealCard: async ({ cardPosition = 0 }) => {
-      if (Number(cardPosition) !== ZIFFLE_PUBLIC_OPEN_POSITION) {
-        if (Number(cardPosition) === ZIFFLE_OPENED_LAND_POSITION) {
-          return {
-            originalSlot: ZIFFLE_OPENED_LAND_ORIGINAL_SLOT,
-            cardPosition: ZIFFLE_OPENED_LAND_POSITION,
-          };
-        }
-        throw new Error(`unexpected ziffle reveal position ${cardPosition}`);
+    ziffleRevealCard: async ({ cardPosition = 0, tokens = [] }) => {
+      const prefix = ownerSharePrefix(cardPosition);
+      const share = (tokens || []).find((token) => String(token?.tokenHex || "").startsWith(prefix));
+      if (share) revealedOriginalSlots.set(Number(cardPosition), parseInt(share.tokenHex.slice(prefix.length), 16));
+      const originalSlot = share ? revealedOriginalSlots.get(Number(cardPosition)) : null;
+      if (originalSlot == null) {
+        throw new Error(`cannot reveal ziffle position ${cardPosition} without its owner's token`);
       }
-      return {
-        originalSlot: ZIFFLE_PUBLIC_OPEN_ORIGINAL_SLOT,
-        cardPosition: ZIFFLE_PUBLIC_OPEN_POSITION,
-      };
+      return { originalSlot, cardPosition: Number(cardPosition) };
     },
+    // No fixture action pays with a hidden card.
+    getPaymentDisclosureForCommand: async () => null,
     previewCryptoRequirements: async (command) => {
       if (command?.action_ref?.kind === "ziffle_public_open_action") {
         return [
@@ -328,6 +369,7 @@ function createFakeGame() {
             owner: 0,
             zone: "library",
             slot: ZIFFLE_PUBLIC_OPEN_POSITION,
+            commitment: zifflePublicOpenCommitment(),
             objectId: ZIFFLE_PUBLIC_OPEN_OBJECT_ID,
             card: ZIFFLE_PUBLIC_OPEN_CARD,
           },
@@ -340,7 +382,7 @@ function createFakeGame() {
             type: "public_open",
             owner: 0,
             zone: "hidden_zone",
-            slot: POST_PUBLIC_OPEN_ORIGINAL_SLOT,
+            ...committedSlotFields(POST_PUBLIC_OPEN_CARD),
             objectId: POST_PUBLIC_OPEN_OBJECT_ID,
             card: POST_PUBLIC_OPEN_CARD,
           },
@@ -356,7 +398,16 @@ function createFakeGame() {
             type: "public_open",
             owner: 0,
             zone: "battlefield",
-            slot: ZIFFLE_OPENED_LAND_ORIGINAL_SLOT,
+            slot: ZIFFLE_OPENED_LAND_POSITION,
+            commitment: ziffleCommitmentForPosition(ZIFFLE_OPENED_LAND_POSITION),
+            // The engine names the public ciphertext on every seat, even when the
+            // owner already knows its committed slot.
+            ...(omitOwnerOpenedLandPosition ? committedSlotFields(ZIFFLE_OPENED_LAND_CARD) : {
+              publicSlot: ZIFFLE_OPENED_LAND_POSITION,
+              publicCommitment: ziffleCommitmentForPosition(ZIFFLE_OPENED_LAND_POSITION),
+            }),
+            // Playing the land opens it before the action runs.
+            timing: "pre",
             objectId: ZIFFLE_OPENED_LAND_OBJECT_ID,
             card: ZIFFLE_OPENED_LAND_CARD,
           },
@@ -369,10 +420,22 @@ function createFakeGame() {
           type: "verifiable_shuffle",
           owner: 0,
           zone: "library",
-          beforeOrder: [0, 1, 2],
-          afterOrder: [2, 1, 0],
+          count: SHUFFLED_LIBRARY_POSITIONS.length,
+          randomCountBefore: 0,
+          inputCommitments: SHUFFLED_LIBRARY_POSITIONS.map(ziffleCommitmentForPosition),
         },
       ];
+    },
+    async previewCryptoRequirementsWithMaterial(command, material = {}) {
+      for (const epoch of material.libraryEpochs || []) await this.queueVerifiedHiddenLibraryEpoch(epoch);
+      return this.previewCryptoRequirements(command);
+    },
+    injectTranscriptRandomSeeds: async () => null,
+    queueVerifiedHiddenLibraryEpoch: async ({ expectedInputs }) => {
+      const inputs = SHUFFLED_LIBRARY_POSITIONS.map(ziffleCommitmentForPosition);
+      if (JSON.stringify([...(expectedInputs || [])].sort()) !== JSON.stringify([...inputs].sort())) {
+        throw new Error("verified library epoch does not shuffle the live library");
+      }
     },
     applyVerifiedHiddenLibraryShuffle: async () => buildState(),
     revealHiddenSlot: async ({ owner, slot, commitment }) => {
@@ -384,9 +447,18 @@ function createFakeGame() {
       ) {
         return buildState();
       }
+      // The owner's engine holds the opened land under its committed slot.
       if (
         Number(owner) === 0
-        && Number(slot) === POST_PUBLIC_OPEN_ORIGINAL_SLOT
+        && originalSlotForCard(ZIFFLE_OPENED_LAND_CARD) != null
+        && Number(slot) === originalSlotForCard(ZIFFLE_OPENED_LAND_CARD)
+        && String(commitment || "") === openedLandSlotCommitment()
+      ) {
+        return buildState();
+      }
+      if (
+        Number(owner) === 0
+        && opensCard(slot, commitment, POST_PUBLIC_OPEN_CARD)
         && postPublicOpenDispatched
       ) {
         instrumentation.postPublicOpenRevealSlot += 1;
@@ -394,7 +466,7 @@ function createFakeGame() {
       }
       if (
         Number(owner) === 0
-        && Number(slot) === LATE_PUBLIC_OPEN_ORIGINAL_SLOT
+        && opensCard(slot, commitment, LATE_PUBLIC_OPEN_CARD)
         && latePublicOpenDispatched
       ) {
         instrumentation.latePublicOpenRevealSlot += 1;
@@ -402,11 +474,11 @@ function createFakeGame() {
       }
       throw new Error("hidden card commitment does not match reveal");
     },
-    revealHiddenPosition: async ({ owner, position, originalSlot, positionCommitment }) => {
+    revealHiddenPosition: async ({ owner, position, originalSlot, positionCommitment, commitment }) => {
       if (
         Number(owner) === 0
         && Number(position) === ZIFFLE_PUBLIC_OPEN_POSITION
-        && Number(originalSlot) === ZIFFLE_PUBLIC_OPEN_ORIGINAL_SLOT
+        && Number(originalSlot) === originalSlotForPosition(position)
         && String(positionCommitment || "") === zifflePublicOpenCommitment()
       ) {
         zifflePublicOpenRevealed = true;
@@ -415,10 +487,11 @@ function createFakeGame() {
       if (
         Number(owner) === 0
         && Number(position) === ZIFFLE_OPENED_LAND_POSITION
-        && Number(originalSlot) === ZIFFLE_OPENED_LAND_ORIGINAL_SLOT
+        && Number(originalSlot) === originalSlotForPosition(position)
         && String(positionCommitment || "") === ziffleCommitmentForPosition(ZIFFLE_OPENED_LAND_POSITION)
       ) {
         ziffleOpenedLandRevealed = true;
+        openedLandCommitment = String(commitment || "");
         return buildState();
       }
       throw new Error("hidden ziffle position commitment does not match reveal");
@@ -428,20 +501,20 @@ function createFakeGame() {
         if (Number(objectId) === POST_PUBLIC_OPEN_OBJECT_ID) {
           return {
             owner: 0,
-            slot: POST_PUBLIC_OPEN_ORIGINAL_SLOT,
+            slot: originalSlotForCard(POST_PUBLIC_OPEN_CARD),
             objectId: POST_PUBLIC_OPEN_OBJECT_ID,
             object_id: POST_PUBLIC_OPEN_OBJECT_ID,
-            commitment: privateCommitmentForSlot(0, POST_PUBLIC_OPEN_ORIGINAL_SLOT),
+            commitment: privateCommitmentForSlot(0, originalSlotForCard(POST_PUBLIC_OPEN_CARD)),
             card: POST_PUBLIC_OPEN_CARD,
           };
         }
         if (Number(objectId) === LATE_PUBLIC_OPEN_OBJECT_ID) {
           return {
             owner: 0,
-            slot: LATE_PUBLIC_OPEN_ORIGINAL_SLOT,
+            slot: originalSlotForCard(LATE_PUBLIC_OPEN_CARD),
             objectId: LATE_PUBLIC_OPEN_OBJECT_ID,
             object_id: LATE_PUBLIC_OPEN_OBJECT_ID,
-            commitment: privateCommitmentForSlot(0, LATE_PUBLIC_OPEN_ORIGINAL_SLOT),
+            commitment: privateCommitmentForSlot(0, originalSlotForCard(LATE_PUBLIC_OPEN_CARD)),
             card: LATE_PUBLIC_OPEN_CARD,
           };
         }
@@ -453,10 +526,10 @@ function createFakeGame() {
         }
         return {
           owner: 0,
-          slot: ZIFFLE_OPENED_LAND_ORIGINAL_SLOT,
+          slot: originalSlotForPosition(ZIFFLE_OPENED_LAND_POSITION),
           objectId: ZIFFLE_OPENED_LAND_OBJECT_ID,
           object_id: ZIFFLE_OPENED_LAND_OBJECT_ID,
-          commitment: privateCommitmentForSlot(0, ZIFFLE_OPENED_LAND_ORIGINAL_SLOT),
+          commitment: openedLandSlotCommitment(),
           card: ZIFFLE_OPENED_LAND_CARD,
         };
       }
@@ -473,11 +546,14 @@ function createFakeGame() {
       instrumentation.startMatch += 1;
       matchConfig = JSON.parse(JSON.stringify(config || {}));
       actionSequence = 0;
+      gameOver = null;
       nextObjectId = 1000;
       battlefield = [];
       addedHands = new Map();
       zifflePublicOpenRevealed = false;
       ziffleOpenedLandRevealed = false;
+      openedLandCommitment = "";
+      revealedOriginalSlots.clear();
       postPublicOpenDispatched = false;
       latePublicOpenDispatched = false;
       failOpenedLandExport = false;
@@ -488,6 +564,7 @@ function createFakeGame() {
       return buildState();
     },
     uiState: async () => buildState(),
+    finishGame: (winner) => { gameOver = { kind: "winner", player: winner, name: `Player ${winner + 1}` }; },
     dispatch: async (command) => {
       if (!actionRefAvailable(command)) {
         throw new Error(`invalid priority action ref: ${JSON.stringify(command?.action_ref || null)}`);
@@ -556,8 +633,8 @@ function createFakeGame() {
       const openedLandHiddenCard = openedLandVisibleToLocal
         ? {
             owner: 0,
-            slot: ZIFFLE_OPENED_LAND_ORIGINAL_SLOT,
-            commitment: privateCommitmentForSlot(0, ZIFFLE_OPENED_LAND_ORIGINAL_SLOT),
+            slot: originalSlotForPosition(ZIFFLE_OPENED_LAND_POSITION),
+            commitment: openedLandSlotCommitment(),
             ...(!omitOwnerOpenedLandPosition
               ? {
                   publicSlot: ZIFFLE_OPENED_LAND_POSITION,
@@ -612,9 +689,9 @@ function createFakeGame() {
         battlefield: JSON.parse(JSON.stringify(battlefield)),
       };
     },
-    captureFixtureState: () => structuredClone({ matchConfig, perspective, actionSequence, nextObjectId, battlefield, addedHands, zifflePublicOpenRevealed, ziffleOpenedLandRevealed, postPublicOpenDispatched, latePublicOpenDispatched, omitOwnerOpenedLandPosition, failOpenedLandExport, includeOpenedLandInCheckpointHand }),
+    captureFixtureState: () => structuredClone({ matchConfig, perspective, actionSequence, nextObjectId, battlefield, addedHands, zifflePublicOpenRevealed, ziffleOpenedLandRevealed, openedLandCommitment, postPublicOpenDispatched, latePublicOpenDispatched, omitOwnerOpenedLandPosition, failOpenedLandExport, includeOpenedLandInCheckpointHand }),
     restoreFixtureState: point => {
-      ({ matchConfig, perspective, actionSequence, nextObjectId, battlefield, addedHands, zifflePublicOpenRevealed, ziffleOpenedLandRevealed, postPublicOpenDispatched, latePublicOpenDispatched, omitOwnerOpenedLandPosition, failOpenedLandExport, includeOpenedLandInCheckpointHand } = structuredClone(point));
+      ({ matchConfig, perspective, actionSequence, nextObjectId, battlefield, addedHands, zifflePublicOpenRevealed, ziffleOpenedLandRevealed, openedLandCommitment, postPublicOpenDispatched, latePublicOpenDispatched, omitOwnerOpenedLandPosition, failOpenedLandExport, includeOpenedLandInCheckpointHand } = structuredClone(point));
       const state = buildState();
       syncEvents.push({ type: 'runtime_restore', snapshotId: state.snapshot_id });
       return state;
@@ -789,6 +866,10 @@ function Harness() {
       updateRematchDeck: lobby.updateRematchDeck,
       readyForRematch: lobby.readyForRematch,
       startRematch: lobby.startRematch,
+      finishGame: async (winner = 0) => {
+        game.finishGame(winner);
+        setVisibleState(await game.uiState());
+      },
       matchConfig: () => game.matchConfig(),
       submitMultiplayerCommand: lobby.submitMultiplayerCommand,
       submitMultiplayerAddCardCheat: lobby.submitMultiplayerAddCardCheat,

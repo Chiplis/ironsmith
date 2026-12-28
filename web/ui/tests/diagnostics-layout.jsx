@@ -121,6 +121,10 @@ export function Fixture(){
    state.stack_size = state.stack_objects.length;
  }
  if (scenario === "phase-controls" && !stackLaneVisible) { state.phase = "FirstMain"; state.step = null; state.stack = []; state.stack_objects = []; state.stack_size = 0; }
+ if (scenario === "sacrificed-source") {
+   // A fetch land has left play to pay for the ability that is now asking.
+   state.resolving_stack_object = {id:125,inspect_object_id:65,controller:0,owner:0,name:"Scalding Tarn",ability_kind:"Activated",targets:[]};
+ }
  if (stackOrder) state.decision = {
    kind: "select_options", player: 0,
    reason: stackOrder === "replacement" ? "Replacement effect" : "Order triggers",

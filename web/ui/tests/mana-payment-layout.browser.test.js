@@ -64,9 +64,10 @@ test('desktop payment covers the middle strip, keeps controls visible and opens 
         const cancel = await page.locator('.desktop-payment-action--cancel').boundingBox();
         assert.equal(await page.locator('.mana-payment-menu-anchor').count(), 0);
         assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width);
-        // The pips run up to the action column at the strip's right end.
-        assert.ok(Math.abs(lane.x - strip.x) < 1);
-        assert.ok(Math.abs(lane.x + lane.width + 14 - actions.x) < 1, JSON.stringify({scenario,width,lane,actions}));
+        // The window fills the strip; the pips stop at the action column on its right end.
+        assert.ok(Math.abs(lane.x - strip.x) < 1 && Math.abs(lane.width - strip.width) < 1);
+        const content = await editor.boundingBox();
+        assert.ok(Math.abs(content.x + content.width + 14 - actions.x) < 1, JSON.stringify({scenario,width,content,actions}));
         assert.ok(Math.abs(actions.x + actions.width + 14 - strip.x - strip.width) < 1);
         const header = await editor.locator('.mana-payment-editor-header').boundingBox();
         const padded = {y: track.y - 6, height: track.height + 12};

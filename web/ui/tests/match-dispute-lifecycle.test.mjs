@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
+import { isOwnPassCancellation, isSeatControlCommand } from "../src/lib/sync-commands.js";
 import { assertMatchNotDisputed, compactMatchDisputeEvidence, isMatchDisputed } from "../src/hooks/peer-lobby/match-lifecycle.js";
 
 // Execute actual hook callbacks, injecting only the engine/React/transport
@@ -30,7 +31,7 @@ const protocolResponseTimeoutClaimFromError = compile(between(source("peer-lobby
   + "\nreturn protocolResponseTimeoutClaimFromError;", {});
 // Host-only verified-resync checkpoint capture (crypto-resync.js) has no
 // bearing on dispute handling, so the harness makes it a no-op.
-const helpers = { assertMatchNotDisputed, compactMatchDisputeEvidence, isMatchDisputed,
+const helpers = { isOwnPassCancellation, isSeatControlCommand, assertMatchNotDisputed, compactMatchDisputeEvidence, isMatchDisputed,
   // Optional protocol-order/optimistic-state services live outside these
   // extracted lifecycle functions; individual scenarios can override them.
   servicesRef: { current: {} },
@@ -111,7 +112,7 @@ function actionHarness({ pauseAt = null, verified = false } = {}) {
   const matchClockRef = { current: acceptedClock() };
   const events = [];
   const context = { ...helpers, multiplayerRef,
-    actionHistoryEntryForSequence: () => null, awaitingStateResyncRef: { current: false },
+    actionHistoryEntryForSequence: () => null, awaitingStateResyncRef: { current: false }, resyncInProgressRef: { current: false },
     createSequencedActionValidationSnapshot: async () => ({ lastAppliedSequence: 516,
       release: async () => { releases += 1; } }),
     restoreSequencedActionValidationSnapshotIfCurrent: async () => {
@@ -122,7 +123,9 @@ function actionHarness({ pauseAt = null, verified = false } = {}) {
     matchStartPayloadRef: { current: {} }, MULTIPLAYER_SECURITY_VERIFIED: "verified",
     MULTIPLAYER_SECURITY_TRUSTED: "trusted", sequencedActionSecurityMode: () => verified ? "verified" : "trusted",
     isTrustedMultiplayerSecurityMode: () => !verified,
-    servicesRef: { current: { assertAcceptedActionExtendsTranscript() {} } },
+    servicesRef: { current: { assertAcceptedActionExtendsTranscript() {},
+      // Passing priority pays with no hidden card.
+      paymentDisclosureForCommand: async () => null } },
     gameRef: { current: { uiState: async () => ({ sequence: engine }) } },
     validateTrustedSequencedAction: async () => pause("validate"),
     applySyncedCommand: async () => { applied += 1; engine = 517; await pause("engine"); return { sequence: engine }; },
@@ -134,6 +137,7 @@ function actionHarness({ pauseAt = null, verified = false } = {}) {
     isRejectedActionCheatReason: () => false, isUnauthorizedAddCardCommand: () => false,
     fairRandomRevealLockConflict: () => false, // no random reveal is locked in these scenarios
     summarizePeerCommand: (value) => value, setStatus() {}, console: { error() {} },
+    reportSyncFailure: (reason, error) => events.push(["sync_failure", { reason, error: String(error?.message || error || "") }]),
     verifySequencedActionAudit: async () => pause("validate"), verifyActionMatchesPendingIntent: async () => ({}),
     verifyActionQuorumForMessage: async () => {}, isActionTimeoutForfeitCommand: () => false,
     isDisconnectTimeoutForfeitCommand: () => false, isProtocolResponseTimeoutForfeitCommand: () => false,
@@ -286,7 +290,8 @@ function clockDisputeHarness() {
     resolveLocalPlayerIndex: () => 0, restoreActionCursor: (value) => value,
     initialPublicCheckpointHashRef: { current: "" },
     ziffleHandRevealKeyRef: { current: "" }, ziffleHandRevealQuickKeyRef: { current: "" },
-    restoreSequencedActionCryptoRefs() {}, setState() {},
+    restoreSequencedActionCryptoRefs() {}, setState() {}, resyncInProgressRef: { current: false },
+    isForfeitCommand: () => false, isRelayId: () => false,
   };
   const declarations = [
     between(crypto, "  function commitMatchClockAudit(", "  function restoreMatchClockRuntimeFromActionTranscript("),

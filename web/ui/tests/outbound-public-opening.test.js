@@ -18,7 +18,7 @@ function verifier(cached = opening) {
   const ctx = { useCallback: fn => fn, openingMatchesRequirement, ziffleOriginAnchorFromMetadata,
     localRevealedOpeningForRequirement: () => cached,
     auditEncryptionPublicKeyForPlayer: () => '', currentAuditMatchId: () => 'test' };
-  const code = between(read('audit-material'), '  const verifyAuditSatisfiesCryptoRequirements = useCallback(', '  function previewAuditOpeningInInspector(');
+  const code = between(read('audit-material'), '  const verifyAuditSatisfiesCryptoRequirements = useCallback(', '  const inspectorPreviewRef = useRef(');
   return new Function(...Object.keys(ctx), `${code}\nreturn verifyAuditSatisfiesCryptoRequirements;`)(...Object.values(ctx));
 }
 test('outbound public opening cannot be satisfied by a private/local cache', async () => {

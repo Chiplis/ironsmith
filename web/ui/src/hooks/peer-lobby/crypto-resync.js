@@ -138,7 +138,7 @@ import { createSequencedActionRecovery } from "../../lib/sequenced-action-recove
 import { auditMatchInstanceId } from "../../lib/multiplayer-audit.js";
 
 export function usePeerLobbyCryptoResync(base, servicesRef) {
-  const { actionCryptoRequirementsRef, actionHistoryRef, applySyncedCommand, applyingSequencedActionsRef, auditKeyPairRef, auditStateHashRef, awaitingStateResyncRef, clientConnectionsRef, drainingPendingSequencedActionsRef, gameRef, hostConnectionRef, ignoredActionIntentKeysRef, initialPublicCheckpointHashRef, liveAuditTranscriptRef, liveZiffleCeremoniesRef, localDisconnectObservationsRef, localRevealedOpeningsRef, localZiffleCeremonyLookupRef, localZiffleRevealInFlightRef, matchClockConfigRef, matchClockObservationExemptSequenceRef, matchClockRef, matchStartPayloadRef, multiplayerRef, outboundCryptoMaterialRequestsRef, peerConnectionsRef, peerRef, pendingSequencedActionsRef, privateViewDisclosuresRef, privateDeckManifestsRef, ziffleKeyPairsRef, reconnectChallengesRef, relayedActionIdsRef, resyncWaitersRef, resyncingPeerIdsRef, setState, setStatus, signedActionQuorumVotesRef, stateRef, timeoutClaimInFlightRef, verifiedAuditOpeningsRef, verifiedShuffleProofsRef, ziffleHandRevealKeyRef, ziffleHandRevealQuickKeyRef, ziffleOpeningPositionsRef, ziffleRevealTokenCacheRef } = base;
+  const { actionCryptoRequirementsRef, actionHistoryRef, applySyncedCommand, applyingSequencedActionsRef, auditKeyPairRef, auditStateHashRef, awaitingStateResyncRef, clientConnectionsRef, drainingPendingSequencedActionsRef, gameRef, hostConnectionRef, ignoredActionIntentKeysRef, initialPublicCheckpointHashRef, liveAuditTranscriptRef, liveZiffleCeremoniesRef, localDisconnectObservationsRef, localRevealedOpeningsRef, localZiffleCeremonyLookupRef, localZiffleRevealInFlightRef, matchClockConfigRef, matchClockObservationExemptSequenceRef, matchClockRef, matchStartPayloadRef, multiplayerRef, outboundCryptoMaterialRequestsRef, peerConnectionsRef, peerRef, pendingSequencedActionsRef, privateViewDisclosuresRef, privateDeckManifestsRef, ziffleKeyPairsRef, reconnectChallengesRef, relayedActionIdsRef, resyncInProgressRef, resyncWaitersRef, resyncingPeerIdsRef, setState, setStatus, signedActionQuorumVotesRef, stateRef, timeoutClaimInFlightRef, verifiedAuditOpeningsRef, verifiedShuffleProofsRef, ziffleHandRevealKeyRef, ziffleHandRevealQuickKeyRef, ziffleOpeningPositionsRef, ziffleRevealTokenCacheRef } = base;
 
   // Forfeit votes name the match instance (lobby id + signed genesis hash),
   // so a vote from an earlier game in the same lobby can't be replayed.
@@ -4653,7 +4653,10 @@ export function usePeerLobbyCryptoResync(base, servicesRef) {
     const entry = acceptedActionEntryForMessage(message);
     const session = multiplayerRef.current;
     let durablyAccepted = false;
-    if (canPersistMatch(session) && session.role === "host" && session.matchStarted) {
+    // A host restoring its own match replays the journal's actions through here;
+    // they are already in it, and only new ones extend it.
+    if (canPersistMatch(session) && session.role === "host" && session.matchStarted
+        && !resyncInProgressRef.current) {
       const started = performance.now();
       await appendRelayAction(session.lobbyId, matchStartPayloadRef.current, session, entry);
       durablyAccepted = true;

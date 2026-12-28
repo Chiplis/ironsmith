@@ -174,6 +174,16 @@ export async function closePeerServer(child) {
   ]);
 }
 
+// IRONSMITH_TEST_PKG points at a freshly built package without installing it.
+const pkg = process.env.IRONSMITH_TEST_PKG;
+export const testPackage = pkg ? [{ name: 'test-package', enforce: 'pre',
+  load(id) { return /wasm_demo\/pkg\/engine\.js$/.test(id.split('?')[0]) ? fs.readFileSync(path.join(pkg, 'engine.js'), 'utf8') : null; },
+  configureServer(server) { server.middlewares.use((request, response, next) => {
+    if (!/engine_bg\.wasm/.test(request.url) || /import/.test(request.url)) return next();
+    response.setHeader('content-type', 'application/wasm');
+    fs.createReadStream(path.join(pkg, 'engine_bg.wasm')).pipe(response);
+  }); } }] : [];
+
 export async function startHarnessServer(peerPort, envOverrides = {}, plugins = []) {
   const vitePort = await freePort();
   const harnessEnv = {
@@ -195,7 +205,7 @@ export async function startHarnessServer(peerPort, envOverrides = {}, plugins = 
   }
 
   const vite = await createViteServer({
-    plugins,
+    plugins: [...testPackage, ...plugins],
     root: UI_ROOT,
     configFile: path.join(UI_ROOT, "vite.config.js"),
     clearScreen: false,
@@ -245,7 +255,9 @@ export async function openHarness(context, baseUrl, label) {
     pageConsole.push(`${message.type()}: ${message.text()}${argsText}`);
     if (pageConsole.length > 600) pageConsole.shift();
     if (message.type() === "error") {
-      pageErrors.push(message.text());
+      // A failed request names its URL only in the message location.
+      const url = message.text().startsWith("Failed to load resource") ? message.location()?.url : "";
+      pageErrors.push(url ? `${message.text()} ${url}` : message.text());
     }
   });
   await page.route("https://api.scryfall.com/**", (route) =>
@@ -394,9 +406,14 @@ export async function openFullUiPage(context, url, label) {
     pageConsole.push(`${message.type()}: ${message.text()}${argsText}`);
     if (pageConsole.length > 600) pageConsole.shift();
     if (message.type() === "error") {
-      pageErrors.push(message.text());
+      // A failed request names its URL only in the message location.
+      const url = message.text().startsWith("Failed to load resource") ? message.location()?.url : "";
+      pageErrors.push(url ? `${message.text()} ${url}` : message.text());
     }
   });
+  // Test pages must not list, or fail to reach, the production lobbies.
+  await page.route(/^https:.*\/lobbies$/, (route) => route.fulfill({ contentType: "application/json",
+    body: '{"lobbies":[]}', headers: { "Access-Control-Allow-Origin": "*" } }));
   await page.route("https://api.scryfall.com/**", (route) =>
     route.fulfill({
       status: 200,
@@ -409,7 +426,8 @@ export async function openFullUiPage(context, url, label) {
       }),
     })
   );
-  await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
+  // The first page of a run waits for Vite to build the whole UI.
+  await page.goto(url, { waitUntil: "domcontentloaded", timeout: 240000 });
   page.__peerHarnessErrors = pageErrors;
   page.__peerHarnessConsole = pageConsole;
   page.__peerHarnessLabel = label;
@@ -690,22 +708,6 @@ export async function clickEnabledButton(page, label, textPattern) {
   }
 }
 
-export async function clickUnselectedEnabledButton(page, label, textPattern) {
-  const button = page.locator("button:enabled:not(.is-selected)").filter({ hasText: textPattern }).first();
-  if ((await button.count()) === 0) return null;
-  try {
-    const text = (await button.innerText({ timeout: 1000 })).replace(/\s+/g, " ").trim();
-    await activateButtonNode(button);
-    return { label, text };
-  } catch (err) {
-    const message = String(err?.message || err || "");
-    if (!message.includes("Timeout") && !message.includes("detached")) {
-      throw err;
-    }
-    return null;
-  }
-}
-
 export async function clickLastEnabledButton(page, label, textPattern) {
   const button = page.locator("button:enabled").filter({ hasText: textPattern }).last();
   if ((await button.count()) === 0) return null;
@@ -858,35 +860,10 @@ export async function visibleHandCardNames(page) {
   return Array.isArray(names) ? names : [];
 }
 
-export function snapshotBattlefieldCards(snapshot) {
-  return (snapshot?.state?.players || []).flatMap((player) =>
-    (player.battlefield || []).flatMap((card) => {
-      const count = Math.max(1, Number(card?.count || 1));
-      return Array.from({ length: count }, () => ({
-        ...card,
-        playerId: player.id,
-      }));
-    })
-  );
-}
-
-export function snapshotBattlefieldCardCount(snapshot, cardName) {
-  return snapshotBattlefieldCards(snapshot).filter(
-    (card) => String(card?.name || "") === cardName
-  ).length;
-}
-
 export function snapshotPlayer(snapshot, playerIndex) {
   return (snapshot?.state?.players || []).find(
     (player) => Number(player?.id) === Number(playerIndex)
   ) || null;
-}
-
-export function snapshotZoneCardCount(cards) {
-  return (cards || []).reduce((total, card) => {
-    const count = Number(card?.count);
-    return total + (Number.isFinite(count) && count > 0 ? count : 1);
-  }, 0);
 }
 
 export async function stackCardCount(page, cardName) {
@@ -919,24 +896,6 @@ export async function waitForNamedVisibleHand(page, label, timeoutMs = 60000, sn
     await sleep(250);
   }
   assert.fail(`${label}\nsnapshot: ${JSON.stringify(snapshot, null, 2)}\nhand: ${JSON.stringify(names, null, 2)}\nbody:\n${await visibleBodyText(page)}`);
-}
-
-export async function waitForLocalButton(page, pattern, label, timeoutMs = 60000) {
-  const started = Date.now();
-  let buttons = [];
-  while (Date.now() - started < timeoutMs) {
-    buttons = await buttonDebugText(page);
-    if (buttons.some((button) =>
-      button.localAction === "true"
-      && !button.disabled
-      && button.ariaDisabled !== "true"
-      && pattern.test(button.text)
-    )) {
-      return buttons;
-    }
-    await sleep(250);
-  }
-  assert.fail(`${label}\nbuttons: ${JSON.stringify(buttons, null, 2)}\nbody:\n${await visibleBodyText(page)}`);
 }
 
 export async function waitForVisibleBodyText(page, pattern, label, timeoutMs = 60000) {
@@ -1032,19 +991,6 @@ ${await visibleBodyText(page).catch(() => "<page unavailable>")}`;
   return null;
 }
 
-export async function captureFullUiStep(dir, index, slug, pages) {
-  fs.mkdirSync(dir, { recursive: true });
-  const prefix = String(index).padStart(2, "0");
-  const saved = [];
-  for (const [label, page] of pages) {
-    if (!page) continue;
-    const filePath = path.join(dir, `${prefix}-${slug}-${label}.png`);
-    await page.screenshot({ path: filePath, fullPage: false, timeout: 120000 });
-    saved.push(filePath);
-  }
-  return saved;
-}
-
 export async function startFullUiPeerMatch({
   baseUrl,
   hostContext,
@@ -1118,6 +1064,327 @@ export async function startFullUiPeerMatch({
     hostDeck,
     guestDeck,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Playing a full UI match by what each seat's page shows it.
+
+const CHEAT_TEXT = /Cheat detected|Invalid priority action ref|Action order mismatch|invalid action sequence|command type does not match pending decision|does not match pending decision|invalid command payload|hidden object reference is not legal|Missing audit material|Missing public_open audit opening|Ziffle reveal-token request is not authorized|Ziffle card opening proof/i;
+
+const seatView = page => page.evaluate(() => {
+  const api = window.__ironsmithE2E;
+  const state = api?.visibleState?.() || null;
+  const { multiplayer, status } = api?.snapshot?.() || {};
+  return JSON.parse(JSON.stringify({ state, multiplayer, status, draft: Boolean(state?.__actionDraft) }));
+});
+
+// An action being worked out here, or signed and not yet settled with the peers.
+const inFlight = multiplayer => Boolean(
+  multiplayer.submittingAction || multiplayer.verifyingAction || multiplayer.pendingVerification);
+
+const viewKey = ({ state, multiplayer }) => JSON.stringify([multiplayer?.lastAppliedSequence, state?.snapshot_id, state?.decision]);
+
+export const offeredAction = (state, kind, name = "") => state.decision?.kind === "priority"
+  ? state.decision.actions.find(action => action.action_ref?.kind === kind
+    && action.payment_proven !== false && String(action.label).includes(name))
+  : undefined;
+export const priorityCommand = action => ({ type: "priority_action", action_ref: action.action_ref });
+export const selectObjects = cards => ({ type: "select_objects", object_ids: cards.map(card => Number(card.id)) });
+export const handNames = state => state.players[state.perspective].hand_cards.map(card => card.name);
+export const onBattlefield = (state, seat, name) => (state.players[seat].battlefield || [])
+  .filter(card => card.name === name).reduce((total, card) => total + Math.max(1, Number(card.count) || 1), 0);
+
+// Trusted matches let the host pick the seed, so a case can fix its deal.
+const forceTrustedSeed = seed => ({
+  name: "forced-trusted-seed",
+  transform(source, id) {
+    if (!id.endsWith("/hooks/peer-lobby/messaging.js")) return undefined;
+    assert.ok(source.includes("payload.seed = createMatchSeed(payload);"), "the host still picks the Trusted seed here");
+    return source.replaceAll("payload.seed = createMatchSeed(payload);",
+      `payload.seed = payload.securityMode === "trusted" ? ${seed} : createMatchSeed(payload);`);
+  },
+});
+
+/**
+ * Start a match in the real UI and hand `play` a driver for both seats.
+ *
+ * Decks must be legal, so no hand is certain. `hands[seat]` says which `cards`
+ * a seat must keep and how many mulligans it takes (`least` to `most`). Nobody
+ * can choose a Verified seed: when mulligans do not find the cards, a new
+ * match is started. A `seed` makes the match Trusted and its deal fixed.
+ * `actor` is the seat that takes the actions the case is about.
+ */
+export async function withFullUiMatch(options, play) {
+  const { hostDeckText, guestDeckText, hands = [], actor = 0, startingSeat = null, seed = null, deals = 10 } = options;
+  const securityMode = seed == null ? "verified" : "trusted";
+  const peerPort = await freePort();
+  const peerServer = await startPeerServer(peerPort);
+  const { vite, baseUrl } = await startHarnessServer(peerPort, {
+    VITE_PEER_HEARTBEAT_INTERVAL_MS: "3000", VITE_PEER_HEARTBEAT_TIMEOUT_MS: "45000",
+  }, seed == null ? [] : [forceTrustedSeed(seed)]);
+  const browser = await chromium.launch();
+  try {
+    for (let deal = 1; ; deal += 1) {
+      const view = { viewport: { width: 1600, height: 1000 }, reducedMotion: "reduce" };
+      const contexts = [await browser.newContext(view), await browser.newContext(view)];
+      const { hostPage, guestPage } = await startFullUiPeerMatch({ baseUrl, hostContext: contexts[0],
+        guestContext: contexts[1], hostDeckText, guestDeckText, securityMode, hostName: "Alice", guestName: "Bob" });
+      const match = fullUiDriver([hostPage, guestPage], actor);
+      assert.equal((await fullUiSnapshot(hostPage)).multiplayer.securityMode, securityMode);
+      // The seat a case is about acts only when told to; the other auto-passes.
+      const control = match.pages[actor].getByRole("button", { name: "Full control", exact: true }).first();
+      if (await control.getAttribute("aria-pressed") !== "true") await control.click();
+      match.mulligans = await match.openingHands(hands, startingSeat);
+      if (match.mulligans) {
+        await play(match);
+        await match.settled();
+        await match.assertClean("at the end of the match");
+        assertNoPageErrors(hostPage, guestPage);
+        return;
+      }
+      await match.assertClean(`deal ${deal}`);
+      assert.ok(seed == null && deal < deals, `no deal gave the needed opening hands (${deal} tried)`);
+      await Promise.all(contexts.map(context => context.close()));
+    }
+  } finally {
+    await withTimeout(browser.close(), 10000);
+    await withTimeout(vite.close(), 10000);
+    await closePeerServer(peerServer);
+  }
+}
+
+function fullUiDriver(pages, actor) {
+  const texts = () => Promise.all(pages.map(visibleBodyText));
+
+  async function assertClean(label) {
+    for (const [seat, text] of (await texts()).entries()) {
+      try {
+        assertNoSyncFailureText(text, `${label}, seat ${seat}`);
+        const cheat = text.match(CHEAT_TEXT);
+        assert.ok(!cheat, `${label}, seat ${seat}: ${cheat?.[0]}`);
+      } catch (error) {
+        const views = await Promise.all(pages.map(seatView));
+        const logs = pages.map(page => page.__peerHarnessConsole
+          .filter(line => /fail|error|cheat|mismatch|reject/i.test(line)).slice(-6).map(line => line.slice(0, 600)));
+        assert.fail(`${error.message}\n${describe(views)}\n${JSON.stringify(logs, null, 1)}`);
+      }
+    }
+  }
+
+  const describe = views => JSON.stringify(views.map(({ state, multiplayer, status, draft }) => ({
+    sequence: multiplayer?.lastAppliedSequence, submitting: multiplayer?.submittingAction,
+    verifying: multiplayer?.pendingVerification, mode: multiplayer?.mode, status, draft, turn: state?.turn_number,
+    phase: state?.phase, step: state?.step, hand: state && handNames(state),
+    decision: JSON.stringify(state?.decision)?.slice(0, 700),
+  })), null, 1);
+
+  /** Both seats agree and know their hands, nothing is in flight, and one has a decision. */
+  async function settled(changedFrom = null, timeoutMs = 300000) {
+    const end = Date.now() + timeoutMs;
+    let views = [];
+    while (Date.now() < end) {
+      views = await Promise.all(pages.map(seatView));
+      const [host, guest] = views;
+      const quiet = views.every(({ state, multiplayer }) => state && multiplayer
+        && !inFlight(multiplayer)
+        // A Verified seat has its cards before it has opened them.
+        && !handNames(state).includes("Hidden Card"))
+        && host.multiplayer.lastAppliedSequence === guest.multiplayer.lastAppliedSequence;
+      // An unfinished action exists only on the acting player's page.
+      const drafting = views.findIndex(view => view.draft);
+      const seat = drafting >= 0 ? drafting : Number(host.state?.decision?.player ?? -1);
+      const agreed = drafting >= 0
+        || host.state?.decision?.player === guest.state?.decision?.player && host.state?.decision?.kind === guest.state?.decision?.kind;
+      // Whether an action can be paid for is worked out after priority arrives.
+      const analyzed = views[seat]?.state?.decision?.analysis_complete !== false
+        && views[seat]?.state?.mana_payment?.can_confirm !== false;
+      if (quiet && agreed && analyzed && seat >= 0 && (!changedFrom || viewKey(views[seat]) !== changedFrom[seat])) {
+        return { seat, state: views[seat].state, views, keys: views.map(viewKey) };
+      }
+      await assertClean("while waiting for both seats");
+      await sleep(200);
+    }
+    assert.fail(`the seats never settled\n${describe(views)}`);
+  }
+
+  /**
+   * Submit the deciding seat's command and wait until both seats have it.
+   * The UI drops input aimed at a state it has not rendered yet, so repeat it,
+   * but only while the page still shows the decision it answers.
+   */
+  async function act(now, command) {
+    const end = Date.now() + 90000;
+    let error = null;
+    while (Date.now() < end) {
+      const view = await seatView(pages[now.seat]);
+      if (viewKey(view) !== now.keys[now.seat]) return settled(now.keys);
+      if (!inFlight(view.multiplayer)) {
+        await withRejectingTimeout(pages[now.seat].evaluate(next => window.__ironsmithE2E.dispatch(next), command),
+          60000, JSON.stringify(command)).catch(reason => { error = reason; });
+      }
+      for (let tries = 0; tries < 5 && viewKey(await seatView(pages[now.seat])) === now.keys[now.seat]; tries += 1) await sleep(200);
+      await assertClean(JSON.stringify(command));
+    }
+    assert.fail(`${JSON.stringify(command)} had no effect: ${error?.message || error}\n${describe(await Promise.all(pages.map(seatView)))}`);
+  }
+
+  /** What a seat with nothing to do submits. `keep` names cards not to give up. */
+  function idleCommand({ state }, keep = []) {
+    const { decision } = state;
+    if (decision.kind === "priority") {
+      const action = ["keep_opening_hand", "continue_pregame", "begin_game", "pass_priority"]
+        .map(kind => offeredAction(state, kind)).find(Boolean);
+      assert.ok(action, `no way on from ${JSON.stringify(decision).slice(0, 600)}`);
+      return priorityCommand(action);
+    }
+    if (decision.kind === "attackers" || decision.kind === "blockers") return { type: `declare_${decision.kind}`, declarations: [] };
+    if (decision.kind === "mana_payment") {
+      const payment = state.mana_payment || decision;
+      return { type: "mana_payment", response: { action: "confirm", plan_id: payment.plan_id, request_hash: payment.request_hash } };
+    }
+    if (decision.kind === "select_objects") {
+      const spare = [], kept = [], needed = [...keep];
+      for (const card of decision.candidates.filter(entry => entry.legal !== false)) {
+        const index = needed.indexOf(card.name);
+        if (index < 0) spare.push(card); else { needed.splice(index, 1); kept.push(card); }
+      }
+      return selectObjects([...spare, ...kept].slice(0, decision.min || 0));
+    }
+    if (decision.kind === "select_options") {
+      return { type: "select_options", option_indices: decision.options.filter(option => option.legal !== false)
+        .slice(0, decision.min || 0).map(option => option.index) };
+    }
+    return assert.fail(`unexpected decision: ${JSON.stringify(decision).slice(0, 600)}`);
+  }
+
+  /**
+   * Play on until `next` returns true. It sees each decision first and may
+   * return a command for it; otherwise the seat passes, keeps or discards.
+   * The limit is long because Verified asks hidden hands about every card that
+   * changes zones, one signed answer at a time.
+   */
+  async function playUntil(label, next, { keep = [], timeoutMs = 1500000 } = {}) {
+    const end = Date.now() + timeoutMs;
+    let now = await settled();
+    while (Date.now() < end) {
+      const chosen = await next(now);
+      if (chosen === true) return now;
+      const actions = now.state.decision.actions || [];
+      if (!chosen && (now.state.decision.private_gate
+        || now.state.decision.kind === "priority" && now.seat !== actor && !offeredAction(now.state, "keep_opening_hand")
+        || actions.length === 1 && /^(continue_pregame|begin_game)$/.test(actions[0].action_ref?.kind))) {
+        // The page answers this by itself unless the seat has a play to make;
+        // submitting the same answer beside it would race.
+        const moved = await settled(now.keys, now.state.decision.private_gate ? 2000 : 6000).catch(error => {
+          if (/never settled/.test(error.message)) return null;
+          throw error;
+        });
+        if (moved) { now = moved; continue; }
+      }
+      now = await act(now, chosen || idleCommand(now, keep[now.seat]));
+    }
+    return assert.fail(`${label}\n${describe(await Promise.all(pages.map(seatView)))}`);
+  }
+
+  /**
+   * Mulligan and keep as `hands` asks. Returns the mulligans each seat took,
+   * or null when this deal cannot give a seat its cards.
+   */
+  async function openingHands(hands, startingSeat = null) {
+    const taken = [0, 0];
+    let failed = false, first = null;
+    await playUntil("both seats keep an opening hand", now => {
+      const { decision } = now.state;
+      first ??= now.seat;
+      if (startingSeat != null && first !== startingSeat) return failed = true;
+      const { cards = [], least = 0, most = cards.length ? 2 : least } = hands[now.seat] || {};
+      if (decision.kind !== "priority") return undefined;
+      const mulligan = decision.actions.find(action => action.action_ref?.kind === "take_mulligan");
+      if (!mulligan) return !offeredAction(now.state, "keep_opening_hand");
+      // Each mulligan has already put its cards on the bottom.
+      const hand = handNames(now.state);
+      assert.ok(hand.length === 7 - taken[now.seat] && !hand.includes("Hidden Card"),
+        `seat ${now.seat} sees its own hand after ${taken[now.seat]} mulligans: ${hand}`);
+      if (taken[now.seat] >= least && holds(hand, cards)) return undefined;
+      if (taken[now.seat] >= most) return failed = true;
+      taken[now.seat] += 1;
+      return priorityCommand(mulligan);
+    }, { keep: hands.map(hand => hand?.cards || []) });
+    return failed ? null : taken;
+  }
+
+  return { pages, settled, act, playUntil, openingHands, assertClean, idleCommand };
+}
+
+/** The cards a seat's page draws face up in the opponent's hand. */
+export const shownOpponentHand = (page, seat) => page.locator(`[data-opponent-hand="${1 - seat}"] [data-known]`)
+  .evaluateAll(cards => cards.map(card => card.getAttribute("aria-label")));
+
+/** The labels of the cards in the strip that opens over `owner`'s zone icon. */
+export async function shownZoneCards(page, owner, zone) {
+  await page.mouse.move(800, 400);
+  await page.locator(`[data-zone-pile="${zone}"][data-zone-owner="${owner}"]`).hover();
+  const cards = page.locator(`[data-zone-card="${zone}"]`);
+  await cards.first().waitFor({ timeout: 30000 });
+  const labels = await cards.evaluateAll(rows => rows.map(row => row.getAttribute("aria-label")));
+  await page.mouse.move(800, 400);
+  return labels;
+}
+
+/** The stack is empty and somebody has priority again, for both seats. */
+export const resolved = ({ views }) => views.every(({ state, draft }) => !draft && state.stack_size === 0
+  && state.decision?.kind === "priority");
+
+export function holds(hand, cards) {
+  const left = [...hand];
+  return cards.every(card => {
+    const index = left.indexOf(card);
+    if (index >= 0) left.splice(index, 1);
+    return index >= 0;
+  });
+}
+
+const zoneSize = cards => (cards || []).reduce((total, card) => total + Math.max(1, Number(card.count) || 1), 0);
+const stackNames = state => (state.stack_objects || state.stack_preview || []).map(entry => entry.name || entry.source_name || String(entry));
+export const targetPlayer = player => ({ type: "select_targets", targets: [{ kind: "player", player }] });
+
+/** Play a land and then cast `name`, as soon as `seat` can. */
+export function develop({ state, seat }, actor, name) {
+  if (seat !== actor || state.decision.kind !== "priority" || state.stack_size) return undefined;
+  const action = offeredAction(state, "play_land") || offeredAction(state, "cast_spell", name);
+  return action && priorityCommand(action);
+}
+
+/** Leaves the spell on the stack, agreed on by both seats. */
+export async function castFromHand(match, actor, name) {
+  const { views } = await match.playUntil(`seat ${actor} casts ${name}`, now => {
+    const { state, seat, views } = now;
+    if (views.every(view => view.state.stack_size === 1 && !view.draft)) return true;
+    if (seat === actor && state.decision.kind === "targets") return targetPlayer(1 - actor);
+    return develop(now, actor, name);
+  });
+  for (const { state } of views) assert.deepEqual(stackNames(state), [name], "both seats see the spell on the stack");
+}
+
+/** Name a card that is not in the deck, so the whole library is exiled. */
+export async function consultForMissingCard(match, actor, missingName = "Black Lotus") {
+  let before = null;
+  const { views } = await match.playUntil("Demonic Consultation exiles the library", now => {
+    const { state, views } = now;
+    if (state.decision.kind === "text_input") {
+      before = views.map(view => view.state.players[actor]);
+      return { type: "text_choice", value: missingName };
+    }
+    return before && resolved(now) || undefined;
+  });
+  for (const [viewer, { state }] of views.entries()) {
+    const after = state.players[actor], start = before[viewer];
+    assert.ok(start.library_size > 0);
+    assert.equal(after.library_size, 0, `seat ${viewer} sees the library emptied`);
+    assert.equal(zoneSize(after.exile_cards), zoneSize(start.exile_cards) + start.library_size,
+      `seat ${viewer} sees the whole library in exile`);
+    assert.ok(!after.exile_cards.some(card => card.name === "Hidden Card"), `seat ${viewer} sees the exiled cards by name`);
+  }
 }
 
 export async function clickAnyFullUiProgressAction(pages, label, timeoutMs = 90000) {
@@ -1321,181 +1588,3 @@ export async function driveDemonicConsultationCast({
   assert.equal(consultationOnStack, true, `expected Demonic Consultation to reach the stack\n${lastDebug}`);
 }
 
-export async function resolveDemonicConsultationWithMissingName({
-  hostPage,
-  guestPage,
-  actorPage,
-  actorLabel,
-  actorIndex,
-  missingName = "Black Lotus",
-  maxSteps = 180,
-}) {
-  let choseName = false;
-  let resolvedMissingName = false;
-  let preLibrarySize = null;
-  let preExileCount = 0;
-  let lastDebug = "";
-  let lastHostSnapshot = null;
-  let lastGuestSnapshot = null;
-  const progressPattern = /DONE|SUBMIT|PASS PRIORITY|RESOLVE/i;
-
-  for (let step = 0; step < maxSteps && !resolvedMissingName; step += 1) {
-    const [hostText, guestText, hostSnapshot, guestSnapshot] = await Promise.all([
-      visibleBodyText(hostPage),
-      visibleBodyText(guestPage),
-      fullUiSnapshot(hostPage),
-      fullUiSnapshot(guestPage),
-    ]);
-    const actorText = actorPage === hostPage ? hostText : guestText;
-    const actorSnapshot = actorPage === hostPage ? hostSnapshot : guestSnapshot;
-    const actorDecision = actorSnapshot?.state?.decision || null;
-    const combinedText = `${hostText}\n${guestText}`;
-    lastDebug = combinedText;
-    try {
-      assertNoSyncFailureText(combinedText, "Demonic Consultation missing-name resolution should stay synced");
-    } catch {
-      await assertNoFullUiSyncFailuresWithDebug(
-        "Demonic Consultation missing-name resolution should stay synced",
-        hostPage,
-        guestPage,
-      );
-    }
-
-    if (
-      !choseName
-      && actorDecision?.kind === "text_input"
-      && Number(actorDecision?.player) === Number(actorIndex)
-      && /Choose a card name/i.test(String(actorDecision?.description || actorText))
-    ) {
-      const preSnapshot = actorSnapshot;
-      const caster = snapshotPlayer(preSnapshot, actorIndex);
-      preLibrarySize = Number(caster?.library_size);
-      preExileCount = snapshotZoneCardCount(caster?.exile_cards);
-      assert.ok(
-        Number.isFinite(preLibrarySize) && preLibrarySize > 0,
-        `expected caster to have a library before naming a missing card\n${JSON.stringify(preSnapshot, null, 2)}`
-      );
-
-      const nameInput = actorPage.locator('input[placeholder="Enter a card name"], input[type="text"]').first();
-      await nameInput.fill(missingName, { timeout: 10000 });
-      await actorPage.evaluate(async ({ value }) => {
-        await window.__ironsmithE2E?.submitMultiplayerCommand?.(
-          { type: "text_choice", value },
-          value,
-        );
-      }, { value: missingName });
-      choseName = true;
-      await sleep(5000);
-      continue;
-    }
-
-    if (choseName) {
-      [lastHostSnapshot, lastGuestSnapshot] = await Promise.all([
-        fullUiSnapshot(hostPage),
-        fullUiSnapshot(guestPage),
-      ]);
-      const actorSnapshot = actorPage === hostPage ? lastHostSnapshot : lastGuestSnapshot;
-      const caster = snapshotPlayer(actorSnapshot, actorIndex);
-      const librarySize = Number(caster?.library_size);
-      const exileCount = snapshotZoneCardCount(caster?.exile_cards);
-      const hostCaster = snapshotPlayer(lastHostSnapshot, actorIndex);
-      const guestCaster = snapshotPlayer(lastGuestSnapshot, actorIndex);
-      const hostLibrarySize = Number(hostCaster?.library_size);
-      const guestLibrarySize = Number(guestCaster?.library_size);
-      const hostExileCount = snapshotZoneCardCount(hostCaster?.exile_cards);
-      const guestExileCount = snapshotZoneCardCount(guestCaster?.exile_cards);
-      const hostSequence = Number(lastHostSnapshot?.multiplayer?.lastAppliedSequence || 0);
-      const guestSequence = Number(lastGuestSnapshot?.multiplayer?.lastAppliedSequence || 0);
-      if (
-        librarySize === 0
-        && exileCount - preExileCount === preLibrarySize
-        && hostLibrarySize === 0
-        && guestLibrarySize === 0
-        && hostExileCount - preExileCount === preLibrarySize
-        && guestExileCount - preExileCount === preLibrarySize
-        && hostSequence === guestSequence
-      ) {
-        resolvedMissingName = true;
-        const acknowledged =
-          await clickLocalButton(actorPage, `${actorLabel}-acknowledge-consultation-reveal`, /^DONE$/i)
-          || await clickEnabledButton(actorPage, `${actorLabel}-acknowledge-consultation-reveal`, /^DONE$/i);
-        if (acknowledged) {
-          await sleep(2500);
-        }
-        break;
-      }
-    }
-
-    const actorDone =
-      await clickLocalButton(actorPage, `${actorLabel}-consultation-done-${step}`, /^DONE$/i)
-      || await clickEnabledButton(actorPage, `${actorLabel}-consultation-done-${step}`, /^DONE$/i);
-    if (actorDone) {
-      await sleep(2500);
-      continue;
-    }
-
-    const actorProgress = await clickLocalButton(
-      actorPage,
-      `${actorLabel}-resolve-consultation-${step}`,
-      progressPattern
-    );
-    if (actorProgress) {
-      await sleep(2500);
-      continue;
-    }
-
-    const hostProgress = await clickLocalButton(
-      hostPage,
-      `${actorLabel}-host-resolve-consultation-${step}`,
-      progressPattern
-    );
-    if (hostProgress) {
-      await sleep(2500);
-      continue;
-    }
-
-    const guestProgress = await clickLocalButton(
-      guestPage,
-      `${actorLabel}-guest-resolve-consultation-${step}`,
-      progressPattern
-    );
-    if (guestProgress) {
-      await sleep(2500);
-      continue;
-    }
-
-    await sleep(1000);
-  }
-
-  assert.equal(choseName, true, `expected to choose a missing card name for Demonic Consultation\n${lastDebug}`);
-  assert.equal(
-    resolvedMissingName,
-    true,
-    `expected naming ${missingName} to exile the caster's whole library
-preLibrarySize: ${preLibrarySize}
-preExileCount: ${preExileCount}
-host: ${JSON.stringify(lastHostSnapshot, null, 2)}
-guest: ${JSON.stringify(lastGuestSnapshot, null, 2)}
-body:
-${lastDebug}`
-  );
-
-  await assertNoFullUiSyncFailures(hostPage, guestPage);
-  const [hostSnapshot, guestSnapshot] = await Promise.all([
-    fullUiSnapshot(hostPage),
-    fullUiSnapshot(guestPage),
-  ]);
-  for (const [label, snapshot] of [["host", hostSnapshot], ["guest", guestSnapshot]]) {
-    const caster = snapshotPlayer(snapshot, actorIndex);
-    assert.equal(
-      Number(caster?.library_size),
-      0,
-      `${label} should see the caster's library empty after missing-name Consultation\n${JSON.stringify(snapshot, null, 2)}`
-    );
-    assert.equal(
-      snapshotZoneCardCount(caster?.exile_cards) - preExileCount,
-      preLibrarySize,
-      `${label} should see all remaining library cards in exile after missing-name Consultation\n${JSON.stringify(snapshot, null, 2)}`
-    );
-  }
-}

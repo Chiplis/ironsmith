@@ -20,7 +20,7 @@ test('subtype builder saves overridden plurals, shows compiler rejection, persis
     await page.getByRole('button', { name: 'Add subtype' }).click();
     await page.getByRole('alert').filter({ hasText: 'reserved' }).waitFor();
     assert.equal(await page.getByRole('listitem').count(), 1);
-    await page.getByRole('button', { name: 'Remove', exact: true }).click();
+    await page.getByRole('button', { name: 'Remove skychild', exact: true }).click();
     assert.equal(await page.getByRole('listitem').count(), 0);
     assert.deepEqual(errors, []);
   } finally { await browser.close(); await vite.close(); }

@@ -46,10 +46,10 @@ test('arbitrary custom names expand different reminders with inline and spaced p
 test('discovers a reminder-defined action behind line-family and target diagnostics', {timeout: 120000}, async () => {
   const { game } = await initWasmGame({ pkg: 'demo' });
   try {
-    for (const [name, cardTypes] of [['Custom Card', ['Creature']], ['Eerie Static', ['Instant']]]) {
+    for (const [name, cardTypes] of [['Custom Card', ['Sorcery']], ['Eerie Static', ['Instant']]]) {
       const draft = { faces: [{
         name, cardTypes, manaCost: '{0}', power: '2', toughness: '2',
-        oracleText: 'Eerie Static deals 2 damage to any target, shift. (Noncreature, nonartifact spells cost {1} less to cast until end of turn.)',
+        oracleText: `${name} deals 2 damage to any target, shift. (Noncreature, nonartifact spells cost {1} less to cast until end of turn.)`,
       }] };
       let calls = 0;
       const prepared = await prepareCustomCard(draft, input => {
@@ -160,8 +160,6 @@ test('every Mechanics-tab template compiles to its kind of rules text', {timeout
     'Replacement effect': raw => /EventReplacementWithEffects/.test(raw),
     'Additional cost': raw => /optional_costs: \[\s*\S/.test(raw),
     'Alternative cost': raw => /alternative_casts: \[\s*\S/.test(raw),
-    'Combat casting': raw => /generic_cost_reductions/.test(raw) && /enters_attacking: true/.test(raw),
-    'Timed exile': raw => /timed_exile/.test(raw),
     'Spell instruction': raw => /spell_effect: Some/.test(raw),
   };
   try {

@@ -54,6 +54,8 @@ function harness(localPlayerIndex = 2) {
     routePeerIdForPlayer: (player) => player.peerId,
     sendDirectPeerMessage: (peerId, message) => { sent.push({ peerId, message }); return true; },
   };
+  // Production schedules through globalThis, so it also runs without a window.
+  Object.assign(context, context.window);
   vm.createContext(context);
   vm.runInContext(source.slice(start, end) + ["openProtocolWaitsForRequester", "observedProtocolWaitMs"]
     .map(implementation).join("\n"), context);

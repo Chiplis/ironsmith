@@ -5,69 +5,72 @@ import { getMtgKeywordHelp, splitTextWithMtgKeywordRules } from '../src/lib/mtg-
 import { parameterExample, parseParameterDeclaration, reminderParameters, hasReminderParameters } from '../src/lib/reminder-costs.js';
 import { expandKnownReminderDefinition } from '../src/lib/official-reminder-definitions.js';
 
+const muster = {
+  keyword: 'muster',
+  reminder: 'You may pay {Cost} rather than pay this spell\'s mana cost.\nWhen this creature enters, put {Number} +1/+1 counters on it.',
+};
+// A custom timed exile is wording the rules engine no longer reads.
 const foresee = {
   keyword: 'foresee',
   reminder: 'Rather than cast this card from your hand, you may pay {Cost} and exile it with {Number} progress counters on it. At the beginning of your upkeep, or whenever an artifact or creature you control enters, remove a progress counter. When the last is removed, you may cast it without paying its mana cost.',
 };
 
 test('a reminder names its parameters with {Cost} and {Number}', () => {
-  assert.deepEqual(reminderParameters(foresee.reminder), ['cost', 'number']);
-  assert.ok(hasReminderParameters(foresee.reminder));
+  assert.deepEqual(reminderParameters(muster.reminder), ['cost', 'number']);
+  assert.ok(hasReminderParameters(muster.reminder));
   // {Cost} alone keeps the existing price binder.
   assert.ok(!hasReminderParameters('As an additional cost to cast this spell, you may pay {Cost}.'));
-  assert.throws(() => validateMechanic({ keyword: 'foresee', reminder: 'Exile it with {Amount} counters.' }), /\{Number\} for an amount/);
+  assert.throws(() => validateMechanic({ keyword: 'muster', reminder: 'Exile it with {Amount} counters.' }), /\{Number\} for an amount/);
 });
 
 test('a declaration gives the amount and price in either order', () => {
-  assert.deepEqual(parseParameterDeclaration(foresee.reminder, 'foresee', 'Foresee 3—{1}{U}'), { number: '3', cost: '{1}{U}' });
-  assert.deepEqual(parseParameterDeclaration(foresee.reminder, 'foresee', 'Foresee {1}{U}—3'), { cost: '{1}{U}', number: '3' });
-  assert.equal(parseParameterDeclaration(foresee.reminder, 'foresee', 'Foresee 3'), null);
-  assert.equal(parseParameterDeclaration(foresee.reminder, 'foresee', 'Foresee three—{1}{U}'), null);
+  assert.deepEqual(parseParameterDeclaration(muster.reminder, 'muster', 'Muster 3—{1}{U}'), { number: '3', cost: '{1}{U}' });
+  assert.deepEqual(parseParameterDeclaration(muster.reminder, 'muster', 'Muster {1}{U}—3'), { cost: '{1}{U}', number: '3' });
+  assert.equal(parseParameterDeclaration(muster.reminder, 'muster', 'Muster 3'), null);
+  assert.deepEqual(parseParameterDeclaration(muster.reminder, 'muster', 'Muster three—{1}{U}'), { number: '3', cost: '{1}{U}' });
+  assert.equal(parseParameterDeclaration(muster.reminder, 'muster', 'Muster several—{1}{U}'), null);
   assert.deepEqual(parseParameterDeclaration('Put {Number} +1/+1 counters on this creature.', 'grow', 'Grow 2'), { number: '2' });
 });
 
-test('a timed exile with its own counter and extra removal events reads as the full rule', () => {
-  const expanded = expandKnownReminderDefinition(foresee.reminder.replace('{Cost}', '{1}{U}').replace('{Number}', '3'));
-  assert.equal(expanded, [
-    "If you could begin to cast this card from your hand, you may pay {1}{U} and exile it with 3 progress counters on it. This action doesn't use the stack. At the beginning of your upkeep, if this card is exiled with a progress counter on it, remove a progress counter from it. When the last progress counter is removed from this card, if it's exiled, you may play it without paying its mana cost.",
-    'Whenever an artifact or creature you control enters, if this card is exiled with a progress counter on it, remove a progress counter from it.',
-  ].join('\n'));
-  // An extra event that is not a trigger is left for strict compilation.
-  const odd = foresee.reminder.replace('or whenever an artifact or creature you control enters', 'or during combat').replace('{Cost}', '{1}').replace('{Number}', '2');
-  assert.equal(expandKnownReminderDefinition(odd), odd);
+test('a custom timed exile is rejected as unsupported wording, and Suspend keeps its full rule', () => {
+  const [definition] = mergeMechanics([], [foresee]);
+  assert.throws(() => compileDraftInput({ faces: [{ name: 'Construct', oracleText: 'Foresee 3—{1}{U}\nFlying' }] }, [definition]),
+    /"Construct"'s expanded text uses custom timed exile, which the rules engine doesn't read/);
+  const suspend = 'Rather than cast this card from your hand, you may pay {1}{U} and exile it with three time counters on it. At the beginning of your upkeep, remove a time counter. When the last is removed, you may cast it without paying its mana cost. It has haste.';
+  assert.match(expandKnownReminderDefinition(suspend), /exile it with 3 time counters on it\. This action doesn't use the stack\./);
+  const [face] = compileDraftInput({ faces: [{ name: 'Rift', oracleText: `Suspend 3—{1}{U} (${suspend})` }] }, []).faces;
+  assert.equal(face.oracleText, `Suspend 3—{1}{U} (${suspend})`);
 });
 
 test('a card declaring the mechanic binds its parameters and keeps only custom identity', () => {
-  const [definition] = mergeMechanics([], [foresee]);
-  const [face] = compileDraftInput({ faces: [{ name: 'Construct', oracleText: 'Foresee 3—{1}{U}\nFlying' }] }, [definition]).faces;
-  assert.match(face.oracleText, /^If you could begin to cast this card from your hand, you may pay \{1\}\{U\} and exile it with 3 progress counters on it\./);
-  assert.match(face.oracleText, /\nWhenever an artifact or creature you control enters, if this card is exiled with a progress counter on it, remove a progress counter from it\.\nFlying$/);
-  assert.deepEqual(face.customKeywordIdentities, ['foresee']);
-  // The timed exile is this keyword's payment, so its action is named "Foresee".
-  assert.deepEqual(face.customKeywordPayments, ['foresee']);
-  assert.equal(face.displayOracleText, 'Foresee 3—{1}{U}\nFlying');
-  assert.throws(() => compileDraftInput({ faces: [{ name: 'Bare', oracleText: 'Foresee' }] }, [definition]), /for example "Foresee 3—\{1\}\{U\}"/);
+  const [definition] = mergeMechanics([], [muster]);
+  const [face] = compileDraftInput({ faces: [{ name: 'Construct', oracleText: 'Muster 3—{1}{U}\nFlying' }] }, [definition]).faces;
+  assert.equal(face.oracleText, 'You may pay {1}{U} rather than pay this spell\'s mana cost.\nWhen this creature enters, put 3 +1/+1 counters on it.\nFlying');
+  assert.deepEqual(face.customKeywordIdentities, ['muster']);
+  assert.deepEqual(face.customKeywordPayments, ['muster']);
+  assert.equal(face.displayOracleText, 'Muster 3—{1}{U}\nFlying');
+  assert.throws(() => compileDraftInput({ faces: [{ name: 'Bare', oracleText: 'Muster' }] }, [definition]), /for example "Muster 3—\{1\}\{U\}"/);
 });
 
 test('a card\'s keyword helper explains the mechanic with the values it declares', () => {
-  installCustomMechanics([foresee]);
-  const [keyword] = splitTextWithMtgKeywordRules('Foresee 3—{1}{U}\nFlying').filter(segment => segment.type === 'keyword' && segment.rule.custom);
+  installCustomMechanics([muster]);
+  const [keyword] = splitTextWithMtgKeywordRules('Muster 3—{1}{U}\nFlying').filter(segment => segment.type === 'keyword' && segment.rule.custom);
   const { description } = getMtgKeywordHelp(keyword.text, keyword.rule, 'en', keyword.context);
-  assert.match(description, /^Rather than cast this card from your hand, you may pay \{1\}\{U\} and exile it with 3 progress counters on it\./);
+  assert.match(description, /^You may pay \{1\}\{U\} rather than pay this spell's mana cost\.\s+When this creature enters, put 3 \+1\/\+1 counters on it\./);
 });
 
 test('a dash between parameters is decoration: a space separates them too', () => {
   for (const [declaration, values] of [
-    ['Foresee 3 {1}{U}', { number: '3', cost: '{1}{U}' }],
-    ['Foresee {1}{U} 3', { cost: '{1}{U}', number: '3' }],
-    ['Foresee 3 - {1}{U}', { number: '3', cost: '{1}{U}' }],
-    ['Foresee X pay 3 life', { number: 'X', cost: 'pay 3 life' }],
-  ]) assert.deepEqual(parseParameterDeclaration(foresee.reminder, 'foresee', declaration), values, declaration);
-  const [definition] = mergeMechanics([], [foresee]);
-  const [face] = compileDraftInput({ faces: [{ name: 'Construct', oracleText: 'Foresee 3 {1}{U}' }] }, [definition]).faces;
-  assert.match(face.oracleText, /you may pay \{1\}\{U\} and exile it with 3 progress counters on it\./);
+    ['Muster 3 {1}{U}', { number: '3', cost: '{1}{U}' }],
+    ['Muster {1}{U} 3', { cost: '{1}{U}', number: '3' }],
+    ['Muster 3 - {1}{U}', { number: '3', cost: '{1}{U}' }],
+    ['Muster X pay 3 life', { number: 'X', cost: 'pay 3 life' }],
+  ]) assert.deepEqual(parseParameterDeclaration(muster.reminder, 'muster', declaration), values, declaration);
+  const [definition] = mergeMechanics([], [muster]);
+  const [face] = compileDraftInput({ faces: [{ name: 'Construct', oracleText: 'Muster 3 {1}{U}' }] }, [definition]).faces;
+  assert.match(face.oracleText, /^You may pay \{1\}\{U\} rather than pay this spell's mana cost\.\nWhen this creature enters, put 3 /);
   // The card keeps the layout it was printed with.
-  assert.equal(face.displayOracleText, 'Foresee 3 {1}{U}');
+  assert.equal(face.displayOracleText, 'Muster 3 {1}{U}');
 });
 
 const herald = {
@@ -79,23 +82,23 @@ test('the name carries the card line layout after the keyword', () => {
   assert.deepEqual(splitMechanicName('Muster {Number} {Cost}'), { keyword: 'muster', template: '{Number} {Cost}' });
   assert.deepEqual(splitMechanicName('Muster — {Number}'), { keyword: 'muster', template: '— {Number}' });
   assert.deepEqual(splitMechanicName('Muster'), { keyword: 'muster', template: null });
-  const def = validateMechanic({ keyword: 'Muster {Number}—{Cost}', reminder: foresee.reminder });
+  const def = validateMechanic({ keyword: 'Muster {Number}—{Cost}', reminder: muster.reminder });
   assert.equal(def.keyword, 'muster');
   assert.equal(def.template, '{Number}—{Cost}');
   // Saved definitions keep the layout as their own field.
   assert.equal(validateMechanic(def).template, '{Number}—{Cost}');
   // The layout fixes the order; its dash still reads as a space.
-  assert.deepEqual(parseParameterDeclaration(foresee.reminder, 'muster', 'Muster 2 {1}{U}', def.template), { number: '2', cost: '{1}{U}' });
-  assert.equal(parseParameterDeclaration(foresee.reminder, 'muster', 'Muster {1}{U} 2', def.template), null);
-  assert.equal(parameterExample(foresee.reminder, 'Muster', def.template), 'Muster 3—{1}{U}');
-  assert.equal(parameterExample(foresee.reminder, 'Muster', '{Cost} {Number}'), 'Muster {1}{U} 3');
+  assert.deepEqual(parseParameterDeclaration(muster.reminder, 'muster', 'Muster 2 {1}{U}', def.template), { number: '2', cost: '{1}{U}' });
+  assert.equal(parseParameterDeclaration(muster.reminder, 'muster', 'Muster {1}{U} 2', def.template), null);
+  assert.equal(parameterExample(muster.reminder, 'Muster', def.template), 'Muster 3—{1}{U}');
+  assert.equal(parameterExample(muster.reminder, 'Muster', '{Cost} {Number}'), 'Muster {1}{U} 3');
 });
 
 test('a layout must place exactly the reminder\'s parameters', () => {
-  assert.throws(() => validateMechanic({ keyword: 'Muster {Number}', reminder: foresee.reminder }), /must place it/);
+  assert.throws(() => validateMechanic({ keyword: 'Muster {Number}', reminder: muster.reminder }), /must place it/);
   assert.throws(() => validateMechanic({ keyword: 'Muster {Number} {Type}', reminder: 'Put {Number} +1/+1 counters on this creature.' }), /never uses it/);
   assert.throws(() => validateMechanic({ keyword: 'Muster {Number} {Number}', reminder: 'Put {Number} +1/+1 counters on this creature.' }), /more than once/);
-  assert.throws(() => validateMechanic({ keyword: 'Muster {Number}{Cost}', reminder: foresee.reminder }), /space or a dash/);
+  assert.throws(() => validateMechanic({ keyword: 'Muster {Number}{Cost}', reminder: muster.reminder }), /space or a dash/);
   assert.throws(() => validateMechanic({ keyword: 'Muster {Amount}', reminder: 'Draw a card.' }), /not a parameter/);
 });
 

@@ -93,7 +93,7 @@ test('decision prompts roll onto the middle strip while the action column stays 
     await page.goto(url + 'single-color');
     await win.waitFor();
     assert.equal(await win.locator('.decision-option-color-symbol').count(), 5);
-    assert.ok((await win.boundingBox()).width < 360);
+    assert.ok(Math.abs((await win.boundingBox()).width - (await page.locator('.table-phase-divider').boundingBox()).width) <= 1);
     await win.getByRole('button', {name:'Blue'}).click();
     assert.deepEqual(await page.evaluate(() => window.__dispatched), {type:'select_options', option_indices:[1]});
 

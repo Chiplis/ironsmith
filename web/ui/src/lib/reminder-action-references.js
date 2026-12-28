@@ -24,6 +24,28 @@ function bindActionBody(body, forms, pluralObjects) {
     return part;
   }).join('');
 }
+// A performer-only event has no object packet, so a pronoun names the performer
+// until the consequence introduces an object of its own.
+function bindPerformerPronouns(body) {
+  const introduced = body.search(/["“”]|\b(?:an?|another|target|each|all|up to|that|those)\b/i);
+  const end = introduced < 0 ? body.length : introduced;
+  return body.slice(0, end).replace(/\bits\b/gi, "this permanent's").replace(/\bit\b/gi, 'this permanent') + body.slice(end);
+}
+// The performer may be written by its own name, or by the part of a legendary
+// name before its comma.
+function sourceSubjects(faceName) {
+  const short = faceName.includes(',') ? faceName.split(',')[0].trim() : '';
+  return ['this permanent', 'this creature', 'this artifact', faceName, short].filter(Boolean).map(escape).join('|');
+}
+function bindPerformerEvents(text, faceName, verb, label) {
+  const pattern = new RegExp(`^(\\s*)(Whenever|When)\\s+(?:${sourceSubjects(faceName)})\\s+${escape(verb)}s?\\s*,([^\\n]*)$`, 'gim');
+  return text.replace(pattern, (_, space, intro, body) =>
+    `${space}${intro} this permanent performs the ${label} action,${bindPerformerPronouns(body)}`);
+}
+// A program that has its created tokens perform a named action declares what
+// "When <this permanent> <keyword>s" observes on that token.
+const createdPerformerLabel = definition => String(definition.reminder || '')
+  .match(/\bHave (?:those tokens|that token) perform the ([a-z][a-z '-]*?) action\b/i)?.[1];
 // A zero-operand player event has a performer but no affected-object packet.
 // Past references query that player's completed history; they never confer a
 // permanent designation or depend on the presence of a producer permanent.
@@ -110,7 +132,10 @@ export function expandNamedActionReferences(text, definitions, faceName = '') {
       result = result.replace(passive, (_,space,intro,body) =>
         `${space}${intro} this permanent performs the ${forms.eventLabel || definition.keyword} action,${body}`);
     }
+    const createdLabel = !verb && createdPerformerLabel(definition);
+    if (createdLabel) result = bindPerformerEvents(result, faceName, definition.keyword, createdLabel);
     if (!verb) continue;
+    result = bindPerformerEvents(result, faceName, verb, forms.eventLabel || definition.keyword);
     // A declared noun phrase may name one completion, with an optional
     // recipient quality introduced by explicitly authored vocabulary.
     if (forms.eventObjectPreposition) {

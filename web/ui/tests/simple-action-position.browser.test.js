@@ -32,8 +32,8 @@ test('looking, combat, and effect ordering keep the primary action in the priori
       assert.equal(await prompt.getAttribute('data-decision-kind'), 'attackers');
       assert.equal(await prompt.locator('.combat-declaration-empty').textContent(), 'No attackers declared yet.');
       const attacking = await button.boundingBox();
-      const hint = await page.locator('.table-phase-divider .phase-combat-hint').boundingBox();
-      assert.ok(hint.x + hint.width < attacking.x);
+      const instructions = await prompt.locator('.desktop-decision-window__body').boundingBox();
+      assert.ok(instructions.x + instructions.width < attacking.x);
       for (let step = 1; step <= 3; step++) {
         await page.getByRole('button', { name: 'Next decision', exact: true }).click();
         await page.waitForTimeout(500);
@@ -79,7 +79,7 @@ test('looking, combat, and effect ordering keep the primary action in the priori
           const holdBox = await hold.boundingBox();
           const cancelBox = await cancel.boundingBox();
           assert.ok(cancelBox.y >= holdBox.y + holdBox.height - 1 && Math.abs(cancelBox.x - holdBox.x) <= 1, 'Cancel sits under Pay & hold');
-          const pipsBox = await page.locator('.desktop-mana-payment-panel').boundingBox();
+          const pipsBox = await page.locator('.desktop-mana-payment-panel .mana-payment-editor').boundingBox();
           const actionsBox = await actions.boundingBox();
           assert.ok(actionsBox.x >= pipsBox.x + pipsBox.width && actionsBox.x - pipsBox.x - pipsBox.width <= 20, 'the actions stand right of the pips');
           assert.equal(await page.locator('[data-action-popover]').count(), 0, 'no Pay menu over the dock');

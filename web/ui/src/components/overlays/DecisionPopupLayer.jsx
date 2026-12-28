@@ -1,5 +1,7 @@
 import { isTriggerOrderingDecision } from "@/lib/trigger-ordering";
+import DecisionStripArt from "@/components/decisions/DecisionStripArt";
 import DecisionStripBody from "@/components/decisions/DecisionStripBody";
+import DecisionStripHeader from "@/components/decisions/DecisionStripHeader";
 import NextTurnButton from "@/components/decisions/NextTurnButton";
 import HandPriorityAction from '@/components/decisions/HandPriorityAction';
 import useHandPriorityAction from '@/hooks/useHandPriorityAction';
@@ -25,8 +27,9 @@ import SurrenderConfirmation from "@/components/decisions/SurrenderConfirmation"
 import DecisionRouter from "@/components/decisions/DecisionRouter";
 import CombatDecisionWindow from "@/components/overlays/CombatDecisionWindow";
 import { choiceStepKey } from "@/lib/decision-key";
-import { isColorChoiceDecision, isOrderingDecision } from "@/lib/decision-semantics";
+import { isOrderingDecision } from "@/lib/decision-semantics";
 import { useTranslatedDecisionText } from "@/i18n/useTranslatedDecisionText";
+import { useTranslatedCardName } from "@/i18n/useTranslatedCardName";
 import { DECISION_REASON_KEYS } from "@/i18n/decisionPhrases";
 import { useI18n } from "@/i18n/I18nContext";
 import PeerWaitPopover, { PeerWaitButtonContent } from "@/components/decisions/PeerWaitPopover";
@@ -984,6 +987,16 @@ function resolveDecisionTitle(decision, t) {
     default:
       return t("decision.title.default");
   }
+}
+
+// A generic title ("Choose Option") adds nothing beside the card's name.
+function decisionTitleIsSpecific(decision) {
+  return Boolean(decision?.choice_step || decision?.reason) || isOrderingDecision(decision);
+}
+
+function StripSourceName({ name, objectId, onInspect }) {
+  const label = useTranslatedCardName(name);
+  return <DecisionCardNameTrigger objectId={objectId} onInspect={onInspect}>{label}</DecisionCardNameTrigger>;
 }
 
 function buildBattlefieldObjectIdSet(players) {
@@ -3021,19 +3034,25 @@ function PriorityBar({
 
   const boardTargets = Boolean(stripHost && canAct && decision?.kind === "targets"
     && canUseBoardSelection(state, decision));
-  const colorPrompt = stripHost && isColorChoiceDecision(decision) && !decision.choice_step
-    && decision.max === 1 && toolbarDecisionSummary;
   const decisionTitle = stripHost && isOrderingDecision(decision) && !decision.choice_step
     ? ui("Order")
     : resolveDecisionTitle(decision, t);
+  // A source that left play to pay for its own ability (a fetch land) is gone
+  // by the time the ability asks; the resolving stack entry still names it.
+  const resolvingSource = decision?.source_name || decision?.kind === "priority"
+    ? null : state?.resolving_stack_object;
+  const stripSource = decision?.source_name || resolvingSource?.name || "";
+  const stripSourceId = decision?.source_id ?? resolvingSource?.inspect_object_id;
+  const stripSourceName = stripHost && stripSource && !isHiddenCardName(stripSource)
+    ? normalizeDecisionText(stripSource) : "";
   const decisionMetaContent = (
                     <div className="action-strip-decision-meta flex min-w-0 flex-1 flex-col justify-center px-1">
                       <div className="flex min-w-0 items-baseline gap-2">
-                        {!colorPrompt && <span className="decision-stage-chip">{decisionStageLabel(decision, t)}</span>}
+                        <span className="decision-stage-chip">{decisionStageLabel(decision, t)}</span>
                         <div className="action-strip-decision-title text-[11px] font-bold uppercase tracking-[0.14em]">
-                          <SymbolText text={colorPrompt || decisionTitle} style={{ whiteSpace: "inherit" }} />
+                          <SymbolText text={decisionTitle} style={{ whiteSpace: "inherit" }} />
                         </div>
-                        {!colorPrompt && toolbarDecisionSummary && (
+                        {toolbarDecisionSummary && (
                           <div
                             className="action-strip-decision-inline-summary truncate text-[11px]"
                             aria-live="polite"
@@ -3043,7 +3062,7 @@ function PriorityBar({
                           </div>
                         )}
                       </div>
-                      {(!toolbarDecisionSummary || colorPrompt) && decision?.source_name && (
+                      {!toolbarDecisionSummary && decision?.source_name && (
                         <div className="action-strip-decision-source truncate text-[11px]">
                           <DecisionCardNameTrigger
                             objectId={decision?.source_id}
@@ -3333,13 +3352,24 @@ function PriorityBar({
                   data-decision-kind={decision?.kind || undefined}
                   aria-label={decisionTitle}
                 >
-                  <header className="desktop-decision-window__header">
-                    {decisionMetaContent}
+                  <DecisionStripArt name={stripSourceName} />
+                  <DecisionStripHeader
+                    stage={decisionStageLabel(decision, t)}
+                    title={stripSourceName && !decisionTitleIsSpecific(decision)
+                      ? null : <SymbolText text={decisionTitle} style={{ whiteSpace: "inherit" }} />}
+                    source={stripSourceName ? (
+                      <StripSourceName name={stripSourceName} objectId={stripSourceId}
+                        onInspect={handleActionCardInspect} />
+                    ) : null}
+                    summary={toolbarDecisionSummary
+                      ? <SymbolText text={ui(toolbarDecisionSummary)} style={{ whiteSpace: "inherit" }} /> : null}
+                    summaryTitle={toolbarDecisionSummary || undefined}
+                  >
                     <div
                       ref={setDecisionToolbarSearchTarget}
                       className="action-strip-decision-toolbar-search desktop-decision-window__search min-w-0"
                     />
-                  </header>
+                  </DecisionStripHeader>
                   <DecisionStripBody key={decisionIdentity}>{decisionOptionsContent}</DecisionStripBody>
                 </section>,
                 stripHost,

@@ -1,5 +1,6 @@
 import { createPortal } from "react-dom";
 import { useMemo } from "react";
+import DecisionStripHeader from "@/components/decisions/DecisionStripHeader";
 import { useGame } from "@/context/GameContext";
 import { useCombatArrowControls } from "@/context/useCombatArrows";
 import { useI18n } from "@/i18n/I18nContext";
@@ -54,19 +55,11 @@ export default function CombatDecisionWindow({ decision, canAct, host }) {
   return createPortal(
     <section className="desktop-decision-window" data-decision-kind={decision.kind}
       aria-label={t(attacking ? "decision.chooseAttackers" : "decision.chooseBlockers")}>
-      <header className="desktop-decision-window__header">
-        <div className="action-strip-decision-meta flex min-w-0 flex-1">
-          <div className="flex min-w-0 items-baseline gap-2">
-            <span className="decision-stage-chip">{ui(attacking ? "Attack" : "Block")}</span>
-            <div className="action-strip-decision-title text-[11px] font-bold uppercase tracking-[0.14em]">
-              {t(attacking ? "decision.chooseAttackers" : "decision.chooseBlockers")}
-            </div>
-            <div className="action-strip-decision-inline-summary truncate text-[11px]">
-              {t(waiting ? "decision.waitingForOpponent" : attacking ? "decision.attackersHint" : "decision.blockersHint")}
-            </div>
-          </div>
-        </div>
-      </header>
+      <DecisionStripHeader
+        stage={ui(attacking ? "Attack" : "Block")}
+        title={t(attacking ? "decision.chooseAttackers" : "decision.chooseBlockers")}
+        summary={t(waiting ? "decision.waitingForOpponent" : attacking ? "decision.attackersHint" : "decision.blockersHint")}
+      />
       <div className="desktop-decision-window__body">
         {rows.length ? (
           <ul className="combat-declaration-list">

@@ -774,7 +774,8 @@ export function usePeerLobbyValidation(base, servicesRef) {
         : liveStateForClock;
       const expectedActorBeforeApply = liveStateBeforeApply?.decision?.player;
       if (
-        !isSelfForfeit
+        // Forfeits were authorized above and may come during anyone's decision.
+        !isForfeitCommand(message.command)
         && !isOwnPassCancellation(message.command, message.actorIndex)
         && expectedActorBeforeApply !== null
         && expectedActorBeforeApply !== undefined

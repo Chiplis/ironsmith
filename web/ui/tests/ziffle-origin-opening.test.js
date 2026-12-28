@@ -68,7 +68,7 @@ async function harness({ workerMetadata = false } = {}) {
     between(shared, "export function ziffleRuntimeCommitment(", "export function ziffleContextForCommitment("),
     between(audit, "  const currentZiffleOriginForOpening = useCallback(", "\t\t  const sanitizeObjectBoundOpening = useCallback("),
     between(audit, "\t  const resolveCommittedZiffleRevealSlot = useCallback(", "  async function buildOpeningFromResolvedCommittedSlot("),
-    between(audit, "  const verifyAuditSatisfiesCryptoRequirements = useCallback(", "  function previewAuditOpeningInInspector("),
+    between(audit, "  const verifyAuditSatisfiesCryptoRequirements = useCallback(", "  const inspectorPreviewRef = useRef("),
     between(connections, "  function ziffleTokensForPosition(", "  function ziffleRevealTokenCacheKey("),
     between(connections, "\t  function openingNeedsZiffleProof(", "  const localZiffleDiagnostics = useCallback("),
   ].join("\n");

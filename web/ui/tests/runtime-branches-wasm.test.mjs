@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { initWasmGame, startEmptyMatch } from '../../../scripts/wasm-test-harness.mjs';
+import { finishPuzzlePregame, passToFirstMain } from './fixtures/native-game-setup.mjs';
 
 test('real WASM runtime branches retain independent game state and gameplay ID cursors', async () => {
   const { game } = await initWasmGame({ pkg: 'demo' });
@@ -39,13 +40,8 @@ test('real runtime branches preserve a live casting continuation while the visib
     game.resetEmpty(['Alice', 'Bob'], 20);
     game.addCardToZone(0, 'Mountain', 'Battlefield', true);
     game.addCardToHand(0, 'Lightning Bolt');
-    game.finishPuzzleSetup();
-    for (let i = 0; i < 4; i++) {
-      const action = game.uiState().decision.actions.find(entry =>
-        ['keep_opening_hand', 'continue_pregame', 'begin_game'].includes(entry.action_ref?.kind));
-      assert.ok(action);
-      game.dispatch({ type: 'priority_action', action_ref: action.action_ref });
-    }
+    finishPuzzlePregame(game);
+    passToFirstMain(game);
     const cast = game.uiState().decision.actions.find(entry => entry.action_ref?.kind === 'cast_spell');
     assert.ok(cast);
     game.dispatch({ type: 'priority_action', action_ref: cast.action_ref });

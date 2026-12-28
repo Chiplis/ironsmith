@@ -16,12 +16,12 @@ test('explicit collection references preserve Mettalia source and canonicalize o
   assert.equal(expandCollectionReferences('cards she has exiled in exile', [definition]), 'cards she has exiled in exile');
   assert.equal(expandCollectionReferences('Create a token named "cards she has salvaged in exile".', [definition]), 'Create a token named "cards she has salvaged in exile".');
 });
-test('compiler input rewrites declared collection references without requiring a same-card action call', () => {
+test('a declared collection reference is read without a same-card action call, then rejected as unsupported wording', () => {
   const definition = validateMechanic(declaration);
   const original = "Type: Creature\nPower/Toughness: 4/3\nMettalia has protection from each color among cards she's salvaged in exile.";
   const draft = { customMechanics: [definition], faces: [{ name: 'Mettalia', oracleText: original }] };
-  const result = compileDraftInput(draft, [definition]);
-  assert.match(result.faces[0].oracleText, /cards in exile from the salvaged collection/);
+  // The collection it names is custom-only wording, so the card is rejected.
+  assert.throws(() => compileDraftInput(draft, [definition]), /"Mettalia"'s expanded text uses named collections, which the rules engine doesn't read/);
   assert.equal(draft.faces[0].oracleText, original);
 });
 test('collection declarations are validated, retained across inline reminders, and conflict checked', () => {

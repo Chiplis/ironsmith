@@ -14,7 +14,7 @@ export function expandGrantedTriggeredPrograms(text, definitions) {
   for (const def of definitions) {
     if (def.template || hasReminderParameters(def.reminder, def.template)
       || hasActionParameters(def) || isStatusMechanic(def)
-      || !/^(?:(?:When|Whenever|At)\b|This (?:creature|permanent|spell)\b|(?:Un)?tapped creatures\b|Damage dealt to this (?:creature|permanent)\b|For each generic mana in this (?:spell|ability)(?:'s|’s) total cost\b|You may cast\b|As an additional cost(?: named ["'][^"']+["'])? to cast this spell\b|If this (?:spell|card)\b)/i.test(unlabelledAbilityProgram(def.expansion || ''))
+      || !/^(?:(?:When|Whenever|At)\b|This (?:creature|permanent|spell)\b|(?:Un)?tapped creatures\b|Damage dealt to this (?:creature|permanent)\b|For each generic mana in this (?:spell|ability)(?:'s|’s) total cost\b|You may cast\b|As this (?:Saga|creature|permanent|artifact|enchantment)\b|As an additional cost(?: named ["'][^"']+["'])? to cast this spell\b|If this (?:spell|card)\b)/i.test(unlabelledAbilityProgram(def.expansion || ''))
       || independentAbilityPrograms(def.expansion).some(body=>!quoteGrantedRuleProgram(body))) continue;
     // Membership is a recipient-relative predicate, independent of granting
     // the program below. Preserve its exact custom identity marker.

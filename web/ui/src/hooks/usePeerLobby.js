@@ -50,6 +50,9 @@ import {
   isHiddenIdentityViolationReason,
   isProtocolResponseTimeoutForfeitCommand,
   isWitnessForfeitCommand,
+  forfeitClaimRank,
+  FORFEIT_CLAIM_TURN_MS,
+  sleep,
   isSelfForfeitCommand,
   isTrustedMultiplayerSecurityMode,
   mergeAuditOpenings,
@@ -157,6 +160,7 @@ export function usePeerLobby({
   const submissionIdleWaitersRef = useRef([]);
   const actionSubmissionStartedAtMsRef = useRef(0);
   const awaitingStateResyncRef = useRef(false);
+  const resyncInProgressRef = useRef(false);
   const auditKeyPairRef = useRef(null);
   const auditEncryptionKeyPairRef = useRef(null);
   const auditPublicKeyRef = useRef("");
@@ -285,7 +289,7 @@ export function usePeerLobby({
     peerHeartbeatConfigRef, matchClockConfigRef, matchClockRef, timeoutClaimInFlightRef,
     disconnectForfeitInFlightRef, localDisconnectObservationsRef, peerServerLabelRef,
     hostMessageQueueRef, clientMessageQueueRef, peerMessageQueueRef, resyncingPeerIdsRef,
-    resyncWaitersRef, submissionIdleWaitersRef, actionSubmissionStartedAtMsRef, awaitingStateResyncRef,
+    resyncWaitersRef, submissionIdleWaitersRef, actionSubmissionStartedAtMsRef, awaitingStateResyncRef, resyncInProgressRef,
     auditKeyPairRef, auditEncryptionKeyPairRef, auditPublicKeyRef, auditEncryptionPublicKeyRef,
     auditStateHashRef, initialPublicCheckpointHashRef, auditVerifyKeyCacheRef, liveAuditTranscriptRef,
     privateDeckManifestsRef, sealedOpeningsRef, localRevealedOpeningsRef, ziffleKeyPairsRef, ziffleShuffleWaitersRef,
@@ -647,6 +651,25 @@ export function usePeerLobby({
     });
   }
 
+  // Every remaining seat sees the same silent player. Claims at one sequence
+  // are signed forks of each other, so seats claim in order: the lowest one
+  // still connected at once, the rest only if the seat is still in the match.
+  async function takeForfeitClaimTurn(targetPlayerIndex) {
+    const session = multiplayerRef.current;
+    if (isTrustedMultiplayerSecurityMode(sessionSecurityMode(session))) return true;
+    const matchId = currentAuditMatchId();
+    const sequence = Number(session.lastAppliedSequence || 0);
+    const rank = forfeitClaimRank({
+      players: session.players, forfeited: forfeitedPlayersForQuorum(),
+      target: targetPlayerIndex, claimant: session.localPlayerIndex,
+    });
+    if (rank > 0) await sleep(rank * FORFEIT_CLAIM_TURN_MS);
+    return multiplayerRef.current.matchStarted && !isMatchDisputed(multiplayerRef.current)
+      && currentAuditMatchId() === matchId
+      && Number(multiplayerRef.current.lastAppliedSequence || 0) === sequence
+      && !forfeitedPlayersForQuorum().has(Number(targetPlayerIndex));
+  }
+
   async function submitProtocolResponseTimeoutClaim(claim) {
     if (!claim || typeof claim !== "object") return false;
     const targetPlayerIndex = normalizePlayerIndex(claim.targetPlayerIndex);
@@ -682,6 +705,7 @@ export function usePeerLobby({
       );
       return true;
     }
+    if (!await takeForfeitClaimTurn(targetPlayerIndex)) return true;
     const responseTimeoutMs = Math.max(
       1,
       Math.floor(Number(claim.responseTimeoutMs || PROTOCOL_RESPONSE_TIMEOUT_MS))
@@ -1578,7 +1602,7 @@ export function usePeerLobby({
         }
         const expectedActorBeforeApply = liveStateBeforeApply?.decision?.player;
         if (
-          !isSelfForfeit
+          !isForfeitCommand(command)
           && !isOwnPassCancellation(command, session.localPlayerIndex)
           && expectedActorBeforeApply !== null
           && expectedActorBeforeApply !== undefined
@@ -2222,6 +2246,7 @@ export function usePeerLobby({
   // Sub-hooks reach these through servicesRef (timeout claims, witness forfeits).
   servicesRef.current.submitMultiplayerCommand = submitMultiplayerCommand;
   servicesRef.current.submitProtocolResponseTimeoutClaim = submitProtocolResponseTimeoutClaim;
+  servicesRef.current.takeForfeitClaimTurn = takeForfeitClaimTurn;
 
   const timerCommandRef = useRef(submitMultiplayerCommand);
   useEffect(() => {
@@ -2301,6 +2326,10 @@ export function usePeerLobby({
         if (Number(timer.activePlayerIndex) !== Number(session.localPlayerIndex)) {
           await openWitnessChallenge({ accusedSeat: Number(timer.activePlayerIndex), reason: "match_clock_timeout" });
         }
+        return;
+      }
+      if (!await takeForfeitClaimTurn(Number(timer.activePlayerIndex))) {
+        timeoutClaimInFlightRef.current = "";
         return;
       }
       const playerName = playerNameForIndex(session.players, timer.activePlayerIndex);
@@ -2419,6 +2448,10 @@ export function usePeerLobby({
       if (disconnectForfeitInFlightRef.current.has(claimKey)) return;
       disconnectForfeitInFlightRef.current.add(claimKey);
       if (await openWitnessChallenge({ accusedSeat: Number(warning.playerIndex), reason: "disconnect" })) return;
+      if (!await takeForfeitClaimTurn(Number(warning.playerIndex))) {
+        disconnectForfeitInFlightRef.current.delete(claimKey);
+        return;
+      }
       const playerName = playerNameForIndex(session.players, warning.playerIndex);
       const command = {
         type: "forfeit_player",

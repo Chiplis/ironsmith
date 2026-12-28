@@ -4,7 +4,9 @@ import { mkdtemp, writeFile, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { discoverRulesUrl } from '../scripts/generate-mtg-keyword-rules.mjs';
+const generator = fileURLToPath(new URL('../scripts/generate-mtg-keyword-rules.mjs', import.meta.url));
 test('discovers the current official TXT URL and rejects missing or ambiguous downloads', () => {
   const url = 'https://media.wizards.com/2026/downloads/MagicCompRules%2020260925.txt';
   assert.equal(discoverRulesUrl(`<a href="${url}">TXT</a><a href="${url}">TXT</a>`), url);
@@ -19,7 +21,7 @@ test('invalid downloaded rules cannot overwrite the existing registry', async ()
     const input = join(dir, 'rules.txt'), output = join(dir, 'registry.js');
     await writeFile(input, '<html>Unavailable</html>');
     await writeFile(output, 'existing registry');
-    const result = spawnSync(process.execPath, ['web/ui/scripts/generate-mtg-keyword-rules.mjs', '--input', input, '--output', output], {encoding:'utf8'});
+    const result = spawnSync(process.execPath, [generator, '--input', input, '--output', output], {encoding:'utf8'});
     assert.notEqual(result.status, 0);
     assert.equal(await readFile(output, 'utf8'), 'existing registry');
   } finally { await rm(dir, {recursive:true, force:true}); }
@@ -35,7 +37,7 @@ test('refresh handles whitespace-only separators and records the actual source',
     const input = join(dir, 'rules.txt'), output = join(dir, 'registry.mjs');
     const url = 'https://media.wizards.com/test/MagicCompRules.txt';
     await writeFile(input, lines.join('\n'));
-    const result = spawnSync(process.execPath, ['web/ui/scripts/generate-mtg-keyword-rules.mjs', '--input', input, '--url', url, '--output', output], {encoding:'utf8'});
+    const result = spawnSync(process.execPath, [generator, '--input', input, '--url', url, '--output', output], {encoding:'utf8'});
     assert.equal(result.status, 0, result.stderr);
     const generated = await import(`file://${output}`);
     assert.equal(generated.MTG_KEYWORD_RULESET_SOURCE.url, url);

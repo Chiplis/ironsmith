@@ -35,8 +35,9 @@
   .desktop-mana-payment {
     position:absolute;
     left:0;
-    /* The window spans the strip up to the action column. */
-    right:var(--action-column-reserve, 0px);
+    /* The window spans the whole strip; its content stops at the action
+       column, which stands on its right end. */
+    right:0;
     top:calc(var(--phase-strip-top, 0px) - var(--phase-strip-pad, 6px) - var(--strip-window-header, 22px));
     height:calc(max(var(--phase-strip-height, 57px), 50px) + 2 * var(--phase-strip-pad, 6px) + var(--strip-window-header, 22px));
     z-index:240;
@@ -48,6 +49,7 @@
   /* A tutorial step being read stays in view: the window stops at its slot,
      which measures this reserve (see TutorialAside). */
   .table-phase-divider[data-tutorial-open="true"] > .desktop-mana-payment { right:var(--phase-aside-reserve, 0px); }
+  .table-phase-divider[data-tutorial-open="true"] > .desktop-mana-payment > .desktop-mana-payment-panel { --payment-end:0px; }
   .table-phase-divider:not([data-phase-strip="true"]) > .desktop-mana-payment { visibility:hidden; }
   .desktop-mana-payment-panel {
     position:relative;
@@ -56,6 +58,9 @@
     width:100%;
     min-width:0;
     height:100%;
+    box-sizing:border-box;
+    --payment-end:var(--action-column-reserve, 0px);
+    padding-right:var(--payment-end);
     background:var(--payment-strip-surface, #111318);
     box-shadow:inset 0 0 0 1px var(--payment-strip-edge, #2d3139), 0 8px 18px -6px #000000b3;
     pointer-events:auto;
@@ -77,6 +82,7 @@
     box-shadow:inset 0 1px 0 var(--payment-strip-edge, #2d3139), inset 0 -1px 0 var(--payment-strip-edge, #2d3139), inset 1px 0 0 var(--payment-strip-edge, #2d3139);
   }
   .desktop-mana-payment .mana-payment-editor {
+    position:relative;
     pointer-events:auto;
     flex-direction:column;
     align-items:stretch;
@@ -96,7 +102,16 @@
      eyebrow, card, cost and context, with the advanced controls at its right
      end. The bar is darker than the body so the two read as bar and content. */
   .desktop-mana-payment .mana-payment-editor-header { flex:0 0 var(--strip-window-header, 22px); box-sizing:border-box; display:flex; align-items:center; gap:10px; min-width:0; padding:0 6px 0 12px; border:0; border-bottom:1px solid var(--payment-strip-edge, #2d3139); background:#07080a; }
+  /* The bar's surface runs on above the action column. */
+  .desktop-mana-payment-panel::after { content:""; position:absolute; top:0; right:0; width:var(--payment-end, 0px); height:var(--strip-window-header, 22px); box-sizing:border-box; border-bottom:1px solid var(--payment-strip-edge, #2d3139); background:#07080a; pointer-events:none; }
   .desktop-mana-payment .mana-payment-editor-header > * { flex:0 1 auto; min-width:0; }
+  /* Over the card's art (DecisionStripArt) the bar and the chips are smoked
+     plates, so the art shows between them and the text keeps its contrast. */
+  .desktop-mana-payment-panel:has(> .decision-strip-art[data-loaded="true"]) .mana-payment-editor-header { border-bottom-color:#ffffff1f; background:#050609b8; }
+  .desktop-mana-payment-panel:has(> .decision-strip-art[data-loaded="true"])::after { border-bottom-color:#ffffff1f; background:#050609b8; }
+  .desktop-mana-payment-panel:has(> .decision-strip-art[data-loaded="true"]) .mana-payment-pip-row { border-color:#ffffff33; background:#0b0d12c7; }
+  .desktop-mana-payment-panel:has(> .decision-strip-art[data-loaded="true"]) .mana-payment-pip-row:is(:hover, :has([aria-expanded="true"])) { border-color:#c9acff8c; background:#1b1e27e0; }
+  .desktop-mana-payment-panel:has(> .decision-strip-art[data-loaded="true"]) :is(.mana-plan-pool, .mana-payment-additional-sources) { background:#0b0d12c7 !important; }
   .desktop-mana-payment .mana-payment-editor-heading { display:contents; }
   .desktop-mana-payment .mana-payment-editor-heading .mana-payment-source-picker { order:9; flex:0 0 auto; display:grid; place-items:center; width:22px; height:18px; min-height:0; margin-left:auto; }
   .desktop-mana-payment .mana-plan-eyebrow { flex:0 0 auto; font-size:9px; font-weight:700; letter-spacing:.14em; color:var(--action-ink); white-space:nowrap; }

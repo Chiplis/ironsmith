@@ -64,6 +64,9 @@ export function expandLocalChoiceCountPrograms(text,definition){
  const pattern=new RegExp(`\\byou[ \\t]+may[ \\t]+${escape(definition.keyword)}[ \\t]+X[.][ \\t]*(.*)$`,'gim');
  return String(text).replace(pattern,(original,tail,offset)=>{
   if(!outsideQuotation(String(text),offset))return original;
+  // A casting cost announces its X; only a resolving offer chooses it here.
+  const start=String(text).lastIndexOf('\n',offset-1)+1;
+  if(/As an additional cost to cast/i.test(String(text).slice(start,offset)))return original;
   if(tail.trim()&&!/^(?:If you do|When you do)\b/i.test(tail))return original;
   const values={number:'any number of'};
   const program=bindReminderParameters(definition.expansion,definition.keyword,values).trim().replace(/[.!?]+$/,'').replace(/[.!?]/g,';');

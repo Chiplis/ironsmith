@@ -389,6 +389,13 @@ export async function checkPeerGenesisAck(conn, ack, { payload, onViolation }) {
     && String(ack.peerId || "") === fromPeer
     && await verifySignedMatchGenesisAck({ ack, publicKeyHex: player.auditPublicKey });
   if (!valid) {
+    // A seat that takes over hosting answers on the original host's address.
+    // Its own acknowledgement says nothing about the seat that left, so it
+    // neither confirms nor accuses that seat.
+    const signer = (payload.players || []).find((entry) => Number(entry?.index) === Number(ack.seat));
+    if (signer && signer !== player
+        && String(ack.matchId || "") === String(payload.auditMatchId || "")
+        && await verifySignedMatchGenesisAck({ ack, publicKeyHex: signer.auditPublicKey })) return;
     state.flagged = true;
     onViolation?.(
       `${player.name || `Player ${seat + 1}`}'s genesis acknowledgement does not verify under the key the host put in the match genesis`,

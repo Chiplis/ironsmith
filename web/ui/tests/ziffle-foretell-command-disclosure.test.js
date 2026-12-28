@@ -12,7 +12,7 @@ function declaration(name) {
   return source.slice(start, end).replace(/^export /, '');
 }
 const collect = new Function('actionRefObjectId', 'castingMethodOrigin', [
-  'isFaceDownCastCommand', 'isForetellCommand', 'collectCommandObjectIds',
+  'isFaceDownCastCommand', 'isForetellCommand', 'isPrivateCostReservationCommand', 'collectCommandObjectIds',
 ].map(declaration).join('\n') + '\nreturn collectCommandObjectIds;')(actionRefObjectId, castingMethodOrigin);
 const command = action_ref => ({ type: 'priority_action', action_ref, object_id: 13 });
 

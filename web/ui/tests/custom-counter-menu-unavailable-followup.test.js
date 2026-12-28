@@ -17,7 +17,10 @@ test('same-line closed menu failure stays a distinct targeted reflexive after th
 });
 test('unrelated same-line prose cannot become a counter-choice failure gate',()=>{
  for(const malformed of [original.replace("When you can't,","When you can't cast it,"),original.replace('upgrade Indecisive Sorceress.','upgrade each creature you control.'),original.replace('upgrade Indecisive Sorceress.','upgrade it and this creature.'),original.replace('• First strike','• Flying')]){
-  assert.throws(()=>compileDraftInput({faces:[{name,oracleText:malformed}]},[def]));
+  // An unreadable menu stays exactly as written, for the compiler to reject.
+  const face=compileDraftInput({faces:[{name,oracleText:malformed}]},[def]).faces[0];
+  assert.equal(face.oracleText,malformed);
+  assert.equal(face.customKeywordIdentities,undefined);
  }
 });
 

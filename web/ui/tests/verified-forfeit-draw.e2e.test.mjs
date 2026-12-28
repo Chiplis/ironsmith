@@ -18,7 +18,7 @@ import { createAuditSessionKey, exportAuditPublicKey, randomAuditHex, signAuditP
 import {
   encodeInviteCode, invitePayload, tournamentDescriptor, tournamentIdForDescriptor, witnessPublicKeyFromPrivateJwk,
 } from '../src/lib/tournament/witness-protocol.js';
-import { openFullUiPage, fullUiSnapshot, waitForFullUiSnapshot, sleep } from './peerjs-resync-harness.js';
+import { openFullUiPage, fullUiSnapshot, waitForFullUiSnapshot, sleep, testPackage } from './peerjs-resync-harness.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = 5199;
@@ -65,6 +65,8 @@ async function advance(pages) {
       command = { type: 'select_objects',
         object_ids: (snap.state.decisionCandidates || []).filter(entry => entry.legal !== false).slice(0, needed).map(entry => entry.id) };
     }
+    // A departed player's own turn still walks through combat.
+    if (snap.state.decision.kind === 'attackers') command = { type: 'declare_attackers', declarations: [] };
     const action = ACTION_ORDER.map(kind => actions.find(entry => entry.action_ref?.kind === kind)).find(Boolean)
       || (actions.length === 1 ? actions[0] : null);
     if (action) command = { type: 'priority_action', action_ref: action.action_ref };
@@ -126,7 +128,7 @@ test('a three-seat Verified match keeps drawing after a seat is forfeited', { ti
   const relay = await startRelay(base, { WITNESS_SIGNING_KEY: JSON.stringify(jwk) });
   t.after(() => relay.dispose());
   const relayUrl = String(await relay.ready).replace(/\/$/, '');
-  const server = await createServer({ root, configFile: path.join(root, 'vite.config.js'), logLevel: 'error',
+  const server = await createServer({ root, configFile: path.join(root, 'vite.config.js'), logLevel: 'error', plugins: testPackage,
     define: {
       'import.meta.env.VITE_LOBBY_RELAY_URL': JSON.stringify(relayUrl),
       'import.meta.env.VITE_WITNESS_PUBLIC_KEYS': JSON.stringify(await witnessPublicKeyFromPrivateJwk(jwk)),
@@ -176,7 +178,9 @@ test('a three-seat Verified match keeps drawing after a seat is forfeited', { ti
 
   // Every seat keeps its hand and the first turn gets under way. Real proofs
   // across three browser tabs take several seconds per action.
-  const started = await playUntil(pages, snaps => snaps.every(snap => snap.multiplayer.lastAppliedSequence >= 8),
+  // Stop on the third seat's own decision: neither claimant is the one to act.
+  const started = await playUntil(pages, snaps => snaps.every(snap => snap.multiplayer.lastAppliedSequence >= 8
+    && Number(snap.state.decision?.player) === 2),
     'the match gets under way with every seat present', 900000);
   assert.ok(started.every(snap => snap.state.players.every(player => Number(player.hand_size) >= 7)));
 
@@ -214,7 +218,14 @@ test('a three-seat Verified match keeps drawing after a seat is forfeited', { ti
   assert.ok(hand.length === Number(seatState(after[seat], seat).hand_size) && hand.every(card => card.name === 'Plains'),
     `seat ${seat} sees its own hand: ${JSON.stringify(hand)}`);
   if (process.env.E2E_PROGRESS) console.error(`[${new Date().toISOString().slice(11, 19)}] seat ${seat} opened a hidden card after the forfeit`);
-  const [a, b] = await Promise.all(remaining.map(page => page.evaluate(() => window.__ironsmithE2E.auditTranscript())));
+  // Prompts are still being answered: compare once both seats hold the same actions.
+  let a, b;
+  for (const deadline = Date.now() + 120000; Date.now() < deadline; await sleep(500)) {
+    [a, b] = await Promise.all(remaining.map(page => page.evaluate(() => window.__ironsmithE2E.auditTranscript())));
+    if (a.actions.at(-1).seq === b.actions.at(-1).seq && a.finalStateHash === b.finalStateHash) break;
+  }
+  const hashes = transcript => transcript.actions.map(action => [action.seq, action.audit?.publicCheckpointHash]);
+  assert.deepEqual(hashes(a), hashes(b));
   assert.equal(a.finalStateHash, b.finalStateHash);
   assert.ok(a.actions.at(-1).seq > forfeit.seq + 2, 'play continued after the forfeit');
   for (const page of remaining) {

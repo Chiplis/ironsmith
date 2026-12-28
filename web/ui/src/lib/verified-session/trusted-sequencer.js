@@ -1,4 +1,5 @@
 import { relayMatchId } from "../relay/session.js";
+import { randomUUID as defaultRandomUUID } from "../random-uuid.js";
 import { wireStablePayload } from "../accepted-actions.js";
 import { CURRENT_AUDIT_PROTOCOL_VERSION } from "../multiplayer-audit.js";
 import {
@@ -26,7 +27,7 @@ export function createTrustedSequencer(base, servicesRef, host) {
     hostConnectionRef, clientConnectionsRef, gameRef } = base;
   const { send: safeSend, recordDiagnosticEvent } = host;
   const timers = host.clock || globalThis;
-  const randomUUID = host.randomUUID || (() => globalThis.crypto.randomUUID());
+  const randomUUID = host.randomUUID || (() => defaultRandomUUID());
   const pending = { current: new Map() };
   const deliveries = { current: new Map() };
   const index = { current: { history: null, length: 0, commands: new Map() } };

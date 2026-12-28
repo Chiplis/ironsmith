@@ -95,7 +95,21 @@ function validObject(value, sourceName) {
     && /^(?:the (?:top|bottom)|those|each|all|another|other|a |an |up to (?:one|two|three|four|five|six|seven|eight|nine|ten|\d+) )/i.test(value);
   return /^(?:that|this) token$/i.test(value) || selector.test(value) || cardSelector || cardSelection || targetSelector || cardChoice || boundedSelector || (sourceName && [sourceName,sourceName.split(',')[0].trim()].some(name=>value.toLowerCase()===name.toLowerCase()));
 }
+// The noun a selected object is called by: the last type before its qualifier
+// ("target artifact creature you control" is a creature). Alternatives of
+// different types share only the general noun.
+function selectedKind(selector) {
+  const TYPE = /\b(creature|permanent|artifact|enchantment|land|card|spell)s?\b/gi;
+  const [phrase] = String(selector).split(/\s+(?:you|they|an opponent|a player|with|without|that|from|in|on|of|named)\b/i);
+  const kinds = [...phrase.matchAll(TYPE)].map(match => match[1].toLowerCase());
+  const last = kinds.at(-1);
+  if (!last) return String(selector).match(new RegExp(TYPE.source, 'i'))?.[1].toLowerCase();
+  return /\bor\b/i.test(phrase) && kinds.length > 1 && !['card', 'spell'].includes(last) ? 'permanent' : last;
+}
 export function expandActionParameterDeclarations(text, definition, sourceName = '') {
+  // {CounterKinds} is supplied by a bulleted menu, which has its own reader. An
+  // action that reader left alone stays as written for the compiler to reject.
+  if (/\{counterKinds\}/i.test(String(definition.reminder || ''))) return String(text);
   text=expandAbilityActionPrograms(text,definition,invocation=>expandActionParameterDeclarations(invocation,definition,sourceName));
   // An authored action may give its final actual result a surface noun.
   // Bind that noun only after an actual valid invocation, within the same
@@ -154,9 +168,9 @@ export function expandActionParameterDeclarations(text, definition, sourceName =
     if (name && (name.length > 200 || (!/^["“]/.test(name) && /\b(?:if|unless|then|while|until|where)\b/i.test(name)))) return original;
     if (subject && object) {
       const selects = /^(?:target |a |an |up to )/i.test(subject);
-      const kind = subject.match(/\b(creature|permanent|artifact|enchantment|land|card|spell)\b/i)?.[1];
+      const kind = selectedKind(subject);
       if (selects && !kind) return original;
-      const boundSubject = selects ? `that ${kind.toLowerCase()}` : subject;
+      const boundSubject = selects ? `that ${kind}` : subject;
       const prelude = selects ? `Choose ${subject}. ` : '';
       const program = prelude + String(definition.reminder).replace(/\{subject\}/gi, boundSubject).replace(/\{object\}/gi, object).replace(/[.!?]+$/, '');
       if (groups.unless) return prefix + `Unless ${groups.unless.trim().replace(/^unless\s+/i, '')}, do the following: ` + program.replace(/[.!?]/g, ';');
@@ -172,7 +186,7 @@ export function expandActionParameterDeclarations(text, definition, sourceName =
     const quantified = /^each /.test(player || '');
     const countedPlayers = player === 'any number of target players';
     const recipient = object || subject;
-    const targeted = /^(?:(?:(?:up to (?:[a-z]+|\d+)|another|other)\s+)?(?:other\s+)?target)\s+/i.test(recipient || '');
+    const targeted = /^(?:(?:(?:up to (?:[a-z]+|\d+)|one|two|three|four|five|six|seven|eight|nine|ten|x|\d+|another|other)\s+)?(?:other\s+)?target)\s+/i.test(recipient || '');
     const pluralTarget = definition.collectiveObject !== true && targeted && /\btarget(?:\s+(?:attacking|nontoken|other|nonland|tapped|untapped|artifact|enchantment|creature))*\s+(creatures|permanents|artifacts|enchantments|lands|cards|spells)\b/i.exec(recipient);
     const collection=definition.collectiveObject !== true && recipient?.match(/^(?:each|all) (.+)$/i);
     const cardSelection=recipient && /^(?:a|an|one|any number of) (?:(?:nonland|permanent|creature|artifact|enchantment|instant|sorcery|land) )?cards? from your (?:hand|graveyard)$/i.test(recipient);
@@ -192,7 +206,7 @@ export function expandActionParameterDeclarations(text, definition, sourceName =
       && /^up to\s+/i.test(recipient) && (compound || definition.actionProgram === true);
     const wholeGroup = definition.perObjectProgram || multipleCardSelection || optionalTargetProgram || (pluralTarget && (Boolean(subject) || compound));
     const objectPrelude = recipient && (definition.perObjectProgram || cardSelection || (targeted && (wholeGroup || (!pluralTarget && repeated)))) ? `Choose ${recipient}. ` : '';
-    const boundRecipient = definition.perObjectProgram ? 'the iterated object' : cardSelection ? 'that card' : collection ? `that ${collectionKind}` : wholeGroup ? `that ${collectionKind}` : pluralTarget ? `that ${pluralTarget[1].slice(0,-1).toLowerCase()}` : objectPrelude && /\bor\b/i.test(recipient) ? `that ${collectionKind}` : objectPrelude ? `that ${(recipient.match(/\b(creature|permanent|artifact|enchantment|land|card|spell)\b/i)?.[1] || 'permanent').toLowerCase()}` : recipient;
+    const boundRecipient = definition.perObjectProgram ? 'the iterated object' : cardSelection ? 'that card' : collection ? `that ${collectionKind}` : wholeGroup ? `that ${collectionKind}` : pluralTarget ? `that ${pluralTarget[1].slice(0,-1).toLowerCase()}` : objectPrelude && /\bor\b/i.test(recipient) ? `that ${collectionKind}` : objectPrelude ? `that ${selectedKind(recipient) || 'permanent'}` : recipient;
     const values = { subject: subject ? boundRecipient : subject, object: object ? boundRecipient : object, ability: groups.ability?.trim(), name, player: player === 'target player' || quantified || countedPlayers ? 'that player' : player === 'yourself' ? 'you' : player };
     let expanded = String(reminder).replace(/\{(object|ability|name|player|subject)\}/gi, (_, name) => values[name.toLowerCase()]);
     if (values.player === 'you') {
@@ -270,7 +284,8 @@ export function expandActionParameterDeclarations(text, definition, sourceName =
     // newly nested/grouped scopes require explicit brackets.
     const optionalSubject = groups.optionalSubject && !optionalPayment;
     const payload=optionalSubject&&!wholeGroup&&!collection&&!optionalObject?optionalBody.slice(1,-1):optionalBody;
-    const actor = groups.optionalActor || 'you';
+    // Keep the authored capital: the offer may open its own sentence.
+    const actor = groups.optionalActor || prefix.match(/\b(you) may\s*$/i)?.[1] || 'you';
     // An explicit quoted price already owns the entire resource program.
     // The source permission supplies its sole optional offer and payer.
     const quotedPrice = /^pay the cost\s+["“]/i.test(program);

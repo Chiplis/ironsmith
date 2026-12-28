@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { createPaymentDisclosureJournal } from '../src/lib/payment-disclosure-journal.js';
 
 const source = readFileSync(new URL('../src/hooks/peer-lobby/connections.js', import.meta.url), 'utf8');
 function implementation(name) {
@@ -12,12 +13,14 @@ function implementation(name) {
   return source.slice(start, end + 4);
 }
 
+const emptyStorage = { length: 0, key: () => null, getItem: () => null, setItem() {}, removeItem() {} };
 function harness({ delayObservation = true } = {}) {
   let now = 1000000;
   let nextTimer = 0;
   const timers = new Map(), observations = [], claims = [], events = [];
   const key = 'match:517:0';
-  const intent = { matchId: 'match', seq: 517, actorIndex: 0, command: { type: 'mana_payment' } };
+  const intent = { matchId: 'match', seq: 517, actorIndex: 0, prevStateHash: 'state-516',
+    command: { type: 'mana_payment' } };
   const context = {
     Date: { now: () => now }, console, structuredClone,
     window: {
@@ -50,7 +53,11 @@ function harness({ delayObservation = true } = {}) {
       runtimeMatchClockSnapshot: () => { events.push('clock observation'); return { enabled: false }; } } },
     // Protocol-wait bookkeeping (timeout voters' local observations).
     protocolWaitObservationsRef: { current: new Map() }, PROTOCOL_WAIT_MAX_OBSERVATIONS: 512,
+    // These payments disclose no hidden card, so the real journal stays empty.
+    paymentDisclosures: createPaymentDisclosureJournal(() => emptyStorage), isForfeitCommand: () => false,
   };
+  // Production schedules through globalThis, so it also runs without a window.
+  Object.assign(context, context.window);
   vm.createContext(context);
   const names = [
     'clearPendingActionIntent', 'clearAllPendingActionIntents',
@@ -61,6 +68,8 @@ function harness({ delayObservation = true } = {}) {
     'schedulePendingActionIntentTimeout', 'observedMatchClockElapsedForIntent',
     'rememberPendingActionIntent', 'handlePendingActionIntentTimeout',
     'rememberActionIntentObservation', 'pruneProtocolWaitObservations',
+    'paymentDisclosureScope', 'assertPaymentDisclosureIntent', 'pinnedPaymentDisclosure',
+    'paymentDisclosureTiming', 'pinPaymentDisclosureIntent', 'persistPendingPaymentTiming',
   ];
   vm.runInContext(names.map(implementation).join('\n'), context);
   if (delayObservation) {

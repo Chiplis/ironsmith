@@ -628,7 +628,8 @@ function SingleSelectDecision({
 
     const normalizedQuery = String(searchQuery || "").trim().toLowerCase();
     if (!normalizedQuery) {
-      return visible.slice(0, 80);
+      // The strip lays its rows out side by side and scrolls through them all.
+      return visible.slice(0, stripLayout ? 400 : 80);
     }
 
     const matches = visible
@@ -648,6 +649,7 @@ function SingleSelectDecision({
     searchableLargeOptionDecision,
     searchQuery,
     state?.players,
+    stripLayout,
   ]);
   const searchSummary = useMemo(() => {
     if (!searchableLargeOptionDecision) return "";
@@ -784,7 +786,8 @@ function SingleSelectDecision({
                 : mobileOverlayLayout
                   ? "w-full divide-y divide-[rgba(128,107,78,0.28)] overflow-y-auto"
                   : "w-full divide-y divide-[rgba(128,107,78,0.28)] max-h-[220px] overflow-y-auto",
-              stripLayout && options.length > 0 && options.every(opt =>
+              stripLayout && searchableLargeOptionDecision && "decision-options-many",
+              stripLayout && !searchableLargeOptionDecision && options.length > 0 && options.every(opt =>
                 opt.object_id == null && opt.description?.length <= 16) && "decision-options-short",
             )}
           >

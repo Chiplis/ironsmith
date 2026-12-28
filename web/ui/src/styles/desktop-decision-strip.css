@@ -1,24 +1,24 @@
 /* Decision prompts on the desktop middle strip.
-   Short prompts cover the stops legend. Longer prompts extend left from the
-   action column until the whole strip is in use.
-   Like the mana payment window it fills the strip's band with its body and
-   carries its title bar above the band. Submit and Cancel stand in the
-   action column at its right (action-column.css). */
+   A prompt always spans the whole strip, whatever it offers, over the art of
+   the card asking for it: the question at the left, the choices after it.
+   Submit and Cancel stand in the action column at its right
+   (action-column.css); the choices stop there, or run to the edge when the
+   decision has no buttons. */
 @media (min-width:1024px), (min-width:721px) and (min-height:541px) {
   .desktop-decision-strip {
+    --window-height:118px;
     position:absolute;
-    right:var(--action-column-reserve, 0px);
-    width:max-content;
-    min-width:min(100% - var(--action-column-reserve, 0px), var(--phase-aside-reserve, 360px) - var(--action-column-reserve, 0px));
-    max-width:calc(100% - var(--action-column-reserve, 0px));
-    top:calc(var(--phase-strip-top, 0px) - var(--phase-strip-pad, 6px) - var(--strip-window-header, 22px));
-    height:calc(max(var(--phase-strip-height, 57px), 50px) + 2 * var(--phase-strip-pad, 6px) + var(--strip-window-header, 22px));
+    left:0;
+    right:0;
+    top:calc(var(--phase-strip-top, 0px) + (var(--phase-strip-height, 57px) - var(--window-height)) / 2);
+    height:var(--window-height);
     z-index:240;
     display:flex;
     pointer-events:none;
   }
+  /* A tutorial step being read stays in view, as beside the payment window. */
+  .table-phase-divider[data-tutorial-open="true"] > .desktop-decision-strip { right:var(--phase-aside-reserve, 0px); }
   .desktop-decision-strip:empty { display:none; }
-  .table-phase-divider[data-aside-hidden="true"] > .desktop-decision-strip { min-width:min(420px, 45%); }
   /* No card can draw over a prompt: not battlefield cards (they lift on hover
      inside their own z:2 board), not the floating hover/inspector preview
      (fixed, z:30010) and not the combat hold ring (30020). While a prompt is
@@ -33,6 +33,9 @@
     z-index:30100;
   }
   .table-phase-divider:not([data-phase-strip="true"]) > .desktop-decision-strip { visibility:hidden; }
+  /* The combat steps and the legend are taller than the strip; nothing of the
+     track shows around a prompt. */
+  .table-phase-divider:not([data-tutorial-open="true"]):has(> .desktop-decision-strip > .desktop-decision-window) > .topbar-phase-shell { visibility:hidden; }
 
   .desktop-decision-window {
     --dw-submit-width:52px;
@@ -41,69 +44,157 @@
     --dw-ink:#e6dcf5;
     --dw-muted:#9aa0ab;
     --dw-accent:#c9acff;
+    position:relative;
     display:flex;
-    flex-direction:column;
     flex:1 1 auto;
+    align-items:stretch;
+    gap:20px;
     min-width:0;
     height:100%;
+    box-sizing:border-box;
+    padding:0 var(--action-column-reserve, 28px) 0 28px;
+    overflow:hidden;
     background:var(--dw-surface);
-    box-shadow:inset 0 0 0 1px var(--dw-edge), 0 8px 18px -6px #000000b3;
+    box-shadow:inset 0 1px 0 #ffffff2e, inset 0 -1px 0 #ffffff2e, 0 10px 26px -8px #000000cc;
     color:var(--dw-ink);
     pointer-events:auto;
     animation:desktop-decision-strip-roll 320ms cubic-bezier(.22,.8,.24,1) both;
   }
 
-  /* Title bar: stage, title and summary or source on one line. */
+  .table-phase-divider:not(:has([data-human-action-dock] button:not(.decision-phase-pass--placeholder))) > .desktop-decision-strip > .desktop-decision-window,
+  .table-phase-divider[data-tutorial-open="true"] > .desktop-decision-strip > .desktop-decision-window {
+    padding-right:28px;
+  }
+
+  /* The source card's art: a sharp copy near its own size feathers into a
+     blurred copy that fills the strip. It sits in the middle while a few short
+     choices leave it in view, else behind the question. */
+  .decision-strip-art {
+    position:absolute;
+    inset:0;
+    overflow:hidden;
+    pointer-events:none;
+    opacity:0;
+    transition:opacity 220ms ease-out;
+  }
+  .decision-strip-art[data-loaded="true"] { opacity:1; }
+  .decision-strip-art > img { position:absolute; max-width:none; object-fit:cover; }
+  .decision-strip-art__spread {
+    inset:-30px;
+    width:calc(100% + 60px);
+    height:calc(100% + 60px);
+    object-position:50% 35%;
+    filter:blur(22px) saturate(1.15) brightness(.62);
+  }
+  .decision-strip-art__focus {
+    top:0;
+    left:0;
+    width:680px;
+    height:100%;
+    object-position:50% 36%;
+    mask-image:linear-gradient(90deg, #000 55%, transparent);
+  }
+  .desktop-decision-window:has(.decision-options-short) .decision-strip-art__focus {
+    left:50%;
+    width:720px;
+    translate:-50% 0;
+    object-position:50% 26%;
+    mask-image:linear-gradient(90deg, transparent, #000 24%, #000 76%, transparent);
+  }
+  .decision-strip-art::after {
+    content:"";
+    position:absolute;
+    inset:0;
+    background:linear-gradient(90deg, #050609a8, #05060978 22%, #05060940 32%, #05060980);
+  }
+  .desktop-decision-window:has(.decision-options-short) .decision-strip-art::after {
+    background:linear-gradient(90deg, #050609d0, #0506099c 24%, #05060900 42%, #05060900 64%, #0506097a);
+  }
+
+  /* The question: where we are, which card asks, and what it asks. */
   .desktop-decision-window__header {
-    flex:0 0 var(--strip-window-header, 22px);
-    box-sizing:border-box;
+    position:relative;
+    flex:0 0 clamp(190px, 23vw, 350px);
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    gap:4px;
+    min-width:0;
+    text-align:left;
+    text-shadow:0 1px 4px #000;
+  }
+  .desktop-decision-window:has(.decision-options-short) .desktop-decision-window__header { flex:0 1 auto; max-width:44%; }
+  .desktop-decision-window__kicker {
     display:flex;
     align-items:center;
-    gap:10px;
     min-width:0;
-    padding:0 8px 0 12px;
-    border-bottom:1px solid var(--dw-edge);
-    background:#07080a;
-    overflow:hidden;
-  }
-  .desktop-decision-window__header .action-strip-decision-meta {
-    flex:1 1 auto;
-    flex-direction:row !important;
-    align-items:center !important;
-    gap:10px;
-    min-width:0;
-    padding:0 !important;
-  }
-  .desktop-decision-window__header .action-strip-decision-meta > * { min-width:0; }
-  .desktop-decision-window__header .decision-stage-chip {
-    flex:0 0 auto;
-    font-size:9px;
+    font-size:10px;
     font-weight:700;
-    letter-spacing:.14em;
+    line-height:12px;
+    letter-spacing:.12em;
     text-transform:uppercase;
+    white-space:nowrap;
     color:var(--action-ink);
-    white-space:nowrap;
   }
-  .desktop-decision-window__header .action-strip-decision-title {
-    font-size:12px !important;
-    letter-spacing:.08em !important;
-    color:#f0f1f3;
-    white-space:nowrap;
+  .desktop-decision-window__kicker > * + *::before { content:"\00b7"; margin:0 .5em; }
+  .desktop-decision-window__kicker > .action-strip-decision-title { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+  .desktop-decision-window__kicker > :is(.decision-stage-chip, .action-strip-decision-title) {
+    font:inherit !important;
+    letter-spacing:inherit !important;
+    text-transform:inherit !important;
+    text-shadow:inherit;
+    color:inherit !important;
+  }
+  .desktop-decision-window__kicker > .decision-stage-chip {
+    display:inline;
+    min-height:0;
+    padding:0;
+    border:0;
+    background:none;
+  }
+  .desktop-decision-window__heading { min-width:0; line-height:1.2; }
+  .desktop-decision-window__heading > :is(.action-strip-decision-source, .action-strip-decision-title) {
+    display:block;
+    padding-bottom:1px;
     overflow:hidden;
+    font-family:var(--font-heading, "Alegreya"), Georgia, serif;
+    font-size:clamp(19px, 1.75vw, 25px) !important;
+    font-weight:700;
+    letter-spacing:.01em !important;
     text-overflow:ellipsis;
-  }
-  .desktop-decision-window__header :is(.action-strip-decision-inline-summary, .action-strip-decision-source) {
-    font-size:11px !important;
-    color:var(--dw-muted);
+    text-shadow:0 2px 6px #000;
     white-space:nowrap;
-    overflow:hidden;
-    text-overflow:ellipsis;
+    color:#fff !important;
   }
+  .desktop-decision-window__heading .decision-card-name-trigger:not(:hover, :focus-visible) { text-decoration:none; border-color:transparent; }
+  .desktop-decision-window__header .action-strip-decision-inline-summary {
+    display:-webkit-box;
+    flex:none;
+    -webkit-box-orient:vertical;
+    -webkit-line-clamp:3;
+    overflow:hidden;
+    font-size:14px !important;
+    line-height:1.25;
+    white-space:normal;
+    color:#eceef2 !important;
+  }
+  .desktop-decision-window__header > .desktop-decision-window__search:not(:empty) { flex:none; margin-top:4px; }
   .desktop-decision-window__search:empty { display:none; }
-  .desktop-decision-window__search { flex:0 0 180px; }
+  .desktop-decision-window__search .decision-inline-input {
+    height:30px;
+    min-height:0;
+    padding:0 10px;
+    border:1px solid #ffffff57;
+    border-radius:5px;
+    background:#07080ed9;
+    color:#fff;
+  }
+  .desktop-decision-window__search .decision-inline-input::placeholder { color:#c3c6cf; }
 
   /* The body owns scrolling so the prompt stays in view. */
   .desktop-decision-window__body {
+    position:relative;
+    min-width:0;
     display:flex;
     flex-direction:column;
     flex:1 1 0;
@@ -267,23 +358,6 @@
   /* Give modes more room than names or color symbols. */
   .desktop-decision-window[data-decision-kind="select_options"]:not(:has(.decision-option-color-symbol, .decision-object-label)) { --dw-column:220px; }
 
-  /* Title bar text reads from the left edge. */
-  .desktop-decision-window__header .action-strip-decision-meta,
-  .desktop-decision-window__header .action-strip-decision-meta > div {
-    justify-content:flex-start !important;
-    align-items:center !important;
-    text-align:left !important;
-  }
-  .desktop-decision-window__header .action-strip-decision-meta > div { flex:1 1 auto; min-width:0; }
-  .desktop-decision-window__header .decision-stage-chip {
-    border:0 !important;
-    padding:0 !important;
-    margin:0 !important;
-    background:none !important;
-    box-shadow:none !important;
-  }
-  .desktop-decision-window__header .decision-stage-chip::before,
-  .desktop-decision-window__header .decision-stage-chip::after { display:none !important; }
   /* An option and its shortcut digit share one line. */
   .desktop-decision-window .decision-target-option > button:first-child > span > span:has(> .priority-shortcut-hint) {
     display:flex !important;
@@ -375,17 +449,15 @@
 }
 
 @media (min-width:1024px), (min-width:721px) and (min-height:541px) {
-  /* Center the full choice window, including its header, on the phase track. */
+  /* The strip grows with its choices, centered on the phase track. */
   .desktop-decision-strip:has(.decision-strip-options-row) {
     --choice-height:clamp(98px, 13vh, 124px);
-    --window-height:calc(var(--choice-height) + var(--strip-window-header, 22px) + 20px);
-    height:var(--window-height);
-    top:calc(var(--phase-strip-top, 0px) + (var(--phase-strip-height, 57px) - var(--window-height)) / 2);
+    --window-height:calc(var(--choice-height) + 28px);
   }
   .desktop-decision-window__body:has(.decision-strip-options-row) {
     overflow:auto hidden !important;
     overscroll-behavior-x:contain;
-    padding:5px 8px;
+    padding:0;
   }
   .desktop-decision-window__body::-webkit-scrollbar { height:7px; }
   .desktop-decision-window .decision-strip-options-row {
@@ -522,16 +594,15 @@
 @media (min-width:1024px), (min-width:721px) and (min-height:541px) {
   .desktop-decision-strip:has(.decision-options-short) {
     --choice-height:48px;
-  }
-  .table-phase-divider > .desktop-decision-strip:has(.decision-options-short) {
-    min-width:0;
+    --window-height:118px;
   }
   .desktop-decision-window .decision-options-short {
-    justify-content:center !important;
+    justify-content:flex-end !important;
+    gap:10px !important;
   }
   .desktop-decision-window .decision-options-short > .decision-target-option {
     width:max-content !important;
-    min-width:76px !important;
+    min-width:clamp(76px, 8.6vw, 124px) !important;
   }
   .desktop-decision-window .decision-options-short > .decision-target-option:has(.decision-option-color-symbol):not(.has-quick-submit) {
     width:48px !important;
@@ -547,4 +618,46 @@
     border-color:#ffda72 !important;
     box-shadow:0 0 8px #ffda7266 !important;
   }
+  .desktop-decision-window .decision-strip-options-row .decision-target-meta {
+    flex:0 0 auto !important;
+    width:auto !important;
+    max-width:260px;
+  }
+  /* Choices sit on the art, so they carry their own dark plate. */
+  .desktop-decision-window :is(.decision-field-row, .decision-ordering-option, .decision-target-meta) { background:#0b0d14c7 !important; }
+  .desktop-decision-window .decision-target-option:not(:has(.decision-choice-frame, .decision-option-color-symbol)) > button:first-child:not(:hover, [aria-pressed="true"]) {
+    border-color:#ffffff4d !important;
+    background:#0b0d14c7 !important;
+  }
+  .desktop-decision-window .decision-options-short .decision-target-option > button:first-child { font-size:15px !important; }
+
+  /* Hundreds of names (creature types, card names): four rows read down each
+     column. The end fades to show the list goes on; the padding keeps the
+     last column clear of the fade. */
+  .desktop-decision-strip:has(.decision-options-many) {
+    --choice-height:26px;
+    --window-height:150px;
+  }
+  .desktop-decision-window__body:has(.decision-options-many) { mask-image:linear-gradient(90deg, #000 calc(100% - 56px), transparent); }
+  .desktop-decision-window .decision-options-many {
+    display:grid !important;
+    grid-template-rows:repeat(4, var(--choice-height));
+    grid-auto-flow:column;
+    grid-auto-columns:minmax(108px, max-content);
+    gap:5px !important;
+    justify-content:start !important;
+    width:max-content !important;
+    min-width:0 !important;
+    padding-right:56px !important;
+  }
+  .desktop-decision-window .decision-options-many > .decision-target-option {
+    width:auto !important;
+    min-width:0 !important;
+  }
+  .desktop-decision-window .decision-options-many .decision-target-option:not(.has-quick-submit) > button:first-child {
+    padding:0 10px !important;
+    border-radius:4px !important;
+    font-size:13px !important;
+  }
+  .desktop-decision-window .decision-options-many .decision-target-option > button:first-child * { white-space:nowrap !important; }
 }

@@ -44,7 +44,7 @@ for (const floating of [false, true]) {
       for (let i = 0; game.uiState().stack_size && i < 10; i++) pass();
       state = game.uiState();
       assert.equal(state.stack_size, 0);
-      const construct = state.players[0].battlefield.find(card => card.name === 'Construct');
+      const construct = state.players[0].battlefield.find(card => card.name === 'Construct Token');
       assert.ok(construct, 'the Construct survives resolution');
       assert.equal(construct.power_toughness, '1/1');
     } finally { game.free(); }

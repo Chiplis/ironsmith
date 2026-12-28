@@ -690,6 +690,19 @@ export function matchClockPolicyPayload(policy = {}) {
   };
 }
 
+// How long each seat gets to land a forfeit before the next one claims it.
+export const FORFEIT_CLAIM_TURN_MS = 15 * 1000;
+
+// This seat's place among the connected seats that may forfeit `target`.
+export function forfeitClaimRank({ players, forfeited = new Set(), target, claimant }) {
+  return (players || []).filter((player) =>
+    player.connected !== false
+    && Number(player.index) < Number(claimant)
+    && Number(player.index) !== Number(target)
+    && !forfeited.has(Number(player.index))
+  ).length;
+}
+
 export function isForfeitCommand(command) {
   return command?.type === "forfeit_player";
 }

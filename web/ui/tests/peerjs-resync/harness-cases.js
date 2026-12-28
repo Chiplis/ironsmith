@@ -651,10 +651,12 @@ test("PeerJS opened ziffle hand cards resolve positions when object export is go
     const signedOpenings = hostAfterLand.auditTranscript?.actions?.at(-1)?.audit?.openings || [];
     assert.ok(
       signedOpenings.some((opening) =>
-        Number(opening.objectId) === 4343
-        && Number(opening.owner) === 0
-        && Number(opening.slot) === 7
-        && opening.position != null
+        Number(opening.owner) === 0
+        && opening.card === "Island"
+        && Number(opening.position) === 54
+        // Slots are assigned at random; the reveal proof ties this one to the position.
+        && Number(opening.ziffleReveal?.position) === 54
+        && Number(opening.ziffleReveal?.originalSlot) === Number(opening.slot)
       ),
       `expected fallback opened-land audit opening to retain its ziffle position: ${JSON.stringify(signedOpenings)}`,
     );
@@ -680,7 +682,7 @@ test("PeerJS opened ziffle hand cards resolve positions when object export is go
   }
 });
 
-test("PeerJS receivers infer ziffle positions for opened hand cards when audit openings omit them", { timeout: 60000 }, async () => {
+test("PeerJS receivers refuse opened hand cards whose audit openings omit their ziffle position", { timeout: 60000 }, async () => {
   const peerPort = await freePort();
   const peerServer = await startPeerServer(peerPort);
   const { vite, baseUrl } = await startHarnessServer(peerPort);
@@ -750,22 +752,16 @@ test("PeerJS receivers infer ziffle positions for opened hand cards when audit o
       (snap) => snap.multiplayer.lastAppliedSequence === 1,
       "host applies inferred ziffle land action",
     );
-    const guestAfterLand = await waitForSnapshot(
-      guestPage,
-      (snap) => snap.multiplayer.lastAppliedSequence === 1,
-      "guest applies inferred ziffle land action",
-    );
-    const noticeText = [
-      ...hostAfterLand.statusEvents,
-      ...guestAfterLand.statusEvents,
-      ...hostAfterLand.noticeEvents,
-      ...guestAfterLand.noticeEvents,
-    ].map((event) => `${event?.title || ""} ${event?.body || event?.message || ""}`).join("\n");
-    assert.doesNotMatch(
-      noticeText,
-      /hidden card commitment does not match reveal|hidden ziffle position commitment does not match reveal|Sync failed/i,
-    );
-    assertNoPageErrors(hostPage, guestPage);
+    // A receiver never fills the position in for the owner: that would let an
+    // owner relabel any hidden card as an arbitrary slot of its deck.
+    const refusal = "Opening targets a ziffle-committed hidden card"; // the console preview is truncated
+    const refused = () => (guestPage.__peerHarnessErrors || []).some((message) => message.includes(refusal));
+    for (let attempt = 0; attempt < 200 && !refused(); attempt += 1) await sleep(100);
+    assert.ok(refused(), `guest refuses the unproved opening: ${JSON.stringify(guestPage.__peerHarnessErrors)}`);
+    const guestAfterLand = await snapshot(guestPage);
+    assert.equal(guestAfterLand.multiplayer.lastAppliedSequence, 0);
+    assert.equal(guestAfterLand.visibleState.players[0].battlefield.length, 0);
+    assert.equal(hostAfterLand.multiplayer.lastAppliedSequence, 1);
   } finally {
     await hostPage?.close().catch(() => {});
     await guestPage?.close().catch(() => {});

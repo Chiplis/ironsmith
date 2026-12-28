@@ -7,6 +7,7 @@ import {
   castingMethodOrigin, findPriorityActionForCommand, priorityCommandForAction,
   resolveSyncedCommand, serializePriorityCommand,
 } from "../src/lib/sync-commands.js";
+import { cloneMultiplayerPayload } from "../src/lib/verified-session/payload.js";
 import { canonicalWireJson } from "../src/lib/wire-json.js";
 import { actionRefObjectId } from "../src/lib/sync-object-identity.js";
 import { buildPriorityActionGroups } from "../src/lib/priority-action-groups.js";
@@ -17,18 +18,18 @@ import {
 const shared = readFileSync(new URL("../src/hooks/peer-lobby/shared.js", import.meta.url), "utf8");
 function declaration(name) {
   const start = shared.indexOf(`export function ${name}(`);
+  assert.ok(start >= 0, `${name} is present`);
   const end = shared.indexOf("\nexport ", start + 1);
-  assert.ok(start >= 0 && end > start, `${name} is present`);
-  return shared.slice(start, end).replace(/^export /, "");
+  return shared.slice(start, end < 0 ? undefined : end).replace(/^export /, "");
 }
 const domain = shared.match(/export const ACTION_INTENT_DOMAIN = ("[^"]+");/);
 assert.ok(domain);
 const { collectCommandObjectIds, isFaceDownCastCommand, signedActionIntentPayload } = new Function(
-  "castingMethodOrigin", "actionRefObjectId", "ACTION_INTENT_DOMAIN",
-  ["cloneMultiplayerPayload", "isFaceDownCastCommand", "isForetellCommand", "collectCommandObjectIds", "signedActionIntentPayload"]
+  "cloneMultiplayerPayload", "castingMethodOrigin", "actionRefObjectId", "ACTION_INTENT_DOMAIN",
+  ["isFaceDownCastCommand", "isForetellCommand", "isPrivateCostReservationCommand", "collectCommandObjectIds", "signedActionIntentPayload"]
     .map(declaration).join("\n")
     + "\nreturn { collectCommandObjectIds, isFaceDownCastCommand, signedActionIntentPayload };",
-)(castingMethodOrigin, actionRefObjectId, JSON.parse(domain[1]));
+)(cloneMultiplayerPayload, castingMethodOrigin, actionRefObjectId, JSON.parse(domain[1]));
 
 function method(index = 0, origin = { kind: "play_from", source: 12, zone: "exile", use_alternative: null }) {
   return { kind: "exact_permission", origin, permission: { source: 12, index } };

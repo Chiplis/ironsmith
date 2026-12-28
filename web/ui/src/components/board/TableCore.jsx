@@ -21,6 +21,7 @@ import PuzzleSetupView from "./PuzzleSetupView";
 import DecisionPopupLayer from "@/components/overlays/DecisionPopupLayer";
 import ManaPaymentDecision from "@/components/decisions/ManaPaymentDecision";
 import DesktopManaPaymentStrip from "@/components/board/DesktopManaPaymentStrip";
+import DecisionStripArt from "@/components/decisions/DecisionStripArt";
 import usePhaseStripBand from "@/hooks/usePhaseStripBand";
 import MobileBattleScene from "./MobileBattleScene";
 import PlanarZone from "./PlanarZone";
@@ -546,6 +547,7 @@ export default function TableCore({
           <div className="topbar-phase-shell" inert={decision?.kind === "mana_payment" && !surrenderRequested}><PhaseTrack compact reserveCombatSpace /></div>
           {decision?.kind === 'mana_payment' && !surrenderRequested && (
             <DesktopManaPaymentStrip>
+              <DecisionStripArt name={decision.source_name || state?.mana_payment?.source_name || ''} />
               <ManaPaymentDecision
                 decision={decision}
                 footerHost={paymentFooterHost}

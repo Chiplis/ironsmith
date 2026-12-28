@@ -18,5 +18,5 @@ test('optional complete actions preserve the outer decision and inner fallback',
 });
 test('optional subject actions bind a literal suffix after the verb',()=>{
  const def={keyword:'Consume',template:'{Subject} a land',reminder:'Choose {Subject}. Choose one —\n• Sacrifice a land you control other than the chosen creature.\n• Exile a land card from your graveyard.'};
- assert.equal(expand('Whenever Guide attacks, you may have it consume a land. If you do, draw a card.',def),'Whenever Guide attacks, You may do the following: Choose it; Choose one —\n• Sacrifice a land you control other than the chosen creature;\n• Exile a land card from your graveyard. If you do, draw a card.');
+ assert.equal(expand('Whenever Guide attacks, you may have it consume a land. If you do, draw a card.',def),'Whenever Guide attacks, you may do the following: Choose it; Choose one —\n• Sacrifice a land you control other than the chosen creature;\n• Exile a land card from your graveyard. If you do, draw a card.');
 });

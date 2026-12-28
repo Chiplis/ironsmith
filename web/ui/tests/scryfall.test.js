@@ -80,14 +80,14 @@ test("printing symbols follow set metadata and the original set of List reprints
   } finally { globalThis.fetch = originalFetch; }
 });
 
-test("custom art is stored but cannot bypass standard printing resolution", () => {
+test("custom art is stored but replaces the standard printing", () => {
   installLocalStorageMock();
   setCustomCardArtUrls([
     { name: "Forge Test", artUrl: "https://example.test/art.jpg" },
   ]);
 
   assert.equal(customCardArtUrl("forge test"), "https://example.test/art.jpg");
-  assert.equal(scryfallImageUrl("Forge Test", "art_crop"), "");
+  assert.equal(scryfallImageUrl("Forge Test", "art_crop"), "https://example.test/art.jpg");
 });
 
 test("blank custom art removes an existing override", () => {
@@ -375,7 +375,7 @@ test("localized image selection filters treatments independently of translated t
   } finally { globalThis.fetch = originalFetch; }
 });
 
-test("custom art is used only after standard alternatives have been exhausted", async () => {
+test("custom art is used whether or not a standard printing exists", async () => {
   installLocalStorageMock();
   const originalFetch = globalThis.fetch;
   for (const available of [true, false]) {
@@ -389,8 +389,8 @@ test("custom art is used only after standard alternatives have been exhausted", 
       return { ok: true, json: async () => ({ name, full_art: true, image_uris: { normal: "special" } }) };
     };
     try {
-      assert.equal(await resolveScryfallImageUrl(name), available ? "standard" : "custom");
-      assert.equal(scryfallImageUrl(name), available ? "standard" : "custom");
+      assert.equal(await resolveScryfallImageUrl(name), "custom");
+      assert.equal(scryfallImageUrl(name), "custom");
     } finally { globalThis.fetch = originalFetch; }
   }
 });
