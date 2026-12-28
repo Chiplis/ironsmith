@@ -4202,6 +4202,10 @@ struct PreventableCombatDamageToOrByObjectMatcher {
 }
 
 impl ReplacementMatcher for PreventableCombatDamageToOrByObjectMatcher {
+    fn may_match_event_kind(&self, kind: crate::events::EventKind) -> bool {
+        matches!(kind, crate::events::EventKind::Damage)
+    }
+
     fn ignores_event_amount(&self) -> bool {
         self.to.ignores_event_amount() && self.by.ignores_event_amount()
     }
@@ -4323,6 +4327,10 @@ struct PreventableAnyDamageToObjectMatcher {
 }
 
 impl ReplacementMatcher for PreventableAnyDamageToObjectMatcher {
+    fn may_match_event_kind(&self, kind: crate::events::EventKind) -> bool {
+        matches!(kind, crate::events::EventKind::Damage)
+    }
+
     fn ignores_event_amount(&self) -> bool {
         self.combat.ignores_event_amount() && self.noncombat.ignores_event_amount()
     }
@@ -5705,6 +5713,9 @@ impl ConditionalWouldEnterBattlefieldMatcher {
 }
 
 impl ReplacementMatcher for ConditionalWouldEnterBattlefieldMatcher {
+    fn may_match_event_kind(&self, kind: crate::events::EventKind) -> bool {
+        self.enter_matcher.may_match_event_kind(kind)
+    }
 
     fn applies_from_entering_source(&self) -> bool {
         self.enter_matcher.applies_from_entering_source()

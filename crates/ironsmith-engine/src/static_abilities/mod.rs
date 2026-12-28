@@ -586,6 +586,12 @@ pub trait StaticAbilityKind: std::fmt::Debug + Send + Sync + StaticAbilityKindCl
         true
     }
 
+    /// Whether every effect this ability may emit only modifies power and
+    /// toughness. Returning true must hold in every game state.
+    fn only_modifies_power_and_toughness(&self) -> bool {
+        false
+    }
+
     /// Validate mana-derived signed values before infallible effect emission.
     /// True requests a final checked P/T pass over the complete effect set.
     fn validate_mana_scalar_ranges(&self, _game: &GameState, _source: ObjectId, _controller: PlayerId)
@@ -2363,6 +2369,10 @@ impl StaticAbility {
 
     pub(crate) fn may_generate_continuous_effects(&self) -> bool {
         self.0.may_generate_continuous_effects()
+    }
+
+    pub(crate) fn only_modifies_power_and_toughness(&self) -> bool {
+        self.0.only_modifies_power_and_toughness()
     }
 
     pub(crate) fn validate_mana_scalar_ranges(&self, game: &GameState, source: ObjectId, controller: PlayerId)

@@ -27,6 +27,10 @@ impl SetBaseToughnessForFilter {
 }
 
 impl StaticAbilityKind for SetBaseToughnessForFilter {
+    fn only_modifies_power_and_toughness(&self) -> bool {
+        true
+    }
+
     fn id(&self) -> StaticAbilityId {
         StaticAbilityId::SetBasePowerToughnessForFilter
     }

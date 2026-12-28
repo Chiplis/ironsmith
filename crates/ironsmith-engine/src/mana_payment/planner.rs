@@ -8544,6 +8544,253 @@ mod tests {
         assert_eq!(game.player(alice).unwrap().graveyard.len(), 30);
     }
 
+    /// `count` lands that tap for one mana of `color`.
+    fn plain_lands(game: &mut GameState, owner: PlayerId, color: ManaSymbol, count: usize) -> Vec<ObjectId> {
+        (0..count)
+            .map(|_| mana_land(game, owner, "Plain land", &[vec![color]], false, Some(false)))
+            .collect()
+    }
+
+    /// The most generic mana the bound still calls payable, which must be
+    /// exactly what the complete search can pay.
+    fn assert_bound_is_exact(game: &GameState, payer: PlayerId, most: u32) {
+        for amount in [most, most + 1] {
+            let request = request(game, payer, ObjectId::from_raw(9_999), ManaCost::new().add_generic(amount));
+            let ruled_out = super::super::tally_bound::rules_out_payment(
+                game, &request, &DerivedGameView::new(game),
+            );
+            assert_eq!(ruled_out, amount > most, "{amount} mana");
+            let searched = ManaPaymentPlanner {
+                skip_affordability_gate: true,
+                ..Default::default()
+            }
+            .first_plan(game, &request);
+            assert_eq!(searched.is_ok(), amount <= most, "{amount} mana");
+        }
+    }
+
+    /// A creature that gets +X/+0 for a number the board shows.
+    fn creature_with_bonus(game: &mut GameState, owner: PlayerId, bonus: crate::static_abilities::AnthemValue) {
+        use crate::static_abilities::StaticAbility;
+        let creature = CardBuilder::new(CardId::new(), "Creature with a bonus")
+            .card_types(vec![CardType::Creature])
+            .power_toughness(crate::card::PowerToughness::fixed(0, 4))
+            .build();
+        let creature = game.create_object_from_card(&creature, owner, Zone::Battlefield);
+        // As a compiled card carries it, by its model.
+        let bonus = StaticAbility::from_model(crate::static_abilities::CompiledStaticAbility {
+            id: Some(crate::static_abilities::StaticAbilityId::Anthem),
+            label: "a bonus".to_owned(),
+            payload: ironsmith_core::StaticAbilityPayload::Anthem(
+                ironsmith_core::Anthem::for_source(0, 0).with_values(bonus, crate::static_abilities::AnthemValue::Fixed(0)),
+            ),
+        });
+        game.object_mut(creature).unwrap().abilities_mut().push(crate::Ability::static_ability(bonus));
+    }
+
+    #[test]
+    fn a_bonus_counted_from_the_board_does_not_turn_the_quantity_bound_off() {
+        use crate::effect::Value;
+        use crate::static_abilities::{AnthemCountExpression, AnthemValue};
+        use crate::target::{ObjectFilter, PlayerFilter};
+        let fresh = game;
+        let artifacts = || ObjectFilter::artifact().you_control();
+        // Emissary Escort: "+X/+0, where X is the greatest mana value among
+        // other artifacts you control". Paying mana moves none of these.
+        for bonus in [
+            AnthemValue::Dynamic(Value::GreatestManaValue(artifacts())),
+            AnthemValue::PerCount { multiplier: 1, count: AnthemCountExpression::GreatestManaValueAmong(artifacts()) },
+            AnthemValue::PerCount { multiplier: 1, count: AnthemCountExpression::MatchingFilter(artifacts()) },
+            AnthemValue::PerCount { multiplier: 1, count: AnthemCountExpression::CommanderCastCount(PlayerFilter::You) },
+        ] {
+            let (mut game, alice) = fresh();
+            plain_lands(&mut game, alice, ManaSymbol::Red, 4);
+            plain_lands(&mut game, alice, ManaSymbol::Blue, 2);
+            creature_with_bonus(&mut game, alice, bonus);
+            game.refresh_continuous_state().unwrap();
+            assert!(!game.mana_activation_may_change_derived_state());
+            assert_bound_is_exact(&game, alice, 6);
+            let source = game.new_object_id();
+            let request = request(&game, alice, source, ManaCost::new().add_generic(12));
+            assert!(plan_first_mana_payment(&game, &request).is_err());
+            assert_eq!(last_mana_payment_perf().visited_nodes, 0, "decided without a search");
+        }
+        // The same creature reading untapped lands or unspent mana does change.
+        for bonus in [
+            AnthemValue::PerCount {
+                multiplier: 1,
+                count: AnthemCountExpression::MatchingFilter(ObjectFilter::land().you_control().untapped()),
+            },
+            AnthemValue::Dynamic(Value::UnspentMana(PlayerFilter::You)),
+            AnthemValue::PerCount { multiplier: 1, count: AnthemCountExpression::TotalUnspentMana(PlayerFilter::You) },
+        ] {
+            let (mut game, alice) = fresh();
+            plain_lands(&mut game, alice, ManaSymbol::Red, 2);
+            creature_with_bonus(&mut game, alice, bonus);
+            game.refresh_continuous_state().unwrap();
+            assert!(game.mana_activation_may_change_derived_state());
+        }
+    }
+
+    fn quantity_bound(game: &GameState, request: &ManaPaymentRequest) -> bool {
+        super::super::tally_bound::rules_out_payment(game, request, &DerivedGameView::new(game))
+    }
+
+    #[test]
+    fn a_sacrificed_treasure_may_change_power_but_not_abilities() {
+        use crate::static_abilities::{AnthemCountExpression, AnthemValue, GrantAbility, StaticAbility};
+        use crate::target::ObjectFilter;
+        let fresh = game;
+        let artifacts = || ObjectFilter::artifact().you_control();
+        for grants_an_ability in [false, true] {
+            let (mut game, alice) = fresh();
+            plain_lands(&mut game, alice, ManaSymbol::Red, 3);
+            let treasure = CardBuilder::new(CardId::new(), "Treasure").card_types(vec![CardType::Artifact]).build();
+            let treasure = game.create_object_from_card(&treasure, alice, Zone::Battlefield);
+            game.object_mut(treasure).unwrap().abilities_mut().push(crate::Ability::mana(
+                crate::TotalCost::from_costs(vec![crate::costs::Cost::tap(), crate::costs::Cost::sacrifice_self()]),
+                vec![ManaSymbol::Red],
+            ));
+            creature_with_bonus(&mut game, alice, AnthemValue::PerCount {
+                multiplier: 1,
+                count: AnthemCountExpression::MatchingFilter(artifacts()),
+            });
+            // A card with devoid in the hand.
+            let devoid = CardBuilder::new(CardId::new(), "Devoid card").card_types(vec![CardType::Creature]).build();
+            let devoid = game.create_object_from_card(&devoid, alice, Zone::Hand);
+            game.object_mut(devoid).unwrap().abilities_mut().push(crate::Ability::static_ability(
+                StaticAbility::make_colorless(ObjectFilter::source()),
+            ).in_zones(vec![Zone::Hand, Zone::Battlefield]));
+            // Goldspan Dragon and Lightning Greaves: what they grant can be
+            // lost with the Treasure, not gained.
+            use crate::static_abilities::{CompiledStaticAbility, StaticAbilityId};
+            let flying = || CompiledStaticAbility {
+                id: Some(StaticAbilityId::Flying),
+                label: "Flying".to_owned(),
+                payload: ironsmith_core::StaticAbilityPayload::None,
+            };
+            let to_artifacts = CompiledStaticAbility {
+                id: Some(StaticAbilityId::GrantObjectAbilityForFilter),
+                label: "Artifacts you control have flying".to_owned(),
+                payload: ironsmith_core::StaticAbilityPayload::GrantObjectAbilityForFilter(
+                    Box::new(ironsmith_core::GrantObjectAbilityForFilter::new(
+                        artifacts().in_zone(Zone::Battlefield),
+                        ironsmith_core::Ability {
+                            kind: ironsmith_core::AbilityKind::Static(flying()),
+                            functional_zones: vec![Zone::Battlefield],
+                            designations: Vec::new(),
+                        },
+                        "Artifacts you control have flying".to_owned(),
+                    )),
+                ),
+            };
+            let to_the_equipped = CompiledStaticAbility {
+                id: Some(StaticAbilityId::EquipmentGrant),
+                label: "Equipped creature has flying".to_owned(),
+                payload: ironsmith_core::StaticAbilityPayload::EquipmentGrant(vec![flying()]),
+            };
+            for grant in [to_artifacts, to_the_equipped] {
+                let source = CardBuilder::new(CardId::new(), "Grant").card_types(vec![CardType::Artifact]).build();
+                let source = game.create_object_from_card(&source, alice, Zone::Battlefield);
+                game.object_mut(source).unwrap().abilities_mut().push(crate::Ability::static_ability(
+                    StaticAbility::from_model(grant),
+                ));
+            }
+            // Walking Ballista: what happened as it entered is over.
+            let entered = CardBuilder::new(CardId::new(), "Entered with counters").card_types(vec![CardType::Artifact]).build();
+            let entered = game.create_object_from_card(&entered, alice, Zone::Battlefield);
+            game.object_mut(entered).unwrap().abilities_mut().push(crate::Ability::static_ability(
+                StaticAbility::enters_with_counters(crate::CounterType::PlusOnePlusOne, 2),
+            ));
+            if grants_an_ability {
+                let granter = CardBuilder::new(CardId::new(), "Granter").card_types(vec![CardType::Enchantment]).build();
+                let granter = game.create_object_from_card(&granter, alice, Zone::Battlefield);
+                game.object_mut(granter).unwrap().abilities_mut().push(crate::Ability::static_ability(
+                    StaticAbility::new(GrantAbility::new(ObjectFilter::creature(), StaticAbility::flying())),
+                ));
+            }
+            game.refresh_continuous_state().unwrap();
+            let source = game.new_object_id();
+            for amount in [4, 5] {
+                let request = request(&game, alice, source, ManaCost::new().add_generic(amount));
+                assert_eq!(quantity_bound(&game, &request), amount > 4 && !grants_an_ability);
+                assert_eq!(plan_first_mana_payment(&game, &request).is_ok(), amount == 4);
+            }
+        }
+    }
+
+    #[test]
+    fn the_quantity_bound_counts_mana_for_each_permanent() {
+        use crate::effect::{Effect, Value};
+        use crate::target::{ObjectFilter, PlayerFilter};
+        let fresh = game;
+        // Priest of Titania: one mana for each creature.
+        let (mut game, alice) = fresh();
+        plain_lands(&mut game, alice, ManaSymbol::Green, 1);
+        for _ in 0..3 {
+            let card = CardBuilder::new(CardId::new(), "Creature").card_types(vec![CardType::Creature]).build();
+            game.create_object_from_card(&card, alice, Zone::Battlefield);
+        }
+        let priest = mana_land(&mut game, alice, "Priest", &[], false, None);
+        game.object_mut(priest).unwrap().abilities_mut().push(crate::Ability::mana_with_effects(
+            crate::TotalCost::free(),
+            vec![Effect::new(crate::effects::AddScaledManaEffect::new(
+                vec![ManaSymbol::Green],
+                Value::Count(ObjectFilter::creature()),
+                PlayerFilter::You,
+            ))],
+        ));
+        game.refresh_continuous_state().unwrap();
+        assert_bound_is_exact(&game, alice, 4);
+    }
+
+    #[test]
+    fn the_quantity_bound_counts_mana_for_each_counter_on_its_source() {
+        use crate::costs::Cost;
+        use crate::effect::{Effect, Value};
+        use crate::target::{ChooseSpec, PlayerFilter};
+        let fresh = game;
+        let charges = || Value::CountersOnSource(crate::CounterType::Charge);
+        // Everflowing Chalice, and Astral Cornucopia with its choice of a color.
+        let chalice = || vec![Effect::new(crate::effects::AddScaledManaEffect::new(
+            vec![ManaSymbol::Colorless], charges(), PlayerFilter::You,
+        ))];
+        let cornucopia = || vec![
+            Effect::new(crate::effects::ChooseColorEffect::new(PlayerFilter::You)),
+            Effect::new(crate::effects::AddManaOfChosenColorEffect::new(charges(), PlayerFilter::You)),
+        ];
+        for effects in [chalice(), cornucopia()] {
+            for counters in [0, 3] {
+                for (pays_life, adds_a_counter) in [(false, false), (true, false), (false, true)] {
+                    let (mut game, alice) = fresh();
+                    plain_lands(&mut game, alice, ManaSymbol::Red, 1);
+                    mana_land(&mut game, alice, "Other land", &[vec![ManaSymbol::Green]], false, Some(pays_life));
+                    let source = mana_land(&mut game, alice, "Counter source", &[], false, None);
+                    game.object_mut(source).unwrap().add_counters(crate::CounterType::Charge, counters);
+                    game.object_mut(source).unwrap().abilities_mut().push(
+                        crate::Ability::mana_with_effects(crate::TotalCost::free(), effects.clone()));
+                    if adds_a_counter {
+                        // Its cost makes the source worth one more: left to the search.
+                        let helper = mana_land(&mut game, alice, "Helper", &[], false, None);
+                        let put = Cost::validated_effect(Effect::put_counters(
+                            crate::CounterType::Charge, 1, ChooseSpec::SpecificObject(source),
+                        ));
+                        game.object_mut(helper).unwrap().abilities_mut().push(crate::Ability::mana_with_effects(
+                            crate::TotalCost::from_costs(vec![put]), vec![Effect::add_mana(vec![ManaSymbol::Blue])]));
+                    }
+                    game.refresh_continuous_state().unwrap();
+                    if adds_a_counter {
+                        let cost = ManaCost::new().add_generic(counters + 4);
+                        let request = request(&game, alice, ObjectId::from_raw(9_999), cost);
+                        assert!(!quantity_bound(&game, &request));
+                    } else {
+                        assert_bound_is_exact(&game, alice, counters + 2);
+                    }
+                }
+            }
+        }
+    }
+
     #[test]
     fn large_delve_payment_is_not_lost_to_equivalent_pip_permutations() {
         let (mut game, alice) = game();

@@ -110,6 +110,10 @@ impl CharacteristicDefiningPT {
 }
 
 impl StaticAbilityKind for CharacteristicDefiningPT {
+    fn only_modifies_power_and_toughness(&self) -> bool {
+        true
+    }
+
     fn id(&self) -> StaticAbilityId {
         StaticAbilityId::CharacteristicDefiningPT
     }

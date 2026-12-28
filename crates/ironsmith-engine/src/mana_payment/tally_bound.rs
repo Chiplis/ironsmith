@@ -11,7 +11,7 @@
 //! it declines (answers "maybe") whenever any of these could happen:
 //! triggered mana abilities (CR 605.1b), mana or tap replacement effects, mana
 //! abilities that are repeatable (no tap, sacrifice or exhaust cost), outputs
-//! of unknown or variable size, side effects other than a short reviewed list,
+//! of unknown size, side effects other than a short reviewed list,
 //! mana abilities outside the battlefield or usable by other players, spending
 //! permissions, and continuous effects that could change with a tapped
 //! permanent or, when a counted ability has a non-tap cost or a side effect,
@@ -21,7 +21,9 @@ use crate::ability::{AbilityKind, ActivatedAbilityRuntimeExt as _};
 use crate::derived_view::DerivedGameView;
 use crate::effect::Value;
 use crate::game_state::GameState;
+use crate::ids::PlayerId;
 use crate::mana::ManaSymbol;
+use crate::target::{ObjectFilter, PlayerFilter};
 use crate::zone::Zone;
 
 use super::ManaPaymentRequest;
@@ -35,6 +37,8 @@ const G: u8 = 16;
 const C: u8 = 32;
 const ANY_COLOR: u8 = W | U | B | R | G;
 const ANY: u8 = ANY_COLOR | C;
+/// Larger counted amounts are left to the search.
+const MOST_UNITS: u32 = 4096;
 
 fn symbol_mask(symbol: ManaSymbol) -> Option<u8> {
     Some(match symbol {
@@ -59,8 +63,74 @@ fn fixed_amount(value: &Value) -> Option<u32> {
     }
 }
 
+/// Whether the filter asks only about the object itself: its types, colors
+/// and controller. A permanent that leaves can take an object out of the
+/// matches of such a filter, never put one in.
+pub(super) fn asks_about_one_object(filter: &ObjectFilter) -> bool {
+    let mut rest = filter.clone();
+    rest.zone = None;
+    rest.controller = None;
+    rest.owner = None;
+    rest.card_types.clear();
+    rest.all_card_types.clear();
+    rest.excluded_card_types.clear();
+    rest.subtypes.clear();
+    rest.all_subtypes.clear();
+    rest.excluded_subtypes.clear();
+    rest.supertypes.clear();
+    rest.excluded_supertypes.clear();
+    rest.type_or_subtype_union = false;
+    rest.union_surface = Default::default();
+    rest.colors = None;
+    rest.required_colors = None;
+    rest.excluded_colors = Default::default();
+    rest.colorless = false;
+    rest.token = false;
+    rest.nontoken = false;
+    rest.other = false;
+    rest == ObjectFilter::default()
+}
+
+/// The amount of an ability's output, where a count is read from the board as
+/// it stands. Tapping and adding mana do not change it, and a permanent that
+/// leaves can only lower a count of permanents by what they are. `counters` is
+/// set when the amount is the counters on the source, which could also go up.
+fn counted_amount(
+    game: &GameState,
+    value: &Value,
+    source: &crate::object::Object,
+    controller: PlayerId,
+    counters: &mut bool,
+) -> Option<u32> {
+    match value {
+        Value::Fixed(_) => fixed_amount(value),
+        Value::SurfaceHinted { value, .. } => counted_amount(game, value, source, controller, counters),
+        // "For each charge counter on this artifact" (Everflowing Chalice).
+        Value::CountersOnSource(kind) => {
+            *counters = true;
+            Some(source.counters.get(kind).copied().unwrap_or(0))
+        }
+        // "For each Elf you control" (Elvish Archdruid).
+        Value::Count(filter)
+            if filter.zone == Some(Zone::Battlefield)
+                && matches!(filter.controller, None | Some(PlayerFilter::You))
+                && filter.owner.is_none()
+                && asks_about_one_object(filter) =>
+        {
+            let ctx = crate::effects::ExecutionContext::new_default(source.id, controller);
+            u32::try_from(crate::effects::helpers::resolve_value(game, value, &ctx).ok()?.max(0)).ok()
+        }
+        _ => None,
+    }
+    .filter(|&amount| amount <= MOST_UNITS)
+}
+
 /// Units one activation can add, each as the set of symbols it could be.
-fn production_units(production: ManaProduction<'_>, units: &mut Vec<u8>) -> Option<()> {
+fn production_units(
+    production: ManaProduction<'_>,
+    mut amount_of: impl FnMut(&Value) -> Option<u32>,
+    units: &mut Vec<u8>,
+) -> Option<()> {
     match production {
         ManaProduction::Fixed { symbols, .. } => {
             for &symbol in symbols {
@@ -68,7 +138,7 @@ fn production_units(production: ManaProduction<'_>, units: &mut Vec<u8>) -> Opti
             }
         }
         ManaProduction::Repeated { symbols, amount, .. } => {
-            for _ in 0..fixed_amount(amount)? {
+            for _ in 0..amount_of(amount)? {
                 for &symbol in symbols {
                     units.push(symbol_mask(symbol)?);
                 }
@@ -76,7 +146,7 @@ fn production_units(production: ManaProduction<'_>, units: &mut Vec<u8>) -> Opti
         }
         ManaProduction::ChooseColors { amount, available, .. } => {
             let mask = available.iter().fold(0u8, |mask, &color| mask | color_mask(color));
-            for _ in 0..fixed_amount(amount)? {
+            for _ in 0..amount_of(amount)? {
                 units.push(mask);
             }
         }
@@ -84,8 +154,14 @@ fn production_units(production: ManaProduction<'_>, units: &mut Vec<u8>) -> Opti
         | ManaProduction::CommanderIdentity { amount, .. }
         | ManaProduction::DraftChosenColors { amount, .. }
         | ManaProduction::DeckChosenColors { amount, .. } => {
-            for _ in 0..fixed_amount(amount)? {
+            for _ in 0..amount_of(amount)? {
                 units.push(ANY_COLOR);
+            }
+        }
+        // "Any type that a land you control could produce": some type.
+        ManaProduction::LandProducedTypes { amount, .. } => {
+            for _ in 0..amount_of(amount)? {
+                units.push(ANY);
             }
         }
         // "One mana of any color among ..." (Mox Amber) and the imprinted
@@ -395,6 +471,7 @@ fn rules_out_payment_inner(
         let mut stateful = false;
         let mut changes_only_life = true;
         let mut counted: Vec<String> = Vec::new();
+        let mut counts_counters = false;
         let mut skipped_object_count_condition = false;
         let mut skipped_other_condition = false;
         for object in super::color_reachability::bound_sources(game, view) {
@@ -490,6 +567,12 @@ fn rules_out_payment_inner(
                 {
                     continue;
                 }
+                // A card back in a hand can be a source there (Elvish Spirit Guide).
+                if costs.iter().any(|cost| cost.effect_ref().is_some_and(|effect| {
+                    effect.downcast_ref::<crate::effects::ReturnToHandEffect>().is_some()
+                })) {
+                    return bail("returns-to-hand");
+                }
                 let taps = costs.iter().any(|cost| cost.requires_tap());
                 if taps && cannot_tap && controller == request.payer {
                     continue;
@@ -550,7 +633,7 @@ fn rules_out_payment_inner(
                         // makes no mana at all.
                         let read_now = match production {
                             ManaProduction::ColorsAmong { filter, choose_one, .. }
-                                if !GameState::filter_reads_tapped_state_or_activation_history(filter, true) =>
+                                if !GameState::object_filter_is_tap_sensitive(filter) =>
                             {
                                 Some(choose_one)
                             }
@@ -572,7 +655,12 @@ fn rules_out_payment_inner(
                             } else {
                                 produced.extend(masks);
                             }
-                        } else if production_units(production, &mut produced).is_none() {
+                        } else if production_units(
+                            production,
+                            |value| counted_amount(game, value, object, controller, &mut counts_counters),
+                            &mut produced,
+                        )
+                        .is_none() {
                             crate::perf::tier_note("tally production", || object.name.to_string());
                             return bail("production");
                         }
@@ -636,6 +724,11 @@ fn rules_out_payment_inner(
         if crate::perf::tiers_enabled() {
             LAST_COUNTED.with(|last| *last.borrow_mut() = counted.join(", "));
         }
+        // Only an activation that changes more than tapped state, mana and life
+        // could put a counter on a source, or a replacement of that life change.
+        if stateful && counts_counters && !life_cannot_matter() {
+            return bail("counters");
+        }
         // A life total cannot change how many objects a filter matches.
         if stateful
             && (skipped_other_condition || (skipped_object_count_condition && !changes_only_life))
@@ -643,7 +736,12 @@ fn rules_out_payment_inner(
             return bail("unmet-condition");
         }
         if stateful
-            && !super::color_reachability::stable_characteristics(game, view)
+            && !(if skipped_object_count_condition {
+                // Power may differ, and such a count may ask about power.
+                super::color_reachability::stable_characteristics(game, view, !changes_only_life)
+            } else {
+                super::color_reachability::abilities_can_only_be_lost(game, view, !changes_only_life)
+            })
             && !life_cannot_matter()
         {
             crate::perf::tier_note("tally stateful", || format!(

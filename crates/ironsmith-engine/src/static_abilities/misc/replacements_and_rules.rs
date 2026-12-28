@@ -819,6 +819,10 @@ impl WouldPutCountersOrEnterWithCountersMatcher {
 }
 
 impl ReplacementMatcher for WouldPutCountersOrEnterWithCountersMatcher {
+    fn may_match_event_kind(&self, kind: crate::events::EventKind) -> bool {
+        matches!(kind, crate::events::EventKind::PutCounters | crate::events::EventKind::EnterBattlefield)
+    }
+
     fn matches_entry_counter_kind(&self, kind: CounterType) -> bool {
         (self.player_filter.is_none() || self.includes_permanents)
             && self.counter_type.is_none_or(|required| required == kind)
@@ -2591,6 +2595,10 @@ struct ConditionalWouldDrawCardMatcher {
 }
 
 impl ReplacementMatcher for ConditionalWouldDrawCardMatcher {
+    fn may_match_event_kind(&self, kind: crate::events::EventKind) -> bool {
+        matches!(kind, crate::events::EventKind::Draw)
+    }
+
     fn ignores_event_amount(&self) -> bool {
         true
     }
@@ -2980,6 +2988,10 @@ struct WouldDrawByPlayerMatcher {
 }
 
 impl ReplacementMatcher for WouldDrawByPlayerMatcher {
+    fn may_match_event_kind(&self, kind: crate::events::EventKind) -> bool {
+        matches!(kind, crate::events::EventKind::Draw)
+    }
+
     fn ignores_event_amount(&self) -> bool {
         true
     }
@@ -3485,6 +3497,10 @@ impl WouldGoToGraveyardFromAnywhereMatcher {
 }
 
 impl ReplacementMatcher for WouldGoToGraveyardFromAnywhereMatcher {
+    fn may_match_event_kind(&self, kind: crate::events::EventKind) -> bool {
+        matches!(kind, crate::events::EventKind::Discard | crate::events::EventKind::ZoneChange)
+    }
+
     fn ignores_event_amount(&self) -> bool {
         true
     }
@@ -4130,6 +4146,9 @@ impl WouldEnterFromZoneMatcher {
 }
 
 impl ReplacementMatcher for WouldEnterFromZoneMatcher {
+    fn may_match_event_kind(&self, kind: crate::events::EventKind) -> bool {
+        self.enter_matcher.may_match_event_kind(kind)
+    }
 
     fn matches_prepared_event(&self, event: &dyn GameEventType, ctx: &crate::events::context::PreparedEventContext) -> bool {
         self.enter_matcher.matches_prepared_event(event, ctx) && self.origin_allowed(event, ctx.game)
@@ -4354,6 +4373,10 @@ struct ConditionalWouldChangeLifeMatcher {
 }
 
 impl ReplacementMatcher for ConditionalWouldChangeLifeMatcher {
+    fn may_match_event_kind(&self, kind: crate::events::EventKind) -> bool {
+        kind == if self.loss { crate::events::EventKind::LifeLoss } else { crate::events::EventKind::LifeGain }
+    }
+
     fn ignores_event_amount(&self) -> bool {
         true
     }
@@ -5595,6 +5618,10 @@ impl StaticAbilityKind for ConvertUnspentMana {
 #[derive(Debug, Clone)]
 pub(crate) struct ChosenPlayersDamageMatcher { pub ability_source: ObjectId }
 impl ReplacementMatcher for ChosenPlayersDamageMatcher {
+    fn may_match_event_kind(&self, kind: crate::events::EventKind) -> bool {
+        matches!(kind, crate::events::EventKind::Damage)
+    }
+
     fn ignores_event_amount(&self) -> bool {
         true
     }

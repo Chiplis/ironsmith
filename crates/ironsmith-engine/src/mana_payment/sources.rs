@@ -411,6 +411,22 @@ impl<'a> ManaSourceAnalysis<'a> {
     }
 }
 
+/// Whether an ability can trigger while a cost is being paid and add mana at
+/// once (CR 605.1b): it has to listen for a mana ability or for mana. One that
+/// adds mana for another event, "whenever you cast a spell, add {R}", waits
+/// for the stack (CR 605.3b) and cannot help pay. These are the two events
+/// `game_loop::is_triggered_mana_ability` accepts; a matcher that does not say
+/// what it listens for counts as listening for them.
+pub(crate) fn may_be_triggered_mana_ability(
+    trigger: &crate::triggers::Trigger,
+    effects: &crate::resolution::ResolutionProgram,
+) -> bool {
+    use crate::events::EventKind;
+    trigger.subscribed_kinds().is_none_or(|kinds| {
+        kinds.iter().any(|kind| matches!(kind, EventKind::ManaAdded | EventKind::AbilityActivated))
+    }) && effects.all_effects().into_iter().any(|effect| effect.contains_mana_production())
+}
+
 /// Until a trigger is represented in the compact model it must participate in
 /// exact simulation, and a printed-output bound cannot prove unpayability.
 pub(crate) fn has_potential_mana_triggers(game: &GameState, view: &DerivedGameView<'_>) -> bool {
@@ -428,7 +444,7 @@ pub(crate) fn has_potential_mana_triggers(game: &GameState, view: &DerivedGameVi
         game.objects_map().values().any(|object| {
             view.abilities_rc(object.id).is_some_and(|abilities| abilities.iter().any(|ability| {
                 ability.functions_in(&object.zone) && matches!(&ability.kind, AbilityKind::Triggered(trigger)
-                    if trigger.effects.all_effects().into_iter().any(|effect| effect.contains_mana_production()))
+                    if may_be_triggered_mana_ability(&trigger.trigger, &trigger.effects))
             }))
         })
     };
@@ -1285,6 +1301,24 @@ mod tests {
             .expect("an unrelated event subscription cannot affect tap-only mana payment");
         assert_eq!(projected.output.green, 1);
         assert_eq!(projected.output.total(), 1);
+    }
+
+    #[test]
+    fn spell_cast_mana_trigger_does_not_open_the_payment_search() {
+        let trigger = |trigger| Ability::triggered(trigger, vec![Effect::add_mana(vec![ManaSymbol::Red])]);
+        for (ability, expected) in [
+            (trigger(crate::triggers::Trigger::spell_cast(None, PlayerFilter::You)), false),
+            (trigger(crate::triggers::Trigger::player_taps_for_mana(
+                PlayerFilter::You, crate::target::ObjectFilter::land())), true),
+        ] {
+            let (mut game, mut request) =
+                fixture(TotalCost::from_cost(Cost::tap()), vec![ManaSymbol::Red], vec![]);
+            game.object_mut(request.source).unwrap().abilities_mut().push(ability);
+            game.refresh_continuous_state().unwrap();
+            assert_eq!(has_potential_mana_triggers(&game, &DerivedGameView::new(&game)), expected);
+            request.cost = ManaCost::from_pips(vec![vec![ManaSymbol::Red]; 2]);
+            assert_eq!(crate::mana_payment::check_mana_payment(&game, &request).is_ok(), expected);
+        }
     }
 
     #[test]

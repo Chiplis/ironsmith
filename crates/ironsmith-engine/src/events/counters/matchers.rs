@@ -215,6 +215,10 @@ impl WouldRemovePlayerCountersMatcher {
     }
 }
 impl ReplacementMatcher for WouldRemovePlayerCountersMatcher {
+    fn may_match_event_kind(&self, kind: crate::events::EventKind) -> bool {
+        matches!(kind, crate::events::EventKind::RemoveCounters)
+    }
+
     fn ignores_event_amount(&self) -> bool {
         true
     }
