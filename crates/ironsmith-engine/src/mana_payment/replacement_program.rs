@@ -99,10 +99,8 @@ impl CompiledManaReplacements {
                 return None;
             }
             let predicate = matcher.mana_predicate()?;
-            if !hypothetical && GameState::filter_reads_tapped_state_or_activation_history(
-                predicate.source_filter,
-                true,
-            ) || (effect.replacement.mana_transformation().is_none()
+            if !hypothetical && GameState::object_filter_is_tap_sensitive(predicate.source_filter)
+                || (effect.replacement.mana_transformation().is_none()
                 && !effect.replacement.needs_mana_color_choice())
             {
                 return None;

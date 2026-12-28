@@ -57,6 +57,7 @@ pub(crate) use life_payments::PreparedLifePayment;
 mod announcement_visibility;
 mod duration_windows;
 mod mana_activation_guards;
+mod mana_activation_reads;
 pub(crate) use duration_windows::DurationWindowStart;
 mod monarch;
 mod permanent_links;
@@ -8812,15 +8813,6 @@ impl GameState {
         }
     }
 
-    fn anthem_value_is_mana_sensitive(value: &crate::static_abilities::AnthemValue) -> bool {
-        use crate::static_abilities::AnthemValue;
-        match value {
-            AnthemValue::Fixed(_) => false,
-            AnthemValue::Dynamic(value) => Self::value_is_tap_sensitive(value),
-            AnthemValue::PerCount { .. } | AnthemValue::CappedPerCount { .. } => true,
-        }
-    }
-
     fn continuous_effect_is_tap_sensitive(effect: &ContinuousEffect) -> bool {
         effect
             .condition
@@ -8861,51 +8853,6 @@ impl GameState {
         }
     }
 
-    fn condition_is_mana_sensitive(condition: &crate::ConditionExpr) -> bool {
-        use crate::ConditionExpr;
-        match condition {
-            // Counts over what is on the battlefield or in a zone now
-            // (metalcraft, "if you control a Mountain"): a mana activation
-            // moves nothing, so only a filter on tapped state or activation
-            // history can change the count.
-            ConditionExpr::CountComparison {
-                count: ironsmith_core::AnthemCountExpression::MatchingFilter(filter),
-                ..
-            }
-            | ConditionExpr::YouControl(filter)
-            | ConditionExpr::OpponentControls(filter)
-            | ConditionExpr::PlayerControls { filter, .. }
-            | ConditionExpr::PlayerHasAtLeast { filter, .. }
-            | ConditionExpr::PlayerControlsExactly { filter, .. } => {
-                Self::object_filter_is_tap_sensitive(filter)
-            }
-            ConditionExpr::And(left, right) | ConditionExpr::Or(left, right) => {
-                Self::condition_is_mana_sensitive(left) || Self::condition_is_mana_sensitive(right)
-            }
-            ConditionExpr::Not(inner) => Self::condition_is_mana_sensitive(inner),
-            ConditionExpr::ValueComparison { left, right, .. } => {
-                Self::value_is_tap_sensitive(left) || Self::value_is_tap_sensitive(right)
-            }
-            // A plain mana activation cannot advance the turn or change the
-            // source's casting history. Unknown conditions remain dependencies.
-            ConditionExpr::PlayerCardsInHandOrFewer {
-                player: crate::target::PlayerFilter::You,
-                ..
-            } => false,
-            // Nor can tapping a source and adding mana change a graveyard.
-            ConditionExpr::PlayerHasCardTypesInGraveyardOrMore { .. }
-            | ConditionExpr::YourTurn
-            | ConditionExpr::SourceWasCast
-            | ConditionExpr::ThisSpellEscaped
-            | ConditionExpr::ThisSpellWasCastFromZone(_)
-            | ConditionExpr::ThisSpellWasCastFromNonHand
-            | ConditionExpr::ThisSpellWasForetold => false,
-            // X is announced before any cost is paid (CR 601.2b).
-            ConditionExpr::XValueAtLeast(_) => false,
-            _ => true,
-        }
-    }
-
     fn effect_target_is_tap_sensitive(target: &EffectTarget) -> bool {
         match target {
             EffectTarget::Filter(filter) => Self::object_filter_is_tap_sensitive(filter),
@@ -8931,42 +8878,6 @@ impl GameState {
             }
             _ => false,
         }
-    }
-
-    fn value_is_tap_sensitive(value: &crate::effect::Value) -> bool {
-        match value {
-            crate::effect::Value::Fixed(_)
-            | crate::effect::Value::LifeLostThisTurn(crate::target::PlayerFilter::You)
-            | crate::effect::Value::LifeGainedThisTurn(crate::target::PlayerFilter::You)
-            // Tapping a source and adding mana changes no life total.
-            | crate::effect::Value::LifeTotal(_)
-            | crate::effect::Value::StartingLifeTotal(_)
-            | crate::effect::Value::MaximumLifeTotal(_) | crate::effect::Value::MinimumLifeTotal(_) => false,
-            crate::effect::Value::SurfaceHinted { value, .. }
-            | crate::effect::Value::Scaled(value, _)
-            | crate::effect::Value::DividedRoundedDown(value, _)
-            | crate::effect::Value::HalfRoundedDown(value) => Self::value_is_tap_sensitive(value),
-            crate::effect::Value::Add(left, right) | crate::effect::Value::Min(left, right) => {
-                Self::value_is_tap_sensitive(left) || Self::value_is_tap_sensitive(right)
-            }
-            crate::effect::Value::Count(filter)
-            | crate::effect::Value::CountScaled(filter, _)
-            | crate::effect::Value::GreatestCount(filter)
-            | crate::effect::Value::LeastCount(filter)
-            | crate::effect::Value::TotalPower(filter)
-            | crate::effect::Value::TotalToughness(filter) => {
-                Self::object_filter_is_tap_sensitive(filter)
-            }
-            // Anything else may read the pool or the battlefield in ways this
-            // classifier does not model.
-            _ => true,
-        }
-    }
-
-    fn object_filter_is_tap_sensitive(filter: &crate::target::ObjectFilter) -> bool {
-        // This classifier is also used across a complete mana activation,
-        // which can change the source's activation history as well as tap it.
-        Self::filter_reads_tapped_state_or_activation_history(filter, true)
     }
 
     /// Keeps the cached continuous state through a mana activation the caller

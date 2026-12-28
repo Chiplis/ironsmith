@@ -550,7 +550,7 @@ fn rules_out_payment_inner(
                         // makes no mana at all.
                         let read_now = match production {
                             ManaProduction::ColorsAmong { filter, choose_one, .. }
-                                if !GameState::filter_reads_tapped_state_or_activation_history(filter, true) =>
+                                if !GameState::object_filter_is_tap_sensitive(filter) =>
                             {
                                 Some(choose_one)
                             }

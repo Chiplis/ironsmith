@@ -8544,6 +8544,94 @@ mod tests {
         assert_eq!(game.player(alice).unwrap().graveyard.len(), 30);
     }
 
+    /// `count` lands that tap for one mana of `color`.
+    fn plain_lands(game: &mut GameState, owner: PlayerId, color: ManaSymbol, count: usize) -> Vec<ObjectId> {
+        (0..count)
+            .map(|_| mana_land(game, owner, "Plain land", &[vec![color]], false, Some(false)))
+            .collect()
+    }
+
+    /// The most generic mana the bound still calls payable, which must be
+    /// exactly what the complete search can pay.
+    fn assert_bound_is_exact(game: &GameState, payer: PlayerId, most: u32) {
+        for amount in [most, most + 1] {
+            let request = request(game, payer, ObjectId::from_raw(9_999), ManaCost::new().add_generic(amount));
+            let ruled_out = super::super::tally_bound::rules_out_payment(
+                game, &request, &DerivedGameView::new(game),
+            );
+            assert_eq!(ruled_out, amount > most, "{amount} mana");
+            let searched = ManaPaymentPlanner {
+                skip_affordability_gate: true,
+                ..Default::default()
+            }
+            .first_plan(game, &request);
+            assert_eq!(searched.is_ok(), amount <= most, "{amount} mana");
+        }
+    }
+
+    /// A creature that gets +X/+0 for a number the board shows.
+    fn creature_with_bonus(game: &mut GameState, owner: PlayerId, bonus: crate::static_abilities::AnthemValue) {
+        use crate::static_abilities::StaticAbility;
+        let creature = CardBuilder::new(CardId::new(), "Creature with a bonus")
+            .card_types(vec![CardType::Creature])
+            .power_toughness(crate::card::PowerToughness::fixed(0, 4))
+            .build();
+        let creature = game.create_object_from_card(&creature, owner, Zone::Battlefield);
+        // As a compiled card carries it, by its model.
+        let bonus = StaticAbility::from_model(crate::static_abilities::CompiledStaticAbility {
+            id: Some(crate::static_abilities::StaticAbilityId::Anthem),
+            label: "a bonus".to_owned(),
+            payload: ironsmith_core::StaticAbilityPayload::Anthem(
+                ironsmith_core::Anthem::for_source(0, 0).with_values(bonus, crate::static_abilities::AnthemValue::Fixed(0)),
+            ),
+        });
+        game.object_mut(creature).unwrap().abilities_mut().push(crate::Ability::static_ability(bonus));
+    }
+
+    #[test]
+    fn a_bonus_counted_from_the_board_does_not_turn_the_quantity_bound_off() {
+        use crate::effect::Value;
+        use crate::static_abilities::{AnthemCountExpression, AnthemValue};
+        use crate::target::{ObjectFilter, PlayerFilter};
+        let fresh = game;
+        let artifacts = || ObjectFilter::artifact().you_control();
+        // Emissary Escort: "+X/+0, where X is the greatest mana value among
+        // other artifacts you control". Paying mana moves none of these.
+        for bonus in [
+            AnthemValue::Dynamic(Value::GreatestManaValue(artifacts())),
+            AnthemValue::PerCount { multiplier: 1, count: AnthemCountExpression::GreatestManaValueAmong(artifacts()) },
+            AnthemValue::PerCount { multiplier: 1, count: AnthemCountExpression::MatchingFilter(artifacts()) },
+            AnthemValue::PerCount { multiplier: 1, count: AnthemCountExpression::CommanderCastCount(PlayerFilter::You) },
+        ] {
+            let (mut game, alice) = fresh();
+            plain_lands(&mut game, alice, ManaSymbol::Red, 4);
+            plain_lands(&mut game, alice, ManaSymbol::Blue, 2);
+            creature_with_bonus(&mut game, alice, bonus);
+            game.refresh_continuous_state().unwrap();
+            assert!(!game.mana_activation_may_change_derived_state());
+            assert_bound_is_exact(&game, alice, 6);
+            let source = game.new_object_id();
+            let request = request(&game, alice, source, ManaCost::new().add_generic(12));
+            assert!(plan_first_mana_payment(&game, &request).is_err());
+            assert_eq!(last_mana_payment_perf().visited_nodes, 0, "decided without a search");
+        }
+        // The same creature reading untapped lands or unspent mana does change.
+        for bonus in [
+            AnthemValue::PerCount {
+                multiplier: 1,
+                count: AnthemCountExpression::MatchingFilter(ObjectFilter::land().you_control().untapped()),
+            },
+            AnthemValue::Dynamic(Value::UnspentMana(PlayerFilter::You)),
+            AnthemValue::PerCount { multiplier: 1, count: AnthemCountExpression::TotalUnspentMana(PlayerFilter::You) },
+        ] {
+            let (mut game, alice) = fresh();
+            plain_lands(&mut game, alice, ManaSymbol::Red, 2);
+            creature_with_bonus(&mut game, alice, bonus);
+            game.refresh_continuous_state().unwrap();
+            assert!(game.mana_activation_may_change_derived_state());
+        }
+    }
+
     #[test]
     fn large_delve_payment_is_not_lost_to_equivalent_pip_permutations() {
         let (mut game, alice) = game();
