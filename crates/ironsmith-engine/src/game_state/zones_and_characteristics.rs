@@ -8765,8 +8765,8 @@ retain_original_types: false, retain_original_name: false,
                 return;
             }
             let AbilityKind::Triggered(triggered) = &ability.kind else { return };
-            mana_trigger |= triggered.effects.all_effects().into_iter()
-                .any(|effect| effect.contains_mana_production());
+            mana_trigger |= crate::mana_payment::may_be_triggered_mana_ability(
+                &triggered.trigger, &triggered.effects);
             state_trigger |= triggered.trigger.downcast_ref::<crate::triggers::StateTrigger>().is_some();
             match triggered.trigger.subscribed_kinds() {
                 None => triggers_on_any_kind = true,

@@ -55,7 +55,9 @@ pub(crate) use interactive::{
 pub(crate) use interactive::activate_mana_during_payment;
 pub use interactive::{manual_mana_abilities, manual_mana_abilities_checked};
 
-pub(crate) use sources::{has_mana_modifying_replacements, has_potential_mana_triggers};
+pub(crate) use sources::{
+    has_mana_modifying_replacements, has_potential_mana_triggers, may_be_triggered_mana_ability,
+};
 
 /// Native payment acknowledgement is separate from replacement-altered action counts.
 pub(crate) struct CompletedManaPayment {
