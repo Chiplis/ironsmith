@@ -5681,6 +5681,10 @@ impl StaticAbilityKind for Anthem {
         StaticAbilityId::Anthem
     }
 
+    fn only_modifies_power_and_toughness(&self) -> bool {
+        true
+    }
+
     fn structural_effect_filter(&self) -> Option<&ObjectFilter> {
         (!self.source_only).then_some(&self.filter)
     }
@@ -6517,6 +6521,10 @@ impl SetBasePowerToughnessForFilter {
 }
 
 impl StaticAbilityKind for SetBasePowerToughnessForFilter {
+    fn only_modifies_power_and_toughness(&self) -> bool {
+        true
+    }
+
     fn id(&self) -> StaticAbilityId {
         StaticAbilityId::SetBasePowerToughnessForFilter
     }
@@ -6626,6 +6634,10 @@ impl SetBasePowerForFilter {
 }
 
 impl StaticAbilityKind for SetBasePowerForFilter {
+    fn only_modifies_power_and_toughness(&self) -> bool {
+        true
+    }
+
     fn id(&self) -> StaticAbilityId {
         StaticAbilityId::SetBasePowerToughnessForFilter
     }
@@ -6718,6 +6730,10 @@ fn describe_static_iterated_value(value: &Value, possessive: &str) -> String {
 }
 
 impl StaticAbilityKind for SetBasePowerToughnessValueForFilter {
+    fn only_modifies_power_and_toughness(&self) -> bool {
+        true
+    }
+
     fn id(&self) -> StaticAbilityId {
         StaticAbilityId::SetBasePowerToughnessForFilter
     }

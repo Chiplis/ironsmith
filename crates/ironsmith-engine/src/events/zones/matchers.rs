@@ -467,6 +467,10 @@ impl ReplacementMatcher for WouldDieDamagedByFilteredSourceThisTurnMatcher {
 pub struct ThisWouldDieMatcher;
 
 impl ReplacementMatcher for ThisWouldDieMatcher {
+    fn may_match_event_kind(&self, kind: crate::events::EventKind) -> bool {
+        matches!(kind, crate::events::EventKind::ZoneChange)
+    }
+
     fn ignores_event_amount(&self) -> bool {
         true
     }
@@ -841,6 +845,11 @@ impl ReplacementMatcher for WouldBeExiledMatcher {
 pub struct ThisWouldGoToGraveyardMatcher;
 
 impl ReplacementMatcher for ThisWouldGoToGraveyardMatcher {
+    fn may_match_event_kind(&self, kind: crate::events::EventKind) -> bool {
+        // A discard is asked about again as the zone change it becomes.
+        matches!(kind, crate::events::EventKind::Discard | crate::events::EventKind::ZoneChange)
+    }
+
     fn ignores_event_amount(&self) -> bool {
         true
     }

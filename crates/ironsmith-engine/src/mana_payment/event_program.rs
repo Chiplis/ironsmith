@@ -50,7 +50,7 @@ pub(super) fn triggers_are_independent(game: &GameState, view: &DerivedGameView<
                     return true;
                 }
                 let filter_is_independent = |filter: &crate::target::ObjectFilter| {
-                    !GameState::filter_reads_tapped_state_or_activation_history(filter, true)
+                    !GameState::object_filter_is_tap_sensitive(filter)
                 };
                 let known = if let Some(matcher) = trigger
                     .trigger

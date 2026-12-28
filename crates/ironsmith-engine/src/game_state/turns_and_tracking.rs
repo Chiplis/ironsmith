@@ -4767,39 +4767,6 @@ impl GameState {
             && !self.derived_state_read_tapped()
     }
 
-    pub(crate) fn filter_reads_tapped_state_or_activation_history(
-        filter: &crate::target::ObjectFilter,
-        include_activation_history: bool,
-    ) -> bool {
-        let reads_nested = |nested: &crate::target::ObjectFilter| {
-            Self::filter_reads_tapped_state_or_activation_history(
-                nested,
-                include_activation_history,
-            )
-        };
-        (include_activation_history && filter.ability_activated_this_turn)
-            || filter.tapped
-            || filter.untapped
-            || filter.targets_object.as_deref().is_some_and(reads_nested)
-            || filter
-                .targets_only_object
-                .as_deref()
-                .is_some_and(reads_nested)
-            || filter
-                .attached_to_object
-                .as_deref()
-                .is_some_and(reads_nested)
-            || filter
-                .no_shared_creature_types_with
-                .iter()
-                .any(reads_nested)
-            || filter
-                .characteristic_relations
-                .iter()
-                .any(|relation| reads_nested(&relation.comparison))
-            || filter.any_of.iter().any(reads_nested)
-    }
-
     pub(super) fn mark_face_down_state_changed(&mut self, id: ObjectId) {
         self.effect_store.continuous_effects.record_face_change(id);
         self.restamp_object_stickers(id);

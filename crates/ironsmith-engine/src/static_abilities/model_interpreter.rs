@@ -3100,6 +3100,13 @@ impl StaticAbilityKind for StaticAbilityModelInterpreter {
             .is_some_and(StaticAbility::may_generate_continuous_effects)
     }
 
+    fn only_modifies_power_and_toughness(&self) -> bool {
+        // Every effect of this ability is its leaf's, apart from the payload
+        // that adds subtypes and abilities, which has none.
+        self.leaf_static_ability()
+            .is_some_and(StaticAbility::only_modifies_power_and_toughness)
+    }
+
     fn validate_mana_scalar_ranges(
         &self,
         game: &GameState,

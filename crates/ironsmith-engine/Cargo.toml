@@ -202,3 +202,7 @@ path = "tests/rulings_corpus/main.rs"
 [[test]]
 name = "reported_cards"
 path = "tests/reported_cards.rs"
+
+[[test]]
+name = "mana_payment_bound"
+path = "tests/mana_payment_bound.rs"

@@ -108,7 +108,7 @@ impl ManaProduction<'_> {
             Self::LandProducedTypes {
                 amount: Value::Fixed(_), player, filter,
                 source: crate::effects::ManaTypeSource::TriggeringEventProduced, ..
-            } if !crate::game_state::GameState::filter_reads_tapped_state_or_activation_history(filter, true) => player,
+            } if !crate::game_state::GameState::object_filter_is_tap_sensitive(filter) => player,
             Self::ImprintedColors => return true,
             _ => return false,
         };
