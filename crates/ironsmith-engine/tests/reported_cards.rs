@@ -371,19 +371,40 @@ fn alices_turns(g: &mut GameState, dm: &mut Player, count: usize) -> Vec<i32> {
     life
 }
 
+fn put_hellkite(g: &mut GameState) {
+    put(
+        g,
+        "Territorial Hellkite",
+        "Mana cost: {2}{R}{R}\nType: Creature — Dragon\nPower/Toughness: 6/5\nFlying, haste\nAt the beginning of combat on your turn, choose an opponent at random that this creature didn't attack during your last combat. This creature attacks that player this combat if able. If you can't choose an opponent this way, tap this creature.",
+        ALICE,
+        Zone::Battlefield,
+    );
+}
+
+#[test]
+fn territorial_hellkite_defaults_to_the_required_opponent_in_multiplayer() {
+    let carol = PlayerId(2);
+    let mut g = GameState::new(vec!["Alice".into(), "Bob".into(), "Carol".into()], 20);
+    g.turn.active_player = ALICE;
+    g.turn.priority_player = Some(ALICE);
+    for player in [ALICE, BOB, carol] {
+        library(&mut g, player, 10);
+    }
+    put_hellkite(&mut g);
+    // Player uses the first offered defender, just like the UI. Either
+    // opponent can be chosen first, but the next combat must hit the other.
+    alices_turns(&mut g, &mut Player::default(), 2);
+    assert_eq!(g.player(BOB).unwrap().life, 14);
+    assert_eq!(g.player(carol).unwrap().life, 14);
+}
+
 #[test]
 fn territorial_hellkite_rests_after_an_attack() {
     let mut g = game();
     let mut dm = Player::default();
     library(&mut g, ALICE, 20);
     library(&mut g, BOB, 20);
-    put(
-        &mut g,
-        "Territorial Hellkite",
-        "Mana cost: {2}{R}{R}\nType: Creature — Dragon\nPower/Toughness: 6/5\nFlying, haste\nAt the beginning of combat on your turn, choose an opponent at random that this creature didn't attack during your last combat. This creature attacks that player this combat if able. If you can't choose an opponent this way, tap this creature.",
-        ALICE,
-        Zone::Battlefield,
-    );
+    put_hellkite(&mut g);
     // Two players: attack, then nobody is left to choose, then attack again.
     assert_eq!(
         alices_turns(&mut g, &mut dm, 3),
