@@ -14,6 +14,7 @@ use ironsmith::triggers::TriggerQueue;
 use ironsmith::{GameState, ObjectId, PlayerId, Zone};
 
 const ALICE: PlayerId = PlayerId(0);
+const BOB: PlayerId = PlayerId(1);
 
 const FILLER: &str = "Mana cost: {9}\nType: Sorcery\nDraw a card.";
 const ISLAND: &str = "Type: Basic Land — Island\n({T}: Add {U}.)";
@@ -167,6 +168,12 @@ fn settle(g: &mut GameState, dm: &mut Player) {
     panic!("the stack never emptied");
 }
 
+fn on_battlefield(g: &GameState, name: &str) -> bool {
+    g.battlefield
+        .iter()
+        .any(|id| g.object(*id).is_some_and(|o| o.name == name))
+}
+
 fn library(g: &mut GameState, owner: PlayerId, cards: usize) {
     for i in 0..cards {
         put(
@@ -211,4 +218,57 @@ fn high_tide_mana_pays_for_the_next_spell() {
         "Think Twice draws a card; answers: {:#?}",
         dm.log
     );
+}
+
+fn kolaghans_command(options: Vec<&'static str>) {
+    let mut g = game();
+    let bear = put(
+        &mut g,
+        "Bear",
+        "Mana cost: {1}{G}\nType: Creature — Bear\nPower/Toughness: 2/2",
+        BOB,
+        Zone::Battlefield,
+    );
+    let relic = put(
+        &mut g,
+        "Relic",
+        "Mana cost: {2}\nType: Artifact",
+        BOB,
+        Zone::Battlefield,
+    );
+    let spell = put(
+        &mut g,
+        "Kolaghan's Command",
+        "Mana cost: {1}{B}{R}\nType: Instant\nChoose two —\n• Return target creature card from your graveyard to your hand.\n• Target player discards a card.\n• Destroy target artifact.\n• Kolaghan's Command deals 2 damage to any target.",
+        ALICE,
+        Zone::Hand,
+    );
+    mana(&mut g, "CBR");
+    let mut dm = Player {
+        options,
+        targets: vec![Target::Object(bear), Target::Object(relic)],
+        ..Default::default()
+    };
+    announce(&mut g, spell, &mut dm);
+    settle(&mut g, &mut dm);
+    assert!(
+        !on_battlefield(&g, "Relic"),
+        "the artifact is destroyed; answers: {:#?}",
+        dm.log
+    );
+    assert!(
+        !on_battlefield(&g, "Bear"),
+        "the 2/2 dies to 2 damage; answers: {:#?}",
+        dm.log
+    );
+}
+
+#[test]
+fn kolaghans_command_modes_in_printed_order() {
+    kolaghans_command(vec!["Destroy target artifact", "2 damage"]);
+}
+
+#[test]
+fn kolaghans_command_modes_picked_the_other_way_round() {
+    kolaghans_command(vec!["2 damage", "Destroy target artifact"]);
 }
