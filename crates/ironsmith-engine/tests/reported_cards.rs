@@ -305,3 +305,32 @@ fn volatile_stormdrake_asks_for_the_stolen_creatures_mana_value() {
     );
     assert!(on_battlefield(&g, "Volatile Stormdrake"));
 }
+
+#[test]
+fn compulsive_research_accepts_one_land() {
+    let mut g = game();
+    library(&mut g, BOB, 5);
+    put(&mut g, "Spell", FILLER, BOB, Zone::Hand);
+    let land = put(&mut g, "Island", ISLAND, BOB, Zone::Hand);
+    let spell = put(
+        &mut g,
+        "Compulsive Research",
+        "Mana cost: {2}{U}\nType: Sorcery\nTarget player draws three cards. Then that player discards two cards unless they discard a land card.",
+        ALICE,
+        Zone::Hand,
+    );
+    mana(&mut g, "CCU");
+    let mut dm = Player {
+        objects: vec![land],
+        targets: vec![Target::Player(BOB)],
+        ..Default::default()
+    };
+    announce(&mut g, spell, &mut dm);
+    settle(&mut g, &mut dm);
+    assert_eq!(
+        g.player(BOB).unwrap().graveyard.len(),
+        1,
+        "the land alone is enough; answers: {:#?}",
+        dm.log
+    );
+}
