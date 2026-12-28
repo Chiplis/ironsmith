@@ -3302,6 +3302,11 @@ pub fn bind_no_regeneration_rider(
     }
     // "That creature can't be regenerated." (Parallax Dementia) is singular.
     let singular = crate::word_primitives::first_is_any(&words, &["it", "that", "the"]);
+    // A delegated target declaration may wrap the destroy action.
+    // Bind the rider to the final action within that same instruction.
+    if let Some(EffectAst::Sequence { effects }) = effects.last_mut() {
+        return bind_no_regeneration_rider(effects, sentence, coordinated);
+    }
     let Some(EffectAst::SubjectVerb(SubjectVerbEffectAst { action, .. })) = effects.last_mut()
     else {
         return false;
@@ -3759,10 +3764,16 @@ pub fn bind_prevention_followup(effects: &mut Vec<EffectAst>, sentence: &[OwnedL
                 *effects.last_mut().expect("checked") = replacement;
                 return true;
             }
-            if sequence_grammar::parse_prevention_reflect_followup_shape(sentence) {
+            if let Some(recipient) = sequence_grammar::parse_prevention_reflect_followup_shape(sentence) {
+                let target = match recipient {
+                    sequence_grammar::PreventionReflectTarget::Any => TargetAst::AnyTarget(None),
+                    sequence_grammar::PreventionReflectTarget::PlayerOrPlaneswalker => {
+                        TargetAst::PlayerOrPlaneswalker(crate::target::PlayerFilter::Any, None)
+                    }
+                };
                 let follow_up = EffectAst::subject_verb_damage(
                     Value::EventValue(crate::effect::EventValueSpec::Amount),
-                    TargetAst::AnyTarget(None),
+                    target,
                 );
                 follow_up_effects.push(follow_up);
                 return true;

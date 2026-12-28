@@ -2817,7 +2817,8 @@ pub(super) fn chosen_type_behold_cost_preempts_generic_behold_exile_shape()
         .cost
         .as_all()
         .expect("chosen-type behold cost should be a cost sequence");
-    assert_eq!(costs.len(), 2);
+    assert_eq!(costs.len(), 3);
+    assert!(format!("{costs:#?}").contains("RevealTagged"));
     assert!(format!("{costs:#?}").contains("ChooseCreatureType"));
     assert!(format!("{costs:#?}").contains("beheld_chosen_type"));
     assert!(!format!("{costs:#?}").contains("MoveToZone"));

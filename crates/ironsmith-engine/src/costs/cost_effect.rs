@@ -382,7 +382,8 @@ fn tagged_unattach_cost_precheck(
                 // itself from whatever it is attached to; other forms
                 // unattach an object from the source (CR 701.3d).
                 object.attached_to.and_then(|target| target.object_id()) == Some(ctx.source)
-                    || (object.id == ctx.source && object.attached_to.is_some())
+                    || ((object.id == ctx.source || tag.as_str() == crate::tag::GRANTING_SOURCE_TAG)
+                        && object.attached_to.is_some())
             })
     });
     if valid {
@@ -748,6 +749,32 @@ impl CostPayer for CostEffect {
             return Err(CostPaymentError::InsufficientCardsInHand);
         }
 
+        // CR 601.2a: preflight can still see the proposed spell in its
+        // original zone. It will already be on the stack at payment, even
+        // when the exile action is wrapped in a result-tracking effect.
+        if matches!(ctx.reason, crate::costs::PaymentReason::CastSpell)
+            && let Some(exile) = transparent_cost_effect(&self.effect)
+                .downcast_ref::<crate::effects::ExileEffect>()
+            && let crate::target::ChooseSpec::Object(filter) = exile.spec.base()
+            && filter.zone == Some(crate::zone::Zone::Graveyard)
+            && filter.owner == Some(crate::target::PlayerFilter::You)
+            && filter.tagged_constraints.is_empty()
+            && let Some(player) = game.player(ctx.payer)
+            && player.graveyard.contains(&ctx.source)
+        {
+            use crate::filter::ObjectFilterExt as _;
+            let context = crate::filter::FilterContext::new(ctx.payer).with_source(ctx.source);
+            let available = player.graveyard.iter().filter(|&&id| {
+                id != ctx.source && game.object(id).is_some_and(|object| {
+                    object.kind == crate::object::ObjectKind::Card
+                        && filter.matches(object, &context, game)
+                        && !game.zone_move_is_prohibited(id, crate::zone::Zone::Exile)
+                })
+            }).count();
+            if available < exile.spec.count().min {
+                return Err(CostPaymentError::Other("not enough other cards to exile".into()));
+            }
+        }
         if let Some(evidence) = transparent_cost_effect(&self.effect)
             .downcast_ref::<crate::effects::CollectEvidenceEffect>()
         {

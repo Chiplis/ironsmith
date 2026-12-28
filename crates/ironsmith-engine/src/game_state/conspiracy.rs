@@ -1,4 +1,5 @@
 use super::*;
+use ironsmith_core::DraftAction;
 
 use crate::static_abilities::StaticAbilityId;
 
@@ -59,6 +60,12 @@ pub struct ConspiracyDraftState {
     round: u8,
     next_card_id: u64,
     ordinary_pick_count: usize,
+    random_progress: HashMap<u64, u8>,
+    // Clone with the transaction so a rejected pick cannot reroll a blind draw.
+    draft_rng: ChaCha12Rng,
+    waiting_packs: Vec<(PlayerId, PlayerId, Vec<DraftCard>)>,
+    skipped_packs: HashMap<PlayerId, usize>,
+    stopped: HashSet<PlayerId>,
     complete: bool,
     /// Who passed each player their current pack this round; absent for a
     /// pack its holder just opened.
@@ -83,12 +90,25 @@ fn draft_rules(
         })
 }
 
+fn has_draft_action(card: &DraftCard, action: DraftAction) -> bool {
+    draft_rules(&card.definition).any(|rule| rule.actions & action.bit() != 0)
+}
+
 fn is_drafted_face_up(definition: &crate::cards::CardDefinition) -> bool {
     draft_rules(definition).any(|rule| rule.face_up)
 }
 
 fn is_revealed_and_noted(definition: &crate::cards::CardDefinition) -> bool {
-    draft_rules(definition).any(|rule| rule.revealed)
+    // Revealing the pick does not by itself instruct anyone to note
+    // anything. Looking at a later pick, guessing it, and adding a pack
+    // are separate draft actions, not information supplied at this pick.
+    draft_rules(definition).any(|rule| {
+        rule.revealed && (rule.notes_passing_player
+            || rule.chosen_colors > 0
+            || rule.draft_actions().any(|action| {
+                action == ironsmith_core::DraftAction::RevealAndNoteDraftedCount
+            }))
+    })
 }
 
 /// How many colors a reveal-as-drafted card has players choose while it is
@@ -129,6 +149,30 @@ fn parse_draft_chosen_colors(note: &str, count: usize) -> Option<crate::color::C
 
 fn grants_exchange_pick(definition: &crate::cards::CardDefinition) -> bool {
     draft_rules(definition).any(|rule| rule.exchange_pick)
+}
+
+/// Only these five basic lands may be supplied outside a Limited pool.
+/// Snow basics and Wastes must have been drafted.
+pub(super) fn outside_pool_land(def: &crate::cards::CardDefinition) -> bool {
+    def.card.has_supertype(crate::types::Supertype::Basic)
+        && def.card.has_card_type(CardType::Land)
+        && matches!(def.name(), "Plains" | "Island" | "Swamp" | "Mountain" | "Forest")
+}
+
+/// Even without a format-wide four-copy cap, a printed ceiling applies.
+pub(super) fn count_drafted_copy(
+    available: &mut HashMap<String, usize>,
+    definition: &crate::cards::CardDefinition,
+) {
+    let tally = available.entry(definition.name().trim().to_ascii_lowercase()).or_default();
+    *tally = tally.saturating_add(1);
+    for ability in &definition.abilities {
+        if let AbilityKind::Static(ability) = &ability.kind
+            && let Some(Some(max)) = ability.deck_copy_limit()
+        {
+            *tally = (*tally).min(max as usize);
+        }
+    }
 }
 
 impl ConspiracyDraftState {
@@ -181,6 +225,11 @@ impl ConspiracyDraftState {
             round: 0,
             next_card_id: 1,
             ordinary_pick_count,
+            random_progress: HashMap::new(),
+            draft_rng: ChaCha12Rng::from_seed(rand::random()),
+            waiting_packs: Vec::new(),
+            skipped_packs: HashMap::new(),
+            stopped: HashSet::new(),
             complete: false,
             pack_passers: HashMap::new(),
         };
@@ -231,6 +280,7 @@ impl ConspiracyDraftState {
             let pack = self.wrap_pack(definitions);
             self.current_packs.insert(player, pack);
         }
+        self.stopped.clear();
         self.round += 1;
         Ok(())
     }
@@ -248,12 +298,23 @@ impl ConspiracyDraftState {
         Ok(())
     }
 
+    fn must_pick_blind(&self, player: PlayerId) -> bool {
+        self.drafted.get(&player).is_some_and(|cards| cards.iter().any(|card| {
+            card.visibility == DraftVisibility::FaceUp
+                && has_draft_action(card, DraftAction::FaceUpDraftAtRandom)
+        }))
+    }
+
+    fn must_pass(&self, player: PlayerId) -> bool {
+        self.stopped.contains(&player) || self.skipped_packs.get(&player).is_some_and(|n| *n > 0)
+    }
+
     fn apply_draft_step(&mut self, selections: Vec<DraftSelection>) -> Result<(), String> {
         let expected = self
             .players
             .iter()
             .filter(|player| {
-                self.current_packs
+                !self.must_pass(**player) && self.current_packs
                     .get(player)
                     .is_some_and(|pack| !pack.is_empty())
             })
@@ -270,19 +331,57 @@ impl ConspiracyDraftState {
             );
         }
 
+        // Pay skips on receipt of a nonempty pack, never on an empty seat.
+        for (&player, pack) in &self.current_packs {
+            if !pack.is_empty() && let Some(n) = self.skipped_packs.get_mut(&player) {
+                *n = n.saturating_sub(1);
+            }
+        }
         for selection in selections {
-            let extra = selection.exchange_face_up.is_some();
             let pack_len = self
                 .current_packs
                 .get(&selection.player)
                 .expect("validated current pack")
                 .len();
-            let required = self.ordinary_pick_count.min(pack_len) + usize::from(extra);
-            if selection.card_ids.len() != required {
-                return Err(format!(
-                    "player {:?} must draft {required} card(s)",
-                    selection.player
-                ));
+            let ordinary = self.ordinary_pick_count.min(pack_len);
+            let blind = self.must_pick_blind(selection.player);
+            let mut extra = selection.card_ids.len().checked_sub(ordinary)
+                .ok_or_else(|| format!("player {:?} must draft {ordinary} card(s)", selection.player))?;
+            // A request for extra cards consumes the corresponding number
+            // of previously drafted face-up abilities. Never consume a card
+            // that was picked in this same batch.
+            let pile = self.drafted.get_mut(&selection.player).expect("validated seat");
+            let mut exchanges = Vec::new();
+            if let Some(first) = selection.exchange_face_up {
+                if extra == 0 {
+                    return Err("exchange requires an additional pick".into());
+                }
+                exchanges.push(first);
+                exchanges.extend(pile.iter().filter(|c| c.id != first
+                        && c.visibility == DraftVisibility::FaceUp
+                        && grants_exchange_pick(&c.definition))
+                    .map(|c| c.id).take(extra - 1));
+                extra -= exchanges.len();
+            } else if extra > 0 && selection.card_ids.len() == pack_len
+                && let Some(source) = pile.iter_mut().find(|c| c.visibility == DraftVisibility::FaceUp
+                    && has_draft_action(c, DraftAction::DraftWholeBoosterPack))
+            {
+                source.visibility = DraftVisibility::FaceDown;
+                if has_draft_action(source, DraftAction::StopDraftingThisRound) {
+                    self.stopped.insert(selection.player);
+                }
+                extra = 0;
+            }
+            for source in pile.iter_mut().filter(|c| c.visibility == DraftVisibility::FaceUp
+                && has_draft_action(c, DraftAction::DraftAdditionalCard)
+                && has_draft_action(c, DraftAction::SkipNextPickAfterAdditional)).take(extra)
+            {
+                source.visibility = DraftVisibility::FaceDown;
+                *self.skipped_packs.entry(selection.player).or_default() += 1;
+                extra -= 1;
+            }
+            if extra != 0 {
+                return Err("additional picks require enough face-up draft abilities".into());
             }
             let mut unique = selection.card_ids.clone();
             unique.sort_unstable();
@@ -305,6 +404,12 @@ impl ConspiracyDraftState {
                     })?;
                 indices.push(index);
             }
+            if blind {
+                // IDs can be recognizable from an earlier pass. Never let
+                // the supplied positions control the identity of a blind pick.
+                use rand::seq::SliceRandom;
+                pack.shuffle(&mut self.draft_rng);
+            }
             indices.sort_unstable_by(|left, right| right.cmp(left));
             let mut picked = indices
                 .into_iter()
@@ -318,7 +423,7 @@ impl ConspiracyDraftState {
                     .unwrap_or(usize::MAX)
             });
 
-            if let Some(exchange) = selection.exchange_face_up {
+            for exchange in exchanges {
                 let drafted = self
                     .drafted
                     .get_mut(&selection.player)
@@ -343,6 +448,21 @@ impl ConspiracyDraftState {
             }
 
             for mut card in picked {
+                let pile = self.drafted.get_mut(&selection.player).expect("validated seat");
+                if let Some(previous) = pile.last_mut()
+                    && has_draft_action(previous, DraftAction::RevealNextDraftedAndNoteName)
+                {
+                    previous.public_note = Some(card.definition.name().to_string());
+                }
+                for source in pile.iter_mut().filter(|c| c.visibility == DraftVisibility::FaceUp
+                    && has_draft_action(c, DraftAction::TurnFaceDownAfterThreeRandomPicks))
+                {
+                    let progress = self.random_progress.entry(source.id).or_default();
+                    *progress += 1;
+                    if *progress >= 3 {
+                        source.visibility = DraftVisibility::FaceDown;
+                    }
+                }
                 if is_revealed_and_noted(&card.definition)
                     && notes_passing_player(&card.definition)
                 {
@@ -389,7 +509,14 @@ impl ConspiracyDraftState {
             }
         }
 
-        if self.current_packs.values().all(Vec::is_empty) {
+        // With only one eligible receiver the last-card handoff is
+        // mandatory. Keep the packs separate when several arrive together.
+        let receivers: Vec<_> = self.players.iter().copied().filter(|p| {
+            !self.must_pass(*p) && self.drafted[p].iter().any(|card| {
+                has_draft_action(card, DraftAction::ReceiveLastCards)
+            })
+        }).collect();
+        if self.waiting_packs.is_empty() && self.current_packs.values().all(Vec::is_empty) {
             return self.open_round();
         }
 
@@ -405,9 +532,21 @@ impl ConspiracyDraftState {
             };
             let destination = self.players[destination_index];
             let pack = self.current_packs.remove(&holder).unwrap_or_default();
-            passed.insert(destination, pack);
-            passers.insert(destination, holder);
+            if pack.len() == 1 && let [receiver] = receivers.as_slice() {
+                self.waiting_packs.push((*receiver, holder, pack));
+            } else if !pack.is_empty() {
+                passed.insert(destination, pack);
+                passers.insert(destination, holder);
+            }
         }
+        self.waiting_packs.retain_mut(|(receiver, holder, pack)| {
+            if passed.contains_key(receiver) {
+                return true;
+            }
+            passed.insert(*receiver, std::mem::take(pack));
+            passers.insert(*receiver, *holder);
+            false
+        });
         self.current_packs = passed;
         self.pack_passers = passers;
         Ok(())
@@ -415,13 +554,17 @@ impl ConspiracyDraftState {
 
     /// The current pack is visible only to the player presently holding it.
     pub fn current_pack_view(&self, viewer: PlayerId, holder: PlayerId) -> Vec<DraftCardView> {
+        if self.must_pass(holder) {
+            return Vec::new();
+        }
+        let visible = viewer == holder && !self.must_pick_blind(holder);
         self.current_packs
             .get(&holder)
             .into_iter()
             .flatten()
             .map(|card| DraftCardView {
                 id: card.id,
-                name: (viewer == holder).then(|| card.definition.name().to_string()),
+                name: visible.then(|| card.definition.name().to_string()),
                 face_up: false,
                 public_note: None,
             })
@@ -479,7 +622,7 @@ impl ConspiracyDraftState {
     }
 
     /// Validate a Conspiracy limited main deck against the player's completed
-    /// draft pool. Basic lands are available without limit; every other card
+    /// draft pool. Only the five ordinary basics are free; every other card
     /// must have been drafted, and conspiracies may never be in the deck.
     pub fn validate_deck(
         &self,
@@ -491,10 +634,7 @@ impl ConspiracyDraftState {
         }
         let mut available = HashMap::<String, usize>::new();
         for definition in self.card_pool(player)? {
-            let tally = available
-                .entry(definition.name().trim().to_ascii_lowercase())
-                .or_default();
-            *tally = tally.saturating_add(1);
+            count_drafted_copy(&mut available, &definition);
         }
         for definition in deck {
             if definition.card.has_card_type(CardType::Conspiracy) {
@@ -503,11 +643,7 @@ impl ConspiracyDraftState {
                     definition.name()
                 ));
             }
-            if definition
-                .card
-                .has_supertype(crate::types::Supertype::Basic)
-                && definition.card.has_card_type(CardType::Land)
-            {
+            if outside_pool_land(definition) {
                 continue;
             }
             let name = definition.name().trim().to_ascii_lowercase();
@@ -658,6 +794,25 @@ impl GameState {
         card: StableId,
         colors: crate::color::ColorSet,
     ) {
+        // Bind the marks to the deck construction rule itself, so a copy
+        // (including a copy made from an LKI snapshot) inherits the marks.
+        // A separately granted mana ability has no corresponding rule.
+        if let Some(id) = self.find_object_by_stable_id(card)
+            && let Some(object) = self.object_mut(id)
+        {
+            for ability in object.abilities_mut() {
+                if let AbilityKind::Static(rule) = &mut ability.kind
+                    && let Some(count) = rule.deck_color_choice_count()
+                {
+                    let mut marked =
+                        crate::static_abilities::DeckConstructionRuleText::with_color_choices(
+                            rule.display(), count,
+                        );
+                    marked.circled = Some(colors);
+                    *rule = crate::static_abilities::StaticAbility::new(marked);
+                }
+            }
+        }
         self.auxiliary_tracking_mut()
             .deck_construction_chosen_colors
             .insert(card, colors);
@@ -729,6 +884,14 @@ impl GameState {
         let Some(object) = self.object(source) else {
             return crate::color::ColorSet::COLORLESS;
         };
+        let abilities = self.current_abilities_shared(source)
+            .unwrap_or_else(|| object.abilities.clone());
+        if let Some(colors) = abilities.iter().find_map(|ability| match &ability.kind {
+            AbilityKind::Static(rule) => rule.0.circled_colors(),
+            _ => None,
+        }) {
+            return colors;
+        }
         if let Some(colors) = self
             .auxiliary_tracking
             .deck_construction_chosen_colors
@@ -736,7 +899,7 @@ impl GameState {
         {
             return *colors;
         }
-        deck_construction_color_choice_count(&object.abilities)
+        deck_construction_color_choice_count(&abilities)
             .map_or(crate::color::ColorSet::COLORLESS, default_deck_construction_colors)
     }
 
@@ -752,6 +915,11 @@ impl GameState {
                 continue;
             }
             for card in cards {
+                if has_draft_action(card, DraftAction::RevealNextDraftedAndNoteName)
+                    && let Some(name) = &card.public_note
+                {
+                    self.record_draft_noted_name(*player, card.definition.name(), name.clone());
+                }
                 if let Some(colors) = card.chosen_colors {
                     chosen.push((*player, card.definition.name().to_string(), colors));
                 }

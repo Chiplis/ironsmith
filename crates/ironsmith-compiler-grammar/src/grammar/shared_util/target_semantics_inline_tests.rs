@@ -122,6 +122,15 @@ fn qualified_any_target_exclusion_keeps_players_in_the_target_domain() {
     assert_eq!(player, PlayerFilter::Any);
     assert!(explicit_target.is_some());
     assert_eq!(filter.excluded_subtypes, [crate::types::Subtype::Dinosaur]);
+
+    let TargetAst::ObjectOrPlayer(filter, player, explicit_target) =
+        parse("any target that isn't a commander")
+    else {
+        panic!("expected a noncommander object or a player");
+    };
+    assert_eq!(player, PlayerFilter::Any);
+    assert!(explicit_target.is_some());
+    assert!(filter.noncommander);
 }
 
 #[test]

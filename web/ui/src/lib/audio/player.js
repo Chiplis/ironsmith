@@ -165,7 +165,7 @@ export function attachSoundControls() {
     else if (button.matches('.decision-submit-button')) playCue('basicloc_hightlight_on_selection');
     else if (button.matches('.pass-priority-btn')) playCue('ui_phaseladder_click');
     else if (button.matches('.settings-sheet-tab')) playCue('ui_main_page_state_change');
-    else if (button.closest('.settings-sheet, .topbar-menu-trigger, .topbar-brand-menu-trigger')) playCue('basicloc_generic_click');
+    else if (button.closest('.settings-sheet, .topbar-menu-trigger, .topbar-brand-menu-trigger, .topbar-build-trigger')) playCue('basicloc_generic_click');
   }
   const inspect = e => {
     // Entering the hand clears the field preview without closing a pinned card.

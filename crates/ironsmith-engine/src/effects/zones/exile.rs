@@ -382,6 +382,15 @@ impl ZoneMovementInstruction for ExileEffect {
         game: &mut GameState,
         ctx: &mut ExecutionContext,
     ) -> Result<SelectedZoneMovement, ExecutionError> {
+        // A second trigger cannot exile the card that a prior trigger
+        // already moved away from the stack (CR 400.7).
+        if matches!(self.spec.base(), ChooseSpec::Tagged(tag) if tag.as_str() == "triggering")
+            && let Some(cast) = ctx.triggering_event.as_ref()
+                .and_then(|event| event.downcast::<crate::events::SpellCastEvent>())
+            && !game.object(cast.spell).is_some_and(|object| object.zone == Zone::Stack)
+        {
+            return Ok(SelectedZoneMovement::Finished(EffectOutcome::count(0)));
+        }
         let objects = match super::resolve_zone_move_objects(game, ctx, &self.spec) {
             Ok(objects) => objects,
             Err(ExecutionError::InvalidTarget) => {

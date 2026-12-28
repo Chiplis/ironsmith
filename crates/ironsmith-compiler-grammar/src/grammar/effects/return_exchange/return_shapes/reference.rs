@@ -15,6 +15,20 @@ pub(super) fn classify_target(
         return Some(ReturnTargetShape::MultiTargetUnsupported);
     }
     let has_target = marker_anywhere(tokens, primitives::kw("target"));
+    // An indefinite named card is a choice from all of exile, even
+    // when this instruction appears on a token created by an exile cost.
+    if !has_target && tokens.len() > 4
+        && (tokens[0].is_word("an") || tokens[0].is_word("one"))
+        && tokens[1].is_word("exiled")
+        && tokens[2].is_word("card")
+        && tokens[3].is_word("named")
+    {
+        crate::word_claims::claim_tokens(&tokens[..2]);
+        return Some(ReturnTargetShape::UntargetedExiledCards {
+            filter_tokens: tokens[2..].to_vec(),
+            count: Some(crate::effect::ChoiceCount::exactly(1)),
+        });
+    }
     let has_exiled_cards = marker_anywhere(tokens, primitives::kw("exiled"))
         && (marker_anywhere(tokens, primitives::kw("cards"))
             || tokens

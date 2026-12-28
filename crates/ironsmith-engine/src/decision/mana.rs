@@ -15,10 +15,10 @@ mod resumable;
 pub use resumable::ManaAnalysisSession;
 pub(super) use resumable::{
     analysis_failure, can_lend_checked_root, resuming_suspended_session,
-    with_assumed_mana_for_presentation, with_checked_query,
+    with_checked_query,
 };
 pub(crate) use resumable::{
-    mana_payment_is_assumed, root_flag, root_simple_mana_analysis, with_bounded_payment_recheck,
+    mana_payment_is_assumed, root_flag, root_simple_mana_analysis, with_assumed_mana_for_presentation, with_bounded_payment_recheck,
     RootFlag,
 };
 
@@ -622,7 +622,26 @@ pub(crate) fn calculate_effective_activation_total_cost_without_grants(
     // dynamic and must still pass the later context-aware payment check.
     let mut amount_context =
         crate::effects::ExecutionContext::new_default(ability_source, activator);
+    if cost.dynamic_mana_cost().is_some_and(crate::linked_exile::price_uses_exiled_mana_value)
+        && let Some(index) = ability.and_then(|facts| facts.ability_index)
+        && let Some(chars) = view.calculated_characteristics_arc(ability_source)
+        && let Some(current) = chars.abilities.get(index)
+        && let AbilityKind::Activated(selected) = &current.kind
+    {
+        amount_context.linked_exile_owner = crate::linked_exile::LinkedExileOwner::capture_activation(
+            ability_source, selected.effects.linked_exile_pair, chars.abilities.origin(index),
+        );
+    }
     amount_context.announced_targets = Some(activation_targets(chosen_targets));
+    if let [Target::Object(id)] = chosen_targets
+        && cost.dynamic_mana_cost().is_some_and(activation_price_needs_target)
+        && let Some(object) = game.object(*id)
+    {
+        let snapshot = crate::snapshot::ObjectSnapshot::from_object_with_calculated_characteristics(
+            object, game,
+        );
+        amount_context.set_tagged_objects("__it__", vec![snapshot]);
+    }
     let mut components: Vec<_> = cost
         .costs()
         .iter()
@@ -707,7 +726,15 @@ pub(crate) fn calculate_effective_activation_total_cost_without_grants(
                 continue;
             }
 
-            if let Some(condition) = &increase.ability_condition
+            if let Some(filter) = increase.targeting_qualifier() {
+                if !chosen_targets.iter().any(|target| match target {
+                    crate::game_state::Target::Object(id) => game.object(*id)
+                        .is_some_and(|object| filter.matches(object, &source.context, game)),
+                    crate::game_state::Target::Player(_) => false,
+                }) {
+                    continue;
+                }
+            } else if let Some(condition) = &increase.ability_condition
                 && !crate::static_abilities::activated_ability_cost_condition_is_active_for_activation(
                     game, ability_source, source.id, condition, chosen_targets, ability,
                 ) { continue; }
@@ -937,6 +964,22 @@ pub fn calculate_effective_activation_mana_cost(
     let modifiers = activation_modifier_sources(game, source, &DerivedGameView::new(game));
     let reductions = activation_mana_reductions(game, source, &[], None, &modifiers);
     reductions.apply(game, activator, source, reductions.replacement.as_ref().unwrap_or(base_cost))
+}
+
+/// "That spell" in an activation price refers to the object announced
+/// in the target step. Its mana value is determined, not chosen as X.
+pub(crate) fn activation_price_needs_target(price: &ironsmith_core::DynamicManaCost) -> bool {
+    fn uses_target(value: &crate::effect::Value) -> bool {
+        use crate::effect::Value;
+        match value.unhinted() {
+            Value::Scaled(inner, _) => uses_target(inner),
+            Value::ManaValueOf(spec) => matches!(
+                spec.base(), crate::ChooseSpec::Tagged(tag) if tag.as_str() == "__it__"
+            ),
+            _ => false,
+        }
+    }
+    price.x_value.as_ref().is_some_and(|value| uses_target(value))
 }
 
 fn activation_targets(targets: &[Target]) -> Vec<crate::effects::ResolvedTarget> {
@@ -2391,6 +2434,24 @@ pub(crate) fn spell_has_active_flash_with_view(
     spell_id: ObjectId,
     view: &DerivedGameView<'_>,
 ) -> bool {
+    // A graveyard card cannot help satisfy its own flash threshold. Run
+    // both the printed condition and layer-derived flash in the same
+    // proposed world as the later legality check.
+    if game.object(spell_id).is_some_and(|card| card.zone == Zone::Graveyard)
+        && spell.abilities.iter().any(|a| matches!(&a.kind,
+            crate::ability::AbilityKind::Static(s)
+                if s.conditional_flash_condition().is_some() || s.conditional_spell_keyword_spec().is_some()))
+    {
+        let mut proposed = game.clone();
+        proposed.project_spell_for_payment(spell_id);
+        proposed.stage_initial_controller_for_assembly(spell_id, player);
+        if let Err(error) = proposed.refresh_in_transaction() {
+            return resumable::failed_calculation(game, crate::effects::ExecutionError::ContinuousDiscovery(error));
+        }
+        return spell_has_active_flash_with_view(
+            &proposed, player, spell, spell_id, &DerivedGameView::new(&proposed),
+        );
+    }
     spell.abilities.iter().any(|a| {
         if let crate::ability::AbilityKind::Static(s) = &a.kind {
             if let Some(condition) = s.conditional_flash_condition() {
@@ -2655,11 +2716,10 @@ pub(crate) fn this_spell_cast_timing_allows(
         }
         ThisSpellCastTiming::DuringOpponentsTurnBeforeAttackersAreDeclared => {
             opponents_turn
-                && match game.turn.phase {
-                    Phase::Beginning | Phase::FirstMain => true,
-                    Phase::Combat => game.turn.step == Some(Step::BeginCombat),
-                    Phase::NextMain | Phase::Ending => false,
-                }
+                && crate::decision::legal_actions::turn_is_before_first_combat_step(
+                    game,
+                    Step::DeclareAttackers,
+                )
         }
     }
 }
@@ -2852,6 +2912,27 @@ pub(crate) fn spell_matches_requirement_with_defined_x(
         snapshot.x_value = Some(value);
         requirement.matches_snapshot(&snapshot, filter_ctx, game)
     })))
+}
+
+/// CR 601.3e checks the proposed face as a spell, even if the physical
+/// card is currently face down in exile and has no characteristics there.
+pub(crate) fn proposed_spell_matches_requirement(
+    game: &GameState,
+    caster: PlayerId,
+    face: &crate::object::Object,
+    requirement: &crate::target::ObjectFilter,
+    filter_ctx: &crate::filter::FilterContext,
+) -> Result<bool, crate::effects::ExecutionError> {
+    if let Some(allowed) = spell_matches_requirement_with_defined_x(
+        game, caster, face, requirement, filter_ctx,
+    )? {
+        return Ok(allowed);
+    }
+    let mut snapshot = crate::snapshot::ObjectSnapshot::from_object(face, game);
+    snapshot.zone = Zone::Stack;
+    snapshot.controller = caster;
+    snapshot.face_down = face.face_down_cast_state.is_some();
+    Ok(requirement.matches_snapshot(&snapshot, filter_ctx, game))
 }
 
 /// Check a forced printed-mana-cost X of zero on the proposed spell face.
@@ -3646,6 +3727,52 @@ pub(crate) fn alternative_method_uses_printed_mana_cost(
         crate::alternative_cast::AlternativeCastingMethod::JumpStart { .. }
             | crate::alternative_cast::AlternativeCastingMethod::Escape { cost: None, .. }
     )
+}
+
+/// CR 107.3b concerns the selected replacement price, before adding
+/// mandatory or optional costs. A nonmana X in that price is still an X.
+pub(crate) fn alternative_price_fixes_printed_x(
+    method: &crate::alternative_cast::AlternativeCastingMethod,
+) -> bool {
+    use crate::alternative_cast::AlternativeCastingMethod;
+    // Plot's stored cost is for the special action, not the later free cast.
+    if matches!(method, AlternativeCastingMethod::Plot { .. }) {
+        return true;
+    }
+    if let Some(total) = method.total_cost() {
+        // A choice or late-bound recipe is not proof of a fixed price.
+        return total.as_all().is_some_and(|parts| parts.iter().all(|part| {
+            !part.mana_cost_ref().is_some_and(crate::mana::ManaCost::has_x)
+                && !part.effect_ref().is_some_and(|effect| effect.references_cost_x())
+                && part.dynamic_mana_cost_ref().is_none()
+        }));
+    }
+    // Jump-start and escape without an explicit price use the printed cost.
+    method.mana_cost().is_some_and(|mana| !mana.has_x())
+}
+
+// Both ordinary and granted casts must reject an impossible X minimum
+// before offering the action. Use the proposed stack face, not the physical
+// card's characteristics in the original zone.
+fn fixed_price_allows_spell_x(
+    game: &GameState,
+    player: PlayerId,
+    spell: &crate::object::Object,
+    casting_method: &CastingMethod,
+) -> bool {
+    if !spell.mana_cost.as_ref().is_some_and(|cost| cost.has_x())
+        || !alternative_method_for_casting_method(game, player, spell, casting_method)
+            .as_ref().is_some_and(alternative_price_fixes_printed_x)
+    {
+        return true;
+    }
+    with_cast_payment_proposal(game, player, spell.id, spell, casting_method, false, |proposed| {
+        let Some(face) = proposed.object(spell.id) else { return false; };
+        match spell_x_minimum_allows_zero(proposed, player, face) {
+            Ok(allowed) => allowed,
+            Err(error) => resumable::failed_calculation(game, error),
+        }
+    })
 }
 
 pub(crate) fn casting_method_requires_printed_mana_cost(
@@ -4575,7 +4702,22 @@ fn mana_cost_can_be_paid_by_caster_or_assist_with_view(
     cost: &crate::mana::ManaCost,
     view: &DerivedGameView<'_>,
 ) -> bool {
-    mana_cost_can_be_paid_by_caster_or_assist_with_view_at_x(game, caster, spell.id, cost, 0, view, Some((spell, method)))
+    // Menu affordability uses a lower bound. A printed constant minimum
+    // ("X can't be 0") still applies when checking the cheapest announcement.
+    // Leave source-dependent bounds to the proposed spell and its chooser.
+    let minimum = if cost.has_x() {
+        spell.abilities.iter().filter_map(|ability| {
+            if !ability.functional_zones.contains(&Zone::Stack) { return None; }
+            let crate::ability::AbilityKind::Static(rule) = &ability.kind else { return None; };
+            let crate::effect::Value::Fixed(min) = rule.this_spell_x_minimum_value()? else {
+                return None;
+            };
+            u32::try_from(min).ok()
+        }).max().unwrap_or_default()
+    } else {
+        0
+    };
+    mana_cost_can_be_paid_by_caster_or_assist_with_view_at_x(game, caster, spell.id, cost, minimum, view, Some((spell, method)))
 }
 
 pub(crate) fn max_x_payable_with_payment_resources(
@@ -4836,27 +4978,33 @@ pub(crate) fn can_cast_spell_with_context(
     } else { cast_view };
     let cast_view = without_combined_split_characteristics(cast_view, spell, casting_method);
     let spell_for_checks = cast_view.as_ref().unwrap_or(spell);
-
-    // An empty zone price fixes printed X to zero. Check the authored
-    // minimum in the same selected-face, stack-zone proposal used for payment,
-    // rather than reading the original zone object's characteristics by ID.
-    // This gate is deliberately separate from additional-only X and paid/X
-    // prices, whose X remains a later announcement.
-    if spell_for_checks.mana_cost.as_ref().is_some_and(|cost| cost.has_x())
-        && matches!(selected_alternative.as_ref(),
-            Some(crate::alternative_cast::AlternativeCastingMethod::FromZone {
-                total_cost, ..
-            }) if total_cost.costs().is_empty())
-        && !with_cast_payment_proposal(
-            game, player, spell.id, spell_for_checks, casting_method, false, |proposed| {
-                let Some(proposed_spell) = proposed.object(spell.id) else { return false; };
-                match spell_x_minimum_allows_zero(proposed, player, proposed_spell) {
-                    Ok(allowed) => allowed,
-                    Err(error) => resumable::failed_calculation(game, error),
-                }
-            },
-        )
+    // CR 118.9a: when the permission already supplies its own price
+    // (e.g. airbend), it cannot also authorize a printed alternative.
+    // An unrelated ordinary permission remains usable on the same card.
+    if spell.zone != Zone::Stack
+        && let CastingMethod::PlayFrom { source, zone, use_alternative: Some(index) }
+            | CastingMethod::SplitOtherHalfPlayFrom { source, zone, use_alternative: Some(index) }
+            = casting_method.origin_method()
+        && *index < spell_for_checks.alternative_casts.len()
     {
+        let prices = view.granted_alternative_casts_for_card_view(
+            spell.id, spell_for_checks, *zone, player,
+        );
+        if prices.iter().any(|price| price.source_id == *source) {
+            let permissions = view.granted_play_from_for_card_view(
+                spell.id, spell_for_checks, *zone, player,
+            );
+            if !permissions.iter().any(|grant| {
+                grant.source_id == *source
+                    && !matches!(casting_method, CastingMethod::ExactPermission { permission, .. }
+                        if grant.permission_identity.as_ref() != Some(&permission.identity))
+                    && !grant.requires_alternative(&prices)
+            }) {
+                return false;
+            }
+        }
+    }
+    if !fixed_price_allows_spell_x(game, player, spell_for_checks, casting_method) {
         return false;
     }
 
@@ -5410,6 +5558,9 @@ pub(crate) fn can_cast_with_cost_with_context(
     } else { cast_view };
     let cast_view = without_combined_split_characteristics(cast_view, spell, casting_method);
     let spell_for_checks = cast_view.as_ref().unwrap_or(spell);
+    if !fixed_price_allows_spell_x(game, player, spell_for_checks, casting_method) {
+        return false;
+    }
 
     if let Some(method) = alternative_method_for_casting_method(game, player, spell, casting_method)
         && !crate::alternative_cast::land_play_price_is_available(game, player, &method)
@@ -5512,10 +5663,40 @@ pub(crate) fn can_cast_with_cost_with_context(
         let other_cards_in_graveyard = player_obj
             .graveyard
             .iter()
-            .filter(|&&id| id != spell_id)
+            .filter(|&&id| id != spell_id && game.object(id)
+                .is_some_and(|o| o.kind == crate::object::ObjectKind::Card))
             .count();
         if other_cards_in_graveyard < requirements.exile_from_graveyard as usize {
-            return false;
+            // CR 601.2h lets a player discard or sacrifice for an additional
+            // cost before exiling cards for escape. Witness actual arrivals
+            // on a private copy so a replacement or a token isn't counted.
+            let costs = spell_for_checks.additional_non_mana_costs();
+            if !costs.iter().any(|cost| cost.is_discard() || cost.is_sacrifice()) {
+                return false;
+            }
+            struct EscapePayment;
+            impl crate::decision::DecisionMaker for EscapePayment {
+                fn decide_objects(&mut self, game: &GameState,
+                    ctx: &crate::decisions::context::SelectObjectsContext,
+                ) -> Vec<crate::ids::ObjectId> {
+                    let mut options = ctx.candidates.iter().filter(|candidate| candidate.legal)
+                        .map(|candidate| candidate.id).collect::<Vec<_>>();
+                    options.sort_by_key(|&id| game.object(id).is_none_or(|object|
+                        object.kind != crate::object::ObjectKind::Card || object.owner != ctx.player));
+                    options.truncate(ctx.min);
+                    options
+                }
+            }
+            let mut projected = game.clone();
+            if crate::special_actions::pay_total_cost_with_choice(
+                &mut projected, player, spell_id, &crate::cost::TotalCost::from_costs(costs),
+                crate::costs::PaymentReason::CastSpell, &mut EscapePayment,
+            ).is_err() || projected.player(player).is_none_or(|p| p.graveyard.iter()
+                .filter(|&&id| id != spell_id && projected.object(id)
+                    .is_some_and(|o| o.kind == crate::object::ObjectKind::Card)).count()
+                < requirements.exile_from_graveyard as usize) {
+                return false;
+            }
         }
     }
 
@@ -6112,6 +6293,10 @@ pub(crate) fn spell_view_for_fused_split_cast(
     let other_def = linked_face_definition(game, spell)?;
     let mut view = spell.clone();
     view.apply_fused_split_spell_overlay(&other_def);
+    // The proposal retains its origin zone for permission checks. Its
+    // overlaid mana cost already contains both halves, so don't add the
+    // linked cost again when evaluating its mana value in hand.
+    view.linked_face_mana_cost = None;
     Some(view)
 }
 
@@ -6308,7 +6493,9 @@ pub(crate) fn can_cast_with_alternative_with_context(
         return false;
     }
 
-    if !can_pay_non_mana_cost_sequence_for_cast(game, player, spell.id, method.non_mana_costs()) {
+    // Escape's exile count was checked against the projected cost order above.
+    if requirements.exile_from_graveyard == 0
+        && !can_pay_non_mana_cost_sequence_for_cast(game, player, spell.id, method.non_mana_costs()) {
         return false;
     }
 
@@ -6321,14 +6508,46 @@ pub(crate) fn can_pay_non_mana_cost_sequence_for_cast(
     source: ObjectId,
     costs: Vec<crate::costs::Cost>,
 ) -> bool {
-    crate::cost::can_pay_cost_with_reason(
-        game,
-        source,
-        player,
-        &crate::cost::TotalCost::from_costs(costs),
-        crate::costs::PaymentReason::CastSpell,
-    )
-    .is_ok()
+    let total = crate::cost::TotalCost::from_costs(costs);
+    let payable = |state: &GameState| crate::cost::can_pay_cost_with_reason(
+        state, source, player, &total, crate::costs::PaymentReason::CastSpell,
+    ).is_ok();
+    if payable(game) {
+        return true;
+    }
+    // CR 601.2g precedes payment of nonmana costs. A creature required
+    // to be tapped when returned may still be untapped at announcement.
+    // Witness the mana activation rather than weakening the return filter.
+    let components = total.costs();
+    if !components.iter().enumerate().any(|(idx, cost)| {
+        matches!(cost.processing_mode(),
+            crate::costs::CostProcessingMode::ReturnToHandTarget { filter } if filter.tapped
+        ) || crate::cost::tagged_choice_pair_at(components, idx).is_some_and(|choice| {
+            choice.filter.tapped && components[idx + 1].effect_ref()
+                .is_some_and(|effect| effect.downcast_ref::<crate::effects::ReturnToHandEffect>().is_some())
+        })
+    }) {
+        return false;
+    }
+    let view = DerivedGameView::new(game);
+    for &id in &game.battlefield {
+        if game.is_tapped(id) { continue; }
+        let Some(abilities) = game.current_abilities_shared(id) else { continue; };
+        for (index, ability) in abilities.iter().enumerate() {
+            if !matches!(&ability.kind, crate::ability::AbilityKind::Activated(a) if a.has_tap_cost())
+                || simple_battlefield_mana_ability_output(game, player, id, index, ability, &view).is_none()
+            {
+                continue;
+            }
+            let mut trial = game.clone();
+            if crate::special_actions::perform_activate_mana_ability(
+                &mut trial, player, id, index, &mut crate::decision::SelectFirstDecisionMaker,
+            ).is_ok() && trial.is_tapped(id) && payable(&trial) {
+                return true;
+            }
+        }
+    }
+    false
 }
 
 /// Check if a spell can be cast with an alternative cost from hand (e.g., Force of Will).
@@ -6376,7 +6595,22 @@ pub(crate) fn can_cast_with_alternative_from_hand_with_context(
                 return false;
             }
             let zero_cost = crate::mana::ManaCost::new();
-            let casting_method = provisional_casting_method_for_alternative(spell, method);
+            let mut casting_method = provisional_casting_method_for_alternative(spell, method);
+            // A granted sacrifice price has no printed alternative index.
+            // Preview the grant's actual route so the generic reduction can
+            // look up the sacrifice filter and available permanents.
+            if matches!(casting_method, CastingMethod::Normal)
+                && method.sacrifice_reduces_generic_by_mana_value()
+                && let Some((offset, grant)) = ctx.view
+                    .granted_alternative_casts_for_card(spell_id, spell.zone, player)
+                    .iter().enumerate().find(|(_, grant)| &grant.method == method)
+            {
+                casting_method = CastingMethod::PlayFrom {
+                    source: grant.source_id,
+                    zone: spell.zone,
+                    use_alternative: Some(spell.alternative_casts.len() + offset),
+                };
+            }
             let mana_cost = Some(method.mana_cost().unwrap_or(&zero_cost).clone());
             if let Some(condition) = method.cast_condition()
                 && !crate::static_abilities::this_spell_cost_condition_is_active_for_player(
@@ -7213,7 +7447,13 @@ fn cost_modifier_target_repetitions(
         .as_deref()
         .filter(|_| filter.targets_player.is_none() && !filter.targets_any_of)
     else {
-        return chosen_target_count;
+        // CR 115.9: targeting the same player or object in multiple target
+        // slots doesn't multiply a "for each target" cost modifier. Keep
+        // unknown slots in provisional mana estimates.
+        let repeated = chosen_targets.iter().enumerate()
+            .filter(|(index, target)| chosen_targets[..*index].contains(*target))
+            .count();
+        return chosen_target_count.saturating_sub(repeated);
     };
     let mut matched = Vec::new();
     for target in chosen_targets {
@@ -7636,7 +7876,7 @@ pub(crate) fn collect_spell_cost_modifiers(
         // "That spell has undaunted" (CR 702.125a): {1} less per opponent,
         // counted now as the total cost is determined (CR 601.2f).
         if constraints.spell_cost_reduction_per_opponent > 0 {
-            let opponents = other_players_in_turn_order(game, player).len() as u32;
+            let opponents = game.opponents_in_source_range(player, Some(spell.id)).count() as u32;
             let generic = constraints
                 .spell_cost_reduction_per_opponent
                 .saturating_mul(opponents);
@@ -8723,6 +8963,24 @@ pub(crate) fn resolve_cost_modifier_value_for_cast(
     let mut dm = SelectFirstDecisionMaker;
     let mut ctx = ExecutionContext::new(source, controller, &mut dm);
     ctx.iteration.iterated_player = Some(caster);
+    // While pricing "each other spell that player cast", the spell being
+    // announced has not yet been cast. Every prior cast counts, including
+    // the spell that resolved into the permanent imposing this price.
+    if let crate::effect::Value::TurnHistoryCount(
+        ironsmith_core::TurnHistoryCount::SpellsCast {
+            player: crate::target::PlayerFilter::IteratedPlayer, exclude_source: true, ..
+        },
+    ) = value.unhinted()
+    {
+        let mut amount = value.unhinted().clone();
+        if let crate::effect::Value::TurnHistoryCount(
+            ironsmith_core::TurnHistoryCount::SpellsCast { exclude_source, .. },
+        ) = &mut amount
+        {
+            *exclude_source = false;
+        }
+        return resolve_value(game, &amount, &ctx).unwrap_or(0);
+    }
     resolve_value(game, value, &ctx).unwrap_or(0)
 }
 
@@ -8875,7 +9133,9 @@ pub(crate) fn spell_granted_cost_static_abilities(
         granted.extend(game.prospective_cast_granted_spell_abilities(spell.id, caster).into_iter()
             .filter_map(|ability| match ability.kind {
                 crate::ability::AbilityKind::Static(static_ability)
-                    if static_ability.this_spell_cost_reduction().is_some() => Some(static_ability),
+                    if static_ability.this_spell_cost_reduction().is_some()
+                        || static_ability.id() == crate::static_abilities::StaticAbilityId::AffinityForArtifacts
+                        => Some(static_ability),
                 _ => None,
             }));
     }

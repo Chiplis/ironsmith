@@ -1,0 +1,3 @@
+Cosima 13459, 13469 and 13471 all exiled successfully on upkeep. A subsequent friendly land entered normally but the pending queue contained no trigger sourced by the exiled object. Removed the source-ID filter to distinguish a missing trigger from one anchored to the former permanent. Rerun before classifying the downstream return and draw cases.
+
+Wave 15e still queued zero triggers with the source filter removed. This rules out the simple stale-ID filter explanation. All three failures share the first land entry after upkeep exile, before the voyage choice. Check the grant's functional zone and whether the trigger collector evaluates granted abilities on exiled cards. No separate return, counter, or draw defect is established.

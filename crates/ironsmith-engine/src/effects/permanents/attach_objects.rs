@@ -426,7 +426,22 @@ impl EffectExecutor for AttachObjectsEffect {
             Err(ExecutionError::InvalidTarget) => return Ok(EffectOutcome::target_invalid()),
             Err(error) => return Err(error),
         };
-        let object_ids = resolve_objects_for_effect(game, ctx, &self.objects)?;
+        // A bare tagged collection can name cards just put onto the
+        // battlefield during this resolution (CR 400.7). Resolve the
+        // recorded identities before considering the recipient.
+        let object_ids = if let ChooseSpec::All(filter) = &self.objects
+            && let [constraint] = filter.tagged_constraints.as_slice()
+            && *filter == crate::filter::ObjectFilter::tagged(constraint.tag.clone())
+        {
+            ctx.get_tagged_all(&constraint.tag)
+                .into_iter()
+                .flatten()
+                .filter_map(|entry| crate::effects::helpers::resolve_tagged_object_id(game, ctx, entry))
+                .filter(|id| game.object(*id).is_some_and(|object| object.zone == Zone::Battlefield))
+                .collect()
+        } else {
+            resolve_objects_for_effect(game, ctx, &self.objects)?
+        };
         if object_ids.is_empty() { return Ok(EffectOutcome::count(0)); }
         let attempted_source = object_ids.contains(&ctx.source);
         let Some(assignments) = crate::effects::composition::scoped_choice::collect_choices_before_commit(
@@ -450,6 +465,11 @@ impl EffectExecutor for AttachObjectsEffect {
             }
         }
 
+        // A failed required attachment must override any earlier events
+        // in a coordinated instruction, e.g. a successful sacrifice.
+        if attached_count == 0 && matches!(self.objects.base(), ChooseSpec::Source) {
+            return Ok(EffectOutcome::impossible());
+        }
         Ok(EffectOutcome::count(attached_count))
     }
 }

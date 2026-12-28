@@ -1,0 +1,6 @@
+### Mana and zone interactions (wave 22b)
+
+- Emergent Ultimatum (20376). The search found the intended two cards and the opponent returned the other one, but Counterspell's target list omitted Ultimatum during the free cast. It must remain a spell until it exiles itself. Compare the Expertise cases in precast_findings.md and inspect when stack_resolution removes the resolving entry.
+- Empty the Laboratory (20567). Two Walking Corpses were exchanged for two Noxious Ghouls. A Ghoul queued only one trigger where simultaneous entry should cause two for each source. Check whether the arrivals share a battlefield snapshot before trigger discovery.
+- Encroaching Mycosynth (20687). Holy Strength became an artifact and then a creature under March of the Machines. The repeated state-based action loop still left the Aura on the battlefield. Check the attachment legality check and subsequent unattached Aura check. The revised fixture also verifies the attached artifact Aura survives the earlier check before March.
+- Elvish Hunter (20186) successfully targeted an untapped creature. The initial synthetic untap occurred during the caster's current main phase. The revised control advances to an opponent's actual next untap step and checks the selected target against a second creature.

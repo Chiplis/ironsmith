@@ -98,6 +98,8 @@ pub(crate) fn finish_battlefield_entry_receipts_with_outputs<
 pub(crate) struct BattlefieldEntryOptions {
     /// The individual movement cause when a simultaneous instruction joins durations.
     pub cause_override: Option<crate::events::cause::EventCause>,
+    /// An instruction with an already chosen defender, such as ninjutsu.
+    pub recorded_attack_target: Option<crate::combat_state::AttackTarget>,
     pub controller: BattlefieldEntryController,
     pub tapped: bool,
     pub transformed: bool,
@@ -132,6 +134,7 @@ impl BattlefieldEntryOptions {
     pub(crate) fn preserve(tapped: bool) -> Self {
         Self {
             cause_override: None,
+            recorded_attack_target: None,
             controller: BattlefieldEntryController::Preserve,
             tapped,
             transformed: false,
@@ -159,6 +162,7 @@ impl BattlefieldEntryOptions {
     pub(crate) fn owner(tapped: bool) -> Self {
         Self {
             cause_override: None,
+            recorded_attack_target: None,
             controller: BattlefieldEntryController::Owner,
             tapped,
             transformed: false,
@@ -182,6 +186,7 @@ impl BattlefieldEntryOptions {
     pub(crate) fn specific(controller: PlayerId, tapped: bool) -> Self {
         Self {
             cause_override: None,
+            recorded_attack_target: None,
             controller: BattlefieldEntryController::Specific(controller),
             tapped,
             transformed: false,
@@ -291,8 +296,18 @@ pub(crate) fn resolve_battlefield_entry_counters(
             let Some(object) = game.object(object_id) else {
                 continue;
             };
-            let filter_ctx = ctx.filter_context(game);
-            if !filter.matches(object, &filter_ctx, game) {
+            // CR 614.12 uses the characteristics of the incoming
+            // permanent, including existing continuous effects. Evaluate
+            // the count itself below in the original resolution state.
+            let entry = crate::events::EnterBattlefieldEvent::new(object_id, object.zone);
+            let Some(prospective) = entry.try_prospective_game_state(game)
+                .map_err(ExecutionError::ContinuousDiscovery)? else {
+                continue;
+            };
+            let filter_ctx = ctx.filter_context(&prospective);
+            if !prospective.object(object_id)
+                .is_some_and(|entrant| filter.matches(entrant, &filter_ctx, &prospective))
+            {
                 continue;
             }
         }
@@ -767,6 +782,14 @@ fn prepare_battlefield_entry_batch_inner(
     }
     let additional_effects = ctx.additional_replacement_effects_snapshot();
     let mut working = game.clone();
+    // Entry conditions see the state before this event. A nested entry has
+    // its own snapshot, including any payments already made by the parent.
+    let parent_life_totals = working.effect_store.entry_life_totals.take();
+    if requests.len() > 1 {
+        working.effect_store.entry_life_totals = Some(game.players.iter()
+            .map(|player| (player.id, player.life_for_rules()))
+            .collect());
+    }
     let opened_spent_scope = working.effect_store.entry_spent_objects.is_none();
     if opened_spent_scope {
         working.effect_store.entry_spent_objects = Some(Default::default());
@@ -1121,6 +1144,7 @@ fn prepare_battlefield_entry_batch_inner(
         }
     }
 
+    working.effect_store.entry_life_totals = parent_life_totals;
     if opened_spent_scope {
         working.effect_store.entry_spent_objects = None;
     }
@@ -1255,32 +1279,16 @@ impl PreparedBattlefieldEntryBatch {
             )?;
         }
 
-        // CR 613.7m: objects that receive timestamps simultaneously get them in
-        // APNAP order, each player choosing the order of their own objects. Only entrants whose static abilities
-        // generate continuous effects can make that order observable, so the
-        // choice is offered for those; everything else keeps commit order.
-        let relevant_entrants: Vec<ObjectId> = outcomes
+        let entrants: Vec<ObjectId> = outcomes
             .iter()
             .filter_map(|outcome| match outcome {
                 BattlefieldEntryOutcome::Moved(id) => Some(*id),
                 BattlefieldEntryOutcome::Redirected(_) | BattlefieldEntryOutcome::Prevented => None,
             })
-            .filter(|id| entrant_generates_continuous_effects(&working, *id))
             .collect();
-        if relevant_entrants.len() >= 2 {
-            let Some(ordered) = choose_simultaneous_timestamp_order(
-                &working,
-                ctx.decision_maker,
-                &relevant_entrants,
-            ) else {
-                game.retain_pending_decision_controllers_from(&mut working);
-                return Ok(None);
-            };
-            for id in ordered {
-                working.effect_store.continuous_effects.record_entry(id);
-            }
-            // Timestamp choices change layer ordering before entry receipts freeze.
-            working.mark_continuous_state_dirty();
+        if !order_simultaneous_creation_entry_timestamps(&mut working, ctx, &entrants)? {
+            game.retain_pending_decision_controllers_from(&mut working);
+            return Ok(None);
         }
 
         for (index, (object_id, _)) in requests.iter().enumerate() {
@@ -1317,6 +1325,15 @@ impl PreparedBattlefieldEntryBatch {
         working
             .refresh_continuous_state()
             .map_err(ExecutionError::ContinuousDiscovery)?;
+        // CR 508.4. An entrant is already attacking when entry conditions
+        // are evaluated. Include that status in the frozen entry snapshot.
+        for ((_, options), outcome) in requests.iter().zip(&outcomes) {
+            if let Some(target) = options.recorded_attack_target.as_ref()
+                && let BattlefieldEntryOutcome::Moved(id) = outcome
+            {
+                crate::effects::combat::enter_attacking_recorded_target(&mut working, *id, target.clone());
+            }
+        }
         // The complete original batch and its simultaneous timestamps are now
         // fixed. Freeze every entry before any deferred replacement program runs.
         working.close_simultaneous_action(opened_batch);
@@ -1362,12 +1379,18 @@ impl PreparedBattlefieldEntryBatch {
     }
 }
 
-/// True when a permanent's own static abilities generate continuous effects,
-/// so its timestamp relative to other simultaneous entrants can matter.
-fn entrant_generates_continuous_effects(game: &GameState, id: ObjectId) -> bool {
+/// Layers and attached permanents (including the Role SBA) can observe
+/// timestamp ordering before any player receives priority.
+fn entry_timestamp_matters(game: &GameState, id: ObjectId) -> bool {
     let Some(object) = game.object(id) else {
         return false;
     };
+    if object.zone != Zone::Battlefield {
+        return false;
+    }
+    if object.attached_to.is_some() {
+        return true;
+    }
     let controller = game.controller_of(object);
     object.abilities.iter().any(|ability| {
         let crate::ability::AbilityKind::Static(static_ability) = &ability.kind else {
@@ -2870,11 +2893,25 @@ mod preparation_tests;
 pub(crate) fn order_simultaneous_creation_entry_timestamps(
     game: &mut GameState, ctx: &mut ExecutionContext, entries: &[ObjectId],
 ) -> Result<bool, ExecutionError> {
+    if entries.len() < 2 {
+        return Ok(true);
+    }
     let relevant = entries.iter().copied()
-        .filter(|id| entrant_generates_continuous_effects(game, *id)).collect::<Vec<_>>();
-    if relevant.len() < 2 { return Ok(true); }
-    let Some(order) = choose_simultaneous_timestamp_order(game, ctx.decision_maker, &relevant) else { return Ok(false); };
-    for object in order { game.effect_store.continuous_effects.record_entry(object); }
+        .filter(|id| entry_timestamp_matters(game, *id)).collect::<Vec<_>>();
+    if relevant.len() < 2 {
+        return Ok(true);
+    }
+    let Some(order) = choose_simultaneous_timestamp_order(game, ctx.decision_maker, &relevant) else {
+        return Ok(false);
+    };
+    for id in order {
+        game.effect_store.continuous_effects.record_entry(id);
+        // Entry attachments have their own timestamps (CR 613.7e). Give
+        // them the same relative order as their simultaneous entries.
+        if game.object(id).is_some_and(|object| object.attached_to.is_some()) {
+            game.effect_store.continuous_effects.record_attachment(id);
+        }
+    }
     game.mark_continuous_state_dirty();
     Ok(true)
 }

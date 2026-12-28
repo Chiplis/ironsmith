@@ -1,0 +1,3 @@
+### Guile (29315, 29317, 29318)
+
+One timing discrepancy affects three tests. Ionize removes the opponent’s spell and still deals 2 damage. The opponent's graveyard stays empty. After declining the immediate cast, the exiled sorcery is still available as a legal action in the main phase. The option should expire during Ionize's resolution. In `effects/stack/counter.rs`, `grant_countered_exile_permission` registers an alternative cast with `expires_end_of_turn: u32::MAX`. Check the replacement’s immediate decision path. The results do not demonstrate a separate error in damage or counter-event accounting.

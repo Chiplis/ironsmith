@@ -165,7 +165,6 @@ pub(super) fn calculate_with_layers(
                     calc_guard.update(&chars);
                 }
                 if layer == Layer::Type {
-                    apply_reconfigure_attached_type_rule(object, &mut chars);
                     apply_ring_bearer_legendary_rule(object, &mut chars, ctx.game);
                     calc_guard.update(&chars);
                 }
@@ -789,7 +788,6 @@ pub(super) fn calculate_with_layers(
             );
             calc_guard.update(&chars);
         } else if layer == Layer::Type {
-            apply_reconfigure_attached_type_rule(object, &mut chars);
             apply_ring_bearer_legendary_rule(object, &mut chars, ctx.game);
             calc_guard.update(&chars);
         } else if layer == Layer::Ability {
@@ -1479,6 +1477,13 @@ pub(super) fn for_each_filter_candidate(
     // Phased-out permanents are absent for continuous-value queries, just as
     // they are for ordinary object filters (CR 702.26b).
     let mut visitor = |object: &Object| {
+        // A token can still be in a graveyard until the next SBA check,
+        // but cannot contribute to a continuous count of cards (CR 108.2).
+        if object.zone == Zone::Graveyard && filter.has_explicit_card_noun()
+            && object.kind != crate::object::ObjectKind::Card
+        {
+            return;
+        }
         if (object.zone != Zone::Battlefield || !ctx.game.is_phased_out(object.id))
             && ctx.game.object_is_within_range(controller, object.id, source) {
             visitor(object);

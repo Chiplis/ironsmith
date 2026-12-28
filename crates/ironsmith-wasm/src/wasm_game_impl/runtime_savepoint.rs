@@ -91,6 +91,7 @@ runtime_savepoint! {
     pending_replay_action: Option<PendingReplayAction>,
     pending_action_checkpoint: Option<ReplayCheckpoint>,
     pending_live_action_root: Option<PriorityResponse>,
+    action_draft: ActionDraftMode,
     payment_disclosure: Option<PaymentDisclosureCommitment>,
     payment_disclosure_generation: u64,
     pending_live_continuation: Option<LivePriorityContinuation>,

@@ -6,7 +6,7 @@
 //! object is tagged from the exile's own outcome, so "other" names exactly
 //! the card that instruction put into exile.
 use crate::cards::builders::{
-    CardTextError, ConditionalEffectAst, EffectAst, ForEachEffectAst, IfResultPredicate,
+    CardTextError, ConditionalEffectAst, EffectAst, IfResultPredicate,
     ObjectChoiceEffectAst, OwnedLexToken, PermissionEffectAst, PlayerAst,
 };
 use crate::effect::ChoiceCount;
@@ -99,21 +99,18 @@ pub(crate) fn read(sentences: &[&[OwnedLexToken]]) -> Result<Option<Vec<EffectAs
             player: actor,
             tag: crate::tag::TagRef::of(chosen.clone()),
         }),
-        EffectAst::ForEach(ForEachEffectAst::ForEachTagged {
-            tag: crate::tag::TagRef::of(chosen),
-            effects: vec![
-                EffectAst::subject_verb_cast_tagged_with_additional_cost_and_mana_spend_mode(
-                    crate::tag::CompilerReferenceTag::It.bind(),
-                    actor,
-                    false,
-                    false,
-                    free,
-                    None,
-                    None,
-                    ironsmith_core::value_model::ManaSpendMode::Normal,
-                ),
-            ],
-        }),
+        // The choice has exactly one result. Iterating over its objects
+        // would rebind "that player" to the exiled card's owner.
+        EffectAst::subject_verb_cast_tagged_with_additional_cost_and_mana_spend_mode(
+            crate::tag::TagRef::of(chosen),
+            actor,
+            false,
+            false,
+            free,
+            None,
+            None,
+            ironsmith_core::value_model::ManaSpendMode::Normal,
+        ),
     ];
     Ok(Some(vec![
         EffectAst::TagAffected {

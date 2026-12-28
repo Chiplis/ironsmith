@@ -29,10 +29,19 @@ fn split_attached_keyword_condition_suffix(
             } else {
                 crate::tag::CompilerReferenceTag::Enchanted
             };
-            bind_attached_host_controller_condition(
-                parse_static_condition_clause(condition_tokens)?,
-                host_tag,
-            )
+            let condition = parse_static_condition_clause(condition_tokens)?;
+            // "Enchanted creature has ... as long as it's untapped" refers
+            // to the bearer. Explicit "this Aura" still refers to the source.
+            let bearer = condition_tokens.first().is_some_and(|word| {
+                word.matches_word("it") || word.matches_word("its") || word.matches_word("it's")
+            });
+            match condition {
+                PredicateAst::Source(SourcePredicateAst::SourceIsUntapped) if bearer =>
+                    PredicateAst::AttachedToSourceMatches(ObjectFilter::default().untapped()),
+                PredicateAst::Source(SourcePredicateAst::SourceIsTapped) if bearer =>
+                    PredicateAst::AttachedToSourceMatches(ObjectFilter::default().tapped()),
+                other => bind_attached_host_controller_condition(other, host_tag),
+            }
         }),
         attached_grammar::AttachedConditionSuffix::YourTurn { .. } => {
             Some(PredicateAst::YourTurn)

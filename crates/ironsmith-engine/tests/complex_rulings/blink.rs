@@ -510,7 +510,6 @@ fn r60106() {
 
 // Splash Portal
 #[test]
-#[ignore = "Known ruling failure: Splash Portal draws for an exiled Bird token. Run with --include-ignored."]
 fn r61873() {
     for (token, kind) in [
         (false, Subtype::Bird),

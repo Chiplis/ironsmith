@@ -1,0 +1,4 @@
+# Aura movement in probe7
+
+* Genesis Ultimatum (26231, 26233, 26235, 26237) puts Pacifism on an existing creature with shroud in the positive control. Without an existing host, a creature arriving in the same batch cannot be enchanted. The Aura remains in the library instead of joining the other unplaced cards in hand. Check whether a selected card that cannot enter is excluded from the remainder. These four rows describe the same interaction.
+* Source-duration exile (16, 5119 and nine others) used a decision maker that opts out of player choices. The pending return can therefore remain queued after resolution. The revised probe drains pending events through a player decision channel before checking the return to a shrouded host and the no-host control. These failures need a rerun before classification.

@@ -218,7 +218,7 @@ pub enum ReplacementAction {
 
     /// Exile a discarded card through its Madness replacement (CR 702.35a).
     /// The discard event retains this provenance for the linked trigger.
-    DiscardWithMadness,
+    DiscardWithMadness(std::sync::Arc<crate::alternative_cast::AlternativeCastingMethod>),
 
     /// The replacement's controller draws instead of the event's player
     /// ("that player skips that draw and you draw a card", Notion Thief).

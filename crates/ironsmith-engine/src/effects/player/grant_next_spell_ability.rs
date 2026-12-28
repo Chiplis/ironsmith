@@ -44,7 +44,21 @@ impl EffectExecutor for GrantNextSpellAbilityEffect {
             return Err(ExecutionError::InternalError("a next-spell entry followup requires one complete external triggered program".into()));
         }
         let mut filter = self.filter.clone();
+        // "The next spell that player casts" refers to the current
+        // ability's target. Later cast checks have a fresh target list.
+        if filter.cast_by.as_ref() == Some(&self.player)
+            && matches!(&self.player, crate::target::PlayerFilter::AliasedTarget(_)
+                | crate::target::PlayerFilter::Target(_))
+        {
+            filter.cast_by = Some(crate::target::PlayerFilter::Specific(player));
+        }
         if filter.chosen_creature_type {
+            // An existing source can legitimately have no chosen type
+            // (e.g. it acquired the ability after entering play). Nothing
+            // can match. Still require evidence for a missing source.
+            if game.object(ctx.source).is_some() && game.chosen_creature_type(ctx.source).is_none() {
+                return Ok(EffectOutcome::count(0));
+            }
             let subtype = game
                 .chosen_creature_type(ctx.source)
                 .or_else(|| {

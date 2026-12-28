@@ -1,0 +1,1 @@
+Challenger Troll (10653) still barred the second blocker after Diminish in wave21f, even after confirming that the Troll had power one. Two Runeclaw Bears correctly cannot both block before Diminish. The restriction should disappear below four power. Check the power condition on the Troll's blocking restriction.

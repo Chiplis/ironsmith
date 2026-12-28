@@ -332,6 +332,23 @@ impl crate::effects::ActionProgramCursor for RepetitionCursor {
             self.previous_operations = Some(RepetitionScope::enter(ctx));
         }
         let (effect, identity) = self.plan.child(self.next);
+        // A repeated process beginning with a fresh singular choice binds
+        // "it" to that occurrence's selection. Keep aggregate selections
+        // (including distinct-power plans) and outside references intact.
+        if self.next > 0 && matches!(self.plan, RepetitionPlan::Sequence { .. }) {
+            let mut first = &effect;
+            while let Some(sequence) = first.downcast_ref::<SequenceEffect>()
+                && let Some(child) = sequence.effects.first()
+            {
+                first = child;
+            }
+            if let Some(choice) = first.downcast_ref::<crate::effects::ChooseObjectsEffect>()
+                && choice.count.is_single()
+                && choice.tag.as_str().starts_with("__sentence_helper_chosen_")
+            {
+                ctx.clear_object_tag(choice.tag.as_str());
+            }
+        }
         self.next += 1;
         self.child_pending = true;
         Ok(Some(crate::effects::ProgramAction {

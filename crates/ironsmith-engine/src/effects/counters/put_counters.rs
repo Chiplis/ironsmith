@@ -334,6 +334,24 @@ fn resolve_counter_inputs(
     game: &mut GameState,
     ctx: &mut ExecutionContext,
 ) -> Result<CounterInputPlan, ExecutionError> {
+    // An entry trigger's singular recipient must still be the permanent
+    // that entered. Following the card into a new zone cannot fulfill the
+    // placement for a subsequent "if you do" instruction (CR 400.7).
+    if !effect.distributed
+        && let ChooseSpec::Tagged(tag) = effect.target.base()
+        && tag.as_str() == "triggering"
+        && let Some(event) = &ctx.triggering_event
+        && let Some(entrant) = event.downcast::<crate::events::EnterBattlefieldEvent>()
+            .map(|entry| entry.object)
+            .or_else(|| {
+                let change = event.downcast::<crate::events::ZoneChangeEvent>()?;
+                let ids = change.destination_objects();
+                (change.to == crate::zone::Zone::Battlefield && ids.len() == 1).then(|| ids[0])
+            })
+        && (!game.battlefield.contains(&entrant) || game.is_phased_out(entrant))
+    {
+        return Ok(CounterInputPlan::Finished { outcome: EffectOutcome::impossible(), count: 0 });
+    }
     // "Put an energy counter on target permanent or player": a chosen
     // player recipient receives the counters (CR 122.1). Object recipients
     // keep the object path below.
@@ -409,6 +427,20 @@ fn resolve_counter_inputs(
             )
         }
         ChooseSpec::Source => vec![ctx.source],
+        // "Whenever a creature deals damage ... put counters on it"
+        // names the permanent that dealt damage. Following its stable
+        // card ID to another zone could put counters on an unrelated
+        // incarnation after state-based actions (CR 400.7).
+        ChooseSpec::Tagged(tag) if tag.as_str() == "triggering"
+            && ctx.triggering_event.as_ref().is_some_and(|event|
+                event.downcast::<crate::events::DamageEvent>().is_some()
+                && event.source_object().is_some_and(|id|
+                    ctx.get_tagged(tag).is_some_and(|snapshot| snapshot.object_id == id))) =>
+        {
+            ctx.get_tagged(tag).into_iter().map(|snapshot| snapshot.object_id)
+                .filter(|&id| game.battlefield.contains(&id) && !game.is_phased_out(id))
+                .collect()
+        }
         _ => match resolve_objects_for_effect(game, ctx, &effect.target) {
             Ok(objects) if !objects.is_empty() => objects,
             Ok(_) | Err(ExecutionError::InvalidTarget) | Err(ExecutionError::TagNotFound(_))
@@ -472,11 +504,34 @@ fn resolve_counter_inputs(
         });
     }
     // The authored/shared choice is independent of each recipient's headroom.
-    let max_count = resolve_nonnegative_u32(game, &effect.amount, ctx)?;
+    // An announced split also fixes the chosen total, even for "up to"
+    // amounts. Do not ask again or recalculate a history-dependent bound.
+    let announced = if effect.distributed && effect.target.is_target() {
+        ctx.take_target_distribution(&effect.target)
+    } else {
+        None
+    };
+    let max_count = if let Some(division) = &announced {
+        division.allocations.iter().fold(0u32, |n, (_, share)| n.saturating_add(*share))
+    } else if let ChooseSpec::Tagged(tag) = effect.target.base()
+        && let Value::TurnHistoryCount(query @ ironsmith_core::TurnHistoryCount::EnteredBattlefield(filter)) = effect.amount.unhinted()
+        && filter.other && filter.source_surface.is_none()
+        && let Some([recipient]) = ctx.get_tagged_all(tag.as_str()).map(Vec::as_slice)
+    {
+        // "Put ... on it for each other ... that entered" compares against
+        // the recipient, even when its trigger has no announced targets.
+        let mut context = ctx.filter_context(game);
+        context.target_objects = vec![recipient.clone()];
+        crate::turn_history::resolve_turn_history_count(
+            game, query, &context, ctx.triggering_event.as_ref(),
+        ).max(0) as u32
+    } else {
+        resolve_nonnegative_u32(game, &effect.amount, ctx)?
+    };
     let amount_is_up_to = effect
         .amount
         .has_surface_hint(ironsmith_core::ValueSurfaceHint::UpTo);
-    let count = if amount_is_up_to {
+    let count = if amount_is_up_to && announced.is_none() {
         let description = format!(
             "Choose how many {} counters to put",
             effect.counter_type.description()
@@ -513,11 +568,6 @@ fn resolve_counter_inputs(
     // non-targeted "distribute among" or a trigger whose division wasn't
     // announced) the controller divides them now.
     let distributed_counts: Option<Vec<(ObjectId, u32)>> = if effect.distributed {
-        let announced = if effect.target.is_target() {
-            ctx.take_target_distribution(&effect.target)
-        } else {
-            None
-        };
         let division: Vec<(Target, u32)> = if let Some(announced) = announced {
             announced.allocations
         } else if target_ids.len() == 1 {
@@ -1099,6 +1149,15 @@ fn counter_action_completed_outputs_in_group(
     amount: u32,
     batch: Option<crate::provenance::ProvNodeId>,
 ) -> Result<crate::effects::CompletedEffectOutputs, ExecutionError> {
+    let mut outputs = outputs;
+    if matches!(effect.amount, Value::Fixed(1)) && effect.completion_action.is_none() {
+        let placed = u32::try_from(outputs.outcome.count_or_zero()).unwrap_or_default();
+        if placed > 1 {
+            outputs.outcome = outputs.outcome.with_execution_fact(
+                ExecutionFact::SingularCounterPlacements(placed),
+            );
+        }
+    }
     if let Some(action) = effect.completion_action {
         let mut event = crate::triggers::TriggerEvent::new_with_provenance(
             crate::events::KeywordActionEvent::new(

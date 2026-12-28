@@ -681,11 +681,49 @@ impl std::fmt::Debug for SequenceCursor {
             .finish_non_exhaustive()
     }
 }
+// A single coordinated "you and that player each gain ..." instruction
+// gives twice the amount in one event if the two players coincide. Keep
+// separate instructions and independently targeted clauses separate.
+fn shared_recipient_life_gain(
+    sequence: &SequenceEffect,
+    game: &GameState,
+    ctx: &mut ExecutionContext,
+) -> Option<SequenceEffect> {
+    use crate::effects::{GainLifeEffect, WithIdEffect, helpers::resolve_player_from_spec};
+    use crate::target::ChooseSpec;
+
+    let [left, right] = sequence.effects.as_slice() else { return None };
+    if !sequence.surface.is_coordinated() {
+        return None;
+    }
+    let wrapper = left.downcast_ref::<WithIdEffect>();
+    let a = wrapper.map_or(left, |w| &w.effect).downcast_ref::<GainLifeEffect>()?;
+    let b = right.downcast_ref::<GainLifeEffect>()?;
+    if a.amount != b.amount || a.player == b.player
+        || !matches!(a.player, ChooseSpec::Player(_))
+        || !matches!(b.player, ChooseSpec::Player(_))
+        || resolve_player_from_spec(game, &a.player, ctx).ok()?
+            != resolve_player_from_spec(game, &b.player, ctx).ok()?
+    {
+        return None;
+    }
+    let amount = crate::effect::Value::Add(Box::new(a.amount.clone()), Box::new(b.amount.clone()));
+    let gain = Effect::gain_life_player(amount, a.player.clone());
+    let combined = match wrapper {
+        Some(w) => Effect::new(WithIdEffect::new(w.id, gain)),
+        None => gain,
+    };
+    Some(SequenceEffect::new(vec![combined]))
+}
+
 fn resolving_sequence_cursor(
     sequence: &SequenceEffect,
     game: &GameState,
     ctx: &mut ExecutionContext,
 ) -> Box<dyn crate::effects::ActionProgramCursor> {
+    if let Some(grouped) = shared_recipient_life_gain(sequence, game, ctx) {
+        return sequence_cursor(&grouped, ctx);
+    }
     if let Some(grouped) = super::owner_library_moves::put_then_shuffle(sequence, game, ctx) {
         return sequence_cursor(&grouped, ctx);
     }
@@ -721,18 +759,68 @@ pub(super) fn coordinated_child_scopes(
         .collect()
 }
 
+/// CR 611.2c: "creatures ... get/gain ... and can't be blocked" locks
+/// the characteristic change at resolution, but the coordinated blocking
+/// rule uses the original group at declaration. A targeted grant has no
+/// group filter and stays bound to the announced object.
+fn coordinated_blocking_scope(effects: &mut [Effect]) {
+    use crate::effects::{ApplyContinuousEffect, CantEffect, TaggedEffect, TargetOnlyEffect};
+    use crate::effect::Restriction;
+    use crate::target::ChooseSpec;
+    let [first, reference, last] = effects else { return };
+    let Some(grant) = first.downcast_ref::<TaggedEffect>() else { return };
+    let Some(change) = grant.effect.downcast_ref::<ApplyContinuousEffect>() else { return };
+    let crate::continuous::EffectTarget::Filter(group) = &change.target else { return };
+    if !change.lock_filter_at_resolution || change.target_spec.is_some() || change.condition.is_some() {
+        return;
+    }
+    let Some(reference) = reference.downcast_ref::<TaggedEffect>()
+        .and_then(|tag| tag.effect.downcast_ref::<TargetOnlyEffect>()) else { return };
+    if !matches!(&reference.target, ChooseSpec::Tagged(tag) if *tag == grant.tag) {
+        return;
+    }
+    let Some(rule) = last.downcast_ref::<CantEffect>() else { return };
+    if let Restriction::BeBlocked(filter) = &rule.restriction
+        && *filter == crate::target::ObjectFilter::tagged(grant.tag.clone())
+    {
+        let mut live = rule.clone();
+        live.restriction = Restriction::be_blocked(group.clone());
+        *last = Effect::new(live);
+    }
+}
+
 impl SequenceCursor {
     fn new(sequence: &SequenceEffect, ctx: &ExecutionContext) -> Self {
         let mut outputs =
             crate::effects::CompletedEffectOutputs::aggregate_only(EffectOutcome::count(0));
         outputs.projections_complete = true;
+        let mut effects = sequence.effects.clone();
+        if sequence.surface.is_coordinated() {
+            coordinated_blocking_scope(&mut effects);
+        }
         Self {
-            effects: sequence.effects.clone(),
+            effects,
             coordinated: sequence.surface.is_coordinated(),
             next: 0,
             // Presentation-only one-child sequences inherit their caller's scope.
             child_assignments: (sequence.effects.len() > 1 && !ctx.target_assignments.is_empty())
-                .then(|| ctx.target_assignments.clone()),
+                .then(|| {
+                    let mut assignments = ctx.target_assignments.clone();
+                    // "For each opponent, exile up to one target creature
+                    // they control and ..." reserves one declaration per
+                    // player. Skip the other players' slots before the
+                    // sequence cursor binds its first action.
+                    if let Some(player) = ctx.iteration.iterated_player
+                        && let Some(spec) = super::target_metadata::first_target_spec(&[&sequence.effects])
+                    {
+                        assignments.retain(|assignment| {
+                            !crate::targeting::target_spec_matches_chooser_assignment(spec, &assignment.spec)
+                                || matches!(assignment.spec.base(), crate::target::ChooseSpec::Object(f)
+                                    if f.controller == Some(crate::target::PlayerFilter::Specific(player)))
+                        });
+                    }
+                    assignments
+                }),
             chosen_modes: ctx.chosen_modes.clone(),
             consumed_modal_selection: false,
             coordinated_target_state: crate::game_loop::CoordinatedTargetState::default(),
@@ -831,6 +919,11 @@ impl crate::effects::ActionProgramCursor for SequenceCursor {
             )?;
         }
         self.bind_targets(&effect, ctx);
+        if self.coordinated && let Some(next) = self.effects.get_mut(self.next + 1) {
+            super::coordinated_damage::bind_shared_amount(
+                &effect, next, game, ctx, self.active_scope.as_ref(),
+            )?;
+        }
         let index = self.next;
         self.next += 1;
         Ok(Some(crate::effects::ProgramAction {

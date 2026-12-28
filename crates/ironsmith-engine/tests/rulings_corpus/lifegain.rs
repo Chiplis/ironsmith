@@ -176,6 +176,19 @@ fn combat(c: &Case, kind: &str) {
     for count in [1, 2] {
         let mut g = game();
         let watcher = install(&mut g, c, kind);
+        // These two cards carry the generic "whenever you gain life" ruling,
+        // but their printed trigger has the extra "first time each turn" guard.
+        // Check both against the very same simultaneous damage batch.
+        let unqualified = (kind == "first").then(|| {
+            let observer = CardDefinitionBuilder::new(CardId::new(), "Every gain")
+                .card_types(vec![CardType::Enchantment])
+                .with_trigger(
+                    ironsmith::triggers::Trigger::you_gain_life(),
+                    vec![ironsmith::Effect::gain_life(1)],
+                )
+                .build();
+            g.create_object_from_definition(&observer, A, Zone::Battlefield)
+        });
         let (attacker, defender) = if kind == "opponent" { (B, A) } else { (A, B) };
         g.turn.active_player = attacker;
         let mut combat = CombatState::default();
@@ -223,6 +236,13 @@ fn combat(c: &Case, kind: &str) {
         // Captured lifelink entries are distinct from damage and life-loss
         // receipts and reach the queue at the next priority checkpoint.
         ironsmith::game_loop::try_drain_pending_trigger_events(&mut g, &mut q).unwrap();
+        if let Some(any_gain) = unqualified {
+            assert_eq!(
+                q.entries.iter().filter(|x| x.source == any_gain).count(),
+                count,
+                "unqualified life gain triggers once per lifelink source"
+            );
+        }
         assert_eq!(
             q.entries.iter().filter(|x| x.source == watcher).count(),
             triggers(kind, count),

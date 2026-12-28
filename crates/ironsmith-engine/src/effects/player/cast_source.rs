@@ -60,25 +60,19 @@ impl EffectExecutor for CastSourceEffect {
         };
 
         let original_source = source_obj.clone();
-        let trigger_face = if self.cast_other_face {
-            ctx.source_snapshot
-                .as_ref()
-                .filter(|snapshot| snapshot.name != source_obj.name)
-                .and_then(|snapshot| {
-                    game.linked_face_definition_by_name_or_id(
-                        Some(snapshot.name.as_str()),
-                        snapshot.card,
-                    )
-                })
-        } else {
-            None
+        // A copy can lose its Siege name in exile. Only the physical card's
+        // linked faces determine whether it can be cast transformed. If an
+        // earlier proposal already turned it over, keep that face and remember
+        // the actual front for rollback.
+        let is_inset = |subtypes: &[crate::types::Subtype]| {
+            subtypes.contains(&crate::types::Subtype::Adventure)
+                || subtypes.contains(&crate::types::Subtype::Omen)
         };
-        let source_matches_trigger_snapshot = ctx
-            .source_snapshot
-            .as_ref()
-            .is_none_or(|snapshot| snapshot.name == source_obj.name);
-        if self.cast_other_face && source_matches_trigger_snapshot {
-            if source_obj.linked_face_layout != crate::card::LinkedFaceLayout::TransformLike {
+        let trigger_face = if self.cast_other_face {
+            if source_obj.kind != crate::object::ObjectKind::Card
+                || source_obj.linked_face_layout != crate::card::LinkedFaceLayout::TransformLike
+                || is_inset(&source_obj.subtypes)
+            {
                 return Ok(crate::effects::CompletedEffectOutputs::aggregate_only(
                     EffectOutcome::target_invalid(),
                 ));
@@ -91,10 +85,27 @@ impl EffectExecutor for CastSourceEffect {
                     EffectOutcome::target_invalid(),
                 ));
             };
-            if let Some(source_obj) = game.object_mut(source_id) {
-                source_obj.apply_definition_face(&other_def);
+            // Inset spells share the linked-face representation but are not
+            // physical back faces (CR 715.4, 719.4).
+            if is_inset(&other_def.card.subtypes) {
+                return Ok(crate::effects::CompletedEffectOutputs::aggregate_only(
+                    EffectOutcome::target_invalid(),
+                ));
             }
-        }
+            // Applying a face leaves the physical card id unchanged. Use the
+            // link pointing back to that card, even if its reverse definition
+            // was registered first and the family ordering is ambiguous.
+            if Some(other_def.card.id) == source_obj.card {
+                Some(other_def)
+            } else {
+                if let Some(source_obj) = game.object_mut(source_id) {
+                    source_obj.apply_definition_face(&other_def);
+                }
+                None
+            }
+        } else {
+            None
+        };
 
         let Some(source_obj) = game.object(source_id) else {
             return Ok(crate::effects::CompletedEffectOutputs::aggregate_only(
@@ -403,6 +414,71 @@ mod tests {
         let spell = game.object(cast_id).expect("stack spell should exist");
         assert_eq!(spell.zone, Zone::Stack);
         assert_eq!(spell.x_value, Some(0));
+    }
+
+    #[test]
+    fn a_different_trigger_name_does_not_make_a_card_double_faced() {
+        let mut game = setup_game();
+        let alice = PlayerId::from_index(0);
+        let id = game.create_object_from_card(
+            &CardBuilder::new(CardId::new(), "Physical creature")
+                .card_types(vec![CardType::Creature])
+                .build(),
+            alice,
+            Zone::Exile,
+        );
+        let mut snapshot = crate::snapshot::ObjectSnapshot::from_object(
+            game.object(id).unwrap(),
+            &game,
+        );
+        snapshot.name = "Copied Siege".into();
+        let mut dm = SelectFirstDecisionMaker;
+        let mut ctx = ExecutionContext::new(id, alice, &mut dm).with_source_snapshot(snapshot);
+        let outcome = CastSourceEffect::new()
+            .without_paying_mana_cost()
+            .require_exile()
+            .other_face()
+            .execute(&mut game, &mut ctx)
+            .unwrap();
+        assert_eq!(outcome.status, OutcomeStatus::TargetInvalid);
+        assert_eq!(game.object(id).unwrap().zone, Zone::Exile);
+        assert!(game.stack.is_empty());
+    }
+
+    #[test]
+    fn casting_transformed_cannot_use_an_inset_spell() {
+        for subtype in [crate::types::Subtype::Adventure, crate::types::Subtype::Omen] {
+            let mut game = setup_game();
+            let alice = PlayerId::from_index(0);
+            let front_id = CardId::new();
+            let inset = CardDefinitionBuilder::new(CardId::new(), "Inset")
+                .card_types(vec![CardType::Sorcery])
+                .subtypes(vec![subtype])
+                .mana_cost(ManaCost::from_generic(1))
+                .other_face(front_id)
+                .other_face_name("Physical creature")
+                .linked_face_layout(LinkedFaceLayout::TransformLike)
+                .build();
+            let front = CardDefinitionBuilder::new(front_id, "Physical creature")
+                .card_types(vec![CardType::Creature])
+                .other_face(inset.card.id)
+                .other_face_name("Inset")
+                .linked_face_layout(LinkedFaceLayout::TransformLike)
+                .build();
+            game.register_linked_face_definition(&inset);
+            let id = game.create_object_from_definition(&front, alice, Zone::Exile);
+            let mut dm = SelectFirstDecisionMaker;
+            let mut ctx = ExecutionContext::new(id, alice, &mut dm);
+            let outcome = CastSourceEffect::new()
+                .without_paying_mana_cost()
+                .require_exile()
+                .other_face()
+                .execute(&mut game, &mut ctx)
+                .unwrap();
+            assert_eq!(outcome.status, OutcomeStatus::TargetInvalid);
+            assert_eq!(game.object(id).unwrap().name, "Physical creature");
+            assert!(game.stack.is_empty());
+        }
     }
 
     #[test]

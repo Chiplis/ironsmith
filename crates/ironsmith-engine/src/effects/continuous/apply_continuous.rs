@@ -124,11 +124,32 @@ fn resolve_target(
     Ok((EffectTarget::AllPermanents, Some(objects), false))
 }
 
+// Both the empty-selection check and target binding must resolve the
+// permanent named by a countered ability, whose stack ID is gone.
+fn tagged_continuous_objects(
+    game: &GameState,
+    ctx: &ExecutionContext,
+    spec: &ChooseSpec,
+) -> Result<Vec<ObjectId>, ExecutionError> {
+    if let ChooseSpec::Tagged(tag) = spec.base()
+        && let Some(sources) = ctx.get_tagged_all(&format!("__countered_source__{}", tag.as_str()))
+    {
+        return Ok(sources.iter()
+            .map(|source| source.object_id)
+            .filter(|id| game.battlefield.contains(id))
+            .collect());
+    }
+    resolve_objects_from_spec(game, spec, ctx)
+}
+
 fn resolve_non_target_continuous_objects(
     game: &GameState,
     ctx: &ExecutionContext,
     spec: &ChooseSpec,
 ) -> Result<Vec<ObjectId>, ExecutionError> {
+    if matches!(spec.base(), ChooseSpec::Tagged(_)) {
+        return tagged_continuous_objects(game, ctx, spec);
+    }
     if let ChooseSpec::Object(filter) = spec.base()
         && object_filter_uses_context_tag(filter)
     {
@@ -270,6 +291,36 @@ fn freeze_borrowed_keyword_grants(
             result.push(modification);
             continue;
         };
+        // The choice belongs to the granting source. An unrelated recipient
+        // need not have made any choice, and the source can later leave.
+        if matches!(ability.protection_from(), Some(crate::ability::ProtectionFrom::ChosenPlayer)) {
+            if let Some(chosen) = game.chosen_player(ctx.source) {
+                let bound = crate::filter::ObjectFilter::default()
+                    .controlled_by(PlayerFilter::Specific(chosen));
+                result.push(Modification::AddAbility(crate::static_abilities::StaticAbility::protection(
+                    crate::ability::ProtectionFrom::Permanents(bound),
+                )));
+            }
+            continue;
+        }
+        // "Protection from each of your opponents" fixes the players as
+        // this grant resolves. "Protection from creatures your opponents
+        // control" instead describes a live quality of a source.
+        if let Some(crate::ability::ProtectionFrom::Permanents(filter)) = ability.protection_from()
+            && filter == &crate::filter::ObjectFilter::default().opponent_controls()
+        {
+            for opponent in game.players.iter().filter(|p| p.is_in_game()
+                && game.are_opponents(ctx.controller, p.id)
+                && game.player_is_within_range(ctx.controller, p.id))
+            {
+                let bound = crate::filter::ObjectFilter::default()
+                    .controlled_by(PlayerFilter::Specific(opponent.id));
+                result.push(Modification::AddAbility(crate::static_abilities::StaticAbility::protection(
+                    crate::ability::ProtectionFrom::Permanents(bound),
+                )));
+            }
+            continue;
+        }
         let Some(StaticAbilityPayload::CopyStaticAbilityVariants(copy)) =
             ability.compiled_model().map(|model| &model.payload)
         else {
@@ -457,6 +508,7 @@ fn apply_copy_characteristic_exceptions(values: &mut crate::snapshot::CopiableVa
 }
 
 fn resolve_runtime_modification(
+    recipient: Option<&ChooseSpec>,
     game: &mut GameState,
     ctx: &mut ExecutionContext,
     modification: &RuntimeModification,
@@ -489,6 +541,15 @@ fn resolve_runtime_modification(
             add_supertypes,
             ..
         } => {
+            // Copy exceptions naming the source may have been normalized
+            // during parsing. Preserve its printed English spelling.
+            let printed_name = game.object(ctx.source).map(|o| o.identity_name().to_string());
+            let canonical_override = name_override.as_ref().map(|name| {
+                printed_name.as_ref()
+                    .filter(|printed| printed.eq_ignore_ascii_case(name))
+                    .unwrap_or(name).clone()
+            });
+            let name_override = &canonical_override;
             let sacrificed_snapshot = source
                 .sacrificed_object_kind()
                 .and_then(|_| match source.base() {
@@ -522,6 +583,34 @@ fn resolve_runtime_modification(
                                         == Some(current.object_id))
                         })
                         .cloned()
+                })
+                .or_else(|| {
+                    // "The exiled creature" in an exile-cost reference
+                    // denotes the permanent as it left, unlike "the exiled
+                    // card". Bind the departure to this exact exile event.
+                    let ChooseSpec::Object(filter) = source.base() else { return None };
+                    let [constraint] = filter.tagged_constraints.as_slice() else { return None };
+                    if source.is_target()
+                        || constraint.relation != crate::filter::TaggedOpbjectRelation::IsTaggedObject
+                        || !filter.additional_cost_object_surface().is_some_and(|surface|
+                            surface.action == ironsmith_core::AdditionalCostObjectAction::Exiled)
+                    {
+                        return None;
+                    }
+                    let [paid] = ctx.get_tagged_all(constraint.tag.as_str())?.as_slice() else {
+                        return None;
+                    };
+                    let history = &game.turn_store.turn_history;
+                    history.event_records.iter().chain(history.staged_event_records.iter()).rev()
+                        .filter_map(|record| record.event.downcast::<crate::events::ZoneChangeEvent>())
+                        .filter(|change| change.from == crate::zone::Zone::Battlefield
+                            && change.to == crate::zone::Zone::Exile)
+                        .flat_map(|change| change.snapshots().iter().filter(move |before| {
+                            before.stable_id == paid.stable_id &&
+                                (before.object_id == paid.object_id
+                                    || change.destination_objects().contains(&paid.object_id))
+                        }))
+                        .next().cloned()
                 })
                 .or_else(|| {
                     // A non-targeted reference to a specific departed
@@ -729,9 +818,12 @@ retain_original_types: false, retain_original_name: false,
             })
         }
         RuntimeModification::ModifyPowerToughness { power, toughness } => {
+            // Resolve the same CR 107.1b modifier as the direct combat effect.
+            // A negative calculated X does not turn a bonus into a penalty.
+            let pt = super::ResolvedPowerToughness::resolve_modifier(recipient, game, ctx, power, toughness)?;
             Ok(Modification::ModifyPowerToughness {
-                power: resolve_value(game, power, ctx)?,
-                toughness: resolve_value(game, toughness, ctx)?,
+                power: pt.power,
+                toughness: pt.toughness,
             })
         }
         RuntimeModification::ModifyPower { value } => {
@@ -993,6 +1085,29 @@ fn materialize_duration_player(
     Some(PlayerRef::Specific(id))
 }
 
+/// CR 611.2b. A source that untapped or changed controllers in response
+/// already broke the corresponding duration even if its state was restored.
+fn interrupted_source_duration(
+    predicate: &ironsmith_core::ContinuousDurationPredicate,
+    source: crate::ids::ObjectId,
+    event: &crate::triggers::TriggerEvent,
+) -> bool {
+    use ironsmith_core::{ContinuousDurationPredicate as Predicate, ContinuousDurationObject as Object};
+    match predicate {
+        Predicate::All(parts) => parts.iter().any(|p| interrupted_source_duration(p, source, event)),
+        Predicate::ObjectTapped(Object::Source) => event
+            .downcast::<crate::events::PermanentUntappedEvent>()
+            .is_some_and(|e| e.permanent == source),
+        Predicate::ObjectControlledBy {
+            object: Object::Source,
+            player: ironsmith_core::ContinuousDurationPlayer::EffectController,
+        } => event
+            .downcast::<crate::events::ControlChangedEvent>()
+            .is_some_and(|e| e.permanent == source),
+        _ => false,
+    }
+}
+
 pub(crate) fn materialize_duration_predicate(
     predicate: &ironsmith_core::ContinuousDurationPredicate,
     target: &EffectTarget,
@@ -1180,7 +1295,7 @@ pub(crate) fn capture_ability_object_references(
     }
 }
 
-fn bind_granted_upkeep_trigger_outer_player(
+fn bind_granted_trigger_context(
     modification: Modification,
     game: &GameState,
     ctx: &ExecutionContext,
@@ -1188,6 +1303,37 @@ fn bind_granted_upkeep_trigger_outer_player(
     let Modification::AddAbilityGeneric(mut ability) = modification else {
         return modification;
     };
+    if let crate::ability::AbilityKind::Triggered(triggered) = &mut ability.kind {
+        // An ability explicitly conditioned on its own zone functions
+        // in that zone, including when another instruction grants it.
+        if let Some(crate::effect::Condition::SourceIsInZone(zone)) = &triggered.intervening_if
+            && ability.functional_zones.as_slice() == [crate::zone::Zone::Battlefield]
+        {
+            ability.functional_zones = vec![*zone];
+        }
+        // "The player who cast [this spell]" refers to its cast event,
+        // even if control changed later. A copy put directly on the stack
+        // has no caster, so the granted trigger matches no player.
+        if let Some(damage) = triggered.trigger.downcast_ref::<crate::triggers::ThisDealsDamageTrigger>()
+            && matches!(damage.damaged_player, Some(PlayerFilter::EffectController))
+            && game.object(ctx.source).is_some_and(|o| o.zone == crate::zone::Zone::Stack)
+        {
+            let caster = game.turn_store.turn_history.event_records.iter()
+                .filter_map(|record| record.event.downcast::<crate::events::spells::SpellCastEvent>())
+                .find(|event| event.spell == ctx.source)
+                .map(|event| event.caster);
+            let mut bound = damage.clone();
+            bound.damaged_player = Some(caster.map_or_else(|| PlayerFilter::Excluding {
+                base: Box::new(PlayerFilter::Any),
+                excluded: Box::new(PlayerFilter::Any),
+            }, PlayerFilter::Specific));
+            let mut trigger = crate::triggers::Trigger::new(bound);
+            if let Some(intro) = triggered.trigger.intro_surface() {
+                trigger = trigger.with_intro_surface(intro);
+            }
+            triggered.trigger = trigger;
+        }
+    }
     if let crate::ability::AbilityKind::Triggered(triggered) = &mut ability.kind
         && let Some(upkeep) = triggered
             .trigger
@@ -1223,7 +1369,7 @@ fn skip_objects_already_having_grants(
     let granted = mods
         .iter()
         .filter_map(|modification| {
-            let bound = bind_granted_upkeep_trigger_outer_player(
+            let bound = bind_granted_trigger_context(
                 modification.clone().bind_granting_player_activation(ctx.controller),
                 game,
                 ctx,
@@ -1453,12 +1599,30 @@ fn acquire_continuous_action(
 ) -> Result<AcquiredContinuousAction, ExecutionError> {
     game.establish_control_transition_boundary()
         .map_err(ExecutionError::ContinuousDiscovery)?;
+    // "As you cast" grants are acquired at proposal, including by spells
+    // not yet in hand. Repeated grants each install a distinct instance.
+    if let EffectTarget::Filter(filter) = &definition.target
+        && filter.has_as_you_cast_this_turn_surface()
+        && definition.until == Until::EndOfTurn
+        && let Some(Modification::AddAbility(ability)) = &definition.modification
+    {
+        let granted = crate::ability::Ability::static_ability(ability.clone())
+            .in_zones(vec![Zone::Stack]);
+        game.add_temporary_spell_ability_grant(
+            ctx.controller, ctx.source, filter.clone(),
+            ctx.bind_definition_scope_ability(granted)?, 1,
+        );
+        if let Some(grant) = game.effect_store.temporary_spell_ability_grants.last_mut() {
+            grant.repeat_for_turn = true;
+        }
+        return Ok(AcquiredContinuousAction::Terminal(EffectOutcome::resolved()));
+    }
     // A tagged reference names the objects selected by an earlier action.
     // An empty selection has no characteristics to change.
     if let Some(spec) = &definition.target_spec
         && !spec.is_target()
         && matches!(spec.base(), ChooseSpec::Tagged(_))
-        && resolve_objects_from_spec(game, spec, ctx)?.is_empty()
+        && tagged_continuous_objects(game, ctx, spec)?.is_empty()
     {
         return Ok(AcquiredContinuousAction::Terminal(EffectOutcome::resolved()));
     }
@@ -1472,7 +1636,21 @@ fn acquire_continuous_action(
             .collect();
         return Ok(AcquiredContinuousAction::Terminal(EffectOutcome::with_objects(ids)));
     }
-    let (target, spec_locked_targets, target_invalid) = resolve_target(definition, game, ctx)?;
+    // "Can attack as though they didn't have defender" changes a rule of
+    // combat, even though represented by a static permission. CR 611.2c
+    // leaves a non-targeted group open to later arrivals.
+    let live_attack_permission = matches!(&definition.modification,
+        Some(Modification::AddAbility(ability))
+            if ability.id() == crate::static_abilities::StaticAbilityId::CanAttackAsThoughNoDefender)
+        && matches!(&definition.target, EffectTarget::Filter(filter) if filter.tagged_constraints.is_empty())
+        && definition.target_spec.as_ref().is_none_or(|spec| {
+            !spec.is_target() && matches!(spec.base(), ChooseSpec::All(_) | ChooseSpec::Object(_))
+        });
+    let (target, spec_locked_targets, target_invalid) = if live_attack_permission {
+        (definition.target.clone(), None, false)
+    } else {
+        resolve_target(definition, game, ctx)?
+    };
     if target_invalid {
         return Ok(AcquiredContinuousAction::Terminal(
             EffectOutcome::target_invalid(),
@@ -1493,7 +1671,7 @@ fn acquire_continuous_action(
         // Tagged filters depend on spell-resolution context and cannot be evaluated
         // dynamically once the one-shot effect has finished.
         let must_lock_tagged_filter = !filter.tagged_constraints.is_empty();
-        if definition.lock_filter_at_resolution || must_lock_tagged_filter {
+        if (definition.lock_filter_at_resolution && !live_attack_permission) || must_lock_tagged_filter {
             Some(lock_targets_for_filter(filter, game, ctx))
         } else {
             None
@@ -1544,7 +1722,23 @@ fn acquire_continuous_action(
                 from_zone: *from_zone,
             }
         }
+        Until::SourceUntaps => {
+            // CR 611.2b. Retapping the source before resolution does not
+            // restart an already interrupted "remains tapped" duration.
+            if !game.is_tapped(ctx.source) || game.duration_event_occurred(ctx.duration_window_start, |event| {
+                event.downcast::<crate::events::PermanentUntappedEvent>()
+                    .is_some_and(|untap| untap.permanent == ctx.source)
+            })? {
+                return Ok(AcquiredContinuousAction::Terminal(EffectOutcome::resolved()));
+            }
+            Until::SourceUntaps
+        }
         Until::ForAsLongAs(predicate) => {
+            if game.duration_event_occurred(ctx.duration_window_start, |event| {
+                interrupted_source_duration(predicate, ctx.source, event)
+            })? {
+                return Ok(AcquiredContinuousAction::Terminal(EffectOutcome::resolved()));
+            }
             let Some(predicate) =
                 materialize_duration_predicate(predicate, &target, &source_type, game, ctx)
             else {
@@ -1621,7 +1815,26 @@ fn acquire_continuous_action(
     if let Some(modification) = &definition.modification {
         mods.push(modification.clone());
     }
-    mods.extend(definition.additional_modifications.iter().cloned());
+    // Stack grants install their own entry rider at publication. Do
+    // not also apply the compiler's conditional permanent-side pair:
+    // its condition can see the grant source instead of the spell.
+    let grants_spell_sunburst = matches!(&definition.modification, Some(Modification::AddAbility(ability))
+        if matches!(ability.keyword_marker_mechanic(), Some(ironsmith_core::KeywordMarkerMechanic::Sunburst)))
+        && target_object_ids(&target, &source_type).iter()
+            .any(|id| game.object(*id).is_some_and(|object| object.zone == Zone::Stack));
+    mods.extend(definition.additional_modifications.iter().filter(|modification| {
+        if grants_spell_sunburst
+            && let Modification::AddAbility(ability) = modification
+            && let Some(model) = ability.canonical_model()
+            && let ironsmith_core::StaticAbilityPayload::Conditional { ability, .. } = &model.payload
+            && matches!(&ability.payload, ironsmith_core::StaticAbilityPayload::EntersWithCountersValue {
+                count: crate::effect::Value::ColorsOfManaSpentToCastThisSpell, ..
+            })
+        {
+            return false;
+        }
+        true
+    }).cloned());
     // BecomeCopy lowering carries a resolution-locked P/T exception beside
     // the runtime copy. Fold it into layer 1, not a separate layer-7b effect:
     // it must exclude donor CDAs and survive a subsequent copy (CR 707.9b/d).
@@ -1665,6 +1878,7 @@ fn acquire_continuous_action(
             continue;
         }
         mods.push(resolve_runtime_modification(
+            definition.target_spec.as_ref(),
             game,
             ctx,
             runtime_modification,
@@ -1763,7 +1977,7 @@ impl ContinuousActionInputs {
         .bind_chosen_protection_qualities(game, ctx.source, false)
         .bind_granting_player_activation(ctx.controller);
         let resolved_modification =
-            bind_granted_upkeep_trigger_outer_player(resolved_modification, game, ctx);
+            bind_granted_trigger_context(resolved_modification, game, ctx);
         let resolved_modification=capture_granted_cast_object_references(resolved_modification, ctx);
         if let Modification::ChangeController(new_controller) = &resolved_modification {
             // CR 800.4b: an effect cannot give control of an object to a
@@ -1817,6 +2031,29 @@ impl ContinuousActionInputs {
 
         if let Some(source_type) = &self.source_type {
             effect = effect.with_source_type(source_type.clone());
+        }
+
+        // A resolving grant that is prohibited now cannot start applying
+        // after the prohibition leaves. Filter each grant independently so
+        // other modifications in the same action still affect the recipient.
+        if let EffectSourceType::Resolution { locked_targets } = &mut effect.source_type {
+            let grant = match &effect.modification {
+                Modification::AddAbility(keyword) => Some(crate::ability::Ability::static_ability(keyword.clone())),
+                Modification::AddAbilityGeneric(ability) => Some(ability.clone()),
+                _ => None,
+            };
+            if let Some(grant) = grant {
+                locked_targets.retain(|&id| {
+                    !game.calculated_characteristics_arc(id).is_some_and(|chars| {
+                        chars.ability_gain_prohibitions.iter().any(|template| {
+                            crate::continuous::object_ability_matches_loss(&grant, template)
+                        })
+                    })
+                });
+                if locked_targets.is_empty() {
+                    return Ok(None);
+                }
+            }
         }
 
         // The nested text is printed on this object for linking (CR 607.1a).
@@ -2012,6 +2249,30 @@ fn publish_continuous_action(
             Modification::ChangeController(player) => control_recipients.push(*player),
             _ => only_control_changes = false,
         }
+        // CR 702.44: each instance of sunburst on a permanent spell
+        // supplies a separate entry replacement. At this point each
+        // granted keyword marker identifies one such instance.
+        if let Modification::AddAbility(keyword) = &effect.modification
+            && matches!(keyword.keyword_marker_mechanic(), Some(ironsmith_core::KeywordMarkerMechanic::Sunburst))
+            && crate::continuous::continuous_effect_duration_and_condition_are_active(&effect, game)
+        {
+            for &id in &affected_objects {
+                let Some(object) = game.object(id).filter(|object| object.zone == Zone::Stack) else {
+                    continue;
+                };
+                let counter = if object.card_types.contains(&crate::types::CardType::Creature) {
+                    crate::object::CounterType::PlusOnePlusOne
+                } else {
+                    crate::object::CounterType::Charge
+                };
+                game.grant_cast_this_way_rider_until_end_of_turn(
+                    id,
+                    crate::static_abilities::StaticAbility::enters_with_counters_value(
+                        counter, crate::effect::Value::ColorsOfManaSpentToCastThisSpell,
+                    ),
+                );
+            }
+        }
         ctx.created_continuous_effects.extend(register_resolved_continuous_batch(game, [effect]));
     }
 
@@ -2166,6 +2427,14 @@ impl crate::effects::EffectStructure for ApplyContinuousEffect {
 }
 
 impl crate::effects::TargetingCapability for ApplyContinuousEffect {
+    fn directly_mentions_player_filter(&self, needle: &PlayerFilter) -> bool {
+        self.get_target_spec().is_some_and(|spec| spec.mentions_player_filter(needle))
+            || self.runtime_modifications.iter().any(|modification| {
+                matches!(modification, RuntimeModification::ChangeControllerToPlayer(player)
+                    if player.mentions_player_filter(needle))
+            })
+    }
+
     fn supports_additional_target_role(&self, spec: &ChooseSpec) -> bool {
         self.target_spec.as_ref().is_some_and(|role| role == spec)
     }
@@ -2251,6 +2520,21 @@ impl EffectExecutor for ApplyContinuousEffect {
         game: &mut GameState,
         ctx: &mut ExecutionContext,
     ) -> Result<EffectOutcome, ExecutionError> {
+        // CR 611.2c: a group attack requirement changes declaration rules.
+        // Legacy definitions encode it as a lone MustAttack grant, which
+        // would freeze recipients and omit later creatures.
+        if let EffectTarget::Filter(filter) = &self.target
+            && self.target_spec.is_none()
+            && self.condition.is_none()
+            && self.additional_modifications.is_empty()
+            && self.runtime_modifications.is_empty()
+            && matches!(&self.modification, Some(Modification::AddAbility(ability))
+                if ability.id() == crate::static_abilities::StaticAbilityId::MustAttack)
+        {
+            return crate::effects::restrictions::CantEffect::new(
+                crate::effect::Restriction::must_attack(filter.clone()), self.until.clone(),
+            ).execute(game, ctx);
+        }
         // CR 702.26e: a phased-out permanent isn't included in the affected
         // set of a resolving effect, even when that effect names it.
         if let EffectTarget::Specific(id) = &self.target

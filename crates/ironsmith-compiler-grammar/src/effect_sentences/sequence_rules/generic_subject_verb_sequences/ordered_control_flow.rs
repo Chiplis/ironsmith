@@ -1747,7 +1747,7 @@ pub fn parse_look_at_top_partition_face_down_then_filtered_permission(
                 false,
                 false,
                 false,
-                Some(ObjectFilter::creature()),
+                Some(ObjectFilter::creature().in_zone(Zone::Stack)),
             ),
         );
         return Ok(Some(effects));

@@ -91,12 +91,19 @@ impl UnlessActionEffect {
         let mut planned_choice_limits = std::collections::HashMap::new();
         for effect in &self.alternative {
             if let Some(choice) = effect.downcast_ref::<crate::effects::ChooseObjectsEffect>() {
-                if definitely_unpayable(CostExecutableEffect::can_execute_as_cost(
-                    choice,
-                    game,
-                    ctx.source,
-                    deciding_player,
-                )) {
+                // Event amounts and the triggering source's controller are
+                // available on this resolution, not on a fresh cost context.
+                let feasibility = if choice.count_value.is_some() {
+                    let snapshot = crate::effects::ExecutionContextCheckpoint::capture(ctx);
+                    let mut dm = crate::decision::SelectFirstDecisionMaker;
+                    let mut query = snapshot.into_context(&mut dm);
+                    CostExecutableEffect::can_execute_as_cost_with_context(
+                        choice, game, &mut query, crate::costs::PaymentReason::Effect,
+                    )
+                } else {
+                    CostExecutableEffect::can_execute_as_cost(choice, game, ctx.source, deciding_player)
+                };
+                if definitely_unpayable(feasibility) {
                     return true;
                 }
                 if let Ok(zones) = super::choose_objects::search_zones(choice) {
@@ -171,6 +178,15 @@ impl UnlessActionEffect {
                 };
                 let mut concrete = discard.clone();
                 concrete.player = PlayerFilter::Specific(discarder);
+                // The detached cost probe has no spell targets. Resolve
+                // "their hand" in the original spell context as well.
+                if let Some(filter) = concrete.card_filter.as_mut()
+                    && let Some(owner) = filter.owner.as_ref()
+                    && matches!(owner, PlayerFilter::AliasedTarget(_) | PlayerFilter::Target(_))
+                    && let Ok(player) = resolve_player_filter(game, owner, ctx)
+                {
+                    filter.owner = Some(PlayerFilter::Specific(player));
+                }
                 if definitely_unpayable(CostExecutableEffect::can_execute_as_cost(
                     &concrete, game, ctx.source, discarder,
                 )) {

@@ -1,0 +1,5 @@
+## Wave 8b review
+
+**57227, Second Guess.** The copy effect produced a pending spell and the history counted one cast only for the cast-copy branch. After the next instant was announced, Second Guess became available as expected. But the first legal selection targeted object 4 (the cast copy) instead of object 6 (spell two). This indicates a targeting problem. The compiled card has a generic stack spell filter followed by a conditional counter effect checking cast order. The revised test inspects offered targets directly and checks resolution. The ordinary uncast-copy branch must still leave Second Guess unavailable.
+
+**Pending fixture checks.** Sisterhood of Karn (59486) is a 0/0. Direct placement bypassed its enter-with counter, so a priority pass could remove the observer before the copy was cast. The revised fixture supplies the counter. Epochrasite (21079) received zero instead of three counters in a non-hand entry branch. The direct placement now uses a resolving effect so replacement processing runs. A diagnostic distinguishes exile casts from uncast entries. Hold both until rerun.

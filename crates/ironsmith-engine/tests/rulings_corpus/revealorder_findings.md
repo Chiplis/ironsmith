@@ -1,0 +1,3 @@
+# Companion declarations
+
+The engine accepts the second player's designation, rejects a second designation by that player, and accepts the starting player's designation afterward. The host supplies an already chosen vector in `populate_companion_designations` in `crates/ironsmith-wasm/src/wasm_game_impl/pregame.rs`. An empty entry is skipped. The designation API cannot register a decline, so it cannot distinguish having passed from having yet to choose. The tests exercise both legal decks and detect that limitation. They leave the nine reveal-order rulings unsupported pending an ordered interface.

@@ -28,7 +28,7 @@ fn parses_counted_keyword_copy_modifier() {
         parse_copy_modifier_words(&["except", "its", "1/1", "and", "has", "toxic", "1"]).unwrap();
     assert_eq!(
         spec.granted_abilities,
-        vec![StaticAbility::keyword_marker("toxic 1")]
+        vec![StaticAbility::toxic(1)]
     );
 }
 

@@ -34,6 +34,7 @@ pub(super) trait SelectedIterationPlan: Send {
         ctx: &mut ExecutionContext,
         index: usize,
     ) -> Result<IterationInput, ExecutionError>;
+    fn export_completed_selection(&self, _game: &GameState, _ctx: &mut ExecutionContext) {}
     fn root_tags(&self) -> Vec<(TagKey, Option<Vec<ObjectSnapshot>>)> {
         Vec::new()
     }
@@ -229,6 +230,7 @@ impl ActionProgramCursor for IterationProgramCursor {
             self.iteration += 1;
         }
         self.leave_plan(ctx);
+        self.plan.export_completed_selection(game, ctx);
         Ok(None)
     }
     fn accept_action(&mut self, child: CompletedEffectOutputs) -> Result<(), ExecutionError> {

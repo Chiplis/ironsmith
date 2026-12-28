@@ -1,5 +1,5 @@
 import { playHoverCue } from "@/lib/audio/player";
-import { HAND_ACTIVATE_SELECTED_EVENT, handCardPriorityActions } from '@/lib/hand-priority-action';
+import { HAND_ACTIVATE_SELECTED_EVENT, handCardPriorityActions, isOfferedHandAction } from '@/lib/hand-priority-action';
 import { compressedHandSelection, reservedHandHalfWidth } from "@/lib/hand-selection-layout";
 import useUiText from "@/i18n/useUiText";
 import useKeyboardPointerSuspend from "@/hooks/useKeyboardPointerSuspend";
@@ -124,8 +124,7 @@ function buildPlayableMaps(state, player) {
       || action.kind === "begin_with_gemstone_caverns";
 
     if (isHandCard && isHandInteraction) {
-      // An abandoned payment search is unknown, not unaffordable: keep the card (white glow).
-      if (state.decision.analysis_complete === true && action.payment_proven === false && !action.payment_unknown) continue;
+      if (!isOfferedHandAction(state.decision, action)) continue;
       if (!handPlayable.has(objId)) handPlayable.set(objId, []);
       handPlayable.get(objId).push(action);
       continue;

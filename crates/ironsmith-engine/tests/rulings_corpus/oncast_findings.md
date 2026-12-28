@@ -1,0 +1,3 @@
+- Mutated Cultist 44059 throws an unbound prior effect metric error resolving its actual cast trigger with counters available on an enemy creature and player. Investigate binding of the removed-counter count to the cost reduction.
+- Myriad Construct 44154 correctly stacks one trigger for two target slots but remains in play after resolution. The count clause passed. The additional sacrifice check found a separate discrepancy.
+- Depth Defiler 16593 reached the stack with a legal opposing creature but no trigger stacked. The revised case explicitly pays kicker, supplies both libraries and checks both modes in the normal and countered branches. Confirm the new run before attributing a cause.

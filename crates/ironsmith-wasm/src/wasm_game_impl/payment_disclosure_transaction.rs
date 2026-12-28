@@ -13,6 +13,20 @@ pub(super) struct PaymentDisclosureCommitment {
     required_retry: Option<String>,
 }
 
+/// Peers learn of an action only once it is complete, payment included. A
+/// session that can hold its steps back runs them on a private runtime branch
+/// first, where nothing is published and every choice can be taken back.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(super) enum ActionDraftMode {
+    /// Announcing an action publishes it.
+    #[default]
+    Off,
+    /// The session drafts its actions, so an unproven payment may be started.
+    Ready,
+    /// This runtime is the private draft.
+    Active,
+}
+
 fn payment_disclosure_error(message: &str) -> JsValue {
     #[cfg(target_arch = "wasm32")]
     {
@@ -228,6 +242,7 @@ impl WasmGame {
         context: &DecisionContext,
         answer: &ReplayDecisionAnswer,
     ) -> Result<(), String> {
+        if self.action_draft == ActionDraftMode::Active { return Ok(()); }
         let game = self.pending_decision_game.as_deref().unwrap_or(&self.game);
         let mut subject = self.payment_transaction_subject();
         let mut disclosed = Vec::new();
@@ -464,6 +479,20 @@ impl WasmGame {
 
 #[wasm_bindgen]
 impl WasmGame {
+    /// The mode belongs to a runtime branch: savepoints restore it, and a
+    /// draft on the visible runtime never affects the verified branch.
+    #[wasm_bindgen(js_name = setActionDraftMode)]
+    pub fn set_action_draft_mode(&mut self, mode: &str) -> Result<(), JsValue> {
+        self.action_draft = match mode {
+            "off" => ActionDraftMode::Off,
+            "ready" => ActionDraftMode::Ready,
+            "active" => ActionDraftMode::Active,
+            _ => return Err(payment_disclosure_error("unknown action draft mode")),
+        };
+        self.cached_snapshot = None;
+        Ok(())
+    }
+
     /// Read-only metadata for the signed transport's disclosure boundary. It
     /// never opens a card or changes the authoritative payment/continuation.
     #[wasm_bindgen(js_name = getPaymentDisclosureForCommand)]
@@ -530,6 +559,17 @@ impl WasmGame {
 }
 
 impl WasmGame {
+    /// Turning up a hidden card opens it to every peer, which cannot be taken
+    /// back. Unless the session drafts the action until it is paid, only a
+    /// proven payment may start it.
+    fn withhold_undraftable_turn_ups(&self, decision: Option<&mut DecisionView>) {
+        let Some(DecisionView::Priority { actions, .. }) = decision else { return };
+        if self.action_draft != ActionDraftMode::Off { return; }
+        actions.retain(|view| view.kind != "turn_face_up" || view.payment_proven != Some(false)
+            || view.object_id.map(ObjectId::from_raw).is_none_or(|id|
+                !self.game.is_face_down(id) || self.game.hidden_card_info(id).is_none()));
+    }
+
     /// Both browser and JSON snapshots project the same already-public facts.
     fn include_payment_disclosure_views(&self, snapshot: &mut GameSnapshot) {
         let game = self.pending_decision_game.as_deref().unwrap_or(&self.game);

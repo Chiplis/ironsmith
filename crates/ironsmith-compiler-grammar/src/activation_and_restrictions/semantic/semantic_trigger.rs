@@ -2626,6 +2626,19 @@ pub(super) fn parse_trigger_clause_lexed_unstacked(
             return Ok(TriggerSpec::LeavesBattlefield(filter));
         }
 
+        // "This or another ... leaves without dying" has two disjoint
+        // subjects. A single conjunctive filter would reject every object.
+        if let Some((source, other)) = parse_source_or_another_trigger_subject_filters(subject_tokens) {
+            crate::word_claims::claim_tokens(subject_tokens);
+            let branch = |mut filter: ObjectFilter| {
+                filter.zone = None;
+                Box::new(TriggerSpec::LeavesBattlefieldWithoutDying {
+                    filter,
+                    one_or_more: false,
+                })
+            };
+            return Ok(TriggerSpec::Either(branch(source), branch(other)));
+        }
         // This form is destination-sensitive: it fires for battlefield exits
         // to hand, exile, library, and so on, but not for deaths. Keep the
         // exclusion typed instead of compiling a broad leaves trigger and
@@ -7715,6 +7728,17 @@ pub(super) fn parse_ability_of_object_trigger_tail_lexed(
         tokens[0].matches_word("on") && tokens[1].matches_word("the") && tokens[2].matches_word("battlefield")
     }) {
         filter.set_activation_source_battlefield_surface(true);
+    }
+    // A bare permanent subtype ("ability of an Elemental") denotes a
+    // permanent, unlike an Elemental card or source in another zone.
+    if filter.zone.is_none()
+        && filter.subtypes.iter().any(|ty| ty.is_creature_type())
+        && !filter_tokens.iter().any(|token| {
+            token.matches_word("source") || token.matches_word("sources")
+                || token.matches_word("card") || token.matches_word("cards")
+        })
+    {
+        filter.zone = Some(crate::Zone::Battlefield);
     }
     if tail.chosen_type_reference {
         filter.chosen_creature_type = true;

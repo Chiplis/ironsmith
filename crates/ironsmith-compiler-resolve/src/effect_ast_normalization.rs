@@ -1060,6 +1060,36 @@ fn rewrite_die_table_roll_again(effects: &mut Vec<EffectAst>) {
 #[path = "effect_ast_normalization/result_continuations.rs"]
 mod result_continuations;
 
+// An immediately preceding top-of-library exile owns "their total mana
+// value". Binding the tag here avoids reading the still-running enclosing
+// loop's receipt when the pair occurs inside a mode.
+fn bind_exile_mana_value_damage<'a>(effects: impl Iterator<Item = &'a mut EffectAst>) {
+    let mut collection: Option<crate::tag::TagKey> = None;
+    for effect in effects {
+        let previous = collection.take();
+        let EffectAst::SubjectVerb(SubjectVerbEffectAst { action, .. }) = sentence_tail_mut(effect)
+        else { continue };
+        match action {
+            SubjectVerbActionAst::Library(LibraryActionAst::ExileTopOfLibrary {
+                tags, face_down: false, ..
+            }) => collection = tags.first().map(|tag| tag.key.clone()),
+            SubjectVerbActionAst::Damage(DamageActionAst::DealDamage { amount, .. })
+                if matches!(amount.unhinted(), Value::PendingEffectMetric {
+                    source: ironsmith_core::EffectMetricSource::AffectedObjects,
+                    metric: ironsmith_core::EffectMetric::TotalManaValue,
+                }) =>
+            {
+                if let Some(tag) = previous {
+                    let hints = amount.surface_hints().to_vec();
+                    *amount = Value::TotalManaValue(crate::filter::ObjectFilter::tagged(tag))
+                        .with_surface_hints(hints);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
 fn normalize_effects_vec(effects: &mut Vec<EffectAst>) {
     result_continuations::bind(effects);
     rewrite_die_table_roll_again(effects);
@@ -1096,6 +1126,9 @@ fn normalize_effects_vec(effects: &mut Vec<EffectAst>) {
         }
         normalize_singular_source_exiled_move(effect);
         durational_anaphoric_restriction_grant_to_cant(effect);
+        if let EffectAst::Coordination(coordination) = effect {
+            bind_exile_mana_value_damage(coordination.members.iter_mut().flat_map(|m| &mut m.effects));
+        }
         bind_coordinated_rest_sacrifice_to_chosen_complement(effect);
     }
     // A full-card parse can normalize a named source reference only after the
@@ -1103,6 +1136,7 @@ fn normalize_effects_vec(effects: &mut Vec<EffectAst>) {
     // typed shared-result provenance at this common AST boundary once the
     // producer is provably a source-bound counter removal and every following
     // member belongs to the damage fanout.
+    bind_exile_mana_value_damage(effects.iter_mut());
     bind_removed_counter_damage_fanout(effects);
     correlate_result_gated_choice_search_followups(effects);
     bind_explicit_chosen_object_followups(effects);
@@ -1122,6 +1156,7 @@ fn normalize_effects_vec(effects: &mut Vec<EffectAst>) {
     bind_consult_remainder_to_revealed_collection(effects);
     bind_plural_total_power_to_prior_object_set(effects);
     fold_trailing_shuffle_into_search_branch(effects);
+    bind_guarded_repeat_to_producer(effects);
     if let Some(rewritten) = rewrite_repeat_process(effects) {
         *effects = rewritten;
     }
@@ -2418,6 +2453,28 @@ fn bind_quantified_choice_collections_to_destroy_followups(effects: &mut [Effect
             has_quantified_producer |= quantified;
             producer_start -= 1;
         }
+        // A single explicit choice already has its own identity. Bind "all
+        // other" to that choice without accumulating or renaming its tag.
+        if !has_quantified_producer && producer_start + 1 == consumer_index
+            && let Some(tag) = (match &effects[producer_start] {
+                EffectAst::SourceSentence { effects, .. } | EffectAst::Sequence { effects } =>
+                    common_object_choice_tag(effects),
+                effect => common_object_choice_tag(std::slice::from_ref(effect)),
+            })
+            && let Some(filter) = direct_destroy_filter(&effects[consumer_index])
+            && filter.other && filter.tagged_constraints.is_empty()
+            && choice_collection_producer_matches_object_kind(
+                &effects[producer_start], &normalized_choice_collection_object_kind(filter),
+            )
+            && let Some(filter) = direct_destroy_filter_mut(&mut effects[consumer_index])
+        {
+            filter.other = false;
+            filter.tagged_constraints.push(crate::filter::TaggedObjectConstraint {
+                tag,
+                relation: crate::filter::TaggedOpbjectRelation::IsNotTaggedObject,
+            });
+            continue;
+        }
         if producer_start == consumer_index || !has_quantified_producer {
             continue;
         }
@@ -2942,6 +2999,26 @@ fn bind_drawn_cards_to_reveal_followups(effects: &mut [EffectAst]) {
 }
 
 fn normalize_nested_effects(effect: &mut EffectAst) {
+    use ironsmith_core::tag::TagKeyWalk;
+    // "If this spell was kicked, it deals ..." reintroduces the spell as
+    // the subject. Keep the prior permanent available to the amount clause.
+    if let EffectAst::Conditionals(ConditionalEffectAst::Conditional {
+        predicate: PredicateAst::TurnHistory(
+            crate::cards::builders::TurnHistoryPredicateAst::SourceWasKicked { .. },
+        ),
+        if_true, ..
+    }) = effect
+        && let Some(first) = if_true.first_mut()
+        && let EffectAst::SubjectVerb(SubjectVerbEffectAst {
+            action: SubjectVerbActionAst::Damage(
+                DamageActionAst::DealDamageEqualToPower { source, .. },
+            ), ..
+        }) = sentence_tail_mut(first)
+        && source.contains_tag_key(crate::tag::CompilerReferenceTag::It.as_str())
+    {
+        *source = TargetAst::Source(None);
+    }
+
     match effect {
         EffectAst::ForEach(ForEachEffectAst::RepeatProcess { effects, .. }) => {
             // This body already owns its continuation marker and indexes its
@@ -3121,6 +3198,76 @@ fn pop_required_repeat_marker(effects: &mut Vec<EffectAst>) -> bool {
         if empty { effects.pop(); }
     }
     removed
+}
+
+/// "Exile the top card ... If it matches, you may ... If you do, repeat
+/// this process." The result consumer can be bound inside the conditional
+/// before the producer is in scope. The optional action then repeats against
+/// the same card forever. Include the producer and recheck eligibility on
+/// every pass. A skipped branch and a declined offer both stop the loop.
+fn bind_guarded_repeat_to_producer(effects: &mut Vec<EffectAst>) {
+    use crate::cards::builders::IfResultPredicate;
+    for index in 1..effects.len() {
+        let EffectAst::Conditionals(ConditionalEffectAst::Conditional {
+            predicate,
+            if_true,
+            if_false,
+        }) = peel_single_source_sentence(&effects[index])
+        else {
+            continue;
+        };
+        if !if_false.is_empty() {
+            continue;
+        }
+        let [
+            EffectAst::ForEach(ForEachEffectAst::RepeatProcess {
+                effects: actions,
+                continue_effect_index: 0,
+                continue_predicate: IfResultPredicate::Did,
+                max_iterations: None,
+            }),
+        ] = if_true.as_slice()
+        else {
+            continue;
+        };
+        let [action] = actions.as_slice() else {
+            continue;
+        };
+        if !matches!(
+            peel_single_source_sentence(action),
+            EffectAst::Permissions(
+                PermissionEffectAst::May { .. } | PermissionEffectAst::MayByPlayer { .. }
+            )
+        ) {
+            continue;
+        }
+        let producer = peel_single_source_sentence(&effects[index - 1]);
+        let EffectAst::SubjectVerb(SubjectVerbEffectAst {
+            action: SubjectVerbActionAst::Library(LibraryActionAst::ExileTopOfLibrary { tags, .. }),
+            ..
+        }) = producer
+        else {
+            continue;
+        };
+        match predicate {
+            PredicateAst::TaggedMatches(tag, _) if tags.iter().any(|t| t.key == tag.key) => {}
+            PredicateAst::ItMatches(_) | PredicateAst::ItIsLandCard => {}
+            _ => continue,
+        }
+        let gate = EffectAst::Conditionals(ConditionalEffectAst::Conditional {
+            predicate: predicate.clone(),
+            if_true: actions.clone(),
+            if_false: Vec::new(),
+        });
+        let process = EffectAst::ForEach(ForEachEffectAst::RepeatProcess {
+            effects: vec![producer.clone(), gate],
+            continue_effect_index: 1,
+            continue_predicate: IfResultPredicate::Did,
+            max_iterations: None,
+        });
+        effects.splice(index - 1..=index, [process]);
+        break;
+    }
 }
 
 fn rewrite_repeat_process(effects: &[EffectAst]) -> Option<Vec<EffectAst>> {

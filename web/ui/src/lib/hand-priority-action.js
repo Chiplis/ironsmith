@@ -4,11 +4,20 @@ export const HAND_ACTIVATE_SELECTED_EVENT = 'ironsmith:activate-selected-hand-ca
 const playKinds = new Set(['cast_spell', 'play_land', 'special_action']);
 const activateKinds = new Set(['activate_ability', 'activate_mana_ability']);
 
+// A spell the finished analysis found no payment for leaves the hand's menu. A
+// special action (suspend, foretell, plot) stays: it can be started without the
+// mana, and its payment prompt cancelled. An abandoned search is unknown, not
+// unaffordable, so its card stays too.
+export function isOfferedHandAction(decision, action) {
+  return decision?.analysis_complete !== true || action.payment_proven !== false
+    || action.payment_unknown === true || action.kind === 'special_action';
+}
+
 export function handCardPriorityActions(decision, objectId) {
   if (decision?.kind !== 'priority' || objectId == null) return [];
   return (decision.actions || []).filter(action => String(action.object_id) === String(objectId)
     && (playKinds.has(action.kind) || activateKinds.has(action.kind))
-    && (decision.analysis_complete !== true || action.payment_proven !== false || action.payment_unknown === true));
+    && isOfferedHandAction(decision, action));
 }
 
 const pseudoHandZones = ['library_cards', 'graveyard_cards', 'exile_cards', 'command_cards', 'ante_cards'];

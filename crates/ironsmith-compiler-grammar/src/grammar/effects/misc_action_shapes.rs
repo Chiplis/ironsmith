@@ -189,7 +189,11 @@ pub fn parse_skip_action_tokens(
         ["all", "combat", "phases", "of", "your" | "their", "next", "turn"]
         | ["all", "combat", "phases", "of", "the", "next", "turn"]
         | ["combat", "phases", "of", "your" | "their", "next", "turn"] => SkipActionKind::CombatPhases,
-        ["draw", "step"] | ["draw", "step", "this", "turn"] => SkipActionKind::DrawStep,
+        ["draw", "step"] => SkipActionKind::DrawStep,
+        ["draw", "step", "this", "turn"] => SkipActionKind::Scheduled {
+            kind: K::DrawStepThisTurn,
+            count: 1,
+        },
         ["turn"] | ["that", "turn"] => SkipActionKind::Turn,
         // "Take an extra turn after this one. Skip the untap step of that
         // turn." (Savor the Moment)
@@ -318,6 +322,9 @@ fn player_filter_for_library_count(player: PlayerAst) -> Option<PlayerFilter> {
             PlayerFilter::ControllerOf(crate::filter::ObjectRef::tagged(
                 crate::tag::CompilerReferenceTag::TriggeringSource.bind(),
             ))
+        }
+        PlayerAst::SourceController => {
+            PlayerFilter::ControllerOf(crate::filter::ObjectRef::tagged(ironsmith_core::SOURCE_OBJECT_TAG))
         }
         PlayerAst::SourceOwner => {
             PlayerFilter::OwnerOf(crate::filter::ObjectRef::tagged(ironsmith_core::SOURCE_OBJECT_TAG))

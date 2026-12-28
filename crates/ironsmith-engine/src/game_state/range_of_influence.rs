@@ -399,6 +399,20 @@ impl GameState {
             .filter(move |p| self.are_opponents(controller, p.id))
     }
 
+    /// Historical amounts can include a player who has since left. Keep
+    /// team relations and the turn's range snapshot without making that
+    /// player eligible for new actions or targets.
+    pub(crate) fn historical_opponents(
+        &self,
+        controller: PlayerId,
+        source: Option<ObjectId>,
+    ) -> impl Iterator<Item = PlayerId> + '_ {
+        self.players.iter().map(|p| p.id).filter(move |&id| {
+            self.are_opponents(controller, id)
+                && self.player_is_within_source_range(controller, id, source)
+        })
+    }
+
     pub(crate) fn range_players_for_source(
         &self,
         observer: PlayerId,

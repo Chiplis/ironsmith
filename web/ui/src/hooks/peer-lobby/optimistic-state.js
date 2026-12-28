@@ -1,6 +1,7 @@
-import { isOwnPassCancellation } from '../../lib/sync-commands.js';
+import { isOwnPassCancellation, isSeatControlCommand } from '../../lib/sync-commands.js';
 import { createOptimisticMatch } from '../../lib/optimistic-match.js';
-import { calculateOptimisticAction } from '../../lib/optimistic-game-runtime.js';
+import { calculateOptimisticAction, missingCalculationMaterial } from '../../lib/optimistic-game-runtime.js';
+import { createActionDraft, isDraftedAction } from '../../lib/action-draft.js';
 import { wireStablePayload } from '../../lib/accepted-actions.js';
 import { isMatchDisputed } from './match-lifecycle.js';
 import {
@@ -43,56 +44,95 @@ export function useOptimisticPeerState(base, servicesRef) {
   const blockingCommandRef = useRef(null);
   const foregroundReadyRef = useRef(new Map());
   const visibleGame = () => base.game;
-  const publish = state => { if (state) base.setState(state, { replacePresentation: true }); };
+  const isTrusted = () => isTrustedMultiplayerSecurityMode(sessionSecurityMode(multiplayerRef.current));
+  // Steps of a completed action are submitted back to back. The table already
+  // shows their outcome, so it must not flash through the intermediate states.
+  const committingRef = useRef(false);
+  const draftRef = useRef(null);
+  if (!draftRef.current) {
+    draftRef.current = createActionDraft({
+      game: visibleGame,
+      apply: (command, preState) => base.applySyncedCommand(command, '', {
+        runtimeGame: visibleGame(), preState, provisional: true, publishState: false,
+      }),
+      needsPeers: async (command, state) => {
+        if (isTrusted()) return false;
+        const requirements = command ? await visibleGame().previewCryptoRequirements(command)
+          : cryptoRequirementsFromState(state);
+        return Boolean(await missingCalculationMaterial(visibleGame(), Array.isArray(requirements) ? requirements : [],
+          new Set(), multiplayerRef.current.localPlayerIndex));
+      },
+    });
+  }
+  const draft = draftRef.current;
+  const show = state => {
+    if (state && !committingRef.current) base.setState(state, { replacePresentation: true });
+  };
+  // The match moved underneath an unfinished action: carry the action over.
+  const publish = async state => {
+    if (!state || !draft.active()) { show(state); return; }
+    const resumed = await draft.resume(state);
+    show(resumed.state);
+    if (resumed.dropped) base.setStatus('The game changed, so your unfinished action was taken back', true);
+  };
   const restoreVerified = async () => {
     const runtime = runtimeRef.current;
     if (!runtime) return;
     const restored = await runtime.copyToVisible();
-    publish(restored);
+    await draft.replaced();
+    await publish(restored);
+  };
+  const calculate = async candidate => {
+    if (candidate.preparedRuntime === preparedRuntimeTokenRef.current) {
+      const state = await runtimeRef.current.copyToVisible();
+      return { state, publicCheckpointHash: candidate.publicCheckpointHash };
+    }
+    const current = visibleGame();
+    const state = await current.uiState();
+    if ((candidate.command?.type === 'set_priority_policy'
+        ? !isOwnPassCancellation(candidate.command, candidate.actorIndex)
+        : Number(state?.decision?.player) !== Number(candidate.actorIndex))
+      || !isDecisionCommandCompatible(state?.decision, candidate.command)
+      || isForfeitCommand(candidate.command)) return null;
+    const disclosure = isNonDispatchSyncCommand(candidate.command) ? null
+      : await current.getPaymentDisclosureForCommand(candidate.command);
+    // Incoming provisional/canonical calculation must obey the same
+    // boundary as local submission, before unverified claims hydrate faces.
+    if (disclosure?.required || disclosure?.active) return null;
+    return calculateOptimisticAction(current, candidate, {
+      prepare: async (game, entry) => {
+        const allowed = commandClaimIds(entry.command, state);
+        const claims = entry.publicClaims || [];
+        if (!Array.isArray(claims) || claims.length > 128) throw new Error('Invalid provisional public claims');
+        const canonicalClaims = (entry.calculationAudit?.openings || []).filter(opening =>
+          allowed.has(Number(opening.objectId ?? opening.object_id))).map(opening => ({
+          ...opening, objectId: Number(opening.objectId ?? opening.object_id),
+        }));
+        for (const claim of [...claims, ...canonicalClaims]) {
+          if (!allowed.has(Number(claim.objectId))) throw new Error('Unrequested provisional card identity');
+          const hidden = await game.hiddenCardOpenState(BigInt(claim.objectId));
+          if (!hidden?.tracked || Number(hidden.owner) !== Number(claim.owner)) throw new Error('Provisional claim owner mismatch');
+          await game.revealHiddenObject({ objectId: Number(claim.objectId), cardName: String(claim.card),
+            commitment: String(claim.commitment), recomputeDecision: true });
+        }
+      },
+      dispatch: (command, preState) => base.applySyncedCommand(command, '', {
+        runtimeGame: current, preState, provisional: true, publishState: false,
+      }),
+      requirementsFromState: cryptoRequirementsFromState,
+      checkpointHash: publicCheckpointHash,
+      localPlayerIndex: multiplayerRef.current.localPlayerIndex,
+    });
   };
   if (!controllerRef.current) {
     controllerRef.current = createOptimisticMatch({
+      // Provisional match states are calculated without the player's draft.
+      // Publishing the result resumes it.
       calculate: async candidate => {
-        if (candidate.preparedRuntime === preparedRuntimeTokenRef.current) {
-          const state = await runtimeRef.current.copyToVisible();
-          return { state, publicCheckpointHash: candidate.publicCheckpointHash };
-        }
-        const current = visibleGame();
-        const state = await current.uiState();
-        if ((candidate.command?.type === 'set_priority_policy'
-            ? !isOwnPassCancellation(candidate.command, candidate.actorIndex)
-            : Number(state?.decision?.player) !== Number(candidate.actorIndex))
-          || !isDecisionCommandCompatible(state?.decision, candidate.command)
-          || isForfeitCommand(candidate.command)) return null;
-        const disclosure = isNonDispatchSyncCommand(candidate.command) ? null
-          : await current.getPaymentDisclosureForCommand(candidate.command);
-        // Incoming provisional/canonical calculation must obey the same
-        // boundary as local submission, before unverified claims hydrate faces.
-        if (disclosure?.required || disclosure?.active) return null;
-        return calculateOptimisticAction(current, candidate, {
-          prepare: async (game, entry) => {
-            const allowed = commandClaimIds(entry.command, state);
-            const claims = entry.publicClaims || [];
-            if (!Array.isArray(claims) || claims.length > 128) throw new Error('Invalid provisional public claims');
-            const canonicalClaims = (entry.calculationAudit?.openings || []).filter(opening =>
-              allowed.has(Number(opening.objectId ?? opening.object_id))).map(opening => ({
-              ...opening, objectId: Number(opening.objectId ?? opening.object_id),
-            }));
-            for (const claim of [...claims, ...canonicalClaims]) {
-              if (!allowed.has(Number(claim.objectId))) throw new Error('Unrequested provisional card identity');
-              const hidden = await game.hiddenCardOpenState(BigInt(claim.objectId));
-              if (!hidden?.tracked || Number(hidden.owner) !== Number(claim.owner)) throw new Error('Provisional claim owner mismatch');
-              await game.revealHiddenObject({ objectId: Number(claim.objectId), cardName: String(claim.card),
-                commitment: String(claim.commitment), recomputeDecision: true });
-            }
-          },
-          dispatch: (command, preState) => base.applySyncedCommand(command, '', {
-            runtimeGame: current, preState, provisional: true, publishState: false,
-          }),
-          requirementsFromState: cryptoRequirementsFromState,
-          checkpointHash: publicCheckpointHash,
-          localPlayerIndex: multiplayerRef.current.localPlayerIndex,
-        });
+        await draft.lift();
+        let result = null;
+        try { result = await calculate(candidate); return result; }
+        finally { if (!result && draft.active()) await publish(await visibleGame().uiState()); }
       },
       restoreVerified,
       publish,
@@ -136,6 +176,7 @@ export function useOptimisticPeerState(base, servicesRef) {
     if (!multiplayerRef.current.matchStarted || isTrustedMultiplayerSecurityMode(sessionSecurityMode(multiplayerRef.current))
       || !visibleGame()?.supportsRuntimeBranches) return false;
     initializingRef.current = (async () => {
+      if (visibleGame().supportsActionDrafts) await visibleGame().setActionDraftMode('ready');
       const runtime = await visibleGame().forkRuntimeBranch();
       try {
         runtimeRef.current = runtime;
@@ -177,7 +218,9 @@ export function useOptimisticPeerState(base, servicesRef) {
 
   async function verifiedState(state) {
     stateRef.current = state;
-    if (!runtimeRef.current) { publish(state); return; }
+    if (!runtimeRef.current) { show(state); return; }
+    // A Trusted match keeps a separate runtime only behind an open draft.
+    if (isTrusted()) { await controller.run(restoreVerified); return; }
     const head = Number(multiplayerRef.current.lastAppliedSequence || 0);
     if (head > controller.status().acceptedSequence) {
       await controller.accept(actionHistoryRef.current.find(action => Number(action.seq) === head) || { seq: head });
@@ -193,6 +236,7 @@ export function useOptimisticPeerState(base, servicesRef) {
       pendingTimersRef.current.clear();
       for (const waiting of foregroundReadyRef.current.values()) waiting.resolve();
       foregroundReadyRef.current.clear();
+      await controller.run(() => draft.cancel());
       await controller.close(reason);
       await runtimeRef.current?.release();
       runtimeRef.current = null;
@@ -202,8 +246,85 @@ export function useOptimisticPeerState(base, servicesRef) {
     finally { resettingRef.current = null; }
   }
 
+  // Drafting needs the match to live outside the visible engine. Verified
+  // matches always do; a Trusted one moves out for as long as a draft is open.
+  async function prepareDraftRuntime() {
+    if (!isTrusted()) return ensureRuntime();
+    if (resettingRef.current) await resettingRef.current;
+    return runVerifiedTask(async () => {
+      if (runtimeRef.current) return true;
+      if (!visibleGame()?.supportsRuntimeBranches) return false;
+      const runtime = await visibleGame().forkRuntimeBranch();
+      runtimeRef.current = runtime;
+      gameRef.current = runtime;
+      stateRef.current = await runtime.uiState();
+      return true;
+    });
+  }
+
+  async function releaseDraftRuntime() {
+    if (!isTrusted()) return;
+    await runVerifiedTask(async () => {
+      const runtime = runtimeRef.current;
+      if (!runtime || draft.active()) return;
+      await controller.run(async () => { stateRef.current = await runtime.copyToVisible(); });
+      runtimeRef.current = null;
+      gameRef.current = visibleGame();
+      await runtime.release();
+    });
+  }
+
+  // undefined: nothing was drafted, so submit the command as usual.
+  async function stageDraft(command, label, submitVerified) {
+    const session = multiplayerRef.current;
+    if (!session.matchStarted || session.localPlayerIndex == null || base.awaitingStateResyncRef.current
+      || isMatchDisputed(session) || !visibleGame()?.supportsActionDrafts) return undefined;
+    if (draft.active() && (command.type === 'cancel_decision' || isForfeitCommand(command))) {
+      const state = await controller.run(() => draft.cancel());
+      await releaseDraftRuntime();
+      show(state);
+      return isForfeitCommand(command) ? undefined : { drafted: true };
+    }
+    // Priority permissions are independent of the action being announced.
+    if (draft.active() ? isSeatControlCommand(command) : !isDraftedAction(command)) return undefined;
+    if (!await prepareDraftRuntime()) return undefined;
+    command = wireStablePayload(command);
+    let result;
+    try { result = await controller.run(() => draft.take(command, label)); }
+    catch (error) { await releaseDraftRuntime(); throw error; }
+    if (result?.state) { show(result.state); return { drafted: true }; }
+    await releaseDraftRuntime();
+    if (!result || result.steps.length === 1) return undefined;
+    committingRef.current = true;
+    try {
+      let outcome;
+      for (const step of result.steps) {
+        const state = await visibleGame().uiState();
+        if (Number(state?.decision?.player) !== Number(session.localPlayerIndex)
+          || !isDecisionCommandCompatible(state.decision, step.command)) {
+          throw new Error('The game changed before your action was submitted');
+        }
+        const response = step.command.type === 'mana_payment' ? step.command.response : null;
+        if (response?.action === 'confirm' && (String(state.mana_payment?.plan_id) !== String(response.plan_id)
+          || String(state.mana_payment?.request_hash) !== String(response.request_hash))) {
+          base.setStatus('The payment plan changed. Review it before paying.', true);
+          return { drafted: true };
+        }
+        outcome = await stageLocal(step.command, step.label, submitVerified);
+      }
+      return outcome;
+    } finally {
+      committingRef.current = false;
+      await controller.run(async () => show(await visibleGame().uiState()));
+    }
+  }
+
   async function stageLocal(command, label, submitVerified) {
     if (waitingForMaterialRef.current) return;
+    if (!committingRef.current) {
+      const drafted = await stageDraft(command, label, submitVerified);
+      if (drafted !== undefined) return drafted;
+    }
     if (base.awaitingStateResyncRef.current || !multiplayerRef.current.matchStarted
       || multiplayerRef.current.localPlayerIndex == null) return submitVerified(command, label);
     if (!await ensureRuntime()) return submitVerified(command, label);
@@ -223,8 +344,12 @@ export function useOptimisticPeerState(base, servicesRef) {
       // Provisional publicClaims are cancelable and precede the signed
       // disclosure commitment. Keep these payments on the verified branch.
       waitingForMaterialRef.current = true; setWaitingForMaterial(true);
-      try { return await runVerifiedTask(() => submitVerified(command, label)); }
-      finally { waitingForMaterialRef.current = false; setWaitingForMaterial(false); }
+      try {
+        // Earlier steps of the same action may still be verifying.
+        await servicesRef.current.waitForProtocolActionHead({ seq: controller.status().provisionalSequence + 1,
+          matchId: servicesRef.current.currentAuditMatchId() }, 'Local action dependency');
+        return await runVerifiedTask(() => submitVerified(command, label));
+      } finally { waitingForMaterialRef.current = false; setWaitingForMaterial(false); }
     }
     const publicClaims = [];
     for (const objectId of commandClaimIds(command, state)) {
@@ -397,5 +522,6 @@ export function useOptimisticPeerState(base, servicesRef) {
       return entry ? controller.fail(entry.seq, 'Acting player cancelled the action') : undefined;
     },
     hasPendingOptimisticActions: () => controller.status().pending > 0,
-    hasOptimisticRuntime: () => Boolean(runtimeRef.current) };
+    hasOptimisticRuntime: () => Boolean(runtimeRef.current),
+    verifiesOptimistically: () => Boolean(runtimeRef.current) && !isTrusted() };
 }

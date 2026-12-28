@@ -363,6 +363,23 @@ fn assign_inferred_static_effect_groups(
             }
         }
 
+        // A type assignment such as "is a Food artifact" has two
+        // components in the static model. Together they set the named
+        // subtype family (CR 205.1a). Additive type changes and separate
+        // grants keep their usual union semantics.
+        if group_indices.iter().any(|&idx| {
+            matches!(&effects[idx].modification, Modification::SetCardTypes(types)
+                if types.as_slice() == [crate::types::CardType::Artifact])
+        }) {
+            for &idx in &group_indices {
+                if let Modification::AddSubtypes(subtypes) = &effects[idx].modification
+                    && subtypes.iter().all(|subtype| subtype.is_artifact_subtype())
+                {
+                    effects[idx].modification = Modification::SetSubtypes(subtypes.clone());
+                }
+            }
+        }
+
         if !should_infer_multilayer_static_group(effects, &group_indices) {
             continue;
         }

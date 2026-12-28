@@ -136,6 +136,22 @@ pub(crate) fn resolve_wide(
                     .ok_or_else(|| ExecutionError::IncompleteEvidence(
                         "activation-time expression has no announced sample".into()))
             }
+        // The destroy instruction is the producer, but a "died this
+        // way" count measures its battlefield-to-graveyard results only.
+        Value::SurfaceHinted { hints, value: inner }
+            if hints.contains(&ironsmith_core::ValueSurfaceHint::DiedThisWay) =>
+        {
+            if let Value::PriorEffectMetric { effect_id, query } = inner.unhinted()
+                && query.action == Some(ironsmith_core::PriorEffectAction::Destroyed)
+            {
+                let ctx = context.require_execution(value, RESOLUTION_ONLY);
+                let mut deaths = query.clone();
+                deaths.action = Some(ironsmith_core::PriorEffectAction::Died);
+                resolve_prior_effect_metric(game, ctx, *effect_id, &deaths)
+            } else {
+                resolve_wide(inner, context)
+            }
+        }
         Value::SurfaceHinted { value, .. } => resolve_wide(value, context),
         Value::Fixed(n) => Ok(i64::from(*n)),
         Value::Add(left, right) => {
@@ -173,6 +189,21 @@ pub(crate) fn resolve_wide(
         }
         Value::Count(filter) if filter_reads_source_devoured(filter) => {
             Ok(i64::from(count_source_devoured(filter, context)))
+        }
+        Value::Count(filter) if matches!(filter.tagged_constraints.as_slice(), [constraint]
+            if constraint.tag.as_str() == "crewed_it_this_turn"
+                && constraint.relation == crate::filter::TaggedOpbjectRelation::SameObjectId) => {
+            // Crew records the distinct contributors at payment. Counting
+            // them by scanning the battlefield loses departed creatures and
+            // those that have stopped being creatures since paying the cost.
+            let mut subject = filter.clone();
+            subject.tagged_constraints.clear();
+            if subject == crate::filter::ObjectFilter::creature() {
+                Ok(game.turn_store.turn_history.crewed_this_turn.get(&context.source)
+                    .map_or(0, |crewers| crewers.len() as i64))
+            } else {
+                Ok(i64::from(context.count_objects(filter, true)))
+            }
         }
         Value::Count(filter) => Ok(i64::from(context.count_objects(filter, true))),
         Value::PlayersWhoControl { players, filter } => Ok(i64::from(
@@ -360,11 +391,16 @@ pub(crate) fn resolve_wide(
                     Some(prior) => prior.intersection(&types).copied().collect(),
                 });
             });
-            Ok(i64::from(shared.map_or(0, |types| types.len()) as i64))
+            // The intersection of an empty family is the universal set.
+            // "All ... share a card type" remains true with zero cards.
+            Ok(shared.map_or(crate::types::CardType::ALL.len(), |types| types.len()) as i64)
         }
         Value::CardTypesAmong(filter) => {
             let mut seen = HashSet::new();
             context.visit_property_objects(filter, |object| {
+                if filter.zone == Some(Zone::Graveyard) && !filter.token && !object.is_card() {
+                    return;
+                }
                 seen.extend(object.card_types().iter().copied());
             });
             Ok(i64::from(seen.len() as i64))
@@ -418,6 +454,22 @@ pub(crate) fn resolve_wide(
         }
         Value::DistinctNames(filter) => context.distinct_names(filter),
         Value::DistinctManaValues(filter) => {
+            // The current resolution's tag only holds the latest exile. A
+            // query about cards exiled with this source spans all executions
+            // of the linked ability, and excludes cards that have left exile.
+            let tag = crate::tag::SOURCE_EXILED_TAG;
+            if filter == &crate::filter::ObjectFilter::tagged(tag).in_zone(Zone::Exile) {
+                let mut distinct = HashSet::new();
+                let spec = ChooseSpec::Tagged(tag.into());
+                if let Some(count) = context.linked_exile_characteristic_sum(&spec, |chars| {
+                    let value = chars.linked_face_mana_value.unwrap_or_else(|| {
+                        chars.mana_cost.as_ref().map_or(0, |cost| cost.mana_value())
+                    });
+                    i64::from(distinct.insert(value))
+                })? {
+                    return Ok(count);
+                }
+            }
             let mut seen = HashSet::new();
             context.visit_property_objects(filter, |object| {
                 seen.insert(object.filter_mana_value());
@@ -503,13 +555,16 @@ pub(crate) fn resolve_wide(
             }
             Ok(i64::from(total))
         }
-        Value::PlayersBeingAttacked => Ok(i64::from(
-            game.combat
-                .as_ref()
-                .map(crate::combat_state::defending_players)
-                .map(|players| players.len() as i64)
-                .unwrap_or(0),
-        )),
+        // An attacker can remain in combat after its defender leaves. Only
+        // players still in the game count as being attacked at resolution.
+        Value::PlayersBeingAttacked => Ok(game
+            .combat
+            .as_ref()
+            .map(crate::combat_state::defending_players)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|id| game.player(*id).is_some_and(|player| player.is_in_game()))
+            .count() as i64),
         Value::CountPlayers(player_filter) => Ok(i64::from(
             context.matching_player_ids(player_filter).len() as i64,
         )),
@@ -568,6 +623,9 @@ pub(crate) fn resolve_wide(
             .source_number(NumericProperty::Toughness)
             .map(i64::from),
         Value::PowerOf(target_spec) => {
+            if let Some(amount) = departing_host_stat(context, target_spec, NumericProperty::Power) {
+                return Ok(amount);
+            }
             if noncreature_permanent_reference(game, context, target_spec) {
                 return Ok(0);
             }
@@ -606,11 +664,17 @@ pub(crate) fn resolve_wide(
                         }
                         _ => match target_spec.base() {
                             ChooseSpec::Tagged(tag) => {
-                                let mechanics = ctx
-                                    .tagged_objects
-                                    .get(tag)
-                                    .and_then(|snapshots| snapshots.first())
-                                    .map(|snapshot| {
+                                let snapshot = ctx.tagged_objects.get(tag).and_then(|objects| objects.first());
+                                let rule_applies = snapshot.is_some_and(|object| {
+                                    use crate::filter::ObjectFilterExt as _;
+                                    game.effect_store.cant_effects.station_toughness_filters.iter().any(
+                                        |(controller, source, filter)| {
+                                            let filter_ctx = game.filter_context_for_combat(*controller, *source, None, None);
+                                            filter.matches_snapshot(object, &filter_ctx, game)
+                                        },
+                                    )
+                                });
+                                let mechanics = snapshot.map(|snapshot| {
                                         snapshot
                                             .abilities
                                             .iter()
@@ -624,7 +688,7 @@ pub(crate) fn resolve_wide(
                                     })
                                     .unwrap_or_default();
                                 (
-                                    mechanics.contains(
+                                    rule_applies || mechanics.contains(
                                         &ironsmith_core::KeywordMarkerMechanic::StationsUsingToughness,
                                     ),
                                     crate::effects::permanents::station_power_multiplier(
@@ -647,6 +711,9 @@ pub(crate) fn resolve_wide(
             }
         }
         Value::ToughnessOf(target_spec) => {
+            if let Some(amount) = departing_host_stat(context, target_spec, NumericProperty::Toughness) {
+                return Ok(amount);
+            }
             if noncreature_permanent_reference(game, context, target_spec) {
                 return Ok(0);
             }
@@ -861,8 +928,9 @@ pub(crate) fn resolve_wide(
                     {
                         return Ok(snapshot.mana_cost.as_ref().map_or(0, count_symbols));
                     }
-                    let target_id =
-                        resolve_primary_object_from_value_spec(game, target_spec.as_ref(), ctx)?;
+                    // A cost sacrifice already left the battlefield. Resolve
+                    // that exact tagged incarnation before asking for a live
+                    // target, which cannot exist for a departed object.
                     let tagged_snapshot = if let ChooseSpec::Tagged(tag) = target_spec.base() {
                         ctx.get_tagged(tag)
                     } else {
@@ -874,9 +942,12 @@ pub(crate) fn resolve_wide(
                             .object(snapshot.object_id)
                             .is_none_or(|object| object.zone != snapshot.zone)
                     {
-                        Ok(latest_tagged_lki_snapshot(game, snapshot)
-                            .unwrap_or(snapshot).mana_cost.as_ref().map_or(0, count_symbols))
-                    } else if game.object(target_id).is_some() {
+                        return Ok(latest_tagged_lki_snapshot(game, snapshot)
+                            .unwrap_or(snapshot).mana_cost.as_ref().map_or(0, count_symbols));
+                    }
+                    let target_id =
+                        resolve_primary_object_from_value_spec(game, target_spec.as_ref(), ctx)?;
+                    if game.object(target_id).is_some() {
                         Ok(crate::filter::object_current_mana_cost(game, target_id)
                             .as_ref().map_or(0, count_symbols))
                     } else if let Some(snapshot) = tagged_snapshot {
@@ -1049,7 +1120,18 @@ pub(crate) fn resolve_wide(
             Ok(i64::from(total as i64))
         }
         Value::LifeLostThisTurn(player_spec) => {
-            let player_ids = context.player_ids(value, player_spec)?;
+            let player_ids = if matches!(player_spec, PlayerFilter::Opponent) {
+                game.historical_opponents(context.controller, Some(context.source)).collect()
+            } else if matches!(player_spec, PlayerFilter::NotYou) {
+                // A departed player's past loss still counts. Unlike
+                // Opponent, NotYou also includes the controller's teammates.
+                game.players.iter().map(|player| player.id)
+                    .filter(|&id| id != context.controller
+                        && game.player_is_within_source_range(context.controller, id, Some(context.source)))
+                    .collect()
+            } else {
+                context.player_ids(value, player_spec)?
+            };
             let total = game
                 .turn_store
                 .turn_history
@@ -1072,21 +1154,22 @@ pub(crate) fn resolve_wide(
                     .total_attractions_visited_for_players(&player_ids) as i64,
             ))
         }
-        Value::DamageDealtToPlayersThisTurn(player_spec) => {
-            let player_ids = context.player_ids(value, player_spec)?;
-            let total = game
-                .turn_store
-                .turn_history
-                .total_damage_to_players(&player_ids);
-            Ok(i64::from(total as i64))
-        }
-        Value::NoncombatDamageDealtToPlayersThisTurn(player_spec) => {
-            let player_ids = context.player_ids(value, player_spec)?;
-            let total = game
-                .turn_store
-                .turn_history
-                .total_noncombat_damage_to_players(&player_ids);
-            Ok(i64::from(total as i64))
+        Value::DamageDealtToPlayersThisTurn(player_spec)
+        | Value::NoncombatDamageDealtToPlayersThisTurn(player_spec) => {
+            // Damage taken earlier this turn remains in the total after
+            // an opponent leaves, just like life lost earlier in the turn.
+            let player_ids = if matches!(player_spec, PlayerFilter::Opponent) {
+                game.historical_opponents(context.controller, Some(context.source)).collect()
+            } else {
+                context.player_ids(value, player_spec)?
+            };
+            let history = &game.turn_store.turn_history;
+            let total = if matches!(value, Value::NoncombatDamageDealtToPlayersThisTurn(_)) {
+                history.total_noncombat_damage_to_players(&player_ids)
+            } else {
+                history.total_damage_to_players(&player_ids)
+            };
+            Ok(i64::from(total))
         }
         Value::NoncombatDamageDealtBySourcesControlledThisTurn { player, colors } => {
             let player_ids = context.player_ids(value, player)?;
@@ -1113,7 +1196,12 @@ pub(crate) fn resolve_wide(
             })?))
         }
         Value::MaxCardsDrawnThisTurn(player_spec) => {
-            let player_ids = context.aggregate_player_ids(value, player_spec)?;
+            // A player leaving the game doesn't erase earlier draws.
+            let player_ids = if matches!(player_spec, PlayerFilter::Opponent) {
+                game.historical_opponents(context.controller, Some(context.source)).collect()
+            } else {
+                context.aggregate_player_ids(value, player_spec)?
+            };
             for player in &player_ids {
                 game.player(*player)
                     .ok_or(ExecutionError::PlayerNotFound(*player))?;
@@ -1194,13 +1282,26 @@ pub(crate) fn resolve_wide(
         } => {
             let player_ids = context.player_ids(value, player)?;
             let filter_ctx = context.filter_context(game);
+            // A restriction such as "from your hand" describes the cast
+            // event. Its retained spell snapshot always lives on the stack.
+            let mut spell_filter = filter.clone();
+            let origin = spell_filter.zone.filter(|zone| *zone != Zone::Stack);
+            if origin.is_some() {
+                spell_filter.zone = Some(Zone::Stack);
+            }
             let mut count: i64 = 0;
             for (_, snapshot) in game
                 .turn_store
                 .turn_history
                 .checked_spell_cast_history(&player_ids, exclude_source.then_some(context.source))?
             {
-                if filter.matches_snapshot(&snapshot, &filter_ctx, game) {
+                if origin.is_some_and(|zone| {
+                    game.turn_store.turn_history.spell_cast_event_this_turn(snapshot.object_id)
+                        .is_none_or(|event| event.from_zone != zone)
+                }) {
+                    continue;
+                }
+                if spell_filter.matches_snapshot(&snapshot, &filter_ctx, game) {
                     count = context.add_spell_metric(count, 1)?;
                 }
             }
@@ -1362,7 +1463,9 @@ pub(crate) fn resolve_wide(
                     .in_zone(Zone::Graveyard)
                     .owned_by(PlayerFilter::Specific(player_id));
                 context.visit_property_objects(&filter, |object| {
-                    types.extend(object.card_types().iter().copied());
+                    if object.is_card() {
+                        types.extend(object.card_types().iter().copied());
+                    }
                 });
             }
 
@@ -1949,6 +2052,23 @@ pub(crate) fn resolve_wide(
             if let Some(ctx) = context.execution() {
                 {
                     if let Some(snapshots) = tagged_snapshots_for_choose_spec(ctx, spec) {
+                        // A reference to the total counters on a permanent
+                        // just moved away reads the departure snapshot. The
+                        // new card no longer carries those counters (CR 122.2).
+                        if counter_type.is_none()
+                            && let [current] = snapshots
+                            && current.zone != crate::zone::Zone::Battlefield
+                            && let ChooseSpec::Tagged(tag) = spec.base()
+                            && let Some(departed) = ctx
+                                .get_tagged_all(ironsmith_core::tag::pre_move_history_tag(tag))
+                                .and_then(|history| history.iter().find(|before|
+                                    before.zone == crate::zone::Zone::Battlefield
+                                    && (before.stable_id == current.stable_id
+                                        || game.zone_change_result_ids(before.object_id)
+                                            .contains(&current.object_id))))
+                        {
+                            return Ok(snapshot_counter_total(departed, counter_type));
+                        }
                         // CR 608.2h: a chosen object still in the public zone
                         // where it was chosen is read with current information
                         // (counters placed on it later in this resolution).
@@ -2176,17 +2296,57 @@ const RESOLUTION_ONLY: &str =
     "value requires resolution, trigger, loop, or out-of-game context that layers do not retain";
 /// CR 107.2/208.3: a noncreature permanent on the battlefield has no power or
 /// toughness, so an effect using that undefined number uses zero.
+// In an attachment's leaves-the-battlefield trigger, "its power" or
+// "its toughness" refers to the departing host. Only use a pronoun
+// anchored by an actual attachment in this event, never the Aura's
+// own named characteristics or a later incarnation of the host.
+fn departing_host_stat(
+    context: &EvaluationContext<'_, '_>,
+    spec: &ChooseSpec,
+    stat: NumericProperty,
+) -> Option<i64> {
+    if !matches!(spec.base(), ChooseSpec::Source)
+        || !matches!(spec.source_reference_surface(),
+            Some(crate::target::SourceReferenceSurface::ThisPermanentType(text)) if text.as_str() == "it")
+    {
+        return None;
+    }
+    let ctx = context.execution()?;
+    let change = ctx.triggering_event.as_ref()?.downcast::<crate::events::ZoneChangeEvent>()?;
+    if change.from != crate::zone::Zone::Battlefield {
+        return None;
+    }
+    let attachment = change.object_tags.get("attached_source")
+        .and_then(|sources| sources.iter().find(|source| source.object_id == ctx.source))
+        .or(ctx.source_snapshot.as_ref())?;
+    let host = attachment.attached_to.as_ref()?.object_id()?;
+    let departed = change.snapshots.iter().chain(change.snapshot.iter())
+        .find(|snapshot| snapshot.object_id == host)?;
+    match stat {
+        NumericProperty::Power => departed.power.map(i64::from),
+        NumericProperty::Toughness => departed.toughness.map(i64::from),
+        _ => None,
+    }
+}
+
 fn noncreature_permanent_reference(
     game: &GameState,
     context: &EvaluationContext<'_, '_>,
     spec: &ChooseSpec,
 ) -> bool {
-    if matches!(spec.base(), ChooseSpec::Tagged(_)) {
-        return false;
-    }
     let Some(ctx) = context.execution() else {
         return false;
     };
+    if let ChooseSpec::Tagged(tag) = spec.base() {
+        // A tagged noncreature with no printed stats (e.g. a Kindred
+        // instant) has no numeric value. Do not erase a Vehicle's printed
+        // stats or a departed creature's last-known characteristics.
+        return ctx.get_tagged(tag).is_some_and(|snapshot| {
+            !snapshot.card_types.contains(&crate::types::CardType::Creature)
+                && snapshot.power.is_none() && snapshot.toughness.is_none()
+                && game.object(snapshot.object_id).is_none_or(|_| !game.current_is_creature(snapshot.object_id))
+        });
+    }
     let Ok(id) = resolve_primary_object_from_value_spec(game, spec, ctx) else {
         return false;
     };

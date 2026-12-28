@@ -9,11 +9,30 @@ pub fn compile_choose_objects_with_subject(
     zone: Zone,
 ) -> (Vec<Effect>, Vec<ChooseSpec>) {
     let chooser = subject.as_chooser();
-    let choose_effect = crate::effects::ChooseObjectsEffect::new(filter, count, chooser, tag)
+    let mut choose_effect = crate::effects::ChooseObjectsEffect::new(filter, count, chooser, tag)
         .with_count_value_opt(count_value)
         .in_zone(zone);
+    if zone == Zone::Graveyard && choose_effect.filter.match_captured_public_destination {
+        // The producer's completed public destinations determine eligibility.
+        choose_effect.zone = None;
+        choose_effect.filter.zone = None;
+    }
+    // A random choice from a target player's graveyard still targets that
+    // player at announcement. The chosen card itself is not a target.
+    let owner_target = zone == Zone::Graveyard && count.random
+        && matches!(choose_effect.filter.owner, Some(PlayerFilter::Target(_)));
+    let (mut prelude, owner_choices) = if owner_target {
+        target_context_prelude_for_filter(&choose_effect.filter)
+    } else {
+        (Vec::new(), Vec::new())
+    };
     let effects = subject.prepend_target_prelude_if_needed(Effect::new(choose_effect));
-    (effects, subject.into_choices())
+    let choices = subject.into_choices();
+    if choices.is_empty() && !owner_choices.is_empty() {
+        prelude.extend(effects);
+        return (prelude, owner_choices);
+    }
+    (effects, choices)
 }
 
 pub fn compile_choose_objects_across_zones_with_subject(
@@ -31,6 +50,12 @@ pub fn compile_choose_objects_across_zones_with_subject(
     let mut choose_effect = crate::effects::ChooseObjectsEffect::new(filter, count, chooser, tag)
         .with_count_value_opt(count_value)
         .in_zones(zones);
+    if choose_effect.filter.match_captured_public_destination
+        && choose_effect.zone == Some(Zone::Graveyard) && choose_effect.additional_zones.is_empty()
+    {
+        choose_effect.zone = None;
+        choose_effect.filter.zone = None;
+    }
     choose_effect.optional_search_zones = optional_search_zones;
     if let Some(search_mode) = search_mode {
         choose_effect = match search_mode {

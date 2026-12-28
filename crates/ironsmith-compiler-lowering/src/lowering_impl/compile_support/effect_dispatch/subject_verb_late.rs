@@ -990,7 +990,9 @@ pub(super) fn compile_subject_verb_late(
             // subject, never an object an activation cost introduced ("{T},
             // Unattach <Equipment>: This creature deals damage equal to its
             // power ...").
-            let amount = if matches!(source_spec.base(), ChooseSpec::Source) {
+            // In "each creature ... deals damage equal to its power",
+            // the iterated creature is also the local damage source.
+            let amount = if matches!(source_spec.base(), ChooseSpec::Source | ChooseSpec::Iterated) {
                 bind_it_characteristic_to_damage_source_subject(amount)
             } else {
                 amount.clone()

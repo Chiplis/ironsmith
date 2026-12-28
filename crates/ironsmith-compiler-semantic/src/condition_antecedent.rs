@@ -65,11 +65,19 @@ pub fn predicate_object_filter_antecedent(predicate: &PredicateAst) -> Option<Ob
         PredicateAst::EnchantedPermanentAttackedOrBlockedSinceLastUpkeep => Some(
             ObjectFilter::tagged(crate::tag::CompilerReferenceTag::Enchanted.key()),
         ),
-        PredicateAst::AttachedToSourceMatches(_) => {
+        PredicateAst::AttachedToSourceMatches(tested) => {
             // The attachment's host is the referent; the tested property
             // (for example flying) is not a restriction on later references.
             let mut host = ObjectFilter::default();
             host.with_attached_object = Some(Box::new(ObjectFilter::source()));
+            // "If enchanted Equipment is attached to a creature, ...
+            // that creature" names the second host. Resolve both attachment
+            // links when the condition is rechecked, since either may move.
+            if let Some(outer) = tested.attached_to_object.as_ref() {
+                let equipment = host;
+                host = outer.as_ref().clone();
+                host.with_attached_object = Some(Box::new(equipment));
+            }
             // "if enchanted creature is red, tap it" (Ray of Frost): the
             // consequence names the host by the pronoun it was written with.
             host.source_surface = Some(ironsmith_core::SourceReferenceSurface::ThisPermanentType(

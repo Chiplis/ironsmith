@@ -1,0 +1,4 @@
+# Glimpse of Tomorrow and Glorious End
+
+- **27237, Glimpse of Tomorrow.** The sole permanent, a commander, moved to the command zone. With two lands in the library, the reveal should still put one land onto the battlefield. Zero returned. The ordinary reveal and Aura sequence passed in 27239. In `effects/zones/shuffle_objects_into_library.rs`, `commit_zones` only adds objects reaching the library to `moved_ids`. The compiled reveal count uses that outcome, so the redirected commander contributes zero.
+- **27377, Glorious End.** The next end step produced zero loss triggers, blocking the Stifle check before it could test non-recurrence. The compiled spell places `ScheduleDelayedTriggerEffect` after `EndTurnEffect`. In `game_loop/stack_resolution.rs` the pending end-turn procedure returns before subsequent instructions, so there is no trigger to counter. The revised fixture processes cleanup and checks the opponent’s end step before the caster's.

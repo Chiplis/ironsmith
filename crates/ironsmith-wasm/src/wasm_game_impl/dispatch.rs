@@ -322,6 +322,7 @@ impl WasmGame {
             self.static_library_top_visibility_window(),
         );
         self.include_payment_disclosure_views(&mut snap);
+        self.withhold_undraftable_turn_ups(snap.decision.as_mut());
         self.apply_hidden_card_memory(&mut snap);
         snap.duel_ai_seat = self.duel_ai.as_ref().map(|ai| ai.0);
         snap.priority_policies = self.priority_policy_views();
@@ -1688,6 +1689,7 @@ impl WasmGame {
             pending_replay_action: None,
             pending_action_checkpoint: None,
             pending_live_action_root: None,
+            action_draft: ActionDraftMode::Off,
             payment_disclosure: None,
             payment_disclosure_generation: 0,
             pending_live_continuation: None,
@@ -3903,6 +3905,7 @@ impl WasmGame {
             self.static_library_top_visibility_window(),
         );
         self.include_payment_disclosure_views(&mut snap);
+        self.withhold_undraftable_turn_ups(snap.decision.as_mut());
         self.apply_hidden_card_memory(&mut snap);
         snap.duel_ai_seat = self.duel_ai.as_ref().map(|ai| ai.0);
         snap.priority_policies = self.priority_policy_views();

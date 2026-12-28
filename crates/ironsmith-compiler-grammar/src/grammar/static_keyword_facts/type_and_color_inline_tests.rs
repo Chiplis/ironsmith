@@ -74,6 +74,11 @@ fn typed_static_grant_migration_parses_type_and_color_facts() {
     let subtype_tokens = lex("Nonbasic lands are Mountains.");
     let subtype = parse_basic_land_subtype_tokens(&subtype_tokens).unwrap();
     assert_eq!(subtype.subtype, Subtype::Mountain);
+    let conversion = lex("All Mountains are Plains.");
+    assert_eq!(
+        parse_basic_land_subtype_tokens(&conversion).unwrap().subtype,
+        Subtype::Plains
+    );
 
     let pt_addition_tokens =
         lex("All lands are 2/2 blue creatures in addition to their other types.");

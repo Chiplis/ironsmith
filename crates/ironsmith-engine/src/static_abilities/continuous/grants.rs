@@ -148,7 +148,12 @@ impl StaticAbilityKind for MonarchControlsAttachedPermanent {
         controller: PlayerId,
         game: &GameState,
     ) -> Vec<ContinuousEffect> {
-        let Some(monarch) = game.monarch() else {
+        // CR 800.4a ends effects giving the departing player control
+        // before it exiles objects they still control. The designation's
+        // successor is published after the simultaneous departure group.
+        let Some(monarch) = game.monarch().filter(|id| {
+            game.player(*id).is_some_and(|player| !player.has_left_game)
+        }) else {
             return Vec::new();
         };
         vec![

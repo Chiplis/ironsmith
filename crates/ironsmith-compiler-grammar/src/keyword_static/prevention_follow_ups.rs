@@ -32,6 +32,7 @@ pub fn parse_prevention_amount_follow_up_line(
     let (target_player_filter, target_object_filter) = prevention_recipient_filters(recipient)?;
     let amount = Value::EventValue(EventValueSpec::Amount);
     let mut damage_source_tag = None;
+    let mut amount_basis = ironsmith_core::PreventionFollowUpAmount::Prevented;
     let effects = if crate::grammar::effects::generic_sequence_shapes::parse_prevention_gain_life_followup_shape(tail) {
         vec![EffectAst::subject_verb(
             SubjectVerbRoleAst::AffectedPlayer, PlayerAst::You,
@@ -49,6 +50,9 @@ pub fn parse_prevention_amount_follow_up_line(
         )]
     } else if let Some(effects) = controller_and_damaged_player_each_draw(tail) {
         crate::word_claims::claim_tokens(tail);
+        // "That many" refers to the proposed damage. The additional event
+        // still happens if a separate effect forbids prevention (CR 615.12).
+        amount_basis = ironsmith_core::PreventionFollowUpAmount::Proposed;
         effects
     } else {
         let view = TokenWordView::new(tail);
@@ -84,7 +88,7 @@ pub fn parse_prevention_amount_follow_up_line(
         ironsmith_core::StaticDamagePreventionFollowUp {
             source_filter, target_player_filter, target_object_filter,
             combat_only, noncombat_only, damage_source_tag, effects,
-            amount_basis: ironsmith_core::PreventionFollowUpAmount::Prevented,
+            amount_basis,
             display: render_token_slice(tokens),
         },
     )))
@@ -272,6 +276,14 @@ pub fn parse_prevention_proposed_amount_follow_up_line(
 mod tests {
     use super::*;
     use crate::lexer::lex_line;
+
+    #[test]
+    fn shared_draw_uses_proposed_damage_even_across_the_sentence_break() {
+        let text = "If this creature would deal combat damage to a player, prevent that damage. This creature's controller and that player each draw half that many cards, rounded down.";
+        let ability = parse_prevention_amount_follow_up_line(&lex_line(text, 0).unwrap()).unwrap().unwrap();
+        let ironsmith_core::StaticAbilityPayload::PreventMatchingDamageWithFollowUp(spec) = ability.payload else { panic!() };
+        assert_eq!(spec.amount_basis, ironsmith_core::PreventionFollowUpAmount::Proposed);
+    }
 
     #[test]
     fn complete_amount_followups_retain_event_amount_and_source_controller() {

@@ -66,8 +66,14 @@ fn split_reference_pair_return(
 fn split_articled_card_pair_return(
     tokens: &[OwnedLexToken],
 ) -> Option<(Vec<OwnedLexToken>, Vec<OwnedLexToken>)> {
-    let is_article = |token: &OwnedLexToken| token.is_any_word(&["a", "an"]);
-    if !tokens.first().is_some_and(is_article)
+    // An independently quantified second card is another selection,
+    // not an alternative type within the first selection's maximum.
+    let quantified = |phrase: &[OwnedLexToken]| {
+        phrase.first().is_some_and(|t| t.is_any_word(&["a", "an"]))
+            || matches!(phrase, [up, to, one, ..]
+                if up.is_word("up") && to.is_word("to") && one.is_word("one"))
+    };
+    if !quantified(tokens)
         || tokens
             .iter()
             .any(|token| token.matches_any_word(&["target", "targets"]))
@@ -77,7 +83,7 @@ fn split_articled_card_pair_return(
     let and_idx = tokens.iter().position(|token| token.matches_word("and"))?;
     if and_idx < 2
         || !tokens[and_idx - 1].is_word("card")
-        || !tokens.get(and_idx + 1).is_some_and(is_article)
+        || !quantified(&tokens[and_idx + 1..])
     {
         return None;
     }
@@ -545,8 +551,9 @@ pub fn parse_return(tokens: &[OwnedLexToken]) -> Result<EffectAst, CardTextError
             // "Return all exiled cards with aegis counters on them" (Livio):
             // without a source link, a counter-qualified set is every such
             // card in exile, not the cards this source exiled.
-            let counter_qualified_global_set =
-                !has_explicit_source_link && !omitted_exiled_set && filter.with_counter.is_some();
+            let global_set = !has_explicit_source_link
+                && !omitted_exiled_set
+                && (filter.with_counter.is_some() || filter.name.is_some());
             // "The exiled cards" can appear in a later ability of the same
             // source. Do not let its generic `it` placeholder bind to an
             // unrelated local action (for example, a sacrifice immediately
@@ -555,7 +562,7 @@ pub fn parse_return(tokens: &[OwnedLexToken]) -> Result<EffectAst, CardTextError
             filter
                 .tagged_constraints
                 .retain(|constraint| constraint.relation != TaggedOpbjectRelation::IsTaggedObject);
-            if !counter_qualified_global_set {
+            if !global_set {
                 filter = filter.match_tagged(
                     crate::tag::CompilerReferenceTag::SourceExiled.bind(),
                     TaggedOpbjectRelation::IsTaggedObject,
@@ -603,6 +610,28 @@ pub fn parse_return(tokens: &[OwnedLexToken]) -> Result<EffectAst, CardTextError
                         effect.with_move_to_zone_verb_surface(
                             ironsmith_core::MoveToZoneVerbSurface::Return,
                         )
+                    } else if global_set && filter.name.is_some() && count.is_some() {
+                        // "An exiled card named ..." is chosen at resolution
+                        // from all matching cards, regardless of who exiled it.
+                        let tag = crate::util::helper_tag_for_tokens(tokens, "returned_choice");
+                        choice_prefix.push(EffectAst::ObjectChoices(
+                            crate::cards::builders::ObjectChoiceEffectAst::ChooseObjects {
+                                filter,
+                                count: count.expect("checked counted return"),
+                                count_value: None,
+                                player: PlayerAst::You,
+                                tag: crate::tag::TagRef::of(tag.clone()),
+                            },
+                        ));
+                        EffectAst::subject_verb_move_to_zone(
+                            TargetAst::Tagged(crate::tag::TagRef::of(tag), None),
+                            Zone::Battlefield,
+                            false,
+                            return_controller,
+                            destination.tapped,
+                            None,
+                        )
+                        .with_move_to_zone_verb_surface(ironsmith_core::MoveToZoneVerbSurface::Return)
                     } else if count.is_some() || has_explicit_source_link {
                         if destination.face_down {
                             return Err(CardTextError::ParseError(format!(

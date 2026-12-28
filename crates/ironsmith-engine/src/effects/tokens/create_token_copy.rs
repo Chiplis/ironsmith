@@ -222,7 +222,11 @@ fn build_token_copy_object(
         }
     }
     for subtype in &effect.added_subtypes {
-        if !token.subtypes.contains(subtype) {
+        // CR 205.3d: evaluate the copied types plus copy exceptions.
+        // An animation on the original permanent is not copiable.
+        if crate::continuous::card_types_support_subtype(&token.card_types, *subtype)
+            && !token.subtypes.contains(subtype)
+        {
             token.subtypes.push(*subtype);
         }
     }
@@ -329,6 +333,7 @@ fn grants_end_step_sacrifice_ability(effect: &CreateTokenCopyEffect) -> bool {
 /// participant mutates the battlefield. The permit spans preparation, original
 /// creation and completion without charging a sibling as a nested instruction.
 struct TokenCopyProposal {
+    copied_exile: Option<ObjectId>,
     effect: CreateTokenCopyEffect,
     token_grants: Vec<super::NamedActionTokenGrant>,
     token_preview: Option<Object>,
@@ -354,11 +359,33 @@ impl std::fmt::Debug for TokenCopyProposal {
             .finish_non_exhaustive()
     }
 }
+// "That permanent" identifies the sole target when the cast triggered this
+// ability. Retargeting or countering that spell cannot change the referent.
+fn triggering_cast_copy_source(
+    effect: &CreateTokenCopyEffect,
+    ctx: &ExecutionContext,
+) -> Option<ObjectId> {
+    let ChooseSpec::Object(filter) = effect.target.base() else { return None };
+    if !filter.tagged_constraints.iter().any(|constraint| {
+        constraint.relation == crate::filter::TaggedOpbjectRelation::TargetedByTaggedObject
+            && constraint.tag.as_str() == "triggering"
+    }) {
+        return None;
+    }
+    let cast = ctx.triggering_event.as_ref()?.downcast::<crate::events::SpellCastEvent>()?;
+    let targets = cast.targets.as_deref()?;
+    let first @ crate::game_state::Target::Object(id) = targets.first()? else { return None };
+    targets.iter().all(|target| target == first).then_some(*id)
+}
+
 fn prepare_token_copy_proposal(
     effect: &CreateTokenCopyEffect,
     game: &GameState,
     ctx: &ExecutionContext,
 ) -> Result<TokenCopyProposal, ExecutionError> {
+    if triggering_cast_copy_source(effect, ctx).is_some() {
+        return prepare_single_token_copy_proposal(effect, game, ctx);
+    }
     let resolved = crate::effects::helpers::resolve_objects_from_spec(game, &effect.target, ctx);
     let Ok(ids) = resolved else { return prepare_single_token_copy_proposal(effect, game, ctx); };
     if ids.len() <= 1 { return prepare_single_token_copy_proposal(effect, game, ctx); }
@@ -393,6 +420,31 @@ fn prepare_token_copy_proposal(
     Ok(proposal)
 }
 
+fn empty_token_copy_proposal(
+    effect: &CreateTokenCopyEffect,
+    controller_id: PlayerId,
+) -> TokenCopyProposal {
+    TokenCopyProposal {
+        copied_exile: None,
+        effect: effect.clone(),
+        token_grants: Vec::new(),
+        token_preview: None,
+        additional_copies: Vec::new(),
+        controller: controller_id,
+        count: 0,
+        configured_attack_player: None,
+        attack_player_only: false,
+        required_attack_player: None,
+        cleanup: TokenCleanupOptions::default(),
+        original_attack_targets: Vec::new(),
+        additional_attack_targets: Vec::new(),
+        prepared: None,
+        entry_attachment_plan: None,
+        charge_instruction: false,
+        instruction: None,
+    }
+}
+
 fn prepare_single_token_copy_proposal(
     effect: &CreateTokenCopyEffect,
     game: &GameState,
@@ -403,24 +455,7 @@ fn prepare_single_token_copy_proposal(
         .player(controller_id)
         .is_some_and(|player| player.is_in_game())
     {
-        return Ok(TokenCopyProposal {
-            effect: effect.clone(),
-            token_grants: Vec::new(),
-            token_preview: None,
-            additional_copies: Vec::new(),
-            controller: controller_id,
-            count: 0,
-            configured_attack_player: None,
-            attack_player_only: false,
-            required_attack_player: None,
-            cleanup: TokenCleanupOptions::default(),
-            original_attack_targets: Vec::new(),
-            additional_attack_targets: Vec::new(),
-            prepared: None,
-            entry_attachment_plan: None,
-            charge_instruction: false,
-            instruction: None,
-        });
+        return Ok(empty_token_copy_proposal(effect, controller_id));
     }
     let base_count = resolve_value(game, &effect.count, ctx)?.max(0) as u32;
     // A sacrificed copy source has already left the battlefield. Its tag
@@ -461,8 +496,18 @@ fn prepare_single_token_copy_proposal(
             .or_else(|| ctx.get_tagged(tag.as_str()).filter(left_battlefield))
             .cloned()
     });
+    let cast_source = triggering_cast_copy_source(effect, ctx);
+    let departed_snapshot = departed_snapshot.or_else(|| {
+        let id = cast_source?;
+        if game.object(id).is_some_and(|object| object.zone == Zone::Battlefield) {
+            return None;
+        }
+        game.source_characteristic_lki_snapshot(id, None).cloned()
+    });
     let target_id = if let Some(snapshot) = departed_snapshot.as_ref() {
         snapshot.object_id
+    } else if let Some(id) = cast_source {
+        id
     } else {
         let resolved =
             match crate::effects::helpers::resolve_objects_from_spec(game, &effect.target, ctx) {
@@ -518,6 +563,16 @@ fn prepare_single_token_copy_proposal(
                     if let Some(snapshot) = ctx.get_tagged(tag.as_str()) {
                         stored_snapshot = Some(snapshot.clone());
                     }
+                }
+                ChooseSpec::Object(filter) => {
+                    // The compiler may encode "that creature" as an object
+                    // filter with an identity constraint rather than Tagged.
+                    // Use only LKI for the exact resolved incarnation.
+                    stored_snapshot = filter.tagged_constraints.iter()
+                        .filter(|c| c.relation == crate::filter::TaggedOpbjectRelation::IsTaggedObject)
+                        .find_map(|c| ctx.get_tagged_all(c.tag.as_str())?.iter()
+                            .find(|snapshot| snapshot.object_id == target_id))
+                        .cloned();
                 }
                 ChooseSpec::Source => {
                     if let Some(snapshot) = &ctx.source_snapshot {
@@ -614,7 +669,31 @@ fn prepare_single_token_copy_proposal(
     } else {
         base_count
     };
+    // A copy exception can give the new token a reader for "the exiled
+    // card". Bind only the card this resolution exiled and copied. The
+    // link belongs to each created token, not to its copiable values.
+    let copied_exile = ctx
+        .get_tagged_all(crate::tag::SOURCE_EXILED_THIS_RESOLUTION_TAG)
+        .and_then(|exiled| {
+            let stable_id = copy_snapshot.map(|snapshot| snapshot.stable_id)
+                .or_else(|| target_object.as_ref().map(|object| object.stable_id))?;
+            exiled.iter().find(|snapshot| snapshot.stable_id == stable_id)
+        })
+        .filter(|_| effect.granted_static_abilities.iter().any(|ability| {
+            let mut reads_exile = false;
+            crate::ability::visit_static_owned_effects(ability, &mut |child| {
+                if let Some(movement) = child.downcast_ref::<crate::effects::MoveToZoneEffect>()
+                    && matches!(movement.target.base(), ChooseSpec::Tagged(tag)
+                        if tag.as_str() == crate::tag::SOURCE_EXILED_TAG)
+                {
+                    reads_exile = true;
+                }
+            });
+            reads_exile
+        }))
+        .map(|snapshot| snapshot.object_id);
     Ok(TokenCopyProposal {
+        copied_exile,
         effect: effect.clone(),
         token_grants,
         token_preview: Some(token_preview),
@@ -803,18 +882,28 @@ impl crate::effects::SimultaneousEffectProposal for TokenCopyProposal {
     }
 }
 
+// CR 608.2d: an unqualified singular permanent (including "a token")
+// is chosen on resolution. Preserve targets, tagged referents and groups.
+fn copy_choice_spec(effect: &CreateTokenCopyEffect) -> Option<ChooseSpec> {
+    if let ChooseSpec::Object(filter) = effect.target.unhinted()
+        && !filter.source && filter.tagged_constraints.is_empty()
+        && (filter.zone == Some(Zone::Battlefield) || (filter.zone.is_none() && filter.token))
+    {
+        return Some(effect.target.clone().with_count(crate::effect::ChoiceCount::exactly(1)));
+    }
+    (!effect.target.is_target()
+        && crate::effects::composition::bounded_choice_pool(&effect.target).is_some())
+        .then(|| effect.target.clone())
+}
+
 fn execute_token_instruction(
     effect: &CreateTokenCopyEffect,
     game: &mut GameState,
     ctx: &mut ExecutionContext,
 ) -> Result<crate::effects::CompletedEffectOutputs, ExecutionError> {
-    // CR 608.2d: "a token that's a copy of a permanent you control" is a
-    // choice made on resolution, not a target (CR 115.1).
-    if !effect.target.is_target()
-        && crate::effects::composition::bounded_choice_pool(&effect.target).is_some()
-    {
+    if let Some(target) = copy_choice_spec(effect) {
         let chosen =
-            crate::effects::helpers::resolve_objects_for_effect(game, ctx, &effect.target)?;
+            crate::effects::helpers::resolve_objects_for_effect(game, ctx, &target)?;
         if ctx.decision_maker.awaiting_choice() {
             return Ok(crate::effects::CompletedEffectOutputs::aggregate_only(
                 EffectOutcome::count(0),
@@ -953,6 +1042,7 @@ fn commit_token_copy_original(
     let mut lifecycle_children = Vec::new();
     let mut entry_outputs = Vec::new();
 
+    let pending_start = game.effect_store.pending_trigger_events.len();
     for index in 0..count {
         let (id, token_is_creature, entry_result) = if let Some(plan) = &mut entry_attachment_plan {
             let prepared = plan.take(crate::events::tokens::TokenGroupKey::Original, index)?;
@@ -1005,6 +1095,11 @@ fn commit_token_copy_original(
             .object(entered_id)
             .is_some_and(|obj| obj.zone == Zone::Battlefield)
         {
+            if let Some(card) = proposal.copied_exile
+                && game.object(card).is_some_and(|object| object.zone == Zone::Exile)
+            {
+                game.add_exiled_with_source_link(entered_id, card);
+            }
             let entered_is_creature = game.current_is_creature(entered_id);
             let entry_observation = apply_token_battlefield_entry_with_outputs(
                 game,
@@ -1073,7 +1168,14 @@ fn commit_token_copy_original(
         ));
     }
     created_ids.extend(additional_ids);
-    super::lifecycle::publish_created_token_groups(game, ctx, actual_creation, &mut events);
+    if !crate::effects::zones::order_simultaneous_creation_entry_timestamps(game, ctx, &created_ids)? {
+        return Ok(crate::effects::SimultaneousEffectCommit::finished(
+            crate::effects::CompletedEffectOutputs::aggregate_only(EffectOutcome::with_objects(Vec::new())),
+        ));
+    }
+    super::lifecycle::publish_created_token_groups(
+        game, ctx, actual_creation, &mut events, pending_start, &created_ids,
+    );
     // Cleanup belongs to every original, including added/substituted groups,
     // before a completion is allowed to remove the effect's source or a copy.
     for &id in &created_ids {
@@ -1157,7 +1259,32 @@ impl crate::effects::PreparedActionCapability for CreateTokenCopyEffect {
         game: &GameState,
         ctx: &mut ExecutionContext,
     ) -> Result<Box<dyn crate::effects::SimultaneousEffectProposal>, ExecutionError> {
-        let mut proposal = prepare_token_copy_proposal(self, game, ctx)?;
+        // Each player chooses in APNAP order against the same public
+        // battlefield, before any tokens enter. A player without a donor
+        // does nothing and cannot prevent the others from creating tokens.
+        let mut selected;
+        let effect = if let Some(spec) = copy_choice_spec(self)
+            && let ChooseSpec::Object(filter) = spec.base()
+            && filter.zone.is_none_or(|zone| zone == Zone::Battlefield)
+            && spec.count() == crate::effect::ChoiceCount::exactly(1)
+        {
+            let controller = resolve_player_filter(game, &self.controller, ctx)?;
+            if crate::effects::helpers::candidate_object_ids_for_filter(game, filter, ctx).is_empty() {
+                return Ok(Box::new(empty_token_copy_proposal(self, controller)));
+            }
+            let chosen = crate::effects::helpers::resolve_objects_for_effect(
+                &mut game.clone(), ctx, &spec,
+            )?;
+            let Some(&id) = chosen.first() else {
+                return Ok(Box::new(empty_token_copy_proposal(self, controller)));
+            };
+            selected = self.clone();
+            selected.target = ChooseSpec::SpecificObject(id);
+            &selected
+        } else {
+            self
+        };
+        let mut proposal = prepare_token_copy_proposal(effect, game, ctx)?;
         proposal.charge_instruction = true;
         Ok(Box::new(proposal))
     }

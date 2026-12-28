@@ -1815,13 +1815,13 @@ pub fn parse_target_phrase_inner(tokens: &[OwnedLexToken]) -> Result<TargetAst, 
         } else {
             None
         };
-    let qualified_any_target_excluding_subtype =
+    let qualified_any_target_exclusion =
         crate::word_primitives::parse_sequence_prefix(&token_words, &["any", "target", "that"])
             && token_words
                 .get(3)
                 .is_some_and(|word| matches!(*word, "isnt" | "isn't"))
-            && !filter.excluded_subtypes.is_empty();
-    if qualified_any_target_excluding_subtype {
+            && (!filter.excluded_subtypes.is_empty() || filter.noncommander);
+    if qualified_any_target_exclusion {
         return Ok(wrap_target_count(
             TargetAst::ObjectOrPlayer(filter, PlayerFilter::Any, target_span.or(span)),
             target_count,

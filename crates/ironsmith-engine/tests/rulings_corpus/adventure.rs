@@ -199,6 +199,13 @@ fn free(g: &mut GameState, c: &Case) {
         g.create_object_from_definition(&def, A, zone);
     }
     let inset = &c.faces[1].card;
+    // Rob the Hoard can return any legendary artifact. Provide one so the
+    // cast and copy tests do not depend on disjunctive filter handling.
+    let relic = CardDefinitionBuilder::new(CardId::new(), "Ancestral relic")
+        .card_types(vec![CardType::Artifact])
+        .supertypes(vec![ironsmith::Supertype::Legendary])
+        .build();
+    g.create_object_from_definition(&relic, A, Zone::Graveyard);
     let hand = g.create_object_from_definition(&c.def, A, Zone::Hand);
     let stable = g.object(hand).unwrap().stable_id;
     let spell = if matches!(c.scenario.as_str(), "copy" | "omen_copy" | "omen_resolve") {

@@ -2522,7 +2522,7 @@ export function usePeerLobby({
 
   return {
     matchClockStore: matchClockStore.current,
-    multiplayer: optimisticState.hasOptimisticRuntime() ? {
+    multiplayer: optimisticState.verifiesOptimistically() ? {
       ...multiplayer,
       verifyingAction: multiplayer.submittingAction,
       submittingAction: optimisticState.optimistic.calculating || optimisticState.waitingForMaterial,

@@ -253,7 +253,27 @@ impl EffectExecutor for ReflexiveTriggerEffect {
             .get_outcome(self.condition)
             .cloned()
             .unwrap_or_else(EffectOutcome::impossible);
-        if !super::if_effect::predicate_matches_with_context(&self.predicate, &outcome, game, ctx) {
+        // "Mill N cards. When you do" requires completing the mill.
+        // A partial mill still publishes its actual cards to other consumers.
+        if matches!(self.predicate, EffectPredicate::Happened)
+            && outcome.instruction_result().has_execution_fact(|fact|
+                matches!(fact, crate::effect::ExecutionFact::IncompleteMill))
+        {
+            return Ok(EffectOutcome::resolved());
+        }
+        // A fixed group of draws has a single completion threshold. Drawing
+        // more through replacement still produces only one reflexive trigger.
+        let completed_draw = matches!(self.predicate, EffectPredicate::Happened)
+            .then(|| outcome.instruction_result().execution_facts().iter().find_map(|fact| {
+                if let crate::effect::ExecutionFact::DrawInstructionCompleted(complete) = fact {
+                    Some(*complete)
+                } else {
+                    None
+                }
+            })).flatten();
+        if !completed_draw.unwrap_or_else(||
+            super::if_effect::predicate_matches_with_context(&self.predicate, &outcome, game, ctx)
+        ) {
             return Ok(EffectOutcome::resolved());
         }
         if let Some(condition) = &self.intervening_if
@@ -294,6 +314,50 @@ impl EffectExecutor for ReflexiveTriggerEffect {
         let it_tag = TagKey::from("__it__");
         if !tagged_objects.contains_key(&it_tag) && !fallback_it_snapshots.is_empty() {
             tagged_objects.insert(it_tag, fallback_it_snapshots);
+        }
+        // CR 608.2h: a reflexive ability can need both the card in its
+        // destination and the permanent as sacrificed. Retain the departure
+        // independently of pinning the ordinary reference to the new object.
+        let mut departures = HashMap::<TagKey, Vec<ObjectSnapshot>>::new();
+        for event in outcome.events_of_type::<crate::events::permanents::SacrificeEvent>() {
+            let Some(snapshot) = &event.snapshot else { continue };
+            for (tag, members) in &tagged_objects {
+                if ironsmith_core::tag::pre_move_history_base_tag(tag).is_none()
+                    && members.iter().any(|member| {
+                        member.object_id == event.permanent
+                            || Some(member.object_id) == event.destination
+                    })
+                {
+                    departures.entry(ironsmith_core::tag::pre_move_history_tag(tag))
+                        .or_default().push(snapshot.clone());
+                }
+            }
+        }
+        // "When you do" also follows a nontargeted exile choice. Its
+        // chosen card may only have been tagged in the destination. The
+        // reflexive trigger needs the departure even at announcement time,
+        // when the controller divides a quantity among targets (CR 601.2d).
+        for event in outcome.events_of_type::<crate::events::ZoneChangeEvent>() {
+            if event.from != crate::zone::Zone::Battlefield || event.to != crate::zone::Zone::Exile {
+                continue;
+            }
+            for snapshot in event.snapshots() {
+                for (tag, members) in &tagged_objects {
+                    if ironsmith_core::tag::pre_move_history_base_tag(tag).is_none()
+                        && members.iter().any(|member| member.stable_id == snapshot.stable_id
+                            && event.destination_objects().contains(&member.object_id))
+                    {
+                        let cards = departures.entry(ironsmith_core::tag::pre_move_history_tag(tag))
+                            .or_default();
+                        if !cards.iter().any(|old| old.object_id == snapshot.object_id) {
+                            cards.push(snapshot.clone());
+                        }
+                    }
+                }
+            }
+        }
+        for (key, snapshots) in departures {
+            tagged_objects.entry(key).or_insert(snapshots);
         }
         // The reflexive ability resolves later, as its own resolution: carry
         // the objects this resolution moved as the objects they became
@@ -336,33 +400,72 @@ impl EffectExecutor for ReflexiveTriggerEffect {
                 ctx.provenance,
             )
         });
-        register_reflexive_trigger(
-            game,
-            triggering_event,
-            source_stable_id,
-            source_name,
-            |trigger_identity| PendingReflexiveTrigger {
-                linked_exile_owner: ctx.linked_exile_owner.clone(),
-                source_number_owner: ctx.source_number_owner.clone(),
-                trigger_identity,
-                source: ctx.source,
-                controller: ctx.controller,
-                effects: self.effects.clone(),
-                choices: self.choices.clone(),
-                tagged_objects: tagged_objects.clone(),
-                tagged_players: ctx.tagged_players.clone(),
-                effect_outcomes: ctx.effect_outcomes.clone(),
-                targets: ctx.targets.clone(),
-                x_value: reflexive_x,
-                iteration: ctx.iteration,
-                combat: ctx.combat,
-                triggering_event: ctx.triggering_event.clone(),
-                event_value_amount: ctx.event_value_amount,
-                optional_costs_paid: ctx.optional_costs_paid.clone(),
-                source_snapshot: source_snapshot.clone(),
-            },
-        );
-        Ok(EffectOutcome::count(1))
+        // CR 603.12: "put a counter ... when you do" observes each
+        // occurrence after replacement. A group of N remains one instruction.
+        let creations = outcome.instruction_result().execution_facts().iter().find_map(|fact| {
+            match fact {
+                crate::effect::ExecutionFact::SingularTokenCreations(ids)
+                    if matches!(self.predicate, EffectPredicate::Happened) => Some(ids),
+                _ => None,
+            }
+        });
+        let occurrences = if let Some(ids) = creations {
+            ids.len() as u32
+        } else if matches!(self.predicate, EffectPredicate::Happened) {
+            outcome.instruction_result().execution_facts().iter().find_map(|fact| {
+                if let crate::effect::ExecutionFact::SingularCounterPlacements(count) = fact {
+                    Some(*count)
+                } else {
+                    None
+                }
+            }).unwrap_or(1)
+        } else {
+            1
+        };
+        // "Equipped creature" is read again as this separate ability
+        // resolves, after the attachment that triggered it.
+        let mut effects = self.effects.clone();
+        if tagged_objects.contains_key("equipped") {
+            effects.insert(0, Effect::tag_attached_to_source("equipped"));
+        }
+        for index in 0..occurrences {
+            let mut bindings = tagged_objects.clone();
+            if let Some(ids) = creations {
+                // Each "it" is the particular token that caused this trigger.
+                for snapshots in bindings.values_mut() {
+                    if snapshots.iter().any(|obj| ids.contains(&obj.object_id)) {
+                        snapshots.retain(|obj| obj.object_id == ids[index as usize]);
+                    }
+                }
+            }
+            register_reflexive_trigger(
+                game,
+                triggering_event.clone(),
+                source_stable_id,
+                source_name.clone(),
+                |trigger_identity| PendingReflexiveTrigger {
+                    linked_exile_owner: ctx.linked_exile_owner.clone(),
+                    source_number_owner: ctx.source_number_owner.clone(),
+                    trigger_identity,
+                    source: ctx.source,
+                    controller: ctx.controller,
+                    effects: effects.clone(),
+                    choices: self.choices.clone(),
+                    tagged_objects: bindings,
+                    tagged_players: ctx.tagged_players.clone(),
+                    effect_outcomes: ctx.effect_outcomes.clone(),
+                    targets: ctx.targets.clone(),
+                    x_value: reflexive_x,
+                    iteration: ctx.iteration,
+                    combat: ctx.combat,
+                    triggering_event: ctx.triggering_event.clone(),
+                    event_value_amount: ctx.event_value_amount,
+                    optional_costs_paid: ctx.optional_costs_paid.clone(),
+                    source_snapshot: source_snapshot.clone(),
+                },
+            );
+        }
+        Ok(EffectOutcome::count(occurrences))
     }
 }
 
@@ -560,14 +663,48 @@ pub(crate) fn reflexive_trigger_stack_entry(
     ctx.event_value_amount = pending.event_value_amount;
     ctx.optional_costs_paid = pending.optional_costs_paid.clone();
     ctx.source_snapshot = pending.source_snapshot.clone();
-    let planned = crate::game_loop::target_plan::for_effects(&pending.effects)
-        .filter(|plan| plan.timing == crate::game_loop::target_plan::Timing::Reflexive)
-        .map(|plan| plan.specs());
+    // CR 603.3c: announce reflexive modes before their targets, retaining
+    // the payment outcome that can determine the mode budget.
+    let mut chosen_modes = None;
+    if let [effect] = pending.effects.as_slice()
+        && let Some(mode) = effect.downcast_ref::<crate::effects::ChooseModeEffect>()
+        && mode.faces_dilemma && mode.chooser.is_none() && mode.announced_modes.is_none()
+    {
+        use super::choose_mode_runtime::{SelectedModeProgram, select_mode_program};
+        let selected = select_mode_program(
+            mode, game, &mut ctx, crate::effects::EffectExecutionPurpose::Action,
+        );
+        if ctx.decision_maker.awaiting_choice() {
+            return Some(None);
+        }
+        let Ok(Some(SelectedModeProgram::Actions { chosen_indices, .. })) = selected else {
+            game.effect_store.pending_reflexive_triggers.remove(index);
+            return Some(None);
+        };
+        if chosen_indices.is_empty() {
+            game.effect_store.pending_reflexive_triggers.remove(index);
+            return Some(None);
+        }
+        chosen_modes = Some(chosen_indices);
+    }
+    let mut program_requirements = crate::game_loop::extract_target_requirements_with_modes(
+        game,
+        &pending.effects,
+        pending.controller,
+        Some(pending.source),
+        chosen_modes.as_deref(),
+    );
+    let planned = if chosen_modes.is_some() {
+        Some(program_requirements.iter().map(|requirement| requirement.spec.clone()).collect())
+    } else {
+        crate::game_loop::target_plan::for_effects(&pending.effects)
+            .filter(|plan| plan.timing == crate::game_loop::target_plan::Timing::Reflexive)
+            .map(|plan| plan.specs())
+    };
     let selection = choose_reflexive_targets(game, &mut ctx, planned.as_deref().unwrap_or(&pending.choices));
     if ctx.decision_maker.awaiting_choice() {
         return Some(None);
     }
-    drop(ctx);
     let Some((targets, assignments)) = selection else {
         game.effect_store.pending_reflexive_triggers.remove(index);
         return Some(None);
@@ -575,13 +712,18 @@ pub(crate) fn reflexive_trigger_stack_entry(
 
     // "Divided as you choose" / "distribute ... among" in the reflexive
     // ability is announced with its targets (CR 603.3d, 601.2d).
-    let program_requirements = crate::game_loop::extract_target_requirements_with_modes(
-        game,
-        &pending.effects,
-        pending.controller,
-        Some(pending.source),
-        None,
-    );
+    // A division may read the amount just paid in the parent resolution.
+    // Resolve that reference before the announcement helper constructs a
+    // fresh context that no longer has the antecedent's outcome receipts.
+    for requirement in &mut program_requirements {
+        if let Some(amount) = &requirement.distribution_value
+            && matches!(amount.unhinted(), crate::effect::Value::EffectValue(_))
+            && let Ok(value) = crate::effects::helpers::resolve_value(game, amount, &ctx)
+        {
+            requirement.distribution_value = Some(crate::effect::Value::Fixed(value));
+        }
+    }
+    drop(ctx);
     let distribution_requirements = program_requirements
         .iter()
         .any(|requirement| requirement.distribution_value.is_some())
@@ -619,6 +761,7 @@ pub(crate) fn reflexive_trigger_stack_entry(
     entry.linked_exile_owner = pending.linked_exile_owner.clone();
     entry.source_number_owner = pending.source_number_owner.clone();
     entry.iteration = pending.iteration;
+    entry.chosen_modes = chosen_modes;
     entry.triggering_event = pending.triggering_event;
     entry.event_value_amount = pending.event_value_amount;
 

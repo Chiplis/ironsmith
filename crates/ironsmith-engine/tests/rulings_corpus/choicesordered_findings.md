@@ -1,0 +1,6 @@
+- 1470 Akuta, Born of Ash. Controller has two cards against one in each opponent’s hand and a Swamp. Zero upkeep triggers from the graveyard, expected one before testing a tie.
+- 2862 Arbiter of Knollridge. Four seats, range one, starting at 4,8,11,7 yielded 8,8,11,8 instead of 8,11,11,11. Looks like the controller’s range was applied to every seat.
+- 29560 Hagra Mauling. Generic cost stayed at two where one opponent without a basic should suffice to reduce it to one. Fixture varies both opponents’ basic land holdings.
+- 15570 Dawnbreak Reclaimer. A and Carol each have two creature cards in their graveyards. Carol participates in selection and optional effects are accepted but A still has two cards instead of one in the graveyard.
+- 15571 and 75590. No explicit opponent selection observed with empty opposing graveyards for Dawnbreak Reclaimer or after the Wishclaw Talisman search. Added support for a player menu using names in place of structured IDs, rerun required. Also changed 1434/1435 to generate a real ETB event, excluding the earlier fixture error.
+- 67689 Theater of Horrors. No permission to play the exiled land after Carol lost one life, gained two and left. Added a before-departure check to isolate the failure from the basic play permission.

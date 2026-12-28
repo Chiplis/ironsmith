@@ -447,7 +447,18 @@ impl EffectExecutor for TapEffect {
             )?;
             if ctx.decision_maker.awaiting_choice() { return Ok(EffectOutcome::count(0)); }
             let taps = action.finish(game)?;
-            Ok(EffectOutcome::aggregate_with_primary_result(apply_result.outcome, [taps])
+            // Completing "tap any number" with zero objects still
+            // satisfies "when you do", and the amount remains zero.
+            let outcome = if selected.is_empty()
+                && matches!(self.target.unhinted(), ChooseSpec::WithCount(spec, count)
+                    if matches!(spec.unhinted(), ChooseSpec::Object(_))
+                        && count.min == 0 && count.max.is_none() && !count.dynamic_x)
+            {
+                apply_result.outcome.with_execution_fact(crate::effect::ExecutionFact::Accepted)
+            } else {
+                apply_result.outcome
+            };
+            Ok(EffectOutcome::aggregate_with_primary_result(outcome, [taps])
                 .with_result_objects(selected))
         })
     }

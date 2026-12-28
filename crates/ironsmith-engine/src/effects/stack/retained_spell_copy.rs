@@ -31,10 +31,21 @@ impl EffectExecutor for RetainSpellChoicesEffect {
             else {
                 continue;
             };
-            let choices = RetainedSpellChoices::from_stack_entry(entry);
-            let Some(card) = game.object(object).map(|object| object.stable_id) else {
+            let mut choices = RetainedSpellChoices::from_stack_entry(entry);
+            let Some(original) = game.object(object) else {
                 continue;
             };
+            let card = original.stable_id;
+            if original.face_down_cast_state.is_some() || original.splice_cast_state.is_some() {
+                let mut values = crate::snapshot::CopiableValues::from_object(original);
+                if original.face_down_cast_state.is_some() {
+                    // Copy the anonymous characteristics, not the hidden status
+                    // or its UI placeholder. The new spell is face up.
+                    values.name.clear();
+                    choices.casting_method = crate::alternative_cast::CastingMethod::Normal;
+                }
+                choices.stack_overlay = Some(Box::new(values));
+            }
             // "Target spell's controller exiles it ... each of that player's
             // upkeeps": the spell's controller, for later instructions and
             // delayed triggers scheduled in this resolution.
@@ -80,6 +91,10 @@ impl EffectExecutor for PutRetainedSpellCopyOntoStackEffect {
             };
             game.take_retained_spell_choices(card);
             if let Some(object) = game.object_mut(spell) {
+                if let Some(values) = choices.stack_overlay.as_deref() {
+                    object.capture_enters_as_copy_restore_state();
+                    object.copy_spell_values_from_values(values);
+                }
                 object.x_value = choices.x_value;
                 object.optional_costs_paid = choices.optional_costs_paid.clone();
             }

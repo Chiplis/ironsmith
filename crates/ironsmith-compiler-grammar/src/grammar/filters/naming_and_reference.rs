@@ -789,7 +789,12 @@ pub(super) fn strip_single_graveyard_phrase(filter: &mut ObjectFilter, all_words
     // stripped here): one unspecified player's graveyard, so every chosen card
     // must share it. A qualified owner ("target/that/each player's") keeps its
     // qualifier between "from" and "players" and is not matched.
-    if find_phrase_start(all_words.as_slice(), &["from", "players", "graveyard"]).is_some() {
+    // A singular opponent's graveyard is also one location. Retain the
+    // opponent owner filter as well as the shared graveyard constraint.
+    if find_phrase_start(all_words.as_slice(), &["from", "players", "graveyard"]).is_some()
+        || find_phrase_start(all_words.as_slice(), &["from", "opponents", "graveyard"]).is_some()
+        || find_phrase_start(all_words.as_slice(), &["from", "opponent", "graveyard"]).is_some()
+    {
         filter.single_graveyard = true;
     }
 }
@@ -2176,6 +2181,10 @@ fn apply_with_sticker(filter: &mut ObjectFilter, words: &[&str]) -> Option<usize
 }
 
 fn apply_with_no_abilities(filter: &mut ObjectFilter, words: &[&str]) -> Option<usize> {
+    if words == ["abilities"] {
+        filter.ability_markers.push("abilities".into());
+        return Some(1);
+    }
     if let Some(consumed) = parse_with_no_abilities_words(words) {
         filter.no_abilities = true;
         return Some(consumed);

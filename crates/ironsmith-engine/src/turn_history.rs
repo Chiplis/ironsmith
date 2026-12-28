@@ -1852,7 +1852,7 @@ impl TurnHistory {
             .filter_map(|record| record.event.downcast::<ZoneChangeEvent>())
             .filter(|event| event.to == Zone::Graveyard)
             .flat_map(|event| event.snapshots.iter())
-            .filter(|snapshot| snapshot.owner == player && !snapshot.is_token)
+            .filter(|snapshot| snapshot.owner == player && snapshot_is_card(snapshot))
             .count() as u32
     }
 
@@ -1949,11 +1949,16 @@ impl TurnHistory {
     pub fn object_was_discarded_or_cycled_by_this_turn(
         &self,
         object_id: ObjectId,
-        _stable_id: StableId,
+        game: &GameState,
         player: PlayerId,
     ) -> bool {
         // Discard history may find the object created by that hand departure,
         // but must not follow the physical card through later zone changes.
+        // CR 400.7k also follows the single public-zone move made by
+        // the madness trigger when the discarded card was not cast.
+        let matches_arrival = |id: &ObjectId| {
+            *id == object_id || game.madness_public_arrival(*id) == Some(object_id)
+        };
         let is_discard_result = |hand_id: ObjectId| {
             object_id == hand_id
                 || self.projected_records().any(|record| {
@@ -1967,9 +1972,9 @@ impl TurnHistory {
                                     .iter()
                                     .any(|snapshot| snapshot.object_id == hand_id)
                                 && if event.result_objects.is_empty() {
-                                    event.objects.contains(&object_id)
+                                    event.objects.iter().any(matches_arrival)
                                 } else {
-                                    event.result_objects.contains(&object_id)
+                                    event.result_objects.iter().any(matches_arrival)
                                 }
                         })
                 })
@@ -2749,6 +2754,21 @@ fn historical_identity(
         .unwrap_or(HistoricalObjectIdentity::Object(object))
 }
 
+fn snapshot_is_card(snapshot: &ObjectSnapshot) -> bool {
+    !snapshot.is_token && snapshot.kind == crate::object::ObjectKind::Card
+}
+
+// "Cards put into a graveyard from anywhere" uses the characteristics
+// frozen on arrival, even if a card has since moved again. Keep origin
+// LKI for deaths and for older records without arrival snapshots.
+fn movement_snapshots(event: &ZoneChangeEvent, cards_from_anywhere: bool) -> &[ObjectSnapshot] {
+    if cards_from_anywhere && event.to == Zone::Graveyard && !event.destination_snapshots.is_empty() {
+        &event.destination_snapshots
+    } else {
+        event.snapshots()
+    }
+}
+
 fn snapshot_is_permanent_card(snapshot: &ObjectSnapshot) -> bool {
     const PERMANENT_CARD_TYPES: [CardType; 6] = [
         CardType::Artifact,
@@ -2759,8 +2779,7 @@ fn snapshot_is_permanent_card(snapshot: &ObjectSnapshot) -> bool {
         CardType::Planeswalker,
     ];
 
-    !snapshot.is_token
-        && snapshot.kind == crate::object::ObjectKind::Card
+    snapshot_is_card(snapshot)
         && snapshot
             .card_types
             .iter()
@@ -3040,16 +3059,18 @@ pub(crate) fn resolve_turn_history_count(
             .filter(|event| event.to == Zone::Graveyard)
             .filter(|event| from.is_empty() || from.contains(&event.from))
             .flat_map(ZoneChangeEvent::snapshots)
-            .filter(|snapshot| owner.matches_player(snapshot.owner, filter_ctx))
+            .filter(|snapshot| snapshot_is_card(snapshot) && owner.matches_player(snapshot.owner, filter_ctx))
             .count() as i32,
         TurnHistoryCount::MovedZonesEver { filter, from, to } => {
             let mut historical_filter = filter.clone();
             historical_filter.zone = None;
+            let cards_from_anywhere = from.is_none() && filter.has_explicit_card_noun();
             let mut seen = std::collections::HashSet::new();
             game.retained_action_observations()
                 .filter_map(|record| record.downcast::<ZoneChangeEvent>())
                 .filter(|event| from.is_none_or(|zone|zone==event.from) && to.is_none_or(|zone|zone==event.to))
-                .flat_map(|event|event.snapshots().iter())
+                .flat_map(|event| movement_snapshots(event, cards_from_anywhere))
+                .filter(|snapshot| !filter.has_explicit_card_noun() || snapshot_is_card(snapshot))
                 .filter(|snapshot|seen.insert(snapshot.object_id))
                 .filter(|snapshot|historical_filter.matches_snapshot(snapshot,filter_ctx,game))
                 .count().min(i32::MAX as usize) as i32
@@ -3057,6 +3078,7 @@ pub(crate) fn resolve_turn_history_count(
         TurnHistoryCount::MovedZones { filter, from, to } => {
             let mut historical_filter = filter.clone();
             historical_filter.zone = None;
+            let cards_from_anywhere = from.is_none() && filter.has_explicit_card_noun();
             history
                 .projected_records()
                 .filter_map(|record| {
@@ -3066,8 +3088,9 @@ pub(crate) fn resolve_turn_history_count(
                     {
                         return None;
                     }
-                    if !event.snapshots().is_empty() {
-                        Some(event.snapshots().to_vec())
+                    let snapshots = movement_snapshots(event, cards_from_anywhere);
+                    if !snapshots.is_empty() {
+                        Some(snapshots.to_vec())
                     } else {
                         record
                             .object_snapshot
@@ -3076,6 +3099,10 @@ pub(crate) fn resolve_turn_history_count(
                     }
                 })
                 .flatten()
+                // "Creature cards" excludes both tokens and spell copies.
+                // "Creatures" still counts tokens dying. Check the retained
+                // object kind even after state-based actions removed it.
+                .filter(|snapshot| !filter.has_explicit_card_noun() || snapshot_is_card(snapshot))
                 .filter(|snapshot| historical_filter.matches_snapshot(snapshot, filter_ctx, game))
                 .count() as i32
         }
@@ -3326,7 +3353,9 @@ pub(crate) fn resolve_turn_history_count(
                     continue;
                 }
                 if let crate::triggers::event::AttackEventTarget::Player(defender) = event.target
-                    && filter_ctx.opponents.contains(&defender)
+                    // A departed defender still counts. Use the attacker's team
+                    // relationship, not the querying player's live opponents.
+                    && game.are_opponents(snapshot.controller, defender)
                 {
                     seen.insert(defender);
                 }
@@ -3366,8 +3395,14 @@ pub(crate) fn resolve_turn_history_count(
                     .source_snapshot
                     .as_ref()
                     .or(record.object_snapshot.as_ref())?;
-                (players.matches_player(target, filter_ctx)
-                    && sources.matches_snapshot(source, filter_ctx, game))
+                // A player's later departure doesn't undo earlier combat damage.
+                let matches_recipient = match (players, filter_ctx.you) {
+                    (crate::PlayerFilter::Opponent, Some(controller)) => game
+                        .historical_opponents(controller, filter_ctx.source)
+                        .any(|opponent| opponent == target),
+                    _ => players.matches_player(target, filter_ctx),
+                };
+                (matches_recipient && sources.matches_snapshot(source, filter_ctx, game))
                 .then_some(target)
             })
             .collect::<HashSet<_>>()
@@ -3487,7 +3522,13 @@ pub(crate) fn resolve_turn_history_count(
         TurnHistoryCount::PlayersLostLife(player) => history
             .projected_records()
             .filter_map(|record| record.event.downcast::<LifeLossEvent>())
-            .filter(|event| event.amount > 0 && player.matches_player(event.player, filter_ctx))
+            .filter(|event| event.amount > 0 && match (player, filter_ctx.you) {
+                (crate::PlayerFilter::Opponent, Some(controller)) => {
+                    game.are_opponents(controller, event.player)
+                        && game.player_is_within_source_range(controller, event.player, filter_ctx.source)
+                }
+                _ => player.matches_player(event.player, filter_ctx),
+            })
             .map(|event| event.player)
             .collect::<HashSet<_>>()
             .len() as i32,
@@ -3963,6 +4004,76 @@ mod tests {
             2
         );
         assert_eq!(resolve_turn_history_count(&game, &query, &bob_ctx, None), 1);
+    }
+
+    #[test]
+    fn graveyard_card_history_uses_arrival_while_deaths_use_departure() {
+        let mut game = GameState::new(vec!["Alice".into(), "Bob".into()], 20);
+        let alice = PlayerId::from_index(0);
+        let permanent = CardDefinitionBuilder::new(CardId::new(), "Animated land")
+            .card_types(vec![CardType::Creature, CardType::Land])
+            .build();
+        let land = CardDefinitionBuilder::new(CardId::new(), "Land")
+            .card_types(vec![CardType::Land])
+            .build();
+        let before = game.create_object_from_definition(&permanent, alice, Zone::Battlefield);
+        let after = game.create_object_from_definition(&land, alice, Zone::Graveyard);
+        let mut event = ZoneChangeEvent::with_cause(
+            before, Zone::Battlefield, Zone::Graveyard, EventCause::effect(),
+            Some(ObjectSnapshot::from_object(game.object(before).unwrap(), &game)),
+        );
+        event.result_objects.push(after);
+        event.destination_snapshots.push(ObjectSnapshot::from_object(game.object(after).unwrap(), &game));
+        game.record_turn_history_event(&TriggerEvent::new_with_provenance(event, ProvNodeId::default()));
+        let ctx = crate::filter::FilterContext::new(alice);
+        let count = |filter, from| resolve_turn_history_count(
+            &game, &TurnHistoryCount::MovedZones { filter, from, to: Some(Zone::Graveyard) }, &ctx, None,
+        );
+        let mut filter = ObjectFilter::creature();
+        filter.zone = None;
+        assert_eq!(count(filter.clone(), Some(Zone::Battlefield)), 1);
+        filter.set_explicit_card_noun(true);
+        assert_eq!(count(filter, None), 0);
+    }
+
+    #[test]
+    fn historical_card_arrivals_exclude_tokens_and_spell_copies_but_deaths_count_tokens() {
+        let mut game = GameState::new(vec!["Alice".into(), "Bob".into()], 20);
+        let alice = PlayerId::from_index(0);
+        let creature = CardDefinitionBuilder::new(CardId::new(), "History Creature")
+            .card_types(vec![CardType::Creature])
+            .build();
+        let card = game.create_object_from_definition(&creature, alice, Zone::Battlefield);
+        let token = game.create_token_object_from_definition(&creature, alice, Zone::Battlefield);
+        let copy = game.create_object_from_definition(&creature, alice, Zone::Stack);
+        game.object_mut(copy).unwrap().kind = crate::object::ObjectKind::SpellCopy;
+        for (object, from) in [
+            (card, Zone::Battlefield),
+            (token, Zone::Battlefield),
+            (copy, Zone::Stack),
+        ] {
+            let snapshot = ObjectSnapshot::from_object(game.object(object).unwrap(), &game);
+            game.record_turn_history_event(&TriggerEvent::new_with_provenance(
+                ZoneChangeEvent::with_cause(
+                    object, from, Zone::Graveyard, EventCause::effect(), Some(snapshot),
+                ),
+                ProvNodeId::default(),
+            ));
+        }
+        let ctx = crate::filter::FilterContext::new(alice);
+        let count = |query| resolve_turn_history_count(&game, &query, &ctx, None);
+        let mut filter = ObjectFilter::creature();
+        filter.zone = None;
+        assert_eq!(count(TurnHistoryCount::MovedZones {
+            filter: filter.clone(), from: Some(Zone::Battlefield), to: Some(Zone::Graveyard),
+        }), 2);
+        filter.set_explicit_card_noun(true);
+        assert_eq!(count(TurnHistoryCount::MovedZones {
+            filter, from: None, to: Some(Zone::Graveyard),
+        }), 1);
+        assert_eq!(count(TurnHistoryCount::PutIntoGraveyard {
+            owner: PlayerFilter::You, from: vec![],
+        }), 1);
     }
 
     #[test]

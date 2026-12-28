@@ -1,0 +1,4 @@
+### Choices during multiplayer resolution
+
+* Divine Reckoning (17580) removed an original battlefield object before every player had chosen. The three-seat fixture checks all nine original creature IDs at each prompt, including shrouded creatures because these are choices. The baked spell puts both choice and destruction inside a single ForPlayersEffect. All players must choose first, then destroy the rest together.
+* Fortunate Few (24907) offered an already chosen permanent to another player. The previous choices are compared only with candidates explicitly marked legal. The spell permits only unchosen nonland permanents controlled by someone else. Check accumulation of chosen-object tags in ForPlayersEffect. The separate land-specific ruling (24908) checks legal land exclusions and final survival using disjoint selections.

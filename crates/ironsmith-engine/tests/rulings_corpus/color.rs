@@ -31,6 +31,7 @@ fn permanent(c: &Case) -> bool {
 }
 
 fn zones(c: &Case, kind: &str, expected: ColorSet) {
+    let mut mismatches = Vec::new();
     for z in [
         Zone::Hand,
         Zone::Library,
@@ -72,7 +73,9 @@ fn zones(c: &Case, kind: &str, expected: ColorSet) {
                 assert!(g.current_has_card_type(id, CardType::Creature));
             }
         } else {
-            assert_eq!(actual, ColorSet::COLORLESS, "{z:?}");
+            if actual != ColorSet::COLORLESS {
+                mismatches.push((z, actual));
+            }
             assert!(!expected.is_empty());
             assert_eq!(
                 g.object(id)
@@ -89,6 +92,10 @@ fn zones(c: &Case, kind: &str, expected: ColorSet) {
             );
         }
     }
+    assert!(
+        mismatches.is_empty(),
+        "Expected colorless in every zone, got {mismatches:?}"
+    );
 }
 
 fn devoid(c: &Case, kind: &str) {

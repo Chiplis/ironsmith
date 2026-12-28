@@ -1,0 +1,3 @@
+# Saga chapter III and assimilation
+
+The Best of Both Worlds passes 66560, including the initial change of control, types and +1/+1 counter. In 66559 the first inspected permanent remained under the assimilating player's control after chapter III, even after resolving chapter I twice on distinct creatures. In 66561 the altered permanent still had its +1/+1 counter after chapter III. A successful exile and return would produce new objects under their owners' control without those counters, even for the non-Borg land in 66561. Check the chapter III selection against the identities tracked by GameState::was_assimilated_with_source. The tests stage the printed chapter programs directly.

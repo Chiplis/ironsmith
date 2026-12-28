@@ -30,8 +30,9 @@ fn temporal_extortion_preserves_the_sequential_payer_relative_offer() {
         .expect("the offer should visit players in turn order");
 
     assert_eq!(players.filter, PlayerFilter::Any);
-    assert!(players.starting_with_controller);
-    assert!(players.stop_after_first_happened);
+    assert!(!players.starting_with_controller);
+    assert!(players.sequential);
+    assert!(!players.stop_after_first_happened);
     let [may] = players.effects.as_slice() else {
         panic!("expected one optional payment per offered player: {players:#?}");
     };

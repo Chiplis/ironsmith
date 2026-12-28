@@ -106,10 +106,66 @@ fn inspect(effect: &Effect, producers: &mut usize, compatible: &mut usize, consu
     effect.visit_child_effects(&mut |child| inspect(child, producers, compatible, consumes));
 }
 
+/// CR 607.2a: an activated instruction returning a creature exiled with
+/// this object is tied to its matching exile ability, even when the object
+/// acquired both by copying another permanent. Other activated abilities
+/// do not interfere unless they could also produce or consume the link.
+fn bind_activated_exile_return(definition: &mut CardDefinition) {
+    use ironsmith_core::tag::TagKeyWalk;
+    use crate::effects::{ExileEffect, MoveToZoneEffect};
+    use crate::zone::Zone;
+
+    let mut producer = None;
+    let mut consumer = None;
+    for (slot, ability) in definition.abilities.iter().enumerate() {
+        let AbilityKind::Activated(activated) = &ability.kind else { return };
+        if activated.effects.linked_exile_pair.is_some()
+            || activated.mana_cost.has_non_mana_costs() { return; }
+        let Some(effects) = linear_effects(&activated.effects) else { return };
+        let mut consumes = false;
+        activated.effects.for_each_tag_key(&mut |tag| {
+            consumes |= tag.as_str() == ironsmith_core::SOURCE_EXILED_TAG;
+        });
+        for effect in &effects {
+            let (mut producers, mut compatible, mut scalar) = (0, 0, false);
+            inspect(effect, &mut producers, &mut compatible, &mut scalar);
+            if scalar { return; }
+            if producers == 0 { continue; }
+            if producers != 1 || effects.len() != 1 || consumes || producer.replace(slot).is_some() {
+                return;
+            }
+            let Some(exile) = effect.downcast_ref::<ExileEffect>() else { return };
+            if !exile.spec.is_target() { return; }
+        }
+        if consumes {
+            let [effect] = effects.as_slice() else { return };
+            let Some(movement) = effect.downcast_ref::<MoveToZoneEffect>() else { return };
+            let ChooseSpec::Object(filter) = movement.target.base() else { return };
+            if movement.zone != Zone::Battlefield || filter.zone != Some(Zone::Exile)
+                || !filter.tagged_constraints.iter().any(|constraint|
+                    constraint.tag.as_str() == ironsmith_core::SOURCE_EXILED_TAG
+                    && constraint.relation == crate::target::TaggedOpbjectRelation::IsTaggedObject)
+                || consumer.replace(slot).is_some() { return; }
+        }
+    }
+    let (Some(producer), Some(consumer)) = (producer, consumer) else { return };
+    let Ok(bytes) = serde_json::to_vec(&definition.abilities) else { return };
+    let pair = ironsmith_core::LinkedExilePair {
+        definition: ironsmith_core::LinkedExileDefinition(Sha256::digest(bytes).into()),
+        pair: producer as u32,
+    };
+    for index in [producer, consumer] {
+        if let AbilityKind::Activated(ability) = &mut definition.abilities[index].kind {
+            ability.effects.linked_exile_pair = Some(pair);
+        }
+    }
+}
+
 /// Stamp only a proven unambiguous executable pair. Unknown, multi-producer,
 /// static, and independently authored native bodies keep absent metadata and
 /// cannot use the scalar reader. Run after all program-rebuilding finalizers.
 pub(super) fn bind_scalar_linked_exile(definition: &mut CardDefinition) {
+    bind_activated_exile_return(definition);
     use ironsmith_core::tag::TagKeyWalk;
     // A chapter can refer to the sole exile producer in an earlier chapter.
     // Other definitions still require the unambiguous two-ability shape.

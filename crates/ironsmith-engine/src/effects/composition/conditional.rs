@@ -288,11 +288,69 @@ fn expand_keyword_counter_variants(
     Ok(effects)
 }
 
+pub(super) fn spell_qualified_cast(
+    effect: &ConditionalEffect,
+) -> Option<crate::effects::CastTaggedEffect> {
+    // CR 601.3e: "cast it if it's a ... spell" constrains the proposed
+    // spell. The off-stack card can have different characteristics (e.g.
+    // an Adventure). Preserve ordinary card conditions and else branches.
+    if !effect.capture_condition_result
+        && effect.if_false.is_empty()
+        && let Condition::TaggedObjectMatches(tag, filter) = &effect.condition
+        && filter.has_mana_cost
+        && let [child] = effect.if_true.as_slice()
+        && let Some(cast) = child.downcast_ref::<crate::effects::CastTaggedEffect>()
+        && &cast.tag == tag
+        && !cast.as_copy
+        && !cast.allow_land
+        && cast.required_spell.is_none()
+    {
+        let mut cast = cast.clone();
+        cast.required_spell = Some(filter.clone());
+        return Some(cast);
+    }
+    None
+}
+
 fn select_conditional_branch(
     effect: &ConditionalEffect,
     game: &GameState,
     ctx: &ExecutionContext,
 ) -> Result<SelectedConditionalBranch, ExecutionError> {
+    if let Some(cast) = spell_qualified_cast(effect) {
+        return Ok(SelectedConditionalBranch {
+            effects: vec![crate::effect::Effect::new(cast)],
+            identity_guard: None,
+            branch: 0,
+            condition_matched: true,
+        });
+    }
+    // A name comparison routing a revealed card between two destinations
+    // requires a card. With an empty library there is neither a matching
+    // card nor a mismatched card to move, so neither branch applies.
+    if let Condition::TaggedObjectMatches(tag, filter) = &effect.condition
+        && filter.tagged_constraints.iter().any(|constraint|
+            constraint.relation == crate::filter::TaggedOpbjectRelation::SameNameAsTagged)
+        && ctx.get_tagged_all(tag).is_none_or(|cards| cards.is_empty())
+    {
+        let moves_card = |effects: &[crate::effect::Effect]| {
+            let Some(first) = effects.first().map(unwrapped_effect) else { return false; };
+            let first = first.downcast_ref::<crate::effects::SequenceEffect>()
+                .and_then(|sequence| sequence.effects.first())
+                .map(unwrapped_effect)
+                .unwrap_or(first);
+            first.downcast_ref::<crate::effects::MoveToZoneEffect>()
+                .is_some_and(|movement| matches!(movement.target.base(), ChooseSpec::Tagged(name) if name == tag))
+        };
+        if moves_card(&effect.if_true) && moves_card(&effect.if_false) {
+            return Ok(SelectedConditionalBranch {
+                effects: Vec::new(),
+                identity_guard: None,
+                branch: 1,
+                condition_matched: false,
+            });
+        }
+    }
     let mut result = evaluate_condition(game, &effect.condition, ctx)?;
     let identity_guard = optional_hidden_reveal_guard(effect, game, ctx, result);
     if effect.capture_condition_result && identity_guard.is_some() {

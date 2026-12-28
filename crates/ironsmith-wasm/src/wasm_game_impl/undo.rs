@@ -99,7 +99,9 @@ impl WasmGame {
             // in the same priority window) is not undone by it, and must not
             // trap the player in a payment prompt they cannot complete.
             return self.payment_disclosure_generation == checkpoint.payment_disclosure_generation
-                && self.irreversible_mana_lock_generation == checkpoint.irreversible_mana_lock_generation
+                // Mana spent in a draft has not been spent in the match.
+                && (self.action_draft == ActionDraftMode::Active
+                    || self.irreversible_mana_lock_generation == checkpoint.irreversible_mana_lock_generation)
                 && !self.has_irreversible_library_change_since(checkpoint)
                 && !self.has_irreversible_random_change_since(checkpoint)
                 && !self.has_irreversible_hand_disclosure_since(checkpoint);
@@ -187,7 +189,8 @@ impl WasmGame {
             return false;
         }
 
-        if self.has_irreversible_mana_undo_lock() {
+        let private = self.action_draft == ActionDraftMode::Active;
+        if !private && self.has_irreversible_mana_undo_lock() {
             return false;
         }
 
@@ -195,7 +198,8 @@ impl WasmGame {
             return false;
         }
 
-        if self.pending_decision.is_none()
+        if !private
+            && self.pending_decision.is_none()
             && self.replay_chain_has_irreversible_mana_activation(replay)
         {
             return false;
@@ -670,6 +674,8 @@ impl WasmGame {
     }
 
     fn has_irreversible_hand_disclosure_since(&self, checkpoint: &ReplayCheckpoint) -> bool {
+        // Nobody has seen the cards a draft pays with.
+        if self.action_draft == ActionDraftMode::Active { return false; }
         self.public_hand_disclosure_identities()
             .iter()
             .any(|identity| !checkpoint.public_hand_disclosures.contains(identity))

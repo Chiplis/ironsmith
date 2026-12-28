@@ -1962,6 +1962,29 @@ fn compile_effect_inner(
         let (mut effects, choices) = compiled?;
         preserve_nested_result_value_links(&mut effects, inherited_result);
         let (mut effects, choices) = preserve_independent_coordinated_targets(effects, choices);
+        // "Sacrifice it and create ... equal to its power" refers to the
+        // antecedent permanent even if the sacrifice fails. A result clause
+        // such as "if you do" still depends on the actual sacrifice.
+        if !*result_conjunction
+            && let [first, second] = effects.as_mut_slice()
+            && let Some(tagged) = first.downcast_ref::<crate::effects::TaggedEffect>()
+            && let Some(sacrifice) = tagged.effect.downcast_ref::<crate::effects::SacrificeTargetEffect>()
+            && let ChooseSpec::Object(filter) = sacrifice.target.base()
+            && let [reference] = filter.tagged_constraints.as_slice()
+            && reference.relation == crate::filter::TaggedOpbjectRelation::SameObjectId
+            && let Some(create) = second.downcast_ref::<crate::effects::CreateTokenEffect>()
+            && let Value::PowerOf(spec) | Value::ToughnessOf(spec) = create.count.unhinted()
+            && matches!(spec.base(), ChooseSpec::Tagged(tag) if tag == &tagged.tag)
+        {
+            use ironsmith_core::tag::TagKeyWalk;
+            let mut create = create.clone();
+            create.count.map_tag_keys(&mut |key| {
+                if *key == tagged.tag {
+                    *key = reference.tag.clone();
+                }
+            });
+            *second = Effect::new(create);
+        }
         if !*leading_duration {
             preserve_shared_trailing_coordinated_duration(&mut effects);
         }
@@ -3255,28 +3278,24 @@ fn compile_become_copy(
     // or creature" (True Polymorph): both are announced targets, in printed
     // order. Declare the object that becomes the copy first so the first
     // chosen target is the one that changes, then the copy source.
-    let mut declared_copy_target = None;
-    if ctx.auto_tag_object_targets
-        && source_spec.is_target()
+    // Dual targets need distinct bindings even in an activated ability
+    // without later pronouns. Otherwise a recipient that is also a legal
+    // donor can be resolved as both operands of the copy instruction.
+    let declared_copy_target = if source_spec.is_target()
         && choose_spec_targets_object(&source_spec)
         && target_spec.is_target()
         && choose_spec_targets_object(&target_spec)
     {
-        let previous_tag = ctx.last_object_tag.take();
-        let declared = tag_object_target_effect(
-            Effect::new(crate::effects::TargetOnlyEffect::new(target_spec.clone())),
-            &target_spec,
-            ctx,
-            "copied",
+        let tag = reserved_or_next_object_tag(ctx, "copied");
+        prelude.push(
+            Effect::new(crate::effects::TargetOnlyEffect::new(target_spec.clone()))
+                .tag(tag.clone()),
         );
-        if let Some(tag) = ctx.last_object_tag.clone() {
-            prelude.push(declared);
-            declared_copy_target = Some(tag);
-        } else {
-            ctx.last_object_tag = previous_tag;
-        }
-    }
-    let source_spec = if ctx.auto_tag_object_targets
+        Some(tag)
+    } else {
+        None
+    };
+    let source_spec = if (ctx.auto_tag_object_targets || declared_copy_target.is_some())
         && source_spec.is_target()
         && choose_spec_targets_object(&source_spec)
     {
@@ -3309,6 +3328,18 @@ fn compile_become_copy(
         (spec, _) => spec,
     };
     let copiable_abilities = lower_granted_abilities_ast_to_object_abilities(granted_abilities)?;
+    // Keep the donor's actual binding for "as long as that [object]
+    // remains tapped", including when a later action published another tag.
+    let mut copy_duration = duration.clone();
+    if let crate::effect::Until::ForAsLongAs(
+        ironsmith_core::ContinuousDurationPredicate::ObjectTapped(
+            ironsmith_core::ContinuousDurationObject::Tagged(reference),
+        ),
+    ) = &mut copy_duration
+        && let ChooseSpec::Tagged(donor) = source_spec.base()
+    {
+        *reference = donor.clone();
+    }
     let apply_target_spec = declared_copy_target
         .as_ref()
         .map(|tag| ChooseSpec::Tagged(tag.as_str().into()))
@@ -3336,7 +3367,7 @@ fn compile_become_copy(
     let mut apply = crate::effects::ApplyContinuousEffect::with_spec_runtime(
         apply_target_spec,
         runtime_copy,
-        duration.clone(),
+        copy_duration,
     )
     .lock_filter_at_resolution();
     if !remove_supertypes.is_empty() {

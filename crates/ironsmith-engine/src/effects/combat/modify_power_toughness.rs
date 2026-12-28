@@ -59,7 +59,7 @@ impl crate::effects::PreparedActionCapability for ModifyPowerToughnessEffect {
     ) -> Result<Box<dyn crate::effects::SimultaneousEffectProposal>, ExecutionError> {
         // Freeze each scalar recipient's own contextual quantities before any
         // sibling continuous original can change those characteristics.
-        let values = ResolvedPowerToughness::resolve_modifier(game, ctx, &self.power, &self.toughness)?;
+        let values = ResolvedPowerToughness::resolve_modifier(Some(&self.target), game, ctx, &self.power, &self.toughness)?;
         let mut apply = values.additive(EffectTarget::AllPermanents, self.duration.clone());
         apply.target_spec = Some(self.target.clone());
         apply.require_creature_target = true;
@@ -78,7 +78,7 @@ impl EffectExecutor for ModifyPowerToughnessEffect {
         }) {
 
         let values =
-            ResolvedPowerToughness::resolve_modifier(game, ctx, &self.power, &self.toughness)?;
+            ResolvedPowerToughness::resolve_modifier(Some(&self.target), game, ctx, &self.power, &self.toughness)?;
 
         let mut apply = values.additive(EffectTarget::AllPermanents, self.duration.clone());
 
@@ -88,7 +88,7 @@ impl EffectExecutor for ModifyPowerToughnessEffect {
         }
 
         let values =
-            ResolvedPowerToughness::resolve_modifier(game, ctx, &self.power, &self.toughness)?;
+            ResolvedPowerToughness::resolve_modifier(Some(&self.target), game, ctx, &self.power, &self.toughness)?;
 
         let target_id = match resolve_single_object_for_effect(game, ctx, &self.target) {
             Ok(selected) => selected,

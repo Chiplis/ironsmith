@@ -337,7 +337,7 @@ pub(super) fn attach_battlefield_object_during_effect(
     attach_battlefield_object_with_permission(game, attachment, target, permission)
 }
 
-fn attachment_has_reconfigure_ability(game: &GameState, attachment_id: ObjectId) -> bool {
+pub(crate) fn attachment_has_reconfigure_ability(game: &GameState, attachment_id: ObjectId) -> bool {
     if crate::derived_view::DerivedGameView::new(game).object_has_keyword_marker_mechanic(
         attachment_id, ironsmith_core::KeywordMarkerMechanic::AttachWhileCreature,
     ) { return true; }

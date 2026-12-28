@@ -1265,7 +1265,10 @@ impl StaticAbilityModelInterpreter {
                 // when damage is assigned. A layer-6 self-grant would test
                 // intermediate P/T and publish an unconditional duplicate.
                 if matches!(converted.id(),
-                    StaticAbilityId::ThisCreatureAssignsCombatDamageUsingToughness
+                    // Attacking as though a creature lacked defender also
+                    // checks the condition after layer 7 at declaration.
+                    StaticAbilityId::CanAttackAsThoughNoDefender
+                        | StaticAbilityId::ThisCreatureAssignsCombatDamageUsingToughness
                         | StaticAbilityId::CreaturesAssignCombatDamageUsingToughness
                         | StaticAbilityId::CreaturesYouControlAssignCombatDamageUsingToughness
                         | StaticAbilityId::KeywordMarker

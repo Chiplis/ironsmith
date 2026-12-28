@@ -1,0 +1,6 @@
+## Target legality after announcement
+
+- Run Away Together (55167, 55169) returned a creature after control changed to leave both creatures under one player. V.A.T.S. (71902) destroyed a creature after their toughnesses diverged. Each spell should fail entirely. The fixtures include unchanged controls and now explicitly confirm that the shared restriction has become false.
+- Inscription of Ruin (33256, kicked), Remember the Fallen (53058), and Trystan’s Command (70018) lost the second effect after the first target became illegal. Their untouched controls and the target validator pass. The remaining creature should be destroyed, or the remaining artifact returned to hand. Check target assignment indexing after dropping invalid targets.
+- Fireball (23894) with X equal to one and two targets correctly did no damage while both remained legal. The related control where the first became illegal still dealt zero to the remaining target, instead of one. This concerns recomputation of the division or target indexing.
+- Witherbloom Command (75672) initially had a mistaken expectation for one illegal target. If only the opponent becomes illegal, the untargeted life gain still applies. The revised check also tests life loss independently, and expects no effects with both targets illegal.

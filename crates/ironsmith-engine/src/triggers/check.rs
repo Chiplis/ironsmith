@@ -353,6 +353,15 @@ fn freeze_soulshift_choose_spec(spec: &ChooseSpec, x_value: u32) -> ChooseSpec {
 }
 
 fn freeze_soulshift_effect(effect: Effect, x_value: u32) -> Effect {
+    // The return is optional. Target extraction reads the nested program
+    // as well as the top-level choices, so both need the pre-death value.
+    if let Some(may) = effect.downcast_ref::<crate::effects::MayEffect>() {
+        let mut may = may.clone();
+        may.effects = may.effects.into_iter()
+            .map(|nested| freeze_soulshift_effect(nested, x_value))
+            .collect();
+        return Effect::new(may);
+    }
     if let Some(return_effect) =
         effect.downcast_ref::<crate::effects::ReturnFromGraveyardToHandEffect>()
     {
@@ -3558,6 +3567,24 @@ fn check_triggers_with_view_and_registry(
             }
 
             let trigger_identity = compute_trigger_identity(trigger_ability);
+            // Discarding into a public zone checks the ability after
+            // the move. Ability removal in the graveyard can suppress
+            // the printed self-discard trigger (CR 603.10).
+            if trigger_ability.trigger.downcast_ref::<crate::triggers::YouDiscardCardTrigger>()
+                .and_then(|trigger| trigger.filter.as_ref())
+                .is_some_and(|filter| filter.source)
+                && let Some(discard) = trigger_event.downcast::<crate::events::other::CardDiscardedEvent>()
+                && let Some(arrival) = discard.destinations.iter()
+                    .find(|dst| dst.card == discard.card && dst.zone.is_public())
+                    .and_then(|dst| dst.object)
+                // A hand-only trigger need not be functional in the
+                // destination. Suppress it only on positive evidence
+                // of layer-six ability removal there.
+                && game.calculated_characteristics_arc(arrival)
+                    .is_some_and(|chars| chars.abilities.casting_ability_loss.is_some())
+            {
+                continue;
+            }
             let ctx = TriggerContext::for_source(snapshot.object_id, snapshot.controller, game)
                 .with_trigger_identity(trigger_identity);
             if trigger_event_is_in_range(
@@ -3883,6 +3910,17 @@ fn check_triggers_with_view_and_registry(
     append_projected_trigger_occurrences(game,trigger_event,view,&mut triggered);
     remove_suppressed_triggers(game, view, &mut triggered);
     cap_granted_casualty_triggers(game, &mut triggered);
+    // A queued ability retains the players chosen as its source entered,
+    // even if state-based actions remove that source before announcement.
+    // Scope the binding to this trigger, leaving the shared event intact.
+    for entry in &mut triggered {
+        let players = game.chosen_players(entry.source);
+        if !players.is_empty() {
+            let mut tags = entry.triggering_event.player_tags().clone();
+            tags.insert(ironsmith_core::tag::SOURCE_CHOSEN_PLAYERS_TAG.into(), players);
+            entry.triggering_event = entry.triggering_event.clone().with_player_tags(tags);
+        }
+    }
     append_additional_trigger_copies(game, view, &mut triggered);
 
     triggered
@@ -4354,10 +4392,10 @@ pub(crate) fn take_delayed_untap_step_actions(
             continue;
         }
 
+        // CR 603.7c follows this permanent only. A later incarnation of the
+        // same physical card is not the source of this untap instruction.
         let source = delayed
-            .ability_source_stable_id
-            .and_then(|stable_id| game.find_object_by_stable_id(stable_id))
-            .or(delayed.ability_source)
+            .ability_source
             .or_else(|| delayed.target_objects.first().copied())
             .unwrap_or_else(|| ObjectId::from_raw(0));
         let mut ctx = TriggerContext::for_delayed_source(
@@ -5307,11 +5345,14 @@ pub(crate) fn first_time_this_turn_event(
     // CR 603.2c / 510.2: earlier records of the same simultaneous action (the
     // other assignments of one combat damage step) are this event, not an
     // earlier one; their amounts merge into this trigger ("that much").
-    let end = game
-        .turn_store
-        .turn_history
-        .simultaneous_batch_start
-        .map_or(end, |start| end.min(start));
+    // Each lifelink source produces a separate life-gain event (CR 119.9).
+    // A "first time" guard must see preceding gains even in the same batch.
+    let end = if trigger_event.kind() == crate::events::EventKind::LifeGain {
+        end
+    } else {
+        game.turn_store.turn_history.simultaneous_batch_start
+            .map_or(end, |start| end.min(start))
+    };
     !records
         .iter()
         .take(end)

@@ -3730,9 +3730,9 @@ pub(super) fn compile_subject_verb_early(
                 }
                 return Ok(Some((vec![Effect::new(effect)], Vec::new())));
             }
-            if let TargetAst::Object(filter, explicit_target_span, reference_span) = target
-                && explicit_target_span.is_none()
-                && reference_span.is_none()
+            // A noun phrase can have a source span without declaring a
+            // target. Protect the whole matching set at damage time.
+            if let TargetAst::Object(filter, None, _) = target
                 && filter.tagged_constraints.is_empty()
             {
                 let resolved_filter = resolve_it_tag(filter, &current_reference_env(ctx))?;

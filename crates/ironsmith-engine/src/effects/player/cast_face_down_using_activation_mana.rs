@@ -21,6 +21,9 @@ impl EffectExecutor for CastFaceDownUsingActivationManaEffect {
             || CompletedEffectOutputs::aggregate_only(EffectOutcome::count(0)), |game, ctx| {
             let player = crate::effects::helpers::resolve_player_filter(game, &self.player, ctx)?;
             let mut filter = self.filter.clone();
+            // This choice and its permission both concern a card in hand,
+            // even when the creature filter defaults to the battlefield.
+            filter.zone = Some(Zone::Hand);
             let mut budget = ctx.mana.activation_mana_budget.clone();
             // Generic activation taxes may be funded with any remaining units;
             // only a subset of at most the announced X can belong to X itself.

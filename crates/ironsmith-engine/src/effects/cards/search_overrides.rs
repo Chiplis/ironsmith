@@ -867,7 +867,16 @@ fn library_search_cast_method_supported_for_execution(
     else {
         return false;
     };
-    if base_cost.has_x() || !spell.additional_non_mana_costs().is_empty() {
+    // The normal resolving-cast pipeline pays additional costs. A life
+    // payment does not disturb the current search or its library cursor.
+    // Keep zone-changing costs out until that cursor can be refreshed.
+    let check = crate::costs::CostCheckContext::new(spell.id, caster)
+        .with_reason(crate::costs::PaymentReason::CastSpell);
+    if base_cost.has_x() || spell.additional_non_mana_costs().iter().any(|cost| {
+        !cost.is_life_cost()
+            || game.validate_cost_for_payment_reason(caster, spell.id, cost, check.reason).is_err()
+            || crate::costs::can_pay_with_check_context(&*cost.0, game, &check).is_err()
+    }) {
         return false;
     }
     if library_search_alternative_method(game, caster, spell, casting_method)

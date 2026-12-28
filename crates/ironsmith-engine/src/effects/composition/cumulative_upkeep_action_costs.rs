@@ -13,6 +13,9 @@ use crate::zone::Zone;
 
 pub(super) enum ActionCost<'a> {
     Mana(&'a Effect),
+    OpponentLife(&'a crate::effects::GainLifeEffect),
+    Counters(&'a crate::effects::PutCountersEffect, &'a crate::target::ObjectFilter),
+    Control(&'a crate::effects::ApplyContinuousEffect, &'a crate::target::ObjectFilter),
     Draw(&'a Effect, &'a crate::effects::DrawCardsEffect),
     MoveGroup(&'a crate::effects::ChooseObjectsEffect, &'a crate::effects::MoveToZoneEffect),
 }
@@ -26,6 +29,28 @@ impl<'a> ActionCost<'a> {
     pub(super) fn read(effects: &'a [Effect]) -> Option<Self> {
         match effects {
             [effect] => {
+                if let Some(gain) = effect.downcast_ref::<crate::effects::GainLifeEffect>()
+                    && gain.player == ChooseSpec::Player(PlayerFilter::Opponent)
+                {
+                    return Some(Self::OpponentLife(gain));
+                }
+                if let Some(put) = effect.downcast_ref::<crate::effects::PutCountersEffect>()
+                    && let ChooseSpec::Object(filter) = &put.target
+                    && filter.controller == Some(PlayerFilter::Opponent)
+                    && !put.distributed && put.target_count.is_none()
+                {
+                    return Some(Self::Counters(put, filter));
+                }
+                if let Some(change) = effect.downcast_ref::<crate::effects::ApplyContinuousEffect>()
+                    && matches!(change.runtime_modifications.as_slice(),
+                        [crate::effects::RuntimeModification::ChangeControllerToEffectController])
+                    && let Some(spec) = &change.target_spec
+                    && !spec.is_target() && spec.count().min == 1 && spec.count().max == Some(1)
+                    && let ChooseSpec::Object(filter) = spec.base()
+                    && filter.controller == Some(PlayerFilter::NotYou)
+                {
+                    return Some(Self::Control(change, filter));
+                }
                 if payload(effect).downcast_ref::<crate::effects::AddManaEffect>()
                     .is_some_and(|add| add.player == PlayerFilter::You)
                 { return Some(Self::Mana(effect)); }
@@ -73,11 +98,30 @@ impl<'a> ActionCost<'a> {
         }).filter(|ids| ids.len() >= choice.count.min).collect()
     }
 
+    fn eligible_objects(&self, game: &GameState, ctx: &ExecutionContext) -> Vec<ObjectId> {
+        let filter = match self {
+            Self::Control(_, filter) | Self::Counters(_, filter) => filter,
+            _ => return Vec::new(),
+        };
+        let frame = ctx.filter_context(game);
+        game.battlefield.iter().copied().filter(|id| {
+            game.object(*id).is_some_and(|object| filter.matches(object, &frame, game))
+                && match self {
+                    Self::Counters(put, _) => game.can_have_counter_type_placed(*id, put.counter_type.clone()),
+                    _ => true,
+                }
+        }).collect()
+    }
+
     pub(super) fn can_pay(
         &self, game: &GameState, ctx: &ExecutionContext, repetitions: usize,
     ) -> Result<bool, ExecutionError> {
         if repetitions == 0 { return Ok(true); }
         match self {
+            Self::OpponentLife(_) => Ok(game.opponents_in_source_range(ctx.controller, Some(ctx.source))
+                .any(|player| game.can_gain_life(player.id))),
+            Self::Counters(_, _) => Ok(!self.eligible_objects(game, ctx).is_empty()),
+            Self::Control(_, _) => Ok(self.eligible_objects(game, ctx).len() >= repetitions),
             Self::Mana(_) => Ok(true),
             Self::Draw(_, draw) => {
                 let count = crate::effects::helpers::resolve_value(game, &draw.count, ctx)?.max(0) as usize;
@@ -97,6 +141,71 @@ impl<'a> ActionCost<'a> {
         &self, game: &mut GameState, ctx: &mut ExecutionContext, repetitions: usize,
     ) -> Result<CompletedEffectOutputs, ExecutionError> {
         match self {
+            Self::OpponentLife(_) | Self::Counters(_, _) | Self::Control(_, _) => {
+                // CR 702.24a: choose a recipient for each installment. A
+                // permanent taken under our control cannot pay again, but a
+                // creature or opponent may receive several payments.
+                let mut installments = Vec::new();
+                let mut available = self.eligible_objects(game, ctx);
+                let chooser = ctx.controller;
+                for _ in 0..repetitions {
+                    if let Self::OpponentLife(gain) = self {
+                        let options = game.opponents_in_source_range(chooser, Some(ctx.source))
+                            .filter(|player| game.can_gain_life(player.id))
+                            .map(|player| (player.id, player.name.to_string())).collect::<Vec<_>>();
+                        let selected = if options.len() == 1 {
+                            Some(options[0].0)
+                        } else {
+                            super::super::scoped_choice::select_typed_option(
+                                game, ctx, chooser, "Choose an opponent to gain life", &options,
+                                super::super::scoped_choice::SingleChoicePolicy::Strict,
+                            )?
+                        };
+                        let Some(player) = selected else {
+                            return Ok(CompletedEffectOutputs::aggregate_only(EffectOutcome::count(0)));
+                        };
+                        let mut action = (**gain).clone();
+                        action.player = ChooseSpec::SpecificPlayer(player);
+                        installments.push(Effect::new(action));
+                        continue;
+                    }
+                    let candidates = available.iter().map(|id| SelectableObject::new(
+                        *id, game.object(*id).unwrap().name.to_string(),
+                    )).collect();
+                    let menu = SelectObjectsContext::new(
+                        chooser, Some(ctx.source), "Choose a permanent for cumulative upkeep",
+                        candidates, 1, Some(1),
+                    );
+                    let selection = ctx.decision_maker.decide_objects(game, &menu);
+                    if ctx.decision_maker.awaiting_choice() {
+                        return Ok(CompletedEffectOutputs::aggregate_only(EffectOutcome::count(0)));
+                    }
+                    if selection.len() != 1 || !available.contains(&selection[0]) {
+                        return Err(ExecutionError::Impossible("invalid upkeep recipient".into()));
+                    }
+                    let id = selection[0];
+                    if let Self::Control(change, _) = self {
+                        available.retain(|candidate| *candidate != id);
+                        let mut action = (**change).clone();
+                        action.target_spec = Some(ChooseSpec::SpecificObject(id));
+                        installments.push(Effect::new(action));
+                    } else if let Self::Counters(put, _) = self {
+                        let mut action = (**put).clone();
+                        action.target = ChooseSpec::SpecificObject(id);
+                        installments.push(Effect::new(action));
+                    }
+                }
+                let mut outcomes = Vec::new();
+                for installment in installments {
+                    let mut outcome = execute_effect_with_outputs(game, &installment, ctx)?;
+                    if ctx.decision_maker.awaiting_choice() {
+                        return Ok(CompletedEffectOutputs::aggregate_only(EffectOutcome::count(0)));
+                    }
+                    crate::effects::capture_triggers_before_added_program(game, ctx, None, outcome.outcome.events.iter_mut())?;
+                    outcomes.push(outcome);
+                }
+                Ok(CompletedEffectOutputs::from_children(outcomes, EffectOutcome::aggregate_summing_counts))
+            }
             Self::Mana(effect) | Self::Draw(effect, _) => {
                 let mut outcomes = Vec::new();
                 for _ in 0..repetitions {

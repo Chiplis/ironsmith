@@ -190,7 +190,7 @@ fn counter_one_stack_object_of_kind_inner(
                 )
             }).transpose()?;
             let lookback_source_snapshots = game.trigger_source_lookback_snapshots();
-            let eligible_permission = exile_permission.filter(|permission| {
+            let eligible = |permission: &ironsmith_core::CounterExilePermission| {
                 match permission.gate {
                     ironsmith_core::CounterExileGate::AnySpell => true,
                     ironsmith_core::CounterExileGate::PermanentSpell => countered_snapshot
@@ -199,14 +199,14 @@ fn counter_one_stack_object_of_kind_inner(
                                 | crate::types::CardType::Battle | crate::types::CardType::Creature
                                 | crate::types::CardType::Enchantment | crate::types::CardType::Planeswalker))),
                 }
-            })
-            // "If a spell or ability you control would counter a spell,
-            // instead exile that spell and you may play that card without
-            // paying its mana cost." (Guile): the counter's controller's
-            // static replaces this spell counter the same way.
-            .or_else(|| controller_counter_exile_permission(game, ctx.controller));
+            };
+            // A controller static replaces the counter itself. Unlike an exile
+            // rider on a successful counter, this offers a single play now.
+            let replacement = controller_counter_exile_permission(game, ctx.controller)
+                .filter(eligible);
+            let eligible_permission = exile_permission.filter(eligible);
             let mut additional_effects = ctx.additional_replacement_effects_snapshot();
-            if eligible_permission.is_some() {
+            if replacement.is_none() && eligible_permission.is_some() {
                 // This replacement exists only during this one counter event.
                 // A nonpermanent remains a legal target and goes to its normal
                 // destination. No global or later-movement replacement survives.
@@ -223,7 +223,7 @@ fn counter_one_stack_object_of_kind_inner(
                 game,
                 target_id,
                 Zone::Stack,
-                Zone::Graveyard,
+                if replacement.is_some() { Zone::Exile } else { Zone::Graveyard },
                 ctx.cause.clone(),
                 ctx,
                 &additional_effects,
@@ -239,6 +239,22 @@ fn counter_one_stack_object_of_kind_inner(
             let receipt = committed.receipt;
             let outcome = receipt.original.clone();
             receipts.push((target_id, receipt));
+            if let Some(permission) = replacement {
+                // A replacement that redirected or prevented the exile cannot
+                // authorize play. Neither branch records a counter event.
+                let mut result = EffectOutcome::replaced();
+                if let EventOutcome::Proceed(change) = outcome
+                    && change.final_zone == Zone::Exile
+                    && let Some(exiled) = change.new_object_id
+                {
+                    let play = crate::effects::player::offer_free_exile_play(
+                        game, ctx, exiled, permission.allow_land,
+                    )?;
+                    result.events.extend(play.outcome.events.iter().cloned());
+                    published_outputs.push(crate::effects::PublishedEffectOutputs::retain(play));
+                }
+                return Ok(result);
+            }
             let mut countered_spell = false;
             match outcome {
                 EventOutcome::Prevented => return Ok(EffectOutcome::prevented()),
@@ -290,7 +306,7 @@ fn counter_one_stack_object_of_kind_inner(
                             crate::events::SpellCounteredEvent::new(
                                 target_id,
                                 controller,
-                                countered_snapshot,
+                                countered_snapshot.clone(),
                             )
                             .with_cause(ctx.cause.clone())
                             .with_complete_source_lookback(),
@@ -302,7 +318,17 @@ fn counter_one_stack_object_of_kind_inner(
                         {
                             event = event.with_source_snapshot(snapshot);
                         }
-                        return Ok(EffectOutcome::resolved().with_event(event));
+                        // Ability counters already supply explicit action
+                        // facts. A mixed batch must provide the same evidence
+                        // for spells, since explicit facts supersede inference
+                        // from events for the whole action.
+                        return Ok(EffectOutcome::resolved()
+                            .with_action_objects(
+                                crate::effect::PriorEffectAction::Countered,
+                                Some(controller),
+                                countered_snapshot.into_iter().collect(),
+                            )
+                            .with_event(event));
                     }
                 }
                 EffectOutcome::resolved()
@@ -325,12 +351,10 @@ fn controller_counter_exile_permission(
 ) -> Option<ironsmith_core::CounterExilePermission> {
     game.battlefield.iter().find_map(|id| {
         let object = game.object(*id)?;
-        if game.controller_of(object) != controller {
+        if game.is_phased_out(*id) || game.controller_of(object) != controller {
             return None;
         }
-        let abilities = game
-            .current_abilities(*id)
-            .unwrap_or_else(|| object.abilities_vec());
+        let abilities = game.current_abilities_shared(*id)?;
         abilities.iter().find_map(|ability| {
             let AbilityKind::Static(ability) = &ability.kind else {
                 return None;

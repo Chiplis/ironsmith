@@ -51,7 +51,12 @@ pub fn parse_matching_spell_cost_reduction_shape(
         && !has_that_player_casts
         && (common::present(&words, &["your", "opponents", "cast"])
             || common::present(&words, &["spells", "opponents", "cast"]));
-    let has_this_turn_duration = common::present(&words, &["this", "turn"]);
+    // "Where X is the amount of life you gained this turn" measures
+    // history. Only the clause before that definition can set the
+    // duration of the modifier itself.
+    let duration_end = common::word_offset(&words, &["where", "x", "is"])
+        .unwrap_or(words.len());
+    let has_this_turn_duration = common::present(&words[..duration_end], &["this", "turn"]);
     let has_trailing_until_your_next_turn_duration = !common::prefix(
         &words,
         &["until", "your", "next", "turn"],

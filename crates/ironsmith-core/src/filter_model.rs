@@ -3297,6 +3297,10 @@ pub struct ObjectFilterFields {
     pub creature_type_count: Option<Comparison>,
     pub excluded_card_types: Vec<CardType>,
     pub subtypes: Vec<Subtype>,
+    /// CR 715.2a: the Adventure selector denotes the object's alternative
+    /// characteristics, not the subtype of the spell being cast.
+    #[cfg_attr(feature = "serde", serde(default, skip_serializing_if = "std::ops::Not::not"))]
+    pub has_adventure: bool,
     /// Every listed subtype must be present. This represents compound
     /// subtype phrases such as "Eldrazi Spawn"; `subtypes` remains the
     /// inclusive-any form used by "Elf or Goblin".
@@ -4137,6 +4141,7 @@ impl std::fmt::Debug for ObjectFilter {
             creature_type_count,
             excluded_card_types,
             subtypes,
+            has_adventure,
             all_subtypes,
             type_or_subtype_union,
             union_surface,
@@ -4381,6 +4386,7 @@ impl std::fmt::Debug for ObjectFilter {
         out.field("creature_type_count", creature_type_count);
         out.field("excluded_card_types", excluded_card_types);
         out.field("subtypes", subtypes);
+        out.field("has_adventure", has_adventure);
         out.field("all_subtypes", all_subtypes);
         out.field("type_or_subtype_union", type_or_subtype_union);
         out.field("union_surface", union_surface);
@@ -5790,6 +5796,7 @@ impl ObjectFilter {
         residual.all_card_types.clear();
         residual.excluded_card_types.clear();
         residual.subtypes.clear();
+        residual.has_adventure = false;
         residual.excluded_subtypes.clear();
         residual.supertypes.clear();
         residual.excluded_supertypes.clear();

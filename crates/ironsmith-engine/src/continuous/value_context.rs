@@ -51,6 +51,29 @@ impl<'a, 'game> LayerValueContext<'a, 'game> {
     /// and other type-changing effects already applied are respected.
     fn filter_context_for_count(&self, filter: &ObjectFilter) -> crate::filter::FilterContext {
         let mut filter_ctx = self.filter_context();
+        // Static counts use Target for the affected object, independently of
+        // the ability's source. Keep "you" bound to the source controller.
+        use crate::target::ObjectRef;
+        let recipient_relative_player = [filter.controller.as_ref(), filter.owner.as_ref()].into_iter().any(|player| {
+            matches!(player, Some(PlayerFilter::ControllerOf(ObjectRef::Target)
+                | PlayerFilter::OwnerOf(ObjectRef::Target)))
+        });
+        // "For each other creature" (including named creature types)
+        // excludes each anthem recipient, even when its source is a
+        // noncreature. An explicit source reference stays source-relative.
+        let other_creature = filter.other
+            && filter.source_surface.is_none()
+            && (filter.card_types == [CardType::Creature]
+                || filter.subtypes.iter().any(|subtype| subtype.is_creature_type()));
+        if (recipient_relative_player || other_creature)
+            && let Some(recipient) = self.calculation.game.object(self.calculation.current_object)
+        {
+            let mut snapshot = ObjectSnapshot::from_object(recipient, self.calculation.game);
+            if let Some(chars) = in_progress_characteristics(self.calculation.game, recipient.id) {
+                snapshot.controller = chars.controller;
+            }
+            filter_ctx.target_objects = vec![snapshot];
+        }
         let it = TagKey::from("__it__");
         if filter
             .tagged_constraints

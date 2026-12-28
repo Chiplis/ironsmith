@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use crate::cards::CardDefinition;
 use crate::ids::PlayerId;
-use crate::types::{CardType, Supertype};
+use super::conspiracy::{count_drafted_copy, outside_pool_land};
 
 use super::{ConspiracyDraftState, DraftCardView, DraftSelection};
 
@@ -132,14 +132,10 @@ impl CommanderDraftState {
 
         let mut available = HashMap::<String, usize>::new();
         for definition in card_pool {
-            let tally = available
-                .entry(definition.name().trim().to_ascii_lowercase())
-                .or_default();
-            *tally = tally.saturating_add(1);
+            count_drafted_copy(&mut available, definition);
         }
         for definition in main_deck {
-            let card = &definition.card;
-            if card.has_supertype(Supertype::Basic) && card.has_card_type(CardType::Land) {
+            if outside_pool_land(definition) {
                 continue;
             }
             let name = definition.name().trim().to_ascii_lowercase();

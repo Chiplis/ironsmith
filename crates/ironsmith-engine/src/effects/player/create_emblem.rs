@@ -99,6 +99,9 @@ impl EffectExecutor for CreateEmblemEffect {
 
         // add_object handles adding to command_zone for Zone::Command
         game.add_object(emblem_obj);
+        // The static effects of the new emblem use its timestamp on entry
+        // to the command zone, including against existing PT setters.
+        game.effect_store.continuous_effects.record_entry(id);
         if let Some(creator) = ctx.linked_exile_owner.clone() {
             game.bind_created_emblem_linked_pair(id, creator);
         }

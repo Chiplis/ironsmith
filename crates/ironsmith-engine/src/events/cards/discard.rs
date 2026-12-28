@@ -27,6 +27,9 @@ pub struct DiscardEvent {
     pub requires_type_verification: bool,
     /// True only when this event applied the card's Madness replacement.
     pub madness_applied: bool,
+    /// The linked cost is determined by the selected replacement, even if
+    /// its granting permanent is gone when the trigger resolves.
+    pub madness_method: Option<std::sync::Arc<crate::alternative_cast::AlternativeCastingMethod>>,
 }
 
 impl DiscardEvent {
@@ -39,6 +42,7 @@ impl DiscardEvent {
             cause,
             requires_type_verification: false,
             madness_applied: false,
+            madness_method: None,
         }
     }
 

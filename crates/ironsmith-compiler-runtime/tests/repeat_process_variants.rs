@@ -75,3 +75,67 @@ fn timesifter_repeats_the_round_among_tied_players_then_the_winner_takes_a_turn(
         assert!(debug.contains("ExtraTurn"), "{debug}");
     }
 }
+
+#[test]
+fn guarded_optional_repeat_consumes_a_fresh_card_each_time() {
+    use ironsmith::{
+        GameState, PlayerId, StackEntry, decision::DecisionMaker,
+        decisions::context::BooleanContext, game_loop::resolve_stack_entry_with,
+    };
+    use ironsmith_compiler_runtime::compile_to_runtime_definition;
+
+    struct Offer {
+        remaining: usize,
+        seen: usize,
+    }
+
+    impl DecisionMaker for Offer {
+        fn decide_boolean(&mut self, _: &GameState, ctx: &BooleanContext) -> bool {
+            assert!(ctx.can_accept);
+            self.seen += 1;
+            assert!(self.seen <= 2, "reused an earlier card or stale gate");
+            self.seen <= self.remaining
+        }
+    }
+
+    let row = serde_json::json!({
+        "name": "Guarded process",
+        "type_line": "Sorcery",
+        "mana_cost": "{8}{G}{G}",
+        "oracle_text": "Exile the top card of your library. If it's a permanent card, you may put it onto the battlefield. If you do, repeat this process."
+    });
+    let land = compile_to_runtime_definition("Test land", "Type: Land", false).unwrap();
+    let player = PlayerId::from_index(0);
+    for spell in support::definitions(&row) {
+        for (permanents, allowed, has_stop) in
+            [(0, 2, true), (1, 2, false), (2, 2, true), (2, 1, true)]
+        {
+            let mut game = GameState::new(vec!["A".into(), "B".into()], 20);
+            let id = game.create_object_from_definition(&spell, player, Zone::Stack);
+            if has_stop {
+                game.create_object_from_definition(&spell, player, Zone::Library);
+            }
+            for _ in 0..permanents {
+                game.create_object_from_definition(&land, player, Zone::Library);
+            }
+            game.push_to_stack(StackEntry::new(id, player));
+            let mut dm = Offer {
+                remaining: allowed,
+                seen: 0,
+            };
+            resolve_stack_entry_with(&mut game, &mut dm)
+                .unwrap()
+                .expect_complete();
+            assert_eq!(dm.seen, permanents);
+            assert_eq!(game.battlefield.len(), allowed.min(permanents));
+            assert_eq!(
+                game.exile.len(),
+                usize::from(has_stop || allowed < permanents)
+            );
+            assert_eq!(
+                game.player(player).unwrap().library.len(),
+                usize::from(allowed < permanents)
+            );
+        }
+    }
+}

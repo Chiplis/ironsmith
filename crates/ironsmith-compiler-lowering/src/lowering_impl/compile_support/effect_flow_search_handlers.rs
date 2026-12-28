@@ -785,10 +785,16 @@ fn compound_optional_payment_actions(effects: &[EffectAst]) -> Option<Vec<Effect
         return Some(effects.to_vec());
     }
     if let [EffectAst::SubjectVerb(SubjectVerbEffectAst {
+        subject,
         action: SubjectVerbActionAst::ZoneMoves(
             ZoneMoveActionAst::Sacrifice { .. } | ZoneMoveActionAst::Discard { .. }
-        ), ..
+        ),
     })] = effects {
+        // "You may have target player discard" is an optional instruction,
+        // not payment by the decider. Retain the target declaration.
+        if matches!(subject.player, PlayerAst::Target | PlayerAst::TargetOpponent) {
+            return None;
+        }
         return Some(effects.to_vec());
     }
     // Coordination retains the authored "and" boundary. Expose only that
@@ -856,19 +862,29 @@ fn compound_optional_payment_actions(effects: &[EffectAst]) -> Option<Vec<Effect
             }),
         }),
         EffectAst::SubjectVerb(SubjectVerbEffectAst {
-            subject: sacrifice_subject,
-            action: SubjectVerbActionAst::ZoneMoves(ZoneMoveActionAst::Sacrifice {
-                count: 1,
-                one_of_referenced_set: false,
-                ..
-            }),
+            subject: payment_subject,
+            action: SubjectVerbActionAst::ZoneMoves(
+                ZoneMoveActionAst::Sacrifice {
+                    count: 1,
+                    one_of_referenced_set: false,
+                    ..
+                }
+                | ZoneMoveActionAst::Discard {
+                    count: Value::Fixed(1),
+                    any_number: false,
+                    random: false,
+                    ..
+                },
+            ),
         }),
     ] = effects else {
         return None;
     };
+    // Both components are one optional price. Failure to pay mana
+    // cannot allow the player to discard independently.
     (!cost.has_x()
         && matches!(mana_subject.player, PlayerAst::You | PlayerAst::Implicit)
-        && matches!(sacrifice_subject.player, PlayerAst::You | PlayerAst::Implicit))
+        && matches!(payment_subject.player, PlayerAst::You | PlayerAst::Implicit))
         .then(|| effects.to_vec())
 }
 
@@ -1043,12 +1059,37 @@ pub(super) fn try_compile_flow_and_iteration_effect(
             })];
             let (inner_effects, inner_choices) =
                 compile_effects_in_iterated_player_context(&offers, ctx, None)?;
+            // An offer to spend a participant's own resources (or take
+            // damage themselves) remains open to the next player. Moving a
+            // single shared card, on the other hand, consumes the offer.
+            let independent = matches!(inner_effects.as_slice(), [offer] if
+                offer.downcast_ref::<crate::effects::MayEffect<Effect>>().is_some_and(|may| {
+                    may.effects.last().is_some_and(|action| {
+                        action.downcast_ref::<crate::effects::PayLifeEffect>()
+                            .is_some_and(|e| matches!(e.player, ChooseSpec::Player(PlayerFilter::IteratedPlayer)))
+                        || action.downcast_ref::<crate::effects::SacrificePlayerEffect>()
+                            .is_some_and(|e| e.player == PlayerFilter::IteratedPlayer)
+                        || action.downcast_ref::<crate::effects::DiscardEffect>()
+                            .is_some_and(|e| e.player == PlayerFilter::IteratedPlayer)
+                        || action.as_tap().is_some_and(|e| e.actor == Some(PlayerFilter::IteratedPlayer))
+                        || action.as_deal_damage()
+                            .is_some_and(|e| matches!(e.target, ChooseSpec::Player(PlayerFilter::IteratedPlayer)))
+                    })
+                }));
+            // Each player chooses in APNAP order before anyone sacrifices.
+            // The simultaneous player-action path stages the choices and
+            // commits the selected permanents as a single event (CR 101.4).
+            let simultaneous_sacrifices = matches!(inner_effects.as_slice(), [offer] if
+                offer.downcast_ref::<crate::effects::MayEffect<Effect>>()
+                    .and_then(|may| may.effects.last())
+                    .and_then(|action| action.downcast_ref::<crate::effects::SacrificePlayerEffect>())
+                    .is_some_and(|e| e.player == PlayerFilter::IteratedPlayer));
             let effect = Effect::new(crate::effects::ForPlayersEffect {
                 filter: players.clone(),
                 effects: inner_effects,
-                starting_with_controller: true,
-                sequential: false,
-                stop_after_first_happened: true,
+                starting_with_controller: !independent,
+                sequential: independent && !simultaneous_sacrifices,
+                stop_after_first_happened: !independent,
                 announcement_condition: None,
             });
             (vec![effect], inner_choices)

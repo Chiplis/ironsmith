@@ -275,11 +275,13 @@ fn apply_reroll_modifiers(
     Ok(true)
 }
 
-fn apply_numerical_modifiers(
+/// A planar symbol has no numerical result. An optional modifier's
+/// payment can still be made, even though arithmetic has no effect.
+pub(crate) fn apply_numerical_modifiers(
     game: &mut GameState,
     ctx: &mut ExecutionContext,
     player: PlayerId,
-    roll: &mut ResolvedDieRoll,
+    mut roll: Option<&mut ResolvedDieRoll>,
     payments: &mut Vec<CompletedEffectOutputs>,
     authored_modifier: Option<&ironsmith_core::effect::DieResultModifier>,
 ) -> Result<bool, ExecutionError> {
@@ -289,7 +291,17 @@ fn apply_numerical_modifiers(
         // The mandatory arithmetic printed on the rolling instruction is a
         // numerical modifier too (CR 706.2b). The roller chooses its order
         // relative to external numerical modifiers, after all rerolls.
-        let selected = if authored_modifier.is_some() {
+        let selected = if roll.is_none() {
+            if remaining.len() == 1 {
+                Some(0)
+            } else {
+                let choices = remaining.iter().enumerate()
+                    .map(|(index, modifier)| (modifier.display.clone(), index))
+                    .collect::<Vec<_>>();
+                ask_choose_one(game, &mut ctx.decision_maker, player, ctx.source, &choices)
+            }
+        } else if authored_modifier.is_some() {
+            let roll = roll.as_deref().unwrap();
             if remaining.is_empty() {
                 Some(0)
             } else {
@@ -310,7 +322,7 @@ fn apply_numerical_modifiers(
                 ask_choose_one(game, &mut ctx.decision_maker, player, ctx.source, &options)
             }
         } else {
-            choose_next_modifier(game, ctx, player, &remaining, std::slice::from_ref(roll))
+            choose_next_modifier(game, ctx, player, &remaining, std::slice::from_ref(roll.as_deref().unwrap()))
         };
         let Some(index) = selected else {
             return Ok(false);
@@ -321,6 +333,7 @@ fn apply_numerical_modifiers(
         if index == remaining.len()
             && let Some(modifier) = authored_modifier.take()
         {
+            let roll = roll.as_deref_mut().ok_or(ExecutionError::InvalidTarget)?;
             let amount = crate::effects::helpers::resolve_value_wide(game, modifier.value(), ctx)?;
             let result = match modifier {
                 ironsmith_core::effect::DieResultModifier::Add(_) => {
@@ -337,17 +350,19 @@ fn apply_numerical_modifiers(
             return Ok(false);
         }
         let modifier = remaining.remove(index);
-        let description = if let Some(counter_type) = modifier.spec.source_counter_cost {
+        let description = if roll.is_none() {
+            format!("{} (the planar symbol will remain unchanged)", modifier.display)
+        } else if let Some(counter_type) = modifier.spec.source_counter_cost {
             format!(
                 "Die result {}: remove a {} counter to increase or decrease it by {}",
-                roll.result,
+                roll.as_deref().unwrap().result,
                 counter_type.description(),
                 modifier.spec.amount
             )
         } else {
             format!(
                 "Die result {}: pay {} life to increase or decrease it by {}",
-                roll.result, modifier.spec.life_cost, modifier.spec.amount
+                roll.as_deref().unwrap().result, modifier.spec.life_cost, modifier.spec.amount
             )
         };
         let should_apply = ask_may_choice(
@@ -364,22 +379,27 @@ fn apply_numerical_modifiers(
         if !should_apply {
             continue;
         }
-        let options = [
-            ("Increase".to_string(), true),
-            ("Decrease".to_string(), false),
-        ];
-        let Some(increase) = ask_choose_one(
-            game,
-            &mut ctx.decision_maker,
-            player,
-            modifier.source,
-            &options,
-        ) else {
-            return Ok(false);
+        let increase = if roll.is_some() {
+            let options = [
+                ("Increase".to_string(), true),
+                ("Decrease".to_string(), false),
+            ];
+            let Some(increase) = ask_choose_one(
+                game,
+                &mut ctx.decision_maker,
+                player,
+                modifier.source,
+                &options,
+            ) else {
+                return Ok(false);
+            };
+            if ctx.decision_maker.awaiting_choice() {
+                return Ok(false);
+            }
+            increase
+        } else {
+            false
         };
-        if ctx.decision_maker.awaiting_choice() {
-            return Ok(false);
-        }
         if let Some(counter_type) = modifier.spec.source_counter_cost {
             // "you may remove a <kind> counter from this creature. If you do,
             // ...": the removal is the payment, observed like any removal.
@@ -433,11 +453,13 @@ fn apply_numerical_modifiers(
             payment.synchronize_observations();
             payments.push(payment);
         }
-        roll.result = bounded_die_result(if increase {
-            i128::from(roll.result) + i128::from(modifier.spec.amount)
-        } else {
-            i128::from(roll.result) - i128::from(modifier.spec.amount)
-        })?;
+        if let Some(roll) = roll.as_deref_mut() {
+            roll.result = bounded_die_result(if increase {
+                i128::from(roll.result) + i128::from(modifier.spec.amount)
+            } else {
+                i128::from(roll.result) - i128::from(modifier.spec.amount)
+            })?;
+        }
         mark_used(game, &modifier);
     }
     Ok(true)
@@ -673,7 +695,7 @@ pub(crate) fn roll_dice_with_authored_modifier(
         return Ok(None);
     }
     for roll in &mut rolls {
-        if !apply_numerical_modifiers(game, ctx, player, roll, &mut payments, authored_modifier)? {
+        if !apply_numerical_modifiers(game, ctx, player, Some(roll), &mut payments, authored_modifier)? {
             return Ok(None);
         }
     }

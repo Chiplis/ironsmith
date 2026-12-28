@@ -361,7 +361,7 @@ impl CostExecutableEffect for UntapEffect {
             ChooseSpec::Object(filter) => crate::game_loop::tagged_filter_matches(filter, tag),
             _ => false,
         };
-        consumes_tag.then(|| game.can_untap(object))
+        consumes_tag.then(|| game.can_pay_untap_cost(object))
     }
 
     fn can_execute_as_cost(
@@ -373,6 +373,11 @@ impl CostExecutableEffect for UntapEffect {
         if matches!(self.target, ChooseSpec::Source) {
             if !game.is_tapped(source) {
                 return Err(crate::effects::CostValidationError::AlreadyUntapped);
+            }
+            if !game.can_pay_untap_cost(source) {
+                return Err(crate::effects::CostValidationError::Other(
+                    "The source can't untap to pay this cost".into(),
+                ));
             }
 
             if game.object(source).is_some()

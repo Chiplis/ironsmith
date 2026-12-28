@@ -271,6 +271,29 @@ pub(crate) fn execute_simultaneous_destroy_with_outputs(
         || crate::effects::CompletedEffectOutputs::aggregate_only(EffectOutcome::count(0)),
         |game, ctx| {
             let mut receipts = Vec::new();
+            // "Destroy one at random" chooses among possible actions
+            // (CR 608.2d). This is distinct from targeting an indestructible
+            // permanent, or choosing randomly before a later destroy action.
+            let random_pool;
+            let spec = if let ChooseSpec::WithCount(inner, count) = spec
+                && count.random
+                && let Some(filter) = (match inner.as_ref() {
+                    ChooseSpec::Object(filter) => Some(filter.clone()),
+                    // "One of them chosen at random" draws from the
+                    // previously selected permanents, with the same
+                    // legality restriction as a direct random choice.
+                    ChooseSpec::Tagged(tag) => Some(ObjectFilter::tagged(tag.clone())
+                        .in_zone(Zone::Battlefield)),
+                    _ => None,
+                })
+            {
+                random_pool = ChooseSpec::Object(filter.without_static_ability(
+                    crate::static_abilities::StaticAbilityId::Indestructible,
+                )).with_count(*count);
+                &random_pool
+            } else {
+                spec
+            };
             let selected_objects = match resolve_objects_for_effect(game, ctx, spec) {
                 Ok(objects) => objects,
                 Err(ExecutionError::InvalidTarget) => {
@@ -1281,11 +1304,12 @@ pub(crate) fn execute_resolved_destroy_with_outputs(
     game: &mut GameState,
     ctx: &mut ExecutionContext,
     object: crate::ids::ObjectId,
+    source: Option<crate::ids::ObjectId>,
 ) -> Result<Option<crate::effects::CompletedEffectOutputs>, ExecutionError> {
     let Some(receipt) = crate::events::processing::process_destroy_scoped(
         game,
         object,
-        Some(ctx.source),
+        source,
         ctx,
         None,
     )?

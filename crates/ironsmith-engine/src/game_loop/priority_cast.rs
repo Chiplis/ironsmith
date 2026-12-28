@@ -845,11 +845,9 @@ pub(super) fn compute_spell_cast_x_bounds(
     let min_x = min_x_from_static_abilities(game, caster, stack_id)
         .unwrap_or(0)
         .max(method_min_x);
-    // A plain selected FromZone price that contains no X has the same
-    // CR107.3b bound as a separately selected fixed AlternativePrice. This
-    // includes nonzero prices: unrelated additional costs do not restore the
-    // printed mana-cost X. Additional-only X remains independently chosen.
-    if printed_has_x && !text_defines_x && selected_fixed_from_zone_price_without_x(game, caster, spell, casting_method) {
+    // CR 107.3b: X in the printed cost cannot be chosen for a fixed
+    // alternative price, unless the spell itself defines X.
+    if printed_has_x && !text_defines_x && selected_fixed_alternative_price(game, caster, spell, casting_method) {
         return (true, min_x, 0);
     }
     // CR 107.3b: a separately selected price that doesn't contain X fixes
@@ -881,20 +879,15 @@ pub(super) fn compute_spell_cast_x_bounds(
     (true, min_x, max_x.unwrap_or(u32::MAX))
 }
 
-fn selected_fixed_from_zone_price_without_x(
+fn selected_fixed_alternative_price(
     game: &GameState,
     caster: PlayerId,
     spell: &crate::object::Object,
     casting_method: &CastingMethod,
 ) -> bool {
-    matches!(crate::decision::alternative_method_for_casting_method(game, caster, spell, casting_method),
-        Some(crate::alternative_cast::AlternativeCastingMethod::FromZone { total_cost, .. })
-            if total_cost.as_all().is_some_and(|costs| costs.iter().all(|component|
-                !component.mana_cost_ref().is_some_and(crate::mana::ManaCost::has_x)
-                    && !cost_references_x(component)
-                    // A late-bound mana recipe has a separate proposal owner;
-                    // its unresolved source/object cost is not proof of no X.
-                    && component.dynamic_mana_cost_ref().is_none())))
+    crate::decision::alternative_method_for_casting_method(game, caster, spell, casting_method)
+        .as_ref()
+        .is_some_and(crate::decision::alternative_price_fixes_printed_x)
 }
 
 /// Format an alternative casting method's name and cost description.
@@ -1196,6 +1189,89 @@ pub(super) fn bind_next_cast_modes(
     Ok(program)
 }
 
+// CR 601.2b. An X in a mode's result (for example, damage or cards drawn)
+// doesn't affect its availability. Only announce X early when the mode range
+// or a target restriction needs the number to construct the mode menu.
+fn modal_choices_need_x(
+    game: &GameState,
+    pending: &PendingCast,
+    spec: &crate::effects::ModalSpec,
+) -> bool {
+    use crate::effect::Value;
+    use crate::filter::{Comparison, ObjectFilter};
+    use crate::target::ChooseSpec;
+
+    fn needs_x(value: &Value) -> bool {
+        match value.unhinted() {
+            Value::X | Value::XTimes(_) => true,
+            Value::Scaled(v, _) | Value::DividedRoundedDown(v, _) | Value::HalfRoundedDown(v) => {
+                needs_x(v)
+            }
+            Value::Add(a, b) | Value::Min(a, b) => needs_x(a) || needs_x(b),
+            _ => false,
+        }
+    }
+
+    fn filter_needs_x(filter: &ObjectFilter) -> bool {
+        use Comparison::*;
+        [
+            &filter.power,
+            &filter.toughness,
+            &filter.total_power_toughness,
+            &filter.mana_value,
+            &filter.color_count,
+            &filter.card_type_count,
+            &filter.creature_type_count,
+        ]
+        .into_iter()
+        .flatten()
+        .any(|cmp| match cmp {
+            EqualExpr(v)
+            | NotEqualExpr(v)
+            | LessThanExpr(v)
+            | LessThanOrEqualExpr(v)
+            | GreaterThanExpr(v)
+            | GreaterThanOrEqualExpr(v) => needs_x(v),
+            _ => false,
+        }) || filter.any_of.iter().any(filter_needs_x)
+            || filter
+                .target_set_aggregate_constraint
+                .as_ref()
+                .is_some_and(|range| {
+                    range.minimum.as_ref().is_some_and(needs_x) || needs_x(&range.maximum)
+                })
+    }
+
+    // Inspect the authored target specifications. The ordinary requirements
+    // extractor omits impossible targets, including comparisons against an
+    // unannounced X, so checking that list would hide the dependency.
+    fn targets_need_x(effect: &Effect) -> bool {
+        if let Some(profile) = effect.target_selection_profile() {
+            let spec = profile.spec;
+            if spec.count_value().is_some_and(needs_x)
+                || match spec.base() {
+                    ChooseSpec::Object(filter)
+                    | ChooseSpec::ObjectOrPlayer(filter, _)
+                    | ChooseSpec::All(filter) => filter_needs_x(filter),
+                    _ => false,
+                }
+            {
+                return true;
+            }
+        }
+        let mut found = false;
+        effect.visit_child_effects(&mut |child| found = found || targets_need_x(child));
+        found
+    }
+
+    needs_x(&spec.min_modes)
+        || needs_x(&spec.max_modes)
+        || game
+            .object(pending.spell_id)
+            .and_then(|spell| spell.spell_effect.as_ref())
+            .is_some_and(|program| program.all_effects().into_iter().any(targets_need_x))
+}
+
 /// Check for modal effects and either prompt for mode selection or continue to splice choices.
 ///
 /// Per MTG rule 601.2b, modes must be chosen before targets.
@@ -1252,15 +1328,13 @@ pub(super) fn check_modes_or_continue(
         if let Some(chooser) = pending.mode_chooser {
             game.set_chosen_player(pending.spell_id, chooser);
         }
-        // CR 601.2b: modes and X are both announced before targets. Announce
-        // X first so each mode's legality is read under the X it will have
-        // ("Exile target creature with mana value X or less"); an unannounced
-        // X satisfies no comparison. "Choose X." spells keep deriving X from
-        // the number of modes chosen.
+        // "Choose X" defines X by choosing modes. For other modal spells
+        // keep modes first unless their legal choices require X.
         if pending.x_value.is_none()
             && !pending.x_announced_before_modes
             && x_defined_mode_count_range(game, &pending, &modal_spec).is_none()
             && pending_cast_base_mana_cost(game, &pending).is_some_and(|cost| cost.has_x())
+            && modal_choices_need_x(game, &pending, &modal_spec)
         {
             pending.x_announced_before_modes = true;
             return check_x_or_continue(game, trigger_queue, state, pending, decision_maker);
@@ -1956,6 +2030,7 @@ pub(crate) fn cast_spell_from_resolving_effect_with_price_and_outputs(
         provenance,
         decision_maker,
         None,
+        false,
     )
 }
 
@@ -1979,6 +2054,7 @@ pub(crate) fn cast_spell_from_resolving_effect_with_price_lock_and_outputs(
     provenance: ProvNodeId,
     decision_maker: &mut impl DecisionMaker,
     spell_requirement: Option<(&crate::target::ObjectFilter, &crate::filter::FilterContext)>,
+    face_already_selected: bool,
 ) -> Result<Option<EffectDrivenCastOutputs>, GameLoopError> {
     cast_spell_from_resolving_effect_with_captured_price_and_outputs(
         game,
@@ -1998,6 +2074,7 @@ pub(crate) fn cast_spell_from_resolving_effect_with_price_lock_and_outputs(
         provenance,
         decision_maker,
         spell_requirement,
+        face_already_selected,
     )
 }
 
@@ -2039,6 +2116,7 @@ pub(crate) fn cast_spell_from_resolving_effect_with_named_price_lock_and_outputs
         provenance,
         decision_maker,
         spell_requirement,
+        false,
     )
 }
 
@@ -2088,6 +2166,7 @@ pub(crate) fn cast_spell_from_revealed_miracle_with_outputs(
         provenance,
         decision_maker,
         None,
+        false,
     );
     game.revoke_miracle_cast(proof.card);
     result
@@ -2133,6 +2212,7 @@ fn cast_spell_from_resolving_effect_with_captured_price(
         provenance,
         decision_maker,
         None,
+        false,
     )
     .map(|result| result.map(|completed| completed.new_id))
 }
@@ -2156,7 +2236,15 @@ fn cast_spell_from_resolving_effect_with_captured_price_and_outputs(
     provenance: ProvNodeId,
     decision_maker: &mut impl DecisionMaker,
     spell_requirement: Option<(&crate::target::ObjectFilter, &crate::filter::FilterContext)>,
+    face_already_selected: bool,
 ) -> Result<Option<EffectDrivenCastOutputs>, GameLoopError> {
+    // CR 601.2a: a later instruction may rediscover a previously cast card
+    // by stable identity (e.g. two legal targets for the same split card).
+    // It cannot announce the very same spell again. A fresh card copy, or
+    // an ability whose source is that card, does not occupy its spell slot.
+    if game.stack.iter().any(|entry| !entry.is_ability && entry.object_id == spell_id) {
+        return Ok(None);
+    }
     if alternative_cost_label.is_some_and(|label|label.is_empty())
         || (alternative_cost_label.is_some() && alternative_cost.is_none())
         || (alternative_cost_label.is_some() && miracle_price.is_some()) {
@@ -2169,28 +2257,34 @@ fn cast_spell_from_resolving_effect_with_captured_price_and_outputs(
     // lets them cast any face it can be cast as (a split half, an
     // Adventure, a modal DFC's back face). A spell requirement (CR 601.3e)
     // narrows the choice to the faces that qualify.
-    let selected_face = {
+    let selected_face = if face_already_selected {
+        None
+    } else {
         let spell = game
             .object(spell_id)
             .ok_or_else(|| GameLoopError::InvalidState("effect-cast card disappeared".into()))?;
-        let mut other = crate::decision::spell_view_for_split_other_half_cast(game, spell);
-        let mut front_allowed = true;
+        let mut other = crate::decision::spell_view_for_split_other_half_cast(game, spell)
+            .filter(|view| !view.is_land());
+        let mut front_allowed = !spell.is_land();
+        // Fuse is a choice of spell, not another alternative price. Check
+        // the combined characteristics against any spell restriction.
+        let mut fused = if from_zone == Zone::Hand && spell.cast_zone_holder() == caster
+            && matches!(casting_method.without_exact_permission(), CastingMethod::Normal
+                | CastingMethod::PlayFrom { zone: Zone::Hand, use_alternative: None, .. })
+        {
+            crate::decision::spell_view_for_fused_split_cast(game, spell)
+        } else {
+            None
+        };
         if let Some((requirement, filter_ctx)) = spell_requirement {
             let face_matches = |face: &crate::object::Object| {
-                match crate::decision::spell_matches_requirement_with_defined_x(game, caster, face, requirement, filter_ctx) {
-                    Ok(Some(allowed)) => allowed,
-                    Ok(None) => {
-                        let snapshot = crate::snapshot::ObjectSnapshot::from_object(face, game);
-                        requirement.matches_snapshot(&snapshot, filter_ctx, game)
-                    }
-                    Err(error) => { game.record_token_resource_failure(&error); false }
-                }
+                crate::decision::proposed_spell_matches_requirement(
+                    game, caster, face, requirement, filter_ctx,
+                ).unwrap_or_else(|error| { game.record_token_resource_failure(&error); false })
             };
-            front_allowed = face_matches(spell.projected_front_half().as_ref().unwrap_or(spell));
+            front_allowed &= face_matches(spell.projected_front_half().as_ref().unwrap_or(spell));
             other = other.filter(|view| face_matches(view));
-            if !front_allowed && other.is_none() {
-                return Ok(None);
-            }
+            fused = fused.filter(|view| face_matches(view));
         }
         let method = match casting_method.without_exact_permission() {
             CastingMethod::Normal => Some(CastingMethod::SplitOtherHalf),
@@ -2225,38 +2319,43 @@ fn cast_spell_from_resolving_effect_with_captured_price_and_outputs(
             }
             _ => None,
         };
-        if let Some((other, method)) = other.zip(method) {
-            if !front_allowed {
-                Some(method)
-            } else {
-            let options = vec![
-                crate::decisions::context::SelectableOption::new(0, spell.name.to_string()),
-                crate::decisions::context::SelectableOption::new(1, other.name.to_string()),
-            ];
-            let context = crate::decisions::context::SelectOptionsContext::new(
-                caster,
-                Some(spell_id),
-                "Choose which spell to cast",
-                options,
-                1,
-                1,
-            );
-            let chosen = decision_maker.decide_options(game, &context);
-            if decision_maker.awaiting_choice() {
-                return Ok(None);
+        if method.is_none() {
+            // A specific alternative or a previously selected back face has
+            // its own proposal, validated against the requirement below.
+            None
+        } else {
+            let mut choices = Vec::new();
+            if front_allowed {
+                choices.push((spell.name.to_string(), None));
             }
-            match chosen.as_slice() {
-                [0] => None,
-                [1] => Some(method),
+            if let Some((other, method)) = other.zip(method) {
+                choices.push((other.name.to_string(), Some(method)));
+            }
+            if let Some(fused) = fused {
+                choices.push((format!("{} (fused)", fused.name), Some(CastingMethod::Fuse)));
+            }
+            match choices.len() {
+                0 => return Ok(None),
+                1 => choices.pop().unwrap().1,
                 _ => {
-                    return Err(GameLoopError::InvalidState(
-                        "Expected one castable face".into(),
-                    ));
+                    let options = choices.iter().enumerate().map(|(i, (label, _))|
+                        crate::decisions::context::SelectableOption::new(i, label.clone())
+                    ).collect();
+                    let context = crate::decisions::context::SelectOptionsContext::new(
+                        caster, Some(spell_id), "Choose which spell to cast", options, 1, 1,
+                    );
+                    let chosen = decision_maker.decide_options(game, &context);
+                    if decision_maker.awaiting_choice() {
+                        return Ok(None);
+                    }
+                    match chosen.as_slice() {
+                        [i] if *i < choices.len() => choices.swap_remove(*i).1,
+                        _ => return Err(GameLoopError::InvalidState(
+                            "Expected one castable spell".into(),
+                        )),
+                    }
                 }
             }
-            }
-        } else {
-            None
         }
     };
     let casting_method = selected_face.as_ref().unwrap_or(casting_method);
@@ -2942,11 +3041,10 @@ fn optional_mana_cost_is_affordable_with_spell_modifiers(
         &effective_cost,
         pending.x_value.unwrap_or(0),
     )
-        // A waterbend component may be paid by tapping artifacts and
-        // creatures (CR 701.67a), which the potential-pool bound cannot
-        // see. Prove those prices with the full payment planner.
-        || (effective_cost.has_waterbend_obligation()
-            && pending.x_value.unwrap_or(0) == 0
+        // Convoke, waterbend and other spell payment methods can cover
+        // additional costs even with no mana sources. Use the same full
+        // payment planner as the cast legality check for this total.
+        || (pending.x_value.unwrap_or(0) == 0
             && crate::decision::spell_total_mana_option_is_payable(
                 game,
                 pending.caster,
@@ -3760,7 +3858,7 @@ pub(super) fn check_x_or_continue(
             })
         }))
         || game.object(pending.spell_id).is_some_and(|spell| {
-            selected_fixed_from_zone_price_without_x(game, pending.caster, spell, &pending.casting_method)
+            selected_fixed_alternative_price(game, pending.caster, spell, &pending.casting_method)
         }))
         && game
             .object(pending.spell_id)
@@ -4233,7 +4331,7 @@ pub(super) fn apply_mode_chooser_response(
     check_modes_or_continue(game, trigger_queue, state, pending, decision_maker)
 }
 
-fn target_chooser_context(
+pub(super) fn target_chooser_context(
     game: &GameState,
     controller: PlayerId,
     source: ObjectId,
@@ -4501,6 +4599,9 @@ pub(super) fn continue_to_targets_or_mana_payment(
                 Some(&pending.tagged_objects),
                 None,
             );
+        }
+        for requirement in &mut pending.remaining_requirements[..requirement_count] {
+            super::targeting::cap_announced_division(game, source, player, pending.x_value, requirement);
         }
         let budget = *pending.additional_target_budgets.entry(chooser)
             .or_insert_with(||additional_spell_target_budget(game,chooser,source,player));
@@ -5830,7 +5931,10 @@ pub(super) fn continue_spell_cost_payment(
                 crate::costs::PaymentReason::CastSpell,
             );
             if legal_targets.is_empty() {
-                return Err(GameLoopError::InvalidState(
+                // A mandatory additional cost can be impossible even for
+                // a free cast. Cancel the proposed spell so the effect-driven
+                // transaction rolls it back and finishes the parent effect.
+                return Err(GameLoopError::ActionCancelled(
                     "No valid permanents available for spell sacrifice cost".to_string(),
                 ));
             }
@@ -7216,8 +7320,16 @@ pub(super) fn collect_spell_cost_steps(
         };
 
         extend_non_mana(&mut cost_steps, &alternative_additional_cost);
-        extend_non_mana(&mut cost_steps, &method_specific_additional_cost);
+        // Escape can exile cards just discarded or sacrificed for the spell.
+        let escape = matches!(casting_method.without_exact_permission(), CastingMethod::GrantedEscape { .. })
+            || matches!(obj.cast_alternative_method.as_deref(), Some(crate::alternative_cast::AlternativeCastingMethod::Escape { .. }));
+        if !escape {
+            extend_non_mana(&mut cost_steps, &method_specific_additional_cost);
+        }
         extend_non_mana(&mut cost_steps, &obj.additional_cost);
+        if escape {
+            extend_non_mana(&mut cost_steps, &method_specific_additional_cost);
+        }
         for (idx, optional_cost) in obj.optional_costs.iter().enumerate() {
             let times = optional_costs_paid.times_paid(idx);
             for occurrence in 0..times {
@@ -7489,7 +7601,14 @@ pub(super) fn append_target_distribution_requirements(
         if targets.is_empty() {
             continue;
         }
-        let total = crate::effects::helpers::resolve_value(game, value, &ctx)
+        // This is the announcement itself. Read the expression now, before
+        // paying costs, and retain the resulting shares for resolution.
+        let amount = if value.has_surface_hint(ironsmith_core::ValueSurfaceHint::AsYouActivateThisAbility) {
+            value.unhinted()
+        } else {
+            value
+        };
+        let total = crate::effects::helpers::resolve_value(game, amount, &ctx)
             .map_err(|error| {
                 GameLoopError::InvalidState(format!(
                     "cannot resolve announced distribution amount: {error}"
@@ -8453,7 +8572,7 @@ pub(super) fn continue_activation(
                     .with_target_distributions(pending.target_distributions.clone())
                     .with_tagged_objects(pending.tagged_objects.clone())
                     .with_effect_outcomes(pending.effect_outcomes.clone());
-            entry.linked_exile_owner = crate::linked_exile::LinkedExileOwner::capture(
+            entry.linked_exile_owner = crate::linked_exile::LinkedExileOwner::capture_activation(
                 pending.source,
                 pending.effects.linked_exile_pair,
                 pending.ability_origin.as_ref(),
@@ -9141,7 +9260,7 @@ pub(super) fn finalize_pending_activation_with_outputs(
         .with_tagged_objects(pending.tagged_objects.clone())
         .with_effect_outcomes(pending.effect_outcomes.clone());
     entry.activation_mana_budget = pending.activation_mana_budget.clone();
-    entry.linked_exile_owner = crate::linked_exile::LinkedExileOwner::capture(
+    entry.linked_exile_owner = crate::linked_exile::LinkedExileOwner::capture_activation(
         pending.source,
         pending.effects.linked_exile_pair,
         pending.ability_origin.as_ref(),

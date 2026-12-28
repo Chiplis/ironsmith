@@ -63,6 +63,12 @@ pub(super) fn retarget_proposal_respects_other_targets(
     targets: &[Target],
 ) -> bool {
     slots.iter().enumerate().all(|(index, slot)| {
+        // "Any other target" refers to an earlier target regardless
+        // of whether that target was a permanent or a player.
+        if matches!(slot.spec.base(), ChooseSpec::AnyOtherTarget) {
+            let Some(own) = targets.get(slot.range.clone()) else { return false; };
+            return targets[..slot.range.start].iter().all(|target| !own.contains(target));
+        }
         if !slot.excludes_prior_same_kind_targets {
             return true;
         }
@@ -314,6 +320,17 @@ pub(super) fn commit_retarget(
             .and_then(|snapshots| snapshots.first()).map(|snapshot| snapshot.controller)
             && !matches!(target, Target::Object(id) if game.current_controller(*id) == Some(controller))
         { return None; }
+    }
+    // CR 115.7: individually legal replacements must also form a
+    // legal pair. Test both proposed endpoints, since both may change.
+    if let [Target::Object(first), Target::Object(second)] = targets.as_slice()
+        && let Ok(program) = effects_for_stack_entry(game, &entry)
+        && let Some(exchange) = crate::game_loop::target_plan::for_effects(&program)
+            .and_then(|plan| plan.exchange())
+        && exchange.shared_type.is_some()
+        && (first == second || !crate::effects::control::exchange_types_match(game, exchange, *first, *second))
+    {
+        return None;
     }
     let mut updated = entry.clone();
     updated.targets = targets;

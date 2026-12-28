@@ -185,22 +185,20 @@ fn selected_mode_point_total(effect: &ChooseModeEffect, mode_indices: &[usize]) 
 }
 
 fn active_target_assignments_for_inner_effect(
-    game: &GameState,
     effect: &crate::effect::Effect,
     ctx: &ExecutionContext,
     consumed_modal_selection: &mut bool,
     assignments: &[TargetAssignment],
     cursor: &mut usize,
 ) -> Vec<TargetAssignment> {
-    let requirements = crate::game_loop::extract_target_requirements_for_effect_with_state(
-        game,
+    // CR 608.2b: an illegal target still occupies its declaration. Counting
+    // candidates in the current game drops a mode's slot when the last
+    // legal creature leaves, shifting every subsequent mode's assignments.
+    let count = crate::game_loop::count_target_selection_slots_for_isolated_effect(
         effect,
-        ctx.controller,
-        Some(ctx.source),
         ctx.chosen_modes.as_deref(),
         consumed_modal_selection,
     );
-    let count = requirements.len();
     let start = *cursor;
     let end = start.saturating_add(count).min(assignments.len());
     *cursor = end;
@@ -389,7 +387,7 @@ pub(super) fn select_mode_program(
         .unwrap_or(ctx.controller);
     let mut max_modes = resolve_value(game, &effect.choose_count, ctx)?.max(0) as usize;
     let mut min_modes = resolve_value(game, &effect.min_choose_count, ctx)?.max(0) as usize;
-    if ctx.optional_costs_paid.paid_to_choose_all_modes() {
+    if !effect.endure && ctx.optional_costs_paid.paid_to_choose_all_modes() {
         max_modes = effect.modes.len();
         min_modes = effect.modes.len();
     } else if let Some(range) = effect.conditional_mode_range.as_ref()
@@ -419,8 +417,49 @@ pub(super) fn select_mode_program(
     // Modes announced as the ability was activated or put on the stack
     // (CR 602.2b, 603.3c) were checked and recorded then; they stay chosen
     // even though that choice now counts as "previously chosen".
-    let modes_were_announced = effect.chooser.is_none() && (effect.announced_modes.is_some() || ctx.chosen_modes.is_some());
+    // A surrounding modal spell's choice does not select the branch
+    // of an embedded endure instruction.
+    let announced = if effect.endure || effect.chooser.is_some() {
+        None
+    } else {
+        effect.announced_modes.as_ref().or(ctx.chosen_modes.as_ref()).cloned()
+    };
+    let modes_were_announced = announced.is_some();
     let mut payable_modes = vec![true; effect.modes.len()];
+    // Entry choices are made before the permanent exists on the battlefield.
+    // CR 608.2d and 614.12: a prohibited counter placement isn't a possible
+    // alternative (e.g. riot). Check the prospective permanent, including its
+    // own static abilities, rather than the spell that is still on the stack.
+    if ctx.replacement.entry_counter_source == Some(ctx.source)
+        && !modes_were_announced
+        && min_modes == 1 && max_modes == 1
+        && effect.common_prefix_effects.is_empty()
+    {
+        let mut preview = None;
+        for (index, mode) in effect.modes.iter().enumerate() {
+            let [action] = mode.effects.as_slice() else { continue };
+            let Some(put) = action.downcast_ref::<crate::effects::PutCountersEffect>() else { continue };
+            if !matches!(put.target, crate::target::ChooseSpec::Source)
+                || !matches!(put.amount, crate::effect::Value::Fixed(n) if n > 0)
+            {
+                continue;
+            }
+            if preview.is_none() {
+                let from = game.object(ctx.source)
+                    .ok_or(ExecutionError::ObjectNotFound(ctx.source))?.zone;
+                let event = crate::events::EnterBattlefieldEvent::new(ctx.source, from);
+                preview = ctx.replacement.entry_event.as_deref().unwrap_or(&event)
+                    .try_prospective_game_state(game)
+                    .map_err(ExecutionError::ContinuousDiscovery)?;
+            }
+            if let Some(prospective) = &preview {
+                payable_modes[index] = prospective.can_have_counter_type_placed(ctx.source, put.counter_type);
+            }
+        }
+        if !payable_modes.iter().any(|legal| *legal) {
+            return Ok(Some(SelectedModeProgram::NoAction));
+        }
+    }
     if matches!(purpose, crate::effects::EffectExecutionPurpose::Payment) {
         let reason = ctx.mana.payment_reason.unwrap_or(crate::costs::PaymentReason::Effect);
         for (index, mode) in effect.modes.iter().enumerate() {
@@ -478,10 +517,8 @@ pub(super) fn select_mode_program(
     // Per MTG rule 601.2b, modes are chosen during casting (before targets).
     // Check if modes were pre-chosen during the casting process.
     let mut chose_at_random = false;
-    let chosen_indices: Vec<usize> = if effect.chooser.is_none()
-        && let Some(pre_chosen) = effect.announced_modes.as_ref().or(ctx.chosen_modes.as_ref())
-    {
-        pre_chosen.clone()
+    let chosen_indices: Vec<usize> = if let Some(pre_chosen) = announced {
+        pre_chosen
     } else if effect.random {
         chose_at_random = true;
         let mut randomized_modes: Vec<usize> = (0..effect.modes.len())
@@ -815,7 +852,6 @@ impl crate::effects::ActionProgramCursor for SelectedModalCursor {
         if self.use_target_scopes {
             let assignment_start = self.assignment_cursor;
             let mut assignments = active_target_assignments_for_inner_effect(
-                game,
                 &child.effect,
                 ctx,
                 &mut self.consumed_modal_selection,

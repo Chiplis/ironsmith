@@ -115,6 +115,9 @@ fn remember_single_cross_ability_player_choice(builder: &mut CardDefinitionBuild
     };
     program.segments[*segment_index].default_effects[*effect_index] =
         crate::effect::Effect::new(choice.clone().remember_as_chosen_player());
+    // The entry path reads flattened defaults, so keep them in sync
+    // with the persisted player choice in the authored segment.
+    program.replace_segments(program.segments.clone());
 }
 
 fn filter_uses_persistent_chosen_object(filter: &ObjectFilter) -> bool {

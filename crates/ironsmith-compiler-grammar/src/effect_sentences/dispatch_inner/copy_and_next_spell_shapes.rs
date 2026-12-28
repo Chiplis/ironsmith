@@ -771,21 +771,16 @@ pub fn parse_sentence_delayed_trigger_this_turn(
 
         if let Some(filter) = delayed_attack_unblocked_filter_from_trigger(trigger_tokens, tokens)?
         {
-            let mut trigger_filter = filter.clone();
-            trigger_filter
-                .tagged_constraints
-                .push(TaggedObjectConstraint {
-                    tag: (crate::tag::CompilerReferenceTag::It.bind()).into(),
-                    relation: TaggedOpbjectRelation::IsTaggedObject,
-                });
+            let tag = helper_tag_for_tokens(tokens, "targeted");
+            let trigger_filter = filter.clone()
+                .match_tagged(tag.clone(), TaggedOpbjectRelation::IsTaggedObject);
             return Ok(Some(vec![
-                EffectAst::ObjectChoices(ObjectChoiceEffectAst::ChooseObjects {
-                    filter,
-                    count: ChoiceCount::exactly(1),
-                    count_value: None,
-                    player: PlayerAst::You,
-                    tag: crate::tag::CompilerReferenceTag::It.bind(),
-                }),
+                EffectAst::TagReferenced {
+                    effect: Box::new(EffectAst::subject_verb_explicit_target_only(
+                        TargetAst::Object(filter, crate::util::span_from_tokens(trigger_tokens), None),
+                    )),
+                    tag: crate::tag::TagRef::of(tag),
+                },
                 EffectAst::Delayed(DelayedEffectAst::DelayedTriggerThisTurn {
                     trigger: TriggerSpec::AttacksAndIsntBlocked(trigger_filter),
                     effects: delayed_effects,

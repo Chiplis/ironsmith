@@ -69,6 +69,7 @@ pub(super) fn apply_trait_replacement(
             {
                 let mut entry = entry.clone();
                 entry.enters_with_counters.retain(|(kind, _)| !matcher.matches_entry_counter_kind(*kind));
+                entry.counter_placers.retain(|(kind, _, _)| !matcher.matches_entry_counter_kind(*kind));
                 TraitApplyResult::Modified(event.rewrap(entry))
             } else {
                 TraitApplyResult::Prevented
@@ -409,12 +410,13 @@ pub(super) fn apply_trait_replacement(
             }
         }
 
-        ReplacementAction::DiscardWithMadness => {
+        ReplacementAction::DiscardWithMadness(method) => {
             if let Some(discard) =
                 crate::events::downcast_event::<crate::events::DiscardEvent>(event.inner())
             {
                 let mut discard = discard.with_destination(Zone::Exile);
                 discard.madness_applied = true;
+                discard.madness_method = Some(method.clone());
                 TraitApplyResult::Modified(event.rewrap(discard))
             } else {
                 TraitApplyResult::Unchanged(event)
@@ -627,7 +629,10 @@ pub(super) fn apply_trait_replacement(
             // CR 611.3c/614.12: an entering object's own power or toughness
             // is read as it would exist on the battlefield, so external
             // static effects (an anthem) already apply.
-            let prospective = if etb_value_uses_revealed_choice(selected_count)
+            let copied_entry = !replacement_source_is_other_permanent
+                && crate::events::downcast_event::<crate::events::EnterBattlefieldEvent>(event.inner())
+                    .is_some_and(|entry| entry.enters_as_copy_of.is_some());
+            let prospective = if copied_entry || etb_value_needs_prepared_choice(selected_count)
                 || (!replacement_source_is_other_permanent && etb_value_reads_entering_pt(selected_count))
             {
                 crate::events::downcast_event::<crate::events::EnterBattlefieldEvent>(event.inner())
@@ -1330,6 +1335,20 @@ pub(super) fn apply_trait_replacement(
                 ),
             );
 
+            // The discarding player may inspect the selected card before
+            // choosing its destination, even when the selection was random.
+            let decision_ctx = if let Some(discard) =
+                crate::events::downcast_event::<crate::events::DiscardEvent>(event.inner())
+                && discard.player == controller
+            {
+                decision_ctx.with_hidden_card_view(
+                    vec![discard.card],
+                    crate::decisions::context::DecisionHiddenCardVisibility::PrivateToDecisionPlayer,
+                    "Card being discarded",
+                )
+            } else {
+                decision_ctx
+            };
             let default_zone = destinations.first().copied().unwrap_or(Zone::Graveyard);
 
             TraitApplyResult::NeedsInteraction {
@@ -1388,6 +1407,15 @@ pub(super) fn apply_trait_enter_under_control(
     use crate::events::{EnterBattlefieldEvent, ZoneChangeEvent, downcast_event};
 
     match event.kind() {
+        EventKind::CreateTokens => {
+            let mut creation = downcast_event::<crate::events::CreateTokensEvent>(event.inner())?.clone();
+            creation.controller = controller;
+            if let Some(token) = &mut creation.token {
+                token.initial_controller = controller;
+                token.owner = controller;
+            }
+            Some(event.rewrap(creation))
+        }
         EventKind::EnterBattlefield => {
             let etb = downcast_event::<EnterBattlefieldEvent>(event.inner())?;
             Some(event.rewrap(etb.with_controller_override(controller)))
@@ -1812,6 +1840,11 @@ fn apply_trait_double_counters(
             };
             let mut doubled = etb.clone();
             let mut changed = false;
+            for (kind, count, _) in &mut doubled.counter_placers {
+                if counter_type.is_none_or(|ct| ct == *kind) {
+                    *count = count.saturating_mul(2);
+                }
+            }
             for (existing_type, count) in &mut doubled.enters_with_counters {
                 if counter_type.is_none_or(|ct| ct == *existing_type) {
                     *count = crate::events::damage::checked_damage_amount(
@@ -1843,6 +1876,11 @@ fn apply_trait_halve_counters(event: &Event, counter_type: Option<CounterType>) 
             let etb = downcast_event::<EnterBattlefieldEvent>(event.inner())?;
             let mut halved = etb.clone();
             let mut changed = false;
+            for (kind, count, _) in &mut halved.counter_placers {
+                if counter_type.is_none_or(|ct| ct == *kind) {
+                    *count /= 2;
+                }
+            }
             for (existing_type, count) in &mut halved.enters_with_counters {
                 if counter_type.is_none_or(|ct| ct == *existing_type) {
                     *count /= 2;
@@ -1906,10 +1944,16 @@ fn apply_trait_add_counters_to_placement(
             let mut changed = false;
             for (existing_type, count) in &mut increased.enters_with_counters {
                 if *count > 0 && counter_type.is_none_or(|ct| ct == *existing_type) {
+                    let before = *count;
                     *count = crate::events::damage::checked_damage_amount(
                         i128::from(*count).saturating_add(i128::from(additional)).max(0) as u128,
                         "entry counter addition",
                     )?;
+                    if let Some((_, amount, _)) = increased.counter_placers.iter_mut()
+                        .find(|(kind, amount, _)| kind == existing_type && *amount == before)
+                    {
+                        *amount = *count;
+                    }
                     changed = true;
                 }
             }
@@ -1941,7 +1985,9 @@ fn apply_trait_set_player_counters_and_lock_for_turn(
     game.turn_store
         .turn_history
         .lock_player_counter_for_turn(player, counter_type);
-    Some(event.rewrap(put_counters.with_count_limit(amount, amount)))
+    // The lock applies to subsequent events. Other replacements may still
+    // change how many counters this event places.
+    Some(event.rewrap(put_counters.with_count(amount)))
 }
 
 pub(super) fn apply_trait_change_destination(event: &Event, new_zone: Zone) -> Option<Event> {
@@ -2439,6 +2485,13 @@ fn resolve_value_for_replacement(
     let mut dm = crate::decision::SelectFirstDecisionMaker;
     let mut ctx = crate::effects::ExecutionContext::new(source, controller, &mut dm);
 
+    // A preceding "as this enters, choose a player" supplies
+    // "that player" in a sibling counter replacement. The prospective
+    // entry state already owns the committed choice.
+    if etb_value_needs_prepared_choice(count) {
+        ctx.iteration.iterated_player = game.chosen_player(source);
+    }
+
     if let Some(source_obj) = game.object(source) {
         // CR 107.3m: without a cast, the X in the object's own mana cost is 0.
         ctx.x_value = source_obj.own_entry_x_value();
@@ -2498,19 +2551,22 @@ fn etb_value_reads_entering_pt(value: &crate::effect::Value) -> bool {
     }
 }
 
-pub(super) fn etb_value_uses_revealed_choice(value: &crate::effect::Value) -> bool {
+pub(super) fn etb_value_needs_prepared_choice(value: &crate::effect::Value) -> bool {
     use crate::effect::Value;
     match value.unhinted() {
-        Value::Count(filter) => filter
-            .tagged_constraints
-            .iter()
-            .any(|constraint| constraint.tag.as_str() == crate::effects::PUBLIC_REVEALED_TAG),
+        Value::Count(filter) | Value::CountScaled(filter, _) => {
+            matches!(
+                filter.controller.as_ref(),
+                Some(crate::target::PlayerFilter::IteratedPlayer | crate::target::PlayerFilter::ChosenPlayer)
+            ) || filter.tagged_constraints.iter()
+                .any(|constraint| constraint.tag.as_str() == crate::effects::PUBLIC_REVEALED_TAG)
+        }
         Value::Add(a, b) | Value::Min(a, b) => {
-            etb_value_uses_revealed_choice(a) || etb_value_uses_revealed_choice(b)
+            etb_value_needs_prepared_choice(a) || etb_value_needs_prepared_choice(b)
         }
         Value::Scaled(inner, _)
         | Value::DividedRoundedDown(inner, _)
-        | Value::HalfRoundedDown(inner) => etb_value_uses_revealed_choice(inner),
+        | Value::HalfRoundedDown(inner) => etb_value_needs_prepared_choice(inner),
         _ => false,
     }
 }

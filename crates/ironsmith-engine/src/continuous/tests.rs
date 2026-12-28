@@ -555,6 +555,19 @@ retain_original_types: false, retain_original_name: false,
 }
 
 #[test]
+fn becoming_an_artifact_creature_retains_aura_type_and_subtype() {
+    let mut card_types = vec![CardType::Enchantment, CardType::Artifact].into();
+    let mut subtypes = vec![Subtype::Aura].into();
+    replace_card_types_and_prune_subtypes(
+        &mut card_types,
+        &mut subtypes,
+        &[CardType::Artifact, CardType::Creature],
+    );
+    assert_eq!(&*card_types, &[CardType::Enchantment, CardType::Artifact, CardType::Creature]);
+    assert_eq!(&*subtypes, &[Subtype::Aura]);
+}
+
+#[test]
 fn card_type_setting_prunes_incompatible_subtypes_but_preserves_spell_types() {
     let mut card_types = vec![CardType::Enchantment, CardType::Creature].into();
     let mut subtypes = vec![Subtype::Aura, Subtype::Soldier].into();

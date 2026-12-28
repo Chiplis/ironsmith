@@ -1852,6 +1852,14 @@ impl GameState {
             }))
     }
 
+    // Abilities activated from hand identify their source while on
+    // the stack. Follow the original hand object, never a returned card.
+    fn reveals_hand_source(entry: &crate::game_state::StackEntry) -> bool {
+        Self::is_ninjutsu_activation(entry)
+            || (entry.is_ability && entry.ability_index.is_some()
+                && entry.trigger_identity.is_none() && entry.triggering_event.is_none())
+    }
+
     pub fn reveal_opening_hand_card(&mut self, id: ObjectId) {
         if self.object(id).is_some_and(|object| object.zone == Zone::Hand) {
             self.auxiliary_tracking_mut().revealed_opening_hand_cards.insert(id);
@@ -1864,13 +1872,29 @@ impl GameState {
         }
     }
 
+    // CR 701. Reveal costs stay public while the activation is pending.
+    // Restrict this to actual activations: a triggered ability can inherit
+    // incidental reveal history from an earlier event.
+    fn pending_activation_reveals(&self) -> impl Iterator<Item = ObjectId> + '_ {
+        self.stack.iter()
+            .filter(|entry| entry.is_ability && entry.trigger_identity.is_none()
+                && entry.triggering_event.is_none() && entry.ability_index.is_some())
+            .filter_map(|entry| entry.tagged_objects.get(
+                &crate::tag::TagKey::from(crate::effects::PUBLIC_REVEALED_TAG)))
+            .flatten()
+            .filter(|snapshot| snapshot.zone == Zone::Hand)
+            .map(|snapshot| snapshot.object_id)
+    }
+
     /// Live, card-specific reveal permissions. A previously disclosed identity
     /// by itself does not keep a card publicly revealed.
     pub fn hand_card_has_active_reveal(&self, id: ObjectId) -> bool {
         self.auxiliary_tracking.revealed_opening_hand_cards.contains(&id)
             || self.is_hand_card_revealed_until_upkeep_ends(id)
             || self.is_hand_card_revealed_until_owners_next_turn(id)
-            || self.is_revealed_by_pending_ninjutsu(id)
+            || (self.object(id).is_some_and(|object| object.zone == Zone::Hand)
+                && (self.stack.iter().any(|entry| entry.object_id == id && Self::reveals_hand_source(entry))
+                    || self.pending_activation_reveals().any(|card| card == id)))
     }
 
     pub fn individually_revealed_hand_cards(&self, owner: PlayerId) -> impl Iterator<Item = ObjectId> + '_ {
@@ -1879,8 +1903,8 @@ impl GameState {
         let tracked = self.auxiliary_tracking.revealed_opening_hand_cards.iter().copied()
             .chain(self.turn_store.forecast_revealed_hand_cards.iter().copied())
             .chain(self.turn_store.hand_cards_revealed_until_owners_next_turn.keys().copied());
-        tracked.filter(in_hand).chain(self.stack.iter()
-            .filter(move |entry| in_hand(&entry.object_id) && Self::is_ninjutsu_activation(entry))
+        tracked.chain(self.pending_activation_reveals()).filter(in_hand).chain(self.stack.iter()
+            .filter(move |entry| in_hand(&entry.object_id) && Self::reveals_hand_source(entry))
             .map(|entry| entry.object_id))
     }
 

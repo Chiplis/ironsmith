@@ -630,6 +630,21 @@ pub fn parse_become_clause(
         }
         become_grammar::BecomeCopySourceShape::Source(source_tokens) => {
             let mut source = parse_target_phrase(source_tokens)?;
+            // A demonstrative naming the donor binds the duration to that
+            // same object. "This creature" would instead name the source.
+            let duration = if matches!(duration, Until::SourceUntaps)
+                && let ["that", noun] = crate::lexer::parser_token_word_refs(source_tokens).as_slice()
+                && crate::lexer::parser_token_word_refs(&rest_tokens)
+                    .ends_with(&["for", "as", "long", "as", "that", *noun, "remains", "tapped"])
+            {
+                Until::ForAsLongAs(ironsmith_core::ContinuousDurationPredicate::ObjectTapped(
+                    ironsmith_core::ContinuousDurationObject::Tagged(
+                        crate::tag::CompilerReferenceTag::It.bind().into(),
+                    ),
+                ))
+            } else {
+                duration
+            };
             if crate::grammar::primitives::find_prefix(source_tokens, || {
                 crate::grammar::primitives::kw("target").void()
             })

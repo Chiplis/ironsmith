@@ -1,0 +1,3 @@
+- 29594 Haktos the Unscarred. With the card placed directly on the battlefield, chosen_number is absent as required by the scenario. A mana-value probe nevertheless cannot target it, contrary to the no-choice ruling. Check how the protection exception treats an unresolved number.
+- 29590/29592 and 32559–32563 originally used a bare zone move. Switched to a resolving effect to ensure entry choices and completed entry events are available. Original missing choices and missing destination snapshots need a rerun before attribution.
+- 29160 originally staged the ability without paying its reveal cost. Use the actual activation, checking the secret choice and target first.

@@ -1261,6 +1261,19 @@ fn execute_prepared_draw_cards(
         .with_execution_fact(crate::effect::ExecutionFact::ResultObjectMemory(snapshots))
         .with_execution_facts(original_draw_facts.clone())
         .with_events(original_events);
+    // Retain completion independently of the original card list. A draw
+    // replacement can increase the actual number drawn without making its
+    // cards referents of "those cards". Redirected draws do not qualify.
+    if requested_count > 1 {
+        let actual = events.iter()
+            .filter_map(|event| event.downcast::<CardsDrawnEvent>())
+            .filter(|draw| draw.player == player_id)
+            .map(|draw| draw.cards.len())
+            .sum::<usize>();
+        original = original.with_execution_fact(crate::effect::ExecutionFact::DrawInstructionCompleted(
+            actual >= requested_count as usize,
+        ));
+    }
     replacement_facts.extend(original_draw_facts);
     if attempted_empty_library_draw {
         // CR 118.12 / 121.3: beginning this draw can pay a draw cost even

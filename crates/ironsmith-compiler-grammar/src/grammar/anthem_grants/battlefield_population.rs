@@ -89,7 +89,7 @@ pub fn parse_chosen_color_most_common_predicate(
     } else if words.ends_with(TIED_TAIL) {
         // positive: "is ... or is tied" (non-strict); negative: "isn't ... or
         // is tied" = not strictly most common.
-        (TIED_TAIL.len(), !negated)
+        (TIED_TAIL.len(), negated)
     } else if negated {
         // "isn't the most common color" (ties count as most common).
         (0, false)

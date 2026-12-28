@@ -1,0 +1,5 @@
+# Wave 21b copy effects
+
+- Kinzu of the Bleak Coven 36916, 36918 and 36919. The ability charged two life and created the expected 1/1. A toxic 1 check failed when inspecting the token and its Clone. The initial assertion did not identify which object lacked toxic. The revised diagnostic distinguishes them. The three cases use an ordinary creature, a Clone of another creature and a creature with variable power and toughness.
+- Saheeli, Sublime Artificer 55675. Sol Ring did not have the Equipment subtype after the targeted ability resolved with Bonesplitter as the donor. This blocks the follow-up check for detachment at cleanup. Both targets were bound using the compiled requirements. The revised test checks the donor's subtype before the ability resolves.
+- Sarkhan, Soul Aflame 56163, 56165 and 56166 returned the retained name in lowercase. The revised checks compare case-insensitively, as for Irma and Lazav, and still check legendary status, token status and survival. This is a formatting discrepancy in the initial run.

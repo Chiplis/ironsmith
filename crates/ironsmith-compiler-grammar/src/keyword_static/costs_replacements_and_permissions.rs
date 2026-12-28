@@ -788,9 +788,8 @@ pub fn parse_spells_cost_modifier_line(
     } else {
         parse_spell_filter_with_grammar_entrypoint(&subject_tokens)
     };
-    // "Commander spells you cast cost ..." (Myth Unbound, via the "your
-    // commander costs" rewrite): the commander designation restricts the
-    // subject and must not be dropped into "spells you cast".
+    // "Your commander" keeps its owner even when someone else casts
+    // the spell. "Commander spells you cast" uses the caster instead.
     if !is_this_spell
         && !filter.is_commander
         && crate::lexer::parser_token_word_refs(&subject_tokens)
@@ -899,6 +898,10 @@ pub fn parse_spells_cost_modifier_line(
                 crate::word_claims::claim_tokens(std::slice::from_ref(thats));
             }
             filter.union_surface = filter.union_surface.with_relative_characteristic_list(true);
+        }
+        if cost_words_contain_phrase(&between_words, &["you", "own"]) {
+            claim_cost_phrase(&between_words, &["you", "own"]);
+            filter.owner = Some(PlayerFilter::You);
         }
         match between_fact.actor {
             Some(static_mid_facts::SpellCastActorFact::You) => {
@@ -7842,24 +7845,18 @@ pub fn parse_player_may_cast_spells_free_and_flash_line(
             costs: Vec::new(),
             origin: None,
         },
-        filter.clone(),
+        filter,
         Zone::Hand,
     );
-    free.beneficiary = beneficiary.clone();
-    // Preserve this price's authored label independently of the flash grant.
-    let price_end = view.map_word_to_token_boundary(rest_start + without + FREE.len())
-        .unwrap_or(tokens.len());
-    let surface = crate::lexer::render_token_slice(&tokens[..price_end]);
+    free.beneficiary = beneficiary;
+    // Flash timing is part of this price permission. It cannot authorize
+    // the normal price or a separate alternative casting method.
+    free.instant_timing = with_flash;
+    let surface = crate::lexer::render_token_slice(tokens);
     let mut chars = surface.trim().trim_end_matches('.').chars();
     free.filtered_zone_surface = chars.next()
         .map(|first| format!("{}{}", first.to_uppercase(), chars.as_str()));
-    let mut abilities = vec![StaticAbility::grants(free)];
-    if with_flash {
-        let mut flash =
-            crate::model::CompilerGrantSpecCore::flash_timing_for_spells_matching(filter);
-        flash.beneficiary = beneficiary;
-        abilities.push(StaticAbility::grants(flash));
-    }
+    let abilities = vec![StaticAbility::grants(free)];
     // The filter reader owns its operand. This reader owns the proven
     // beneficiary/cast permission and the exact free-price/flash suffix.
     crate::word_claims::claim_tokens(&tokens[..start]);

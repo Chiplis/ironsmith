@@ -175,17 +175,13 @@ pub(crate) fn can_block_with_view(
         return false;
     }
 
-    // Shadow: can only block/be blocked by creatures with shadow
-    if attacker_has(StaticAbilityId::Shadow)
-        && !blocker_has(StaticAbilityId::Shadow)
+    // "As though they didn't have shadow" changes how the blocker sees
+    // the attacker. The blocker's own shadow restriction still applies.
+    let attacker_has_shadow = attacker_has(StaticAbilityId::Shadow)
         && !blocker_abilities
             .iter()
-            .any(|ability| ability.blocks_as_though_no_shadow())
-    {
-        return false;
-    }
-    // Creatures with shadow can only block creatures with shadow
-    if blocker_has(StaticAbilityId::Shadow) && !attacker_has(StaticAbilityId::Shadow) {
+            .any(|ability| ability.blocks_as_though_no_shadow());
+    if blocker_has(StaticAbilityId::Shadow) != attacker_has_shadow {
         return false;
     }
 
@@ -714,7 +710,7 @@ pub(crate) fn can_attack_defending_player_with_view(
     game: &crate::game_state::GameState,
     view: &DerivedGameView<'_>,
 ) -> bool {
-    can_attack_defender_kind_with_view(creature, defending_player, false, game, view)
+    can_attack_defender_kind_with_view(creature, defending_player, None, game, view)
 }
 
 /// Attack-target-aware restriction owner. A battle's protector is still its
@@ -759,7 +755,7 @@ pub(crate) fn can_attack_target_with_view(
     can_attack_defender_kind_with_view(
         creature,
         defending_player,
-        matches!(target, crate::combat_state::AttackTarget::Battle(_)),
+        Some(target),
         game,
         view,
     )
@@ -792,10 +788,11 @@ pub fn can_attack_target(
 fn can_attack_defender_kind_with_view(
     creature: &Object,
     defending_player: crate::ids::PlayerId,
-    battle: bool,
+    target: Option<&crate::combat_state::AttackTarget>,
     game: &crate::game_state::GameState,
     view: &DerivedGameView<'_>,
 ) -> bool {
+    let battle = matches!(target, Some(crate::combat_state::AttackTarget::Battle(_)));
     if !can_attack_with_view(creature, game, view) {
         return false;
     }
@@ -829,6 +826,12 @@ fn can_attack_defender_kind_with_view(
         .unwrap_or_else(|| get_static_abilities(creature).into());
 
     for ability in &abilities {
+        // Attacking a permanent isn't attacking its controller or protector.
+        if target.is_some_and(|target| target.attacked_permanent().is_some())
+            && ability.id() == StaticAbilityId::CantAttackItsOwner
+        {
+            continue;
+        }
         if let Some(can_attack) = ability.can_attack_specific_defender(
             game,
             creature.id,
@@ -1283,6 +1286,7 @@ mod tests {
             !can_block(&normal_attacker, &shadow_blocker, &game),
             "the permission does not erase shadow from the blocker itself"
         );
+        assert!(!can_block(&shadow_attacker, &shadow_blocker, &game));
     }
 
     #[test]

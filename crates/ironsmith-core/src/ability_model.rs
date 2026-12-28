@@ -458,8 +458,8 @@ pub enum ProtectionFrom {
     ColorsOf(Box<crate::target_model::ChooseSpec>),
     /// "protection from each mana value other than the chosen number"
     /// (Haktos the Unscarred): every mana value except the number chosen for
-    /// the protected permanent as it entered. With no chosen number, every
-    /// mana value.
+    /// the protected permanent as it entered. Without a choice the ability
+    /// grants no protection.
     ManaValuesOtherThanChosenNumber,
     Everything,
     /// Continuously reads the protected object's own colors (CR 702.16).

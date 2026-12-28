@@ -216,6 +216,36 @@ pub fn split_triggered_conditional_clause_lexed<'a>(
         }
     }
 
+    // Commas between restrictive adjectives ("nontoken, nonland
+    // permanents") are neither the end of the intervening condition nor
+    // separators between independent predicates. Keep the full object
+    // description, including any shared-name restriction.
+    for &comma_idx in &comma_indices {
+        let clause = &after_if[..comma_idx];
+        if contains_token_kind(clause, TokenKind::Period) {
+            break;
+        }
+        let is_modifier = |token: &OwnedLexToken| {
+            token.kind == TokenKind::Word && token.parser_text().starts_with("non")
+        };
+        if !clause.windows(3).any(|w| is_modifier(&w[0]) && w[1].is_comma() && is_modifier(&w[2])) {
+            continue;
+        }
+        let predicate_tokens = clause.iter().enumerate()
+            .filter(|(i, token)| !token.is_comma() || *i == 0 || *i + 1 >= clause.len()
+                || !is_modifier(&clause[*i - 1]) || !is_modifier(&clause[*i + 1]))
+            .map(|(_, token)| token.clone()).collect::<Vec<_>>();
+        let effects_tokens = trim_lexed_commas(&after_if[comma_idx + 1..]);
+        if !effects_tokens.is_empty()
+            && let Some(predicate @ PredicateAst::ValueComparison {
+                left: Value::GreatestSharedNameCount(_), ..
+            }) = parse_modeled_predicate(&predicate_tokens)
+        {
+            return Some(TriggeredConditionalClauseSpec { trigger_tokens, predicate, effects_tokens });
+        }
+        break;
+    }
+
     // The first comma after `if` is normally the predicate/effect boundary;
     // later commas belong to the coordinated effect body.  Prefer that
     // boundary so an effect such as `copy ..., you may ..., and ...` cannot be

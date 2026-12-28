@@ -305,6 +305,16 @@ pub enum ExecutionFact {
     EntryAttachments(Vec<EntryAttachmentReceipt>),
     /// Eligibility of the original choice, captured before its selected action.
     ChoiceAvailability { available: bool },
+    /// The library contained fewer cards than a mandatory mill required.
+    /// Retain the partial result for "cards milled this way" independently.
+    IncompleteMill,
+    /// A reflexive "Draw N cards. When you do ..." observes completed draws
+    /// by this player, including replacement draws, independently of LKI.
+    DrawInstructionCompleted(bool),
+    /// Number actually placed by an instruction to put a single counter.
+    SingularCounterPlacements(u32),
+    /// Matching token identities after replacing a singular creation.
+    SingularTokenCreations(Vec<crate::ids::ObjectId>),
 }
 
 impl ExecutionFact {
@@ -1507,9 +1517,46 @@ impl RestrictionExt for Restriction {
         {
             ctx.tagged_players.entry("enchanted".into()).or_insert_with(|| vec![player]);
         }
+        // In a coordinated restriction on an enchanted/equipped object,
+        // "its activated abilities" refers to the same host. Preserve any
+        // more specific instruction-local binding.
+        if let Restriction::ActivateAbilitiesOf(filter) | Restriction::ActivateNonManaAbilitiesOf(filter) = self
+            && filter.tagged_constraints.iter().any(|constraint| constraint.tag.as_str() == "__it__")
+            && !ctx.tagged_objects.contains_key("__it__")
+            && let Some(crate::object::AttachmentTarget::Object(host)) =
+                source.and_then(|source| game.object(source)).and_then(|object| object.attached_to)
+            && let Some(host) = game.object(host)
+        {
+            ctx.tagged_objects.insert("__it__".into(), vec![crate::snapshot::ObjectSnapshot::from_object(host, game)]);
+        }
         let affected = game.range_players_for_source(controller, source);
+        fn needs_turn_history(filter: &crate::target::PlayerFilter) -> bool {
+            match filter {
+                crate::target::PlayerFilter::TurnHistory(_) => true,
+                crate::target::PlayerFilter::Excluding { base, excluded } => {
+                    needs_turn_history(base) || needs_turn_history(excluded)
+                }
+                _ => false,
+            }
+        }
         let player_matches_restriction_filter =
             |player_id, filter: &crate::target::PlayerFilter| {
+                // Restrictions based on earlier attacks still apply after
+                // combat is over, including an intersection with "opponents".
+                if needs_turn_history(filter) {
+                    return affected.as_ref().is_none_or(|players| players.contains(&player_id))
+                        && crate::filter::player_filter_matches_game(filter, player_id, game, &ctx);
+                }
+                // A restriction on an attacking source's defending player
+                // follows that attack, including an attack on a planeswalker.
+                // Other simultaneous attackers may have different defenders.
+                if matches!(filter, crate::target::PlayerFilter::Defending)
+                    && let (Some(combat), Some(attacker)) = (combat, source)
+                    && let Some(defender) = crate::combat_state::defending_player_for_attacker(game, combat, attacker)
+                {
+                    return defender == player_id
+                        && affected.as_ref().is_none_or(|players| players.contains(&player_id));
+                }
                 affected.as_ref().is_none_or(|players| players.contains(&player_id))
                     && (filter.matches_player(player_id, &ctx)
                     || player_matches_filter_with_combat(
@@ -2140,6 +2187,9 @@ impl RestrictionExt for Restriction {
                 }
             }
             Restriction::ObjectRule { objects, rule } => {
+                if matches!(rule, ironsmith_core::ObjectRule::StationsUsingToughness) {
+                    tracker.station_toughness_filters.push((controller, source, objects.clone()));
+                }
                 // This rule names the actual player attack target. Populate
                 // only the direct-player map; defending-player restrictions
                 // would also forbid attacks on their planeswalkers/battles.
@@ -2976,8 +3026,21 @@ impl Effect {
         {
             return true;
         }
+        // A loop binds its own iterated player. References in the loop's
+        // filter still belong to the outer context (checked above).
+        if matches!(player, crate::PlayerFilter::IteratedPlayer)
+            && (self.downcast_ref::<crate::effects::ForPlayersEffect>().is_some()
+                || self.downcast_ref::<crate::effects::ForEachTaggedPlayerEffect>().is_some())
+        {
+            return false;
+        }
+        // A delayed ability binds its trigger's player when it fires.
+        if let Some(delayed) = self.downcast_ref::<crate::effects::ScheduleDelayedTriggerEffect>() {
+            return delayed.controller.mentions_player_filter(player)
+                || delayed.duration_player.as_ref().is_some_and(|p| p.mentions_player_filter(player));
+        }
         let mut found = false;
-        self.visit_child_effects(&mut |child| found = found || child.references_player(player));
+        self.0.visit_resolution_child_effects(&mut |child| found = found || child.references_player(player));
         found
     }
 

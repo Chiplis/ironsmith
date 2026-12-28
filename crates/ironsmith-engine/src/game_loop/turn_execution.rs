@@ -272,6 +272,7 @@ pub(super) fn generate_damage_triggers(
     // to the initiative holder triggers once per controller per damage batch.
     let initiative_source = ObjectId::from_raw(u64::MAX - 1);
     let mut initiative_transfers = std::collections::HashSet::new();
+    let mut captured_damage_groups: std::collections::HashMap<DamageBatchTriggerKey, Vec<usize>> = Default::default();
     let mut captured_life_loss_groups: std::collections::HashSet<DamageBatchTriggerKey> =
         std::collections::HashSet::new();
     for entry in std::mem::take(&mut game.effect_store.pending_trigger_entries) {
@@ -280,6 +281,31 @@ pub(super) fn generate_damage_triggers(
                 && !initiative_transfers.insert(entry.trigger_identity)
             {
                 continue;
+            }
+            // Preserve repeated trigger instances from the same occurrence,
+            // but merge another assignment of the same simultaneous source.
+            if let Some(group @ crate::triggers::matcher_trait::SimultaneousTriggerKey::DamageSource(_)) =
+                entry.ability.trigger.simultaneous_trigger_key(&entry.triggering_event)
+            {
+                let indices = captured_damage_groups
+                    .entry((entry.source_stable_id, entry.trigger_identity, group)).or_default();
+                if let Some(&first) = indices.first()
+                    && trigger_queue.entries[first].triggering_event.occurrence_key()
+                        != entry.triggering_event.occurrence_key()
+                {
+                    for &index in indices.iter() {
+                        let existing = &mut trigger_queue.entries[index];
+                        if let Some(amount) = entry.event_value_amount {
+                            existing.event_value_amount = Some(existing.event_value_amount
+                                .unwrap_or(0).saturating_add(amount));
+                        }
+                        crate::triggers::merge_trigger_group_tags(
+                            &mut existing.tagged_objects, &entry.tagged_objects,
+                        );
+                    }
+                    continue;
+                }
+                indices.push(trigger_queue.entries.len());
             }
             // The captured route needs the same life-loss grouping as the
             // ordered route below: one combat damage step's life loss is one

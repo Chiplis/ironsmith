@@ -409,7 +409,7 @@
   }
 }
 
-.navigation-utility-controls .topbar-brand-menu-trigger {
+.navigation-utility-controls :is(.topbar-brand-menu-trigger, .topbar-build-trigger) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -421,10 +421,11 @@
   background: #11151ddd;
   border: 1px solid #ffffff30;
 }
-.navigation-utility-controls .topbar-brand-menu-trigger:is(:hover, :focus-visible) {
+.navigation-utility-controls :is(.topbar-brand-menu-trigger, .topbar-build-trigger):is(:hover, :focus-visible) {
   color: #ffe4a3;
   border-color: #f5d58699;
 }
+.navigation-utility-controls .topbar-build-trigger:disabled { opacity: .45; cursor: not-allowed; }
 .game-setup-nav {
   display: flex;
   align-items: center;

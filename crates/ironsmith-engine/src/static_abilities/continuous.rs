@@ -1271,9 +1271,18 @@ impl AnthemValueRuntimeExt for AnthemValue {
     }
 }
 
-fn anthem_value_as_layer_value(value: &AnthemValue, source_only: bool) -> Option<Value> {
+fn anthem_value_as_layer_value(value: &AnthemValue) -> Option<Value> {
     match value {
         AnthemValue::Fixed(value) => Some(Value::Fixed(*value)),
+        // CR 107.1b. A modifier written as -X/-X with X equal to
+        // life total uses zero for a negative X. Preserve the signed
+        // arithmetic of unrelated expressions and P/T setting effects.
+        AnthemValue::Dynamic(value) if matches!(value.unhinted(),
+            Value::Scaled(inner, multiplier) if *multiplier < 0
+                && matches!(inner.unhinted(), Value::LifeTotal(_))) =>
+        {
+            Some(Value::Min(Box::new(value.clone()), Box::new(Value::Fixed(0))))
+        }
         // Linked cards supply their current characteristics in exile (CR
         // 607.2a). Static discovery has no layer frame for the donor yet.
         AnthemValue::Dynamic(value) if matches!(value.unhinted(),
@@ -1291,14 +1300,30 @@ fn anthem_value_as_layer_value(value: &AnthemValue, source_only: bool) -> Option
         // original discovery path until their source/affected context is
         // explicitly supported by the layer adapter.
         AnthemValue::Dynamic(_) => None,
+        // Counts relative to the recipient need the recipient's layer-2
+        // controller. Evaluating them during static discovery instead can
+        // recursively rediscover this very anthem through a graveyard read.
         AnthemValue::PerCount {
             multiplier,
             count: AnthemCountExpression::MatchingFilter(filter),
-        } if source_only || !value.uses_affected_object() => Some(if *multiplier == 1 {
-            Value::Count(filter.clone())
-        } else {
-            Value::CountScaled(filter.clone(), *multiplier)
-        }),
+        }
+        | AnthemValue::CappedPerCount {
+            multiplier,
+            count: AnthemCountExpression::MatchingFilter(filter),
+            ..
+        } => {
+            let scaled = if *multiplier == 1 {
+                Value::Count(filter.clone())
+            } else {
+                Value::CountScaled(filter.clone(), *multiplier)
+            };
+            Some(match value {
+                AnthemValue::CappedPerCount { maximum, .. } => {
+                    Value::Min(Box::new(scaled), Box::new(Value::Fixed(*maximum)))
+                }
+                _ => scaled,
+            })
+        }
         // The recipient's cost includes layer-1 copy effects before its
         // power and toughness are modified in layer 7c (CR 613.1, 707.2).
         AnthemValue::PerCount {
@@ -4283,6 +4308,12 @@ fn entered_battlefield_this_turn_count(
     source: ObjectId,
     filter_ctx: &crate::filter::FilterContext,
 ) -> i32 {
+    // The entry itself supplies the time and controller. "Another"
+    // excludes this incarnation, not the same card before it blinked.
+    let mut at_entry = filter.clone();
+    at_entry.other = false;
+    at_entry.entered_battlefield_this_turn = false;
+    at_entry.entered_battlefield_controller = None;
     crate::turn_history::completed_entry_snapshots(&game.turn_store.turn_history)
         .into_iter()
         .filter(|snapshot| {
@@ -4291,7 +4322,7 @@ fn entered_battlefield_this_turn_count(
                     .entered_battlefield_controller
                     .as_ref()
                     .is_none_or(|player| player.matches_player(snapshot.controller, filter_ctx))
-                && filter.matches_snapshot(snapshot, filter_ctx, game)
+                && at_entry.matches_snapshot(snapshot, filter_ctx, game)
         })
         .count() as i32
 }
@@ -5828,8 +5859,8 @@ impl StaticAbilityKind for Anthem {
         if (!matches!(self.power, AnthemValue::Fixed(_))
             || !matches!(self.toughness, AnthemValue::Fixed(_)))
             && let (Some(power), Some(toughness)) = (
-                anthem_value_as_layer_value(&self.power, self.source_only),
-                anthem_value_as_layer_value(&self.toughness, self.source_only),
+                anthem_value_as_layer_value(&self.power),
+                anthem_value_as_layer_value(&self.toughness),
             )
         {
             return vec![effect_with_optional_static_condition(
@@ -6554,7 +6585,11 @@ impl StaticAbilityKind for SetBasePowerToughnessForFilter {
             ContinuousEffect::new(
                 source,
                 controller,
-                EffectTarget::Filter(self.filter.clone()),
+                // Keep the host scope shared with the type-changing
+                // component. A later subtype change can make the Aura
+                // illegal, but the animation retains its base P/T until
+                // state-based actions actually remove the Aura (CR 613.6).
+                effect_target_for_filter(source, &self.filter),
                 Modification::SetPowerToughness {
                     power: Value::Fixed(self.power),
                     toughness: Value::Fixed(self.toughness),
@@ -8387,6 +8422,16 @@ impl StaticAbilityKind for SourceHasFullTextOfTopGraveyardCard {
             return Vec::new();
         };
         let mut values = crate::snapshot::CopiableValues::from_object(card);
+        // Full-text substitution leaves undefined characteristics alone.
+        // Use printed stats here so later layers can still modify them.
+        if let Some(original) = game.object(source) {
+            if card.base_power.is_none() {
+                values.power = original.base_power.map(|power| power.base_value());
+            }
+            if card.base_toughness.is_none() {
+                values.toughness = original.base_toughness.map(|toughness| toughness.base_value());
+            }
+        }
         let mut abilities = values.abilities.as_ref().clone();
         abilities.extend(self.abilities.iter().cloned());
         values.abilities = std::sync::Arc::new(abilities);
@@ -8856,6 +8901,22 @@ fn materialize_granting_source_costs(
                 .tagged_constraints
                 .retain(|constraint| constraint.tag.as_str() != crate::tag::GRANTING_SOURCE_TAG);
             choose.filter.specific = Some(source);
+            // Preserve that the named attachment itself is the cost.
+            // A copy on another creature can still unattach it from
+            // its current host. An ordinary "from this creature"
+            // choice retains its original tag and host restriction.
+            if components[idx + 1].effect_ref()
+                .and_then(|effect| effect.downcast_ref::<crate::effects::UnattachObjectsEffect>())
+                .is_some()
+            {
+                choose.tag = crate::tag::GRANTING_SOURCE_TAG.into();
+                let unattach = crate::effects::UnattachObjectsEffect::new(
+                    crate::target::ChooseSpec::Tagged(choose.tag.clone()),
+                );
+                rebuilt[idx + 1] = crate::costs::Cost::validated_effect(
+                    crate::effect::Effect::new(unattach),
+                );
+            }
             rebuilt[idx] = crate::costs::Cost::validated_effect(crate::effect::Effect::new(choose));
             changed = true;
             continue;

@@ -8,6 +8,52 @@ use crate::effects::{
 };
 use crate::game_state::GameState;
 
+/// In "deals N damage to ... and that much damage to ...", the second
+/// recipient shares the announced amount, not the first recipient's damage
+/// receipt. Freeze it before either recipient is processed (CR 608.2b).
+/// Keep ordinary sequential "that much" instructions bound to their result.
+pub(super) fn bind_shared_amount(
+    first: &crate::Effect,
+    next: &mut crate::Effect,
+    game: &GameState,
+    ctx: &mut ExecutionContext,
+    scope: Option<&(Vec<crate::effects::ResolvedTarget>, Vec<crate::game_state::TargetAssignment>)>,
+) -> Result<(), ExecutionError> {
+    use crate::effects::{DealDamageEffect, ExecuteWithSourceEffect, WithIdEffect};
+    fn damage(effect: &crate::Effect) -> Option<&DealDamageEffect> {
+        if let Some(wrapper) = effect.downcast_ref::<ExecuteWithSourceEffect>() {
+            return matches!(wrapper.source.base(), crate::ChooseSpec::Source)
+                .then(|| wrapper.effect.downcast_ref::<DealDamageEffect>()).flatten();
+        }
+        effect.downcast_ref::<DealDamageEffect>()
+    }
+    let Some(label) = first.downcast_ref::<WithIdEffect>() else { return Ok(()) };
+    let (Some(origin), Some(destination)) = (damage(&label.effect), damage(next)) else {
+        return Ok(());
+    };
+    if !matches!(destination.amount.unhinted(), crate::effect::Value::EffectValue(id) if *id == label.id) {
+        return Ok(());
+    }
+    let amount = if let Some((targets, assignments)) = scope {
+        ctx.with_temp_targets(targets.clone(), |ctx| {
+            ctx.with_temp_target_assignments(assignments.clone(), |ctx| {
+                crate::effects::helpers::resolve_nonnegative_u32(game, &origin.amount, ctx)
+            })
+        })?
+    } else {
+        crate::effects::helpers::resolve_nonnegative_u32(game, &origin.amount, ctx)?
+    };
+    let mut bound = destination.clone();
+    bound.amount = amount.into();
+    let bound = crate::Effect::new(bound);
+    *next = if let Some(wrapper) = next.downcast_ref::<ExecuteWithSourceEffect>() {
+        crate::Effect::new(ExecuteWithSourceEffect::new(wrapper.source.clone(), bound))
+    } else {
+        bound
+    };
+    Ok(())
+}
+
 pub(super) fn is_shared_clause(sequence: &super::sequence::SequenceEffect) -> bool {
     sequence.surface.is_coordinated()
         && sequence.effects.len() > 1

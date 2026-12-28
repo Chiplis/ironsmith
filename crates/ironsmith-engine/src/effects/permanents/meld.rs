@@ -1,6 +1,5 @@
 //! Meld effect implementation.
 
-use crate::combat_state::{AttackerInfo, get_attack_target};
 use crate::effect::EffectOutcome;
 use crate::effects::EffectExecutor;
 use crate::effects::zones::{
@@ -272,14 +271,6 @@ fn execute_meld_inner(
         crate::effects::helpers::normalize_object_selection(chosen, &candidates, 1)[0]
     };
 
-    let source_attack_target = if effect.enters_attacking {
-        game.combat
-            .as_ref()
-            .and_then(|combat| get_attack_target(combat, source_id).cloned())
-    } else {
-        None
-    };
-
     let (arrivals, departure_outcome) = if source.zone == Zone::Battlefield {
         exile_meld_components(game, ctx, [source_id, counterpart_id])?
     } else {
@@ -403,13 +394,21 @@ fn execute_meld_inner(
                 // The native composite-entry owner already transferred the
                 // physical stickers before retiring either component object.
                 game.set_melded_permanent(new_id, meld_components);
-                if let Some(target) = source_attack_target
-                    && let Some(combat) = game.combat.as_mut()
+                // CR 508.4: a new attacking permanent gets its own defender,
+                // even when both components were attacking the same player.
+                if effect.enters_attacking
+                    && game.current_attack_target_across_lanes(new_id).is_none()
                 {
-                    combat.attackers.push(AttackerInfo {
-                        creature: new_id,
-                        target,
-                    });
+                    let target =
+                        crate::effects::combat::choose_enters_attacking_target(game, ctx, new_id);
+                    if ctx.decision_maker.awaiting_choice() {
+                        return Ok(crate::effects::CompletedEffectOutputs::aggregate_only(
+                            EffectOutcome::count(0),
+                        ));
+                    }
+                    if let Some(target) = target {
+                        game.add_entering_attacker(new_id, target);
+                    }
                 }
                 EffectOutcome::with_objects(vec![new_id])
             }
@@ -658,6 +657,9 @@ mod tests {
         let mut game = crate::tests::test_helpers::setup_two_player_game();
         let alice = PlayerId::from_index(0);
         let bob = PlayerId::from_index(1);
+        game.turn.active_player = alice;
+        game.turn.phase = crate::game_state::Phase::Combat;
+        game.turn.step = Some(crate::game_state::Step::DeclareAttackers);
 
         let source_battlefield = game.create_object_from_definition(
             &crate::cards::linked_face_definition_by_name_or_id(Some("Graf Rats"), None)
@@ -676,7 +678,6 @@ mod tests {
             &game,
         );
         game.combat = Some(CombatState {
-            block_declaration_complete: true,
             attackers: vec![
                 AttackerInfo {
                     creature: source_battlefield,
@@ -690,7 +691,32 @@ mod tests {
             ..CombatState::default()
         });
 
-        let mut ctx = ExecutionContext::new_default(source_battlefield, alice)
+        let walker = game.create_object_from_definition(
+            &card_definition("Other defender", vec![CardType::Planeswalker], None),
+            bob,
+            Zone::Battlefield,
+        );
+        struct ChooseWalker;
+        impl DecisionMaker for ChooseWalker {
+            fn decide_options(
+                &mut self,
+                _: &GameState,
+                choice: &crate::decisions::context::SelectOptionsContext,
+            ) -> Vec<usize> {
+                assert_eq!(choice.player, PlayerId::from_index(0));
+                assert_eq!(choice.options.len(), 2);
+                vec![
+                    choice
+                        .options
+                        .iter()
+                        .find(|o| o.description == "Other defender")
+                        .unwrap()
+                        .index,
+                ]
+            }
+        }
+        let mut dm = ChooseWalker;
+        let mut ctx = ExecutionContext::new(source_battlefield, alice, &mut dm)
             .with_source_snapshot(source_snapshot);
         let outcome = MeldEffect::new("Chittering Host")
             .enters_tapped(true)
@@ -704,8 +730,9 @@ mod tests {
         assert!(game.is_tapped(result_id), "meld result should enter tapped");
         let attackers = &game.combat.as_ref().expect("combat should exist").attackers;
         assert!(attackers.iter().any(|info| {
-            info.creature == result_id && info.target == AttackTarget::Player(bob)
+            info.creature == result_id && info.target == AttackTarget::Planeswalker(walker)
         }));
+        assert!(!game.creature_attacked_this_turn(result_id));
     }
 
     #[test]
@@ -813,8 +840,36 @@ mod tests {
 
         assert_eq!(zone_change.objects, vec![melded_id]);
         assert_eq!(zone_change.result_objects.len(), 2);
+        assert!(zone_change.per_object_events(&game).is_none(), "only one permanent died");
         assert_eq!(zone_change.from, Zone::Battlefield);
         assert_eq!(zone_change.to, Zone::Graveyard);
+    }
+
+    #[test]
+    fn tagged_exile_of_melded_permanent_returns_both_component_cards() {
+        use crate::effect::Effect;
+        use crate::effects::{ExileEffect, MoveToZoneEffect, ResolvedTarget, TaggedEffect};
+
+        register_test_meld_cards();
+        let mut game = crate::tests::test_helpers::setup_two_player_game();
+        let alice = PlayerId::from_index(0);
+        let host = create_test_melded_permanent(&mut game, alice);
+        let mut ctx = ExecutionContext::new_default(game.new_object_id(), alice)
+            .with_targets(vec![ResolvedTarget::Object(host)]);
+        let mut exile = TaggedEffect::new(
+            "departed",
+            Effect::new(ExileEffect::with_spec(ChooseSpec::target(ChooseSpec::creature()))),
+        );
+        exile.outcome_only = true;
+        exile.execute(&mut game, &mut ctx).unwrap();
+        assert_eq!(ctx.get_tagged_all("departed").unwrap().len(), 2);
+        MoveToZoneEffect::new(ChooseSpec::tagged("departed"), Zone::Battlefield, false)
+            .execute(&mut game, &mut ctx)
+            .unwrap();
+        let mut names = names_for_ids(&game, game.battlefield.as_slice());
+        names.sort();
+        assert_eq!(names, ["Graf Rats", "Midnight Scavengers"]);
+        assert!(game.exile.is_empty());
     }
 
     #[test]
@@ -1386,6 +1441,11 @@ mod tests {
             .flat_map(|change| change.destination_objects().iter().copied())
             .collect::<std::collections::BTreeSet<_>>();
         assert_eq!(destinations, [permanent].into_iter().collect());
+        assert_eq!(changes.len(), 1);
+        assert!(
+            changes[0].per_object_events(&game).is_none(),
+            "both physical origins belong to one entering permanent"
+        );
         let entries = events
             .iter()
             .filter_map(|event| {

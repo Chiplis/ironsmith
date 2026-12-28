@@ -88,7 +88,7 @@ test('public identity is pinned before responder transmission and before receive
 
 test('local and incoming optimistic paths classify disclosure before provisional identity use', () => {
   const optimistic = source('hooks/peer-lobby/optimistic-state.js');
-  const calculation = optimistic.slice(optimistic.indexOf('calculate: async candidate'), optimistic.indexOf('      restoreVerified,'));
+  const calculation = optimistic.slice(optimistic.indexOf('const calculate = async candidate'), optimistic.indexOf('if (!controllerRef.current)'));
   assert.ok(calculation.indexOf('getPaymentDisclosureForCommand(candidate.command)') < calculation.indexOf('return calculateOptimisticAction'));
   assert.match(calculation, /if \(disclosure\?\.required \|\| disclosure\?\.active\) return null/);
   assert.ok(optimistic.indexOf('getPaymentDisclosureForCommand(command)') < optimistic.indexOf('const publicClaims = []'));

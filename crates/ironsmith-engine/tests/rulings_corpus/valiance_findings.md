@@ -1,0 +1,7 @@
+# Target trigger triage, wave 11c
+
+* **Nadu (44341, 44344)** failed to refresh the allowance after replacement and failed to track two grantors independently. The same recipient used up both triggers, then a fresh Nadu produced no trigger instead of one. With two grantors, the first targeting generated two triggers but the second generated none. The probe uses a nonlegendary second source to keep both in play. This points to a shared once-per-turn identity across grants.
+* **Vesuvan Duplimancy (72790)** copied the new target Other instead of the original Witness. The spell initially has exactly one target and the copy trigger is on the stack before retargeting. The shared retarget branch masked separate probes 72791, 72793 and 72794, now isolated.
+* **Grip of Chaos (28872)** kept a removed object as target despite exactly one new legal object at resolution. The unchanged single-target control passed. Ruling 28871 now runs just that control.
+* **Jace (34782)** created an Illusion whose trigger went on the stack above the spell but failed to sacrifice the Illusion. The generated token program tags the triggering source and references a tagged object for sacrifice.
+* **Valiant (30232, 44997, 57363)** triggered when retargeted but failed to apply the counter or toughness increase. The generated Heartfire Hero program targets the tagged triggering source. The updated fixtures use full spell and activation announcements to test whether manually assembled stack entries omitted necessary context.

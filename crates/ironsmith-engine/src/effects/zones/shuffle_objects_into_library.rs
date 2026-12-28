@@ -100,6 +100,7 @@ fn expected_zone_for_object(
 
 #[derive(Debug)]
 struct PreparedShuffleObjectsAction {
+    missing_required_card: bool,
     objects: Vec<ObjectSnapshot>,
     players_to_shuffle: Vec<crate::ids::PlayerId>,
     shuffler: Option<crate::ids::PlayerId>,
@@ -201,6 +202,9 @@ fn prepare_shuffle_objects_action_from_ids(
     }
     players_to_shuffle.sort_by_key(|p| seat(*p));
     Ok(PreparedShuffleObjectsAction {
+        missing_required_card: objects.is_empty()
+            && effect.target.count().min > 0
+            && matches!(effect.target.base(), ChooseSpec::Object(filter) if filter.zone == Some(Zone::Hand)),
         shuffler: shuffler(effect, game, ctx)?,
         objects,
         players_to_shuffle,
@@ -371,7 +375,7 @@ impl ShuffleObjectsIntoLibraryProposal {
                 if !result.new_object_ids.is_empty() {
                     ctx.refresh_target_snapshot(snapshot.clone());
                     if object_id == ctx.source {
-                        ctx.refresh_source_snapshot(snapshot);
+                        ctx.refresh_source_snapshot(snapshot.clone());
                     }
                 }
                 if result.final_zone == Zone::Library {
@@ -380,12 +384,23 @@ impl ShuffleObjectsIntoLibraryProposal {
                             game.move_library_card_to_bottom(owner, new_id, "card moved into library before shuffle");
                         }
                     }
+                }
+                // "That many" includes permanents that left the battlefield
+                // even if a replacement sent them to another destination.
+                if result.final_zone == Zone::Library
+                    || (snapshot.zone == Zone::Battlefield && result.final_zone != Zone::Battlefield)
+                {
                     moved_ids.extend(result.new_object_ids.iter().copied());
                 }
             }
             receipts.push(((object_id, receipt), ranges));
         }
-        let mut original = if moved_ids.is_empty() {
+        // A mandatory card selection from an empty hand was impossible.
+        // A library shuffle event cannot satisfy the card-movement cost
+        // in a subsequent "if you do" clause.
+        let mut original = if self.prepared.missing_required_card {
+            EffectOutcome::impossible()
+        } else if moved_ids.is_empty() {
             EffectOutcome::count(0)
         } else {
             EffectOutcome::with_objects(moved_ids)
@@ -474,7 +489,7 @@ impl crate::effects::TargetingCapability for ShuffleObjectsIntoLibraryEffect {
     }
 
     fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        Some(&self.target)
+        self.target.is_target().then_some(&self.target)
     }
 
     fn target_description(&self) -> &'static str {

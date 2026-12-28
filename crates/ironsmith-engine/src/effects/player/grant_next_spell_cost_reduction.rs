@@ -83,6 +83,12 @@ impl EffectExecutor for GrantNextSpellCostReductionEffect {
             };
             for player in players {
                 let mut filter = self.filter.clone();
+                // The registry is indexed by the affected caster. Evaluating
+                // the same "opponent" qualifier again from that player's
+                // perspective would require them to be their own opponent.
+                if filter.cast_by.as_ref() == Some(&self.player) {
+                    filter.cast_by = None;
+                }
                 lock_target_player_filters_for_player(&mut filter, player);
                 if !lock_source_type_choice(&mut filter, game, ctx) { continue; }
                 // The registered rule outlives this resolution, so a relative
@@ -116,6 +122,12 @@ impl EffectExecutor for GrantNextSpellCostReductionEffect {
         } else {
             for player in players {
                 let mut filter = self.filter.clone();
+                // The registry is indexed by the affected caster. Evaluating
+                // the same "opponent" qualifier again from that player's
+                // perspective would require them to be their own opponent.
+                if filter.cast_by.as_ref() == Some(&self.player) {
+                    filter.cast_by = None;
+                }
                 lock_target_player_filters_for_player(&mut filter, player);
                 lock_iterated_player_filters(&mut filter, ctx.iteration.iterated_player);
                 game.add_temporary_spell_cost_reduction_until(

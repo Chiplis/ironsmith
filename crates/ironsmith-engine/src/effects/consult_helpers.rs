@@ -185,7 +185,11 @@ pub fn execute_library_consult_with_outputs(
                         .or(ctx.event_value_amount);
                     let top_to_bottom: Vec<_> = game
                         .player(player)
-                        .map(|library_owner| library_owner.library.iter().rev().copied().collect())
+                        // A token moved into the library awaits state-based actions,
+                        // but is never a card that can be revealed (CR 111.6).
+                        .map(|library_owner| library_owner.library.iter().rev().copied()
+                            .filter(|id| !game.object(*id).is_some_and(|o| o.kind == crate::object::ObjectKind::Token))
+                            .collect())
                         .unwrap_or_default();
 
                     let mut batch = crate::effects::verified_consult::VerifiedConsultBatch::new(mode);

@@ -1,0 +1,3 @@
+- 15001 Cyclopean Giant. Vesuvan Shapeshifter kept its own name on entry with Cyclopean Giant the only other creature. This blocks checking the copied death ability. Same prerequisite as 72796–72800. Changed entry to normal spell resolution with optional choices accepted.
+- 15237–15240 Danse Macabre. At 10 + 2, one creature correctly came back, but the selected creature ID had changed when sacrificed. Select by stable identity in both menus. The timing and sacrifice controls reached before this check passed.
+- 15316 and 15322 Daring Thief. No ability was stacked after untapping. Now deliver the untap event explicitly and distinguish missing trigger from rejected legal targets. The rerun must establish the original exchange before attributing any failure to retargeting.

@@ -367,6 +367,44 @@ pub fn retain_targets_admissible_under_aggregate(
     legal_targets.retain(|target| constraint.allows(std::slice::from_ref(target)));
 }
 
+fn distinct_target_values(
+    game: &GameState,
+    spec: &ChooseSpec,
+    legal_targets: &[Target],
+) -> Option<Vec<(Target, i32)>> {
+    let ChooseSpec::Object(filter) = spec.base() else { return None; };
+    // Fixed-size controller constraints already produce explicit legal sets.
+    let by_controller = filter.target_set_different_controllers
+        && target_count_for_spec(game, spec).is_none();
+    if !filter.distinct_mana_values && !by_controller {
+        return None;
+    }
+    Some(legal_targets.iter().filter_map(|&target| {
+        let Target::Object(id) = target else { return None; };
+        let value = if filter.distinct_mana_values {
+            crate::targeting::aggregate_object_value(game, id, ironsmith_core::ChoiceAggregateMetric::ManaValue)
+        } else {
+            game.controller_of(game.object(id)?).index() as i32
+        };
+        Some((target, value))
+    }).collect())
+}
+
+fn slot_constraints(
+    one_per_card_type: Option<Vec<(Target, u32)>>,
+    distinct_values: Option<Vec<(Target, i32)>>,
+) -> Option<crate::targeting::ResolvedTargetAggregateConstraint> {
+    (one_per_card_type.is_some() || distinct_values.is_some()).then_some(
+        crate::targeting::ResolvedTargetAggregateConstraint {
+            metric: ironsmith_core::ChoiceAggregateMetric::ManaValue,
+            maximum: i32::MAX,
+            target_values: Vec::new(),
+            one_per_card_type,
+            distinct_values,
+        },
+    )
+}
+
 /// Resolve a set-wide target restriction for the current announcement and
 /// record each legal target's contribution for decision validation.
 pub fn resolved_target_aggregate_constraint(
@@ -377,9 +415,9 @@ pub fn resolved_target_aggregate_constraint(
     legal_targets: &[Target],
 ) -> Option<crate::targeting::ResolvedTargetAggregateConstraint> {
     let one_per_card_type = one_per_card_type_slot_masks(game, spec, legal_targets);
+    let distinct_values = distinct_target_values(game, spec, legal_targets);
     let Some(constraint) = spec.target_set_aggregate_constraint() else {
-        return one_per_card_type
-            .map(crate::targeting::ResolvedTargetAggregateConstraint::one_per_card_type_only);
+        return slot_constraints(one_per_card_type, distinct_values);
     };
     let maximum = match constraint.maximum.unhinted() {
         crate::effect::Value::Fixed(maximum) => *maximum,
@@ -410,6 +448,7 @@ pub fn resolved_target_aggregate_constraint(
         maximum,
         target_values,
         one_per_card_type,
+        distinct_values,
     })
 }
 
@@ -973,7 +1012,9 @@ pub(crate) fn protection_from_subject_with_origin(
             mana_value_matches_scope(game, target_id, source.protection_mana_value(game), filter)
         }
         crate::ability::ProtectionFrom::ManaValuesOtherThanChosenNumber => {
-            game.chosen_number(target_id) != Some(source.protection_mana_value(game))
+            game.chosen_number(target_id).is_some_and(|number| {
+                number != source.protection_mana_value(game)
+            })
         }
         crate::ability::ProtectionFrom::ColorsOutsideCommanderIdentity => {
             !colors_outside_commander_identity(game, game.controller_of(target))
@@ -989,6 +1030,21 @@ pub(crate) fn protection_from_subject_with_origin(
             // granting object when its continuous grant was constructed.
             let mut filter_ctx =
                 game.filter_context_for(game.controller_of(target), Some(target_id));
+            // CR 702.16a: a card type used as a protection quality also
+            // describes sources outside the battlefield. Keep the type and
+            // controller constraints, removing the implicit permanent zone.
+            let mut quality;
+            let filter = if source.zone() != Zone::Battlefield
+                && filter.zone == Some(Zone::Battlefield)
+                && !filter.card_types.is_empty()
+                && filter.stack_kind.is_none()
+            {
+                quality = filter.clone();
+                quality.zone = None;
+                &quality
+            } else {
+                filter
+            };
             let prospective_spell =
                 source.zone() != Zone::Stack && view.is_casting_spell(source.object_id());
             if view.is_casting_spell(source.object_id()) {
@@ -1349,15 +1405,16 @@ pub fn resolved_target_aggregate_constraint_with_context(
     crate::effects::ExecutionError,
 > {
     let one_per_card_type = one_per_card_type_slot_masks(game, spec, legal_targets);
+    let distinct_values = distinct_target_values(game, spec, legal_targets);
     let Some(constraint) = spec.target_set_aggregate_constraint() else {
-        return Ok(one_per_card_type
-            .map(crate::targeting::ResolvedTargetAggregateConstraint::one_per_card_type_only));
+        return Ok(slot_constraints(one_per_card_type, distinct_values));
     };
     let maximum = crate::effects::helpers::resolve_value(game, &constraint.maximum, ctx)?;
     Ok(Some(crate::targeting::ResolvedTargetAggregateConstraint {
         metric: constraint.metric,
         maximum,
         one_per_card_type,
+        distinct_values,
         target_values: legal_targets
             .iter()
             .map(|target| {
@@ -1886,7 +1943,7 @@ fn compute_object_targets_with_filter_context(
     }
     view.prewarm_characteristics(&prewarm_ids);
 
-    let candidate_ids = view.candidate_ids_for_filter_with_context(filter, &filter_ctx);
+    let mut candidate_ids = view.candidate_ids_for_filter_with_context(filter, &filter_ctx);
     // "Target activated or triggered ability" is a disjunction of two
     // stack-kind filters, so the branches say whether it names stack objects.
     fn names_stack_objects(filter: &ObjectFilter) -> bool {
@@ -1895,6 +1952,16 @@ fn compute_object_targets_with_filter_context(
             || filter.any_of.iter().any(names_stack_objects)
     }
     let stack_filter = names_stack_objects(filter);
+    if stack_filter {
+        // Resolution takes the entry off game.stack before processing its
+        // instructions. The spell remains targetable until it actually leaves
+        // Zone::Stack (CR 608.2). Use only retained spells still in that zone,
+        // never an ability sharing a source or a card mid-announcement.
+        candidate_ids.extend(game.turn_store.cast_spell_lki.keys().copied().filter(|id| {
+            game.object(*id).is_some_and(|object| object.zone == Zone::Stack)
+                && !game.stack.iter().any(|entry| !entry.is_ability && entry.object_id == *id)
+        }));
+    }
     // An ability on the stack is neither a spell nor a permanent (CR 113.1a,
     // 115.1): match stack entries only against the branches that name stack
     // objects, so a "spell or permanent" union doesn't offer the abilities of

@@ -2895,6 +2895,34 @@ fn compile_conditional_ast(
     // hand." (Bre of Clan Stoutarm): the card goes to its owner's hand
     // whenever it isn't cast, including when the eligible cast is declined.
     let true_effects = match (true_effects.as_slice(), false_effects.as_slice()) {
+        // If a searched card qualifies for optional placement, "otherwise,
+        // put that card into your hand" also covers declining the placement.
+        // Both destinations must refer to the same card, not its move result.
+        ([may], [fallback])
+            if (|| {
+                let crate::effect::Condition::TaggedObjectMatches(tag, _) = &condition else {
+                    return false;
+                };
+                let Some(optional) = may.downcast_ref::<crate::effects::MayEffect<Effect>>() else {
+                    return false;
+                };
+                let [placement] = optional.effects.as_slice() else { return false };
+                let Some(placement) = placement.downcast_ref::<crate::effects::MoveToZoneEffect>()
+                else { return false };
+                let Some(otherwise) = fallback.downcast_ref::<crate::effects::MoveToZoneEffect>()
+                else { return false };
+                placement.zone == Zone::Battlefield
+                    && matches!(placement.target.unhinted(), ChooseSpec::Tagged(input) if input == tag)
+                    && otherwise.zone == Zone::Hand
+                    && otherwise.target == placement.target
+            })() =>
+        {
+            let id = ctx.next_effect_id();
+            vec![
+                Effect::with_id(id.0, may.clone()),
+                Effect::if_then(id, crate::effect::EffectPredicate::WasDeclined, false_effects.clone()),
+            ]
+        }
         ([may], [fallback])
             if may
                 .downcast_ref::<crate::effects::MayEffect<Effect>>()

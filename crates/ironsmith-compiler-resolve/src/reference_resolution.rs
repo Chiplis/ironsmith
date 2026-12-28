@@ -4979,6 +4979,26 @@ fn annotate_effect_sequence_with_env_internal(
             _ => None,
         };
         let mut resolution_env = in_env.clone();
+        // "You may have it deal damage. If you do, ..." tests acceptance
+        // of the offer even when prevention reduces that damage to zero.
+        // Explicit damage-result predicates still read the damage receipt.
+        if let EffectAst::Conditionals(ConditionalEffectAst::IfResult { predicate, .. }) = &mut effect
+            && *predicate == IfResultPredicate::Did
+            && let Some(AnnotatedEffect {
+                effect: EffectAst::Permissions(
+                    PermissionEffectAst::May { effects } | PermissionEffectAst::MayByPlayer { effects, .. }
+                ),
+                ..
+            }) = annotated.last()
+            && matches!(effects.as_slice(), [EffectAst::SubjectVerb(SubjectVerbEffectAst {
+                action: SubjectVerbActionAst::Damage(
+                    DamageActionAst::DealDamage { .. } | DamageActionAst::DealDamageEqualToPower { .. }
+                ),
+                ..
+            })])
+        {
+            *predicate = IfResultPredicate::AcceptedChoice;
+        }
         // A positive follow-up to a turn-order offer refers to the accepting
         // participant. Its result carries per-player outcomes, which the
         // conditional executor uses to bind this local player reference.
@@ -4991,9 +5011,14 @@ fn annotate_effect_sequence_with_env_internal(
         ) && matches!(
             annotated.last(),
             Some(AnnotatedEffect {
-                effect: EffectAst::Permissions(PermissionEffectAst::AnyPlayerMay { .. }),
+                effect: EffectAst::Permissions(PermissionEffectAst::AnyPlayerMay { effects, .. }),
                 ..
-            })
+            // The sacrifice offer is simultaneous. "If a player does"
+            // observes the whole event once even if several players paid.
+            }) if !matches!(effects.as_slice(), [EffectAst::SubjectVerb(SubjectVerbEffectAst {
+                action: SubjectVerbActionAst::ZoneMoves(ZoneMoveActionAst::Sacrifice { .. }),
+                ..
+            })])
         );
         if is_offer_followup {
             resolution_env.last_player_filter = RefState::Known(PlayerFilter::IteratedPlayer);
@@ -5868,7 +5893,15 @@ fn result_gate_exports_outcome_to_fallback(effect: &EffectAst, next: Option<&Eff
             !reflexive && *predicate == IfResultPredicate::Otherwise
         })
     });
-    is_result_gate && (is_fallback || gated_creation_this_way_fallback(effect, next))
+    // "If [a card was revealed], draw a card. If you didn't draw a
+    // card this way, ..." tests the conditional draw's own outcome.
+    // Keep parallel conditions about the original action bound to it.
+    let follows_gated_action = next.and_then(typed_result_gate_action).is_some_and(|action| {
+        action == PriorEffectAction::Drawn
+            && typed_result_gate_action(effect) != Some(action)
+            && effect_can_supply_object_memory_for_action(effect, action)
+    });
+    is_result_gate && (is_fallback || follows_gated_action || gated_creation_this_way_fallback(effect, next))
 }
 
 /// "You may pay {1}{G}. If you do, create a token that's a copy of that
@@ -7046,6 +7079,7 @@ fn visit_subject_verb_action_values(action: &SubjectVerbActionAst, visit: &mut i
             ..
         })
         | SubjectVerbActionAst::Stack(StackActionAst::CopySpell { count, .. })
+        | SubjectVerbActionAst::Stack(StackActionAst::ReduceMatchingSpellCostThisTurn { reduction: count, .. })
         | SubjectVerbActionAst::Counters(CounterActionAst::PutCounters { count, .. })
         | SubjectVerbActionAst::Counters(CounterActionAst::PutCounterChoice { count, .. })
         | SubjectVerbActionAst::Counters(CounterActionAst::PutCountersAll { count, .. })
@@ -7711,6 +7745,19 @@ fn resolve_effect_sequence_references_with_state_in_place(
         let (effect, remaining) = current_and_remaining
             .split_first_mut()
             .expect("effect index is within the resolution sequence");
+        // "Damage equal to [a count] and you gain that much life" refers
+        // to the stated quantity, even if the damage is prevented. Reuse
+        // the count for an exile set unaffected by the damage action.
+        if let EffectAst::SubjectVerb(first) = &*effect
+            && let SubjectVerbActionAst::Damage(DamageActionAst::DealDamage { amount, .. }) = &first.action
+            && matches!(amount.unhinted(), Value::Count(filter) if filter.zone == Some(crate::zone::Zone::Exile))
+            && let Some(EffectAst::SubjectVerb(second)) = remaining.first_mut()
+            && let SubjectVerbActionAst::LifeResources(LifeResourceActionAst::GainLife { amount: life }) =
+                &mut second.action
+            && matches!(life.unhinted(), Value::EventValue(EventValueSpec::Amount))
+        {
+            *life = amount.clone();
+        }
         validate_die_result_successor(effect, remaining.first())?;
         let assigned_effect_id = maybe_assign_effect_result_id(
             effect,

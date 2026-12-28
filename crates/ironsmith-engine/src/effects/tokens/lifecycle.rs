@@ -563,15 +563,55 @@ pub(crate) fn create_replacement_additional_tokens(
 }
 
 pub(crate) fn publish_created_token_groups(
-    _game: &mut GameState,
+    game: &mut GameState,
     ctx: &ExecutionContext,
     creation: crate::events::CreateTokensEvent,
     reported: &mut Vec<TriggerEvent>,
+    pending_start: usize,
+    created_ids: &[ObjectId],
 ) {
     if creation.total_count() > 0 {
         let event = TriggerEvent::new_with_provenance(creation, ctx.provenance);
         reported.push(event);
     }
+
+    // Both ordinary tokens and token copies from one creation instruction
+    // enter simultaneously. Only combine the actual battlefield entries,
+    // leaving redirected moves and unrelated events alone.
+    if created_ids.len() < 2 {
+        return;
+    }
+    use crate::events::zones::ZoneChangeEvent;
+    let batch: std::collections::HashSet<_> = created_ids.iter().copied().collect();
+    let removed = game.remove_pending_trigger_events_matching_from(pending_start, |event| {
+        event.downcast::<ZoneChangeEvent>().is_some_and(|change| {
+            change.from == Zone::Command
+                && change.to == Zone::Battlefield
+                && change.objects.iter().all(|id| batch.contains(id))
+        })
+    });
+    let mut entries = removed.iter().filter_map(|event| event.downcast::<ZoneChangeEvent>());
+    let Some(first) = entries.next() else {
+        return;
+    };
+    // Retain destination identities separately from origin snapshots so
+    // per-object triggers can still identify copies after they leave.
+    let mut event = first.clone();
+    event.snapshots = first.snapshots().to_vec();
+    for entry in entries {
+        event.objects.extend_from_slice(&entry.objects);
+        event.result_objects.extend_from_slice(&entry.result_objects);
+        event.snapshots.extend_from_slice(entry.snapshots());
+        event.destination_snapshots.extend_from_slice(&entry.destination_snapshots);
+        for (tag, objects) in &entry.object_tags {
+            event.object_tags.entry(tag.clone()).or_default().extend_from_slice(objects);
+        }
+        event.destination_emerge_sacrifices.extend(entry.destination_emerge_sacrifices.clone());
+    }
+    game.queue_trigger_event(
+        ctx.provenance,
+        TriggerEvent::new_with_provenance(event, ctx.provenance),
+    );
 }
 
 /// Apply common post-create entry processing for a token that entered the battlefield.
@@ -614,7 +654,8 @@ pub(crate) fn apply_token_battlefield_entry_with_outputs(
     let source_stable_id = game
         .object(ctx.source)
         .map(|source| source.stable_id)
-        .or_else(|| ctx.source_snapshot.as_ref().map(|source| source.stable_id));
+        .or_else(|| ctx.source_snapshot.as_ref().map(|source| source.stable_id))
+        .or_else(|| game.source_last_known_snapshot(ctx.source).map(|source| source.stable_id));
     let token_stable_id = game.object(token_id).map(|token| token.stable_id);
     if let (Some(source_stable_id), Some(token_stable_id)) = (source_stable_id, token_stable_id) {
         game.add_token_created_with_source_link(source_stable_id, token_stable_id);

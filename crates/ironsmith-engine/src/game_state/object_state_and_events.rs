@@ -321,15 +321,15 @@ impl GameState {
                     .regeneration_shields
                     .remove(&id);
             }
-            let regenerated = self
-                .battlefield_flags_mut()
-                .regenerated_this_turn
-                .entry(id)
-                .or_insert(0);
-            *regenerated = regenerated.saturating_add(1);
+            self.record_regeneration(id);
         }
 
         used_shield
+    }
+
+    pub(crate) fn record_regeneration(&mut self, id: ObjectId) {
+        let count = self.battlefield_flags_mut().regenerated_this_turn.entry(id).or_default();
+        *count = count.saturating_add(1);
     }
 
     /// Get how many times an object regenerated this turn.
@@ -2277,6 +2277,7 @@ impl GameState {
                 .contains_key(&permanent)
             || self.battlefield_flags.phase_out_holds_until_nth_spell.contains_key(&permanent)
             || self.battlefield_flags.phase_out_holds_until_end_of_turn.contains_key(&permanent)
+            || self.battlefield_flags.missed_phase_duration_returns.contains(&permanent)
     }
 
     /// Keep a directly phased-out permanent phased out until `player` rolls
@@ -2324,7 +2325,7 @@ impl GameState {
             .filter(|permanent| self.is_phase_out_held(*permanent))
             .collect::<Vec<_>>();
         released.retain(|permanent| !still_held.contains(permanent));
-        self.phase_in_simultaneously(&released);
+        self.commit_phase_duration_returns(released.into_iter().map(|id| (id, false)).collect());
     }
 
     /// The held incarnation skips ordinary untap phasing until a future matching cast.
@@ -2342,7 +2343,7 @@ impl GameState {
         released.sort();
         for id in &released { self.battlefield_flags_mut().phase_out_holds_until_nth_spell.remove(id); }
         released.retain(|id| !self.is_phase_out_held(*id));
-        self.phase_in_simultaneously(&released);
+        self.commit_phase_duration_returns(released.into_iter().map(|id| (id, false)).collect());
     }
 
     /// Keep this exact incarnation out through any extra untap occurrences.
@@ -2361,10 +2362,9 @@ impl GameState {
             .filter(|(_,deadline)|**deadline<=turn).map(|(id,_)|*id).collect::<Vec<_>>();
         released.sort();
         for id in &released {self.battlefield_flags_mut().phase_out_holds_until_end_of_turn.remove(id);}
-        released.retain(|id|!self.is_phase_out_held(*id)&&self.can_phase_in(*id)&&self.is_phased_out(*id));
-        if released.is_empty(){return false;}
-        self.phase_in_simultaneously(&released);
-        true
+        released.retain(|id| !self.is_phase_out_held(*id) && self.is_phased_out(*id));
+        self.commit_phase_duration_returns(released.iter().map(|&id| (id, false)).collect());
+        released.iter().any(|&id| !self.is_phased_out(id))
     }
 
     /// Record that `source` phased `permanent` out.
@@ -2420,7 +2420,12 @@ impl GameState {
         self.update_cant_effects();
         let mut incoming = Vec::new();
         for (object, tapped) in returns {
-            if !self.can_phase_in_directly(object) { continue; }
+            if !self.can_phase_in_directly(object) {
+                if self.is_phased_out(object) && !self.can_phase_in(object) {
+                    self.battlefield_flags_mut().missed_phase_duration_returns.insert(object);
+                }
+                continue;
+            }
             if tapped { self.tap(object); }
             incoming.push(object);
         }
@@ -2970,6 +2975,7 @@ impl GameState {
             flags.phase_out_holds_until_visit_roll.remove(&id);
             flags.phase_out_holds_until_nth_spell.remove(&id);
             flags.phase_out_holds_until_end_of_turn.remove(&id);
+            flags.missed_phase_duration_returns.remove(&id);
             flags.phased_out_with_source.remove(&id);
             for phased in flags.phased_out_with_source.values_mut() {
                 phased.remove(&id);
@@ -2994,6 +3000,7 @@ impl GameState {
             choices.chosen_land_types.remove(&id);
             choices.chosen_basic_land_type_sequences.remove(&id);
             choices.chosen_creature_types.remove(&id);
+            choices.chosen_types_by_player.remove(&id);
             choices.secret_chosen_subtypes.remove(&id);
             choices.secret_chosen_players.remove(&id);
             choices.chosen_creature_type_sets.remove(&id);
@@ -3356,6 +3363,13 @@ impl GameState {
             .insert(viewer);
     }
 
+    // A departed player's decisions may pass to the next player in turn
+    // order (CR 800.4h), but permission to see hidden information does not.
+    fn shares_look_permission(&self, entitled: PlayerId, viewer: PlayerId) -> bool {
+        self.player(entitled).is_some_and(|player| player.is_in_game())
+            && (entitled == viewer || self.controlling_player_for(entitled) == viewer)
+    }
+
     /// Whether `viewer` may look at the front face of face-down permanent
     /// `id`: its controller always may (CR 708.5), and a rule effect may let
     /// other players look at it any time (CR 708.6; Found Footage).
@@ -3370,17 +3384,14 @@ impl GameState {
             || self.players.iter().any(|player| player.has_won)
             || self.players.iter().all(|player| !player.is_in_game());
         game_ended
-            || viewer == controller
-            || viewer == self.controlling_player_for(controller)
+            || self.shares_look_permission(controller, viewer)
             || self
                 .effect_store
                 .cant_effects
                 .face_down_viewers
                 .get(&id)
                 .is_some_and(|viewers| {
-                    viewers.iter().any(|entitled| {
-                        *entitled == viewer || self.controlling_player_for(*entitled) == viewer
-                    })
+                    viewers.iter().any(|&player| self.shares_look_permission(player, viewer))
                 })
     }
 
@@ -3390,16 +3401,11 @@ impl GameState {
             .face_down_exile_viewers
             .get(&id)
             .is_some_and(|viewers| {
-                viewers.iter().any(|entitled_player| {
-                    *entitled_player == viewer
-                        || self.controlling_player_for(*entitled_player) == viewer
-                })
+                viewers.iter().any(|&player| self.shares_look_permission(player, viewer))
             })
             || self
                 .face_down_exile_source_controllers(id)
-                .into_iter().any(|player| {
-                    player == viewer || self.controlling_player_for(player) == viewer
-                })
+                .into_iter().any(|player| self.shares_look_permission(player, viewer))
     }
 
     /// A resolution-created look permission follows the source permanent's
@@ -3605,8 +3611,31 @@ impl GameState {
         self.set_chosen_subtype(permanent_id, subtype);
     }
 
+    pub(crate) fn set_participant_subtype(
+        &mut self,
+        source: ObjectId,
+        player: PlayerId,
+        subtype: crate::types::Subtype,
+    ) {
+        self.record_chosen_subtype(source, subtype);
+        self.choice_store_mut()
+            .chosen_types_by_player
+            .entry(source)
+            .or_default()
+            .insert(player, subtype);
+    }
+
+    pub(crate) fn participant_subtype(&self, source: ObjectId, player: PlayerId) -> Option<crate::types::Subtype> {
+        self.choice_store.chosen_types_by_player.get(&source)?.get(&player).copied()
+    }
+
     /// Record a chosen subtype of any family for a source object.
     pub fn set_chosen_subtype(&mut self, permanent_id: ObjectId, subtype: crate::types::Subtype) {
+        self.choice_store_mut().chosen_types_by_player.remove(&permanent_id);
+        self.record_chosen_subtype(permanent_id, subtype);
+    }
+
+    fn record_chosen_subtype(&mut self, permanent_id: ObjectId, subtype: crate::types::Subtype) {
         self.mark_continuous_state_dirty();
         let choices = self.choice_store_mut();
         choices.chosen_creature_types.insert(permanent_id, subtype);
@@ -6033,10 +6062,11 @@ impl GameState {
         }
         // CR 700.11: whether a permanent card was put into a graveyard depends
         // on the card as it exists there (an Adventure or a manifested instant
-        // differs from its origin LKI). Freeze those arrival snapshots now.
+        // differs from its origin LKI). The same applies to mana values
+        // noted in exile when a face-down permanent leaves the battlefield.
         if let Some(zone_change) = event.downcast::<ZoneChangeEvent>()
-            && zone_change.to == Zone::Graveyard
-            && zone_change.from != Zone::Graveyard
+            && matches!(zone_change.to, Zone::Graveyard | Zone::Exile)
+            && zone_change.from != zone_change.to
             && zone_change.destination_snapshots.is_empty()
             && !zone_change.result_objects.is_empty()
         {
@@ -6045,7 +6075,7 @@ impl GameState {
                 .iter()
                 .filter_map(|id| {
                     self.object(*id)
-                        .filter(|object| object.zone == Zone::Graveyard)
+                        .filter(|object| object.zone == zone_change.to)
                         .map(|object| crate::snapshot::ObjectSnapshot::from_object(object, self))
                 })
                 .collect();

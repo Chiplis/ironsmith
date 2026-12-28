@@ -68,6 +68,17 @@ pub(crate) fn apply_outcome_tags(
         ctx.set_tagged_objects(effect.tag.clone(), objects);
         return;
     }
+    // The ordinary tag names the targeted spell even if the counter
+    // failed. Keep a separate receipt for “the spell countered this way”.
+    if effect.effect.downcast_ref::<crate::effects::CounterEffect>().is_some() {
+        let countered = outcome.events_of_type::<crate::events::SpellCounteredEvent>()
+            .filter_map(|event| event.snapshot.clone())
+            .collect();
+        ctx.set_tagged_objects(
+            TagKey::from(format!("__countered_history__{}", effect.tag.as_str())),
+            countered,
+        );
+    }
     runtime.outcome_only = effect.outcome_only;
     let drawn_snapshots = crate::effects::outcome_recording::action_objects(
         outcome,
@@ -80,7 +91,20 @@ pub(crate) fn apply_outcome_tags(
             .flat_map(|event| event.snapshots.iter().cloned())
             .collect()
     });
-    for damage in outcome.events_of_type::<DamageEvent>() {
+    // A target reference ("that creature", "its controller") remains
+    // bound to the legal announced subject, even after prevention or
+    // redirection. Outcome-only tags still name the actual damage recipients.
+    let damage_reference = effect.effect
+        .downcast_ref::<crate::effects::DealDamageEffect>()
+        .filter(|damage| !effect.outcome_only && damage.target.is_target());
+    if let Some(damage) = damage_reference {
+        let players = crate::effects::helpers::matching_player_targets_for_spec(game, &damage.target, ctx);
+        if effect.tag.as_str() != "__it__" && effect.tag.as_str() != "__copied_stack_object__" {
+            ctx.set_tagged_players("__it__", players.clone());
+        }
+        ctx.set_tagged_players(effect.tag.clone(), players);
+    }
+    for damage in outcome.events_of_type::<DamageEvent>().filter(|_| damage_reference.is_none()) {
         if damage.amount == 0 {
             continue;
         }
@@ -402,6 +426,19 @@ impl crate::effects::TargetingCapability for TaggedEffect {
 }
 
 impl crate::effects::CostCapability for TaggedEffect {
+    fn references_cost_x(&self) -> bool {
+        self.effect.0.references_cost_x()
+    }
+
+    fn max_cost_x(
+        &self,
+        game: &GameState,
+        source: crate::ids::ObjectId,
+        controller: crate::ids::PlayerId,
+    ) -> Option<u32> {
+        self.effect.0.max_cost_x(game, source, controller)
+    }
+
     fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
         self.effect
             .0

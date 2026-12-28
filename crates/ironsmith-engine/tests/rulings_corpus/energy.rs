@@ -107,6 +107,15 @@ impl DecisionMaker for Choices {
         self.number
     }
     fn decide_priority(&mut self, g: &GameState, _: &PriorityContext) -> LegalAction {
+        self.observe_priority(g);
+        LegalAction::PassPriority
+    }
+    fn on_auto_pass(&mut self, g: &GameState, _: PlayerId) {
+        self.observe_priority(g);
+    }
+}
+impl Choices {
+    fn observe_priority(&mut self, g: &GameState) {
         // Only priority between payment and applying the bonus matters. A
         // separate energy-gain trigger (e.g. Brotherhood Scribe) may still
         // be on the stack after the attack trigger has finished resolving.
@@ -119,7 +128,6 @@ impl DecisionMaker for Choices {
             assert_eq!(trigger.object_id, attacker);
             assert_eq!(trigger.targets, [Target::Object(attacker)]);
         }
-        LegalAction::PassPriority
     }
 }
 
@@ -256,6 +264,17 @@ pub(super) fn run(c: &Case) {
     }
     let (key, mode) = c.scenario.split_once(':').unwrap();
     let (mut g, source, total) = setup(c, mode);
+    if matches!(key, "once" | "timing") {
+        // Settle the Hub's energy-gain triggers before creating the attacker.
+        // Otherwise Fabrication Module could target a creature that did not
+        // exist when the game should have put its trigger on the stack.
+        run_priority_loop_with(&mut g, &mut TriggerQueue::new(), &mut Choices::default())
+            .unwrap()
+            .expect_complete();
+        assert!(g.stack.is_empty());
+        assert_eq!(energy(&g), total);
+        g.turn.priority_player = Some(A);
+    }
     match key {
         "unit" => {
             assert_eq!(spend(&mut g, source, 1), OutcomeStatus::Succeeded);

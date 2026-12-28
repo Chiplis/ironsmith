@@ -1050,6 +1050,29 @@ pub fn parse_search_library_slots_shape(
     })
 }
 
+/// A search followed by a shared graveyard instruction, with a distinct
+/// independently fillable slot for each specified card color.
+pub fn parse_search_library_slots_to_graveyard_shape(
+    tokens: &[OwnedLexToken],
+) -> Option<Vec<Vec<OwnedLexToken>>> {
+    let words = parser_token_word_refs(tokens);
+    consume_head(&words, &["search", "your", "library", "for"])?;
+    let put = sequence_offset(&words, &["put", "those", "cards"])?;
+    complete(words.get(put..)?, sequence(&[
+        "put", "those", "cards", "into", "your", "graveyard", "then", "shuffle",
+    ]))?;
+    let filters = token_slice_for_words(tokens, 4..put)?;
+    let items = parse_slot_items(trim_lexed_commas(filters))?;
+    if !items.iter().all(|item| matches!(
+        parser_token_word_refs(item).as_slice(),
+        ["a" | "an", "white" | "blue" | "black" | "red" | "green", "card"]
+    )) {
+        return None;
+    }
+    crate::word_claims::claim_tokens(tokens);
+    Some(items)
+}
+
 /// "Search your library for a Forest card and a Plains card, put them onto
 /// the battlefield tapped, then shuffle." (Krosan Verge): one search for
 /// several differently-constrained cards (CR 701.23h).

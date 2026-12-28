@@ -482,6 +482,15 @@ impl EffectExecutor for GrantPlayTaggedEffect {
             // the permission names, even when it was chosen in another zone.
             if snapshot.zone != crate::zone::Zone::Exile
                 && game.object(snapshot.object_id).is_none()
+                && let Some(arrival) = ctx
+                    .get_tagged_all(crate::tag::SOURCE_EXILED_THIS_RESOLUTION_TAG)
+                    .and_then(|exiled| exiled.iter().find(|card| card.stable_id == snapshot.stable_id))
+            {
+                // Use the actual arrival, including face-down library cards.
+                // A later visit to exile must not inherit this permission.
+                snapshot = arrival.clone();
+            } else if snapshot.zone != crate::zone::Zone::Exile
+                && game.object(snapshot.object_id).is_none()
                 && let Some(floor) = ctx.resolution_object_id_floor
                 && let Some(current) = game.find_object_by_stable_id(snapshot.stable_id)
                 && current.0 >= floor.0

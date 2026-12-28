@@ -138,7 +138,6 @@ pub use loyalty_activation_allowance::{
 pub use uncontrolled_land_mana_permission::GrantTapUncontrolledLandsForManaEffect;
 pub use stored_die_results::{RerollStoredDieResultsEffect, RollAndStoreDieResultsEffect};
 pub use may_cast_madness::MayCastForMadnessCostEffect;
-pub(crate) use may_cast_madness::granted_madness_route;
 pub use may_cast_matching_spell::MayCastMatchingSpellWithoutPayingManaCostEffect;
 pub use may_cast_miracle::MayCastForMiracleCostEffect;
 pub use pay_energy::{PayAnyEnergyEffect, PayAnyLifeEffect, PayEnergyEffect};
@@ -181,6 +180,7 @@ mod grant_exact_objects;
 pub(crate) use grant_exact_objects::GrantExactObjects;
 
 mod resolved_cast_offer;
+pub(crate) use resolved_cast_offer::offer_free_exile_play;
 mod library_cast_program;
 
 mod register_extra_die_replacement;

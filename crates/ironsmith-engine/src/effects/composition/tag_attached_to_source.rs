@@ -38,11 +38,13 @@ impl crate::effects::ResolutionPreludeBinding for TagAttachedToSourceEffect {
         // a new object in another zone.  In that case the source ID no longer
         // exists, so use the trigger's battlefield LKI to remember what the
         // Aura or Equipment was attached to as it left.
-        let attached_target = crate::effects::helpers::source_attachment_target_with_lki(
-            game,
-            ctx.source,
-            ctx.source_snapshot.as_ref(),
-        );
+        let attached_target = ctx.get_tagged(format!("__step_host__{}", self.tag.as_str()))
+            .map(|host| crate::object::AttachmentTarget::Object(host.object_id))
+            .or_else(|| crate::effects::helpers::source_attachment_target_with_lki(
+                game,
+                ctx.source,
+                ctx.source_snapshot.as_ref(),
+            ));
         let Some(attached_target) = attached_target else {
             // A known detached source cannot inherit an older event's host.
             ctx.set_tagged_objects(self.tag.clone(), Vec::new());

@@ -214,15 +214,9 @@ impl DealDistributedDamageEffect {
         }
 
         if self.distribution == DamageDistributionMode::EvenRoundedDown && !allocations.is_empty() {
-            // CR 601.2d / 608.2b: the even division is fixed over the targets
-            // announced as the spell was cast. A target that became illegal
-            // loses its share; the others don't absorb it.
-            let announced = ctx
-                .announced_target_count(&self.target)
-                .filter(|count| *count > 0)
-                .unwrap_or(allocations.len())
-                .max(allocations.len());
-            let share = u32::try_from(u128::from(total) / announced as u128).unwrap_or(u32::MAX);
+            // There was no choice of shares at announcement. Divide evenly
+            // among the legal recipients on resolution (CR 608.2b).
+            let share = (u128::from(total) / allocations.len() as u128) as u32;
             for (_, amount) in allocations.iter_mut() {
                 *amount = share;
             }

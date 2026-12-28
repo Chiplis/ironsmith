@@ -1,0 +1,5 @@
+# Turn sequencing review
+
+**Sage of Hours (55539).** The fixture selects the legal activated ability and pays through the action loop. All four counters are removed before resolution and no extra turn has yet been added. Resolution then fails with `UnresolvableValue("X value not set")`. Four counters should yield zero extra turns without error. The fixture also checks five and twelve for one and two turns, but the failure interrupts the first iteration. The shipped Sage definition uses a remove-all cost and a repeat count of X divided by five, rounded down. Check how the paid counter count reaches the repeat expression.
+
+Two other observations needed fixture corrections. Hokori (31262) permits the controller to select an already untapped land. The decisions now choose opposite ends of the land list. World at War (75955, 75963) schedules its extra phases through a delayed trigger when resolved in the first main phase. The harness now resolves the trigger generated at the start of the second main phase.

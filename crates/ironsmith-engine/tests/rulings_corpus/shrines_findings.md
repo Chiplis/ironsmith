@@ -1,0 +1,3 @@
+20395. Emeria Shepherd retained a landfall stack entry when the graveyard held only an ineligible card. Artifact, creature and planeswalker probes precede the land negative control. The printed ability is optional on resolution but still requires a legal nonland permanent target. The revised diagnostic identifies the type and targets for rerun.
+
+The Shrine of Limitless Power fixtures selected the trigger rather than the activated discard ability. Planewide Celebration and Verdant Confluence assumed a nonempty requirement list even when a mode has no legal targets. The revised fixtures check actual target membership and resolve the graveyard mode for every eligible permanent type.

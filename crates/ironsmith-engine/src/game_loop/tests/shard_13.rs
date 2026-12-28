@@ -2976,6 +2976,8 @@ pub(super) fn prototype_portal_imprints_artifact_and_copies_it_for_exact_dynamic
     let fuel_id = game.create_object_from_card(&fuel_card, alice, Zone::Hand);
     let portal_id = game.create_object_from_definition(&portal, alice, Zone::Battlefield);
 
+    // Keep mana availability from masking an undefined imprint price.
+    game.player_mut(alice).unwrap().mana_pool.add(ManaSymbol::Colorless, 3);
     assert!(
         !crate::decision::compute_legal_actions(&game, alice).expect("fixture has complete replacement state")
             .into_iter()
@@ -2987,6 +2989,7 @@ pub(super) fn prototype_portal_imprints_artifact_and_copies_it_for_exact_dynamic
         "Prototype Portal should not be activatable before a card is imprinted"
     );
 
+    game.player_mut(alice).unwrap().mana_pool.colorless = 0;
     resolve_prototype_portal_imprint(&mut game, portal_id, alice);
 
     assert!(

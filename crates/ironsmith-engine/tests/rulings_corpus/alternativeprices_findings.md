@@ -1,0 +1,3 @@
+# Historical Egg rulings
+
+The five failures (15462, 43714, 58020, 59823, 64116) concern the Odyssey Eggs. The frozen ruling treats each activated ability as a mana ability usable during payment. Current catalog text restricts activation to instant timing. The ordinary control activates the Egg first, draws and spends both colors on a matching instant. In the historical branch, the two generic mana alone cannot cast that instant using the Egg mid-payment. This is consistent with the current text. Keep the historical expectations for auditing and exclude these conflicts from engine defect counts.

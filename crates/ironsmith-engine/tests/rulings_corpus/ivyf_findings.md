@@ -1,0 +1,10 @@
+### Wave 27f independent review
+
+- **34746 Jace’s Mindseeker**. With Rest in Peace, the milled Divination produces no spell. The graveyard controls 34749 and 34750 pass. The compiled selection and cast steps both specify the graveyard, excluding public exile.
+- **34772 Jace, Architect of Thought**. The search callback could no longer find an original library card during the ultimate. The program runs SearchLibrary inside ForPlayers. The ruling requires retaining both choices before revealing either. Restricted the check to prompts offering an original library card to distinguish search from a later cast prompt.
+- **34956 Jailbreak**. The valid target branch left no second trigger on the stack. Removing the first target correctly yields none. Added separate assertions for the opponent’s battlefield arrival and reflexive trigger generation. The compiled program schedules the trigger after the move.
+- **35177 Jeskai Infiltrator**. With the original dead the ability produced two battlefield objects instead of one. The original must stay in its owner’s graveyard. Compare 35171, 35181 and 35183 with the source present. Check whether the triggering-source tag follows stable identity across a zone change.
+- **35281 Jhoira, Ageless Innovator**. Mind Stone remained off the battlefield after the source with two ingenuity counters was exiled in response. The compiled mana-value bound reads counters on the source. Added a branch with Jhoira present to check artifact selection.
+- **35328 Jinxed Choker**. The activation set chosen_modes for an add/remove choice that belongs to resolution. The program uses ChooseModeEffect. Retest with an empty list accepted as unset and explicit opposite resolution choices.
+
+**Fixture changes**. In 35037 both Jaxis copies were legendary and under the same controller. Give the copy to the other player to isolate blitz from the legend rule. In 35363 explicitly target the opposing Bears so the sacrificed Mind Stone cannot also be the bounce target. The bargain cost and mana value assertions had passed.

@@ -10,17 +10,25 @@ use crate::tag::TagKey;
 use crate::zone::Zone;
 use std::collections::HashSet;
 
+pub(super) fn graveyard_result_tag(tag: &TagKey) -> TagKey {
+    TagKey::from(format!("__graveyard_result__{}", tag.as_str()))
+}
+
 /// Runtime state captured before tagged effect execution.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct TaggedRuntimeState {
     pre_snapshots: Vec<ObjectSnapshot>,
+    // A stack ability has a distinct target ID. Preserve the source's
+    // incarnation separately for references to "that permanent".
+    ability_sources: Vec<(crate::ids::ObjectId, crate::ids::ObjectId)>,
     pre_snapshots_from_decision_hints: bool,
     preserve_departure_lki: bool,
-    retain_selected_destroy_target: bool,
+    retain_selected_target: bool,
     collective_destruction: bool,
     stable_id_fallback: Option<StableIdFallback>,
     pub(crate) outcome_only: bool,
     result_object_reference: bool,
+    tagged_battlefield_entry: bool,
     /// The pre-snapshots are a bounded choice's whole candidate pool and the
     /// player could leave some of it unchosen, so the pool itself is never
     /// the instruction's result.
@@ -100,8 +108,21 @@ fn capture_effect_snapshots_with_provenance(
     effect: &Effect,
     ctx: &ExecutionContext,
 ) -> (Vec<ObjectSnapshot>, bool, bool) {
-    let explicit_target_spec = effect.0.get_target_spec();
-    if explicit_target_spec.is_some_and(|spec| spec.is_target()) {
+    // "Those creatures" following damage to each matching permanent refers
+    // to the set instructed to take damage, even if some damage is prevented.
+    let explicit_target_spec = effect.0.get_target_spec().or_else(|| {
+        effect.downcast_ref::<crate::effects::DealDamageEffect>()
+            .map(|damage| &damage.target)
+            .filter(|spec| spec.is_all())
+    });
+    if let Some(spec) = explicit_target_spec.filter(|spec| spec.is_target()) {
+        if effect.downcast_ref::<crate::effects::DealDamageEffect>().is_some() {
+            let targets = crate::effects::helpers::matching_object_targets_for_spec(game, spec, ctx);
+            let snapshots = targets.into_iter()
+                .filter_map(|id| snapshot_for_object_reference(game, ctx, id))
+                .collect();
+            return (snapshots, false, false);
+        }
         let snapshots = capture_target_object_snapshots(game, ctx);
         if !snapshots.is_empty() {
             return (snapshots, false, false);
@@ -162,7 +183,9 @@ pub(crate) fn capture_tagged_runtime_state(
 ) -> TaggedRuntimeState {
     let (mut pre_snapshots, pre_snapshots_from_decision_hints, pre_snapshots_are_choice_pool) =
         capture_effect_snapshots_with_provenance(game, effect, ctx);
-    if pre_snapshots.is_empty()
+    let damage_reference = effect.downcast_ref::<crate::effects::DealDamageEffect>()
+        .is_some_and(|damage| damage.target.is_target() || damage.target.is_all());
+    if !damage_reference && pre_snapshots.is_empty()
         && let Some(object_id) = ctx.iteration.iterated_object
         && let Some(obj) = game.object(object_id)
     {
@@ -170,13 +193,28 @@ pub(crate) fn capture_tagged_runtime_state(
             obj, game,
         ));
     }
-    if pre_snapshots.is_empty()
+    if !damage_reference && pre_snapshots.is_empty()
         && let Some(snapshot) = capture_effect_target_snapshot(game, effect, ctx)
     {
         pre_snapshots.push(snapshot);
     }
 
+    // Ability targets may only be represented by a source or a transient
+    // stack id. Leave their dedicated counter receipts intact.
+    let targeted_spells = effect.downcast_ref::<crate::effects::CounterEffect>()
+        .is_some_and(|counter| counter.target.is_target())
+        && !pre_snapshots.is_empty()
+        && pre_snapshots.iter().all(|object| object.zone == Zone::Stack);
+    let ability_sources = if effect.downcast_ref::<crate::effects::CounterEffect>().is_some() {
+        ctx.targets.iter().filter_map(|target| {
+            let ResolvedTarget::Object(id) = target else { return None };
+            game.stack_ability_entry(*id).map(|entry| (*id, entry.object_id))
+        }).collect()
+    } else {
+        Vec::new()
+    };
     TaggedRuntimeState {
+        ability_sources,
         pre_snapshots,
         pre_snapshots_from_decision_hints,
         preserve_departure_lki: effect
@@ -192,9 +230,11 @@ pub(crate) fn capture_tagged_runtime_state(
             .is_some_and(|destroy| destroy.spec.is_all())
             || effect.downcast_ref::<crate::effects::DestroyEffect>()
                 .is_some_and(|destroy| destroy.spec.is_all()),
-        retain_selected_destroy_target: effect
+        retain_selected_target: effect
             .downcast_ref::<crate::effects::DestroyEffect>()
-            .is_some_and(|destroy| destroy.spec.is_target()),
+            .is_some_and(|destroy| destroy.spec.is_target())
+            || damage_reference
+            || targeted_spells,
         stable_id_fallback: capture_stable_id_fallback(game, effect, ctx),
         pre_snapshots_are_choice_pool,
         bounded_choice_mark: (
@@ -202,6 +242,12 @@ pub(crate) fn capture_tagged_runtime_state(
             ctx.tagged_players.get(BOUNDED_CHOOSERS_TAG).map_or(0, Vec::len),
         ),
         outcome_only: false,
+        tagged_battlefield_entry: effect
+            .downcast_ref::<crate::effects::MoveToZoneEffect>()
+            .is_some_and(|moved| {
+                moved.zone == Zone::Battlefield
+                    && matches!(moved.target.base(), crate::target::ChooseSpec::Tagged(_))
+            }),
         // Milling exposes the exact public successors (CR 701.17c), while
         // its affected-object memories retain the original library objects.
         result_object_reference: effect.downcast_ref::<crate::effects::MillEffect>().is_some()
@@ -219,6 +265,16 @@ pub(crate) fn apply_tagged_runtime_state(
     outcome: &EffectOutcome,
     state: TaggedRuntimeState,
 ) {
+    if !state.ability_sources.is_empty() {
+        let sources = outcome.action_objects(crate::effect::PriorEffectAction::Countered, None)
+            .into_iter()
+            .filter_map(|snapshot| {
+                let (_, id) = state.ability_sources.iter().find(|(target, _)| *target == snapshot.object_id)?;
+                let source = game.object(*id).filter(|obj| obj.zone == Zone::Battlefield)?;
+                Some(ObjectSnapshot::from_object_with_calculated_characteristics(source, game))
+            }).collect();
+        ctx.set_tagged_objects(TagKey::from(format!("__countered_source__{}", tag.as_str())), sources);
+    }
     tag_instruction_result(game, ctx, tag.clone(), outcome, state);
     // A tag names cards, not incarnations: a moved card's pre-move memory and
     // its new object are one card (CR 400.7 keeps the stable id), so "the two
@@ -238,6 +294,15 @@ fn tag_instruction_result(
     state: TaggedRuntimeState,
 ) {
     let outcome = outcome.instruction_result();
+    // Keep successful graveyard arrivals separate from target LKI;
+    // "its controller" still references a regenerated target.
+    if (state.collective_destruction || state.preserve_departure_lki)
+        && let Some(arrivals) = crate::effects::outcome_recording::action_objects(
+            outcome, crate::effect::PriorEffectAction::PutIntoGraveyard, None,
+        )
+    {
+        ctx.set_tagged_objects(graveyard_result_tag(&tag), arrivals);
+    }
     if state.collective_destruction {
         ctx.set_tagged_objects(tag, outcome.affected_object_memory().unwrap_or_default().to_vec());
         return;
@@ -286,10 +351,11 @@ fn tag_instruction_result(
             return;
         }
     }
-    // A prevented destruction still leaves the selected object's identity
-    // available to a following reference such as "that land's controller".
+    // "That spell's controller" and "that land's controller" refer to
+    // the selected target even if the action was replaced. A new spell cast
+    // during a counter replacement may have a different controller.
     // Outcome-only tags continue to describe successfully affected objects.
-    if state.retain_selected_destroy_target && !state.outcome_only {
+    if state.retain_selected_target && !state.outcome_only {
         // An optional destruction with no chosen target still supplies a
         // known empty antecedent, rather than missing execution evidence.
         ctx.set_tagged_objects(tag, state.pre_snapshots);
@@ -315,15 +381,20 @@ fn tag_instruction_result(
             ctx.set_tagged_objects(tag, Vec::new());
             return;
         }
-        if let Some(snapshots) = outcome.result_object_memory() {
-            if !snapshots.is_empty() {
-                ctx.set_tagged_objects(tag, snapshots.to_vec());
-                return;
-            }
+        // A compound action may carry result memories for nested moves
+        // (e.g. discards while conniving). Reuse only the snapshots of
+        // the objects explicitly returned by this instruction.
+        let memory = outcome.result_object_memory().unwrap_or_default();
+        if memory.iter().map(|snapshot| snapshot.object_id).eq(result_ids.iter().copied()) {
+            ctx.set_tagged_objects(tag, memory.to_vec());
+            return;
         }
         let snapshots = result_ids
             .iter()
             .filter_map(|id| {
+                if let Some(snapshot) = memory.iter().find(|snapshot| snapshot.object_id == *id) {
+                    return Some(snapshot.clone());
+                }
                 game.object(*id)
                     .map(|object| {
                         ObjectSnapshot::from_object_with_calculated_characteristics(object, game)
@@ -344,6 +415,50 @@ fn tag_instruction_result(
         // substitute the original target (e.g. an Aura copied by a token).
         ctx.set_tagged_objects(tag, snapshots);
         return;
+    }
+
+    // A tagged input to a battlefield move already has its own memory.
+    // MoveToZone publishes explicit objects when a move succeeds or is
+    // redirected. With no result, copying the input's LKI
+    // here would make an exiled token appear to have returned (CR 111.8).
+    if state.tagged_battlefield_entry && !state.outcome_only {
+        ctx.set_tagged_objects(tag, Vec::new());
+        return;
+    }
+
+    // CR 713.8c: a melded or merged permanent can leave as several
+    // different cards. Its stable id alone cannot identify those cards.
+    // Use the original movement receipt, excluding redirects and any
+    // replacement follow-ups. Preserve ordinary objects' pre-move LKI in
+    // the same batch when their stable identity did survive the move.
+    if state.outcome_only
+        && let Some(fallback) = &state.stable_id_fallback
+        && let Some(origins) = outcome.affected_object_memory()
+        && origins.iter().any(|origin| origin.zone == Zone::Battlefield)
+        && let Some(arrivals) = outcome.execution_facts.iter().find_map(|fact| match fact {
+            crate::effect::ExecutionFact::OriginalZoneMoveCards(cards) => Some(cards),
+            _ => None,
+        })
+        && (arrivals.len() != origins.len()
+            || arrivals.iter().zip(origins).any(|(a, b)| a.stable_id != b.stable_id))
+    {
+        let by_identity = origins.iter()
+            .map(|origin| (origin.stable_id, origin))
+            .collect::<std::collections::HashMap<_, _>>();
+        if arrivals.iter().any(|arrival| {
+            arrival.zone == fallback.zone && !by_identity.contains_key(&arrival.stable_id)
+        }) {
+            let cards = arrivals.iter()
+                .filter(|arrival| {
+                    arrival.zone == fallback.zone && game.object(arrival.object_id).is_some()
+                })
+                .map(|arrival| {
+                    by_identity.get(&arrival.stable_id).copied().unwrap_or(arrival).clone()
+                })
+                .collect();
+            ctx.set_tagged_objects(tag, cards);
+            return;
+        }
     }
 
     // Decision hints describe candidates, not the objects actually selected.
@@ -859,6 +974,28 @@ mod tests {
         let snapshots = capture_target_object_snapshots(&game, &ctx);
         assert_eq!(snapshots.len(), 1);
         assert_eq!(snapshots[0].object_id, creature);
+    }
+
+    #[test]
+    fn failed_tagged_entry_preserves_input_but_has_no_returned_permanent() {
+        let mut game = setup_game();
+        let alice = PlayerId::from_index(0);
+        let creature = create_creature(&mut game, alice);
+        let snapshot = ObjectSnapshot::from_object(game.object(creature).unwrap(), &game);
+        game.move_object_by_effect(creature, Zone::Exile).unwrap();
+        let mut ctx = ExecutionContext::new_default(game.new_object_id(), alice);
+        ctx.set_tagged_objects("input", vec![snapshot]);
+        let effect = Effect::new(crate::effects::MoveToZoneEffect::new(
+            crate::target::ChooseSpec::Tagged(TagKey::from("input")),
+            Zone::Battlefield,
+            false,
+        ));
+        let runtime = capture_tagged_runtime_state(&game, &effect, &ctx);
+        apply_tagged_runtime_state(
+            &game, &mut ctx, TagKey::new("returned"), &EffectOutcome::prevented(), runtime,
+        );
+        assert_eq!(ctx.get_tagged("input").unwrap().object_id, creature);
+        assert!(ctx.get_tagged_all("returned").unwrap().is_empty());
     }
 
     #[test]

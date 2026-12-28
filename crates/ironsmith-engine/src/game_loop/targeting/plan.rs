@@ -109,6 +109,23 @@ fn operation(mut e: &Effect) -> &Effect {
     e
 }
 
+// A count may introduce its own player target independently of the
+// creature receiving the damage. Keep both roles in the same instruction.
+pub(super) fn counted_player_target(value: &crate::effect::Value) -> Option<&PlayerFilter> {
+    use crate::effect::Value;
+    match value.unhinted() {
+        Value::Count(filter) | Value::CountScaled(filter, _) => {
+            match filter.controller.as_ref()? {
+                PlayerFilter::Target(inner) => Some(inner.as_ref()),
+                _ => None,
+            }
+        }
+        Value::Add(a, b) => counted_player_target(a).or_else(|| counted_player_target(b)),
+        Value::Scaled(inner, _) => counted_player_target(inner),
+        _ => None,
+    }
+}
+
 impl Builder {
     fn declare(&mut self, mut declaration: TargetRequirement, pending: bool) -> Slot {
         let prior = prior_relative_target_requirement(&declaration.spec, &self.declarations)
@@ -173,6 +190,18 @@ impl Builder {
             if branch.per_player_result {
                 return None;
             }
+            // A self-replacement can lower into two copies of one tagged
+            // instruction. It still declares only one target at announcement.
+            if let ([yes], [no]) = (branch.then.as_slice(), branch.else_.as_slice())
+                && let Some(rewrite) = yes.downcast_ref::<crate::effects::LocalRewriteEffect>()
+                && let Some(replaced) = rewrite.effect.downcast_ref::<crate::effects::TaggedEffect>()
+                && let Some(original) = no.downcast_ref::<crate::effects::TaggedEffect>()
+                && replaced.tag == original.tag
+                && let Some(spec) = extract_target_spec(no)
+                && extract_target_spec(&rewrite.effect).is_some_and(|other| other.spec == spec.spec)
+            {
+                return self.visit(no, slots, repeated);
+            }
             for child in branch.then.iter().chain(&branch.else_) {
                 self.visit(child, slots, repeated)?;
             }
@@ -227,6 +256,27 @@ impl Builder {
             let id = self.reference(protected)?;
             if !slots.contains(&id) {
                 slots.push(id);
+            }
+        }
+        // A targeted duration depends on its own announced object.
+        // Keep that slot alongside the object being exiled, including
+        // when a now-illegal watcher projects to an empty assignment.
+        if let Some(exile) = op.downcast_ref::<crate::effects::ExileUntilEffect>()
+            && let Some(watcher) = exile.leave_watcher.as_ref().filter(|spec| spec.is_target())
+        {
+            let watcher = self.reference(watcher)?;
+            if !slots.contains(&watcher) {
+                slots.push(watcher);
+            }
+        }
+        // The creature is the primary target. Its required defender
+        // can be a separate player target from an earlier declaration.
+        if let Some(attack) = op.downcast_ref::<crate::effects::MustAttackPlayerThisTurnEffect>()
+            && attack.player.is_target()
+        {
+            let defender = self.reference(&attack.player)?;
+            if !slots.contains(&defender) {
+                slots.push(defender);
             }
         }
         if let Some(attach) = op.downcast_ref::<crate::effects::AttachObjectsEffect>()
@@ -370,6 +420,20 @@ impl Builder {
             self.producers.insert(tag, id);
         }
         slots.push(id);
+        if let Some(damage) = op.downcast_ref::<crate::effects::DealDamageEffect>()
+            && matches!(p.spec.base(), ChooseSpec::Object(_))
+            && let Some(player) = counted_player_target(&damage.amount)
+        {
+            let spec = ChooseSpec::target(ChooseSpec::Player(player.clone()));
+            let player_slot = self.reference(&spec).unwrap_or_else(|| {
+                self.declare(TargetRequirement::single(
+                    spec, vec![], format!("target {}", player.description()),
+                ), false)
+            });
+            if !slots.contains(&player_slot) {
+                slots.push(player_slot);
+            }
+        }
         Some(())
     }
 }
@@ -423,10 +487,31 @@ impl TargetPlan {
             } else {
                 r.spec.clone()
             };
-            let mut candidates =
+            // A delegated chooser's "they control" cannot be evaluated
+            // before binding the chooser. For a single declaration collect
+            // the legal choices from each eligible seat; announcement then
+            // specializes it to the actual seat before accepting targets.
+            let mut candidates = if let Some(chooser) = &r.chooser
+                && r.max_targets == Some(1)
+                && *chooser == PlayerFilter::Opponent
+            {
+                let mut targets = Vec::new();
+                for player in delegated_target_chooser_candidates(game, caster, source, chooser, &[], view) {
+                    let specialized = specialize_iterated_player_choose_spec(&spec, player);
+                    for target in crate::targeting::compute_legal_targets_with_tagged_objects_with_view(
+                        game, &specialized, caster, source, references, view,
+                    ) {
+                        if !targets.contains(&target) {
+                            targets.push(target);
+                        }
+                    }
+                }
+                targets
+            } else {
                 crate::targeting::compute_legal_targets_with_tagged_objects_with_view(
                     game, &spec, caster, source, references, view,
-                );
+                )
+            };
             retain_targets_allowed_by_cast_target_restrictions(
                 game,
                 caster,

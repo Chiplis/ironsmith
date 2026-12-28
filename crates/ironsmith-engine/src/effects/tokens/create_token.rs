@@ -853,6 +853,11 @@ fn commit_token_original(
         ));
     }
     created_ids.extend(additional_ids);
+    if !crate::effects::zones::order_simultaneous_creation_entry_timestamps(game, ctx, &created_ids)? {
+        return Ok(crate::effects::SimultaneousEffectCommit::finished(
+            crate::effects::CompletedEffectOutputs::aggregate_only(EffectOutcome::with_objects(Vec::new())),
+        ));
+    }
     // CR 508.1d: "tokens that attack that opponent this turn if able".
     if let Some(player_filter) = &effect.must_attack_player_this_turn
         && let Ok(player) = resolve_player_filter(game, player_filter, ctx)
@@ -873,50 +878,9 @@ fn commit_token_original(
         game, ctx, &created_ids, controller_id, cleanup_options,
     )?;
     super::lifecycle::retain_token_child(&mut events, &mut lifecycle_children, cleanup);
-    super::lifecycle::publish_created_token_groups(game, ctx, actual_creation, &mut events);
-
-    if created_ids.len() > 1 {
-        let batch_objects = created_ids.clone();
-        let removed_events =
-            game.remove_pending_trigger_events_matching_from(pending_start, |event| {
-                event
-                    .downcast::<crate::events::zones::ZoneChangeEvent>()
-                    .is_some_and(|zone_change| {
-                        zone_change.from == Zone::Command
-                            && zone_change.to == Zone::Battlefield
-                            && zone_change
-                                .objects
-                                .iter()
-                                .all(|object_id| batch_objects.contains(object_id))
-                    })
-            });
-        if !removed_events.is_empty() {
-            let cause = removed_events
-                .iter()
-                .find_map(|event| {
-                    event
-                        .downcast::<crate::events::zones::ZoneChangeEvent>()
-                        .map(|zone_change| zone_change.cause.clone())
-                })
-                .unwrap_or_else(crate::events::cause::EventCause::effect);
-            let snapshots = removed_events
-                .iter()
-                .filter_map(|event| event.downcast::<crate::events::zones::ZoneChangeEvent>())
-                .flat_map(|zone_change| zone_change.snapshots().iter().cloned())
-                .collect();
-            let event = crate::events::zones::ZoneChangeEvent::batch_with_snapshots(
-                created_ids.clone(),
-                Zone::Command,
-                Zone::Battlefield,
-                cause,
-                snapshots,
-            );
-            game.queue_trigger_event(
-                ctx.provenance,
-                crate::triggers::TriggerEvent::new_with_provenance(event, ctx.provenance),
-            );
-        }
-    }
+    super::lifecycle::publish_created_token_groups(
+        game, ctx, actual_creation, &mut events, pending_start, &created_ids,
+    );
 
     let created_stable_ids: Vec<_> = created_ids
         .iter()
@@ -934,10 +898,23 @@ fn commit_token_original(
     }
 
     super::capture_named_action_created_objects(game, ctx, &created_ids)?;
+    // CR 603.12 observes individual matching creations for "create a
+    // [kind] token. When you do ...", including replacement doublings.
+    let matching_creations = matches!(effect.count.unhinted(), crate::effect::Value::Fixed(1))
+        .then(|| created_ids.iter().copied().filter(|id| {
+            game.object(*id).is_some_and(|object| {
+                resolved_token.card.subtypes.iter().all(|kind| object.subtypes.contains(kind))
+                    && resolved_token.card.card_types.iter().all(|kind| object.card_types.contains(kind))
+            })
+        }).collect::<Vec<_>>())
+        .filter(|ids| ids.len() != 1 || created_ids.len() != 1);
     let mut original = EffectOutcome::with_objects(created_ids.clone())
         .with_result_objects(created_ids.clone())
         .with_events(events)
         .with_affected_objects_from_game(game, created_ids);
+    if let Some(ids) = matching_creations {
+        original.execution_facts.push(crate::effect::ExecutionFact::SingularTokenCreations(ids));
+    }
     if ctx.pending_entry_attachment.is_some() {
         original.execution_facts.push(crate::effect::ExecutionFact::EntryAttachments(attachment_receipts));
     }

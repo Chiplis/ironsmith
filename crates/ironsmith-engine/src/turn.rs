@@ -1300,8 +1300,6 @@ fn execute_draw_step_for_player_with(
     active_player: PlayerId,
     decision_maker: &mut dyn DecisionMaker,
 ) -> Result<Vec<crate::triggers::TriggerEvent>, crate::effects::ExecutionError> {
-    use crate::events::other::CardsDrawnEvent;
-    use crate::triggers::TriggerEvent;
 
     if !game
         .player(active_player)
@@ -1310,8 +1308,6 @@ fn execute_draw_step_for_player_with(
         game.reset_priority_for_new_window();
         return Ok(Vec::new());
     }
-    let (is_during_players_draw_step, cards_previously_drawn_this_draw_step) =
-        game.draw_step_context_for_player(active_player);
     if game.should_skip_first_turn_draw(active_player) {
         game.reset_priority_for_new_window();
         return Ok(Vec::new());
@@ -1325,63 +1321,31 @@ fn execute_draw_step_for_player_with(
 
     // Check for "can't draw extra cards" restriction (e.g., Narset)
     // The draw step draw is only blocked if they've already drawn this turn
-    let can_draw = if !game.can_draw_extra_cards(active_player) {
-        // Only allow if they haven't drawn yet this turn
-        is_first_draw
-    } else {
-        true
-    };
+    // A blanket prohibition applies even to the first turn-based draw.
+    let can_draw = game.can_draw(active_player)
+        && (is_first_draw || game.can_draw_extra_cards(active_player));
 
-    let mut draw_events = Vec::new();
-
-    if can_draw {
-        let draw_event_provenance = game
-            .provenance_graph_mut()
-            .alloc_root_event(crate::events::EventKind::CardsDrawn);
-        let completed = crate::effects::cards::draw_cards_with_miracle_window(
-            game,
-            active_player,
-            1,
-            is_first_draw,
-            decision_maker,
-            draw_event_provenance,
-        )?;
-        if decision_maker.awaiting_choice() {
-            return Ok(Vec::new());
-        }
-        let drawn = completed.cards;
-
-        // Create a single CardsDrawnEvent if any cards were drawn
-        if !drawn.is_empty() {
-            let event = CardsDrawnEvent::new_with_step_context(
-                active_player,
-                drawn,
-                is_first_draw,
-                is_during_players_draw_step,
-                cards_previously_drawn_this_draw_step,
-            )
-            .with_miracle_decision(completed.miracle);
-            let miracle_reveal =
-                crate::effects::cards::miracle_reveal_event(game, &event, draw_event_provenance, decision_maker)?;
-            let event = TriggerEvent::new_with_provenance(event, draw_event_provenance);
-            if let Some(drawn_event) = event.downcast::<CardsDrawnEvent>() {
-                game.record_cards_drawn_in_current_draw_step(active_player, drawn_event.amount());
-            }
-            game.stage_turn_history_event(&event);
-            game.note_hidden_draw_for_reveal_window(&event);
-            draw_events.push(event);
-            for reveal in miracle_reveal {
-                game.stage_turn_history_event(&reveal);
-                draw_events.push(reveal);
-            }
-            for reveal_event in completed.automatic_reveals {
-                game.stage_turn_history_event(&reveal_event);
-                draw_events.push(reveal_event);
-            }
-        }
+    if !can_draw {
+        return Ok(Vec::new());
     }
 
-    Ok(draw_events)
+    // Use the same proposal and replacement pipeline as the turn runner.
+    // Directly drawing through the miracle window would bypass "instead"
+    // effects and incorrectly publish replaced cards as draws.
+    let provenance = game.provenance_graph_mut()
+        .alloc_root_event(crate::events::EventKind::CardsDrawn);
+    let mut ctx = crate::effects::ExecutionContext::new(
+        crate::ids::ObjectId::from_raw(0),
+        active_player,
+        decision_maker,
+    )
+    .with_cause(crate::events::cause::EventCause::from_game_rule())
+    .with_provenance(provenance);
+    let outcome = crate::effects::cards::execute_turn_draw_proposal(game, &mut ctx, active_player)?;
+    for event in &outcome.events {
+        game.stage_turn_history_event(event);
+    }
+    Ok(outcome.events)
 }
 
 /// Checks if the active player needs to discard during cleanup.
@@ -1558,7 +1522,7 @@ pub fn try_execute_cleanup_step(game: &mut GameState)
 
     // End "until end of turn" effects would happen here
     // (Handled by continuous effect manager)
-    game.effect_store.continuous_effects.cleanup_end_of_turn();
+    game.effect_store.continuous_effects.cleanup_ending_turn(Some(turn_number));
     // CR 514.2: "ignore this effect until end of turn" payments end here too.
     game.turn_store
         .turn_history

@@ -32,7 +32,11 @@ pub(crate) fn bind_filter_player_references(
         &mut bound,
         PlayerReferenceFields::ControllerOwner,
         &mut |player| {
-            if binds_at_resolution(player)
+            if matches!(player, PlayerFilter::ChosenPlayer)
+                && let Some(chosen) = game.chosen_player(ctx.source)
+            {
+                *player = PlayerFilter::Specific(chosen);
+            } else if binds_at_resolution(player)
                 && let Ok(id) = crate::effects::helpers::resolve_player_filter(game, player, ctx)
             {
                 *player = PlayerFilter::Specific(id);

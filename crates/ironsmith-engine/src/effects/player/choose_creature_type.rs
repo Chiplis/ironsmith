@@ -86,6 +86,7 @@ impl ChooseCreatureTypeEffect {
 
 #[derive(Debug)]
 struct ChooseSubtypeProposal {
+    participant: Option<PlayerId>,
     source: ObjectId,
     subtype: Option<Subtype>,
 }
@@ -99,7 +100,11 @@ impl crate::effects::SimultaneousEffectProposal for ChooseSubtypeProposal {
         let Some(subtype) = self.subtype else {
             return Ok(EffectOutcome::count(0));
         };
-        game.set_chosen_subtype(self.source, subtype);
+        if let Some(player) = self.participant {
+            game.set_participant_subtype(self.source, player, subtype);
+        } else {
+            game.set_chosen_subtype(self.source, subtype);
+        }
         Ok(EffectOutcome::count(1))
     }
 }
@@ -128,6 +133,9 @@ impl crate::effects::PreparedActionCapability for ChooseCreatureTypeEffect {
         // APNAP order, then accumulate the selected types atomically on the
         // shared source during the ForPlayers commit phase.
         Ok(Box::new(ChooseSubtypeProposal {
+            participant: if self.chooser == PlayerFilter::IteratedPlayer {
+                ctx.iteration.iterated_player
+            } else { None },
             source: ctx.source,
             subtype: self.choose_subtype(game, ctx)?,
         }))
@@ -150,6 +158,10 @@ impl EffectExecutor for ChooseCreatureTypeEffect {
                 ctx,
             )?;
             game.set_secret_chosen_subtype(ctx.source, chooser, chosen);
+        } else if self.chooser == PlayerFilter::IteratedPlayer
+            && let Some(player) = ctx.iteration.iterated_player
+        {
+            game.set_participant_subtype(ctx.source, player, chosen);
         } else {
             game.set_chosen_subtype(ctx.source, chosen);
         }

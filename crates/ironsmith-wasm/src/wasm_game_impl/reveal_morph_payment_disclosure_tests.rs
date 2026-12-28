@@ -273,3 +273,53 @@ fn reveal_morph_failed_source_opening_retries_the_same_native_action_before_hand
     assert_eq!(wasm.game.stack.len(), 1);
     assert!(!wasm.is_cancelable());
 }
+
+#[test]
+fn a_drafted_turn_up_is_cancelable_through_its_whole_payment_and_discloses_nothing() {
+    let _guard = crate::test_id_counter_guard();
+    let (mut wasm, _) = manual_payment_fixture();
+    let source = reveal_morph_cast_for(&mut wasm, &reveal_morph_definition("Watcher of the Roost"), PlayerId(0), true);
+    let [chosen, other] = reveal_morph_hand(&mut wasm, ironsmith::color::ColorSet::WHITE);
+    payment_disclosure_prepare_priority(&mut wasm);
+    let base = RuntimeSavepoint::capture(&wasm);
+    wasm.set_action_draft_mode("active").unwrap();
+    let Some(DecisionContext::Priority(priority)) = wasm.pending_decision.as_ref() else { panic!("priority") };
+    let command = UiCommand::PriorityAction { action_index: Some(priority.actions.iter().position(|action|
+        matches!(action, LegalAction::TurnFaceUp { creature_id, .. } if *creature_id == source)).unwrap()), action_ref: None };
+    disclosure_command(&mut wasm, command).unwrap();
+    assert!(matches!(wasm.pending_decision, Some(DecisionContext::SelectObjects(_))));
+    assert!(wasm.is_cancelable(), "opening the source is still private");
+    assert!(wasm.payment_disclosure.is_none());
+    disclosure_command(&mut wasm, disclosure_selection(chosen)).unwrap();
+    assert!(!wasm.game.is_face_down(source));
+
+    // The match itself never left its own priority decision or draft mode.
+    base.restore(&mut wasm);
+    assert_eq!(wasm.action_draft, ActionDraftMode::Off);
+    assert!(wasm.game.is_face_down(source));
+    assert!(wasm.public_hand_disclosure_identities().is_empty());
+    assert_eq!(wasm.game.player(PlayerId(0)).unwrap().hand, vec![chosen, other]);
+    assert!(matches!(wasm.pending_decision, Some(DecisionContext::Priority(_))));
+}
+
+#[test]
+fn an_unpayable_hidden_turn_up_is_withheld_only_where_it_cannot_be_drafted() {
+    let _guard = crate::test_id_counter_guard();
+    let (mut wasm, _) = manual_payment_fixture();
+    // Reveal a white card: nothing in this hand can pay.
+    let source = reveal_morph_cast_for(&mut wasm, &reveal_morph_definition("Watcher of the Roost"), PlayerId(0), true);
+    reveal_morph_hand(&mut wasm, ironsmith::color::ColorSet::BLUE);
+    payment_disclosure_prepare_priority(&mut wasm);
+    for (mode, proven, offered) in [(ActionDraftMode::Off, false, false), (ActionDraftMode::Off, true, true),
+        (ActionDraftMode::Ready, false, true), (ActionDraftMode::Active, false, true)] {
+        wasm.action_draft = mode;
+        let mut view = DecisionView::from_context(&wasm.game, wasm.pending_decision.as_ref().unwrap(), PlayerId(0), None, None);
+        let DecisionView::Priority { actions, .. } = &mut view else { panic!("priority") };
+        let turn_up = actions.iter_mut().find(|view| view.kind == "turn_face_up"
+            && view.object_id == Some(source.0)).expect("the rules allow it");
+        turn_up.payment_proven = Some(proven);
+        wasm.withhold_undraftable_turn_ups(Some(&mut view));
+        let DecisionView::Priority { actions, .. } = view else { unreachable!() };
+        assert_eq!(actions.iter().any(|view| view.kind == "turn_face_up"), offered, "{mode:?} proven={proven}");
+    }
+}

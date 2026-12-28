@@ -1075,6 +1075,37 @@ fn subject_has_attached_subtype(
     })
 }
 
+/// Shared by the live matcher and the simulated layer frame used for CR 613.8.
+pub(crate) fn matches_static_ability_requirements(
+    filter: &ObjectFilter,
+    subject: &impl TailMatchSubject,
+) -> bool {
+    // CR 702.11e: an effect that looks for a permanent with hexproof also
+    // finds one with a "hexproof from [quality]" ability.
+    let has_static_ability_id = |ability_id: StaticAbilityId| {
+        if ability_id == StaticAbilityId::Partner {
+            return subject.tail_has_partner_family();
+        }
+        subject.tail_has_static_ability_id(ability_id)
+            || (ability_id == StaticAbilityId::Hexproof
+                && subject.tail_has_static_ability_id(StaticAbilityId::HexproofFrom))
+            // Megamorph is a variant of morph (CR 702.37b); disguise
+            // is a separate ability. Use the current layer-derived
+            // abilities, never the hidden face-down restoration state.
+            || (ability_id == StaticAbilityId::Morph
+                && subject.tail_has_static_ability_id(StaticAbilityId::Megamorph))
+    };
+
+    filter
+        .static_abilities
+        .iter()
+        .all(|id| has_static_ability_id(*id))
+        && !filter
+            .excluded_static_abilities
+            .iter()
+            .any(|id| has_static_ability_id(*id))
+}
+
 fn subject_could_produce_any_mana_symbol(
     subject: &impl TailMatchSubject,
     required: &[crate::mana::ManaSymbol],
@@ -2263,11 +2294,12 @@ fn tagged_constraint_matches_subject(
         // could produce.
         TaggedOpbjectRelation::SharesProducibleManaTypeWithTagged => {
             let producible = |id: ObjectId, controller: PlayerId| -> Vec<crate::mana::ManaSymbol> {
-                let Some(object) = game.object(id) else {
+                // Include abilities granted by basic land types and layers,
+                // and exclude printed abilities removed by other effects.
+                let Some(abilities) = game.current_abilities_shared(id) else {
                     return Vec::new();
                 };
-                object
-                    .abilities
+                abilities
                     .iter()
                     .filter_map(|ability| match &ability.kind {
                         AbilityKind::Activated(activated) => {
@@ -2679,6 +2711,17 @@ fn resolve_filter_comparison_rhs_value(
     fn total_counters(counters: &std::collections::BTreeMap<CounterType, u32>) -> i64 {
         counters.values().map(|n| i64::from(*n)).sum::<i64>()
     }
+
+    // Mana-value restrictions may read the source's counters after it
+    // leaves. Prefer the exact departure over the activation snapshot.
+    let source_counters = || {
+        let id = ctx.source?;
+        game.object(id)
+            .filter(|_| !game.is_phased_out(id))
+            .map(|source| source.counters.counts())
+            .or_else(|| game.source_characteristic_lki_snapshot(id, ctx.source_snapshot.as_ref())
+                .map(|snapshot| &snapshot.counters))
+    };
 
     fn resolve_x_value(
         game: &crate::game_state::GameState,
@@ -3234,14 +3277,7 @@ fn resolve_filter_comparison_rhs_value(
             Some(count)
         }
         Value::CountersOnSource(counter_type) => {
-            let counters = game
-                .object(ctx.source?)
-                .map(|source| source.counters.counts())
-                .or_else(|| {
-                    ctx.source_snapshot
-                        .as_ref()
-                        .map(|snapshot| &snapshot.counters)
-                })?;
+            let counters = source_counters()?;
             Some(counters.get(counter_type).copied().unwrap_or(0) as i64)
         }
         Value::SourcePower => current_object_pt(game, ctx.source?, true).or_else(|| {
@@ -3302,13 +3338,22 @@ fn resolve_filter_comparison_rhs_value(
             Some(i64::from(game.named_action_count(id,label,*this_turn)))
         }
         Value::CountersOn(spec, counter_type) => match spec.base() {
+            // A reflexive target limit may depend on all matching objects
+            // after the preceding instruction has placed its counters.
+            ChooseSpec::All(filter) => Some(game.objects_in_deterministic_order().into_iter()
+                .filter(|object| !game.is_phased_out(object.id) && filter.matches(object, ctx, game))
+                .map(|object| match counter_type {
+                    Some(kind) => i64::from(object.counters.get(kind).copied().unwrap_or(0)),
+                    None => total_counters(&object.counters),
+                })
+                .sum()),
             ChooseSpec::Source => {
-                let source = game.object(ctx.source?)?;
+                let counters = source_counters()?;
                 Some(match counter_type {
                     Some(counter_type) => {
-                        source.counters.get(counter_type).copied().unwrap_or(0) as i64
+                        counters.get(counter_type).copied().unwrap_or(0) as i64
                     }
-                    None => total_counters(&source.counters),
+                    None => total_counters(counters),
                 })
             }
             ChooseSpec::Tagged(tag) => {
@@ -3718,11 +3763,16 @@ fn object_could_be_targeted_by(
     let Some(stack_object_id) = resolve_object_ref_id(&constraint.stack_object, ctx) else {
         return false;
     };
-    let Some(entry) = game
+    let live = game
         .stack
         .iter()
-        .find(|entry| entry.object_id == stack_object_id)
-    else {
+        .find(|entry| entry.object_id == stack_object_id);
+    // A triggered instruction may copy a spell that already left the
+    // stack. Preserve its target assignments, including chosen modes,
+    // while checking each prospective recipient in the current state.
+    let Some(entry) = live.or_else(|| {
+        game.turn_store.cast_spell_lki.get(&stack_object_id).map(|saved| &saved.as_ref().1)
+    }) else {
         return false;
     };
 
@@ -3741,6 +3791,14 @@ fn object_could_be_targeted_by(
         }
     }
 
+    if live.is_none() {
+        return entry.target_assignments.iter().any(|assignment| {
+            crate::targeting::compute_legal_targets_with_tagged_objects(
+                game, &assignment.spec, entry.controller, Some(entry.object_id),
+                Some(&entry.tagged_objects),
+            ).contains(&crate::game_state::Target::Object(object_id))
+        });
+    }
     effects_for_stack_entry(game, entry).iter().any(|effect| {
         let Some(spec) = effect.0.get_target_spec() else {
             return false;
@@ -4747,37 +4805,7 @@ impl ObjectFilterExt for ObjectFilter {
             return false;
         }
 
-        // CR 702.11e: an effect that looks for a permanent with hexproof also
-        // finds one with a "hexproof from [quality]" ability.
-        let has_static_ability_id = |ability_id: StaticAbilityId| {
-            if ability_id == StaticAbilityId::Partner {
-                return subject.tail_has_partner_family();
-            }
-            subject.tail_has_static_ability_id(ability_id)
-                || (ability_id == StaticAbilityId::Hexproof
-                    && subject.tail_has_static_ability_id(StaticAbilityId::HexproofFrom))
-                // Megamorph is a variant of morph (CR 702.37b); disguise
-                // is a separate ability. Use the current layer-derived
-                // abilities, never the hidden face-down restoration state.
-                || (ability_id == StaticAbilityId::Morph
-                    && subject.tail_has_static_ability_id(StaticAbilityId::Megamorph))
-        };
-
-        // Required static ability IDs
-        if self
-            .static_abilities
-            .iter()
-            .any(|ability_id| !has_static_ability_id(*ability_id))
-        {
-            return false;
-        }
-
-        // Excluded static ability IDs
-        if self
-            .excluded_static_abilities
-            .iter()
-            .any(|ability_id| has_static_ability_id(*ability_id))
-        {
+        if !matches_static_ability_requirements(self, subject) {
             return false;
         }
 
@@ -4816,6 +4844,11 @@ impl ObjectFilterExt for ObjectFilter {
 
         // Required/excluded ability markers
         if self.ability_markers.iter().any(|marker| {
+            if marker == "abilities" {
+                // Complement of "with no abilities", using the same
+                // calculated ability list and casting abilities.
+                return subject.tail_abilities().is_empty() && !subject.tail_has_casting_ability();
+            }
             !subject.tail_has_ability_marker(marker)
                 && !stack_entry
                     .is_some_and(|entry| stack_entry_has_ability_marker(game, entry, marker))
@@ -5148,6 +5181,21 @@ impl ObjectFilterExt for ObjectFilter {
                     .iter()
                     .any(|snapshot| snapshot.object_id == subject.subject_object_id());
                 if is_chosen != (constraint.relation == TaggedOpbjectRelation::IsTaggedObject) {
+                    return false;
+                }
+                continue;
+            }
+            // "Another creature with the same name" compares permanents,
+            // not physical cards. After a blink the new creature shares
+            // the name but is a different permanent (CR 400.7).
+            if constraint.relation == TaggedOpbjectRelation::IsNotTaggedObject
+                && self.zone == Some(Zone::Battlefield)
+                && tagged_snapshots.iter().all(|snapshot| snapshot.zone == Zone::Battlefield)
+                && self.tagged_constraints.iter().any(|other| {
+                    other.tag == constraint.tag && other.relation == TaggedOpbjectRelation::SameNameAsTagged
+                })
+            {
+                if tagged_snapshots.iter().any(|snapshot| snapshot.object_id == subject.subject_object_id()) {
                     return false;
                 }
                 continue;

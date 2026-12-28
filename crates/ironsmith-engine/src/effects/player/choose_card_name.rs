@@ -166,7 +166,15 @@ impl TextInputContext {
     pub fn allows_card_name(&self, game: &GameState, name: &str) -> bool {
         let name = name.trim();
         let matches = |other: &String| crate::filter::names_match(other, name);
-        !name.is_empty() && (!name.contains("//") || crate::cards::is_oracle_card_name(name))
+        // A substituted battlefield name is not necessarily a card name.
+        // A physical card can supply a name missing from this Oracle snapshot,
+        // but use its printed identity, never a copy or continuous effect.
+        let known = || crate::cards::is_oracle_card_name(name)
+            || (!name.contains("//") && game.objects_map().values().any(|object| {
+                matches!(object.kind, ObjectKind::Card)
+                    && crate::filter::names_match(object.revealed_identity_name(), name)
+            }));
+        !name.is_empty() && ((!self.require_known_value && !name.contains("//")) || known())
             && !self.excluded_names.iter().any(matches)
             && self.allowed_names.as_ref().is_none_or(|names| names.iter().any(matches))
             && self.name_filter.as_deref().is_none_or(|(filter, ctx)| self.source.is_some_and(|source|

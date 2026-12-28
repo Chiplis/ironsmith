@@ -36,6 +36,8 @@ pub struct EnterBattlefieldEvent {
     pub enters_face_down: bool,
     /// Counters it enters with (may be modified by replacement effects)
     pub enters_with_counters: Vec<(CounterType, u32)>,
+    /// Portion of entry counters placed by an explicitly named player.
+    pub counter_placers: Vec<(CounterType, u32, PlayerId)>,
     /// Objects exiled and linked to this permanent as part of an as-enters choice.
     pub linked_exile_with_entering: Vec<ObjectId>,
     /// If set, the object enters as a copy of this source object.
@@ -220,6 +222,7 @@ impl EnterBattlefieldEvent {
             enters_face_down: false,
 
             enters_with_counters: Vec::new(),
+            counter_placers: Vec::new(),
             linked_exile_with_entering: Vec::new(),
             enters_as_copy_of: None,
             copy_followups: Vec::new(),
@@ -255,6 +258,7 @@ impl EnterBattlefieldEvent {
             enters_face_down: false,
 
             enters_with_counters: Vec::new(),
+            counter_placers: Vec::new(),
             linked_exile_with_entering: Vec::new(),
             enters_as_copy_of: None,
             copy_followups: Vec::new(),
@@ -483,6 +487,10 @@ impl EnterBattlefieldEvent {
                 .then(|| object.colors());
             if let Some(values) = copiable_values {
                 object.copy_copiable_values_from_values(&values);
+                // The copied mana cost was never paid. Entry replacements
+                // inherited from the donor see X=0. The copy instruction's
+                // own additions have already read the original spell's X.
+                object.x_value = Some(0);
             }
             if self.enters_as_copy_of.is_some() {
                 crate::static_abilities::exclude_cdas_from_copy(

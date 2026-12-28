@@ -19,7 +19,7 @@ pub struct GoadEffect {
     pub duration: Until,
     /// The printed text spelled the requirement out ("attack each combat if
     /// able and attack a player other than you if able") rather than saying
-    /// "goad". Display only; the designation is the same.
+    /// "goad". The requirements do not give the goaded designation.
     pub spelled_out_requirement: bool,
 }
 
@@ -38,7 +38,7 @@ impl GoadEffect {
         }
     }
 
-    /// Keep the printed spelled-out requirement wording for display.
+    /// Impose attack requirements without goading creatures.
     pub fn spelled_out_requirement(mut self) -> Self {
         self.spelled_out_requirement = true;
         self
@@ -63,7 +63,7 @@ impl crate::effects::TargetingCapability for GoadEffect {
 
 impl crate::effects::EffectForecast for GoadEffect {
     fn result_action(&self) -> Option<crate::effect::PriorEffectAction> {
-        Some(crate::effect::PriorEffectAction::Goaded)
+        (!self.spelled_out_requirement).then_some(crate::effect::PriorEffectAction::Goaded)
     }
 }
 
@@ -74,6 +74,25 @@ impl EffectExecutor for GoadEffect {
         ctx: &mut ExecutionContext,
     ) -> Result<EffectOutcome, ExecutionError> {
         restore_source_chosen_name_tags(game, ctx, &self.target);
+        // CR 611.2c: this modifies combat rules, not characteristics.
+        // A group requirement must include later arrivals and continue
+        // to check control when attackers are declared.
+        if self.spelled_out_requirement {
+            use crate::effect::Restriction;
+            let filters = match self.target.base() {
+                ChooseSpec::All(filter) => vec![filter.clone()],
+                _ => resolve_objects_for_effect(game, ctx, &self.target)?
+                    .into_iter().map(crate::target::ObjectFilter::specific).collect(),
+            };
+            let restrictions = filters.into_iter().flat_map(|filter| [
+                Restriction::must_attack(filter.clone()),
+                Restriction::must_attack_player(filter, crate::target::PlayerFilter::NotYou),
+            ]).collect();
+            crate::effects::restrictions::ResolvedRestrictions::new(
+                restrictions, self.duration.clone(),
+            ).apply(game, ctx);
+            return Ok(EffectOutcome::resolved());
+        }
         let objects = resolve_objects_for_effect(game, ctx, &self.target)?;
         let mut count = 0_i32;
         let mut snapshots = Vec::new();

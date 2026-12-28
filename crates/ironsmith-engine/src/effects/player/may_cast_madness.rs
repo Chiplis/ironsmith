@@ -60,10 +60,11 @@ fn put_madness_card_into_graveyard(
 /// you own that isn't on the battlefield has madness. The madness cost is
 /// equal to its mana cost.", Falkenrath Gorger) while it is in `zone`: the
 /// granted method's casting route and cost (CR 702.35a).
-pub(crate) fn granted_madness_route(
+fn granted_madness_route(
     game: &GameState,
     card_id: crate::ids::ObjectId,
     zone: Zone,
+    source: Option<crate::ids::ObjectId>,
 ) -> Option<(CastingMethod, crate::cost::TotalCost)> {
     let card = game.object(card_id)?;
     let base = card.alternative_casts.len();
@@ -73,6 +74,9 @@ pub(crate) fn granted_madness_route(
         .iter()
         .enumerate()
         .find_map(|(offset, grant)| {
+            if source.is_some_and(|id| id != grant.source_id) {
+                return None;
+            }
             let cost = grant.method.discard_exile_cast_cost()?.clone();
             Some((
                 CastingMethod::PlayFrom {
@@ -109,16 +113,21 @@ impl EffectExecutor for MayCastForMadnessCostEffect {
             ));
         }
         let owner = card.owner;
+        let selected = ctx.triggering_event.as_ref()
+            .and_then(|event| event.downcast::<crate::events::DiscardEvent>())
+            .and_then(|discard| discard.madness_method.as_deref());
         let printed = card
             .alternative_casts
             .iter()
             .enumerate()
+            .filter(|(_, method)| selected.is_none_or(|chosen| chosen == *method))
             .find_map(|(index, method)| method.discard_exile_cast_cost()
                 .map(|cost| (CastingMethod::Alternative(index), cost.clone())));
-        // A printed madness ability, else one granted to the card while it
-        // is in exile.
-        let Some((casting_method, madness_cost)) =
-            printed.or_else(|| granted_madness_route(game, card_id, Zone::Exile))
+        let route = printed.or_else(|| {
+            selected.is_none().then(|| granted_madness_route(game, card_id, Zone::Exile, None)).flatten()
+        });
+        let Some(madness_cost) = route.as_ref().map(|(_, cost)| cost.clone())
+            .or_else(|| selected.and_then(|chosen| chosen.discard_exile_cast_cost()).cloned())
         else {
             return put_madness_card_into_graveyard(game, ctx, card_id);
         };
@@ -139,6 +148,28 @@ impl EffectExecutor for MayCastForMadnessCostEffect {
             return put_madness_card_into_graveyard(game, ctx, card_id);
         }
 
+        // CR 702.35a: the replacement chosen in hand supplies the price.
+        // Preserve it only for this announcement, including when the grant
+        // disappeared or the same card also has printed madness.
+        let mut temporary = None;
+        let casting_method = if let Some((method, _)) = route {
+            method
+        } else {
+            let Some(method) = selected else {
+                return put_madness_card_into_graveyard(game, ctx, card_id);
+            };
+            let source = game.new_object_id();
+            let grant = crate::grant_registry::GrantSource::until_end_of_turn(source, game.turn.turn_number);
+            game.effect_store.grant_registry.grant_alternative_cast_to_card(
+                card_id, Zone::Exile, owner, method.clone(), grant,
+            );
+            let Some((route, _)) = granted_madness_route(game, card_id, Zone::Exile, Some(source)) else {
+                game.effect_store.grant_registry.remove_grants_from_source(source);
+                return put_madness_card_into_graveyard(game, ctx, card_id);
+            };
+            temporary = Some(source);
+            route
+        };
         game.authorize_madness_cast(card_id);
         let result = crate::game_loop::cast_spell_from_resolving_effect_with_outputs(
             game,
@@ -152,6 +183,9 @@ impl EffectExecutor for MayCastForMadnessCostEffect {
             &mut ctx.decision_maker,
         );
         game.revoke_madness_cast(card_id);
+        if let Some(source) = temporary {
+            game.effect_store.grant_registry.remove_grants_from_source(source);
+        }
         let result = result.map_err(super::runtime_helpers::effect_driven_cast_error)?;
         if let Some(cast) = result {
             return complete_native_cast_with_outputs(

@@ -149,7 +149,7 @@ fn u064_three_round_draft_passes_left_right_left_and_finalizes_card_pools() {
 }
 
 #[test]
-fn u064_completed_pool_limits_nonbasic_deck_cards_but_allows_unlimited_basics() {
+fn u064_completed_pool_limits_pool_cards_but_allows_ordinary_basics() {
     let alice = PlayerId::from_index(0);
     let bob = PlayerId::from_index(1);
     let players = vec![alice, bob];
@@ -171,7 +171,7 @@ fn u064_completed_pool_limits_nonbasic_deck_cards_but_allows_unlimited_basics() 
 
     let pool = draft.card_pool(alice).unwrap();
     let basic = CardDefinition::new(
-        CardBuilder::new(CardId::new(), "Wastes")
+        CardBuilder::new(CardId::new(), "Forest")
             .supertypes(vec![Supertype::Basic])
             .card_types(vec![CardType::Land])
             .build(),
@@ -179,6 +179,17 @@ fn u064_completed_pool_limits_nonbasic_deck_cards_but_allows_unlimited_basics() 
     let mut legal = pool.iter().take(39).cloned().collect::<Vec<_>>();
     legal.extend(std::iter::repeat_n(basic, 20));
     draft.validate_deck(alice, &legal).unwrap();
+
+    for name in ["Wastes", "Snow-Covered Forest"] {
+        let mut restricted = legal.clone();
+        restricted[39] = CardDefinition::new(
+            CardBuilder::new(CardId::new(), name)
+                .supertypes(vec![Supertype::Basic])
+                .card_types(vec![CardType::Land])
+                .build(),
+        );
+        assert!(draft.validate_deck(alice, &restricted).is_err());
+    }
 
     let mut foreign = legal;
     foreign[0] = card("Undrafted Card");

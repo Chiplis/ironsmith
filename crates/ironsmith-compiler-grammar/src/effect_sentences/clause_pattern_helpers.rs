@@ -3512,6 +3512,13 @@ pub fn parse_keyword_mechanic_clause(
             amount_tokens,
         } => {
             let target = match subject {
+                // A triggered "it" can be another entering permanent.
+                // Resolve its antecedent just as for explore above.
+                clause_shapes::KeywordSubjectShape::Source(subject_tokens)
+                    if subject_tokens.len() == 1 && token_slice_first_is(subject_tokens, "it") =>
+                {
+                    parse_target_phrase(subject_tokens)?
+                }
                 clause_shapes::KeywordSubjectShape::Source(subject_tokens) => {
                     TargetAst::Source(span_from_tokens(subject_tokens))
                 }

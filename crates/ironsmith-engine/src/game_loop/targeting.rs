@@ -39,6 +39,9 @@ pub fn requires_target_selection(spec: &ChooseSpec) -> bool {
         ChooseSpec::SurfaceHinted { spec: inner, .. }
         | ChooseSpec::WithCount(inner, _)
         | ChooseSpec::WithCountValue(inner, _, _) => requires_target_selection(inner),
+        // "Each player" binds this recipient inside the iteration. There
+        // is no player to announce, even for a nested prevention effect.
+        ChooseSpec::Player(crate::target::PlayerFilter::IteratedPlayer) => false,
         // These require target selection during casting
         ChooseSpec::AnyTarget
         | ChooseSpec::AnyOtherTarget
@@ -1381,6 +1384,12 @@ fn drain_pending_trigger_events_inner<E>(
                         && change.to != crate::zone::Zone::Battlefield
                     {
                         simultaneous_sources.extend(change.original_objects());
+                    } else if let Some(departure) =
+                        event.downcast::<crate::events::zones::ObjectLeavesGameEvent>()
+                    {
+                        // Leaving the game ends "until this leaves" durations
+                        // even though the permanent never entered another zone.
+                        simultaneous_sources.push(departure.object);
                     }
                 }
                 if !simultaneous_sources.is_empty() { departed_sources.push(simultaneous_sources); }
@@ -1392,7 +1401,9 @@ fn drain_pending_trigger_events_inner<E>(
                     (matches!(zone_change.from, crate::zone::Zone::Battlefield | crate::zone::Zone::Stack)
                         && zone_change.to != crate::zone::Zone::Battlefield)
                         .then(|| zone_change.original_objects())
-                });
+                })
+                .or_else(|| event.downcast::<crate::events::zones::ObjectLeavesGameEvent>()
+                    .map(|departure| vec![departure.object]));
             let queue_start = trigger_queue.entries.len();
             queue_triggers_from_event(game, trigger_queue, event, true);
             suppress_duplicate_one_or_more_zone_change_triggers(
@@ -1863,6 +1874,15 @@ fn resolved_target_bounds(
         let mut decision_maker = crate::decision::SelectFirstDecisionMaker;
         let mut ctx = crate::effects::ExecutionContext::new(source_id, caster, &mut decision_maker);
         ctx.x_value = game.object(source_id).and_then(|source| source.x_value);
+        // A later player target can set the bound on an earlier group.
+        // Bind it here only if its legal announcement is unambiguous.
+        if let Some(filter) = plan::counted_player_target(count_value)
+            && let [Target::Player(id)] = crate::targeting::compute_legal_targets(
+                game, &ChooseSpec::Player(filter.clone()), caster, Some(source_id),
+            ).as_slice()
+        {
+            ctx.targets.push(crate::effects::ResolvedTarget::Player(*id));
+        }
         // This reader prices the announcement, before costs or responses.
         match crate::effects::helpers::resolve_value(game, count_value.unhinted(), &ctx) {
             Ok(value) => value.max(0) as usize,
@@ -2069,7 +2089,7 @@ fn distinct_player_assignment_exists(candidate_sets: &[Vec<PlayerId>]) -> bool {
     recurse(&ordered, &mut HashSet::new(), 0)
 }
 
-fn distinct_player_modal_selection_exists(
+pub(super) fn distinct_player_modal_selection_exists(
     legal_modes: &[(usize, Vec<PlayerId>)],
     min_points: usize,
     max_points: usize,
@@ -2319,6 +2339,45 @@ fn modal_effect_has_legal_targets_internal_with_view(
     } else {
         legal_mode_count >= min_modes
     }
+}
+
+/// Bound a division before prompting for recipients (CR 601.2d).
+/// Defer expressions needing targets, an event, or an unset X to validation.
+pub(super) fn cap_announced_division(
+    game: &GameState,
+    source: ObjectId,
+    controller: PlayerId,
+    x: Option<u32>,
+    requirement: &mut TargetRequirement,
+) {
+    let minimum = requirement.distribution_min_per_target as usize;
+    if minimum == 0 {
+        return;
+    }
+    let Some(value) = requirement.distribution_value.as_ref().map(|v| v.unhinted()) else {
+        return;
+    };
+    let total = match value {
+        crate::effect::Value::Fixed(n) => (*n).max(0) as usize,
+        crate::effect::Value::X => if let Some(n) = x { n as usize } else { return },
+        crate::effect::Value::CountersOnSource(_) if game.object(source).is_some() => {
+            let mut dm = crate::decision::SelectFirstDecisionMaker;
+            let ctx = crate::effects::ExecutionContext::new(source, controller, &mut dm);
+            let Ok(n) = crate::effects::helpers::resolve_value(game, value, &ctx) else { return };
+            n.max(0) as usize
+        }
+        crate::effect::Value::Count(filter) if filter.controller == Some(crate::target::PlayerFilter::You)
+            && filter.tagged_constraints.is_empty() && filter.zone == Some(Zone::Battlefield) => {
+            let mut dm = crate::decision::SelectFirstDecisionMaker;
+            let ctx = crate::effects::ExecutionContext::new(source, controller, &mut dm);
+            let Ok(n) = crate::effects::helpers::resolve_value(game, value, &ctx) else { return };
+            n.max(0) as usize
+        }
+        _ => return,
+    };
+    let cap = total / minimum;
+    requirement.max_targets = Some(requirement.max_targets.unwrap_or(cap).min(cap));
+    requirement.legal_target_sets.retain(|targets| targets.len() <= cap);
 }
 
 fn distribution_supports_minimum_target_count(
@@ -2709,17 +2768,15 @@ thread_local! {
     static KEEP_TRIGGER_CONTEXT_TARGETS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
-/// Run a target extraction for a triggered ability whose trigger context
-/// (triggering event, damaged player) is applied afterwards by
-/// `refresh_trigger_program_target_requirements`. A target that names "that
-/// player" / "that opponent" has no legal targets until that context binds it,
-/// so it must be kept rather than dropped as unsatisfiable (CR 603.3d).
+/// Keep trigger requirements through extraction, even if their candidate
+/// set is initially empty. Event-bound targets are recomputed in the
+/// trigger context. If a mandatory target still cannot be chosen, CR
+/// 603.3d removes the ability from the stack (including "you may ... target").
 pub(super) fn with_trigger_context_target_requirements<R>(
     triggering_event: Option<&TriggerEvent>,
     f: impl FnOnce() -> R,
 ) -> R {
-    // Only an event that names "that player" can bind such a target later.
-    if !triggering_event.is_some_and(|event| event.trigger_player().is_some()) {
+    if triggering_event.is_none() {
         return f();
     }
     let previous = KEEP_TRIGGER_CONTEXT_TARGETS.with(|flag| flag.replace(true));
@@ -2728,9 +2785,10 @@ pub(super) fn with_trigger_context_target_requirements<R>(
     result
 }
 
-fn target_spec_binds_trigger_context_player(spec: &ChooseSpec) -> bool {
+fn keep_trigger_target_requirement(spec: &ChooseSpec, minimum: usize) -> bool {
     KEEP_TRIGGER_CONTEXT_TARGETS.with(|flag| flag.get())
-        && (spec.mentions_player_filter(&PlayerFilter::IteratedPlayer)
+        && (minimum > 0
+            || spec.mentions_player_filter(&PlayerFilter::IteratedPlayer)
             || spec.mentions_player_filter(&PlayerFilter::DamagedPlayer))
 }
 
@@ -2999,6 +3057,29 @@ pub(super) fn extract_target_requirements_from_effect_internal(
         && requires_target_selection(extracted.spec)
     {
         if profile_reuses_declared_target(&extracted, declared_targets) {
+            // A restrictive relative clause can sit on the instruction
+            // reusing a synthetic TargetOnly declaration. Its restriction
+            // applies to the original announcement as well as resolution.
+            if target_announcement_condition(effect).is_some()
+                && let Some(role) = requirements.iter_mut().find(|r| r.spec == *extracted.spec)
+            {
+                retain_targets_satisfying_announcement_condition(
+                    game, effect, caster, source_id, &mut role.legal_targets,
+                );
+                role.legal_target_sets.retain(|set|
+                    set.iter().all(|target| role.legal_targets.contains(target)));
+            }
+            // A synthetic prelude declares the targets but the consuming
+            // instruction supplies the division (including under "if you do").
+            // Keep a single announcement and attach the budget to its slot.
+            if let Some(amount) = extracted.distribution_value
+                && let Some(role) = requirements.iter_mut().find(|r| {
+                    r.spec == *extracted.spec && r.distribution_value.is_none()
+                })
+            {
+                role.distribution_value = Some(amount.clone());
+                role.distribution_min_per_target = extracted.distribution_min_per_target;
+            }
             return;
         }
         declare_target(&extracted, declared_targets);
@@ -3060,7 +3141,7 @@ pub(super) fn extract_target_requirements_from_effect_internal(
             .is_none_or(|constraint| constraint.supports_minimum(min_targets));
         if has_enough_targets
             || extracted.chooser.is_some()
-            || target_spec_binds_trigger_context_player(extracted.spec)
+            || keep_trigger_target_requirement(extracted.spec, min_targets)
         {
             let distinct_player_group =
                 link_relative_target_to_prior_requirement(extracted.spec, requirements);
@@ -3139,6 +3220,12 @@ fn relax_prior_target_player_filter(filter: &PlayerFilter) -> PlayerFilter {
     }
 }
 
+fn targets_attachment_of_prior_object(filter: &crate::filter::ObjectFilter) -> bool {
+    filter.tagged_constraints.iter().any(|constraint| {
+        constraint.relation == crate::filter::TaggedOpbjectRelation::AttachedToTaggedObject
+    })
+}
+
 fn prior_shared_player_requirement(
     spec: &ChooseSpec,
     requirements: &[TargetRequirement],
@@ -3146,7 +3233,9 @@ fn prior_shared_player_requirement(
     let ChooseSpec::Object(filter) = spec.base() else {
         return None;
     };
-    if filter.blocked_by == Some(crate::filter::ObjectRef::Target) {
+    if filter.blocked_by == Some(crate::filter::ObjectRef::Target)
+        || targets_attachment_of_prior_object(filter)
+    {
         return requirements.iter().rposition(|r| matches!(r.spec.base(), ChooseSpec::Object(_)));
     }
     if filter
@@ -3208,6 +3297,9 @@ pub(super) fn relax_target_player_relation(spec: &ChooseSpec) -> ChooseSpec {
             if filter.blocked_by == Some(crate::filter::ObjectRef::Target) {
                 filter.blocked_by = None;
             }
+            filter.tagged_constraints.retain(|constraint| {
+                constraint.relation != crate::filter::TaggedOpbjectRelation::AttachedToTaggedObject
+            });
             for player_filter in { let fields__ = &mut *filter; [&mut fields__.controller, &mut fields__.owner] } {
                 if let Some(original) = player_filter.as_ref() {
                     let relaxed = relax_prior_target_player_filter(original);
@@ -3236,13 +3328,20 @@ fn link_target_controller_requirement(
         return None;
     };
     let prior_index = prior_shared_player_requirement(spec, requirements)?;
-    if filter.blocked_by == Some(crate::filter::ObjectRef::Target) {
+    let attached = targets_attachment_of_prior_object(filter);
+    if attached || filter.blocked_by == Some(crate::filter::ObjectRef::Target) {
         let mut allowed_pairs = Vec::new();
         for prior in &requirements[prior_index].legal_targets {
-            let Target::Object(blocker) = prior else { continue; };
+            let Target::Object(first) = prior else { continue; };
             for candidate in candidates {
-                let Target::Object(attacker) = candidate else { continue; };
-                if game.creature_was_blocked_by_this_turn(*attacker, *blocker) {
+                let Target::Object(second) = candidate else { continue; };
+                let valid = if attached {
+                    game.object(*second).and_then(|object| object.attached_to)
+                        == Some(crate::object::AttachmentTarget::Object(*first))
+                } else {
+                    game.creature_was_blocked_by_this_turn(*second, *first)
+                };
+                if valid {
                     allowed_pairs.push((*prior, *candidate));
                 }
             }
@@ -3389,6 +3488,7 @@ fn relax_relative_object_target_source_exclusion(spec: &ChooseSpec) -> ChooseSpe
             spec: Box::new(relax_relative_object_target_source_exclusion(spec)),
             hints: hints.clone(),
         },
+        ChooseSpec::AnyOtherTarget => ChooseSpec::AnyTarget,
         ChooseSpec::Object(filter) => {
             let mut filter = filter.clone();
             filter.other = false;
@@ -3415,6 +3515,11 @@ fn prior_relative_target_requirement(
         });
     }
     match spec.base() {
+        // "Any target ... any other target" establishes one distinct
+        // group even when targets can be a mix of players and objects.
+        ChooseSpec::AnyOtherTarget => requirements.iter().rposition(|prior|
+            matches!(prior.spec.base(), ChooseSpec::AnyTarget | ChooseSpec::AnyOtherTarget)),
+
         ChooseSpec::Player(filter) => {
             relative_target_player_exclusion_base(filter)?;
             requirements
@@ -4129,7 +4234,8 @@ pub(crate) fn coordinated_child_target_slots(
     (count, reused)
 }
 
-pub(crate) fn extract_target_requirements_for_effect_with_state(
+#[cfg(test)]
+fn extract_target_requirements_for_effect_with_state(
     game: &GameState,
     effect: &Effect,
     caster: PlayerId,
@@ -4265,6 +4371,10 @@ fn announcement_effects_from_conditionals(
 fn condition_is_fixed_by_cast_announcements(condition: &crate::effect::Condition) -> bool {
     use crate::effect::Condition;
     match condition {
+        // A timing condition isn't an optional cost. It limits the
+        // instruction at resolution, not the targets that may be named.
+        Condition::ThisSpellPaidLabel(label)
+            if label.kind == crate::cost::OptionalCostKind::CastDuringYourMainPhase => false,
         Condition::ThisSpellWasKicked
         | Condition::ThisSpellPaidLabel(_)
         | Condition::TurnHistory(ironsmith_core::TurnHistoryCondition::SourceWasKicked { .. }) => {
@@ -4355,6 +4465,7 @@ fn object_filter_references_previous_target_tag(filter: &crate::filter::ObjectFi
         !matches!(
             constraint.relation,
             crate::filter::TaggedOpbjectRelation::IsNotTaggedObject
+                | crate::filter::TaggedOpbjectRelation::AttachedToTaggedObject
         )
     })
 }
@@ -5423,6 +5534,23 @@ fn player_filter_for_resolution_target_validation(
     }
 }
 
+fn object_filter_for_resolution_target_validation(
+    filter: &crate::filter::ObjectFilter,
+) -> crate::filter::ObjectFilter {
+    // "Target creature that player controls" embeds the target player's
+    // declaration. An activation-only comparison expires on this reference
+    // just as it does on the declaration. Keep the controller/owner check.
+    use crate::target::PlayerFilter;
+    let mut result = filter.clone();
+    let fields = &mut *result;
+    for player in [&mut fields.controller, &mut fields.owner].into_iter().flatten() {
+        if matches!(player, PlayerFilter::Target(_) | PlayerFilter::AliasedTarget(_)) {
+            *player = player_filter_for_resolution_target_validation(player);
+        }
+    }
+    result
+}
+
 fn choose_spec_for_resolution_target_validation(
     spec: &crate::target::ChooseSpec,
 ) -> crate::target::ChooseSpec {
@@ -5451,8 +5579,11 @@ fn choose_spec_for_resolution_target_validation(
         ChooseSpec::PlayerOrPlaneswalker(filter) => {
             ChooseSpec::PlayerOrPlaneswalker(player_filter_for_resolution_target_validation(filter))
         }
+        ChooseSpec::Object(filter) => {
+            ChooseSpec::Object(object_filter_for_resolution_target_validation(filter))
+        }
         ChooseSpec::ObjectOrPlayer(object_filter, player_filter) => ChooseSpec::ObjectOrPlayer(
-            object_filter.clone(),
+            object_filter_for_resolution_target_validation(object_filter),
             player_filter_for_resolution_target_validation(player_filter),
         ),
         _ => spec.clone(),
@@ -5651,6 +5782,19 @@ pub(crate) fn stack_entry_assignment_legal_targets(
     ))
 }
 
+// Trigger amounts can be stored on the entry or be read directly from
+// the damage event. Revalidation needs the same evidence as announcement
+// for filters such as "mana value equal to that much damage".
+// Player attack declarations bind actor and defender as tagged players.
+// The combat-only target path carries no player tags, so use the same
+// trigger bindings on revalidation that were used at announcement.
+fn needs_trigger_target_context(entry: &StackEntry) -> bool {
+    entry.event_value_amount.is_some() || entry.triggering_event.as_ref()
+        .is_some_and(|event| event.downcast::<crate::events::DamageEvent>().is_some())
+        || entry.triggering_event.as_ref().is_some_and(|event|
+            event.downcast::<crate::events::PlayerAttackDeclarationEvent>().is_some())
+}
+
 fn stack_entry_current_assignment_legal_targets(
     game: &GameState,
     entry: &StackEntry,
@@ -5691,6 +5835,24 @@ fn stack_entry_current_assignment_legal_targets(
     }
     bind_prior_blocker(&mut resolved_spec, prior_object_targets.last().and_then(|target|
         if let Target::Object(id) = target { Some(*id) } else { None }));
+    // A targeted attachment must still be attached to the same legal
+    // host. The damage result tag will only exist during execution.
+    let attachment_host = if matches!(resolved_spec.base(), ChooseSpec::Object(filter)
+        if targets_attachment_of_prior_object(filter))
+    {
+        entry.target_assignments[..assignment_index].iter().enumerate().rev()
+            .find(|(_, prior)| matches!(prior.spec.base(), ChooseSpec::Object(_)))
+            .map(|(index, prior)| {
+                resolved_spec = relax_target_player_relation(&resolved_spec);
+                let legal = stack_entry_current_assignment_legal_targets(game, entry, index, view);
+                entry.targets.get(prior.range.clone())?.first().and_then(|target| match target {
+                    Target::Object(id) if legal.legal_targets.contains(target) => Some(*id),
+                    _ => None,
+                })
+            })
+    } else {
+        None
+    };
     let relative_object_target = !prior_object_targets.is_empty()
         && matches!(resolved_spec.base(), ChooseSpec::Object(filter)
             if filter.other && filter.source_surface.is_none()
@@ -5743,6 +5905,7 @@ fn stack_entry_current_assignment_legal_targets(
     // them again when rechecking legality after players can respond.
     let legal_targets = if !entry.effect_outcomes.is_empty()
         || entry.x_value.is_some()
+        || needs_trigger_target_context(entry)
         || super::sba_triggers::trigger_target_depends_on_selected_player(&resolved_spec)
     {
         let mut ctx =
@@ -5813,6 +5976,11 @@ fn stack_entry_current_assignment_legal_targets(
         Some(entry.object_id)
     };
     let mut legal_targets = legal_targets;
+    if let Some(host) = attachment_host {
+        legal_targets.retain(|target| matches!(target, Target::Object(id)
+            if host.is_some() && game.object(*id).and_then(|o| o.attached_to)
+                == host.map(crate::object::AttachmentTarget::Object)));
+    }
     if let Some(self_id) = self_id {
         legal_targets.retain(|target| *target != Target::Object(self_id));
     }
@@ -5831,10 +5999,70 @@ fn assignment_aggregate_still_legal(
     entry: &StackEntry,
     spec: &ChooseSpec,
     assigned: &[Target],
+    legal_targets: &[Target],
     view: &crate::derived_view::DerivedGameView<'_>,
     supplied_context: Option<&crate::effects::ExecutionContext>,
 ) -> Result<bool, crate::effects::ExecutionError> {
     use crate::effect::ChoiceAggregateMetric;
+    // Recheck the relationship of the announced objects themselves. Other
+    // legal pairs on the battlefield cannot rescue a pair that now shares a
+    // creature type. Use the departed object's last known types (CR 608.2b).
+    if matches!(spec.base(), ChooseSpec::Object(filter) if filter.distinct_creature_types) {
+        let mut seen = std::collections::HashSet::new();
+        for target in assigned {
+            let Target::Object(id) = target else { continue };
+            let subtypes = if game.object(*id).is_some() && !game.is_phased_out(*id) {
+                game.calculated_subtypes(*id)
+            } else if let Some(snapshot) = game.source_last_known_snapshot(*id) {
+                snapshot.subtypes.to_vec()
+            } else {
+                continue;
+            };
+            if subtypes.into_iter().filter(crate::types::Subtype::is_creature_type)
+                .any(|subtype| !seen.insert(subtype))
+            {
+                return Ok(false);
+            }
+        }
+    }
+    if let ChooseSpec::Object(filter) = spec.base() {
+        // A relationship between controllers uses all announced objects,
+        // including departed targets' last known controllers (CR 608.2b).
+        if filter.target_set_same_controller || filter.target_set_different_controllers {
+            let mut controllers = std::collections::HashSet::new();
+            for target in assigned {
+                let Target::Object(id) = target else { continue };
+                let controller = if game.object(*id).is_some() && !game.is_phased_out(*id) {
+                    view.current_controller(*id)
+                } else {
+                    game.source_last_known_snapshot(*id).map(|snapshot| snapshot.controller)
+                };
+                if let Some(controller) = controller {
+                    let distinct = controllers.insert(controller);
+                    if (filter.target_set_different_controllers && !distinct)
+                        || (filter.target_set_same_controller && controllers.len() > 1)
+                    {
+                        return Ok(false);
+                    }
+                }
+            }
+        }
+        // "With equal toughness" compares the surviving legal set. A
+        // singleton is still equal regardless of its original toughness.
+        if let Some(metric) = filter.target_set_equal_metric {
+            let mut values = assigned.iter().filter_map(|target| match target {
+                Target::Object(id) if legal_targets.contains(target) => {
+                    Some(crate::targeting::aggregate_object_value(game, *id, metric))
+                }
+                _ => None,
+            });
+            if let Some(first) = values.next()
+                && values.any(|value| value != first)
+            {
+                return Ok(false);
+            }
+        }
+    }
     let Some(constraint) = spec.target_set_aggregate_constraint() else {
         return Ok(true);
     };
@@ -6122,6 +6350,7 @@ fn validate_current_stack_entry_targets_with_view(
                 entry,
                 &assignment.spec,
                 assigned,
+                &legal_targets,
                 view,
                 ctx,
             )? {
@@ -6206,7 +6435,7 @@ fn validate_current_stack_entry_targets_with_view(
             let resolved_spec =
                 choose_spec_with_recorded_players_from_event(spec, entry.triggering_event.as_ref());
             let resolved_spec = choose_spec_for_resolution_target_validation(&resolved_spec);
-            if entry.x_value.is_some() {
+            if entry.x_value.is_some() || needs_trigger_target_context(entry) {
                 let mut execution = crate::effects::ExecutionContext::new_default(
                     entry.object_id,
                     entry.controller,
@@ -6215,7 +6444,9 @@ fn validate_current_stack_entry_targets_with_view(
                 execution.source_snapshot = entry.source_snapshot.clone();
                 execution.tagged_objects = entry.tagged_objects.clone();
                 execution.effect_outcomes = entry.effect_outcomes.clone();
-                execution.triggering_event = entry.triggering_event.clone();
+                if let Some(event) = entry.triggering_event.clone() {
+                    execution = execution.with_triggering_event(event);
+                }
                 execution.event_value_amount = entry.event_value_amount;
                 execution.combat.defending_player = entry.defending_player;
                 execution.combat.defending_player_reference = entry.defending_player_reference;

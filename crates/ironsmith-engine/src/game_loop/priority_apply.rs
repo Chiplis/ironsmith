@@ -337,7 +337,7 @@ pub(super) fn begin_mana_ability_activation_with_outputs(
             }
             active_guard = Some(mana_ability_provenance);
 
-            let linked_exile_owner = crate::linked_exile::LinkedExileOwner::capture(
+            let linked_exile_owner = crate::linked_exile::LinkedExileOwner::capture_activation(
                 *source,
                 effects_to_run.linked_exile_pair,
                 source_snapshot
@@ -1288,6 +1288,25 @@ pub(super) fn apply_admitted_priority_action(
                 &announced_ability,
             );
             announced_facts.ability_index = Some(*ability_index);
+            // An activation borrowing its source's mana cost (e.g. granted
+            // encore) borrows its X symbols too. Announce them as part of
+            // the activation before pricing, independently of the card's
+            // own X value outside the stack (CR 107.3, 602.2b).
+            let base_cost = if let Some(mana) = source_snapshot.mana_cost.as_ref().filter(|m| m.has_x())
+                && let Some(parts) = base_cost.as_all()
+                && parts.iter().any(|part| part.dynamic_mana_cost_ref().is_some())
+            {
+                let borrowed = ironsmith_core::DynamicManaCost::from_source_mana_cost();
+                crate::cost::TotalCost::from_costs(parts.iter().map(|part| {
+                    if part.dynamic_mana_cost_ref() == Some(&borrowed) {
+                        crate::costs::Cost::mana(mana.clone())
+                    } else {
+                        part.clone()
+                    }
+                }).collect())
+            } else {
+                base_cost
+            };
             let base_cost = crate::activation_cost_alternatives::unpriced_cost(game, *source, &announced_facts, &base_cost, &crate::derived_view::DerivedGameView::new(game));
             announced_ability.mana_cost = base_cost.clone();
             let needs_cost_references =
@@ -1363,7 +1382,11 @@ pub(super) fn apply_admitted_priority_action(
                         mana_cost_to_pay = Some(dynamic_mana.base.clone());
                         continue;
                     }
-                    if needs_cost_references && dynamic_mana.mana_cost_of.is_some() {
+                    // The target response reprices the original ability with the
+                    // chosen object, before committing any payment.
+                    if crate::decision::activation_price_needs_target(dynamic_mana)
+                        || (needs_cost_references && dynamic_mana.mana_cost_of.is_some())
+                    {
                         continue;
                     }
                     let mut execution_ctx =
@@ -1547,7 +1570,7 @@ pub(super) fn apply_admitted_priority_action(
                     game.record_loyalty_ability_activation(*source);
                 }
 
-                let linked_exile_owner = crate::linked_exile::LinkedExileOwner::capture(
+                let linked_exile_owner = crate::linked_exile::LinkedExileOwner::capture_activation(
                     *source,
                     effects.linked_exile_pair,
                     source_snapshot
@@ -1642,7 +1665,7 @@ pub(super) fn apply_admitted_priority_action(
                 permanent_id: *creature_id,
                 method: *method,
             };
-            crate::special_actions::can_perform(&action, game, player, &mut *decision_maker)
+            crate::special_actions::can_announce(&action, game, player)
                 .map_err(|e| GameLoopError::InvalidState(format!("Cannot turn face up: {e}")))?;
             let performed = finish_special_action_response(
                 crate::special_actions::perform(action, game, player, &mut *decision_maker),
@@ -1664,7 +1687,7 @@ pub(super) fn apply_admitted_priority_action(
                 .priority_player
                 .ok_or_else(|| GameLoopError::InvalidState("No priority player".to_string()))?;
 
-            if crate::special_actions::can_perform(special, game, player, &mut *decision_maker)
+            if crate::special_actions::can_begin(special, game, player, &mut *decision_maker)
                 .is_ok()
             {
                 let (result, mana_completion) = if matches!(

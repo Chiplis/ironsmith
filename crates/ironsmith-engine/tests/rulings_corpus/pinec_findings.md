@@ -1,0 +1,6 @@
+### Wave 24g independent review
+- **57968 Shadow Puppeteers**. Removing creature type from attacking Ornithopter before the trigger resolves permits red (observed) but must preclude Dragon. The subtype remained. Check subtype application to noncreatures in layer 4. The flying-loss control 57967 passed.
+- **58133 Shaman’s Trance**. The opponent’s Reassembling Skeleton had a legal action under the spell, alongside the caster’s own Skeleton. The permission concerns casting and playing lands. Narrowed to explicitly test activation and separated the Think Twice flashback path (58134) for rerun.
+- **58201 Shapesharer**. A 3/4 copy measured power 1 on B’s turn, one turn early. Added a pre-turn assertion to distinguish missed copy from early expiry.
+- **58254 Sharkey**. An inherited land ability with a white cost is offered with green mana then cancelled at activation revalidation. Only the land’s own nonmana activation is forbidden. Isolated the independent snow case (58255).
+- Rerun 57941 with a draw effect that emits events, 58107–9 with the upkeep marker required by echo, and 58240 with one turn runner retaining first-striker status across both steps. The prior fixture failures do not establish engine defects.

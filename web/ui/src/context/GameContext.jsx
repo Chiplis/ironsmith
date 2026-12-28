@@ -110,6 +110,12 @@ function playerStateKey(player) {
   return String(player?.id ?? player?.index ?? player?.name ?? "");
 }
 
+const matchState = state => (state?.__actionDraft ?? state?.__handPayment)?.base ?? state;
+
+// A snapshot read back from the engine during a draft is still that draft.
+const keepActionDraft = (next, current) => (next && current?.__actionDraft
+  ? { ...next, __actionDraft: current.__actionDraft } : next);
+
 function stabilizePeerUiState(nextState, previousState) {
   if (
     !nextState
@@ -1290,10 +1296,10 @@ export function GameProvider({ children }) {
     [stateRef, finalizeState]
   );
 
-  // A private payment is only an editor overlay. Peers, clocks and signed
-  // commands still see the original priority decision.
+  // An unfinished action is private. Peers, clocks and signed commands still
+  // see the original priority decision.
   const subscribeMatchState = useCallback(listener => subscribeState(
-    snapshot => listener(snapshot?.__handPayment?.base ?? snapshot)
+    snapshot => listener(matchState(snapshot))
   ), [subscribeState]);
   const {
     matchClockStore,
@@ -1316,7 +1322,7 @@ export function GameProvider({ children }) {
     routePeerIdForPlayer,
   } = usePeerLobby({
     game,
-    state: state?.__handPayment?.base ?? state,
+    state: matchState(state),
     setState: setPeerState,
     subscribeState: subscribeMatchState,
     setStatus,
@@ -1397,7 +1403,7 @@ export function GameProvider({ children }) {
       return;
     }
     if (state?.loop_shortcut || phasePassing || multiplayer.submittingAction || multiplayerSubmitInFlightRef.current) return;
-    if (stateRef.current !== state) return;
+    if (stateRef.current !== state || state?.__actionDraft) return;
 
     const currentState = state;
     // While another seat is deciding, publish edits to permission already
@@ -1486,7 +1492,7 @@ export function GameProvider({ children }) {
         }
         let st = await game.uiState();
         if (multiplayer.matchStarted) {
-          const visibleState = applyStickyViewedCards(st);
+          const visibleState = applyStickyViewedCards(keepActionDraft(st, stateRef.current));
           setState(visibleState);
           stateRef.current = visibleState;
           if (message) setStatus(message);
@@ -1630,7 +1636,9 @@ export function GameProvider({ children }) {
         if (!isSnapshotRendered() && !exactPaymentConfirmation && paymentTransactionId == null) return;
         const current = stateRef.current;
         const proposal = current?.__handPayment;
-        const activation = waitForLoopReady ? null : handActivation(current, command);
+        // A match drafts every action, whatever it is paid with.
+        const activation = waitForLoopReady || (multiplayer.matchStarted && game.supportsActionDrafts)
+          ? null : handActivation(current, command);
         let handConfirmation = null;
         if (activation || (proposal && command.type === "mana_payment" && command.response.action === "replan")) {
           try {
@@ -1663,7 +1671,7 @@ export function GameProvider({ children }) {
           const liveState = await game.uiState();
           if (String(liveState.mana_payment?.plan_id) !== String(command.response.plan_id)
             || String(liveState.mana_payment?.request_hash) !== String(command.response.request_hash)) {
-            await finalizeState(game, liveState);
+            await finalizeState(game, keepActionDraft(liveState, current));
             setStatus("The payment plan changed. Review it before paying.");
             return;
           }
@@ -1680,7 +1688,7 @@ export function GameProvider({ children }) {
             try {
               const liveState = await game.uiState();
               if (!backgroundIsCurrent()) return;
-              currentState = applyStickyViewedCards(liveState, { clear: true });
+              currentState = applyStickyViewedCards(keepActionDraft(liveState, stateRef.current), { clear: true });
               setState(currentState);
               stateRef.current = currentState;
             } catch {
@@ -1701,7 +1709,7 @@ export function GameProvider({ children }) {
             try {
               if (multiplayer.role !== "client") {
                 const liveState = await game.uiState();
-                const visibleState = applyStickyViewedCards(liveState, { clear: true });
+                const visibleState = applyStickyViewedCards(keepActionDraft(liveState, stateRef.current), { clear: true });
                 setState(visibleState);
                 stateRef.current = visibleState;
               }
@@ -2674,6 +2682,8 @@ export function GameProvider({ children }) {
       snapshot,
       priorityAnalysis: () => game?.latestPriorityAnalysis?.() || null,
       runtimeState: () => gameRef.current?.uiState?.() || null,
+      // What this player sees, an unfinished private action included.
+      visibleState: () => stateRef.current,
       publicCheckpoint: () => gameRef.current?.exportPublicAuditCheckpoint?.() || null,
       auditTranscript: () => exportAuditTranscript?.({ includeLiveCheckpoint: false }) || null,
       dispatch: (command, label) => dispatch(command, label),

@@ -1635,6 +1635,15 @@ pub(super) fn casting_method_ref(
     }
 }
 
+/// Whether an action whose payment is unproven may still be offered to start.
+pub(super) fn may_announce_unfunded(action: &LegalAction) -> bool {
+    matches!(action, LegalAction::CastSpell { .. }
+        | LegalAction::ActivateAbility { .. }
+        | LegalAction::ActivateManaAbility { .. }
+        | LegalAction::TurnFaceUp { .. }
+        | LegalAction::SpecialAction(_))
+}
+
 pub(super) fn resolve_priority_action(
     game: &GameState,
     priority: &ironsmith::decisions::context::PriorityContext,
@@ -1697,7 +1706,7 @@ pub(super) fn resolve_priority_action(
             if game.is_hidden_card_placeholder(card_id) {
                 let action = ironsmith::special_actions::SpecialAction::Foretell { card_id };
                 if game.priority_team_players().into_iter().any(|player| {
-                    ironsmith::special_actions::can_perform_check(&action, game, player).is_ok()
+                    ironsmith::special_actions::can_announce(&action, game, player).is_ok()
                 }) {
                     return Ok(Some(LegalAction::SpecialAction(action)));
                 }
@@ -1707,8 +1716,22 @@ pub(super) fn resolve_priority_action(
             let card_id=ObjectId::from_raw(*card_id);
             if game.is_hidden_card_placeholder(card_id) {
                 let action=ironsmith::special_actions::SpecialAction::PrepareExile {card_id,method_index:*method_index,preparation:preparation.clone()};
-                if game.priority_team_players().into_iter().any(|player|ironsmith::special_actions::can_perform_check(&action,game,player).is_ok()) {return Ok(Some(LegalAction::SpecialAction(action)));}
+                if game.priority_team_players().into_iter().any(|player|ironsmith::special_actions::can_announce(&action,game,player).is_ok()) {return Ok(Some(LegalAction::SpecialAction(action)));}
             }
+        }
+        // Like a spell, a special action may be started before its mana is
+        // available: the payment prompt decides, and can be cancelled.
+        let announced_source = match action_ref {
+            PriorityActionRef::SpecialAction { .. } => Some(None),
+            PriorityActionRef::TurnFaceUp { creature_id, .. } => Some(Some(ObjectId::from_raw(*creature_id))),
+            _ => None,
+        };
+        if let Some(source) = announced_source {
+            for player in game.priority_team_players() {
+                if let Some(action) = ironsmith::decision::compute_actions_assuming_mana_for_presentation(game, player, source)?
+                    .into_iter().find(|action| priority_action_ref(action) == *action_ref) { return Ok(Some(action)); }
+            }
+            return Ok(None);
         }
         // A face-down cast of a hidden card: peers holding a placeholder
         // computed the priority actions before the command's public cast kind

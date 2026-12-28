@@ -469,7 +469,11 @@ fn graveyard_candidate_players(
         return Ok(owners);
     }
 
-    if effect.filter.single_graveyard {
+    if effect.filter.single_graveyard
+        || effect.filter.any_of.iter().any(|branch| {
+            branch.zone == Some(Zone::Graveyard) && branch.owner.is_some()
+        })
+    {
         return Ok(game.players.iter().map(|player| player.id).collect());
     }
 
@@ -579,13 +583,34 @@ fn hand_candidate_ids(
     filter_ctx: &crate::filter::FilterContext,
     chooser_id: PlayerId,
 ) -> Result<Vec<ObjectId>, ExecutionError> {
-    Ok(
-        hand_candidate_players(effect, game, ctx, filter_ctx, chooser_id)?
-            .iter()
-            .filter_map(|owner_id| game.player(*owner_id))
-            .flat_map(|player| player.hand.iter().copied())
-            .collect(),
-    )
+    let mut ids: Vec<_> = hand_candidate_players(effect, game, ctx, filter_ctx, chooser_id)?
+        .iter()
+        .filter_map(|owner_id| game.player(*owner_id))
+        .flat_map(|player| player.hand.iter().copied())
+        .collect();
+    // A hand branch of a mixed-zone choice can refer to an opponent's
+    // revealed cards. Add only those objects, never their unrevealed peers.
+    if effect.filter.owner.is_none() {
+        for branch in &effect.filter.any_of {
+            if branch.zone != Some(Zone::Hand) {
+                continue;
+            }
+            for constraint in &branch.tagged_constraints {
+                if constraint.relation != crate::filter::TaggedOpbjectRelation::IsTaggedObject {
+                    continue;
+                }
+                for card in ctx.get_tagged_all(constraint.tag.as_str()).into_iter().flatten() {
+                    let id = card.object_id;
+                    if !ids.contains(&id) && game.object(id).is_some_and(|obj| {
+                        obj.zone == Zone::Hand && obj.stable_id == card.stable_id
+                    }) {
+                        ids.push(id);
+                    }
+                }
+            }
+        }
+    }
+    Ok(ids)
 }
 
 /// Whether this choice picks among hand cards whose identities some peer
@@ -857,6 +882,13 @@ pub(super) fn collect_candidates(
     let zones = effective_search_zones(effect, game, chooser_id)?;
     for zone in zones.iter().copied() {
         for id in collect_candidates_in_zone(effect, game, ctx, chooser_id, zone, library_scope)? {
+            // A countered spell copy can linger here until state-based
+            // actions, but is never a card a graveyard search can find.
+            if effect.is_search && zone == Zone::Graveyard
+                && !game.object(id).is_some_and(|obj| obj.kind == crate::object::ObjectKind::Card)
+            {
+                continue;
+            }
             if !candidates.contains(&id) {
                 candidates.push(id);
             }
@@ -901,6 +933,25 @@ pub(super) fn collect_candidates(
                 }
             }
         }
+    }
+    // CR 400.7: "choose a card from among them" on an arrival
+    // trigger may use the new object at that destination, but not a
+    // subsequent incarnation of the same physical card in another zone.
+    if chooses_tagged_pool && effect.filter.zone.is_none()
+        && zones.len() > 1
+        && effect.filter.tagged_constraints.iter().any(|constraint| {
+            constraint.tag.as_str() == "triggering"
+                && constraint.relation == crate::filter::TaggedOpbjectRelation::IsTaggedObject
+        })
+        && let Some(change) = ctx.triggering_event.as_ref()
+            .and_then(|event| event.downcast::<crate::events::zones::ZoneChangeEvent>())
+    {
+        candidates.retain(|id| {
+            game.object(*id).is_some_and(|object| object.zone == change.to)
+                && ctx.get_tagged_all("triggering").is_some_and(|members| {
+                    members.iter().any(|member| member.object_id == *id)
+                })
+        });
     }
     Ok(candidates)
 }
@@ -1664,7 +1715,14 @@ pub(crate) fn complete_selected_object_choice(
         .iter()
         .filter_map(|id| ObjectSnapshot::from_object_id(game, *id))
         .collect();
-    if search_zones.iter().any(Zone::is_hidden) {
+    // Selecting from one's own hand or moving a fixed number of top
+    // or bottom cards does not itself instruct a look (CR 406.3).
+    // Explicit private looks are retained by the look effect.
+    if search_zones.iter().any(Zone::is_hidden)
+        && (effect.is_search
+            || (!effect.top_only && !effect.bottom_only
+                && search_zones.iter().any(|z| *z != Zone::Hand)))
+    {
         ctx.remember_face_down_exile_viewers(&chosen, chooser_id);
     }
 

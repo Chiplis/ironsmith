@@ -332,8 +332,10 @@ pub fn parse_attach(tokens: &[OwnedLexToken]) -> Result<EffectAst, CardTextError
                 }
                 return Ok(EffectAst::Sequence {
                     effects: vec![
-                        EffectAst::subject_verb_target_only(aura),
-                        EffectAst::SnapshotLastObjectTag { into: aura_tag.clone() },
+                        EffectAst::TagAffected {
+                            effect: Box::new(EffectAst::subject_verb_target_only(aura)),
+                            tag: aura_tag.clone(),
+                        },
                         EffectAst::subject_verb_tag_matching_objects(
                             host,
                             vec![Zone::Battlefield],

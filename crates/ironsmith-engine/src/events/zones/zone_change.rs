@@ -160,28 +160,23 @@ impl ZoneChangeEvent {
 
     /// The per-object views of a zone change that moved several objects at
     /// once ("destroy all", a batch of tokens), or `None` for a single-object
-    /// event (including one object that split into several results, meld).
+    /// event (including meld entry and departure).
     ///
     /// CR 603.2c / 603.10a: an ability that triggers on "a creature dies"
     /// triggers once for each object, and each instance refers to its own
     /// object, not to the whole batch.
     pub fn per_object_events(&self, game: &GameState) -> Option<Vec<ZoneChangeEvent>> {
-        let snapshots = self.snapshots();
-        let object_count = self.objects.len().max(snapshots.len());
-        if object_count < 2 {
+        // The publisher supplies the objects seen by trigger matching. A
+        // meld has two origin snapshots on entry and two results on exit,
+        // but a single permanent enters or leaves. Keep the entire event
+        // intact in both directions so all component identities survive.
+        if self.objects.len() < 2 {
             return None;
         }
+        let snapshots = self.snapshots();
         let stable_id_of = |id: ObjectId| game.object(id).map(|object| object.stable_id);
-        let mut events = Vec::with_capacity(object_count);
-        for index in 0..object_count {
-            let object = self
-                .objects
-                .get(index)
-                .copied()
-                .or_else(|| snapshots.get(index).map(|snapshot| snapshot.object_id));
-            let Some(object) = object else {
-                continue;
-            };
+        let mut events = Vec::with_capacity(self.objects.len());
+        for (index, &object) in self.objects.iter().enumerate() {
             // Leave-the-battlefield events keep the old id; other events name
             // the destination object, whose snapshot is the pre-move object.
             let snapshot = snapshots
@@ -419,6 +414,43 @@ mod tests {
         assert_eq!(event.count(), 3);
         assert_eq!(event.objects.first().copied(), Some(ObjectId::from_raw(1)));
         assert!(event.is_mill());
+    }
+
+    #[test]
+    fn per_object_events_pair_each_batch_member_with_its_own_result() {
+        let mut game = GameState::new(vec!["A".into(), "B".into()], 20);
+        let card = crate::card::CardBuilder::new(crate::CardId::new(), "Batch member")
+            .card_types(vec![crate::CardType::Artifact])
+            .build();
+        let origins = [PlayerId(0), PlayerId(1)].map(|owner| {
+            game.create_object_from_card(&card, owner, Zone::Battlefield)
+        });
+        let snapshots = origins.map(|id| ObjectSnapshot::from_object(game.object(id).unwrap(), &game));
+        let results = origins.map(|id| game.move_object_by_effect(id, Zone::Graveyard).unwrap());
+        let mut event = ZoneChangeEvent::batch_with_snapshots(
+            origins.to_vec(),
+            Zone::Battlefield,
+            Zone::Graveyard,
+            EventCause::effect(),
+            snapshots.into_iter().rev().collect(),
+        );
+        event.result_objects = results.to_vec();
+        // Once both results have left, the retained order still pairs the
+        // original objects with the exact graveyard incarnations.
+        for moved_again in [false, true] {
+            if moved_again {
+                for id in results {
+                    game.move_object_by_effect(id, Zone::Exile).unwrap();
+                }
+            }
+            let events = event.per_object_events(&game).unwrap();
+            assert_eq!(events.len(), 2);
+            for (index, single) in events.iter().enumerate() {
+                assert_eq!(single.objects, [origins[index]]);
+                assert_eq!(single.original_objects(), [origins[index]]);
+                assert_eq!(single.destination_objects(), &[results[index]]);
+            }
+        }
     }
 
     #[test]

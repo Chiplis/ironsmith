@@ -1520,7 +1520,6 @@ pub fn future_zone_replacement_from_sentence_tokens(tokens: &[OwnedLexToken]) ->
         // qualifiers belong to the watched filter; never drop them onto the
         // "it" reading below.
         if tokens.first().is_some_and(|token| token.is_word("if"))
-            && !sentence_contains(tokens, CREATURE_OPPONENT_CONTROLS_WOULD_DIE_PHRASE)
             && let Some(would) = tokens.iter().position(|token| token.matches_word("would"))
             && would > 2
             && tokens[1].is_any_word(&["a", "an"])
@@ -1903,6 +1902,29 @@ fn try_merge_otherwise_into_previous_conditional(
     let Some(previous) = effects.last_mut() else {
         return false;
     };
+    // In "at ... draw if ... . Otherwise, ..." the condition belongs
+    // to the delayed trigger. Scheduling it is not the tested action.
+    fn delayed_body(effect: &mut EffectAst) -> Option<&mut [EffectAst]> {
+        match effect {
+            EffectAst::SourceSentence { effects, .. }
+            | EffectAst::Sequence { effects }
+            | EffectAst::Coordinated { effects, .. } => delayed_body(effects.last_mut()?),
+            EffectAst::Delayed(DelayedEffectAst::DelayedUntilNextEndStep { effects, .. }) =>
+                Some(effects.as_mut_slice()),
+            EffectAst::ControlFlow(control) => {
+                let crate::model::ControlFlowNodeAst::Delayed {
+                    program, reflexive: false, ..
+                } = control.node else { return None };
+                Some(control.program_mut(program)?.effects.as_mut_slice())
+            }
+            _ => None,
+        }
+    }
+    if let Some(body) = delayed_body(previous)
+        && try_merge_otherwise_into_previous_conditional(body, sentence_effects)
+    {
+        return true;
+    }
     if let EffectAst::ControlFlow(control) = previous {
         use crate::model::{ControlFlowNodeAst, ControlPredicateAst, NestedProgramAst, NestedProgramKindAst};
         let ControlFlowNodeAst::Condition {

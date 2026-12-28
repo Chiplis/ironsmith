@@ -390,14 +390,20 @@ pub(super) fn matches_subject(
         && subject.is_live()
     {
         let matches_player = game.players.iter().any(|player| {
-            player.is_in_game()
-                && player_filter.matches_player(player.id, ctx)
-                && game
+            // This is a historical relationship. Conceding does not
+            // undo damage already dealt to an opponent this turn.
+            let matches_recipient = match player_filter {
+                PlayerFilter::Opponent => ctx.you.is_some_and(|you| {
+                    game.historical_opponents(you, ctx.source).any(|id| id == player.id)
+                }),
+                _ => player_filter.matches_player(player.id, ctx),
+            };
+            matches_recipient && game
                     .turn_store
                     .turn_history
                     .object_was_discarded_or_cycled_by_this_turn(
                         subject.object_id(),
-                        subject.stable_id(),
+                        game,
                         player.id,
                     )
         });
@@ -406,8 +412,9 @@ pub(super) fn matches_subject(
         }
     }
 
-    if subject.is_live()
-        && filter.was_dealt_damage_this_turn
+    // Damage history is indexed by exact object incarnation. A captured
+    // combat snapshot must satisfy this condition just like a live object.
+    if filter.was_dealt_damage_this_turn
         && !game.creature_was_damaged_this_turn(subject.object_id())
     {
         return false;
@@ -475,9 +482,15 @@ pub(super) fn matches_subject(
         && subject.is_live()
     {
         let dealt_damage_to_matching_player = game.players.iter().any(|player| {
-            player.is_in_game()
-                && player_filter.matches_player(player.id, ctx)
-                && game
+            // This is a historical relationship. Conceding does not
+            // undo damage already dealt to an opponent this turn.
+            let matches_recipient = match player_filter {
+                PlayerFilter::Opponent => ctx.you.is_some_and(|you| {
+                    game.historical_opponents(you, ctx.source).any(|id| id == player.id)
+                }),
+                _ => player_filter.matches_player(player.id, ctx),
+            };
+            matches_recipient && game
                     .turn_store
                     .turn_history
                     .source_dealt_damage_to_player_this_turn_matching(
@@ -659,7 +672,9 @@ pub(super) fn matches_subject(
         let Some(cast_player) = cast_player else {
             return false;
         };
-        if !caster_filter.matches_player(cast_player, ctx) {
+        // Active includes both teammates on a shared turn, including in
+        // exclusions such as "except during its controller's turn".
+        if !player_filter_matches_game(caster_filter, cast_player, game, ctx) {
             return false;
         }
         resolved_cast_player = subject.is_live().then_some(cast_player);
@@ -749,6 +764,23 @@ pub(super) fn matches_subject(
         return false;
     }
 
+    let matches_subtype = |subtype| {
+        if subtype == Subtype::Adventure && subject.zone() == Zone::Stack {
+            // Older catalogs encode "creature spell that has an Adventure"
+            // with a permanent type and the Adventure selector together.
+            let linked = filter.has_adventure || (!filter.type_or_subtype_union
+                && !filter.card_types.is_empty()
+                && filter.card_types.iter().all(|ty| ty.is_permanent_type()));
+            let inset = object_subtypes.contains(&Subtype::Adventure);
+            if !linked {
+                return inset;
+            }
+            if inset {
+                return false;
+            }
+        }
+        subject.matches_subtype(calculated_chars_ref, subtype, game)
+    };
     if filter.type_or_subtype_union {
         let type_match = !filter.card_types.is_empty()
             && filter
@@ -759,7 +791,7 @@ pub(super) fn matches_subject(
             && filter
                 .subtypes
                 .iter()
-                .any(|t| subject.matches_subtype(calculated_chars_ref, *t, game));
+                .any(|t| matches_subtype(*t));
         if (!filter.card_types.is_empty() || !filter.subtypes.is_empty())
             && !(type_match || subtype_match)
         {
@@ -804,7 +836,7 @@ pub(super) fn matches_subject(
         && !filter
             .subtypes
             .iter()
-            .any(|t| subject.matches_subtype(calculated_chars_ref, *t, game))
+            .any(|t| matches_subtype(*t))
     {
         return false;
     }
@@ -814,7 +846,7 @@ pub(super) fn matches_subject(
         && !filter
             .all_subtypes
             .iter()
-            .all(|t| subject.matches_subtype(calculated_chars_ref, *t, game))
+            .all(|t| matches_subtype(*t))
     {
         return false;
     }
@@ -823,7 +855,7 @@ pub(super) fn matches_subject(
     if filter
         .excluded_subtypes
         .iter()
-        .any(|t| subject.matches_subtype(calculated_chars_ref, *t, game))
+        .any(|t| matches_subtype(*t))
     {
         return false;
     }
@@ -841,7 +873,9 @@ pub(super) fn matches_subject(
             {
                 return false;
             }
-        } else if let Some(chosen_type) = game.chosen_subtype(source).or_else(|| {
+        } else if let Some(chosen_type) = ctx.iterated_player
+            .and_then(|player| game.participant_subtype(source, player))
+            .or_else(|| game.chosen_subtype(source)).or_else(|| {
             // A delayed ability follows its source card by stable identity
             // after the source left (Long List of the Ents sacrificed after
             // its last chapter); the type chosen as it was created is the one
@@ -1110,6 +1144,17 @@ pub(super) fn matches_subject(
         return false;
     }
 
+    // Tokens and spell copies can briefly be present in the graveyard before
+    // state-based actions. Neither is a card (CR 108.2), even if its types match.
+    if subject.zone() == Zone::Graveyard && filter.has_explicit_card_noun() {
+        let kind = match subject {
+            ObjectSubject::Live(object) => object.kind,
+            ObjectSubject::Snapshot(snapshot) => snapshot.kind,
+        };
+        if kind != ObjectKind::Card || subject.is_token() {
+            return false;
+        }
+    }
     // Token/nontoken check
     if filter.token && !subject.is_token() {
         return false;
@@ -1467,7 +1512,16 @@ pub(super) fn matches_subject(
             filter.power_reference,
             allow_calculated_pt,
         ) {
-            let satisfied = if power_cmp.references_filter_candidate() {
+            // "A creature with power equal to its toughness" tests the
+            // entering candidate itself. Preserve any explicit antecedent
+            // and use the same characteristic view for both operands.
+            let satisfied = if let crate::filter::Comparison::EqualExpr(value) = power_cmp
+                && let crate::effect::Value::ToughnessOf(spec) = value.unhinted()
+                && let crate::target::ChooseSpec::Tagged(tag) = spec.unhinted()
+                && tag.as_str() == "__it__" && !ctx.tagged_objects.contains_key(tag)
+            {
+                subject.toughness(calculated_chars_ref, game, PtReference::Effective, allow_calculated_pt) == Some(power)
+            } else if power_cmp.references_filter_candidate() {
                 // The operand is relative to this candidate ("the greatest
                 // power among creatures that player controls").
                 let owner = subject.owner();

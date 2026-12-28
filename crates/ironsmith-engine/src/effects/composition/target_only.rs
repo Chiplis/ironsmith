@@ -17,6 +17,14 @@ crate::effect_defaults!(TargetOnlyEffect => TargetOnlyEffect;
 
 impl crate::effects::TargetingCapability for TargetOnlyEffect {
     fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        // A synthetic binding can name the host of an attachment chosen
+        // during resolution. A count on a bare object filter isn't a target.
+        if !self.explicit_declaration
+            && matches!(self.target.base(), ChooseSpec::Object(_))
+            && crate::effects::composition::bounded_choice_pool(&self.target).is_some()
+        {
+            return None;
+        }
         Some(&self.target)
     }
 

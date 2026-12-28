@@ -18,6 +18,24 @@ impl EffectExecutor for RegisterEnterUnderControlReplacementEffect {
         game: &mut GameState,
         ctx: &mut ExecutionContext,
     ) -> Result<EffectOutcome, ExecutionError> {
+        // A replacement of who creates tokens changes their owner and
+        // applies before checking that player's token modifiers. Ordinary
+        // battlefield-entry replacements only change the controller.
+        if self.filter.token && self.filter.zone.is_none() && !self.filter.is_target_object {
+            use crate::events::tokens::matchers::WouldCreateTokensUnderControlMatcher;
+            let mut filter = self.filter.clone();
+            let player = filter.controller.take().unwrap_or(crate::target::PlayerFilter::Any);
+            filter.token = false;
+            let mut matcher = WouldCreateTokensUnderControlMatcher::new(player);
+            if filter != crate::target::ObjectFilter::default() {
+                matcher = matcher.with_token_filter(filter);
+            }
+            let replacement = ReplacementEffect::with_matcher(
+                ctx.source, ctx.controller, matcher, ReplacementAction::EnterUnderControl(ctx.controller),
+            ).with_priority_override(ReplacementPriority::ControlChanging);
+            return ApplyReplacementEffect { effect: replacement, mode: self.mode }
+                .execute_child(game, ctx);
+        }
         // "put that card onto the battlefield under your control": a filter
         // that names this resolution's target (is_target_object) is judged
         // in the prospective entry world, where the target context and the
@@ -33,6 +51,18 @@ impl EffectExecutor for RegisterEnterUnderControlReplacementEffect {
                 };
                 if object.stable_id != target.stable_id
                     || !self.filter.matches(object, &filter_ctx, game)
+                {
+                    continue;
+                }
+                // A targeted spell is redirected onto the battlefield only
+                // if countered this way. An uncounterable spell's ordinary
+                // resolution must not inherit this entry replacement.
+                if self.filter.zone == Some(crate::zone::Zone::Stack)
+                    && self.filter.stack_kind == Some(crate::filter::StackObjectKind::Spell)
+                    && !game.can_be_countered_from_source(
+                        object.id, ctx.source, ctx.controller, ctx.source_snapshot.as_ref(),
+                        ctx.cause.resolving_spell == Some(ctx.source),
+                    )
                 {
                     continue;
                 }

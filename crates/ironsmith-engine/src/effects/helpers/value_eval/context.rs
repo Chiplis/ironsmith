@@ -239,6 +239,22 @@ impl<'a, 'game> EvaluationContext<'a, 'game> {
             return prevented.max(0);
         }
         let filter_ctx = ctx.filter_context(self.game);
+        // "Cards exiled with this" counts the full live set of linked
+        // cards, not just the last action's "exiled this way" receipts.
+        // filter_context already narrows that set for a linked ability pair.
+        if filter.zone == Some(crate::zone::Zone::Exile)
+            && filter.source_surface.is_some()
+            && filter.tagged_constraints.iter().any(|constraint| {
+                constraint.relation == crate::filter::TaggedOpbjectRelation::IsTaggedObject
+                    && constraint.tag.as_str() == crate::tag::SOURCE_EXILED_TAG
+            })
+            && let Some(cards) = filter_ctx.tagged_objects.get(crate::tag::SOURCE_EXILED_TAG)
+        {
+            return cards.iter()
+                .filter_map(|card| self.game.object(card.object_id))
+                .filter(|object| filter.matches(object, &filter_ctx, self.game))
+                .count() as i32;
+        }
         // A count tied specifically to a departed source uses the source's
         // final attachment set, including Auras that have since left play.
         // Unions retain this meaning only when every arm has that relation.
@@ -645,6 +661,13 @@ pub(super) enum PropertyObject<'a> {
 }
 
 impl PropertyObject<'_> {
+    pub(super) fn is_card(&self) -> bool {
+        match self {
+            Self::Current(object, _) => object.kind == crate::object::ObjectKind::Card,
+            Self::Snapshot(snapshot) => snapshot.kind == crate::object::ObjectKind::Card,
+        }
+    }
+
     pub(super) fn subtypes(&self) -> &[Subtype] {
         match self {
             Self::Current(_, chars) => &chars.subtypes,
@@ -918,7 +941,7 @@ impl EvaluationContext<'_, '_> {
     pub(super) fn linked_exile_characteristic_sum(
         &self,
         spec: &ChooseSpec,
-        read: impl Fn(&crate::continuous::CalculatedCharacteristics) -> i64,
+        mut read: impl FnMut(&crate::continuous::CalculatedCharacteristics) -> i64,
     ) -> Result<Option<i64>, ExecutionError> {
         if !matches!(spec.base(), ChooseSpec::Tagged(tag)
             if tag.as_str() == crate::tag::SOURCE_EXILED_TAG)
@@ -1082,7 +1105,13 @@ impl EvaluationContext<'_, '_> {
                 .get_tagged_all(ironsmith_core::tag::pre_move_history_tag(tag))
                 .and_then(|history| {
                     history.iter().find(|before| {
-                        before.zone == crate::zone::Zone::Battlefield
+                        // A graveyard target moved to hand or exile is
+                        // likewise read as it last existed in the graveyard.
+                        // Its own departure can change a characteristic-
+                        // defining count such as cards in graveyards.
+                        (before.zone == crate::zone::Zone::Battlefield
+                            || (before.zone == crate::zone::Zone::Graveyard
+                                && matches!(current.zone, crate::zone::Zone::Exile | crate::zone::Zone::Hand)))
                             && (before.stable_id == current.stable_id
                                 || self
                                     .game
@@ -1143,6 +1172,15 @@ impl EvaluationContext<'_, '_> {
         };
         let id = resolve_primary_object_from_value_spec(self.game, spec, ctx)?;
         if let Some(object) = self.game.object(id) {
+            // CR 107.2 / 208.3. A tagged noncreature permanent (for
+            // example, a kindred enchantment) may legally cause a trigger
+            // that asks for its power. Missing objects still error below.
+            if property.is_power_or_toughness()
+                && object.zone == crate::zone::Zone::Battlefield
+                && !self.game.current_is_creature(id)
+            {
+                return Ok(0);
+            }
             property
                 .live(self.game, object)
                 .ok_or_else(|| missing("has"))

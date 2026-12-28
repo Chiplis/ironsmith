@@ -1,3 +1,4 @@
+import { isPermanentAction } from "@/lib/battlefield-actions";
 import { observeLayout } from "@/lib/observe-layout";
 import { zonePreviewLayout as placeZonePreview } from "@/lib/zone-preview-layout";
 import { classifyViewport } from "@/lib/viewport-layout";
@@ -591,8 +592,7 @@ function CardPreviewSurface({
       return [];
     }
     return (decision.actions || []).filter((action) => (
-      ["activate_ability", "activate_mana_ability", "untap_land", "turn_face_up"].includes(action?.kind)
-      && action?.object_id != null
+      isPermanentAction(action)
       && familyIds.has(String(action.object_id))
     ));
   }, [renderedObjectId, state]);

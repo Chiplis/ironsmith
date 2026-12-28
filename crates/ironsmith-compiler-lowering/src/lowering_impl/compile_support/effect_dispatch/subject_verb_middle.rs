@@ -700,6 +700,12 @@ pub(super) fn compile_pump_action(
         let historical_block_participant = !spec.is_target()
             && matches!(spec.base(), ChooseSpec::Tagged(tag)
                 if tag.as_str() == crate::tag::CompilerReferenceTag::Blocking.as_str());
+        // A crew trigger resolves before the Vehicle is animated. The
+        // modifier must be present when that permanent becomes a creature.
+        let event_vehicle = !spec.is_target()
+            && matches!(spec.base(), ChooseSpec::Object(filter)
+                if filter.subtypes.contains(&crate::types::Subtype::Vehicle)
+                    && !filter.tagged_constraints.is_empty());
         let mut apply = crate::effects::ApplyContinuousEffect::with_spec_runtime(
             spec,
             crate::effects::continuous::RuntimeModification::ModifyPowerToughness {
@@ -711,7 +717,7 @@ pub(super) fn compile_pump_action(
         .with_set_quantifier_surface(*set_quantifier_surface);
         // A definite event participant remains that object after its type
         // changes (CR608.2k). Targeted pumps still require a legal creature.
-        if !historical_block_participant {
+        if !historical_block_participant && !event_vehicle {
             apply = apply.require_creature_target();
         }
         if let Some(surface) = source_reference_surface {
@@ -811,15 +817,39 @@ pub(super) fn compile_grant_abilities_to_target_action(
             } else {
                 spec
             };
+            // An ability granted to the exiled object and explicitly
+            // conditioned on its presence there functions in exile. The
+            // ordinary battlefield default would prevent it ever triggering.
+            let exile_grant = matches!(effect_spec.unhinted(), ChooseSpec::Tagged(tag)
+                if tag.as_str() == crate::tag::CompilerReferenceTag::SourceExiled.as_str());
+            let bind_zone = |mut modification: crate::continuous::Modification| {
+                if exile_grant
+                    && let crate::continuous::Modification::AddAbilityGeneric(ability) = &mut modification
+                    && let crate::ability::AbilityKind::Triggered(triggered) = &ability.kind
+                {
+                    use crate::effect::Condition;
+                    let requires_exile = match &triggered.intervening_if {
+                        Some(Condition::SourceIsInZone(Zone::Exile)) => true,
+                        Some(Condition::TaggedObjectMatches(tag, filter)) =>
+                            tag.as_str() == crate::tag::CompilerReferenceTag::Triggering.as_str()
+                                && filter.zone == Some(Zone::Exile),
+                        _ => false,
+                    };
+                    if requires_exile {
+                        ability.functional_zones = vec![Zone::Exile];
+                    }
+                }
+                modification
+            };
             let mut apply = crate::effects::ApplyContinuousEffect::with_spec(
                 effect_spec,
-                first_modification.clone(),
+                bind_zone(first_modification.clone()),
                 duration.clone(),
             )
             .with_set_quantifier_surface(*set_quantifier_surface);
 
             for modification in modifications.iter().skip(1) {
-                apply = apply.with_additional_modification(modification.clone());
+                apply = apply.with_additional_modification(bind_zone(modification.clone()));
             }
             if let Some(condition) = &resolved_condition {
                 apply = apply.with_condition(condition.clone());
@@ -1204,7 +1234,9 @@ pub(super) fn compile_become_base_pt_creature_action(
             });
         }
         if !subtypes.is_empty() {
-            if !preserve_other_types && !remove_other_subtypes {
+            // CR 205.1b also preserves the existing subtypes when
+            // an object becomes an artifact creature.
+            if !preserve_other_types && !implicitly_preserves_card_types && !remove_other_subtypes {
                 for family in [
                     crate::types::SubtypeFamily::Creature,
                     crate::types::SubtypeFamily::Artifact,
@@ -2237,8 +2269,15 @@ pub(super) fn compile_subject_verb_middle(
             }) {
                 grant_play = grant_play.cast_pool_is_plural(true);
             }
-            if let Some(filter) = filter.clone() {
-                grant_play = grant_play.with_filter(filter);
+            if let Some(mut filter) = filter.clone() {
+                // "If it's a creature spell" restricts the proposed spell
+                // face, not the face-down card while it is in exile.
+                if !*allow_land && filter.zone == Some(crate::zone::Zone::Stack) {
+                    filter.zone = None;
+                    grant_play.spell_filter = Some(filter);
+                } else {
+                    grant_play = grant_play.with_filter(filter);
+                }
             }
             if let Some(counter_type) = during_turns_counter_put_on_source {
                 grant_play = grant_play.during_turns_counter_put_on_source(*counter_type);
@@ -2970,6 +3009,25 @@ pub(super) fn compile_subject_verb_middle(
                 .and_then(selected_object_filter)
                 .is_some_and(ObjectFilter::has_plural_object_noun_surface);
             let mut source_choice_prelude = Vec::new();
+            // "An exiled card used to craft it" selects one material
+            // from the linked set. Moving the bare filter would move
+            // every qualifying card with no decision.
+            if let ChooseSpec::Object(filter) = &spec
+                && filter.zone == Some(Zone::Exile)
+                && filter.has_craft_material_reference()
+                && !filter.has_plural_object_noun_surface()
+                && *zone == Zone::Battlefield
+            {
+                let tag = ctx.next_tag("chosen_material");
+                let choose = crate::effects::ChooseObjectsEffect::new(
+                    filter.clone(),
+                    1usize,
+                    PlayerFilter::You,
+                    tag.clone(),
+                ).in_zone(Zone::Exile);
+                source_choice_prelude.push(Effect::new(choose));
+                spec = ChooseSpec::tagged(tag);
+            }
             if *source_top_only {
                 let (choose, chosen_spec) =
                     lower_source_top_only_choice(&spec, player, ctx, "chosen_top")?;
@@ -3913,7 +3971,10 @@ pub(super) fn compile_subject_verb_middle(
                 .collect::<Vec<_>>();
             let mut effects=Vec::new();
             if let Some(tag)=fixed_recipients {effects.push(Effect::new(crate::effects::TagMatchingObjectsEffect::new(resolved_filter,tag)));}
-            let mut choice=crate::effects::ChooseModeEffect::choose_one(modes);
+            // A choice among abilities to grant is an instruction performed
+            // on resolution, not a list of modes announced with the trigger.
+            let mut choice = crate::effects::ChooseModeEffect::choose_one(modes)
+                .with_chooser(crate::target::PlayerFilter::You);
             choice.decision_labels=abilities.iter().map(|ability|granted_ability_choice_label(ability,&ChooseSpec::Source)).collect::<Result<Vec<_>,_>>()?;
             effects.push(Effect::new(choice));
             Ok((effects,Vec::new()))

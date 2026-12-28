@@ -1,0 +1,5 @@
+### Labyrinth Guardian, 37824
+
+The wave 12b test casts an instant with one legal target, the Guardian. It verifies the spell's target and the Guardian's trigger above that spell. Resolving the trigger with the spell still present leaves the Guardian on the battlefield instead of sacrificing it. This fails before the separate branch that counters the targeting spell. The shipped definition uses `TagTriggeringSourceEffect` followed by `SacrificeTargetEffect` restricted to that tagged object. In `effects/composition/tag_triggering_source.rs` the source is the targeting spell, whereas “sacrifice it” here refers to the Guardian. This is likely a reference-binding error in the card program.
+
+Several other wave 12b checks assumed a particular recipient of a trigger while using a different decision maker during announcement. The revised fixtures use the same trigger target preference during both priority actions and explicit queue processing. These results need rerunning before drawing conclusions.

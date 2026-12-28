@@ -103,10 +103,31 @@ impl ForEachTaggedEffect {
 }
 
 fn tagged_iteration_snapshots(
+    game: &GameState,
     effect: &ForEachTaggedEffect,
     ctx: &ExecutionContext,
 ) -> Vec<ObjectSnapshot> {
-    ctx.get_tagged_all(&effect.tag).cloned().unwrap_or_default()
+    let mut cards = ctx.get_tagged_all(&effect.tag).cloned().unwrap_or_default();
+    if let [child] = effect.effects.as_slice()
+        && let Some(condition) = child.downcast_ref::<crate::effects::ConditionalEffect>()
+        && let crate::effect::Condition::TaggedObjectMatchedLastKnown(_, filter) = &condition.condition
+        && filter.has_put_into_graveyard_this_way_surface()
+        && let Some(arrivals) = ctx.get_tagged_all(&super::tagging_runtime::graveyard_result_tag(&effect.tag))
+    {
+        cards.retain(|object| arrivals.iter().any(|arrival| arrival.object_id == object.object_id));
+    }
+    // Each controller completes their reveal sequence before the next
+    // controller starts. Announcement order must not determine turn order.
+    if let Some(first) = effect.effects.first()
+        && let Some(action) = first.downcast_ref::<crate::effects::SequenceEffect>()
+            .map_or(Some(first), |sequence| sequence.effects.first())
+        && let Some(consult) = action.downcast_ref::<crate::effects::ConsultTopOfLibraryEffect>()
+        && matches!(&consult.player, crate::target::PlayerFilter::ControllerOf(crate::target::ObjectRef::Tagged(tag)) if tag.as_str() == "__it__")
+    {
+        let order = game.team_apnap_player_order();
+        cards.sort_by_key(|card| order.iter().position(|&p| p == card.controller).unwrap_or(usize::MAX));
+    }
+    cards
 }
 fn prepare_tagged_iteration_proposal(
     effect: &ForEachTaggedEffect,
@@ -217,7 +238,7 @@ impl crate::effects::PreparedActionCapability for ForEachTaggedEffect {
                 "tagged iteration requires selected-program scheduling".into(),
             ));
         }
-        let snapshots = tagged_iteration_snapshots(self, ctx);
+        let snapshots = tagged_iteration_snapshots(game, self, ctx);
         prepare_tagged_iteration_proposal(self, game, ctx, snapshots)
     }
 }
@@ -439,6 +460,23 @@ impl super::iteration_program::SelectedIterationPlan for TaggedObjectPlan {
     fn effects(&self) -> &[Effect] {
         &self.effect.effects
     }
+    fn export_completed_selection(&self, game: &GameState, ctx: &mut ExecutionContext) {
+        // The complement of "cast ... from among them" excludes spells
+        // actually cast, not proposals that failed timing or payment checks.
+        // A successful cast leaves exile or the library and cannot retain its old object ID.
+        if let [child] = self.effect.effects.as_slice()
+            && let Some(cast) = child.downcast_ref::<crate::effects::CastTaggedEffect>()
+            && cast.tag.as_str() == "__it__"
+            && !cast.as_copy && !cast.copy_named_definition && !cast.allow_land
+            && self.snapshots.iter().all(|s| matches!(s.zone, crate::zone::Zone::Exile | crate::zone::Zone::Library))
+        {
+            let completed = self.snapshots.iter()
+                .filter(|s| !game.object(s.object_id).is_some_and(|o| o.zone == s.zone))
+                .cloned()
+                .collect();
+            ctx.set_tagged_objects(self.effect.tag.clone(), completed);
+        }
+    }
     fn root_tags(&self) -> Vec<(TagKey, Option<Vec<ObjectSnapshot>>)> {
         vec![(
             TagKey::from(ironsmith_core::PREVIOUS_ITERATED_OBJECTS_TAG),
@@ -535,6 +573,10 @@ fn tagged_remainder_move(effect: &ForEachTaggedEffect) -> Option<(&TagKey, &Effe
     (keep != &effect.tag).then_some((keep, move_child))
 }
 
+fn attempted_entry_tag(selection: &TagKey) -> TagKey {
+    TagKey::from(format!("__attempted_entry__{}", selection.as_str()))
+}
+
 fn tagged_object_cursor(
     effect: &ForEachTaggedEffect,
     game: &GameState,
@@ -556,7 +598,7 @@ fn tagged_object_cursor(
     if let Some(group) = crate::effects::cards::search_group::grouped_name_search(effect, game, ctx) {
         return Ok(super::sequence::sequence_cursor(&group, ctx));
     }
-    let mut snapshots = tagged_iteration_snapshots(effect, ctx);
+    let mut snapshots = tagged_iteration_snapshots(game, effect, ctx);
     if effect.controller_at_last_blocked_by.is_none()
         && let Some(search) = super::for_each_object::prepare_name_search_slots(&effect.effects, &snapshots, game, ctx)?
     {
@@ -573,6 +615,65 @@ fn tagged_object_cursor(
         return Ok(super::action_program::finished_program_cursor(
             crate::effects::CompletedEffectOutputs::aggregate_only(EffectOutcome::count(0)),
         ));
+    }
+    // CR 401.4: placing a group on top of a library is a single
+    // instruction. Submit the set together so the owner can privately
+    // order it after searching and shuffling, before any new top is shown.
+    if snapshots.len() > 1
+        && let [child] = effect.effects.as_slice()
+        && effect.controller_at_last_blocked_by.is_none()
+        && let Some(movement) = child.downcast_ref::<crate::effects::MoveToZoneEffect>()
+        && movement.zone == crate::zone::Zone::Library
+        && movement.to_top
+        && movement.library_order.is_none()
+        && matches!(movement.target, crate::target::ChooseSpec::Iterated)
+        && snapshots.iter().all(|s| s.zone == crate::zone::Zone::Library && s.owner == ctx.controller)
+    {
+        let mut grouped = movement.clone();
+        grouped.target = crate::target::ChooseSpec::Tagged(effect.tag.clone());
+        return Ok(super::sequence::sequence_cursor(
+            &crate::effects::SequenceEffect::new(vec![Effect::new(grouped)]), ctx,
+        ));
+    }
+    // "Pay {N} for each ... chosen this way" is one payment. A
+    // partial payment cannot satisfy the following "if they do" check.
+    // Preserve separate instructions for different payers or variable costs.
+    if let [child] = effect.effects.as_slice()
+        && effect.controller_at_last_blocked_by.is_none()
+        && let Some(payment) = child.downcast_ref::<crate::effects::PayManaEffect>()
+        && payment.player == crate::target::ChooseSpec::Player(crate::target::PlayerFilter::IteratedPlayer)
+        && payment.mana_cost_of.is_none() && !payment.cost.has_x()
+        && snapshots.iter().all(|item| item.controller == snapshots[0].controller)
+    {
+        let mut grouped = payment.clone();
+        grouped.player = crate::target::ChooseSpec::SpecificPlayer(snapshots[0].controller);
+        grouped.cost = payment.cost.with_pips(snapshots.iter()
+            .flat_map(|_| payment.cost.pips().iter().cloned()).collect());
+        return Ok(super::sequence::sequence_cursor(
+            &crate::effects::SequenceEffect::new(vec![Effect::new(grouped)]), ctx,
+        ));
+    }
+    // A single instruction to put a selected group onto the battlefield
+    // is simultaneous. In particular, an Aura cannot enchant another member
+    // of that group (CR 303.4f). Preserve player-specific iteration whenever
+    // cards come from other players or the movement carries extra actions.
+    if let [child] = effect.effects.as_slice()
+        && effect.controller_at_last_blocked_by.is_none()
+        && let Some(movement) = child.downcast_ref::<crate::effects::MoveToZoneEffect>()
+        && movement.zone == crate::zone::Zone::Battlefield
+        && snapshots.iter().all(|s| s.zone == crate::zone::Zone::Library && s.owner == ctx.controller)
+    {
+        let mut plain = crate::effects::MoveToZoneEffect::new(
+            crate::target::ChooseSpec::Iterated, crate::zone::Zone::Battlefield, false,
+        );
+        plain.verb_surface = movement.verb_surface;
+        if movement == &plain {
+            plain.target = crate::target::ChooseSpec::Tagged(effect.tag.clone());
+            ctx.set_tagged_objects(attempted_entry_tag(&effect.tag), snapshots);
+            return Ok(super::sequence::sequence_cursor(
+                &crate::effects::SequenceEffect::new(vec![Effect::new(plain)]), ctx,
+            ));
+        }
     }
     // "Put the rest into your graveyard" is one action that moves every
     // remaining card at once (CR 608.2c), so a "one or more cards are put
@@ -596,10 +697,15 @@ fn tagged_object_cursor(
             .flatten()
             .map(|snapshot| snapshot.stable_id)
             .collect();
+        // A chosen permanent that could not enter is still among "the
+        // rest". Check the original object identity, so a card that left
+        // and returned to the library is never moved a second time.
+        let attempted = ctx.get_tagged_all(&attempted_entry_tag(keep));
         let rest: Vec<ObjectSnapshot> = snapshots
             .into_iter()
             .filter(|snapshot| {
-                !kept.contains(&snapshot.stable_id)
+                (!kept.contains(&snapshot.stable_id)
+                    || attempted.is_some_and(|group| group.iter().any(|card| card.object_id == snapshot.object_id)))
                     && game
                         .object(snapshot.object_id)
                         .is_some_and(|object| object.zone == snapshot.zone)

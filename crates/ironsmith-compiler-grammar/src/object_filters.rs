@@ -2257,6 +2257,7 @@ pub fn parse_object_filter(
     let mut filter = crate::word_claims::audit_filter(tokens, caller, || {
         read_relative_copulas(tokens, || parse_object_filter_unaudited(tokens, other))
     })?;
+    preserve_adventure_spell_relation(&mut filter, tokens);
     // "legendary attacking creature" (Tilonalli's Skinshifter): the authored
     // supertype precedes the state, against Oracle's usual order.
     let words = parser_token_word_refs(tokens);
@@ -3149,6 +3150,18 @@ fn split_could_enchant_suffix(
     Ok(Some((base, host)))
 }
 
+// Both the fast spell-activity parser and the general trigger reader use
+// object filters. Preserve "has an Adventure" before either loses the words.
+fn preserve_adventure_spell_relation(filter: &mut ObjectFilter, tokens: &[OwnedLexToken]) {
+    if filter.subtypes.contains(&crate::Subtype::Adventure)
+        && tokens.iter().any(|t| t.matches_any_word(&["spell", "spells"]))
+        && tokens.windows(3).any(|w| w[0].matches_any_word(&["has", "have"])
+            && w[1].matches_word("an") && w[2].matches_word("adventure"))
+    {
+        filter.has_adventure = true;
+    }
+}
+
 /// Parse an object filter. In claim-audit mode the authored words it did not
 /// read are reported against the calling site.
 #[track_caller]
@@ -3157,9 +3170,11 @@ pub fn parse_object_filter_lexed(
     other: bool,
 ) -> Result<ObjectFilter, CardTextError> {
     let caller = std::panic::Location::caller();
-    crate::word_claims::audit_filter(tokens, caller, || {
+    let mut filter = crate::word_claims::audit_filter(tokens, caller, || {
         read_relative_copulas(tokens, || parse_object_filter_lexed_unaudited(tokens, other))
-    })
+    })?;
+    preserve_adventure_spell_relation(&mut filter, tokens);
+    Ok(filter)
 }
 
 fn split_cast_for_named_cost_suffix(tokens: &[OwnedLexToken]) -> Option<(&[OwnedLexToken], String)> {

@@ -1,3 +1,4 @@
+import { isUnlockDoorAction } from "@/lib/battlefield-actions";
 import { allocateBattlefieldScene, arenaBattlefieldRegion, battlefieldObjectIds } from '@/lib/battlefield-scene-layout';
 import { setFieldHoverDwell } from "@/lib/field-hover-dwell";
 import useBattlefieldScene from '@/hooks/useBattlefieldScene';
@@ -3207,7 +3208,7 @@ export default function BattlefieldRow({
         let abilityGlow = null;
         if (isActivatable) {
           const hasMana = cardActions.some((a) => a.kind === "activate_mana_ability");
-          const hasNonMana = cardActions.some((a) => a.kind === "activate_ability" || a.kind === "turn_face_up");
+          const hasNonMana = cardActions.some((a) => a.kind === "activate_ability" || a.kind === "turn_face_up" || isUnlockDoorAction(a));
           abilityGlow = hasMana && !hasNonMana ? "mana" : hasNonMana ? "ability" : "mana";
         }
         const isInteractable = isActivatable || isCombatCandidate || isCombatTargetCard;

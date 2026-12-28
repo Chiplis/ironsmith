@@ -402,6 +402,7 @@ impl MayEffect {
         ctx: &mut ExecutionContext,
     ) -> Result<Option<PreparedOptionalExecution>, ExecutionError> {
         let Some(accepted) = self.prepare_optional_decision(game, ctx)? else {
+            self.publish_declined_selection(ctx);
             return Ok(None);
         };
         accepted.record(game);
@@ -412,6 +413,29 @@ impl MayEffect {
             payment_player: accepted.payment_player,
             limit: accepted.limit,
         }))
+    }
+
+    // "May choose one of those cards ... put the rest ..." needs an
+    // explicit empty selection if declined. This is not permission for
+    // the complement operation to ignore arbitrary missing bindings.
+    fn publish_declined_selection(&self, ctx: &mut ExecutionContext) {
+        if self.pay_as_cost || ctx.decision_maker.awaiting_choice() {
+            return;
+        }
+        let children = match self.effects.as_slice() {
+            [only] => only.downcast_ref::<crate::effects::SequenceEffect>().map_or(self.effects.as_slice(), |seq| seq.effects.as_slice()),
+            effects => effects,
+        };
+        if let Some(choice) = children.iter()
+            .find(|effect| effect.downcast_ref::<crate::effects::TargetOnlyEffect>().is_none())
+            .and_then(|effect| effect.downcast_ref::<crate::effects::ChooseObjectsEffect>())
+            && choice.filter.tagged_constraints.iter().any(|constraint|
+                constraint.relation == crate::filter::TaggedOpbjectRelation::IsTaggedObject
+                    && constraint.tag != choice.tag)
+            && ctx.get_tagged_all(&choice.tag).is_none()
+        {
+            ctx.set_tagged_objects(choice.tag.clone(), Vec::new());
+        }
     }
 
     /// Outside any per-player iteration, an explicit non-controller decider
@@ -491,6 +515,10 @@ impl crate::effects::TargetingCapability for MayEffect {
     fn get_target_count(&self) -> Option<crate::effect::ChoiceCount> {
         super::target_metadata::first_target_count(&[&self.effects])
     }
+
+    fn get_target_distribution_value(&self) -> Option<&crate::effect::Value> {
+        super::target_metadata::first_target_distribution(&[&self.effects])
+    }
 }
 
 impl crate::effects::CostCapability for MayEffect {
@@ -518,6 +546,7 @@ impl crate::effects::PreparedActionCapability for MayEffect {
             return Ok(None);
         }
         let Some(accepted) = accepted else {
+            self.publish_declined_selection(ctx);
             return Ok(Some(
                 super::action_program::finished_program_completion_cursor(
                     crate::effects::ProgramCompletion {
@@ -858,7 +887,33 @@ fn execute_may_with_outputs(
                     EffectOutcome::declined(),
                 ));
             };
-            let result = execute_optional_effects_with_outputs(&effect.effects, effect.pay_as_cost, prepared.payment_player, game, ctx, purpose);
+            // "You may draw cards equal to [a characteristic]. If you
+            // do, discard that many" refers to the announced quantity.
+            // Preserve the action's own draw events and replacement count,
+            // while the enclosing optional instruction reports its amount.
+            let amount = match effect.effects.as_slice() {
+                [action] if !effect.pay_as_cost => action
+                    .downcast_ref::<crate::effects::DrawCardsEffect>()
+                    .filter(|draw| draw.count.has_surface_hint(ironsmith_core::ValueSurfaceHint::EqualTo)
+                        && matches!(draw.count.unhinted(),
+                            crate::effect::Value::PowerOf(_) | crate::effect::Value::ToughnessOf(_)))
+                    .and_then(|draw| resolve_value(game, &draw.count, ctx).ok()),
+                _ => None,
+            };
+            let result = execute_optional_effects_with_outputs(
+                &effect.effects, effect.pay_as_cost, prepared.payment_player, game, ctx, purpose,
+            ).map(|output| {
+                if let Some(amount) = amount && output.outcome.status.is_success() {
+                    let mut outcome = output.outcome.clone();
+                    outcome.value = OutcomeValue::Count(i64::from(amount.max(0)));
+                    if let Some(primary) = outcome.instruction_result.as_mut() {
+                        primary.value = outcome.value.clone();
+                    }
+                    output.project_aggregate(outcome)
+                } else {
+                    output
+                }
+            });
             ctx.iteration.iterated_player = prepared.previous_iterated_player;
             // CR 603.2h: an accepted instruction that could not be performed
             // at all (an unaffordable "you may cast target card") was not
@@ -903,6 +958,27 @@ fn execute_may_with_outputs(
         }
     }
     result.map(|output| {
+        // "You may discard ... that many" counts the original cards, not
+        // the action and destination observations of the payment program.
+        let output = if effect.pay_as_cost && output.outcome.status.is_success()
+            && let [only] = effect.effects.as_slice()
+            && only.downcast_ref::<crate::effects::DiscardEffect>().is_some()
+        {
+            let cards = output.outcome.events_of_type::<crate::events::other::CardDiscardedEvent>()
+                .map(|event| event.card).collect::<std::collections::HashSet<_>>();
+            if cards.is_empty() {
+                output
+            } else {
+                let mut outcome = output.outcome.clone();
+                outcome.value = crate::effect::OutcomeValue::Count(cards.len() as i64);
+                if let Some(primary) = outcome.instruction_result.as_mut() {
+                    primary.value = outcome.value.clone();
+                }
+                output.project_aggregate(outcome)
+            }
+        } else {
+            output
+        };
         if let Some(event)=receipt_event {let outcome=output.outcome.clone().with_event(event);output.project_aggregate(outcome)} else {output}
     })
 }
@@ -980,6 +1056,24 @@ impl MayEffect {
             };
             let possible = crate::special_actions::can_pay_non_mana_parts_of_cost_in_context(game, payer, ctx.source, &cost, crate::costs::PaymentReason::Effect, ctx);
             if crate::costs::acknowledged_total_cost(possible)?.is_none() { return Ok(true); }
+        }
+        // A fixed movement of several cards is a single choice. Replacing
+        // their destination cannot make the same card available twice.
+        if let Some(movement) = self.effects.first().and_then(|effect| {
+            let mut effect = effect;
+            while let Some(child) = effect.transparent_child_effect() {
+                effect = child;
+            }
+            effect.downcast_ref::<crate::effects::MoveToZoneEffect>()
+        }) && let crate::target::ChooseSpec::WithCount(inner, count) = &movement.target
+            && count.min > 0
+            && let crate::target::ChooseSpec::Object(filter) = inner.as_ref()
+            && matches!(filter.zone, Some(crate::zone::Zone::Exile | crate::zone::Zone::Graveyard))
+        {
+            let all = crate::target::ChooseSpec::All(filter.clone());
+            if crate::effects::helpers::resolve_objects_from_spec(game, &all, ctx)?.len() < count.min {
+                return Ok(true);
+            }
         }
         // A fixed optional discard must be possible in full before accepting
         // the offer. Accepting with an empty hand must not suppress an
@@ -1121,6 +1215,32 @@ impl MayEffect {
 
         if !conditional.if_false.is_empty() {
             return Ok(false);
+        }
+
+        // Don't suppress the choice based on the card's off-stack face.
+        // The cast itself enforces this same restriction on the proposal.
+        if let Some(cast) = super::conditional::spell_qualified_cast(conditional)
+            && let Some(filter) = cast.required_spell
+            && let Some(snapshot) = ctx.get_tagged(&cast.tag)
+            && let Some(id) = crate::effects::helpers::resolve_tagged_object_id(game, ctx, snapshot)
+            && let Some(card) = game.object(id)
+        {
+            let filter_ctx = ctx.filter_context(game);
+            let caster = crate::effects::helpers::resolve_player_filter(game, &cast.player, ctx)?;
+            let qualifies = |face: &crate::object::Object| {
+                if face.is_land() {
+                    return Ok(false);
+                }
+                crate::decision::proposed_spell_matches_requirement(
+                    game, caster, face, &filter, &filter_ctx,
+                )
+            };
+            if let Some(other) = crate::decision::spell_view_for_split_other_half_cast(game, card)
+                && qualifies(&other)?
+            {
+                return Ok(false);
+            }
+            return Ok(!qualifies(card.projected_front_half().as_ref().unwrap_or(card))?);
         }
 
         let condition_met = crate::condition_eval::evaluate_condition_resolution(

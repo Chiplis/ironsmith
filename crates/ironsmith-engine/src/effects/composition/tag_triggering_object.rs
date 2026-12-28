@@ -38,10 +38,27 @@ impl crate::effects::ResolutionPreludeBinding for TagTriggeringObjectEffect {
             ExecutionError::UnresolvableValue("missing triggering event".to_string())
         })?;
 
+        // CR 603.6c: a "from anywhere" graveyard trigger sees the
+        // arriving card even when it came from the battlefield. Preserve
+        // its graveyard incarnation, including LKI after a second move.
+        use crate::triggers::zone_changes::ZonePattern;
+        let observes_arrival = event.downcast::<crate::events::ZoneChangeEvent>()
+            .is_some_and(|zone| zone.from == crate::zone::Zone::Battlefield && zone.to == crate::zone::Zone::Graveyard)
+            && ctx.trigger_identity.is_some_and(|identity| {
+            ctx.source_snapshot.as_ref().map(|snapshot| snapshot.abilities.as_slice())
+                .or_else(|| game.object(ctx.source).map(|object| object.abilities.as_slice()))
+                .is_some_and(|abilities| abilities.iter().any(|ability| {
+                    let crate::ability::AbilityKind::Triggered(triggered) = &ability.kind else { return false; };
+                    crate::triggers::compute_trigger_identity(triggered) == identity
+                        && triggered.trigger.downcast_ref::<crate::triggers::ZoneChangeTrigger>()
+                            .is_some_and(|zone| zone.from == ZonePattern::Any
+                                && zone.to == ZonePattern::Specific(crate::zone::Zone::Graveyard))
+                }))
+        });
         let historical = event
             .downcast::<crate::events::zones::ZoneChangeEvent>()
             .filter(|event| {
-                event.from == crate::zone::Zone::Battlefield
+                !observes_arrival && event.from == crate::zone::Zone::Battlefield
                     && event.to != crate::zone::Zone::Battlefield
             })
             .map(|event| {
@@ -170,7 +187,7 @@ impl crate::effects::ResolutionPreludeBinding for TagTriggeringObjectEffect {
                     set_triggering_object_tags(ctx, self.tag.as_str(), tagged);
                     return Ok(EffectOutcome::count(count));
                 }
-                if zone_change.from == crate::zone::Zone::Battlefield
+                if !observes_arrival && zone_change.from == crate::zone::Zone::Battlefield
                     && let Some(snapshot) = zone_change.snapshot.as_ref()
                 {
                     // Preserve the departed permanent's characteristics even
@@ -306,11 +323,26 @@ impl crate::effects::ResolutionPreludeBinding for TagTriggeringObjectEffect {
         } else {
             None
         };
-        if let Some(group) = group_tag
+        if let Some(mut group) = group_tag
             .and_then(|tag| ctx.get_tagged_all(tag))
             .filter(|group| !group.is_empty())
             .cloned()
         {
+            // The declaration fixes membership, not the creatures' later
+            // characteristics (CR 608.2h). Use the original incarnation's
+            // current values or its departure LKI, even after a blink.
+            if group_tag == Some(ironsmith_core::ATTACKING_GROUP_TAG) {
+                for member in &mut group {
+                    let id = member.object_id;
+                    if let Some(snapshot) = game.object(id)
+                        .filter(|object| object.zone == crate::zone::Zone::Battlefield)
+                        .and_then(|object| ObjectSnapshot::capture_for_execution(object, game))
+                        .or_else(|| latest_zone_lki_snapshot(game, id, crate::zone::Zone::Battlefield))
+                    {
+                        *member = snapshot;
+                    }
+                }
+            }
             let count = group.len() as i32;
             set_triggering_object_tags(ctx, self.tag.as_str(), group);
             return Ok(EffectOutcome::count(count));
@@ -319,6 +351,13 @@ impl crate::effects::ResolutionPreludeBinding for TagTriggeringObjectEffect {
         if let Some(sacrifice) = event.downcast::<crate::events::permanents::SacrificeEvent>()
             && let Some(snapshot) = sacrifice.snapshot.as_ref()
         {
+            // Copy instructions read the sacrificed permanent's copiable
+            // values before the zone change (CR 707.2, 608.2h). Keep that
+            // history separate from the destination used for physical moves.
+            ctx.tagged_objects.insert(
+                ironsmith_core::tag::pre_move_history_tag(&self.tag),
+                vec![snapshot.clone()],
+            );
             // CR 400.7e: a sacrifice trigger can find the new object the
             // permanent became in the zone it moved to, if that zone is public
             // (Rest in Peace sends it to exile instead of the graveyard). The

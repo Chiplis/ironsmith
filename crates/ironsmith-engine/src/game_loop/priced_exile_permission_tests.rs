@@ -551,3 +551,41 @@ fn paid_other_face_alternative_with_ordinary_reader_remains_payable() {
     assert_eq!(game.object(stack).unwrap().name.as_str(), "Paid modal back");
     assert_eq!(game.player(player).unwrap().mana_pool.colorless, 0);
 }
+
+#[test]
+fn plotted_and_composed_prices_force_printed_x_and_respect_its_minimum() {
+    let player = PlayerId::from_index(0);
+    for plotted in [false, true] {
+        for minimum in [0, 1] {
+            let mut game = game();
+            game.turn.turn_number = 2;
+            game.player_mut(player).unwrap().mana_pool.colorless = 5;
+            let mut card = CardDefinitionBuilder::new(CardId::new(), "Fixed price X")
+                .card_types(vec![CardType::Sorcery])
+                .mana_cost(ManaCost::from_symbols(vec![ManaSymbol::X, ManaSymbol::Blue]))
+                .with_ability(x_minimum(crate::effect::Value::Fixed(minimum)));
+            let zone = if plotted {
+                Zone::Exile
+            } else {
+                card = card.alternative_cast(AlternativeCastingMethod::alternative_cost(
+                    "Two mana", Some(ManaCost::from_generic(2)), vec![],
+                ));
+                Zone::Hand
+            };
+            let id = game.create_object_from_definition(&card.build(), player, zone);
+            if plotted {
+                game.set_plotted_on_turn(id, player, 1);
+            }
+            let actions = cast_actions(&game, player, id);
+            if minimum == 1 {
+                assert!(actions.is_empty(), "no alternative can satisfy X >= 1");
+                continue;
+            }
+            assert_eq!(actions.len(), 1);
+            // Try announcing a positive X if the engine ever requests one.
+            let stack = finish_cast(&mut game, actions[0].clone(), 1);
+            assert_eq!(game.object(stack).unwrap().x_value, Some(0));
+            assert_eq!(game.player(player).unwrap().mana_pool.colorless, if plotted { 5 } else { 3 });
+        }
+    }
+}

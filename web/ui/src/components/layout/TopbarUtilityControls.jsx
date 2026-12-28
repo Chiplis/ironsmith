@@ -1,3 +1,4 @@
+import CardCreationControls from "./CardCreationControls";
 import TopbarMenuSheet from "./TopbarMenuSheet";
 
 export default function TopbarUtilityControls({
@@ -38,6 +39,7 @@ export default function TopbarUtilityControls({
     return (
       <div className="topbar-minor-controls topbar-minor-controls--utility topbar-minor-controls--brand-menu">
         {menu}
+        <CardCreationControls iconTrigger onAddCardNotice={onAddCardNotice} />
       </div>
     );
   }

@@ -28,6 +28,8 @@ export function createOptimisticMatch({ calculate, restoreVerified, publish,
   };
   return {
     status,
+    // Exclusive access to the visible runtime between calculations.
+    run: serialize,
     entries: () => entries.slice(),
     start(id, sequence = 0) {
       return serialize(async () => {
@@ -63,7 +65,7 @@ export function createOptimisticMatch({ calculate, restoreVerified, publish,
           const entry = { ...candidate, ...calculated, seq,
             parentId: parent?.id ?? '', generation };
           entries.push(entry);
-          publish(calculated.state, { provisional: true, seq });
+          await publish(calculated.state, { provisional: true, seq });
           return entry;
         } finally { calculating = false; changed(); }
       });

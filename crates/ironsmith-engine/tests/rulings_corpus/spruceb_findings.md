@@ -1,0 +1,2 @@
+- 69649 Treasure Map. The activation was stacked before exiling its source. Two preexisting landmark counters correctly gave zero Treasures, but three also gave zero instead of three. Check last-known counter lookup during resolution of the conditional clause. No transform of an absent Map is expected.
+- 69278 route corrected. Explicitly select the optional searched or revealed card for 69354, 69480–85, 69610, 69630 and 69635. Request mode one for 69422. Rerun those before attributing failures to the engine.

@@ -1,0 +1,5 @@
+### Trigger identity and choice eligibility
+
+- **17154, 17156 Dionus, Elvish Archdruid**. An Elf untapped and gained a counter on its first tap, and its second tap generated no trigger as expected. Replacing the granting permanent with a fresh copy did not generate a new trigger on the next tap. With two granting permanents present, the first tap generated only one trigger instead of two. Inspect how the once-per-turn limit and granted ability identity incorporate the source. A revised fixture uses Mirror Gallery for the simultaneous legendary copies.
+- **1180 Agitator Ant**. With Solemnity in play the opposing creature received no counters but became goaded. The ruling excludes this choice entirely. Without Solemnity the expected outcome is two counters and goad.
+- The other eight failures require a rerun after fixture corrections. The revised tests set summoning sickness explicitly, cast Code of Constraint through the priority loop, use real attack triggers for Master of Diversion and Thunder Lasso, and check Yosei's skip through the turn runner.

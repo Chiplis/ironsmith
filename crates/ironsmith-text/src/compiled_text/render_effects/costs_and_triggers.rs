@@ -1809,6 +1809,13 @@ fn describe_cost_parts_with_target(
                     small_number_word(count as u32).unwrap_or_else(|| count.to_string())
                 )
             });
+            if costs.get(idx + 1).and_then(|cost| cost.effect_ref())
+                .map(unwrap_basic_tag_wrappers)
+                .and_then(|effect| effect.downcast_ref::<crate::effects::RevealTaggedEffect>())
+                .is_some_and(|reveal| reveal.tag == choose.tag)
+            {
+                idx += 1;
+            }
             idx += 1;
             continue;
         }

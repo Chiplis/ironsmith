@@ -1954,6 +1954,21 @@ pub fn parse_search_library_object_filter_lexed(
         if negated_named {
             base_filter.excluded_name = Some(name);
             base_filter.set_excluded_name_surface(surface);
+        } else if let Some((left, right)) = surface.split_once(" or ")
+            && [left, right].iter().all(|arm| {
+                // Require two independently title-cased phrases, preserving
+                // single titles with a connective such as “Fact or Fiction”.
+                arm.split_whitespace().count() >= 2
+                    && arm.split_whitespace().all(|word| word.starts_with(char::is_uppercase))
+            })
+            && let Some((first, second)) = name.split_once(" or ").or_else(|| name.split_once(" Or "))
+        {
+            for (value, spelling) in [(first, left), (second, right)] {
+                let mut arm = ObjectFilter::default();
+                arm.name = Some(value.to_owned());
+                arm.set_name_surface(spelling.to_owned());
+                base_filter.any_of.push(arm);
+            }
         } else {
             base_filter.name = Some(name);
             base_filter.set_name_surface(surface);

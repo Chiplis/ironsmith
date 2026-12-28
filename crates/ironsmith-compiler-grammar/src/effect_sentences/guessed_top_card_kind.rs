@@ -97,16 +97,19 @@ pub(crate) fn read(sentences: &[&[OwnedLexToken]]) -> Result<Option<Vec<EffectAs
     let kind_mode = |label: &str, filter: ObjectFilter| {
         let filter = filter.in_zone(Zone::Library);
         let guess_mode = |guessed_yes: bool| {
-            let (if_true, if_false) = if guessed_yes {
-                (right_effects.clone(), wrong_effects.clone())
-            } else {
-                (wrong_effects.clone(), right_effects.clone())
-            };
+            // Both guesses require an actual card. For "isn't", test
+            // the complementary kind instead of negating the match, since
+            // an empty library matches neither land nor nonland.
+            let mut guessed = filter.clone();
+            if !guessed_yes {
+                let fields = &mut *guessed;
+                std::mem::swap(&mut fields.card_types, &mut fields.excluded_card_types);
+            }
             let mut effects = reveal_effects.clone();
             effects.push(EffectAst::Conditionals(ConditionalEffectAst::Conditional {
-                predicate: PredicateAst::TopCardOfYourLibraryMatches(filter.clone()),
-                if_true,
-                if_false,
+                predicate: PredicateAst::TopCardOfYourLibraryMatches(guessed),
+                if_true: right_effects.clone(),
+                if_false: wrong_effects.clone(),
             }));
             ChooseOneModeAst {
                 description: if guessed_yes {

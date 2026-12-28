@@ -413,16 +413,14 @@ fn parse_exile_top_library_then_play_bundle(
     };
 
     let mut look_at_collection = face_down
-        && !matches!(exile_effect, EffectAst::ForEach(_))
         && words(permission_sentence)
             .word_windows(3)
             .any(|words| words == ["look", "at", "and"]);
     // Face-down collection permissions can spell out that the controller may
     // "look at and play" the cards. Some generic surfaces preserve the look as
-    // an explicit action before the persistent grant. Here the top-library
-    // chooser is already `You`, which both identifies the cards and records
-    // their face-down viewer, so retain the durable grant and bind it to the
-    // accumulated collection produced by the opponent loop.
+    // an explicit action before the persistent grant. Choosing a fixed top
+    // card is blind, so bind the explicit look and grant to the accumulated
+    // collection even when the exiles happen in an opponent loop.
     let permission_effect = match permission_effect {
         EffectAst::Sequence { effects } if face_down => {
             let [look, permission] = effects.as_slice() else {
@@ -445,7 +443,7 @@ fn parse_exile_top_library_then_play_bundle(
             {
                 return Ok(None);
             }
-            look_at_collection = !matches!(exile_effect, EffectAst::ForEach(_));
+            look_at_collection = true;
             permission.clone()
         }
         EffectAst::Permissions(PermissionEffectAst::MayByPlayer {
@@ -1659,6 +1657,24 @@ fn parse_choose_counter_on_target_then_put_additional_bundle(
 pub(super) fn parse_search_library_slots_to_hand_bundle(
     tokens: &[OwnedLexToken],
 ) -> Result<Option<Vec<EffectAst>>, CardTextError> {
+    // Separate card phrases supply independent slots. A multicolored
+    // object qualifies for either matching slot but can be found only once.
+    if let Some(items) = bundle_grammar::parse_search_library_slots_to_graveyard_shape(tokens) {
+        let mut slots = Vec::new();
+        for item in items {
+            let mut filter = parse_object_filter_lexed(&item, false)?;
+            filter.zone = Some(Zone::Library);
+            filter.owner = Some(PlayerFilter::You);
+            slots.push(crate::cards::builders::SearchLibrarySlotAst { filter, optional: true });
+        }
+        return Ok(Some(vec![EffectAst::subject_verb_search_library_slots(
+            PlayerAst::You,
+            slots,
+            Zone::Graveyard,
+            false,
+            crate::tag::CompilerReferenceTag::SearchLibrarySlotsProgress.bind(),
+        )]));
+    }
     if let Some(items) =
         bundle_grammar::parse_search_library_slots_to_battlefield_tapped_shape(tokens)
     {

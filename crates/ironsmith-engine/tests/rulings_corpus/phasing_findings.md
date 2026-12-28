@@ -1,0 +1,7 @@
+# Phasing and transformation
+
+- **17269, Disciple of Caelus Nin.** Oubliette phases out B’s creature, then leaves while the Disciple prevents phasing in. The creature initially stays out, but once the Disciple leaves, the next B untap brings it back. The ruling says that it stays phased out permanently. In `game_state/object_state_and_events.rs`, `take_phase_out_holds_for_source` drops the hold before `commit_phase_duration_returns` filters prohibited returns. This leaves a directly phased-out creature eligible for ordinary untap processing.
+- **67613, The War Doctor.** An isolated participant correctly triggers the Doctor once. When both phase out in one instruction, the Doctor triggers once again despite the card ruling specifying zero. The engine deliberately looks back for phase-out events, as shown by the test `permanent_phased_out_event_kind_trigger_uses_pre_event_source_snapshot` in `triggers/check.rs`. This needs rules review before changing that global behavior.
+- **26101, Geier Reach Bandit.** All three Vildin-Pack Alphas trigger on a Werewolf entering. After the first trigger resolves the entering Werewolf has transformed zero times. The back face's compiled TransformEffect refers to Source, so it appears to transform the granting Alpha instead. The probe now also reports all three source transform counts.
+
+The original recipient in 17264 phased out with its source. The revised test keeps the recipient in play. The U.S.S. Defiant fixtures now supply the entry event needed to identify the triggering object.

@@ -1028,6 +1028,35 @@ fn parse_conditional_damage_pair_sentence(
         return Ok(None);
     };
 
+    // One "gain" governs both conditional amounts. When both mana
+    // conditions hold, replacements and triggers see a single life gain.
+    use crate::cards::builders::LifeResourceActionAst;
+    if let [EffectAst::SubjectVerb(first)] = first_effects.as_slice()
+        && let [EffectAst::SubjectVerb(second)] = second_effects.as_slice()
+        && matches!(first.subject.player, PlayerAst::You | PlayerAst::Implicit)
+        && first.subject.player == second.subject.player
+        && let SubjectVerbActionAst::LifeResources(LifeResourceActionAst::GainLife { amount: left }) = &first.action
+        && let SubjectVerbActionAst::LifeResources(LifeResourceActionAst::GainLife { amount: right }) = &second.action
+    {
+        let mut combined = first.clone();
+        combined.action = SubjectVerbActionAst::LifeResources(LifeResourceActionAst::GainLife {
+            amount: Value::Add(Box::new(left.clone()), Box::new(right.clone())),
+        });
+        return Ok(Some(vec![EffectAst::Conditionals(ConditionalEffectAst::Conditional {
+            predicate: first_predicate,
+            if_true: vec![EffectAst::Conditionals(ConditionalEffectAst::Conditional {
+                predicate: second_predicate.clone(),
+                if_true: vec![EffectAst::SubjectVerb(combined)],
+                if_false: first_effects,
+            })],
+            if_false: vec![EffectAst::Conditionals(ConditionalEffectAst::Conditional {
+                predicate: second_predicate,
+                if_true: second_effects,
+                if_false: Vec::new(),
+            })],
+        })]));
+    }
+
     Ok(Some(vec![EffectAst::Coordinated {
         effects: vec![
             EffectAst::Conditionals(ConditionalEffectAst::Conditional {

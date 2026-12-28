@@ -503,18 +503,17 @@ fn apply_retarget_constraint(
 ) -> ObjectFilter {
     match constraint {
         clause_shapes::RetargetConstraintShape::SingleTarget => filter.target_count_exact(1),
+        // CR 115.9c: "targets only" constrains the distinct recipient.
+        // A separate "with a single target" clause above still limits
+        // occurrences, including "if that target is you".
         clause_shapes::RetargetConstraintShape::SingleCreatureTarget => filter
-            .targeting_only_object(ObjectFilter::creature())
-            .target_count_exact(1),
+            .targeting_only_object(ObjectFilter::creature()),
         clause_shapes::RetargetConstraintShape::SourceOnlyTarget => filter
-            .targeting_only_object(ObjectFilter::source())
-            .target_count_exact(1),
+            .targeting_only_object(ObjectFilter::source()),
         clause_shapes::RetargetConstraintShape::YouOnlyTarget => filter
-            .targeting_only_player(PlayerFilter::You)
-            .target_count_exact(1),
+            .targeting_only_player(PlayerFilter::You),
         clause_shapes::RetargetConstraintShape::AnyPlayerTarget => filter
-            .targeting_only_player(PlayerFilter::Any)
-            .target_count_exact(1),
+            .targeting_only_player(PlayerFilter::Any),
     }
 }
 

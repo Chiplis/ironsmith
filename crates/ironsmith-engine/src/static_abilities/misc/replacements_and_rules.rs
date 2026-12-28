@@ -1791,27 +1791,7 @@ fn player_ids_for_filter(
 }
 
 fn count_distinct_card_types_in_graveyard(game: &GameState, player_id: PlayerId) -> i32 {
-    use crate::types::CardType;
-
-    let mut types: Vec<CardType> = Vec::new();
-    let Some(player) = game.player(player_id) else {
-        return 0;
-    };
-    for &card_id in &player.graveyard {
-        let Some(obj) = game.object(card_id) else {
-            continue;
-        };
-        // CR 613.1d / 709.4: include current type-changing effects and the
-        // combined types of a split card outside the stack and battlefield.
-        for card_type in game.current_card_types(card_id)
-            .unwrap_or_else(|| obj.zone_card_types().to_vec())
-        {
-            if !types.contains(&card_type) {
-                types.push(card_type);
-            }
-        }
-    }
-    types.len() as i32
+    crate::condition_eval::count_distinct_card_types_in_graveyard(game, player_id) as i32
 }
 
 fn count_distinct_mana_values_in_graveyard(game: &GameState, player_id: PlayerId) -> i32 {
@@ -1821,7 +1801,7 @@ fn count_distinct_mana_values_in_graveyard(game: &GameState, player_id: PlayerId
 
     let mut values = std::collections::HashSet::new();
     for &card_id in &player.graveyard {
-        let Some(obj) = game.object(card_id) else {
+        let Some(obj) = game.object(card_id).filter(|obj| obj.kind == crate::object::ObjectKind::Card) else {
             continue;
         };
         values.insert(crate::filter::object_current_mana_value_for_relation(obj, game));
@@ -2325,7 +2305,10 @@ impl StaticAbilityKind for OpponentEffectDiscardThisToBattlefieldReplacement {
         Some(ReplacementEffect::with_matcher(
             source,
             controller,
-            WouldDiscardMatcher::source_from_opponent_effect(),
+            // The replacement only applies while the destination is
+            // still the graveyard. Another replacement can change it first.
+            WouldDiscardMatcher::source_from_opponent_effect()
+                .with_destination(Zone::Graveyard),
             action,
         ))
     }
@@ -4780,6 +4763,7 @@ pub struct DeckConstructionRuleText {
     pub copy_limit: Option<Option<u32>>,
     /// Colors its owner circles as they create their deck (Cryptic Spires).
     pub color_choices: Option<u32>,
+    pub circled: Option<crate::color::ColorSet>,
 }
 
 impl DeckConstructionRuleText {
@@ -4793,16 +4777,17 @@ impl DeckConstructionRuleText {
                 text,
                 copy_limit: None,
                 color_choices: None,
+                circled: None,
             },
         }
     }
 
     pub fn with_copy_limit(text: impl Into<String>, maximum: Option<u32>) -> Self {
-        Self { text: text.into(), copy_limit: Some(maximum), color_choices: None }
+        Self { text: text.into(), copy_limit: Some(maximum), color_choices: None, circled: None }
     }
 
     pub fn with_color_choices(text: impl Into<String>, count: u32) -> Self {
-        Self { text: text.into(), copy_limit: None, color_choices: Some(count) }
+        Self { text: text.into(), copy_limit: None, color_choices: Some(count), circled: None }
     }
 }
 
@@ -4817,6 +4802,10 @@ impl StaticAbilityKind for DeckConstructionRuleText {
 
     fn deck_color_choice_count(&self) -> Option<u32> {
         self.color_choices
+    }
+
+    fn circled_colors(&self) -> Option<crate::color::ColorSet> {
+        self.circled
     }
 
     fn display(&self) -> String {

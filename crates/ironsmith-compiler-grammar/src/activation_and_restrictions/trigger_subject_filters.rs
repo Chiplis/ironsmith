@@ -2316,6 +2316,23 @@ mod typed_trigger_subject_migration_tests {
     }
 
     #[test]
+    fn spell_cast_distinguishes_the_adventure_from_its_normal_spell() {
+        for (text, linked) in [
+            ("you cast an Adventure spell", false),
+            ("you cast a spell that has an Adventure", true),
+            ("you cast a creature spell that has an Adventure", true),
+        ] {
+            let tokens = lex_line(text, 0).unwrap();
+            let trigger = parse_spell_activity_trigger(&tokens).unwrap().unwrap();
+            let TriggerSpec::SpellCast { filter: Some(filter), .. } = trigger else {
+                panic!("expected spell filter for {text}");
+            };
+            assert_eq!(filter.subtypes, [crate::types::Subtype::Adventure]);
+            assert_eq!(filter.has_adventure, linked, "{text}");
+        }
+    }
+
+    #[test]
     fn spell_cast_filters_preserve_serial_type_and_subtype_unions() {
         let tokens = lex_line("you cast an instant, sorcery, or Wizard spell", 0).unwrap();
         let trigger = parse_spell_activity_trigger(&tokens).unwrap().unwrap();

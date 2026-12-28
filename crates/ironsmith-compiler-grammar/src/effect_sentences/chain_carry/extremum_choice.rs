@@ -112,6 +112,9 @@ pub(crate) fn bind(effects: &mut Vec<EffectAst>, sentence: &[OwnedLexToken]) -> 
     let Some(mut action) = effects.last().cloned() else {
         return false;
     };
+    let must_destroy = matches!(&action, EffectAst::SubjectVerb(SubjectVerbEffectAst {
+        action: SubjectVerbActionAst::ZoneMoves(ZoneMoveActionAst::Destroy { .. }), ..
+    }));
     let Some(target) = action_target(&mut action) else {
         return false;
     };
@@ -159,6 +162,11 @@ pub(crate) fn bind(effects: &mut Vec<EffectAst>, sentence: &[OwnedLexToken]) -> 
             .clone()
             .with_surface_hint(ironsmith_core::ValueSurfaceHint::ExtremumTiedForCharacteristic);
     }
+    // The extremum is measured across all creatures. Only the subsequent
+    // non-targeted tie choice excludes impossible destruction (CR 608.2d).
+    if must_destroy {
+        filter = filter.without_static_ability(crate::static_abilities::StaticAbilityId::Indestructible);
+    }
     let tag = crate::util::helper_tag_for_tokens(sentence, "extremum_choice");
     *target = TargetAst::Tagged(tag.clone(), None);
     let choose = EffectAst::ObjectChoices(ObjectChoiceEffectAst::ChooseObjects {
@@ -189,6 +197,7 @@ mod tests {
         assert!(!loss.is_lossy(), "{}", loss.reasons_text());
         let debug = format!("{parsed:#?}");
         assert!(debug.contains("ChooseObjects"));
+        assert!(debug.contains("Indestructible"));
         assert!(debug.contains("no_regeneration: true"));
         assert!(
             !debug.contains("if_true"),

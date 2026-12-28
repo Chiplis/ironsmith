@@ -61,7 +61,29 @@ fn waterbend(c: &Case) {
             .filter(|cost| cost.has_waterbend_obligation()),
         _ => None,
     });
-    let (zone, reason, cost) = if let Some(cost) = activation {
+    let ward = c.def.abilities.iter().find_map(|a| match &a.kind {
+        AbilityKind::Static(s) => s
+            .ward_cost()?
+            .mana_cost()
+            .filter(|m| m.has_waterbend_obligation()),
+        _ => None,
+    });
+    let common;
+    let (zone, reason, cost) = if c.scenario.starts_with("shared:") {
+        let lesson = c.name == "Waterbending Lesson";
+        common = ManaCost::from_generic(if lesson { 2 } else { 3 }).with_waterbend();
+        (
+            Zone::Stack,
+            if lesson {
+                PaymentReason::Effect
+            } else {
+                PaymentReason::CastSpell
+            },
+            &common,
+        )
+    } else if let Some(cost) = ward {
+        (Zone::Battlefield, PaymentReason::Effect, cost)
+    } else if let Some(cost) = activation {
         (Zone::Battlefield, PaymentReason::ActivateAbility, cost)
     } else {
         let m = std::iter::once(&c.def.additional_cost)
@@ -71,15 +93,15 @@ fn waterbend(c: &Case) {
             .expect("compiled waterbend component");
         (Zone::Stack, PaymentReason::CastSpell, m)
     };
-    let source = g.create_object_from_definition(&c.def, A, zone);
+    let source = g.create_object_from_definition(&c.def, if ward.is_some() { B } else { A }, zone);
     // Do not allow the source to pay for itself in the shortfall control.
     if zone == Zone::Battlefield {
         g.tap(source);
     }
     let n = cost.native_waterbend_capacity(3);
     assert!(n >= 2);
-    let limit = c.scenario == "waterbend_limit";
-    let mana = c.scenario == "waterbend_mana";
+    let limit = c.scenario.ends_with("waterbend_limit");
+    let mana = c.scenario.ends_with("waterbend_mana");
     let price = if limit {
         cost.add_generic(1)
     } else {
@@ -253,7 +275,7 @@ fn cast(c: &Case, price: ManaCost) {
 }
 
 pub(super) fn run(c: &Case) {
-    match c.scenario.as_str() {
+    match c.scenario.strip_prefix("shared:").unwrap_or(&c.scenario) {
         "waterbend" | "waterbend_limit" | "waterbend_mana" | "waterbend_fresh" => waterbend(c),
         "outlast" => outlast(c),
         "colors" => {

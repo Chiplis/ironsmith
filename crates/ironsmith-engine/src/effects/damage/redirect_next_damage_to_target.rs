@@ -282,6 +282,25 @@ pub(super) fn resolve_damage_target_for_effect(
             crate::effects::ResolvedTarget::Player(player) => Ok(DamageTarget::Player(*player)),
         };
     }
+    // A redirection with multiple TargetOnly declarations can execute in
+    // the destination's local scope. Recover a distinct protected/source
+    // role from its own legal announcement, never from the destination.
+    if spec.is_target() {
+        let mut matching = ctx.announced_target_assignments.iter().filter(|a| a.spec == *spec);
+        if let Some(assignment) = matching.next()
+            && matching.next().is_none()
+        {
+            let (target, _) = ctx.announced_target_slots.get(assignment.range.clone())
+                .and_then(|slots| slots.iter().find(|(_, legal)| *legal))
+                .ok_or(ExecutionError::InvalidTarget)?;
+            return match target {
+                crate::effects::ResolvedTarget::Object(object) if game.object(*object).is_some() =>
+                    Ok(DamageTarget::Object(*object)),
+                crate::effects::ResolvedTarget::Object(_) => Err(ExecutionError::InvalidTarget),
+                crate::effects::ResolvedTarget::Player(player) => Ok(DamageTarget::Player(*player)),
+            };
+        }
+    }
     if let Ok(objects) = resolve_objects_for_effect(game, ctx, spec)
         && let Some(object) = objects.into_iter().next()
     {

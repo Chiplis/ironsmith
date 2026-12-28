@@ -320,7 +320,10 @@ pub(crate) fn tagged_object_follow_permitted(
     // Genuine in-resolution moves still use the floor permission above.
     if matches!(
         event.kind(),
-        crate::events::EventKind::CreatureAttacked
+        // A cast trigger refers to the spell on the stack. If another
+        // effect removed it before resolution, it cannot be exiled again.
+        crate::events::EventKind::SpellCast
+            | crate::events::EventKind::CreatureAttacked
             | crate::events::EventKind::CreatureAttackedAndUnblocked
             | crate::events::EventKind::CreatureBlocked
             | crate::events::EventKind::CreatureBecameBlocked
@@ -654,6 +657,10 @@ fn resolve_tagged_players_from_context(
     ctx.get_tagged_players(tag.as_str())
         .cloned()
         .or_else(|| ctx.filter_context(game).tagged_players.get(tag).cloned())
+        // The history map is sparse. A creature which never attacked in
+        // that combat excludes no players from the subsequent choice.
+        .or_else(|| (tag.as_str() == ironsmith_core::tag::SOURCE_ATTACKED_DURING_YOUR_LAST_COMBAT_TAG)
+            .then(Vec::new))
 }
 
 // ============================================================================
@@ -965,7 +972,15 @@ fn resolve_effect_metric(
                         })
                         .sum()
                 })
-                .unwrap_or(0)
+                .unwrap_or_else(|| {
+                    // A sequential choice resolves the next instruction
+                    // before the outer player loop aggregates partitions.
+                    // Count completed discards of this player only.
+                    outcome.instruction_result()
+                        .events_of_type::<crate::events::CardDiscardedEvent>()
+                        .filter(|event| event.player == player_id)
+                        .count() as i64
+                })
         }
         EffectMetric::PlayersWithPositiveCount => outcome
             .player_counts()
@@ -1382,6 +1397,7 @@ fn resolve_prior_effect_metric(
     let Some(outcome) = ctx.get_outcome(effect_id) else {
         return Ok(0);
     };
+    let aggregate = outcome;
     let outcome = outcome.instruction_result();
     let filter_ctx = ctx.filter_context(game);
     let selected_players = query
@@ -1501,6 +1517,19 @@ fn resolve_prior_effect_metric(
         effect_metric_memory(game, outcome, query.source)
     };
 
+    if query.action == Some(ironsmith_core::PriorEffectAction::Died)
+        && !has_action_memory
+    {
+        memory.retain(|snapshot| {
+            snapshot.card_types.contains(&crate::types::CardType::Creature)
+                && (aggregate.execution_facts.iter().chain(&outcome.execution_facts).any(|fact|
+                    matches!(fact, crate::effect::ExecutionFact::ObjectsDied(ids)
+                        if ids.contains(&snapshot.object_id)))
+                    || outcome.events_of_type::<crate::events::ZoneChangeEvent>().any(|event|
+                        event.from == Zone::Battlefield && event.to == Zone::Graveyard
+                            && event.objects.contains(&snapshot.object_id)))
+        });
+    }
     if let Some(selected_players) = selected_players.as_ref()
         && !has_action_memory
         && outcome.player_affected_object_memory().is_none()
@@ -1518,7 +1547,15 @@ fn resolve_prior_effect_metric(
         for branch in &mut filter.any_of {
             branch.zone = None;
         }
-        memory.retain(|object| filter.matches_snapshot(object, &filter_ctx, game));
+        // A sacrifice can include tokens, but only physical cards qualify
+        // for "land cards put into a graveyard this way". Action memory
+        // may contain the source snapshot, still in its original zone.
+        let cards_only = query.action == Some(ironsmith_core::PriorEffectAction::PutIntoGraveyard)
+            && filter.has_explicit_card_noun();
+        memory.retain(|object| {
+            (!cards_only || (!object.is_token && object.kind == crate::object::ObjectKind::Card))
+                && filter.matches_snapshot(object, &filter_ctx, game)
+        });
     }
 
     let resolved = match query.metric {
@@ -2696,6 +2733,29 @@ pub fn resolve_player_filter(
             resolve_owner_of(game, ctx, object_ref)
         }
         PlayerFilter::TargetPlayerOrControllerOfTarget => {
+            // Cost execution stores material choices in targets and the
+            // actual spell targets separately. The latter identify who pays.
+            if ctx.targets.is_empty() || ctx.targets_are_cost_choices {
+                // A follow-up clause may not have a local target slot. Use
+                // the original spell's target, or the damage trigger's player
+                // when "that player" refers to an untargeted recipient.
+                if let Some([target]) = ctx.announced_targets.as_deref() {
+                    match target {
+                        ResolvedTarget::Player(id) => return Ok(*id),
+                        ResolvedTarget::Object(id) => {
+                            return resolve_controller_of(game, ctx, &ObjectRef::Specific(*id));
+                        }
+                    }
+                }
+                if !ctx.targets_are_cost_choices
+                    && ctx.announced_targets.as_deref().unwrap_or_default().is_empty()
+                    && let Some(event) = &ctx.triggering_event
+                    && let Some(damage) = event.downcast::<DamageEvent>()
+                    && let DamageTarget::Player(player) = damage.target
+                {
+                    return Ok(player);
+                }
+            }
             for target in &ctx.targets {
                 if let ResolvedTarget::Player(id) = target {
                     return Ok(*id);
@@ -3190,7 +3250,7 @@ fn announced_up_to_slot_is_empty(spec: &ChooseSpec, ctx: &ExecutionContext) -> b
     own.peek().is_some() && own.all(|assignment| assignment.range.is_empty())
 }
 
-fn matching_object_targets_for_spec(
+pub(crate) fn matching_object_targets_for_spec(
     game: &GameState,
     spec: &ChooseSpec,
     ctx: &ExecutionContext,
@@ -3575,7 +3635,17 @@ pub fn resolve_objects_for_effect_with_choice_description(
     spec: &ChooseSpec,
     choice_description: Option<String>,
 ) -> Result<Vec<ObjectId>, ExecutionError> {
-    let chosen = resolve_objects_for_effect_choice(game, ctx, spec, choice_description)?;
+    resolve_object_selection(game, ctx, spec, choice_description, false)
+}
+
+pub(super) fn resolve_object_selection(
+    game: &mut GameState,
+    ctx: &mut ExecutionContext,
+    spec: &ChooseSpec,
+    choice_description: Option<String>,
+    changes_zone: bool,
+) -> Result<Vec<ObjectId>, ExecutionError> {
+    let chosen = resolve_objects_for_effect_choice(game, ctx, spec, choice_description, changes_zone)?;
     // Remember what a non-target bounded choice picked, as it stood when
     // chosen: an instruction whose outcome names no affected object is still
     // tagged with exactly these, never with the unchosen pool.
@@ -3610,6 +3680,7 @@ fn resolve_objects_for_effect_choice(
     ctx: &mut ExecutionContext,
     spec: &ChooseSpec,
     choice_description: Option<String>,
+    changes_zone: bool,
 ) -> Result<Vec<ObjectId>, ExecutionError> {
     if !spec.is_target()
         && let ChooseSpec::Object(filter) = spec.base()
@@ -3701,6 +3772,14 @@ fn resolve_objects_for_effect_choice(
                 if !candidates.contains(&id) {
                     candidates.push(id);
                 }
+            }
+        }
+        // CR 614.13a only prohibits choosing entrants to change zones.
+        // Nonmoving choices, including reveals, keep their ordinary pool.
+        if changes_zone && !ctx.replacement.entry_reserved_objects.is_empty() {
+            candidates.retain(|id| !ctx.replacement.entry_reserved_objects.contains(id));
+            if candidates.is_empty() && !hidden_hand_choice {
+                return Ok(Vec::new());
             }
         }
         if candidates.is_empty() && !hidden_hand_choice {
@@ -4067,6 +4146,14 @@ fn retain_effect_source_lki(
     spec: &ChooseSpec,
     selected: Option<ObjectId>,
 ) -> Option<(ObjectId, Option<ObjectSnapshot>)> {
+    // An entry trigger's event snapshot may describe the card before
+    // entry. Bind damage to the entering permanent or its battlefield LKI.
+    if matches!(spec.base(), ChooseSpec::Tagged(tag) if tag.as_str() == "triggering")
+        && let Some(event) = ctx.triggering_event.as_ref()
+        && let Some(entry) = super::context::singular_entry_reference_at_resolution(game, event)
+    {
+        return Some((entry.object_id, Some(entry)));
+    }
     let live = selected.filter(|id| game.object(*id).is_some());
     let tagged = match spec.base() {
         ChooseSpec::Tagged(tag) => {

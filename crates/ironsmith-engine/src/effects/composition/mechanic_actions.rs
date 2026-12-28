@@ -1260,6 +1260,7 @@ impl EffectExecutor for PopulateEffect {
                 }
 
                 game.reserve_token_repetition_work(count)?;
+                let mut remaining = count;
                 super::captured_selection::repeat_collect_objects(game, ctx, count, |game, ctx| {
                     let candidates = game
                         .battlefield
@@ -1305,8 +1306,20 @@ impl EffectExecutor for PopulateEffect {
                             EffectOutcome::count(0),
                         ));
                     };
-                    populate_body(self, ChooseSpec::SpecificObject(chosen))
-                        .execute_child_with_outputs(game, ctx)
+                    let mut completed = populate_body(self, ChooseSpec::SpecificObject(chosen))
+                        .execute_child_with_outputs(game, ctx)?;
+                    remaining -= 1;
+                    // Each populate is a separate keyword action. Freeze
+                    // its triggers before a later token can see this entry.
+                    if remaining > 0 {
+                        crate::effects::capture_triggers_before_added_program(
+                            game,
+                            ctx,
+                            None,
+                            completed.outcome.events.iter_mut(),
+                        )?;
+                    }
+                    Ok(completed)
                 })
             },
         )

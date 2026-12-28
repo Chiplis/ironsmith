@@ -294,6 +294,49 @@ fn team_controller_subject_pluralizes_the_subtype_not_the_control_verb() {
 }
 
 #[test]
+fn graveyard_anthem_counts_by_recipient_controller_and_owner_after_control_changes() {
+    let mut game = GameState::new(vec!["Alice".into(), "Bob".into()], 20);
+    let alice = PlayerId::from_index(0);
+    let bob = PlayerId::from_index(1);
+    let count = |owner| {
+        let mut filter = ObjectFilter::creature();
+        filter.zone = Some(Zone::Graveyard);
+        filter.owner = Some(owner);
+        AnthemCountExpression::MatchingFilter(filter)
+    };
+    let anthem = Anthem::new(ObjectFilter::creature(), 0, 0).with_values(
+        AnthemValue::scaled(-1, count(PlayerFilter::ControllerOf(ObjectRef::Target))),
+        AnthemValue::scaled_capped(1, count(PlayerFilter::OwnerOf(ObjectRef::Target)), 1),
+    );
+    // A future regression to eager discovery should fail an assertion before
+    // the live graveyard setup below can overflow the test process's stack.
+    let generated = anthem.generate_effects(ObjectId::from_raw(1), alice, &game);
+    assert_eq!(generated.len(), 1);
+    assert!(matches!(generated[0].modification, Modification::ModifyPowerToughnessValue { .. }));
+    let source = CardDefinitionBuilder::new(CardId::new(), "Graveyard anthem")
+        .card_types(vec![CardType::Enchantment])
+        .with_ability(Ability::static_ability(StaticAbility::new(anthem)))
+        .build();
+    let body = CardBuilder::new(CardId::new(), "Witness")
+        .card_types(vec![CardType::Creature])
+        .power_toughness(PowerToughness::fixed(4, 4))
+        .build();
+    game.create_object_from_definition(&source, alice, Zone::Battlefield);
+    let own = game.create_object_from_card(&body, alice, Zone::Battlefield);
+    let other = game.create_object_from_card(&body, bob, Zone::Battlefield);
+    for _ in 0..2 {
+        game.create_object_from_card(&body, bob, Zone::Graveyard);
+    }
+    assert_eq!(game.current_power(own), Some(4));
+    assert_eq!(game.current_power(other), Some(2));
+    assert_eq!(game.current_toughness(other), Some(5));
+    game.stage_controller_change_for_assembly(other, alice);
+    game.refresh_continuous_state().unwrap();
+    assert_eq!(game.current_power(other), Some(4));
+    assert_eq!(game.current_toughness(other), Some(5));
+}
+
+#[test]
 fn anthem_scales_per_affected_objects_controller_hand() {
     let count = AnthemCountExpression::MatchingFilter(ObjectFilter::from(ironsmith_core::filter_model::ObjectFilterFields {
         zone: Some(Zone::Hand),
@@ -950,6 +993,41 @@ fn test_anthem_generates_effects() {
             toughness: 2
         }
     ));
+}
+
+#[test]
+fn attached_anthem_other_creatures_exclude_host_but_other_enchantments_exclude_aura() {
+    let mut game = GameState::new(vec!["Alice".into(), "Bob".into()], 20);
+    let alice = PlayerId::from_index(0);
+    let bob = PlayerId::from_index(1);
+    let creature = CardBuilder::new(CardId::new(), "Creature")
+        .card_types(vec![CardType::Creature])
+        .power_toughness(PowerToughness::fixed(1, 1))
+        .build();
+    let host = game.create_object_from_card(&creature, alice, Zone::Battlefield);
+    let count = |filter| AnthemValue::scaled(1, AnthemCountExpression::MatchingFilter(filter));
+    let host_filter = ObjectFilter::creature()
+        .match_tagged("enchanted", TaggedOpbjectRelation::IsTaggedObject);
+    let anthem = Anthem::new(host_filter, 0, 0).with_values(
+        count(ObjectFilter::creature().you_control().other()),
+        count(ObjectFilter::enchantment().other()),
+    );
+    let aura = CardDefinitionBuilder::new(CardId::new(), "Aura")
+        .card_types(vec![CardType::Enchantment])
+        .subtypes(vec![Subtype::Aura])
+        .enchants(ObjectFilter::creature())
+        .with_ability(Ability::static_ability(StaticAbility::new(anthem)))
+        .build();
+    let source = game.create_object_from_definition(&aura, alice, Zone::Battlefield);
+    assert!(game.attach_object_to_target(source, AttachmentTarget::Object(host)));
+    game.create_object_from_card(&creature, bob, Zone::Battlefield);
+    assert_eq!(game.current_power(host), Some(1));
+    assert_eq!(game.current_toughness(host), Some(1));
+    game.create_object_from_card(&creature, alice, Zone::Battlefield);
+    assert_eq!(game.current_power(host), Some(2));
+    game.stage_controller_change_for_assembly(host, bob);
+    game.refresh_continuous_state().unwrap();
+    assert_eq!(game.current_power(host), Some(2));
 }
 
 #[test]
@@ -3523,7 +3601,6 @@ fn dynamic_anthem_layer_conversion_preserves_legacy_source_relative_evaluation_p
     assert!(matches!(
         super::anthem_value_as_layer_value(
             &AnthemValue::Dynamic(Value::LifeTotal(PlayerFilter::You)),
-            false,
         ),
         Some(Value::LifeTotal(PlayerFilter::You))
     ));
@@ -3533,7 +3610,7 @@ fn dynamic_anthem_layer_conversion_preserves_legacy_source_relative_evaluation_p
         Value::CountersOnSource(crate::object::CounterType::PlusOnePlusOne),
         Value::PartySize(PlayerFilter::You),
     ] {
-        assert!(super::anthem_value_as_layer_value(&AnthemValue::Dynamic(value), false).is_none());
+        assert!(super::anthem_value_as_layer_value(&AnthemValue::Dynamic(value)).is_none());
     }
 }
 
@@ -3547,7 +3624,7 @@ fn scoped_dynamic_layer_conversion_keeps_source_and_recipient_anchors_distinct()
         Value::Add(Box::new(source), Box::new(recipient)),
     ] {
         assert_eq!(
-            super::anthem_value_as_layer_value(&AnthemValue::Dynamic(value.clone()), false),
+            super::anthem_value_as_layer_value(&AnthemValue::Dynamic(value.clone())),
             Some(value)
         );
     }
@@ -3556,7 +3633,6 @@ fn scoped_dynamic_layer_conversion_keeps_source_and_recipient_anchors_distinct()
             &AnthemValue::Dynamic(Value::ManaValueOf(Box::new(crate::target::ChooseSpec::Tagged(
                 "it".into(),
             )))),
-            false,
         )
         .is_none()
     );

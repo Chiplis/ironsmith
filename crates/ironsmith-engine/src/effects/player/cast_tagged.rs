@@ -112,6 +112,24 @@ impl EffectExecutor for CastTaggedEffect {
                 EffectOutcome::count(0),
             ));
         }
+        // A linked resolution has already seeded its exact exile pool.
+        // Preserve every member, and never widen a missing or empty pool
+        // to the host's unrelated exiles. An attempted exile earlier in
+        // this resolution takes precedence, even when it moved nothing.
+        if self.tag.as_str() == crate::tag::PRIOR_EXILED_CARD_TAG
+            && !ctx.exact_object_reference_tags.contains(&self.tag)
+            && ctx.get_tagged_all(self.tag.as_str()).is_none()
+            && ctx.linked_exile_owner.is_some()
+        {
+            let mut linked = self.clone();
+            linked.tag = ironsmith_core::tag::SOURCE_EXILED_TAG.into();
+            if ctx.get_tagged(linked.tag.as_str()).is_none() {
+                return Ok(crate::effects::CompletedEffectOutputs::aggregate_only(
+                    EffectOutcome::target_invalid(),
+                ));
+            }
+            return linked.execute_child_with_outputs(game, ctx);
+        }
         // CR 607.2a: "the exiled card" of a linked ability refers to every
         // card the linked ability exiled (Hideaway triggering more than once
         // links each exiled card). Play each linked card in turn, under the

@@ -1,0 +1,8 @@
+### Aura interactions in wave 12b
+
+- Bind the Monster (6349) left its controller at 20 life instead of 15 after both the Aura and its former host left before the entry trigger resolved. The 3-power host gained two counters before leaving. The related cases with the host present passed. Check retrieval of the last enchanted object and its last known power.
+- Awaken the Ancient (4623) lost the land when a Mountain became an Island. Only the illegal Aura should go to the graveyard. The revised fixture checks the Aura first and records the host types and toughness just before state-based actions. Check whether the catalog's separate Mountain filters for creature type and base 7/7 leave a creature without its base toughness.
+- Deep Freeze and Stasis Field (16096, 62498) stripped Galerider Sliver's own flying, yet a second Sliver still had flying from Galerider. Check the layer-six dependency between ability removal and the grant from Galerider. Stop Cold and Unable to Scream (62951, 71013) also hit that check. Their rulings concern a later grant, so that grant is now checked before reporting the separate dependency failure.
+- Minimus Containment and Sugar Coat (42401, 63653) retained Vehicle when setting Treasure or Food respectively. Their catalog payloads use AddSubtypes. Check same-family replacement under CR 205.1a. The original failure was ancillary to the printed rulings. The name, cost, value and token checks now run before the subtype check.
+
+Hold for Ransom (31268) needs its creature controller's main phase for a positive activation check. Ichthyomorphosis (32201) retains noncreature card types and their subtypes. Both fixture expectations were corrected.

@@ -170,16 +170,21 @@ fn parse_typed_price(tokens: &[OwnedLexToken]) -> Result<Option<StaticAbility>, 
     } else if tail.first().is_some_and(|token| token.is_word("if")) {
         let condition = &tail[1..];
         if condition.len() > 2 && words_are(&condition[..2], &["it", "targets"]) {
-            let target = parse_object_filter(&condition[2..], false)?;
+            // Keep the authored cardinality out of the object filter.
+            // "Targets two creatures you control" counts matching targets.
+            let (target_count, used) = parse_number(&condition[2..])
+                .filter(|(count, used)| *count > 1 && !equipment_ability && *used < condition.len() - 2)
+                .unwrap_or((1, 0));
+            let target = parse_object_filter(&condition[2 + used..], false)?;
             // "if it targets": the connector and target verb are this reading.
-            crate::word_claims::claim_tokens(&tail[..3]);
+            crate::word_claims::claim_tokens(&tail[..3 + used]);
             target_condition = Some(if equipment_ability {
                 ActivatedAbilityCostCondition::EquipAbility {
                     targeting: Some(target),
                 }
             } else {
                 ActivatedAbilityCostCondition::TargetsExactly {
-                    count: 1,
+                    count: target_count as usize,
                     filter: target,
                 }
             });

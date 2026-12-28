@@ -3120,10 +3120,11 @@ impl Object {
             })
     }
 
-    /// Whether the object has `name`: either half's name for a split card
-    /// outside the stack and battlefield (CR 709.4a).
+    /// CR 709.4a, 702.102: an off-stack split card carries its other
+    /// name separately, while a fused spell stores both in its overlay.
+    /// Use the same name-set comparison as spell filters and triggers.
     pub fn has_name(&self, name: &str) -> bool {
-        self.name.as_ref() == name || self.split_other_half_name() == Some(name)
+        crate::filter::names_share(self.name.as_str(), self.split_other_half_name(), name, None)
     }
 
     /// Save the printed copiable fields before an "enters as a copy" (or other

@@ -968,6 +968,32 @@ where
     }
     if let Some(payload) = M::downcast_ref::<ironsmith_core::ForPlayersEffect<M::Effect>>(&effect) {
         let effects = convert_effects(payload.effects.iter().cloned(), hooks)?;
+        // A draw "for each opponent who lost life this turn" counts past
+        // participants, including those who left. Some programs express this
+        // as a conditional loop. Normalize this pure count to the same history
+        // query as other scaled rewards, without admitting departed players
+        // to ordinary player iterations.
+        use crate::effect::{Condition, Value, ValueComparisonOperator};
+        use crate::PlayerFilter;
+        if payload.filter == PlayerFilter::Opponent
+            && !payload.sequential && !payload.starting_with_controller
+            && !payload.stop_after_first_happened && payload.announcement_condition.is_none()
+            && let [body] = effects.as_slice()
+            && let Some(branch) = body.downcast_ref::<crate::effects::ConditionalEffect>()
+            && !branch.capture_condition_result && branch.if_false.is_empty()
+            && let Condition::ValueComparison {
+                left: Value::LifeLostThisTurn(PlayerFilter::IteratedPlayer),
+                operator: ValueComparisonOperator::GreaterThanOrEqual,
+                right: Value::Fixed(1),
+            } = &branch.condition
+            && let [reward] = branch.if_true.as_slice()
+            && let Some(draw) = reward.downcast_ref::<crate::effects::DrawCardsEffect>()
+            && draw.player == PlayerFilter::You && draw.count == Value::Fixed(1)
+        {
+            return Ok(Effect::draw(Value::TurnHistoryCount(
+                ironsmith_core::TurnHistoryCount::PlayersLostLife(PlayerFilter::Opponent),
+            )));
+        }
         let mut converted = if payload.starting_with_controller {
             crate::effects::ForPlayersEffect::new_starting_with_controller(
                 payload.filter.clone(),

@@ -1,3 +1,4 @@
+import { isUnlockDoorAction } from "./battlefield-actions.js";
 import { splitTextWithMtgKeywordRules, getMtgKeywordHelp, getMtgKeywordCatalogReminder } from "./mtg-keywords.js";
 
 export function stripInspectorAbilityPrefixes(text = "") {
@@ -253,9 +254,16 @@ const TURN_FACE_UP_KEYWORDS = {
 // A face-down permanent's text box is blank (CR 708.2), yet its controller may
 // turn it face up. Each offered turn-face-up action becomes a rules line that
 // carries its own action, so the inspector can render it as an ability.
-export function turnFaceUpRulesLines(actions = []) {
+// Unlocking a Room's door works the same way (CR 709.5e): the locked half's
+// text isn't on the permanent, so each offered door gets its own line.
+export function permanentActionRulesLines(actions = []) {
   const lines = [];
   const mapped = actions.map(action => {
+    if (isUnlockDoorAction(action)) {
+      const line = `${String(action.label || "").trim()}.`;
+      if (!lines.includes(line)) lines.push(line);
+      return { ...action, ability_text: line };
+    }
     if (action?.kind !== "turn_face_up") return action;
     const cost = String(action.label || "").match(/^(.*?):\s*Turn this face-down permanent face up/i)?.[1]?.trim();
     const keyword = TURN_FACE_UP_KEYWORDS[String(action.action_ref?.method || "").toLowerCase()];

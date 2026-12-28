@@ -1393,6 +1393,13 @@ fn parse_predicate_negative_control_uses_shared_capture_parser() -> Result<(), C
             }),
         ),
         (
+            "If an opponent controls no creatures",
+            PredicateAst::Player(PlayerPredicateAst::PlayerControlsNo {
+                player: PlayerAst::Opponent,
+                filter: ObjectFilter::creature().controlled_by(PlayerFilter::Opponent),
+            }),
+        ),
+        (
             "If a player controls no creatures",
             PredicateAst::Player(PlayerPredicateAst::PlayerControlsNo {
                 player: PlayerAst::Any,
@@ -2635,6 +2642,16 @@ fn parse_predicate_spell_cast_this_turn_uses_shared_capture_parser() -> Result<(
         )),
         "expected negated spell-cast matching predicate, got {parsed:?}"
     );
+
+    let tokens = lex_line("If that player hasn't cast a creature spell this turn", 0)?;
+    let parsed = parse_predicate(&predicate_tokens_after_if(&tokens))?;
+    assert!(matches!(&parsed, PredicateAst::Not(inner) if matches!(
+        inner.as_ref(),
+        PredicateAst::ValueComparison {
+            left: Value::SpellsCastThisTurnMatching { player: PlayerFilter::IteratedPlayer, .. },
+            ..
+        }
+    )));
 
     let tokens = lex_line("If you haven't cast a spell from your hand this turn", 0)?;
     let parsed = parse_predicate(&predicate_tokens_after_if(&tokens))?;

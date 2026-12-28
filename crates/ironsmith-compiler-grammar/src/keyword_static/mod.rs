@@ -9029,6 +9029,7 @@ pub fn parse_enter_as_copy_as_enters_line(
                         keyword_static_lines::CopyExceptionShape::Characteristics {
                             remove_legendary,
                             characteristic_tokens,
+                            retains_types,
                             remainder,
                         } => {
                             if remove_legendary {
@@ -9117,6 +9118,13 @@ pub fn parse_enter_as_copy_as_enters_line(
                             // "except it's a Spirit in addition to its other
                             // types": every characteristic word was read above.
                             crate::word_claims::claim_words(&characteristic_words);
+                            // CR 205.1: specifying new card types replaces the old
+                            // types unless the exception explicitly retains them
+                            // or states that the copy is an artifact creature.
+                            let artifact_creature = added_card_types.contains(&crate::types::CardType::Artifact)
+                                && added_card_types.contains(&crate::types::CardType::Creature);
+                            removes_other_card_types |= !added_card_types.is_empty()
+                                && !retains_types && !artifact_creature;
                             match remainder {
                             keyword_static_lines::CopyCharacteristicRemainder::None => {}
                             keyword_static_lines::CopyCharacteristicRemainder::ConditionalEntry(entry) => {
@@ -9171,7 +9179,7 @@ pub fn parse_enter_as_copy_as_enters_line(
                             } => {
                                 added_abilities =
                                     parse_added_copy_abilities(abilities, &clause_words)?;
-                                removes_other_card_types = loses_other_card_types;
+                                removes_other_card_types |= loses_other_card_types;
                             }
                             keyword_static_lines::CopyCharacteristicRemainder::LosesOtherCardTypes => {
                                 removes_other_card_types = true;

@@ -183,6 +183,9 @@ pub(super) fn parse_discard_redraw_mana_value_ladder_bundle(
 
     for mana_value in shape.mana_values {
         let mut filter = shape.filter.clone();
+        // "From among the cards discarded this way" follows the
+        // discard's exact public arrival, including replacement exile.
+        filter.match_captured_public_destination = true;
         filter.zone = Some(Zone::Graveyard);
         filter.owner = Some(PlayerFilter::You);
         filter.mana_value = Some(crate::filter::Comparison::Equal(mana_value as i32));

@@ -2,7 +2,7 @@
 
 use crate::effect::EffectOutcome;
 use crate::effects::helpers::resolve_objects_for_effect;
-use crate::effects::{EffectExecutor, PutCountersEffect, RemoveCountersEffect};
+use crate::effects::{EffectExecutor, PreparedActionCapability, PutCountersEffect, RemoveCountersEffect};
 use crate::effects::{ExecutionContext, ExecutionError};
 use crate::game_state::{GameState, Target};
 use crate::decisions::context::CounterChoice;
@@ -189,6 +189,7 @@ impl EffectExecutor for ForEachCounterKindPutOrRemoveEffect {
                 let shared_counter_kinds = super::kind_selection::kinds_on(game, &source_ids);
 
                 let mut outcomes = Vec::new();
+                let mut adjustments = Vec::new();
                 let target_groups = if self.counter_source.is_some() {
                     vec![target_ids]
                 } else {
@@ -307,23 +308,47 @@ impl EffectExecutor for ForEachCounterKindPutOrRemoveEffect {
                         }
 
                         let spec = ChooseSpec::SpecificObject(target_id);
-                        let outcome = if choice == 1 && self.alternative_put_counter.is_some() {
-                            PutCountersEffect::new(self.alternative_put_counter.unwrap(), 1, spec)
-                                .execute_child_with_outputs(game, ctx)?
-                        } else if choice == 1 {
-                            RemoveCountersEffect::new(counter_type, 1, spec)
-                                .execute_child_with_outputs(game, ctx)?
-                        } else {
-                            PutCountersEffect::new(counter_type, 1, spec)
-                                .execute_child_with_outputs(game, ctx)?
+                        let proposal = match (choice, self.alternative_put_counter) {
+                            (1, None) => RemoveCountersEffect::new(counter_type, 1, spec)
+                                .prepare_simultaneous_player_action(game, ctx)?,
+                            (1, Some(other)) => PutCountersEffect::new(other, 1, spec)
+                                .prepare_simultaneous_player_action(game, ctx)?,
+                            _ => PutCountersEffect::new(counter_type, 1, spec)
+                                .prepare_simultaneous_player_action(game, ctx)?,
                         };
-                        outcomes.push(outcome);
+                        adjustments.push(proposal);
+                    }
+                }
+
+                // One adjustment instruction (including time travel) chooses
+                // for every recipient before any counters change. Prepare
+                // replacements in that same world, then commit together.
+                if !adjustments.is_empty() {
+                    for proposal in &mut adjustments {
+                        proposal.prepare_original(game, ctx)?;
                         if ctx.decision_maker.awaiting_choice() {
                             return Ok(crate::effects::CompletedEffectOutputs::aggregate_only(
                                 EffectOutcome::count(0),
                             ));
                         }
                     }
+                    outcomes = crate::effects::composition::execute_simultaneous_originals_with_default_outputs(
+                        game, ctx, adjustments.len() > 1, |game, ctx| {
+                            let mut originals = Vec::with_capacity(adjustments.len());
+                            let mut batch = None;
+                            for proposal in adjustments {
+                                let mut original = proposal.commit_original_with_outputs(game, ctx)?;
+                                if ctx.decision_maker.awaiting_choice() {
+                                    return Ok(Vec::new());
+                                }
+                                super::placement::group_counter_placement_events(
+                                    game, ctx, &mut original.outcome.outcome.events, &mut batch,
+                                );
+                                originals.push(original);
+                            }
+                            Ok(originals)
+                        },
+                    )?;
                 }
 
                 Ok(crate::effects::CompletedEffectOutputs::from_children(
@@ -407,6 +432,46 @@ mod tests {
             .build();
         game.add_object(Object::from_card(id, &card, controller, Zone::Battlefield));
         id
+    }
+
+    #[test]
+    fn counter_adjustments_share_the_same_pre_choice_state() {
+        struct Adjust {
+            objects: [ObjectId; 3],
+            calls: usize,
+        }
+        impl crate::decision::DecisionMaker for Adjust {
+            fn decide_options(
+                &mut self,
+                game: &GameState,
+                _: &crate::decisions::context::SelectOptionsContext,
+            ) -> Vec<usize> {
+                for id in self.objects {
+                    assert_eq!(game.counter_count(id, CounterType::Charge), 2);
+                }
+                let choice = self.calls;
+                self.calls += 1;
+                vec![choice]
+            }
+        }
+        let mut game = crate::tests::test_helpers::setup_two_player_game();
+        let alice = PlayerId::from_index(0);
+        let objects = ["First", "Second", "Third"].map(|name| {
+            let id = creature(&mut game, name, alice);
+            game.add_counters(id, CounterType::Charge, 2).unwrap();
+            id
+        });
+        let effect = ForEachCounterKindPutOrRemoveEffect::fixed_counter_type(
+            ChooseSpec::All(crate::filter::ObjectFilter::creature().in_zone(Zone::Battlefield)),
+            CounterType::Charge,
+            true,
+        );
+        let mut dm = Adjust { objects, calls: 0 };
+        effect.execute(&mut game, &mut ExecutionContext::new(objects[0], alice, &mut dm)).unwrap();
+        assert_eq!(dm.calls, 3);
+        let mut counts = objects.map(|id| game.counter_count(id, CounterType::Charge));
+        counts.sort();
+        assert_eq!(counts, [1, 2, 3]);
     }
 
     #[test]

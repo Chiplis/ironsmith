@@ -363,6 +363,18 @@ impl EffectExecutor for RegisterZoneReplacementEffect {
 
         let object_ids = resolve_objects_for_effect(game, ctx, &self.target)?;
         for (index, replacement) in replacements.into_iter().enumerate() {
+            // The linked return procedure replaces a resolving card going
+            // to "your graveyard". A borrowed spell goes to its owner's
+            // graveyard instead (CR 400.3), so no return is scheduled.
+            if self.from_zone == Some(Zone::Stack)
+                && self.to_zone == Some(Zone::Graveyard)
+                && matches!(self.linked_exile_follow_up,
+                    Some(ironsmith_core::LinkedExileFollowUp::ReturnToHandAtNextEndStep))
+                && object_ids.get(index).and_then(|id| game.object(*id))
+                    .is_some_and(|spell| spell.owner != ctx.controller)
+            {
+                continue;
+            }
             // "You may cast that card this turn. If that spell would be put
             // into a graveyard, ..." (Quintorius): the card is not yet a
             // spell. The replacement waits for that card: casting it rebinds

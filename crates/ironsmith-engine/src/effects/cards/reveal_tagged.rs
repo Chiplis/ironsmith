@@ -92,10 +92,15 @@ impl EffectExecutor for RevealTaggedEffect {
         game: &mut GameState,
         ctx: &mut ExecutionContext,
     ) -> Result<crate::effects::CompletedEffectOutputs, ExecutionError> {
-        let tagged = ctx
+        let mut tagged = ctx
             .get_tagged_all(self.tag.clone())
             .cloned()
             .unwrap_or_default();
+        // Beholding a chosen type can mix controlled permanents and cards
+        // in hand. Only the hand portion is revealed (CR 701, Behold).
+        if self.tag.as_str() == "beheld_chosen_type" {
+            tagged.retain(|snapshot| snapshot.zone == crate::zone::Zone::Hand);
+        }
         if let Some(admission) = super::reveal::prospective_reveal_admission(ctx, tagged.len()) {
             return Ok(admission);
         }

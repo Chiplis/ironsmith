@@ -1846,16 +1846,7 @@ impl CardDefinitionBuilder {
             KeywordAction::ProtectionFromSubtype(subtype) => self.protection_from_subtype(subtype),
             KeywordAction::Unblockable => self.unblockable(),
             KeywordAction::Devoid => self.with_ability(
-                Ability::static_ability(StaticAbility::make_colorless(ObjectFilter::source()))
-                    .in_zones(vec![
-                        Zone::Battlefield,
-                        Zone::Stack,
-                        Zone::Hand,
-                        Zone::Library,
-                        Zone::Graveyard,
-                        Zone::Exile,
-                        Zone::Command,
-                    ]),
+                Ability::static_ability(StaticAbility::make_colorless(ObjectFilter::source())),
             ),
             KeywordAction::Annihilator(amount) => self.with_ability(Ability {
                 kind: AbilityKind::Triggered(TriggeredAbility {
@@ -1887,7 +1878,7 @@ impl CardDefinitionBuilder {
                 ));
                 let animate = Effect::new(crate::effects::ApplyContinuousEffect::new(
                     crate::continuous::EffectTarget::Source,
-                    crate::continuous::Modification::AddCardTypes(vec![CardType::Creature]),
+                    crate::continuous::Modification::AddCardTypes(vec![CardType::Artifact, CardType::Creature]),
                     Until::EndOfTurn,
                 ));
                 self.with_ability(Ability {

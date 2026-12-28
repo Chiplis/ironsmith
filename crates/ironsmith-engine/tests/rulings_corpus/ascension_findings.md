@@ -1,0 +1,5 @@
+# Conditional abilities and sacrifice
+
+- **29548 Hag Hedge-Mage.** One Swamp must produce no trigger. Two Swamps enable a targeted optional discard, subject to checking again at resolution. The engine fails resolving the real queued trigger because it attempts to execute the target declaration as a cost (`TargetOnlyEffect`). This blocks the discard check. The family uses the same change-of-land controls on the other four Hedge-Mages.
+- **68857 To the Slaughter.** The caster has four distinct graveyard types. With just a creature-planeswalker, the target correctly sacrifices one permanent. Adding a separate creature still sends just one permanent to the graveyard. Both must be sacrificed, assigning the hybrid to the planeswalker requirement. Check whether the two sacrifice choices are made independently without ensuring that as many requirements as possible are met.
+- **59061 Sigil Captain** initially stopped at an incomplete destination snapshot while draining entry events from a direct zone move. The revised fixture resolves a creature spell through the stack first. Treat this as unresolved pending the rerun.

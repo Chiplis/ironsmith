@@ -1,0 +1,5 @@
+- 17079 Diminishing Returns. B receives the draw-count prompt before A draws the three already chosen. A must draw before B decides. Isolated the ordering assertion from the independent self-shuffle and public-exile checks in 17078 and 17080.
+- 17092 Dimir Strandcatcher. After two opponents are attacked and one leaves before resolution, surveil still offers two cards. With both present the same count is correct.
+- 17082 Dimir Doppelganger. Sisters of Stone Death can retrieve the card exiled by the separate copy ability. The initial exile and copy were checked. Added a diagnostic for the activation step.
+- 17055 Dimension X Pizzasaur. Two counters are placed but a mana-value-two Grizzly Bears is missing from the reflexive ability’s legal targets.
+- 16728–29 now include a second source to remove single-candidate auto-selection. 16734 now checks actual candidates without depending on the representation of an unavailable mode. 17206 now answers the soulbond options menu explicitly. Rerun before attributing these cases.

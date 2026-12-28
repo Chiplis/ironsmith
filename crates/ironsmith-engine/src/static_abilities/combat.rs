@@ -353,7 +353,10 @@ fn resolved_effect_attack_taxes(
             }
         };
         let mut components = Vec::new();
-        if mana > 0 {
+        // A resolved mana tax with X = 0 is still a payment the attacking
+        // player may decline (CR 118.5, 508.1d). Life-only taxes have no
+        // accompanying mana component.
+        if mana > 0 || rule.life_per_attacker == 0 {
             components.push(crate::costs::Cost::mana(crate::mana::ManaCost::from_generic(mana)));
         }
         if rule.life_per_attacker > 0 {

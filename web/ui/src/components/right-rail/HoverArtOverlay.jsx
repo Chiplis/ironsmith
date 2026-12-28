@@ -10,7 +10,7 @@ import { groupManaAbilities } from "@/lib/group-mana-abilities";
 import GroupedManaAbility from "./GroupedManaAbility";
 import { cardArtCropUrl } from "@/lib/card-image-variants";
 import { cachedInspectorDetails, requestInspectorDetails } from "@/lib/inspector-details-cache";
-import { inspectorRulesLines, stripInspectorAbilityPrefixes, normalizeAbilityMatchText, lineAbilityMatchScore, activatedAbilityLineIndices, interactiveRulesView, turnFaceUpRulesLines } from "@/lib/inspector-ability-lines";
+import { inspectorRulesLines, stripInspectorAbilityPrefixes, normalizeAbilityMatchText, lineAbilityMatchScore, activatedAbilityLineIndices, interactiveRulesView, permanentActionRulesLines } from "@/lib/inspector-ability-lines";
 import "@/styles/card-typography.css";
 import useCardTypography from "@/hooks/useCardTypography";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -1083,15 +1083,15 @@ export default function HoverArtOverlay({
   const canonicalRulesText = translatedRulesText && activeCardTranslation?.rulesSource === "scryfall"
     && oracleRulesLines.length > 0 ? oracleRulesLines.join("\n") : baseDisplayRulesText;
   const scopedMechanics = useMemo(() => customCardAssets(baseDisplayObjectName)?.customMechanics || [], [baseDisplayObjectName, details?.id]);
-  const faceUpRules = useMemo(() => turnFaceUpRulesLines(paymentActions), [paymentActions]);
+  const permanentActionRules = useMemo(() => permanentActionRulesLines(paymentActions), [paymentActions]);
   const abilityLines = Array.isArray(details?.ability_lines) ? details.ability_lines : null;
   const ungroupedRulesView = useMemo(() => {
-    const withFaceUp = text => [text, ...faceUpRules.lines].filter(Boolean).join("\n");
+    const withPermanentActions = text => [text, ...permanentActionRules.lines].filter(Boolean).join("\n");
     return interactiveRulesView(
-      withFaceUp(canonicalRulesText), withFaceUp(translatedRulesText || canonicalRulesText), faceUpRules.actions, scopedMechanics,
+      withPermanentActions(canonicalRulesText), withPermanentActions(translatedRulesText || canonicalRulesText), permanentActionRules.actions, scopedMechanics,
       abilityLines
     );
-  }, [canonicalRulesText, translatedRulesText, faceUpRules, scopedMechanics, abilityLines]);
+  }, [canonicalRulesText, translatedRulesText, permanentActionRules, scopedMechanics, abilityLines]);
   const rulesView = useMemo(() => groupManaAbilities(ungroupedRulesView, locale), [ungroupedRulesView, locale]);
   // Missing legal actions still need a discoverable, non-dispatching surface
   // on our battlefield cards (targets, timing, loyalty limits, other costs).

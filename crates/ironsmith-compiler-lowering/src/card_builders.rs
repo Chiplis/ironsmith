@@ -842,7 +842,7 @@ impl CardDefinitionBuilder {
         ));
         let animate = crate::effect::Effect::new(crate::effects::ApplyContinuousEffect::new(
             crate::continuous::EffectTarget::Source,
-            crate::continuous::Modification::AddCardTypes(vec![crate::types::CardType::Creature]),
+            crate::continuous::Modification::AddCardTypes(vec![crate::types::CardType::Artifact, crate::types::CardType::Creature]),
             crate::effect::Until::EndOfTurn,
         ));
         self.with_ability(crate::ability::Ability {
@@ -2561,22 +2561,12 @@ impl CardDefinitionBuilder {
     }
 
     pub fn devoid(self) -> Self {
-        self.with_ability(
-            crate::ability::Ability::static_ability(
-                crate::static_abilities::StaticAbility::make_colorless(
-                    crate::target::ObjectFilter::source(),
-                ),
-            )
-            .in_zones(vec![
-                crate::zone::Zone::Battlefield,
-                crate::zone::Zone::Stack,
-                crate::zone::Zone::Hand,
-                crate::zone::Zone::Library,
-                crate::zone::Zone::Graveyard,
-                crate::zone::Zone::Exile,
-                crate::zone::Zone::Command,
-            ]),
-        )
+        // Source-only color definitions inherit the shared CDA zone policy.
+        self.with_ability(crate::ability::Ability::static_ability(
+            crate::static_abilities::StaticAbility::make_colorless(
+                crate::target::ObjectFilter::source(),
+            ),
+        ))
     }
 
     pub fn annihilator(self, amount: u32) -> Self {

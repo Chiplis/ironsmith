@@ -467,7 +467,18 @@ impl<'a> ObjectSubject<'a> {
             || (filter.zone.is_some_and(|zone| zone != Zone::Stack) && self.zone() == Zone::Stack);
         let explicit_retained_entry = self.is_snapshot() && ctx.stack_entry.is_some();
         let has_stack_subject = self.is_live() || explicit_retained_entry;
-        let entry = if has_stack_subject && wants_stack {
+        // A predicate on a departed spell still needs the targets of
+        // that exact stack incarnation (CR 608.2h). Never apply a spell's
+        // cast record to an ability sharing the source's object id.
+        let entry = if self.is_snapshot()
+            && !explicit_retained_entry
+            && self.zone() == Zone::Stack
+            && filter.stack_kind == Some(StackObjectKind::Spell)
+            && matches!(self, Self::Snapshot(snapshot) if snapshot.stack_kind.is_none_or(|kind| kind == StackObjectKind::Spell))
+            && game.object(self.object_id()).is_none()
+        {
+            game.turn_store.cast_spell_lki.get(&self.object_id()).map(|lki| &lki.1)
+        } else if has_stack_subject && wants_stack {
             // Abilities share their source's object ID (a storm trigger has
             // its spell's ID), so a kind-restricted filter looks at the entry
             // of that kind, the most recent first (CR 701.6a, 113.1a).

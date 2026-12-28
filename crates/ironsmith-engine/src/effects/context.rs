@@ -2584,7 +2584,7 @@ mod captured_cast_reference_shadow_tests {
 /// The permanent a single battlefield entry names, as it is now (CR 608.2h):
 /// its current information while it remains on the battlefield, else its
 /// last known information. `None` for any other event or missing evidence.
-fn singular_entry_reference_at_resolution(
+pub(super) fn singular_entry_reference_at_resolution(
     game: &GameState,
     event: &crate::triggers::TriggerEvent,
 ) -> Option<ObjectSnapshot> {

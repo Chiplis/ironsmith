@@ -2238,7 +2238,7 @@ fn rewrite_commander_cost_subject_line(text: &str) -> String {
     };
     // "it" stays the commander spell being cast: its own command-zone cast
     // count, not the sum over every commander you own (partners).
-    format!("commander spells you cast cost {rest}")
+    format!("commander spells you own cost {rest}")
 }
 
 /// "As long as ..., you may cast the exiled card, and mana of any type can be

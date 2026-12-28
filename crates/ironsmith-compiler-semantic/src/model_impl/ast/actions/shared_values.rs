@@ -347,13 +347,13 @@ impl SubjectVerbActionAst {
                 | RevealLookActionAst::RevealTop => {}
             },
             Self::Stack(action) => match action {
-                StackActionAst::CopySpell { count: amount, .. } => visit(amount)?,
+                StackActionAst::CopySpell { count: amount, .. }
+                | StackActionAst::ReduceMatchingSpellCostThisTurn { reduction: amount, .. } => visit(amount)?,
                 StackActionAst::CastTagged { .. }
                 | StackActionAst::CopySpellForEachTarget { .. }
                 | StackActionAst::Counter { .. }
                 | StackActionAst::CounterUnlessPays { .. }
                 | StackActionAst::FreeCastNextSpellThisTurn { .. }
-                | StackActionAst::ReduceMatchingSpellCostThisTurn { .. }
                 | StackActionAst::ReduceNextSpellCostThisTurn { .. }
                 | StackActionAst::RetargetStackObject { .. }
                 | StackActionAst::ScaleXValue { .. } => {}

@@ -600,14 +600,15 @@ pub(super) fn priority_actor_for_action(
         if let LegalAction::SpecialAction(action @ (crate::special_actions::SpecialAction::Foretell { card_id } | crate::special_actions::SpecialAction::PrepareExile { card_id, .. })) = action
             && game.is_hidden_card_placeholder(*card_id)
         {
-            match crate::special_actions::can_perform_check(action, game, player) {
+            match crate::special_actions::can_announce(action, game, player) {
                 Ok(()) => return Ok(Some(player)),
                 Err(crate::special_actions::ActionError::ExecutionFailure { error, .. }) => return Err(error.into()),
                 Err(_) => continue,
             }
         }
         let candidates = if matches!(action, LegalAction::CastSpell { .. }
-            | LegalAction::ActivateAbility { .. } | LegalAction::ActivateManaAbility { .. }) {
+            | LegalAction::ActivateAbility { .. } | LegalAction::ActivateManaAbility { .. }
+            | LegalAction::TurnFaceUp { .. } | LegalAction::SpecialAction(_)) {
             crate::decision::compute_actions_assuming_mana_for_presentation(game, player,
                 crate::decision::legal_action_source(action))?
         } else {

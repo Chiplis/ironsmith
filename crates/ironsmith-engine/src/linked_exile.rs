@@ -78,10 +78,42 @@ pub struct LinkedExileOwner {
 }
 
 impl LinkedExileOwner {
+    /// Unstamped programs normally share their printed source's exile pool.
+    /// When an effect grants activated abilities from another object, the
+    /// corresponding pool is local to that acquisition (CR 607.5). Using
+    /// the donor incarnation and granting origin keeps the host's own
+    /// exiles and the pools of other donors out, even after a sacrifice.
+    pub(crate) fn capture_activation(
+        host: ObjectId,
+        pair: Option<LinkedExilePair>,
+        origin: Option<&AbilityOrigin>,
+    ) -> Option<Self> {
+        if pair.is_none() && let Some(origin @ AbilityOrigin::Borrowed { .. }) = origin {
+            // A separate namespace for legacy source-wide readers. Explicit
+            // compiled pairs always retain their own definition and slot.
+            return Some(Self {
+                host,
+                pair: LinkedExilePair {
+                    definition: ironsmith_core::LinkedExileDefinition(*b"ironsmith-borrowed-exile-pool-v1"),
+                    pair: u32::MAX,
+                },
+                acquisition: LinkedExileAcquisition::from_origin(origin)?,
+            });
+        }
+        Self::capture(host, pair, origin)
+    }
+
     pub fn capture(host: ObjectId, pair: Option<LinkedExilePair>, origin: Option<&AbilityOrigin>) -> Option<Self> {
         let pair = pair?;
         Some(Self { host, pair, acquisition: LinkedExileAcquisition::for_pair(host, pair, origin?)? })
     }
+}
+
+pub(crate) fn price_uses_exiled_mana_value(price: &ironsmith_core::DynamicManaCost) -> bool {
+    matches!(price.x_value.as_ref().map(|v| v.unhinted()),
+        Some(crate::effect::Value::ManaValueOf(spec))
+            if matches!(spec.base(), crate::target::ChooseSpec::Tagged(tag)
+                if tag.as_str() == crate::tag::SOURCE_EXILED_TAG))
 }
 
 pub(crate) fn validate_program_owner(
@@ -172,6 +204,25 @@ mod class_acquisition_tests {
         }
         assert!(AbilityEffectOrigin::from(&descriptor).linked_exile_parent(host, member).is_none());
     }
+    #[test]
+    fn unpaired_activated_exile_pool_belongs_to_one_borrowed_acquisition() {
+        let host = ObjectId::from_raw(1);
+        let grant = ContinuousEffect::new(host, PlayerId::from_index(0),
+            EffectTarget::Specific(host), Modification::RemoveAllAbilities);
+        let borrow = |source, slot| AbilityOrigin::Borrowed {
+            effect: (&grant).into(),
+            source: ObjectId::from_raw(source),
+            origin: Box::new(AbilityOrigin::Printed(slot)),
+        };
+        let capture = |origin| LinkedExileOwner::capture_activation(host, None, Some(&origin));
+        let producer = capture(borrow(2, 0)).unwrap();
+        assert_eq!(capture(borrow(2, 1)).unwrap(), producer);
+        assert_ne!(capture(borrow(3, 1)).unwrap(), producer);
+        assert!(capture(AbilityOrigin::Printed(0)).is_none());
+        assert_eq!(LinkedExileOwner::capture_activation(host, Some(pair(1)), Some(&borrow(2, 1))),
+            Some(owner(host, pair(1), &borrow(2, 0))));
+    }
+
     #[test]
     fn borrowed_and_level_parents_keep_their_outer_acquisition_and_donor_incarnation() {
         let host = ObjectId::from_raw(1); let donor = ObjectId::from_raw(2); let member = pair(3);

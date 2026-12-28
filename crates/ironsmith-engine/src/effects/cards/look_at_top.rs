@@ -51,7 +51,14 @@ impl EffectExecutor for LookAtTopCardsEffect {
                     ));
                 }
 
-                let top_cards: Vec<_> = player.library.iter().rev().take(count).copied().collect();
+                // Tokens shuffled into a library count as permanents that
+                // moved, but never as cards. They can still be present here
+                // because state-based actions wait for resolution to finish.
+                let top_cards: Vec<_> = player.library.iter().rev().copied()
+                    .filter(|id| game.object(*id).is_some_and(|object| {
+                        object.kind == crate::object::ObjectKind::Card
+                    }))
+                    .take(count).collect();
                 if top_cards.is_empty() {
                     return Ok(crate::effects::CompletedEffectOutputs::aggregate_only(
                         EffectOutcome::count(0),

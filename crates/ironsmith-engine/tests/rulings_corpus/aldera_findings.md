@@ -1,0 +1,3 @@
+Acidic Dagger 387 queued its damage trigger for a non-Wall but left Hill Giant in play on resolution despite two damage. Replaced the attacking 2/2 with a 2/4 to isolate the positive control from lethal return damage. The Fog branch expects no trigger. Compare the generated trigger context to the synthetic event in cards/builders/tests/acidic_dagger.rs.
+
+Acolyte’s Reward 423 rejected the legal creature and player target combination during assignment. Added a count check before building assignments to isolate the parser/targeting problem. The source identity question remains unverified until both targets are accepted.

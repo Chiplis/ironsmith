@@ -1004,6 +1004,34 @@ pub fn can_perform_check(
     Ok(())
 }
 
+/// Whether a player may start a special action: its timing, permissions and
+/// non-mana costs hold. Mana is not considered, because the payment prompt that
+/// follows proves it and can be cancelled. A mana ability has no such prompt of
+/// its own and keeps its exact check.
+pub fn can_announce(
+    action: &SpecialAction,
+    game: &GameState,
+    player: PlayerId,
+) -> Result<(), ActionError> {
+    if matches!(action, SpecialAction::ActivateManaAbility { .. }) {
+        return can_perform_check(action, game, player);
+    }
+    crate::decision::with_assumed_mana_for_presentation(|| can_perform_check(action, game, player))
+}
+
+/// `can_announce` for an action about to be performed.
+pub(crate) fn can_begin(
+    action: &SpecialAction,
+    game: &GameState,
+    player: PlayerId,
+    decision_maker: &mut impl crate::decision::DecisionMaker,
+) -> Result<(), ActionError> {
+    if matches!(action, SpecialAction::ActivateManaAbility { .. }) {
+        return can_perform(action, game, player, decision_maker);
+    }
+    can_announce(action, game, player)
+}
+
 /// Perform a special action.
 pub fn perform(
     action: SpecialAction,
@@ -1036,7 +1064,7 @@ pub(super) fn perform_with_payment_completion(
     payment_completed: &mut bool,
 ) -> Result<Option<CompletedManaActivation>, ActionError> {
     *payment_completed=false;
-    can_perform(&action, game, player, &mut *decision_maker)?;
+    can_begin(&action, game, player, &mut *decision_maker)?;
     // Freeze the exact static permission before mana abilities/payment can
     // change its current array index or the source's abilities.
     let intrinsic = match &action {
@@ -1080,9 +1108,8 @@ pub(super) fn perform_with_payment_completion(
             } else {
                 0
             };
-            if max_x < min_x {
-                return Err(ActionError::CantPayCost);
-            }
+            // Below the least X the payment prompt opens unfunded.
+            let max_x = max_x.max(min_x);
             let ctx = crate::decisions::context::NumberContext::x_value_with_min(
                 player,
                 payment.source,
@@ -1971,7 +1998,13 @@ fn can_play_land(
         game
     };
     let object = game.object(card_id).ok_or(ActionError::ObjectNotFound)?;
-    let timing_permission = game.next_play_timing_allows(player, object, true);
+    // CR 702.8a permits playing a card with flash. It doesn't make a land
+    // a spell or lift the active-player and land-count restrictions above.
+    let timing_permission = game.next_play_timing_allows(player, object, true)
+        || object.abilities.iter().any(|a| matches!(&a.kind,
+            crate::ability::AbilityKind::Static(s) if s.has_flash()
+        ))
+        || game.current_has_static_ability_id(card_id, crate::static_abilities::StaticAbilityId::Flash);
     let is_main_phase = game.turn.phase == Phase::FirstMain || game.turn.phase == Phase::NextMain;
     if !is_main_phase && !timing_permission {
         return Err(ActionError::WrongPhase {
@@ -3882,6 +3915,13 @@ fn perform_mana_ability_with_cost_policy(
     interactive_mana_exclusions: Option<Vec<ObjectId>>, reserved_tap_sources: Vec<ObjectId>,
     waive_all_costs: bool, decision_maker: &mut dyn DecisionMaker,
 ) -> Result<CompletedManaActivation, ActionError> {
+    // Also enforce activation prohibitions for direct payment callers.
+    // The cost-free instruction path was already checked by its caller.
+    if !waive_all_costs && (!game.can_activate_abilities_of(permanent_id)
+        || !game.can_activate_abilities(player))
+    {
+        return Err(ActionError::CantPayCost);
+    }
     let mut transaction_ctx =
         crate::effects::ExecutionContext::new(permanent_id, player, decision_maker);
     let mut active_guard = None;
@@ -3934,7 +3974,7 @@ fn perform_mana_ability_with_cost_policy(
                 let mana_production_provenance =
                     mana_production_provenance_for_activation_cost(&total_cost);
                 let effects = &mana_ability.effects;
-                let linked_exile_owner = crate::linked_exile::LinkedExileOwner::capture(
+                let linked_exile_owner = crate::linked_exile::LinkedExileOwner::capture_activation(
                     permanent_id,
                     effects.linked_exile_pair,
                     source_snapshot
@@ -4502,6 +4542,7 @@ fn check_total_cost_components(
             let mut cumulative_mana=crate::mana::ManaCost::new();
             let mut speculative_tagged_objects = execution_ctx.tagged_objects.clone();
             let mut discard_slots = Vec::new();
+            let mut sacrifice_slots = Vec::new();
             // Each exile-chosen material slot consumes distinct objects: one
             // object can't be exiled for two slots (Craft slot lists, CR
             // 702.167a). Feasibility is a matching over all such slots, not a
@@ -4556,8 +4597,22 @@ fn check_total_cost_components(
                     }
                     _ => funding_component.0.can_pay(game, &cost_ctx)?,
                 }
-                if let crate::costs::CostProcessingMode::DiscardCards { count, filter } =
-                    adjusted_component.processing_mode()
+                // CR 118.10: a multicolored permanent can satisfy any one
+                // matching sacrifice, but cannot pay multiple components.
+                // Find an assignment instead of greedily reserving the first
+                // match, which may be the only choice for a later component.
+                let mode = adjusted_component.processing_mode();
+                if let crate::costs::CostProcessingMode::SacrificeTarget { filter } = &mode {
+                    let mut candidates = legal_sacrifice_targets(
+                        game, payer, source, filter, reason, &cost_ctx.event_cause(),
+                    );
+                    candidates.retain(|id| game.object(*id)
+                        .is_some_and(|object| game.controller_of(object) == payer));
+                    sacrifice_slots.push(candidates);
+                } else if adjusted_component.is_sacrifice_self() {
+                    sacrifice_slots.push(vec![source]);
+                }
+                if let crate::costs::CostProcessingMode::DiscardCards { count, filter } = mode
                 {
                     let candidates =
                         crate::costs::legal_discard_cost_cards_in_context(game, &cost_ctx, &filter);
@@ -4636,6 +4691,11 @@ fn check_total_cost_components(
                     }
                 }
             }
+            if sacrifice_slots.len() > 1
+                && !crate::costs::distinct_discard_assignment_exists(&sacrifice_slots)
+            {
+                return Err(CostPaymentError::NoValidSacrificeTarget);
+            }
             if !crate::costs::distinct_discard_assignment_exists(&exile_choice_slots) {
                 return Err(CostPaymentError::Other(
                     "no distinct assignment of objects to the exile cost slots".into(),
@@ -4696,6 +4756,35 @@ fn preflight_tagged_choice_in_context(
     Option<(crate::tag::TagKey, Vec<ObjectSnapshot>, Vec<ObjectId>, usize)>,
     CostPaymentError,
 > {
+    // Beholding publishes a selection just as an ordinary object choice
+    // does. A following exile payment needs prospective bindings before
+    // the player has actually chosen or revealed anything.
+    if let Some(tagged) = choice_component.effect_ref()
+        .and_then(|effect| effect.downcast_ref::<crate::effects::TaggedEffect>())
+        && let Some(behold) = tagged.effect.downcast_ref::<crate::effects::BeholdEffect>()
+        && behold.chooser == crate::target::PlayerFilter::You
+        && crate::cost::cost_consumed_choice_tag(consumer_component).as_ref() == Some(&tagged.tag)
+    {
+        let (mut candidates, _) = crate::effects::composition::behold::candidates(
+            game, payer, source, behold.subtype,
+        );
+        if let Some(mut effect) = consumer_component.effect_ref() {
+            while let Some(child) = effect.0.transparent_child_effect() {
+                effect = child;
+            }
+            if effect.downcast_ref::<crate::effects::ExileEffect>().is_some() {
+                candidates.retain(|id| !game.zone_move_is_prohibited(*id, Zone::Exile));
+            }
+        }
+        let required = behold.count as usize;
+        let snapshots = candidates.iter().take(required)
+            .filter_map(|id| game.object(*id).map(|object| ObjectSnapshot::from_object(object, game)))
+            .collect::<Vec<_>>();
+        if snapshots.len() < required {
+            return Err(CostPaymentError::Other("not enough eligible objects to behold".into()));
+        }
+        return Ok(Some((tagged.tag.clone(), snapshots, candidates, required)));
+    }
     let Some(choice) = crate::cost::cost_object_choice(choice_component)
     else {
         return Ok(None);
@@ -5720,8 +5809,17 @@ pub(crate) fn resolve_dynamic_mana_cost(
     dynamic_mana: &ironsmith_core::DynamicManaCost,
     execution_ctx: &mut ExecutionContext<'_>,
 ) -> Result<ManaCost, CostPaymentError> {
-    let source_exiled = game
-        .get_exiled_with_source_links(execution_ctx.source)
+    let members = match &execution_ctx.linked_exile_owner {
+        Some(owner) => game.linked_exile_pair_members(owner)
+            .map_err(CostPaymentError::ExecutionFailed)?,
+        None => game.get_exiled_with_source_links(execution_ctx.source),
+    };
+    if crate::linked_exile::price_uses_exiled_mana_value(dynamic_mana)
+        && !members.iter().any(|id| game.object(*id).is_some_and(|obj| obj.zone == Zone::Exile))
+    {
+        return Err(CostPaymentError::Other("linked card mana value is undefined".into()));
+    }
+    let source_exiled = members
         .iter()
         .filter_map(|id| {
             game.object(*id).map(|object| {

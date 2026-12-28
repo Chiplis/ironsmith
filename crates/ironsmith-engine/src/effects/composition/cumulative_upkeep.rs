@@ -185,6 +185,9 @@ fn payment_can_complete(
     simulated_ctx.mana.payment_reason = Some(reason);
     simulated_ctx.prospective_cost_payment = true;
 
+    // Paying an upkeep cost must discard the full amount, even though
+    // discarding outside a cost does as much as possible (CR 118.3).
+    simulated_ctx.targets_are_cost_choices = true;
     for _ in 0..count {
         let outcome = match super::sequence::execute_checked_payment_program_with_outputs(
             &mut simulated_game,
@@ -258,21 +261,32 @@ impl crate::effects::EffectStructure for CumulativeUpkeepEffect {
     }
 }
 
+// CR 702.24a: the recipients of installment payments are chosen on
+// resolution. Requiring one as a target at trigger time would prevent
+// the unpaid branch from even reaching the stack.
+fn upkeep_target_groups(effect: &CumulativeUpkeepEffect) -> [&[Effect]; 2] {
+    if action_costs::ActionCost::read(&effect.payment).is_some() {
+        [&[], &effect.failure]
+    } else {
+        [&effect.payment, &effect.failure]
+    }
+}
+
 impl crate::effects::TargetingCapability for CumulativeUpkeepEffect {
     fn get_target_spec(&self) -> Option<&crate::target::ChooseSpec> {
-        super::target_metadata::first_target_spec(&[&self.payment, &self.failure])
+        super::target_metadata::first_target_spec(&upkeep_target_groups(self))
     }
 
     fn decision_related_object_specs(&self) -> Vec<crate::target::ChooseSpec> {
-        super::target_metadata::related_object_specs(&[&self.payment, &self.failure])
+        super::target_metadata::related_object_specs(&upkeep_target_groups(self))
     }
 
     fn target_description(&self) -> &'static str {
-        super::target_metadata::first_target_description(&[&self.payment, &self.failure], "target")
+        super::target_metadata::first_target_description(&upkeep_target_groups(self), "target")
     }
 
     fn get_target_count(&self) -> Option<crate::effect::ChoiceCount> {
-        super::target_metadata::first_target_count(&[&self.payment, &self.failure])
+        super::target_metadata::first_target_count(&upkeep_target_groups(self))
     }
 }
 

@@ -145,7 +145,10 @@ impl MandatoryProcedureObservation {
                 ),
             },
             life_totals: player_life_totals(game),
-            blocks_mandatory_proof: entry.ability.intervening_if.is_some()
+            // CR 603.8 state conditions are checked when a trigger
+            // is queued. They are not intervening conditions at resolution.
+            blocks_mandatory_proof: (entry.ability.intervening_if.is_some()
+                && entry.triggering_event.kind() != EventKind::StateTrigger)
                 || !entry.ability.choices.is_empty()
                 || program_contains_control_branch(&entry.ability.effects),
         }

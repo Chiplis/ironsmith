@@ -46,6 +46,28 @@ impl crate::effects::TargetingCapability for ReturnToHandEffect {
 }
 
 impl crate::effects::CostCapability for ReturnToHandEffect {
+    fn references_cost_x(&self) -> bool {
+        self.spec.count().dynamic_x
+    }
+
+    fn max_cost_x(
+        &self,
+        game: &GameState,
+        source: crate::ids::ObjectId,
+        controller: crate::ids::PlayerId,
+    ) -> Option<u32> {
+        if !self.spec.count().dynamic_x {
+            return None;
+        }
+        let ChooseSpec::Object(filter) = self.spec.base() else { return None };
+        let mut dm = crate::decision::SelectFirstDecisionMaker;
+        let ctx = ExecutionContext::new(source, controller, &mut dm);
+        Some(crate::effects::helpers::candidate_object_ids_for_filter(game, filter, &ctx)
+            .into_iter()
+            .filter(|&id| !game.is_phased_out(id) && !game.zone_move_is_prohibited(id, Zone::Hand))
+            .count() as u32)
+    }
+
     fn cost_choice_bindings(&self) -> crate::effects::CostChoiceBindings {
         crate::effects::CostChoiceBindings::from_spec(&self.spec)
     }
@@ -180,6 +202,25 @@ impl ZoneMovementInstruction for ReturnToHandEffect {
         if ctx.decision_maker.awaiting_choice() {
             return Ok(SelectedZoneMovement::Finished(EffectOutcome::count(0)));
         }
+        // A cast trigger returning “that spell” references the spell that
+        // triggered it, not a new card object found by stable identity.
+        if matches!(self.spec.base(), ChooseSpec::Tagged(tag) if tag.as_str() == "triggering")
+            && let Some(cast) = ctx.triggering_event.as_ref()
+                .and_then(|event| event.downcast::<crate::events::SpellCastEvent>())
+        {
+            objects.retain(|id| *id == cast.spell
+                && game.object(*id).is_some_and(|object| object.zone == Zone::Stack));
+        }
+        // Returning the damage source after a combat trigger requires the
+        // exact permanent which dealt damage, even if its card changed zones.
+        if matches!(self.spec.base(), ChooseSpec::Tagged(tag) if tag.as_str() == "triggering")
+            && let Some(damage) = ctx.triggering_event.as_ref()
+                .and_then(|event| event.downcast::<crate::events::DamageEvent>())
+            && damage.source == ctx.source
+        {
+            objects.retain(|id| *id == damage.source
+                && game.object(*id).is_some_and(|object| object.zone == Zone::Battlefield));
+        }
         let counted_targets = self.spec.is_target()
             && matches!(
                 self.spec.unhinted(),
@@ -295,7 +336,12 @@ impl CostExecutableEffect for ReturnToHandEffect {
         let payable = |id| {
             !game.is_phased_out(id) && !game.zone_move_is_prohibited(id, Zone::Hand)
         };
-        let required = self.spec.count().min;
+        let count = self.spec.count();
+        let required = if count.dynamic_x {
+            ctx.x_value.unwrap_or(0) as usize
+        } else {
+            count.min
+        };
         let available = match self.spec.base() {
             ChooseSpec::Source => usize::from(
                 game.object(ctx.source).is_some_and(|obj| obj.zone == Zone::Battlefield)

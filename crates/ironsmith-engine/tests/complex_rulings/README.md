@@ -17,7 +17,7 @@ Oracle ID, and date for each local test number.
 python3 scripts/rulings_pilot.py --complex
 python3 scripts/rulings_pilot.py --complex --check-against output/wotc-rulings.jsonl
 cargo test -p ironsmith-engine --test complex_rulings -- --include-ignored
-cargo test -p ironsmith-engine --test complex_rulings -- --include-ignored --exact blink::r61873
+cargo test -p ironsmith-engine --test complex_rulings -- --exact blink::r61873
 ```
 
 The first command runs offline and writes `output/complex_rulings-pilot.jsonl`.
@@ -54,22 +54,18 @@ after the shared harness change.
 ## Splash Portal, r61873
 
 The [July 26, 2024 ruling](pilot.jsonl#L425) says a qualifying token that
-cannot return does not earn a card. [The test](blink.rs#L514) resolves the
+cannot return does not earn a card. [The test](blink.rs#L513) resolves the
 compiled spell against four otherwise equivalent creatures.
 
-| Target | Expected draw | Observed draw |
+| Target | Expected draw | Original pilot draw |
 | --- | ---: | ---: |
 | Nontoken Bird | 1 | 1 |
 | Nontoken Human | 0 | 0 |
 | Human token | 0 | 0 |
 | Bird token | 0 | 1 |
 
-The Bird token is gone when the assertion fails. One hypothesis is that
-[the tagging fallback](../../src/effects/composition/tagging_runtime.rs#L536)
-preserves the token’s previous characteristics even though the return failed.
-[The subsequent condition](../../src/condition_eval.rs#L5645) can then match
-the Bird subtype. This explanation has not been confirmed by tracing.
-
-The pilot runner explicitly includes the known failure. Ordinary Cargo runs
-skip this one test to keep unrelated builds usable. Remove its ignore
-annotation when the engine passes all four branches.
+The [tagging runtime](../../src/effects/composition/tagging_runtime.rs) now
+keeps the original exile memory separate from the result of the return.
+When no permanent returns, the second tag is empty. The subtype check
+therefore cannot match the departed Bird. All four branches are enabled
+as an ordinary Cargo regression test.

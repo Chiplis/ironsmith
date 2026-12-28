@@ -1251,17 +1251,17 @@ fn default_trigger_last_object_prelude(
             Some(EffectPreludeTag::TriggeringSource(tag.clone()))
         }
         TriggerSpec::BecomesTargetedBySourceController { target, .. } if target.source =>
-            Some(EffectPreludeTag::TriggeringSource(tag.clone())),
-        TriggerSpec::ThisBecomesTargetedBySpell(_)
-        | TriggerSpec::ThisBecomesTargetedByStackObject(_)
-        | TriggerSpec::ThisDealsCombatDamageToPlayer { .. }
+            Some(EffectPreludeTag::TriggeringObject(tag.clone())),
+        TriggerSpec::ThisDealsCombatDamageToPlayer { .. }
         | TriggerSpec::DealsCombatDamageToPlayer { .. }
         | TriggerSpec::DealsCombatDamageToPlayerOneOrMore { .. } =>
             Some(EffectPreludeTag::TriggeringSource(tag.clone())),
         // In an object-subject targeting trigger, "it" / "that creature"
         // names the targeted permanent. Explicit references to "that spell
         // or ability" have their own TriggeringSource binding.
-        TriggerSpec::BecomesTargetedByStackObject { .. }
+        TriggerSpec::ThisBecomesTargetedBySpell(_)
+        | TriggerSpec::ThisBecomesTargetedByStackObject(_)
+        | TriggerSpec::BecomesTargetedByStackObject { .. }
         | TriggerSpec::BecomesTargetedByAbilitySource { .. } =>
             Some(EffectPreludeTag::TriggeringObject(tag.clone())),
         TriggerSpec::BlocksOrBecomesBlockedByObject { subject, other } => {
@@ -1788,6 +1788,38 @@ fn effect_copies_triggering_stack_object(effect: &EffectAst) -> bool {
         found |= nested.iter().any(effect_copies_triggering_stack_object);
     });
     found
+}
+
+// "Whenever a creature enters, you may transform it": the plain
+// pronoun names the entrant. Bind before nested may effects are lowered,
+// since the nested context need not inherit the trigger's object tag.
+fn bind_entrant_transform(effects: &mut [EffectAst], trigger: &TriggerSpec) {
+    match trigger {
+        TriggerSpec::EntersBattlefield { filter, .. }
+        | TriggerSpec::EntersBattlefieldFromZone { filter, .. }
+        | TriggerSpec::EntersBattlefieldTapped { filter, .. }
+        | TriggerSpec::EntersBattlefieldUntapped { filter, .. } if !filter.source => {}
+        _ => return,
+    }
+    fn visit(effects: &mut [EffectAst]) {
+        let [effect] = effects else { return };
+        if let EffectAst::SubjectVerb(SubjectVerbEffectAst {
+            action: SubjectVerbActionAst::PermanentState(PermanentStateActionAst::Transform { target }),
+            ..
+        }) = effect
+            && let TargetAst::Object(filter, None, span) = target
+            && filter.source
+            && matches!(
+                filter.source_surface.as_ref(),
+                Some(crate::target::SourceReferenceSurface::ThisPermanentType(text)) if text == "it"
+            )
+        {
+            *target = TargetAst::Tagged(crate::tag::CompilerReferenceTag::Triggering.bind(), *span);
+            return;
+        }
+        for_each_nested_effects_mut(effect, true, |children| visit(children));
+    }
+    visit(effects);
 }
 
 /// A definite reference such as "copy it, then exile the spell you cast"
@@ -3771,6 +3803,7 @@ pub fn stage_effects_with_trigger_context_for_lowering(
     let mut normalized = normalize_effects_ast(effects);
     if let Some(trigger) = trigger {
         preserve_copy_reference_kind_from_trigger(&mut normalized, trigger);
+        bind_entrant_transform(&mut normalized, trigger);
         bind_post_copy_cast_spell_exile_to_triggering_object(&mut normalized, trigger);
         bind_unblocked_trigger_attacker_combat_assignment(&mut normalized, trigger);
         bind_cast_trigger_entry_grants_to_source(&mut normalized, trigger);
@@ -4325,6 +4358,7 @@ pub fn stage_owned_triggered_effects_for_lowering(
         );
     }
     preserve_copy_reference_kind_from_trigger(&mut normalized, &trigger);
+    bind_entrant_transform(&mut normalized, &trigger);
     bind_post_copy_cast_spell_exile_to_triggering_object(&mut normalized, &trigger);
     bind_source_and_trigger_object_destroy_pair(&mut normalized, &trigger);
     preserve_blocker_regeneration_followup_as_restriction(&mut normalized, &trigger);
@@ -6408,8 +6442,34 @@ pub(crate) fn lower_compiler_static_ability_core(
                 ctx.snapshot_bindings
                     .set_antecedent(SnapshotAntecedent::RuntimeBoundIt, Some(affected));
             }
-            let (replacement_effects, choices) =
+            let (mut replacement_effects, choices) =
                 crate::compile_support::compile_effects(&replacement_effects, &mut ctx)?;
+            // A demonstrative in an "instead" sequence can survive
+            // surface lowering as Source after "sacrifice this Aura".
+            // Its referent is the permanent whose destruction was replaced.
+            if matches!(event, ironsmith_core::ReplacedEventSpec::Destroy { .. }) {
+                fn bind_affected(effect: &mut crate::effect::Effect) {
+                    if let Some(sequence) = effect.downcast_ref::<crate::effects::SequenceEffect>() {
+                        let mut sequence = sequence.clone();
+                        for child in &mut sequence.effects {
+                            bind_affected(child);
+                        }
+                        *effect = crate::effect::Effect::new(sequence);
+                    } else if let Some(apply) = effect.downcast_ref::<crate::effects::ApplyContinuousEffect>()
+                        && matches!(apply.target_spec.as_ref(), Some(ChooseSpec::Source))
+                        && matches!(&apply.source_reference_surface,
+                            Some(crate::target::SourceReferenceSurface::ThisPermanentType(text))
+                                if text.starts_with("that "))
+                    {
+                        let mut apply = apply.clone();
+                        apply.target_spec = Some(ChooseSpec::Tagged(crate::tag::CompilerReferenceTag::It.key()));
+                        *effect = crate::effect::Effect::new(apply);
+                    }
+                }
+                for effect in &mut replacement_effects {
+                    bind_affected(effect);
+                }
+            }
             if !choices.is_empty() {
                 return Err(CardTextError::InvariantViolation(
                     "event replacement cannot announce targets".into(),

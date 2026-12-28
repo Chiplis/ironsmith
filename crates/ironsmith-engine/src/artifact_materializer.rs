@@ -913,7 +913,8 @@ impl WireEffectModelHooks<'_> {
                 remove_redundant_target_only_effects_in_program(&mut triggered.effects)
             }
             crate::ability::AbilityKind::Activated(activated) => {
-                remove_redundant_target_only_effects_in_program(&mut activated.effects)
+                remove_redundant_target_only_effects_in_program(&mut activated.effects);
+                restore_crew_types(activated);
             }
             crate::ability::AbilityKind::Static(_) => {}
         }
@@ -1276,6 +1277,33 @@ fn runtime_effect_from_core_model_with_card_definitions(
     )
 }
 
+// Older catalogs assumed the crew source already had the artifact type.
+// CR 702.122a grants both types, even to a nonartifact borrowing the ability.
+fn restore_crew_types(activated: &mut crate::ability::ActivatedAbility) {
+    use crate::continuous::{EffectTarget, Modification};
+    use crate::effects::{ApplyContinuousEffect, CrewCostEffect};
+    use crate::types::CardType;
+    if !activated.mana_cost.every_branch_requires(|cost| {
+        cost.effect_ref()
+            .is_some_and(|effect| effect.downcast_ref::<CrewCostEffect>().is_some())
+    }) {
+        return;
+    }
+    activated.effects = std::mem::take(&mut activated.effects).try_map_effects(|effect| {
+        if let Some(animation) = effect.downcast_ref::<ApplyContinuousEffect>()
+            && matches!(animation.target, EffectTarget::Source)
+            && animation.until == crate::effect::Until::EndOfTurn
+            && matches!(&animation.modification, Some(Modification::AddCardTypes(types))
+                if types.as_slice() == [CardType::Creature])
+        {
+            let mut animation = animation.clone();
+            animation.modification = Some(Modification::AddCardTypes(vec![CardType::Artifact, CardType::Creature]));
+            return Ok(crate::effect::Effect::new(animation));
+        }
+        Ok::<_, std::convert::Infallible>(effect)
+    }).unwrap();
+}
+
 fn remove_redundant_target_only_effects_in_program(
     program: &mut crate::resolution::ResolutionProgram,
 ) {
@@ -1469,6 +1497,7 @@ fn runtime_ability_from_core_model(
         }
         crate::ability::AbilityKind::Activated(activated) => {
             remove_redundant_target_only_effects_in_program(&mut activated.effects);
+            restore_crew_types(activated);
         }
         crate::ability::AbilityKind::Static(_) => {}
     }

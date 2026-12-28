@@ -90,6 +90,19 @@ pub(crate) fn free_hand_cast_prices_fuse(grant: &Grant) -> bool {
         }) if total_cost.costs().is_empty())
 }
 
+/// Prototype changes the characteristics being cast, so an independent
+/// free hand price still applies to the proposed prototype (CR 718.3a).
+fn free_hand_prototype_price(grant: &Grant) -> bool {
+    free_hand_cast_prices_fuse(grant)
+        || (grant.zone == Zone::Hand
+            && matches!(&grant.grantable, Grantable::AlternativeCast(
+                AlternativeCastingMethod::FromZone {
+                    zone: Zone::Hand, total_cost, condition: None,
+                    exiles_after_resolution: false, entry_counters, ..
+                }
+            ) if total_cost.costs().is_empty() && entry_counters.is_empty()))
+}
+
 /// "Each legendary spell you cast ... has web-slinging" (Amazing Spider-Man),
 /// "you may cast an enchantment spell by paying life ..." (Demon of Fate's
 /// Design): a spell-scoped alternative cost compiles as a hand-zone grant
@@ -119,7 +132,7 @@ fn spell_scoped_price_costs(grant: &Grant) -> Option<Vec<crate::costs::Cost>> {
 /// Whether a grant can be offered as an independent price at all.
 pub(crate) fn grant_is_independent_price(grant: &Grant) -> bool {
     matches!(grant.grantable, Grantable::AlternativePrice { .. })
-        || free_hand_cast_prices_fuse(grant)
+        || free_hand_prototype_price(grant)
         || spell_scoped_price_costs(grant).is_some()
 }
 
@@ -290,6 +303,9 @@ pub(crate) fn resolve_announcement_with_effect_authority(
     };
     let Some(price_grant) = selected(price).filter(|g| {
         matches!(g.grantable, Grantable::AlternativePrice { .. })
+            || (prototype.is_some() && spell.zone == Zone::Hand
+                && matches!(origin.as_ref(), CastingMethod::Normal)
+                && free_hand_prototype_price(g))
             || (matches!(origin.as_ref(), CastingMethod::Fuse) && free_hand_cast_prices_fuse(g))
             || (spell.zone != Zone::Hand && spell_scoped_price_costs(g).is_some())
     }) else {
@@ -497,7 +513,8 @@ pub(crate) fn receipt_from_route(route: &PriceRoute) -> Option<PriceReceipt> {
     let grant = &route.price;
     let costs = match &grant.grantable {
         Grantable::AlternativePrice { costs, .. } => costs.clone(),
-        Grantable::AlternativeCast(_) if free_hand_cast_prices_fuse(grant) => Vec::new(),
+        Grantable::AlternativeCast(_) if free_hand_cast_prices_fuse(grant)
+            || (route.prototype.is_some() && free_hand_prototype_price(grant)) => Vec::new(),
         _ => spell_scoped_price_costs(grant)?,
     };
     Some(CastPriceReceipt {
@@ -555,6 +572,8 @@ pub(crate) fn candidates(
                 .enumerate()
                 .filter(|(_, grant)| {
                     (matches!(grant.grantable, Grantable::AlternativePrice { .. })
+                        || (prototype.is_some() && spell.zone == Zone::Hand
+                            && !other_face && free_hand_prototype_price(grant))
                         || (spell.zone != Zone::Hand && spell_scoped_price_costs(grant).is_some()))
                         && grant_available(&query, player, grant)
                 })

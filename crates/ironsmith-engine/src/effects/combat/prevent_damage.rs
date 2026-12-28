@@ -206,6 +206,58 @@ impl EffectExecutor for PreventDamageEffect {
         } else {
             resolve_prevention_target_from_spec(game, &self.target, ctx)?
         };
+        // A tagged shield may run with only its own protected target in
+        // scope. A targeted rider keeps its independent announcement slot.
+        // CR 608.2b: losing the rider's target does not cancel prevention.
+        let mut follow_ups = self.follow_up_effects.clone();
+        let mut targets = ctx.targets.clone();
+        let mut assignments = ctx.target_assignments.clone();
+        if !ctx.announced_target_slots.is_empty() && !follow_ups.is_empty() {
+            let mut rider_targets = Vec::new();
+            let mut rider_assignments = Vec::new();
+            let mut available = ctx.announced_target_assignments.iter().collect::<Vec<_>>();
+            // A shield and its rider may share a target shape. Reserve the
+            // actual protected slot, retaining any separate rider occurrence.
+            if self.target.is_target()
+                && available.iter().filter(|a| a.spec == self.target).count() > 1
+                && let Some(index) = available.iter().position(|a| {
+                    a.spec == self.target && ctx.announced_target_slots.get(a.range.clone())
+                        .is_some_and(|slots| slots.iter().any(|(target, legal)| *legal && match (target, &protected) {
+                            (crate::effects::ResolvedTarget::Object(a), crate::prevention::PreventionTarget::Permanent(b)) => a == b,
+                            (crate::effects::ResolvedTarget::Player(a), crate::prevention::PreventionTarget::Player(b)) => a == b,
+                            _ => false,
+                        }))
+                })
+            {
+                available.remove(index);
+            }
+            follow_ups.retain(|effect| {
+                let Some(spec) = effect.0.get_target_spec().filter(|spec| spec.is_target()) else {
+                    return true;
+                };
+                let Some(index) = available.iter().position(|a| &a.spec == spec) else {
+                    return true;
+                };
+                let slot = available.remove(index);
+                let Some(slots) = ctx.announced_target_slots.get(slot.range.clone()) else {
+                    return false;
+                };
+                let start = rider_targets.len();
+                rider_targets.extend(slots.iter().filter(|(_, legal)| *legal).map(|(target, _)| target.clone()));
+                if start == rider_targets.len() {
+                    return false;
+                }
+                rider_assignments.push(crate::game_state::TargetAssignment {
+                    spec: spec.clone(),
+                    range: start..rider_targets.len(),
+                });
+                true
+            });
+            if !rider_assignments.is_empty() {
+                targets = rider_targets;
+                assignments = rider_assignments;
+            }
+        }
         let shield_id = register_prevention_shield(
             game,
             ctx,
@@ -213,9 +265,9 @@ impl EffectExecutor for PreventDamageEffect {
             Some(amount),
             self.duration.clone(),
             damage_filter,
-            self.follow_up_effects.clone(),
-            ctx.targets.clone(),
-            ctx.target_assignments.clone(),
+            follow_ups,
+            targets,
+            assignments,
         );
         ctx.last_prevention_shield = Some(shield_id);
 
@@ -234,7 +286,24 @@ impl PreventDamageEffect {
         use crate::effects::helpers::{resolve_objects_from_spec, resolve_players_from_spec};
         use crate::game_state::Target;
         let announced = ctx.take_target_distribution(&self.target);
-        let allocations = if let Some(announced) = announced {
+        let allocations = if let Some(mut announced) = announced {
+            // CR 608.2b: retain only this distribution's legal slots. A
+            // shrouded permanent can still exist, and the same object may
+            // also be a legal target of an unrelated instruction.
+            if !ctx.announced_target_slots.is_empty() {
+                use crate::effects::ResolvedTarget;
+                let slots = ctx.announced_target_slots.get(announced.range.clone())
+                    .ok_or_else(|| ExecutionError::IncompleteEvidence(
+                        "prevention division exceeds announced target slots".into(),
+                    ))?;
+                announced.allocations.retain(|(target, _)| {
+                    let resolved = match target {
+                        Target::Player(id) => ResolvedTarget::Player(*id),
+                        Target::Object(id) => ResolvedTarget::Object(*id),
+                    };
+                    slots.contains(&(resolved, true))
+                });
+            }
             announced.allocations
         } else {
             let total = resolve_value(game, &self.amount, ctx)?.max(0) as u32;

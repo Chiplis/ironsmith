@@ -1,5 +1,5 @@
-//! CR 601.2b: a modal spell with {X} announces X ahead of its modes, so each
-//! mode's legality is read under the X it will be cast with.
+//! CR 601.2b: announce X early when a modal target restriction needs it.
+//! If X only affects resolution, announce modes before X.
 use ironsmith::alternative_cast::CastingMethod;
 use ironsmith::cards::CardDefinition;
 use ironsmith::decision::{DecisionMaker, LegalAction, SelectFirstDecisionMaker};
@@ -160,6 +160,35 @@ fn stack_x(game: &GameState) -> Option<u32> {
 impl Choices {
     fn new(x: u32, modes: Vec<usize>, bear: Option<ObjectId>) -> Self {
         Self { x, modes, bear }
+    }
+}
+
+#[test]
+fn resolution_only_x_keeps_mode_first_and_targets_in_printed_order() {
+    let probe = definition(
+        "Modal Order Probe",
+        "Mana cost: {X}{B}\n\
+         Type: Sorcery\n\
+         Choose two —\n\
+         • Target player gains X life.\n\
+         • Modal Order Probe deals X damage to target creature.\n\
+         • You lose 1 life.",
+    );
+    for choices in [vec![0, 1], vec![1, 0]] {
+        let mut game = game();
+        let bear = game.create_object_from_definition(&bear(), B, Zone::Battlefield);
+        let spell = game.create_object_from_definition(&probe, A, Zone::Hand);
+        let mut dm = Choices::new(1, choices, Some(bear));
+        assert_eq!(
+            cast(&mut game, spell, &mut dm, false),
+            vec![Prompt::Modes(vec![true; 3]), Prompt::X],
+        );
+        let entry = game.stack.last().unwrap();
+        assert_eq!(entry.chosen_modes.as_deref(), Some([0, 1].as_slice()));
+        assert_eq!(entry.targets, vec![Target::Player(A), Target::Object(bear)]);
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
+        assert_eq!(game.player(A).unwrap().life, 21);
+        assert_eq!(game.damage_on(bear), 1);
     }
 }
 

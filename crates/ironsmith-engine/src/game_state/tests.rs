@@ -2608,6 +2608,13 @@ fn multiplayer_leave_game_800_4i_retains_actions_and_expires_last_turn_at_would_
         Some(1),
         "Bob's last-turn actions remain visible before his turn would begin"
     );
+    // The unqualified "lost life last turn" is about Charlie's turn,
+    // regardless of how long Bob's own last turn remains available.
+    assert!(!crate::condition_eval::evaluate_condition_resolution(
+        &game,
+        &lost_life_last_turn,
+        &context,
+    ).expect("the immediately preceding turn contained no life loss"));
 
     game.next_turn();
     assert_eq!(game.turn.active_player, charlie);

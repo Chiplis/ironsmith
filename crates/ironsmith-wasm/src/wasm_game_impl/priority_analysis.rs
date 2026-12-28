@@ -769,13 +769,14 @@ impl WasmGame {
             Some(PriorityAnalysisStep { finished: false, published: false, .. }) => return Ok(JsValue::NULL),
             Some(_) => {}
         }
-        let decision = DecisionView::from_context(
+        let mut decision = DecisionView::from_context(
             &self.game,
             self.pending_decision.as_ref().unwrap(),
             self.perspective,
             self.active_viewed_cards.as_ref(),
             self.visible_undo_land_stable_id(self.is_cancelable()),
         );
+        self.withhold_undraftable_turn_ups(Some(&mut decision));
         serde_wasm_bindgen::to_value(&decision).map_err(|error| {
             JsValue::from_str(&format!("priority analysis encode failed: {error}"))
         })
@@ -841,6 +842,36 @@ mod priority_analysis_tests {
             let presented = ironsmith::decision::compute_actions_assuming_mana_for_presentation(
                 &wasm.game, alice, Some(source)).unwrap();
             assert!(presented.iter().any(activation), "presented: {presented:?}");
+        });
+    }
+
+    #[test]
+    fn unaffordable_special_actions_are_offered_as_unproven_and_can_be_started() {
+        with_fixture_stack(|| {
+            let _ids = crate::test_id_counter_guard();
+            let (mut wasm, _restore) = fixture();
+            let alice = PlayerId::from_index(0);
+            let card = main_phase_with(&mut wasm, "Foretold probe",
+                "Mana cost: {5}{U}\nType: Sorcery\nYou gain 1 life.\nForetell {1}{U}", ironsmith::Zone::Hand);
+            let action = LegalAction::SpecialAction(
+                ironsmith::special_actions::SpecialAction::Foretell { card_id: card });
+            wasm.pending_decision = Some(DecisionContext::Priority(
+                ironsmith::game_loop::priority_context(&wasm.game, alice).unwrap()));
+            wasm.refresh_priority_presentation_unless_automating().unwrap();
+            assert!(wasm.begin_priority_analysis("unfunded".into()));
+            while wasm.advance_priority_analysis("unfunded", 64).unwrap() == Some(false) {}
+            let Some(DecisionContext::Priority(ctx)) = wasm.pending_decision.as_ref() else { panic!() };
+            assert!(ctx.analysis_complete);
+            assert!(!ctx.actions.contains(&action), "nothing can pay for it");
+            assert!(ctx.presentation_actions.contains(&action));
+            assert!(may_announce_unfunded(&action));
+            assert_eq!(priority_can_act(ctx), Some(false), "an action nothing can pay for never holds priority");
+            let resolved = resolve_priority_action(&wasm.game, ctx, None, Some(&priority_action_ref(&action))).unwrap();
+            assert_eq!(resolved, Some(action.clone()));
+            // Another player's turn still rules it out.
+            wasm.game.turn.active_player = PlayerId::from_index(1);
+            let Some(DecisionContext::Priority(ctx)) = wasm.pending_decision.as_ref() else { panic!() };
+            assert_eq!(resolve_priority_action(&wasm.game, ctx, None, Some(&priority_action_ref(&action))).unwrap(), None);
         });
     }
 

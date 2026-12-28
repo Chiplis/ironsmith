@@ -292,6 +292,7 @@ fn execute_prepared_mill_with_completion<'a, R>(
             return Ok(pending());
         };
         let player_id = proposal.player;
+        let incomplete = (proposal.cards.len() as u64) < proposal.requested;
         let memories = proposal
             .cards
             .iter()
@@ -383,6 +384,8 @@ fn execute_prepared_mill_with_completion<'a, R>(
                         ObjectSnapshot::from_object_with_calculated_characteristics(object, game)
                     })
                 }).collect();
+                let has_graveyard_arrival = milled.iter()
+                    .any(|id| game.object(*id).is_some_and(|o| o.zone == Zone::Graveyard));
                 let original_outcome = if !milled.is_empty() {
                     EffectOutcome::with_objects(milled.clone())
                         .with_affected_objects(milled)
@@ -393,7 +396,24 @@ fn execute_prepared_mill_with_completion<'a, R>(
                 } else {
                     EffectOutcome::count(0)
                 };
-                Ok(original_outcome)
+                // A public replacement such as exile still supplies a
+                // milled card, but never an arrival in the graveyard.
+                // Publish an explicit empty action where no such arrival
+                // occurred to prevent falling back to all affected objects.
+                let original_outcome = if has_graveyard_arrival {
+                    original_outcome
+                } else {
+                    original_outcome.with_action_objects(
+                        crate::effect::PriorEffectAction::PutIntoGraveyard,
+                        Some(player_id),
+                        Vec::new(),
+                    )
+                };
+                Ok(if incomplete {
+                    original_outcome.with_execution_fact(crate::effect::ExecutionFact::IncompleteMill)
+                } else {
+                    original_outcome
+                })
             },
             complete,
         )

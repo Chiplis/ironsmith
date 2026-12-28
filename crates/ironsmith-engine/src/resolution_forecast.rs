@@ -65,6 +65,7 @@ pub(crate) fn stack_object_would_act_on(
                 would,
                 ctx,
                 choices: Default::default(),
+                target_groups: Default::default(),
             };
             let mut verdict = Verdict::default();
             for effect in program.all_effects() {
@@ -128,6 +129,7 @@ struct Forecast<'a> {
     /// Choices earlier instructions would make ("each player chooses a
     /// land"), by the tag later instructions name them with ("sacrifices
     /// the chosen land").
+    target_groups: std::cell::RefCell<std::collections::HashMap<crate::tag::TagKey, Vec<ObjectId>>>,
     choices: std::cell::RefCell<std::collections::HashMap<crate::tag::TagKey, RecordedChoice>>,
 }
 
@@ -169,6 +171,17 @@ impl Forecast<'_> {
         } else if let Some(choose) = effect.downcast_ref::<fx::ChooseObjectsEffect>() {
             self.record_choice(choose, exec);
         } else if let Some(tagged) = effect.downcast_ref::<fx::TaggedEffect>() {
+            if let Some(declaration) = tagged.effect.downcast_ref::<fx::TargetOnlyEffect>()
+                && let Some(group) = self.entry.target_assignments.iter()
+                    .find(|slot| slot.spec.base() == declaration.target.base())
+                && let Some(targets) = self.entry.targets.get(group.range.clone())
+            {
+                let ids = targets.iter().filter_map(|target| match target {
+                    crate::game_state::Target::Object(id) if self.game.object(*id).is_some() => Some(*id),
+                    _ => None,
+                }).collect();
+                self.target_groups.borrow_mut().insert(tagged.tag.clone(), ids);
+            }
             self.visit(&tagged.effect, exec, verdict);
         } else if let Some(conditional) = effect.downcast_ref::<fx::ConditionalEffect>() {
             // CR 608.2c: the branch the instruction would take right now. A
@@ -459,6 +472,23 @@ impl Forecast<'_> {
             })
         };
         match spec {
+            // A random subset of previously declared targets is forced to
+            // hit a qualifying permanent only if too few alternatives exist.
+            ChooseSpec::WithCount(inner, count)
+                if count.random && matches!(inner.base(), ChooseSpec::Tagged(_)) =>
+            {
+                let ChooseSpec::Tagged(tag) = inner.base() else { return false; };
+                let groups = self.target_groups.borrow();
+                if let Some(ids) = groups.get(tag) {
+                    let avoidable = ids.iter().filter(|&&id| !matches(id, None)).count();
+                    count.min.min(ids.len()) > avoidable
+                } else if let Some(mut choice) = self.choices.borrow().get(tag).cloned() {
+                    choice.required = choice.required.min(count.min);
+                    self.choice_includes_matching(&choice)
+                } else {
+                    false
+                }
+            }
             ChooseSpec::SurfaceHinted { spec, .. }
             | ChooseSpec::WithCount(spec, _)
             | ChooseSpec::WithCountValue(spec, _, _) => self.spec_acts_on_matching(spec, exec),

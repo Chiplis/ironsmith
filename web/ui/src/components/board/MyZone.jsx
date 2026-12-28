@@ -1,3 +1,4 @@
+import { isPermanentAction } from "@/lib/battlefield-actions";
 import useUiText from "@/i18n/useUiText";
 import PlayerZonePiles from "./PlayerZonePiles";
 import { PILE_ZONES, pileZonesFor } from "@/lib/zone-piles";
@@ -152,13 +153,7 @@ function buildActivatableMap(decision, perspective) {
   }
 
   for (const action of decision.actions) {
-    if (
-      (action.kind === "activate_ability"
-        || action.kind === "activate_mana_ability"
-        || action.kind === "untap_land"
-        || action.kind === "turn_face_up")
-      && action.object_id != null
-    ) {
+    if (isPermanentAction(action)) {
       const objId = Number(action.object_id);
       if (!activatableMap.has(objId)) activatableMap.set(objId, []);
       activatableMap.get(objId).push(action);

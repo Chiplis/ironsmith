@@ -3586,7 +3586,7 @@ impl DecisionView {
                 // hidden hand. Their source becomes public when one is used.
                 actions.retain(|view| view.kind != "use_pregame_action" || view.object_id.is_some());
                 for candidate in &priority.presentation_actions {
-                    if !matches!(candidate, LegalAction::CastSpell { .. } | LegalAction::ActivateAbility { .. } | LegalAction::ActivateManaAbility { .. })
+                    if !wasm_game_impl::may_announce_unfunded(candidate)
                         || priority.actions.iter().any(|action| action == candidate) {
                         continue;
                     }
@@ -5207,6 +5207,8 @@ pub struct WasmGame {
     pending_action_checkpoint: Option<ReplayCheckpoint>,
     /// Root priority response for the current live action chain.
     pending_live_action_root: Option<PriorityResponse>,
+    /// Whether this runtime holds announced actions back from the match.
+    action_draft: wasm_game_impl::ActionDraftMode,
     payment_disclosure: Option<wasm_game_impl::PaymentDisclosureCommitment>,
     payment_disclosure_generation: u64,
     /// Replayable suspended live priority computation plus any nested answers

@@ -588,6 +588,45 @@ fn apply_self_replacement_referenced_target_tags(
     }
 }
 
+/// A "may put [one of] those cards ... instead" branch replaces only
+/// moves actually chosen. The original return instruction still applies to
+/// the other legal targets (all of them when the player declines).
+fn optional_return_remainder<'a>(
+    defaults: &'a [Effect],
+    replacement: &[Effect],
+) -> Option<(&'a Effect, bool)> {
+    use crate::effects::{MayEffect, MoveToZoneEffect, ReturnFromGraveyardToHandEffect, ReturnToHandEffect, TaggedEffect};
+    use crate::target::ChooseSpec;
+    let [choice] = replacement else { return None };
+    let may = choice.downcast_ref::<MayEffect>()?;
+    let [alternative] = may.effects.as_slice() else { return None };
+    let movement = alternative.downcast_ref::<TaggedEffect>()?.effect.downcast_ref::<MoveToZoneEffect>()?;
+    let (original, prelude) = defaults.split_last()?;
+    if !prelude.iter().all(|e| e.is_resolution_prelude() || e.downcast_ref::<crate::effects::TargetOnlyEffect>().is_some()) {
+        return None;
+    }
+    let tagged = original.downcast_ref::<TaggedEffect>()?;
+    let linked = match movement.target.base() {
+        ChooseSpec::Tagged(tag) => tag == &tagged.tag,
+        ChooseSpec::Object(f) => f.tagged_constraints.iter().any(|c| {
+            c.tag == tagged.tag && c.relation == crate::filter::TaggedOpbjectRelation::IsTaggedObject
+        }),
+        _ => false,
+    };
+    let target = if let Some(e) = tagged.effect.downcast_ref::<ReturnToHandEffect>() {
+        &e.spec
+    } else if let Some(e) = tagged.effect.downcast_ref::<ReturnFromGraveyardToHandEffect>() {
+        &e.target
+    } else {
+        &tagged.effect.downcast_ref::<MoveToZoneEffect>()?.target
+    };
+    if !target.is_target() || !(linked || *target == movement.target) {
+        return None;
+    }
+    let partial = linked && target.count().max.is_some_and(|max| max > 1);
+    Some((original, partial))
+}
+
 fn evaluate_self_replacement_branch(
     game: &GameState,
     ctx: &mut ExecutionContext,
@@ -963,7 +1002,7 @@ fn execute_resolution_program_inner(
     let mut segment_offset = 0;
     for segment in &program.segments {
         ctx.cause.resolving_ability_designations = segment.ability_designations.clone();
-        let (selected_effects, selected_self_replacement) = if segment.self_replacements.is_empty()
+        let (mut selected_effects, selected_self_replacement) = if segment.self_replacements.is_empty()
         {
             (segment.default_effects.clone(), false)
         } else {
@@ -1038,6 +1077,16 @@ fn execute_resolution_program_inner(
             )?);
         }
 
+        let mut on_decline_only = false;
+        if selected_self_replacement
+            && let Some((remainder, partial)) = optional_return_remainder(&segment.default_effects, &selected_effects)
+        {
+            // Return effects consume only original IDs still in the starting
+            // zone. A chosen card has already become a new object (CR 400.7).
+            on_decline_only = !partial;
+            selected_effects.push(remainder.clone());
+        }
+
         let selected_effects = if program.segments.len() == 1 {
             crate::effects::composition::owner_library_moves::group_source_and_target_shuffles(
                 &selected_effects, game, ctx,
@@ -1057,6 +1106,13 @@ fn execute_resolution_program_inner(
         segment_offset += selected_effects.len();
         let mut previous_entry_outcome: Option<crate::effect::EffectOutcome> = None;
         for (effect_index, effect) in selected_effects.iter().enumerate() {
+            if on_decline_only && effect_index == 1
+                && !previous_entry_outcome.as_ref().is_some_and(|outcome| {
+                    outcome.status == crate::effect::OutcomeStatus::Declined
+                })
+            {
+                continue;
+            }
             let is_modal_effect = effect.modal_effect_spec().is_some();
             if let Some(bound) = target_plan.and_then(|plan| plan.scope(effect, valid_target_assignments)) {
                 if !bound.is_empty() {
@@ -1147,6 +1203,30 @@ fn execute_resolution_program_inner(
                 game, ctx, instructions, offset + effect_index, None,
             );
             let outcome = game.with_resolving_choice(choice, |game| {
+                // CR 118.12: "exile N cards from your graveyard. If you
+                // can't, ..." is an atomic resolution cost. An ordinary
+                // exile instruction without the dependent branch can still
+                // move as many cards as possible.
+                if let Some(tracked) = effect.downcast_ref::<crate::effects::WithIdEffect>()
+                    && let Some(gate) = instructions.get(offset + effect_index + 1)
+                        .and_then(|next| next.downcast_ref::<crate::effects::IfEffect>())
+                    && gate.condition == tracked.id
+                    && matches!(gate.predicate, ironsmith_core::EffectPredicate::DidNotHappen)
+                    && let Some(exile) = tracked.effect.downcast_ref::<crate::effects::ExileEffect>()
+                    && let crate::target::ChooseSpec::Object(filter) = exile.spec.base()
+                    && filter.zone == Some(crate::zone::Zone::Graveyard)
+                    && filter.owner == Some(crate::target::PlayerFilter::You)
+                    && !exile.spec.is_target()
+                    && exile.spec.count().min > 1
+                    && exile.spec.count().max == Some(exile.spec.count().min)
+                    && crate::effects::CostExecutableEffect::can_execute_as_cost(
+                        exile, game, ctx.source, ctx.controller,
+                    ).is_err()
+                {
+                    let failed = crate::effect::EffectOutcome::impossible();
+                    ctx.store_outcome(tracked.id, failed.clone());
+                    return Ok(crate::effects::CompletedEffectOutputs::aggregate_only(failed));
+                }
                 if !is_modal_effect
                     && let Some((effect_targets, effect_target_assignments)) = &active_scope
                 {
@@ -1414,6 +1494,12 @@ pub(crate) fn stack_entry_execution_context<'a>(
             && let Some(attacker) = game.object(attacked.attacker)
         {
             ctx = ctx.with_attacking_player(game.controller_of(attacker));
+        } else if triggering_event.downcast::<crate::events::DamageEvent>()
+            .is_some_and(|damage| damage.is_combat)
+        {
+            // A blocker may be the damaging source. The active team is
+            // attacking in either case, including after the attacker dies.
+            ctx = ctx.with_attacking_player(game.turn.active_player);
         }
     }
     if entry.chosen_player.is_some() {
@@ -1676,15 +1762,6 @@ fn resolve_stack_entry_full_inner(
     game.refresh_continuous_state().map_err(|error| {
         GameLoopError::ExecutionFailed(crate::effects::ExecutionError::ContinuousDiscovery(error))
     })?;
-    // Rebound granted by a static ability (Cast Through Time) applies to
-    // spells on the stack, so read it before the entry is popped.
-    let resolving_spell_has_granted_rebound = game.stack.last().is_some_and(|entry| {
-        !entry.is_ability
-            && game.current_has_static_ability_id(
-                entry.object_id,
-                crate::static_abilities::StaticAbilityId::Rebound,
-            )
-    });
     let mut entry = game
         .pop_from_stack()
         .ok_or_else(|| GameLoopError::InvalidState("Stack is empty".to_string()))?;
@@ -2622,6 +2699,20 @@ fn resolve_stack_entry_full_inner(
                         CastingMethod::Normal | CastingMethod::PlayFrom { zone: Zone::Hand, .. }),
                     |zone| zone == Zone::Hand,
                 )
+            };
+            // The replacement applies at completion, after this spell's
+            // effects may have added or removed an ability source. Restore
+            // the resolving entry for the read so stack filters can see it.
+            let resolving_spell_has_granted_rebound = if cast_from_hand {
+                game.stack.push(entry.clone());
+                let granted = game.current_has_static_ability_id(
+                    entry.object_id,
+                    crate::static_abilities::StaticAbilityId::Rebound,
+                );
+                game.stack.pop();
+                granted
+            } else {
+                false
             };
             let has_rebound = obj.owner == entry.controller && cast_from_hand
                 && (obj.abilities.iter().any(|ability| {

@@ -103,15 +103,27 @@ impl EffectExecutor for ModifyPowerToughnessForEachEffect {
         return execute_effect(game, &Effect::new(apply), ctx);
         }
 
-        let values = ResolvedPowerToughness::scaled(
-            game,
-            ctx,
-            self.power_per,
-            self.toughness_per,
-            &self.count,
-        )?;
-
         let target_id = resolve_single_object_for_effect(game, ctx, &self.target)?;
+        // "It gets ... for each other creature" excludes the triggering
+        // creature, which can differ from the source granting the bonus.
+        let contextual_count;
+        let count = if let ChooseSpec::Tagged(tag) = self.target.base()
+            && tag.as_str() == "triggering"
+            && let crate::effect::Value::Count(filter) = self.count.unhinted()
+            && filter.other && filter.excluded_specific.is_none()
+            && !filter.has_other_than_source_surface()
+        {
+            let mut filter = filter.clone();
+            filter.other = false;
+            filter.excluded_specific = Some(target_id);
+            contextual_count = crate::effect::Value::Count(filter);
+            &contextual_count
+        } else {
+            &self.count
+        };
+        let values = ResolvedPowerToughness::scaled(
+            game, ctx, self.power_per, self.toughness_per, count,
+        )?;
 
         // Verify the target exists
         let _target = game

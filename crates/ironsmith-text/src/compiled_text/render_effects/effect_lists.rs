@@ -6373,7 +6373,8 @@ fn describe_discard_redraw_mana_value_ladder(effects: &[Effect]) -> Option<Strin
             || choice.count.min != 0
             || choice.count.max != Some(1)
             || &choice.tag != selected_tag
-            || choose_primary_zone(choice) != Some(Zone::Graveyard)
+            || (!choice.filter.match_captured_public_destination
+                && choose_primary_zone(choice) != Some(Zone::Graveyard))
             || choice.filter.owner != Some(PlayerFilter::You)
             || !is_artifact_or_creature_filter(&choice.filter)
             || choice.filter.mana_value
@@ -32049,6 +32050,33 @@ fn describe_may_have_target_player_create_copy(sequence_effects: &[Effect]) -> O
 /// of that choice is an optional cast of its copy. That pair of choices is
 /// "the other" card of the linked pair.
 fn describe_copy_other_linked_exiled_card(effects: &[Effect]) -> Option<String> {
+    // New programs guard the two independent decisions on both cards
+    // remaining linked. Keep accepting the earlier compact representation.
+    let guarded = match effects {
+        [tag, pair] if tag.downcast_ref::<crate::effects::TagTriggeringObjectEffect>().is_some() => Some((Some(tag), pair)),
+        [pair] => Some((None, pair)),
+        _ => None,
+    };
+    if let Some((tag, pair)) = guarded {
+        let pair = unwrap_basic_tag_wrappers(pair).downcast_ref::<crate::effects::ConditionalEffect>()?;
+        let Condition::ValueComparison { left, operator: crate::effect::ValueComparisonOperator::GreaterThan, right } = &pair.condition else {
+            return None;
+        };
+        let Value::Count(linked) = left.unhinted() else { return None; };
+        let [copy] = pair.if_true.as_slice() else { return None; };
+        let copy = copy.downcast_ref::<crate::effects::MayEffect>()?;
+        let [choice, cast] = copy.effects.as_slice() else { return None; };
+        let choice_gate = unwrap_basic_tag_wrappers(choice).downcast_ref::<crate::effects::ConditionalEffect>()?;
+        let [fallback] = choice_gate.if_false.as_slice() else { return None; };
+        if !matches!(right.unhinted(), Value::Fixed(1)) || !pair.if_false.is_empty()
+            || !matches!(copy.decider, None | Some(PlayerFilter::You))
+            || fallback.downcast_ref::<crate::effects::ChooseObjectsEffect>()?.filter != *linked
+        {
+            return None;
+        }
+        let inner = tag.into_iter().chain([choice, cast]).cloned().collect::<Vec<_>>();
+        return describe_copy_other_linked_exiled_card(&inner);
+    }
     let (tag_effect, gate_effect, may_effect) = match effects {
         [tag_effect, gate_effect, may_effect] => (Some(tag_effect), gate_effect, may_effect),
         [gate_effect, may_effect] => (None, gate_effect, may_effect),

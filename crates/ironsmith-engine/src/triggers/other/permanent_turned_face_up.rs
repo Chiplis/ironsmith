@@ -35,15 +35,22 @@ impl TriggerMatcher for PermanentTurnedFaceUpTrigger {
         }) {
             return false;
         }
+        // "Turning a face-down permanent face up" describes its status
+        // before the event. Test the other criteria on the completed event,
+        // whose subject is necessarily face up.
+        let mut filter = self.filter.clone();
+        if filter.face_down == Some(true) {
+            filter.face_down = None;
+        }
         e.snapshot
             .as_ref()
             .map(|snapshot| {
-                super::permanent_lifecycle::matches_completed(&self.filter, snapshot, ctx)
+                super::permanent_lifecycle::matches_completed(&filter, snapshot, ctx)
             })
             .unwrap_or_else(|| {
                 self.player.is_none()
                     && ctx.game.object(e.permanent).is_some_and(|object| {
-                        self.filter.matches(object, &ctx.filter_ctx, ctx.game)
+                        filter.matches(object, &ctx.filter_ctx, ctx.game)
                     })
             })
     }

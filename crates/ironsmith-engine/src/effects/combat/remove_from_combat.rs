@@ -63,6 +63,9 @@ impl EffectExecutor for RemoveFromCombatEffect {
             ObjectApplyResultPolicy::CountApplied
         };
 
+        // Later instructions ("untap them") need the exact objects
+        // removed. Rechecking the attacking filter will now find none.
+        let mut affected = Vec::new();
         let apply_result = apply_to_selected_objects(
             game,
             ctx,
@@ -94,11 +97,14 @@ impl EffectExecutor for RemoveFromCombatEffect {
                 }
                 let removed = removed || was_attacked;
 
+                if removed {
+                    affected.push(object_id);
+                }
                 Ok(removed)
             },
         )?;
 
-        Ok(apply_result.outcome)
+        Ok(apply_result.outcome.with_affected_objects_from_game(game, affected))
     }
 }
 

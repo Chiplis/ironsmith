@@ -367,12 +367,9 @@ impl EffectExecutor for NinjutsuEffect {
                     ));
                 }
 
-                let outcome = move_to_battlefield_with_options(
-                    game,
-                    ctx,
-                    ctx.source,
-                    BattlefieldEntryOptions::specific(ctx.controller, true),
-                )?;
+                let mut options = BattlefieldEntryOptions::specific(ctx.controller, true);
+                options.recorded_attack_target = Some(attack_target);
+                let outcome = move_to_battlefield_with_options(game, ctx, ctx.source, options)?;
 
                 if ctx.decision_maker.awaiting_choice() {
                     return Ok(crate::effects::CompletedEffectOutputs::aggregate_only(
@@ -385,7 +382,6 @@ impl EffectExecutor for NinjutsuEffect {
                 let original = match &receipt.outcome {
                     BattlefieldEntryOutcome::Moved(new_id) => {
                         let new_id = *new_id;
-                        crate::effects::combat::enter_attacking_recorded_target(game, new_id, attack_target);
                         EffectOutcome::with_objects(vec![new_id])
                     }
                     BattlefieldEntryOutcome::Redirected(change) => {

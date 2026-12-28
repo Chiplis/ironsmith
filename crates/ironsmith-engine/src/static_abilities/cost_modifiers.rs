@@ -2331,6 +2331,18 @@ pub struct ActivatedAbilityCostIncrease {
 }
 
 impl ActivatedAbilityCostIncrease {
+    /// An activator-qualified surcharge ("abilities your opponents
+    /// activate that target a ...") describes the qualifying ability, not
+    /// an exact count or a price per target. Its filter is relative to the
+    /// modifier, not the player activating the ability.
+    pub(crate) fn targeting_qualifier(&self) -> Option<&ObjectFilter> {
+        self.activator.as_ref()?;
+        match &self.ability_condition {
+            Some(ActivatedAbilityCostCondition::TargetsExactly { count: 1, filter }) => Some(filter),
+            _ => None,
+        }
+    }
+
     pub fn new(filter: ObjectFilter, increase: crate::cost::TotalCost) -> Self {
         Self {
             filter,

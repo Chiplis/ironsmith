@@ -804,6 +804,12 @@ pub fn parse_destroy(tokens: &[OwnedLexToken]) -> Result<EffectAst, CardTextErro
                     crate::grammar::choices::PossessiveObjectChoiceActor::ThatPlayer => {
                         Some(PlayerAst::That)
                     }
+                    crate::grammar::choices::PossessiveObjectChoiceActor::SubjectPlayer
+                        if crate::lexer::token_word_refs(&choice_shape.object_tokens)
+                            .ends_with(&["that", "player", "controls"]) =>
+                    {
+                        Some(PlayerAst::That)
+                    }
                     _ => None,
                 }
             {

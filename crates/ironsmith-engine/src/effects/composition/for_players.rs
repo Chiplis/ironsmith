@@ -77,6 +77,31 @@ impl ForPlayersEffect {
         }
     }
 
+    // When each participant optionally searches their own library and
+    // distributes the results before shuffling, complete that whole
+    // procedure before the next participant decides whether to search.
+    fn offers_individual_library_searches(&self) -> bool {
+        let [effect] = self.effects.as_slice() else { return false; };
+        let Some(offer) = effect.downcast_ref::<crate::effects::MayEffect>() else { return false; };
+        offer.decider == Some(PlayerFilter::IteratedPlayer)
+            && offer.effects.first().and_then(|action| action.downcast_ref::<crate::effects::ChooseObjectsEffect>())
+                .is_some_and(|choice| choice.is_search && choice.chooser == PlayerFilter::IteratedPlayer
+                    && choice.filter.zone == Some(crate::zone::Zone::Library))
+            && offer.effects.last().is_some_and(|action| action.downcast_ref::<crate::effects::ShuffleLibraryEffect>()
+                .is_some_and(|shuffle| shuffle.player == PlayerFilter::IteratedPlayer))
+    }
+
+    // CR 121.2c: for "each player draws up to N cards", choosing how
+    // many to draw belongs to that player's draw, not an earlier poll.
+    fn chooses_draw_count(&self) -> bool {
+        let [choice, draw] = self.effects.as_slice() else { return false };
+        let Some(choice) = choice.downcast_ref::<crate::effects::WithIdEffect>() else { return false };
+        choice.effect.downcast_ref::<crate::effects::ChooseNumberEffect>()
+            .is_some_and(|n| n.draw_count_choice && n.chooser == PlayerFilter::IteratedPlayer)
+            && draw.downcast_ref::<crate::effects::DrawCardsEffect>()
+                .is_some_and(|draw| draw.player == PlayerFilter::IteratedPlayer)
+    }
+
     pub fn stop_after_first_happened(mut self) -> Self {
         self.stop_after_first_happened = true;
         self
@@ -880,6 +905,16 @@ impl ForPlayersEffect {
         }
         let filter_ctx = ctx.filter_context(game);
 
+        // "Any number of target players" can bind an empty set. The
+        // event's iterated player (e.g. a damage recipient) is not then a
+        // substitute target for a new iteration.
+        if matches!(self.filter, PlayerFilter::Target(_))
+            && filter_ctx.target_players.is_empty()
+            && ctx.announced_targets.is_some()
+        {
+            return Ok(Vec::new());
+        }
+
         // Iterate over all players that match the filter
         let players: Vec<PlayerId> = game
             .players
@@ -927,7 +962,7 @@ impl ForPlayersEffect {
             });
         }
         let (progress, prefix_outputs) =
-            if self.sequential || self.starting_with_controller || self.stop_after_first_happened {
+            if self.sequential || self.starting_with_controller || self.stop_after_first_happened || self.chooses_draw_count() || self.offers_individual_library_searches() {
                 ForPlayersSequentialState::new(self, players, ctx)
                     .run_with_outputs(game, ctx, true)?
             } else {
@@ -985,6 +1020,218 @@ impl ForPlayersEffect {
         )
     }
 
+    // "For each ... choose that player or a permanent they control, copy
+    // that spell, and the copy targets the chosen ..." is a constrained
+    // choice, not permission to copy with unchanged targets. Bind each
+    // recipient before creating any copy (CR 707.10d).
+    fn choose_copy_recipients(
+        &self,
+        players: &[PlayerId],
+        game: &GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<Option<Vec<(PlayerId, Self)>>, ExecutionError> {
+        use crate::decisions::context::{TargetRequirementContext, TargetsContext};
+        use crate::effects::{CopySpellEffect, RetargetMode, RetargetStackObjectEffect, TaggedEffect, TargetOnlyEffect, WithIdEffect};
+        use crate::game_state::Target;
+        use crate::target::ChooseSpec;
+        let [choice, copy, change] = self.effects.as_slice() else { return Ok(None); };
+        let Some(choice) = choice.downcast_ref::<TaggedEffect>() else { return Ok(None); };
+        let Some(declare) = choice.effect.downcast_ref::<TargetOnlyEffect>() else { return Ok(None); };
+        let ChooseSpec::ObjectOrPlayer(objects, PlayerFilter::IteratedPlayer) = &declare.target else { return Ok(None); };
+        let Some(tagged) = copy.downcast_ref::<TaggedEffect>() else { return Ok(None); };
+        let Some(copy_spell) = tagged.effect.downcast_ref::<WithIdEffect>()
+            .and_then(|id| id.effect.downcast_ref::<CopySpellEffect>()) else { return Ok(None); };
+        let Some(change) = change.downcast_ref::<RetargetStackObjectEffect>() else { return Ok(None); };
+        let RetargetMode::OneToFixed(ChooseSpec::ObjectOrPlayer(filter, PlayerFilter::IteratedPlayer)) = &change.mode
+            else { return Ok(None); };
+        if !filter.tagged_constraints.iter().any(|c| c.tag == choice.tag)
+            || !matches!(change.target.base(), ChooseSpec::Tagged(tag) if *tag == tagged.tag)
+            || !matches!(copy_spell.target.base(), ChooseSpec::Tagged(tag) if tag.as_str() == "triggering")
+        { return Ok(None); }
+        let Some(cast) = ctx.triggering_event.as_ref()
+            .and_then(|e| e.downcast::<crate::events::SpellCastEvent>()) else { return Ok(None); };
+        let Some(entry) = game.stack.iter().find(|e| e.object_id == cast.spell && !e.is_ability)
+            .or_else(|| game.turn_store.cast_spell_lki.get(&cast.spell).map(|v| &v.1))
+            else { return Ok(None); };
+        let [original] = entry.targets.as_slice() else { return Ok(None); };
+        let Some(slot) = entry.target_assignments.iter().find(|a| a.range.contains(&0)) else { return Ok(None); };
+        let legal = crate::targeting::compute_legal_targets_with_tagged_objects_source_snapshot_with_view(
+            game, &slot.spec, ctx.controller, Some(entry.object_id), entry.source_snapshot.as_ref(),
+            Some(&entry.tagged_objects), &crate::derived_view::DerivedGameView::new(game),
+        );
+        let mut planned = Vec::new();
+        for &player in players {
+            if matches!(&self.filter, PlayerFilter::Excluding { excluded, .. }
+                if matches!(excluded.as_ref(), PlayerFilter::TargetPlayerOrControllerOfTarget))
+                && match original {
+                    Target::Player(id) => player == *id,
+                    Target::Object(id) => game.current_controller(*id) == Some(player),
+                }
+            { continue; }
+            let candidates = ctx.with_temp_iterated_player(Some(player), |ctx| {
+                use crate::filter::ObjectFilterExt as _;
+                let filter_ctx = ctx.filter_context(game);
+                legal.iter().copied().filter(|t| match t {
+                    Target::Object(id) => game.object(*id).is_some_and(|o| objects.matches(o, &filter_ctx, game)),
+                    Target::Player(id) => *id == player,
+                }).collect::<Vec<_>>()
+            });
+            if candidates.is_empty() { continue; }
+            let prompt = TargetsContext::new(ctx.controller, ctx.source, "Choose the copy's target",
+                vec![TargetRequirementContext::single("copy target", candidates)]);
+            let answer = ctx.decision_maker.decide_targets(game, &prompt);
+            if ctx.decision_maker.awaiting_choice() { return Ok(Some(Vec::new())); }
+            let [recipient] = answer.as_slice() else { return Err(ExecutionError::InvalidTarget); };
+            if !prompt.requirements[0].legal_targets.contains(recipient) { return Err(ExecutionError::InvalidTarget); }
+            let mut bound = change.clone();
+            bound.mode = RetargetMode::OneToFixed(match recipient {
+                Target::Player(id) => ChooseSpec::SpecificPlayer(*id),
+                Target::Object(id) => ChooseSpec::SpecificObject(*id),
+            });
+            let mut body = self.clone();
+            body.effects = vec![copy.clone(), Effect::new(bound)];
+            planned.push((player, body));
+        }
+        Ok(Some(planned))
+    }
+
+    // "For each ... target ... unless its controller has you draw".
+    // The chooser is not the recipient of the draw. Collect decisions in
+    // APNAP order, draw first, then move the remaining targets as one set.
+    fn resolve_controller_draw_offers(
+        &self,
+        players: &[PlayerId],
+        game: &mut GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<Option<crate::effects::CompletedEffectOutputs>, ExecutionError> {
+        use crate::effects::{
+            CompletedEffectOutputs, DrawCardsEffect, ResolvedTarget, ReturnToHandEffect,
+            TaggedEffect, TargetOnlyEffect, UnlessActionEffect, execute_effect_with_outputs,
+        };
+        use crate::target::{ChooseSpec, ObjectRef};
+        let [declare, branch] = self.effects.as_slice() else { return Ok(None) };
+        let Some(choice) = declare.downcast_ref::<TaggedEffect>() else { return Ok(None) };
+        let Some(target) = choice.effect.downcast_ref::<TargetOnlyEffect>() else { return Ok(None) };
+        let Some(branch) = branch.downcast_ref::<UnlessActionEffect>() else { return Ok(None) };
+        let ([draw], [otherwise]) = (branch.alternative.as_slice(), branch.effects.as_slice())
+            else { return Ok(None) };
+        if !matches!(target.target.base(), ChooseSpec::Object(filter)
+            if filter.controller == Some(PlayerFilter::IteratedPlayer))
+            || target.target.count().max != Some(1)
+            || !matches!(&branch.player, PlayerFilter::ControllerOf(ObjectRef::Tagged(tag)) if tag == &choice.tag)
+            || !draw.downcast_ref::<DrawCardsEffect>().is_some_and(|draw| draw.player == PlayerFilter::You)
+            || !otherwise.downcast_ref::<TaggedEffect>()
+                .and_then(|tag| tag.effect.downcast_ref::<ReturnToHandEffect>())
+                .is_some_and(|movement| matches!(movement.spec.base(), ChooseSpec::Tagged(tag) if tag == &choice.tag))
+        {
+            return Ok(None);
+        }
+        let mut remaining = Vec::new();
+        let mut draws = 0;
+        for &player in players {
+            let Some(id) = ctx.targets.iter().find_map(|target| match target {
+                ResolvedTarget::Object(id) if game.current_controller(*id) == Some(player) => Some(*id),
+                _ => None,
+            }) else { continue };
+            let Some(snapshot) = game.object(id).and_then(|object|
+                crate::snapshot::ObjectSnapshot::capture_for_execution(object, game))
+            else { continue };
+            if crate::decisions::make_decision_with_fallback(
+                game,
+                &mut ctx.decision_maker,
+                player,
+                Some(ctx.source),
+                crate::decisions::specs::MaySpec::new(ctx.source, "Have the spell’s controller draw?"),
+                crate::decision::FallbackStrategy::Accept,
+            ) {
+                draws += 1;
+            } else {
+                remaining.push(snapshot);
+            }
+            if ctx.decision_maker.awaiting_choice() {
+                return Ok(Some(CompletedEffectOutputs::aggregate_only(EffectOutcome::count(0))));
+            }
+        }
+        let mut children = Vec::new();
+        for _ in 0..draws {
+            children.push(execute_effect_with_outputs(game, draw, ctx)?);
+            if ctx.decision_maker.awaiting_choice() { break; }
+        }
+        if !remaining.is_empty() && !ctx.decision_maker.awaiting_choice() {
+            ctx.set_tagged_objects(choice.tag.clone(), remaining);
+            children.push(execute_effect_with_outputs(game, otherwise, ctx)?);
+        }
+        let outcome = EffectOutcome::aggregate(children.iter().map(|child| child.outcome.clone()));
+        let mut outputs = CompletedEffectOutputs::aggregate_only(outcome);
+        for child in children {
+            outputs.retain_owned_child(child);
+        }
+        Ok(Some(outputs))
+    }
+
+    // One "for each ... you may put up to one target ... from that
+    // player's graveyard" instruction makes a decision for each owner,
+    // then all accepted cards enter together (CR 608.2f).
+    fn resolve_optional_entry_batch(
+        &self,
+        players: &[PlayerId],
+        game: &mut GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<Option<crate::effects::CompletedEffectOutputs>, ExecutionError> {
+        use crate::effects::{CompletedEffectOutputs, MayEffect, MoveToZoneEffect, ResolvedTarget};
+        use crate::target::ChooseSpec;
+        use crate::zone::Zone;
+        let [offer] = self.effects.as_slice() else { return Ok(None) };
+        let Some(offer) = offer.downcast_ref::<MayEffect>() else { return Ok(None) };
+        let [action] = offer.effects.as_slice() else { return Ok(None) };
+        let Some(movement) = action.downcast_ref::<MoveToZoneEffect>() else { return Ok(None) };
+        if self.stop_after_first_happened || self.starting_with_controller
+            || offer.pay_as_cost || offer.decider != Some(PlayerFilter::You)
+            || movement.zone != Zone::Battlefield
+            || movement.battlefield_controller != ironsmith_core::BattlefieldController::You
+            || !movement.target.is_target() || movement.target.count().max != Some(1)
+            || !matches!(movement.target.base(), ChooseSpec::Object(filter)
+                if filter.owner == Some(PlayerFilter::IteratedPlayer)
+                    && filter.zone == Some(Zone::Graveyard))
+        {
+            return Ok(None);
+        }
+        let empty = || Some(CompletedEffectOutputs::aggregate_only(EffectOutcome::count(0)));
+        let mut chosen = Vec::new();
+        for &player in players {
+            let Some(card) = ctx.targets.iter().find_map(|target| {
+                let ResolvedTarget::Object(id) = target else { return None };
+                game.object(*id).filter(|obj| obj.owner == player && obj.zone == Zone::Graveyard)
+            }) else { continue };
+            let accepted = crate::decisions::make_decision_with_fallback(
+                game,
+                &mut ctx.decision_maker,
+                ctx.controller,
+                Some(ctx.source),
+                crate::decisions::specs::MaySpec::new(
+                    ctx.source, format!("Put {} onto the battlefield under your control?", card.name),
+                ),
+                offer.fallback,
+            );
+            if ctx.decision_maker.awaiting_choice() { return Ok(empty()); }
+            if accepted {
+                chosen.push(crate::snapshot::ObjectSnapshot::from_object(card, game));
+            }
+        }
+        if chosen.is_empty() { return Ok(empty()); }
+        let mut batch = movement.clone();
+        let tag = "__per_player_entry_batch__";
+        batch.target = ChooseSpec::Tagged(tag.into());
+        let previous = ctx.tagged_objects.insert(tag.into(), chosen);
+        let result = crate::effects::execute_effect_with_outputs(game, &Effect::new(batch), ctx);
+        if let Some(previous) = previous {
+            ctx.tagged_objects.insert(tag.into(), previous);
+        } else {
+            ctx.tagged_objects.remove(tag);
+        }
+        result.map(Some)
+    }
+
     fn execute_selected_players_for_purpose(
         &self,
         players: Vec<PlayerId>,
@@ -998,8 +1245,34 @@ impl ForPlayersEffect {
             ));
         }
 
+        if matches!(purpose, crate::effects::EffectExecutionPurpose::Action)
+            && let Some(outputs) = self.resolve_controller_draw_offers(&players, game, ctx)?
+        {
+            return Ok(outputs);
+        }
+
+        if matches!(purpose, crate::effects::EffectExecutionPurpose::Action)
+            && let Some(outputs) = self.resolve_optional_entry_batch(&players, game, ctx)?
+        {
+            return Ok(outputs);
+        }
+
+        if let Some(plans) = self.choose_copy_recipients(&players, game, ctx)? {
+            let mut children = Vec::new();
+            for (player, body) in plans {
+                children.push(body.execute_selected_players_for_purpose(vec![player], game, ctx, purpose)?);
+                if ctx.decision_maker.awaiting_choice() { break; }
+            }
+            let outcome = EffectOutcome::aggregate(children.iter().map(|c| c.outcome.clone()));
+            let mut outputs = crate::effects::CompletedEffectOutputs::aggregate_only(outcome);
+            for child in children {
+                outputs.retain_owned_child(child);
+            }
+            return Ok(outputs);
+        }
+
         let (progress, retained_outputs) =
-            if self.sequential || self.starting_with_controller || self.stop_after_first_happened {
+            if self.sequential || self.starting_with_controller || self.stop_after_first_happened || self.chooses_draw_count() || self.offers_individual_library_searches() {
                 ForPlayersSequentialState::new(self, players, ctx)
                     .with_purpose(purpose)
                     .run_with_outputs(game, ctx, false)?
@@ -1451,8 +1724,10 @@ struct ForPlayersSequentialState {
 impl ForPlayersSequentialState {
     fn new(effect: &ForPlayersEffect, players: Vec<PlayerId>, ctx: &ExecutionContext) -> Self {
         let outcomes_by_player = vec![Vec::new(); players.len()];
+        let mut effect = effect.clone();
+        effect.sequential |= effect.chooses_draw_count();
         Self {
-            effect: effect.clone(),
+            effect,
             purpose: crate::effects::EffectExecutionPurpose::Action,
             inherited_x: ctx.x_value,
             players,

@@ -775,6 +775,7 @@ fn describe_simple_spell_characteristic_union(filter: &ObjectFilter) -> Option<S
     simple_filter.stack_kind = filter.stack_kind;
     simple_filter.card_types = filter.card_types.clone();
     simple_filter.subtypes = filter.subtypes.clone();
+    simple_filter.has_adventure = filter.has_adventure;
     simple_filter.type_or_subtype_union = filter.type_or_subtype_union;
     simple_filter.has_mana_cost = filter.has_mana_cost;
     simple_filter.union_surface = filter.union_surface;
@@ -782,6 +783,11 @@ fn describe_simple_spell_characteristic_union(filter: &ObjectFilter) -> Option<S
         return None;
     }
 
+    if filter.has_adventure && filter.card_types.is_empty()
+        && filter.subtypes.as_slice() == [crate::types::Subtype::Adventure]
+    {
+        return Some("a spell that has an Adventure".to_string());
+    }
     if !filter.type_or_subtype_union
         && filter.card_types.as_slice() == [crate::types::CardType::Creature]
         && filter.subtypes.as_slice() == [crate::types::Subtype::Adventure]

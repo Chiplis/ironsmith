@@ -1,0 +1,5 @@
+# Kelpa verification
+
+* 39828 Luck Bobblehead. Six rolls of 6 in a second activation after an earlier 6 do not win, as expected. In a fresh game, seven forced rolls of 6 in one resolution produce seven completed rolls but fail to set the controller's win flag. The forced results are queued individually in GameState. The independent count test for 39827 now isolates determination of X at resolution.
+* 39809 Lozhan, Dragons’ Legacy. A Dragon cast puts the trigger on the stack, but the controller is not offered as a target. The generated ability has an empty choices list and DealDamageEffect uses Object, with no Target wrapper. Both players and ordinary creatures and planeswalkers should be available while a commander creature is excluded.
+* 39417 Lodestone Bauble. Using the printed program after sacrifice, a basic land returns correctly, then neither player draws after resolving next upkeep's delayed ability. The zero-target case also produced no draw. The fixture now uses full activation to rule out missing target metadata from direct staging.

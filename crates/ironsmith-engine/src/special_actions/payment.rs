@@ -106,6 +106,30 @@ pub(super) fn check_special_action_payment(
         }
         return Err(ActionError::CantPayCost);
     }
+    // Starting the action leaves the mana to its payment prompt, but whatever
+    // else it costs must already be payable.
+    if crate::decision::mana_payment_is_assumed()
+        && let ironsmith_core::TotalCostKind::All(components) = payment.cost.kind()
+        && components.iter().any(|component| component.mana_cost_ref().is_some())
+    {
+        let other: Vec<_> = components
+            .iter()
+            .filter(|component| component.mana_cost_ref().is_none())
+            .cloned()
+            .collect();
+        if other.is_empty() {
+            return Ok(());
+        }
+        return check_special_action_payment(
+            game,
+            player,
+            &SpecialActionPayment {
+                source: payment.source,
+                cost: crate::cost::TotalCost::from_costs(other),
+                reason: payment.reason,
+            },
+        );
+    }
     // Pure mana totals have a fast existential query. Combine components so a
     // single source cannot be counted independently for two mana costs.
     if let ironsmith_core::TotalCostKind::All(components) = payment.cost.kind() {
@@ -488,6 +512,73 @@ mod tests {
             );
             assert_eq!(game.object(card).unwrap().zone, zone);
         }
+    }
+
+    #[derive(Default)]
+    struct CancelUnfunded { prompts: usize }
+    impl DecisionMaker for CancelUnfunded {
+        fn decide_mana_payment(
+            &mut self,
+            _game: &GameState,
+            ctx: &crate::decisions::context::ManaPaymentContext,
+        ) -> ManaPaymentResponse {
+            self.prompts += 1;
+            assert!(!ctx.plan.payable, "nothing can fund this payment");
+            ManaPaymentResponse::Cancel
+        }
+    }
+
+    #[test]
+    fn a_special_action_can_be_started_without_mana_and_cancelled() {
+        for kind in 0..4 {
+            let (mut game, player, card, action) = setup(kind);
+            for land in game.battlefield.iter().copied().collect::<Vec<_>>() {
+                game.tap(land);
+            }
+            let zone = game.object(card).unwrap().zone;
+            let special = crate::decision::LegalAction::SpecialAction(action.clone());
+            // The affordable menu, which automated players use, still omits it.
+            assert!(!crate::decision::compute_legal_actions(&game, player).unwrap().contains(&special));
+            assert_eq!(can_perform_check(&action, &game, player), Err(ActionError::CantPayCost));
+            assert_eq!(can_announce(&action, &game, player), Ok(()));
+            let mut dm = CancelUnfunded::default();
+            crate::game_loop::apply_priority_response_with_dm(
+                &mut game,
+                &mut crate::triggers::TriggerQueue::new(),
+                &mut crate::game_loop::PriorityLoopState::new(2),
+                &crate::game_loop::PriorityResponse::PriorityAction(special),
+                &mut dm,
+            )
+            .expect("cancelling returns to priority");
+            assert_eq!(dm.prompts, 1, "kind {kind}: the payment prompt opened");
+            assert_eq!(game.object(card).unwrap().zone, zone);
+            assert_eq!(game.turn.priority_player, Some(player));
+            // Timing is still required: mana is the only thing assumed.
+            game.turn.priority_player = Some(PlayerId::from_index(1));
+            assert!(can_announce(&action, &game, player).is_err());
+        }
+    }
+
+    #[test]
+    fn starting_a_special_action_still_requires_its_non_mana_costs() {
+        let (mut game, player, card, _) = setup(3);
+        for land in game.battlefield.iter().copied().collect::<Vec<_>>() {
+            game.tap(land);
+        }
+        let payment = SpecialActionPayment {
+            source: card,
+            cost: crate::cost::TotalCost::from_costs(vec![
+                crate::costs::Cost::mana(ManaCost::new().add_generic(2)),
+                crate::costs::Cost::life(3),
+            ]),
+            reason: crate::costs::PaymentReason::Other,
+        };
+        let assumed = |game: &GameState| crate::decision::with_assumed_mana_for_presentation(
+            || check_special_action_payment(game, player, &payment));
+        assert!(check_special_action_payment(&game, player, &payment).is_err());
+        assert_eq!(assumed(&game), Ok(()));
+        game.player_mut(player).unwrap().life = 2;
+        assert!(assumed(&game).is_err());
     }
 
     #[test]

@@ -846,13 +846,27 @@ pub fn resolve_condition_from_predicate(
             count,
             comparison,
             display,
-        } => Condition::CountComparison {
-            count: count.clone(),
-            comparison: comparison.clone(),
-            display: display
-                .as_ref()
-                .map(|display| capitalize_counted_subtypes(display, count)),
-        },
+        } => {
+            let mut count = count.clone();
+            // The comparison set remains in its own zone, but the name
+            // being compared comes from the preceding object reference.
+            if let crate::static_abilities::AnthemCountExpression::MatchingFilter(filter) = &mut count
+                && let Some(tag) = saved_last_tag
+            {
+                for constraint in &mut filter.tagged_constraints {
+                    if constraint.relation == TaggedOpbjectRelation::SameNameAsTagged
+                        && constraint.tag.as_str() == crate::tag::CompilerReferenceTag::It.as_str()
+                    {
+                        constraint.tag = tag.clone().into();
+                    }
+                }
+            }
+            Condition::CountComparison {
+                display: display.as_ref().map(|display| capitalize_counted_subtypes(display, &count)),
+                count,
+                comparison: comparison.clone(),
+            }
+        }
         PredicateAst::Bound(condition) => condition.as_ref().clone(),
         PredicateAst::YouControl(filter) => Condition::YouControl(filter.clone()),
         PredicateAst::TurnEvents(TurnEventPredicateAst::AttackedThisTurn) => {

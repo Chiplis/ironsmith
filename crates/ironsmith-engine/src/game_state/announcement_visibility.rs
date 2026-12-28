@@ -26,7 +26,7 @@ pub(super) struct LibraryTopIdentityState {
 impl GameState {
     /// The public reveal is a continuous rule. Merely letting one player look
     /// at their top card does not create a public reveal epoch (CR 401.6).
-    fn library_top_is_publicly_revealed(&self, player: PlayerId) -> bool {
+    pub(super) fn library_top_is_publicly_revealed(&self, player: PlayerId) -> bool {
         use crate::static_abilities::StaticAbilityId as Id;
         self.static_library_top_visible_during_announcements(player)
             && self.battlefield.iter().any(|source| {

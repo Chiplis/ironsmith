@@ -17,6 +17,7 @@ fn allowance_name(allowance: LoyaltyActivationAllowance) -> &'static str {
     match allowance {
         LoyaltyActivationAllowance::ExtraActivation => "extra",
         LoyaltyActivationAllowance::InstantSpeed => "instant",
+        LoyaltyActivationAllowance::TwiceThisTurn => "twice",
     }
 }
 

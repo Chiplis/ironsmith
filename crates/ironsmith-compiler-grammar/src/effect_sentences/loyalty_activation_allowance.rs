@@ -161,7 +161,7 @@ pub(super) fn parse(tokens: &[OwnedLexToken]) -> Result<Option<EffectAst>, CardT
         let Some(scope) = parse_scope(&rest[..index]) else {
             return Ok(None);
         };
-        return Ok(Some(effect(scope, LoyaltyActivationAllowance::ExtraActivation)));
+        return Ok(Some(effect(scope, LoyaltyActivationAllowance::TwiceThisTurn)));
     }
     if let Some((index, (), tail)) = primitives::find_prefix(rest, || {
         (

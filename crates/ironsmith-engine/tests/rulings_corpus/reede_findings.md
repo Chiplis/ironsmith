@@ -1,0 +1,8 @@
+* 66975 is a historical wording check. The Fugitive Doctor grants a fixed flashback cost of {2}{R}{G} today. The ruling speaks of paying for only one half. The test checks Fire and Ice as separate cast routes, requires the fixed price for either, and checks only that half’s mana value on the stack. The price wording should be reviewed separately from an engine failure.
+
+* Wave 26g, The Royal Scions 67426–27 observed eight cards drawn but no reflexive trigger, and three cards drawn with a trigger. Expected the reverse. Check whether the reflexive condition counts actual draw events or uses the original instruction.
+* The Motherlode 67261 allowed a nonflying creature to block after land destruction. Compare the invalid target control 67256.
+* The Tarrasque 67493 and Thief of Existence 67785 were not offered to cast despite funding. Neither reached the behavior under test. Check cast prerequisites before attributing these to the engine.
+* Updated Saga counter placement, split spell damage assignment, upkeep timing and alternative discard choices. For Soul Stone 67465 only the targeted creature needs to return. A copied legendary artifact can independently go to the graveyard.
+
+* Wave 26i confirmed a price mismatch on The Fugitive Doctor 66975. Both cast routes for Fire // Ice were unavailable with {U}{R} and offered after adding {1}{G}. The first completed announcement left two of those four mana unspent. The current granted flashback price is the fixed {2}{R}{G} for either half, while the spell's mana value is 2. The test now records both halves before asserting. Inspect the permission and payment paths in decision/mana.rs, especially whether the chosen route falls back to the printed cost when split-face characteristics are applied.

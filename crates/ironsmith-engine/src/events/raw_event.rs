@@ -20,6 +20,9 @@ pub struct RawEvent {
     /// cannot prove that one triggered ability triggered another ability.
     direct_trigger_invocation: bool,
     trigger_entry_announced: bool,
+    /// Only the trigger's private event clone carries this binding. Its X
+    /// follows the cast spell, not the source that created the trigger.
+    pub(crate) uses_cast_spell_x: bool,
     provenance: ProvNodeId,
     /// Branch-local proof of the requested observer families. Ordinary-only
     /// matching must not suppress a later request for delayed observers.
@@ -88,6 +91,7 @@ impl RawEvent {
             occurrence: Arc::new(()),
             direct_trigger_invocation: false,
             trigger_entry_announced: false,
+            uses_cast_spell_x: false,
             provenance,
             ordinary_triggers_captured: false,
             delayed_triggers_captured: false,
@@ -108,6 +112,7 @@ impl RawEvent {
             occurrence: Arc::new(()),
             direct_trigger_invocation: false,
             trigger_entry_announced: false,
+            uses_cast_spell_x: false,
             provenance,
             ordinary_triggers_captured: false,
             delayed_triggers_captured: false,
@@ -418,6 +423,7 @@ impl RawEvent {
             occurrence: self.occurrence.clone(),
             direct_trigger_invocation: self.direct_trigger_invocation,
             trigger_entry_announced: self.trigger_entry_announced,
+            uses_cast_spell_x: self.uses_cast_spell_x,
             provenance: self.provenance,
             ordinary_triggers_captured: self.ordinary_triggers_captured,
             delayed_triggers_captured: self.delayed_triggers_captured,

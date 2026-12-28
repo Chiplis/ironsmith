@@ -1,0 +1,6 @@
+# Linked exile, wave 12c
+
+Seven failures in 86 cases support two distinct discrepancies.
+
+* **Quarantine Field, 51157 and 51152.** The target requirements for the compiled trigger with two isolation counters allow at most one target. Supplying two opposing Soul Wardens directly to the resolution probe exiled the first and left the second on the battlefield. The one-permanent probes 51153 and 51156 passed. Inspect the compiled per-counter repeat and the maximum on its inner target. The second failure occurs before the simultaneous return test. Neither the timing of those returns nor the impact of removing counters after announcement is established by this run.
+* **Yannik, 76294.** A creature with printed power 2 and three +1/+1 counters should supply five counters. The reflexive trigger's distribution decision requested two. This is consistent with looking up power in exile instead of taking the last battlefield value. The unmodified power-2 control passed. The same modified-power setup stopped 76293, 76295, 76296 and 76297. Those cases now use printed power 5 to isolate target legality, selection and distribution. Case 76294 retains the modified creature and checks its power before exile.

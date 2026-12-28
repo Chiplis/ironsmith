@@ -1,0 +1,3 @@
+### Exterminator Magmarch
+
+**22183**. In a three-player game, Agony Warp targeted a single opposing creature twice. Another opponent controlled an eligible creature. The cast produced a spell and a trigger. After the original spell was countered and the trigger resolved, the stack was empty where a copy targeting the second opponent's creature twice was expected. Negative controls for two distinct targets and absence of another eligible opponent generated no trigger. Inspect the on-cast trigger's access to the original spell after countering. The fixture now reports each stack size explicitly.

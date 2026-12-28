@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { createOptimisticMatch } from '../src/lib/optimistic-match.js';
+import { createActionDraft, isDraftedAction } from '../src/lib/action-draft.js';
 
 const optimisticSource = readFileSync(new URL('../src/hooks/peer-lobby/optimistic-state.js', import.meta.url), 'utf8')
   .replace(/import[\s\S]*?from\s+['"][^'"]+['"];\s*/g, '')
@@ -17,19 +18,20 @@ function harness() {
   let matchId = 'match', recovery = async () => { calls.push('timeout submitted'); };
   const state = { decision: { kind: 'priority', player: 0 }, perspective: 0, stack_size: 1 };
   const visible = {
-    supportsRuntimeBranches: true, uiState: async () => state,
+    supportsRuntimeBranches: true, getPaymentDisclosureForCommand: async () => null, uiState: async () => state,
     forkRuntimeBranch: async () => ({ uiState: async () => state,
       copyToVisible: async () => state, release: async () => {} }),
   };
   const session = { current: { matchStarted: true, localPlayerIndex: 0, lastAppliedSequence: 249 } };
   const context = {
-    createOptimisticMatch, setTimeout, clearTimeout, AbortController, console,
+    createOptimisticMatch, createActionDraft, isDraftedAction, setTimeout, clearTimeout, AbortController, console,
     useRef: value => ({ current: value }),
     useState: value => { const slot = states.length; states.push(value); return [value, next => { states[slot] = next; }]; },
     useEffect: () => {}, isTrustedMultiplayerSecurityMode: () => false,
     sessionSecurityMode: () => 'verified', isMatchDisputed: value => Boolean(value.matchDisputed),
     isForfeitCommand: command => command.type === 'forfeit_player', PROTOCOL_VERSION: 15,
     calculateOptimisticAction: async () => null, isDecisionCommandCompatible: () => true,
+    isNonDispatchSyncCommand: () => false,
     wireStablePayload: value => value, randomAuditHex: () => 'candidate',
     canonicalMultiplayerPayload: JSON.stringify,
     recordPeerSyncPerf: () => {}, toErrorMessage: error => error.message,

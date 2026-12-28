@@ -1414,6 +1414,8 @@ struct EffectTimestamps {
     /// Timestamps for when auras/equipment became attached.
     /// Per Rule 613.7e, attachments get a new timestamp when attached.
     attachment_timestamps: crate::FxPersistentMap<ObjectId, u64>,
+    /// Reconfigure creates one layer-4 effect for the lifetime of this attachment.
+    reconfigure_effects: crate::FxPersistentMap<ObjectId, ContinuousEffectId>,
     /// Attachments made by a single simultaneous action share this moment,
     /// independently of the order assigned to their layer timestamps (CR 702.16p).
     attachment_moments: crate::FxPersistentMap<ObjectId, u64>,
@@ -1743,6 +1745,17 @@ impl ContinuousEffectManager {
                 effect.source = new;
                 changed = true;
             }
+            // An as-entry copy can last until this permanent turns face
+            // down. Bind the duration to the same battlefield incarnation
+            // as the copy target, not the spell that ceased to exist.
+            if let Until::ForAsLongAs(ironsmith_core::ContinuousDurationPredicate::ObjectFaceUp(
+                ironsmith_core::ContinuousDurationObject::Specific(id),
+            )) = &mut effect.duration
+                && *id == old
+            {
+                *id = new;
+                changed = true;
+            }
             if let Some(owner) = effect.linked_exile_self_grant_owner.as_mut()
                 && owner.host == old
             {
@@ -2004,10 +2017,17 @@ impl ContinuousEffectManager {
 
     /// Remove all effects whose outer duration ends with the current turn.
     pub fn cleanup_end_of_turn(&mut self) {
+        self.cleanup_ending_turn(None);
+    }
+
+    pub(crate) fn cleanup_ending_turn(&mut self, turn: Option<u32>) {
         let effects = Arc::make_mut(&mut self.effects);
         let before = effects.len();
         effects.retain(|effect| {
-            !(effect.duration == Until::YourNextUpkeepEnd && effect.expires_end_of_turn != u32::MAX)
+            // CR 514.2. The prediction is corrected at every turn start.
+            // Retire the effect now, before cleanup SBAs and priority.
+            !(effect.duration == Until::YourNextTurnEnd && turn == Some(effect.expires_end_of_turn))
+            && !(effect.duration == Until::YourNextUpkeepEnd && effect.expires_end_of_turn != u32::MAX)
             && !matches!(
                 effect.duration,
                 Until::EndOfTurn | Until::EndOfTurnOrAnyPlayerRolls { .. }
@@ -2197,6 +2217,27 @@ impl ContinuousEffectManager {
         self.timestamps.timestamp_changes.record(attachment_id);
     }
 
+    /// CR 702.151b creates a continuous effect when the permanent attaches.
+    /// It survives losing reconfigure, but a later animation can override it.
+    pub(crate) fn begin_reconfigure(&mut self, attachment: ObjectId, controller: PlayerId) {
+        let mut effect = ContinuousEffect::from_resolution(
+            attachment,
+            controller,
+            vec![attachment],
+            Modification::RemoveCardTypes(vec![CardType::Creature]),
+        );
+        effect.timestamp = self.get_attachment_timestamp(attachment)
+            .expect("attachment timestamp recorded before reconfigure");
+        let id = self.add_effect(effect);
+        self.timestamps.reconfigure_effects.insert(attachment, id);
+    }
+
+    pub(crate) fn end_reconfigure(&mut self, attachment: ObjectId) {
+        if let Some(id) = self.timestamps.reconfigure_effects.remove(&attachment) {
+            self.remove_effect(id);
+        }
+    }
+
     /// Get the timestamp for when an object entered its current zone.
     pub fn get_entry_timestamp(&self, object_id: ObjectId) -> Option<u64> {
         self.timestamps.object_entry_timestamps.get(&object_id).copied()
@@ -2255,6 +2296,7 @@ impl ContinuousEffectManager {
 
     /// Remove timestamp tracking for an object (when it leaves the zone).
     pub fn remove_timestamps(&mut self, object_id: ObjectId) {
+        self.end_reconfigure(object_id);
         self.timestamps.object_entry_timestamps.remove(&object_id);
         self.timestamps.object_entry_moments.remove(&object_id);
         self.timestamps.counter_timestamps
@@ -2643,6 +2685,18 @@ pub(crate) fn replace_card_types_and_prune_subtypes(
     subtypes: &mut SharedVec<Subtype>,
     replacement: &[CardType],
 ) {
+    // CR 205.1b: becoming an "artifact creature" preserves the
+    // object's other card types and subtypes, including Aura.
+    if replacement.len() == 2 && replacement.contains(&CardType::Artifact)
+        && replacement.contains(&CardType::Creature)
+    {
+        for &ty in replacement {
+            if !card_types.contains(&ty) {
+                card_types.push(ty);
+            }
+        }
+        return;
+    }
     let prior_types = card_types.clone();
     let mut replaced = replacement.to_vec();
     for spell_type in [CardType::Instant, CardType::Sorcery] {
@@ -3842,34 +3896,6 @@ pub(crate) fn update_world_supertype_since(
     }
 }
 
-fn object_has_reconfigure_ability(object: &Object) -> bool {
-    object.abilities.iter().any(|ability| {
-        if crate::runtime_display::ability_surface_text(ability).starts_with("Reconfigure ") {
-            return true;
-        }
-        matches!(
-            &ability.kind,
-            crate::ability::AbilityKind::Activated(activated)
-                if activated
-                    .effects
-                    .iter()
-                    .any(|effect| effect.downcast_ref::<crate::effects::ReconfigureEffect>().is_some())
-        )
-    })
-}
-
-fn apply_reconfigure_attached_type_rule(object: &Object, chars: &mut CalculatedCharacteristics) {
-    if object.attached_to.is_some()
-        && chars.subtypes.contains(&Subtype::Equipment)
-        && (object.card_types.contains(&CardType::Creature)
-            || object_has_reconfigure_ability(object))
-    {
-        chars
-            .card_types
-            .retain(|card_type| *card_type != CardType::Creature);
-    }
-}
-
 /// CR 701.54c: the Ring emblem's "Your Ring-bearer is legendary" is a
 /// layer-4 effect that applies while the permanent is its controller's
 /// Ring-bearer. Being a Ring-bearer is not a copiable value (CR 701.54b), so
@@ -4537,7 +4563,6 @@ fn calculate_characteristics_layer_batch_internal(
                     let Some(chars) = chars_by_id.get_mut(&id) else {
                         continue;
                     };
-                    apply_reconfigure_attached_type_rule(object, chars);
                     apply_ring_bearer_legendary_rule(object, chars, game);
                     publish_early(idx, chars);
                 }
@@ -4728,7 +4753,6 @@ fn calculate_characteristics_layer_batch_internal(
                 let Some(chars) = chars_by_id.get_mut(&id) else {
                     continue;
                 };
-                apply_reconfigure_attached_type_rule(object, chars);
                 apply_ring_bearer_legendary_rule(object, chars, game);
                 guards[idx].update(chars);
             }
@@ -4927,7 +4951,6 @@ fn calculate_characteristics_layer_batch_internal(
             chars.toughness = Some(lt);
             chars.record_base_pt();
         }
-        apply_reconfigure_attached_type_rule(object, chars);
         if !counters_applied_before_switch.contains(&id) {
             // Only an attachment (hone) can query another frame here.
             if !object.attachments.is_empty() {
@@ -5711,7 +5734,6 @@ fn calculate_with_layers_direct_internal(
                     publish(&chars);
                 }
                 if layer == Layer::Type {
-                    apply_reconfigure_attached_type_rule(object, &mut chars);
                     apply_ring_bearer_legendary_rule(object, &mut chars, game);
                     publish(&chars);
                 }
@@ -5889,7 +5911,6 @@ fn calculate_with_layers_direct_internal(
             );
             publish(&chars);
         } else if layer == Layer::Type {
-            apply_reconfigure_attached_type_rule(object, &mut chars);
             apply_ring_bearer_legendary_rule(object, &mut chars, game);
             publish(&chars);
         } else if layer == Layer::Ability {
@@ -6078,7 +6099,6 @@ fn calculate_with_layers_direct_internal(
         chars.toughness = Some(lt);
         chars.record_base_pt();
     }
-    apply_reconfigure_attached_type_rule(object, &mut chars);
     publish(&chars);
 
     // Apply counter modifications for Layer 7c (after other 7c effects by
@@ -6996,9 +7016,10 @@ fn continuous_duration_predicate_matches_excluding(
                     } else {
                         game
                     };
-                    view.calculated_power(lesser)
-                        .zip(view.calculated_power(greater))
-                        .is_some_and(|(lesser, greater)| lesser <= greater)
+                    // Both objects are present. A noncreature has no power,
+                    // so its value in this comparison is zero (CR 107.2).
+                    view.calculated_power(lesser).unwrap_or(0)
+                        <= view.calculated_power(greater).unwrap_or(0)
                 })
         }
     }
@@ -7027,6 +7048,19 @@ pub(crate) fn filter_matches_with_characteristics_in_context(
     game: &crate::game_state::GameState,
     filter_ctx: &crate::target::FilterContext,
 ) -> bool {
+    // Keep alternatives on this same layered view. Delegating the union
+    // to a structural object match would use printed values for base P/T.
+    if filter.any_of.iter().any(|branch| {
+        (branch.power.is_some() && branch.power_reference == crate::filter::PtReference::Base)
+            || (branch.toughness.is_some() && branch.toughness_reference == crate::filter::PtReference::Base)
+    }) {
+        let mut common = filter.clone();
+        let alternatives = std::mem::take(&mut common.any_of);
+        return filter_matches_with_characteristics_in_context(&common, object, chars, game, filter_ctx)
+            && alternatives.iter().any(|branch| {
+                filter_matches_with_characteristics_in_context(branch, object, chars, game, filter_ctx)
+            });
+    }
     match filter_matches_layered_fast(filter, object, chars, game, filter_ctx) {
         Some(true) => {}
         Some(false) => return false,
@@ -7062,14 +7096,7 @@ pub(crate) fn filter_matches_with_characteristics_in_context(
     if let Some(power_cmp) = &filter.power {
         let power = match filter.power_reference {
             crate::filter::PtReference::Effective => chars.power,
-            crate::filter::PtReference::Base => {
-                let (power_delta, _) = object.pt_counter_deltas();
-                object.power().map(|value| {
-                    ironsmith_core::quantity::clamp_i32(ironsmith_core::quantity::clamp_i64_from_i128(
-                        i128::from(value).saturating_sub(power_delta),
-                    ))
-                })
-            }
+            crate::filter::PtReference::Base => chars.base_power,
         };
         let Some(power) = power else {
             return false;
@@ -7082,14 +7109,7 @@ pub(crate) fn filter_matches_with_characteristics_in_context(
     if let Some(toughness_cmp) = &filter.toughness {
         let toughness = match filter.toughness_reference {
             crate::filter::PtReference::Effective => chars.toughness,
-            crate::filter::PtReference::Base => {
-                let (_, toughness_delta) = object.pt_counter_deltas();
-                object.toughness().map(|value| {
-                    ironsmith_core::quantity::clamp_i32(ironsmith_core::quantity::clamp_i64_from_i128(
-                        i128::from(value).saturating_sub(toughness_delta),
-                    ))
-                })
-            }
+            crate::filter::PtReference::Base => chars.base_toughness,
         };
         let Some(toughness) = toughness else {
             return false;
@@ -7830,7 +7850,7 @@ fn object_abilities_match(candidate: &Ability, template: &Ability) -> bool {
 ///
 /// CR 702.11e likewise makes losing hexproof remove every "hexproof from
 /// [quality]" ability.
-fn object_ability_matches_loss(candidate: &Ability, template: &Ability) -> bool {
+pub(crate) fn object_ability_matches_loss(candidate: &Ability, template: &Ability) -> bool {
     object_abilities_match(candidate, template)
         || matches!(
             (&candidate.kind, &template.kind),

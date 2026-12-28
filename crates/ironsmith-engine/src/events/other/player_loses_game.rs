@@ -77,7 +77,14 @@ impl ReplacementMatcher for WouldLoseGameMatcher {
         event
             .as_any()
             .downcast_ref::<PlayerLosesGameEvent>()
-            .is_some_and(|loss| loss.player == ctx.controller)
+            .is_some_and(|loss| {
+                // In Two-Headed Giant a loss by either head is a loss
+                // for the entire team. The replacement still runs once
+                // under its own controller (including draws and life loss).
+                loss.player == ctx.controller || ctx.game
+                    .two_headed_giant_team_members(ctx.controller)
+                    .is_some_and(|team| team.contains(&loss.player))
+            })
     }
 
     fn display(&self) -> String {

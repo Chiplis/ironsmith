@@ -27,6 +27,17 @@ pub(super) fn first_target_count(groups: &[&[Effect]]) -> Option<ChoiceCount> {
     first_targeted_effect(groups).and_then(|effect| effect.0.get_target_count())
 }
 
+/// A synthetic target declaration can precede the operation that actually
+/// divides a quantity. Only forward a division belonging to that same role.
+pub(super) fn first_target_distribution<'a>(
+    groups: &[&'a [Effect]],
+) -> Option<&'a crate::effect::Value> {
+    let spec = first_target_spec(groups)?;
+    groups.iter().flat_map(|group| group.iter())
+        .filter(|effect| effect.0.get_target_spec() == Some(spec))
+        .find_map(|effect| effect.0.get_target_distribution_value())
+}
+
 pub(super) fn related_object_specs(groups: &[&[Effect]]) -> Vec<ChooseSpec> {
     groups
         .iter()

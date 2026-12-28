@@ -96,6 +96,13 @@ fn read_player_owns_at_least(
     if !matches!(filter.zone, Some(zone) if zone != Zone::Battlefield) {
         return Ok(None);
     }
+    // A token moved out of the battlefield can still exist until the
+    // next SBA check, but it is never a card (CR 111.6, 111.7).
+    if filter_tokens.iter().any(|t| t.is_any_word(&["card", "cards"]))
+        && !filter_tokens.iter().any(|t| t.is_any_word(&["token", "tokens"]))
+    {
+        filter.nontoken = true;
+    }
     // The owning player subject and the "own(s)" verb.
     crate::word_claims::claim_tokens(&tokens[..=subject_len]);
     if consumed == 1 && rest[0].is_any_word(&["a", "an"]) {

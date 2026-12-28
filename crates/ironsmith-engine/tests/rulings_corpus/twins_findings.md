@@ -1,0 +1,3 @@
+# Inalla's departed Wizard
+
+In 32707 the real entry trigger went onto the stack, the nontoken Wizard received Giant Growth and a counter, then left before resolution. With Inalla still present and mana available, resolution returned ObjectNotFound for the old Wizard. The controller should still be able to pay one and copy its last copiable values (3/4, excluding temporary bonuses and counters). The live Wizard copy in 32706 and the departed donor in 42403 passed. Check snapshot selection for the triggering object in the copy-token effect, which has explicit handling for departed sources and tagged objects.

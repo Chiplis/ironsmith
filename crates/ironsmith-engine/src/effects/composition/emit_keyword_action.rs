@@ -190,16 +190,21 @@ impl EffectExecutor for KeywordActionCompletion {
         let x_value = (config.action == KeywordActionKind::Cycle)
             .then_some(ctx.x_value)
             .flatten();
+        // Discard already changed the card's identity. Observers such as
+        // "cycle another card" must filter the same hand object as the
+        // cycling card's own lookback triggers.
+        let cycled = ctx.source_snapshot.as_ref()
+            .filter(|s| config.action == KeywordActionKind::Cycle && s.zone == crate::zone::Zone::Hand)
+            .cloned();
         let event = TriggerEvent::new_with_provenance(
             KeywordActionEvent::new(config.action, ctx.controller, ctx.source, config.amount)
                 .with_object_tags(object_tags)
+                .with_snapshot(cycled.clone())
                 .with_x_value(x_value),
             ctx.provenance,
         );
         let event = if config.action == KeywordActionKind::Cycle {
-            event.with_lookback_source_snapshots(ctx.source_snapshot.iter()
-                .filter(|snapshot| snapshot.zone == crate::zone::Zone::Hand)
-                .cloned().collect())
+            event.with_lookback_source_snapshots(cycled.into_iter().collect())
         } else { event };
         PublishKeywordActionCompletion(event).execute_child_with_outputs(game, ctx)
     }

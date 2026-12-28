@@ -1,3 +1,4 @@
+import { isPermanentAction } from "@/lib/battlefield-actions";
 import useUiText from "@/i18n/useUiText";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { X } from "lucide-react";
@@ -76,13 +77,7 @@ function buildActivatableMap(decision, perspective) {
     || !Array.isArray(decision.actions)
   ) return map;
   for (const action of decision.actions) {
-    if (
-      (action.kind === "activate_ability"
-        || action.kind === "activate_mana_ability"
-        || action.kind === "untap_land"
-        || action.kind === "turn_face_up")
-      && action.object_id != null
-    ) {
+    if (isPermanentAction(action)) {
       const objectId = Number(action.object_id);
       if (!map.has(objectId)) map.set(objectId, []);
       map.get(objectId).push(action);

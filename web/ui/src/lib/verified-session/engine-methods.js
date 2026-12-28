@@ -73,6 +73,7 @@ export const WORKER_METHODS = [
   "exportManaPaymentOptionsRequest",
   "getPaymentActivationOptions",
   "getPaymentDisclosureForCommand",
+  "setActionDraftMode",
   "retainPaymentDisclosure",
   "beginPaymentAnalysis",
   "analyzePayment",

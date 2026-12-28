@@ -1,0 +1,3 @@
+- **19569 Egon, God of Death** — the one card in the controller's graveyard no longer remained there after the actual upkeep trigger resolved. Exiling exactly two is impossible, so that card should stay, Egon should be sacrificed and the player should draw. The library had eight cards. Added diagnostics for the resulting zones and draw count.
+- **50711 Psychic Surgery** — after an opponent shuffled a single card, the trigger resolved with affirmative choices but no card reached exile. Related probe 50713 also failed with a longer library and a preferred card. Added diagnostics for look and partition choices.
+- **52203 Raven Familiar** — using a trigger index can inadvertently select echo. Switched to actual entry for the rerun.

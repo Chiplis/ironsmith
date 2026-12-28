@@ -397,6 +397,13 @@ pub fn parse_subject_words(words: &[&str]) -> SubjectAst {
             },
         );
     }
+    if let [source @ .., "controller"] = slice
+        && !source.is_empty()
+        && (source.starts_with(&["this"]) || crate::util::is_source_reference_words(source))
+    {
+        crate::word_claims::claim_words(slice);
+        return SubjectAst::Player(PlayerAst::SourceController);
+    }
     if prefix_one_of(
         slice,
         &[
@@ -404,9 +411,7 @@ pub fn parse_subject_words(words: &[&str]) -> SubjectAst {
             &["her", "controller"],
             &["his", "controller"],
         ],
-    ) || (permission_shapes::prefix_words(slice, &["this"])
-        && permission_shapes::suffix_words(slice, &["controller"]))
-        || suffix_one_of(slice, &[&["its", "controller"], &["their", "controller"]])
+    ) || suffix_one_of(slice, &[&["its", "controller"], &["their", "controller"]])
     {
         return SubjectAst::Player(PlayerAst::ItsController);
     }

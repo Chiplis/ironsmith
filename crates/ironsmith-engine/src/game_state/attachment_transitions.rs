@@ -42,6 +42,7 @@ impl GameState {
         remains_unattached: bool,
     ) {
         self.mark_continuous_state_dirty();
+        self.effect_store.continuous_effects.end_reconfigure(detached.attachment);
         match detached.previous_target {
             AttachmentTarget::Object(id) => {
                 if let Some(parent) = self.object_mut(id) {
@@ -120,6 +121,7 @@ impl GameState {
 
     fn commit_silent_detachment(&mut self, detached: Detachment) {
         self.mark_continuous_state_dirty();
+        self.effect_store.continuous_effects.end_reconfigure(detached.attachment);
         match detached.previous_target {
             AttachmentTarget::Object(id) => {
                 if let Some(parent) = self.object_mut(id) {
@@ -157,6 +159,16 @@ impl GameState {
         {
             return true;
         }
+        // Take the ability and controller before attachment changes the
+        // Equipment's characteristics. An Equipment can also attach by
+        // means other than activating its reconfigure ability.
+        let reconfigure = if self.current_has_subtype(attachment, crate::types::Subtype::Equipment)
+            && crate::effects::permanents::attachment_has_reconfigure_ability(self, attachment)
+        {
+            self.object(attachment).map(|object| self.controller_of(object))
+        } else {
+            None
+        };
         if let Some(detached) = self.capture_detachment(attachment) {
             let lookback = self.trigger_source_lookback_snapshots();
             self.commit_detachment(detached, lookback, false);
@@ -188,6 +200,9 @@ impl GameState {
         self.effect_store
             .continuous_effects
             .record_attachment(attachment);
+        if let Some(controller) = reconfigure {
+            self.effect_store.continuous_effects.begin_reconfigure(attachment, controller);
+        }
         if let Some(snapshot) = self
             .object(attachment)
             .map(|object| self.cached_object_snapshot_with_calculated_characteristics(object))

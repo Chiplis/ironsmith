@@ -736,6 +736,30 @@ pub(crate) fn simple_modal_mana_cost_branches(
     let mut has_mana = false;
     let mut branches = Vec::new();
     for mode in &modal.modes {
+        // Keep "reveal a ... card" together as one ordered nonmana cost.
+        // The alternative mana branch must be funded on top of the base price.
+        if let [select, reveal] = mode.effects.as_slice()
+            && let Some(choice) = select.downcast_ref::<crate::effects::ChooseObjectsEffect>()
+            && let Some(reveal) = reveal.downcast_ref::<crate::effects::RevealTaggedEffect>()
+            && choice.tag == reveal.tag
+        {
+            // CR 601.2a puts the proposed spell on the stack before
+            // paying. A hand preflight must not let a matching spell
+            // reveal itself while the legal action is still being built.
+            let mut selection = choice.clone();
+            if selection.filter.zone == Some(crate::zone::Zone::Hand) {
+                selection.filter.other = true;
+            }
+            let ordered = crate::effect::Effect::new(
+                crate::effects::SequenceEffect::new(vec![
+                    crate::effect::Effect::new(selection),
+                    mode.effects[1].clone(),
+                ])
+            );
+            let component = crate::costs::Cost::try_effect(ordered).ok()?;
+            branches.push((mode.source_text.clone(), vec![component]));
+            continue;
+        }
         // Multi-effect programs can carry ordered outcome dependencies. Leave
         // them intact until their payment contributions can preserve those facts.
         if mode.effects.len() != 1 {

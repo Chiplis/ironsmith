@@ -32,7 +32,11 @@ pub(crate) fn hash_effect(state: &mut impl Hasher, effect: &crate::Effect) {
     if crate::effects::cards::hash_scalar(effect, state) {
         return;
     }
-    if let Some(wrapper) = effect.downcast_ref::<TaggedEffect>() {
+    if let Some(initiative) = effect.downcast_ref::<crate::effects::TakeInitiativeEffect>() {
+        // The designation is the same source for all attacking controllers,
+        // but each controller who connected gets a separate transfer.
+        initiative.player.hash(state);
+    } else if let Some(wrapper) = effect.downcast_ref::<TaggedEffect>() {
         (&wrapper.tag, wrapper.outcome_only, &wrapper.action).hash(state);
     } else if let Some(wrapper) = effect.downcast_ref::<WithIdEffect>() {
         wrapper.id.hash(state);

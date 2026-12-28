@@ -292,11 +292,9 @@ pub fn parse_effect_with_verb(
                 }
                 Ok(EffectAst::subject_verb_grant_abilities_to_target(target, abilities, duration))
             } else if let Some(unblocked_duration) = may_assign_as_unblocked_body(tokens) {
-                // "You may have this creature assign its combat damage this
-                // turn as though it weren't blocked." (Gurzigost): a resolving
-                // grant of the optional unblocked assignment (CR 510.1c); the
-                // choice itself stays with the creature's controller as
-                // combat damage is assigned.
+                // The enclosing "you may have" already offers the choice
+                // as the effect resolves. Once accepted, the assignment for
+                // this turn is mandatory, with no second choice (CR 510.1c).
                 let target = match subject {
                     Some(SubjectAst::This) => TargetAst::Source(span_from_tokens(tokens)),
                     _ => TargetAst::Tagged(crate::tag::CompilerReferenceTag::It.bind(), span_from_tokens(tokens)),
@@ -305,7 +303,7 @@ pub fn parse_effect_with_verb(
                     target,
                     vec![crate::cards::builders::GrantedAbilityAst::StaticAbility(Box::new(
                         crate::cards::builders::StaticAbilityAst::Static(
-                            crate::model::CompilerStaticAbilityCore::may_assign_damage_as_unblocked(),
+                            crate::model::CompilerStaticAbilityCore::assigns_damage_as_unblocked(),
                         ),
                     ))],
                     unblocked_duration,

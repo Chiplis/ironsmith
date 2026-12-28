@@ -1,0 +1,8 @@
+## Multiplayer decisions
+
+* **8175, 15465, 48661, 65854, 53328, 72845.** The first willing player ends the choice sequence. Three-seat counter tests offer A then B, skipping C. Kraken and Devil offer B alone. The rulings allow C to participate too. The all-decline control advances through the seats. Brain Gorgers, Dash Hopes and Reservoir Kraken have a compiled `ForPlayersEffect` with `stop_after_first_happened` set. The loop in `effects/composition/for_players.rs` explicitly breaks on this flag. Check the compiler's selection of this flag for each wording.
+* **8177, 15467.** With B unable to sacrifice or pay life, the spell remains on the stack even when C is willing and able. No illegal offer to B was logged. Check whether skipping an unpayable option counts as success in the same loop.
+* **16055, 49599.** Decoy Gambit and Polygraph Orb move a selected resource before the next opponent makes a decision. The test watches both hands or battlefield objects while choices are pending. Decoy Gambit's compiled player loop specifies sequential execution. The rulings require all decisions before the simultaneous moves. For **16056–16057**, after the first target leaves or changes control, the remaining opponent gets a prompt but the caster draws zero cards despite their selection. Inspect the binding of the remaining target and the draw alternative.
+* **50352.** Professor Onyx also reported early movement. The fixture previously watched resources through all seven rounds. It now limits this check to the first round. Confirm on rerun before attributing this one to the engine.
+
+Rottenmouth Viper failures in this run were missing-event errors. The revised fixture declares an attacker to provide the triggering object.

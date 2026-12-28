@@ -955,6 +955,7 @@ async function handleInit(msg = {}) {
       exactBuildSnapshots: exactSnapshotRuntime !== null,
       exactSnapshotBuildId: exactSnapshotRuntime?.buildId ?? null,
       runtimeBranches: typeof game.exchangeRuntimeSavepoint === "function",
+      actionDrafts: typeof game.setActionDraftMode === "function",
       embeddedCardCatalog: embeddedCardIndex !== null });
     outcome = 'ok';
   } catch (err) {

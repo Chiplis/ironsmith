@@ -1,0 +1,1 @@
+- 43667 Morophon, the Boundless. The Elf hybrid probe was legal with two colorless mana, unlike the Dragon control, yet two mana remained after the attempt. Explicitly select white and blue for the two hybrid pips where offered and check that the cast actually completes. If both mana still remain, check whether the reduction also removes the two generic mana.

@@ -358,7 +358,7 @@ pub fn parse_copy_modifier_words(tail_words: &[&str]) -> Result<CopyModifierSpec
         crate::word_claims::claim_words(&modifier_words[start - usize::from(verb)..start + 2]);
         push_unique(
             &mut spec.granted_abilities,
-            StaticAbility::keyword_marker(format!("toxic {amount}")),
+            StaticAbility::toxic(amount),
         );
     }
 

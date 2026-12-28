@@ -108,6 +108,12 @@ impl EffectExecutor for BecomeForetoldEffect {
             if card.zone != Zone::Exile || card.kind != crate::object::ObjectKind::Card {
                 continue;
             }
+            // CR 702.143d gives the owner a look permission independently
+            // of who selected the card before it went to exile.
+            let owner = card.owner;
+            if game.is_face_down(id) {
+                game.grant_face_down_exile_view(id, owner);
+            }
             if !game.is_foretold(id) {
                 game.set_foretold(id);
                 count += 1;
@@ -125,17 +131,13 @@ impl EffectExecutor for BecomeForetoldEffect {
                     .map(|cost| crate::object::SharedValue::to_owned_value(cost))
                     .or_else(|| obj.mana_cost_owned());
                 if let Some(mana_cost) = mana_cost {
-                    obj.alternative_casts.retain(|method| {
-                        !matches!(
-                            method,
-                            crate::alternative_cast::AlternativeCastingMethod::Foretell { .. }
-                        )
-                    });
-                    obj.alternative_casts.push(
-                        crate::alternative_cast::AlternativeCastingMethod::Foretell {
-                            cost: mana_cost.reduce_generic(reduction),
-                        },
-                    );
+                    // A granted foretell cost coexists with the printed one.
+                    let method = crate::alternative_cast::AlternativeCastingMethod::Foretell {
+                        cost: mana_cost.reduce_generic(reduction),
+                    };
+                    if !obj.alternative_casts.contains(&method) {
+                        obj.alternative_casts.push(method);
+                    }
                     game.set_foretold_face_cost_reduction(id, reduction);
                 }
             }

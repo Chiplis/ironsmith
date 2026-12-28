@@ -430,23 +430,8 @@ fn triggering_object_entered_transformed(
     let Some(object_id) = triggering_event.and_then(|event| event.object_id()) else {
         return false;
     };
-    let Some(object) = game.object(object_id) else {
-        return false;
-    };
-    if object.linked_face_layout != crate::card::LinkedFaceLayout::TransformLike
-        || game.transform_count(object_id) != 0
-    {
-        return false;
-    }
-    let Some(current) = game.displayed_face_definition(object) else {
-        return false;
-    };
-    let Some(other) = game
-        .linked_face_definition_by_name_or_id(object.other_face_name.as_deref(), object.other_face)
-    else {
-        return false;
-    };
-    game.linked_face_is_back(current.card.id, other.card.id)
+    // Modal back faces share the TransformLike layout but aren't transformed.
+    game.transform_count(object_id) == 0 && game.is_transformed_permanent(object_id)
 }
 
 fn triggering_spell_was_kicked(game: &GameState, triggering_event: Option<&TriggerEvent>) -> bool {
@@ -2109,6 +2094,16 @@ fn compare_resolved_values(
     ctx: &ExecutionContext,
 ) -> Result<bool, ExecutionError> {
     use crate::effect::ValueComparisonOperator as Op;
+    // "An opponent lost N or more life" must be true for a single
+    // opponent. Amounts used outside this predicate still sum the losses.
+    if let (Value::LifeLostThisTurn(PlayerFilter::Opponent), Op::GreaterThanOrEqual, Value::Fixed(minimum))
+        = (left.unhinted(), operator, right.unhinted())
+    {
+        return Ok(game.historical_opponents(ctx.controller, Some(ctx.source)).any(|opponent| {
+            i64::from(game.turn_store.turn_history.total_life_lost_for_players(&[opponent]))
+                >= i64::from(*minimum)
+        }));
+    }
     // The compiler represents a cast ordinal as equality with the number
     // of earlier casts in its category. The event must qualify for that
     // same category before the count can establish an ordinal.
@@ -2869,18 +2864,22 @@ fn creatures_dealt_damage_by_source_died_this_turn(
 }
 
 fn creature_card_was_put_into_your_graveyard_this_turn(game: &GameState, player: PlayerId) -> bool {
-    let Some(player_state) = game.player(player) else {
-        return false;
-    };
-    player_state.graveyard.iter().any(|card_id| {
-        game.object(*card_id).is_some_and(|object| {
-            game.object_has_card_type(object.id, crate::types::CardType::Creature)
-                && game
-                    .turn_store
-                    .turn_history
-                    .object_was_put_into_graveyard_this_turn(object.stable_id)
-        })
-    })
+    // A later move cannot undo the graveyard arrival. Match the card as it
+    // arrived, even if it has since gone to exile or the command zone.
+    let mut filter = crate::filter::ObjectFilter::creature();
+    filter.zone = None;
+    filter.owner = Some(PlayerFilter::You);
+    filter.set_explicit_card_noun(true);
+    crate::turn_history::resolve_turn_history_count(
+        game,
+        &ironsmith_core::TurnHistoryCount::MovedZones {
+            filter,
+            from: None,
+            to: Some(Zone::Graveyard),
+        },
+        &FilterContext::new(player),
+        None,
+    ) > 0
 }
 
 fn source_crewed_by_exactly(
@@ -3225,25 +3224,34 @@ fn evaluate_turn_history_condition(
     Ok(match condition {
         TurnHistoryCondition::CastFromZone(origin) => qualified_cast_origin_matches(game, origin, ctx),
         TurnHistoryCondition::SpellsCastLastTurnAtLeast(count) => {
-            game.turn_store.spells_cast_last_turn_total >= *count
+            // "A player cast N or more spells last turn" requires one caster
+            // to meet the threshold, even if it wasn't that player's turn.
+            let history = &game.turn_store.previous_turn_history;
+            game.turn.turn_number > 1
+                && game.players_in_source_range(ctx.controller, Some(ctx.source))
+                    .any(|player| history.spells_cast_by_player(player.id) >= *count)
         }
         TurnHistoryCondition::SourceCrewedByAtLeast { count, filter } => {
             let filter_ctx = game.filter_context_with_range_source(ctx.controller, ctx.filter_source, Some(ctx.source));
-            game.turn_store
-                .turn_history
-                .crewed_this_turn
-                .get(&ctx.source)
-                .map(|crewers| {
-                    crewers
-                        .iter()
-                        .filter(|id| {
-                            game.object(**id)
-                                .is_some_and(|object| filter.matches(object, &filter_ctx, game))
-                        })
-                        .count() as u32
-                })
-                .unwrap_or(0)
-                >= *count
+            // Each crew payment records the pilot's characteristics and
+            // Vehicle before responses can change either. Count each pilot
+            // only once, including those that left the battlefield.
+            let vehicle = crate::TagKey::from(IMPLICIT_IT_TAG);
+            let mut pilots = std::collections::HashSet::new();
+            for record in game.turn_store.turn_history.projected_records() {
+                if let Some(event) = record.event.downcast::<crate::events::KeywordActionEvent>()
+                    && event.action == crate::events::KeywordActionKind::Crew
+                    && !event.object_tags.contains_key(&crate::TagKey::from("__crew_activation"))
+                    && event.object_tags.get(&vehicle).is_some_and(|vehicles| {
+                        vehicles.iter().any(|snapshot| snapshot.object_id == ctx.source)
+                    })
+                    && let Some(pilot) = &event.snapshot
+                    && filter.matches_snapshot(pilot, &filter_ctx, game)
+                {
+                    pilots.insert(pilot.object_id);
+                }
+            }
+            pilots.len() as u32 >= *count
         }
         TurnHistoryCondition::SourceWasCast { .. } => {
             source_was_cast(game, ctx.source, ctx.triggering_event)
@@ -3599,11 +3607,12 @@ fn evaluate_turn_history_condition(
             })
         }
         TurnHistoryCondition::PlayerLostLifeLastTurn(player) => {
-            let players = matching_players(player);
-            players.iter().any(|player| {
-                game.last_turn_history_for_player(*player)
-                    .is_some_and(|history| history.total_life_lost_for_players(&[*player]) > 0)
-            })
+            let players = if matches!(player, PlayerFilter::Opponent) {
+                game.historical_opponents(ctx.controller, Some(ctx.source)).collect()
+            } else {
+                matching_players(player)
+            };
+            game.turn_store.previous_turn_history.total_life_lost_for_players(&players) > 0
         }
         TurnHistoryCondition::PlayerWasDealtNoncombatDamageLastTurn(player) => {
             let players = matching_players(player);
@@ -4180,9 +4189,14 @@ pub(crate) fn count_distinct_card_types_in_graveyard(game: &GameState, player_id
 
     let mut seen = HashSet::new();
     for &object_id in &player_state.graveyard {
-        for card_type in game.current_card_types(object_id).unwrap_or_default() {
-            seen.insert(card_type);
-        }
+        // Tokens and spell copies can still be in the zone before SBAs,
+        // but only cards contribute to delirium.
+        let Some(card) = game.object(object_id).filter(|obj| obj.kind == crate::object::ObjectKind::Card) else {
+            continue;
+        };
+        // Preserve type-changing effects and the combined types of split cards.
+        seen.extend(game.current_card_types(object_id)
+            .unwrap_or_else(|| card.zone_card_types().to_vec()));
     }
     seen.len()
 }
@@ -4300,6 +4314,24 @@ fn resolve_condition_player_external(
 ) -> Option<PlayerId> {
     match player {
         PlayerFilter::IteratedPlayer => ctx.iterated_player,
+        // "Under an opponent's control, if that player ..." refers to
+        // the controller at entry, even when the land leaves in response.
+        PlayerFilter::AliasedControllerOf(crate::target::ObjectRef::Tagged(tag))
+            if tag.as_str() == "triggering" =>
+        {
+            let event = ctx.triggering_event?;
+            if let Some(entry) = event.downcast::<crate::events::EnterBattlefieldEvent>() {
+                entry.completed_snapshot.as_ref().map(|snapshot| snapshot.controller)
+                    .or_else(|| game.current_controller(entry.object))
+            } else {
+                let change = event.downcast::<crate::events::ZoneChangeEvent>()
+                    .filter(|change| change.to == Zone::Battlefield)?;
+                let id = triggering_event_object_identity(event).ok()?;
+                change.destination_snapshot(id).map(|snapshot| snapshot.controller)
+                    .or_else(|| game.current_controller(id))
+                    .or_else(|| game.source_last_known_snapshot(id).map(|snapshot| snapshot.controller))
+            }
+        }
         PlayerFilter::Defending => ctx
             .defending_player
             .or_else(|| game.combat_for_attacker(ctx.source).and_then(|combat|
@@ -4629,6 +4661,10 @@ fn evaluate_condition_in_context(
             }
             Ok(false)
         }
+        // CR 607.5a: an undefined choice cannot satisfy even a test for
+        // zero permanents of that color.
+        Condition::PlayerControlsExactly { filter, .. }
+            if filter.chosen_color && game.chosen_color(shared.source).is_none() => Ok(false),
         Condition::PlayerControlsExactly {
             player,
             filter,
@@ -5447,6 +5483,13 @@ fn evaluate_condition_in_context(
             if ctx.is_cast_time() {
                 return Ok(false);
             }
+            // A survival trigger rechecks its intervening condition on
+            // resolution. Tapping can change after triggering but before
+            // departure, so consult the exact departure receipt (CR 608.2h).
+            if game.object(ctx.source).is_none() {
+                return Ok(game.source_departure_snapshot(ctx.source)
+                    .is_some_and(|snapshot| snapshot.tapped));
+            }
             Ok(game.is_tapped(ctx.source))
         }
         Condition::SourceIsSaddled => {
@@ -5492,7 +5535,8 @@ fn evaluate_condition_in_context(
             if ctx.is_cast_time() {
                 return Ok(false);
             }
-            Ok(game.is_monstrous(ctx.source))
+            Ok(source_characteristic_condition_snapshot(game, ctx)
+                .map_or_else(|| game.is_monstrous(ctx.source), |snapshot| snapshot.is_monstrous))
         }
         Condition::SourceHasDealtCombatDamageSinceEntered => {
             if ctx.is_cast_time() {
@@ -5514,7 +5558,14 @@ fn evaluate_condition_in_context(
         }
         Condition::SourceMatches(filter) => {
             let filter_ctx = game.filter_context_for(shared.controller, Some(shared.source));
-            if let Some(snapshot) = projected_source_condition_snapshot(game, ctx) {
+            // A counter predicate can be lowered either as a dedicated
+            // condition or as a filter. Use the same departure evidence.
+            let snapshot = if filter.with_counter.is_some() || filter.without_counter.is_some() {
+                source_characteristic_condition_snapshot(game, ctx)
+            } else {
+                projected_source_condition_snapshot(game, ctx)
+            };
+            if let Some(snapshot) = snapshot {
                 Ok(filter.matches_snapshot(&snapshot, &filter_ctx.with_source_snapshot(Some(snapshot.clone())), game))
             } else {
                 Ok(game.object(shared.source).is_some_and(|obj| filter.matches(obj, &filter_ctx, game)))
@@ -5547,12 +5598,12 @@ fn evaluate_condition_in_context(
                 &filter_ctx,
             ))
         }
-        Condition::SourcePowerAtLeast(min_power, _) => Ok(match projected_source_condition_snapshot(game, ctx) {
+        Condition::SourcePowerAtLeast(min_power, _) => Ok(match source_characteristic_condition_snapshot(game, ctx) {
             Some(snapshot) => snapshot.power.is_some_and(|power| power >= *min_power as i32),
             None => game.calculated_power(shared.source).or_else(|| game.object(shared.source).and_then(|obj| obj.power()))
                 .is_some_and(|power| power >= *min_power as i32),
         }),
-        Condition::SourceHasCountersAtLeast(count) => Ok(match projected_source_condition_snapshot(game, ctx) {
+        Condition::SourceHasCountersAtLeast(count) => Ok(match source_characteristic_condition_snapshot(game, ctx) {
             Some(snapshot) => snapshot.counters.values().copied().sum::<u32>() >= *count,
             None => game.object(shared.source).is_some_and(|obj| obj.counters.values().copied().sum::<u32>() >= *count),
         }),
@@ -5613,8 +5664,14 @@ fn evaluate_condition_in_context(
                             _ => None,
                         });
                     let filter_ctx = game.filter_context_for(external.controller, external.filter_source);
-                    return Ok(recipient.and_then(|id| game.object(id))
-                        .is_some_and(|object| filter.matches(object, &filter_ctx, game)));
+                    return Ok(recipient.is_some_and(|id| {
+                        if let Some(object) = game.object(id) {
+                            return filter.matches(object, &filter_ctx, game);
+                        }
+                        external.options.triggering_object_current
+                            && game.source_characteristic_lki_snapshot(id, None)
+                                .is_some_and(|snapshot| filter.matches_snapshot(snapshot, &filter_ctx, game))
+                    }));
                 }
                 // Static and gating checks have no tagged-object bindings, but
                 // "enchanted"/"equipped" always name the source's attachment
@@ -5633,6 +5690,22 @@ fn evaluate_condition_in_context(
                 return Ok(false);
             };
 
+            // "An ability of an artifact, creature, or planeswalker"
+            // tests the countered ability's source as it exists now.
+            if filter.prior_effect_action_surface() == Some(crate::effect::PriorEffectAction::Countered)
+                && filter.stack_kind == Some(crate::filter::StackObjectKind::Ability)
+                && !filter.card_types.is_empty()
+            {
+                let mut source_filter = filter.clone();
+                source_filter.stack_kind = None;
+                source_filter.zone = Some(Zone::Battlefield);
+                let source_tag = format!("__countered_source__{}", tag.as_str());
+                let filter_ctx = ctx.filter_context(game);
+                return Ok(ctx.get_tagged_all(&source_tag).is_some_and(|sources| {
+                    sources.iter().any(|s| game.object(s.object_id)
+                        .is_some_and(|obj| source_filter.matches(obj, &filter_ctx, game)))
+                }));
+            }
             if let Some(matches) = tagged_object_name_matches_object_set(game, ctx, tag, filter) {
                 return Ok(matches);
             }
@@ -5641,6 +5714,16 @@ fn evaluate_condition_in_context(
                 && let Some(event) = ctx.triggering_event.as_ref()
             {
                 return triggering_event_object_matches_at_resolution(game, event, filter, &filter_ctx);
+            }
+            // A type predicate on the permanent sacrificed as a cost
+            // examines the paid action, including its battlefield layers.
+            if filter.zone.is_none()
+                && let Some(binding) = ironsmith_core::tag::SacrificeCostTag::parse(tag)
+                && let Some(paid) = ctx.get_tagged_all(binding.original_result_key())
+            {
+                return Ok(paid.iter().any(|snapshot| {
+                    filter.matches_snapshot(snapshot, &filter_ctx, game)
+                }));
             }
             if let Some(tagged) = ctx.get_tagged_all(tag.as_str()) {
                 for snapshot in tagged {
@@ -5712,7 +5795,18 @@ fn evaluate_condition_in_context(
                     game, snapshot, filter, &filter_ctx,
                 );
             }
-            let Some(tagged) = ctx.get_tagged_all(tag.as_str()) else {
+            // A move publishes both the departure LKI and the exact arrival.
+            // A destination test ("if that card was exiled") must use the
+            // latter. In a per-object iteration the history of "__it__"
+            // can contain other cards from the same movement.
+            let selected = ctx.get_tagged_all(tag.as_str());
+            let history = ctx.get_tagged_all(ironsmith_core::tag::pre_move_history_tag(tag));
+            let tagged = match filter.zone {
+                Some(zone) if selected.is_some_and(|cards| cards.iter().any(|s| s.zone == zone)) =>
+                    selected,
+                _ => history.or(selected),
+            };
+            let Some(tagged) = tagged else {
                 return Err(ExecutionError::IncompleteEvidence(format!("missing last-known object reference {tag}")));
             };
             let mut missing = false;
@@ -6325,16 +6419,7 @@ fn evaluate_condition_in_context(
                 let Some(ability_index) = ctx.ability_index else {
                     return Ok(false);
                 };
-                let limit = if boast_may_be_activated_an_additional_time(
-                    game,
-                    ctx.source,
-                    ability_index,
-                ) {
-                    limit.saturating_add(1)
-                } else {
-                    *limit
-                };
-                game.ability_activation_count_this_turn(ctx.source, ability_index) < limit
+                !activation_limit_reached(game, ctx.source, ability_index, *limit)
             })
         }
         Condition::MaxActivationsPerTurnCount(count) => {
@@ -6422,6 +6507,16 @@ fn evaluate_condition_in_context(
             } else {
                 crate::types::Subtype::Aura
             };
+            // CR 608.2h: a departed source uses its last battlefield
+            // attachment state, not the now-detached Aura or Equipment.
+            if game.object(ctx.source).is_none()
+                && let Some(snapshot) = game.source_departure_snapshot(ctx.source)
+                    .or_else(|| ctx.execution().and_then(|execution| execution.source_snapshot.as_ref()))
+                    .filter(|snapshot| snapshot.zone == Zone::Battlefield && snapshot.object_id == ctx.source)
+            {
+                return Ok((subtype == crate::types::Subtype::Aura && snapshot.was_enchanted)
+                    || snapshot.attachment_snapshots.iter().any(|attachment| attachment.subtypes.contains(&subtype)));
+            }
             Ok(game.object(ctx.source).is_some_and(|host| {
                 host.attachments.iter().any(|&id| {
                     !game.is_phased_out(id) && game.calculated_subtypes(id).contains(&subtype)
@@ -6543,6 +6638,17 @@ fn evaluate_condition_in_context(
         } => {
             if ctx.is_cast_time() {
                 let crate::static_abilities::AnthemCountExpression::MatchingFilter(filter) = count else { return Ok(false); };
+                if filter.zone == Some(Zone::Graveyard) {
+                    // CR 601.3d evaluates conditional flash for the proposed
+                    // spell. Its own card is no longer in the graveyard.
+                    let filter_ctx = game.filter_context_for(ctx.controller, Some(ctx.source));
+                    let matching = game.zone_ids(Zone::Graveyard)
+                        .filter(|id| *id != ctx.source)
+                        .filter_map(|id| game.object(id))
+                        .filter(|object| filter.matches(object, &filter_ctx, game));
+                    let n = crate::static_abilities::set_constrained_count(filter, matching, game);
+                    return Ok(comparison.evaluate(i32::try_from(n).unwrap_or(i32::MAX)));
+                }
                 if !matches!(filter.zone, None | Some(Zone::Battlefield)) { return Ok(false); }
                 let filter_ctx = game.filter_context_for(ctx.controller, Some(ctx.source));
                 let matching = game.battlefield.iter().filter(|id| !game.is_phased_out(**id))
@@ -6555,7 +6661,48 @@ fn evaluate_condition_in_context(
             // A resolving ability's count keeps its bound references
             // ("a card with the same name as that spell"); a fresh static
             // context would drop them and match nothing.
-            let resolution_ctx = ctx.execution().map(|exec| resolution_count_filter_context(game, exec));
+            // In an intervening condition ("if it has the same name
+            // as ..."), "it" refers to the event object. Do not replace
+            // any live loop binding in an execution context.
+            fn reads_tag(filter: &crate::target::ObjectFilter, tag: &str) -> bool {
+                filter.tagged_constraints.iter().any(|constraint| constraint.tag.as_str() == tag)
+                    || filter.any_of.iter().any(|branch| reads_tag(branch, tag))
+            }
+            // The compiler may leave an implicit pronoun or resolve it to
+            // the explicit triggering object. Both designate the same event
+            // before the resolution prelude runs.
+            let event_tags = [IMPLICIT_IT_TAG, "triggering"].into_iter().filter(|tag| {
+                matches!(count,
+                    crate::static_abilities::AnthemCountExpression::MatchingFilter(filter) if reads_tag(filter, tag))
+            });
+            let resolution_ctx = if let Some(exec) = ctx.execution() {
+                let mut base = resolution_count_filter_context(game, exec);
+                if let Some(event) = exec.triggering_event.as_ref() {
+                    for tag in event_tags {
+                        if !base.tagged_objects.contains_key(tag) {
+                            let snapshot = capture_triggering_object_at_resolution(game, event)?;
+                            base.tagged_objects.insert(tag.into(), vec![snapshot]);
+                        }
+                    }
+                }
+                Some(base)
+            } else if let Some(event) = ctx.external().and_then(|external| external.triggering_event)
+                && event_tags.clone().next().is_some()
+            {
+                let mut base = game.filter_context_for(ctx.controller, Some(ctx.source));
+                let snapshot = capture_triggering_object_at_resolution(game, event)?;
+                for tag in event_tags {
+                    base.tagged_objects.insert(tag.into(), vec![snapshot.clone()]);
+                }
+                let exiled = game.get_exiled_with_source_links(ctx.source).iter()
+                    .filter_map(|id| game.object(*id))
+                    .map(|object| crate::snapshot::ObjectSnapshot::from_object(object, game))
+                    .collect();
+                base.tagged_objects.insert(crate::tag::SOURCE_EXILED_TAG.into(), exiled);
+                Some(base)
+            } else {
+                None
+            };
             if let Some(filter_ctx) = &resolution_ctx {
                 require_bound_count_references(count, filter_ctx)?;
             }
@@ -6592,6 +6739,15 @@ fn evaluate_condition_in_context(
             operator,
             right,
         } => {
+            // Increment's intervening "if" compares actual payment with
+            // creature characteristics at trigger time and on resolution.
+            // A noncreature permanent has neither stat (not even zero).
+            if matches!(left, Value::CasterManaSpentToCastTriggeringObject)
+                && matches!(right, Value::SourcePower | Value::SourceToughness)
+                && !game.current_is_creature(ctx.source)
+            {
+                return Ok(false);
+            }
             if let Some(exec) = ctx.execution() {
                 let compare = |exec: &ExecutionContext| -> Result<bool, ExecutionError> {
                     compare_resolved_values(game, left, *operator, right, exec)
@@ -6711,6 +6867,12 @@ fn evaluate_condition_in_context(
         Condition::SourceIsUntapped => {
             if ctx.is_cast_time() {
                 return Ok(false);
+            }
+            // As for SourceIsTapped, use the departure state when the
+            // source left between triggering and resolution (CR 608.2h).
+            if game.object(ctx.source).is_none() {
+                return Ok(game.source_departure_snapshot(ctx.source)
+                    .is_some_and(|snapshot| !snapshot.tapped));
             }
             Ok(!game.is_tapped(ctx.source))
         }
@@ -6874,11 +7036,10 @@ fn evaluate_condition_in_context(
                 ) >= i64::from(*power),
         ),
         Condition::OpponentLostLifeThisTurn => {
-            let filter_ctx = game.filter_context_with_range_source(shared.controller, shared.filter_source, Some(shared.source));
-            Ok(filter_ctx.opponents.iter().any(|opponent| {
+            Ok(game.historical_opponents(shared.controller, Some(shared.source)).any(|opponent| {
                 game.turn_store
                     .turn_history
-                    .player_lost_life_this_turn(*opponent)
+                    .player_lost_life_this_turn(opponent)
             }))
         }
         Condition::AnyPlayerWasDealtCombatDamageThisTurnOrMore { count } => {
@@ -6901,23 +7062,14 @@ fn evaluate_condition_in_context(
                         >= *count
             }))
         }
-        Condition::OpponentWasDealtDamageThisTurn => {
-            let filter_ctx = game.filter_context_with_range_source(shared.controller, shared.filter_source, Some(shared.source));
-            Ok(filter_ctx.opponents.iter().any(|opponent| {
-                game.turn_store
-                    .turn_history
-                    .player_was_dealt_damage_this_turn(*opponent)
-            }))
-        }
-        Condition::OpponentWasDealtDamageThisTurnOrMore(count) => {
-            let filter_ctx = game.filter_context_with_range_source(shared.controller, shared.filter_source, Some(shared.source));
-            Ok(filter_ctx.opponents.iter().any(|opponent| {
-                game.turn_store
-                    .turn_history
-                    .total_damage_to_player(*opponent)
-                    >= *count
-            }))
-        }
+        // A player's departure does not erase damage already dealt to
+        // that opponent. Check each player individually for the threshold.
+        Condition::OpponentWasDealtDamageThisTurn => Ok(game
+            .historical_opponents(shared.controller, Some(shared.source))
+            .any(|opponent| game.turn_store.turn_history.player_was_dealt_damage_this_turn(opponent))),
+        Condition::OpponentWasDealtDamageThisTurnOrMore(count) => Ok(game
+            .historical_opponents(shared.controller, Some(shared.source))
+            .any(|opponent| game.turn_store.turn_history.total_damage_to_player(opponent) >= *count)),
         Condition::PermanentLeftBattlefieldThisTurn => Ok(game
             .turn_store
             .turn_history
@@ -6957,7 +7109,7 @@ fn evaluate_condition_in_context(
         Condition::SpellsWereCastLastTurnOrMore(count) => {
             Ok(game.turn_store.spells_cast_last_turn_total >= *count)
         }
-        Condition::SourceHasNoCounter(counter_type) => Ok(match projected_source_condition_snapshot(game, ctx) {
+        Condition::SourceHasNoCounter(counter_type) => Ok(match source_characteristic_condition_snapshot(game, ctx) {
             Some(snapshot) => snapshot.counter_count(*counter_type) == 0,
             None => game.object(shared.source).is_some_and(|obj| obj.counters.get(counter_type).copied().unwrap_or(0) == 0),
         }),
@@ -6965,7 +7117,7 @@ fn evaluate_condition_in_context(
             counter_type,
             count,
             ..
-        } => Ok(match projected_source_condition_snapshot(game, ctx) {
+        } => Ok(match source_characteristic_condition_snapshot(game, ctx) {
             Some(snapshot) => snapshot.counter_count(*counter_type) >= *count,
             None => game.object(shared.source).is_some_and(|obj| obj.counters.get(counter_type).copied().unwrap_or(0) >= *count),
         }),
@@ -7144,6 +7296,19 @@ Condition::TriggeringSpellSnowManaOfAnySpellColorSpentToCast => {
 }
 #[cfg(test)]
 mod context_tests;
+
+/// The legal-action precheck and final condition evaluation must apply
+/// the same modifications to an ability's printed activation limit.
+pub(crate) fn activation_limit_reached(
+    game: &GameState,
+    source: crate::ids::ObjectId,
+    ability_index: usize,
+    limit: u32,
+) -> bool {
+    let count = game.ability_activation_count_this_turn(source, ability_index);
+    count >= limit
+        && (count > limit || !boast_may_be_activated_an_additional_time(game, source, ability_index))
+}
 
 /// Birgi, God of Storytelling: "Creatures you control can boast twice during
 /// each of your turns rather than once." Raises the CR 702.142a once-per-turn
@@ -7830,6 +7995,21 @@ pub(crate) fn projected_trigger_source_snapshot(event: &TriggerEvent, source: Ob
     event.downcast::<crate::events::ZoneChangeEvent>()?.object_tags.get(PROJECTED_SOURCE_FACTS_TAG)?
         .iter().find(|snapshot| snapshot.object_id == source)
 }
+// Rechecking a source characteristic uses its actual departure snapshot,
+// including any changes made after the trigger fired (CR 608.2h).
+fn source_characteristic_condition_snapshot(game: &GameState, ctx: &ConditionContext<'_, '_>) -> Option<crate::snapshot::ObjectSnapshot> {
+    projected_source_condition_snapshot(game, ctx).or_else(|| {
+        if let Some(execution) = ctx.execution() {
+            return game.source_characteristic_lki_snapshot(
+                execution.source, execution.source_snapshot.as_ref(),
+            ).cloned();
+        }
+        let external = ctx.external()?;
+        if !external.options.triggering_object_current { return None; }
+        game.source_characteristic_lki_snapshot(external.source, None).cloned()
+    })
+}
+
 /// Only explicitly marked projections use this adapter. Ordinary intervening
 /// conditions retain their prior behavior. Trigger checks use frozen source
 /// facts; resolution rechecks the exact live source or its latest exact LKI.

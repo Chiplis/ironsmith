@@ -523,8 +523,13 @@ fn move_entry_options(
     // battlefield puts it under that player's control unless it says
     // otherwise. A "put" from another zone without an explicit controller or
     // per-player iteration is performed by the effect's controller.
+    // Returning a dead permanent as an Aura also instructs the resolving
+    // player to put it onto the battlefield. Its graveyard owner may differ
+    // from the player who chose the Aura's host.
     let instructed_put = matches!(effect.battlefield_controller, BattlefieldController::Preserve)
-        && effect.verb_surface == ironsmith_core::MoveToZoneVerbSurface::Put
+        && (effect.verb_surface == ironsmith_core::MoveToZoneVerbSurface::Put
+            || (effect.verb_surface == ironsmith_core::MoveToZoneVerbSurface::Return
+                && effect.as_aura.is_some()))
         && effect.actor_surface.is_none()
         && ctx.iteration.iterated_player.is_none()
         && game
@@ -1175,6 +1180,16 @@ impl SharedLookbackExecute for MoveToZoneEffect {
         let configured_attack_player = if let Some(prepared) = &prepared {
             attack_player_unavailable = prepared.attack_player_unavailable;
             prepared.attack_player
+        } else if matches!(&self.attack_target_mode,
+            Some(MoveToZoneAttackTargetMode::Player(crate::target::PlayerFilter::Defending)))
+            && let Some(attack) = ctx.triggering_event.as_ref()
+                .and_then(|event| event.downcast::<crate::events::combat::CreatureAttackedEvent>())
+            && let crate::triggers::AttackEventTarget::Player(defender) = attack.target
+        {
+            // "Attacking that opponent" names the player from the
+            // declaration even if the original attacker was redirected.
+            attack_player_unavailable = !game.player(defender).is_some_and(|p| p.is_in_game());
+            (!attack_player_unavailable).then_some(defender)
         } else {
             match &self.attack_target_mode {
                 Some(

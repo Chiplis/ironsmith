@@ -1,0 +1,3 @@
+Mutated Cultist 44061 passes the target checks, including legal opponent and illegal self, then fails while resolving the printed effect on a creature with oil and charge counters. The engine reports an unbound prior effect metric. The same error occurs in the actual cast-trigger scenario 44059 in oncast. Inspect how the count removed supplies the subsequent spell discount before diagnosing the removal itself.
+
+The negative controls for Hunter of Eyeblights and Razorfin Abolisher (31826, 52350, 52351) attempted to assign a known illegal target. They now inspect eligible targets before assignment. Unbounded Potential 71032 and 71033 now record the entwine payment on both the spell and stack entry. Rerun these five before classifying.

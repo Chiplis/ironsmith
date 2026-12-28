@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { handPriorityAction } from '../src/lib/hand-priority-action.js';
+import { handCardPriorityActions, handPriorityAction } from '../src/lib/hand-priority-action.js';
 const state = {
   perspective: 0, players: [{ id: 0, hand_cards: [{ id: 7, name: 'Cycling spell' }] }],
   decision: { kind: 'priority', player: 0, analysis_complete: false, actions: [
@@ -37,4 +37,15 @@ test('a pseudo-hand card playable from another zone is selectable like a hand ca
   assert.equal(result.card.name, 'Stolen spell');
   assert.equal(result.label, 'Play');
   assert.equal(handPriorityAction(next, true, 13).label, 'Select a hand card');
+});
+
+test('a special action stays offered without the mana, unlike a spell', () => {
+  const decision = {
+    kind: 'priority', player: 0, analysis_complete: true,
+    actions: [
+      { index: 0, kind: 'cast_spell', object_id: 7, payment_proven: false },
+      { index: 1, kind: 'special_action', object_id: 7, payment_proven: false },
+    ],
+  };
+  assert.deepEqual(handCardPriorityActions(decision, 7).map(action => action.kind), ['special_action']);
 });

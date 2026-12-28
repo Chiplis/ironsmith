@@ -889,6 +889,19 @@ impl GameState {
             .find(|object| self.planar_controller_of_face(*object) == Some(face_controller))
             .unwrap_or(ObjectId::from_raw(0));
         let provenance = ProvNodeId::default();
+        let mut decisions = decision_maker;
+        let mut ctx = crate::effects::ExecutionContext::new(source, player, &mut decisions);
+        let mut payments = Vec::new();
+        if !crate::effects::player::die_roll_transaction::apply_numerical_modifiers(
+            self, &mut ctx, player, None, &mut payments, None,
+        )? {
+            return Ok(None);
+        }
+        for payment in payments {
+            for event in payment.outcome.events {
+                self.queue_trigger_event(provenance, event);
+            }
+        }
         let ordinal = self.turn_store.turn_history.record_completed_die_rolls(player, &[raw], true)?;
         let die_event = TriggerEvent::new(DieRolledEvent::new_planar(player, source, raw).with_turn_ordinal(ordinal), provenance);
         self.queue_trigger_event(provenance, die_event.clone());

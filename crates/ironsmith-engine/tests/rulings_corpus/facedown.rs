@@ -203,6 +203,7 @@ fn cast(c: &Case) {
         if c.scenario == "mega_printed" {
             g.set_manifested(perm);
         }
+        assert_eq!(g.counter_count(perm, CounterType::PlusOnePlusOne), 0);
         g.turn.priority_player = Some(A);
         for color in [
             ManaSymbol::White,
@@ -225,10 +226,14 @@ fn cast(c: &Case) {
         .unwrap();
         assert!(!g.is_face_down(perm));
         assert!(g.stack.is_empty());
-        assert_eq!(
-            g.counter_count(perm, CounterType::PlusOnePlusOne),
-            u32::from(c.scenario == "megamorph")
-        );
+        // These two cards modify the turn-face-up action itself. Ordinary
+        // "when turned face up" triggers have not resolved at this point.
+        let counters = match c.name.as_str() {
+            "Bubble Smuggler" => 4,
+            "Hooded Hydra" => 5,
+            _ => u32::from(c.scenario == "megamorph"),
+        };
+        assert_eq!(g.counter_count(perm, CounterType::PlusOnePlusOne), counters);
     }
 }
 fn permission(c: &Case) {
@@ -347,10 +352,11 @@ fn identity(d: &CardDefinition) {
     .unwrap();
     let spell = g.create_object_from_definition(&growth, A, Zone::Stack);
     g.push_to_stack(StackEntry::new(spell, A).with_targets(vec![Target::Object(id)]));
-    g.add_counters(id, CounterType::PlusOnePlusOne, 1);
+    // Track a counter unaffected by turn-face-up replacement effects.
+    g.add_counters(id, CounterType::Charge, 1);
     assert!(g.set_face_up(id).unwrap());
     assert_eq!(g.object(id).unwrap().stable_id, stable);
-    assert_eq!(g.counter_count(id, CounterType::PlusOnePlusOne), 1);
+    assert_eq!(g.counter_count(id, CounterType::Charge), 1);
     assert_eq!(
         g.object(eq).unwrap().attached_to,
         Some(AttachmentTarget::Object(id))

@@ -44,6 +44,8 @@ pub enum PlayerAst {
     /// The owner of this ability's source, named explicitly ("this artifact's
     /// owner", "<card name>'s owner") rather than through a pronoun.
     SourceOwner,
+    /// The controller of the named source, which can differ from the activator.
+    SourceController,
     Implicit,
 }
 

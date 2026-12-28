@@ -1543,6 +1543,19 @@ impl ZoneChangeTrigger {
         }
     }
 
+    // CR 603.6a. Match, count and bind entrants using the same completed-entry
+    // characteristics. Later instructions may already have changed the object
+    // by the time the trigger queue is drained.
+    fn use_event_snapshots(&self, event: &ZoneChangeEvent) -> bool {
+        // matching_snapshots reads only destination snapshots on entry.
+        // An origin-zone constraint alone doesn't supply those snapshots.
+        if event.to == Zone::Battlefield {
+            !event.destination_snapshots.is_empty()
+        } else {
+            self.uses_snapshot() && !event.snapshots().is_empty()
+        }
+    }
+
     /// Capture the exact LKI set that satisfied a batch-style zone-change
     /// trigger. Aggregate values in the queued ability must not recount the
     /// battlefield after the objects have moved.
@@ -1559,10 +1572,9 @@ impl ZoneChangeTrigger {
             PlayerRelation::You => controller == ctx.controller,
             PlayerRelation::Opponent => ctx.game.are_opponents(ctx.controller, controller),
         };
-        if !self.uses_snapshot() {
-            // Entry-style triggers see the objects as they now exist in the
-            // destination zone ("whenever one or more creatures enter, put a
-            // +1/+1 counter on each of them").
+        if !self.use_event_snapshots(event) && (event.to == Zone::Battlefield || !self.uses_snapshot()) {
+            // Fall back to the destination object only for events without
+            // a completed-entry snapshot or an origin lookback requirement.
             return event
                 .destination_objects()
                 .iter()
@@ -1688,6 +1700,9 @@ impl ZoneChangeTrigger {
     /// into exile") describes the objects as they existed before the move, so
     /// the subject must be evaluated against origin LKI (CR 603.6e/603.10a).
     fn subject_names_origin_zone(&self) -> bool {
+        if self.departing_attachment_host() {
+            return true;
+        }
         let names_non_destination = |filter: &ObjectFilter| {
             filter.zone.is_some_and(|zone| !self.to.matches(zone))
         };
@@ -1696,6 +1711,17 @@ impl ZoneChangeTrigger {
             return names_non_destination(filter);
         }
         !filter.any_of.is_empty() && filter.any_of.iter().all(names_non_destination)
+    }
+
+    // An enchanted or equipped object is identified by the attachment
+    // immediately before it leaves. A second destination in "dies or is
+    // exiled" may omit the explicit battlefield origin.
+    fn departing_attachment_host(&self) -> bool {
+        self.from == ZonePattern::Any && !self.to.matches(Zone::Battlefield)
+            && self.object_filter.tagged_constraints.iter().any(|constraint| {
+                constraint.relation == crate::filter::TaggedOpbjectRelation::IsTaggedObject
+                    && matches!(constraint.tag.as_str(), "enchanted" | "equipped")
+            })
     }
 
     fn accepts_game_departure(&self) -> bool {
@@ -1836,8 +1862,7 @@ impl TriggerMatcher for ZoneChangeTrigger {
         // Entry characteristics are fixed when the entry completes. A later
         // grant in the same resolving program cannot retroactively make the
         // entrant satisfy a trigger (for example, entering with haste).
-        let use_snapshot = (zc.to == Zone::Battlefield && !zc.destination_snapshots.is_empty())
-            || (self.uses_snapshot() && !zc.snapshots().is_empty());
+        let use_snapshot = self.use_event_snapshots(&zc);
         let matching_snapshots = if use_snapshot {
             matching_snapshots(&zc, &destination_filter, ctx)
                 .into_iter()
@@ -2021,8 +2046,7 @@ impl TriggerMatcher for ZoneChangeTrigger {
                     if self.this_object {
                         return 1;
                     }
-                    let use_snapshot = self.uses_snapshot() && !zc.snapshots().is_empty();
-                    if use_snapshot {
+                    if zc.to != Zone::Battlefield && self.use_event_snapshots(&zc) {
                         zc.snapshots().len() as u32
                     } else {
                         zc.destination_objects().len() as u32
@@ -2042,8 +2066,7 @@ impl TriggerMatcher for ZoneChangeTrigger {
                     if self.this_object {
                         return 1;
                     }
-                    let use_snapshot = self.uses_snapshot() && !zc.snapshots().is_empty();
-                    if use_snapshot {
+                    if self.use_event_snapshots(&zc) {
                         matching_snapshots(&zc, &self.object_filter, ctx).len() as u32
                     } else {
                         zc.destination_objects()
@@ -2070,8 +2093,7 @@ impl TriggerMatcher for ZoneChangeTrigger {
         if self.this_object {
             return Some(1);
         }
-        let use_snapshot = self.uses_snapshot() && !zc.snapshots().is_empty();
-        let count = if use_snapshot {
+        let count = if self.use_event_snapshots(&zc) {
             matching_snapshots(&zc, &self.object_filter, ctx).len()
         } else {
             zc.destination_objects()
@@ -2114,7 +2136,8 @@ impl TriggerMatcher for ZoneChangeTrigger {
 
         let leaves_battlefield = zc.from == Zone::Battlefield
             && zc.to != Zone::Battlefield
-            && source_zone_is_explicitly_looked_back(&self.from, Zone::Battlefield);
+            && (source_zone_is_explicitly_looked_back(&self.from, Zone::Battlefield)
+                || self.departing_attachment_host());
         // CR 603.6a: an enters trigger can constrain the previous zone
         // while still observing the permanent as it exists after entry.
         let leaves_graveyard = zc.from == Zone::Graveyard
@@ -2980,6 +3003,45 @@ mod tests {
         let batch_trigger =
             ZoneChangeTrigger::dies(ObjectFilter::creature()).count(CountMode::OneOrMore);
         assert_eq!(batch_trigger.trigger_count(&event), 1);
+    }
+
+    #[test]
+    fn entry_trigger_counts_and_batch_bindings_keep_entry_power() {
+        let mut game = setup_game();
+        let alice = PlayerId::from_index(0);
+        let source = create_creature_in_zone(&mut game, alice, Zone::Battlefield);
+        let entrant = create_creature_in_zone(&mut game, alice, Zone::Battlefield);
+        let mut change = ZoneChangeEvent::batch(
+            vec![entrant],
+            Zone::Hand,
+            Zone::Battlefield,
+            EventCause::from_effect(source, alice),
+        );
+        change.destination_snapshots.push(
+            ObjectSnapshot::from_object_with_calculated_characteristics(
+                game.object(entrant).unwrap(), &game,
+            ),
+        );
+        let event = TriggerEvent::new_with_provenance(change.clone(), Default::default());
+        game.add_counters(entrant, crate::object::CounterType::PlusOnePlusOne, 1).unwrap();
+        assert_eq!(game.calculated_power(entrant), Some(3));
+
+        let ctx = TriggerContext::for_source(source, alice, &game);
+        for (power, expected) in [(2, true), (3, false)] {
+            let trigger = ZoneChangeTrigger::enters_battlefield(
+                ObjectFilter::creature().with_power(crate::Comparison::Equal(power)),
+            );
+            assert_eq!(trigger.matches(&event, &ctx), expected);
+            assert_eq!(trigger.trigger_count_with_context(&event, &ctx), u32::from(expected));
+            assert_eq!(trigger.event_value_amount(&event, &ctx), expected.then_some(1));
+            let batch = trigger.count(CountMode::OneOrMore);
+            let bound = batch.matching_batch_snapshots(&change, &ctx);
+            assert_eq!(bound.len(), usize::from(expected));
+            if expected {
+                assert_eq!(bound[0].object_id, entrant);
+                assert_eq!(bound[0].power, Some(2));
+            }
+        }
     }
 
     #[test]

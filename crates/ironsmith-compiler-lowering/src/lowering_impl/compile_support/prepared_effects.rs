@@ -104,12 +104,102 @@ pub fn materialize_prepared_effects_with_trigger_context(
     ))
 }
 
+/// "Put a counter on each ... . They gain ..." refers to the original
+/// set, even if a replacement prevents the counters from being put on it.
+fn preserve_counter_recipients(program: &mut crate::resolution::ResolutionProgram) {
+    use crate::effects::{ApplyContinuousEffect, ForEachObject, PutCountersEffect, TagMatchingObjectsEffect, TaggedEffect};
+    let [first, second] = program.segments.as_slice() else { return };
+    let ([producer], [consumer]) = (first.default_effects.as_slice(), second.default_effects.as_slice()) else { return };
+    let Some(tagged) = producer.downcast_ref::<TaggedEffect>() else { return };
+    let Some(each) = tagged.effect.downcast_ref::<ForEachObject>() else { return };
+    let [action] = each.effects.as_slice() else { return };
+    let Some(put) = action.downcast_ref::<PutCountersEffect>() else { return };
+    let Some(apply) = consumer.downcast_ref::<ApplyContinuousEffect>() else { return };
+    if !tagged.outcome_only || tagged.action.is_some()
+        || !matches!(put.target.base(), ChooseSpec::Iterated)
+        || each.filter.zone != Some(crate::zone::Zone::Battlefield)
+        || apply.set_quantifier_surface != Some(ironsmith_core::SetQuantifierSurface::They)
+        || plural_result_reference_tag(consumer) != Some(&tagged.tag)
+    { return; }
+    let capture = TagMatchingObjectsEffect::new(each.filter.clone(), tagged.tag.clone())
+        .in_zone(crate::zone::Zone::Battlefield);
+    let put_each = (*tagged.effect).clone();
+    let mut segments = std::mem::take(&mut program.segments);
+    segments[0].default_effects = vec![Effect::new(capture), put_each];
+    program.replace_segments(segments);
+}
+
 fn fuse_trigger_context_battlefield_entry_counters(mut lowered: LoweredEffects) -> LoweredEffects {
+    preserve_counter_recipients(&mut lowered.effects);
+    // Activated abilities also use this path, but skip the triggered-ability
+    // finalizer. A single player declaration may have generated synthetic
+    // target preludes inside a tracked sequence.
+    if let [choice] = lowered.choices.as_slice()
+        && matches!(choice.base(), ChooseSpec::Player(_))
+    {
+        dedupe_adjacent_target_only_effects(&mut lowered);
+    }
     super::super::battlefield_entry_counter_fusion::fuse_program(&mut lowered.effects);
     lowered
 }
 
+/// A declined optional move cannot produce a moved-object tag. A fallback
+/// that refers to that object must read the input, as the nonmatching
+/// branch does, not the absent result of the move.
+fn bind_declined_move_input(effect: &mut Effect) {
+    use crate::effects::{ConditionalEffect, IfEffect, MayEffect, MoveToZoneEffect, TaggedEffect, WithIdEffect};
+    let Some(branch) = effect.downcast_ref::<ConditionalEffect>() else { return };
+    let [choice, otherwise] = branch.if_true.as_slice() else { return };
+    let Some(choice) = choice.downcast_ref::<WithIdEffect>() else { return };
+    let Some(optional) = choice.effect.downcast_ref::<MayEffect<Effect>>() else { return };
+    let [attempt] = optional.effects.as_slice() else { return };
+    let Some(tagged) = attempt.downcast_ref::<TaggedEffect>() else { return };
+    let Some(movement) = tagged.effect.downcast_ref::<MoveToZoneEffect>() else { return };
+    let Some(otherwise) = otherwise.downcast_ref::<IfEffect>() else { return };
+    let [fallback] = otherwise.then.as_slice() else { return };
+    let Some(fallback) = fallback.downcast_ref::<MoveToZoneEffect>() else { return };
+    let [nonmatch] = branch.if_false.as_slice() else { return };
+    if otherwise.condition == choice.id && otherwise.predicate == EffectPredicate::WasDeclined
+        && matches!(&movement.target, ChooseSpec::Tagged(_))
+        && fallback.target == ChooseSpec::Tagged(tagged.tag.clone())
+    {
+        let mut bound = fallback.clone();
+        bound.target = movement.target.clone();
+        if nonmatch.downcast_ref::<MoveToZoneEffect>() == Some(&bound) {
+            let mut corrected = otherwise.clone();
+            corrected.then = vec![Effect::new(bound)];
+            let mut branch = branch.clone();
+            branch.if_true[1] = Effect::new(corrected);
+            *effect = Effect::new(branch);
+        }
+    }
+}
+
 fn normalize_compiled_effects(mut compiled: Vec<Effect>) -> Vec<Effect> {
+    // "You may put it onto the battlefield. If you don't, put it into
+    // your hand." Accepting the first option commits to that destination,
+    // even when the chosen Aura has no legal attachment (CR 303.4g).
+    for index in 1..compiled.len() {
+        if let Some(choice) = compiled[index - 1].downcast_ref::<crate::effects::WithIdEffect>()
+            && let Some(may) = choice.effect.downcast_ref::<crate::effects::MayEffect<Effect>>()
+            && let [attempt] = may.effects.as_slice()
+            && let Some(attempt) = attempt.downcast_ref::<crate::effects::MoveToZoneEffect>()
+            && attempt.zone == crate::zone::Zone::Battlefield
+            && matches!(attempt.target.base(), ChooseSpec::Tagged(_))
+            && let Some(branch) = compiled[index].downcast_ref::<crate::effects::IfEffect>()
+            && branch.condition == choice.id && branch.predicate == EffectPredicate::DidNotHappen
+            && let [fallback] = branch.then.as_slice()
+            && let Some(fallback) = fallback.downcast_ref::<crate::effects::MoveToZoneEffect>()
+            && fallback.target == attempt.target && fallback.zone == crate::zone::Zone::Hand
+        {
+            let mut declined = branch.clone();
+            declined.predicate = EffectPredicate::WasDeclined;
+            compiled[index] = Effect::new(declined);
+        }
+    }
+    for effect in &mut compiled {
+        bind_declined_move_input(effect);
+    }
     // A prepared statement is one authored clause. Preserve a single trailing
     // duration across adjacent same-target grants even when the AST's
     // coordination wrapper was flattened before this normalization stage.
@@ -411,6 +501,45 @@ fn normalize_cross_segment_plural_coordinated_result_references(
         let Some(followup) = current[0].default_effects.first_mut() else {
             continue;
         };
+        // "Choose [targets] and [targets]. Destroy one of them at
+        // random." The two declarations are in the preceding segment.
+        if let Some(destroy) = followup.downcast_ref::<crate::effects::DestroyEffect>()
+            && random_single_tagged_destroy_tag(destroy).is_some()
+            && let Some([first, second]) = earlier.last().map(|s| s.default_effects.as_slice())
+        {
+            let repaired = normalize_random_destroy_across_target_groups(
+                vec![first.clone(), second.clone(), followup.clone()],
+            );
+            *followup = repaired[2].clone();
+        }
+        // When a same-name search exiles additional copies of the first
+        // card, "play one of those cards" includes the initial exile too.
+        // The intervening shuffle does not change this resolution's pool.
+        if let Some(grant) = followup.downcast_ref::<crate::effects::GrantPlayTaggedEffect>()
+            && grant.max_plays == Some(1)
+            && let [first, search, shuffle] = &*earlier
+            && let [first] = first.default_effects.as_slice()
+            && let Some(original) = first.downcast_ref::<crate::effects::TaggedEffect>()
+            && original.effect.downcast_ref::<crate::effects::ExileEffect>().is_some()
+            && let [search] = search.default_effects.as_slice()
+            && let Some(sequence) = search.downcast_ref::<crate::effects::SequenceEffect>()
+            && let [choice, exile] = sequence.effects.as_slice()
+            && let Some(choice) = choice.downcast_ref::<crate::effects::ChooseObjectsEffect>()
+            && choice.is_search
+            && choice.filter.tagged_constraints.iter().any(|constraint| {
+                constraint.tag == original.tag
+                    && constraint.relation == crate::filter::TaggedOpbjectRelation::SameNameAsTagged
+            })
+            && let Some(extra) = exile.downcast_ref::<crate::effects::TaggedEffect>()
+            && extra.tag == grant.tag && extra.effect.downcast_ref::<crate::effects::ExileEffect>().is_some()
+            && let [shuffle] = shuffle.default_effects.as_slice()
+            && let Some(shuffle) = shuffle.downcast_ref::<crate::effects::SequenceEffect>()
+            && matches!(shuffle.effects.as_slice(), [step] if step.downcast_ref::<crate::effects::ShuffleLibraryEffect>().is_some())
+        {
+            let mut all = grant.clone();
+            all.tag = ironsmith_core::tag::SOURCE_EXILED_THIS_RESOLUTION_TAG.into();
+            *followup = Effect::new(all);
+        }
         let Some(final_tag) = plural_result_reference_tag(followup).cloned() else {
             continue;
         };
@@ -1240,6 +1369,30 @@ fn normalize_coordinated_two_target_fight_window(
     candidate.try_into().ok()
 }
 
+// "Deal damage to target creature. Other creatures can't attack ..."
+// excludes the preceding target, even when it is the only survivor.
+// Keep the restriction live for creatures that enter later (CR 611.2c).
+fn bind_other_creature_restrictions(segments: &mut [crate::resolution::ResolutionSegment]) {
+    let mut preceding = None;
+    for effect in segments.iter_mut().flat_map(|segment| &mut segment.default_effects) {
+        if let Some(tag) = preceding.take()
+            && let Some(rule) = effect.downcast_ref::<crate::effects::CantEffect>()
+        {
+            let mut bound = rule.clone();
+            if let crate::effect::Restriction::Attack(filter)
+                | crate::effect::Restriction::Block(filter) = &mut bound.restriction
+                && filter.other && filter.tagged_constraints.is_empty()
+                && filter.card_types.as_slice() == [crate::types::CardType::Creature]
+            {
+                filter.other = false;
+                *filter = filter.clone().not_tagged(tag);
+                *effect = Effect::new(bound);
+            }
+        }
+        preceding = tagged_creature_damage_tag(effect).cloned();
+    }
+}
+
 fn tagged_creature_damage_tag(effect: &Effect) -> Option<&TagKey> {
     if let Some(with_id) = effect.downcast_ref::<crate::effects::WithIdEffect>() {
         return tagged_creature_damage_tag(&with_id.effect);
@@ -1766,6 +1919,7 @@ fn materialize_source_sentence_segments(
     normalize_cross_segment_correlated_created_result_fights(&mut segments);
     normalize_cross_segment_fight_sequences(&mut segments);
     bind_mutual_fight_to_tapped_pair(&mut segments);
+    bind_other_creature_restrictions(&mut segments);
     link_death_replacement_to_exiled_attachment(&mut segments);
     bind_returned_attachment_history_to_triggering_object(&mut segments);
     bind_exchange_of_declared_target_and_its_referent(&mut segments);
@@ -2192,6 +2346,34 @@ fn materialize_trailing_self_replacement(
         let replacement_effects =
             continue_search_into_dependent_replacement(&default_effects, replacement_effects);
 
+        // "Target player loses N life. That player loses M instead ..."
+        // reuses the announced recipient. An earlier counter placement is
+        // a separate instruction, before testing the resulting counter count.
+        let mut replacement_effects = replacement_effects;
+        let mut segments = Vec::new();
+        if let [replacement] = replacement_effects.as_mut_slice()
+            && let Some(loss) = replacement.downcast_ref::<crate::effects::LoseLifeEffect>()
+            && loss.player == PlayerFilter::IteratedPlayer
+            && let Some(ordinary) = default_effects.last()
+                .and_then(|effect| effect.downcast_ref::<crate::effects::LoseLifeEffect>())
+            && matches!(&ordinary.player, PlayerFilter::Target(_))
+        {
+            *replacement = Effect::new(crate::effects::LoseLifeEffect::new(
+                loss.amount.clone(), ordinary.player.clone(),
+            ));
+            if matches!(&condition, Condition::SourceHasCounterAtLeast { .. })
+                && default_effects.first().is_some_and(|effect|
+                    effect.downcast_ref::<crate::effects::PutCountersEffect>().is_some())
+            {
+                segments.push(crate::resolution::ResolutionSegment {
+                    ability_designations: Default::default(),
+                    default_effects: vec![default_effects.remove(0)],
+                    self_replacements: Vec::new(),
+                    starts_new_source_line: false,
+                });
+            }
+        }
+
         let mut choices = prefix_lowered.choices;
         for choice in default_lowered
             .choices
@@ -2200,18 +2382,17 @@ fn materialize_trailing_self_replacement(
         {
             push_choice(&mut choices, choice);
         }
+        segments.push(crate::resolution::ResolutionSegment {
+            ability_designations: Default::default(),
+            default_effects,
+            self_replacements: vec![crate::resolution::SelfReplacementBranch::new(
+                condition,
+                replacement_effects,
+            )],
+            starts_new_source_line: false,
+        });
         return Ok(Some(LoweredEffects {
-            effects: crate::resolution::ResolutionProgram::new(vec![
-                crate::resolution::ResolutionSegment {
-                    ability_designations: Default::default(),
-                    default_effects,
-                    self_replacements: vec![crate::resolution::SelfReplacementBranch::new(
-                        condition,
-                        replacement_effects,
-                    )],
-                    starts_new_source_line: false,
-                },
-            ]),
+            effects: crate::resolution::ResolutionProgram::new(segments),
             choices,
             exports: prepared.exports.clone(),
         }));
@@ -2512,9 +2693,55 @@ fn dedupe_adjacent_target_only_effects(lowered: &mut LoweredEffects) {
     }
 
     fn dedupe_synthetic_targets_in_sequence(effect: &Effect) -> Effect {
+        if let Some(wrapped) = effect.downcast_ref::<crate::effects::WithIdEffect>()
+            && wrapped.effect.downcast_ref::<crate::effects::SequenceEffect>().is_some()
+        {
+            // A tracked result can still contain a coordinated player
+            // declaration. Keep the id so follow-up conditions see it.
+            let mut tracked = wrapped.clone();
+            tracked.effect = Box::new(dedupe_synthetic_targets_in_sequence(&wrapped.effect));
+            return Effect::new(tracked);
+        }
         let Some(sequence) = effect.downcast_ref::<crate::effects::SequenceEffect>() else {
             return effect.clone();
         };
+        // A coordinated instruction can nest a second synthetic prelude
+        // underneath the same explicit player declaration. Preserve the
+        // authored target, and leave unrelated or independent slots intact.
+        if let [before, declared, body] = sequence.effects.as_slice()
+            && let Some(before) = before.downcast_ref::<crate::effects::TargetOnlyEffect>()
+            && let Some(explicit) = declared.downcast_ref::<crate::effects::TargetOnlyEffect>()
+            && let Some(nested) = body.downcast_ref::<crate::effects::SequenceEffect>()
+            && let Some(inner) = nested.effects.first()
+                .and_then(|effect| effect.downcast_ref::<crate::effects::TargetOnlyEffect>())
+            && !before.explicit_declaration && explicit.explicit_declaration && !inner.explicit_declaration
+            && matches!(explicit.target.base(), ChooseSpec::Player(_))
+            && before.target == explicit.target && explicit.target == inner.target
+            && before.chooser == explicit.chooser && explicit.chooser == inner.chooser
+        {
+            let mut body = nested.clone();
+            body.effects.remove(0);
+            let mut outer = sequence.clone();
+            outer.effects = vec![declared.clone(), Effect::new(body)];
+            return Effect::new(outer);
+        }
+        // A synthetic prelude for the fighter introduced by “then” must
+        // follow the first target's counter instruction in announcement order.
+        if sequence.surface == ironsmith_core::SequenceSurface::CommaThen
+            && let [prelude, counter, fight] = sequence.effects.as_slice()
+            && let Some(second) = prelude.downcast_ref::<crate::effects::TargetOnlyEffect>()
+            && !second.explicit_declaration
+            && let Some(tagged) = counter.downcast_ref::<crate::effects::TaggedEffect>()
+            && let Some(put) = tagged.effect.downcast_ref::<crate::effects::PutCountersEffect>()
+            && put.target.is_target()
+            && let Some(fight) = fight.downcast_ref::<crate::effects::FightEffect>()
+            && fight.creature2 == second.target
+            && matches!(fight.creature1.base(), ChooseSpec::Tagged(tag) if tag == &tagged.tag)
+        {
+            let mut ordered = sequence.clone();
+            ordered.effects.swap(0, 1);
+            return Effect::new(ordered);
+        }
         let synthetic_targets = sequence
             .effects
             .iter()
@@ -2559,6 +2786,22 @@ fn dedupe_adjacent_target_only_effects(lowered: &mut LoweredEffects) {
     for segment in &mut lowered.effects.segments {
         for effect in &mut segment.default_effects {
             *effect = dedupe_synthetic_targets_in_sequence(effect);
+        }
+        // A targeted source announced in the text before the recipient
+        // must keep that order even if the recipient gained a prelude.
+        for index in 2..segment.default_effects.len() {
+            let steps = &segment.default_effects;
+            let Some(recipient) = steps[index - 2].downcast_ref::<crate::effects::TargetOnlyEffect>() else { continue; };
+            let Some((_, source)) = tagged_target_only(&steps[index - 1]) else { continue; };
+            if !recipient.explicit_declaration && source != &recipient.target
+                && let Some(tagged) = steps[index].downcast_ref::<crate::effects::TaggedEffect>()
+                && let Some(action) = tagged.effect.downcast_ref::<crate::effects::ExecuteWithSourceEffect>()
+                && &action.source == source
+                && let Some(damage) = action.effect.downcast_ref::<crate::effects::DealDamageEffect>()
+                && damage.target == recipient.target
+            {
+                segment.default_effects.swap(index - 2, index - 1);
+            }
         }
         for index in 1..segment.default_effects.len() {
             let Some(announced) = segment.default_effects[index - 1]
@@ -3392,7 +3635,12 @@ fn normalize_random_destroy_across_target_groups(effects: Vec<Effect>) -> Vec<Ef
             && let Some((second_tag, _)) = tagged_target_only(&effects[idx + 1])
             && first_tag != second_tag
             && let Some(destroy) = effects[idx + 2].downcast_ref::<crate::effects::DestroyEffect>()
-            && random_single_tagged_destroy_tag(destroy) == Some(second_tag)
+            && let Some(group) = random_single_tagged_destroy_tag(destroy)
+            && (group == second_tag
+                || [idx, idx + 1].into_iter().all(|i| {
+                    effects[i].downcast_ref::<crate::effects::TaggedEffect>()
+                        .is_some_and(|outer| outer.outcome_only && &outer.tag == group)
+                }))
             && let ChooseSpec::WithCount(_, count) = &destroy.spec
         {
             let target = ChooseSpec::WithCount(

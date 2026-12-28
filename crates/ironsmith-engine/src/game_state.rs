@@ -611,6 +611,9 @@ struct BattlefieldFlags {
     /// Directly phased-out permanents held by an effect until its source leaves.
     /// The key is the source object that created the duration.
     phase_out_holds_by_source: HashMap<ObjectId, HashSet<ObjectId>>,
+    /// A one-shot duration return was prohibited when it came due. Ordinary
+    /// untaps do not retry it. An independent phase-in clears this status.
+    missed_phase_duration_returns: HashSet<ObjectId>,
     /// Held permanents that are tapped as their hold releases them
     /// (Oubliette: "Tap that creature as it phases in this way").
     tap_on_held_phase_in: HashSet<ObjectId>,
@@ -1079,6 +1082,10 @@ struct AuxiliaryTrackingState {
     derive(serde::Serialize, serde::Deserialize)
 )]
 pub struct RetainedSpellChoices {
+    pub casting_method: CastingMethod,
+    pub spliced_cards: Vec<StableId>,
+    /// A stack overlay can differ from the physical card in exile (CR 707.10).
+    pub stack_overlay: Option<Box<crate::snapshot::CopiableValues>>,
     pub controller: PlayerId,
     pub targets: Vec<Target>,
     pub target_assignments: Vec<TargetAssignment>,
@@ -1091,6 +1098,9 @@ pub struct RetainedSpellChoices {
 impl RetainedSpellChoices {
     pub fn from_stack_entry(entry: &StackEntry) -> Self {
         Self {
+            casting_method: entry.casting_method.clone(),
+            spliced_cards: entry.spliced_cards.clone(),
+            stack_overlay: None,
             controller: entry.controller,
             targets: entry.targets.clone(),
             target_assignments: entry.target_assignments.clone(),
@@ -1105,6 +1115,8 @@ impl RetainedSpellChoices {
     /// `object_id` and controlled by `controller`.
     pub fn stack_entry(&self, object_id: ObjectId, controller: PlayerId) -> StackEntry {
         let mut entry = StackEntry::new(object_id, controller);
+        entry.casting_method = self.casting_method.clone();
+        entry.spliced_cards = self.spliced_cards.clone();
         entry.targets = self.targets.clone();
         entry.target_assignments = self.target_assignments.clone();
         entry.target_distributions = self.target_distributions.clone();
@@ -1397,6 +1409,8 @@ pub struct TurnStateRecords {
     /// Players who will skip each remaining main phase this turn.
     /// Cleared when the turn advances.
     pub skip_current_turn_main_phases: im::HashSet<PlayerId>,
+    /// Current-turn draw restrictions do not consume future step skips.
+    pub skip_current_turn_draw_step: im::HashSet<PlayerId>,
     /// Immutable event and action history for the immediately previous turn.
     /// Intervening-if predicates such as "lost life last turn" must inspect
     /// the completed turn rather than the freshly reset current-turn store.
@@ -1629,6 +1643,9 @@ pub struct EffectRegistries {
     /// A later entry choice can't choose them again, even if a replacement
     /// left them where they were. `None` outside entry preparation.
     pub entry_spent_objects: Option<HashSet<ObjectId>>,
+    /// Life totals before any simultaneous entry choices. Payment eligibility
+    /// still checks live totals so two entrants cannot spend the same life.
+    pub(crate) entry_life_totals: Option<HashMap<PlayerId, i32>>,
 }
 
 impl Deref for EffectStore {
@@ -1714,6 +1731,9 @@ pub struct ChoiceStore {
     pub chosen_basic_land_type_sequences: HashMap<ObjectId, Vec<crate::types::Subtype>>,
     /// Chosen creature types for permanents ("as this enters, choose a creature type").
     pub chosen_creature_types: HashMap<ObjectId, crate::types::Subtype>,
+    /// "Each player chooses a creature type" with a follow-up that reads
+    /// that participant's own choice rather than the union of choices.
+    pub(crate) chosen_types_by_player: HashMap<ObjectId, HashMap<PlayerId, crate::types::Subtype>>,
     /// Unrevealed choices are separate from public chosen characteristics.
     pub(crate) secret_chosen_subtypes: HashMap<ObjectId, (PlayerId, crate::types::Subtype)>,
     /// Unrevealed player choices ("secretly choose an opponent"), keyed by
@@ -1810,6 +1830,9 @@ struct ReplayInputs {
 
 #[derive(Clone, Debug, Default)]
 struct PendingEntries {
+    /// Indexed in the isolated as-enters query world for its prospective
+    /// characteristics, but not yet a permanent contributing to devotion.
+    projected_entrant: Option<ObjectId>,
     grant_use_completions:
         HashMap<ObjectId, Vec<crate::grant_registry::GrantUseCompletion>>,
     land_permission_grants: HashMap<ObjectId, Vec<StaticAbility>>,
@@ -2698,8 +2721,19 @@ pub struct TurnCounterTracker {
     counters: im::HashMap<TurnCounterKey, u32>,
 }
 
-fn activated_ability_turn_counter_name(source: ObjectId, ability_index: usize) -> String {
-    format!("activated_ability:{}:{}", source.0, ability_index)
+impl GameState {
+    fn activated_ability_turn_counter_name(&self, source: ObjectId, ability_index: usize) -> String {
+        // Transforming preserves the object, but each face has its own printed
+        // abilities. Reverting must recover the first face's earlier count.
+        // Do not reset a grant just because its recipient transformed.
+        if self.is_transformed_permanent(source)
+            && self.object(source).is_some_and(|o| o.abilities.get(ability_index)
+                .is_some_and(|a| matches!(a.kind, crate::ability::AbilityKind::Activated(_))))
+        {
+            return format!("activated_ability:{}:{}:back", source.0, ability_index);
+        }
+        format!("activated_ability:{}:{}", source.0, ability_index)
+    }
 }
 
 fn exhaust_ability_turn_counter_name(player: PlayerId) -> String {
@@ -3045,6 +3079,10 @@ pub struct CantEffectTracker {
     /// keyed by the affected object. These are effects of their source, not
     /// abilities of the object, so ability removal can't erase them.
     pub object_rules: HashMap<ObjectId, Vec<ironsmith_core::ObjectRule>>,
+
+    /// Current station rules also apply to the last known characteristics
+    /// of a contributor which left before the ability resolved.
+    pub(crate) station_toughness_filters: Vec<(PlayerId, Option<ObjectId>, crate::target::ObjectFilter)>,
 
     /// Face-down object -> players a rule effect lets look at its front face
     /// any time (CR 708.6; Found Footage, Lumbering Laundry).
@@ -4070,6 +4108,7 @@ impl CantEffectTracker {
                 .or_default()
                 .extend(permanents);
         }
+        self.station_toughness_filters.extend(other.station_toughness_filters);
         for (object, rules) in other.object_rules {
             self.object_rules.entry(object).or_default().extend(rules);
         }
@@ -4218,6 +4257,7 @@ impl CantEffectTracker {
         self.cant_activate_abilities.clear();
         self.cant_attack_permanents.clear();
         self.object_rules.clear();
+        self.station_toughness_filters.clear();
         self.face_down_viewers.clear();
         self.cant_draw.clear();
         self.cant_draw_extra_cards.clear();
@@ -6102,6 +6142,7 @@ impl GameState {
     /// Only the as-enters query world may index an object before arrival.
     pub(crate) fn project_battlefield_entry(&mut self, id: ObjectId) {
         if !self.battlefield.contains(&id) {
+            self.runtime_cache.pending_entries.projected_entrant = Some(id);
             self.bump_zone_revision(Zone::Battlefield);
             self.mark_continuous_state_dirty();
             self.object_store.battlefield.push(id);
@@ -10293,6 +10334,9 @@ impl GameState {
             u32::MAX
         } else {
             match &duration {
+                // The turn tracker corrects this prediction for turns
+                // added or skipped after the restriction starts.
+                crate::effect::Until::YourNextTurnEnd => self.next_turn_number_if_player_stayed(controller),
                 crate::effect::Until::EndOfTurn => self.turn.turn_number,
                 crate::effect::Until::Forever => u32::MAX,
                 _ => self.turn.turn_number,
@@ -11041,6 +11085,24 @@ impl GameState {
         spell: &crate::object::Object,
         ctx: &crate::filter::FilterContext,
     ) -> bool {
+        // A spell from a specified zone has already left it by proposal.
+        // Test the origin there, and the spell characteristics on the stack.
+        if filter.has_as_you_cast_this_turn_surface() && spell.zone == Zone::Stack {
+            let mut spell_filter = filter.clone();
+            if let Some(origin) = spell_filter.zone.take()
+                && origin != Zone::Stack
+                && !self.cast_origin_snapshot(spell_id).is_some_and(|s| s.zone == origin)
+            {
+                return false;
+            }
+            spell_filter.stack_kind = None;
+            if matches!(spell_filter.cast_by, Some(crate::target::PlayerFilter::You)) {
+                spell_filter.cast_by = None;
+            }
+            let mut prospective = ctx.clone();
+            prospective.prospective_cast = Some(spell_id);
+            return spell_filter.matches(spell, &prospective, self);
+        }
         // Grants apply during proposal, before a StackEntry is published.
         // Its retained origin is already authoritative at that point.
         let mut ctx = ctx.clone();
@@ -11436,9 +11498,19 @@ impl GameState {
     /// if any (1 for Worship, N for "less than N reduces it to N").
     pub fn damage_life_floor(&self, player: PlayerId) -> Option<u32> {
         let cant = &self.effect_store.cant_effects;
-        let one = cant.damage_cant_reduce_life_below_one.contains(&player).then_some(1);
-        let floor = cant.damage_life_floor.get(&player).copied();
-        one.max(floor)
+        // Damage to either head reduces the same life total. Only
+        // thresholds that can still be crossed apply, including when
+        // a higher threshold has already been crossed by non-damage loss.
+        let life = self.player(player)?.life;
+        let floor_for = |member: PlayerId| {
+            let one = cant.damage_cant_reduce_life_below_one.contains(&member).then_some(1);
+            let floor = cant.damage_life_floor.get(&member).copied();
+            one.into_iter().chain(floor).filter(|&n| i64::from(n) <= i64::from(life)).max()
+        };
+        match self.shared_life_team_members(player) {
+            Some(members) => members.into_iter().filter_map(floor_for).max(),
+            None => floor_for(player),
+        }
     }
 
     /// Can damage dealt to the player cause life loss?
@@ -11947,6 +12019,26 @@ impl GameState {
     pub fn can_untap_during_step(&self, permanent: ObjectId, untap_player: PlayerId) -> bool {
         self.continuous_query_snapshot().is_ok_and(|checked| {
             checked.object(permanent).is_some_and(|object| {
+                // "Creatures don't untap during target player's next untap
+                // step" applies even to permanents untapping on someone
+                // else's step. Ordinary controller-only locks still allow it.
+                if checked.controller_of(object) != untap_player
+                    && checked.effect_store.cant_effects.cant_untap.contains(&permanent)
+                    && checked.effect_store.restriction_effects.iter().any(|effect| {
+                        let crate::effect::Restriction::Untap(filter) = &effect.restriction else {
+                            return false;
+                        };
+                        matches!(effect.duration, Until::PlayersNextUntapStep { .. })
+                            && effect.untap_step_player(&checked) == Some(untap_player)
+                            && effect.is_active(&checked, checked.turn.turn_number)
+                            && filter.matches(object, &checked
+                                .filter_context_for_combat(effect.controller, Some(effect.source), None, None)
+                                .with_iterated_player(effect.iterated_player)
+                                .with_tagged_objects(&effect.tagged_objects), &checked)
+                    })
+                {
+                    return false;
+                }
                 checked.effect_store.cant_effects.can_untap_during_step(
                     permanent,
                     checked.controller_of(object),
@@ -12424,6 +12516,15 @@ impl GameState {
         self.effect_store
             .cant_effects
             .can_have_counter_type_removed(permanent, counter_type)
+    }
+
+    /// When stun replaces an untap cost, a counter must be removable.
+    /// Ordinary untap effects can still attempt the action.
+    pub fn can_pay_untap_cost(&self, permanent: ObjectId) -> bool {
+        let stun = crate::object::CounterType::Stun;
+        self.can_untap(permanent)
+            && (self.counter_count(permanent, stun) == 0
+                || self.can_have_counter_type_removed(permanent, stun))
     }
 
     /// Is this object untargetable by an independent rule prohibition?
@@ -13183,6 +13284,24 @@ impl GameState {
                 break;
             };
 
+            // CR 121.2, 401.6. Multi-card draws expose each intervening
+            // top card before it leaves the library. The final state alone
+            // cannot communicate those public views to observers.
+            if self.player(player).is_some_and(|p| p.library.last() == Some(&id))
+                && self.library_top_reveal_sources_may_exist()
+                && self.library_top_is_publicly_revealed(player)
+            {
+                for viewer in self.players.iter().filter(|p| p.is_in_game()).map(|p| p.id) {
+                    let view = crate::decisions::context::ViewCardsContext::new(
+                        viewer, player, None, Zone::Library, "Revealed top card before draw",
+                    ).with_public(true);
+                    decision_maker.view_cards(self, viewer, &[id], &view);
+                }
+                if decision_maker.awaiting_choice() {
+                    break;
+                }
+            }
+
             let final_zone =
                 self.resolve_commander_move_destination(id, Zone::Hand, decision_maker);
             if decision_maker.awaiting_choice() {
@@ -13459,7 +13578,13 @@ impl GameState {
                 .linked_face_definition_by_name_or_id(object.other_face_name.as_deref(), None)
                 .map(|definition| definition.card.id),
         };
-        matches!((shown_id, other_id), (Some(shown), Some(other)) if self.linked_face_is_back(shown, other))
+        matches!((shown_id, other_id), (Some(shown), Some(other))
+            if self.linked_face_is_back(shown, other)
+                // Modal and transforming cards share the TransformLike layout.
+                // The linked definition, not the currently copied name, records
+                // whether this is a transforming DFC (CR 712.2).
+                && self.linked_face_definitions_by_id.get(&shown)
+                    .is_none_or(|definition| definition.card.transforming_dfc))
     }
     /// The prepare spell face of a prepared permanent, if it has one.
     pub fn prepare_spell_definition(

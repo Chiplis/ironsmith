@@ -1,0 +1,6 @@
+### Two-Headed Giant
+
+- **Simultaneous initiative transfers** (50, 4591, 7146, 23 shared observations). Two creatures of A and one of teammate B all hit C, the initiative holder. The team life total falls from 30 to 27 as expected, but only one transfer is queued. C should order two triggers, one for each attacking controller. Inspect the initiative deduplication in `src/game_loop/turn_execution.rs`. It keys on trigger identity. The native `TakeInitiativeEffect` holds the recipient as a player filter, which the fallback in `src/trigger_identity.rs` may omit.
+- **Shared upkeep** (10952 Chaos Moon, 68693 Timesifter, 76010 Worms of the Earth). Each permanent produces two triggers during one team upkeep. Each should trigger once because its effect does not refer back to the individual active player. Inspect `generate_and_queue_step_triggers` and `triggered_ability_refers_to_trigger_player`. The latter checks iterated-player references that can also occur in independent loops over players. Per-player upkeep triggers need to keep their distinct occurrences.
+
+The first run also used a hand-bound control source and constructed three damage abilities without their triggering event. Those fixtures were corrected separately and require a rerun.

@@ -166,14 +166,30 @@ impl EffectExecutor for GrantEffect {
                 Ok(EffectOutcome::resolved())
             }
             Grantable::AlternativeCast(method) => {
-                // Grant an alternative casting method
+                // For a grant priced at the receiving card's own mana cost,
+                // supply the actual symbols to the normal alternative-cost
+                // pipeline before taxes and generic reductions. In particular,
+                // a tapped creature cannot discount a colored symbol.
+                let source_price = ironsmith_core::DynamicManaCost::from_source_mana_cost();
+                let Ok(method) = method.clone().try_map_total_costs(Ok::<_, ()>, |cost| {
+                    cost.try_map(|component| {
+                        if component.dynamic_mana_cost_ref() == Some(&source_price) {
+                            let mana = obj.mana_cost_owned().ok_or(())?;
+                            Ok(crate::costs::Cost::mana(mana))
+                        } else {
+                            Ok(component)
+                        }
+                    })
+                }) else {
+                    return Ok(EffectOutcome::target_invalid());
+                };
                 game.effect_store
                     .grant_registry
                     .grant_alternative_cast_to_card(
                         target_id,
                         zone,
                         owner,
-                        method.clone(),
+                        method,
                         grant_source,
                     );
                 Ok(EffectOutcome::resolved())

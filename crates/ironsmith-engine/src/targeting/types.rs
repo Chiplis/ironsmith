@@ -18,6 +18,9 @@ pub struct ResolvedTargetAggregateConstraint {
     /// types). Validated incrementally by bipartite matching, never by
     /// enumerating the legal sets.
     pub one_per_card_type: Option<Vec<(Target, u32)>>,
+    /// Targets sharing a value are mutually exclusive. Unlike enumerated
+    /// legal sets this stays linear even for "any number" of choices.
+    pub distinct_values: Option<Vec<(Target, i32)>>,
 }
 
 impl ResolvedTargetAggregateConstraint {
@@ -28,6 +31,7 @@ impl ResolvedTargetAggregateConstraint {
             maximum: i32::MAX,
             target_values: Vec::new(),
             one_per_card_type: Some(slot_masks),
+            distinct_values: None,
         }
     }
 
@@ -62,6 +66,17 @@ impl ResolvedTargetAggregateConstraint {
     }
 
     pub fn allows(&self, targets: &[Target]) -> bool {
+        if let Some(values) = &self.distinct_values {
+            let mut seen = std::collections::HashSet::new();
+            for target in targets {
+                let Some((_, key)) = values.iter().find(|(t, _)| t == target) else {
+                    return false;
+                };
+                if !seen.insert(*key) {
+                    return false;
+                }
+            }
+        }
         self.card_type_slots_allow(targets)
             && (self.metric != ChoiceAggregateMetric::DistinctColorRepresentatives
                 || card_type_slot_matching_size(&targets.iter().map(|target| self.value_for(*target) as u32).collect::<Vec<_>>()) == targets.len())
@@ -74,6 +89,15 @@ impl ResolvedTargetAggregateConstraint {
     pub fn supports_minimum(&self, minimum: usize) -> bool {
         if minimum == 0 {
             return true;
+        }
+        if let Some(values) = &self.distinct_values {
+            let keys: std::collections::HashSet<_> = values.iter().map(|(_, key)| *key).collect();
+            if keys.len() < minimum {
+                return false;
+            }
+            if self.target_values.is_empty() && self.one_per_card_type.is_none() {
+                return true;
+            }
         }
         if let Some(masks) = &self.one_per_card_type {
             // Matchable target sets form a transversal matroid, so the

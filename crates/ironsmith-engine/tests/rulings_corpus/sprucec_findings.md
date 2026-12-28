@@ -1,0 +1,8 @@
+- 69424 Transcendence. At 20 life the unprotected player loses. Platinum Angel prevents the loss, but 48 passes and priority transitions did not produce the mandatory loop draw. Bounded observation only.
+- 69738 Trial of a Time Lord. After the chapter exiled a nontoken creature and the Saga was destroyed, the creature was absent. Recheck after using a resolved Disenchant and processing state-based actions.
+- 69854 Triumph of Saint Katherine. The five-card library emptied instead of staying unchanged when the death trigger resolved. Check the minimum-six condition before moving cards.
+- 70007 Trygon Prime. The Prime could not be blocked even when attacking alone and no other attacker was targeted. The blocking restriction must apply only to the other target.
+- 70496 Tymna. Two opponents each took 3 combat damage. With both still playing Tymna drew two. After one left, she drew one instead of two.
+- 70576 Tyvar. A second activation of Llanowar Elves after Tyvar left and reentered failed to trigger. Check grant identity in the once-per-turn tracker. Added explicit state refresh.
+- 70584 Tzaangor. A copy resolves before the next delayed trigger. Updated the test to count final draws and separately assert the initial trigger count.
+- Fixture changes for Trickbind use the stack ability ID and mark actual upkeep boundaries. Tromell now selects eligible permanents for proliferation. Pitlord and Twins use the full entry pipeline. Toad checks opponent loss as recorded by WinTheGameEffect. The additional scenarios were already wired in the current file. Rerun these cases before attribution.

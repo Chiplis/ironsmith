@@ -712,7 +712,29 @@ optional_cost_parser!(parse_offspring, parse_offspring_line_lexed);
 optional_cost_parser!(parse_entwine, parse_entwine_line_lexed);
 
 ability_parser!(parse_channel, parse_channel_line_lexed);
-ability_parser!(parse_cycling, parse_cycling_line_lexed);
+pub(super) fn parse_cycling(
+    _line: &PreprocessedLine,
+    tokens: &[OwnedLexToken],
+    _full_tokens: &[OwnedLexToken],
+) -> KeywordParseResult {
+    // Each separately priced typecycling keyword is its own activation.
+    // The search quality is fixed as the ability is put on the stack.
+    let groups = crate::grammar::keyword_activated_lines::parse_cycling_keyword_cost_groups_tokens(tokens);
+    if groups.len() > 1 {
+        let mut lines = Vec::with_capacity(groups.len());
+        for group in groups {
+            let position = |token: &OwnedLexToken| tokens.iter().position(|t| std::ptr::eq(t, token));
+            let Some(start) = group.keyword_tokens.first().and_then(position) else { return Ok(None) };
+            let Some(end) = group.cost_tokens.last().and_then(position) else { return Ok(None) };
+            let Some(ability) = parse_cycling_line_lexed(&tokens[start..=end])? else {
+                return Ok(None);
+            };
+            lines.push(LineAst::Ability(ability));
+        }
+        return Ok(ast(LineAst::Multiple(lines)));
+    }
+    Ok(parse_cycling_line_lexed(tokens)?.map(|parsed| KeywordLinePayload::ast(LineAst::Ability(parsed))))
+}
 ability_parser!(parse_craft, parse_craft_line_lexed);
 ability_parser!(parse_reinforce, parse_reinforce_line_lexed);
 ability_parser!(parse_equip, parse_equip_line_lexed);

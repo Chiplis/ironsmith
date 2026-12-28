@@ -2517,6 +2517,24 @@ fn parse_cast_or_activate_ability_trigger_lexed(
 }
 
 pub fn parse_trigger_clause_lexed(tokens: &[OwnedLexToken]) -> Result<TriggerSpec, CardTextError> {
+    // Both verbs in "a creature ... dies or is put into exile" refer
+    // to the same battlefield subject. Bind it before splitting the two
+    // arms so the second verb retains controller and counter restrictions.
+    if let Some(or) = tokens.windows(2)
+        .position(|pair| pair[0].matches_word("dies") && pair[1].matches_word("or"))
+        .map(|dies| dies + 1)
+        && matches!(
+            crate::lexer::token_word_refs(&tokens[or + 1..]).as_slice(),
+            ["is", "exiled"] | ["is", "put", "into", "exile"]
+        )
+        && let Ok(TriggerSpec::Dies(filter)) = parse_trigger_clause_lexed(&tokens[..or])
+    {
+        crate::word_claims::claim_tokens(&tokens[or..]);
+        return Ok(TriggerSpec::Either(
+            Box::new(TriggerSpec::Dies(filter.clone())),
+            Box::new(TriggerSpec::ExiledFromBattlefield(filter)),
+        ));
+    }
     if let Some(trigger) = parse_damage_recipient_exact_amount_trigger_lexed(tokens)? {
         return Ok(trigger);
     }

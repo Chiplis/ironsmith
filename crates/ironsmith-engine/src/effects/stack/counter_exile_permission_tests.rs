@@ -446,3 +446,82 @@ fn checked_counter_characteristic_failure_rolls_back_without_original_or_grant()
         assert!(!ctx.decision_maker.awaiting_choice());
     }).unwrap().join().unwrap();
 }
+
+#[test]
+fn controller_replacement_offers_one_immediate_play_without_a_counter_event() {
+    struct Offer {
+        accept: bool,
+        prompts: usize,
+    }
+    impl crate::decision::DecisionMaker for Offer {
+        fn decide_boolean(
+            &mut self,
+            _: &GameState,
+            question: &crate::decisions::context::BooleanContext,
+        ) -> bool {
+            self.prompts += 1;
+            self.accept && question.can_accept
+        }
+    }
+    for (accept, phased) in [(false, false), (true, false), (true, true)] {
+        let (mut game, source, target, alice, bob) = setup(CardType::Sorcery);
+        let stable = game.object(target).unwrap().stable_id;
+        let host = CardBuilder::new(CardId::new(), "Counter replacement")
+            .card_types(vec![CardType::Enchantment])
+            .build();
+        let host = game.create_object_from_card(&host, alice, Zone::Battlefield);
+        let model =
+            crate::static_abilities::CompiledStaticAbility::controller_counter_exile_permission(
+                CounterExilePermission {
+                    gate: CounterExileGate::AnySpell,
+                    allow_land: true,
+                },
+                "Replace the counter with exile and optional immediate play",
+            );
+        game.object_mut(host).unwrap().abilities_mut().push(
+            crate::ability::Ability::static_ability(
+                crate::static_abilities::StaticAbility::from_model(model),
+            ),
+        );
+        if phased {
+            game.phase_out(host);
+            assert!(game.is_phased_out(host));
+        }
+        // An immediate cast need not wait for main-phase priority.
+        game.turn.active_player = bob;
+        let mut dm = Offer { accept, prompts: 0 };
+        let mut ctx = ExecutionContext::new(source, alice, &mut dm);
+        let result = CounterEffect::new(ChooseSpec::SpecificObject(target))
+            .execute(&mut game, &mut ctx)
+            .unwrap();
+        drop(ctx);
+        if phased {
+            assert_eq!(dm.prompts, 0);
+            assert_eq!(game.player(bob).unwrap().graveyard.len(), 1);
+            assert!(result.events.iter().any(|event| {
+                event
+                    .downcast::<crate::events::SpellCounteredEvent>()
+                    .is_some()
+            }));
+            continue;
+        }
+        assert_eq!(dm.prompts, 1);
+        assert!(!result.events.iter().any(|event| {
+            event
+                .downcast::<crate::events::SpellCounteredEvent>()
+                .is_some()
+        }));
+        let current = game.find_object_by_stable_id(stable).unwrap();
+        assert_eq!(prices(&game, current, alice), 0);
+        if accept {
+            assert_eq!(game.stack.len(), 1);
+            assert_eq!(game.stack[0].object_id, current);
+            assert_eq!(game.stack[0].controller, alice);
+        } else {
+            assert!(game.stack.is_empty());
+            assert_eq!(game.object(current).unwrap().zone, Zone::Exile);
+            game.turn.active_player = alice;
+            assert!(!offered(&game, current, alice));
+        }
+    }
+}

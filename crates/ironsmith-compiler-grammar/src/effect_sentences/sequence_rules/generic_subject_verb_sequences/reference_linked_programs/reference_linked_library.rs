@@ -25,6 +25,9 @@ pub fn parse_may_put_filtered_card_from_among_into_hand(
             return Ok(None);
         };
     filter.zone = Some(zone);
+    if zone == Zone::Graveyard && action_tokens.iter().any(|t| t.matches_word("milled")) {
+        filter.match_captured_public_destination = true;
+    }
 
     Ok(Some((chooser, filter)))
 }
@@ -277,6 +280,11 @@ pub(crate) fn parse_put_from_milled_cards_followup(
         filter.set_prior_effect_action_surface(Some(ironsmith_core::PriorEffectAction::Milled));
     }
 
+    // The selection follows the exact cards milled, including cards
+    // redirected to another public zone (CR 701.17c).
+    if !all_matching {
+        filter.match_captured_public_destination = true;
+    }
     let chosen_tag = helper_tag_for_tokens(tokens, "chosen_milled");
     if all_matching {
         filter.zone = None;
@@ -409,6 +417,8 @@ pub fn parse_mill_then_may_put_from_among_into_hand_with_if_not_chosen(
     };
     let _ = player;
 
+    let mut filter = filter;
+    filter.match_captured_public_destination = true;
     let chosen_tag = helper_tag_for_tokens(sentences[sentence_idx + 1].lowered(), "chosen");
     let mut effects = vec![first_effects[0].clone()];
     effects.extend(

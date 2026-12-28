@@ -19,7 +19,31 @@ impl EffectExecutor for ConsultTopOfLibraryEffect {
         ctx: &mut ExecutionContext,
     ) -> Result<CompletedEffectOutputs, ExecutionError> {
         let player = resolve_player_filter(game, &self.player, ctx)?;
-        let filter_ctx = ctx.filter_context(game);
+        let mut filter_ctx = ctx.filter_context(game);
+        // Comparing with the permanent just put into this library uses its
+        // last battlefield characteristics, before continuous effects end.
+        let mut filter = self.filter.clone();
+        for constraint in &mut filter.tagged_constraints {
+            if constraint.relation == crate::filter::TaggedOpbjectRelation::SharesCardType {
+                // A cast trigger may fail to exile the now-departed spell.
+                // Its library comparison still uses the spell's last known types.
+                if constraint.tag.as_str().starts_with("__sentence_helper_consult_antecedent_")
+                    && ctx.get_tagged(&constraint.tag).is_none()
+                    && let Some(cast) = ctx.triggering_event.as_ref()
+                        .and_then(|event| event.downcast::<crate::events::SpellCastEvent>())
+                    && game.object(cast.spell).is_none()
+                    && let Some(spell) = &cast.snapshot
+                {
+                    filter_ctx.tagged_objects.insert(constraint.tag.clone(), vec![spell.clone()]);
+                }
+                let history = ironsmith_core::tag::pre_move_history_tag(&constraint.tag);
+                if ctx.get_tagged(&history).is_some_and(|old| old.zone == crate::zone::Zone::Battlefield)
+                    && ctx.get_tagged(&constraint.tag).is_some_and(|new| new.zone == crate::zone::Zone::Library)
+                {
+                    constraint.tag = history;
+                }
+            }
+        }
         let stop_rule = match (&self.stop_rule, &self.max_exposed) {
             (ConsultTopOfLibraryStopRule::TotalManaValue(value), _) => {
                 LibraryConsultStopRule::TotalManaValue(
@@ -45,7 +69,7 @@ impl EffectExecutor for ConsultTopOfLibraryEffect {
             stop_rule,
             Some(&self.all_tag),
             Some(&self.match_tag),
-            |object, game| self.filter.matches(object, &filter_ctx, game),
+            |object, game| filter.matches(object, &filter_ctx, game),
         )?;
 
         if let Some(tag) = &self.accumulated_match_tag {

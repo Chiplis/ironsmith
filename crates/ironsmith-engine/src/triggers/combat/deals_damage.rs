@@ -171,6 +171,20 @@ impl TriggerMatcher for DealsDamageTrigger {
 
     fn simultaneous_trigger_key(&self, event: &TriggerEvent) -> Option<SimultaneousTriggerKey> {
         let damage = event.downcast::<DamageEvent>()?;
+        // "A player is dealt damage" counts the recipient, regardless of
+        // the number of simultaneous sources. An explicit "a source deals
+        // damage" still gets one occurrence for each source.
+        if self.damaged_player.is_some()
+            && !self.combat_only
+            && self.source_surface == ironsmith_core::trigger_model::DamageSourceSurface::Filter
+            && self.filter == ObjectFilter::default()
+        {
+            return Some(if self.damaged_player_one_or_more {
+                SimultaneousTriggerKey::DamageBatch
+            } else {
+                SimultaneousTriggerKey::DamageTarget(damage.target)
+            });
+        }
         match (
             self.filter.union_is_one_or_more(),
             self.damaged_player_one_or_more,

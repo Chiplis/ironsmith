@@ -117,6 +117,19 @@ impl TriggerMatcher for ThisDealsDamageTrigger {
         true
     }
 
+    fn simultaneous_trigger_key(
+        &self,
+        event: &TriggerEvent,
+    ) -> Option<crate::triggers::matcher_trait::SimultaneousTriggerKey> {
+        // Without a recipient condition, all damage dealt by this source
+        // simultaneously is one occurrence, even across multiple blockers.
+        if self.damaged_player.is_some() || self.amount.is_some() {
+            return None;
+        }
+        let damage = event.downcast::<DamageEvent>()?;
+        Some(crate::triggers::matcher_trait::SimultaneousTriggerKey::DamageSource(damage.source))
+    }
+
     fn subscribed_kinds(&self) -> Option<Vec<EventKind>> {
         Some(vec![EventKind::Damage])
     }

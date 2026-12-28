@@ -209,6 +209,13 @@ fn activated_ability_has_marker(ability: &crate::ability::Ability, marker: &str)
         return false;
     };
 
+    // A keyword attached directly to the activated program (for example
+    // outlast) need not also carry a presentation label.
+    if activated.effects.keyword.as_deref()
+        .is_some_and(|keyword| normalize_ability_marker(keyword) == marker)
+    {
+        return true;
+    }
     let has_presentation_marker = activated.additional_restrictions.iter().any(|restriction| {
         let Some(label) = restriction.strip_prefix("__ironsmith_activation_label:") else {
             return false;

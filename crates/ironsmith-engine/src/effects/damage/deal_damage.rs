@@ -224,7 +224,10 @@ pub(crate) fn excess_damage_to_object(
         }
     }
     if game.current_has_card_type(target, CardType::Planeswalker) {
-        let loyalty = object.loyalty().unwrap_or(0);
+        // CR 306.5c, 120.4a: even a permanent that acquired planeswalker
+        // without a printed loyalty value uses its current loyalty counters.
+        let loyalty = object.counters.get(&crate::object::CounterType::Loyalty)
+            .copied().unwrap_or(0);
         excess = Some(excess.unwrap_or(0).max(amount.saturating_sub(loyalty)));
     }
     if game.current_has_card_type(target, CardType::Battle) {
@@ -770,6 +773,15 @@ impl DamageInstructionInputsExt for DealDamageEffect {
                 .as_ref()
                 .and_then(|event| {
                     if let Some(attacked) = event.downcast::<CreatureAttackedEvent>() {
+                        // A current attacker can change defenders or leave
+                        // combat. Only a departed object uses its attack LKI.
+                        if let Some(combat) = game.combat.as_ref()
+                            && game.battlefield.contains(&attacked.attacker)
+                        {
+                            return Some(combat.attackers.iter()
+                                .find(|info| info.creature == attacked.attacker)
+                                .map_or(AttackEventTarget::Nothing, |info| AttackEventTarget::from(&info.target)));
+                        }
                         return Some(attacked.target);
                     }
                     if let Some(blocked) = event.downcast::<CreatureBecameBlockedEvent>() {
@@ -1008,9 +1020,10 @@ impl DamageInstructionInputsExt for DealDamageEffect {
             _ => None,
         };
         if let Some(tag) = controller_of_tagged {
-            let controller = ctx
-                .get_tagged(tag)
-                .map(|snapshot| snapshot.controller)
+            // Resolve ordinary attachment aliases and current controllers
+            // before falling back to a retained trigger snapshot.
+            let controller = resolve_player_from_spec(game, &self.target, ctx).ok()
+                .or_else(|| ctx.get_tagged(tag).map(|snapshot| snapshot.controller))
                 .or_else(|| {
                     ctx.triggering_event
                         .as_ref()

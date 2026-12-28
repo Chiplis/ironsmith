@@ -52,8 +52,13 @@ impl TransformsTrigger {
         self
     }
 
-    fn watches_transforms_into(&self) -> bool {
-        self.destination_name.is_some() || self.destination_filter.is_some()
+    fn watches_conversions(&self) -> bool {
+        // CR 701.27e covers "transforms into". The Transformers rulings
+        // also cover observers of a permanent transforming. Keep a bare
+        // "when this transforms" distinct from an observer.
+        self.destination_name.is_some()
+            || self.destination_filter.is_some()
+            || self.permanent_filter.is_some()
     }
 
     pub(crate) fn this_subject_text(&self) -> String {
@@ -83,14 +88,12 @@ fn destination_is_self_reference(name: &str) -> bool {
 
 impl TriggerMatcher for TransformsTrigger {
     fn matches(&self, event: &TriggerEvent, ctx: &TriggerContext) -> bool {
-        // CR 701.27e: a "transforms into" ability also triggers when the
-        // object converts (CR 701.28a); a bare "transforms" ability doesn't.
         let e = match event.kind() {
             EventKind::Transformed => match event.downcast::<TransformedEvent>() {
                 Some(e) => e.clone(),
                 None => return false,
             },
-            EventKind::Converted if self.watches_transforms_into() => {
+            EventKind::Converted if self.watches_conversions() => {
                 match event.downcast::<crate::events::other::ConvertedEvent>() {
                     Some(e) => TransformedEvent {
                         snapshot: e.snapshot.clone(),
@@ -150,7 +153,7 @@ impl TriggerMatcher for TransformsTrigger {
     fn looks_back_for_source(&self, event: &TriggerEvent) -> bool {
         match event.kind() {
             EventKind::Transformed => event.downcast::<TransformedEvent>().is_some_and(|event| event.complete_source_lookback),
-            EventKind::Converted if self.watches_transforms_into() => event.downcast::<crate::events::ConvertedEvent>().is_some_and(|event| event.complete_source_lookback),
+            EventKind::Converted if self.watches_conversions() => event.downcast::<crate::events::ConvertedEvent>().is_some_and(|event| event.complete_source_lookback),
             _ => false,
         }
     }
@@ -160,7 +163,7 @@ impl TriggerMatcher for TransformsTrigger {
     }
 
     fn subscribed_kinds(&self) -> Option<Vec<EventKind>> {
-        if self.watches_transforms_into() {
+        if self.watches_conversions() {
             Some(vec![EventKind::Transformed, EventKind::Converted])
         } else {
             Some(vec![EventKind::Transformed])
@@ -202,6 +205,40 @@ mod tests {
     fn test_display() {
         let trigger = TransformsTrigger::new();
         assert!(trigger.display().contains("transforms"));
+    }
+
+    #[test]
+    fn conversion_notifies_permanent_observers_with_the_completed_face() {
+        let mut game = crate::tests::test_helpers::setup_two_player_game();
+        let alice = PlayerId::from_index(0);
+        let card = CardBuilder::new(CardId::from_raw(98_703), "Back Face")
+            .card_types(vec![crate::CardType::Artifact])
+            .build();
+        let source = game.create_object_from_card(&card, alice, Zone::Battlefield);
+        let subject = game.create_object_from_card(&card, alice, Zone::Battlefield);
+        let snapshot =
+            crate::snapshot::ObjectSnapshot::from_object(game.object(subject).unwrap(), &game);
+        let event = TriggerEvent::new_with_provenance(
+            crate::events::ConvertedEvent::new(subject)
+                .with_snapshot(Some(snapshot))
+                .with_complete_source_lookback(),
+            Default::default(),
+        );
+        let ctx = TriggerContext::for_source(source, alice, &game);
+        let observer = TransformsTrigger::new().permanent_filter(crate::ObjectFilter::artifact());
+        assert!(
+            observer
+                .subscribed_kinds()
+                .unwrap()
+                .contains(&EventKind::Converted)
+        );
+        assert!(observer.looks_back_for_source(&event));
+        assert!(observer.matches(&event, &ctx));
+        assert!(
+            !TransformsTrigger::new()
+                .permanent_filter(crate::ObjectFilter::creature())
+                .matches(&event, &ctx)
+        );
     }
 
     #[test]

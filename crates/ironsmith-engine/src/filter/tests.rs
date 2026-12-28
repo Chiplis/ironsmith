@@ -782,6 +782,19 @@ fn test_adventure_subtype_filter_matches_front_face_linked_to_adventure() {
             .without_subtype(Subtype::Adventure)
             .matches(object, &ctx, &game)
     );
+
+    let mut linked = adventure_filter.clone();
+    linked.has_adventure = true;
+    for (face, inset) in [(&front, false), (&adventure, true)] {
+        let id = game.create_object_from_definition(face, alice, Zone::Stack);
+        game.push_to_stack(crate::game_state::StackEntry::new(id, alice));
+        let spell = game.object(id).unwrap();
+        let snapshot = ObjectSnapshot::from_object(spell, &game);
+        for (filter, expected) in [(&adventure_filter, inset), (&linked, !inset)] {
+            assert_eq!(filter.matches(spell, &ctx, &game), expected);
+            assert_eq!(filter.matches_snapshot(&snapshot, &ctx, &game), expected);
+        }
+    }
 }
 
 #[test]

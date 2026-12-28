@@ -2409,6 +2409,7 @@ pub(super) fn lower_special_rewrite_triggered_divvy(
                 .collect::<Vec<_>>();
             parse_effect_sentences_lexed(&join_sentences_with_period(&grouped))?
         };
+        let search_end = effects.len();
         effects.push(EffectAst::subject_verb_tag_matching_objects(
             ObjectFilter::tagged(crate::tag::CompilerReferenceTag::It.bind()),
             vec![Zone::Library],
@@ -2456,6 +2457,24 @@ pub(super) fn lower_special_rewrite_triggered_divvy(
             PlayerAst::You,
             SubjectVerbActionAst::Library(crate::cards::builders::LibraryActionAst::ShuffleLibrary),
         ));
+        // "If you do" governs the reveal and every subsequent step of
+        // the divvy, including the final shuffle. Preserve the conditional
+        // even when its source sentence carries a presentation wrapper.
+        fn result_body(effect: &mut EffectAst) -> Option<&mut Vec<EffectAst>> {
+            match effect {
+                EffectAst::SourceSentence { effects, .. } | EffectAst::Sequence { effects } =>
+                    result_body(effects.last_mut()?),
+                EffectAst::Conditionals(ConditionalEffectAst::IfResult { effects, .. }) =>
+                    Some(effects),
+                _ => None,
+            }
+        }
+        let mut followup = effects.split_off(search_end);
+        if let Some(body) = effects.last_mut().and_then(result_body) {
+            body.append(&mut followup);
+        } else {
+            effects.append(&mut followup);
+        }
         return Ok(Some(LineAst::Triggered {
             trigger,
             effects,

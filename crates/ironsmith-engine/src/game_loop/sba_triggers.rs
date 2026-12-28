@@ -1566,11 +1566,22 @@ pub(super) fn can_stack_trigger_this_turn(
 }
 
 fn resolve_trigger_modal_count(
+    game: &GameState,
+    trigger: &TriggeredAbilityEntry,
     value: &crate::effect::Value,
-    x_value: Option<u32>,
     fallback: usize,
 ) -> usize {
-    match value {
+    let x_value = trigger.x_value;
+    match value.unhinted() {
+        crate::effect::Value::ModeSelectionsOf(spec)
+            if matches!(spec.base(), crate::target::ChooseSpec::Tagged(tag) if tag.as_str() == "triggering") =>
+        {
+            // Repeated selections count independently (CR 700.2d).
+            trigger.triggering_event.downcast::<crate::events::SpellCastEvent>()
+                .and_then(|cast| game.stack.iter().find(|entry| entry.object_id == cast.spell))
+                .and_then(|entry| entry.chosen_modes.as_ref())
+                .map_or(0, Vec::len)
+        }
         crate::effect::Value::Fixed(n) => (*n).max(0) as usize,
         crate::effect::Value::X => x_value.map(|x| usize::try_from(x).unwrap_or(usize::MAX)).unwrap_or(fallback),
         crate::effect::Value::XTimes(multiplier) => x_value
@@ -1653,6 +1664,12 @@ fn modes_have_legal_trigger_targets(
         .all(|requirement| requirement.legal_targets.len() >= requirement.min_targets)
 }
 
+fn trigger_chooses_random_modes(trigger: &TriggeredAbilityEntry) -> bool {
+    trigger.ability.effects.all_effects().into_iter().any(|effect| {
+        effect.downcast_ref::<crate::effects::ChooseModeEffect>().is_some_and(|choice| choice.random)
+    })
+}
+
 fn choose_trigger_modes(
     game: &GameState,
     trigger: &TriggeredAbilityEntry,
@@ -1664,12 +1681,21 @@ fn choose_trigger_modes(
     };
 
     let effects = selected_trigger_effects(trigger);
+    // A spell's cast trigger can inherit a different modal range from
+    // the optional cost already paid for that spell (CR 603.3c).
+    let (minimum, maximum) = modal_spec.conditional_mode_range.as_ref()
+        .filter(|range| game.object(trigger.source).is_some_and(|source|
+            source.optional_costs_paid.was_paid_label(range.required_optional_cost.clone()))
+            || entry.optional_costs_paid.was_paid_label(range.required_optional_cost.clone()))
+        .map_or((&modal_spec.min_modes, &modal_spec.max_modes), |range|
+            (&range.min_modes, &range.max_modes));
     let max_modes = resolve_trigger_modal_count(
-        &modal_spec.max_modes,
-        trigger.x_value,
+        game,
+        trigger,
+        maximum,
         modal_spec.mode_descriptions.len().max(1),
     );
-    let min_modes = resolve_trigger_modal_count(&modal_spec.min_modes, trigger.x_value, max_modes);
+    let min_modes = resolve_trigger_modal_count(game, trigger, minimum, max_modes);
 
     if max_modes == 0 || modal_spec.mode_descriptions.is_empty() {
         // CR 603.3c / 700.2b removes a modal trigger with no chosen modes,
@@ -1709,6 +1735,36 @@ fn choose_trigger_modes(
         return None;
     }
 
+    // A different player must be available for each selected mode.
+    // Reuse the targeting planner's assignment search so the prompt never
+    // offers more points than the legal player sets can jointly support.
+    let max_modes = if modal_spec.distinct_player_targets_per_mode {
+        let mut candidates = Vec::new();
+        for (i, _) in mode_options.iter().enumerate().filter(|(_, mode)| mode.legal) {
+            let mut requirements = super::targeting::with_trigger_context_target_requirements(
+                entry.triggering_event.as_ref(),
+                || extract_target_requirements_from_program_with_modes(
+                    game, &trigger.ability.effects, trigger.controller, Some(trigger.source), Some(&[i]),
+                ),
+            );
+            refresh_trigger_program_target_requirements(game, trigger, entry, &mut requirements);
+            let players = requirements.iter().flat_map(|requirement| &requirement.legal_targets)
+                .filter_map(|target| match target {
+                    crate::game_state::Target::Player(player) => Some(*player),
+                    _ => None,
+                }).collect();
+            let cost = modal_spec.mode_point_costs.get(i).copied().unwrap_or(1).max(1) as usize;
+            candidates.push((cost, players));
+        }
+        (min_modes..=max_modes).rev().find(|&points| {
+            super::targeting::distinct_player_modal_selection_exists(
+                &candidates, points, points, modal_spec.allow_repeated_modes,
+            )
+        })?
+    } else {
+        max_modes
+    };
+
     // "You may choose two" (CR 700.2): declining chooses no modes, which
     // removes the ability (CR 603.3c); accepting chooses within the range.
     if modal_spec.optional_choice {
@@ -1724,21 +1780,31 @@ fn choose_trigger_modes(
         }
     }
 
-    let spec = crate::decisions::ModesSpec::new(
-        trigger.source,
-        mode_options,
-        min_modes,
-        max_modes,
-        modal_spec.allow_repeated_modes,
-        modal_spec.mode_point_costs.clone(),
-    );
-    let chosen: Vec<usize> = crate::decisions::make_decision(
-        game,
-        decision_maker,
-        trigger.controller,
-        Some(trigger.source),
-        spec,
-    );
+    // Random modes are announced before targets, using the same legal
+    // options and point budget as a player's choice (CR 603.3c, 700.2).
+    let chosen: Vec<usize> = if trigger_chooses_random_modes(trigger) {
+        let mut legal: Vec<_> = mode_options.iter().enumerate()
+            .filter_map(|(index, mode)| mode.legal.then_some(index))
+            .collect();
+        game.shuffle_slice(&mut legal);
+        legal
+    } else {
+        let spec = crate::decisions::ModesSpec::new(
+            trigger.source,
+            mode_options,
+            min_modes,
+            max_modes,
+            modal_spec.allow_repeated_modes,
+            modal_spec.mode_point_costs.clone(),
+        );
+        crate::decisions::make_decision(
+            game,
+            decision_maker,
+            trigger.controller,
+            Some(trigger.source),
+            spec,
+        )
+    };
     if decision_maker.awaiting_choice() {
         return None;
     }
@@ -1977,6 +2043,24 @@ fn trigger_target_count_value(
     found
 }
 
+// "You may pay {X}. If you do, return target ... with mana value X":
+// the single target fixes the only possible payment. Allow every matching
+// mana value during announcement and lock it before resolution.
+fn target_sets_optional_payment_x(trigger: &TriggeredAbilityEntry, spec: &ChooseSpec) -> bool {
+    let ChooseSpec::Object(filter) = spec.base() else { return false };
+    matches!(&filter.mana_value, Some(crate::filter::Comparison::EqualExpr(value))
+        if matches!(value.as_ref(), crate::effect::Value::X))
+        && trigger.ability.effects.flattened_default_effects().iter().any(|effect| {
+            let inner = effect.downcast_ref::<crate::effects::WithIdEffect>()
+                .map_or(effect, |wrapper| wrapper.effect.as_ref());
+            inner.downcast_ref::<crate::effects::MayEffect>().is_some_and(|may| {
+                may.effects.iter().any(|cost| cost.downcast_ref::<crate::effects::PayManaEffect>()
+                    .is_some_and(|pay| pay.cost.has_x() && pay.x_value.is_none()
+                        && !pay.independent_x_choice))
+            })
+        })
+}
+
 fn refresh_trigger_program_target_requirements(
     game: &GameState,
     trigger: &TriggeredAbilityEntry,
@@ -1996,6 +2080,7 @@ fn refresh_trigger_program_target_requirements(
         .and_then(|attacker| game.object(attacker))
         .map(|attacker| game.controller_of(attacker));
 
+    let single_target = requirements.len() == 1;
     for requirement in requirements.iter_mut() {
         if requirement.spec.count().is_dynamic_x()
             && let Some(value) = trigger
@@ -2004,6 +2089,9 @@ fn refresh_trigger_program_target_requirements(
                 .flattened_default_effects()
                 .iter()
                 .find_map(|effect| trigger_target_count_value(effect, &requirement.spec))
+                // "Up to X targets" has no separate count expression.
+                // Keep a chosen zero, including X paid for cycling.
+                .or_else(|| entry.x_value.map(|_| crate::effect::Value::X))
         {
             let mut dm = crate::decision::SelectFirstDecisionMaker;
             let mut ctx =
@@ -2044,19 +2132,40 @@ fn refresh_trigger_program_target_requirements(
         ctx.combat.defending_player = entry.defending_player;
         ctx.combat.defending_player_reference = entry.defending_player_reference;
         ctx.combat.attacking_player = attacking_player;
-        requirement.legal_targets =
-            crate::targeting::compute_legal_targets_with_execution_context_and_view(
-                game, &spec, &ctx, &view,
-            );
+        let mut candidates = spec.clone();
+        if single_target && entry.x_value.is_none()
+            && requirement.max_targets == Some(1)
+            && target_sets_optional_payment_x(trigger, &spec)
+            && let ChooseSpec::Object(filter) = spec.base()
+        {
+            let mut filter = filter.clone();
+            filter.mana_value = None;
+            candidates = ChooseSpec::target(ChooseSpec::Object(filter));
+        }
+        // The prior player has not been selected yet. The precomputed
+        // pair relation already tests both endpoints, whereas an empty
+        // execution context cannot resolve "their opponents".
+        if let Some(pair) = requirement.shared_player_group.as_ref()
+            .and_then(|group| group.pair_constraint.as_ref())
+            .filter(|_| trigger_target_depends_on_selected_player(&spec))
+        {
+            requirement.legal_targets.retain(|candidate| {
+                pair.allowed_pairs.iter().any(|(_, right)| right == candidate)
+            });
+        } else {
+            requirement.legal_targets =
+                crate::targeting::compute_legal_targets_with_execution_context_and_view(
+                    game, &candidates, &ctx, &view,
+                );
+        }
         requirement.legal_target_sets =
             crate::targeting::legal_target_sets_for_spec(game, &spec, &requirement.legal_targets);
-        requirement.aggregate_constraint = crate::targeting::resolved_target_aggregate_constraint(
-            game,
-            &spec,
-            trigger.controller,
-            Some(trigger.source),
-            &requirement.legal_targets,
-        );
+        // Use the same X as this trigger's stack entry. The permanent
+        // itself can lack a value entirely when it entered without a cast.
+        requirement.aggregate_constraint =
+            crate::targeting::resolved_target_aggregate_constraint_with_context(
+                game, &spec, &ctx, &requirement.legal_targets,
+            ).ok().flatten();
         crate::targeting::retain_targets_admissible_under_aggregate(
             &mut requirement.legal_targets,
             requirement.aggregate_constraint.as_ref(),
@@ -2114,6 +2223,12 @@ fn resolve_trigger_target_chooser(
     let Some(chooser) = chooser else {
         return Some(trigger.controller);
     };
+    if matches!(chooser, crate::target::PlayerFilter::Attacking)
+        && let Some(declaration) = entry.triggering_event.as_ref()
+            .and_then(|event| event.downcast::<crate::events::PlayerAttackDeclarationEvent>())
+    {
+        return Some(declaration.attacker);
+    }
 
     let mut filter_ctx = game
         .filter_context_for(trigger.controller, Some(trigger.source))
@@ -2240,6 +2355,7 @@ pub(super) fn trigger_target_depends_on_selected_player(spec: &ChooseSpec) -> bo
             PlayerFilter::Target(_)
             | PlayerFilter::AliasedTarget(_)
             | PlayerFilter::TaggedPlayer(_) => true,
+            PlayerFilter::OpponentOf(base) => player(base),
             PlayerFilter::Excluding { base, excluded } => player(base) || player(excluded),
             _ => false,
         }
@@ -2275,12 +2391,49 @@ fn choose_trigger_targets(
         return None;
     }
 
-    let choosers = requirements
-        .iter()
-        .map(|requirement| {
-            resolve_trigger_target_chooser(game, trigger, entry, requirement.chooser.as_ref())
-        })
-        .collect::<Option<Vec<_>>>()?;
+    let mut choosers = Vec::with_capacity(requirements.len());
+    for requirement in requirements {
+        use crate::target::PlayerFilter;
+        let mut chooser = requirement.chooser.as_ref();
+        // "The attacking player may ... target ..." delegates this
+        // announcement, without transferring control of the trigger.
+        if chooser.is_none() && trigger.ability.effects.all_effects().iter().any(|effect| {
+            effect.downcast_ref::<crate::effects::MayEffect>().is_some_and(|may| {
+                may.decider == Some(PlayerFilter::Attacking)
+                    && may.effects.iter().any(|child| child.downcast_ref::<crate::effects::TargetOnlyEffect>()
+                        .is_some_and(|target| target.target == requirement.spec))
+            })
+        }) {
+            chooser = Some(&PlayerFilter::Attacking);
+        }
+        if let Some(player) = resolve_trigger_target_chooser(game, trigger, entry, chooser) {
+            choosers.push(player);
+        } else if matches!(chooser, Some(PlayerFilter::DamagedPlayer))
+            && let Some(damaged) = super::targeting::damaged_player_from_event(entry.triggering_event.as_ref())
+            && game.player(damaged).is_some_and(|player| !player.is_in_game())
+        {
+            // CR 800.4: when a departed opponent must choose, the
+            // controller selects another opponent to make the choice.
+            let filter = game.filter_context_for(trigger.controller, Some(trigger.source));
+            let candidates = game.players.iter().filter(|player| player.is_in_game()
+                && crate::filter::player_filter_matches_game(&PlayerFilter::Opponent, player.id, game, &filter))
+                .map(|player| player.id).collect::<Vec<_>>();
+            let replacement = match candidates.as_slice() {
+                [] => return None,
+                [only] => *only,
+                _ => {
+                    let options = super::priority_cast::target_chooser_context(
+                        game, trigger.controller, trigger.source, trigger.source_name.to_string(), &candidates,
+                    );
+                    let response = decision_maker.decide_options(game, &options);
+                    *candidates.get(*response.first()?)?
+                }
+            };
+            choosers.push(replacement);
+        } else {
+            return None;
+        }
+    }
     let first_chooser = *choosers.first()?;
     if !sequential_pair
         && choosers.iter().all(|chooser| *chooser == first_chooser)
@@ -2506,7 +2659,7 @@ pub(super) fn create_triggered_stack_entry_with_targets(
             requirement.distribution_min_per_target = program.distribution_min_per_target;
         }
     }
-    let requirements = if !program_requirements.is_empty()
+    let mut requirements = if !program_requirements.is_empty()
         && target_requirements_cover_existing(&program_requirements, &explicit_requirements)
     {
         program_requirements
@@ -2524,10 +2677,22 @@ pub(super) fn create_triggered_stack_entry_with_targets(
         requirements
     };
 
+    for requirement in &mut requirements {
+        super::targeting::cap_announced_division(
+            game, trigger.source, trigger.controller, trigger.x_value, requirement,
+        );
+    }
     let (chosen_targets, target_assignments) =
         choose_trigger_targets(game, trigger, &entry, &requirements, decision_maker)?;
     if decision_maker.awaiting_choice() {
         return None;
+    }
+    if entry.x_value.is_none()
+        && let [Target::Object(id)] = chosen_targets.as_slice()
+        && let [requirement] = requirements.as_slice()
+        && target_sets_optional_payment_x(trigger, &requirement.spec)
+    {
+        entry.x_value = Some(crate::filter::object_current_mana_value(game, *id));
     }
     entry.targets = chosen_targets;
     entry.target_assignments = target_assignments;
@@ -2550,6 +2715,18 @@ pub(super) fn create_triggered_stack_entry_with_targets(
         return None;
     }
 
+    if let Some(modes) = entry.chosen_modes.as_ref().filter(|modes| !modes.is_empty())
+        && trigger_chooses_random_modes(trigger)
+        && let Err(error) = super::priority_mana::record_modal_action(
+            game, trigger_queue, trigger.source, trigger.controller,
+            crate::events::KeywordActionKind::ChooseModesAtRandom, modes.len() as u32,
+        )
+    {
+        if let GameLoopError::ExecutionFailed(error) = &error {
+            game.record_token_resource_failure(error);
+        }
+        return None;
+    }
     if entry.chosen_modes.as_ref().is_some_and(|modes| !modes.is_empty())
         && triggered_modal_spec(game, trigger).is_some_and(|spec| spec.faces_dilemma)
     {
@@ -2586,6 +2763,21 @@ pub(crate) fn announce_trigger_target_distributions(
     {
         return true;
     }
+    // An entry event can carry a pre-move snapshot. The amount to
+    // divide is determined now, after continuous stat modifiers apply.
+    // Only refresh the entrant for this announcement, keeping the event
+    // memory intact for effects which refer to the original zone.
+    let mut tags = entry.tagged_objects.clone();
+    if let Some(change) = entry.triggering_event.as_ref()
+        .and_then(|e| e.downcast::<crate::events::ZoneChangeEvent>())
+        && change.to == crate::zone::Zone::Battlefield
+        && change.result_objects.as_slice() == [source]
+        && let Some(entrant) = game.object(source)
+        && entrant.zone == crate::zone::Zone::Battlefield
+    {
+        let current = ObjectSnapshot::from_object_with_calculated_characteristics(entrant, game);
+        tags.insert(crate::tag::TagKey::from("triggering"), vec![current]);
+    }
     let mut pending = std::collections::VecDeque::new();
     if super::priority_cast::append_target_distribution_requirements(
         game,
@@ -2593,7 +2785,7 @@ pub(crate) fn announce_trigger_target_distributions(
         controller,
         x_value,
         None,
-        &entry.tagged_objects,
+        &tags,
         &entry.targets,
         &entry.target_assignments,
         requirements,
@@ -2716,6 +2908,28 @@ pub(super) fn triggered_to_stack_entry_with_effects(
     if !trigger.tagged_objects.is_empty() {
         entry = entry.with_tagged_objects(trigger.tagged_objects.clone());
     }
+    // When an attachment's host identifies whose end step triggers the
+    // ability, "that creature" refers to this exact host, even if the
+    // attachment is moved in response. Do not rebind ordinary attachment
+    // effects that have no such event participant.
+    let step_player = trigger.ability.trigger.compiled_model().and_then(|model| {
+        match &model.kind {
+            ironsmith_core::trigger_model::TriggerKind::BeginningOfEndStep { player, .. } => Some(player),
+            _ => None,
+        }
+    }).or_else(|| trigger.ability.trigger
+        .downcast_ref::<crate::triggers::BeginningOfEndStepTrigger>()
+        .map(|step| &step.player));
+    if let Some(crate::target::PlayerFilter::ControllerOf(crate::target::ObjectRef::Tagged(tag))) = step_player
+        && matches!(tag.as_str(), "enchanted" | "equipped")
+        && let Some(crate::object::AttachmentTarget::Object(host)) =
+            source_snapshot.as_ref().and_then(|source| source.attached_to)
+        && let Some(snapshot) = ObjectSnapshot::from_object_id(game, host)
+    {
+        entry.tagged_objects.insert(
+            crate::tag::TagKey::from(format!("__step_host__{}", tag.as_str())), vec![snapshot],
+        );
+    }
     add_triggering_object_tag(game, &trigger.triggering_event, &mut entry.tagged_objects);
     if let Some(snapshot) = source_snapshot {
         entry = entry.with_source_snapshot(snapshot);
@@ -2736,10 +2950,20 @@ pub(super) fn triggered_to_stack_entry_with_effects(
                 })
                 .or_else(|| cast.snapshot.as_ref().and_then(|snapshot| snapshot.x_value))
         });
-    // If the source was cast with X, propagate that value to the triggered ability.
-    if let Some(x) = trigger.x_value {
+    // A delayed trigger may have captured an unrelated X when it was
+    // created. A trigger explicitly watching spells with X uses the cast
+    // spell's value, as does a spell's own cast trigger.
+    let uses_spell_x = trigger.x_value.is_none()
+        || trigger.triggering_event.downcast::<crate::events::SpellCastEvent>()
+            .is_some_and(|cast| cast.spell == trigger.source)
+        || trigger.ability.trigger.downcast_ref::<crate::triggers::SpellCastTrigger>()
+            .and_then(|watch| watch.filter.as_ref()).is_some_and(|filter| filter.has_x_in_cost);
+    if let Some(x) = triggering_spell_x.filter(|_| uses_spell_x) {
         entry = entry.with_x(x);
-    } else if let Some(x) = triggering_spell_x {
+        if let Some(event) = entry.triggering_event.as_mut() {
+            event.uses_cast_spell_x = true;
+        }
+    } else if let Some(x) = trigger.x_value {
         entry = entry.with_x(x);
     } else if let Some(obj) = game.object(trigger.source)
         && let Some(x) = crate::triggers::check::source_entry_x(

@@ -69,6 +69,20 @@ impl EffectExecutor for ScaleXValueEffect {
         };
         entry.x_value = Some(scaled);
 
+        // Keep the last known value on each linked trigger even if the
+        // spell is later countered. Leave unrelated captured X values alone.
+        if !entry.is_ability {
+            for trigger in game.stack.iter_mut() {
+                if trigger.triggering_event.as_ref()
+                    .filter(|event| event.uses_cast_spell_x)
+                    .and_then(|event| event.downcast::<crate::events::SpellCastEvent>())
+                    .is_some_and(|cast| cast.spell == object_id)
+                {
+                    trigger.x_value = Some(scaled);
+                }
+            }
+        }
+
         if let Some(object) = game.object_mut(object_id)
             && object.zone == Zone::Stack
         {

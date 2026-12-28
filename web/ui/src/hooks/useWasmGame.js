@@ -305,6 +305,7 @@ export function useWasmGame() {
     gameProxy.supportsExactBuildSnapshots = false;
     gameProxy.runtimeGeneration = 0;
     gameProxy.supportsRuntimeBranches = false;
+    gameProxy.supportsActionDrafts = false;
     attachRuntimeBranches(gameProxy, {
       call: callWorker,
       createProxy: call => createGameProxy(call, callZiffleWorker),
@@ -408,6 +409,7 @@ export function useWasmGame() {
         gameProxy.supportsExactBuildSnapshots = msg.exactBuildSnapshots === true;
         gameProxy.exactSnapshotBuildId = msg.exactSnapshotBuildId;
         gameProxy.supportsRuntimeBranches = msg.runtimeBranches === true;
+        gameProxy.supportsActionDrafts = msg.actionDrafts === true && msg.runtimeBranches === true;
         finishReady().catch((err) => {
           if (!disposed) {
             failCatalog(toError(err));

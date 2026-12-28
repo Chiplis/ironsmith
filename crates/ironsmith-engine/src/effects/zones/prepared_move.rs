@@ -29,7 +29,7 @@ pub(crate) fn resolve_zone_move_objects(
         crate::effects::helpers::resolve_objects_from_spec(game, &resolution_spec, ctx)?
     } else {
         match (
-            crate::effects::helpers::resolve_objects_for_effect(game, ctx, &resolution_spec),
+            crate::effects::helpers::resolve_object_selection(game, ctx, &resolution_spec, None, true),
             spec.base(),
         ) {
             // CR 609.3: a player with no eligible card performs none of this

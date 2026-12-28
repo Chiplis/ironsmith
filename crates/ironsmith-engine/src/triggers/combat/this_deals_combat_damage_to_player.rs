@@ -3,7 +3,7 @@
 use crate::events::DamageEvent;
 use crate::events::DamageTarget;
 use crate::events::EventKind;
-use crate::filter::PlayerFilterExt;
+use crate::filter::player_filter_matches_game;
 use crate::target::{PlayerFilter, SourceReferenceSurface};
 use crate::triggers::TriggerEvent;
 use crate::triggers::matcher_trait::{TriggerContext, TriggerMatcher};
@@ -49,7 +49,7 @@ impl TriggerMatcher for ThisDealsCombatDamageToPlayerTrigger {
         e.is_combat
             && e.amount > 0
             && e.source == ctx.source_id
-            && self.player.matches_player(damaged_player, &ctx.filter_ctx)
+            && player_filter_matches_game(&self.player, damaged_player, ctx.game, &ctx.filter_ctx)
     }
 
     fn subscribed_kinds(&self) -> Option<Vec<EventKind>> {
@@ -71,7 +71,7 @@ impl TriggerMatcher for ThisDealsCombatDamageToPlayerTrigger {
         };
         (e.is_combat
             && e.source == ctx.source_id
-            && self.player.matches_player(damaged_player, &ctx.filter_ctx))
+            && player_filter_matches_game(&self.player, damaged_player, ctx.game, &ctx.filter_ctx))
         .then_some(e.amount as i32)
     }
 }

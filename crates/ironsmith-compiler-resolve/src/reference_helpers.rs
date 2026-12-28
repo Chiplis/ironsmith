@@ -237,7 +237,7 @@ pub fn resolve_non_target_player_filter(
             // An earlier object antecedent other than the trigger's event
             // object ("Exile target creature. Its controller manifests ...")
             // keeps the target-controller reading.
-            if refs.known_last_player_filter().is_none()
+            if matches!(refs.known_last_player_filter(), None | Some(PlayerFilter::DamagedPlayer))
                 && refs.known_last_object_tag().is_none_or(|tag| {
                     tag.as_str() == crate::tag::CompilerReferenceTag::Triggering.as_str()
                 })
@@ -285,6 +285,9 @@ pub fn resolve_non_target_player_filter(
                 Ok(PlayerFilter::ControllerOf(ObjectRef::Target))
             }
         }
+        PlayerAst::SourceController => Ok(PlayerFilter::ControllerOf(ObjectRef::tagged(
+            ironsmith_core::SOURCE_OBJECT_TAG,
+        ))),
         PlayerAst::SourceOwner => Ok(PlayerFilter::OwnerOf(ObjectRef::tagged(
             ironsmith_core::SOURCE_OBJECT_TAG,
         ))),
@@ -487,14 +490,10 @@ fn controller_antecedent_tag(refs: &ReferenceEnv) -> Option<&TagKey> {
         .or(Some(last))
 }
 
-/// "Exile target creature. ... Return that card to the battlefield. ...
-/// discard cards equal to that creature's toughness" (Vanish into Memory):
-/// the returned card is the prior antecedent itself, and the demonstrative
-/// repeats the noun that named it before it left the battlefield, so its
-/// characteristic is that departure's last known information (CR 608.2h),
-/// not the new permanent's (a melded pair returns as separate cards, CR
-/// 712.4c). "Its toughness" keeps naming the returned permanent.
-fn returned_object_demonstrative_lki(spec: &ChooseSpec, refs: &ReferenceEnv) -> Option<ChooseSpec> {
+/// "Return that card to the battlefield. ... that creature's toughness"
+/// refers to the new permanent. Keep departure LKI for explicit "the
+/// exiled creature" references, but read the return receipt here.
+fn returned_object_demonstrative(spec: &ChooseSpec, refs: &ReferenceEnv) -> Option<ChooseSpec> {
     let ChooseSpec::SurfaceHinted { spec: inner, hints } = spec else {
         return None;
     };
@@ -517,12 +516,8 @@ fn returned_object_demonstrative_lki(spec: &ChooseSpec, refs: &ReferenceEnv) -> 
     }) {
         return None;
     }
-    let prior = refs
-        .snapshot_bindings
-        .lookup(crate::tag::CompilerReferenceTag::PriorObjectAntecedent.as_str())
-        .filter(|prior| *prior != last && ironsmith_core::tag::pre_move_history_base_tag(prior).is_none())?;
     Some(ChooseSpec::SurfaceHinted {
-        spec: Box::new(ChooseSpec::Tagged(ironsmith_core::tag::pre_move_history_tag(prior))),
+        spec: Box::new(ChooseSpec::Tagged(last.clone())),
         hints: hints.clone(),
     })
 }
@@ -2935,7 +2930,7 @@ pub fn resolve_value_it_tag(value: &Value, refs: &ReferenceEnv) -> Result<Value,
             resolve_contextual_player_filter(player, refs)?,
         )),
         Value::PowerOf(spec) => Ok(Value::PowerOf(Box::new(
-            returned_object_demonstrative_lki(spec, refs)
+            returned_object_demonstrative(spec, refs)
                 .map_or_else(|| resolve_choose_spec_it_tag(spec, refs), Ok)?,
         ))),
         Value::BasePowerOf(spec) => Ok(Value::BasePowerOf(Box::new(resolve_choose_spec_it_tag(
@@ -2945,7 +2940,7 @@ pub fn resolve_value_it_tag(value: &Value, refs: &ReferenceEnv) -> Result<Value,
             resolve_choose_spec_it_tag(spec, refs)?,
         ))),
         Value::ToughnessOf(spec) => Ok(Value::ToughnessOf(Box::new(
-            returned_object_demonstrative_lki(spec, refs)
+            returned_object_demonstrative(spec, refs)
                 .map_or_else(|| resolve_choose_spec_it_tag(spec, refs), Ok)?,
         ))),
         Value::ColorsOf(spec) => Ok(Value::ColorsOf(Box::new(resolve_choose_spec_it_tag(

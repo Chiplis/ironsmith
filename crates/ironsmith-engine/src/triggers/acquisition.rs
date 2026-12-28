@@ -35,6 +35,21 @@ pub(crate) fn bind_ability(
             .map(|(host, definition)| TriggerAcquisition {
                 definition, host, origin: origin.clone(),
             });
+        // Legacy quoted abilities can lack a retained definition. Two grants
+        // of the same words still have independent trigger budgets. Capture
+        // the actual grant occurrence without fabricating authored evidence.
+        if let Some(host) = host
+            && matches!(origin, AbilityOrigin::Effect { .. } | AbilityOrigin::Borrowed { .. } | AbilityOrigin::Temporary(_))
+            && triggered.effects.retained_trigger_definition().is_none()
+            && triggered.intervening_if.is_some()
+        {
+            let mut hasher = std::collections::hash_map::DefaultHasher::new();
+            b"ironsmith-legacy-granted-trigger-v1".hash(&mut hasher);
+            host.hash(&mut hasher);
+            origin.hash(&mut hasher);
+            super::compute_trigger_matching_identity(triggered).hash(&mut hasher);
+            triggered.trigger.legacy_text_identity = Some(super::TriggerIdentity(hasher.finish()));
+        }
     }
 }
 

@@ -423,6 +423,22 @@ impl EffectExecutor for ScheduleDelayedTriggerEffect {
                 return Ok(EffectOutcome::resolved());
             };
             Trigger::new(crate::triggers::BeginningOfAddedCombatTrigger { order: Some(order) })
+        } else if let Some(step) = self.trigger.downcast_ref::<crate::triggers::BeginningOfDeclareAttackersStepTrigger>()
+            && let PlayerFilter::OwnerOf(crate::target::ObjectRef::Tagged(tag)) = &step.player
+            && let Some(owner) = ctx.get_tagged(tag).map(|snapshot| snapshot.owner).or_else(|| {
+                // "Exile this ... at the beginning of its owner's next
+                // declare attackers step". The antecedent is the exiled
+                // source, not the active player at registration.
+                if tag.as_str() != "__it__" {
+                    return None;
+                }
+                let id = resolve_source_object_id(game, ctx)?;
+                game.object(id).filter(|obj| obj.zone == crate::zone::Zone::Exile).map(|obj| obj.owner)
+            })
+        {
+            Trigger::new(crate::triggers::BeginningOfDeclareAttackersStepTrigger::new(
+                PlayerFilter::Specific(owner),
+            ))
         } else if let Some(bound) = bind_lose_game_player(&self.trigger, ctx) {
             bound
         } else if let Some(bound) = bind_chosen_name_trigger(&self.trigger, ctx, game) {
@@ -457,8 +473,20 @@ impl EffectExecutor for ScheduleDelayedTriggerEffect {
         // Non-watcher delayed effects retain their existing narrow zone-move
         // reference exceptions (for example a source Aura's graveyard card).
         let ability_source = self.ability_source.or_else(|| {
-            if self.watch_ability_source { Some(ctx.source) }
-            else { resolve_source_object_id(game, ctx) }
+            // A delayed exile of tokens "created with" the source needs
+            // its original incarnation (CR 607.2c), not the card that
+            // arrived in a graveyard. Resolve the set of tokens later,
+            // since a pending activation can still create more.
+            let linked_tokens = self.effects.flattened_default_effects().iter().any(|effect| {
+                effect.downcast_ref::<crate::effects::ExileEffect>().is_some_and(|exile|
+                    matches!(exile.spec.base(), crate::target::ChooseSpec::All(filter)
+                        if filter.created_with_source))
+            });
+            if self.watch_ability_source || linked_tokens {
+                Some(ctx.source)
+            } else {
+                resolve_source_object_id(game, ctx)
+            }
         }).unwrap_or(ctx.source);
         let duration_player = self
             .duration_player
@@ -542,15 +570,16 @@ impl EffectExecutor for ScheduleDelayedTriggerEffect {
                 let crate::effects::ResolvedTarget::Object(object_id) = target else {
                     continue;
                 };
-                let Some(object) = game.object(*object_id) else {
-                    continue;
-                };
+                // An earlier instruction may already have moved the target.
+                // Preserve its owner and controller for delayed references
+                // without following the card into a new incarnation.
                 let tag = TagKey::from(format!("targeted_{idx}"));
-                tagged_objects.entry(tag).or_insert_with(|| vec![
-                            crate::snapshot::ObjectSnapshot::from_object_with_calculated_characteristics(
-                                object, game,
-                            ),
-                        ]);
+                if let Some(snapshot) = game.object(*object_id)
+                    .map(|object| crate::snapshot::ObjectSnapshot::from_object_with_calculated_characteristics(object, game))
+                    .or_else(|| ctx.target_snapshots.get(object_id).cloned())
+                {
+                    tagged_objects.entry(tag).or_insert_with(|| vec![snapshot]);
+                }
             }
         }
 

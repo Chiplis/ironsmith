@@ -13,6 +13,29 @@ pub fn split_search_named_item_filters_lexed(
     clause_display: &str,
 ) -> Result<Option<SearchNamedItems>, CardTextError> {
     if !crate::lexer::contains_token_word(filter_tokens, "named") {
+        // "an instant card and/or a sorcery card" supplies two independent
+        // slots. A shared noun ("an instant and/or sorcery card") or an
+        // explicit ordinal count still describes one disjunction.
+        if let Some(index) = filter_tokens.iter().position(|token| token.is_word("and/or")) {
+            let left = trim_commas(&filter_tokens[..index]);
+            let right = trim_commas(&filter_tokens[index + 1..]);
+            let singular = |tokens: &[OwnedLexToken]| {
+                let words = token_word_refs(tokens);
+                matches!(words.as_slice(), [_, "card"] | ["a" | "an", _, "card"])
+                    && crate::util::parse_card_type(words[words.len() - 2]).is_some()
+            };
+            if singular(&left) && singular(&right)
+                && right.first().is_some_and(|token| token.is_word("a") || token.is_word("an"))
+            {
+                return Ok(Some(SearchNamedItems {
+                    filters: vec![
+                        parse_search_library_object_filter_lexed(&left, clause_display)?,
+                        parse_search_library_object_filter_lexed(&right, clause_display)?,
+                    ],
+                    each_optional: true,
+                }));
+            }
+        }
         return Ok(None);
     }
 

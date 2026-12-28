@@ -376,8 +376,10 @@ pub fn inferred_trigger_player_filter(trigger: &TriggerSpec) -> Option<PlayerFil
         | TriggerSpec::BeginningOfMainPhase { player, .. }
         | TriggerSpec::BeginningOfPrecombatMain(player)
         | TriggerSpec::BeginningOfPostcombatMain { player, .. } => {
-            if *player == PlayerFilter::Any {
-                // `Any` phase/event triggers bind their participant from the
+            if matches!(player, PlayerFilter::Any | PlayerFilter::ControllerOf(_) | PlayerFilter::AliasedControllerOf(_)) {
+                // A controller may change after their upkeep begins. "That
+                // player" refers to the original phase participant.
+                // Phase/event triggers bind their participant from the
                 // concrete event that fired the ability. This is usually the
                 // active player for turn-based events, but retaining the typed
                 // event binding keeps "that player" correct even when a test
@@ -390,9 +392,7 @@ pub fn inferred_trigger_player_filter(trigger: &TriggerSpec) -> Option<PlayerFil
                     | PlayerFilter::Specific(_)
                     | PlayerFilter::ChosenPlayer
                     | PlayerFilter::TaggedPlayer(_)
-                    | PlayerFilter::ControllerOf(_)
                     | PlayerFilter::OwnerOf(_)
-                    | PlayerFilter::AliasedControllerOf(_)
                     | PlayerFilter::AliasedOwnerOf(_)
             ) {
                 // These filters identify one stable participant rather than

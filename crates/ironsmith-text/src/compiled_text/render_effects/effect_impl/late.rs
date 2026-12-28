@@ -3462,11 +3462,14 @@
             // names the source without an article.
             (
                 crate::effects::LoyaltyActivationScope::Source,
-                crate::effects::LoyaltyActivationAllowance::ExtraActivation,
+                crate::effects::LoyaltyActivationAllowance::TwiceThisTurn,
             ) => format!(
                 "You may activate loyalty abilities of {planeswalkers} twice this turn rather than only once"
             ),
             (_, crate::effects::LoyaltyActivationAllowance::ExtraActivation) => format!(
+                "You may activate loyalty abilities of {planeswalkers} an additional time this turn"
+            ),
+            (_, crate::effects::LoyaltyActivationAllowance::TwiceThisTurn) => format!(
                 "You may activate the loyalty abilities of {planeswalkers} twice this turn rather than only once"
             ),
             (_, crate::effects::LoyaltyActivationAllowance::InstantSpeed) => format!(
@@ -3609,6 +3612,11 @@
             ironsmith_core::ScheduledSkipKind::UntapStep => "untap step",
             ironsmith_core::ScheduledSkipKind::CombatPhase => "combat phase",
             ironsmith_core::ScheduledSkipKind::Turn => "turn",
+            ironsmith_core::ScheduledSkipKind::DrawStepThisTurn => {
+                return format!("{} {} {} draw step this turn", player,
+                    player_verb(&player, "skip", "skips"),
+                    describe_possessive_player_filter(&skip.player));
+            }
             ironsmith_core::ScheduledSkipKind::DrawStep => "draw step",
         };
         let quantity = if skip.count == 1 { String::new() } else { format!("{} ", small_number_word(skip.count).unwrap_or_else(|| skip.count.to_string())) };

@@ -1,0 +1,5 @@
+### Spectacle eligibility disappears when the opponent leaves
+
+Wave 5a failed all 11 `spectacle:left` cases, including Blade Juggler (6587), Body Count (7504), Hackrobat (29536) and Light Up the Stage (38802). In a three-player game, losing life as the caster leaves the alternative cost unavailable. After B loses one life, A has a legal spectacle action. After B leaves that same turn with C still playing, the action disappears. The rulings say the earlier loss qualifies for the rest of the turn.
+
+The compiler's `spectacle` builder in `ironsmith-compiler-lowering/src/card_builders.rs` emits `OpponentLostLifeThisTurn`. The evaluator in `ironsmith-engine/src/condition_eval.rs` checks turn history for opponents in the current filter context. In `game_state/turns_and_tracking.rs`, `filter_context_with_range_source` excludes players who have left. Historical eligibility therefore misses B entirely. Any fix should preserve the separate restriction that departed players cannot be chosen as current targets.

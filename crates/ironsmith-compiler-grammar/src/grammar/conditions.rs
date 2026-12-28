@@ -932,6 +932,25 @@ fn lower_control_subject_reference(
     }
 }
 
+// The quantity reader has already consumed the article in "control an
+// enchanted creature". Keep the quantified property distinct from a bare
+// "enchanted creature", which identifies this source's attached permanent.
+fn bind_quantified_attachment(filter: &mut ObjectFilter, quantity: &[String], words: &[String]) {
+    if quantity.is_empty() || filter.with_attached_object.is_some() {
+        return;
+    }
+    let Some(adjective) = words.first() else { return };
+    let subtype = match adjective.as_str() {
+        "enchanted" => crate::types::Subtype::Aura,
+        "equipped" => crate::types::Subtype::Equipment,
+        _ => return,
+    };
+    filter.tagged_constraints.retain(|c| c.tag.as_str() != adjective.as_str());
+    let mut attachment = ObjectFilter::default();
+    attachment.subtypes.push(subtype);
+    filter.with_attached_object = Some(Box::new(attachment));
+}
+
 fn finish_control_condition(
     player: PlayerAst,
     player_filter: Option<PlayerFilter>,
@@ -983,6 +1002,7 @@ fn finish_control_condition(
             ))?
         }
     };
+    bind_quantified_attachment(&mut filter, &quantity_words, &object_words);
     if filter.zone.is_none() {
         filter.zone = options.default_filter_zone;
     }
@@ -1064,6 +1084,7 @@ fn finish_control_condition_words(
             ))?
         }
     };
+    bind_quantified_attachment(&mut filter, &quantity_words, &object_words);
     if filter.zone.is_none() {
         filter.zone = options.default_filter_zone;
     }
@@ -2044,7 +2065,9 @@ fn parse_spell_cast_this_turn_subject_clause(clause: LexedClause<'_>) -> Option<
         LeafPlayerReferenceMode::SpellCastThisTurnSubject,
     )?;
     match reference {
-        LeafPlayerReference::ThatPlayer => Some(PlayerFilter::Active),
+        // "That player" refers to the individual whose event triggered
+        // the condition, even when multiple teammates share a turn.
+        LeafPlayerReference::ThatPlayer => Some(PlayerFilter::IteratedPlayer),
         LeafPlayerReference::You => Some(PlayerFilter::You),
         LeafPlayerReference::Opponent => Some(PlayerFilter::Opponent),
         _ => None,

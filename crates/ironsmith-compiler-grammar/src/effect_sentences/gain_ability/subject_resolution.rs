@@ -1208,6 +1208,29 @@ pub(super) fn parse_gain_ability_sentence_with_subject(
         || following_base_pt_effect.is_some()
         || following_become_effect.is_some();
     let mut filter = filter;
+    // "Each equipped creature" uses a singular noun but denotes every
+    // Equipment host. The attachment is not restricted to this source.
+    if real_subject_tokens.first().is_some_and(|token| token.is_any_word(&["each", "all"]))
+        && real_subject_tokens.get(1).is_some_and(|token| token.is_word("equipped"))
+    {
+        fn equipped_hosts(filter: &mut crate::target::ObjectFilter) {
+            if filter.with_attached_object.is_none() {
+                let before = filter.tagged_constraints.len();
+                filter.tagged_constraints.retain(|entry|
+                    entry.tag.as_str() != crate::tag::CompilerReferenceTag::Equipped.as_str()
+                        || entry.relation != crate::target::TaggedOpbjectRelation::IsTaggedObject);
+                if before != filter.tagged_constraints.len() {
+                    let mut equipment = crate::target::ObjectFilter::default();
+                    equipment.subtypes.push(crate::types::Subtype::Equipment);
+                    filter.with_attached_object = Some(Box::new(equipment));
+                }
+            }
+            for branch in &mut filter.any_of {
+                equipped_hosts(branch);
+            }
+        }
+        equipped_hosts(&mut filter);
+    }
     if shares_actions_across_effects
         && filter.tagged_constraints.iter().any(|constraint| {
             constraint.tag.as_str() == crate::tag::CompilerReferenceTag::It.as_str()

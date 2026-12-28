@@ -100,9 +100,13 @@ fn pay_selected_cost_with_outputs(
         }
         _ => None,
     });
+    // A cost referring back to the returned permanent uses its final
+    // battlefield characteristics, including transient land subtypes.
+    // The new card in hand may no longer have those characteristics.
     let preserve_chosen_snapshot = matches!(
         processing_mode,
         crate::costs::CostProcessingMode::SacrificeTarget { .. }
+            | crate::costs::CostProcessingMode::ReturnToHandTarget { .. }
     );
 
     let mut cost_ctx = crate::costs::CostContext::new(source, payer, decision_maker)
@@ -1933,12 +1937,23 @@ pub(super) fn record_dilemma(
     source: ObjectId,
     player: PlayerId,
 ) -> Result<(), GameLoopError> {
+    record_modal_action(game, trigger_queue, source, player, KeywordActionKind::FaceDilemma, 1)
+}
+
+pub(super) fn record_modal_action(
+    game: &mut GameState,
+    trigger_queue: &mut TriggerQueue,
+    source: ObjectId,
+    player: PlayerId,
+    action: KeywordActionKind,
+    count: u32,
+) -> Result<(), GameLoopError> {
     let provenance = game.provenance_graph_mut()
         .alloc_root_event(crate::events::EventKind::KeywordAction);
     let completion = crate::effects::composition::observe_keyword_action_completion(
         game,
         TriggerEvent::new_with_provenance(
-            KeywordActionEvent::new(KeywordActionKind::FaceDilemma, player, source, 1),
+            KeywordActionEvent::new(action, player, source, count),
             provenance,
         ),
     ).map_err(GameLoopError::ExecutionFailed)?;
@@ -1955,6 +1970,11 @@ pub(super) fn apply_modes_response(
     modes: &[usize],
     decision_maker: &mut impl DecisionMaker,
 ) -> Result<GameProgress, GameLoopError> {
+    // CR 608.2c. Announce target slots in the same printed order used by
+    // resolution. Sorting only the stored indices cross-wires the targets
+    // when a player clicks later modes first. Keep repeated mode instances.
+    let ordered_modes = printed_mode_order(modes);
+    let modes = ordered_modes.as_slice();
     if state.pending_cast.is_none()
         && let Some(mut pending) = state.pending_activation.take()
     {
@@ -1995,8 +2015,6 @@ pub(super) fn apply_modes_response(
         {
             record_dilemma(game, trigger_queue, pending.source, pending.activator)?;
         }
-        // CR 608.2c: chosen modes are followed in their printed order.
-        pending.chosen_modes = Some(printed_mode_order(modes));
         pending.remaining_requirements = extract_target_requirements_from_program_with_modes(
             game,
             &pending.effects,
@@ -2004,6 +2022,7 @@ pub(super) fn apply_modes_response(
             Some(pending.source),
             Some(modes),
         );
+        pending.chosen_modes = Some(ordered_modes);
         pending.stage = activation_stage_after_modes(&pending);
         return continue_activation(game, trigger_queue, state, pending, decision_maker);
     }
@@ -2078,9 +2097,6 @@ pub(super) fn apply_modes_response(
         ));
     }
 
-    // Store the chosen modes
-    // CR 608.2c: chosen modes are followed in their printed order.
-        pending.chosen_modes = Some(printed_mode_order(modes));
     if let Some(optional_cost_index) = required_optional_cost
         && !pending
             .required_optional_cost_indices
@@ -2132,13 +2148,14 @@ pub(super) fn apply_modes_response(
         let program = game.object(pending.spell_id)
             .and_then(|spell| spell.spell_effect_owned()).unwrap_or_default();
         let program = super::priority_cast::bind_next_cast_modes(game, program,
-            pending.caster, pending.spell_id, &printed_mode_order(modes))?;
+            pending.caster, pending.spell_id, modes)?;
         game.object_mut(pending.spell_id).expect("proposed spell exists").spell_effect = Some(program.into());
         game.refresh_continuous_state().map_err(crate::effects::ExecutionError::ContinuousDiscovery)?;
         pending.chosen_modes = main_modes;
         pending.mode_chooser = None;
         return check_modes_or_continue(game, trigger_queue, state, pending, decision_maker);
     }
+    pending.chosen_modes = Some(ordered_modes);
     // Continue through splice and additional/optional costs before announcing X.
     check_splice_or_continue(game, trigger_queue, state, pending, decision_maker)
 }
@@ -4417,7 +4434,10 @@ fn propose_spell_cast_with_origin_and_dm(
     let replacement_source = if copies_source || existing_copy {
         let source = game.object(spell_id).cloned().ok_or_else(||
             GameLoopError::InvalidState("Copy casting donor disappeared before proposal".into()))?;
-        if game.current_abilities_shared(spell_id).unwrap_or_else(|| source.abilities.clone()).iter().any(|ability|
+        // "This spell can't be copied" protects the stack object. Copying
+        // the card before casting it from another zone is still legal.
+        if source.zone == crate::zone::Zone::Stack
+            && game.current_abilities_shared(spell_id).unwrap_or_else(|| source.abilities.clone()).iter().any(|ability|
             matches!(&ability.kind, crate::ability::AbilityKind::Static(rule)
                 if rule.id() == crate::static_abilities::StaticAbilityId::CantBeCopied)) {
             game.finish_library_top_announcement(provisional_owner);
@@ -6303,6 +6323,11 @@ fn apply_priority_pass(
                 super::priority_apply::store_priority_action_perf(perf);
                 return Ok(GameProgress::Continue);
             }
+            // State triggers created at an instruction boundary can still
+            // be in the deferred queue until the next priority checkpoint.
+            // Include those in the loop proof, without draining them.
+            let deferred_states = game.effect_store.pending_trigger_entries.iter()
+                .filter(|entry| observes && entry.triggering_event.kind() == crate::events::EventKind::StateTrigger);
             let queued_signatures = trigger_queue
                 .entries
                 .iter()
@@ -6311,6 +6336,7 @@ fn apply_priority_pass(
                 } else {
                     usize::MAX
                 })
+                .chain(deferred_states)
                 .map(|entry| {
                     super::mandatory_loop::MandatoryProcedureObservation::from_trigger_entry(
                         game, entry,

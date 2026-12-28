@@ -1122,6 +1122,9 @@ pub(super) fn player_filter_for_turn_value(player: PlayerAst) -> Option<PlayerFi
                 crate::tag::CompilerReferenceTag::TriggeringSource.bind(),
             ),
         )),
+        PlayerAst::SourceController => Some(PlayerFilter::ControllerOf(crate::filter::ObjectRef::tagged(
+            ironsmith_core::SOURCE_OBJECT_TAG,
+        ))),
         PlayerAst::SourceOwner => Some(PlayerFilter::OwnerOf(crate::filter::ObjectRef::tagged(
             ironsmith_core::SOURCE_OBJECT_TAG,
         ))),
@@ -7121,6 +7124,20 @@ pub fn parse_predicate(tokens: &[OwnedLexToken]) -> Result<PredicateAst, CardTex
         let clean = crate::util::trim_edge_punctuation_tokens(tokens);
         let words = crate::lexer::token_word_refs(clean);
         let words = words.strip_prefix(&["if"]).unwrap_or(&words);
+        // Indefinite "an enchanted/equipped creature" is an existential
+        // property, even inside a modal clause on an unrelated permanent.
+        if let ["you", "control", "an", adjective @ ("enchanted" | "equipped"), "creature"] = words {
+            let mut attachment = crate::target::ObjectFilter::default();
+            attachment.subtypes.push(if *adjective == "enchanted" {
+                crate::types::Subtype::Aura
+            } else {
+                crate::types::Subtype::Equipment
+            });
+            let mut filter = crate::target::ObjectFilter::creature().you_control();
+            filter.with_attached_object = Some(Box::new(attachment));
+            crate::word_claims::claim_tokens(clean);
+            return Ok(PredicateAst::YouControl(filter));
+        }
         if let Some(designation) = words.strip_prefix(&[
             "you", "have", "activated", "each", "of", "this", "permanent's",
             "activated", "abilities", "with", "designation",

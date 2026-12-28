@@ -23,6 +23,20 @@ pub(crate) fn matching_objects(
 ) -> Vec<(crate::ids::ObjectId, ObjectSnapshot)> {
     let filter_ctx = ctx.filter_context(game);
 
+    // CR 608.2h: "for each ... attached to this" reads the departed
+    // source's last attachment set. An Aura may already be in a graveyard
+    // while an Equipment from the same set is still on the battlefield.
+    if effect.filter.attached_to_object.as_ref().is_some_and(|host| host.source)
+        && let Some(source) = ctx.source_snapshot.as_ref()
+        && source.object_id == ctx.source
+        && game.object(ctx.source).is_none_or(|object| object.zone != source.zone)
+    {
+        return source.attachment_snapshots.iter()
+            .filter(|attachment| effect.filter.matches_snapshot(attachment, &filter_ctx, game))
+            .map(|attachment| (attachment.object_id, attachment.clone()))
+            .collect();
+    }
+
     // For "for each ... revealed/exiled/... this way" patterns, the filter can
     // reference tagged cards outside the battlefield.
     let has_only_is_tagged_constraints = !effect.filter.tagged_constraints.is_empty()
@@ -100,6 +114,11 @@ struct ObjectIterationPlan {
     effects: Vec<Effect>,
 }
 impl super::iteration_program::SelectedIterationPlan for ObjectIterationPlan {
+    fn entry_attachment_hints(&self) -> bool {
+        // An Aura created attached to the iterated object must be legal as
+        // it enters. Use the same admission/receipt path as tagged loops.
+        true
+    }
     fn len(&self) -> usize {
         self.matching.len()
     }
@@ -241,6 +260,16 @@ pub(super) fn prepare_name_search_slots<'a>(
     let mut slots = Vec::new();
     for card in matching {
         let id = card.object_id;
+        // A selected permanent is still on the battlefield during the
+        // search. Freeze its effective name for both the offer and the
+        // search slot, retaining the recorded name when the object left.
+        let mut card = card.clone();
+        if card.zone == crate::zone::Zone::Battlefield
+            && game.object(id).is_some_and(|object| object.zone == card.zone)
+            && let Some(name) = game.current_name(id)
+        {
+            card.name = name.to_string();
+        }
         let yes = if let Some(offer) = offer {
             let tag = (TagKey::from("__it__"), vec![card.clone()]);
             super::with_object_iteration(ctx, id, card.controller, vec![tag], |ctx| {
@@ -276,6 +305,52 @@ pub(super) fn prepare_name_search_slots<'a>(
         )]
     };
     Ok(Some(SequenceEffect::new(actions)))
+}
+
+/// "Those creatures each deal damage equal to their power to this creature."
+/// The recipient is the enclosing source, while the damage source and power
+/// belong to each member of the tagged group. Bind both roles before entering
+/// ExecuteWithSource, which would otherwise turn the recipient into the dealer.
+fn reciprocal_damage(
+    iteration: &ForEachObject,
+    ctx: &ExecutionContext,
+) -> Option<Effect> {
+    use crate::effect::Value;
+    use crate::effects::{DealDamageEffect, ExecuteWithSourceEffect};
+    let [child] = iteration.effects.as_slice() else { return None };
+    let source = child.downcast_ref::<ExecuteWithSourceEffect>()?;
+    let damage = source.effect.downcast_ref::<DealDamageEffect>()?;
+    if !matches!(source.source.base(), ChooseSpec::Iterated) {
+        return None;
+    }
+    // In “each [permanent] deals damage to that player”, the player
+    // belongs to the enclosing player iteration. Object iteration binds
+    // the dealer's controller, so capture the recipient before entering it.
+    if matches!(damage.target.base(), ChooseSpec::Player(crate::target::PlayerFilter::IteratedPlayer))
+        && let Some(player) = ctx.iteration.iterated_player
+    {
+        let mut bound = damage.clone();
+        bound.target = ChooseSpec::SpecificPlayer(player);
+        return Some(Effect::new(ExecuteWithSourceEffect::new(
+            source.source.clone(), Effect::new(bound),
+        )));
+    }
+    if !matches!(damage.target.base(), ChooseSpec::Source) {
+        return None;
+    }
+    let Value::PowerOf(spec) = damage.amount.unhinted() else { return None };
+    let ChooseSpec::Tagged(group) = spec.base() else { return None };
+    if !iteration.filter.tagged_constraints.iter().any(|constraint| {
+        constraint.relation == TaggedOpbjectRelation::IsTaggedObject && &constraint.tag == group
+    }) {
+        return None;
+    }
+    let mut bound = damage.clone();
+    bound.target = ChooseSpec::SpecificObject(ctx.source);
+    bound.amount = Value::PowerOf(Box::new(ChooseSpec::Iterated));
+    Some(Effect::new(ExecuteWithSourceEffect::new(
+        source.source.clone(), Effect::new(bound),
+    )))
 }
 
 fn object_iteration_cursor(
@@ -346,7 +421,8 @@ fn object_iteration_cursor(
     Ok(super::iteration_program::selected_iteration_cursor(
         Box::new(ObjectIterationPlan {
             matching,
-            effects: effect.effects.clone(),
+            effects: reciprocal_damage(effect, ctx)
+                .map_or_else(|| effect.effects.clone(), |child| vec![child]),
         }),
         ctx,
     ))
@@ -427,6 +503,9 @@ impl crate::effects::PreparedActionCapability for ForEachObject {
         }
 
         let matching = matching_objects(self, game, ctx);
+        let reciprocal = reciprocal_damage(self, ctx);
+        let children = reciprocal.as_ref().map(std::slice::from_ref)
+            .unwrap_or(&self.effects);
         let it_tag = TagKey::from("__it__");
         super::with_iteration_tags(ctx, vec![(it_tag.clone(), None)], |ctx| {
             let mut proposal = ObjectIterationProposal::total(matching.len());
@@ -439,7 +518,7 @@ impl crate::effects::PreparedActionCapability for ForEachObject {
                     Vec::new(),
                     |ctx| {
                         proposal.prepare_children(
-                            &self.effects,
+                            children,
                             game,
                             ctx,
                             *object_id,

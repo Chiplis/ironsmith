@@ -114,17 +114,21 @@ fn apply_tribute_response(
     paid_labels: &mut Vec<String>,
     dm: &mut dyn DecisionMaker,
 ) -> Event {
-    let response = resolve_tribute_response(game, response, source, controller, count, dm);
-    if !matches!(response, InteractiveReplacementResponse::Accept) {
+    let Some(payer) = resolve_tribute_response(game, response, source, controller, count, dm) else {
         return event;
-    }
+    };
     if !paid_labels
         .iter()
         .any(|existing| existing.eq_ignore_ascii_case(paid_label))
     {
         paid_labels.push(paid_label.to_string());
     }
-    apply_trait_enter_with_counters(&event, counter_type, count, &[], &[]).unwrap_or(event)
+    let modified = apply_trait_enter_with_counters(&event, counter_type, count, &[], &[]).unwrap_or(event);
+    let Some(mut entry) = crate::events::downcast_event::<crate::events::EnterBattlefieldEvent>(modified.inner()).cloned() else {
+        return modified;
+    };
+    entry.counter_placers.push((counter_type, count, payer));
+    modified.rewrap(entry)
 }
 
 fn apply_saga_chapter_choice(
@@ -291,28 +295,20 @@ fn resolve_tribute_response(
     controller: PlayerId,
     count: u32,
     dm: &mut dyn DecisionMaker,
-) -> InteractiveReplacementResponse {
-    let InteractiveReplacementResponse::Options(selected) = response else {
-        return response.clone();
-    };
+) -> Option<PlayerId> {
     let opponents = tribute_opponents(game, controller, source);
-    let Some(opponent) = selected
-        .first()
-        .and_then(|index| opponents.get(*index))
-        .copied()
-        .or_else(|| opponents.first().copied())
-    else {
-        return InteractiveReplacementResponse::Decline;
-    };
-    let crate::decisions::context::DecisionContext::Boolean(ctx) =
-        tribute_boolean_context(game, source, opponent, count)
-    else {
-        return InteractiveReplacementResponse::Decline;
-    };
-    if dm.decide_boolean(game, &ctx) {
-        InteractiveReplacementResponse::Accept
-    } else {
-        InteractiveReplacementResponse::Decline
+    match response {
+        InteractiveReplacementResponse::Accept if opponents.len() == 1 => Some(opponents[0]),
+        InteractiveReplacementResponse::Options(selected) => {
+            let opponent = *opponents.get(*selected.first()?)?;
+            let crate::decisions::context::DecisionContext::Boolean(ctx) =
+                tribute_boolean_context(game, source, opponent, count)
+            else {
+                return None;
+            };
+            dm.decide_boolean(game, &ctx).then_some(opponent)
+        }
+        _ => None,
     }
 }
 
@@ -325,8 +321,9 @@ pub(crate) fn replacement_effect_choice_description(
             effects[0].0.replacement_choice_description()
                 .unwrap_or_else(|| replacement_option_description(game, effect.source))
         }
-        ReplacementAction::DiscardWithMadness => {
-            "Exile this discarded card with Madness".to_string()
+        ReplacementAction::DiscardWithMadness(method) => {
+            format!("Exile this discarded card with Madness ({})",
+                method.discard_exile_cast_cost().map(|cost| cost.display()).unwrap_or_default())
         }
         ReplacementAction::Additionally(_) => {
             format!(
@@ -1261,6 +1258,13 @@ fn consume_one_shot_if_applied(
     ) {
         return;
     }
+    // Count an actual destruction replacement (CR 701.19), never shield
+    // creation, an unchosen replacement, or a simple damage-removal effect.
+    if let Some(effect) = game.effect_store.replacement_effects.get_effect(effect_id)
+        && effect.matcher.as_ref().is_some_and(|matcher| matcher.is_regeneration_shield())
+    {
+        game.record_regeneration(effect.source);
+    }
     // "The next N damage ... is dealt to ... instead": a redirection of
     // fewer than N damage leaves the rest of the shield for later damage.
     if let TraitApplyResult::Modified(event) = result
@@ -2118,22 +2122,21 @@ fn prepare_discard_scoped_inner(
     let mut additional_effects = replacement_scope.additional_replacement_effects.clone();
     // A card has madness when it is printed or granted to it while in hand
     // (CR 702.35a; Falkenrath Gorger).
-    if game.object(card_id).is_some_and(|card| {
-        card.alternative_casts
-            .iter()
-            .any(|alternative| alternative.discard_exile_cast_cost().is_some())
-            || (card.zone == Zone::Hand
-                && crate::effects::player::granted_madness_route(game, card_id, Zone::Hand)
-                    .is_some())
-    }) {
-        additional_effects.push(ReplacementEffect::with_matcher(
-            card_id,
-            player,
-            crate::events::cards::matchers::WouldDiscardMatcher::any_player()
-                .with_card_filter(crate::target::ObjectFilter::source())
-                .with_destination(Zone::Graveyard),
-            ReplacementAction::DiscardWithMadness,
-        ));
+    if let Some(card) = game.object(card_id).filter(|card| card.zone == Zone::Hand) {
+        let grants = game.effect_store.grant_registry
+            .granted_alternative_casts_for_card(game, card_id, Zone::Hand, card.owner);
+        for method in card.alternative_casts.iter().chain(grants.iter().map(|grant| &grant.method))
+            .filter(|method| method.discard_exile_cast_cost().is_some())
+        {
+            additional_effects.push(ReplacementEffect::with_matcher(
+                card_id,
+                player,
+                crate::events::cards::matchers::WouldDiscardMatcher::any_player()
+                    .with_card_filter(crate::target::ObjectFilter::source())
+                    .with_destination(Zone::Graveyard),
+                ReplacementAction::DiscardWithMadness(std::sync::Arc::new(method.clone())),
+            ));
+        }
     }
     assign_ephemeral_effect_ids(&mut additional_effects, (u64::MAX / 2).saturating_add(2048));
     let result = process_with_dm_and_additional_effects_and_applied(
@@ -2516,7 +2519,7 @@ fn commit_discard_original(
                         && let Some(id) = new_id
                     {
                         game.set_madness_exiled(id);
-                        queue_madness_trigger(game, id, player, &discard.cause, provenance);
+                        queue_madness_trigger(game, id, player, &discard, provenance);
                     }
 
                     DiscardResult {
@@ -2739,7 +2742,7 @@ fn queue_madness_trigger(
     game: &mut GameState,
     exiled_id: crate::ids::ObjectId,
     player: crate::ids::PlayerId,
-    cause: &crate::events::cause::EventCause,
+    discard: &crate::events::DiscardEvent,
     provenance: crate::provenance::ProvNodeId,
 ) {
     let Some(card) = game.object(exiled_id) else {
@@ -2763,9 +2766,10 @@ fn queue_madness_trigger(
     };
     let trigger_identity = crate::triggers::compute_trigger_identity(&ability);
     let mut discarded =
-        crate::events::cards::DiscardEvent::with_cause(exiled_id, player, cause.clone())
+        crate::events::cards::DiscardEvent::with_cause(exiled_id, player, discard.cause.clone())
             .with_destination(Zone::Exile);
     discarded.madness_applied = true;
+    discarded.madness_method = discard.madness_method.clone();
     let triggering_event =
         crate::triggers::TriggerEvent::new_with_provenance(discarded, provenance);
     game.defer_trigger_entries([crate::triggers::TriggeredAbilityEntry {
@@ -2998,10 +3002,10 @@ fn trait_effect_matches_event(
         otherwise_count,
         ..
     } = &effect.replacement
-        && (application::etb_value_uses_revealed_choice(count)
+        && (application::etb_value_needs_prepared_choice(count)
             || otherwise_count
                 .as_ref()
-                .is_some_and(application::etb_value_uses_revealed_choice))
+                .is_some_and(application::etb_value_needs_prepared_choice))
         && let Some(etb) =
             crate::events::downcast_event::<crate::events::EnterBattlefieldEvent>(event.inner())
         && effect.source == etb.object
@@ -3715,7 +3719,9 @@ fn process_destroy_scoped_inner(
             })
             .transpose()?,
     };
-    if !game
+    // CR 702.26b: a prior instruction (for example another mode of
+    // this spell) may have phased the target out since validation.
+    if game.is_phased_out(permanent) || !game
         .object(permanent)
         .is_some_and(|object| object.zone == Zone::Battlefield)
     {
@@ -4048,6 +4054,21 @@ pub(crate) fn finish_destroy_receipts_frozen_with_outputs<
 ) -> Result<crate::effects::CompletedEffectOutputs, crate::effects::ExecutionError> {
     let mut original = original.into_outputs();
     let frozen = frozen.0?;
+    // "Destroyed" and "put into a graveyard this way" differ after a
+    // destination replacement. Preserve even the empty graveyard set
+    // so consumers never fall back to counting all affected permanents.
+    let graveyard = frozen.iter().filter_map(|(receipt, _, _)| {
+        matches!(receipt.result, EventOutcome::Proceed(Zone::Graveyard))
+            .then(|| receipt.snapshot.clone()).flatten()
+    }).collect();
+    let aggregate = original.outcome.clone().with_execution_fact(
+        crate::effect::ExecutionFact::ActionObjects {
+            action: crate::effect::PriorEffectAction::PutIntoGraveyard,
+            player: None,
+            objects: graveyard,
+        },
+    );
+    original = original.project_aggregate(aggregate);
     let died = frozen
         .iter()
         .filter(|(receipt, _, _)| {
@@ -8470,6 +8491,8 @@ pub struct EtbEventResult {
     pub enters_face_down: bool,
     /// Counters the permanent enters with (counter_type, count)
     pub enters_with_counters: Vec<(CounterType, u32)>,
+    /// Explicit placers, where CR 122.6a does not default to the entrant’s controller.
+    pub counter_placers: Vec<(CounterType, u32, PlayerId)>,
     /// Objects exiled and linked to the entering permanent by an as-enters choice.
     pub linked_exile_with_entering: Vec<crate::ids::ObjectId>,
     /// The original entry will not occur (prevention, redirection or replacement).
@@ -11127,6 +11150,7 @@ fn prepare_etb_replacements_inner(
                 enters_attacking: false,
                 enters_face_down: false,
                 enters_with_counters,
+                counter_placers: Vec::new(),
                 linked_exile_with_entering: Vec::new(),
                 enters_as_copy_of: None,
                 copy_followups: Vec::new(),
@@ -11397,6 +11421,7 @@ fn prepare_etb_replacements_inner(
                             controller_override: etb.controller_override,
                             prepared_choices: etb.prepared_choices.clone(),
                             paid_labels: paid_labels.clone(),
+                            counter_placers: etb.counter_placers.clone(),
                             interactive_replacement: None,
                         };
                         if etb.prepared_choices.is_none() {
@@ -11670,13 +11695,12 @@ fn prepare_etb_replacements_inner(
                                 crate::decisions::context::DecisionContext::SelectObjects(
                                     mut ctx,
                                 ) => {
-                                    ctx.candidates.retain(|candidate| {
-                                        !reserved_objects.contains(&candidate.id)
-                                    });
-                                    entry_object_response(
-                                        game, &ctx, dm.decide_objects(game, &ctx),
-                                        redirect_zone == Zone::Battlefield && filter.is_some() && sacrifice_count.is_none(),
-                                    )
+                                    // CR 614.13a prevents moving a fellow entrant, not revealing it.
+                                    let reveal = redirect_zone == Zone::Battlefield && filter.is_some() && sacrifice_count.is_none();
+                                    if !reveal {
+                                        ctx.candidates.retain(|candidate| !reserved_objects.contains(&candidate.id));
+                                    }
+                                    entry_object_response(game, &ctx, dm.decide_objects(game, &ctx), reveal)
                                 }
                                 crate::decisions::context::DecisionContext::SelectOptions(ctx) => {
                                     InteractiveReplacementResponse::Options(
@@ -11872,12 +11896,12 @@ fn prepare_etb_replacements_inner(
                             }
                         }
                         crate::decisions::context::DecisionContext::SelectObjects(mut ctx) => {
-                            ctx.candidates
-                                .retain(|candidate| !reserved_objects.contains(&candidate.id));
-                            entry_object_response(
-                                game, &ctx, dm.decide_objects(game, &ctx),
-                                redirect_zone == Zone::Battlefield && filter.is_some() && sacrifice_count.is_none(),
-                            )
+                            // CR 614.13a prevents moving a fellow entrant, not revealing it.
+                            let reveal = redirect_zone == Zone::Battlefield && filter.is_some() && sacrifice_count.is_none();
+                            if !reveal {
+                                ctx.candidates.retain(|candidate| !reserved_objects.contains(&candidate.id));
+                            }
+                            entry_object_response(game, &ctx, dm.decide_objects(game, &ctx), reveal)
                         }
                         crate::decisions::context::DecisionContext::SelectOptions(ctx) => {
                             InteractiveReplacementResponse::Options(dm.decide_options(game, &ctx))

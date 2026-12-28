@@ -36,6 +36,7 @@ use crate::zone::Zone;
 
 /// What has been said about the exiled collection so far.
 enum Statements {
+    FilteredResults,
     /// Only the exile.
     None,
     /// Some of the collection was cast; the rest may still be partitioned.
@@ -204,6 +205,60 @@ fn permission_event(
     Ok((!effects.is_empty()).then_some((shape.kind, effects)))
 }
 
+// Consecutive "for each ... exiled this way" clauses all quantify the
+// original result, even when one of their actions creates another collection.
+fn filtered_result(sentence: &SentenceInput, tag: &TagKey) -> Option<EffectAst> {
+    use crate::cards::builders::{DamageActionAst, PredicateAst};
+    use crate::effect::Value;
+    let mut parsed = crate::grammar::primitives::probe_shape(
+        super::search_library::parse_for_each_exiled_this_way_sentence(sentence.lowered()),
+    ).flatten()?;
+    let [EffectAst::ForEach(ForEachEffectAst::ForEachTagged { tag: reference, effects })] =
+        parsed.as_mut_slice() else { return None };
+    let [EffectAst::Conditionals(ConditionalEffectAst::Conditional {
+        predicate: PredicateAst::ItMatchedLastKnown(filter),
+        if_true,
+        if_false,
+    })] = effects.as_mut_slice() else { return None };
+    if !if_false.is_empty() {
+        return None;
+    }
+    *reference = crate::tag::TagRef::of(tag.clone());
+    // A single source dealing 1 damage to each opponent per matching
+    // card deals that much damage in one event to each opponent.
+    fn scale_damage(effects: &mut [EffectAst], count: &Value) -> bool {
+        match effects {
+            [EffectAst::SubjectVerb(SubjectVerbEffectAst {
+                action: SubjectVerbActionAst::Damage(
+                    DamageActionAst::DealDamage { amount, .. }
+                    | DamageActionAst::DealDamageEqualToPower { amount, .. }
+                    | DamageActionAst::DealDamageToRecipients { amount, .. }
+                ), ..
+            })] if matches!(amount, Value::Fixed(1)) => {
+                *amount = count.clone();
+                true
+            }
+            [EffectAst::ForEach(
+                ForEachEffectAst::ForEachPlayersFiltered { effects, .. }
+                | ForEachEffectAst::ForEachOpponent { effects }
+            )] =>
+                scale_damage(effects, count),
+            _ => false,
+        }
+    }
+    let words = crate::lexer::token_word_refs(sentence.lowered());
+    if words.ends_with(&["deals", "1", "damage", "to", "each", "opponent"])
+        && !words.contains(&"it")
+        && scale_damage(if_true, &Value::TaggedSnapshotCount {
+            tag: tag.clone(),
+            filter: filter.clone(),
+        })
+    {
+        return if_true.pop();
+    }
+    parsed.pop()
+}
+
 /// Open a procedure at an exile-top sentence when the next sentence makes a
 /// statement over the exiled collection.
 pub(super) fn open(
@@ -239,6 +294,7 @@ pub(super) fn open(
             && crate::grammar::primitives::probe_shape(play_this_turn_permission(next, &tag))
                 .flatten()
                 .is_some())
+        || filtered_result(next, &tag).is_some()
         || cast_collection(next, &tag)?.is_some()
         || parse_exile_top_then_put_from_among_tokens(sentence.lowered(), next.lowered())?
             .is_some()
@@ -268,7 +324,16 @@ pub(super) fn continue_with(
     group: &mut ExiledTopGroup,
     sentence: &SentenceInput,
 ) -> Result<bool, CardTextError> {
+    if matches!(&group.statements, Statements::None | Statements::FilteredResults)
+        && let Some(action) = filtered_result(sentence, &group.tag)
+    {
+        group.effects.push(action);
+        group.statements = Statements::FilteredResults;
+        group.consumed += 1;
+        return Ok(true);
+    }
     match &group.statements {
+        Statements::FilteredResults => return Ok(false),
         Statements::None if group.effects.len() == 1 && choose_one_statement(sentence) => {
             let chosen = helper_tag_for_tokens(sentence.lowered(), "exiled_choice");
             let mut filter = ObjectFilter::tagged(group.tag.clone());
@@ -461,7 +526,7 @@ pub(super) fn feature_tag(group: &ExiledTopGroup) -> &'static str {
         Statements::Battlefield => "exiled-collection-battlefield",
         Statements::Permission(_) | Statements::PermissionWithEvent => "exile-play-event-followup",
         Statements::Chosen => "exiled-collection-choose-one",
-        Statements::None => "exiled-collection",
+        Statements::None | Statements::FilteredResults => "exiled-collection",
     }
 }
 

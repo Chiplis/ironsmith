@@ -423,6 +423,12 @@ impl EffectExecutor for PayManaEffect {
                     ));
                 };
                 let primary = if let Some(chosen) = bounded_x {
+                    // CR 107.3: a resolution payment can define X for a
+                    // later instruction ("reveal X cards"). Preserve zero
+                    // as a chosen amount so the chooser cannot redefine X.
+                    if chooses_x && !this.independent_x_choice {
+                        ctx.x_value = Some(chosen);
+                    }
                     EffectOutcome::count(ironsmith_core::quantity::clamp_i32_from_u32(chosen))
                         .with_execution_fact(ExecutionFact::ChosenNumber(chosen))
                         .with_execution_fact(ExecutionFact::ManaPaid { x_value: chosen })

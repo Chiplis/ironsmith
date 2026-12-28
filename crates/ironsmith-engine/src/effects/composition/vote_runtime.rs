@@ -102,48 +102,26 @@ fn candidate_object_ids_for_vote(
         .collect()
 }
 
+// Cast mandatory votes first. The voter, not a player controlling the
+// result of their votes, then decides on each optional extra vote.
 fn vote_instances_for_player(
     effect: &VoteEffect,
-    game: &mut GameState,
-    ctx: &mut ExecutionContext,
+    game: &GameState,
+    ctx: &ExecutionContext,
     player_id: PlayerId,
-) -> usize {
-    let mut num_votes = 1usize;
-    if player_id == ctx.controller {
-        num_votes = num_votes.saturating_add(effect.controller_extra_votes as usize);
-        for _ in 0..effect.controller_optional_extra_votes {
-            let wants_extra = make_boolean_decision(
-                game,
-                &mut ctx.decision_maker,
-                player_id,
-                ctx.source,
-                "vote an additional time",
-                FallbackStrategy::Decline,
-            );
-            if wants_extra {
-                num_votes += 1;
-            }
-        }
-    }
+) -> impl Iterator<Item = bool> + use<> {
+    let (mandatory, optional) = additional_vote_modifiers_from_static_abilities(game, player_id);
+    let controller = player_id == ctx.controller;
+    let required = 1 + mandatory as usize + if controller { effect.controller_extra_votes as usize } else { 0 };
+    let extra = optional as usize + if controller { effect.controller_optional_extra_votes as usize } else { 0 };
+    std::iter::repeat_n(false, required).chain(std::iter::repeat_n(true, extra))
+}
 
-    let (battlefield_mandatory, battlefield_optional) =
-        additional_vote_modifiers_from_static_abilities(game, player_id);
-    num_votes = num_votes.saturating_add(battlefield_mandatory as usize);
-    for _ in 0..battlefield_optional {
-        let wants_extra = make_boolean_decision(
-            game,
-            &mut ctx.decision_maker,
-            player_id,
-            ctx.source,
-            "vote an additional time",
-            FallbackStrategy::Decline,
-        );
-        if wants_extra {
-            num_votes += 1;
-        }
-    }
-
-    num_votes
+fn accept_vote(game: &GameState, ctx: &mut ExecutionContext, voter: PlayerId, optional: bool) -> bool {
+    !optional || make_boolean_decision(
+        game, &mut ctx.decision_maker, voter, ctx.source,
+        "vote an additional time", FallbackStrategy::Decline,
+    )
 }
 
 fn snapshots_for_objects(game: &GameState, object_ids: &[ObjectId]) -> Vec<ObjectSnapshot> {
@@ -170,8 +148,14 @@ fn collect_votes(
     let mut vote_counts: Vec<usize> = vec![0; options.len()];
 
     for &player_id in players {
-        let num_votes = vote_instances_for_player(effect, game, ctx, player_id);
-        for _ in 0..num_votes {
+        for optional in vote_instances_for_player(effect, game, ctx, player_id) {
+            let accepted = accept_vote(game, ctx, player_id, optional);
+            if ctx.decision_maker.awaiting_choice() {
+                return None;
+            }
+            if !accepted {
+                continue;
+            }
             let mut spec = ChoiceSpec::single(ctx.source, display_options.to_vec());
             spec.ballot = Some(Ballot {
                 controller: ctx.controller,
@@ -232,8 +216,14 @@ fn collect_object_votes(
         let eligible: Vec<_> = candidates.iter().copied()
             .filter(|&id| game.object_is_within_range(player_id, id, Some(ctx.source)))
             .collect();
-        let num_votes = vote_instances_for_player(effect, game, ctx, player_id);
-        for _ in 0..num_votes {
+        for optional in vote_instances_for_player(effect, game, ctx, player_id) {
+            let accepted = accept_vote(game, ctx, player_id, optional);
+            if ctx.decision_maker.awaiting_choice() {
+                return None;
+            }
+            if !accepted {
+                continue;
+            }
             let mut spec = ChooseObjectsSpec::new(
                 ctx.source,
                 "Choose an object to vote for",
@@ -322,8 +312,14 @@ fn collect_player_votes(
     let mut vote_counts: HashMap<PlayerId, usize> = HashMap::new();
 
     for &player_id in players {
-        let num_votes = vote_instances_for_player(effect, game, ctx, player_id);
-        for _ in 0..num_votes {
+        for optional in vote_instances_for_player(effect, game, ctx, player_id) {
+            let accepted = accept_vote(game, ctx, player_id, optional);
+            if ctx.decision_maker.awaiting_choice() {
+                return Ok(None);
+            }
+            if !accepted {
+                continue;
+            }
             let candidates = candidate_player_ids_for_vote(effect, game, ctx, player_id)?;
             let options = candidates
                 .iter()

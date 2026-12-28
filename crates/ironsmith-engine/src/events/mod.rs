@@ -341,6 +341,7 @@ impl Event {
                 enters_attacking: false,
                 enters_face_down:false,
                 enters_with_counters,
+                counter_placers: Vec::new(),
                 linked_exile_with_entering: Vec::new(),
                 enters_as_copy_of: None,
                 copy_followups: Vec::new(),

@@ -95,6 +95,7 @@ pub enum CopyExceptionShape<'a> {
     Characteristics {
         remove_legendary: bool,
         characteristic_tokens: &'a [OwnedLexToken],
+        retains_types: bool,
         remainder: CopyCharacteristicRemainder<'a>,
     },
 }
@@ -668,6 +669,8 @@ fn parse_copy_characteristic_exception_lexed<'a>(
     .map(|((), _)| ())
     .take()
     .parse_next(input)?;
+    let retains_types = peek(primitives::phrase(&["in", "addition", "to"]))
+        .parse_next(input).is_ok();
     let remainder = if peek(primitives::sentence_end()).parse_next(input).is_ok() {
         primitives::sentence_end().parse_next(input)?;
         CopyCharacteristicRemainder::None
@@ -677,6 +680,7 @@ fn parse_copy_characteristic_exception_lexed<'a>(
     Ok(CopyExceptionShape::Characteristics {
         remove_legendary,
         characteristic_tokens: trim_lexed_commas(characteristic_tokens),
+        retains_types,
         remainder,
     })
 }
@@ -869,6 +873,22 @@ mod tests {
                 [expected_word]
             );
             assert_eq!(remainder, CopyCharacteristicRemainder::None);
+        }
+    }
+
+    #[test]
+    fn copy_type_replacement_stays_distinct_from_an_addition_before_a_grant() {
+        for (text, expected) in [
+            ("it's an artifact and it has flying", false),
+            ("it's an artifact in addition to its other types and it has flying", true),
+        ] {
+            let tokens = lex_line(text, 0).unwrap();
+            let Some(CopyExceptionShape::Characteristics {
+                retains_types, remainder: CopyCharacteristicRemainder::Abilities(_), ..
+            }) = parse_copy_exception_tokens(&tokens) else {
+                panic!("expected copy type and grant for {text:?}");
+            };
+            assert_eq!(retains_types, expected);
         }
     }
 

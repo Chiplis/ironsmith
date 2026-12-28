@@ -533,15 +533,27 @@ fn reflect_tail<'a>(input: &mut LexStream<'a>) -> WResult<()> {
         .parse_next(input)
 }
 
-pub fn parse_prevention_reflect_followup_shape(tokens: &[OwnedLexToken]) -> bool {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PreventionReflectTarget {
+    Any,
+    PlayerOrPlaneswalker,
+}
+
+pub fn parse_prevention_reflect_followup_shape(
+    tokens: &[OwnedLexToken],
+) -> Option<PreventionReflectTarget> {
     let clause = trimmed(tokens);
-    let Some(((), rest)) = primitives::parse_prefix(clause, prevented_this_way) else {
-        return false;
-    };
-    let Some((deal_idx, (), after_deal)) = primitives::find_prefix(rest, || deal_marker) else {
-        return false;
-    };
-    deal_idx > 0 && exact_unit(after_deal, reflect_tail)
+    let ((), rest) = primitives::parse_prefix(clause, prevented_this_way)?;
+    let (deal_idx, (), after_deal) = primitives::find_prefix(rest, || deal_marker)?;
+    if deal_idx == 0 {
+        return None;
+    }
+    if exact_unit(after_deal, reflect_tail) {
+        return Some(PreventionReflectTarget::Any);
+    }
+    exact_unit(after_deal, |input| primitives::phrase(&[
+        "that", "much", "damage", "to", "target", "player", "or", "planeswalker",
+    ]).void().parse_next(input)).then_some(PreventionReflectTarget::PlayerOrPlaneswalker)
 }
 
 /// What else happens after "<source> deals that much damage to that source's

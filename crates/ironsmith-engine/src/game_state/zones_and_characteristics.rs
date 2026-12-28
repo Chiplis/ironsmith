@@ -450,6 +450,13 @@ impl GameState {
                 if let Some(source) = restriction.source {
                     ctx = ctx.with_source(source);
                 }
+                if !source_zone && restriction.filter.zone == Some(Zone::Battlefield) {
+                    // The prohibition applies to the destination. The object
+                    // is still in its old zone at this preflight.
+                    let mut snapshot = crate::snapshot::ObjectSnapshot::from_object(object, self);
+                    snapshot.zone = Zone::Battlefield;
+                    return restriction.filter.matches_snapshot(&snapshot, &ctx, self);
+                }
                 restriction.filter.matches(object, &ctx, self)
             })
     }
@@ -464,6 +471,7 @@ impl GameState {
             return false;
         }
         let mut snapshot = crate::snapshot::ObjectSnapshot::from_object(object, self);
+        snapshot.zone = Zone::Battlefield;
         snapshot.card_types = object.card_types.to_vec().into();
         snapshot.subtypes = object.subtypes.to_vec().into();
         self.effect_store
@@ -1939,6 +1947,10 @@ impl GameState {
             new_object.x_value = None;
         }
         if !(old_zone == Zone::Stack && new_zone == Zone::Battlefield) {
+            // Payment belongs to the spell and the permanent it becomes
+            // (CR 400.7). A blinked permanent was not cast a second time.
+            new_object.mana_spent_to_cast = crate::player::ManaPool::default();
+            new_object.caster_mana_spent_to_cast = None;
             new_object.snow_mana_spent_to_cast = crate::player::ManaPool::default();
             new_object.mana_spent_on_x = Some(crate::mana::XManaAllocation::default());
         }
@@ -3972,6 +3984,24 @@ impl GameState {
         })
     }
 
+    fn queue_entry_counter_event(
+        &mut self,
+        id: ObjectId,
+        counter_type: crate::object::CounterType,
+        count: u32,
+        placer: Option<crate::ids::PlayerId>,
+        count_after: u32,
+    ) {
+        let provenance = self.provenance_graph_mut()
+            .alloc_root_event(crate::events::EventKind::MarkersChanged);
+        let event = crate::triggers::TriggerEvent::new_with_provenance(
+            crate::events::MarkersChangedEvent::added(counter_type, id, count, Some(id), placer)
+                .with_count_after(count_after),
+            provenance,
+        );
+        self.queue_trigger_event(provenance, event);
+    }
+
     fn move_object_with_etb_processing_with_dm_and_cause_body_inner(
         &mut self,
         old_id: ObjectId,
@@ -4733,7 +4763,7 @@ retain_original_types: false, retain_original_name: false,
         // enters are "put" on it (CR 122.6): each kind gets a counter
         // timestamp (613.7c) and a counters-put event, which "whenever
         // counters are put on" triggers and turn history see. The object's
-        // controller puts them (122.6a).
+        // controller puts them unless the effect specifies a player (122.6a).
         let mut entry_counters: Vec<(crate::object::CounterType, u32)> = Vec::new();
         for (counter_type, count) in result
             .enters_with_counters
@@ -4763,21 +4793,21 @@ retain_original_types: false, retain_original_name: false,
                     .continuous_effects
                     .record_counter_change(new_id, counter_type);
                 let count_after = self.counter_count(new_id, counter_type);
-                let event_provenance = self
-                    .provenance_graph_mut()
-                    .alloc_root_event(crate::events::EventKind::MarkersChanged);
-                let event = crate::triggers::TriggerEvent::new_with_provenance(
-                    crate::events::MarkersChangedEvent::added(
-                        counter_type,
-                        new_id,
-                        count,
-                        Some(new_id),
-                        entering_controller,
-                    )
-                    .with_count_after(count_after),
-                    event_provenance,
-                );
-                self.queue_trigger_event(event_provenance, event);
+                // Keep tribute placements distinct from other entry counters
+                // of the same kind. Publish only the amount that survived
+                // replacement and prevention.
+                let mut remaining = count;
+                for &(kind, amount, player) in &result.counter_placers {
+                    if kind != counter_type || remaining == 0 || amount == 0 {
+                        continue;
+                    }
+                    let placed = amount.min(remaining);
+                    remaining -= placed;
+                    self.queue_entry_counter_event(new_id, counter_type, placed, Some(player), count_after);
+                }
+                if remaining != 0 {
+                    self.queue_entry_counter_event(new_id, counter_type, remaining, entering_controller, count_after);
+                }
             }
         }
 

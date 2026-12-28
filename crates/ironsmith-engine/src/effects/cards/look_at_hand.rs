@@ -217,6 +217,9 @@ impl SelectedHandDisclosure {
                 child
             } else {
                 // Private tags retain the selected identities, before observation.
+                // CR 406.3 carries an instructed look into a subsequent
+                // face-down exile of these exact hand cards.
+                ctx.remember_face_down_exile_viewers(&hand.cards, viewer);
                 for snapshot in hand.snapshots {
                     ctx.tag_object(crate::tag::LOOKED_AT_HAND_TAG, snapshot);
                 }

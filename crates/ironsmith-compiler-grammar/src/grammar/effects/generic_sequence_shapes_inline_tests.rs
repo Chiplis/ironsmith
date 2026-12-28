@@ -14,9 +14,12 @@ fn parses_flashback_and_prevention_followups() {
         LexedClause::new(shape.target_tokens).word_refs(),
         vec!["target", "card"]
     );
-    assert!(parse_prevention_reflect_followup_shape(&lex(
+    assert_eq!(parse_prevention_reflect_followup_shape(&lex(
         "If damage is prevented this way, this creature deals that much damage to any target"
-    )));
+    )), Some(PreventionReflectTarget::Any));
+    assert_eq!(parse_prevention_reflect_followup_shape(&lex(
+        "If damage is prevented this way, this creature deals that much damage to target player or planeswalker."
+    )), Some(PreventionReflectTarget::PlayerOrPlaneswalker));
 }
 
 #[test]

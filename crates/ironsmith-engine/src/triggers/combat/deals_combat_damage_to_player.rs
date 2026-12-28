@@ -254,10 +254,15 @@ impl TriggerMatcher for DealsCombatDamageToPlayerTrigger {
     }
 
     fn simultaneous_trigger_key(&self, event: &TriggerEvent) -> Option<SimultaneousTriggerKey> {
-        if !self.one_or_more {
-            return None;
-        }
         let damage = event.downcast::<DamageEvent>()?;
+        if !self.one_or_more {
+            // The grammar represents "a player is dealt combat damage" with
+            // an empty source filter. Each recipient is dealt one combined
+            // amount in this step (CR 510.2). A specified damaging creature
+            // instead triggers individually for each matching source.
+            return (self.filter == ObjectFilter::default())
+                .then_some(SimultaneousTriggerKey::DamageTarget(damage.target));
+        }
         if self.per_source_controller {
             let controller = event.source_snapshot().filter(|snapshot| snapshot.object_id == damage.source)?.controller;
             return Some(SimultaneousTriggerKey::DamageSourceController(controller,
@@ -580,6 +585,40 @@ mod tests {
         assert_eq!(entries.iter().filter(|entry| entry.source == watcher_id).count(), 1);
         game.turn.active_player = b;
         assert!(crate::triggers::check_triggers(&game, &event).is_empty());
+    }
+
+    #[test]
+    fn singular_passive_damage_groups_by_recipient_but_creatures_trigger_individually() {
+        use crate::ability::Ability;
+        use crate::cards::CardDefinitionBuilder;
+        use crate::effect::Effect;
+        use crate::triggers::{Trigger, TriggerQueue};
+
+        let mut game = GameState::new(vec!["A".into(), "B".into(), "C".into()], 20);
+        let [a, b, c] = [PlayerId(0), PlayerId(1), PlayerId(2)];
+        let [passive, active] = [ObjectFilter::default(), ObjectFilter::creature()].map(|source| {
+            let watcher = CardDefinitionBuilder::new(CardId::new(), "Damage watcher")
+                .card_types(vec![CardType::Artifact])
+                .with_ability(Ability::triggered(
+                    Trigger::deals_combat_damage_to_player(source, PlayerFilter::Opponent),
+                    vec![Effect::gain_life(1)],
+                ))
+                .build();
+            game.create_object_from_definition(&watcher, a, Zone::Battlefield)
+        });
+        let sources = ["First", "Second", "Third"].map(|name| create_creature(&mut game, name, a));
+        let mut queue = TriggerQueue::new();
+        for step in 1..=2 {
+            let batch = game.provenance_graph_mut().alloc_root_event(EventKind::Damage);
+            let events = sources.into_iter().zip([b, b, c]).map(|(source, target)| {
+                TriggerEvent::new_with_provenance(combat_damage(source, target), batch)
+                    .with_simultaneous_batch(batch)
+            }).collect();
+            crate::game_loop::queue_triggers_from_reported_events(&mut game, &mut queue, events, false);
+            let count = |id| queue.entries.iter().filter(|entry| entry.source == id).count();
+            assert_eq!(count(passive), 2 * step);
+            assert_eq!(count(active), 3 * step);
+        }
     }
 
     #[test]

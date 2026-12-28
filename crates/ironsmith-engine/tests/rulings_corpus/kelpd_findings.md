@@ -1,0 +1,4 @@
+# Kelp D verification
+
+* 40674 Mangara, the Diplomat. Two creatures attacking Mangara's controller produce one trigger. Changing control of one attacker removes it from combat and correctly prevents the draw. Sending that attacker to the graveyard instead also yields zero cards, although its last attack target should count and yield one card. The generated intervening condition counts attacking creatures in the battlefield zone. Check whether the resolution count uses last known attack targets for departed objects.
+* 41031 Marshland Bloodcaster. After resolving the life-payment permission, Mind Spring ({X}{U}{U}) reaches the stack with X = 3 despite an empty mana pool. The decision maker clamps its choice to the legal range offered by the engine. Only X = 0 is permitted when paying life instead, which would cost 2 life. The non-X cost controls pass. The assertion fails on X before checking the final life total.

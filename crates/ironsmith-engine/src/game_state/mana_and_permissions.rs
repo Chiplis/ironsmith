@@ -2428,6 +2428,9 @@ impl GameState {
     /// their draw step. Unlike one-shot skip effects, this is derived from the
     /// source's current controller and ends as soon as the source leaves.
     pub fn player_skips_draw_step(&self, player: PlayerId) -> bool {
+        if self.turn_store.skip_current_turn_draw_step.contains(&player) {
+            return true;
+        }
         self.with_active_battlefield_static_abilities(|source, controller, ability| {
             ability
                 .skips_draw_step_for_player(self, source, controller, player)
@@ -6508,8 +6511,12 @@ impl GameState {
 
     pub fn devotion_to_colors(&self, controller: PlayerId, colors: crate::color::ColorSet) -> usize {
         if colors.is_empty() { return 0; }
+        // CR 614.12. Evaluate the entrant's own effects as it would exist
+        // on the battlefield, using devotion from permanents already there.
+        let projected = self.runtime_cache.pending_entries.projected_entrant;
         self.permanents_controlled_by(controller)
             .into_iter()
+            .filter(|&id| Some(id) != projected)
             .filter_map(|id| self.current_characteristics(id).map(|chars| (id, chars)))
             .map(|(id, chars)| {
                 let symbols = chars.mana_cost.as_ref().map(|mana_cost| mana_cost

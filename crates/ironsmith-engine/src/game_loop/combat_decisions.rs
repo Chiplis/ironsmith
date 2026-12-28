@@ -2586,6 +2586,27 @@ pub(crate) fn queue_block_declaration_events_after(
     blocked_before: &[ObjectId],
     include_unblocked: bool,
 ) {
+    // CR 702.22h: a creature blocking one member of an attacking band
+    // blocks each member. Publish the extra pair events without changing
+    // declarations or charging the blocker again.
+    let mut expanded;
+    let pairs = if combat.attacking_bands.is_empty() {
+        pairs
+    } else {
+        expanded = pairs.to_vec();
+        for &(blocker, attacker) in pairs {
+            if let Some(band) = combat.attacking_bands.iter().find(|band| band.contains(&attacker)) {
+                for &member in band {
+                    if combat.blockers.get(&member).is_some_and(|ids| ids.contains(&blocker))
+                        && !expanded.contains(&(blocker, member))
+                    {
+                        expanded.push((blocker, member));
+                    }
+                }
+            }
+        }
+        expanded.as_slice()
+    };
     // Capture every required event snapshot before checking any trigger. A
     // trigger check can update pass-local state, but all declaration events
     // must describe the same completed blocking configuration.
@@ -2733,7 +2754,14 @@ pub(crate) fn queue_block_declaration_events_after(
         block_events.push(event.with_defending_player_reference(reference));
     }
 
-    queue_triggers_for_simultaneous_events(game, trigger_queue, block_events);
+    // Like attack declarations, these events are dispatched directly, so
+    // delayed abilities must observe the same simultaneous batch here.
+    queue_triggers_for_simultaneous_events(game, trigger_queue, block_events.clone());
+    for trigger in
+        crate::triggers::check_delayed_triggers_for_simultaneous_events(game, &block_events)
+    {
+        trigger_queue.add(trigger);
+    }
 }
 
 /// Get a decision context for ordering blockers (damage assignment order).

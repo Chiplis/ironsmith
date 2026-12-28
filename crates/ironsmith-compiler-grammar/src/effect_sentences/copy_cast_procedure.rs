@@ -1128,7 +1128,22 @@ pub(super) fn linked_other_card_copy_cast(
     // The copy sentence and the "if you do" gate were matched word for word.
     crate::word_claims::claim_words(&words);
     crate::word_claims::claim_tokens(&next_tokens[..comma]);
-    Some((vec![choice, build_may_cast_tagged_effect(&cast)], 2))
+    // "The other" requires both linked cards to still be in exile.
+    // Copying and casting are independent optional decisions. In particular,
+    // accepting the former must not commit the player to the latter.
+    let copy = EffectAst::Permissions(PermissionEffectAst::May {
+        effects: vec![choice, build_may_cast_tagged_effect(&cast)],
+    });
+    let pair = EffectAst::Conditionals(ConditionalEffectAst::Conditional {
+        predicate: crate::cards::builders::PredicateAst::ValueComparison {
+            left: crate::effect::Value::Count(linked()),
+            operator: crate::effect::ValueComparisonOperator::GreaterThan,
+            right: crate::effect::Value::Fixed(1),
+        },
+        if_true: vec![copy],
+        if_false: vec![],
+    });
+    Some((vec![pair], 2))
 }
 
 pub(super) fn visit_linked_copy_cast(
@@ -1278,7 +1293,9 @@ pub(super) fn per_card_type_exile_permissions(sentences: &[SentenceInput]) -> Re
         if let EffectAst::SubjectVerb(SubjectVerbEffectAst { action: SubjectVerbActionAst::Grants(
             GrantActionAst::GrantPlayTaggedUntilEndOfTurn { spell_filter, max_plays, .. }), .. }) = &mut grant
         {
-            *spell_filter = Some(ObjectFilter::default().with_type(card_type));
+            // A land with another type consumes no spell slot: the permission
+            // allows casting, never a land play (CR 305.9).
+            *spell_filter = Some(ObjectFilter::default().with_type(card_type).without_type(CardType::Land));
             *max_plays = Some(1);
         }
         effects.push(grant);

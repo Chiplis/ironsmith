@@ -167,6 +167,8 @@ fn bind_restriction_target_players(
             if (matches!(
                 reference,
                 crate::target::PlayerFilter::Target(_)
+                    | crate::target::PlayerFilter::TargetPlayerOrControllerOfTarget
+                    | crate::target::PlayerFilter::TargetPlayerOrRelatedPlayerOfTarget(_)
                     | crate::target::PlayerFilter::AliasedTarget(_)
             ) || (matches!(reference, crate::target::PlayerFilter::IteratedPlayer)
                 && ctx.iteration.iterated_player.is_some())
@@ -175,6 +177,7 @@ fn bind_restriction_target_players(
                 || matches!(
                     reference,
                     crate::target::PlayerFilter::ControllerOf(crate::target::ObjectRef::Tagged(_))
+                        | crate::target::PlayerFilter::AliasedControllerOf(crate::target::ObjectRef::Tagged(_))
                 )
                 // "creatures that player controls don't untap" after a clash
                 // (Pollen Lullaby): the clashed opponent is a tagged player
@@ -347,6 +350,9 @@ fn bind_named_restriction_player(
         | crate::target::PlayerFilter::AliasedTarget(_)
         | crate::target::PlayerFilter::TargetPlayerOrControllerOfTarget
         | crate::target::PlayerFilter::TargetPlayerOrRelatedPlayerOfTarget(_)
+        // An attack trigger names this attacker's defender. Keep that
+        // player bound through later combats and after combat ends.
+        | crate::target::PlayerFilter::Defending
         | crate::target::PlayerFilter::IteratedPlayer
         | crate::target::PlayerFilter::TaggedPlayer(_)
         | crate::target::PlayerFilter::ChosenPlayer
@@ -391,6 +397,27 @@ fn normalize_restriction_for_resolution(
     game: &GameState,
 ) -> Restriction {
     match restriction {
+        Restriction::MustBlockSpecificAttacker { blockers, attacker } => {
+            // CR 608.2b: an illegal first target cannot receive an effect,
+            // but the legal blocker can still be required to block that
+            // exact creature. Never substitute the remaining legal slot.
+            if let [(crate::effects::ResolvedTarget::Object(first), false),
+                    (crate::effects::ResolvedTarget::Object(second), true)] =
+                ctx.announced_target_slots.as_slice()
+                && let [subject] = attacker.tagged_constraints.as_slice()
+                && let [blocker] = blockers.tagged_constraints.as_slice()
+                && subject.relation == crate::filter::TaggedOpbjectRelation::IsTaggedObject
+                && blocker.relation == crate::filter::TaggedOpbjectRelation::IsTaggedObject
+                && ctx.get_tagged(&subject.tag).is_none()
+                && ctx.get_tagged(&blocker.tag).is_some_and(|snap| snap.object_id == *second)
+            {
+                return Restriction::MustBlockSpecificAttacker {
+                    blockers: blockers.clone(),
+                    attacker: ObjectFilter::specific(*first),
+                };
+            }
+            restriction.clone()
+        }
         Restriction::BlockSpecificAttacker { blockers, attacker } => {
             // A resolving ability's choice belongs to this resolution. A
             // later activation may choose another color on the same source,
@@ -404,7 +431,7 @@ fn normalize_restriction_for_resolution(
             )
             .unwrap_or_else(|| blockers.clone());
             Restriction::block_specific_attacker(
-                blockers,
+                bind_restriction_target_players(&blockers, ctx, game),
                 collapse_tagged_filter_to_specific_objects(attacker, ctx, game),
             )
         }
@@ -545,6 +572,17 @@ fn normalize_restriction_for_resolution(
                 bind_named_restriction_player(player, ctx, game),
             )
         }
+        // "Other creatures that player controls" refers to the tagged
+        // creature whose controller was named, not the resolving spell.
+        Restriction::Block(filter) if filter.other && matches!(&filter.controller,
+            Some(crate::target::PlayerFilter::AliasedControllerOf(crate::target::ObjectRef::Tagged(_)))) => {
+            let mut bound = bind_restriction_target_players(filter, ctx, game);
+            if let Some(crate::target::PlayerFilter::AliasedControllerOf(crate::target::ObjectRef::Tagged(tag))) = &filter.controller {
+                bound.other = false;
+                bound = bound.not_tagged(tag.clone());
+            }
+            Restriction::block(bound)
+        }
         Restriction::Block(filter) if filter_has_not_tagged_constraint(filter) => {
             Restriction::block(bind_restriction_target_players(filter, ctx, game))
         }
@@ -558,7 +596,10 @@ fn normalize_restriction_for_resolution(
             bind_restriction_target_players(filter, ctx, game),
         ),
         Restriction::AttackOrBlock(filter) => {
-            Restriction::attack_or_block(lock_filter_to_current_matching_objects(filter, ctx, game))
+            // A rule on attacking and blocking does not modify characteristics
+            // (CR 611.2c). Bind X and tagged subjects now, but reevaluate an
+            // open-ended creature filter when declarations are made.
+            Restriction::attack_or_block(collapse_filter_to_current_matching_objects(filter, ctx, game))
         }
         Restriction::PhaseIn(filter) => {
             Restriction::phase_in(lock_filter_to_current_matching_objects(filter, ctx, game))
@@ -992,6 +1033,13 @@ impl EffectExecutor for CantEffect {
         };
         if matches!(duration, Until::ControllersNextUntapStep | Until::YourNextUntapStep)
             && let Restriction::Untap(filter) = &restriction
+            // A blanket rule for "lands you control ... during your next
+            // untap step" checks the set at that step (CR 611.2c). An
+            // anaphoric or controller-relative freeze binds its subjects now.
+            && !(matches!(duration, Until::YourNextUntapStep)
+                && filter.has_plural_object_noun_surface()
+                && filter.tagged_constraints.is_empty()
+                && filter.any_of.is_empty())
         {
             let filter = exact_untap_subject(filter);
             let filter_ctx = ctx.filter_context(game);

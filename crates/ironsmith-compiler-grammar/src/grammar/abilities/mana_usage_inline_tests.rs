@@ -126,3 +126,16 @@ fn outlaw_cast_and_activation_arms_both_keep_the_inclusive_subtype_set() {
         assert!(!filter.subtypes.contains(&crate::types::Subtype::Human));
     }
 }
+
+#[test]
+fn ability_payment_distinguishes_permanents_from_sources() {
+    for (noun, zone) in [("Dragons", Some(crate::zone::Zone::Battlefield)), ("Dragon sources", None)] {
+        let tokens = lex(&format!("Spend this mana only to cast Dragon spells or activate abilities of {noun}."));
+        let Some(ManaUsageRestriction::CastSpellOrActivateAbilitySourceMatching {
+            ability_source_filter, ..
+        }) = parse_mana_usage_restriction_sentence_lexed(&tokens) else {
+            panic!("missing cast-or-activate restriction for {noun}");
+        };
+        assert_eq!(ability_source_filter.zone, zone, "{noun}");
+    }
+}

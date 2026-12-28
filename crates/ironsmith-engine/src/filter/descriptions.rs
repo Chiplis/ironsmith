@@ -799,7 +799,26 @@ pub(crate) fn abilities_have_marker(abilities: &[crate::ability::Ability], marke
 }
 
 pub(super) fn abilities_have_mana_ability(abilities: &[crate::ability::Ability]) -> bool {
-    abilities.iter().any(|ability| ability.is_mana_ability())
+    abilities.iter().any(|ability| {
+        if let crate::ability::AbilityKind::Triggered(triggered) = &ability.kind {
+            // CR 605.1b. Producing mana alone isn't sufficient (e.g. a
+            // landfall trigger). The trigger must itself concern mana.
+            let mut trigger = &triggered.trigger;
+            // A qualification on the mana produced (for example, "of
+            // the chosen color") does not change the triggering event.
+            while let Some(qualified) =
+                trigger.downcast_ref::<crate::triggers::ConditionQualifiedTrigger>()
+            {
+                trigger = &qualified.trigger;
+            }
+            return (trigger.downcast_ref::<crate::triggers::TapForManaTrigger>().is_some()
+                || trigger.downcast_ref::<crate::triggers::ManaAddedTrigger>().is_some()
+                || trigger.downcast_ref::<crate::triggers::ManaFromSourceTrigger>().is_some())
+                && !triggered.choices.iter().any(crate::target::ChooseSpec::is_target)
+                && triggered.effects.all_effects().into_iter().any(crate::effect::Effect::contains_mana_production);
+        }
+        ability.is_mana_ability()
+    })
 }
 
 pub(super) fn abilities_have_tap_activated_ability(abilities: &[crate::ability::Ability]) -> bool {
@@ -1025,10 +1044,7 @@ pub(super) fn cost_is_craft_keyword_action(cost: &crate::costs::Cost) -> bool {
 }
 
 pub(super) fn snapshot_has_mana_ability(snapshot: &crate::snapshot::ObjectSnapshot) -> bool {
-    snapshot
-        .abilities
-        .iter()
-        .any(|ability| ability.is_mana_ability())
+    abilities_have_mana_ability(&snapshot.abilities)
 }
 
 pub(super) fn ability_text_has_marker(ability: &crate::ability::Ability, marker: &str) -> bool {

@@ -86,6 +86,9 @@ pub(super) fn try_parse_chosen_type_behold_two_additional_cost(
                 tag: crate::tag::CompilerReferenceTag::BeheldChosenType.bind(),
             },
         ))),
+        crate::model::CompilerCost::ValidatedEffect(Box::new(
+            EffectAst::subject_verb_reveal_tagged(crate::tag::CompilerReferenceTag::BeheldChosenType.bind()),
+        )),
     ]);
     let mut optional_cost = OptionalCost::custom(line.info.raw_line.trim(), total_cost);
     optional_cost.reference =

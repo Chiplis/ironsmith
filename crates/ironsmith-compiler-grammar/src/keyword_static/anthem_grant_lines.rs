@@ -2510,16 +2510,12 @@ pub fn parse_each_creature_cant_be_blocked_by_more_than_line(
             clause_words.join(" ")
         ))
     })?;
-    let granted = StaticAbility::cant_be_blocked_by_more_than(amount as usize);
-    let ability = StaticAbilityAst::GrantStaticAbility {
-        filter,
-        ability: Box::new(StaticAbilityAst::Static(granted)),
-        condition: None,
-    };
-    Ok(Some(StaticAbilityAst::WithSetQuantifierSurface {
-        ability: Box::new(ability),
-        surface: ironsmith_core::SetQuantifierSurface::Each,
-    }))
+    // A blocking restriction checks the attacker at declaration (CR 509.1b).
+    // Granting an ability in layer 6 would read power before layer 7 changes.
+    Ok(Some(StaticAbility::restriction(
+        crate::effect::Restriction::MaximumBlockers { filter, maximum: amount as usize },
+        clause_words.join(" "),
+    ).into()))
 }
 
 /// "Boars you control can't be blocked by more than one creature"
@@ -4398,6 +4394,22 @@ pub fn parse_static_condition_clause(
             default_filter_zone: Some(Zone::Battlefield),
         },
     ) {
+        // "An opponent controls no ..." is true when at least one
+        // opponent has an empty set. Counting the combined permanents of
+        // all opponents would instead require every opponent to have none.
+        if control_condition.player == PlayerAst::Opponent
+            && matches!(control_condition.comparison,
+                crate::effect::Comparison::LessThanOrEqual(0) | crate::effect::Comparison::Equal(0))
+            && crate::lexer::parser_token_word_refs(count_condition_tokens)
+                .starts_with(&["an", "opponent"])
+        {
+            control_condition.filter.controller = None;
+            return Ok(PredicateAst::Player(PlayerPredicateAst::PlayerControlsExactly {
+                player: PlayerAst::Opponent,
+                filter: control_condition.filter,
+                count: 0,
+            }));
+        }
         // In a per-player static grant, "that player" denotes the player
         // whose affected objects are currently being evaluated. Preserve the
         // quantitative control condition before the general predicate
@@ -5274,6 +5286,19 @@ pub fn parse_anthem_clause(
                     // "+1/+1 for each creature you control and +1/+1 for
                     // each Aura you control" (Eidolon of Countless Battles).
                     value_scale = Some(sum);
+                } else if let Some(rest) = anthem_grant_grammar::parse_for_each_rest(tail)
+                    && rest.iter().any(|token| token.kind == crate::lexer::TokenKind::Comma)
+                    && let Some(mut filter) =
+                        crate::grammar::filters::parse_simple_object_filter_lexed(rest, false)
+                    && filter.subtypes.len() > 1
+                    && filter.card_types.is_empty()
+                    && !filter.has_explicit_card_noun()
+                {
+                    // The words-only path loses commas and can merge the
+                    // first alternatives into a required compound subtype.
+                    // Count the inclusive set once, preserving shared scope.
+                    filter.zone.get_or_insert(Zone::Battlefield);
+                    scale = Some(AnthemCountExpression::MatchingFilter(filter));
                 } else if anthem_for_each_prefers_specialized_parser(tail) {
                     scale = Some(parse_anthem_for_each_expression(tail)?);
                 } else {
@@ -5535,9 +5560,13 @@ pub fn parse_anthem_clause(
     // source-relative expressions so the runtime evaluates the count
     // per-creature.
     if matches!(subject, AnthemSubjectAst::Filter(_)) {
-        promote_attached_to_affected(&mut power);
-        promote_attached_to_affected(&mut toughness);
         let words = crate::lexer::parser_token_word_refs(tokens);
+        // Explicit "attached to this creature" remains source-relative,
+        // even when the granted bonus applies to other creatures.
+        if !words.word_windows(3).any(|phrase| matches!(phrase, ["attached", "to", "this"])) {
+            promote_attached_to_affected(&mut power);
+            promote_attached_to_affected(&mut toughness);
+        }
         if words.word_windows(2).any(|pair| matches!(pair, ["on", "it" | "them"])) {
             promote_counters_on_affected(&mut power);
             promote_counters_on_affected(&mut toughness);
@@ -6549,6 +6578,24 @@ mod dynamic_anthem_tests {
             filter.description(),
             "an Eldrazi Spawn creature you control"
         );
+    }
+
+    #[test]
+    fn comma_separated_subtype_count_is_one_inclusive_set() {
+        let clause = parse_clause(
+            "Equipped creature gets +1/+1 for each Dwarf, Equipment, and/or Vehicle you control.",
+        );
+        for value in [&clause.power, &clause.toughness] {
+            let AnthemValue::PerCount {
+                count: AnthemCountExpression::MatchingFilter(filter), ..
+            } = value else {
+                panic!("expected one typed count: {value:?}");
+            };
+            assert_eq!(filter.zone, Some(Zone::Battlefield));
+            assert_eq!(filter.controller, Some(PlayerFilter::You));
+            assert_eq!(filter.subtypes, vec![Subtype::Dwarf, Subtype::Equipment, Subtype::Vehicle]);
+            assert!(filter.all_subtypes.is_empty());
+        }
     }
 
     #[test]

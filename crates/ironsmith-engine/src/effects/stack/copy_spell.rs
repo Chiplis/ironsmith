@@ -420,7 +420,14 @@ pub(crate) fn create_stack_copy_from_object(
     copy_entry.iteration = original_entry.iteration;
     copy_entry.tagged_objects = original_entry.tagged_objects.clone();
     if !copy_entry.is_ability {
-        for tag in [ironsmith_core::CAST_CONTROLLED_OBJECTS_TAG, ironsmith_core::CAST_MODIFIED_CREATURES_TAG] {
+        // Mana-source snapshots are payment receipts too (CR 707.10).
+        // Leaving either copy populated lets source-based mana queries read
+        // the original's spent mana even after the numerical pool was reset.
+        for tag in [
+            ironsmith_core::CAST_CONTROLLED_OBJECTS_TAG,
+            ironsmith_core::CAST_MODIFIED_CREATURES_TAG,
+            ironsmith_core::MANA_SOURCES_SPENT_TO_CAST_TAG,
+        ] {
             copy_obj.cast_tagged_objects.remove(tag);
             copy_entry.tagged_objects.remove(tag);
         }
@@ -703,12 +710,22 @@ crate::effect_defaults!(CopySpellEffect => CopySpellEffect;
 
 impl crate::effects::TargetingCapability for CopySpellEffect {
     fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        Some(&self.target)
+        countered_spell_receipt(&self.target).is_none().then_some(&self.target)
     }
 
     fn target_description(&self) -> &'static str {
         "spell to copy"
     }
+}
+
+fn countered_spell_receipt(spec: &ChooseSpec) -> Option<crate::tag::TagKey> {
+    let ChooseSpec::Object(filter) = spec.base() else { return None; };
+    if filter.prior_effect_action_surface() != Some(crate::effect::PriorEffectAction::Countered) {
+        return None;
+    }
+    let reference = filter.tagged_constraints.iter().find(|constraint|
+        constraint.relation == crate::filter::TaggedOpbjectRelation::IsTaggedObject)?;
+    Some(format!("__countered_history__{}", reference.tag.as_str()).into())
 }
 
 impl EffectExecutor for CopySpellEffect {
@@ -718,6 +735,16 @@ impl EffectExecutor for CopySpellEffect {
         ctx: &mut ExecutionContext,
     ) -> Result<EffectOutcome, ExecutionError> {
         crate::effects::composition::execute_transaction(game,ctx,||EffectOutcome::count(0),|game,ctx| {
+        // A “countered this way” reference cannot target a live spell.
+        // Require proof of the counter and use the existing stack LKI route.
+        if let Some(receipt) = countered_spell_receipt(&self.target) {
+            if ctx.get_tagged_all(&receipt).is_none_or(Vec::is_empty) {
+                return Ok(EffectOutcome::with_objects(Vec::new()));
+            }
+            let mut copy = self.clone();
+            copy.target = ChooseSpec::Tagged(receipt);
+            return copy.execute(game, ctx);
+        }
         let copy_count = resolve_value(game, &self.count, ctx)?.max(0) as usize;
         let loyalty = self.set_base_loyalty.as_ref().map(|value|
             crate::effects::helpers::resolve_nonnegative_u32(game, value, ctx)).transpose()?;
@@ -892,6 +919,37 @@ impl EffectExecutor for CopySpellEffect {
         }
 
         if !additional_copies.is_empty() {
+            // Additional copies can be placed anywhere among the original
+            // copies. Keep their identities for the separate retarget choice.
+            if created_ids.len() > 1 {
+                let items = created_ids.iter().map(|id| {
+                    let kind = if additional_copies.contains(id) { "Additional copy" } else { "Copy" };
+                    let name = game.object(*id).map(|object| object.name.to_string()).unwrap_or_default();
+                    (*id, format!("{kind} of {name}"))
+                }).collect();
+                let order = crate::decisions::context::OrderContext::new(
+                    copier,
+                    Some(ctx.source),
+                    "Order the copies from bottom to top of the stack.",
+                    items,
+                );
+                let response = ctx.decision_maker.decide_order(game, &order);
+                if ctx.decision_maker.awaiting_choice() {
+                    return Ok(EffectOutcome::resolved());
+                }
+                let positions: Vec<_> = game.stack.iter().enumerate()
+                    .filter_map(|(i, entry)| created_ids.contains(&entry.object_id).then_some(i))
+                    .collect();
+                let mut used = 0;
+                for id in response {
+                    if let Some(offset) = positions[used..].iter()
+                        .position(|&i| game.stack[i].object_id == id)
+                    {
+                        game.stack.swap(positions[used], positions[used + offset]);
+                        used += 1;
+                    }
+                }
+            }
             // "You may choose new targets for the additional copy" (CR
             // 707.10c): offered for each copy the replacement added.
             ctx.store_outcome(

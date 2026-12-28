@@ -92,6 +92,13 @@ impl crate::effects::ResolutionPreludeBinding for TagTriggeringSourceEffect {
             .object(source_id)
             .filter(|_| !game.is_phased_out(source_id))
             .map(|source| ObjectSnapshot::from_object_with_calculated_characteristics(source, game))
+            // A damage event can predate a change of control. "That
+            // source's controller" uses its controller at resolution, or
+            // immediately before departure when the source has left.
+            .or_else(|| {
+                event.downcast::<crate::events::DamageEvent>()
+                    .and_then(|_| game.source_departure_snapshot(source_id).cloned())
+            })
             .or_else(|| {
                 event
                     .source_snapshot()

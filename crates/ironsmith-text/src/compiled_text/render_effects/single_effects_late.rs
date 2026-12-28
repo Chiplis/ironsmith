@@ -4121,10 +4121,9 @@ pub(crate) fn describe_structural_crew_keyword(
     let continuous = effect.downcast_ref::<crate::effects::ApplyContinuousEffect>()?;
     if !matches!(continuous.target, crate::continuous::EffectTarget::Source)
         || continuous.until != Until::EndOfTurn
-        || continuous.modification
-            != Some(crate::continuous::Modification::AddCardTypes(vec![
-                CardType::Creature,
-            ]))
+        || !matches!(&continuous.modification,
+            Some(crate::continuous::Modification::AddCardTypes(types))
+                if matches!(types.as_slice(), [CardType::Creature] | [CardType::Artifact, CardType::Creature]))
         || !continuous.additional_modifications.is_empty()
     {
         return None;

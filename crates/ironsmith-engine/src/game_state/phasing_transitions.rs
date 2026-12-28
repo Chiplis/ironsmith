@@ -119,6 +119,7 @@ impl GameState {
             flags.phase_out_holds_until_visit_roll.remove(id);
             flags.phase_out_holds_until_nth_spell.remove(id);
             flags.phase_out_holds_until_end_of_turn.remove(id);
+            flags.missed_phase_duration_returns.remove(id);
             flags.tap_on_held_phase_in.remove(id);
             for pending in self.auxiliary_tracking_mut().pending_phase_duration_returns.values_mut() { pending.remove(id); }
         }

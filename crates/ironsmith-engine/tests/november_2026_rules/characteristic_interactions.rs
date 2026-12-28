@@ -8,6 +8,24 @@ use ironsmith::{
 
 const B: PlayerId = PlayerId(1);
 
+#[test]
+fn printed_devoid_applies_in_ante_and_outside_the_game() {
+    let def = ironsmith_compiler_runtime::compile_to_runtime_definition(
+        "Devoid Probe",
+        "Mana cost: {1}{U}\nType: Creature — Eldrazi\nPower/Toughness: 2/2\nDevoid",
+        false,
+    )
+    .unwrap();
+    assert_eq!(def.card.color_identity(), ironsmith::ColorSet::BLUE);
+    for zone in [Zone::Ante, Zone::OutsideGame, Zone::Hand] {
+        let mut g = game();
+        let source = g.create_object_from_definition(&def, A, zone);
+        let ordinary = put(&mut g, "divination", A, zone);
+        assert_eq!(g.current_colors(ordinary), Some(ironsmith::ColorSet::BLUE), "{zone:?}");
+        assert_eq!(g.current_colors(source), Some(ironsmith::ColorSet::COLORLESS), "{zone:?}");
+    }
+}
+
 fn resolve_last_activated(game: &mut GameState, source: ObjectId) {
     let program = game
         .current_abilities(source)

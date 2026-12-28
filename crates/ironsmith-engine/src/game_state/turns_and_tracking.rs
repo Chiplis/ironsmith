@@ -1410,6 +1410,7 @@ impl GameState {
         self.turn_store
             .skip_current_turn_main_phases
             .remove(&player);
+        self.turn_store.skip_current_turn_draw_step.remove(&player);
         self.turn_store.hand_sizes_at_turn_start.remove(&player);
         self.turn_store
             .combat_damage_assignments
@@ -1924,6 +1925,7 @@ impl GameState {
                 .insert(next_player);
         }
         self.turn_store.skip_current_turn_main_phases.clear();
+        self.turn_store.skip_current_turn_draw_step.clear();
         self.turn_store.added_steps.clear();
         self.turn_store.pending_added_steps.clear();
         self.turn_store.active_added_step = None;
@@ -3439,7 +3441,7 @@ impl GameState {
                 .get(&(source, origin.clone()))
                 .copied()
         });
-        let mut keys = vec![TurnCounterKey::Named(activated_ability_turn_counter_name(
+        let mut keys = vec![TurnCounterKey::Named(self.activated_ability_turn_counter_name(
             source,
             ability_index,
         ))];
@@ -3714,10 +3716,8 @@ impl GameState {
             .turn_history
             .activated_abilities_this_turn
             .insert((source, ability_index));
-        self.turn_store
-            .turn_history
-            .turn_counters
-            .increment_named(activated_ability_turn_counter_name(source, ability_index));
+        let key = self.activated_ability_turn_counter_name(source, ability_index);
+        self.turn_store.turn_history.turn_counters.increment_named(key);
         if let Some(controller) = exhaust_controller {
             self.turn_store
                 .exhaust_abilities_activated
@@ -3731,10 +3731,7 @@ impl GameState {
 
     /// Check if an activated ability has been used this turn.
     pub fn ability_activated_this_turn(&self, source: ObjectId, ability_index: usize) -> bool {
-        self.turn_store
-            .turn_history
-            .activated_abilities_this_turn
-            .contains(&(source, ability_index))
+        self.ability_activation_count_this_turn(source, ability_index) != 0
     }
 
     /// Get how many times an activated ability has been used this turn.
@@ -3743,7 +3740,21 @@ impl GameState {
         source: ObjectId,
         ability_index: usize,
     ) -> u32 {
-        self.named_turn_counter(&activated_ability_turn_counter_name(source, ability_index))
+        // A fresh copy effect confers new instances even if the same
+        // permanent copies the same card again (CR 602.5). A display slot
+        // can also move when another ability is removed.
+        if let Some(counts) = &self.turn_store.turn_history.ability_activation_counts
+            && !counts.is_empty()
+            && let Some(chars) = self.current_characteristics_shared(source)
+            && let Some(origin @ (crate::continuous::AbilityOrigin::Effect { .. }
+                | crate::continuous::AbilityOrigin::Borrowed { .. })) = chars.abilities.origin(ability_index)
+            && let Some(ability) = chars.abilities.get(ability_index)
+            && let crate::ability::AbilityKind::Activated(activated) = &ability.kind
+        {
+            return counts.get(&(source, origin.clone(), activated.effects.activation_definition))
+                .copied().unwrap_or(0);
+        }
+        self.named_turn_counter(&self.activated_ability_turn_counter_name(source, ability_index))
     }
 
     /// Records that a loyalty ability of this permanent was activated this turn.

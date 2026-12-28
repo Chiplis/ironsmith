@@ -718,17 +718,47 @@ fn rebind_attachment_host_followups(compiled: &mut Vec<Effect>, ctx: &mut Effect
 /// replacement (Vorinclex halving one counter to zero) leaves the target
 /// without counters, no creature had counters put on it this way. The
 /// producer's tag must therefore record its successful outcome only.
-fn tag_counter_recipients_this_way_by_outcome(compiled: &mut [Effect]) {
+pub(crate) fn tag_counter_recipients_this_way_by_outcome(compiled: &mut [Effect]) {
     fn spec_filter(spec: &ChooseSpec) -> Option<&ObjectFilter> {
         match spec.base() {
             ChooseSpec::Object(filter) | ChooseSpec::All(filter) => Some(filter),
             _ => None,
         }
     }
+    // Indefinite recipients chosen by each player have a separate selection
+    // tag. Preserve it for "that creature", and use the actual affected
+    // objects only for "had counters put on it this way".
+    fn bind_receipt(effects: &mut [Effect], selected: &TagKey, received: &TagKey) -> bool {
+        for effect in effects {
+            if let Some(players) = effect.downcast_ref::<crate::effects::ForPlayersEffect<Effect>>() {
+                let mut players = players.clone();
+                if bind_receipt(&mut players.effects, selected, received) {
+                    *effect = Effect::new(players);
+                    return true;
+                }
+            } else if let Some(optional) = effect.downcast_ref::<crate::effects::MayEffect<Effect>>() {
+                let mut optional = optional.clone();
+                if bind_receipt(&mut optional.effects, selected, received) {
+                    *effect = Effect::new(optional);
+                    return true;
+                }
+            } else if let Some(placement) = effect.downcast_ref::<crate::effects::PutCountersEffect>()
+                && matches!(&placement.target, ChooseSpec::Tagged(tag) if tag == selected)
+            {
+                let mut tagged = crate::effects::TaggedEffect::new(received.clone(), effect.clone());
+                tagged.outcome_only = true;
+                *effect = Effect::new(tagged);
+                return true;
+            }
+        }
+        false
+    }
     for consumer in 1..compiled.len() {
         let Some(filter) = compiled[consumer]
             .downcast_ref::<crate::effects::DoubleCountersEffect>()
             .and_then(|double| spec_filter(&double.target))
+            .or_else(|| compiled[consumer].downcast_ref::<crate::effects::GoadEffect>()
+                .and_then(|goad| spec_filter(&goad.target)))
         else {
             continue;
         };
@@ -743,6 +773,22 @@ fn tag_counter_recipients_this_way_by_outcome(compiled: &mut [Effect]) {
             .filter(|constraint| constraint.relation == TaggedOpbjectRelation::IsTaggedObject)
             .map(|constraint| constraint.tag.clone())
             .collect::<Vec<_>>();
+        for selected in &tags {
+            let received = TagKey::from(format!("{}_received", selected.as_str()));
+            if let Some(goad) = compiled[consumer].downcast_ref::<crate::effects::GoadEffect>() {
+                let mut goad = goad.clone();
+                if let ChooseSpec::All(filter) = &mut goad.target
+                    && bind_receipt(&mut compiled[..consumer], selected, &received)
+                {
+                    for constraint in &mut filter.tagged_constraints {
+                        if &constraint.tag == selected {
+                            constraint.tag = received.clone();
+                        }
+                    }
+                    compiled[consumer] = Effect::new(goad);
+                }
+            }
+        }
         for producer in 0..consumer {
             let Some(tagged) = compiled[producer].downcast_ref::<crate::effects::TaggedEffect>()
             else {

@@ -7,7 +7,6 @@ use crate::ability::{
 use crate::cards::{CardDefinition, CardDefinitionBuilder};
 use crate::cost::TotalCost;
 use crate::costs::Cost;
-use crate::effect::Effect;
 use crate::ids::CardId;
 use crate::mana::ManaSymbol;
 use crate::target::ObjectFilter;
@@ -31,7 +30,8 @@ pub fn powerstone_token_definition() -> CardDefinition {
         kind: AbilityKind::Activated(ActivatedAbility {
             keyword: None,
             mana_cost: TotalCost::from_costs(vec![Cost::tap()]),
-            effects: vec![Effect::add_mana(vec![ManaSymbol::Colorless])].into(),
+            // Fixed mana_output is already produced before additional effects.
+            effects: Default::default(),
             choices: vec![],
             timing: ActivationTiming::AnyTime,
             additional_restrictions: vec![],
@@ -72,6 +72,7 @@ mod tests {
         assert_eq!(costs.len(), 1);
         assert!(costs[0].requires_tap());
         assert_eq!(activated.mana_output, Some(vec![ManaSymbol::Colorless]));
+        assert!(activated.effects.is_empty());
         assert_eq!(activated.mana_usage_restrictions.len(), 1);
         assert!(matches!(
             &activated.mana_usage_restrictions[0],

@@ -49,6 +49,7 @@ fn compiled_declarations_cover_targeting_regressions() {
     let mut failures = vec![];
     for (file, count) in [
         ("role-reversal", 1),
+        ("superior-numbers", 2),
         ("legerdemain", 2),
         ("chandra-s-ignition", 1),
         ("friendly-rivalry", 3),

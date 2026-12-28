@@ -1,0 +1,3 @@
+23793, 35030 and 40314 expose a nonzero target choice to the decision maker for zero damage. Fire Covenant sets X to zero, Jaws of Stone has no Mountains, and Magmatic Core has no age counters. The decision should cap the target count at zero. This is evidence about the choice prompt, not proof that the final validation accepts the illegal allocation. The cast count logic in priority_cast.rs only caps fixed or X distributions with a known total. The revised fixture also recognizes an explicit list containing only empty target sets.
+
+The Regatha fixture now resolves prowess above Arc Lightning. The Hydra fixture assigns one of its two counters to the mandatory source recipient while present, and both to the commander when absent.

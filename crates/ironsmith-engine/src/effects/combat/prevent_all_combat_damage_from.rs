@@ -56,6 +56,24 @@ impl EffectExecutor for PreventAllCombatDamageFromEffect {
         game: &mut GameState,
         ctx: &mut ExecutionContext,
     ) -> Result<EffectOutcome, ExecutionError> {
+        // A targeted player determines the controller, not a fixed set of
+        // sources. The shield binds that player now and checks the source
+        // at each damage event, including later entries and type changes.
+        if !self.source.is_target()
+            && let (ChooseSpec::Object(objects) | ChooseSpec::All(objects)) = self.source.base()
+            && matches!(objects.controller.as_ref(),
+                Some(crate::target::PlayerFilter::Target(_) | crate::target::PlayerFilter::AliasedTarget(_)))
+            && objects.tagged_constraints.is_empty()
+        {
+            let mut filter = DamageFilter::combat();
+            filter.from_source = Some(objects.clone());
+            register_prevention_shield(
+                game, ctx, PreventionTarget::All, None, self.until.clone(),
+                filter, Vec::new(), Vec::new(), Vec::new(),
+            );
+            return Ok(EffectOutcome::resolved());
+        }
+
         let source_ids = resolve_objects_for_effect(game, ctx, &self.source)?;
 
         // CR 615.12 / 614.17a: while damage can't be prevented the shield

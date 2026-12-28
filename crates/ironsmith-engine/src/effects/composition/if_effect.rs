@@ -500,6 +500,20 @@ pub(super) fn predicate_matches_with_context(
         surface.action,
         players.as_deref(),
     );
+    // A combined "surveil/scry, then you may reveal" instruction also
+    // remembers the cards merely looked at. Only reveal events from this
+    // instruction qualify, even if a continuous effect makes the top public.
+    let revealed = (recorded.is_none()
+        && surface.action == crate::effect::PriorEffectAction::Revealed
+        && outcome.instruction_result().events_of_type::<crate::events::KeywordActionEvent>()
+            .any(|event| matches!(event.action, crate::events::KeywordActionKind::Surveil
+                | crate::events::KeywordActionKind::Scry)))
+        .then(|| {
+            outcome.instruction_result().events_of_type::<crate::events::CardRevealedEvent>()
+                .filter(|event| actor.is_none_or(|player| player == event.player))
+                .filter_map(|event| event.snapshot.clone())
+                .collect::<Vec<_>>()
+        });
     // "When a creature is sacrificed this way": an outcome that records its
     // actions but no sacrifice (the exile alternative of a choice) did not
     // sacrifice anything, even though it remembers a matching object
@@ -513,6 +527,7 @@ pub(super) fn predicate_matches_with_context(
     }
     let Some(memories) = recorded
         .as_deref()
+        .or(revealed.as_deref())
         .or_else(|| outcome.affected_object_memory())
     else {
         return false;
@@ -591,6 +606,30 @@ pub(crate) fn prepare_if_branches(
         .unwrap_or_else(EffectOutcome::impossible);
     let outcome = outcome.instruction_result();
 
+    // "If a player does, counter this spell" is collective whether the
+    // offer was phrased as "any player" or "each player". Declines must
+    // not veto other payments and there is only one spell to counter.
+    if matches!(effect.predicate, EffectPredicate::Happened)
+        && effect.else_.is_empty()
+        && let [action] = effect.then.as_slice()
+        && action.downcast_ref::<crate::effects::CounterEffect>()
+            .is_some_and(|counter| matches!(counter.target.base(), crate::target::ChooseSpec::Source))
+        && let Some(counts) = outcome.execution_facts.iter().find_map(|fact| match fact {
+            ExecutionFact::PlayerCounts(counts) => Some(counts),
+            _ => None,
+        })
+    {
+        return counts.iter().any(|(_, count)| *count > 0)
+            .then(|| PreparedIfBranch {
+                player: None,
+                effects: effect.then.clone(),
+                repetitions: 1,
+                branch: 0,
+            })
+            .into_iter()
+            .collect();
+    }
+
     // "Each player may draw a card. Each opponent who does ..." (The Second
     // Doctor): an accepted per-player option is also a per-participant
     // result when read back inside a player loop.
@@ -624,6 +663,16 @@ pub(crate) fn prepare_if_branches(
         // that player's result, treating a player who took no part in
         // the earlier action as one for whom it did not happen.
         let player_counts = match ctx.iteration.iterated_player {
+            // An event-bound player is also the default "that player"
+            // reference at top level. When only other players were offered
+            // a choice, evaluate their actual outcomes, not a fabricated
+            // zero for the player whose event triggered the offer.
+            Some(player) if effect.per_player_result
+                && ctx.iteration.trigger_bound_player == Some(player)
+                && !player_counts.iter().any(|(participant, _)| *participant == player) =>
+            {
+                player_counts
+            }
             Some(iterated) => vec![(
                 iterated,
                 player_counts
@@ -784,6 +833,10 @@ impl crate::effects::TargetingCapability for IfEffect {
 
     fn get_target_count(&self) -> Option<crate::effect::ChoiceCount> {
         super::target_metadata::first_target_count(&[&self.then, &self.else_])
+    }
+
+    fn get_target_distribution_value(&self) -> Option<&crate::effect::Value> {
+        super::target_metadata::first_target_distribution(&[&self.then, &self.else_])
     }
 }
 

@@ -264,9 +264,16 @@ pub fn parse_basic_land_subtype_tokens(
         parse_basic_land_subtype,
         "static basic-land subtype",
     )?;
-    primitives::find_prefix(fact.subject_tokens, || {
+    // A land subtype can be the whole noun phrase, as in
+    // "All Mountains are Plains." No explicit "lands" is required.
+    if primitives::find_prefix(fact.subject_tokens, || {
         alt((semantic_kw("land"), semantic_kw("lands")))
-    })?;
+    }).is_none() && !fact.subject_tokens.last().is_some_and(|token| {
+        leaf::parse_leaf_subtype_flexible_complete(token.parser_text())
+            .is_ok_and(|subtype| subtype.is_land_subtype())
+    }) {
+        return None;
+    }
     Some(fact)
 }
 

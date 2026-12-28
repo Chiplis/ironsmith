@@ -2805,6 +2805,11 @@ fn parse_player_controls_zero_quantity_predicate(
 }
 
 fn zero_control_subject_clause(clause: LexedClause<'_>) -> Option<(PlayerAst, PlayerFilter)> {
+    // An existential opponent is tested individually. A single count over
+    // the opponents' combined permanents would test that none control any.
+    if surface::exact(clause, &["an", "opponent"]) {
+        return Some((PlayerAst::Opponent, PlayerFilter::Opponent));
+    }
     if surface::exact_any(clause, &[&["that", "player"], &["that", "opponent"]]) {
         return Some((PlayerAst::That, PlayerFilter::IteratedPlayer));
     }

@@ -92,6 +92,11 @@ pub(super) fn execute_schedule_operation(
                 .turn_store
                 .pending_combat_phase_skips
                 .add(player, count),
+            ScheduledSkipKind::DrawStepThisTurn => {
+                if count > 0 && game.is_active_player(player) {
+                    game.turn_store.skip_current_turn_draw_step.insert(player);
+                }
+            }
             ScheduledSkipKind::UntapStep | ScheduledSkipKind::DrawStep => {
                 let step = if kind == ScheduledSkipKind::UntapStep {
                     Step::Untap

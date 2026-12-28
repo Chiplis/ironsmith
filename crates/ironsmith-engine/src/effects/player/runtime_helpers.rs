@@ -148,7 +148,14 @@ fn cast_filter_matches_in_context(
     view: &crate::object::Object,
     filter: &crate::target::ObjectFilter,
 ) -> bool {
-    filter.matches(view, filter_ctx, game)
+    // A projected Adventure, split half or modal face retains the physical
+    // card's id. Looking up current characteristics by that id here would
+    // silently reapply the front face (or the off-stack combined halves).
+    if game.object(view.id).is_some_and(|physical| std::ptr::eq(view, physical)) {
+        filter.matches(view, filter_ctx, game)
+    } else {
+        filter.matches_non_recursive(view, filter_ctx, game)
+    }
 }
 
 pub(super) fn effect_driven_cast_options_for_card(
@@ -220,6 +227,11 @@ fn effect_driven_cast_options_inner(
     let fallback_context = game.filter_context_for(caster, Some(source)).with_caster(Some(caster));
     let context = filter_ctx.unwrap_or(&fallback_context);
     let matches_filter = |object: &crate::object::Object| {
+        // A land front may have a castable Adventure. Only exclude the land
+        // face itself, even when the permission does not say "nonland".
+        if object.is_land() {
+            return false;
+        }
         if matches!(payment, EffectDrivenCastPayment::WithoutPayingManaCost) {
             match crate::decision::spell_matches_requirement_with_defined_x(game, caster, object, filter, context) {
                 Ok(Some(allowed)) => return allowed,
@@ -238,7 +250,7 @@ fn effect_driven_cast_options_inner(
     let Some(object) = game.object(object_id) else {
         return Vec::new();
     };
-    if object.is_land() || object.zone != from_zone {
+    if object.zone != from_zone {
         return Vec::new();
     }
     // CR 709.3a: a split card is cast as one half, and only that half is
@@ -293,6 +305,21 @@ fn effect_driven_cast_options_inner(
             casting_method: CastingMethod::SplitOtherHalf,
             label: format!("Cast {}", other_half.name),
             requirement: requirement_for(&other_half),
+        });
+    }
+
+    // CR 702.102: only the caster's hand permits fuse. The proposed
+    // combined spell must independently satisfy the instruction's filter.
+    if from_zone == Zone::Hand && object.cast_zone_holder() == caster
+        && let Some(fused) = crate::decision::spell_view_for_fused_split_cast(game, object)
+        && matches_filter(&fused)
+    {
+        options.push(EffectDrivenCastOption {
+            object_id,
+            from_zone,
+            casting_method: CastingMethod::Fuse,
+            label: format!("Cast {} (fused)", fused.name),
+            requirement: requirement_for(&fused),
         });
     }
 
@@ -367,21 +394,17 @@ pub(super) fn cast_effect_driven_spell_with_payment_policy(
     option: &EffectDrivenCastOption, payment: EffectDrivenCastPayment,
     cancellation_is_decline: bool,
 ) -> Result<Option<EffectDrivenCastResult>, ExecutionError> {
-    let result = if let Some((filter, context)) = &option.requirement {
-        crate::game_loop::cast_spell_from_resolving_effect_with_price_lock_and_outputs(
-            game, option.object_id, option.from_zone, caster, &option.casting_method,
-            matches!(payment, EffectDrivenCastPayment::WithoutPayingManaCost),
-            None, None, None, ironsmith_core::value_model::ManaSpendMode::Normal,
-            false, ctx.tagged_objects.clone(), ctx.provenance, &mut ctx.decision_maker,
-            Some((filter, context)),
-        )
-    } else {
-        crate::game_loop::cast_spell_from_resolving_effect_with_outputs(
-            game, option.object_id, option.from_zone, caster, &option.casting_method,
-            matches!(payment, EffectDrivenCastPayment::WithoutPayingManaCost),
-            None, ctx.provenance, &mut ctx.decision_maker,
-        )
-    };
+    // This offer already chose the spell, including which half (or both).
+    // Reopening the choice here could bypass the original permission.
+    let result = crate::game_loop::cast_spell_from_resolving_effect_with_price_lock_and_outputs(
+        game, option.object_id, option.from_zone, caster, &option.casting_method,
+        matches!(payment, EffectDrivenCastPayment::WithoutPayingManaCost),
+        None, None, None, ironsmith_core::value_model::ManaSpendMode::Normal,
+        false, if option.requirement.is_some() { ctx.tagged_objects.clone() } else { Default::default() },
+        ctx.provenance, &mut ctx.decision_maker,
+        option.requirement.as_ref().map(|(filter, context)| (filter, context)),
+        true,
+    );
     let result = match result {
         Err(crate::game_loop::GameLoopError::ActionCancelled(_)) if cancellation_is_decline => None,
         other => other.map_err(effect_driven_cast_error)?,

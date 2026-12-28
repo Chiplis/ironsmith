@@ -710,6 +710,10 @@ fn each_opponent_top_card_permission_preserves_the_accumulated_collection() {
         EffectAst::ForEach(ForEachEffectAst::ForEachOpponent {
             effects: exile_each,
         }),
+        EffectAst::SubjectVerb(SubjectVerbEffectAst {
+            action: SubjectVerbActionAst::RevealLook(RevealLookActionAst::LookAtObjects { filter, .. }),
+            ..
+        }),
         permission,
     ] = effects.as_slice()
     else {
@@ -728,6 +732,11 @@ fn each_opponent_top_card_permission_preserves_the_accumulated_collection() {
     else {
         panic!("expected typed top-library exile, got {exile_each:#?}");
     };
+    assert_eq!(filter.zone, Some(Zone::Exile));
+    assert!(filter.tagged_constraints.iter().any(|constraint| {
+        constraint.relation == TaggedOpbjectRelation::IsTaggedObject
+            && constraint.tag == collection_tag.key
+    }));
     assert!(matches!(
         permission,
         EffectAst::SubjectVerb(SubjectVerbEffectAst {

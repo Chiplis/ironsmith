@@ -2128,7 +2128,8 @@ impl GrantRegistry {
     /// Capture expired condition durations before mutating the registry.
     pub(crate) fn failed_control_duration_permissions(&self, game: &crate::game_state::GameState) -> std::collections::HashSet<GrantPermissionIdentity> {
         self.grants.iter().filter(|grant| matches!(&grant.source,
-            GrantSource::EffectWhilePlayerControls { expires_when_false: true, .. }) && !grant.source.is_valid(game))
+            GrantSource::EffectWhilePlayerControls { expires_when_false: true, .. }
+                | GrantSource::EffectWhileControlled { .. }) && !grant.source.is_valid(game))
             .filter_map(|grant| grant.permission_identity.clone()).collect()
     }
     pub(crate) fn expire_permission_identities(&mut self, expired: &std::collections::HashSet<GrantPermissionIdentity>) {

@@ -8,6 +8,10 @@ include!("external_registry.rs");
 include!("dispatch.rs");
 include!("undo.rs");
 include!("pregame.rs");
+#[cfg(test)]
+mod partners_deck_tests;
+#[cfg(test)]
+mod opening_ruling_tests;
 include!("sticker_sheets.rs");
 include!("loop_shortcut.rs");
 include!("runtime_flow.rs");

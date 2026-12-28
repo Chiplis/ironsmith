@@ -386,9 +386,13 @@ fn append_front_play_from_actions(
         let method = CastingMethod::PlayFrom { source: grant.source_id, zone: from_zone, use_alternative: None };
         if !grant.requires_alternative(&face_prices)
             && !front.is_land()
-            && let Some(mana_cost) = &front.mana_cost
+            // A zone permission still requires mandatory additional mana
+            // even when paying the normal cost. Use the same total as payment.
+            && let Some(mana_cost) = super::mana::spell_mana_cost_for_cast(
+                permission_game, player, front, &method, from_zone,
+            )
             && can_cast_with_cost_with_view_for_casting_method(
-                permission_game, player, front, card_id, Some(mana_cost), None,
+                permission_game, player, front, card_id, Some(&mana_cost), None,
                 &AdditionalCastRequirements::default(), &method, front_view,
             )
         {
@@ -479,8 +483,12 @@ fn append_granted_play_from_actions_for_card(
             .object(card_id)
             .ok_or(crate::effects::ExecutionError::ObjectNotFound(card_id))?;
         let cost = face_down_cast_mana_cost();
+        let prices = face_view.granted_alternative_casts_for_card(card_id, source_zone, player);
         for grant in face_view.granted_play_from_for_card(card_id, source_zone, player) {
-        if grant.constraints.requires_exact_selection() { continue; }
+            // The face-down price is already an alternative cost (CR 118.9a).
+            if grant.constraints.requires_exact_selection() || grant.requires_alternative(&prices) {
+                continue;
+            }
             if !grant_usage_limit_allows(
                 game,
                 player,
@@ -781,14 +789,13 @@ fn append_zone_granted_alternative_cast_actions_for_card(
         let requirements = build_requirements_for_method(method);
         let mana_cost = get_mana_cost_for_method(method, card);
         let casting_method = match method {
-            crate::alternative_cast::AlternativeCastingMethod::Escape { exile_count, .. } => {
+            // The shorthand uses the printed mana cost. Keep an explicit
+            // escape price indexed to its grant for payment on the stack.
+            crate::alternative_cast::AlternativeCastingMethod::Escape { exile_count, cost: None, .. } => {
                 CastingMethod::GrantedEscape {
                     source: grant.source_id,
                     exile_count: *exile_count,
                 }
-            }
-            crate::alternative_cast::AlternativeCastingMethod::Flashback { .. } => {
-                CastingMethod::GrantedFlashback
             }
             crate::alternative_cast::AlternativeCastingMethod::FromZone {
                 zone: method_zone,
@@ -798,6 +805,9 @@ fn append_zone_granted_alternative_cast_actions_for_card(
                 zone,
                 use_alternative: Some(base_alt_idx + offset),
             },
+            // Keep granted flashback indexed here. The GrantedFlashback
+            // shorthand rebuilds the printed mana cost, losing the chosen
+            // grant's price and any additional costs during announcement.
             _ if method.cast_from_zone() == zone => CastingMethod::PlayFrom {
                 source: grant.source_id,
                 zone,
@@ -846,7 +856,8 @@ fn append_zone_granted_alternative_cast_actions_for_card(
         if !can_cast {
             continue;
         }
-        if !can_pay_non_mana_cost_sequence_for_cast(game, player, card_id, method.non_mana_costs())
+        if requirements.exile_from_graveyard == 0
+            && !can_pay_non_mana_cost_sequence_for_cast(game, player, card_id, method.non_mana_costs())
         {
             continue;
         }
@@ -2915,8 +2926,14 @@ fn loyalty_activation_special_rules_allow(
     .saturating_add(1);
     // Oath of Teferi: twice each turn rather than once for planeswalkers its
     // controller controls; Urza, Planeswalker states the same for itself.
-    // Multiple such statics are redundant.
-    if game.current_has_static_ability_id(
+    // Temporary and static "twice rather than once" permissions are
+    // redundant with each other. Additional activations still accumulate.
+    if crate::effects::player::loyalty_activation_allowance::loyalty_allowance_count(
+        game,
+        controller,
+        source,
+        crate::effects::LoyaltyActivationAllowance::TwiceThisTurn,
+    ) > 0 || game.current_has_static_ability_id(
         source,
         crate::static_abilities::StaticAbilityId::SourceLoyaltyAbilitiesTwiceEachTurn,
     ) || game.object_has_card_type(source, crate::types::CardType::Planeswalker)
@@ -3288,6 +3305,24 @@ fn activation_precheck_with_policy(
         &history_bound
     }else{activated};
 
+    // A cost defined by the linked card cannot be paid without a live
+    // member. This differs from a linked card with mana value zero.
+    if waived_actor.is_none() && activated.mana_cost.dynamic_mana_cost()
+        .is_some_and(crate::linked_exile::price_uses_exiled_mana_value)
+    {
+        let chars = view.calculated_characteristics_arc(source)?;
+        let owner = crate::linked_exile::LinkedExileOwner::capture_activation(
+            source, activated.effects.linked_exile_pair, chars.abilities.origin(ability_index),
+        );
+        let members = match owner {
+            Some(owner) => game.linked_exile_pair_members(&owner).ok()?,
+            None => game.get_exiled_with_source_links(source),
+        };
+        if !members.iter().any(|id| game.object(*id).is_some_and(|obj| obj.zone == Zone::Exile)) {
+            return None;
+        }
+    }
+
     if waived_actor.is_none() && !activated_minimum_x_cost_is_payable(game, controller, source, activated) {
         if let Some(perf_ctx) = perf_ctx {
             perf_ctx.add_precheck_ms(started_at.elapsed_ms());
@@ -3356,6 +3391,19 @@ fn activation_precheck_with_policy(
         waived_actor.is_none() && !granted_alternative && activated.mana_cost.every_branch_requires(crate::costs::Cost::requires_tap);
     let every_branch_untaps =
         waived_actor.is_none() && !granted_alternative && activated.mana_cost.every_branch_requires(crate::costs::Cost::requires_untap);
+    // A required target "of the chosen type" has an empty domain
+    // without the source's choice. Do this before the cost-only paths
+    // that can accept an activation without enumerating its targets.
+    if let [choice] = activated.choices.as_slice()
+        && choice.is_target() && choice.count().min > 0
+        && let crate::target::ChooseSpec::Object(filter) = choice.base()
+        && filter.chosen_creature_type && filter.any_of.is_empty()
+        && !filter.has_chosen_type_this_way_surface()
+        && game.chosen_subtype(source).is_none()
+        && game.chosen_card_type(source).is_none()
+    {
+        return None;
+    }
     if every_branch_taps && !source_facts.can_activate_tap_abilities {
         if let Some(perf_ctx) = perf_ctx {
             perf_ctx.add_precheck_ms(started_at.elapsed_ms());
@@ -3378,7 +3426,7 @@ fn activation_precheck_with_policy(
         }
         return None;
     }
-    if every_branch_untaps && !source_facts.is_tapped {
+    if every_branch_untaps && (!source_facts.is_tapped || !game.can_pay_untap_cost(source)) {
         if let Some(perf_ctx) = perf_ctx {
             perf_ctx.add_precheck_ms(started_at.elapsed_ms());
         }
@@ -3444,7 +3492,7 @@ fn activation_precheck_with_policy(
         }
 
         if let Some(max_activations) = activated.max_activations_per_turn()
-            && game.ability_activation_count_this_turn(source, ability_index) >= max_activations
+            && crate::condition_eval::activation_limit_reached(game, source, ability_index, max_activations)
         {
             if let Some(perf_ctx) = perf_ctx {
                 perf_ctx.add_precheck_ms(started_at.elapsed_ms());
@@ -3462,7 +3510,10 @@ fn activation_precheck_with_policy(
             }
             return None;
         };
-        if !granted_alternative && !crate::cost::prospective_references::activation_reference_preflight(
+        // A target-dependent price is checked below for each legal announcement.
+        if !granted_alternative
+            && !activated.mana_cost.dynamic_mana_cost().is_some_and(activation_price_needs_target)
+            && !crate::cost::prospective_references::activation_reference_preflight(
             game,
             source,
             ability_index,
@@ -3531,7 +3582,7 @@ fn activation_precheck_with_policy(
         activated.timing,
         crate::ability::ActivationTiming::OncePerTurn
     ) && let Some(max_activations) = activated.max_activations_per_turn()
-        && game.ability_activation_count_this_turn(source, ability_index) >= max_activations
+        && crate::condition_eval::activation_limit_reached(game, source, ability_index, max_activations)
     {
         if let Some(perf_ctx) = perf_ctx {
             perf_ctx.add_precheck_ms(started_at.elapsed_ms());
@@ -3557,7 +3608,10 @@ fn activation_precheck_with_policy(
         }
         return None;
     };
-    if !granted_alternative && !crate::cost::prospective_references::activation_reference_preflight(
+    // A target-dependent price is checked below for each legal announcement.
+    if !granted_alternative
+        && !activated.mana_cost.dynamic_mana_cost().is_some_and(activation_price_needs_target)
+        && !crate::cost::prospective_references::activation_reference_preflight(
         game,
         source,
         ability_index,
@@ -3723,7 +3777,9 @@ pub(crate) fn can_activate_ability_with_restrictions_with_view(
         .unwrap_or_else(|| view.has_activated_ability_cost_modifiers())
         || view.source_has_activated_ability_cost_modifiers(source)
         || !game.effect_store.activation_cost_alternatives.is_empty();
-    if !has_activation_cost_modifiers {
+    if !has_activation_cost_modifiers
+        && !activated.mana_cost.dynamic_mana_cost().is_some_and(activation_price_needs_target)
+    {
         // The precheck already validated the printed activation costs, so when
         // nothing can modify them we can stop after target legality.
         if let Some(perf_ctx) = perf_ctx {
@@ -3765,6 +3821,29 @@ pub(crate) fn can_activate_ability_with_restrictions_with_view(
                     || requirement.legal_target_sets.iter().any(|set| set.as_slice() == [*target]))
                     && payable(&[*target])
             })
+    } else if let [first, second] = requirements.as_slice()
+        && requirements.iter().all(|r| r.min_targets == 1 && r.max_targets == Some(1))
+    {
+        // A reduction can depend on both targets of an activation. Price
+        // only complete announcements, including cross-target constraints.
+        let contexts = requirements.iter()
+            .map(|r| crate::decisions::context::TargetRequirementContext {
+                description: r.description.clone(),
+                legal_targets: r.legal_targets.clone(),
+                legal_target_sets: r.legal_target_sets.clone(),
+                aggregate_constraint: r.aggregate_constraint.clone(),
+                min_targets: r.min_targets,
+                max_targets: r.max_targets,
+                additional_target_budget: r.additional_target_budget,
+                distinct_player_group: r.distinct_player_group,
+                shared_player_group: r.shared_player_group.clone(),
+            })
+            .collect::<Vec<_>>();
+        first.legal_targets.iter().any(|a| second.legal_targets.iter().any(|b| {
+            let pair = [*a, *b];
+            crate::targeting::validate_flat_target_assignment(&contexts, &pair)
+                && payable(&pair)
+        }))
     } else {
         payable(&[])
     };

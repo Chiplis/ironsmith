@@ -1112,6 +1112,20 @@ fn effect_applies_with_chars(
                 && chars.card_types.contains(&crate::types::CardType::Creature)
         }
         EffectTarget::Filter(filter) => {
+            // Resolve the attachment tag directly against the game object.
+            // A removal on a grant's source changes whether that grant exists
+            // (CR 613.8), even for recipients other than the attachment host.
+            // Other tags still require a context and fail closed below.
+            if is_attachment_filter(filter) {
+                if !objects_attached_to(&effect.source, object, game) {
+                    return false;
+                }
+                let mut residual = filter.clone();
+                residual.tagged_constraints.clear();
+                return object_matches_filter_with_chars(
+                    &residual, object, chars, game, effect.controller,
+                );
+            }
             object_matches_filter_with_chars(filter, object, chars, game, effect.controller)
         }
         // Mirrors `effect_target_applies_to_direct`: attachment plus zone, with
@@ -1122,6 +1136,18 @@ fn effect_applies_with_chars(
                 && objects_attached_to(source_id, object, game)
         }
     }
+}
+
+fn is_attachment_filter(filter: &ObjectFilter) -> bool {
+    filter.tagged_constraints.len() == 1
+        && filter.tagged_constraints.iter().all(|constraint| {
+            matches!(
+                constraint.relation,
+                crate::filter::TaggedOpbjectRelation::IsTaggedObject
+            ) && (constraint.tag == crate::tag::TagKey::from("enchanted")
+                || constraint.tag == crate::tag::TagKey::from("equipped")
+                || constraint.tag == crate::tag::TagKey::from("fortified"))
+        })
 }
 
 fn objects_attached_to(
@@ -1274,6 +1300,15 @@ fn object_matches_filter_with_chars(
         return false;
     }
     if filter.multicolored && chars.colors.count() < 2 {
+        return false;
+    }
+
+    // A later grant or removal in layer 6 can change which objects an
+    // earlier effect applies to. Read the simulated frame, never live state.
+    if !crate::filter::matches_static_ability_requirements(
+        filter,
+        &crate::filter::LayeredSubject { object, chars },
+    ) {
         return false;
     }
 
@@ -2196,15 +2231,7 @@ fn attachment_scoped_effect_object(
     let source_scoped = match &effect.applies_to {
         EffectTarget::AttachedTo(source_id) => *source_id == effect.source,
         EffectTarget::Filter(filter) => {
-            filter.tagged_constraints.len() == 1
-                && filter.tagged_constraints.iter().all(|constraint| {
-                    matches!(
-                        constraint.relation,
-                        crate::filter::TaggedOpbjectRelation::IsTaggedObject
-                    ) && (constraint.tag == crate::tag::TagKey::from("enchanted")
-                        || constraint.tag == crate::tag::TagKey::from("equipped")
-                        || constraint.tag == crate::tag::TagKey::from("fortified"))
-                })
+            is_attachment_filter(filter)
         }
         _ => false,
     };
@@ -3859,6 +3886,40 @@ mod tests {
 
         assert_eq!(sorted[0].id.0, 2); // humility, older timestamp
         assert_eq!(sorted[1].id.0, 1); // anthem, newer timestamp
+    }
+
+    #[test]
+    fn layer_six_grant_precedes_effects_requiring_or_excluding_its_keyword() {
+        let mut game = crate::tests::test_helpers::setup_two_player_game();
+        let card = crate::card::CardBuilder::new(crate::ids::CardId(1), "Recipient")
+            .card_types(vec![CardType::Creature])
+            .build();
+        let id = game.create_object_from_card(&card, PlayerId(0), crate::zone::Zone::Battlefield);
+        let baseline = HashMap::from([(id, game.calculated_characteristics(id).unwrap())]);
+        let keyword = StaticAbility::first_strike();
+        let mut grant = create_test_effect(2, 20, Modification::AddAbility(keyword.clone()));
+        grant.applies_to = EffectTarget::Specific(id);
+        for filter in [
+            ObjectFilter::creature().with_static_ability(keyword.id()),
+            ObjectFilter::creature().without_static_ability(keyword.id()),
+        ] {
+            let mut observer = create_test_effect(
+                1,
+                10,
+                Modification::AddAbilityGeneric(Ability::static_ability(
+                    StaticAbility::double_strike(),
+                )),
+            );
+            observer.applies_to = EffectTarget::Filter(filter);
+            let sorted = sort_layer_effects_with_baseline_and_started_groups(
+                &[&observer, &grant],
+                &baseline,
+                game.objects_map(),
+                &game,
+                &HashSet::new(),
+            );
+            assert_eq!(sorted[0].id, grant.id);
+        }
     }
 
     #[test]

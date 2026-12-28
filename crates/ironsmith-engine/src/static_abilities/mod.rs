@@ -446,6 +446,11 @@ pub trait StaticAbilityKind: std::fmt::Debug + Send + Sync + StaticAbilityKindCl
         None
     }
 
+    /// The actual circled colors form part of the copiable rules text.
+    fn circled_colors(&self) -> Option<crate::color::ColorSet> {
+        None
+    }
+
     /// What this commander's deck-construction rule relaxes for its deck.
     fn commander_deck_allowance(&self) -> Option<ironsmith_core::CommanderDeckAllowance> {
         None

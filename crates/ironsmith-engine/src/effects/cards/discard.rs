@@ -394,6 +394,11 @@ impl crate::effects::SimultaneousEffectProposal for DiscardProposal {
         } else {
             self.effect.select_discard_cards(game, ctx)?
         };
+        // A completed empty discard is still a known collection for
+        // subsequent choices among cards discarded this way.
+        if !ctx.decision_maker.awaiting_choice() && let Some(tag) = &self.effect.tag {
+            ctx.tagged_objects.entry(tag.clone()).or_default();
+        }
         self.selection_ready = !ctx.decision_maker.awaiting_choice();
         Ok(())
     }

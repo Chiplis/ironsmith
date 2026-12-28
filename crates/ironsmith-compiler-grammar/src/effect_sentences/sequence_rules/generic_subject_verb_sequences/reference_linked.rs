@@ -1565,16 +1565,37 @@ pub fn parse_exile_face_down_pile_then_restack(
         operator: crate::effect::ValueComparisonOperator::Equal,
         right: Value::Add(Box::new(shape.library_count.clone()), Box::new(Value::Fixed(1))),
     };
-    Ok(Some(vec![
+    // A combined "exile it and the top N ... if you do" is a single
+    // cost. Check availability before committing any library movement.
+    let enough_cards = matches!(&shape.library_owner, PlayerAst::You).then(|| {
+        PredicateAst::ValueComparison {
+            left: Value::CardsInLibrary(crate::target::PlayerFilter::You),
+            operator: crate::effect::ValueComparisonOperator::GreaterThanOrEqual,
+            right: shape.library_count.clone(),
+        }
+    });
+    let object_exiled = PredicateAst::ValueComparison {
+        left: Value::TaggedSnapshotCount {
+            tag: pile_tag.key.clone(),
+            filter: ObjectFilter::default(),
+        },
+        operator: crate::effect::ValueComparisonOperator::Equal,
+        right: Value::Fixed(1),
+    };
+    let mut effects = vec![
         EffectAst::TagAffected {
             effect: Box::new(EffectAst::subject_verb_exile(target, true)),
             tag: crate::tag::TagRef::of(pile_tag.clone()),
         },
-        EffectAst::subject_verb_exile_top_of_library_face_down(
+        EffectAst::Conditionals(ConditionalEffectAst::Conditional {
+            predicate: object_exiled,
+            if_false: Vec::new(),
+            if_true: vec![EffectAst::subject_verb_exile_top_of_library_face_down(
             shape.library_owner,
             shape.library_count,
             crate::tag::TagRef::of(pile_tag.clone()),
-        ),
+            )],
+        }),
         EffectAst::Conditionals(ConditionalEffectAst::Conditional {
             predicate: complete_pile,
             if_false: Vec::new(),
@@ -1590,7 +1611,15 @@ pub fn parse_exile_face_down_pile_then_restack(
                 .with_library_order(Some(LibraryBottomOrderAst::Random), PlayerAst::You),
             ],
         }),
-    ]))
+    ];
+    if let Some(predicate) = enough_cards {
+        effects = vec![EffectAst::Conditionals(ConditionalEffectAst::Conditional {
+            predicate,
+            if_false: Vec::new(),
+            if_true: effects,
+        })];
+    }
+    Ok(Some(effects))
 }
 
 /// Preserves a direct counted selection and its exact looked-card complement:
@@ -2456,6 +2485,13 @@ pub fn graveyard_cast_with_exile_replacement_and_surcharge(
         // half, an Adventure, a modal DFC's back face); the cast itself then
         // requires the proposed spell to qualify.
         let mut filter = filter;
+        // A graveyard choice otherwise defaults to the chooser's zone.
+        // "From a graveyard" explicitly permits any player's cards.
+        if filter.owner.is_none()
+            && first_view.word_refs().windows(3).any(|words| words == ["from", "a", "graveyard"])
+        {
+            filter.owner = Some(PlayerFilter::Any);
+        }
         filter.castable_face_match = true;
         EffectAst::ObjectChoices(ObjectChoiceEffectAst::ChooseObjects {
             filter,

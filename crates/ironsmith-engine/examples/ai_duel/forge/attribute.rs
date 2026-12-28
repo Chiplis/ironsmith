@@ -13,6 +13,7 @@ pub(super) fn skip(e: &Effect) -> bool {
                     x.kind,
                     ScheduledSkipKind::CombatPhase
                         | ScheduledSkipKind::DrawStep
+                        | ScheduledSkipKind::DrawStepThisTurn
                         | ScheduledSkipKind::UntapStep
                 )
             }),

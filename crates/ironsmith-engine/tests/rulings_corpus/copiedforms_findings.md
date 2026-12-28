@@ -1,0 +1,3 @@
+### Machine God's Effigy retains the creature type
+
+In wave13b, 40114 and 40115 resolved Machine God's Effigy copying a Runeclaw Bear token and a Llanowar Elves copying Runeclaw Bear, respectively. Both passed the checks for the copied name, nontoken status and zero inherited +1/+1 counters. Both returned Creature and Artifact when only Artifact was expected. The subsequent mana ability assertion did not run. The catalog entry in `web/ui/public/cards/machine-god-s-effigy.json` specifies Artifact in `added_card_types` on the enter-as-copy effect. Check how the compiler distinguishes a type replacement from adding a type.

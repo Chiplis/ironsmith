@@ -125,7 +125,7 @@ pub(super) fn parse_simple_subtype_spell_filter(tokens: &[OwnedLexToken]) -> Opt
 }
 
 pub(super) fn parse_ability_source_filter(tokens: &[OwnedLexToken]) -> Option<ObjectFilter> {
-    let filter = read_ability_source_filter(tokens)?;
+    let mut filter = read_ability_source_filter(tokens)?;
     // A trailing "source(s)" is the noun the descriptor qualifies.
     let tokens = strip_article(trim_lexed_commas(tokens));
     if let Some(last) = tokens.iter().rposition(|token| token.as_word().is_some())
@@ -142,6 +142,13 @@ pub(super) fn parse_ability_source_filter(tokens: &[OwnedLexToken]) -> Option<Ob
         && filter.chosen_creature_type
     {
         crate::word_claims::claim_word(words[noun]);
+    }
+    // CR 109.2. "Abilities of Dragons" refers to Dragon permanents.
+    // "Dragon sources" also includes cards outside the battlefield.
+    if filter.zone.is_none()
+        && !words.iter().any(|word| matches!(*word, "source" | "sources" | "card" | "cards"))
+    {
+        filter.zone = Some(Zone::Battlefield);
     }
     Some(filter)
 }

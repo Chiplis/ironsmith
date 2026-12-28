@@ -6620,6 +6620,8 @@ pub enum ScheduledSkipKind {
     /// (Savor the Moment): bound to the extra turn created by the same
     /// resolution, not to the player's next untap step.
     UntapStepOfCreatedExtraTurn,
+    /// Applies only to this turn. Multiple sources expire together.
+    DrawStepThisTurn,
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -6768,12 +6770,13 @@ pub struct RegisterDamageAdditionEffect {
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk)]
 pub enum LoyaltyActivationAllowance {
-    /// One more loyalty activation this turn ("twice this turn rather than
-    /// only once", "once this turn as though none ... have been activated").
+    /// One more activation ("once this turn as though none ... have been activated").
     ExtraActivation,
     /// Loyalty abilities may be activated any time the player could cast an
     /// instant, on any player's turn.
     InstantSpeed,
+    /// Replace the default limit of one with two. Repeated grants are redundant.
+    TwiceThisTurn,
 }
 
 /// Which permanents a loyalty-activation allowance covers.

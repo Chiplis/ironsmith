@@ -1,0 +1,5 @@
+### Conversion (13196)
+
+In wave 20b, a Mountain stayed outside the expected Plains-only subtype state under Conversion. The same subtype checks passed for the other land-changing cards in this family. The catalog entry for Conversion puts the land conversion in a spell effect with a permanent duration. Its only battlefield ability is the upkeep payment. The printed effect should apply continuously to all Mountains, including ones that arrive later, while Conversion is in play. The revised scenario resolves the enchantment and checks both existing and later lands, preserving the snow and basic supertype controls.
+
+Three further failures had fixture issues. Coalition Victory checks the opposing player's loss at the resolution boundary. Overlord of the Hauntwoods now uses its second trigger, since its first removes time counters. Echoing Deeps explicitly picks the Forest replacement for the positive control, since skipping the copy is the first replacement option. These changes await a rerun.

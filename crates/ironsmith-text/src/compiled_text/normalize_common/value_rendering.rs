@@ -2764,6 +2764,13 @@ fn describe_any_target_excluding_subtypes(
     object_filter: &ObjectFilter,
     player_filter: &PlayerFilter,
 ) -> Option<String> {
+    if player_filter == &PlayerFilter::Any && object_filter.noncommander {
+        let mut base = object_filter.clone();
+        base.noncommander = false;
+        if base == ObjectFilter::default() {
+            return Some("any target that isn't a commander".to_string());
+        }
+    }
     if player_filter != &PlayerFilter::Any || object_filter.excluded_subtypes.is_empty() {
         return None;
     }
