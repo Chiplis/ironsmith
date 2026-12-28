@@ -113,7 +113,7 @@ fn a_peer_accepts_a_declared_face_down_cast_of_a_hidden_hand_card() {
             wasm.game.turn.active_player = A; wasm.game.turn.priority_player = Some(A);
             wasm.game.turn.phase = ironsmith::game_state::Phase::FirstMain; wasm.game.turn.step = None;
             if lands {
-                for _ in 0..3 { wasm.game.create_object_from_definition(&ironsmith::cards::definitions::basic_mountain(), A, Zone::Battlefield); }
+                for _ in 0..3 { wasm.game.create_object_from_definition(&ironsmith_registry_test::cards::definitions::basic_mountain(), A, Zone::Battlefield); }
             } else { wasm.game.player_mut(A).unwrap().mana_pool.add(ManaSymbol::Colorless, 3); }
             let card = wasm.game.create_hidden_card_placeholder(A, Zone::Hand, 0, "ziffle:face-down:0".into());
             let reference = PriorityActionRef::CastSpell { spell_id: card.0, from_zone: "hand".into(),

@@ -6207,11 +6207,22 @@ struct PregameState {
     current_player_started_action: bool,
     chosen_setup: Option<ironsmith::pregame_setup::PregameSetupSession>,
     pending_chosen_exchange: Option<(PlayerId, ObjectId, String)>,
+    pending_opening_entry: Option<Box<(OpeningEntry, DecisionContext)>>,
     chosen_deferred_shuffles: Vec<PlayerId>,
     source_setup_answers: Vec<ReplayDecisionAnswer>,
     source_setup_context: Option<DecisionContext>,
     source_setup_counters: Option<ironsmith::ids::IdCountersSnapshot>,
     stage: PregameStage,
+}
+
+#[derive(Debug, Clone)]
+struct OpeningEntry {
+    player: PlayerId,
+    card_id: ObjectId,
+    ability_index: usize,
+    spec: ironsmith::static_abilities::PregameBeginOnBattlefieldSpec,
+    id_counters: ironsmith::ids::IdCountersSnapshot,
+    answers: Vec<ReplayDecisionAnswer>,
 }
 
 #[derive(Debug, Clone)]
@@ -6284,6 +6295,7 @@ impl PregameState {
             current_player_started_action: false,
             chosen_setup: None,
             pending_chosen_exchange: None,
+            pending_opening_entry: None,
             chosen_deferred_shuffles: Vec::new(),
             source_setup_answers: Vec::new(),
             source_setup_context: None,

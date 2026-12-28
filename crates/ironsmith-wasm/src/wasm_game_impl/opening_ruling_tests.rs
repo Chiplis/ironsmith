@@ -52,6 +52,205 @@ fn available(actions: &[LegalAction]) -> Vec<ObjectId> {
         })
         .collect()
 }
+
+fn begin_first_copy(
+    s: &mut WasmGame,
+    card: &CardDefinition,
+    seat: usize,
+) -> (PlayerId, ObjectId, ObjectId) {
+    s.initialize_empty_match(vec!["Alice".into(), "Bob".into()], 20, 73);
+    let order = s.game.turn_store.turn_order.to_vec();
+    let player = order[seat];
+    let first = s
+        .game
+        .create_object_from_definition(card, player, Zone::Hand);
+    let other = s
+        .game
+        .create_object_from_definition(card, player, Zone::Hand);
+    s.pregame = Some(PregameState::new(&order, 2, MatchFormatInput::Normal));
+    for &p in &order {
+        act(s, p, LegalAction::KeepOpeningHand);
+    }
+    for &p in &order[..seat] {
+        act(s, p, LegalAction::ContinuePregame);
+    }
+    let action = menu(s, player)
+        .into_iter()
+        .find(|a| matches!(a, LegalAction::UsePregameAction { card_id, .. } if *card_id == first))
+        .unwrap();
+    act(s, player, action);
+    s.advance_until_decision().unwrap();
+    (player, first, other)
+}
+
+fn choose_elf(s: &mut WasmGame) {
+    let Some(DecisionContext::SelectOptions(ctx)) = &s.pending_decision else {
+        panic!("expected a creature type before the Leyline enters");
+    };
+    let elf = ctx
+        .options
+        .iter()
+        .find(|o| o.description == "Elf")
+        .unwrap()
+        .index;
+    choose_option(s, elf);
+}
+
+fn choose_option(s: &mut WasmGame, index: usize) {
+    // Exercise command routing without serializing the browser snapshot on native.
+    s.deferring_priority_snapshot = true;
+    s.dispatch_routed_command(
+        super::UiCommand::SelectOptions {
+            option_indices: vec![index],
+        },
+        0.0,
+    )
+    .unwrap();
+    s.deferring_priority_snapshot = false;
+}
+
+#[test]
+fn opening_entry_waits_for_the_chosen_type_then_resumes_the_same_player() {
+    let _guard = crate::test_id_counter_guard();
+    let mut s = WasmGame::new();
+    let leyline = ironsmith_registry_test::compile_to_runtime_definition(
+        "Leyline of Transformation",
+        "Type: Enchantment\n\
+         If this card is in your opening hand, you may begin the game with it on the battlefield.\n\
+         As this enchantment enters, choose a creature type.",
+        false,
+    )
+    .unwrap();
+    let (player, first, second) = begin_first_copy(&mut s, &leyline, 0);
+    let Some(DecisionContext::SelectOptions(ctx)) = &s.pending_decision else {
+        panic!("expected a creature type before the Leyline enters");
+    };
+    assert_eq!(ctx.player, player);
+    assert!(s.game.battlefield.is_empty());
+    assert_eq!(s.game.object(first).unwrap().zone, Zone::Hand);
+    let invalid = super::UiCommand::SelectOptions {
+        option_indices: vec![ctx.options.len()],
+    };
+    assert!(s.dispatch_routed_command(invalid, 0.0).is_err());
+    assert!(s.game.battlefield.is_empty());
+
+    choose_elf(&mut s);
+    assert_eq!(s.game.battlefield.len(), 1);
+    assert_eq!(
+        s.game.chosen_creature_type(s.game.battlefield[0]),
+        Some(ironsmith::types::Subtype::Elf)
+    );
+    assert_eq!(available(&menu(&s, player)), vec![second]);
+}
+
+#[test]
+fn opening_entry_applies_luck_once_before_the_exile_choice() {
+    let _guard = crate::test_id_counter_guard();
+    let mut s = WasmGame::new();
+    let caverns = ironsmith_registry_test::cards::definitions::gemstone_caverns();
+    let (player, _, other) = begin_first_copy(&mut s, &caverns, 1);
+    assert_eq!(s.game.battlefield.len(), 1);
+    let land = s.game.object(s.game.battlefield[0]).unwrap();
+    assert_eq!(
+        land.counters.get(&ironsmith::object::CounterType::Luck),
+        Some(&1)
+    );
+    let Some(DecisionContext::SelectObjects(ctx)) = &s.pending_decision else {
+        panic!("expected the post-entry exile choice");
+    };
+    assert_eq!(ctx.player, player);
+    assert_eq!((ctx.min, ctx.max), (1, Some(1)));
+    assert_eq!(ctx.candidates.len(), 1);
+    assert_eq!(ctx.candidates[0].id, other);
+}
+
+#[test]
+fn opening_entry_replays_multiple_choices_before_exiling() {
+    use ironsmith::ability::Ability;
+    use ironsmith::static_abilities::StaticAbility;
+
+    let _guard = crate::test_id_counter_guard();
+    let mut s = WasmGame::new();
+    // A synthetic combination exercises two pauses and the post-entry cost.
+    let mut card = ironsmith_registry_test::cards::definitions::gemstone_caverns();
+    card.abilities.push(Ability::static_ability(
+        StaticAbility::choose_creature_type_as_enters(
+            "As this land enters, choose a creature type.".into(),
+        ),
+    ));
+    card.abilities.push(Ability::static_ability(
+        StaticAbility::choose_color_as_enters(None, "As this land enters, choose a color.".into()),
+    ));
+    let (_, first, other) = begin_first_copy(&mut s, &card, 1);
+    choose_elf(&mut s);
+    assert!(matches!(
+        s.pending_decision,
+        Some(DecisionContext::Colors(_))
+    ));
+    assert_eq!(s.game.object(first).unwrap().zone, Zone::Hand);
+    assert!(s.game.battlefield.is_empty());
+    choose_option(&mut s, 0);
+    let land = s.game.battlefield[0];
+    assert_eq!(
+        s.game.chosen_creature_type(land),
+        Some(ironsmith::types::Subtype::Elf)
+    );
+    assert!(s.game.chosen_color(land).is_some());
+    let Some(DecisionContext::SelectObjects(ctx)) = &s.pending_decision else {
+        panic!("expected the post-entry exile choice");
+    };
+    assert_eq!(ctx.candidates[0].id, other);
+}
+
+#[test]
+fn opening_entry_only_triggers_a_leyline_already_on_the_battlefield() {
+    use ironsmith_registry_test::compile_to_runtime_definition;
+
+    let _guard = crate::test_id_counter_guard();
+    let leyline = compile_to_runtime_definition(
+        "Leyline of Vitality",
+        "Type: Enchantment\n\
+         If this card is in your opening hand, you may begin the game with it on the battlefield.\n\
+         Whenever a creature you control enters, you may gain 1 life.",
+        false,
+    )
+    .unwrap();
+    let creature = compile_to_runtime_definition(
+        "Quicksilver, Brash Blur",
+        "Type: Legendary Creature — Mutant Hero\nPower/Toughness: 1/1\n\
+         If this card is in your opening hand, you may begin the game with it on the battlefield.",
+        false,
+    )
+    .unwrap();
+    for leyline_first in [true, false] {
+        let mut s = WasmGame::new();
+        s.initialize_empty_match(vec!["Alice".into(), "Bob".into()], 20, 73);
+        let order = s.game.turn_store.turn_order.to_vec();
+        let player = order[0];
+        let enchantment = s
+            .game
+            .create_object_from_definition(&leyline, player, Zone::Hand);
+        let mutant = s
+            .game
+            .create_object_from_definition(&creature, player, Zone::Hand);
+        s.pregame = Some(PregameState::new(&order, 2, MatchFormatInput::Normal));
+        for p in order {
+            act(&mut s, p, LegalAction::KeepOpeningHand);
+        }
+        let mut ids = [enchantment, mutant];
+        if !leyline_first {
+            ids.reverse();
+        }
+        for id in ids {
+            let action = menu(&s, player).into_iter()
+                .find(|a| matches!(a, LegalAction::UsePregameAction { card_id, .. } if *card_id == id))
+                .unwrap();
+            act(&mut s, player, action);
+        }
+        assert_eq!(s.trigger_queue.entries.len(), usize::from(leyline_first));
+    }
+}
+
 fn run(s: &mut WasmGame, d: &CardDefinition, witness: &CardDefinition, reverse: bool) {
     s.initialize_empty_match(vec!["Alice".into(), "Bob".into(), "Carol".into()], 20, 73);
     let order = s.game.turn_store.turn_order.to_vec();
@@ -100,6 +299,13 @@ fn run(s: &mut WasmGame, d: &CardDefinition, witness: &CardDefinition, reverse: 
                 .find(|a| matches!(a,LegalAction::UsePregameAction{card_id,..} if *card_id==id))
                 .unwrap();
             act(s, p, action);
+            if matches!(
+                s.build_pregame_decision().unwrap(),
+                Some(DecisionContext::SelectOptions(_))
+            ) {
+                s.advance_until_decision().unwrap();
+                choose_elf(s);
+            }
         }
         assert!(available(&menu(s, p)).is_empty());
         act(

@@ -2826,6 +2826,9 @@ impl WasmGame {
         let Some(pregame) = self.pregame.as_ref() else {
             return Ok(None);
         };
+        if let Some((_, context)) = pregame.pending_opening_entry.as_deref() {
+            return Ok(Some(context.clone()));
+        }
 
         let teammate_actions = |player, remaining: &[PlayerId]| -> Vec<LegalAction> {
             if !self.game.shared_team_turns_enabled() || pregame.current_player_started_action {
@@ -3174,39 +3177,14 @@ impl WasmGame {
                         "the starting player can't use that pregame action",
                     ));
                 }
-                let Some(new_id) = self.game.move_object_by_effect(card_id, Zone::Battlefield)
-                else {
-                    return Err(JsValue::from_str(
-                        "failed to move the pregame card to the battlefield",
-                    ));
-                };
-                for (counter_type, count) in spec.counters.iter().cloned() {
-                    let _ = self.game.add_counters(new_id, counter_type, count);
-                }
-                // The exile follows entry ("If you do"). Carry it out as far
-                // as the remaining hand permits (CR 101.3, 609.3).
-                let exile_cards_from_hand = spec.exile_cards_from_hand.min(self.player_hand_ids(player).len());
-                let Some(PregameState {
-                    stage:
-                        PregameStage::OpeningActions {
-                            pending_hand_exile, ..
-                        },
-                    used_opening_actions,
-                    ..
-                }) = self.pregame.as_mut()
-                else {
-                    return Err(JsValue::from_str(
-                        "pregame opening actions disappeared while resolving a pregame action",
-                    ));
-                };
-                *pending_hand_exile =
-                    (exile_cards_from_hand > 0).then_some(PendingPregameHandExile {
-                        player,
-                        source: new_id,
-                        amount: exile_cards_from_hand,
-                    });
-                used_opening_actions.insert((card_id, ability_index));
-                self.pregame.as_mut().unwrap().current_player_started_action = true;
+                self.resolve_opening_entry(OpeningEntry {
+                    player,
+                    card_id,
+                    ability_index,
+                    spec,
+                    id_counters: snapshot_id_counters(),
+                    answers: Vec::new(),
+                })?;
             }
             other => {
                 return Err(JsValue::from_str(&format!(
@@ -3215,6 +3193,100 @@ impl WasmGame {
             }
         }
 
+        Ok(())
+    }
+
+    /// CR 103.6a puts the actual card onto the battlefield. As with source
+    /// setup, only publish the move once all replacement choices are settled.
+    fn resolve_opening_entry(&mut self, entry: OpeningEntry) -> Result<(), JsValue> {
+        use ironsmith::events::processing::EventOutcome;
+
+        let Some(state) = self.pregame.as_mut() else {
+            return Err(runtime_execution_error("opening entry outside pregame"));
+        };
+        let PregameStage::OpeningActions {
+            pending_hand_exile, ..
+        } = &mut state.stage
+        else {
+            return Err(runtime_execution_error("expected opening actions"));
+        };
+        let mut game = self.game.clone();
+        let mut triggers = self.trigger_queue.clone();
+        let mut dm = WasmReplayDecisionMaker::new(&entry.answers);
+        let player = entry.player;
+        let before = snapshot_id_counters();
+        restore_id_counters(entry.id_counters);
+        let result = game
+            .move_object_with_etb_processing_with_initial_counters_with_dm(
+                entry.card_id,
+                Zone::Battlefield,
+                entry.spec.counters.clone(),
+                &mut dm,
+            )
+            .map_err(|error| error.to_string())
+            .and_then(|receipt| {
+                if receipt.pending {
+                    return Err("opening entry is awaiting a choice".to_owned());
+                }
+                let arrival = match &receipt.original {
+                    EventOutcome::Proceed(entered) => {
+                        observe_session_entry(
+                            &mut game,
+                            &mut triggers,
+                            entered,
+                            Zone::Hand,
+                            &mut dm,
+                        )?;
+                        Some(entered.new_id)
+                    }
+                    EventOutcome::Prevented | EventOutcome::Replaced => None,
+                    EventOutcome::NotApplicable => {
+                        return Err("opening entry did not apply".into());
+                    }
+                };
+                if !receipt.programs.is_empty() {
+                    finish_manual_entry_receipt(&mut game, entry.card_id, player, receipt, &mut dm)?;
+                }
+                // Even a replacement without an original arrival can emit events.
+                ironsmith::game_loop::try_drain_pending_trigger_events(&mut game, &mut triggers)
+                    .map_err(|error| error.to_string())?;
+                Ok(arrival)
+            });
+        let (pending, views, audit, pending_game) = dm.finish();
+        if let Some(context) = pending {
+            restore_id_counters(before);
+            state.pending_opening_entry = Some(Box::new((entry, context)));
+        } else {
+            let arrival = result.map_err(|error| {
+                restore_id_counters(before);
+                runtime_execution_error(&error)
+            })?;
+            // The exile follows entry, as far as the remaining hand permits
+            // (CR 101.3, 609.3).
+            *pending_hand_exile = arrival.and_then(|source| {
+                let amount = entry
+                    .spec
+                    .exile_cards_from_hand
+                    .min(game.player(player)?.hand.len());
+                (amount > 0).then_some(PendingPregameHandExile {
+                    player,
+                    source,
+                    amount,
+                })
+            });
+            self.game = game;
+            self.trigger_queue = triggers;
+            state.pending_opening_entry = None;
+            state
+                .used_opening_actions
+                .insert((entry.card_id, entry.ability_index));
+        }
+        // Also pin the acting teammate during a suspended entry.
+        state.current_player_started_action = true;
+        self.active_viewed_cards =
+            merge_carried_active_viewed_cards(self.active_viewed_cards.take(), views);
+        self.active_audit_viewed_cards = audit;
+        self.pending_decision_game = pending_game;
         Ok(())
     }
 
@@ -3228,6 +3300,31 @@ impl WasmGame {
                 this.pending_decision = Some(ctx);
                 Err(err)
             };
+
+        if let Some((entry, _)) = self
+            .pregame
+            .as_ref()
+            .and_then(|p| p.pending_opening_entry.as_deref())
+        {
+            let mut entry = entry.clone();
+            let mut view = self.pending_decision_game.take();
+            if let Some(game) = view.as_deref_mut() {
+                std::mem::swap(&mut self.game, game);
+            }
+            let answer = self.command_to_replay_answer(&pending_ctx, command);
+            if let Some(game) = view.as_deref_mut() {
+                std::mem::swap(&mut self.game, game);
+            }
+            if let Err(error) = answer.and_then(|answer| {
+                entry.answers.push(answer);
+                self.resolve_opening_entry(entry)
+            }) {
+                self.pending_decision_game = view;
+                return restore(self, pending_ctx, error);
+            }
+            self.advance_until_decision()?;
+            return self.snapshot();
+        }
 
         if matches!(self.pregame.as_ref().map(|p|&p.stage),Some(PregameStage::SourceSetupPrograms{..})) {
             let decision_game=self.pending_decision_game.as_deref().cloned().unwrap_or_else(||self.game.clone());
