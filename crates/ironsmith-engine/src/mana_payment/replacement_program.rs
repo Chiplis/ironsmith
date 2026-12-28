@@ -336,6 +336,33 @@ mod tests {
         ManaAddedEvent::new(source, player, player, vec![ManaSymbol::Green; 2])
     }
 
+    /// "Artifacts your opponents control enter tapped" (Manglehorn) reads
+    /// nothing about mana, so a board with it keeps its projections. While it
+    /// did not say so, it sent every payment to the full search.
+    #[test]
+    fn replacements_of_other_events_leave_mana_known() {
+        use crate::static_abilities::StaticAbility;
+        for ability in [
+            StaticAbility::enters_tapped_ability(),
+            StaticAbility::enters_tapped_for_filter(crate::target::ObjectFilter::artifact()),
+            StaticAbility::enters_untapped_for_filter(crate::target::ObjectFilter::artifact()),
+            StaticAbility::prevent_all_damage_dealt_to_and_by_this_permanent(),
+        ] {
+            let mut game = crate::tests::test_helpers::setup_two_player_game();
+            let card = crate::cards::CardDefinitionBuilder::new(crate::ids::CardId::new(), "Careful land")
+                .card_types(vec![crate::types::CardType::Land])
+                .with_ability(crate::Ability::static_ability(ability))
+                .build();
+            game.create_object_from_definition(&card, PlayerId::from_index(0), crate::Zone::Battlefield);
+            game.refresh_continuous_state().unwrap();
+            assert!(
+                CompiledManaReplacements::compile(&game).is_some_and(|compiled| compiled.is_empty()),
+                "{:?}",
+                game.effect_store.replacement_effects.effects(),
+            );
+        }
+    }
+
     #[test]
     fn one_shot_is_consumed_in_compact_state_but_not_live_game() {
         let mut game = crate::tests::test_helpers::setup_two_player_game();

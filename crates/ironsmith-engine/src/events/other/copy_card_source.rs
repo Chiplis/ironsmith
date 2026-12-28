@@ -28,6 +28,10 @@ impl GameEventType for CopyCardSourceEvent {
 #[derive(Debug,Clone,PartialEq)]
 pub struct WouldSelectCopySourceMatcher {pub player:crate::target::PlayerFilter}
 impl ReplacementMatcher for WouldSelectCopySourceMatcher {
+    fn may_match_event_kind(&self, kind: crate::events::EventKind) -> bool {
+        matches!(kind, crate::events::EventKind::KeywordAction)
+    }
+
     fn ignores_event_amount(&self) -> bool {
         true
     }

@@ -58,6 +58,10 @@ pub struct WouldCreateCardsMatcher {
     pub player: Option<PlayerFilter>,
 }
 impl ReplacementMatcher for WouldCreateCardsMatcher {
+    fn may_match_event_kind(&self, kind: crate::events::EventKind) -> bool {
+        matches!(kind, crate::events::EventKind::KeywordAction)
+    }
+
     fn matches_prepared_event(
         &self,
         event: &dyn GameEventType,

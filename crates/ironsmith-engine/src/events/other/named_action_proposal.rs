@@ -41,6 +41,10 @@ pub struct WouldNamedActionMatcher {
     pub object_requirement: Option<ironsmith_core::filter_model::NamedActionObjectRequirement>,
 }
 impl ReplacementMatcher for WouldNamedActionMatcher {
+    fn may_match_event_kind(&self, kind: crate::events::EventKind) -> bool {
+        matches!(kind, crate::events::EventKind::KeywordAction)
+    }
+
     fn matches_prepared_event(&self, event: &dyn GameEventType, ctx: &crate::events::context::PreparedEventContext) -> bool {
         let Some(proposal) = event.as_any().downcast_ref::<NamedActionProposalEvent>() else { return false; };
         proposal.label.eq_ignore_ascii_case(&self.label)
