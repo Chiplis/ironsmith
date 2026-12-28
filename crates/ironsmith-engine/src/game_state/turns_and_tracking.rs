@@ -1959,6 +1959,10 @@ impl GameState {
         let completed_turn_history = std::mem::take(&mut self.turn_store.turn_history);
         self.turn_store.turn_history.ability_activation_counts = Some(Default::default());
         self.turn_store.turn_history.draw_occurrences = Some(Default::default());
+        // "Your last combat" is usually on an earlier turn, so this record
+        // outlives the turn it was made in.
+        self.turn_store.turn_history.last_combat_attacked_players =
+            completed_turn_history.last_combat_attacked_players.clone();
         let completed_turn_number = self.turn.turn_number.saturating_sub(1);
         for player in completed_turn_players {
             self.turn_store

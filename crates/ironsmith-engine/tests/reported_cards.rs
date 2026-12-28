@@ -2,12 +2,13 @@
 use ironsmith::cards::CardDefinition;
 use ironsmith::decision::{DecisionMaker, GameProgress, LegalAction};
 use ironsmith::decisions::context::{
-    BooleanContext, SelectObjectsContext, SelectOptionsContext, TargetsContext,
+    AttackersContext, BooleanContext, SelectObjectsContext, SelectOptionsContext, TargetsContext,
 };
+use ironsmith::decisions::spec::AttackerDeclaration;
 use ironsmith::game_loop::{
     PriorityLoopState, PriorityResponse, apply_decision_context_with_dm,
     apply_priority_response_with_dm, check_and_apply_sbas_with, drain_pending_trigger_events,
-    put_triggers_on_stack_with_dm, resolve_stack_entry_with,
+    execute_turn_with, put_triggers_on_stack_with_dm, resolve_stack_entry_with,
 };
 use ironsmith::game_state::{Phase, Target};
 use ironsmith::triggers::TriggerQueue;
@@ -19,7 +20,7 @@ const BOB: PlayerId = PlayerId(1);
 const FILLER: &str = "Mana cost: {9}\nType: Sorcery\nDraw a card.";
 const ISLAND: &str = "Type: Basic Land — Island\n({T}: Add {U}.)";
 
-/// Says yes and takes the preferred objects,
+/// Says yes, attacks with everything, and takes the preferred objects,
 /// targets and options in the order they are listed here.
 #[derive(Default)]
 struct Player {
@@ -84,6 +85,21 @@ impl DecisionMaker for Player {
         self.log
             .push(format!("targets: {} -> {out:?}", ctx.context));
         out
+    }
+    fn decide_attackers(
+        &mut self,
+        _: &GameState,
+        ctx: &AttackersContext,
+    ) -> Vec<AttackerDeclaration> {
+        ctx.attacker_options
+            .iter()
+            .filter_map(|o| {
+                Some(AttackerDeclaration {
+                    creature: o.creature,
+                    target: o.valid_targets.first()?.clone(),
+                })
+            })
+            .collect()
     }
 }
 
@@ -331,6 +347,48 @@ fn compulsive_research_accepts_one_land() {
         g.player(BOB).unwrap().graveyard.len(),
         1,
         "the land alone is enough; answers: {:#?}",
+        dm.log
+    );
+}
+
+/// Play whole turns until the given number of Alice's turns is over, and
+/// return Bob's life after each of them.
+fn alices_turns(g: &mut GameState, dm: &mut Player, count: usize) -> Vec<i32> {
+    let mut life = Vec::new();
+    while life.len() < count {
+        let active = g.turn.active_player;
+        let mut combat = Default::default();
+        execute_turn_with(g, &mut combat, &mut TriggerQueue::new(), dm)
+            .unwrap_or_else(|e| panic!("turn failed: {e:?}\nanswers: {:#?}", dm.log))
+            .expect_complete();
+        if active == ALICE {
+            life.push(g.player(BOB).unwrap().life);
+        }
+        if g.turn.active_player == active {
+            g.next_turn();
+        }
+    }
+    life
+}
+
+#[test]
+fn territorial_hellkite_rests_after_an_attack() {
+    let mut g = game();
+    let mut dm = Player::default();
+    library(&mut g, ALICE, 20);
+    library(&mut g, BOB, 20);
+    put(
+        &mut g,
+        "Territorial Hellkite",
+        "Mana cost: {2}{R}{R}\nType: Creature — Dragon\nPower/Toughness: 6/5\nFlying, haste\nAt the beginning of combat on your turn, choose an opponent at random that this creature didn't attack during your last combat. This creature attacks that player this combat if able. If you can't choose an opponent this way, tap this creature.",
+        ALICE,
+        Zone::Battlefield,
+    );
+    // Two players: attack, then nobody is left to choose, then attack again.
+    assert_eq!(
+        alices_turns(&mut g, &mut dm, 3),
+        [14, 14, 8],
+        "Bob's life after each of Alice's turns; answers: {:#?}",
         dm.log
     );
 }
