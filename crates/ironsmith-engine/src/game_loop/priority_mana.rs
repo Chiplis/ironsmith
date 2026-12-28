@@ -452,7 +452,13 @@ fn execute_planned_mana_activations_with_outputs(
             ))
         })?;
         outputs.extend(completed.outputs);
-        queue_triggers_for_events(game, trigger_queue, completed.events)?;
+        // The plan already counts mana from temporary triggers such as High
+        // Tide's, so they have to see this activation too (CR 605.1b, 605.4a).
+        super::targeting::queue_triggers_for_events_including_delayed(
+            game,
+            trigger_queue,
+            completed.events,
+        )?;
         outputs.extend(queue_prepared_activation_notification_with_outputs(
             game,
             trigger_queue,

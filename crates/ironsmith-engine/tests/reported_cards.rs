@@ -1,0 +1,214 @@
+//! Real cards with their printed text, played through the public API.
+use ironsmith::cards::CardDefinition;
+use ironsmith::decision::{DecisionMaker, GameProgress, LegalAction};
+use ironsmith::decisions::context::{
+    BooleanContext, SelectObjectsContext, SelectOptionsContext, TargetsContext,
+};
+use ironsmith::game_loop::{
+    PriorityLoopState, PriorityResponse, apply_decision_context_with_dm,
+    apply_priority_response_with_dm, check_and_apply_sbas_with, drain_pending_trigger_events,
+    put_triggers_on_stack_with_dm, resolve_stack_entry_with,
+};
+use ironsmith::game_state::{Phase, Target};
+use ironsmith::triggers::TriggerQueue;
+use ironsmith::{GameState, ObjectId, PlayerId, Zone};
+
+const ALICE: PlayerId = PlayerId(0);
+
+const FILLER: &str = "Mana cost: {9}\nType: Sorcery\nDraw a card.";
+const ISLAND: &str = "Type: Basic Land — Island\n({T}: Add {U}.)";
+
+/// Says yes and takes the preferred objects,
+/// targets and options in the order they are listed here.
+#[derive(Default)]
+struct Player {
+    objects: Vec<ObjectId>,
+    targets: Vec<Target>,
+    options: Vec<&'static str>,
+    log: Vec<String>,
+}
+
+impl DecisionMaker for Player {
+    fn decide_boolean(&mut self, _: &GameState, ctx: &BooleanContext) -> bool {
+        self.log.push(format!(
+            "yes/no: {} (can accept: {})",
+            ctx.description, ctx.can_accept
+        ));
+        ctx.can_accept
+    }
+    fn decide_objects(&mut self, _: &GameState, ctx: &SelectObjectsContext) -> Vec<ObjectId> {
+        let legal = |id: &ObjectId| ctx.candidates.iter().any(|c| c.id == *id && c.legal);
+        let mut chosen: Vec<_> = self.objects.iter().copied().filter(legal).collect();
+        chosen.truncate(ctx.max.unwrap_or(usize::MAX));
+        for c in ctx.candidates.iter().filter(|c| c.legal) {
+            if chosen.len() < ctx.min && !chosen.contains(&c.id) {
+                chosen.push(c.id);
+            }
+        }
+        self.log
+            .push(format!("objects: {} -> {}", ctx.description, chosen.len()));
+        chosen
+    }
+    fn decide_options(&mut self, _: &GameState, ctx: &SelectOptionsContext) -> Vec<usize> {
+        let mut chosen = Vec::new();
+        for wanted in &self.options {
+            if let Some(o) = ctx
+                .options
+                .iter()
+                .find(|o| o.legal && o.description.contains(wanted))
+            {
+                chosen.push(o.index);
+            }
+        }
+        chosen.truncate(ctx.max);
+        for o in ctx.options.iter().filter(|o| o.legal) {
+            if chosen.len() < ctx.min && !chosen.contains(&o.index) {
+                chosen.push(o.index);
+            }
+        }
+        self.log
+            .push(format!("options: {} -> {chosen:?}", ctx.description));
+        chosen
+    }
+    fn decide_targets(&mut self, _: &GameState, ctx: &TargetsContext) -> Vec<Target> {
+        let mut out: Vec<Target> = Vec::new();
+        for need in &ctx.requirements {
+            let pick = self
+                .targets
+                .iter()
+                .chain(&need.legal_targets)
+                .find(|t| need.legal_targets.contains(t) && !out.contains(t));
+            out.extend(pick.copied());
+        }
+        self.log
+            .push(format!("targets: {} -> {out:?}", ctx.context));
+        out
+    }
+}
+
+fn game() -> GameState {
+    let mut g = GameState::new(vec!["Alice".into(), "Bob".into()], 20);
+    g.turn.active_player = ALICE;
+    g.turn.priority_player = Some(ALICE);
+    g.turn.phase = Phase::FirstMain;
+    g.turn.step = None;
+    g
+}
+
+fn card(name: &str, text: &str) -> CardDefinition {
+    ironsmith_compiler_runtime::compile_to_runtime_definition(name, text, false)
+        .unwrap_or_else(|e| panic!("{name} must compile: {e:?}"))
+}
+
+fn put(g: &mut GameState, name: &str, text: &str, owner: PlayerId, zone: Zone) -> ObjectId {
+    g.create_object_from_definition(&card(name, text), owner, zone)
+}
+
+fn mana(g: &mut GameState, symbols: &str) {
+    use ironsmith::ManaSymbol::*;
+    for c in symbols.chars() {
+        let symbol = match c {
+            'W' => White,
+            'U' => Blue,
+            'B' => Black,
+            'R' => Red,
+            'G' => Green,
+            _ => Colorless,
+        };
+        g.player_mut(ALICE).unwrap().mana_pool.add(symbol, 1);
+    }
+}
+
+/// Announce and pay for a spell from hand. It stays on the stack.
+fn announce(g: &mut GameState, spell: ObjectId, dm: &mut Player) {
+    g.turn.priority_player = Some(ALICE);
+    let action = ironsmith::compute_legal_actions(g, ALICE)
+        .unwrap()
+        .into_iter()
+        .find(|a| matches!(a, LegalAction::CastSpell { spell_id, .. } if *spell_id == spell))
+        .expect("the engine offers the spell");
+    let (mut queue, mut state) = (TriggerQueue::new(), PriorityLoopState::new(2));
+    let before = g.stack.len();
+    let mut progress = apply_priority_response_with_dm(
+        g,
+        &mut queue,
+        &mut state,
+        &PriorityResponse::PriorityAction(action),
+        dm,
+    )
+    .expect("start casting");
+    for _ in 0..40 {
+        if g.stack.len() > before && !state.has_pending_action() {
+            return;
+        }
+        let GameProgress::NeedsDecisionCtx(ctx) = progress else {
+            break;
+        };
+        progress = apply_decision_context_with_dm(g, &mut queue, &mut state, &ctx, dm)
+            .unwrap_or_else(|e| panic!("casting stopped: {e:?}\nanswers: {:#?}", dm.log));
+    }
+    panic!("the spell never reached the stack; answers: {:#?}", dm.log);
+}
+
+/// Resolve the stack with all triggers and state-based actions.
+fn settle(g: &mut GameState, dm: &mut Player) {
+    for _ in 0..40 {
+        let mut queue = TriggerQueue::new();
+        check_and_apply_sbas_with(g, &mut queue, dm).unwrap();
+        drain_pending_trigger_events(g, &mut queue);
+        put_triggers_on_stack_with_dm(g, &mut queue, dm).unwrap();
+        if g.stack.is_empty() {
+            return;
+        }
+        resolve_stack_entry_with(g, dm)
+            .unwrap_or_else(|e| panic!("resolution failed: {e:?}\nanswers: {:#?}", dm.log))
+            .expect_complete();
+    }
+    panic!("the stack never emptied");
+}
+
+fn library(g: &mut GameState, owner: PlayerId, cards: usize) {
+    for i in 0..cards {
+        put(
+            g,
+            &format!("Library card {i}"),
+            FILLER,
+            owner,
+            Zone::Library,
+        );
+    }
+}
+
+#[test]
+fn high_tide_mana_pays_for_the_next_spell() {
+    let mut g = game();
+    let mut dm = Player::default();
+    library(&mut g, ALICE, 5);
+    put(&mut g, "Island", ISLAND, ALICE, Zone::Battlefield);
+    let tide = put(
+        &mut g,
+        "High Tide",
+        "Mana cost: {U}\nType: Instant\nUntil end of turn, whenever a player taps an Island for mana, that player adds an additional {U}.",
+        ALICE,
+        Zone::Hand,
+    );
+    let twice = put(
+        &mut g,
+        "Think Twice",
+        "Mana cost: {1}{U}\nType: Instant\nDraw a card.\nFlashback {2}{U}",
+        ALICE,
+        Zone::Hand,
+    );
+    mana(&mut g, "U");
+    announce(&mut g, tide, &mut dm);
+    settle(&mut g, &mut dm);
+    // One untapped Island is worth {U}{U} now, exactly the cost of Think Twice.
+    announce(&mut g, twice, &mut dm);
+    settle(&mut g, &mut dm);
+    assert_eq!(
+        g.player(ALICE).unwrap().hand.len(),
+        1,
+        "Think Twice draws a card; answers: {:#?}",
+        dm.log
+    );
+}
