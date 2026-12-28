@@ -470,12 +470,30 @@ fn eshki_sees_the_dragon_cast_by_breaching_dragonstorm() {
 
 #[test]
 fn forgotten_creation_draws_as_many_as_were_discarded() {
+    forgotten_creation_draw_count(false);
+}
+
+#[test]
+fn forgotten_creation_counts_each_discard_once_when_exiled_instead() {
+    forgotten_creation_draw_count(true);
+}
+
+fn forgotten_creation_draw_count(exile_instead: bool) {
     let mut g = game();
     let mut dm = Player::default();
     library(&mut g, ALICE, 30);
     library(&mut g, BOB, 30);
-    for i in 0..4 {
-        put(&mut g, &format!("Held {i}"), FILLER, ALICE, Zone::Hand);
+    if exile_instead {
+        put(
+            &mut g,
+            "Rest in Peace",
+            "Mana cost: {1}{W}\nType: Enchantment\nWhen this enchantment enters, exile all graveyards.\nIf a card or token would be put into a graveyard from anywhere, exile it instead.",
+            ALICE,
+            Zone::Battlefield,
+        );
+    }
+    for _ in 0..4 {
+        put(&mut g, "Held", FILLER, ALICE, Zone::Hand);
     }
     put(
         &mut g,
@@ -487,6 +505,10 @@ fn forgotten_creation_draws_as_many_as_were_discarded() {
     g.turn.turn_number = 3;
     let before = g.player(ALICE).unwrap().library.len();
     alices_turns(&mut g, &mut dm, 1);
+    if exile_instead {
+        assert_eq!(g.exile.len(), 4);
+        assert!(g.player(ALICE).unwrap().graveyard.is_empty());
+    }
     // Four for the four discarded cards and one for the turn.
     assert_eq!(
         before - g.player(ALICE).unwrap().library.len(),
