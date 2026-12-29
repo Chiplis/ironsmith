@@ -1,8 +1,8 @@
-//! Persistent ordered zone membership with explicit incremental changes.
+//! Copy-on-write ordered zone membership with explicit incremental changes.
+use crate::cow::CowArc;
 use crate::ids::ObjectId;
 use crate::incremental::{ChangeCursor, ChangeJournal};
 use std::ops::Deref;
-use std::sync::OnceLock;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ZoneChange {
@@ -18,40 +18,31 @@ pub enum ZoneChange {
     Reorder,
 }
 
-#[derive(Debug, Default)]
-pub struct ZoneSequence {
-    ids: im::Vector<ObjectId>,
-    order_labels: im::Vector<u128>,
-    positions: im::HashMap<ObjectId, im::OrdSet<u128>>,
+#[derive(Debug, Clone, Default)]
+struct ZoneSequenceInner {
+    ids: Vec<ObjectId>,
     changes: ChangeJournal<ZoneChange>,
-    contiguous: OnceLock<Vec<ObjectId>>,
 }
 
-impl Clone for ZoneSequence {
-    fn clone(&self) -> Self {
-        Self {
-            ids: self.ids.clone(),
-            order_labels: self.order_labels.clone(),
-            positions: self.positions.clone(),
-            changes: self.changes.clone(),
-            contiguous: OnceLock::new(),
-        }
-    }
+#[derive(Debug, Clone, Default)]
+pub struct ZoneSequence {
+    inner: CowArc<ZoneSequenceInner>,
 }
+
 impl PartialEq for ZoneSequence {
     fn eq(&self, rhs: &Self) -> bool {
-        self.ids == rhs.ids
+        self.inner.ids == rhs.inner.ids
     }
 }
 impl Eq for ZoneSequence {}
 impl PartialEq<Vec<ObjectId>> for ZoneSequence {
     fn eq(&self, rhs: &Vec<ObjectId>) -> bool {
-        self.iter().eq(rhs.iter())
+        self.inner.ids == *rhs
     }
 }
 impl PartialEq<ZoneSequence> for Vec<ObjectId> {
     fn eq(&self, rhs: &ZoneSequence) -> bool {
-        self.iter().eq(rhs.iter())
+        *self == rhs.inner.ids
     }
 }
 impl ZoneSequence {
@@ -59,180 +50,137 @@ impl ZoneSequence {
         Self::default()
     }
     pub fn len(&self) -> usize {
-        self.ids.len()
+        self.inner.ids.len()
     }
     pub fn is_empty(&self) -> bool {
-        self.ids.is_empty()
+        self.inner.ids.is_empty()
     }
-    pub fn iter(&self) -> im::vector::Iter<'_, ObjectId> {
-        self.ids.iter()
+    pub fn iter(&self) -> std::slice::Iter<'_, ObjectId> {
+        self.inner.ids.iter()
     }
     pub fn first(&self) -> Option<&ObjectId> {
-        self.ids.front()
+        self.inner.ids.first()
     }
     pub fn last(&self) -> Option<&ObjectId> {
-        self.ids.back()
+        self.inner.ids.last()
     }
     pub fn get(&self, index: usize) -> Option<&ObjectId> {
-        self.ids.get(index)
+        self.inner.ids.get(index)
     }
     pub fn contains(&self, id: &ObjectId) -> bool {
-        self.positions.contains_key(id)
+        self.inner.ids.contains(id)
     }
     pub fn cursor(&self) -> ChangeCursor {
-        self.changes.cursor()
+        self.inner.changes.cursor()
     }
     pub fn changes_since(&self, cursor: &ChangeCursor) -> Option<Vec<ZoneChange>> {
-        self.changes.since(cursor)
+        self.inner.changes.since(cursor)
     }
     pub fn to_vec(&self) -> Vec<ObjectId> {
-        self.iter().copied().collect()
+        self.inner.ids.clone()
     }
     pub fn as_slice(&self) -> &[ObjectId] {
-        self.contiguous.get_or_init(|| self.to_vec())
+        &self.inner.ids
     }
-    fn record(&mut self, change: ZoneChange) {
-        self.contiguous.take();
-        self.changes.record(change);
-    }
-    fn rebuild_positions(&mut self) {
-        self.order_labels.clear();
-        self.positions.clear();
-        for (index, id) in self.ids.iter().copied().enumerate() {
-            let label = ((index as u128) + 1) << 64;
-            self.order_labels.push_back(label);
-            self.positions.entry(id).or_default().insert(label);
-        }
-    }
-    fn forget_position(&mut self, id: ObjectId, label: u128) {
-        let empty = if let Some(labels) = self.positions.get_mut(&id) {
-            labels.remove(&label);
-            labels.is_empty()
-        } else {
-            false
-        };
-        if empty {
-            self.positions.remove(&id);
-        }
-    }
-    fn index_of_label(&self, label: u128) -> usize {
-        let (mut low, mut high) = (0, self.len());
-        while low < high {
-            let middle = low + (high - low) / 2;
-            if self.order_labels[middle] < label {
-                low = middle + 1;
-            } else {
-                high = middle;
-            }
-        }
-        debug_assert_eq!(self.order_labels.get(low), Some(&label));
-        low
-    }
-    /// Locate a known object without scanning the zone. Labels remain stable
-    /// as surrounding members leave, so rank lookup is logarithmic in tree depth.
     pub fn position_of(&self, id: ObjectId) -> Option<usize> {
-        self.positions
-            .get(&id)
-            .and_then(|labels| labels.get_min())
-            .map(|label| self.index_of_label(*label))
+        self.inner.ids.iter().position(|&x| x == id)
     }
     /// Remove all occurrences, preserving the old retain-by-ID semantics even
     /// for a malformed duplicate membership supplied by an embedding caller.
     pub fn remove_id(&mut self, id: ObjectId) -> bool {
-        let labels: Vec<_> = self
-            .positions
-            .get(&id)
-            .into_iter()
-            .flat_map(|labels| labels.iter().copied())
+        let mut removed_any = false;
+        let indices: Vec<usize> = self
+            .inner
+            .ids
+            .iter()
+            .enumerate()
+            .filter_map(|(i, &x)| (x == id).then_some(i))
             .collect();
-        let changed = !labels.is_empty();
-        for label in labels {
-            self.remove(self.index_of_label(label));
+        if !indices.is_empty() {
+            let inner = self.inner.make_mut();
+            for index in indices.into_iter().rev() {
+                inner.ids.remove(index);
+                inner.changes.record(ZoneChange::Remove { index, id });
+            }
+            removed_any = true;
         }
-        changed
+        removed_any
     }
     pub fn push(&mut self, id: ObjectId) {
-        self.insert(self.len(), id);
+        let inner = self.inner.make_mut();
+        let index = inner.ids.len();
+        inner.ids.push(id);
+        inner.changes.record(ZoneChange::Insert { index, id });
     }
     pub fn pop(&mut self) -> Option<ObjectId> {
-        let id = self.ids.pop_back()?;
-        let label = self.order_labels.pop_back().expect("parallel zone labels");
-        self.forget_position(id, label);
-        self.record(ZoneChange::Remove {
-            index: self.len(),
-            id,
-        });
+        if self.inner.ids.is_empty() {
+            return None;
+        }
+        let inner = self.inner.make_mut();
+        let id = inner.ids.pop()?;
+        let index = inner.ids.len();
+        inner.changes.record(ZoneChange::Remove { index, id });
         Some(id)
     }
     pub fn insert(&mut self, index: usize, id: ObjectId) {
-        assert!(index <= self.len());
-        let bounds = |labels: &im::Vector<u128>| {
-            (
-                index
-                    .checked_sub(1)
-                    .and_then(|i| labels.get(i))
-                    .copied()
-                    .unwrap_or(0),
-                labels.get(index).copied().unwrap_or(u128::MAX),
-            )
-        };
-        let (mut left, mut right) = bounds(&self.order_labels);
-        if right - left <= 1 {
-            self.rebuild_positions();
-            (left, right) = bounds(&self.order_labels);
-        }
-        let label = left + (right - left).min(1u128 << 64) / 2;
-        self.ids.insert(index, id);
-        self.order_labels.insert(index, label);
-        self.positions.entry(id).or_default().insert(label);
-        self.record(ZoneChange::Insert { index, id });
+        assert!(index <= self.inner.ids.len());
+        let inner = self.inner.make_mut();
+        inner.ids.insert(index, id);
+        inner.changes.record(ZoneChange::Insert { index, id });
     }
     pub fn remove(&mut self, index: usize) -> ObjectId {
-        let id = self.ids.remove(index);
-        let label = self.order_labels.remove(index);
-        self.forget_position(id, label);
-        self.record(ZoneChange::Remove { index, id });
+        let inner = self.inner.make_mut();
+        let id = inner.ids.remove(index);
+        inner.changes.record(ZoneChange::Remove { index, id });
         id
     }
     pub fn retain(&mut self, mut keep: impl FnMut(&ObjectId) -> bool) {
-        let removed: Vec<_> = self
+        let removed: Vec<usize> = self
+            .inner
+            .ids
             .iter()
             .enumerate()
             .filter_map(|(i, id)| (!keep(id)).then_some(i))
             .collect();
-        for index in removed.into_iter().rev() {
-            self.remove(index);
+        if !removed.is_empty() {
+            let inner = self.inner.make_mut();
+            for index in removed.into_iter().rev() {
+                let id = inner.ids.remove(index);
+                inner.changes.record(ZoneChange::Remove { index, id });
+            }
         }
     }
     pub fn clear(&mut self) {
-        if !self.is_empty() {
-            self.ids.clear();
-            self.order_labels.clear();
-            self.positions.clear();
-            self.record(ZoneChange::Reorder);
+        if !self.inner.ids.is_empty() {
+            let inner = self.inner.make_mut();
+            inner.ids.clear();
+            inner.changes.record(ZoneChange::Reorder);
         }
     }
     pub fn truncate(&mut self, len: usize) {
-        while self.len() > len {
-            self.pop();
+        if self.inner.ids.len() > len {
+            let inner = self.inner.make_mut();
+            while inner.ids.len() > len {
+                let id = inner.ids.pop().expect("len checked");
+                let index = inner.ids.len();
+                inner.changes.record(ZoneChange::Remove { index, id });
+            }
         }
     }
     /// Bulk algorithms (shuffle, sort, splice) explicitly invalidate order.
     pub fn with_vec_mut<R>(&mut self, edit: impl FnOnce(&mut Vec<ObjectId>) -> R) -> R {
-        let mut ids = self.to_vec();
-        let result = edit(&mut ids);
-        self.ids = ids.into_iter().collect();
-        self.rebuild_positions();
-        self.record(ZoneChange::Reorder);
+        let inner = self.inner.make_mut();
+        let result = edit(&mut inner.ids);
+        inner.changes.record(ZoneChange::Reorder);
         result
     }
     pub fn swap(&mut self, a: usize, b: usize) {
         if a == b {
-            assert!(a < self.len());
+            assert!(a < self.inner.ids.len());
             return;
         }
         let (a, b) = (a.min(b), a.max(b));
-        let (left, right) = (self.ids[a], self.ids[b]);
+        let (left, right) = (self.inner.ids[a], self.inner.ids[b]);
         self.remove(b);
         self.remove(a);
         self.insert(a, right);
@@ -256,17 +204,17 @@ impl Deref for ZoneSequence {
 }
 impl From<Vec<ObjectId>> for ZoneSequence {
     fn from(ids: Vec<ObjectId>) -> Self {
-        ids.into_iter().collect()
+        Self {
+            inner: CowArc::new(ZoneSequenceInner {
+                ids,
+                changes: ChangeJournal::default(),
+            }),
+        }
     }
 }
 impl FromIterator<ObjectId> for ZoneSequence {
     fn from_iter<T: IntoIterator<Item = ObjectId>>(iter: T) -> Self {
-        let mut zone = Self {
-            ids: iter.into_iter().collect(),
-            ..Self::default()
-        };
-        zone.rebuild_positions();
-        zone
+        Self::from(iter.into_iter().collect::<Vec<ObjectId>>())
     }
 }
 impl Extend<ObjectId> for ZoneSequence {
@@ -278,16 +226,16 @@ impl Extend<ObjectId> for ZoneSequence {
 }
 impl<'a> IntoIterator for &'a ZoneSequence {
     type Item = &'a ObjectId;
-    type IntoIter = im::vector::Iter<'a, ObjectId>;
+    type IntoIter = std::slice::Iter<'a, ObjectId>;
     fn into_iter(self) -> Self::IntoIter {
         self.iter()
     }
 }
 impl IntoIterator for ZoneSequence {
     type Item = ObjectId;
-    type IntoIter = im::vector::ConsumingIter<ObjectId>;
+    type IntoIter = std::vec::IntoIter<ObjectId>;
     fn into_iter(self) -> Self::IntoIter {
-        self.ids.into_iter()
+        self.inner.ids.clone().into_iter()
     }
 }
 
@@ -425,7 +373,7 @@ impl ZoneOrder {
             }
         }
         if rebuild {
-            self.sequence = zone.ids.clone();
+            self.sequence = zone.inner.ids.clone().into();
             self.ordered.clear();
             self.labels.clear();
             for (i, id) in zone.iter().copied().enumerate() {

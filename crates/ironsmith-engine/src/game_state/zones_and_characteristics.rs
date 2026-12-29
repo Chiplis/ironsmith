@@ -5290,6 +5290,9 @@ retain_original_types: false, retain_original_name: false,
                     stack.retain(|entry| entry.object_id != id || entry.is_ability);
                     removed |= stack.len() != before;
                 });
+                if removed {
+                    self.mark_stack_entries_edited();
+                }
             }
         }
         if removed {
@@ -6062,7 +6065,7 @@ retain_original_types: false, retain_original_name: false,
         effects
     }
 
-    fn dirty_state_key(&self) -> DirtyStateKey {
+    pub(crate) fn dirty_state_key(&self) -> DirtyStateKey {
         self.observe_rule_inputs();
         self.observed_state_key()
     }
@@ -6513,8 +6516,6 @@ retain_original_types: false, retain_original_name: false,
         Some(crate::continuous::CalculatedCharacteristics {
             copy_values: None,
             has_copy_overlay: false,
-            name_set_timestamp: None,
-            alternate_name: None,
             name: "".into(),
             mana_cost: None,
             linked_face_mana_value: None,
@@ -6527,20 +6528,15 @@ retain_original_types: false, retain_original_name: false,
             card_types: Vec::new().into(),
             subtypes: Vec::new().into(),
             supertypes: Vec::new().into(),
-            world_supertype_since: None,
             colors: crate::color::ColorSet::COLORLESS,
             loyalty: None,
             defense: None,
             abilities: Vec::new().into(),
             static_abilities: Vec::new().into(),
-            numeric_range_error: None,
-            numeric_choice_error: None,
-            text_change_error: None,
             spell_effect: Arc::new(crate::snapshot::SpellProgramState::Absent),
-            text_changes: Vec::new(),
-            ability_gain_prohibitions: Vec::new(),
             aura_attach_filter: None,
             controller: owner,
+            rare: None,
         })
     }
 
@@ -6673,8 +6669,11 @@ retain_original_types: false, retain_original_name: false,
     /// object's calculation, so callers need not widen it to the board.
     pub(crate) fn effect_free_gate_open(&self) -> bool {
         crate::continuous::nested_regeneration_context(self).is_none()
-            && self.battlefield_flags.face_down.is_empty()
-            && self.battlefield_flags.phased_out.is_empty()
+            && !self.battlefield_flags.face_down.iter().any(|&id| {
+                self.object(id).is_some_and(|object| {
+                    matches!(object.zone, Zone::Battlefield | Zone::Stack)
+                })
+            })
             && self.commander_tracking.merged_permanents.is_empty()
             && self.effect_store.cant_effects.cant_gain_control.is_empty()
             && self
@@ -6704,9 +6703,11 @@ retain_original_types: false, retain_original_name: false,
             })
             || self.drawn_card_waits_for_announcement(id)
             || self.battlefield_flags.rooms_with_no_unlocked_door.contains(&id)
+            || self.is_phased_out(id)
+            || self.is_face_down(id)
     }
 
-    fn effect_free_fingerprint(&self) -> crate::game_state::EffectFreeFingerprint {
+    pub(crate) fn effect_free_fingerprint(&self) -> crate::game_state::EffectFreeFingerprint {
         crate::game_state::EffectFreeFingerprint {
             turn_number: self.turn.turn_number,
             active_player: self.turn.active_player,
@@ -7418,8 +7419,6 @@ retain_original_types: false, retain_original_name: false,
                 .unwrap_or_else(|| CalculatedCharacteristics {
                     copy_values: None,
                     has_copy_overlay: false,
-                    name_set_timestamp: None,
-                    alternate_name: object.split_other_half_name().map(str::to_string),
                     name: object.name.clone(),
                     mana_cost: object.mana_cost.clone(),
                     linked_face_mana_value: object.linked_face_mana_value(),
@@ -7435,10 +7434,6 @@ retain_original_types: false, retain_original_name: false,
                     card_types: object.zone_card_types().to_vec().into(),
                     subtypes: object.zone_subtypes().to_vec().into(),
                     supertypes: object.zone_supertypes().to_vec().into(),
-                    world_supertype_since: object
-                        .supertypes
-                        .contains(&crate::types::Supertype::World)
-                        .then_some(0),
                     colors: object.colors(),
                     loyalty: object.base_loyalty,
                     defense: object.base_defense,
@@ -7460,16 +7455,18 @@ retain_original_types: false, retain_original_name: false,
                         )
                         .collect::<Vec<_>>()
                         .into(),
-                    numeric_range_error: None,
-                    numeric_choice_error: None,
-                    text_change_error: None,
                     spell_effect: Arc::new(crate::snapshot::SpellProgramState::from_option(
                         object.spell_effect_owned(),
                     )),
-                    text_changes: Vec::new(),
-                    ability_gain_prohibitions: Vec::new(),
                     aura_attach_filter: object.aura_attach_filter_owned(),
                     controller: self.controller_of(object),
+                    rare: crate::continuous::RareCharacteristics::from_split_and_world(
+                        object.split_other_half_name(),
+                        object
+                            .supertypes
+                            .contains(&crate::types::Supertype::World)
+                            .then_some(0),
+                    ),
                 });
 
         if chars.validate_numeric_range().is_err() {
@@ -8281,6 +8278,23 @@ retain_original_types: false, retain_original_name: false,
     /// - Before processing any event that might be affected by "can't" effects
     /// - After any permanent enters or leaves the battlefield
     pub fn update_cant_effects(&mut self) {
+        let can_stamp = self.effect_store.restriction_effects.is_empty()
+            && self.battlefield_flags.damage_persists.is_empty()
+            && self.effect_store.mana_spend_effects.permissions.is_empty();
+        if can_stamp {
+            let stamp = self.dirty_state_key();
+            let same = {
+                let indexes = self.source_indexes().borrow();
+                indexes.cant_pub_stamp == Some(stamp)
+                    && indexes
+                        .cant_publication
+                        .as_ref()
+                        .is_some_and(|w| std::ptr::eq(w.as_ptr(), self.effect_store.cant_effects.as_ptr()))
+            };
+            if same {
+                return;
+            }
+        }
         // Restriction sources' conditions can read tapped state.
         self.enter_derived_tap_reads();
         let prior_prohibitions = self.effect_store.cant_effects.cant_gain_control.clone();
@@ -8307,6 +8321,16 @@ retain_original_types: false, retain_original_name: false,
             self.forget_dirty_characteristics();
         }
         self.exit_derived_tap_reads();
+        if self.effect_store.restriction_effects.is_empty()
+            && self.battlefield_flags.damage_persists.is_empty()
+            && self.effect_store.mana_spend_effects.permissions.is_empty()
+        {
+            let stamp = self.dirty_state_key();
+            let mut indexes = self.source_indexes().borrow_mut();
+            indexes.cant_pub_stamp = Some(stamp);
+            indexes.cant_publication = Some(self.effect_store.cant_effects.downgrade());
+        }
+
     }
 
     fn update_cant_effects_inner(&mut self, pristine: bool) {
@@ -8409,166 +8433,123 @@ retain_original_types: false, retain_original_name: false,
             PlayerId,
             Option<crate::continuous::AbilityOrigin>,
         )> = if !effects_can_change_cant_abilities {
-            self.objects
-                .iter()
-                .flat_map(|(&object_id, object)| {
-                    // CR 702.26b: phased-out sources do not supply static
-                    // rule restrictions, even on the printed-only fast path.
-                    if self.is_phased_out(object_id) {
-                        return Vec::new();
+            let mut abilities = Vec::new();
+            for (&object_id, object) in &self.objects {
+                // CR 702.26b: phased-out sources do not supply static
+                // rule restrictions, even on the printed-only fast path.
+                if self.is_phased_out(object_id) {
+                    continue;
+                }
+                let zone = object.zone;
+                // Most objects have no restriction static; their
+                // controller (a layered read) is never needed.
+                let mut cached_controller = None;
+                let mut get_controller = || *cached_controller.get_or_insert_with(|| self.controller_of(object));
+                for (slot, ability) in object.abilities.iter().enumerate() {
+                    if let AbilityKind::Static(static_ability) = &ability.kind
+                        && ability.functions_in(&zone)
+                        && Self::static_ability_requires_cant_update(static_ability)
+                        && static_ability.is_active(self, object_id)
+                    {
+                        abilities.push((
+                            static_ability.clone(),
+                            object_id,
+                            get_controller(),
+                            Some(crate::continuous::AbilityOrigin::Printed(slot)),
+                        ));
                     }
-                    let zone = object.zone;
-                    // Most objects have no restriction static; their
-                    // controller (a layered read) is never needed.
-                    let controller_cell = std::cell::OnceCell::new();
-                    let controller = || *controller_cell.get_or_init(|| self.controller_of(object));
-                    let mut abilities = object
-                        .abilities
-                        .iter()
-                        .enumerate()
-                        .filter_map(|(slot, ability)| match &ability.kind {
-                            AbilityKind::Static(static_ability)
-                                if ability.functions_in(&zone)
-                                    && Self::static_ability_requires_cant_update(
-                                        static_ability,
-                                    )
-                                    && static_ability.is_active(self, object_id) =>
+                }
+                if zone == Zone::Battlefield {
+                    if !object.level_granted_abilities().is_empty() {
+                        for static_ability in object.level_granted_abilities() {
+                            if Self::static_ability_requires_cant_update(&static_ability)
+                                && static_ability.is_active(self, object_id)
                             {
-                                Some((
-                                    static_ability.clone(),
-                                    object_id,
-                                    controller(),
-                                    Some(crate::continuous::AbilityOrigin::Printed(slot)),
-                                ))
+                                abilities.push((static_ability, object_id, get_controller(), None));
                             }
-                            _ => None,
-                        })
-                        .collect::<Vec<_>>();
-                    if zone == Zone::Battlefield {
-                        abilities.extend(
-                            object
-                                .level_granted_abilities()
-                                .into_iter()
-                                .filter(|static_ability| {
-                                    Self::static_ability_requires_cant_update(static_ability)
-                                        && static_ability.is_active(self, object_id)
-                                })
-                                .map(|static_ability| {
-                                    (static_ability, object_id, controller(), None)
-                                }),
-                        );
-                        abilities.extend(
-                            object
-                                .temporary_static_ability_grants
-                                .iter()
-                                .filter(|grant| !grant.is_expired(self.turn.turn_number))
-                                .filter_map(|grant| grant.materialize())
-                                .filter(|static_ability| {
-                                    Self::static_ability_requires_cant_update(static_ability)
-                                        && static_ability.is_active(self, object_id)
-                                })
-                                .map(|static_ability| {
-                                    (static_ability, object_id, controller(), None)
-                                }),
-                        );
+                        }
                     }
-                    abilities
-                })
-                .collect()
+                    if !object.temporary_static_ability_grants.is_empty() {
+                        for grant in &object.temporary_static_ability_grants {
+                            if !grant.is_expired(self.turn.turn_number)
+                                && let Some(static_ability) = grant.materialize()
+                                && Self::static_ability_requires_cant_update(&static_ability)
+                                && static_ability.is_active(self, object_id)
+                            {
+                                abilities.push((static_ability, object_id, get_controller(), None));
+                            }
+                        }
+                    }
+                }
+            }
+            abilities
         } else {
             // Ability-changing effects require the fully layered view so
             // grants and removals are reflected in restriction tracking.
-            let battlefield_ids: Vec<_> = self
-                .objects
-                .iter()
-                .filter_map(|(&object_id, object)| {
-                    (object.zone == Zone::Battlefield).then_some(object_id)
-                })
-                .collect();
-            // A dirty state has no characteristics cache to consult, so derive
-            // every recipient in one layer pass: one dependency sort for the
-            // whole battlefield instead of one per permanent.
-            let mut dirty_batch = if self.continuous_state_is_clean() {
-                self.prewarm_calculated_characteristics(&battlefield_ids);
-                None
-            } else {
-                // Through the state's memoized board pass, shared with the
-                // reads made on this same state before and after the scan.
-                Some(
-                    battlefield_ids
-                        .iter()
-                        .filter_map(|&id| {
-                            self.calculated_characteristics_for_capture(id, all_effects.as_slice())
-                                .map(|chars| (id, chars))
-                        })
-                        .collect::<HashMap<_, _>>(),
-                )
-            };
-            self.objects
-                .iter()
-                .flat_map(|(&object_id, object)| {
-                    // CR 702.26b: phased-out sources do not supply static
-                    // rule restrictions, even on the printed-only fast path.
-                    if self.is_phased_out(object_id) {
-                        return Vec::new();
-                    }
-                    let zone = object.zone;
-                    let controller_cell = std::cell::OnceCell::new();
-                    let controller = || *controller_cell.get_or_init(|| self.controller_of(object));
-                    match zone {
-                        Zone::Battlefield => match dirty_batch.as_mut() {
-                            None => self.calculated_characteristics_arc(object_id),
-                            Some(batch) => batch.remove(&object_id).map(Arc::new),
-                        }
-                        .map(|chars| {
-                            chars
-                                .abilities
-                                .iter()
-                                .enumerate()
-                                .filter_map(|(slot, ability)| {
-                                    let AbilityKind::Static(static_ability) = &ability.kind else {
-                                        return None;
-                                    };
-                                    (ability.functions_in(&zone)
-                                        && static_ability.is_active(self, object_id))
-                                    .then(|| {
-                                        (
-                                            static_ability.clone(),
-                                            object_id,
-                                            controller(),
-                                            chars.abilities.origin(slot).cloned(),
-                                        )
-                                    })
-                                })
-                                .collect::<Vec<_>>()
-                        })
-                        .unwrap_or_default(),
-                        _ => object
-                            .abilities
-                            .iter()
-                            .enumerate()
-                            .filter_map(|(slot, ability)| {
-                                if let AbilityKind::Static(static_ability) = &ability.kind {
-                                    if ability.functions_in(&zone)
-                                        && static_ability.is_active(self, object_id)
-                                    {
-                                        Some((
-                                            static_ability.clone(),
-                                            object_id,
-                                            controller(),
-                                            Some(crate::continuous::AbilityOrigin::Printed(slot)),
-                                        ))
-                                    } else {
-                                        None
-                                    }
-                                } else {
-                                    None
+            // Use `calculated_characteristics_arc_for_capture` directly on
+            // the memoized board pass — avoids cloning every
+            // `CalculatedCharacteristics` and avoids allocating `battlefield_ids`
+            // + a temporary `HashMap` on every `update_cant_effects` call.
+            let is_clean = self.continuous_state_is_clean();
+            if is_clean {
+                self.prewarm_calculated_characteristics(self.battlefield.as_slice());
+            }
+            let mut abilities = Vec::new();
+            for (&object_id, object) in &self.objects {
+                // CR 702.26b: phased-out sources do not supply static
+                // rule restrictions, even on the printed-only fast path.
+                if self.is_phased_out(object_id) {
+                    continue;
+                }
+                let zone = object.zone;
+                let mut cached_controller = None;
+                let mut get_controller = || *cached_controller.get_or_insert_with(|| self.controller_of(object));
+                match zone {
+                    Zone::Battlefield => {
+                        let chars = if is_clean {
+                            self.calculated_characteristics_arc(object_id)
+                        } else {
+                            self.calculated_characteristics_arc_for_capture(
+                                object_id,
+                                all_effects.as_slice(),
+                            )
+                        };
+                        if let Some(chars) = chars {
+                            for (slot, ability) in chars.abilities.iter().enumerate() {
+                                if let AbilityKind::Static(static_ability) = &ability.kind
+                                    && ability.functions_in(&zone)
+                                    && Self::static_ability_requires_cant_update(static_ability)
+                                    && static_ability.is_active(self, object_id)
+                                {
+                                    abilities.push((
+                                        static_ability.clone(),
+                                        object_id,
+                                        get_controller(),
+                                        chars.abilities.origin(slot).cloned(),
+                                    ));
                                 }
-                            })
-                            .collect::<Vec<_>>(),
+                            }
+                        }
                     }
-                })
-                .collect()
+                    _ => {
+                        for (slot, ability) in object.abilities.iter().enumerate() {
+                            if let AbilityKind::Static(static_ability) = &ability.kind
+                                && ability.functions_in(&zone)
+                                && Self::static_ability_requires_cant_update(static_ability)
+                                && static_ability.is_active(self, object_id)
+                            {
+                                abilities.push((
+                                    static_ability.clone(),
+                                    object_id,
+                                    get_controller(),
+                                    Some(crate::continuous::AbilityOrigin::Printed(slot)),
+                                ));
+                            }
+                        }
+                    }
+                }
+            }
+            abilities
         };
 
         // Now apply each ability's restrictions using the trait method.
@@ -9811,14 +9792,16 @@ impl EffectFreeView<'_> {
     /// Check even on a journal hit: a grant can arrive or expire without
     /// changing the recipient's allocation or its entry timestamp.
     pub(crate) fn covers(&self, object: &crate::object::Object) -> bool {
-        self.effects.is_empty()
-            || (self.game.local_layer_inputs(object.id)
-                && !self.game.effect_free_object_excluded(object.id)
-                && self.effects.iter().all(|effect| {
-                    crate::continuous::effect_target_definitely_excludes_object(
-                        effect, object, self.game.objects_map(),
-                    )
-                }))
+        !self.game.is_phased_out(object.id)
+            && !self.game.is_face_down(object.id)
+            && (self.effects.is_empty()
+                || (self.game.local_layer_inputs(object.id)
+                    && !self.game.effect_free_object_excluded(object.id)
+                    && self.effects.iter().all(|effect| {
+                        crate::continuous::effect_target_definitely_excludes_object(
+                            effect, object, self.game.objects_map(),
+                        )
+                    })))
     }
 
     /// The view has already compared the stored fingerprint with this
@@ -9838,5 +9821,68 @@ impl EffectFreeView<'_> {
         self.game
             .current_effect_free_entry(id, shared)
             .map(|entry| entry.characteristics.clone())
+    }
+}
+
+#[cfg(test)]
+mod replacement_and_cant_index_tests {
+    use super::*;
+    use crate::cards::CardDefinitionBuilder;
+    use crate::card::PowerToughness;
+    use crate::static_abilities::StaticAbility;
+
+    #[test]
+    fn active_replacement_source_ids_and_cant_pub_stamp_invalidate_on_board_change() {
+        let mut game = GameState::new(vec!["Alice".into(), "Bob".into()], 20);
+        let alice = PlayerId::from_index(0);
+
+        let bear_def = CardDefinitionBuilder::new(crate::ids::CardId::new(), "Plain Bear")
+            .card_types(vec![CardType::Creature])
+            .power_toughness(PowerToughness::fixed(2, 2))
+            .build();
+        let bear = game.create_object_from_definition(&bear_def, alice, Zone::Battlefield);
+
+        let rep_def = CardDefinitionBuilder::new(crate::ids::CardId::new(), "Tapper")
+            .card_types(vec![CardType::Enchantment])
+            .with_ability(crate::ability::Ability::static_ability(
+                StaticAbility::enters_tapped_ability(),
+            ))
+            .build();
+        let initial_ids = game.active_replacement_source_ids(&[]);
+        assert!(
+            !initial_ids.contains(&bear),
+            "plain creature without replacement statics must be excluded"
+        );
+
+        let rep = game.create_object_from_definition(&rep_def, alice, Zone::Battlefield);
+        let updated_ids = game.active_replacement_source_ids(&[]);
+        assert!(
+            updated_ids.contains(&rep),
+            "new replacement source must invalidate active_replacement_source_ids"
+        );
+        assert!(!updated_ids.contains(&bear));
+
+        game.update_cant_effects();
+        let first_stamp = game.source_indexes().borrow().cant_pub_stamp;
+        let first_ptr = game.effect_store.cant_effects.as_ptr();
+        assert!(first_stamp.is_some());
+
+        game.update_cant_effects();
+        assert_eq!(game.source_indexes().borrow().cant_pub_stamp, first_stamp);
+        assert!(std::ptr::eq(
+            game.effect_store.cant_effects.as_ptr(),
+            first_ptr
+        ));
+
+        let cant_def = CardDefinitionBuilder::new(crate::ids::CardId::new(), "No Life Gain")
+            .card_types(vec![CardType::Enchantment])
+            .with_ability(crate::ability::Ability::static_ability(
+                StaticAbility::players_cant_gain_life(),
+            ))
+            .build();
+        game.create_object_from_definition(&cant_def, alice, Zone::Battlefield);
+        game.update_cant_effects();
+        assert_ne!(game.source_indexes().borrow().cant_pub_stamp, first_stamp);
+        assert!(game.effect_store.cant_effects.cant_gain_life.contains(&alice));
     }
 }

@@ -77,6 +77,7 @@ pub fn cow_copy_report() -> Vec<(String, u64)> {
 }
 
 /// Exact work counters for throughput investigation (thread-local, cheap).
+/// Enabled only when compiled with the opt-in `perf-counters` feature.
 #[derive(Clone, Copy, Debug)]
 pub enum Work {
     GameClone,
@@ -89,9 +90,16 @@ pub enum Work {
     SnapshotBuild,
     Transaction,
     Menu,
+    ReplacementObjsScanned,
+    DerivedViewCreated,
+    UnpayableFallbackScan,
+    EffectFreeGateOpen,
+    EffectFreeGateClosed,
 }
 
-const WORK_KINDS: usize = 10;
+#[cfg(feature = "perf-counters")]
+const WORK_KINDS: usize = 15;
+#[cfg(feature = "perf-counters")]
 const WORK_NAMES: [&str; WORK_KINDS] = [
     "game clones",
     "static regenerations",
@@ -103,8 +111,14 @@ const WORK_NAMES: [&str; WORK_KINDS] = [
     "snapshot builds",
     "transactions",
     "menus",
+    "replacement objs scanned",
+    "derived views created",
+    "unpayable fallback scans",
+    "effect free gate open",
+    "effect free gate closed",
 ];
 
+#[cfg(feature = "perf-counters")]
 thread_local! {
     static WORK: std::cell::Cell<[u64; WORK_KINDS]> = const { std::cell::Cell::new([0; WORK_KINDS]) };
 }
@@ -114,6 +128,7 @@ pub(crate) fn work(kind: Work) {
     work_n(kind, 1);
 }
 
+#[cfg(feature = "perf-counters")]
 #[inline]
 pub(crate) fn work_n(kind: Work, n: u64) {
     WORK.with(|cell| {
@@ -123,12 +138,26 @@ pub(crate) fn work_n(kind: Work, n: u64) {
     });
 }
 
+#[cfg(not(feature = "perf-counters"))]
+#[inline]
+pub(crate) fn work_n(_kind: Work, _n: u64) {}
+
 /// Counts since the last call, then reset.
+/// Returns an empty `Vec` unless compiled with the `perf-counters` feature.
+#[cfg(feature = "perf-counters")]
 pub fn take_work_counts() -> Vec<(&'static str, u64)> {
     WORK.with(|cell| {
         let counts = cell.replace([0; WORK_KINDS]);
         WORK_NAMES.iter().copied().zip(counts).collect()
     })
+}
+
+/// Counts since the last call, then reset.
+/// Returns an empty `Vec` unless compiled with the `perf-counters` feature.
+#[cfg(not(feature = "perf-counters"))]
+#[inline]
+pub fn take_work_counts() -> Vec<(&'static str, u64)> {
+    Vec::new()
 }
 
 /// A field whose clone counts game-state clones.

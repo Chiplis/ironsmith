@@ -978,6 +978,9 @@ impl EffectExecutor for GrantPlayTaggedEffect {
             };
             let play_permission_identities = game.effect_store.grant_registry.grants[first_grant..].iter()
                 .filter(|grant| grant.player == player_id).filter_map(|grant| grant.permission_identity.clone()).collect();
+            let expires_end_of_turn = self.expires_end_of_turn(
+                game, self.duration_player(ctx.controller, player_id),
+            );
             game.effect_store.mana_spend_effects.permissions.push(
                 crate::game_state::ActiveManaSpendPermission {
                     play_permission_identities: Some(play_permission_identities),
@@ -985,9 +988,7 @@ impl EffectExecutor for GrantPlayTaggedEffect {
                     controller: player_id,
                     source: crate::game_state::ManaSpendPermissionSource::Effect {
                         source_id: ctx.source,
-                        expires_end_of_turn: self.expires_end_of_turn(
-                            game, self.duration_player(ctx.controller, player_id),
-                        ),
+                        expires_end_of_turn,
                     },
                 },
             );

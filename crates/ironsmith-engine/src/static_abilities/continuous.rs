@@ -4522,7 +4522,12 @@ pub(crate) fn resolve_anthem_count_expression_in_context(
         // in-progress characteristics through its calculation guards, so normal
         // matching also works while evaluating a continuous effect's condition.
         AnthemCountExpression::MatchingFilter(filter) => {
-            let matching = all_game_object_ids(game)
+            let candidates = if filter.zone.is_some() {
+                crate::object_query::candidate_ids_for_filter(game, filter)
+            } else {
+                all_game_object_ids(game)
+            };
+            let matching = candidates
                 .into_iter()
                 .filter_map(|id| game.object(id))
                 .filter(|obj| filter.matches(obj, &filter_ctx, game));
@@ -4779,6 +4784,14 @@ fn static_condition_is_active_with_iterated_player(
             .and_then(|object| object.attached_to.and_then(|target| target.object_id()))
             .unwrap_or(source)
     });
+    // CR 613.8: re-entering the same static condition while evaluating its own
+    // count/filter (e.g. Elvish Reclaimer counting land cards in a graveyard)
+    // must break the cycle provisionally rather than recursing factorially.
+    let Some(_guard) =
+        crate::continuous::ConditionPredicateEvaluationGuard::enter(source, recipient, condition)
+    else {
+        return false;
+    };
     let eval_ctx = crate::condition_eval::ExternalEvaluationContext {
         controller,
         source,

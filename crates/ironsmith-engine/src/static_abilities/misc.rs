@@ -2142,6 +2142,10 @@ impl StaticAbilityKind for EntersTappedUnlessControlTwoOrFewerOtherLands {
 pub struct EntersTappedUnlessControlTwoOrMoreBasicLands;
 
 impl StaticAbilityKind for EntersTappedUnlessControlTwoOrMoreBasicLands {
+    fn may_generate_continuous_effects(&self) -> bool {
+        false
+    }
+
     fn id(&self) -> StaticAbilityId {
         StaticAbilityId::EntersTappedUnlessControlTwoOrMoreBasicLands
     }
@@ -2169,6 +2173,10 @@ impl StaticAbilityKind for EntersTappedUnlessControlTwoOrMoreBasicLands {
 pub struct EntersTappedUnlessAPlayerHas13OrLessLife;
 
 impl StaticAbilityKind for EntersTappedUnlessAPlayerHas13OrLessLife {
+    fn may_generate_continuous_effects(&self) -> bool {
+        false
+    }
+
     fn id(&self) -> StaticAbilityId {
         StaticAbilityId::EntersTappedUnlessAPlayerHas13OrLessLife
     }
@@ -2196,6 +2204,10 @@ impl StaticAbilityKind for EntersTappedUnlessAPlayerHas13OrLessLife {
 pub struct EntersTappedUnlessTwoOrMoreOpponents;
 
 impl StaticAbilityKind for EntersTappedUnlessTwoOrMoreOpponents {
+    fn may_generate_continuous_effects(&self) -> bool {
+        false
+    }
+
     fn id(&self) -> StaticAbilityId {
         StaticAbilityId::EntersTappedUnlessTwoOrMoreOpponents
     }
@@ -2451,6 +2463,10 @@ impl EntersTappedUnlessCondition {
 }
 
 impl StaticAbilityKind for EntersTappedUnlessCondition {
+    fn may_generate_continuous_effects(&self) -> bool {
+        false
+    }
+
     fn id(&self) -> StaticAbilityId {
         StaticAbilityId::EntersTappedUnlessCondition
     }

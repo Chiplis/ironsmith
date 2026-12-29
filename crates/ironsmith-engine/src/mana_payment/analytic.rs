@@ -78,11 +78,11 @@ fn try_candidates_inner(
         return None;
     }
 
-    let slots = crate::mana::unit_payment_pips(
+    let slots = crate::mana::try_unit_payment_pips(
         &request.cost,
         request.x_value,
         crate::mana::ManaLifePayments::NONE,
-    );
+    )?;
     if slots.is_empty() {
         crate::perf::tier("analytic", "none:no-slots");
         return None;
@@ -179,6 +179,9 @@ fn measure_choices_inner(
     let analysis = super::sources::ManaSourceAnalysis::new(game);
     let choices = collect_projected_choices(game, request, false, &analysis, |choice, p| (choice, p));
     for (choice, projection) in choices {
+        if crate::game_loop::turn_deadline_exceeded() {
+            return measured;
+        }
         if request.preferences.excluded_sources.contains(&choice.source)
             || request.activation_excluded_sources.contains(&choice.source) {
             continue;

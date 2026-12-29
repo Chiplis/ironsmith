@@ -292,7 +292,7 @@ pub(crate) fn apply_text_change(
             crate::snapshot::SpellProgramState::Present(program) => {
                 let result = super::text_change_programs::rewrite_program_words(program, change);
                 let rewritten = match result {
-                    Err(_) if printed_line_excludes_word(&chars.compiled_card_text, &chars.text_changes, change) =>
+                    Err(_) if printed_line_excludes_word(&chars.compiled_card_text, chars.text_changes(), change) =>
                         program.clone(),
                     result => unchanged_unless_word_present(program, || format!("{program:?}"), change, result)?,
                 };
@@ -305,7 +305,7 @@ pub(crate) fn apply_text_change(
             match (rewrite_ability(ability, change), origin) {
                 (Err(_), super::AbilityOrigin::Printed(slot)) if chars.ability_labels.get(*slot).is_some_and(|label|
                     chars.compiled_card_text.lines().any(|line| line == label)
-                        && printed_line_excludes_word(label, &chars.text_changes, change)) => Ok(ability.clone()),
+                        && printed_line_excludes_word(label, chars.text_changes(), change)) => Ok(ability.clone()),
                 (result, _) => result,
             }
         })?;
@@ -314,12 +314,12 @@ pub(crate) fn apply_text_change(
         chars.abilities = abilities;
         chars.aura_attach_filter = attachment;
         chars.spell_effect = std::sync::Arc::new(program);
-        chars.text_changes.push(change);
+        chars.rare_mut().text_changes.push(change);
         chars.subtypes = subtypes.into();
         chars.static_abilities = crate::ability::extract_static_abilities(&chars.abilities).into();
         Ok::<_, TextChangeDomainError>(())
     })();
-    if let Err(error) = result { chars.text_change_error = Some(error); }
+    if let Err(error) = result { chars.set_text_change_error(Some(error)); }
 }
 
 #[cfg(test)]
@@ -456,7 +456,7 @@ retain_original_types: false, retain_original_name: false,
         let object = game.object(id).unwrap();
         let mut chars = super::super::initial_characteristics(object, game.turn.turn_number, Some(&game));
         apply_text_change(&mut chars, TextChange::creature_type(Subtype::Human, Subtype::Vampire).unwrap(), object);
-        assert_eq!(chars.text_change_error, Some(TextChangeDomainError::Effect));
+        assert_eq!(chars.text_change_error(), Some(&TextChangeDomainError::Effect));
         assert_eq!(chars.subtypes.as_slice(), &[Subtype::Human]);
         assert!(matches!(chars.validate_numeric_range(), Err(crate::static_ability_processor::StaticEffectDiscoveryError::TextChangeDomain(_))));
     }

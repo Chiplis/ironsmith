@@ -41,6 +41,10 @@ name = "board_entry"
 harness = false
 
 [[bench]]
+name = "multiplayer_hotpaths"
+harness = false
+
+[[bench]]
 name = "scale"
 harness = false
 required-features = ["bench-support"]
@@ -138,6 +142,8 @@ handwritten-parse-support = []
 bench-support = []
 # Skip nested diagnostic clocks. Detailed timing fields report zero.
 omit-detail-timings = []
+# Opt-in thread-local engine work counters (`take_work_counts`). Off by default.
+perf-counters = []
 shadow-continuous = ["serialization"]
 paranoid-invariants = []
 dhat-heap = []

@@ -361,6 +361,9 @@ impl EffectExecutor for ExileEffect {
                     .position(|entry| entry.is_ability && entry.ability_id == Some(id))
                 {
                     let entry = game.stack.remove(index);
+                    if index < game.stack.len() {
+                        game.mark_stack_entries_edited();
+                    }
                     crate::effects::stack::record_departed_ability_entry(game, &entry);
                     crate::effects::stack::discard_departed_ability_copy_object(game, &entry);
                     removed.push(id);

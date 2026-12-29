@@ -3815,6 +3815,7 @@ impl TurnRunner {
         };
 
         loop {
+            crate::game_loop::check_turn_deadline()?;
             // CR 603.2, 603.10: events that already happened (combat damage
             // removing loyalty counters, the previous check's actions) trigger
             // against the game as it was then. Match them before this check's

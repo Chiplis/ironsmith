@@ -189,6 +189,9 @@ impl GameState {
     }
 
     pub(crate) fn drawn_card_waits_for_announcement(&self, card: ObjectId) -> bool {
+        if self.runtime_cache.library_top_announcements.is_empty() {
+            return false;
+        }
         self.runtime_cache.library_top_announcements.values()
             .any(|boundary| boundary.drawn_cards.contains(&card))
             && self.object(card).is_some_and(|object| object.zone == Zone::Hand)

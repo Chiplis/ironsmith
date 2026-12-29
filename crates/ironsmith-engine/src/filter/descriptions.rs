@@ -36,7 +36,7 @@ pub(super) fn resolve_object_power_for_filter(
 ) -> Option<i32> {
     match reference {
         PtReference::Base => (if allow_calculated_pt {
-            game.calculated_characteristics(object.id)
+            game.calculated_characteristics_arc(object.id)
                 .and_then(|chars| chars.base_power)
         } else {
             None
@@ -64,7 +64,7 @@ pub(super) fn resolve_layered_object_power_for_filter(
             .and_then(|chars| chars.base_power)
             .or_else(|| {
                 allow_calculated_pt
-                    .then(|| game.calculated_characteristics(object.id))
+                    .then(|| game.calculated_characteristics_arc(object.id))
                     .flatten()
                     .and_then(|chars| chars.base_power)
             })
@@ -94,7 +94,7 @@ pub(super) fn resolve_layered_object_toughness_for_filter(
             .and_then(|chars| chars.base_toughness)
             .or_else(|| {
                 allow_calculated_pt
-                    .then(|| game.calculated_characteristics(object.id))
+                    .then(|| game.calculated_characteristics_arc(object.id))
                     .flatten()
                     .and_then(|chars| chars.base_toughness)
             })

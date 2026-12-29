@@ -280,15 +280,17 @@ mod emerge_receipt_payment_boundary_tests {
 
 /// Expand a ManaCost into individual pips, expanding X pips by the chosen value.
 /// Also applies hybrid_choices to replace multi-symbol pips with the chosen symbol.
-pub(super) fn expand_mana_cost_to_pips(
+/// Returns `None` if generic/X expansion exceeds `MAX_EXPANDED_GENERIC_PIPS`.
+pub(super) fn try_expand_mana_cost_to_pips(
     cost: &crate::mana::ManaCost,
     x_value: usize,
     hybrid_choices: &[(usize, crate::mana::ManaSymbol)],
-) -> Vec<Vec<crate::mana::ManaSymbol>> {
+) -> Option<Vec<Vec<crate::mana::ManaSymbol>>> {
     use crate::mana::ManaSymbol;
 
     let mut constrained = Vec::new();
     let mut generic = Vec::new();
+    let mut total_generic = 0usize;
     for (index, pip) in cost.pips().iter().enumerate() {
         let units = if pip.contains(&ManaSymbol::X) {
             x_value
@@ -307,10 +309,23 @@ pub(super) fn expand_mana_cost_to_pips(
             }
             continue;
         };
+        total_generic = total_generic.saturating_add(units);
+        if total_generic > crate::mana::MAX_EXPANDED_GENERIC_PIPS {
+            return None;
+        }
         generic.extend((0..units).map(|_| vec![ManaSymbol::Generic(1)]));
     }
     constrained.extend(generic);
-    constrained
+    Some(constrained)
+}
+
+#[cfg(test)]
+pub(super) fn expand_mana_cost_to_pips(
+    cost: &crate::mana::ManaCost,
+    x_value: usize,
+    hybrid_choices: &[(usize, crate::mana::ManaSymbol)],
+) -> Vec<Vec<crate::mana::ManaSymbol>> {
+    try_expand_mana_cost_to_pips(cost, x_value, hybrid_choices).unwrap_or_default()
 }
 
 /// Expand a ManaCost into display pips for the UI overlay.
@@ -322,7 +337,7 @@ pub fn expand_mana_cost_to_display_pips(
     cost: &crate::mana::ManaCost,
     x_value: usize,
 ) -> Vec<Vec<crate::mana::ManaSymbol>> {
-    expand_mana_cost_to_pips(cost, x_value, &[])
+    try_expand_mana_cost_to_pips(cost, x_value, &[]).unwrap_or_default()
 }
 
 pub fn mana_ability_is_undo_safe(game: &GameState, source: ObjectId, ability_index: usize) -> bool {
@@ -1552,6 +1567,7 @@ fn apply_mana_payment_plan_response_inner(
             // CR 601 proposal and let its caller continue that resolution.
             return Err(GameLoopError::ActionCancelled("effect-driven spell payment canceled".into()));
         }
+        decision_maker.on_action_cancelled(game, "mana payment canceled");
         return advance_priority_with_dm(game, trigger_queue, decision_maker);
     }
 
@@ -5685,6 +5701,9 @@ fn run_priority_part<D: DecisionMaker>(
     let before = (game.clone(), trigger_queue.clone());
     let mut next = cursor.clone();
     let progress = run_priority_window(game, trigger_queue, &mut capture, &mut next, segment);
+    if matches!(&progress, Err(GameLoopError::DeadlineExceeded)) {
+        return progress;
+    }
     if let Some(prompt) = capture.suspension() {
         game.restore_execution_checkpoint(before.0, true);
         *trigger_queue = before.1;
@@ -5712,6 +5731,7 @@ fn run_priority_window(
     };
 
     loop {
+        check_turn_deadline()?;
         // Use decision maker for triggered ability target selection
         let progress = advance_priority_with_dm(game, trigger_queue, decision_maker)?;
 
@@ -5723,6 +5743,7 @@ fn run_priority_window(
                 // Handle context-based decisions in a loop
                 let mut current_ctx = ctx;
                 loop {
+                    check_turn_deadline()?;
                     let auto_passed = should_auto_pass_ctx(&current_ctx);
                     let result = if auto_passed {
                         use super::loop_shortcut::{CallSpec, RecordingDm, begin, finish};
@@ -6433,9 +6454,7 @@ fn apply_priority_pass(
             let resolved_signature = observes
                 .then(|| {
                     game.stack.last().and_then(|entry| {
-                        super::mandatory_loop::MandatoryProcedureObservation::from_stack_entry(
-                            game, entry,
-                        )
+                        state.mandatory_loop.observe_stack_entry(game, entry)
                     })
                 })
                 .flatten();
@@ -6461,9 +6480,15 @@ fn apply_priority_pass(
             // State triggers created at an instruction boundary can still
             // be in the deferred queue until the next priority checkpoint.
             // Include those in the loop proof, without draining them.
-            let deferred_states = game.effect_store.pending_trigger_entries.iter()
-                .filter(|entry| observes && entry.triggering_event.kind() == crate::events::EventKind::StateTrigger);
-            let queued_signatures = trigger_queue
+            let deferred_states = game
+                .effect_store
+                .pending_trigger_entries
+                .iter()
+                .filter(|entry| {
+                    observes
+                        && entry.triggering_event.kind() == crate::events::EventKind::StateTrigger
+                });
+            let queued_entries = trigger_queue
                 .entries
                 .iter()
                 .skip(if observes {
@@ -6471,16 +6496,10 @@ fn apply_priority_pass(
                 } else {
                     usize::MAX
                 })
-                .chain(deferred_states)
-                .map(|entry| {
-                    super::mandatory_loop::MandatoryProcedureObservation::from_trigger_entry(
-                        game, entry,
-                    )
-                })
-                .collect::<Vec<_>>();
+                .chain(deferred_states);
             if let Some(controllers) = state
                 .mandatory_loop
-                .observe_resolution(resolved_signature, queued_signatures)?
+                .observe_resolution_for_triggers(game, resolved_signature, queued_entries)?
             {
                 game.mark_mandatory_loop_draw_for(controllers);
                 perf.priority_result = "game_over".to_string();

@@ -258,6 +258,22 @@ fn advance_priority_unrecorded(
     };
     perf.priority_player = Some(priority_player.index() as u8);
 
+    if decision_maker.should_pass_priority_fast(game, priority_player) {
+        let mut ctx = crate::decisions::context::PriorityContext::new(
+            game,
+            priority_player,
+            vec![LegalAction::PassPriority],
+        )
+        .map_err(crate::effects::ExecutionError::ContinuousDiscovery)?;
+        ctx.analysis_complete = false;
+        perf.total_ms = total_started_at.elapsed_ms();
+        perf.result_kind = "fast_pass_priority".to_string();
+        store_priority_advance_perf(perf);
+        return Ok(GameProgress::NeedsDecisionCtx(
+            crate::decisions::context::DecisionContext::Priority(ctx),
+        ));
+    }
+
     // Enumeration reads calculated characteristics for every object, and that
     // read is served from cache only while the continuous state is clean.
     // Putting triggers on the stack above dirties it, so without this the whole
@@ -416,6 +432,9 @@ fn proven_bounded_menu(
     let mut proven = Vec::new();
     let mut settled = Vec::new();
     for source in sources {
+        if crate::game_loop::turn_deadline_exceeded() {
+            break;
+        }
         let mut session = crate::decision::ManaAnalysisSession::menu_bound();
         let (found, complete) = session.run_for_game(game, budget, || match source {
             Some(source) => crate::decision::compute_actions_for_source(game, player, Some(source)),
@@ -538,6 +557,37 @@ pub fn analyze_priority_context(
     priority_player: PlayerId,
 ) -> Result<crate::decisions::context::PriorityContext, GameLoopError> {
     let priority_players = game.priority_team_players();
+    if priority_analysis_bounded() && priority_analysis_bounded_proof_budget() == 0 {
+        let mut session = crate::decision::ManaAnalysisSession::default();
+        let (result, complete) = session.run_for_game(game, usize::MAX, || {
+            crate::decision::with_bounded_payment_recheck(true, || -> Result<Vec<LegalAction>, GameLoopError> {
+                let mut actions = Vec::new();
+                for &player in &priority_players {
+                    for action in compute_legal_actions(game, player)? {
+                        if !actions.contains(&action) {
+                            actions.push(action);
+                        }
+                    }
+                }
+                for &player in &priority_players {
+                    for action in compute_commander_actions(game, player)? {
+                        if !actions.contains(&action) {
+                            actions.push(action);
+                        }
+                    }
+                }
+                Ok(actions)
+            })
+        });
+        if complete && session.failure().is_none() {
+            return crate::decisions::context::PriorityContext::new(
+                game,
+                priority_player,
+                result?,
+            )
+            .map_err(|err| GameLoopError::from(crate::effects::ExecutionError::ContinuousDiscovery(err)));
+        }
+    }
     // Reuse the first menu's allocation. Keep the earliest occurrence
     // across payment routes and teammates, including nonadjacent duplicates.
     let mut menus = priority_players.iter().copied();

@@ -583,6 +583,10 @@ struct RootFacts {
     optional_spell_cost_provider: Option<bool>,
     simple_mana_analysis:
         Vec<(PlayerId, std::sync::Arc<crate::derived_view::SimpleBattlefieldManaAnalysis>)>,
+    /// `GameState::player_mana_life_payments(payer)` per player on this root.
+    mana_life_payments: Vec<(PlayerId, crate::mana::ManaLifePayments)>,
+    /// Unconstrained `tally_bound` supply `(units, activation_mana)` per player.
+    tally_supply: Vec<(PlayerId, Option<(Vec<u8>, usize)>)>,
     /// Complete caster-or-assist answers after selecting the spell's price.
     cast_payments: Vec<CastPayment>,
     /// `payment_may_be_possible` per exact request.
@@ -808,6 +812,44 @@ pub(crate) fn root_simple_mana_analysis(
     )
 }
 
+pub(crate) fn root_mana_life_payments(
+    game: &GameState,
+    player: PlayerId,
+    compute: impl FnOnce() -> crate::mana::ManaLifePayments,
+) -> crate::mana::ManaLifePayments {
+    root_fact(
+        game,
+        |facts| {
+            facts
+                .mana_life_payments
+                .iter()
+                .find(|(known, _)| *known == player)
+                .map(|(_, payments)| *payments)
+        },
+        compute,
+        |facts, payments| facts.mana_life_payments.push((player, payments)),
+    )
+}
+
+pub(crate) fn root_tally_supply(
+    game: &GameState,
+    player: PlayerId,
+    compute: impl FnOnce() -> Option<(Vec<u8>, usize)>,
+) -> Option<(Vec<u8>, usize)> {
+    root_fact(
+        game,
+        |facts| {
+            facts
+                .tally_supply
+                .iter()
+                .find(|(known, _)| *known == player)
+                .map(|(_, supply)| supply.clone())
+        },
+        compute,
+        |facts, supply| facts.tally_supply.push((player, supply)),
+    )
+}
+
 thread_local! {
     static BOUNDED_RECHECK: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
@@ -920,6 +962,7 @@ pub(super) fn check_payment(game: &GameState, request: &crate::mana_payment::Man
         fn drop(&mut self) { SESSION.with(|slot| *slot.borrow_mut() = self.0.take()); }
     }
     let mut restore = Restore(SESSION.with(|slot| slot.borrow_mut().take()));
+    let skip_gate = menu_session && game.continuous_state_is_clean();
     if !bound {
         // A hypothetical game inside a menu session has no stable identity to
         // keep a frontier under. Give it this slice's budget; an unfinished
@@ -930,7 +973,11 @@ pub(super) fn check_payment(game: &GameState, request: &crate::mana_payment::Man
                 session.suspensions = session.suspensions.saturating_add(1);
                 return false;
             }
-            let mut search = crate::mana_payment::ManaPaymentAnalysis::check(game, request.clone());
+            let mut search = if skip_gate {
+                crate::mana_payment::ManaPaymentAnalysis::check_after_affordability_gate(game, request.clone())
+            } else {
+                crate::mana_payment::ManaPaymentAnalysis::check(game, request.clone())
+            };
             let result = search.step(session.remaining);
             session.remaining = session.remaining.saturating_sub(search.last_slice_units().max(1));
             return match result {
@@ -948,7 +995,12 @@ pub(super) fn check_payment(game: &GameState, request: &crate::mana_payment::Man
     let context = session.active_context.clone();
     let index = session.payment_searches.iter().position(|(kind, key, _)| *kind == context && key == request)
         .unwrap_or_else(|| {
-            session.payment_searches.push((context.clone(), request.clone(), PaymentSearch::Running(Box::new(crate::mana_payment::ManaPaymentAnalysis::check(game, request.clone())))));
+            let search = if skip_gate {
+                crate::mana_payment::ManaPaymentAnalysis::check_after_affordability_gate(game, request.clone())
+            } else {
+                crate::mana_payment::ManaPaymentAnalysis::check(game, request.clone())
+            };
+            session.payment_searches.push((context.clone(), request.clone(), PaymentSearch::Running(Box::new(search))));
             session.payment_searches.len() - 1
         });
     if session.remaining == 0 {

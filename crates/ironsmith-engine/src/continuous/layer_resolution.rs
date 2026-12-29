@@ -107,18 +107,20 @@ pub(super) fn calculate_with_layers(
     use crate::dependency::sort_layer_effects_with_baseline_and_started_groups;
 
     let mut chars = initial_characteristics(object, ctx.game.turn.turn_number, Some(ctx.game));
-    if chars.world_supertype_since.is_some() {
-        chars.world_supertype_since = ctx.effects.get_entry_timestamp(object.id).or(Some(0));
+    if chars.world_supertype_since().is_some() {
+        let since = ctx.effects.get_entry_timestamp(object.id).or(Some(0));
+        chars.set_world_supertype_since(since);
     }
     let calc_guard = CharacteristicCalculationGuard::begin(ctx.game, object.id, &chars);
-    let mut started_groups = HashSet::new();
+    let mut started_groups = rustc_hash::FxHashSet::default();
 
     // Get all effects sorted by layer/sublayer/timestamp
     let effects = ctx.effects.effects_sorted();
     let mut all_effects: Option<Vec<ContinuousEffect>> = None;
 
     // Group effects by layer for dependency-aware sorting within each layer
-    let mut effects_by_layer: HashMap<Layer, Vec<&ContinuousEffect>> = HashMap::with_capacity(7);
+    let mut effects_by_layer: rustc_hash::FxHashMap<Layer, Vec<&ContinuousEffect>> =
+        rustc_hash::FxHashMap::with_capacity_and_hasher(7, Default::default());
     for effect in &effects {
         effects_by_layer
             .entry(effect.modification.layer())
@@ -218,7 +220,7 @@ pub(super) fn calculate_with_layers(
                     .expect("tracked sources should exist when source tracking is enabled"),
             )
         } else {
-            HashMap::new()
+            rustc_hash::FxHashMap::default()
         };
 
         // Apply dependency-aware sorting within this layer
@@ -374,9 +376,9 @@ pub(super) fn calculate_with_layers(
                     chars.static_abilities = extract_static_abilities(&chars.abilities).into();
                 }
                 Modification::SetName(name) => {
-                    chars.name_set_timestamp = Some(effect.timestamp);
+                    chars.set_name_set_timestamp(Some(effect.timestamp));
                     chars.name = name.clone().into();
-                    chars.alternate_name = None;
+                    chars.set_alternate_name(None);
                 }
                 Modification::InsertNameWords {
                     words,
@@ -850,7 +852,7 @@ pub(super) fn apply_layer_7_effects(
     chars: &mut CalculatedCharacteristics,
     _abilities_removed: bool,
     calc_guard: &CharacteristicCalculationGuard,
-    started_groups: &mut HashSet<ContinuousEffectGroupId>,
+    started_groups: &mut rustc_hash::FxHashSet<ContinuousEffectGroupId>,
     level_pt: Option<(i32, i32, Option<u64>)>,
 ) {
     use crate::dependency::needs_baseline_dependency_sort;
@@ -894,7 +896,7 @@ pub(super) fn apply_layer_7_effects(
                 .expect("tracked sources should exist when source tracking is enabled"),
         )
     } else {
-        HashMap::new()
+        rustc_hash::FxHashMap::default()
     };
 
     // Sort by sublayer with dependency handling inside each sublayer.
@@ -944,6 +946,8 @@ pub(super) fn apply_layer_7_effects(
         .unwrap_or(0)
         .max(level_pt.and_then(|(_, _, grant)| grant).unwrap_or(0));
     let mut pending_level_pt = level_pt.map(|(power, toughness, _)| (power, toughness));
+    let mut numeric_range_error = chars.numeric_range_error();
+    let mut numeric_choice_error = chars.numeric_choice_error();
 
     // Apply in order, interleaving counters at the right point in 7c
     for effect in &pt_effects {
@@ -1015,11 +1019,14 @@ pub(super) fn apply_layer_7_effects(
                     ctx.game,
                     &mut power,
                     &mut toughness,
-                    &mut chars.numeric_range_error,
+                    &mut numeric_range_error,
                 );
                 counters_applied = true;
                 chars.power = power;
                 chars.toughness = toughness;
+                if numeric_range_error.is_some() {
+                    chars.set_numeric_range_error(numeric_range_error);
+                }
                 calc_guard.update(chars);
             }
         }
@@ -1032,11 +1039,14 @@ pub(super) fn apply_layer_7_effects(
                 ctx.game,
                 &mut power,
                 &mut toughness,
-                &mut chars.numeric_range_error,
+                &mut numeric_range_error,
             );
             counters_applied = true;
             chars.power = power;
             chars.toughness = toughness;
+            if numeric_range_error.is_some() {
+                chars.set_numeric_range_error(numeric_range_error);
+            }
             calc_guard.update(chars);
         }
 
@@ -1047,8 +1057,8 @@ pub(super) fn apply_layer_7_effects(
                     value,
                     super::value_context::LayerValueContext::new(ctx, effect.source, effect.controller)
                         .with_numeric_origin(effect.originating_ability.as_ref().map(|origin| &origin.ability)),
-                    &mut chars.numeric_range_error,
-                    &mut chars.numeric_choice_error,
+                    &mut numeric_range_error,
+                    &mut numeric_choice_error,
                 ));
             }
             Modification::SetToughness { value, .. } => {
@@ -1056,8 +1066,8 @@ pub(super) fn apply_layer_7_effects(
                     value,
                     super::value_context::LayerValueContext::new(ctx, effect.source, effect.controller)
                         .with_numeric_origin(effect.originating_ability.as_ref().map(|origin| &origin.ability)),
-                    &mut chars.numeric_range_error,
-                    &mut chars.numeric_choice_error,
+                    &mut numeric_range_error,
+                    &mut numeric_choice_error,
                 ));
             }
             Modification::SetPowerToughness {
@@ -1070,8 +1080,8 @@ pub(super) fn apply_layer_7_effects(
                         value,
                         super::value_context::LayerValueContext::new(ctx, effect.source, effect.controller)
                             .with_numeric_origin(effect.originating_ability.as_ref().map(|origin| &origin.ability)),
-                        &mut chars.numeric_range_error,
-                        &mut chars.numeric_choice_error,
+                        &mut numeric_range_error,
+                        &mut numeric_choice_error,
                     )
                 };
                 power = Some(resolve(p));
@@ -1081,7 +1091,7 @@ pub(super) fn apply_layer_7_effects(
                 add_pt_checked(
                     &mut power,
                     i128::from(*delta),
-                    &mut chars.numeric_range_error,
+                    &mut numeric_range_error,
                     "power",
                 );
             }
@@ -1089,7 +1099,7 @@ pub(super) fn apply_layer_7_effects(
                 add_pt_checked(
                     &mut toughness,
                     i128::from(*delta),
-                    &mut chars.numeric_range_error,
+                    &mut numeric_range_error,
                     "toughness",
                 );
             }
@@ -1100,13 +1110,13 @@ pub(super) fn apply_layer_7_effects(
                 add_pt_checked(
                     &mut power,
                     i128::from(*dp),
-                    &mut chars.numeric_range_error,
+                    &mut numeric_range_error,
                     "power",
                 );
                 add_pt_checked(
                     &mut toughness,
                     i128::from(*dt),
-                    &mut chars.numeric_range_error,
+                    &mut numeric_range_error,
                     "toughness",
                 );
             }
@@ -1119,8 +1129,8 @@ pub(super) fn apply_layer_7_effects(
                         value,
                         super::value_context::LayerValueContext::new(ctx, effect.source, effect.controller)
                             .with_numeric_origin(effect.originating_ability.as_ref().map(|origin| &origin.ability)),
-                        &mut chars.numeric_range_error,
-                        &mut chars.numeric_choice_error,
+                        &mut numeric_range_error,
+                        &mut numeric_choice_error,
                     )
                 };
                 let dp = resolve(power_value);
@@ -1128,20 +1138,20 @@ pub(super) fn apply_layer_7_effects(
                 add_pt_checked(
                     &mut power,
                     i128::from(dp),
-                    &mut chars.numeric_range_error,
+                    &mut numeric_range_error,
                     "power",
                 );
                 add_pt_checked(
                     &mut toughness,
                     i128::from(dt),
-                    &mut chars.numeric_range_error,
+                    &mut numeric_range_error,
                     "toughness",
                 );
             }
             Modification::ModifyPowerToughnessByCreatureTypes { power: dp, toughness: dt } => {
                 let count = crate::continuous::creature_type_count(&chars.subtypes);
-                add_pt_checked(&mut power, dp.delta(count), &mut chars.numeric_range_error, "power");
-                add_pt_checked(&mut toughness, dt.delta(count), &mut chars.numeric_range_error, "toughness");
+                add_pt_checked(&mut power, dp.delta(count), &mut numeric_range_error, "power");
+                add_pt_checked(&mut toughness, dt.delta(count), &mut numeric_range_error, "toughness");
             }
             Modification::ModifyPowerToughnessByColorCount {
                 power_multiplier,
@@ -1151,13 +1161,13 @@ pub(super) fn apply_layer_7_effects(
                 add_pt_checked(
                     &mut power,
                     i128::from(*power_multiplier).saturating_mul(i128::from(color_count)),
-                    &mut chars.numeric_range_error,
+                    &mut numeric_range_error,
                     "power",
                 );
                 add_pt_checked(
                     &mut toughness,
                     i128::from(*toughness_multiplier).saturating_mul(i128::from(color_count)),
-                    &mut chars.numeric_range_error,
+                    &mut numeric_range_error,
                     "toughness",
                 );
             }
@@ -1208,6 +1218,12 @@ pub(super) fn apply_layer_7_effects(
 
         chars.power = power;
         chars.toughness = toughness;
+        if numeric_range_error.is_some() {
+            chars.set_numeric_range_error(numeric_range_error);
+        }
+        if numeric_choice_error.is_some() {
+            chars.set_numeric_choice_error(numeric_choice_error);
+        }
         if effect_sublayer.is_some_and(|layer| layer <= PtSublayer::Setting) {
             chars.record_base_pt();
         }
@@ -1229,12 +1245,18 @@ pub(super) fn apply_layer_7_effects(
             ctx.game,
             &mut power,
             &mut toughness,
-            &mut chars.numeric_range_error,
+            &mut numeric_range_error,
         );
     }
 
     chars.power = power;
     chars.toughness = toughness;
+    if numeric_range_error.is_some() {
+        chars.set_numeric_range_error(numeric_range_error);
+    }
+    if numeric_choice_error.is_some() {
+        chars.set_numeric_choice_error(numeric_choice_error);
+    }
     calc_guard.update(chars);
 }
 
@@ -1305,7 +1327,7 @@ pub(super) fn effect_applies_to(
 
 pub(super) fn effect_applies_to_or_started(
     effect: &ContinuousEffect,
-    started_groups: &HashSet<ContinuousEffectGroupId>,
+    started_groups: &rustc_hash::FxHashSet<ContinuousEffectGroupId>,
     object: &Object,
     chars: &CalculatedCharacteristics,
     ctx: &CalculationContext,
@@ -1374,7 +1396,7 @@ pub(super) fn count_retained_tagged_snapshot_matches(
         return None;
     }
 
-    let mut seen = std::collections::HashSet::new();
+    let mut seen = rustc_hash::FxHashSet::default();
     let count = filter
         .tagged_constraints
         .iter()
@@ -1720,6 +1742,41 @@ impl BaselineScope {
 /// naming `Hand` and `Library`, and those zones come back in here. A filter
 /// that names no zone at all is unrestricted rather than implicitly a
 /// battlefield filter, so it gives up the narrowing instead of guessing.
+fn add_filter_to_baseline_scope(
+    filter: &ObjectFilter,
+    source: ObjectId,
+    scope: &mut BaselineScope,
+) -> bool {
+    if filter_requires_layered_clone_fallback(filter) {
+        return false;
+    }
+    if let Some(id) = filter.specific {
+        if !scope.ids.contains(&id) {
+            scope.ids.push(id);
+        }
+        return true;
+    }
+    if filter.source {
+        if !scope.ids.contains(&source) {
+            scope.ids.push(source);
+        }
+        return true;
+    }
+    if let Some(zone) = filter.zone {
+        if !scope.zones.contains(&zone) {
+            scope.zones.push(zone);
+        }
+        return true;
+    }
+    if !filter.any_of.is_empty() {
+        return filter
+            .any_of
+            .iter()
+            .all(|branch| add_filter_to_baseline_scope(branch, source, scope));
+    }
+    false
+}
+
 pub(super) fn baseline_scope(effects: &[ContinuousEffect]) -> BaselineScope {
     let mut scope = BaselineScope {
         everything: false,
@@ -1733,6 +1790,14 @@ pub(super) fn baseline_scope(effects: &[ContinuousEffect]) -> BaselineScope {
             && !scope.ids.contains(&effect.source_controller_context_host())
         {
             scope.ids.push(effect.source_controller_context_host());
+        }
+        if let EffectSourceType::Resolution { locked_targets } = &effect.source_type {
+            for &id in locked_targets {
+                if !scope.ids.contains(&id) {
+                    scope.ids.push(id);
+                }
+            }
+            continue;
         }
         match &effect.applies_to {
             // An attachment names itself here; whatever it is attached to is a
@@ -1749,17 +1814,12 @@ pub(super) fn baseline_scope(effects: &[ContinuousEffect]) -> BaselineScope {
                 }
             }
             EffectTarget::AllPermanents | EffectTarget::AllCreatures => {}
-            EffectTarget::Filter(filter) => match filter.zone {
-                Some(zone) => {
-                    if !scope.zones.contains(&zone) {
-                        scope.zones.push(zone);
-                    }
-                }
-                None => {
+            EffectTarget::Filter(filter) => {
+                if !add_filter_to_baseline_scope(filter, effect.source, &mut scope) {
                     scope.everything = true;
                     return scope;
                 }
-            },
+            }
         }
     }
     scope
@@ -1773,7 +1833,7 @@ pub(super) fn build_layer_baseline(
     game: &crate::game_state::GameState,
     layer: Layer,
     sublayer: Option<PtSublayer>,
-) -> HashMap<ObjectId, CalculatedCharacteristics> {
+) -> rustc_hash::FxHashMap<ObjectId, CalculatedCharacteristics> {
     let mut filtered: Vec<ContinuousEffect> = Vec::with_capacity(effects.len());
     for effect in effects {
         let effect_layer = effect.modification.layer();
@@ -1795,7 +1855,7 @@ pub(super) fn build_layer_baseline(
     }
 
     let scope = baseline_scope(effects);
-    let mut baseline = HashMap::with_capacity(objects.len());
+    let mut baseline = rustc_hash::FxHashMap::with_capacity_and_hasher(objects.len(), Default::default());
     for &id in objects.keys() {
         if !objects.get(&id).is_some_and(|object| scope.covers(object)) {
             continue;
@@ -1824,8 +1884,8 @@ pub(super) fn build_object_baseline_for_ids(
     game: &crate::game_state::GameState,
     layer: Layer,
     sublayer: Option<PtSublayer>,
-    ids: &HashSet<ObjectId>,
-) -> HashMap<ObjectId, CalculatedCharacteristics> {
+    ids: &rustc_hash::FxHashSet<ObjectId>,
+) -> rustc_hash::FxHashMap<ObjectId, CalculatedCharacteristics> {
     let mut filtered: Vec<ContinuousEffect> = Vec::with_capacity(effects.len());
     for effect in effects {
         let effect_layer = effect.modification.layer();
@@ -1846,7 +1906,7 @@ pub(super) fn build_object_baseline_for_ids(
         }
     }
 
-    let mut baseline = HashMap::with_capacity(ids.len());
+    let mut baseline = rustc_hash::FxHashMap::with_capacity_and_hasher(ids.len(), Default::default());
     for &id in ids {
         if !objects.contains_key(&id) {
             continue;
@@ -1908,7 +1968,7 @@ pub(super) fn layer_needs_source_activity_tracking<'a>(
 /// this internal invariant is not a substitute for discovery error handling.
 pub(crate) fn bind_effect_controller_to_layer_frame<'a>(
     effect: &'a ContinuousEffect,
-    frame: &HashMap<ObjectId, CalculatedCharacteristics>,
+    frame: &rustc_hash::FxHashMap<ObjectId, CalculatedCharacteristics>,
 ) -> std::borrow::Cow<'a, ContinuousEffect> {
     if !effect.has_source_controller_context() {
         return std::borrow::Cow::Borrowed(effect);
@@ -1924,8 +1984,8 @@ pub(crate) fn bind_effect_controller_to_layer_frame<'a>(
 
 pub(super) fn tracked_source_ids_for_layer(
     layer_effects: &[&ContinuousEffect],
-) -> HashSet<ObjectId> {
-    let mut ids = HashSet::new();
+) -> rustc_hash::FxHashSet<ObjectId> {
+    let mut ids = rustc_hash::FxHashSet::default();
     for effect in layer_effects {
         if effect.originating_static_ability.is_some() {
             ids.insert(effect.source_controller_context_host());
@@ -1939,7 +1999,7 @@ pub(super) fn tracked_source_ids_for_layer(
 
 pub(super) fn effect_source_is_active(
     effect: &ContinuousEffect,
-    source_state: &HashMap<ObjectId, CalculatedCharacteristics>,
+    source_state: &rustc_hash::FxHashMap<ObjectId, CalculatedCharacteristics>,
 ) -> bool {
     let Some(originating_static_ability) = &effect.originating_static_ability else {
         return true;
@@ -1982,7 +2042,7 @@ pub(super) fn effect_source_is_active(
 }
 
 pub(super) fn advance_layer_source_state(
-    source_state: &mut HashMap<ObjectId, CalculatedCharacteristics>,
+    source_state: &mut rustc_hash::FxHashMap<ObjectId, CalculatedCharacteristics>,
     effect: &ContinuousEffect,
     objects: &ObjectMap,
     battlefield: &[ObjectId],
@@ -2022,13 +2082,13 @@ pub(super) fn advance_layer_source_state(
 }
 
 pub(super) fn advance_layer_batch_source_state(
-    source_state: &mut HashMap<ObjectId, CalculatedCharacteristics>,
+    source_state: &mut rustc_hash::FxHashMap<ObjectId, CalculatedCharacteristics>,
     effect: &ContinuousEffect,
     objects: &ObjectMap,
     battlefield: &[ObjectId],
     commanders: &HashSet<ObjectId>,
     game: &crate::game_state::GameState,
-    started_groups_by_object: &HashSet<(ContinuousEffectGroupId, ObjectId)>,
+    started_groups_by_object: &rustc_hash::FxHashSet<(ContinuousEffectGroupId, ObjectId)>,
     source_active: bool,
 ) {
     let tracked_ids: Vec<ObjectId> = source_state.keys().copied().collect();

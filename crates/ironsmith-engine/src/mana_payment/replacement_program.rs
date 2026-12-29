@@ -58,6 +58,62 @@ impl CompiledManaReplacements {
 
     fn compile_inner(game: &GameState, hypothetical: bool) -> Option<Self> {
         let manager = &game.effect_store.replacement_effects;
+        // Fast path: when the manager's static publication is already current
+        // for this clean state, query the EventKind candidate index directly
+        // instead of regenerating every replacement source in the game.
+        if game.replacement_publication_is_current() {
+            let mut positions: Vec<u32> = manager
+                .event_kind_candidates(EventKind::ManaAdded)
+                .to_vec();
+            if !hypothetical {
+                positions.extend(manager.event_kind_candidates(EventKind::BecomeTapped).iter().copied());
+                positions.extend(manager.event_kind_candidates(EventKind::AbilityActivated).iter().copied());
+                positions.sort_unstable();
+                positions.dedup();
+            }
+            let effects = manager.effects();
+            if effects.iter().any(|effect| effect.matcher.is_none()) {
+                return None;
+            }
+            let mut compiled = Vec::new();
+            for pos in positions {
+                let Some(effect) = effects.get(pos as usize) else { continue };
+                if matches!(effect.replacement, crate::replacement::ReplacementAction::DeclineOptional(_)) {
+                    continue;
+                }
+                let once = manager.is_one_shot(effect.id);
+                let matcher = effect.matcher.as_ref()?;
+                if hypothetical && !matcher.may_match_event_kind(EventKind::ManaAdded) { continue; }
+                if [
+                    EventKind::BecomeTapped,
+                    EventKind::ManaAdded,
+                    EventKind::AbilityActivated,
+                ]
+                .into_iter()
+                .all(|kind| !matcher.may_match_event_kind(kind))
+                {
+                    continue;
+                }
+                if !hypothetical && (matcher.may_match_event_kind(EventKind::BecomeTapped)
+                    || matcher.may_match_event_kind(EventKind::AbilityActivated))
+                {
+                    return None;
+                }
+                let predicate = matcher.mana_predicate()?;
+                if !hypothetical && GameState::object_filter_is_tap_sensitive(predicate.source_filter)
+                    || (effect.replacement.mana_transformation().is_none()
+                        && !effect.replacement.needs_mana_color_choice())
+                {
+                    return None;
+                }
+                compiled.push(CompiledReplacement {
+                    effect: effect.clone(),
+                    once,
+                    key: effect.application_key(),
+                });
+            }
+            return Some(Self { effects: compiled, hypothetical });
+        }
         let generated_ids: std::collections::HashSet<_> = manager
             .effect_sources_snapshot()
             .into_iter()
@@ -66,10 +122,9 @@ impl CompiledManaReplacements {
             })
             .collect();
         // Refresh generated occurrences rather than retaining stale manager
-        // copies. Clone only supported relevant effects, never the whole store.
-        let generated =
-            crate::replacement_ability_processor::generate_replacement_effects_from_abilities(game)
-                .ok()?;
+        // copies. Reuse the state-keyed memo so repeated checks against one
+        // unchanged state do not re-derive every replacement source.
+        let generated = game.memoized_replacement_effects_from_abilities().ok()?;
         let effects = manager
             .effects()
             .iter()

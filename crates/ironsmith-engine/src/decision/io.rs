@@ -71,6 +71,12 @@ pub trait DecisionMaker {
         true
     }
 
+    /// Optional fast-path gate checked before `refresh_continuous_state()` and
+    /// `compute_legal_actions()` in priority windows.
+    fn should_pass_priority_fast(&self, _game: &GameState, _player: PlayerId) -> bool {
+        false
+    }
+
     // ========================================================================
     // Primitive-specific methods
     // ========================================================================
@@ -556,6 +562,10 @@ impl<D: DecisionMaker + ?Sized> DecisionMaker for &mut D {
         (**self).answers_player_choices()
     }
 
+    fn should_pass_priority_fast(&self, game: &GameState, player: PlayerId) -> bool {
+        (**self).should_pass_priority_fast(game, player)
+    }
+
     fn awaiting_choice(&self) -> bool {
         (**self).awaiting_choice()
     }
@@ -722,6 +732,10 @@ impl<D: DecisionMaker + ?Sized> DecisionMaker for Box<D> {
 
     fn answers_player_choices(&self) -> bool {
         (**self).answers_player_choices()
+    }
+
+    fn should_pass_priority_fast(&self, game: &GameState, player: PlayerId) -> bool {
+        (**self).should_pass_priority_fast(game, player)
     }
 
     fn awaiting_choice(&self) -> bool {

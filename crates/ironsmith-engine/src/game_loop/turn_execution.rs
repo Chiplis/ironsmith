@@ -38,6 +38,7 @@ fn drive_turn(
     let mut runner = TurnRunner::new();
 
     loop {
+        check_turn_deadline()?;
         if let Some(prompt) = decision_maker.suspension() {
             return Ok(ExecutionProgress::Pending(prompt));
         }

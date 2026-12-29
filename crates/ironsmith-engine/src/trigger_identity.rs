@@ -11,7 +11,7 @@ pub(crate) fn hash_debug(
 
     impl<H: Hasher> std::fmt::Write for DebugHasher<'_, H> {
         fn write_str(&mut self, s: &str) -> std::fmt::Result {
-            s.hash(self.hasher);
+            self.hasher.write(s.as_bytes());
             Ok(())
         }
     }

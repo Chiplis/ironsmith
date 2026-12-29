@@ -560,7 +560,7 @@ impl CopiableValues {
             has_additional_casting_cost: chars.copy_values.as_ref().is_some_and(|v| v.has_additional_casting_cost),
             alternative_casts: chars.copy_values.as_ref().map_or_else(Vec::new, |values| values.alternative_casts.clone()),
             optional_costs: chars.copy_values.as_ref().map_or_else(Vec::new, |values| values.optional_costs.clone()),
-            name: retained_copiable_name(&chars.name, chars.alternate_name.as_deref()),
+            name: retained_copiable_name(&chars.name, chars.alternate_name()),
             mana_cost: chars.mana_cost.as_deref().cloned(),
             compiled_card_text: chars.compiled_card_text.to_string(),
             ability_labels: chars.ability_labels.to_vec(),
@@ -633,6 +633,353 @@ impl std::ops::DerefMut for ObjectSnapshot {
 impl std::fmt::Debug for ObjectSnapshot {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         self.0.fmt(f)
+    }
+}
+
+impl ObjectSnapshot {
+    /// Cached deterministic fingerprint over all snapshot fields.
+    ///
+    /// `ObjectSnapshot` wraps an immutable `Arc<ObjectSnapshotFields>` and
+    /// mutates only through `Arc::make_mut`, which dissociates any cached
+    /// `Weak` handle. Pointer addresses are never hashed into the digest.
+    /// Expensive immutable `Arc` subfields (abilities, definitions, spell
+    /// programs) are cached separately so newly captured snapshots of cards
+    /// sharing the same printed definitions avoid re-formatting `Ability` trees.
+    pub(crate) fn fingerprint(&self) -> u64 {
+        use std::cell::RefCell;
+        use std::collections::hash_map::DefaultHasher;
+        use std::hash::{Hash, Hasher};
+        use std::sync::Weak;
+
+        thread_local! {
+            static SNAP_FP: RefCell<rustc_hash::FxHashMap<usize, (Weak<ObjectSnapshotFields>, u64)>> =
+                Default::default();
+            static ABILITIES_FP: RefCell<rustc_hash::FxHashMap<usize, (Weak<Vec<Ability>>, u64)>> =
+                Default::default();
+            static ORIGINS_FP: RefCell<rustc_hash::FxHashMap<usize, (Weak<Vec<crate::continuous::AbilityOrigin>>, u64)>> =
+                Default::default();
+            static META_FP: RefCell<rustc_hash::FxHashMap<usize, (Weak<crate::object::SourceDefinitionMetadata>, u64)>> =
+                Default::default();
+            static CARD_DEF_FP: RefCell<rustc_hash::FxHashMap<usize, (Weak<crate::cards::CardDefinition>, u64)>> =
+                Default::default();
+        }
+
+        fn hash_abilities_arc(abilities: &Arc<Vec<Ability>>, hasher: &mut DefaultHasher) {
+            let key = Arc::as_ptr(abilities) as usize;
+            let fp = ABILITIES_FP.with(|cache| {
+                cache.borrow().get(&key).and_then(|(w, fp)| {
+                    w.upgrade().filter(|live| Arc::ptr_eq(live, abilities)).map(|_| *fp)
+                })
+            }).unwrap_or_else(|| {
+                let mut inner = DefaultHasher::default();
+                crate::trigger_identity::hash_debug(&mut inner, abilities.as_ref())
+                    .expect("hash-only formatting is infallible");
+                let fp = inner.finish();
+                ABILITIES_FP.with(|cache| {
+                    let mut cache = cache.borrow_mut();
+                    if cache.len() >= 4096 {
+                        cache.retain(|_, (w, _)| w.strong_count() != 0);
+                        if cache.len() >= 4096 {
+                            cache.clear();
+                        }
+                    }
+                    cache.insert(key, (Arc::downgrade(abilities), fp));
+                });
+                fp
+            });
+            fp.hash(hasher);
+        }
+
+        fn hash_copiable_values(cv: &CopiableValues, hasher: &mut DefaultHasher) {
+            crate::trigger_identity::hash_debug(hasher, &cv.definition_dependencies)
+                .expect("hash-only formatting is infallible");
+            crate::trigger_identity::hash_debug(hasher, &cv.copy_face_layout)
+                .expect("hash-only formatting is infallible");
+            cv.room_half_is_right.hash(hasher);
+            match &cv.other_copy_face {
+                Some(other) => {
+                    1u8.hash(hasher);
+                    hash_copiable_values(other, hasher);
+                }
+                None => 0u8.hash(hasher),
+            }
+            crate::trigger_identity::hash_debug(hasher, &cv.alternative_casts)
+                .expect("hash-only formatting is infallible");
+            crate::trigger_identity::hash_debug(hasher, &cv.optional_costs)
+                .expect("hash-only formatting is infallible");
+            cv.name.hash(hasher);
+            crate::trigger_identity::hash_debug(hasher, &cv.mana_cost)
+                .expect("hash-only formatting is infallible");
+            cv.compiled_card_text.hash(hasher);
+            cv.ability_labels.hash(hasher);
+            cv.power.hash(hasher);
+            cv.toughness.hash(hasher);
+            cv.card_types.hash(hasher);
+            cv.subtypes.hash(hasher);
+            cv.supertypes.hash(hasher);
+            cv.colors.hash(hasher);
+            cv.loyalty.hash(hasher);
+            cv.defense.hash(hasher);
+            hash_abilities_arc(&cv.abilities, hasher);
+            crate::trigger_identity::hash_debug(hasher, &cv.spell_effect)
+                .expect("hash-only formatting is infallible");
+            crate::trigger_identity::hash_debug(hasher, &cv.aura_attach_filter)
+                .expect("hash-only formatting is infallible");
+            cv.has_additional_casting_cost.hash(hasher);
+        }
+
+        fn hash_snapshot_map(
+            map: &std::collections::HashMap<crate::tag::TagKey, Vec<ObjectSnapshot>>,
+            hasher: &mut DefaultHasher,
+        ) {
+            if map.is_empty() {
+                0usize.hash(hasher);
+                return;
+            }
+            let mut entries: Vec<_> = map.iter().collect();
+            entries.sort_by_key(|(k, _)| k.as_str());
+            entries.len().hash(hasher);
+            for (k, vs) in entries {
+                k.hash(hasher);
+                vs.len().hash(hasher);
+                for s in vs {
+                    s.fingerprint().hash(hasher);
+                }
+            }
+        }
+
+        let key = Arc::as_ptr(&self.0) as usize;
+        if let Some(fp) = SNAP_FP.with(|cache| {
+            cache.borrow().get(&key).and_then(|(weak, fp)| {
+                weak.upgrade()
+                    .filter(|live| Arc::ptr_eq(live, &self.0))
+                    .map(|_| *fp)
+            })
+        }) {
+            return fp;
+        }
+        let s = self.0.as_ref();
+        let mut h = DefaultHasher::default();
+        crate::trigger_identity::hash_debug(&mut h, &s.stack_kind)
+            .expect("hash-only formatting is infallible");
+        s.chosen_subtype.hash(&mut h);
+        s.chosen_card_type.hash(&mut h);
+        crate::trigger_identity::hash_debug(&mut h, &s.numeric_choice_memory)
+            .expect("hash-only formatting is infallible");
+        match &s.chosen_object {
+            Some(obj) => {
+                1u8.hash(&mut h);
+                obj.fingerprint().hash(&mut h);
+            }
+            None => 0u8.hash(&mut h),
+        }
+        s.secret_chosen_subtype.hash(&mut h);
+        s.object_id.hash(&mut h);
+        s.stable_id.hash(&mut h);
+        crate::trigger_identity::hash_debug(&mut h, &s.kind)
+            .expect("hash-only formatting is infallible");
+        s.card.hash(&mut h);
+        s.controller.hash(&mut h);
+        s.owner.hash(&mut h);
+        s.name.hash(&mut h);
+        s.first_printed_set_name.hash(&mut h);
+        crate::trigger_identity::hash_debug(&mut h, &s.mana_cost)
+            .expect("hash-only formatting is infallible");
+        s.colors.hash(&mut h);
+        s.supertypes.hash(&mut h);
+        s.card_types.hash(&mut h);
+        s.subtypes.hash(&mut h);
+        s.compiled_card_text.hash(&mut h);
+        s.ability_labels.hash(&mut h);
+        s.other_face.hash(&mut h);
+        s.other_face_name.hash(&mut h);
+        crate::trigger_identity::hash_debug(&mut h, &s.linked_face_layout)
+            .expect("hash-only formatting is infallible");
+        s.linked_face_mana_value.hash(&mut h);
+        s.power.hash(&mut h);
+        s.toughness.hash(&mut h);
+        s.base_power.hash(&mut h);
+        s.base_toughness.hash(&mut h);
+        s.loyalty.hash(&mut h);
+        s.defense.hash(&mut h);
+        s.has_casting_ability.hash(&mut h);
+        hash_abilities_arc(&s.abilities, &mut h);
+        match &s.ability_origins {
+            Some(origins) => {
+                1u8.hash(&mut h);
+                let okey = Arc::as_ptr(origins) as usize;
+                let fp = ORIGINS_FP.with(|cache| {
+                    cache.borrow().get(&okey).and_then(|(w, fp)| {
+                        w.upgrade().filter(|live| Arc::ptr_eq(live, origins)).map(|_| *fp)
+                    })
+                }).unwrap_or_else(|| {
+                    let mut inner = DefaultHasher::default();
+                    crate::trigger_identity::hash_debug(&mut inner, origins.as_ref())
+                        .expect("hash-only formatting is infallible");
+                    let fp = inner.finish();
+                    ORIGINS_FP.with(|cache| {
+                        let mut cache = cache.borrow_mut();
+                        if cache.len() >= 4096 {
+                            cache.retain(|_, (w, _)| w.strong_count() != 0);
+                            if cache.len() >= 4096 {
+                                cache.clear();
+                            }
+                        }
+                        cache.insert(okey, (Arc::downgrade(origins), fp));
+                    });
+                    fp
+                });
+                fp.hash(&mut h);
+            }
+            None => 0u8.hash(&mut h),
+        }
+        s.queued_ability_slot.hash(&mut h);
+        match &s.source_definition_metadata {
+            Some(meta) => {
+                1u8.hash(&mut h);
+                let mkey = Arc::as_ptr(meta) as usize;
+                let fp = META_FP.with(|cache| {
+                    cache.borrow().get(&mkey).and_then(|(w, fp)| {
+                        w.upgrade().filter(|live| Arc::ptr_eq(live, meta)).map(|_| *fp)
+                    })
+                }).unwrap_or_else(|| {
+                    let mut inner = DefaultHasher::default();
+                    crate::trigger_identity::hash_debug(&mut inner, meta.as_ref())
+                        .expect("hash-only formatting is infallible");
+                    let fp = inner.finish();
+                    META_FP.with(|cache| {
+                        let mut cache = cache.borrow_mut();
+                        if cache.len() >= 2048 {
+                            cache.retain(|_, (w, _)| w.strong_count() != 0);
+                            if cache.len() >= 2048 {
+                                cache.clear();
+                            }
+                        }
+                        cache.insert(mkey, (Arc::downgrade(meta), fp));
+                    });
+                    fp
+                });
+                fp.hash(&mut h);
+            }
+            None => 0u8.hash(&mut h),
+        }
+        crate::trigger_identity::hash_debug(&mut h, &s.aura_attach_filter)
+            .expect("hash-only formatting is infallible");
+        hash_copiable_values(&s.copiable_values, &mut h);
+        match &s.revealed_cast_definition {
+            Some(def) => {
+                1u8.hash(&mut h);
+                let dkey = Arc::as_ptr(def) as usize;
+                let fp = CARD_DEF_FP.with(|cache| {
+                    cache.borrow().get(&dkey).and_then(|(w, fp)| {
+                        w.upgrade().filter(|live| Arc::ptr_eq(live, def)).map(|_| *fp)
+                    })
+                }).unwrap_or_else(|| {
+                    let mut inner = DefaultHasher::default();
+                    crate::trigger_identity::hash_debug(&mut inner, def.as_ref())
+                        .expect("hash-only formatting is infallible");
+                    let fp = inner.finish();
+                    CARD_DEF_FP.with(|cache| {
+                        let mut cache = cache.borrow_mut();
+                        if cache.len() >= 1024 {
+                            cache.retain(|_, (w, _)| w.strong_count() != 0);
+                            if cache.len() >= 1024 {
+                                cache.clear();
+                            }
+                        }
+                        cache.insert(dkey, (Arc::downgrade(def), fp));
+                    });
+                    fp
+                });
+                fp.hash(&mut h);
+            }
+            None => 0u8.hash(&mut h),
+        }
+        s.x_value.hash(&mut h);
+        s.stack_cast.hash(&mut h);
+        s.cast_order_this_turn.hash(&mut h);
+        crate::trigger_identity::hash_debug(&mut h, &s.mana_spent_to_cast)
+            .expect("hash-only formatting is infallible");
+        s.caster_mana_spent_to_cast.hash(&mut h);
+        crate::trigger_identity::hash_debug(&mut h, &s.mana_spent_on_x)
+            .expect("hash-only formatting is infallible");
+        crate::trigger_identity::hash_debug(&mut h, &s.optional_costs_paid)
+            .expect("hash-only formatting is infallible");
+        crate::trigger_identity::hash_debug(&mut h, &s.named_payment_outcomes)
+            .expect("hash-only formatting is infallible");
+        crate::trigger_identity::hash_debug(&mut h, &s.snow_mana_spent_to_cast)
+            .expect("hash-only formatting is infallible");
+        s.mana_sources_spent_to_cast.len().hash(&mut h);
+        for src in &s.mana_sources_spent_to_cast {
+            src.fingerprint().hash(&mut h);
+        }
+        hash_snapshot_map(&s.paid_optional_cost_objects, &mut h);
+        s.counters.hash(&mut h);
+        s.is_token.hash(&mut h);
+        s.tapped.hash(&mut h);
+        s.attacking.hash(&mut h);
+        s.blocking.hash(&mut h);
+        s.blocked_status.hash(&mut h);
+        s.attacking_alone.hash(&mut h);
+        s.blocking_alone.hash(&mut h);
+        s.goaded.hash(&mut h);
+        s.ring_bearer.hash(&mut h);
+        s.flipped.hash(&mut h);
+        s.face_down.hash(&mut h);
+        s.transform_count.hash(&mut h);
+        crate::trigger_identity::hash_debug(&mut h, &s.attached_to)
+            .expect("hash-only formatting is infallible");
+        s.attachments.hash(&mut h);
+        s.all_nonlegendary_creature_names.hash(&mut h);
+        s.attachment_snapshots.len().hash(&mut h);
+        for att in &s.attachment_snapshots {
+            att.fingerprint().hash(&mut h);
+        }
+        s.related_exiled_cards.len().hash(&mut h);
+        for (k, vs) in &s.related_exiled_cards {
+            k.hash(&mut h);
+            vs.len().hash(&mut h);
+            for rel in vs {
+                rel.fingerprint().hash(&mut h);
+            }
+        }
+        s.was_enchanted.hash(&mut h);
+        s.is_monstrous.hash(&mut h);
+        s.class_level.hash(&mut h);
+        s.case_solved.hash(&mut h);
+        s.is_prepared.hash(&mut h);
+        s.is_commander.hash(&mut h);
+        s.zone.hash(&mut h);
+        s.noted_life_total.hash(&mut h);
+        s.suspected.hash(&mut h);
+        s.custom_statuses.hash(&mut h);
+        s.named_action_history.hash(&mut h);
+        s.text_addition_sources.hash(&mut h);
+        hash_snapshot_map(&s.entry_action_objects, &mut h);
+        match &s.cast_controlled_objects {
+            Some(objs) => {
+                1u8.hash(&mut h);
+                objs.len().hash(&mut h);
+                for o in objs.iter() {
+                    o.fingerprint().hash(&mut h);
+                }
+            }
+            None => 0u8.hash(&mut h),
+        }
+        s.saddled.hash(&mut h);
+        s.discard_characteristics_undefined.hash(&mut h);
+        let fp = h.finish();
+        SNAP_FP.with(|cache| {
+            let mut cache = cache.borrow_mut();
+            if cache.len() >= 8192 {
+                cache.retain(|_, (w, _)| w.strong_count() != 0);
+                if cache.len() >= 8192 {
+                    cache.clear();
+                }
+            }
+            cache.insert(key, (Arc::downgrade(&self.0), fp));
+        });
+        fp
     }
 }
 
@@ -1270,7 +1617,7 @@ impl ObjectSnapshot {
             ability_labels: calculated.map_or_else(|| obj.ability_labels.to_vec(), |c| c.ability_labels.to_vec()),
             other_face: obj.other_face,
             other_face_name: match calculated {
-                Some(c) if obj.linked_face_layout == LinkedFaceLayout::Split => c.alternate_name.clone(),
+                Some(c) if obj.linked_face_layout == LinkedFaceLayout::Split => c.alternate_name().map(str::to_string),
                 _ => obj.other_face_name.as_ref().map(|name| name.to_owned_string()),
             },
             linked_face_layout: obj.linked_face_layout,
@@ -1365,7 +1712,7 @@ impl ObjectSnapshot {
             attachments: obj.attachments.clone(),
             all_nonlegendary_creature_names: calculated.map_or_else(
                 || crate::filter::raw_grants_creature_names(obj.id, &obj.attachments, game),
-                |c| crate::filter::grants_creature_names(&obj.attachments, c.name_set_timestamp, game)),
+                |c| crate::filter::grants_creature_names(&obj.attachments, c.name_set_timestamp(), game)),
             attachment_snapshots: Vec::new(),
             related_exiled_cards: if obj.zone == Zone::Battlefield {
                 game.related_exile_relationship_names(obj.id).into_iter().map(|name| {

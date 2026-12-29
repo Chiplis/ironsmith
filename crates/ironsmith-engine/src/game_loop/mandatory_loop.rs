@@ -4,7 +4,8 @@ use std::hash::{Hash, Hasher};
 use crate::events::EventKind;
 use crate::game_state::GameState;
 use crate::game_state::StackEntry;
-use crate::ids::{PlayerId, StableId};
+use crate::ids::{ObjectId, PlayerId, StableId};
+use crate::provenance::ProvNodeId;
 use crate::triggers::{TriggerIdentity, TriggeredAbilityEntry};
 
 mod zone_cycle;
@@ -78,7 +79,16 @@ fn player_life_totals(game: &GameState) -> Vec<i32> {
 }
 
 impl MandatoryProcedureObservation {
+    #[cfg(test)]
     pub(super) fn from_stack_entry(game: &GameState, entry: &StackEntry) -> Option<Self> {
+        Self::from_stack_entry_cached(game, entry, None)
+    }
+
+    pub(super) fn from_stack_entry_cached(
+        game: &GameState,
+        entry: &StackEntry,
+        stack_cache: Option<&mut (u64, Vec<(ObjectId, Option<ObjectId>, ProvNodeId, PlayerId, usize, u64)>)>,
+    ) -> Option<Self> {
         let source = entry
             .source_stable_id
             .or_else(|| game.object(entry.object_id).map(|object| object.stable_id))
@@ -106,6 +116,15 @@ impl MandatoryProcedureObservation {
                 }),
             },
         };
+        let blocks_mandatory_proof = entry.intervening_if.is_some()
+            || !entry.target_assignments.is_empty()
+            || entry
+                .ability_effects
+                .as_ref()
+                .is_some_and(program_contains_control_branch);
+        if blocks_mandatory_proof {
+            return None;
+        }
         let event_kind = entry.triggering_event.as_ref().map(|event| event.kind());
         Some(Self {
             signature: MandatoryProcedureSignature {
@@ -117,18 +136,15 @@ impl MandatoryProcedureObservation {
                     source,
                     entry.source_snapshot.as_ref(),
                     event_kind,
+                    stack_cache,
                 ),
             },
             life_totals: player_life_totals(game),
-            blocks_mandatory_proof: entry.intervening_if.is_some()
-                || !entry.target_assignments.is_empty()
-                || entry
-                    .ability_effects
-                    .as_ref()
-                    .is_some_and(program_contains_control_branch),
+            blocks_mandatory_proof,
         })
     }
 
+    #[cfg(test)]
     pub(super) fn from_trigger_entry(game: &GameState, entry: &TriggeredAbilityEntry) -> Self {
         Self {
             signature: MandatoryProcedureSignature {
@@ -144,6 +160,7 @@ impl MandatoryProcedureObservation {
                     entry.source_stable_id,
                     entry.source_snapshot.as_ref(),
                     Some(entry.triggering_event.kind()),
+                    None,
                 ),
             },
             life_totals: player_life_totals(game),
@@ -154,6 +171,36 @@ impl MandatoryProcedureObservation {
                 || !entry.ability.choices.is_empty()
                 || program_contains_control_branch(&entry.ability.effects),
         }
+    }
+
+    pub(super) fn trigger_matches_signature(
+        game: &GameState,
+        entry: &TriggeredAbilityEntry,
+        expected: &MandatoryProcedureSignature,
+    ) -> bool {
+        if entry.source_stable_id != expected.source
+            || entry.controller != expected.controller
+            || entry.ability.intervening_if.is_some()
+            || !entry.ability.choices.is_empty()
+            || program_contains_control_branch(&entry.ability.effects)
+        {
+            return false;
+        }
+        let kind = MandatoryProcedureKind::Triggered {
+            trigger: entry.trigger_identity,
+            event_kind: entry.triggering_event.kind(),
+            event: EventOperands::of(&entry.triggering_event),
+        };
+        if kind != expected.kind {
+            return false;
+        }
+        source_control_fingerprint(
+            game,
+            entry.source_stable_id,
+            entry.source_snapshot.as_ref(),
+            Some(entry.triggering_event.kind()),
+            None,
+        ) == expected.control_fingerprint
     }
 }
 
@@ -194,7 +241,7 @@ fn effect_contains_control_branch(effect: &crate::effect::Effect) -> bool {
 // Pointer identity is only a cache key; the resulting digest hashes every
 // Object field and never contains an address or a process-local revision key.
 thread_local! {
-    static OBJECT_FINGERPRINTS: std::cell::RefCell<std::collections::HashMap<usize,
+    static OBJECT_FINGERPRINTS: std::cell::RefCell<rustc_hash::FxHashMap<usize,
         (std::sync::Weak<crate::object::Object>, u64)>> = Default::default();
 }
 
@@ -222,58 +269,98 @@ pub(crate) fn object_control_fingerprint(object: &std::sync::Arc<crate::object::
     fingerprint
 }
 
-thread_local! {
-    static LOOKBACK_FINGERPRINTS: std::cell::RefCell<std::collections::HashMap<usize,
-        (std::sync::Weak<Vec<crate::snapshot::ObjectSnapshot>>, u64)>> = Default::default();
-}
-
-// A triggering event's look-back snapshots describe every trigger source on
-// the battlefield, and every entry queued from one event shares the list.
-// Formatting it once per stack entry per observation was nearly all of a
-// triggered mana ability's cost on a wide board. The list is digested once
-// per allocation (same cache discipline as `object_control_fingerprint`) and
-// the rest of the entry is hashed in full, so the fingerprint still covers
-// every field.
+// Hash a `StackEntry` by reference without cloning it or re-formatting its
+// immutable `Arc`-backed event snapshots and payload.
 fn hash_stack_entry(hasher: &mut DefaultHasher, entry: &StackEntry) {
-    let Some(event) = entry
-        .triggering_event
-        .as_ref()
-        .filter(|event| !event.lookback_source_snapshots().is_empty())
-    else {
-        crate::trigger_identity::hash_debug(hasher, entry)
-            .expect("hash-only formatting is infallible");
-        return;
-    };
-    let lookback = event.shared_lookback_source_snapshots();
-    let key = std::sync::Arc::as_ptr(lookback) as usize;
-    let cached = LOOKBACK_FINGERPRINTS.with(|cache| {
-        cache.borrow().get(&key).and_then(|(weak, fingerprint)| {
-            weak.upgrade()
-                .filter(|live| std::sync::Arc::ptr_eq(live, lookback))
-                .map(|_| *fingerprint)
-        })
-    });
-    let fingerprint = cached.unwrap_or_else(|| {
-        let mut inner = DefaultHasher::new();
-        crate::trigger_identity::hash_debug(&mut inner, lookback.as_ref())
-            .expect("hash-only formatting is infallible");
-        let fingerprint = inner.finish();
-        LOOKBACK_FINGERPRINTS.with(|cache| {
-            let mut cache = cache.borrow_mut();
-            // A bounded disposable cache, never a search or legality limit.
-            if cache.len() >= 1024 {
-                cache.retain(|_, (list, _)| list.strong_count() != 0);
-                if cache.len() >= 1024 { cache.clear(); }
-            }
-            cache.insert(key, (std::sync::Arc::downgrade(lookback), fingerprint));
-        });
-        fingerprint
-    });
-    let mut stripped = entry.clone();
-    stripped.triggering_event = Some(event.clone().with_lookback_source_snapshots(Vec::new()));
-    crate::trigger_identity::hash_debug(hasher, &stripped)
+    entry.object_id.hash(hasher);
+    entry.ability_id.hash(hasher);
+    crate::trigger_identity::hash_debug(hasher, &entry.ninjutsu_attack_target)
         .expect("hash-only formatting is infallible");
-    fingerprint.hash(hasher);
+    entry.controller.hash(hasher);
+    entry.provenance.hash(hasher);
+    entry.targets.hash(hasher);
+    crate::trigger_identity::hash_debug(hasher, &entry.target_assignments)
+        .expect("hash-only formatting is infallible");
+    crate::trigger_identity::hash_debug(hasher, &entry.target_distributions)
+        .expect("hash-only formatting is infallible");
+    crate::trigger_identity::hash_debug(hasher, &entry.iteration)
+        .expect("hash-only formatting is infallible");
+    entry.x_value.hash(hasher);
+    entry.activation_cost_has_x.hash(hasher);
+    entry.activation_cost_has_tap.hash(hasher);
+    crate::trigger_identity::hash_debug(hasher, &entry.mana_spent_on_activation)
+        .expect("hash-only formatting is infallible");
+    crate::trigger_identity::hash_debug(hasher, &entry.activation_mana_budget)
+        .expect("hash-only formatting is infallible");
+    crate::trigger_identity::hash_debug(hasher, &entry.ability_effects)
+        .expect("hash-only formatting is infallible");
+    crate::trigger_identity::hash_debug(hasher, &entry.linked_exile_owner)
+        .expect("hash-only formatting is infallible");
+    crate::trigger_identity::hash_debug(hasher, &entry.source_number_owner)
+        .expect("hash-only formatting is infallible");
+    crate::trigger_identity::hash_debug(hasher, &entry.mana_usage_restrictions)
+        .expect("hash-only formatting is infallible");
+    entry.mana_source_chosen_creature_type.hash(hasher);
+    entry.is_ability.hash(hasher);
+    crate::trigger_identity::hash_debug(hasher, &entry.casting_method)
+        .expect("hash-only formatting is infallible");
+    crate::trigger_identity::hash_debug(hasher, &entry.optional_costs_paid)
+        .expect("hash-only formatting is infallible");
+    entry.defending_player.hash(hasher);
+    crate::trigger_identity::hash_debug(hasher, &entry.defending_player_reference)
+        .expect("hash-only formatting is infallible");
+    entry.chosen_player.hash(hasher);
+    entry.chapter_ability_source.hash(hasher);
+    entry.battle_defeat_source.hash(hasher);
+    entry.source_stable_id.hash(hasher);
+    if let Some(snapshot) = &entry.source_snapshot {
+        1u8.hash(hasher);
+        snapshot.fingerprint().hash(hasher);
+    } else {
+        0u8.hash(hasher);
+    }
+    entry.source_name.hash(hasher);
+    if let Some(event) = &entry.triggering_event {
+        1u8.hash(hasher);
+        event.hash_control_fields(hasher);
+    } else {
+        0u8.hash(hasher);
+    }
+    entry.event_value_amount.hash(hasher);
+    entry.trigger_identity.hash(hasher);
+    entry.ability_index.hash(hasher);
+    crate::trigger_identity::hash_debug(hasher, &entry.activation_origin)
+        .expect("hash-only formatting is infallible");
+    crate::trigger_identity::hash_debug(hasher, &entry.activation_definition)
+        .expect("hash-only formatting is infallible");
+    crate::trigger_identity::hash_debug(hasher, &entry.intervening_if)
+        .expect("hash-only formatting is infallible");
+    entry.chosen_modes.hash(hasher);
+    entry.spliced_cards.hash(hasher);
+    crate::trigger_identity::hash_debug(hasher, &entry.keyword_payment_contributions)
+        .expect("hash-only formatting is infallible");
+    entry.crew_contributors.hash(hasher);
+    entry.saddle_contributors.hash(hasher);
+    if !entry.tagged_objects.is_empty() {
+        let mut tags: Vec<_> = entry.tagged_objects.iter().collect();
+        tags.sort_by_key(|(k, _)| k.as_str());
+        for (k, v) in tags {
+            k.hash(hasher);
+            v.len().hash(hasher);
+            for snapshot in v {
+                snapshot.fingerprint().hash(hasher);
+            }
+        }
+    }
+    if !entry.effect_outcomes.is_empty() {
+        let mut outcomes: Vec<_> = entry.effect_outcomes.iter().collect();
+        outcomes.sort_by_key(|(k, _)| k.0);
+        for (k, v) in outcomes {
+            k.hash(hasher);
+            crate::trigger_identity::hash_debug(hasher, v)
+                .expect("hash-only formatting is infallible");
+        }
+    }
 }
 
 fn source_control_fingerprint(
@@ -281,6 +368,7 @@ fn source_control_fingerprint(
     source: StableId,
     fallback: Option<&crate::snapshot::ObjectSnapshot>,
     repeating_event: Option<EventKind>,
+    stack_cache: Option<&mut (u64, Vec<(ObjectId, Option<ObjectId>, ProvNodeId, PlayerId, usize, u64)>)>,
 ) -> u64 {
     let mut hasher = DefaultHasher::new();
     for player in &game.players {
@@ -303,11 +391,64 @@ fn source_control_fingerprint(
             player.restricted_mana.clear();
             player.mana_source_provenance.clear();
         }
-        format!("{player:?}").hash(&mut hasher);
+        crate::trigger_identity::hash_debug(&mut hasher, &player)
+            .expect("hash-only formatting is infallible");
     }
     game.turn.hash(&mut hasher);
-    for entry in game.stack.iter().take(game.stack.len().saturating_sub(1)) {
-        hash_stack_entry(&mut hasher, entry);
+    {
+        let stack_len = game.stack.len().saturating_sub(1);
+        match stack_cache {
+            Some((cached_epoch, cached_entries)) => {
+                let epoch = game.stack_edit_epoch();
+                if *cached_epoch != epoch {
+                    cached_entries.clear();
+                    *cached_epoch = epoch;
+                }
+                if cached_entries.len() > stack_len {
+                    cached_entries.truncate(stack_len);
+                }
+                for (i, entry) in game.stack.iter().take(stack_len).enumerate() {
+                    let key = (
+                        entry.object_id,
+                        entry.ability_id,
+                        entry.provenance,
+                        entry.controller,
+                        entry.targets.len(),
+                    );
+                    let entry_hash = if let Some(&(oid, aid, prov, ctrl, tlen, h)) =
+                        cached_entries.get(i)
+                        && (oid, aid, prov, ctrl, tlen) == key
+                    {
+                        #[cfg(feature = "paranoid-invariants")]
+                        {
+                            let mut check = DefaultHasher::default();
+                            hash_stack_entry(&mut check, entry);
+                            assert_eq!(h, check.finish(), "stale stack entry hash cache at index {i}");
+                        }
+                        h
+                    } else {
+                        let mut eh = DefaultHasher::default();
+                        hash_stack_entry(&mut eh, entry);
+                        let h = eh.finish();
+                        if i < cached_entries.len() {
+                            cached_entries[i] = (key.0, key.1, key.2, key.3, key.4, h);
+                        } else {
+                            debug_assert_eq!(i, cached_entries.len());
+                            cached_entries.push((key.0, key.1, key.2, key.3, key.4, h));
+                        }
+                        h
+                    };
+                    entry_hash.hash(&mut hasher);
+                }
+            }
+            None => {
+                for entry in game.stack.iter().take(stack_len) {
+                    let mut eh = DefaultHasher::default();
+                    hash_stack_entry(&mut eh, entry);
+                    eh.finish().hash(&mut hasher);
+                }
+            }
+        }
     }
     for object_id in game.object_ids_in_deterministic_order() {
         if let Some(object) = game.shared_object(object_id) {
@@ -316,7 +457,8 @@ fn source_control_fingerprint(
     }
     if game.find_object_by_stable_id(source).is_none() {
         if let Some(snapshot) = fallback {
-            format!("{snapshot:?}").hash(&mut hasher);
+            crate::trigger_identity::hash_debug(&mut hasher, snapshot)
+                .expect("hash-only formatting is infallible");
         } else {
             source.hash(&mut hasher);
         }
@@ -408,9 +550,22 @@ pub(super) struct MandatoryLoopTracker {
     optional_action_seen: bool,
     pending_windows: Vec<HistoricalWindow>,
     history_windows: Vec<Vec<HistoricalWindow>>,
+    stack_hash_cache: (u64, Vec<(ObjectId, Option<ObjectId>, ProvNodeId, PlayerId, usize, u64)>),
 }
 
 impl MandatoryLoopTracker {
+    pub(super) fn observe_stack_entry(
+        &mut self,
+        game: &GameState,
+        entry: &StackEntry,
+    ) -> Option<MandatoryProcedureObservation> {
+        MandatoryProcedureObservation::from_stack_entry_cached(
+            game,
+            entry,
+            Some(&mut self.stack_hash_cache),
+        )
+    }
+
     pub(super) fn reset(&mut self) {
         self.zone_cycle = Default::default();
         self.reset_actions();
@@ -448,10 +603,37 @@ impl MandatoryLoopTracker {
         self.optional_action_seen = true;
     }
 
+    #[cfg(test)]
     pub(super) fn observe_resolution(
         &mut self,
         resolved: Option<MandatoryProcedureObservation>,
         queued: impl IntoIterator<Item = MandatoryProcedureObservation>,
+    ) -> Result<Option<std::collections::HashSet<PlayerId>>, super::GameLoopError> {
+        let queued: Vec<_> = queued.into_iter().collect();
+        self.observe_resolution_matching(resolved, |expected| {
+            queued.iter().any(|candidate| {
+                !candidate.blocks_mandatory_proof && candidate.signature == *expected
+            })
+        })
+    }
+
+    pub(super) fn observe_resolution_for_triggers<'a>(
+        &mut self,
+        game: &GameState,
+        resolved: Option<MandatoryProcedureObservation>,
+        queued: impl IntoIterator<Item = &'a TriggeredAbilityEntry>,
+    ) -> Result<Option<std::collections::HashSet<PlayerId>>, super::GameLoopError> {
+        self.observe_resolution_matching(resolved, |expected| {
+            queued.into_iter().any(|entry| {
+                MandatoryProcedureObservation::trigger_matches_signature(game, entry, expected)
+            })
+        })
+    }
+
+    fn observe_resolution_matching(
+        &mut self,
+        resolved: Option<MandatoryProcedureObservation>,
+        queued_matches: impl FnOnce(&MandatoryProcedureSignature) -> bool,
     ) -> Result<Option<std::collections::HashSet<PlayerId>>, super::GameLoopError> {
         let checkpoint = self.clone();
         let result = (|| {
@@ -485,9 +667,7 @@ impl MandatoryLoopTracker {
         let Some((next_expected, controllers)) = self.repeated_suffix_next_action() else {
             return Ok(None);
         };
-        if !queued.into_iter().any(|candidate| {
-            !candidate.blocks_mandatory_proof && candidate.signature == next_expected
-        }) {
+        if !queued_matches(&next_expected) {
             return Ok(None);
         }
         // Resolve historical unknowns only when they could establish a draw.

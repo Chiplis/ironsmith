@@ -2,6 +2,93 @@
 //! operation committed. A suspended operation can be replayed from its input.
 use super::{DecisionMaker, GameResult, GameState, LegalAction, ObjectId, PlayerId, Target};
 use crate::decisions::context::DecisionContext;
+use std::cell::Cell;
+use std::time::Instant;
+
+thread_local! {
+    /// Optional cooperative wall-clock deadline for headless simulation loops.
+    /// `None` (default) imposes zero syscalls and never interrupts gameplay.
+    static TURN_DEADLINE: Cell<Option<Instant>> = const { Cell::new(None) };
+}
+
+/// Set or clear the cooperative mid-turn deadline for the current thread.
+pub fn set_turn_deadline(deadline: Option<Instant>) {
+    TURN_DEADLINE.with(|slot| slot.set(deadline));
+}
+
+/// Returns the current thread-local cooperative deadline, if any.
+#[inline]
+pub fn current_turn_deadline() -> Option<Instant> {
+    TURN_DEADLINE.with(Cell::get)
+}
+
+/// RAII guard that installs a scoped cooperative deadline for the current
+/// thread and restores the previous deadline on drop. If an outer deadline is
+/// already set and earlier, the earlier deadline is preserved so inner scopes
+/// can never extend an outer game clock.
+#[derive(Debug)]
+pub struct ScopedTurnDeadline {
+    prev: Option<Instant>,
+}
+
+impl ScopedTurnDeadline {
+    /// Tightens the current thread's deadline to at most `Instant::now() + budget`.
+    #[inline]
+    pub fn new(budget: std::time::Duration) -> Self {
+        let target = Instant::now().checked_add(budget);
+        Self::from_deadline(target)
+    }
+
+    /// Tightens the current thread's deadline to at most `deadline` (if `Some`).
+    #[inline]
+    pub fn from_deadline(deadline: Option<Instant>) -> Self {
+        let prev = TURN_DEADLINE.with(|slot| {
+            let prev = slot.get();
+            let effective = match (prev, deadline) {
+                (Some(a), Some(b)) => Some(a.min(b)),
+                (Some(a), None) => Some(a),
+                (None, Some(b)) => Some(b),
+                (None, None) => None,
+            };
+            slot.set(effective);
+            prev
+        });
+        Self { prev }
+    }
+}
+
+impl Drop for ScopedTurnDeadline {
+    #[inline]
+    fn drop(&mut self) {
+        TURN_DEADLINE.with(|slot| slot.set(self.prev));
+    }
+}
+
+/// Runs `f` with a cooperative deadline tightened to at most `budget` from now.
+/// Restores the previous deadline even if `f` panics.
+#[inline]
+pub fn with_scoped_deadline<R>(budget: std::time::Duration, f: impl FnOnce() -> R) -> R {
+    let _guard = ScopedTurnDeadline::new(budget);
+    f()
+}
+
+/// Returns `true` iff a thread deadline is set and has elapsed.
+#[inline]
+pub fn turn_deadline_exceeded() -> bool {
+    TURN_DEADLINE.with(|slot| match slot.get() {
+        Some(deadline) => Instant::now() >= deadline,
+        None => false,
+    })
+}
+
+#[inline]
+pub(crate) fn check_turn_deadline() -> Result<(), super::GameLoopError> {
+    if turn_deadline_exceeded() {
+        Err(super::GameLoopError::DeadlineExceeded)
+    } else {
+        Ok(())
+    }
+}
 
 /// Prompt captured from the decision service. Some hosts suspend for external
 /// input (for example, opening hidden cards) without a player choice.

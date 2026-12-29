@@ -696,6 +696,17 @@ pub(crate) struct IndexedReplacementEffects {
     >,
 }
 
+/// Whether replacement matching for `kind` also asks zone-change matchers
+/// (entries and discards are re-asked as zone changes during event processing).
+pub(crate) fn event_kind_includes_zone_change(kind: crate::events::EventKind) -> bool {
+    matches!(
+        kind,
+        crate::events::EventKind::ZoneChange
+            | crate::events::EventKind::EnterBattlefield
+            | crate::events::EventKind::Discard
+    )
+}
+
 impl IndexedReplacementEffects {
     fn index(
         &self,
@@ -724,6 +735,7 @@ impl IndexedReplacementEffects {
         if let Some(positions) = self.index().get(&kind) {
             return positions.clone();
         }
+        let include_zone_change = event_kind_includes_zone_change(kind);
         let positions: std::sync::Arc<[u32]> = self
             .effects
             .iter()
@@ -731,7 +743,8 @@ impl IndexedReplacementEffects {
             .filter(|(_, effect)| {
                 effect.matcher.as_ref().is_some_and(|matcher| {
                     matcher.may_match_event_kind(kind)
-                        || matcher.may_match_event_kind(crate::events::EventKind::ZoneChange)
+                        || (include_zone_change
+                            && matcher.may_match_event_kind(crate::events::EventKind::ZoneChange))
                 })
             })
             .map(|(position, _)| position as u32)
@@ -830,6 +843,9 @@ pub struct ReplacementEffectManager {
 }
 
 impl ReplacementEffectManager {
+    pub(crate) fn has_candidates_for_kind(&self, kind: crate::events::EventKind) -> bool {
+        !self.effects.candidates_for(kind).is_empty()
+    }
     /// Create a new empty manager.
     pub fn new() -> Self {
         Self::default()
@@ -1848,9 +1864,12 @@ mod tests {
         );
         let check = |manager: &ReplacementEffectManager| {
             for kind in [EventKind::EnterBattlefield, EventKind::Damage, EventKind::Draw] {
+                let include_zone_change = event_kind_includes_zone_change(kind);
                 let expected: Vec<u32> = manager.effects().iter().enumerate()
                     .filter(|(_, effect)| effect.matcher.as_ref().is_some_and(|matcher| {
-                        matcher.may_match_event_kind(kind) || matcher.may_match_event_kind(EventKind::ZoneChange)
+                        matcher.may_match_event_kind(kind)
+                            || (include_zone_change
+                                && matcher.may_match_event_kind(EventKind::ZoneChange))
                     }))
                     .map(|(position, _)| position as u32)
                     .collect();

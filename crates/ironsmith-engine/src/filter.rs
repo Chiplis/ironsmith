@@ -255,9 +255,9 @@ pub(crate) fn raw_grants_creature_names(id: ObjectId, attachments: &[ObjectId], 
         return false;
     }
     let name_set = if let Some(chars) = crate::continuous::in_progress_characteristics(game, id) {
-        chars.name_set_timestamp
+        chars.name_set_timestamp()
     } else if let Some(Some(chars)) = game.calculated_characteristics_if_held(id) {
-        chars.name_set_timestamp
+        chars.name_set_timestamp()
     } else {
         game.effect_store.continuous_effects.effects().iter().filter(|effect| {
             matches!(effect.modification, crate::continuous::Modification::SetName(_))
@@ -284,10 +284,10 @@ impl<'a> ObjectNames<'a> {
     ) -> Self {
         Self {
             name: &chars.name,
-            alternate: chars.alternate_name.as_deref(),
+            alternate: chars.alternate_name(),
             creature_names: grants_creature_names(
                 &object.attachments,
-                chars.name_set_timestamp,
+                chars.name_set_timestamp(),
                 game,
             ),
         }
@@ -781,7 +781,7 @@ impl TaggedConstraintSubject for LayeredSubject<'_> {
     }
 
     fn subject_alternate_name(&self) -> Option<&str> {
-        self.chars.alternate_name.as_deref()
+        self.chars.alternate_name()
     }
 
     fn subject_owner(&self) -> PlayerId {
@@ -821,7 +821,7 @@ impl TaggedConstraintSubject for LayeredSubject<'_> {
     }
 
     fn subject_creature_names(&self, game: &GameState) -> bool {
-        grants_creature_names(&self.object.attachments, self.chars.name_set_timestamp, game)
+        grants_creature_names(&self.object.attachments, self.chars.name_set_timestamp(), game)
     }
 
     fn subject_attachments(&self) -> &[ObjectId] {
@@ -2038,7 +2038,7 @@ fn source_characteristic_constraint_matches_subject(
                     matches_characteristics(
                         &chars.card_types,
                         &chars.name,
-                        chars.alternate_name.as_deref(),
+                        chars.alternate_name(),
                     )
                 })
         }));
@@ -2049,7 +2049,7 @@ fn source_characteristic_constraint_matches_subject(
                 return Some(matches_characteristics(
                     &chars.card_types,
                     &chars.name,
-                    chars.alternate_name.as_deref(),
+                    chars.alternate_name(),
                 ));
             }
             Err(_) => return Some(false),

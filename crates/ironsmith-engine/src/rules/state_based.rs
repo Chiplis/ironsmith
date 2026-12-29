@@ -2085,7 +2085,7 @@ fn check_world_rule_with_view(
             let chars = view.calculated_characteristics_arc(id)?;
             chars.supertypes.contains(&Supertype::World).then_some((
                 id,
-                chars.world_supertype_since.unwrap_or(0),
+                chars.world_supertype_since().unwrap_or(0),
                 chars.controller,
             ))
         })
@@ -4983,7 +4983,7 @@ mod tests {
         let second = ordinary_enchantment(&mut game, alice, "Granted World Two");
         let printed_world_timestamp = crate::derived_view::DerivedGameView::new(&game)
             .calculated_characteristics(printed_world)
-            .and_then(|chars| chars.world_supertype_since)
+            .and_then(|chars| chars.world_supertype_since())
             .expect("printed World timestamp");
         let simultaneous_grant_timestamp =
             game.effect_store.continuous_effects.current_timestamp() + 1;
@@ -4997,17 +4997,17 @@ mod tests {
             .expect("printed World characteristics");
         assert!(printed_chars.supertypes.contains(&Supertype::World));
         assert_eq!(
-            printed_chars.world_supertype_since,
+            printed_chars.world_supertype_since(),
             Some(printed_world_timestamp)
         );
         assert_eq!(
             view.calculated_characteristics(first)
-                .and_then(|chars| chars.world_supertype_since),
+                .and_then(|chars| chars.world_supertype_since()),
             Some(simultaneous_grant_timestamp)
         );
         assert_eq!(
             view.calculated_characteristics(second)
-                .and_then(|chars| chars.world_supertype_since),
+                .and_then(|chars| chars.world_supertype_since()),
             Some(simultaneous_grant_timestamp)
         );
 
@@ -5070,7 +5070,7 @@ mod tests {
             .expect("newcomer entry timestamp");
         let newcomer_world_since = crate::derived_view::DerivedGameView::new(&game)
             .calculated_characteristics(newcomer)
-            .and_then(|chars| chars.world_supertype_since);
+            .and_then(|chars| chars.world_supertype_since());
         assert_eq!(newcomer_world_since, Some(newcomer_entry));
         assert_eq!(
             check_state_based_actions(&game)

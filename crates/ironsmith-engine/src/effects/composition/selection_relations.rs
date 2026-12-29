@@ -23,7 +23,7 @@ fn names(game: &GameState, id: ObjectId) -> Vec<String> {
         .map(|chars| chars.name.to_owned_string())
         .unwrap_or_else(|| object.name.to_string());
     let alternate = match &current {
-        Some(chars) => chars.alternate_name.clone(),
+        Some(chars) => chars.alternate_name().map(str::to_string),
         None => object.split_other_half_name().map(str::to_string),
     };
     std::iter::once(primary)

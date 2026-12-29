@@ -19,6 +19,8 @@ pub enum GameLoopError {
     ActionCancelled(String),
     /// A mandatory rules-procedure cycle was proven under CR 104.4b.
     MandatoryLoopDraw,
+    /// Cooperative wall-clock deadline set by `set_turn_deadline` elapsed.
+    DeadlineExceeded,
     /// Invalid player response.
     ResponseError(ResponseError),
     /// Combat error.
@@ -133,6 +135,7 @@ impl std::fmt::Display for GameLoopError {
             GameLoopError::InvalidState(msg) => write!(f, "Invalid state: {}", msg),
             GameLoopError::ActionCancelled(msg) => write!(f, "Action cancelled: {}", msg),
             GameLoopError::MandatoryLoopDraw => write!(f, "mandatory action loop is a draw"),
+            GameLoopError::DeadlineExceeded => write!(f, "turn deadline exceeded"),
             GameLoopError::ResponseError(e) => write!(f, "Response error: {}", e),
             GameLoopError::CombatError(e) => write!(f, "Combat error: {}", e),
             GameLoopError::ActionError(e) => write!(f, "Action error: {e}"),

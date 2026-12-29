@@ -3696,10 +3696,17 @@ fn replacement_sources_follow_text_changes_and_independent_forks() {
     let b = game.create_object_from_card(&card, player, Zone::Battlefield);
     assert!(game.replacement_source_ids(&[]).is_empty());
 
-    let locked = crate::continuous::ContinuousEffect::from_resolution(
+    let locked_pt = crate::continuous::ContinuousEffect::from_resolution(
         a, player, vec![b, b], crate::continuous::Modification::ModifyPower(1),
     );
-    assert_eq!(*game.replacement_source_ids(&[locked]), [b]);
+    assert!(game.replacement_source_ids(&[locked_pt]).is_empty());
+    let locked_repl = crate::continuous::ContinuousEffect::from_resolution(
+        a,
+        player,
+        vec![b, b],
+        crate::continuous::Modification::AddAbility(StaticAbility::enters_tapped_ability()),
+    );
+    assert_eq!(*game.replacement_source_ids(&[locked_repl]), [b]);
     assert!(game.replacement_source_ids(&[]).is_empty());
     let mut fork = game.clone();
     for id in [b, a] {

@@ -1,5 +1,81 @@
 use super::*;
 
+fn filter_is_pure_zone_owner(filter: &ObjectFilter) -> bool {
+    if !matches!(
+        filter.zone,
+        Some(Zone::Graveyard | Zone::Hand | Zone::Library | Zone::Exile | Zone::Command)
+    ) {
+        return false;
+    }
+    let mut normalized = (**filter).clone();
+    normalized.zone = None;
+    normalized.owner = None;
+    normalized.union_surface = normalized.union_surface.with_explicit_card_noun(false);
+    normalized == ironsmith_core::filter_model::ObjectFilterFields::default()
+}
+
+fn filter_may_read_pt(filter: &ObjectFilter) -> bool {
+    filter.uses_power_or_toughness_characteristics()
+        || filter.modified
+        || filter.has_selection_set_constraint()
+        || !filter.tagged_constraints.is_empty()
+        || !filter.characteristic_relations.is_empty()
+        || filter.could_be_targeted_by.is_some()
+        || filter.not_targeted_by_ability_from.is_some()
+        || filter.would_act_on.is_some()
+        || filter.controller_controls.is_some()
+        || filter.castable_face_match
+        || !filter.any_of.is_empty()
+}
+
+fn effect_target_may_read_pt(target: &EffectTarget) -> bool {
+    match target {
+        EffectTarget::Filter(filter) => filter_may_read_pt(filter),
+        EffectTarget::AllPermanents
+        | EffectTarget::AllCreatures
+        | EffectTarget::Specific(_)
+        | EffectTarget::Source
+        | EffectTarget::AttachedTo(_) => false,
+    }
+}
+
+/// Drop `Layer::PowerToughness` effects when evaluating a count filter that
+/// cannot read P/T and no earlier-layer effect has a condition or target that
+/// can read P/T. This breaks mutual recursion between P/T CDAs (e.g.
+/// Cruel Somnophage / Consuming Aberration / Psychosis Crawler).
+fn non_pt_effects_for_count(
+    filter: &ObjectFilter,
+    effects: &[ContinuousEffect],
+) -> Option<Vec<ContinuousEffect>> {
+    if filter_may_read_pt(filter) {
+        return None;
+    }
+    if !effects
+        .iter()
+        .any(|e| e.modification.layer() == Layer::PowerToughness)
+    {
+        return None;
+    }
+    if effects.iter().any(|e| {
+        e.modification.layer() != Layer::PowerToughness
+            && (e.condition.as_ref().is_some_and(|c| {
+                crate::dependency::condition_could_be_affected_by(
+                    c,
+                    &Modification::ModifyPower(0),
+                )
+            }) || effect_target_may_read_pt(&e.applies_to))
+    }) {
+        return None;
+    }
+    Some(
+        effects
+            .iter()
+            .filter(|e| e.modification.layer() < Layer::PowerToughness)
+            .cloned()
+            .collect(),
+    )
+}
+
 #[derive(Clone, Copy)]
 pub(crate) struct LayerValueContext<'a, 'game> {
     pub calculation: &'a CalculationContext<'game>,
@@ -85,7 +161,7 @@ impl<'a, 'game> LayerValueContext<'a, 'game> {
             let mut snapshot = ObjectSnapshot::from_object(object, self.calculation.game);
             if let Some(chars) = in_progress_characteristics(self.calculation.game, object.id) {
                 snapshot.name = chars.name.to_string();
-                snapshot.other_face_name = chars.alternate_name.clone();
+                snapshot.other_face_name = chars.alternate_name().map(str::to_string);
                 snapshot.all_nonlegendary_creature_names =
                     crate::filter::ObjectNames::layered(object, &chars, self.calculation.game).creature_names;
                 snapshot.subtypes = chars.subtypes.to_vec();
@@ -111,7 +187,7 @@ impl<'a, 'game> LayerValueContext<'a, 'game> {
         if characteristics_calculation_in_progress(ctx.game, object.id) {
             return None;
         }
-        let board = board.get_or_insert_with(|| {
+        let calc_board = || {
             // The count's own candidates ride along: cards in a graveyard or
             // in exile otherwise each rebuilt the dependency baseline.
             let mut ids: Vec<ObjectId> = ctx
@@ -135,7 +211,14 @@ impl<'a, 'game> LayerValueContext<'a, 'game> {
                 commanders,
                 ctx.game,
             )
-        });
+        };
+        if board.is_none()
+            && std::ptr::eq(ctx.objects, ctx.game.objects_map())
+            && let Some(hit) = board_characteristics_memo_get_or_insert(ctx.game, object.id, calc_board)
+        {
+            return Some(hit.as_ref().clone());
+        }
+        let board = board.get_or_insert_with(calc_board);
         board.get(&object.id).cloned()
     }
     pub fn count(&self, filter: &ObjectFilter) -> i32 {
@@ -147,46 +230,129 @@ impl<'a, 'game> LayerValueContext<'a, 'game> {
         if let Some(count) = count_retained_tagged_snapshot_matches(self.controller, filter, ctx.game, &filter_ctx) {
             return count;
         }
+        // Pure zone/owner counts (e.g. "cards in your hand", "cards in
+        // opponents' graveyards") never depend on layer calculations.
+        if filter_is_pure_zone_owner(filter) {
+            let mut count = 0i32;
+            for_each_filter_candidate(ctx, filter, self.controller, Some(self.source), |object| {
+                if filter
+                    .owner
+                    .as_ref()
+                    .is_none_or(|owner| owner.matches_player(object.owner, &filter_ctx))
+                {
+                    count = count.saturating_add(1);
+                }
+            });
+            return count;
+        }
         let mut count = 0i32;
         let set_constrained = filter.has_selection_set_constraint();
         let mut members = Vec::new();
         let mut board = None;
         let mut candidates = Vec::new();
-        for_each_filter_candidate(ctx, filter, self.controller, Some(self.source), |object| candidates.push(object.id));
         for_each_filter_candidate(ctx, filter, self.controller, Some(self.source), |object| {
-            let cached = if characteristics_calculation_in_progress(ctx.game, object.id)
-                || !std::ptr::eq(ctx.objects, ctx.game.objects_map())
-            {
-                None
-            } else {
-                ctx.game
-                    .cached_characteristics_for_effects(object.id, effects)
-                    .map(|chars| chars.as_ref().clone())
-            };
-            if let Some(chars) = cached
-                .or_else(|| self.board_candidate(&mut board, object, &candidates))
-                .or_else(|| {
-                calculate_characteristics_with_effects_simple(
-                    object.id,
-                    ctx.objects,
-                    effects,
-                    ctx.battlefield,
-                    commanders,
-                    ctx.game,
-                )
-            }) && filter_matches_with_characteristics_in_context(
-                filter,
-                object,
-                &chars,
-                ctx.game,
-                &filter_ctx,
-            ) {
-                count = count.saturating_add(1);
-                if set_constrained {
-                    members.push(crate::static_abilities::SetMember::layered(object, &chars));
+            candidates.push(object.id);
+        });
+        if let Some(non_pt_effects) = non_pt_effects_for_count(filter, effects) {
+            let mut non_pt_board: Option<HashMap<ObjectId, CalculatedCharacteristics>> = None;
+            for &id in &candidates {
+                let Some(object) = ctx.objects.get(&id) else {
+                    continue;
+                };
+                let mut handle_chars = |chars: &CalculatedCharacteristics| {
+                    if filter_matches_with_characteristics_in_context(
+                        filter,
+                        object,
+                        chars,
+                        ctx.game,
+                        &filter_ctx,
+                    ) {
+                        count = count.saturating_add(1);
+                    }
+                };
+                if characteristics_calculation_in_progress(ctx.game, id)
+                    && with_in_progress_characteristics(ctx.game, id, &mut handle_chars).is_some()
+                {
+                    continue;
+                }
+                if std::ptr::eq(ctx.objects, ctx.game.objects_map())
+                    && let Some(chars) = ctx.game.cached_characteristics_for_effects(id, effects)
+                {
+                    handle_chars(chars.as_ref());
+                    continue;
+                }
+                let map = non_pt_board.get_or_insert_with(|| {
+                    let mut ids: Vec<ObjectId> = candidates
+                        .iter()
+                        .copied()
+                        .filter(|&id| !characteristics_calculation_in_progress(ctx.game, id))
+                        .collect();
+                    ids.sort_unstable();
+                    ids.dedup();
+                    if ids.is_empty() {
+                        HashMap::new()
+                    } else {
+                        calculate_characteristics_batch_with_effects(
+                            &ids,
+                            ctx.objects,
+                            &non_pt_effects,
+                            ctx.battlefield,
+                            commanders,
+                            ctx.game,
+                        )
+                    }
+                });
+                if let Some(chars) = map.get(&id) {
+                    handle_chars(chars);
                 }
             }
-        });
+            return count;
+        }
+        for &id in &candidates {
+            let Some(object) = ctx.objects.get(&id) else {
+                continue;
+            };
+            let mut handle_chars = |chars: &CalculatedCharacteristics| {
+                if filter_matches_with_characteristics_in_context(
+                    filter,
+                    object,
+                    chars,
+                    ctx.game,
+                    &filter_ctx,
+                ) {
+                    count = count.saturating_add(1);
+                    if set_constrained {
+                        members.push(crate::static_abilities::SetMember::layered(object, chars));
+                    }
+                }
+            };
+            if characteristics_calculation_in_progress(ctx.game, id)
+                && with_in_progress_characteristics(ctx.game, id, &mut handle_chars).is_some()
+            {
+                continue;
+            }
+            if std::ptr::eq(ctx.objects, ctx.game.objects_map())
+                && let Some(chars) = ctx.game.cached_characteristics_for_effects(id, effects)
+            {
+                handle_chars(chars.as_ref());
+                continue;
+            }
+            if let Some(chars) = self
+                .board_candidate(&mut board, object, &candidates)
+                .or_else(|| {
+                    calculate_characteristics_with_effects_simple(
+                        id,
+                        ctx.objects,
+                        effects,
+                        ctx.battlefield,
+                        commanders,
+                        ctx.game,
+                    )
+                })
+            {
+                handle_chars(&chars);
+            }
+        }
         if set_constrained {
             return i32::try_from(crate::static_abilities::set_constrained_member_count(
                 filter, members,

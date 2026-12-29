@@ -722,6 +722,61 @@ pub struct Player {
 }
 
 impl Player {
+    /// Order-free structural digest used by `ManaPaymentPlanner::complete_search_state_key`
+    /// without cloning `Player` or formatting debug strings.
+    pub(crate) fn structural_digest(&self, include_mana: bool, hasher: &mut impl std::hash::Hasher) {
+        use std::hash::Hash as _;
+        self.id.hash(hasher);
+        self.life.hash(hasher);
+        self.poison_counters.hash(hasher);
+        self.energy_counters.hash(hasher);
+        self.experience_counters.hash(hasher);
+        self.other_counters.hash(hasher);
+        self.speed.hash(hasher);
+        self.ring_temptations.hash(hasher);
+        self.ring_bearer.hash(hasher);
+        self.ring_legendary_added.hash(hasher);
+        self.lands_played_this_turn.hash(hasher);
+        self.nonland_land_play_usage_this_turn.hash(hasher);
+        self.land_plays_per_turn.hash(hasher);
+        self.spells_cast_this_game.hash(hasher);
+        self.spell_cast_names_this_game.hash(hasher);
+        self.creature_spells_cast_this_game.hash(hasher);
+        self.cycled_card_names_this_game.hash(hasher);
+        self.max_hand_size.hash(hasher);
+        self.has_lost.hash(hasher);
+        self.has_won.hash(hasher);
+        self.has_left_game.hash(hasher);
+        self.attempted_draw_from_empty_library.hash(hasher);
+        self.library.len().hash(hasher);
+        for id in self.library.iter() {
+            id.hash(hasher);
+        }
+        self.hand.len().hash(hasher);
+        for id in self.hand.iter() {
+            id.hash(hasher);
+        }
+        self.graveyard.len().hash(hasher);
+        for id in self.graveyard.iter() {
+            id.hash(hasher);
+        }
+        self.sideboard.len().hash(hasher);
+        self.attachments.hash(hasher);
+        self.companion.hash(hasher);
+        self.companion_special_action_used.hash(hasher);
+        self.commanders.hash(hasher);
+        if include_mana {
+            self.mana_pool.white.hash(hasher);
+            self.mana_pool.blue.hash(hasher);
+            self.mana_pool.black.hash(hasher);
+            self.mana_pool.red.hash(hasher);
+            self.mana_pool.green.hash(hasher);
+            self.mana_pool.colorless.hash(hasher);
+            self.restricted_mana.len().hash(hasher);
+            self.mana_source_provenance.len().hash(hasher);
+        }
+    }
+
     /// The life total as a rules expression reads it. Conditions, values and
     /// player filters use this instead of the field, so a cached derivation
     /// that depends on a life total is known to (`incremental::note_life_read`).

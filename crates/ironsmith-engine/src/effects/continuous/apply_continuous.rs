@@ -2106,7 +2106,7 @@ impl ContinuousActionInputs {
             if let Some(grant) = grant {
                 locked_targets.retain(|&id| {
                     !game.calculated_characteristics_arc(id).is_some_and(|chars| {
-                        chars.ability_gain_prohibitions.iter().any(|template| {
+                        chars.ability_gain_prohibitions().iter().any(|template| {
                             crate::continuous::object_ability_matches_loss(&grant, template)
                         })
                     })

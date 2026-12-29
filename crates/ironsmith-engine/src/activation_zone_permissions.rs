@@ -30,13 +30,27 @@ pub(crate) fn any_permission_source(view:&crate::derived_view::DerivedGameView<'
 /// Find a current permission for this exact authored ability occurrence.
 /// A keyword identity on the card alone never qualifies another ability.
 pub fn permission(game:&GameState,source:ObjectId,index:usize)->Option<(Zone,Zone)> {
+    if crate::derived_view::DerivedGameView::settled_ability_scan_summary(game)
+        .is_some_and(|s| !s.off_board_activation)
+    {
+        return None;
+    }
+    let view=crate::derived_view::DerivedGameView::new(game);
+    permission_with_view(game,&view,source,index)
+}
+
+pub(crate) fn permission_with_view(
+    game:&GameState,
+    view:&crate::derived_view::DerivedGameView<'_>,
+    source:ObjectId,
+    index:usize,
+)->Option<(Zone,Zone)> {
     let object=game.object(source)?;
     let actor=game.turn.priority_player.unwrap_or_else(||game.controller_of(object));
     // Nearly every board has no such permission; the occurrence is read only
     // once a granting static ability is found. No permission is the answer
     // either way when the occurrence is missing or is not activated.
     let mut occurrence=None;
-    let view=crate::derived_view::DerivedGameView::new(game);
     if !view.may_activate_off_battlefield() { return None; }
     for grant_source in game.battlefield.iter().copied().filter(|id|!game.is_phased_out(*id)) {
         let Some(granter)=game.object(grant_source) else{continue};
@@ -75,6 +89,21 @@ pub fn permission(game:&GameState,source:ObjectId,index:usize)->Option<(Zone,Zon
 /// alter `effects`: an instruction later requiring hand still requires hand.
 pub fn prepare(game:&GameState,source:ObjectId,index:usize,ability:&ActivatedAbility)->Option<ActivatedAbility> {
     let (actual,virtual_zone)=permission(game,source,index)?;
+    prepare_from_zones(ability, actual, virtual_zone)
+}
+
+pub(crate) fn prepare_with_view(
+    game:&GameState,
+    view:&crate::derived_view::DerivedGameView<'_>,
+    source:ObjectId,
+    index:usize,
+    ability:&ActivatedAbility,
+)->Option<ActivatedAbility> {
+    let (actual,virtual_zone)=permission_with_view(game,view,source,index)?;
+    prepare_from_zones(ability, actual, virtual_zone)
+}
+
+fn prepare_from_zones(ability:&ActivatedAbility,actual:Zone,virtual_zone:Zone)->Option<ActivatedAbility> {
     let mut prepared=ability.clone();
     if let Some(condition)=&mut prepared.activation_condition {
         rewrite_source_zone(condition,actual,virtual_zone);
@@ -88,6 +117,27 @@ pub fn prepare(game:&GameState,source:ObjectId,index:usize,ability:&ActivatedAbi
 pub(crate) fn prepare_occurrence(game:&GameState,source:ObjectId,index:usize,ability:&crate::ability::Ability)->Option<crate::ability::Ability> {
     let AbilityKind::Activated(activated)=&ability.kind else{return None};
     let prepared=prepare(game,source,index,activated)?;
+    prepare_occurrence_finish(game, source, ability, prepared)
+}
+
+pub(crate) fn prepare_occurrence_with_view(
+    game:&GameState,
+    view:&crate::derived_view::DerivedGameView<'_>,
+    source:ObjectId,
+    index:usize,
+    ability:&crate::ability::Ability,
+)->Option<crate::ability::Ability> {
+    let AbilityKind::Activated(activated)=&ability.kind else{return None};
+    let prepared=prepare_with_view(game,view,source,index,activated)?;
+    prepare_occurrence_finish(game, source, ability, prepared)
+}
+
+fn prepare_occurrence_finish(
+    game:&GameState,
+    source:ObjectId,
+    ability:&crate::ability::Ability,
+    prepared:ActivatedAbility,
+)->Option<crate::ability::Ability> {
     let mut occurrence=ability.clone();occurrence.kind=AbilityKind::Activated(prepared);
     let actual=game.object(source)?.zone;
     if !occurrence.functional_zones.contains(&actual){occurrence.functional_zones.push(actual);}

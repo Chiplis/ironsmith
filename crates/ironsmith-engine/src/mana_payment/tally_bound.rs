@@ -304,6 +304,7 @@ fn certain_activation_mana(costs: &[crate::costs::Cost]) -> usize {
         .map(|pip| match pip.as_slice() {
             [ManaSymbol::Generic(amount)] => usize::from(*amount),
             [symbol] if symbol_mask(*symbol).is_some() => 1,
+            _ if !pip.is_empty() && pip.iter().all(|s| symbol_mask(*s).is_some()) => 1,
             _ => 0,
         })
         .sum()
@@ -432,8 +433,55 @@ fn rules_out_payment_inner(
         return Some(false);
     }
     // Units counted below that their own abilities' mana costs take back.
+    let (mut supplied_units, activation_mana) = if request.allow_mana_abilities {
+        let can_cache = request.preferences.excluded_sources.is_empty()
+            && request.activation_excluded_sources.is_empty()
+            && request.reserved_tap_sources.is_empty();
+        let compute = || compute_tally_supply(game, request, view);
+        let supply = if can_cache {
+            if let Some(hit) = game.cached_tally_supply(request.payer) {
+                hit
+            } else {
+                let key = game.tally_supply_memo_key();
+                let marker = crate::continuous::provisional_condition_marker();
+                let computed =
+                    crate::decision::root_tally_supply(game, request.payer, compute);
+                if !crate::continuous::computed_provisionally(marker) {
+                    game.store_tally_supply(request.payer, key, computed.clone());
+                }
+                computed
+            }
+        } else {
+            compute()
+        };
+        let Some(supply) = supply else {
+            return None;
+        };
+        supply
+    } else {
+        (Vec::new(), 0)
+    };
+    let mut activation_mana = activation_mana;
+    let _ = &mut activation_mana;
+    units.append(&mut supplied_units);
+    // Whatever is activated, the mana left for this cost is what was made less
+    // what the activations themselves took: at most each source's best net.
+    let vetoed = units.len() - activation_mana.min(units.len()) < demand.len()
+        || max_matching(&demand, &units) < demand.len();
+    if debug_enabled() {
+        eprintln!("TALLY result vetoed={vetoed} demand={demand:?} units={units:?}");
+    }
+    Some(vetoed)
+}
+
+fn compute_tally_supply(
+    game: &GameState,
+    request: &ManaPaymentRequest,
+    view: &DerivedGameView<'_>,
+) -> Option<(Vec<u8>, usize)> {
+    let mut units = Vec::new();
     let mut activation_mana = 0usize;
-    if request.allow_mana_abilities {
+    {
         let effects = &game.effect_store;
         let checks: [(&str, &dyn Fn() -> bool); 12] = [
             ("cost-modifiers", &|| super::color_reachability::has_relevant_cost_modifiers(game, view)),
@@ -753,12 +801,5 @@ fn rules_out_payment_inner(
             return bail("site8");
         }
     }
-    // Whatever is activated, the mana left for this cost is what was made less
-    // what the activations themselves took: at most each source's best net.
-    let vetoed = units.len() - activation_mana.min(units.len()) < demand.len()
-        || max_matching(&demand, &units) < demand.len();
-    if debug_enabled() {
-        eprintln!("TALLY result vetoed={vetoed} demand={demand:?} units={units:?}");
-    }
-    Some(vetoed)
+    Some((units, activation_mana))
 }

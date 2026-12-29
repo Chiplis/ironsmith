@@ -233,18 +233,20 @@ fn phase_rules_restricted_x_ignores_large_wrong_color_pool() {
         resolve_stack_entry_with(&mut position, &mut offers)
             .unwrap()
             .expect_complete();
-        let clones = take_work_counts()
-            .into_iter()
-            .find(|(name, _)| *name == "game clones")
-            .unwrap()
-            .1;
         assert_eq!(offers.0, [0]);
         assert_eq!(position.players[0].mana_pool.blue, u64::from(blue));
-        clones
+        take_work_counts()
     };
-    let small = probes(20);
-    let large = probes(2000);
-    assert!(large <= small, "game clones grew from {small} to {large}");
+    let counts = [20, 2000].map(probes);
+    if cfg!(feature = "perf-counters") {
+        let [small, large] = counts.map(|work| {
+            work.into_iter()
+                .find(|(name, _)| *name == "game clones")
+                .expect("game clone counter")
+                .1
+        });
+        assert!(large <= small, "game clones grew from {small} to {large}");
+    }
 }
 
 #[test]

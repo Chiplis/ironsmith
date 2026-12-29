@@ -84,7 +84,7 @@ fn cow_text_rewrite_detaches_program_but_keeps_layer_one_values_frozen() {
         TextChange::color(Color::Black, Color::Blue).unwrap(),
         game.object(id).unwrap(),
     );
-    assert!(branch.text_change_error.is_none());
+    assert!(branch.text_change_error().is_none());
     assert!(Arc::ptr_eq(&captured, &original.spell_effect));
     assert!(!Arc::ptr_eq(&original.spell_effect, &branch.spell_effect));
     assert_ne!(original.spell_effect, branch.spell_effect);

@@ -26,7 +26,7 @@
 //! toughness 1/1") and an anthem from a creature. The anthem depends on Humility
 //! because Humility removing abilities would stop the anthem from applying.
 
-use std::collections::{HashMap, HashSet};
+use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
 use crate::ability::{Ability, AbilityKind, ActivatedAbilityRuntimeExt as _};
 use crate::continuous::{
@@ -182,11 +182,39 @@ fn effect_applies_to_any_object(
     objects: &ObjectMap,
     game: &GameState,
 ) -> bool {
-    objects.iter().any(|(id, object)| {
+    let effect_key = effect as *const ContinuousEffect as usize;
+    let baseline_key = baseline as *const _ as usize;
+    let cached = APPLIED_BASELINES.with(|slot| {
+        slot.borrow().as_ref().and_then(|round| {
+            (round.baseline == baseline_key && round.effects.contains(&effect_key))
+                .then(|| {
+                    round
+                        .applies_any
+                        .iter()
+                        .find(|(key, _)| *key == effect_key)
+                        .map(|(_, applies)| *applies)
+                })
+                .flatten()
+        })
+    });
+    if let Some(applies) = cached {
+        return applies;
+    }
+    let applies = objects.iter().any(|(id, object)| {
         baseline
             .get(id)
             .is_some_and(|chars| effect_applies_with_chars(effect, object, chars, game))
-    })
+    });
+    APPLIED_BASELINES.with(|slot| {
+        if let Some(round) = slot.borrow_mut().as_mut()
+            && round.baseline == baseline_key
+            && round.effects.contains(&effect_key)
+            && round.applies_any.iter().all(|(key, _)| *key != effect_key)
+        {
+            round.applies_any.push((effect_key, applies));
+        }
+    });
+    applies
 }
 
 
@@ -294,7 +322,7 @@ pub(crate) fn chars_class_representatives(
     objects: &ObjectMap,
     game: &GameState,
 ) -> Vec<ObjectId> {
-    let mut seen: HashSet<u64> = HashSet::default();
+    let mut seen: rustc_hash::FxHashSet<u64> = rustc_hash::FxHashSet::default();
     let mut representatives = Vec::new();
     let mut ids: Vec<ObjectId> = baseline.keys().copied().collect();
     ids.sort_unstable();
@@ -611,22 +639,105 @@ fn effect_output_changed(
         _ => return false,
     };
 
-    let applies_before_any = objects.iter().any(|(&id, obj)| {
-        baseline
-            .get(&id)
-            .is_some_and(|chars| effect_applies_with_chars(a, obj, chars, game))
-    });
-    if !applies_before_any {
+    let relevant_values: Vec<(bool, &Value)> = [
+        a_power_value.map(|v| (false, v)),
+        a_toughness_value.map(|v| (true, v)),
+    ]
+    .into_iter()
+    .flatten()
+    .filter(|(_, value)| value_could_be_affected_by(value, &b.modification))
+    .collect();
+    if relevant_values.is_empty() {
+        return false;
+    }
+
+    if !effect_applies_to_any_object(a, baseline, objects, game) {
         return false;
     }
 
     if !effect_applies_to_any_object(b, baseline, objects, game) {
         return false;
     }
-    let baseline_after = applied_baseline(b, baseline, objects, game);
 
-    for value in [a_power_value, a_toughness_value].into_iter().flatten() {
-        let before = evaluate_value(value, a.source, a.controller, baseline, objects, game);
+    let source_only = relevant_values
+        .iter()
+        .all(|(_, value)| value_reads_only_source_chars(value));
+    if source_only {
+        let Some(source_before) = baseline.get(&a.source) else {
+            return false;
+        };
+        let Some(source_obj) = objects.get(&a.source) else {
+            return false;
+        };
+        let source_after = match single_object_after(b, source_obj, source_before, baseline, game) {
+            Some(after) => after,
+            None => return false,
+        };
+        let before_pt = (source_before.power, source_before.toughness);
+        let after_pt = (source_after.power, source_after.toughness);
+        if before_pt == after_pt {
+            return false;
+        }
+        for (_, value) in relevant_values {
+            let before = evaluate_source_scalar_value(value, before_pt.0, before_pt.1);
+            let after = evaluate_source_scalar_value(value, after_pt.0, after_pt.1);
+            if before != after || before.is_none() || after.is_none() {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    let baseline_after = applied_baseline(b, baseline, objects, game);
+    let effect_key = a as *const ContinuousEffect as usize;
+    let baseline_key = baseline as *const _ as usize;
+    let shareable = APPLIED_BASELINES.with(|slot| {
+        slot.borrow().as_ref().is_some_and(|round| {
+            round.baseline == baseline_key && round.effects.contains(&effect_key)
+        })
+    });
+
+    for (is_toughness, value) in relevant_values {
+        let cached_before = shareable
+            .then(|| {
+                APPLIED_BASELINES.with(|slot| {
+                    slot.borrow().as_ref().and_then(|round| {
+                        (round.baseline == baseline_key)
+                            .then(|| {
+                                round
+                                    .value_before
+                                    .iter()
+                                    .find(|(k, _)| *k == (effect_key, is_toughness))
+                                    .map(|(_, val)| val.clone())
+                            })
+                            .flatten()
+                    })
+                })
+            })
+            .flatten();
+        let before = match cached_before {
+            Some(before) => before,
+            None => {
+                let before =
+                    evaluate_value(value, a.source, a.controller, baseline, objects, game);
+                if shareable {
+                    APPLIED_BASELINES.with(|slot| {
+                        if let Some(round) = slot.borrow_mut().as_mut()
+                            && round.baseline == baseline_key
+                            && round
+                                .value_before
+                                .iter()
+                                .all(|(k, _)| *k != (effect_key, is_toughness))
+                        {
+                            round
+                                .value_before
+                                .push(((effect_key, is_toughness), before.clone()));
+                        }
+                    });
+                }
+                before
+            }
+        };
         let after = evaluate_value(
             value,
             a.source,
@@ -638,10 +749,7 @@ fn effect_output_changed(
         // A value the simulator cannot evaluate must not read as "unchanged":
         // fall back to whether it could read anything B writes.
         if matches!(before, ValueEval::Unknown) || matches!(after, ValueEval::Unknown) {
-            if value_could_be_affected_by(value, &b.modification) {
-                return true;
-            }
-            continue;
+            return true;
         }
         if before != after {
             return true;
@@ -760,7 +868,7 @@ fn evaluate_value(
             ValueEval::Scalar(count.saturating_mul(*multiplier))
         }
         Value::GreatestSharedCreatureTypeCount(filter) => {
-            let mut counts = HashMap::new();
+            let mut counts = crate::FxMap::default();
             for (id, chars) in baseline {
                 let Some(obj) = objects.get(id) else {
                     continue;
@@ -769,7 +877,7 @@ fn evaluate_value(
                     continue;
                 }
                 let controller_group = filter.controller.as_ref().map(|_| chars.controller);
-                let mut types_on_object = HashSet::new();
+                let mut types_on_object = rustc_hash::FxHashSet::default();
                 for subtype in &chars.subtypes {
                     if subtype.is_creature_type() && types_on_object.insert(*subtype) {
                         let count = counts.entry((controller_group, *subtype)).or_insert(0i32);
@@ -799,7 +907,7 @@ fn evaluate_value(
             }
         }
         Value::CreatureTypesAmong(filter) => {
-            let mut seen = std::collections::HashSet::new();
+            let mut seen = rustc_hash::FxHashSet::default();
             for (id, chars) in baseline {
                 let Some(obj) = objects.get(id) else {
                     continue;
@@ -815,7 +923,7 @@ fn evaluate_value(
             ValueEval::Scalar(seen.len() as i32)
         }
         Value::PlaneswalkerTypesAmong(filter) => {
-            let mut seen = std::collections::HashSet::new();
+            let mut seen = rustc_hash::FxHashSet::default();
             for (id, chars) in baseline {
                 let Some(obj) = objects.get(id) else {
                     continue;
@@ -831,7 +939,7 @@ fn evaluate_value(
             ValueEval::Scalar(seen.len() as i32)
         }
         Value::SubtypesAmong { family, filter } => {
-            let mut seen = std::collections::HashSet::new();
+            let mut seen = rustc_hash::FxHashSet::default();
             for (id, chars) in baseline {
                 let Some(obj) = objects.get(id) else {
                     continue;
@@ -848,7 +956,7 @@ fn evaluate_value(
         }
         Value::CardTypesAmong(filter) | Value::PermanentTypesAmong(filter) => {
             let permanent_only = matches!(value, Value::PermanentTypesAmong(_));
-            let mut seen = std::collections::HashSet::new();
+            let mut seen = rustc_hash::FxHashSet::default();
             for (id, chars) in baseline {
                 let Some(obj) = objects.get(id) else {
                     continue;
@@ -1063,6 +1171,44 @@ fn evaluate_value(
         }
         _ => ValueEval::Unknown,
     }
+}
+
+fn value_reads_only_source_chars(value: &Value) -> bool {
+    match value {
+        Value::Fixed(_) | Value::SourcePower | Value::SourceToughness => true,
+        Value::Add(left, right) => {
+            value_reads_only_source_chars(left) && value_reads_only_source_chars(right)
+        }
+        Value::DividedRoundedDown(value, divisor) if *divisor != 0 => {
+            value_reads_only_source_chars(value)
+        }
+        Value::HalfRoundedDown(value) => value_reads_only_source_chars(value),
+        _ => false,
+    }
+}
+
+/// Apply `effect` to one object's baseline frame without cloning the entire
+/// baseline map. Returns `None` when `effect` cannot apply to `object`.
+fn single_object_after(
+    effect: &ContinuousEffect,
+    object: &crate::object::Object,
+    chars: &CalculatedCharacteristics,
+    baseline: &HashMap<ObjectId, CalculatedCharacteristics>,
+    game: &GameState,
+) -> Option<CalculatedCharacteristics> {
+    if effect.has_source_controller_context()
+        && !baseline.contains_key(&effect.source_controller_context_host())
+    {
+        return None;
+    }
+    let bound = crate::continuous::bind_effect_controller_to_layer_frame(effect, baseline);
+    let effect = bound.as_ref();
+    if !effect_applies_with_chars(effect, object, chars, game) {
+        return None;
+    }
+    let mut new_chars = chars.clone();
+    apply_continuous_effect_to_chars_for_dependency(effect, &mut new_chars, object, game);
+    Some(new_chars)
 }
 
 fn evaluate_source_scalar_value(
@@ -1503,6 +1649,10 @@ struct AppliedBaselineRound {
     /// The activated abilities a sorted copy effect copies from the round's
     /// baseline: the "before" half of every probe of that effect this round.
     copied_activated: Vec<(usize, std::rc::Rc<AbilitySet>)>,
+    /// Cached `effect_applies_to_any_object(effect, baseline, ...)` for this round.
+    applies_any: Vec<(usize, bool)>,
+    /// Cached `evaluate_value(value, ..., baseline, ...)` for `(effect_ptr, is_toughness)`.
+    value_before: Vec<((usize, bool), ValueEval)>,
 }
 
 thread_local! {
@@ -1528,6 +1678,8 @@ impl AppliedBaselineRoundGuard {
                     .collect(),
                 entries: Vec::new(),
                 copied_activated: Vec::new(),
+                applies_any: Vec::new(),
+                value_before: Vec::new(),
             }))
         }))
     }
@@ -2136,8 +2288,8 @@ pub fn needs_baseline_dependency_sort(effects: &[&ContinuousEffect], game: &Game
     }
 
     // Dependencies are only meaningful within the same P/T sublayer.
-    let mut by_sublayer: HashMap<Option<PtSublayer>, Vec<&ContinuousEffect>> =
-        HashMap::with_capacity(4);
+    let mut by_sublayer: rustc_hash::FxHashMap<Option<PtSublayer>, Vec<&ContinuousEffect>> =
+        rustc_hash::FxHashMap::with_capacity_and_hasher(4, Default::default());
     for &effect in effects {
         by_sublayer
             .entry(effect.modification.pt_sublayer())
@@ -2180,6 +2332,26 @@ fn non_pt_group_has_trivial_ordering(effects: &[&ContinuousEffect], game: &GameS
     }
 
     if identical_unconditioned_additive_group(effects) {
+        return true;
+    }
+
+    if effects.iter().all(|effect| {
+        effect.condition.is_none()
+            && !effect.has_source_controller_context()
+            && match &effect.applies_to {
+                EffectTarget::Source | EffectTarget::Specific(_) => true,
+                EffectTarget::Filter(f) => f.source,
+                _ => false,
+            }
+            && matches!(
+                effect.modification,
+                Modification::AddCardTypes(_)
+                    | Modification::AddSubtypes(_)
+                    | Modification::AddSupertypes(_)
+                    | Modification::AddAllSubtypesOfFamily(_)
+                    | Modification::AddColors(_)
+            )
+    }) {
         return true;
     }
 
@@ -3443,7 +3615,7 @@ pub fn started_groups_for_sort<'a>(
     objects: &ObjectMap,
     game: &GameState,
 ) -> HashSet<ContinuousEffectGroupId> {
-    let mut started = HashSet::new();
+    let mut started = HashSet::default();
     for effect in effects {
         let Some(group) = effect.group else {
             continue;
@@ -3471,7 +3643,7 @@ pub fn sort_layer_effects_with_baseline<'a>(
         baseline,
         objects,
         game,
-        &HashSet::new(),
+        &HashSet::default(),
     )
 }
 
@@ -3491,7 +3663,7 @@ pub fn sort_layer_effects_with_baseline_and_started_groups<'a>(
     if layer == Layer::PowerToughness {
         // Group by sublayer
         let mut by_sublayer: HashMap<Option<PtSublayer>, Vec<&ContinuousEffect>> =
-            HashMap::with_capacity(4);
+            HashMap::with_capacity_and_hasher(4, Default::default());
         for &effect in effects {
             let sublayer = effect.modification.pt_sublayer();
             by_sublayer.entry(sublayer).or_default().push(effect);
@@ -3499,6 +3671,16 @@ pub fn sort_layer_effects_with_baseline_and_started_groups<'a>(
 
         let mut sublayers: Vec<_> = by_sublayer.keys().cloned().collect();
         sublayers.sort();
+
+        if sublayers.len() == 1 {
+            return sort_with_dependencies_with_baseline_and_started_groups(
+                &by_sublayer[&sublayers[0]],
+                baseline,
+                objects,
+                game,
+                started_groups,
+            );
+        }
 
         // Each sublayer is sorted against the characteristics as they stand
         // after the earlier sublayers (CR 613.4): a 7b or 7c probe that reads
@@ -3566,8 +3748,10 @@ fn sort_with_dependencies_with_baseline_and_started_groups<'a>(
     let mut result = Vec::with_capacity(effects.len());
 
     while !remaining.is_empty() {
-        let round = AppliedBaselineRoundGuard::begin(&current_baseline, effects);
-        let representatives = chars_class_representatives(&current_baseline, objects, game);
+        if remaining.len() == 1 {
+            result.push(effects[remaining[0]]);
+            break;
+        }
         // CDAs (CR 613.3) and then the CR 305.7 land-type ability loss go
         // first; dependencies order effects within the earliest class.
         let first_precedence = remaining
@@ -3583,56 +3767,84 @@ fn sort_with_dependencies_with_baseline_and_started_groups<'a>(
             })
             .collect();
 
-        // depends_on[i] lists the positions (within `eligible`) that
-        // eligible[i] must wait for.
-        let depends_on: Vec<Vec<usize>> = eligible
-            .iter()
-            .map(|&index| {
-                eligible
-                    .iter()
-                    .enumerate()
-                    .filter(|&(_, &dependency_index)| {
-                        dependency_index != index
-                            && effect_depends_on_with_baseline_and_started_groups(
-                                effects[index],
-                                effects[dependency_index],
+        let (next, round) = if eligible.len() == 1 {
+            (eligible[0], None)
+        } else {
+            let round = AppliedBaselineRoundGuard::begin(&current_baseline, effects);
+            let representatives_cell = std::cell::OnceCell::new();
+            let depends_on: Vec<Vec<usize>> = eligible
+                .iter()
+                .map(|&index| {
+                    eligible
+                        .iter()
+                        .enumerate()
+                        .filter(|&(_, &dependency_index)| {
+                            if dependency_index == index {
+                                return false;
+                            }
+                            let a = effects[index];
+                            let b = effects[dependency_index];
+                            let reps = if effect_target_supports_chars_class_dedup(&a.applies_to)
+                                && effect_target_supports_chars_class_dedup(&b.applies_to)
+                            {
+                                Some(
+                                    representatives_cell
+                                        .get_or_init(|| {
+                                            chars_class_representatives(&current_baseline, objects, game)
+                                        })
+                                        .as_slice(),
+                                )
+                            } else {
+                                None
+                            };
+                            effect_depends_on_with_baseline_and_started_groups(
+                                a,
+                                b,
                                 &current_baseline,
                                 objects,
                                 game,
                                 &current_started_groups,
-                                Some(&representatives),
+                                reps,
                             )
-                    })
-                    .map(|(position, _)| position)
-                    .collect()
-            })
-            .collect();
-
-        let mut ready: Vec<usize> = (0..eligible.len())
-            .filter(|&position| depends_on[position].is_empty())
-            .map(|position| eligible[position])
-            .collect();
-
-        // CR 613.8a: effects that form a dependency loop ignore the
-        // dependencies inside the loop and apply in timestamp order. Only the
-        // loop members become candidates; an effect that merely depends on a
-        // loop member keeps waiting for it. A loop that itself waits on another
-        // loop is not a candidate either.
-        if ready.is_empty() {
-            ready = dependency_loop_candidates(&depends_on)
-                .into_iter()
+                        })
+                        .map(|(position, _)| position)
+                        .collect()
+                })
+                .collect();
+            let mut ready: Vec<usize> = (0..eligible.len())
+                .filter(|&position| depends_on[position].is_empty())
                 .map(|position| eligible[position])
                 .collect();
-        }
-        let next = ready
-            .into_iter()
-            .min_by_key(|&index| (effects[index].timestamp, index))
-            .expect("at least one remaining effect must be eligible");
+
+            // CR 613.8a: effects that form a dependency loop ignore the
+            // dependencies inside the loop and apply in timestamp order. Only the
+            // loop members become candidates; an effect that merely depends on a
+            // loop member keeps waiting for it. A loop that itself waits on another
+            // loop is not a candidate either.
+            if ready.is_empty() {
+                ready = dependency_loop_candidates(&depends_on)
+                    .into_iter()
+                    .map(|position| eligible[position])
+                    .collect();
+            }
+            let next = ready
+                .into_iter()
+                .min_by_key(|&index| (effects[index].timestamp, index))
+                .expect("at least one remaining effect must be eligible");
+            (next, Some(round))
+        };
         let effect = effects[next];
+        result.push(effect);
+        remaining.retain(|&index| index != next);
+        if remaining.is_empty() {
+            drop(round);
+            break;
+        }
 
         let starts_group = effect.group.is_some()
             && crate::continuous::continuous_effect_duration_and_condition_are_active(effect, game)
             && effect_applies_to_any_object(effect, &current_baseline, objects, game);
+        let round = round.unwrap_or_else(|| AppliedBaselineRoundGuard::begin(&current_baseline, effects));
         let next_baseline = applied_baseline(effect, &current_baseline, objects, game);
         // Closing the round releases its shares, so the chosen effect's
         // result is usually taken, not copied.
@@ -3641,8 +3853,6 @@ fn sort_with_dependencies_with_baseline_and_started_groups<'a>(
         if starts_group && let Some(group) = effect.group {
             current_started_groups.insert(group);
         }
-        result.push(effect);
-        remaining.retain(|&index| index != next);
     }
 
     result
@@ -3745,7 +3955,7 @@ pub fn sort_layer_effects<'a>(effects: &[&'a ContinuousEffect]) -> Vec<&'a Conti
 
     if layer == Layer::PowerToughness {
         // Group by sublayer
-        let mut by_sublayer: HashMap<Option<PtSublayer>, Vec<&ContinuousEffect>> = HashMap::new();
+        let mut by_sublayer: crate::FxMap<Option<PtSublayer>, Vec<&ContinuousEffect>> = crate::FxMap::default();
         for &effect in effects {
             let sublayer = effect.modification.pt_sublayer();
             by_sublayer.entry(sublayer).or_default().push(effect);
@@ -3895,7 +4105,7 @@ mod tests {
             .card_types(vec![CardType::Creature])
             .build();
         let id = game.create_object_from_card(&card, PlayerId(0), crate::zone::Zone::Battlefield);
-        let baseline = HashMap::from([(id, game.calculated_characteristics(id).unwrap())]);
+        let baseline = HashMap::from_iter([(id, game.calculated_characteristics(id).unwrap())]);
         let keyword = StaticAbility::first_strike();
         let mut grant = create_test_effect(2, 20, Modification::AddAbility(keyword.clone()));
         grant.applies_to = EffectTarget::Specific(id);
@@ -3916,7 +4126,7 @@ mod tests {
                 &baseline,
                 game.objects_map(),
                 &game,
-                &HashSet::new(),
+                &HashSet::default(),
             );
             assert_eq!(sorted[0].id, grant.id);
         }
@@ -3980,13 +4190,11 @@ mod tests {
         let objects = [(object.id, Arc::new(object.clone()))]
             .into_iter()
             .collect::<crate::game_state::ObjectMap>();
-        let baseline = HashMap::from([(
+        let baseline = HashMap::from_iter([(
             object.id,
             CalculatedCharacteristics {
                 copy_values: None,
                 has_copy_overlay: false,
-                alternate_name: object.split_other_half_name().map(str::to_string),
-                name_set_timestamp: None,
                 name: object.name.clone(),
                 mana_cost: object.mana_cost.clone(),
                 linked_face_mana_value: object.linked_face_mana_value(),
@@ -3999,20 +4207,15 @@ mod tests {
                 card_types: object.card_types.clone(),
                 subtypes: object.subtypes.clone(),
                 supertypes: object.supertypes.clone(),
-                world_supertype_since: None,
                 colors: object.colors(),
                 loyalty: object.base_loyalty,
                 defense: object.base_defense,
                 abilities: object.abilities.clone().into(),
                 static_abilities: Vec::new().into(),
-                numeric_range_error: None,
-                numeric_choice_error: None,
-                text_change_error: None,
                 spell_effect: std::sync::Arc::new(crate::snapshot::SpellProgramState::Absent),
-                text_changes: Vec::new(),
-                ability_gain_prohibitions: Vec::new(),
                 aura_attach_filter: object.aura_attach_filter_owned(),
                 controller: object.owner,
+                rare: crate::continuous::RareCharacteristics::from_split_and_world(object.split_other_half_name(), None),
             },
         )]);
         let game = GameState::new(vec!["Alice".to_string()], 20);
@@ -4023,7 +4226,7 @@ mod tests {
             &baseline,
             &objects,
             &game,
-            &HashSet::new(),
+            &HashSet::default(),
             None,
         ));
     }
@@ -4050,13 +4253,11 @@ mod tests {
         let objects = [(land.id, Arc::new(land.clone()))]
             .into_iter()
             .collect::<crate::game_state::ObjectMap>();
-        let baseline = HashMap::from([(
+        let baseline = HashMap::from_iter([(
             land.id,
             CalculatedCharacteristics {
                 copy_values: None,
                 has_copy_overlay: false,
-                alternate_name: land.split_other_half_name().map(str::to_string),
-                name_set_timestamp: None,
                 name: land.name.clone(),
                 mana_cost: land.mana_cost.clone(),
                 linked_face_mana_value: land.linked_face_mana_value(),
@@ -4069,20 +4270,15 @@ mod tests {
                 card_types: land.card_types.clone(),
                 subtypes: land.subtypes.clone(),
                 supertypes: land.supertypes.clone(),
-                world_supertype_since: None,
                 colors: land.colors(),
                 loyalty: land.base_loyalty,
                 defense: land.base_defense,
                 abilities: land.abilities.clone().into(),
                 static_abilities: Vec::new().into(),
-                numeric_range_error: None,
-                numeric_choice_error: None,
-                text_change_error: None,
                 spell_effect: std::sync::Arc::new(crate::snapshot::SpellProgramState::Absent),
-                text_changes: Vec::new(),
-                ability_gain_prohibitions: Vec::new(),
                 aura_attach_filter: land.aura_attach_filter_owned(),
                 controller: land.owner,
+                rare: crate::continuous::RareCharacteristics::from_split_and_world(land.split_other_half_name(), None),
             },
         )]);
         let game = GameState::new(vec!["Alice".to_string()], 20);
@@ -4147,7 +4343,7 @@ mod tests {
             &baseline,
             &objects,
             &game,
-            &HashSet::new(),
+            &HashSet::default(),
             None,
         ));
     }
@@ -4193,13 +4389,11 @@ mod tests {
         let objects = [(land.id, Arc::new(land.clone()))]
             .into_iter()
             .collect::<crate::game_state::ObjectMap>();
-        let baseline = HashMap::from([(
+        let baseline = HashMap::from_iter([(
             land.id,
             CalculatedCharacteristics {
                 copy_values: None,
                 has_copy_overlay: false,
-                alternate_name: land.split_other_half_name().map(str::to_string),
-                name_set_timestamp: None,
                 name: land.name.clone(),
                 mana_cost: land.mana_cost.clone(),
                 linked_face_mana_value: land.linked_face_mana_value(),
@@ -4212,20 +4406,15 @@ mod tests {
                 card_types: land.card_types.clone(),
                 subtypes: land.subtypes.clone(),
                 supertypes: land.supertypes.clone(),
-                world_supertype_since: None,
                 colors: land.colors(),
                 loyalty: land.base_loyalty,
                 defense: land.base_defense,
                 abilities: land.abilities.clone().into(),
                 static_abilities: Vec::new().into(),
-                numeric_range_error: None,
-                numeric_choice_error: None,
-                text_change_error: None,
                 spell_effect: std::sync::Arc::new(crate::snapshot::SpellProgramState::Absent),
-                text_changes: Vec::new(),
-                ability_gain_prohibitions: Vec::new(),
                 aura_attach_filter: land.aura_attach_filter_owned(),
                 controller: land.owner,
+                rare: crate::continuous::RareCharacteristics::from_split_and_world(land.split_other_half_name(), None),
             },
         )]);
         let game = GameState::new(vec!["Alice".to_string()], 20);
@@ -4284,7 +4473,7 @@ mod tests {
             &baseline,
             &objects,
             &game,
-            &HashSet::new(),
+            &HashSet::default(),
             None,
         ));
     }
@@ -4388,13 +4577,11 @@ mod tests {
         let objects = [(object.id, Arc::new(object.clone()))]
             .into_iter()
             .collect::<crate::game_state::ObjectMap>();
-        let baseline = HashMap::from([(
+        let baseline = HashMap::from_iter([(
             object.id,
             CalculatedCharacteristics {
                 copy_values: None,
                 has_copy_overlay: false,
-                alternate_name: object.split_other_half_name().map(str::to_string),
-                name_set_timestamp: None,
                 name: object.name.clone(),
                 mana_cost: object.mana_cost.clone(),
                 linked_face_mana_value: object.linked_face_mana_value(),
@@ -4413,20 +4600,15 @@ mod tests {
                 card_types: object.card_types.clone(),
                 subtypes: object.subtypes.clone(),
                 supertypes: object.supertypes.clone(),
-                world_supertype_since: None,
                 colors: object.colors(),
                 loyalty: object.base_loyalty,
                 defense: object.base_defense,
                 abilities: object.abilities.clone().into(),
                 static_abilities: Vec::new().into(),
-                numeric_range_error: None,
-                numeric_choice_error: None,
-                text_change_error: None,
                 spell_effect: std::sync::Arc::new(crate::snapshot::SpellProgramState::Absent),
-                text_changes: Vec::new(),
-                ability_gain_prohibitions: Vec::new(),
                 aura_attach_filter: object.aura_attach_filter_owned(),
                 controller: object.owner,
+                rare: crate::continuous::RareCharacteristics::from_split_and_world(object.split_other_half_name(), None),
             },
         )]);
         let game = GameState::new(vec!["Alice".to_string()], 20);
@@ -4635,8 +4817,6 @@ mod tests {
         CalculatedCharacteristics {
             copy_values: None,
             has_copy_overlay: false,
-            alternate_name: object.split_other_half_name().map(str::to_string),
-            name_set_timestamp: None,
             name: object.name.clone(),
             mana_cost: object.mana_cost.clone(),
             linked_face_mana_value: object.linked_face_mana_value(),
@@ -4655,20 +4835,15 @@ mod tests {
             card_types: object.card_types.clone(),
             subtypes: object.subtypes.clone(),
             supertypes: object.supertypes.clone(),
-            world_supertype_since: None,
             colors: object.colors(),
             loyalty: object.base_loyalty,
             defense: object.base_defense,
             abilities: object.abilities.clone().into(),
             static_abilities: Vec::new().into(),
-            numeric_range_error: None,
-                numeric_choice_error: None,
-            text_change_error: None,
             spell_effect: std::sync::Arc::new(crate::snapshot::SpellProgramState::Absent),
-            text_changes: Vec::new(),
-            ability_gain_prohibitions: Vec::new(),
             aura_attach_filter: object.aura_attach_filter_owned(),
             controller: object.owner,
+            rare: crate::continuous::RareCharacteristics::from_split_and_world(object.split_other_half_name(), None),
         }
     }
 
@@ -4868,7 +5043,7 @@ mod tests {
             &baseline,
             &objects,
             &game,
-            &HashSet::new(),
+            &HashSet::default(),
             None,
         ));
 
@@ -4884,7 +5059,7 @@ mod tests {
             &baseline,
             &objects,
             &game,
-            &HashSet::new(),
+            &HashSet::default(),
             None,
         ));
 
@@ -4898,7 +5073,7 @@ mod tests {
             &baseline,
             &objects,
             &game,
-            &HashSet::new(),
+            &HashSet::default(),
             None,
         ));
     }
@@ -5049,7 +5224,7 @@ mod tests {
             &baseline,
             &objects,
             &game,
-            &HashSet::new(),
+            &HashSet::default(),
             None,
         ));
         assert!(!effect_depends_on_with_baseline_and_started_groups(
@@ -5058,7 +5233,7 @@ mod tests {
             &baseline,
             &objects,
             &game,
-            &HashSet::new(),
+            &HashSet::default(),
             None,
         ));
         let sorted =
@@ -5104,7 +5279,7 @@ mod tests {
             &baseline,
             &objects,
             &game,
-            &HashSet::new(),
+            &HashSet::default(),
             None,
         ));
     }
@@ -5146,7 +5321,7 @@ mod tests {
             &baseline,
             &objects,
             &game,
-            &HashSet::new(),
+            &HashSet::default(),
             None,
         ));
     }
@@ -5189,7 +5364,7 @@ mod tests {
             &baseline,
             &objects,
             &game,
-            &HashSet::new(),
+            &HashSet::default(),
             None,
         ));
         let sorted = sort_layer_effects_with_baseline(&[&copy, &grant], &baseline, &objects, &game);

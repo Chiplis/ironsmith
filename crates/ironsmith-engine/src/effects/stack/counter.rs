@@ -281,6 +281,9 @@ fn counter_one_stack_object_of_kind_inner(
                         .position(|e| e.object_id == target_id && !e.is_ability)
                     {
                         let entry = game.stack.remove(idx);
+                        if idx < game.stack.len() {
+                            game.mark_stack_entries_edited();
+                        }
                         countered_spell = !entry.is_ability;
                     }
                 }
@@ -474,6 +477,9 @@ fn commit_countered_ability(game: &mut GameState, index: usize) -> EffectOutcome
         return EffectOutcome::protected();
     }
     let entry = game.stack.remove(index);
+    if index < game.stack.len() {
+        game.mark_stack_entries_edited();
+    }
     super::copy_spell::record_departed_ability_entry(game, &entry);
     let outcome = countered_ability_outcome(game, &entry);
     super::copy_spell::discard_departed_ability_copy_object(game, &entry);

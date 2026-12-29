@@ -1896,11 +1896,26 @@ impl StaticAbilityInstanceId {
             next.set(Some(following));
             Some(Self(PREVIEW_INSTANCE_BIT | id))
         }) { return id; }
-        static NEXT_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
-        let id = NEXT_ID.try_update(std::sync::atomic::Ordering::Relaxed,
-            std::sync::atomic::Ordering::Relaxed, |id|
-                id.checked_add(1).filter(|next| *next < PREVIEW_INSTANCE_BIT))
-            .expect("committed static ability identity exhausted");
+        const CHUNK: u64 = 4096;
+        static NEXT_BLOCK: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+        thread_local! {
+            static COMMITTED_RANGE: std::cell::Cell<(u64, u64)> = const { std::cell::Cell::new((0, 0)) };
+        }
+        let id = COMMITTED_RANGE.with(|cell| {
+            let (cur, end) = cell.get();
+            if cur < end {
+                cell.set((cur + 1, end));
+                cur
+            } else {
+                let base = NEXT_BLOCK.fetch_add(CHUNK, std::sync::atomic::Ordering::Relaxed);
+                let new_end = base
+                    .checked_add(CHUNK)
+                    .filter(|next| *next < PREVIEW_INSTANCE_BIT)
+                    .expect("committed static ability identity exhausted");
+                cell.set((base + 1, new_end));
+                base
+            }
+        });
         #[cfg(test)]
         COMMITTED_ALLOCATIONS_ON_THREAD.with(|count| count.set(count.get() + 1));
         Self(id)

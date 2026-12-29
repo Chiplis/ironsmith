@@ -36,6 +36,8 @@ impl GameState {
         if !self.continuous_state_is_clean()
             || self.runtime_cache.continuous_state_hold.get()
             || !self.effect_free_gate_open()
+            || !self.battlefield_flags.face_down.is_empty()
+            || !self.battlefield_flags.phased_out.is_empty()
             || !self.battlefield_flags.flipped.is_empty()
             || !self.battlefield_flags.fully_unlocked_rooms.is_empty()
             || !self

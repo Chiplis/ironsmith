@@ -592,10 +592,23 @@ pub(crate) struct AbilityScanSummary {
 }
 
 fn preserves_ability_scans(effect: &ContinuousEffect) -> bool {
+    use crate::continuous::Layer;
     use crate::static_abilities::StaticAbilityId as Id;
     use ironsmith_core::StaticAbilityPayload as Payload;
+    if matches!(
+        effect.modification.layer(),
+        Layer::PowerToughness | Layer::Control | Layer::Color
+    ) {
+        return true;
+    }
     match &effect.modification {
-        Modification::ModifyPowerToughness { .. } => true,
+        Modification::AddAbilityGeneric(ability) => {
+            !matches!(ability.kind, crate::ability::AbilityKind::Static(_))
+        }
+        Modification::ModifyPowerToughness { .. }
+        | Modification::AddAllSubtypesOfFamily(_)
+        | Modification::RemoveAllSubtypesOfFamily(_)
+        | Modification::RemoveAllCreatureTypes => true,
         Modification::AddAbility(rule) if rule.activity_is_constant() => {
             // Only leaf keywords whose entire compiled payload is known.
             // A conditional, text rewrite, nested grant or arbitrary ability
@@ -669,6 +682,7 @@ impl<'a> DerivedGameView<'a> {
     }
 
     pub(crate) fn new(game: &'a GameState) -> Self {
+        crate::perf::work(crate::perf::Work::DerivedViewCreated);
         if game.continuous_state_is_clean() {
             Self::from_refreshed_state(game)
         } else {
@@ -1162,9 +1176,8 @@ impl<'a> DerivedGameView<'a> {
         if let Some(known) = self.zone_activation_permission_sources.get() {
             return known;
         }
-        // `permission` reads a fresh view of the game; so does this proof.
         let known = crate::activation_zone_permissions::any_permission_source(
-            &DerivedGameView::new(self.game),
+            self,
             self.game,
         );
         self.zone_activation_permission_sources.set(Some(known));
@@ -1189,7 +1202,7 @@ impl<'a> DerivedGameView<'a> {
             let AbilityKind::Activated(activated) = &ability.kind else { continue };
             if !ability.functions_in(&object.zone)
                 && (!self.may_have_zone_activation_permissions()
-                    || crate::activation_zone_permissions::permission(self.game, object_id, ability_index).is_none()) {
+                    || crate::activation_zone_permissions::permission_with_view(self.game, self, object_id, ability_index).is_none()) {
                 continue;
             }
             let controller = *controller.get_or_init(|| self.current_controller(object_id)
@@ -2053,6 +2066,25 @@ impl<'a> DerivedGameView<'a> {
             .borrow_mut()
             .insert(key, has_grants);
         has_grants
+    }
+
+    pub(crate) fn card_may_have_active_grants_in_zone(
+        &self,
+        player: PlayerId,
+        zone: Zone,
+        card: &crate::object::Object,
+    ) -> bool {
+        self.ensure_memo_context();
+        self.active_grants().iter().any(|grant| {
+            grant.player == player
+                && crate::grant_registry::grant_origin_matches(grant, zone)
+                && grant.target_id.is_none_or(|target_id| {
+                    target_id == card.id
+                        || grant
+                            .target_stable_id
+                            .is_some_and(|sid| sid == card.stable_id)
+                })
+        })
     }
 
     pub(crate) fn battlefield_spell_cost_modifier_sources(&self) -> Vec<ObjectId> {

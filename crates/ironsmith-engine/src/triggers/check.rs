@@ -4323,7 +4323,7 @@ pub fn check_state_triggers(
     if game.action_observations_suppressed() {
         return (
             Vec::new(),
-            game.effect_store.active_state_trigger_conditions.clone(),
+            (*game.effect_store.active_state_trigger_conditions).clone(),
         );
     }
     let view = crate::derived_view::DerivedGameView::new(game);

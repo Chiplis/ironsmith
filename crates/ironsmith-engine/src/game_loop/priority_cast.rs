@@ -2681,6 +2681,7 @@ fn cast_spell_from_resolving_effect_with_captured_price_and_outputs(
     };
 
     loop {
+        check_turn_deadline()?;
         match progress {
             GameProgress::NeedsDecisionCtx(context) => {
                 let next = apply_decision_context_with_dm(
@@ -5595,11 +5596,18 @@ pub(super) fn spell_mana_payment_request(
     let cost = pending.mana_cost_to_pay.as_ref().ok_or_else(|| {
         GameLoopError::InvalidState("spell payment prompt has no mana cost".to_string())
     })?;
-    let mut payment_pips = expand_mana_cost_to_pips(
+    let mut payment_pips = try_expand_mana_cost_to_pips(
         cost,
         pending.x_value.unwrap_or(0) as usize,
         &pending.hybrid_choices,
-    );
+    )
+    .ok_or_else(|| {
+        GameLoopError::ActionCancelled(format!(
+            "announced mana cost with X={} exceeds expandable pip limit ({})",
+            pending.x_value.unwrap_or(0),
+            crate::mana::MAX_EXPANDED_GENERIC_PIPS,
+        ))
+    })?;
     for _ in 0..pending.assist_generic_contribution {
         if let Some(index) = payment_pips
             .iter()
@@ -5706,7 +5714,11 @@ pub(super) fn prompt_spell_mana_ability_window(
     _decision_maker: &mut impl DecisionMaker,
 ) -> Result<GameProgress, GameLoopError> {
     let refining_existing_plan = pending.pending_mana_payment.is_some();
-    let request = spell_mana_payment_request(game, &pending)?;
+    let request = spell_mana_payment_request(game, &pending).inspect_err(|err| {
+        if matches!(err, GameLoopError::ActionCancelled(_)) {
+            state.rollback_action(game);
+        }
+    })?;
     // A resolving instruction cannot undo the outer action to escape an
     // impossible cast. Preserve the planner's NoLegalPlan verdict on the
     // initial proposal so the effect-cast transaction rolls back only that
@@ -5787,7 +5799,11 @@ pub(super) fn prompt_activation_mana_ability_window(
     _decision_maker: &mut impl DecisionMaker,
 ) -> Result<GameProgress, GameLoopError> {
     let refining_existing_plan = pending.pending_mana_payment.is_some();
-    let request = activation_mana_payment_request(game, &pending)?;
+    let request = activation_mana_payment_request(game, &pending).inspect_err(|err| {
+        if matches!(err, GameLoopError::ActionCancelled(_)) {
+            state.rollback_action(game);
+        }
+    })?;
     let cost = pending.mana_cost_to_pay.as_ref().ok_or_else(|| {
         GameLoopError::InvalidState("activation payment prompt has no mana cost".to_string())
     })?;
@@ -5848,14 +5864,22 @@ pub(super) fn activation_mana_payment_request(
     let cost = pending.mana_cost_to_pay.as_ref().ok_or_else(|| {
         GameLoopError::InvalidState("activation payment prompt has no mana cost".to_string())
     })?;
+    let expanded_pips = try_expand_mana_cost_to_pips(
+        cost,
+        pending.x_value.unwrap_or(0),
+        &pending.hybrid_choices,
+    )
+    .ok_or_else(|| {
+        GameLoopError::ActionCancelled(format!(
+            "announced activation cost with X={} exceeds expandable pip limit ({})",
+            pending.x_value.unwrap_or(0),
+            crate::mana::MAX_EXPANDED_GENERIC_PIPS,
+        ))
+    })?;
     let locked_cost = cost
         .clone()
         .bind_x_payment_if_unbound(pending.x_value.unwrap_or(0) as u32)
-        .with_pips(expand_mana_cost_to_pips(
-            cost,
-            pending.x_value.unwrap_or(0),
-            &pending.hybrid_choices,
-        ));
+        .with_pips(expanded_pips);
     let spend_policy =
         game.mana_spend_policy_with_reason(pending.activator, Some(pending.source), pending.payment_reason);
     let mut request = crate::mana_payment::ManaPaymentRequest::new(
@@ -6485,11 +6509,18 @@ pub(super) fn continue_to_mana_payment(
             // CR 107.3a / 601.2f: X has its announced value while the total
             // cost is determined, so cost reductions reduce it like any other
             // generic mana and a minimum-cost floor counts it.
-            let bc = crate::decision::mana_cost_with_locked_x_and_generic_reduction(
+            let announced_x = pending.x_value.unwrap_or(0);
+            let Some(bc) = crate::decision::try_mana_cost_with_locked_x_and_generic_reduction(
                 &bc,
-                pending.x_value.unwrap_or(0),
+                announced_x,
                 0,
-            );
+            ) else {
+                state.rollback_action(game);
+                return Err(GameLoopError::ActionCancelled(format!(
+                    "announced mana cost with X={announced_x} exceeds expandable pip limit ({})",
+                    crate::mana::MAX_EXPANDED_GENERIC_PIPS,
+                )));
+            };
             let options = calculate_effective_mana_cost_options_for_payment_from_zone(
                 game,
                 pending.caster,
@@ -8708,6 +8739,7 @@ pub(super) fn continue_activation(
     // the player selects which remaining cost to satisfy next.
 
     loop {
+        check_turn_deadline()?;
         if pending.cost_reference_base.is_some() {
             crate::cost::prospective_references::refresh_source_exiled_reference(
                 game,

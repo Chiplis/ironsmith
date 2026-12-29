@@ -711,8 +711,6 @@ pub(crate) fn execute_turn_draw_proposal(
     ctx: &mut ExecutionContext,
     player: PlayerId,
 ) -> Result<EffectOutcome, ExecutionError> {
-    game.update_replacement_effects()
-        .map_err(ExecutionError::ContinuousDiscovery)?;
     let is_first = !game
         .turn_store
         .turn_history

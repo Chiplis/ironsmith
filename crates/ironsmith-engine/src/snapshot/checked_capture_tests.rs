@@ -156,7 +156,7 @@ fn known_frame_capture_rejects_numeric_error_before_copying_provisional_values()
     let mut game = crate::tests::test_helpers::setup_two_player_game();
     let host = creature(&mut game, Zone::Battlefield);
     let mut chars = game.try_current_characteristics(host).unwrap().unwrap();
-    chars.numeric_choice_error = Some("missing native numeric acquisition history");
+    chars.set_numeric_choice_error(Some("missing native numeric acquisition history"));
     chars.power = Some(0);
     chars.toughness = Some(0);
     let result = ObjectSnapshot::try_from_object_with_known_characteristics(game.object(host).unwrap(), &game, Some(&chars));

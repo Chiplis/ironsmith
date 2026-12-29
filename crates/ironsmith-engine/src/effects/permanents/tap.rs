@@ -534,10 +534,10 @@ pub(crate) fn tap_source_is_payable(
         return Err(CostValidationError::AlreadyTapped);
     }
 
-    // Check summoning sickness for creatures
-    if game.object(source).is_some()
+    // Check summoning sickness for creatures (check the cheap bool before characteristics).
+    if game.is_summoning_sick(source)
+        && game.object(source).is_some()
         && game.current_is_creature(source)
-        && game.is_summoning_sick(source)
         && !game.current_has_static_ability_id(
             source,
             crate::static_abilities::StaticAbilityId::Haste,

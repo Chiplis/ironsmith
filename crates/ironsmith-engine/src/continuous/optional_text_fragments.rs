@@ -37,7 +37,7 @@ pub(crate) fn current_plan(game:&crate::game_state::GameState,target:crate::ids:
  if let Some(spec)=&result{spec.validate().map_err(|reason|crate::effects::ExecutionError::IncompleteEvidence(reason.into()))?;}
  Ok(result)
 }
-fn fail(chars:&mut CalculatedCharacteristics){chars.text_change_error=Some(super::text_changes::TextChangeDomainError::OptionalFragments);}
+fn fail(chars:&mut CalculatedCharacteristics){chars.set_text_change_error(Some(super::text_changes::TextChangeDomainError::OptionalFragments));}
 pub(crate) fn apply_cast_choice(chars:&mut CalculatedCharacteristics,object:&crate::object::Object){
  let Some((_,_,_,spec))=plan(chars)else{return};let Some(index)=spec.casting_payment else{return};
  let count=object.optional_costs_paid.times_paid(index);
@@ -73,7 +73,7 @@ pub(crate) fn apply_removed_mask(chars:&mut CalculatedCharacteristics,mask:u64,o
  // Active word substitutions preceding this deletion still apply to every
  // retained instruction. They are replayed from typed templates each query,
  // so a temporary substitution is never baked into the lasting deletion.
- let changes=std::mem::take(&mut chars.text_changes);let actual_subtypes=chars.subtypes.clone();
+ let changes=chars.rare.as_mut().map(|r| std::mem::take(&mut r.text_changes)).unwrap_or_default();let actual_subtypes=chars.subtypes.clone();
  for change in changes{super::text_changes::apply_text_change(chars,change,object);}
  chars.subtypes=actual_subtypes;
 }

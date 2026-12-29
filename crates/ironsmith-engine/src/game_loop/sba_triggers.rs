@@ -194,6 +194,7 @@ fn check_and_apply_sbas_with_inner(
     let mut first_round: Option<(GameState, String)> = None;
 
     loop {
+        check_turn_deadline()?;
         if !std::mem::take(&mut first_scan) {
             if restore_unattached_bestow_creatures(game) {
                 game.refresh_in_transaction()
@@ -360,7 +361,7 @@ fn check_and_apply_sbas_with_inner(
 
     let (state_triggers, active_state_triggers) =
         crate::triggers::check_state_triggers(game, &trigger_queue.entries);
-    game.effect_store.active_state_trigger_conditions = active_state_triggers;
+    *game.effect_store.active_state_trigger_conditions = active_state_triggers;
     for trigger in state_triggers {
         trigger_queue.add(trigger);
     }
@@ -487,6 +488,7 @@ fn put_triggers_on_stack_with_dm_inner(
 
     let mut forced_chain = Vec::new();
     loop {
+        check_turn_deadline()?;
         drain_pending_trigger_events_with_dm(game, trigger_queue, decision_maker)?;
         if decision_maker.awaiting_choice() {
             return Ok(());
@@ -738,6 +740,7 @@ fn drain_ability_triggered_events(
 ) -> Result<(), GameLoopError> {
     let mut seen_generations = std::collections::HashSet::new();
     loop {
+        check_turn_deadline()?;
         let pending = trigger_queue.take_ability_triggered_events();
         if pending.is_empty() {
             for entry in &mut trigger_queue.entries {entry.triggering_event.mark_trigger_entry_announced();}
@@ -1514,6 +1517,7 @@ pub(super) fn resolve_triggered_mana_abilities_with_outputs(
     let mut outputs = Vec::new();
     let mut mandatory_loop = super::mandatory_loop::MandatoryLoopTracker::default();
     loop {
+        check_turn_deadline()?;
         let mut pending = trigger_queue.take_all();
         if pending.is_empty() {
             break;
@@ -1554,10 +1558,10 @@ pub(super) fn resolve_triggered_mana_abilities_with_outputs(
                 decision_maker,
                 trigger_queue,
             ) {
-                let resolved =
-                    super::mandatory_loop::MandatoryProcedureObservation::from_stack_entry(
-                        game, &entry,
-                    );
+                let resolved = mandatory_loop
+                    .observes_resolutions()
+                    .then(|| mandatory_loop.observe_stack_entry(game, &entry))
+                    .flatten();
                 let queued_before_resolution = trigger_queue.entries.len();
                 game.record_trigger_fired(trigger.source, trigger.trigger_identity);
                 outputs.extend(resolve_triggered_stack_entry_immediately_with_outputs(
@@ -1566,17 +1570,12 @@ pub(super) fn resolve_triggered_mana_abilities_with_outputs(
                     decision_maker,
                     entry,
                 )?);
-                let queued = trigger_queue
-                    .entries
-                    .iter()
-                    .skip(queued_before_resolution)
-                    .map(|entry| {
-                        super::mandatory_loop::MandatoryProcedureObservation::from_trigger_entry(
-                            game, entry,
-                        )
-                    })
-                    .collect::<Vec<_>>();
-                if let Some(controllers) = mandatory_loop.observe_resolution(resolved, queued)? {
+                let queued = if queued_before_resolution < trigger_queue.entries.len() {
+                    &trigger_queue.entries[queued_before_resolution..]
+                } else {
+                    &[]
+                };
+                if let Some(controllers) = mandatory_loop.observe_resolution_for_triggers(game, resolved, queued)? {
                     game.mark_mandatory_loop_draw_for(controllers);
                     return Err(GameLoopError::MandatoryLoopDraw);
                 }

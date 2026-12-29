@@ -581,6 +581,7 @@ pub(crate) struct BattlefieldAbilityPerfBreakdown {
 pub(crate) struct BattlefieldAbilityContext {
     perf: RefCell<BattlefieldAbilityPerfBreakdown>,
     has_activation_cost_modifiers: bool,
+    affordability_cache: RefCell<rustc_hash::FxHashMap<u64, bool>>,
 }
 
 impl BattlefieldAbilityContext {
@@ -588,7 +589,16 @@ impl BattlefieldAbilityContext {
         Self {
             perf: RefCell::new(BattlefieldAbilityPerfBreakdown::default()),
             has_activation_cost_modifiers: view.has_activated_ability_cost_modifiers(),
+            affordability_cache: RefCell::new(rustc_hash::FxHashMap::default()),
         }
+    }
+
+    pub(crate) fn cached_affordability(&self, key: u64) -> Option<bool> {
+        self.affordability_cache.borrow().get(&key).copied()
+    }
+
+    pub(crate) fn record_affordability(&self, key: u64, payable: bool) {
+        self.affordability_cache.borrow_mut().insert(key, payable);
     }
 
     pub(crate) fn snapshot_perf(&self) -> BattlefieldAbilityPerfBreakdown {

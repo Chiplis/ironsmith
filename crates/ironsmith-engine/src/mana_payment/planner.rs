@@ -241,18 +241,33 @@ thread_local! {
 /// revisions, turn position, every player's pools, the battlefield with its
 /// tapped flags, and the stack. Equal fingerprints mean the plan's world is
 /// unchanged.
+struct HashFmt<'a, H>(&'a mut H);
+
+impl<H: std::hash::Hasher> std::fmt::Write for HashFmt<'_, H> {
+    fn write_str(&mut self, s: &str) -> std::fmt::Result {
+        self.0.write(s.as_bytes());
+        Ok(())
+    }
+}
+
 pub(crate) fn payment_world_fingerprint(game: &GameState) -> u64 {
+    use std::fmt::Write as _;
     use std::hash::{Hash, Hasher};
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     game.mutation_revision_for_fingerprint().hash(&mut hasher);
     game.effect_store.continuous_effects.revision().hash(&mut hasher);
     game.continuous_context_revision().hash(&mut hasher);
     game.turn.turn_number.hash(&mut hasher);
-    format!("{:?}{:?}", game.turn.phase, game.turn.step).hash(&mut hasher);
+    std::mem::discriminant(&game.turn.phase).hash(&mut hasher);
+    std::mem::discriminant(&game.turn.step).hash(&mut hasher);
     for player in game.players.iter() {
         player.id.hash(&mut hasher);
         player.life.hash(&mut hasher);
-        format!("{:?}{:?}", player.mana_pool, player.restricted_mana).hash(&mut hasher);
+        if player.mana_pool.total() == 0 && player.restricted_mana.is_empty() {
+            0_u8.hash(&mut hasher);
+        } else {
+            let _ = write!(HashFmt(&mut hasher), "{:?}{:?}", player.mana_pool, player.restricted_mana);
+        }
         player.hand.len().hash(&mut hasher);
     }
     for &id in game.battlefield.iter() {
@@ -280,6 +295,9 @@ fn plan_prompt_mana_payment_inner(
     request: &ManaPaymentRequest,
     initial: bool,
 ) -> Result<ManaPaymentPlan, ManaPaymentFailure> {
+    if crate::game_loop::turn_deadline_exceeded() {
+        return Ok(unfunded_mana_payment_plan(game, request));
+    }
     let deferred = crate::game_loop::priority_analysis_deferred();
     let bounded = crate::game_loop::priority_analysis_bounded();
     // A bounded synchronous caller has no background worker: an edit that
@@ -617,6 +635,9 @@ fn activation_inventory_observing<D: crate::decision::DecisionMaker>(
                         .max(2);
                     let mut max_activations = 1;
                     while max_activations < probe_limit {
+                        if crate::game_loop::turn_deadline_exceeded() {
+                            return None;
+                        }
                         let legal = {
                             let view = DerivedGameView::new(&staged);
                             view.abilities_rc(choice.source)
@@ -1369,13 +1390,6 @@ fn remaining_mana_is_unpayable(game: &GameState, request: &ManaPaymentRequest) -
         crate::perf::tier("neg", "decline:multi-use");
         return false;
     }
-    // Constrained costs and sources with nontrivial activation costs use this
-    // complete planner in the public affordability query. Calling that query here would re-enter the same payment search.
-    // Keep the preceding conservative bounds, then let the current search
-    // validate producer provenance and the X allocation itself.
-    // Asked before the projection scan below: both only decline the veto,
-    // and that scan asks whether each mana ability's own mana cost can be
-    // paid, which comes back here once per such ability at every depth.
     if !request.cost.spending_restrictions().is_empty()
         || request.cost.has_waterbend_obligation()
         || crate::decision::payment_requires_stateful_sources(game, request.payer, &view)
@@ -1383,12 +1397,6 @@ fn remaining_mana_is_unpayable(game: &GameState, request: &ManaPaymentRequest) -
         crate::perf::tier("neg", "decline:restricted-or-stateful");
         return false;
     }
-    // A positive estimate always falls through to full planning. Only a
-    // negative estimate needs an independent projection of every source.
-    // A permanent this same cost taps cannot also be tapped for mana: the
-    // search never offers its tap abilities, so the solver must not count
-    // them. Counting them sent every unaffordable "{N}, {T}: ..." ability
-    // whose own mana made the difference into an exhaustive search.
     let reserved = tap_only_reserved_sources(game, request, &view);
     let payable = crate::decision::can_pay_mana_cost_with_available_sources_except(
         game,
@@ -1406,10 +1414,7 @@ fn remaining_mana_is_unpayable(game: &GameState, request: &ManaPaymentRequest) -
         crate::perf::tier("neg", "solver:maybe");
         return false;
     }
-    // A tap cost alone does not prove independence: the activation may also
-    // untap another source, change an ability, or expose a new resource. Only
-    // veto costs when every currently legal activation has an exact projection.
-    let analysis = super::sources::ManaSourceAnalysis::new(game);
+    let analysis = super::sources::ManaSourceAnalysis::with_view(game, view);
     if collect_projected_choices(game, request, false, &analysis, |_, projection| projection.is_none())
         .into_iter()
         .any(|unknown| unknown)
@@ -1598,6 +1603,15 @@ fn finite_fixed_production_is_insufficient(
     }
     if !request.allow_mana_abilities {
         return true;
+    }
+    let effects = &game.effect_store;
+    if !effects.continuous_effects.effects().is_empty()
+        || !effects.continuous_effects.static_ability_effects().is_empty()
+        || game.board_static_summary().may_emit
+        || !effects.granted_mana_abilities.is_empty()
+        || !effects.pending_reflexive_triggers.is_empty()
+    {
+        return false;
     }
     let analysis = view.simple_battlefield_mana_analysis(request.payer);
     for &source in analysis.mana_source_ids() {
@@ -1896,6 +1910,9 @@ impl ManaPaymentPlanner {
         request: &ManaPaymentRequest,
         stop_after_first: bool,
     ) -> Result<Vec<ManaPaymentPlan>, ManaPaymentFailure> {
+        if crate::game_loop::turn_deadline_exceeded() {
+            return Err(ManaPaymentFailure::SearchLimitReached);
+        }
         let player = game
             .player(request.payer)
             .ok_or(ManaPaymentFailure::MissingPlayer)?;
@@ -1967,6 +1984,10 @@ impl ManaPaymentPlanner {
             active: None,
         });
         loop {
+            if crate::game_loop::turn_deadline_exceeded() {
+                cursor.search_limited = true;
+                break;
+            }
             if cursor.plans.len() >= MAX_TOTAL_PLANS
                 || (stop_after_first && !cursor.plans.is_empty())
             {
@@ -1989,6 +2010,9 @@ impl ManaPaymentPlanner {
                     } else if let Some(selection) = cursor.selections.next_complete() {
                         (selection, false)
                     } else {
+                        if crate::game_loop::turn_deadline_exceeded() {
+                            cursor.search_limited = true;
+                        }
                         break;
                     };
                 if self.sliced {
@@ -2073,12 +2097,6 @@ impl ManaPaymentPlanner {
                     // This immutable selection already failed its cheap checks.
                     None
                 } else if self.lazy_candidates {
-                    // A sliced existence check takes this too. Replaying one
-                    // assignment costs at most one activation per pip, the
-                    // same work the search's best line spends, and it answers
-                    // without the search's sibling orderings. Skipping it sent
-                    // every priority-analysis affordability query straight to
-                    // the cloning search.
                     super::analytic::try_projected_candidates(game, &payment_request)
                 } else {
                     super::analytic::try_candidates(game, &payment_request)
@@ -2514,6 +2532,10 @@ impl CandidateSearch {
             return Some(result.clone());
         }
         while *remaining > 0 {
+            if crate::game_loop::turn_deadline_exceeded() {
+                self.result = Some(Err(ManaPaymentFailure::SearchLimitReached));
+                return Some(Err(ManaPaymentFailure::SearchLimitReached));
+            }
             *remaining -= 1;
             if let Some(cleanup) = self.cleanup.as_mut() {
                 self.visited += 1;
@@ -3037,10 +3059,32 @@ pub(super) fn prepare_owned_activation(
     // Analytic plans may select several sources from one initial inventory.
     // Recheck each activation in sequence: earlier costs can change whether
     // the next source is legal, even when its projected output is fixed.
+    let view = DerivedGameView::new(&staged);
     {
-        let view = DerivedGameView::new(&staged);
         let abilities = view.abilities_rc(choice.source)?;
         let ability = abilities.get(choice.ability_index)?;
+        // Pool-only fast reject: avoid executing tap/dirty/rollback on
+        // mana-cost mana abilities (Signets, Filter lands) when the pool
+        // cannot pay their mana cost.
+        if let crate::ability::AbilityKind::Activated(activated) = &ability.kind
+            && let Some(mc) = activated.mana_cost.mana_cost()
+            && !mc.is_empty()
+            && !mc.has_x()
+            && !mc.has_waterbend_obligation()
+            && activated
+                .mana_cost
+                .as_all()
+                .is_some_and(|cs| cs.iter().all(|c| c.requires_tap() || c.is_mana_cost()))
+            && !staged.can_pay_mana_cost_with_reason(
+                request.payer,
+                Some(choice.source),
+                mc,
+                0,
+                activated.payment_reason(&staged, choice.source, request.payer),
+            )
+        {
+            return None;
+        }
         crate::special_actions::can_activate_mana_ability_check_for_payment_with_view(
             &staged,
             request.payer,
@@ -3062,7 +3106,7 @@ pub(super) fn prepare_owned_activation(
     // parent's continuous state is still correct for the staged state.
     let merge_safe =
         !super::sources::has_live_activation_alternatives(&staged,Some(choice.source))
-            && !super::sources::has_potential_mana_triggers(&staged, &DerivedGameView::new(&staged))
+            && !super::sources::has_potential_mana_triggers(&staged, &view)
             && !super::sources::has_mana_modifying_replacements(&staged)
             && crate::game_loop::mana_ability_is_undo_safe(
                 &staged,
@@ -3076,7 +3120,7 @@ pub(super) fn prepare_owned_activation(
     // projection proves that narrower mutation footprint independently.
     let retainable = staged.continuous_state_is_clean()
         && (merge_safe
-            || super::sources::ManaSourceAnalysis::new(&staged)
+            || super::sources::ManaSourceAnalysis::with_view(&staged, view)
                 .project(&choice)
                 .is_some());
     let mut fallback_decision_maker = SelectFirstDecisionMaker;
@@ -3199,12 +3243,28 @@ impl ManaPaymentAnalysis {
     /// that only reads the yes/no, such as the inspector greying out an
     /// ability, follows one candidate line instead and answers in constant time.
     pub fn check(game: &GameState, request: ManaPaymentRequest) -> Self {
+        Self::check_inner(game, request, false)
+    }
+
+    pub(crate) fn check_after_affordability_gate(
+        game: &GameState,
+        request: ManaPaymentRequest,
+    ) -> Self {
+        Self::check_inner(game, request, true)
+    }
+
+    fn check_inner(
+        game: &GameState,
+        request: ManaPaymentRequest,
+        skip_affordability_gate: bool,
+    ) -> Self {
         Self {
             game: Box::new(game.clone()),
             request,
             planner: ManaPaymentPlanner {
                 sliced: true,
                 lazy_candidates: true,
+                skip_affordability_gate,
                 ..Default::default()
             },
             result: None,
@@ -3354,6 +3414,9 @@ impl Iterator for CompleteAlternativeSelections {
     type Item = AlternativeSelection;
     fn next(&mut self) -> Option<Self::Item> {
         loop {
+            if crate::game_loop::turn_deadline_exceeded() {
+                return None;
+            }
             if let Some(assignments) = self.assignments.as_mut() {
                 for selection in assignments {
                     if self.required.iter().all(|required| {
@@ -3468,6 +3531,9 @@ impl Iterator for AlternativeAssignments {
     type Item = AlternativeSelection;
     fn next(&mut self) -> Option<Self::Item> {
         while let Some((index, selected)) = self.pending.pop() {
+            if crate::game_loop::turn_deadline_exceeded() {
+                return None;
+            }
             if index == self.sources.len() {
                 let mut remaining = Vec::new();
                 let mut allocations = Vec::new();
@@ -3853,7 +3919,7 @@ fn enumerate_alternative_selections(
     out: &mut Vec<AlternativeSelection>,
     resource_first: bool,
 ) {
-    if out.len() >= PREFERRED_ALTERNATIVE_SELECTIONS {
+    if out.len() >= PREFERRED_ALTERNATIVE_SELECTIONS || crate::game_loop::turn_deadline_exceeded() {
         return;
     }
     if source_index == sources.len() {
@@ -3923,7 +3989,7 @@ fn enumerate_alternative_selections(
                 resource_first,
             );
             selected[pip_index] = None;
-            if out.len() >= PREFERRED_ALTERNATIVE_SELECTIONS {
+            if out.len() >= PREFERRED_ALTERNATIVE_SELECTIONS || crate::game_loop::turn_deadline_exceeded() {
                 break;
             }
         }
@@ -3931,7 +3997,7 @@ fn enumerate_alternative_selections(
     if source.required || resource_first {
         include_source(selected, out);
     }
-    if out.len() < PREFERRED_ALTERNATIVE_SELECTIONS {
+    if out.len() < PREFERRED_ALTERNATIVE_SELECTIONS && !crate::game_loop::turn_deadline_exceeded() {
         enumerate_alternative_selections(
             pips,
             sources,
@@ -3941,7 +4007,7 @@ fn enumerate_alternative_selections(
             resource_first,
         );
     }
-    if !source.required && !resource_first && out.len() < PREFERRED_ALTERNATIVE_SELECTIONS {
+    if !source.required && !resource_first && out.len() < PREFERRED_ALTERNATIVE_SELECTIONS && !crate::game_loop::turn_deadline_exceeded() {
         include_source(selected, out);
     }
 }
@@ -4041,7 +4107,7 @@ fn collapse_interchangeable_choices(
     // source's output. Preserve those branches until their dependencies are
     // represented by the compact state model.
     if super::sources::has_potential_mana_triggers(game, view)
-        || !game.effect_store.replacement_effects.effects().is_empty()
+        || super::sources::has_mana_modifying_replacements(game)
         || game.mana_activation_may_change_derived_state()
         || !every_mana_ability_is_used_at_most_once(game, request, view)
     {
@@ -4442,7 +4508,18 @@ fn collect_raw_activation_choices_with_view(
                 continue;
             };
             if (request.reserved_tap_sources.contains(&source) && mana_ability.has_tap_cost())
-                || !mana_ability.is_runtime_mana_ability(game, source, request.payer)
+                || (mana_ability
+                    .mana_cost
+                    .every_branch_requires(crate::costs::Cost::requires_tap)
+                    && (game.is_tapped(source) || !game.can_activate_tap_abilities_of(source))
+                    && (game.effect_store.activation_cost_alternatives.is_empty()
+                        || !crate::activation_cost_alternatives::has_alternative_at(
+                            game,
+                            request.payer,
+                            source,
+                            ability_index,
+                            &mana_ability.mana_cost,
+                        )))
                 || crate::special_actions::can_activate_mana_ability_check_for_payment_with_view(
                     game,
                     request.payer,
@@ -5115,7 +5192,8 @@ fn request_hash(request: &ManaPaymentRequest) -> u64 {
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     request.payer.hash(&mut hasher);
     request.source.hash(&mut hasher);
-    format!("{:?}", request.reason).hash(&mut hasher);
+    use std::fmt::Write as _;
+    let _ = write!(HashFmt(&mut hasher), "{:?}", request.reason);
     request.cost.pips().hash(&mut hasher);
     if !request.cost.spending_restrictions().is_empty() {
         "consumer mana spending constraints".hash(&mut hasher);
@@ -5152,7 +5230,7 @@ fn request_hash(request: &ManaPaymentRequest) -> u64 {
     request.reserved_permanent_sources.hash(&mut hasher);
     request.allow_life_payment.hash(&mut hasher);
     request.life_payments.hash(&mut hasher);
-    format!("{:?}", request.spend_policy).hash(&mut hasher);
+    let _ = write!(HashFmt(&mut hasher), "{:?}", request.spend_policy);
     request.preferences.required_sources.hash(&mut hasher);
     request.preferences.required_activations.hash(&mut hasher);
     request.preferences.required_alternatives.hash(&mut hasher);
@@ -5179,9 +5257,10 @@ fn plan_hash(
         step.replacement_witnesses.hash(&mut hasher);
         step.production_witnesses.hash(&mut hasher);
     }
+    use std::fmt::Write as _;
     for allocation in allocations {
         allocation.pip.hash(&mut hasher);
-        format!("{:?}", allocation.payment).hash(&mut hasher);
+        let _ = write!(HashFmt(&mut hasher), "{:?}", allocation.payment);
     }
     payment_cost.pips().hash(&mut hasher);
     if !payment_cost.spending_restrictions().is_empty() {
@@ -5343,15 +5422,7 @@ fn complete_search_state_key(game: &GameState, request: &ManaPaymentRequest, pat
     let mut hasher = DefaultHasher::new();
     constrained_search_state_key(game, request, path).hash(&mut hasher);
     for player in game.players.iter() {
-        let mut bare = player.clone();
-        // The payer's mana is in the key above, order-independently; any
-        // other pool only changes through a credit the order cannot alter.
-        if bare.id == request.payer {
-            bare.mana_pool = ManaPool::new();
-            bare.restricted_mana.clear();
-            bare.mana_source_provenance.clear();
-        }
-        order_free_debug_digest(&bare).hash(&mut hasher);
+        player.structural_digest(player.id != request.payer, &mut hasher);
     }
     let mut objects = 0u64;
     for (id, object) in game.objects_map().iter() {
@@ -5362,7 +5433,7 @@ fn complete_search_state_key(game: &GameState, request: &ManaPaymentRequest, pat
     }
     objects.hash(&mut hasher);
     game.objects_map().len().hash(&mut hasher);
-    game.battlefield_flags_digest(|flags| order_free_debug_digest(&flags)).hash(&mut hasher);
+    game.battlefield_flags_structural_digest().hash(&mut hasher);
     let history = &game.turn_store.turn_history;
     let mut activated = 0u64;
     for entry in history.activated_abilities_this_turn.iter() {
@@ -5371,7 +5442,7 @@ fn complete_search_state_key(game: &GameState, request: &ManaPaymentRequest, pat
         activated = activated.wrapping_add(entry_hasher.finish());
     }
     activated.hash(&mut hasher);
-    order_free_debug_digest(&history.turn_counters).hash(&mut hasher);
+    history.turn_counters.structural_digest().hash(&mut hasher);
     game.stack.len().hash(&mut hasher);
     let effects = &game.effect_store;
     effects.continuous_effects.revision().hash(&mut hasher);
@@ -9730,4 +9801,58 @@ fn preview_counter_allocations(game: &GameState, request: &ManaPaymentRequest, a
         }
     }
     true
+}
+
+#[cfg(test)]
+mod prep_pool_reject_tests {
+    use super::*;
+    use crate::cards::CardDefinitionBuilder;
+    use crate::ids::{CardId, PlayerId};
+    use crate::mana::{ManaCost, ManaSymbol};
+    use crate::zone::Zone;
+
+    #[test]
+    fn prep_pool_reject_skips_signet_when_pool_cannot_pay() {
+        let mut game = GameState::new(vec!["Alice".into(), "Bob".into()], 20);
+        let alice = PlayerId::from_index(0);
+        let signet_def = CardDefinitionBuilder::new(CardId::new(), "Test Signet")
+            .card_types(vec![crate::types::CardType::Artifact])
+            .with_ability(crate::ability::Ability::mana(
+                crate::cost::TotalCost::from_costs(vec![
+                    crate::costs::Cost::mana(ManaCost::from_pips(vec![vec![ManaSymbol::Generic(1)]])),
+                    crate::costs::Cost::tap(),
+                ]),
+                vec![ManaSymbol::White, ManaSymbol::Blue],
+            ))
+            .build();
+        let signet = game.create_object_from_definition(&signet_def, alice, Zone::Battlefield);
+        game.refresh_continuous_state().unwrap();
+
+        let request = ManaPaymentRequest::new(
+            alice,
+            signet,
+            crate::costs::PaymentReason::Effect,
+            ManaCost::from_pips(vec![vec![ManaSymbol::White], vec![ManaSymbol::Blue]]),
+        );
+        let choice = ActivationChoice {
+            replacement_witnesses: None,
+            stored_color_choices: Vec::new(),
+            source: signet,
+            ability_index: 0,
+            color_restriction: None,
+            flexibility: 0,
+        };
+
+        assert!(
+            prepare_owned_activation(game.clone(), &request, choice.clone()).is_none(),
+            "empty mana pool must reject Signet activation in prepare_owned_activation"
+        );
+
+        game.player_mut(alice).unwrap().mana_pool.add(ManaSymbol::Colorless, 1);
+        let (_, prepared_game, _) = prepare_owned_activation(game, &request, choice)
+            .expect("pool with {1} should allow Signet activation");
+        let pool = &prepared_game.player(alice).unwrap().mana_pool;
+        assert_eq!(pool.white, 1);
+        assert_eq!(pool.blue, 1);
+    }
 }

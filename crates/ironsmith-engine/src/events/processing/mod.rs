@@ -2883,10 +2883,12 @@ fn find_applicable_trait_replacements(
     // unrelated replacement. Entries and discards are also re-asked as zone
     // changes below, so a zone-change matcher stays a candidate for them.
     let kind = event.kind();
+    let include_zone_change = crate::replacement::event_kind_includes_zone_change(kind);
     let may_observe = |effect: &ReplacementEffect| {
         effect.matcher.as_ref().is_some_and(|matcher| {
             matcher.may_match_event_kind(kind)
-                || matcher.may_match_event_kind(crate::events::EventKind::ZoneChange)
+                || (include_zone_change
+                    && matcher.may_match_event_kind(crate::events::EventKind::ZoneChange))
         })
     };
     // Registered effects first (from the manager's per-kind index, in
@@ -7584,41 +7586,48 @@ pub(crate) fn process_trait_event_with_execution_context_and_state(
     ctx: &mut crate::effects::ExecutionContext,
     state: &mut TraitEventProcessingState,
 ) -> Result<TraitEventResult, crate::effects::ExecutionError> {
+    game.update_static_ability_effects()
+        .map_err(crate::effects::ExecutionError::ContinuousDiscovery)?;
+    game.update_replacement_effects()
+        .map_err(crate::effects::ExecutionError::ContinuousDiscovery)?;
+    if let Some(mana) =
+        crate::events::downcast_event::<crate::events::ManaAddedEvent>(event.inner())
+    {
+        if let Some(witness) = ctx
+            .decision_maker
+            .take_mana_replacement_witness(game, mana)
+            .map_err(crate::effects::ExecutionError::InternalError)?
+        {
+            if !ctx.additional_replacement_effects_snapshot().is_empty()
+                || !ctx.replacement.suppressed_replacement_effects.is_empty()
+                || !ctx
+                    .replacement
+                    .suppressed_replacement_effect_keys
+                    .is_empty()
+            {
+                return Err(crate::effects::ExecutionError::InternalError(
+                    "mana witness cannot bypass event-local replacement scope".into(),
+                ));
+            }
+            let resolved = crate::mana_payment::replay_mana_replacements(game, mana, &witness)?;
+            let event = game.ensure_event_provenance(event);
+            return Ok(TraitEventResult::Modified(event.rewrap(resolved)));
+        }
+    }
+    let mut additional = ctx.additional_replacement_effects_snapshot();
+    if additional.is_empty()
+        && !game
+            .effect_store
+            .replacement_effects
+            .has_candidates_for_kind(event.kind())
+    {
+        let event = game.ensure_event_provenance(event);
+        return Ok(TraitEventResult::Proceed(event));
+    }
     let operation_checkpoint = game.clone();
     let state_checkpoint = state.clone();
     let operation_result = (|| -> Result<TraitEventResult, crate::effects::ExecutionError> {
         let checkpoint = game.clone();
-        game.update_static_ability_effects()
-            .map_err(crate::effects::ExecutionError::ContinuousDiscovery)?;
-        game.update_replacement_effects()
-            .map_err(crate::effects::ExecutionError::ContinuousDiscovery)?;
-        if let Some(mana) =
-            crate::events::downcast_event::<crate::events::ManaAddedEvent>(event.inner())
-        {
-            if let Some(witness) = ctx
-                .decision_maker
-                .take_mana_replacement_witness(game, mana)
-                .map_err(crate::effects::ExecutionError::InternalError)?
-            {
-                // Event-local/self replacements carry a separate application scope.
-                // They must be represented before this replay path can own them.
-                if !ctx.additional_replacement_effects_snapshot().is_empty()
-                    || !ctx.replacement.suppressed_replacement_effects.is_empty()
-                    || !ctx
-                        .replacement
-                        .suppressed_replacement_effect_keys
-                        .is_empty()
-                {
-                    return Err(crate::effects::ExecutionError::InternalError(
-                        "mana witness cannot bypass event-local replacement scope".into(),
-                    ));
-                }
-                let resolved = crate::mana_payment::replay_mana_replacements(game, mana, &witness)?;
-                let event = game.ensure_event_provenance(event);
-                return Ok(TraitEventResult::Modified(event.rewrap(resolved)));
-            }
-        }
-        let mut additional = ctx.additional_replacement_effects_snapshot();
         assign_ephemeral_effect_ids(&mut additional, u64::MAX / 2);
         let result = process_with_dm_and_additional_effects_and_applied_state(
             game,
@@ -16514,7 +16523,7 @@ mod native_prevention_savepoint_tests {
         let mut guest = crate::tests::test_helpers::setup_two_player_game();
         guest.turn.turn_number = 4;
         guest.effect_store.replacement_effects = original.effect_store.replacement_effects.clone();
-        guest.effect_store.prevention_effects = manager.clone();
+        *guest.effect_store.prevention_effects = manager.clone();
         assert!(
             guest.object(source).is_none(),
             "saved source snapshot must supply departed source characteristics"

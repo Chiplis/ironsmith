@@ -12,10 +12,25 @@ impl ChangeCursor {
     /// A branch-independent identity, never a game revision. Relaxed ordering
     /// is enough for uniqueness. Never reuse an identity after overflow.
     fn fresh() -> Self {
+        use std::cell::Cell;
         use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
-        static NEXT: AtomicU64 = AtomicU64::new(1);
-        let id = NEXT.try_update(Relaxed, Relaxed, |value| value.checked_add(1))
-            .expect("change cursor identities exhausted");
+        const CHUNK: u64 = 4096;
+        static NEXT_BLOCK: AtomicU64 = AtomicU64::new(1);
+        thread_local! {
+            static RANGE: Cell<(u64, u64)> = const { Cell::new((0, 0)) };
+        }
+        let id = RANGE.with(|cell| {
+            let (cur, end) = cell.get();
+            if cur < end {
+                cell.set((cur + 1, end));
+                cur
+            } else {
+                let base = NEXT_BLOCK.fetch_add(CHUNK, Relaxed);
+                let new_end = base.checked_add(CHUNK).expect("change cursor identities exhausted");
+                cell.set((base + 1, new_end));
+                base
+            }
+        });
         Self(std::num::NonZeroU64::new(id).expect("change cursors start at one"))
     }
 }

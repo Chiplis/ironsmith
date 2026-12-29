@@ -3073,45 +3073,96 @@ pub struct RelatedExileMembers {
 /// count. Reads go through `Deref`; a write through `DerefMut` copies the
 /// record first when it is shared, so handles never observe each other's
 /// edits. Serialized form is exactly that of the field record.
+#[derive(Debug, Default)]
+struct CachedLayeredFallback(std::sync::OnceLock<bool>);
+
+impl Clone for CachedLayeredFallback {
+    fn clone(&self) -> Self {
+        Self(std::sync::OnceLock::new())
+    }
+}
+
+impl PartialEq for CachedLayeredFallback {
+    fn eq(&self, _other: &Self) -> bool {
+        true
+    }
+}
+
+impl Eq for CachedLayeredFallback {}
+
+impl std::hash::Hash for CachedLayeredFallback {
+    fn hash<H: std::hash::Hasher>(&self, _state: &mut H) {}
+}
+
+impl crate::tag::TagKeyWalk for CachedLayeredFallback {
+    fn for_each_tag_key(&self, _f: &mut dyn FnMut(&crate::tag::TagKey)) {}
+    fn map_tag_keys(&mut self, _f: &mut dyn FnMut(&mut crate::tag::TagKey)) {}
+}
+
 #[derive(Clone, PartialEq, Default, TagKeyWalk, Hash)]
-pub struct ObjectFilter(std::sync::Arc<ObjectFilterFields>);
+struct ObjectFilterRecord {
+    fields: ObjectFilterFields,
+    layered_fallback: CachedLayeredFallback,
+}
+
+#[derive(Clone, PartialEq, Default, TagKeyWalk, Hash)]
+pub struct ObjectFilter(std::sync::Arc<ObjectFilterRecord>);
+
+impl ObjectFilter {
+    #[inline]
+    pub fn layered_clone_fallback_cached(
+        &self,
+        compute: impl FnOnce(&ObjectFilterFields) -> bool,
+    ) -> bool {
+        *self
+            .0
+            .layered_fallback
+            .0
+            .get_or_init(|| compute(&self.0.fields))
+    }
+}
 
 impl std::ops::Deref for ObjectFilter {
     type Target = ObjectFilterFields;
 
     fn deref(&self) -> &Self::Target {
-        &self.0
+        &self.0.fields
     }
 }
 
 impl std::ops::DerefMut for ObjectFilter {
     fn deref_mut(&mut self) -> &mut Self::Target {
-        std::sync::Arc::make_mut(&mut self.0)
+        let rec = std::sync::Arc::make_mut(&mut self.0);
+        let _ = rec.layered_fallback.0.take();
+        &mut rec.fields
     }
 }
 
 impl From<ObjectFilterFields> for ObjectFilter {
     fn from(fields: ObjectFilterFields) -> Self {
-        Self(std::sync::Arc::new(fields))
+        Self(std::sync::Arc::new(ObjectFilterRecord {
+            fields,
+            layered_fallback: CachedLayeredFallback::default(),
+        }))
     }
 }
 
 impl From<ObjectFilter> for ObjectFilterFields {
     fn from(filter: ObjectFilter) -> Self {
-        std::sync::Arc::unwrap_or_clone(filter.0)
+        std::sync::Arc::unwrap_or_clone(filter.0).fields
     }
 }
 
 impl From<&ObjectFilter> for ObjectFilterFields {
     fn from(filter: &ObjectFilter) -> Self {
-        (*filter.0).clone()
+        filter.0.fields.clone()
     }
 }
 
 #[cfg(feature = "serde")]
 impl serde::Serialize for ObjectFilter {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        (*self.0).serialize(serializer)
+        self.0.fields.serialize(serializer)
     }
 }
 
@@ -4348,7 +4399,7 @@ impl std::fmt::Debug for ObjectFilter {
             castable_face_match,
             excluded_rules,
             claim_origin,
-        } = &*self.0;
+        } = &self.0.fields;
         let mut out = f.debug_struct("ObjectFilter");
         out.field("zone", zone);
         out.field("group_member_of", group_member_of);

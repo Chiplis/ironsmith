@@ -81,7 +81,11 @@ mod priority_cast;
 mod retained_occurrence;
 pub(crate) use retained_occurrence::{RetainedActivatedOccurrence, announce_retained_activated_occurrence_without_costs, defer_forced_trigger_occurrences};
 mod progress;
-pub use progress::{ExecutionProgress, PendingDecision};
+pub use progress::{
+    ExecutionProgress, PendingDecision, ScopedTurnDeadline, current_turn_deadline,
+    set_turn_deadline, turn_deadline_exceeded, with_scoped_deadline,
+};
+pub(crate) use progress::check_turn_deadline;
 use progress::DecisionCapture;
 mod priority_core;
 mod priority_mana;

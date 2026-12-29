@@ -31166,8 +31166,7 @@ fn cr_709_4a_native_split_cards_contribute_both_names_to_current_and_historical_
                         .split(" // ")
                         .chain(
                             chars
-                                .alternate_name
-                                .as_deref()
+                                .alternate_name()
                                 .into_iter()
                                 .flat_map(|name| name.split(" // ")),
                         )
@@ -31363,8 +31362,7 @@ fn cr_201_2a_b_name_relations_use_current_split_names_after_rename_and_expiry() 
                             .split(" // ")
                             .chain(
                                 chars
-                                    .alternate_name
-                                    .as_deref()
+                                    .alternate_name()
                                     .into_iter()
                                     .flat_map(|name| name.split(" // ")),
                             )
@@ -31680,7 +31678,7 @@ fn cr_709_3a_b_split_half_casting_uses_only_chosen_timing_cost_and_characteristi
                         let red = game.player(alice).unwrap().mana_pool.red;
                         let blue = game.player(alice).unwrap().mana_pool.blue;
                         if chars.name.as_str() != expected_name
-                            || chars.alternate_name.is_some()
+                            || chars.alternate_name().is_some()
                             || chars.card_types.as_slice() != [expected_type]
                             || chars.subtypes.as_slice() != [expected_subtype]
                             || chars.colors != expected_colors
@@ -31697,7 +31695,7 @@ fn cr_709_3a_b_split_half_casting_uses_only_chosen_timing_cost_and_characteristi
                             || red != expected_red - u64::from(!right_half && !zero)
                             || blue != expected_blue - 2 * u64::from(right_half && !zero)
                         {
-                            mismatches.push(format!("stack cost_mode={cost_mode}, split={split}, right_half={right_half}, window={window}, funding={funding}: name={}, alternate={:?}, types={:?}, subtypes={:?}, colors={:?}, snow={}, flash={flash}, mana_value={value}, remaining_red={red}, remaining_blue={blue}", chars.name, chars.alternate_name, chars.card_types, chars.subtypes, chars.colors, chars.supertypes.contains(&Supertype::Snow)));
+                            mismatches.push(format!("stack cost_mode={cost_mode}, split={split}, right_half={right_half}, window={window}, funding={funding}: name={}, alternate={:?}, types={:?}, subtypes={:?}, colors={:?}, snow={}, flash={flash}, mana_value={value}, remaining_red={red}, remaining_blue={blue}", chars.name, chars.alternate_name(), chars.card_types, chars.subtypes, chars.colors, chars.supertypes.contains(&Supertype::Snow)));
                         }
                         assert_eq!(game.player(alice).unwrap().life, 20);
                         ironsmith::game_loop::resolve_stack_entry(&mut game).unwrap();
@@ -31715,8 +31713,7 @@ fn cr_709_3a_b_split_half_casting_uses_only_chosen_timing_cost_and_characteristi
                             .split(" // ")
                             .chain(
                                 names
-                                    .alternate_name
-                                    .as_deref()
+                                    .alternate_name()
                                     .into_iter()
                                     .flat_map(|name| name.split(" // ")),
                             )
@@ -31832,8 +31829,7 @@ fn cr_709_2_drawing_and_discarding_native_split_cards_moves_and_triggers_once() 
                         .split(" // ")
                         .chain(
                             chars
-                                .alternate_name
-                                .as_deref()
+                                .alternate_name()
                                 .into_iter()
                                 .flat_map(|name| name.split(" // ")),
                         )

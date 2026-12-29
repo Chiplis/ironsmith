@@ -3475,7 +3475,7 @@ pub(crate) fn can_activate_mana_ability_check_for_payment_with_view(
     perf_ctx: Option<&crate::decision::BattlefieldAbilityContext>,
     payment: Option<&crate::mana_payment::ManaPaymentRequest>,
 ) -> Result<(), ActionError> {
-    let prepared = crate::activation_zone_permissions::prepare_occurrence(game, permanent_id, ability_index, ability);
+    let prepared = crate::activation_zone_permissions::prepare_occurrence_with_view(game, view, permanent_id, ability_index, ability);
     let ability = prepared.as_ref().unwrap_or(ability);
     let object = game
         .object(permanent_id)
@@ -3504,6 +3504,29 @@ pub(crate) fn can_activate_mana_ability_check_for_payment_with_view(
         && !game.may_tap_uncontrolled_land_for_mana(player, permanent_id, mana_ability)
     {
         return Err(ActionError::InvalidTarget);
+    }
+    if !ability.functions_in(&object.zone) {
+        if let Some(perf_ctx) = perf_ctx {
+            perf_ctx.add_precheck_ms(precheck_started_at.elapsed_ms());
+        }
+        return Err(ActionError::WrongZone {
+            expected: Zone::Battlefield,
+            actual: object.zone,
+        });
+    }
+    if mana_ability
+        .mana_cost
+        .every_branch_requires(crate::costs::Cost::requires_tap)
+        && game.is_tapped(permanent_id)
+        && (game.effect_store.activation_cost_alternatives.is_empty()
+            || !crate::activation_cost_alternatives::has_alternative_at(
+                game, player, permanent_id, ability_index, &mana_ability.mana_cost,
+            ))
+    {
+        if let Some(perf_ctx) = perf_ctx {
+            perf_ctx.add_precheck_ms(precheck_started_at.elapsed_ms());
+        }
+        return Err(ActionError::CantPayCost);
     }
     if !mana_ability.is_runtime_mana_ability(game, permanent_id, player) {
         if let Some(perf_ctx) = perf_ctx {
@@ -3537,20 +3560,11 @@ pub(crate) fn can_activate_mana_ability_check_for_payment_with_view(
         return Err(ActionError::CantPayCost);
     }
 
-    if !ability.functions_in(&object.zone) {
-        if let Some(perf_ctx) = perf_ctx {
-            perf_ctx.add_precheck_ms(precheck_started_at.elapsed_ms());
-        }
-        return Err(ActionError::WrongZone {
-            expected: Zone::Battlefield,
-            actual: object.zone,
-        });
-    }
-
     if mana_ability.has_tap_cost() && !game.can_activate_tap_abilities_of(permanent_id)
-        && !crate::activation_cost_alternatives::has_alternative_at(
-            game, player, permanent_id, ability_index, &mana_ability.mana_cost,
-        ) {
+        && (game.effect_store.activation_cost_alternatives.is_empty()
+            || !crate::activation_cost_alternatives::has_alternative_at(
+                game, player, permanent_id, ability_index, &mana_ability.mana_cost,
+            )) {
         if let Some(perf_ctx) = perf_ctx {
             perf_ctx.add_precheck_ms(precheck_started_at.elapsed_ms());
         }
@@ -3588,15 +3602,31 @@ pub(crate) fn can_activate_mana_ability_check_for_payment_with_view(
         perf_ctx.add_cost_build_ms(cost_started_at.elapsed_ms());
     }
     let affordability_started_at = crate::perf::PerfTimer::start();
-    can_pay_cost_in_fresh_context(
-        game,
-        player,
-        permanent_id,
-        &total_cost,
-        mana_ability.payment_reason(game, permanent_id, player),
-        CostQueryFunding::PotentialMana(view, payment),
-    )
-    .map_err(|error| cost_error_to_action_error(error, permanent_id))?;
+    let tap_only_fast_ok = !has_activation_cost_modifiers
+        && mana_ability
+            .mana_cost
+            .as_all()
+            .is_some_and(|costs| {
+                costs.len() == 1
+                    && costs[0]
+                        .effect_ref()
+                        .is_some_and(|effect| effect.0.is_tap_source_cost())
+            })
+        && game.player(player).is_some_and(|p| p.is_in_game())
+        && !game.is_tapped(permanent_id)
+        && (!game.is_summoning_sick(permanent_id)
+            || crate::effects::permanents::tap_source_is_payable(game, permanent_id).is_ok());
+    if !tap_only_fast_ok {
+        can_pay_cost_in_fresh_context(
+            game,
+            player,
+            permanent_id,
+            &total_cost,
+            mana_ability.payment_reason(game, permanent_id, player),
+            CostQueryFunding::PotentialMana(view, payment),
+        )
+        .map_err(|error| cost_error_to_action_error(error, permanent_id))?;
+    }
     if let Some(perf_ctx) = perf_ctx {
         perf_ctx.add_affordability_ms(affordability_started_at.elapsed_ms());
     }
@@ -3738,11 +3768,12 @@ pub(crate) fn prepare_mana_activation_cost(
     activated: &crate::ability::ActivatedAbility,
     decision_maker: &mut dyn DecisionMaker,
 ) -> Result<Option<(crate::cost::TotalCost, Option<u32>)>, ActionError> {
-    let prepared = crate::activation_zone_permissions::prepare(game, source, ability_index, activated);
+    let view = crate::derived_view::DerivedGameView::new(game);
+    let prepared = crate::activation_zone_permissions::prepare_with_view(game, &view, source, ability_index, activated);
     let activated = prepared.as_ref().unwrap_or(activated);
     let mut facts = crate::decision::ActivationCostAbility::of(game, player, source, activated);
     facts.ability_index = Some(ability_index);
-    let mut original = crate::activation_cost_alternatives::unpriced_cost(game, source, &facts, &activated.mana_cost, &crate::derived_view::DerivedGameView::new(game));
+    let mut original = crate::activation_cost_alternatives::unpriced_cost(game, source, &facts, &activated.mana_cost, &view);
     while let Some(branches) = original.as_one_of() {
         let priced: Vec<_> = branches
             .iter()

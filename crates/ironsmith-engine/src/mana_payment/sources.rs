@@ -47,7 +47,10 @@ pub(super) struct ProjectedManaBranch {
 
 impl<'a> ManaSourceAnalysis<'a> {
     pub fn new(game: &'a GameState) -> Self {
-        let view = DerivedGameView::new(game);
+        Self::with_view(game, DerivedGameView::new(game))
+    }
+
+    pub fn with_view(game: &'a GameState, view: DerivedGameView<'a>) -> Self {
         view.prewarm_characteristics(&game.battlefield);
         // Registered effects alone are insufficient: generated replacement
         // abilities may not have been synchronized since the last mutation.

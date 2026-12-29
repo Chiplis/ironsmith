@@ -31,10 +31,10 @@ fn batched_effect_filter_context_preserves_source_tags_and_refreshes_between_pas
     for (expected_index, selected) in [(1, first), (2, second)] {
         let snapshot = crate::snapshot::ObjectSnapshot::from_object(game.object(selected).unwrap(), &game);
         game.object_mut(source).unwrap().cast_tagged_objects.insert("selected".into(), vec![snapshot]);
-        let chars: HashMap<_, _> = order.iter().map(|id| (*id,
+        let chars: rustc_hash::FxHashMap<_, _> = order.iter().map(|id| (*id,
             initial_characteristics(game.object(*id).unwrap(), game.turn.turn_number, Some(&game)))).collect();
         let result = affected_objects_for_effect(&effect, Layer::Type, &order, game.objects_map(),
-            &chars, &HashSet::new(), true, false, true, &game, &mut Vec::new());
+            &chars, &rustc_hash::FxHashSet::default(), true, false, true, &game, &mut Vec::new());
         assert_eq!(result, vec![(expected_index, selected)]);
         // The single-object path independently constructs its context. Both
         // paths must agree, including after the source's retained tag changes.
@@ -731,8 +731,6 @@ fn test_ability_granting_counters() {
     let mut chars = CalculatedCharacteristics {
         copy_values: None,
         has_copy_overlay: false,
-        alternate_name: creature.split_other_half_name().map(str::to_string),
-        name_set_timestamp: None,
         name: creature.name.clone(),
         mana_cost: creature.mana_cost.clone(),
         linked_face_mana_value: creature.linked_face_mana_value(),
@@ -745,20 +743,15 @@ fn test_ability_granting_counters() {
         card_types: creature.card_types.clone(),
         subtypes: creature.subtypes.clone(),
         supertypes: creature.supertypes.clone(),
-        world_supertype_since: None,
         colors: creature.colors(),
         loyalty: creature.base_loyalty,
         defense: creature.base_defense,
         abilities: creature.abilities.clone().into(),
         static_abilities: extract_static_abilities(&creature.abilities).into(),
-        numeric_range_error: None,
-                numeric_choice_error: None,
-        text_change_error: None,
         spell_effect: std::sync::Arc::new(crate::snapshot::SpellProgramState::Absent),
-        text_changes: Vec::new(),
-        ability_gain_prohibitions: Vec::new(),
         aura_attach_filter: creature.aura_attach_filter_owned(),
         controller: creature.owner,
+        rare: crate::continuous::RareCharacteristics::from_split_and_world(creature.split_other_half_name(), None),
     };
 
     // Add abilities from counters
@@ -802,8 +795,6 @@ fn test_multiple_ability_counters() {
     let mut chars = CalculatedCharacteristics {
         copy_values: None,
         has_copy_overlay: false,
-        alternate_name: creature.split_other_half_name().map(str::to_string),
-        name_set_timestamp: None,
         name: creature.name.clone(),
         mana_cost: creature.mana_cost.clone(),
         linked_face_mana_value: creature.linked_face_mana_value(),
@@ -816,20 +807,15 @@ fn test_multiple_ability_counters() {
         card_types: creature.card_types.clone(),
         subtypes: Vec::new().into(),
         supertypes: Vec::new().into(),
-        world_supertype_since: None,
         colors: ColorSet::COLORLESS,
         loyalty: creature.base_loyalty,
         defense: creature.base_defense,
         abilities: Vec::new().into(),
         static_abilities: Vec::new().into(),
-        numeric_range_error: None,
-                numeric_choice_error: None,
-        text_change_error: None,
         spell_effect: std::sync::Arc::new(crate::snapshot::SpellProgramState::Absent),
-        text_changes: Vec::new(),
-        ability_gain_prohibitions: Vec::new(),
         aura_attach_filter: creature.aura_attach_filter_owned(),
         controller: creature.owner,
+        rare: crate::continuous::RareCharacteristics::from_split_and_world(creature.split_other_half_name(), None),
     };
 
     add_abilities_from_counters(&creature, &mut chars);
@@ -889,8 +875,6 @@ fn test_counter_flying_preserves_independent_redundant_instances() {
     let mut chars = CalculatedCharacteristics {
         copy_values: None,
         has_copy_overlay: false,
-        alternate_name: creature.split_other_half_name().map(str::to_string),
-        name_set_timestamp: None,
         name: creature.name.clone(),
         mana_cost: creature.mana_cost.clone(),
         linked_face_mana_value: creature.linked_face_mana_value(),
@@ -903,20 +887,15 @@ fn test_counter_flying_preserves_independent_redundant_instances() {
         card_types: creature.card_types.clone(),
         subtypes: Vec::new().into(),
         supertypes: Vec::new().into(),
-        world_supertype_since: None,
         colors: ColorSet::COLORLESS,
         loyalty: creature.base_loyalty,
         defense: creature.base_defense,
         abilities: vec![crate::ability::Ability::static_ability(printed_flying.clone())].into(),
         static_abilities: vec![printed_flying].into(),
-        numeric_range_error: None,
-                numeric_choice_error: None,
-        text_change_error: None,
         spell_effect: std::sync::Arc::new(crate::snapshot::SpellProgramState::Absent),
-        text_changes: Vec::new(),
-        ability_gain_prohibitions: Vec::new(),
         aura_attach_filter: creature.aura_attach_filter_owned(),
         controller: creature.owner,
+        rare: crate::continuous::RareCharacteristics::from_split_and_world(creature.split_other_half_name(), None),
     };
 
     add_abilities_from_counters(&creature, &mut chars);
@@ -3295,4 +3274,59 @@ fn optional_text_cast_selection_matches_across_all_characteristic_calculators() 
     let text=text_box_characteristics_with_effects(first,game.objects_map(),&[],&game.battlefield,game.commander_objects(),&game).unwrap();
     for chars in [&direct,&indirect,&batch[&first],&batch[&second],&text] {assert_eq!(read(chars),Some(unrestricted.clone()));}
     assert_eq!(game.calculated_copiable_values(first).unwrap(),original,"text selection never changes layer1 copiable values");
+}
+
+#[test]
+fn rare_characteristics_lazy_boxing_roundtrip() {
+    let mut game = dynamic_value_test_game();
+    let alice = PlayerId::from_index(0);
+    let creature = crate::cards::CardDefinitionBuilder::new(CardId::new(), "Plain Bear")
+        .card_types(vec![CardType::Creature])
+        .power_toughness(crate::card::PowerToughness::fixed(2, 2))
+        .build();
+    let id = game.create_object_from_definition(&creature, alice, Zone::Battlefield);
+    let mut chars = calculate_characteristics_with_effects(
+        id,
+        game.objects_map(),
+        &[],
+        &game.battlefield,
+        game.commander_objects(),
+        &game,
+    )
+    .unwrap();
+
+    assert!(chars.rare.is_none(), "ordinary objects must not box RareCharacteristics");
+    assert_eq!(chars.alternate_name(), None);
+    assert_eq!(chars.name_set_timestamp(), None);
+    assert_eq!(chars.world_supertype_since(), None);
+    assert!(chars.text_changes().is_empty());
+    assert!(chars.ability_gain_prohibitions().is_empty());
+
+    chars.set_alternate_name(None);
+    chars.set_name_set_timestamp(None);
+    chars.set_world_supertype_since(None);
+    assert!(chars.rare.is_none(), "clearing empty fields must keep rare unallocated");
+
+    chars.set_alternate_name(Some("Other Half".into()));
+    chars.set_name_set_timestamp(Some(42));
+    chars.set_world_supertype_since(Some(7));
+    assert!(chars.rare.is_some());
+
+    let cloned = chars.clone();
+    assert_eq!(cloned.alternate_name(), Some("Other Half"));
+    assert_eq!(cloned.name_set_timestamp(), Some(42));
+    assert_eq!(cloned.world_supertype_since(), Some(7));
+
+    chars.set_alternate_name(None);
+    chars.set_name_set_timestamp(None);
+    chars.set_world_supertype_since(None);
+    assert_eq!(chars.alternate_name(), None);
+    assert_eq!(chars.name_set_timestamp(), None);
+    assert_eq!(chars.world_supertype_since(), None);
+    assert_eq!(cloned.alternate_name(), Some("Other Half"));
+
+    assert!(RareCharacteristics::from_split_and_world(None, None).is_none());
+    let boxed = RareCharacteristics::from_split_and_world(Some("Back"), Some(9)).unwrap();
+    assert_eq!(boxed.alternate_name.as_deref(), Some("Back"));
+    assert_eq!(boxed.world_supertype_since, Some(9));
 }

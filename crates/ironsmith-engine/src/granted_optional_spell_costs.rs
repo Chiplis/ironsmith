@@ -20,11 +20,90 @@ pub(crate) fn is_provider(ability: &crate::static_abilities::StaticAbility) -> b
     matches!(payload, StaticAbilityPayload::GrantOptionalSpellCost { .. })
 }
 
+fn ability_is_provider(ability: &crate::ability::Ability) -> bool {
+    matches!(&ability.kind, crate::ability::AbilityKind::Static(rule) if is_provider(rule))
+}
+
+fn copiable_has_provider(values: &crate::snapshot::CopiableValues) -> bool {
+    values.abilities.iter().any(ability_is_provider)
+        || values
+            .other_copy_face
+            .as_deref()
+            .is_some_and(copiable_has_provider)
+}
+
+fn effect_cannot_add_provider(effect: &crate::continuous::ContinuousEffect) -> bool {
+    use crate::continuous::Modification as M;
+    match &effect.modification {
+        M::AddAbility(rule) => !is_provider(rule),
+        M::AddAbilityGeneric(ability) => !ability_is_provider(ability),
+        M::SetAbilities(abilities) => !abilities.iter().any(ability_is_provider),
+        M::CopyOf { copiable_values, .. } => !copiable_has_provider(copiable_values),
+        M::SetTextBox(_)
+        | M::RewriteText(_)
+        | M::CopyStaticAbilityVariants { .. }
+        | M::MergeComponent { .. } => false,
+        M::ChangeController(_)
+        | M::ChangeControllerToEffectController
+        | M::ChangeText { .. }
+        | M::RemoveOptionalTextFragments(_)
+        | M::SetName(_)
+        | M::InsertNameWords { .. }
+        | M::AddCardTypes(_)
+        | M::RemoveCardTypes(_)
+        | M::SetCardTypes(_)
+        | M::AddSubtypes(_)
+        | M::AddAllSubtypesOfFamily(_)
+        | M::RemoveSubtypes(_)
+        | M::RemoveAllSubtypesOfFamily(_)
+        | M::SetSubtypes(_)
+        | M::SetAuraAttachmentFilter(_)
+        | M::AddSupertypes(_)
+        | M::RemoveSupertypes(_)
+        | M::RemoveAllCreatureTypes
+        | M::AddColors(_)
+        | M::RemoveColors(_)
+        | M::SetColors(_)
+        | M::MakeColorless
+        | M::CopyActivatedAbilities { .. }
+        | M::CopyTriggeredAbilities { .. }
+        | M::AddCombatDamageDrawAbility
+        | M::RemoveAbility(_)
+        | M::RemoveAbilityGeneric { .. }
+        | M::RemoveStaticAbilityFamily(_)
+        | M::RemoveAllAbilities
+        | M::RemoveAllAbilitiesExceptMana
+        | M::Restriction(_)
+        | M::SetPower { .. }
+        | M::SetToughness { .. }
+        | M::SetPowerToughness { .. }
+        | M::ModifyPower(_)
+        | M::ModifyToughness(_)
+        | M::ModifyPowerToughness { .. }
+        | M::ModifyPowerToughnessValue { .. }
+        | M::ModifyPowerToughnessByColorCount { .. }
+        | M::SwitchPowerToughness
+        | M::RemoveLandRulesTextAbilities
+        | M::ModifyPowerToughnessByCreatureTypes { .. }
+        | M::SetCreatureTypesFrom { .. } => true,
+    }
+}
+
 // The summary includes command-zone emblems, counters and the spell itself.
 // Layered and temporary grants must still go through the derived lists.
 fn can_exclude_providers(game: &GameState, view: &crate::derived_view::DerivedGameView<'_>) -> bool {
-    game.effect_free_gate_open()
-        && view.ability_scan_summary().is_some_and(|s| !s.optional_cost_provider)
+    if !game.effect_free_gate_open() {
+        return false;
+    }
+    if view
+        .ability_scan_summary()
+        .is_some_and(|s| !s.optional_cost_provider)
+    {
+        return true;
+    }
+    !game.has_merged_permanents()
+        && !game.board_static_summary().optional_cost_provider
+        && view.effects().iter().all(effect_cannot_add_provider)
 }
 
 pub(crate) fn acquire_for_cast(game: &mut GameState, spell: ObjectId, caster: PlayerId) {
@@ -55,6 +134,9 @@ pub(crate) fn acquire_for_cast(game: &mut GameState, spell: ObjectId, caster: Pl
         .map(|object| object.id)
         .filter(|source| !game.is_phased_out(*source))
     {
+        if crate::game_loop::turn_deadline_exceeded() {
+            return;
+        }
         let Some(object) = game.object(source) else {
             continue;
         };
@@ -62,9 +144,6 @@ pub(crate) fn acquire_for_cast(game: &mut GameState, spell: ObjectId, caster: Pl
             continue;
         };
         for (ordinal, ability) in abilities.iter().enumerate() {
-            if !ability.is_active(game, source) {
-                continue;
-            }
             let Some(model) = ability.compiled_model() else {
                 continue;
             };
@@ -85,6 +164,9 @@ pub(crate) fn acquire_for_cast(game: &mut GameState, spell: ObjectId, caster: Pl
             else {
                 continue;
             };
+            if !ability.is_active(game, source) {
+                continue;
+            }
             if reference
                 .discriminator
                 .as_deref()
@@ -327,13 +409,19 @@ fn preview_for_cast(
                 return false;
             }
             let view = crate::derived_view::DerivedGameView::new(game);
-            !can_exclude_providers(game, &view)
-                && game.objects_in_deterministic_order()
+            if can_exclude_providers(game, &view) {
+                return false;
+            }
+            crate::perf::work(crate::perf::Work::UnpayableFallbackScan);
+            game.objects_in_deterministic_order()
                     .into_iter()
                     .map(|object| object.id)
                     .filter(|source| !game.is_phased_out(*source))
-                    .any(|source| view.static_abilities_rc(source)
-                        .is_some_and(|abilities| abilities.iter().any(is_provider)))
+                    .any(|source| {
+                        !crate::game_loop::turn_deadline_exceeded()
+                            && view.static_abilities_rc(source)
+                                .is_some_and(|abilities| abilities.iter().any(is_provider))
+                    })
         },
     );
     if !has_provider {

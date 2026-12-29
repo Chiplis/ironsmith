@@ -44,7 +44,7 @@ pub(crate) use legal_actions::{
 use legal_actions::*;
 #[allow(unused_imports)]
 use mana::*;
-pub(crate) use mana::{latched_card_copy_price, AvailableManaSource, can_pay_mana_cost_with_available_sources, can_pay_mana_cost_with_available_sources_except, check_scoped_mana_payment, check_scoped_mana_payment_result, mana_payment_is_assumed, payment_requires_stateful_sources, root_flag, root_simple_mana_analysis, with_assumed_mana_for_presentation, with_bounded_payment_recheck, RootFlag};
+pub(crate) use mana::{latched_card_copy_price, AvailableManaSource, can_pay_mana_cost_with_available_sources, can_pay_mana_cost_with_available_sources_except, check_scoped_mana_payment, check_scoped_mana_payment_result, mana_payment_is_assumed, payment_requires_stateful_sources, root_flag, root_mana_life_payments, root_simple_mana_analysis, root_tally_supply, with_assumed_mana_for_presentation, with_bounded_payment_recheck, RootFlag};
 #[allow(unused_imports)]
 use perf::*;
 #[allow(unused_imports)]

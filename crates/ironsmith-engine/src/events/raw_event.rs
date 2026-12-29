@@ -441,6 +441,86 @@ impl RawEvent {
     pub(crate) fn ptr_eq(&self, other: &Self) -> bool {
         Arc::ptr_eq(&self.occurrence, &other.occurrence)
     }
+
+    /// Hash this event's control-relevant representation without cloning,
+    /// caching the immutable `Arc`-backed payload, source snapshot, and
+    /// look-back snapshot list by allocation identity (Weak-validated).
+    pub(crate) fn hash_control_fields(&self, hasher: &mut impl std::hash::Hasher) {
+        use std::cell::RefCell;
+        use std::collections::hash_map::DefaultHasher;
+        use std::hash::{Hash, Hasher};
+        use std::sync::Weak;
+
+        thread_local! {
+            static INNER_FP: RefCell<rustc_hash::FxHashMap<usize, (Weak<dyn GameEventType>, u64)>> = Default::default();
+        }
+
+        self.kind().hash(hasher);
+        self.direct_trigger_invocation.hash(hasher);
+        self.trigger_entry_announced.hash(hasher);
+        self.uses_cast_spell_x.hash(hasher);
+        self.provenance.hash(hasher);
+        self.ordinary_triggers_captured.hash(hasher);
+        self.delayed_triggers_captured.hash(hasher);
+        crate::trigger_identity::hash_debug(hasher, &self.completed_action_provenance)
+            .expect("hash-only formatting is infallible");
+        self.simultaneous_batch.hash(hasher);
+        self.counter_trigger_amount.hash(hasher);
+        self.trigger_player_override.hash(hasher);
+        crate::trigger_identity::hash_debug(hasher, &self.defending_player_reference)
+            .expect("hash-only formatting is infallible");
+
+        if let Some(snapshot) = &self.source_snapshot {
+            1u8.hash(hasher);
+            snapshot.fingerprint().hash(hasher);
+        } else {
+            0u8.hash(hasher);
+        }
+
+        if !self.lookback_source_snapshots.is_empty() {
+            1u8.hash(hasher);
+            self.lookback_source_snapshots.len().hash(hasher);
+            for snapshot in self.lookback_source_snapshots.iter() {
+                snapshot.fingerprint().hash(hasher);
+            }
+        } else {
+            0u8.hash(hasher);
+        }
+
+        if !self.player_tags.is_empty() {
+            let mut tags: Vec<_> = self.player_tags.iter().collect();
+            tags.sort_by_key(|(k, _)| k.as_str());
+            for (k, v) in tags {
+                k.hash(hasher);
+                v.hash(hasher);
+            }
+        }
+
+        let inner_key = Arc::as_ptr(&self.inner) as *const () as usize;
+        let inner_fp = INNER_FP.with(|cache| {
+            cache.borrow().get(&inner_key).and_then(|(weak, fp)| {
+                weak.upgrade()
+                    .filter(|live| Arc::ptr_eq(live, &self.inner))
+                    .map(|_| *fp)
+            })
+        }).unwrap_or_else(|| {
+            let mut inner = DefaultHasher::default();
+            self.inner().display().hash(&mut inner);
+            let fp = inner.finish();
+            INNER_FP.with(|cache| {
+                let mut cache = cache.borrow_mut();
+                if cache.len() >= 2048 {
+                    cache.retain(|_, (w, _)| w.strong_count() != 0);
+                    if cache.len() >= 2048 {
+                        cache.clear();
+                    }
+                }
+                cache.insert(inner_key, (Arc::downgrade(&self.inner), fp));
+            });
+            fp
+        });
+        inner_fp.hash(hasher);
+    }
 }
 
 impl std::fmt::Debug for RawEvent {

@@ -195,6 +195,7 @@ pub(crate) fn capture_completed_spell_cast_with_outputs(
                 game.object_mut(spell).expect("the spell is present").optional_costs_paid.cast_origin = origin;
                 if let Some(entry) = game.stack.iter_mut().find(|entry| !entry.is_ability && entry.object_id == spell) {
                     entry.optional_costs_paid.cast_origin = origin;
+                    game.mark_stack_entries_edited();
                 }
             }
             let cast = SpellCastEvent::try_from_completed_cast(spell, caster, from_zone, game)?;
@@ -912,6 +913,9 @@ pub(super) fn capture_announced_targeting(
     );
     queue_random_target_selection_event(game, &mut captured, &entry);
     let removed = game.stack.remove(slot);
+    if slot < game.stack.len() {
+        game.mark_stack_entries_edited();
+    }
     debug_assert_eq!(removed.target_id(), entry.target_id());
     game.bump_mutation_revision();
     game.mark_continuous_state_dirty();
@@ -1292,6 +1296,9 @@ pub fn drain_pending_trigger_events_with_dm(
     let queue_checkpoint = trigger_queue.clone();
     let mut result=(|| {
         loop {
+            if crate::game_loop::turn_deadline_exceeded() {
+                return Ok(());
+            }
             {
                 let mut context=crate::effects::ExecutionContext::new(crate::ObjectId::from_raw(0),game.turn.active_player,decision_maker);
                 crate::effects::answer_hand_reveal_windows(game,&mut context)?;
@@ -1333,6 +1340,9 @@ fn drain_pending_trigger_events_inner<E>(
 
     let mut one_or_more_zone_changes_seen = HashSet::new();
     loop {
+        if crate::game_loop::turn_deadline_exceeded() {
+            break;
+        }
         let pending_events = game.take_pending_trigger_events();
         if pending_events.is_empty() {
             // CR 610.3c: exile-until durations that ended are returned with
@@ -1362,6 +1372,9 @@ fn drain_pending_trigger_events_inner<E>(
         let groups_by_batch = |event: &TriggerEvent| event.simultaneous_batch();
         let mut pending_events = pending_events.into_iter().map(Some).collect::<Vec<_>>();
         for index in 0..pending_events.len() {
+            if crate::game_loop::turn_deadline_exceeded() {
+                break;
+            }
             let Some(event) = pending_events[index].take() else {
                 continue;
             };
@@ -5819,7 +5832,7 @@ pub(crate) fn current_stack_entry_target_assignments(
         .validate_numeric_range()
         .map_err(crate::effects::ExecutionError::ContinuousDiscovery)?;
     for assignment in &mut assignments {
-        for change in &chars.text_changes {
+        for change in chars.text_changes() {
             assignment.spec = crate::continuous::text_change_predicates::rewrite_choose_spec_words(
                 &assignment.spec,
                 *change,

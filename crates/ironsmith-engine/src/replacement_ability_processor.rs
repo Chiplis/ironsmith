@@ -61,7 +61,11 @@ pub(crate) fn generate_replacement_effect_groups(
     // Validate discovery before allowing the shared layer cache to serve any
     // object. Every zone remains in scope, including hidden-zone replacements.
     let continuous = game.try_all_continuous_effects_arc()?;
-    let object_ids = game.replacement_source_ids(&continuous);
+    let object_ids = game.active_replacement_source_ids(&continuous);
+    crate::perf::work_n(
+        crate::perf::Work::ReplacementObjsScanned,
+        object_ids.len() as u64,
+    );
     // A source whose characteristics the effect-free baseline still serves
     // unchanged generates what it generated last time (see
     // `GameState::effect_free_view`); only the others are calculated.
@@ -96,35 +100,54 @@ pub(crate) fn generate_replacement_effect_groups(
     // Keep candidate sources in publication order. Inert hidden cards
     // need no second lookup, and a hit carries its output to publication
     // without a second hash table indexed by object id.
+    let mut all_self_contained = view.is_some()
+        && continuous.iter().all(|effect| {
+            !GameState::can_grant_replacement_ability(
+                &effect.modification,
+                effect.source,
+                effect.controller,
+            )
+        });
     let mut sources = Vec::new();
     let mut asked = Vec::new();
-    for &id in object_ids.iter() {
-        let Some(object) = game.object(id) else { continue };
-        let reused = view.as_ref().and_then(|view| {
-            if !source_output_is_indexable(object) || game.is_phased_out(id) || !view.covers(object) {
-                return None;
+    {
+        let indexes = game.source_indexes().borrow();
+        for &id in object_ids.iter() {
+            let Some(object) = game.object(id) else { continue };
+            if object.zone == crate::zone::Zone::Battlefield && game.is_phased_out(id) {
+                continue;
             }
-            let entry = {
-                let indexes = game.source_indexes().borrow();
+            let reused = view.as_ref().and_then(|view| {
+                if !source_output_is_indexable(object) || game.is_phased_out(id) || !view.covers(object) {
+                    return None;
+                }
                 let entry = indexes.replacements.get(&id)?;
                 if entry.output.self_contained
                     && changed.as_ref().is_some_and(|ids| ids.binary_search(&id).is_err())
                 {
                     return Some(entry.output.effects.clone());
                 }
-                entry.clone()
-            };
-            let chars = view.characteristics(id)?;
-            entry.is_for(&chars).then(|| entry.output.effects.clone())
-        });
-        // As on a fresh calculation, empty outputs register no effects
-        // and take no positions in the published tail.
-        match &reused {
-            Some(effects) if effects.is_empty() => continue,
-            None => asked.push(id),
-            _ => {}
+                let chars = view.characteristics(id)?;
+                entry.is_for(&chars).then(|| entry.output.effects.clone())
+            });
+            if all_self_contained
+                && reused.is_some()
+                && !indexes
+                    .replacements
+                    .get(&id)
+                    .is_some_and(|entry| entry.output.self_contained)
+            {
+                all_self_contained = false;
+            }
+            // As on a fresh calculation, empty outputs register no effects
+            // and take no positions in the published tail.
+            match &reused {
+                Some(effects) if effects.is_empty() => continue,
+                None => asked.push(id),
+                _ => {}
+            }
+            sources.push((id, reused));
         }
-        sources.push((id, reused));
     }
     let mut characteristics = game.checked_replacement_characteristics(&asked)?.into_iter();
 
@@ -154,12 +177,18 @@ pub(crate) fn generate_replacement_effect_groups(
                     AbilityKind::Static(static_ability) => static_ability.activity_is_constant(),
                     _ => true,
                 });
+            if !self_contained {
+                all_self_contained = false;
+            }
             let output = crate::game_state::ReplacementIndexOutput { effects: effects.clone().into(), self_contained };
             let entry = crate::game_state::SourceIndexEntry::new(&shared, output);
             game.source_indexes().borrow_mut().replacements.insert(object_id, entry);
-        } else if view.is_some() {
-            // Published unindexed: an older entry no longer describes it.
-            game.source_indexes().borrow_mut().replacements.remove(&object_id);
+        } else {
+            all_self_contained = false;
+            if view.is_some() {
+                // Published unindexed: an older entry no longer describes it.
+                game.source_indexes().borrow_mut().replacements.remove(&object_id);
+            }
         }
         if !effects.is_empty() {
             groups.push((object_id, SourceReplacements::Fresh(effects)));
@@ -169,11 +198,15 @@ pub(crate) fn generate_replacement_effect_groups(
     if let Some(fingerprint) = fingerprint
         && !object_ids.is_empty()
     {
-        game.source_indexes().borrow_mut().replacement_delta = Some(crate::game_state::ReplacementDeltaMemo {
+        let mut indexes = game.source_indexes().borrow_mut();
+        indexes.replacement_delta = Some(crate::game_state::ReplacementDeltaMemo {
             objects: game.changes.cursor(),
             timestamps: game.effect_store.continuous_effects.timestamp_cursor(),
             fingerprint,
         });
+        indexes.replacement_pub_all_self_contained = all_self_contained;
+    } else {
+        game.source_indexes().borrow_mut().replacement_pub_all_self_contained = false;
     }
 
     #[cfg(debug_assertions)]

@@ -369,18 +369,20 @@ impl GameState {
             self.object_store.changes.record(id);
             self.object_store.render_changes.record(id);
         }
-        let BattlefieldFlags {
-            damage_marked,
-            damage_marked_by_source,
-            damage_persists,
-            regeneration_shields,
-            regenerated_this_turn,
-            ..
-        } = self.battlefield_flags_mut();
-        damage_marked.retain(|object, _| damage_persists.contains(object));
-        damage_marked_by_source.retain(|object, _| damage_persists.contains(object));
-        regeneration_shields.clear();
-        regenerated_this_turn.clear();
+        let flags = self.battlefield_flags_mut();
+        flags
+            .damage_marked
+            .retain(|object, _| flags.cold.damage_persists.contains(object));
+        if !flags.cold.damage_marked_by_source.is_empty()
+            || !flags.cold.regeneration_shields.is_empty()
+            || !flags.cold.regenerated_this_turn.is_empty()
+        {
+            let cold = crate::cow::CowArc::make_mut(&mut flags.cold);
+            cold.damage_marked_by_source
+                .retain(|object, _| cold.damage_persists.contains(object));
+            cold.regeneration_shields.clear();
+            cold.regenerated_this_turn.clear();
+        }
     }
 
     /// Whether this permanent's entry lore instruction already completed.

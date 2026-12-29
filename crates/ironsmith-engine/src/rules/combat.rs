@@ -999,8 +999,8 @@ pub fn deals_regular_combat_damage_with_game(
 }
 
 pub fn deals_both_combat_damage_steps_with_game(creature: &Object, game: &crate::game_state::GameState) -> bool {
-    let abilities = game.calculated_characteristics(creature.id)
-        .map(|c| c.static_abilities).unwrap_or_else(|| get_static_abilities(creature).into());
+    let abilities = game.calculated_characteristics_arc(creature.id)
+        .map(|c| c.static_abilities.clone()).unwrap_or_else(|| get_static_abilities(creature).into());
     abilities.iter().any(|ability| ability.deals_damage_in_both_steps())
 }
 

@@ -175,6 +175,9 @@ fn append_late_static_effects(
     let mut previous_round: Option<(Vec<ContinuousEffect>, Vec<ObjectId>)> = None;
     let mut recipient_chars = std::collections::HashMap::default();
     for _ in 0..8 {
+        if crate::game_loop::turn_deadline_exceeded() {
+            break;
+        }
         // Effects below the ability layer are the only ones that can change
         // which abilities an object has, and they are the same list for every
         // recipient, so build it once per round rather than per object.
@@ -183,16 +186,26 @@ fn append_late_static_effects(
             .filter(|effect| effect.modification.layer() <= Layer::Ability)
             .cloned()
             .collect::<Vec<_>>();
-        let grant_may_emit_effects = available_effects
+        let late_grant_effects: Vec<&ContinuousEffect> = available_effects
             .iter()
-            .any(registered_grant_may_emit_late_effects);
+            .filter(|effect| registered_grant_may_emit_late_effects(effect))
+            .collect();
+        let objects = game.objects_map();
         let recipients = sources
             .iter()
             .filter(|source| {
-                (grant_may_emit_effects || abilities_grant_continuous_levels(&source.abilities))
-                    && game
-                        .object(source.object_id)
-                        .is_some_and(|object| object.zone != Zone::Battlefield || !game.is_phased_out(source.object_id))
+                let Some(object) = game.object(source.object_id) else {
+                    return false;
+                };
+                if object.zone == Zone::Battlefield && game.is_phased_out(source.object_id) {
+                    return false;
+                }
+                abilities_grant_continuous_levels(&source.abilities)
+                    || late_grant_effects.iter().any(|effect| {
+                        !crate::continuous::effect_target_definitely_excludes_object(
+                            effect, object, objects,
+                        )
+                    })
             })
             .map(|source| source.object_id)
             .collect::<Vec<_>>();
@@ -410,7 +423,15 @@ fn source_abilities(
             ).map(|chars| chars.abilities)
                 .unwrap_or_else(|| object.abilities.clone().into())
         }).clone()
-    } else { object.abilities.clone().into() };
+    } else {
+        object
+            .abilities
+            .iter()
+            .filter(|ability| matches!(ability.kind, AbilityKind::Static(_)))
+            .cloned()
+            .collect::<Vec<_>>()
+            .into()
+    };
     if object.zone == Zone::Battlefield
         && let Some(full_text) = full_text_box_abilities(game, object_id, registered_effects, &abilities)
     {
@@ -691,6 +712,16 @@ pub fn generate_continuous_effects_from_static_abilities(
         if object.zone == crate::zone::Zone::Battlefield && game.is_phased_out(object_id) {
             continue;
         }
+        let may_have_static = (object.zone == crate::zone::Zone::Battlefield
+            && (text_box_scope.includes(object_id) || !object.level_granted_abilities().is_empty()))
+            || !object.temporary_static_ability_grants.is_empty()
+            || object
+                .abilities
+                .iter()
+                .any(|ability| matches!(ability.kind, AbilityKind::Static(_)));
+        if !may_have_static {
+            continue;
+        }
         let abilities = source_abilities(
             game,
             object_id,
@@ -743,7 +774,7 @@ pub(crate) fn generate_continuous_effects_from_static_abilities_cached(
     let continuous_effect_revision = game.effect_store.continuous_effects.revision();
     let generation_revision = game.mutation_revision();
     let object_ids = game.object_ids_in_deterministic_order();
-    let mut seen = std::collections::HashSet::new();
+    let mut seen = rustc_hash::FxHashSet::default();
     let mut sources = Vec::new();
 
     for object_id in object_ids {
@@ -1064,14 +1095,92 @@ pub(crate) fn validate_mana_scalar_domain(_game: &GameState) -> Result<(), Stati
 pub(crate) type FinalCharacteristics =
     std::collections::HashMap<ObjectId, crate::continuous::CalculatedCharacteristics>;
 
+fn object_may_fail_numeric_range(
+    game: &GameState,
+    object: &crate::object::Object,
+    effects: &[ContinuousEffect],
+) -> bool {
+    if !object.attachments.is_empty()
+        || object.face_down_cast_state.is_some()
+        || !object.temporary_static_ability_grants.is_empty()
+        || object.linked_face_layout == crate::card::LinkedFaceLayout::Split
+        || object.subtypes.contains(&crate::types::Subtype::Room)
+        || object.counters.counts().iter().any(|(kind, &count)| {
+            count != 0
+                && (kind.pt_delta().is_some()
+                    || count > 1_000_000
+                    || matches!(kind, crate::object::CounterType::Named(name) if name.eq_ignore_ascii_case("hone")))
+        })
+        || object.abilities.iter().any(crate::continuous::optional_text_fragments::is_plan_ability)
+    {
+        return true;
+    }
+    let objects = game.objects_map();
+    effects.iter().any(|effect| {
+        effect.modification.layer() == Layer::PowerToughness
+            && !crate::continuous::effect_target_definitely_excludes_object(effect, object, objects)
+    })
+}
+
 fn validate_final_pt_characteristics(game: &GameState, effects: &[ContinuousEffect])
     -> Result<FinalCharacteristics, StaticEffectDiscoveryError>
 {
     // An inert hidden card cannot fail this check (see `is_inert_hidden_card`),
-    // and most of a game's objects are such cards.
-    let ids: Vec<_> = game.non_inert_object_ids(effects).iter().copied().filter(|id|
-        game.object(*id).is_some_and(|object| object.zone != Zone::Battlefield || !game.is_phased_out(*id))
-    ).collect();
+    // and most of a game's objects are such cards. When no effect can introduce
+    // a text-change domain error or optional-text-fragment plan ability, only
+    // objects with P/T or hone counters, attachments, optional text fragments,
+    // unusual faces, or an applicable P/T effect can fail
+    // `validate_numeric_range()`.
+    let may_have_text_or_copy = effects.iter().any(|effect| {
+        matches!(
+            &effect.modification,
+            Modification::RewriteText(_)
+                | Modification::RemoveOptionalTextFragments(_)
+                | Modification::CopyOf { .. }
+                | Modification::MergeComponent { .. }
+                | Modification::SetTextBox(_)
+        ) || matches!(
+            &effect.modification,
+            Modification::AddAbilityGeneric(ability)
+                if crate::continuous::optional_text_fragments::is_plan_ability(ability)
+        )
+    });
+    let has_pt_or_type_change = effects.iter().any(|effect| {
+        effect.modification.layer() == Layer::PowerToughness
+            || matches!(
+                effect.modification,
+                Modification::AddCardTypes(_) | Modification::SetCardTypes(_)
+            )
+    });
+    let narrow_fast_nopt = !may_have_text_or_copy && !has_pt_or_type_change;
+    let non_inert = game.non_inert_object_ids(effects);
+    let ids: Vec<_> = non_inert.iter().copied().filter(|id| {
+        game.object(*id).is_some_and(|object| {
+            (object.zone != Zone::Battlefield || !game.is_phased_out(*id))
+                && (!narrow_fast_nopt || object_may_fail_numeric_range(game, object, effects))
+        })
+    }).collect();
+    if ids.is_empty() {
+        return Ok(FinalCharacteristics::new());
+    }
+    if narrow_fast_nopt {
+        // No effect can alter power, toughness, card types, text-change domain,
+        // or optional text fragments: validate the narrowed candidates against
+        // an empty effect list and return an empty map so callers never seed
+        // incomplete characteristics into the clean cache.
+        let chars = crate::continuous::calculate_characteristics_batch_with_effects(
+            &ids,
+            game.objects_map(),
+            &[],
+            &game.battlefield,
+            game.commander_objects(),
+            game,
+        );
+        for value in chars.values() {
+            value.validate_numeric_range()?;
+        }
+        return Ok(FinalCharacteristics::new());
+    }
     let chars = crate::continuous::calculate_characteristics_batch_with_effects(&ids,
         game.objects_map(), effects, &game.battlefield, game.commander_objects(), game);
     for value in chars.values() { value.validate_numeric_range()?; }
@@ -1131,6 +1240,16 @@ pub(crate) fn try_generate_continuous_effects_and_final_characteristics(
     for object_id in game.object_ids_in_deterministic_order() {
         let Some(object) = game.object(object_id) else { continue; };
         if object.zone == Zone::Battlefield && game.is_phased_out(object_id) { continue; }
+        let may_have_static = (object.zone == Zone::Battlefield
+            && (scope.includes(object_id) || !object.level_granted_abilities().is_empty()))
+            || !object.temporary_static_ability_grants.is_empty()
+            || object
+                .abilities
+                .iter()
+                .any(|ability| matches!(ability.kind, AbilityKind::Static(_)));
+        if !may_have_static {
+            continue;
+        }
         let abilities = source_abilities(game, object_id, &registered, &scope, &mut text_cache);
         // A functioning static that cannot emit effects has no mana-scalar
         // values to validate either (only effect-emitting statics override
@@ -1163,7 +1282,7 @@ pub(crate) fn try_generate_continuous_effects_and_final_characteristics(
     let mut available = registered.clone();
     available.extend(sources.iter().flat_map(|source| source.effects.iter().cloned()));
     validate_static_controller_sources(game, &available)?;
-    let mut emitted = std::collections::HashSet::new();
+    let mut emitted = rustc_hash::FxHashSet::default();
     let mut generated = 0;
     for source in &sources {
         for effect in &source.effects {
@@ -1180,12 +1299,25 @@ pub(crate) fn try_generate_continuous_effects_and_final_characteristics(
     for round in 0..limits.max_rounds {
         let before_pt = available.iter().filter(|effect|
             effect.modification.layer() <= Layer::Ability).cloned().collect::<Vec<_>>();
-        let grant_may_emit = available.iter().any(registered_grant_may_emit_late_effects);
-        let recipients = sources.iter().filter(|source|
-            (grant_may_emit || abilities_grant_continuous_levels(&source.abilities))
-                && game.object(source.object_id).is_some_and(|object|
-                    object.zone != Zone::Battlefield || !game.is_phased_out(source.object_id)))
-            .map(|source| source.object_id).collect::<Vec<_>>();
+        let late_grant_effects: Vec<&ContinuousEffect> = available
+            .iter()
+            .filter(|effect| registered_grant_may_emit_late_effects(effect))
+            .collect();
+        let objects = game.objects_map();
+        let recipients = sources.iter().filter(|source| {
+            let Some(object) = game.object(source.object_id) else {
+                return false;
+            };
+            if object.zone == Zone::Battlefield && game.is_phased_out(source.object_id) {
+                return false;
+            }
+            abilities_grant_continuous_levels(&source.abilities)
+                || late_grant_effects.iter().any(|effect| {
+                    !crate::continuous::effect_target_definitely_excludes_object(
+                        effect, object, objects,
+                    )
+                })
+        }).map(|source| source.object_id).collect::<Vec<_>>();
         let chars = crate::continuous::calculate_characteristics_batch_with_effects(
             &recipients, game.objects_map(), &before_pt, &game.battlefield,
             game.commander_objects(), game);

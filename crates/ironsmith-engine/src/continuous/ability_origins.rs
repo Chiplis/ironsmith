@@ -272,6 +272,12 @@ thread_local! {
         const { std::cell::RefCell::new(std::collections::VecDeque::new()) };
 }
 
+#[derive(Debug, Clone)]
+struct AbilityEffectState {
+    effect: Option<AbilityEffectOrigin>,
+    next_slot: usize,
+}
+
 /// Mutations preserve the origin paired with each definition. There is no
 /// DerefMut: raw Vec edits must not silently detach an ability from its origin.
 #[derive(Debug, Clone, Default)]
@@ -283,8 +289,7 @@ pub struct CalculatedAbilities {
     // origins change only when the ability list does.
     origins: std::sync::Arc<Vec<AbilityOrigin>>,
     host: Option<ObjectId>,
-    current_effect: Option<AbilityEffectOrigin>,
-    next_effect_slot: usize,
+    effect_state: Option<Box<AbilityEffectState>>,
 }
 impl CalculatedAbilities {
     /// Bind definition stamps before the first trigger can read history. A
@@ -371,11 +376,13 @@ impl CalculatedAbilities {
     }
     /// The effect whose text box these abilities were last replaced from.
     pub(super) fn current_effect_origin(&self) -> Option<AbilityEffectOrigin> {
-        self.current_effect.clone()
+        self.effect_state.as_ref().and_then(|s| s.effect.clone())
     }
     pub fn begin_effect(&mut self, effect: &ContinuousEffect) {
-        self.current_effect = Some(effect.into());
-        self.next_effect_slot = 0;
+        self.effect_state = Some(Box::new(AbilityEffectState {
+            effect: Some(effect.into()),
+            next_slot: 0,
+        }));
     }
     pub fn rebind(&mut self, effect: &ContinuousEffect) {
         self.rebind_origin(Some(effect.into()));
@@ -391,20 +398,28 @@ impl CalculatedAbilities {
             })
             .collect::<Vec<_>>()
             .into();
-        self.next_effect_slot = self.len();
-        self.current_effect = effect;
+        let next_slot = self.len();
+        self.effect_state = effect.map(|e| {
+            Box::new(AbilityEffectState {
+                effect: Some(e),
+                next_slot,
+            })
+        });
         self.bind_trigger_acquisitions();
     }
     pub fn push(&mut self, ability: Ability) {
-        let origin = match &self.current_effect {
-            Some(effect) => {
-                let slot = self.next_effect_slot;
-                self.next_effect_slot += 1;
-                AbilityOrigin::Effect {
-                    effect: effect.clone(),
-                    slot,
+        let origin = match self.effect_state.as_deref_mut() {
+            Some(state) => match &state.effect {
+                Some(effect) => {
+                    let slot = state.next_slot;
+                    state.next_slot += 1;
+                    AbilityOrigin::Effect {
+                        effect: effect.clone(),
+                        slot,
+                    }
                 }
-            }
+                None => AbilityOrigin::Printed(self.len()),
+            },
             None => AbilityOrigin::Printed(self.len()),
         };
         self.push_with_origin(ability, origin);
@@ -414,10 +429,20 @@ impl CalculatedAbilities {
     /// The host, layer cursor and casting ability loss belong to this land.
     pub(super) fn supply_basic_land_mana(&mut self, subtype: crate::types::Subtype) {
         use crate::types::Subtype;
-        use std::sync::OnceLock;
+        let _ = ();
 
         type Lists = (SharedVec<Ability>, Arc<Vec<AbilityOrigin>>);
-        static BASIC: [OnceLock<Lists>; 5] = [const { OnceLock::new() }; 5];
+        thread_local! {
+            static BASIC: [std::cell::OnceCell<Lists>; 5] = const {
+                [
+                    std::cell::OnceCell::new(),
+                    std::cell::OnceCell::new(),
+                    std::cell::OnceCell::new(),
+                    std::cell::OnceCell::new(),
+                    std::cell::OnceCell::new(),
+                ]
+            };
+        }
         let index = match subtype {
             Subtype::Plains => 0,
             Subtype::Island => 1,
@@ -429,14 +454,120 @@ impl CalculatedAbilities {
         let origin = AbilityOrigin::IntrinsicBasicLandMana(subtype);
         let ability = || Ability::basic_land_mana(subtype).expect("basic land type has mana");
         if self.definitions.is_empty() && self.origins.is_empty() {
-            let (definitions, origins) = BASIC[index]
-                .get_or_init(|| (vec![ability()].into(), Arc::new(vec![origin])));
-            self.definitions = definitions.clone();
-            self.origins = origins.clone();
+            let (definitions, origins) = BASIC.with(|slots| {
+                let (d, o) = slots[index]
+                    .get_or_init(|| (vec![ability()].into(), Arc::new(vec![origin])));
+                (d.clone(), o.clone())
+            });
+            self.definitions = definitions;
+            self.origins = origins;
         } else if !(0..self.definitions.len()).any(|slot| self.origin(slot) == Some(&origin)) {
             // Equal printed or granted mana remains a separate occurrence.
-            self.push_with_origin(ability(), origin);
+            let cached = BASIC.with(|slots| {
+                let (d, _) = slots[index]
+                    .get_or_init(|| (vec![ability()].into(), Arc::new(vec![origin.clone()])));
+                d.as_slice()[0].clone()
+            });
+            debug_assert!(!matches!(cached.kind, crate::ability::AbilityKind::Triggered(_)));
+            self.definitions.push(cached);
+            std::sync::Arc::make_mut(&mut self.origins).push(origin);
         }
+    }
+
+    /// Supply intrinsic basic-land mana abilities for the bitmask of
+    /// `[Plains, Island, Swamp, Mountain, Forest]` subtypes present on a land.
+    /// When the land has no existing abilities, shares a single cached pair of
+    /// lists for that mask instead of pushing and cloning up to five times.
+    pub(super) fn supply_basic_land_mana_mask(&mut self, mask: u8) {
+        use crate::types::Subtype;
+        const BASIC_TYPES: [Subtype; 5] = [
+            Subtype::Plains,
+            Subtype::Island,
+            Subtype::Swamp,
+            Subtype::Mountain,
+            Subtype::Forest,
+        ];
+        if mask == 0 {
+            return;
+        }
+        type Lists = (SharedVec<Ability>, Arc<Vec<AbilityOrigin>>);
+        thread_local! {
+            static BASIC_MASKS: [std::cell::OnceCell<Lists>; 32] = const {
+                [
+                    std::cell::OnceCell::new(), std::cell::OnceCell::new(),
+                    std::cell::OnceCell::new(), std::cell::OnceCell::new(),
+                    std::cell::OnceCell::new(), std::cell::OnceCell::new(),
+                    std::cell::OnceCell::new(), std::cell::OnceCell::new(),
+                    std::cell::OnceCell::new(), std::cell::OnceCell::new(),
+                    std::cell::OnceCell::new(), std::cell::OnceCell::new(),
+                    std::cell::OnceCell::new(), std::cell::OnceCell::new(),
+                    std::cell::OnceCell::new(), std::cell::OnceCell::new(),
+                    std::cell::OnceCell::new(), std::cell::OnceCell::new(),
+                    std::cell::OnceCell::new(), std::cell::OnceCell::new(),
+                    std::cell::OnceCell::new(), std::cell::OnceCell::new(),
+                    std::cell::OnceCell::new(), std::cell::OnceCell::new(),
+                    std::cell::OnceCell::new(), std::cell::OnceCell::new(),
+                    std::cell::OnceCell::new(), std::cell::OnceCell::new(),
+                    std::cell::OnceCell::new(), std::cell::OnceCell::new(),
+                    std::cell::OnceCell::new(), std::cell::OnceCell::new(),
+                ]
+            };
+        }
+        if self.definitions.is_empty() && self.origins.is_empty() {
+            let (definitions, origins) = BASIC_MASKS.with(|slots| {
+                let (d, o) = slots[(mask & 0x1f) as usize].get_or_init(|| {
+                    let mut defs = Vec::with_capacity(mask.count_ones() as usize);
+                    let mut origs = Vec::with_capacity(mask.count_ones() as usize);
+                    for (bit, subtype) in BASIC_TYPES.into_iter().enumerate() {
+                        if (mask & (1 << bit)) != 0 {
+                            defs.push(
+                                Ability::basic_land_mana(subtype)
+                                    .expect("basic land type has mana"),
+                            );
+                            origs.push(AbilityOrigin::IntrinsicBasicLandMana(subtype));
+                        }
+                    }
+                    (defs.into(), Arc::new(origs))
+                });
+                (d.clone(), o.clone())
+            });
+            self.definitions = definitions;
+            self.origins = origins;
+            return;
+        }
+        let mut to_add = 0u8;
+        for (bit, subtype) in BASIC_TYPES.into_iter().enumerate() {
+            if (mask & (1 << bit)) != 0 {
+                let origin = AbilityOrigin::IntrinsicBasicLandMana(subtype);
+                if !(0..self.definitions.len()).any(|slot| self.origin(slot) == Some(&origin)) {
+                    to_add |= 1 << bit;
+                }
+            }
+        }
+        if to_add == 0 {
+            return;
+        }
+        BASIC_MASKS.with(|slots| {
+            let (d, o) = slots[(to_add & 0x1f) as usize].get_or_init(|| {
+                let mut defs = Vec::with_capacity(to_add.count_ones() as usize);
+                let mut origs = Vec::with_capacity(to_add.count_ones() as usize);
+                for (bit, subtype) in BASIC_TYPES.into_iter().enumerate() {
+                    if (to_add & (1 << bit)) != 0 {
+                        defs.push(
+                            Ability::basic_land_mana(subtype)
+                                .expect("basic land type has mana"),
+                        );
+                        origs.push(AbilityOrigin::IntrinsicBasicLandMana(subtype));
+                    }
+                }
+                (defs.into(), Arc::new(origs))
+            });
+            let origins = std::sync::Arc::make_mut(&mut self.origins);
+            for (ability, origin) in d.as_slice().iter().zip(o.iter()) {
+                self.definitions.push(ability.clone());
+                origins.push(origin.clone());
+            }
+        });
     }
 
     pub fn push_with_origin(&mut self, mut ability: Ability, origin: AbilityOrigin) {
@@ -548,17 +679,32 @@ impl From<SharedVec<Ability>> for CalculatedAbilities {
         fn printed(len: usize) -> Arc<Vec<AbilityOrigin>> {
             Arc::new((0..len).map(AbilityOrigin::Printed).collect())
         }
-        static PRINTED: std::sync::LazyLock<[Arc<Vec<AbilityOrigin>>; 9]> =
-            std::sync::LazyLock::new(|| std::array::from_fn(printed));
-        let origins = PRINTED.get(definitions.len()).cloned()
-            .unwrap_or_else(|| printed(definitions.len()));
+        thread_local! {
+            static PRINTED: [std::cell::OnceCell<Arc<Vec<AbilityOrigin>>>; 9] = const {
+                [
+                    std::cell::OnceCell::new(),
+                    std::cell::OnceCell::new(),
+                    std::cell::OnceCell::new(),
+                    std::cell::OnceCell::new(),
+                    std::cell::OnceCell::new(),
+                    std::cell::OnceCell::new(),
+                    std::cell::OnceCell::new(),
+                    std::cell::OnceCell::new(),
+                    std::cell::OnceCell::new(),
+                ]
+            };
+        }
+        let origins = if definitions.len() < 9 {
+            PRINTED.with(|slots| slots[definitions.len()].get_or_init(|| printed(definitions.len())).clone())
+        } else {
+            printed(definitions.len())
+        };
         let mut abilities = Self {
             casting_ability_loss: None,
             definitions,
             origins,
             host: None,
-            current_effect: None,
-            next_effect_slot: 0,
+            effect_state: None,
         };
         abilities.bind_trigger_acquisitions();
         abilities

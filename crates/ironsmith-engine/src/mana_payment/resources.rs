@@ -181,7 +181,7 @@ impl ManaCredit {
                 // A representable count may still exceed P/T after its source's base
                 // stats and other layer-7 modifiers. Validate without publishing a
                 // partially recalculated board or an impossible completed production.
-                game.try_all_continuous_effects()
+                game.try_all_continuous_effects_arc()
                     .map_err(crate::effects::ExecutionError::ContinuousDiscovery)?;
                 Ok(())
             },

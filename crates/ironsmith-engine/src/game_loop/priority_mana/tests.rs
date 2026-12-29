@@ -2358,3 +2358,37 @@ fn payment_and_display_keep_hybrid_indices_when_x_and_generic_pips_expand() {
     assert_eq!(expand_mana_cost_to_display_pips(&cost, 3), display);
     assert_eq!(expand_mana_cost_to_pips(&cost, 3, &[(2, Life(2)), (4, Generic(2))]), payment);
 }
+
+#[test]
+fn canceling_mana_payment_invokes_on_action_cancelled() {
+    #[derive(Default)]
+    struct CancelRecorder(Vec<String>);
+
+    impl DecisionMaker for CancelRecorder {
+        fn on_action_cancelled(&mut self, _game: &GameState, reason: &str) {
+            self.0.push(reason.to_string());
+        }
+    }
+
+    let mut game = GameState::new(vec!["Alice".into(), "Bob".into()], 20);
+    let alice = PlayerId::from_index(0);
+    game.turn.active_player = alice;
+    game.turn.priority_player = Some(alice);
+    game.turn.phase = Phase::FirstMain;
+    game.turn.step = None;
+
+    let mut state = PriorityLoopState::new(2);
+    let mut queue = TriggerQueue::new();
+    let mut dm = CancelRecorder::default();
+
+    apply_mana_payment_plan_response_inner(
+        &mut game,
+        &mut queue,
+        &mut state,
+        &crate::mana_payment::ManaPaymentResponse::Cancel,
+        &mut dm,
+    )
+    .unwrap();
+
+    assert_eq!(dm.0, vec!["mana payment canceled".to_string()]);
+}

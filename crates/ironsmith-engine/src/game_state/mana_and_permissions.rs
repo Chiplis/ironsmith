@@ -186,6 +186,61 @@ struct SpentManaUnitCommit {
 }
 
 impl GameState {
+    pub(crate) fn cached_tally_supply(
+        &self,
+        payer: PlayerId,
+    ) -> Option<Option<(Vec<u8>, usize)>> {
+        if crate::continuous::characteristic_memo_context(self).is_some() {
+            return None;
+        }
+        let key = self.tally_supply_memo_key();
+        let slot = self.runtime_cache.tally_supply_memo.borrow();
+        let (mk, entries) = slot.as_ref()?;
+        (*mk == key)
+            .then(|| entries.iter().find(|(p, _)| *p == payer).map(|(_, v)| v.clone()))
+            .flatten()
+    }
+
+    pub(crate) fn store_tally_supply(
+        &self,
+        payer: PlayerId,
+        key: (DirtyStateKey, crate::incremental::ChangeCursor, usize, usize, usize, usize, usize, usize),
+        supply: Option<(Vec<u8>, usize)>,
+    ) {
+        if crate::continuous::characteristic_memo_context(self).is_some()
+            || self.tally_supply_memo_key() != key
+        {
+            return;
+        }
+        let mut slot = self.runtime_cache.tally_supply_memo.borrow_mut();
+        match slot.as_mut() {
+            Some((mk, entries)) if *mk == key => {
+                if entries.iter().all(|(p, _)| *p != payer) {
+                    Arc::make_mut(entries).push((payer, supply));
+                }
+            }
+            _ => {
+                *slot = Some((key, Arc::new(vec![(payer, supply)])));
+            }
+        }
+    }
+
+    pub(crate) fn tally_supply_memo_key(
+        &self,
+    ) -> (DirtyStateKey, crate::incremental::ChangeCursor, usize, usize, usize, usize, usize, usize) {
+        let effects = &self.effect_store;
+        (
+            self.dirty_state_key(),
+            self.changes.cursor(),
+            effects.replacement_effects.effects().len(),
+            effects.delayed_triggers.len(),
+            effects.pending_trigger_entries.len(),
+            effects.pending_reflexive_triggers.len(),
+            effects.granted_mana_abilities.len(),
+            effects.mana_spend_effects.permissions.len(),
+        )
+    }
+
     /// Update continuous effects from static abilities on the battlefield.
     ///
     /// This scans all permanents with static abilities that generate continuous
@@ -267,6 +322,29 @@ impl GameState {
     ///
     /// This scans all permanents with static abilities that generate replacement
     /// effects (enters tapped, enters with counters, etc.) and updates the
+    /// True when the manager's published static replacement effects are
+    /// guaranteed current for this clean state (matching lineage and stamp).
+    pub(crate) fn replacement_publication_is_current(&self) -> bool {
+        if self.effect_store.replacement_effects.simultaneous_static_pins().is_some()
+            || !self.continuous_state_is_clean()
+        {
+            return false;
+        }
+        let stamp = (
+            self.changes.cursor(),
+            self.effect_store.continuous_effects.revision(),
+            self.continuous_context_revision(),
+            self.turn.turn_number,
+        );
+        let indexes = self.source_indexes().borrow();
+        let lineage = indexes
+            .replacement_publication
+            .as_ref()
+            .zip(self.effect_store.replacement_effects.static_publication())
+            .is_some_and(|(a, b)| Arc::ptr_eq(a, b));
+        lineage && indexes.replacement_pub_stamp == Some(stamp)
+    }
+
     /// ReplacementEffectManager with these effects.
     pub fn update_replacement_effects(
         &mut self,
@@ -279,10 +357,81 @@ impl GameState {
         {
             return Ok(());
         }
+        if self.continuous_state_is_clean() {
+            let cur_cursor = self.changes.cursor();
+            let cont_rev = self.effect_store.continuous_effects.revision();
+            let ctx_rev = self.continuous_context_revision();
+            let turn = self.turn.turn_number;
+            let stamp = (cur_cursor, cont_rev, ctx_rev, turn);
+            let (same_pub, delta_candidate) = {
+                let indexes = self.source_indexes().borrow();
+                let lineage = indexes
+                    .replacement_publication
+                    .as_ref()
+                    .zip(self.effect_store.replacement_effects.static_publication())
+                    .is_some_and(|(a, b)| Arc::ptr_eq(a, b));
+                if lineage && indexes.replacement_pub_stamp == Some(stamp) {
+                    (true, None)
+                } else if lineage
+                    && indexes.replacement_pub_all_self_contained
+                    && let Some((prev_cursor, prev_cont, prev_ctx, prev_turn)) =
+                        indexes.replacement_pub_stamp
+                    && prev_cont == cont_rev
+                    && prev_ctx == ctx_rev
+                    && prev_turn == turn
+                {
+                    let memo_meta = indexes
+                        .replacement_delta
+                        .as_ref()
+                        .map(|m| (m.timestamps, m.fingerprint.clone()));
+                    let active = indexes.active_replacement_sources.clone();
+                    (false, Some((prev_cursor, memo_meta, active)))
+                } else {
+                    (false, None)
+                }
+            };
+            if same_pub {
+                return Ok(());
+            }
+            if let Some((prev_cursor, Some((memo_ts, memo_fp)), Some((active_cursor, active_ids)))) =
+                delta_candidate
+                && self.effect_free_gate_open()
+                && self.conspiracy.is_none()
+                && !self.has_deferred_announcement_draws()
+                && active_cursor == prev_cursor
+                && self.effect_free_fingerprint() == *memo_fp
+                && self
+                    .effect_store
+                    .continuous_effects
+                    .timestamp_changes_since(&memo_ts)
+                    .is_some_and(|v| v.is_empty())
+                && self.changes.all_since(prev_cursor, |&id| {
+                    active_ids.binary_search(&id).is_err()
+                        && !self.is_active_replacement_candidate(id)
+                })
+            {
+                let mut indexes = self.source_indexes().borrow_mut();
+                indexes.replacement_pub_stamp = Some(stamp);
+                indexes.active_replacement_sources = Some((cur_cursor, active_ids));
+                if let Some(memo) = indexes.replacement_delta.as_mut() {
+                    memo.objects = cur_cursor;
+                }
+                return Ok(());
+            }
+        }
         // Replacement sources' conditions can read tapped state.
         self.enter_derived_tap_reads();
         let result = self.update_replacement_effects_inner();
         self.exit_derived_tap_reads();
+        if result.is_ok() && self.continuous_state_is_clean() {
+            let stamp = (
+                self.changes.cursor(),
+                self.effect_store.continuous_effects.revision(),
+                self.continuous_context_revision(),
+                self.turn.turn_number,
+            );
+            self.source_indexes().borrow_mut().replacement_pub_stamp = Some(stamp);
+        }
         result
     }
 
@@ -322,6 +471,37 @@ impl GameState {
         let registered_len = |effects: &[crate::replacement::ReplacementEffect]| {
             effects.len() + effects.iter().filter(|effect| effect.optional).count()
         };
+        // Fast path: every active static replacement effect is already
+        // published unchanged in exact order with matching lineage. Avoid
+        // mutating `CowArc<ReplacementEffectManager>` (which clones it on
+        // shared forks) and avoid ID/publication churn.
+        if lineage
+            && let Some(start) = self.effect_store.replacement_effects.static_tail_start()
+        {
+            let statics = &self.effect_store.replacement_effects.effects()[start..];
+            let mut at = 0;
+            let mut matched = 0;
+            for (source, group) in &groups {
+                let SourceReplacements::Reused(effects) = group else { break };
+                let len = registered_len(effects);
+                if statics.len() < at + len
+                    || !statics[at..at + len].iter().all(|effect| effect.source == *source)
+                {
+                    break;
+                }
+                at += len;
+                matched += 1;
+            }
+            if matched == groups.len()
+                && start + at == self.effect_store.replacement_effects.effects().len()
+            {
+                #[cfg(debug_assertions)]
+                if std::env::var_os("IRONSMITH_EFFECT_FREE_SHADOW").is_some() {
+                    self.assert_static_replacements_match_full_publication();
+                }
+                return Ok(());
+            }
+        }
         let manager = &mut *self.effect_store.replacement_effects;
         // Leading reused sources whose effects already sit, in order, at the
         // start of the published tail keep them in place.
@@ -2010,15 +2190,58 @@ impl GameState {
         payer: PlayerId,
         _source: Option<ObjectId>,
     ) -> crate::mana::ManaLifePayments {
-        let mut payments = crate::mana::ManaLifePayments::NONE;
-        self.with_active_battlefield_static_abilities(|_, controller, ability| {
-            if controller == payer
-                && let Some((symbol, life)) = ability.mana_life_payment()
-            {
-                payments.grant(symbol, life);
-            }
-            None::<()>
+        if crate::continuous::characteristic_memo_context(self).is_some() {
+            return crate::decision::root_mana_life_payments(self, payer, || {
+                let mut payments = crate::mana::ManaLifePayments::NONE;
+                self.with_active_battlefield_static_abilities(|_, controller, ability| {
+                    if controller == payer
+                        && let Some((symbol, life)) = ability.mana_life_payment()
+                    {
+                        payments.grant(symbol, life);
+                    }
+                    None::<()>
+                });
+                payments
+            });
+        }
+        let key = self.dirty_state_key();
+        let cursor = self.changes.cursor();
+        if let Some((mk, mc, entries)) = self.runtime_cache.mana_life_payments_memo.borrow().as_ref()
+            && *mk == key
+            && *mc == cursor
+            && let Some((_, payments)) = entries.iter().find(|(p, _)| *p == payer)
+        {
+            return *payments;
+        }
+        let marker = crate::continuous::provisional_condition_marker();
+        let payments = crate::decision::root_mana_life_payments(self, payer, || {
+            let mut payments = crate::mana::ManaLifePayments::NONE;
+            self.with_active_battlefield_static_abilities(|_, controller, ability| {
+                if controller == payer
+                    && let Some((symbol, life)) = ability.mana_life_payment()
+                {
+                    payments.grant(symbol, life);
+                }
+                None::<()>
+            });
+            payments
         });
+        if !crate::continuous::computed_provisionally(marker)
+            && self.dirty_state_key() == key
+            && self.changes.cursor() == cursor
+        {
+            let mut slot = self.runtime_cache.mana_life_payments_memo.borrow_mut();
+            match slot.as_mut() {
+                Some((mk, mc, entries)) if *mk == key && *mc == cursor => {
+                    if entries.iter().all(|(p, _)| *p != payer) {
+                        Arc::make_mut(entries).push((payer, payments));
+                    }
+                }
+                _ => {
+                    *slot = Some((key, cursor, Arc::new(vec![(payer, payments)])));
+                }
+            }
+        }
         payments
     }
 
@@ -4035,14 +4258,31 @@ impl GameState {
         life_options: Option<(bool, bool, crate::mana::ManaLifePayments)>,
         accept: &mut dyn FnMut(&[PayableManaUnit], &ManaPaymentPlan) -> bool,
     ) -> Option<(Vec<PayableManaUnit>, ManaPaymentPlan)> {
-        let default_policy = match self.try_mana_spend_policy_for_reason(payer, source, reason) {
-            Ok(policy) => policy,
-            Err(error) => {
-                self.record_token_resource_failure(&error);
-                return None;
+        let needs_default_policy = policy_override.is_none()
+            || (reason == crate::costs::PaymentReason::CastSpell
+                && source.is_some_and(|s| {
+                    self.object(s).is_some_and(|object| {
+                        object.zone == Zone::Stack
+                            && (object.cast_play_permission.is_some()
+                                || object.cast_play_from_constraints.is_some())
+                    })
+                }));
+        let default_policy = if needs_default_policy {
+            match self.try_mana_spend_policy_for_reason(payer, source, reason) {
+                Ok(policy) => Some(policy),
+                Err(error) => {
+                    self.record_token_resource_failure(&error);
+                    return None;
+                }
             }
+        } else {
+            None
         };
-        let policy = policy_override.unwrap_or(&default_policy);
+        let policy = policy_override.unwrap_or_else(|| {
+            default_policy
+                .as_ref()
+                .expect("default policy computed when override absent")
+        });
         let engine_life_payments =
             self.player_mana_life_payments_for_cost(payer, source, reason, cost);
         let (allow_life_payment, prefer_life_payment, requested_life_payments) =
@@ -6082,40 +6322,130 @@ impl GameState {
     /// Add every possible recipient of identity-bound effects, including
     /// earlier parts of the same group (CR 613.6). Re-read the target IDs
     /// on every query. A broad filter requires the normal board scan.
+    pub(crate) fn static_ability_can_replace(
+        sa: &crate::static_abilities::StaticAbility,
+        source: ObjectId,
+        controller: PlayerId,
+    ) -> bool {
+        sa.generate_replacement_effect(source, controller).is_some()
+            || matches!(
+                sa.keyword_marker_mechanic(),
+                Some(ironsmith_core::KeywordMarkerMechanic::ExileOnStackExitIfCastFrom { .. })
+            )
+    }
+
+    pub(crate) fn can_grant_replacement_ability(
+        modification: &crate::continuous::Modification,
+        source: ObjectId,
+        controller: PlayerId,
+    ) -> bool {
+        use crate::continuous::{Layer, Modification};
+        match modification.layer() {
+            Layer::Copy | Layer::Text => true,
+            Layer::Ability => match modification {
+                Modification::AddAbility(sa) => Self::static_ability_can_replace(sa, source, controller),
+                Modification::AddAbilityGeneric(ability) => matches!(
+                    &ability.kind,
+                    crate::ability::AbilityKind::Static(sa)
+                        if Self::static_ability_can_replace(sa, source, controller)
+                ),
+                Modification::SetAbilities(_) | Modification::CopyStaticAbilityVariants { .. } => true,
+                _ => false,
+            },
+            Layer::Control | Layer::Type | Layer::Color | Layer::PowerToughness => false,
+        }
+    }
+
     fn with_effect_recipients(
         &self,
         mut ids: Arc<Vec<ObjectId>>,
         effects: &[ContinuousEffect],
         hidden_only: bool,
+        for_replacements: bool,
     ) -> Option<Arc<Vec<ObjectId>>> {
         use crate::continuous::{EffectSourceType, EffectTarget};
+        let mut insert_candidate = |effect: &ContinuousEffect, id: ObjectId| {
+            if let Err(index) = ids.binary_search(&id)
+                && let Some(object) = self.object(id)
+                && !crate::continuous::effect_target_definitely_excludes_object(
+                    effect,
+                    object,
+                    &self.objects,
+                )
+            {
+                Arc::make_mut(&mut ids).insert(index, id);
+            }
+        };
         for effect in effects {
+            if for_replacements
+                && !Self::can_grant_replacement_ability(
+                    &effect.modification,
+                    effect.source,
+                    effect.controller,
+                )
+            {
+                continue;
+            }
             if hidden_only && crate::continuous::excludes_inert_zones(effect, &self.objects) {
                 continue;
             }
-            let candidates = match (&effect.source_type, &effect.applies_to) {
+            let attached_target;
+            let candidates: &[ObjectId] = match (&effect.source_type, &effect.applies_to) {
                 (EffectSourceType::Resolution { locked_targets }, _) => locked_targets.as_slice(),
                 (_, EffectTarget::Specific(id)) => std::slice::from_ref(id),
                 (_, EffectTarget::Source) => std::slice::from_ref(&effect.source),
+                (_, EffectTarget::AttachedTo(source_id)) => {
+                    if let Some(crate::object::AttachmentTarget::Object(target_id)) =
+                        self.object(*source_id).and_then(|s| s.attached_to)
+                    {
+                        attached_target = target_id;
+                        std::slice::from_ref(&attached_target)
+                    } else {
+                        &[]
+                    }
+                }
+                (_, EffectTarget::AllPermanents | EffectTarget::AllCreatures) if for_replacements => {
+                    for &id in self.battlefield.iter() {
+                        insert_candidate(effect, id);
+                    }
+                    continue;
+                }
                 (_, EffectTarget::Filter(filter)) if filter.source => {
                     std::slice::from_ref(&effect.source)
                 }
                 (_, EffectTarget::Filter(filter)) => {
-                    std::slice::from_ref(filter.specific.as_ref()?)
+                    if let Some(specific) = filter.specific.as_ref() {
+                        std::slice::from_ref(specific)
+                    } else if for_replacements {
+                        match filter.zone {
+                            Some(Zone::Battlefield) => {
+                                for &id in self.battlefield.iter() {
+                                    insert_candidate(effect, id);
+                                }
+                                continue;
+                            }
+                            Some(Zone::Command) => {
+                                for &id in self.command_zone.iter() {
+                                    insert_candidate(effect, id);
+                                }
+                                continue;
+                            }
+                            Some(Zone::Exile) => {
+                                for &id in self.exile.iter() {
+                                    insert_candidate(effect, id);
+                                }
+                                continue;
+                            }
+                            _ => return None,
+                        }
+                    } else {
+                        return None;
+                    }
                 }
                 _ => return None,
             };
             for &id in candidates {
-                if let Err(index) = ids.binary_search(&id)
-                    && let Some(object) = self.object(id)
-                    && !crate::continuous::effect_target_definitely_excludes_object(
-                        effect,
-                        object,
-                        &self.objects,
-                    )
-                {
-                    Arc::make_mut(&mut ids).insert(index, id);
-                }
+                insert_candidate(effect, id);
             }
         }
         Some(ids)
@@ -6135,13 +6465,13 @@ impl GameState {
             return Arc::new(full());
         }
         if !effects.is_empty() {
-            let Some(ids) = self.with_effect_recipients(self.non_inert_object_ids(&[]), effects, true)
+            let Some(ids) = self.with_effect_recipients(self.non_inert_object_ids(&[]), effects, true, false)
                 else { return Arc::new(full()); };
             #[cfg(feature = "paranoid-invariants")]
             assert_eq!(ids.as_slice(), full(), "effects reached an omitted layer source");
             return ids;
         }
-        self.indexed_source_ids(false, relevant)
+        self.indexed_source_ids(SourceIndexSlot::Layer, relevant)
     }
 
     /// With no layer editing abilities, replacement registration reads only
@@ -6154,20 +6484,19 @@ impl GameState {
         &self,
         effects: &[ContinuousEffect],
     ) -> Arc<Vec<ObjectId>> {
-        if !self.effect_free_gate_open()
+        let gate_open = self.effect_free_gate_open();
+        if gate_open {
+            crate::perf::work(crate::perf::Work::EffectFreeGateOpen);
+        } else {
+            crate::perf::work(crate::perf::Work::EffectFreeGateClosed);
+        }
+        if !gate_open
             || self.conspiracy.is_some()
-            || self.has_deferred_announcement_draws()
             || crate::continuous::characteristic_memo_context(self).is_some()
         {
             return self.non_inert_object_ids(effects);
         }
-        if !effects.is_empty() {
-            // An ability grant can turn an otherwise irrelevant object into
-            // a source. Include its exact recipients even in hidden zones.
-            return self.with_effect_recipients(self.replacement_source_ids(&[]), effects, false)
-                .unwrap_or_else(|| self.non_inert_object_ids(effects));
-        }
-        self.indexed_source_ids(true, |id| {
+        let relevant = |id: ObjectId| {
             self.object(id).is_some_and(|object| {
                 if crate::continuous::is_inert_hidden_card(self, object, &[]) {
                     return false;
@@ -6186,7 +6515,90 @@ impl GameState {
                     || object.counters.has_ability_occurrences()
                     || crate::continuous::shared_printed_abilities_include_static(object, self)
             })
+        };
+        if self.has_deferred_announcement_draws() {
+            let base = Arc::new(
+                self.object_ids_in_deterministic_order()
+                    .into_iter()
+                    .filter(|&id| relevant(id))
+                    .collect::<Vec<_>>(),
+            );
+            if !effects.is_empty() {
+                return self
+                    .with_effect_recipients(base, effects, false, true)
+                    .unwrap_or_else(|| self.non_inert_object_ids(effects));
+            }
+            return base;
+        }
+        if !effects.is_empty() {
+            // An ability grant can turn an otherwise irrelevant object into
+            // a source. Include its exact recipients even in hidden zones.
+            return self.with_effect_recipients(self.replacement_source_ids(&[]), effects, false, true)
+                .unwrap_or_else(|| self.non_inert_object_ids(effects));
+        }
+        self.indexed_source_ids(SourceIndexSlot::Replacement, relevant)
+    }
+
+    /// Tight subset of objects that can actually generate a replacement effect
+    /// (excluding non-replacement static abilities such as keywords/anthems and
+    /// ordinary small counters). Kept separate from `replacement_source_ids` so
+    /// `mana_payment::color_reachability` retains its broader static-source check.
+    pub(crate) fn is_active_replacement_candidate(&self, id: ObjectId) -> bool {
+        self.object(id).is_some_and(|object| {
+            if crate::continuous::is_inert_hidden_card(self, object, &[]) {
+                return false;
+            }
+            (object.zone == Zone::Stack && object.cast_alternative_method.is_some())
+                || object.face_down_cast_state.is_some()
+                || object.linked_face_layout == crate::card::LinkedFaceLayout::Split
+                || object.subtypes.contains(&Subtype::Room)
+                || !object.temporary_static_ability_grants.is_empty()
+                || object.counters.has_ability_occurrences()
+                || object.counters.counts().iter().any(|(kind, &count)| {
+                    count > 1_000_000
+                        || matches!(kind, crate::object::CounterType::Named(name) if name.eq_ignore_ascii_case("hone"))
+                })
+                || crate::continuous::shared_printed_abilities_include_replacement(object, self)
         })
+    }
+
+    pub(crate) fn active_replacement_source_ids(
+        &self,
+        effects: &[ContinuousEffect],
+    ) -> Arc<Vec<ObjectId>> {
+        let gate_open = self.effect_free_gate_open();
+        if gate_open {
+            crate::perf::work(crate::perf::Work::EffectFreeGateOpen);
+        } else {
+            crate::perf::work(crate::perf::Work::EffectFreeGateClosed);
+        }
+        if !gate_open
+            || self.conspiracy.is_some()
+            || crate::continuous::characteristic_memo_context(self).is_some()
+        {
+            return self.non_inert_object_ids(effects);
+        }
+        let relevant = |id: ObjectId| self.is_active_replacement_candidate(id);
+        if self.has_deferred_announcement_draws() {
+            let base = Arc::new(
+                self.object_ids_in_deterministic_order()
+                    .into_iter()
+                    .filter(|&id| relevant(id))
+                    .collect::<Vec<_>>(),
+            );
+            if !effects.is_empty() {
+                return self
+                    .with_effect_recipients(base, effects, false, true)
+                    .unwrap_or_else(|| self.non_inert_object_ids(effects));
+            }
+            return base;
+        }
+        if !effects.is_empty() {
+            return self
+                .with_effect_recipients(self.active_replacement_source_ids(&[]), effects, false, true)
+                .unwrap_or_else(|| self.non_inert_object_ids(effects));
+        }
+        self.indexed_source_ids(SourceIndexSlot::ActiveReplacement, relevant)
     }
 
     /// Journal cursors identify a branch as well as a position. Missing
@@ -6194,16 +6606,16 @@ impl GameState {
     /// while inspecting an object, which can itself request derived state.
     fn indexed_source_ids(
         &self,
-        replacements_only: bool,
+        slot_kind: SourceIndexSlot,
         relevant: impl Fn(ObjectId) -> bool,
     ) -> Arc<Vec<ObjectId>> {
         let cursor = self.changes.cursor();
         let previous = {
             let cache = self.source_indexes().borrow();
-            if replacements_only {
-                cache.replacement_sources.clone()
-            } else {
-                cache.layer_sources.clone()
+            match slot_kind {
+                SourceIndexSlot::Layer => cache.layer_sources.clone(),
+                SourceIndexSlot::Replacement => cache.replacement_sources.clone(),
+                SourceIndexSlot::ActiveReplacement => cache.active_replacement_sources.clone(),
             }
         };
         let previous_cursor = previous.as_ref().map(|(at, _)| *at);
@@ -6235,10 +6647,10 @@ impl GameState {
         assert_eq!(ids.as_slice(), full(), "stale source membership");
         if previous_cursor != Some(cursor) {
             let mut cache = self.source_indexes().borrow_mut();
-            let slot = if replacements_only {
-                &mut cache.replacement_sources
-            } else {
-                &mut cache.layer_sources
+            let slot = match slot_kind {
+                SourceIndexSlot::Layer => &mut cache.layer_sources,
+                SourceIndexSlot::Replacement => &mut cache.replacement_sources,
+                SourceIndexSlot::ActiveReplacement => &mut cache.active_replacement_sources,
             };
             *slot = Some((cursor, ids.clone()));
         }
@@ -6267,7 +6679,7 @@ impl GameState {
                 })
             })
         }).collect();
-        ids.sort();
+        ids.sort_unstable();
         ids
     }
 
