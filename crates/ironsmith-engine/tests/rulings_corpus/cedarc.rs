@@ -505,9 +505,16 @@ fn abilities(c: &Case) {
             activate(&mut g, s);
             assert!(!g.battlefield.contains(&s));
             assert_eq!(g.current_toughness(x), Some(1));
-            assert_eq!(g.regeneration_shield_count(x), 0);
+            // The spell creates a one-shot replacement. Test its behavior
+            // on either side of resolution, including consumption.
+            let mut before = g.clone();
+            apply(&mut before, Effect::destroy(ChooseSpec::SpecificObject(x)));
+            assert!(!before.battlefield.contains(&x));
             resolve(&mut g, true);
-            assert_eq!(g.regeneration_shield_count(x), 1);
+            apply(&mut g, Effect::destroy(ChooseSpec::SpecificObject(x)));
+            assert!(g.battlefield.contains(&x) && g.is_tapped(x));
+            apply(&mut g, Effect::destroy(ChooseSpec::SpecificObject(x)));
+            assert!(!g.battlefield.contains(&x));
         }
         9821 | 9826 => {
             let d = named("phantom-tiger", "Phantom Tiger");

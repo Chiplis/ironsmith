@@ -1341,6 +1341,24 @@ fn dispatch_line_family_registry(
         ParseOutcome::Match(matched) => {
             let rule_match = matched.value;
             let mut dispatch = rule_match.value;
+            // A named self-return may have been recognized before the
+            // ordinary "return this card from your graveyard" zone probe.
+            // Normalize only the source reference on that trigger's tokens.
+            for line in &mut dispatch.lines {
+                let RecognizedLine::Triggered(triggered) = line else { continue };
+                let zones = &mut triggered.info.semantic_facts.triggered_ability.functional_zones;
+                if !zones.returns_self_from_graveyard
+                    && triggered.full_parse_tokens.iter().any(|t| t.is_word("graveyard"))
+                {
+                    let normalized = super::named_source_tokens::normalize_named_source_trigger_tokens(
+                        &ctx.preprocessed.card, &triggered.full_parse_tokens,
+                    );
+                    let facts = crate::grammar::functional_zones::parse_trigger_functional_zone_facts_tokens(
+                        normalized.as_deref().unwrap_or(&triggered.full_parse_tokens),
+                    );
+                    zones.returns_self_from_graveyard = facts.returns_self_from_graveyard;
+                }
+            }
             if let Err(error) = attach_compiler_trigger_facts(ctx.parse, &mut dispatch) {
                 return ParseOutcome::Error(ParseDiagnostic::from_card_text_error(
                     RuleId::new("compiler-trigger-facts"),

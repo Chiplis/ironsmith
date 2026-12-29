@@ -742,6 +742,17 @@ fn choice(c: &Case) {
                 assert_eq!(g.current_abilities(a).unwrap().len(), baseline);
                 fund(g, "1");
                 legal_action(g, A, x, false, &mut Pick(vec![t], true));
+                // The chapter also returns the front face, whose entry
+                // trigger may be queued on top of the fight. Check the
+                // actual activation before resolving any intervening entry.
+                let fight = g.stack.iter().position(|e| e.object_id == x && e.is_ability)
+                    .expect("the original creature activated its granted fight");
+                assert_eq!(g.stack[fight].targets, vec![t]);
+                while g.stack.len() > fight + 1 {
+                    let other = g.stack.last().unwrap();
+                    assert!(other.is_ability && other.object_id != x);
+                    resolve(g, &mut Pick(vec![], false));
+                }
                 assert_eq!(g.stack.last().unwrap().targets, vec![t]);
                 resolve(g, &mut Pick(vec![], true));
                 assert_eq!(g.damage_on(y), 3);

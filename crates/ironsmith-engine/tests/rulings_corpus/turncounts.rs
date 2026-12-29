@@ -304,18 +304,25 @@ fn entry(c: &Case) {
             assert!(!g.current_has_static_ability_id(s, K::FirstStrike));
         }
         29464 => {
-            etb(&mut g, &c.def);
+            let chef = etb(&mut g, &c.def);
+            assert!(pending(&mut g, chef).entries.is_empty());
             next(&mut g);
             next(&mut g);
             for _ in 0..2 {
                 let t = etb(&mut g, &body());
+                // Complete entry observations before the creature leaves.
+                assert!(pending(&mut g, chef).entries.is_empty());
                 leave(&mut g, t, Zone::Graveyard);
+                assert!(pending(&mut g, chef).entries.is_empty());
             }
-            g.create_token_object_from_definition(&body(), A, BF);
+            pop(&mut g, StackEntry::ability(chef, A, vec![Effect::create_tokens(body(), 1)]));
+            assert!(pending(&mut g, chef).entries.is_empty());
             assert_eq!(g.battlefield.len(), 2);
             assert_eq!(g.player(A).unwrap().graveyard.len(), 2);
             end(&mut g, 1);
             resolve(&mut g, true);
+            let foods = g.battlefield.iter().filter(|&&id| g.current_has_subtype(id, Subtype::Food)).count();
+            assert_eq!(foods, 2, "only the two departed nontoken creatures should count");
             assert_eq!(g.battlefield.len(), 4);
         }
         5942 | 55482 => {

@@ -1535,7 +1535,7 @@ pub fn parse_equipment_you_control_have_equip_line(
     };
     let condition = parse_static_condition_clause(shape.condition_tokens)?;
     let total_cost = parse_compiler_activation_cost(shape.cost_tokens)?;
-    let target = TargetAst::Object(ObjectFilter::creature().you_control(), None, None);
+    let target = TargetAst::Object(ObjectFilter::creature().you_control(), Some(crate::TextSpan::synthetic()), None);
     let ability = ParsedAbility {
         ability: Ability {
             kind: AbilityKind::Activated(

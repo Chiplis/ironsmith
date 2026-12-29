@@ -1002,6 +1002,11 @@ pub fn release_offered_leading_discard_actor(
 
 pub fn bind_implicit_player_context(effect: &mut EffectAst, player: PlayerAst) {
     match effect {
+        EffectAst::PutTriggeringCounterKind { placer_from_trigger, .. } => {
+            if player == PlayerAst::That {
+                *placer_from_trigger = true;
+            }
+        }
         EffectAst::SubjectVerb(SubjectVerbEffectAst {
             subject,
             action: SubjectVerbActionAst::Stack(StackActionAst::RetargetStackObject { .. })

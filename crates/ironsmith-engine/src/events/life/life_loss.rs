@@ -18,6 +18,8 @@ pub struct LifeLossEvent {
     pub amount: u32,
     /// Whether this loss is from damage (false = payment or effect)
     pub from_damage: bool,
+    /// Total actually lost by this player in this combat damage step.
+    pub combat_total: Option<u64>,
     /// Whether this loss was caused by the inherent rad-counter ability (CR 728.1a).
     pub from_radiation: bool,
     /// This action pays an already accepted life cost (CR 118.11).
@@ -33,6 +35,7 @@ impl LifeLossEvent {
             from_damage,
             from_radiation: false,
             from_payment: false,
+            combat_total: None,
         }
     }
 
@@ -53,6 +56,7 @@ impl LifeLossEvent {
             from_damage: false,
             from_radiation: true,
             from_payment: false,
+            combat_total: None,
         }
     }
 

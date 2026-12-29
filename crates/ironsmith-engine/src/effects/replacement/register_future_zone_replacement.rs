@@ -35,6 +35,16 @@ impl EffectExecutor for RegisterFutureZoneReplacementEffect {
         game: &mut GameState,
         ctx: &mut ExecutionContext,
     ) -> Result<EffectOutcome, ExecutionError> {
+        if self.mode == crate::effects::ReplacementApplyMode::OneShot
+            && self.from_zone == Some(crate::zone::Zone::Stack)
+            && self.require_cause_source_match
+            && self.filter.zone.is_some_and(|zone| zone != crate::zone::Zone::Stack)
+            && self.filter.cast_by == Some(crate::target::PlayerFilter::You)
+            && self.filter.tagged_constraints.is_empty()
+        {
+            game.turn_store.next_cast_zone_replacements.push((ctx.source, ctx.controller, self.clone()));
+            return Ok(EffectOutcome::resolved());
+        }
         let frozen = freeze_tagged_filter_context(&self.filter, ctx);
         let mut filter = self.filter.clone();
         if self.mode == crate::effects::ReplacementApplyMode::OneShot
@@ -62,6 +72,18 @@ impl EffectExecutor for RegisterFutureZoneReplacementEffect {
             self.to_zone,
         )
         .with_frozen_tagged_objects(frozen);
+        // Linked exile of an already cast spell "as it resolves" only
+        // replaces the finishing move, never a counter or fizzle.
+        if self.mode == crate::effects::ReplacementApplyMode::OneShot
+            && self.link_exiled_to_source
+            && self.from_zone == Some(crate::zone::Zone::Stack)
+            && self.to_zone == Some(crate::zone::Zone::Graveyard)
+            && self.replacement_zone == crate::zone::Zone::Exile
+            && self.filter.zone == Some(crate::zone::Zone::Stack)
+            && !self.filter.tagged_constraints.is_empty()
+        {
+            matcher.require_resolving_object_match = true;
+        }
         if let Some(cause_filter) = self.cause_filter.clone() {
             matcher = matcher.with_cause_filter(cause_filter);
         }

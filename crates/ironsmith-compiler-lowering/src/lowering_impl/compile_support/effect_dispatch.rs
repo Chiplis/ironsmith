@@ -1579,6 +1579,7 @@ fn compile_effect_inner(
         ));
     }
     if let EffectAst::PutTriggeringCounterKind {
+        placer_from_trigger,
         target,
         one_of_each,
     } = effect
@@ -1592,17 +1593,14 @@ fn compile_effect_inner(
         } else {
             crate::effect::Value::EventValue(crate::effect::EventValueSpec::Amount)
         };
-        return Ok((
-            vec![Effect::new(
-                crate::effects::PutCountersEffect::new(
-                    crate::object::CounterType::PlusOnePlusOne,
-                    amount,
-                    spec,
-                )
-                .with_counter_kind_from_trigger(),
-            )],
-            choices,
-        ));
+        let mut placement = crate::effects::PutCountersEffect::new(
+            crate::object::CounterType::PlusOnePlusOne,
+            amount,
+            spec,
+        )
+        .with_counter_kind_from_trigger();
+        placement.placer_from_trigger = *placer_from_trigger;
+        return Ok((vec![Effect::new(placement)], choices));
     }
     if let EffectAst::RetainSpellChoices { target, controller_tag } = effect {
         let (spec, choices) =
@@ -1962,6 +1960,30 @@ fn compile_effect_inner(
         let (mut effects, choices) = compiled?;
         preserve_nested_result_value_links(&mut effects, inherited_result);
         let (mut effects, choices) = preserve_independent_coordinated_targets(effects, choices);
+        // A single declaration before a nested "have base P/T and gain
+        // ...", followed by "and become ...", governs all three changes.
+        // The nested pair already consumes the synthetic target prelude.
+        // Bind the type change to its result, preserving the legal subset.
+        if *leading_duration
+            && let [prelude, pair, last] = effects.as_mut_slice()
+            && let Some(declaration) = prelude.as_target_only()
+            && let Some(pair) = pair.downcast_ref::<crate::effects::SequenceEffect>()
+            && let [base, grant] = pair.effects.as_slice()
+            && let Some(base) = base.as_tagged()
+            && let Some(set) = coordinated_continuous_effect(&base.effect)
+            && set.resolve_set_pt_values_at_resolution
+            && set.target_spec.as_ref() == Some(&declaration.target)
+            && let Some(grant) = coordinated_continuous_effect(grant)
+            && matches!(grant.target_spec.as_ref(), Some(ChooseSpec::Tagged(tag)) if tag == &base.tag)
+            && let Some(wrapper) = last.as_tagged()
+            && let Some(change) = wrapper.effect.downcast_ref::<crate::effects::ApplyContinuousEffect>()
+            && change.target_spec == set.target_spec
+            && change.until == set.until
+        {
+            let mut change = change.clone();
+            change.target_spec = Some(ChooseSpec::Tagged(base.tag.clone()));
+            *last = Effect::new(wrapper.with_effect(Effect::new(change)));
+        }
         // "Sacrifice it and create ... equal to its power" refers to the
         // antecedent permanent even if the sacrifice fails. A result clause
         // such as "if you do" still depends on the actual sacrifice.
@@ -2319,6 +2341,28 @@ fn compile_effect_inner(
         })], Vec::new()));
     }
     if let EffectAst::ForEach(ForEachEffectAst::RepeatEffects { count, effects }) = effect {
+        // "For each counter ... exile up to one target ... until ...":
+        // announce a single set, fixing the upper bound when targets are chosen.
+        if matches!(count.unhinted(), Value::CountersOnSource(_))
+            && let [body] = effects.as_slice()
+            && let EffectAst::SubjectVerb(SubjectVerbEffectAst {
+                action: SubjectVerbActionAst::ZoneMoves(ZoneMoveActionAst::ExileUntilSourceLeaves {
+                    target: TargetAst::WithCount(inner, bound), ..
+                }), ..
+            }) = body
+            && *bound == ironsmith_core::ChoiceCount::up_to(1)
+            && matches!(inner.as_ref(), TargetAst::Object(_, Some(_), _))
+        {
+            let mut action = body.clone();
+            if let EffectAst::SubjectVerb(SubjectVerbEffectAst {
+                action: SubjectVerbActionAst::ZoneMoves(ZoneMoveActionAst::ExileUntilSourceLeaves { target, .. }), ..
+            }) = &mut action {
+                *target = TargetAst::WithCountValue(
+                    inner.clone(), ironsmith_core::ChoiceCount::up_to_dynamic_x(), count.clone(),
+                );
+            }
+            return compile_effect(&action, ctx);
+        }
         let repeats_manifest_dread = matches!(
             effects.as_slice(),
             [EffectAst::SubjectVerb(SubjectVerbEffectAst {

@@ -35,6 +35,7 @@ fn bind_value(value: &mut Value, pair: LinkedExilePair) -> usize {
         return 1;
     }
     match value {
+        Value::Count(filter) => bind_filter(filter, pair),
         Value::SourceChosenNumber { pair: binding, .. } => { *binding=Some(pair);1 }
         Value::SurfaceHinted {value,..}|Value::Scaled(value,_)|Value::DividedRoundedDown(value,_)|Value::HalfRoundedDown(value)=>bind_value(value,pair),
         Value::Add(a,b)|Value::Min(a,b)=>bind_value(a,pair)+bind_value(b,pair),
@@ -152,7 +153,8 @@ fn apply_pair(definition: &mut CardDefinition, pair: LinkedExilePair) {
             AbilityKind::Activated(ability)=>{ bind_program(&mut ability.effects, pair); if program_choices(&ability.effects)>0 {ability.effects.source_number_pair=Some(pair);} }
             AbilityKind::Triggered(ability)=>{
                 bind_program(&mut ability.effects, pair);
-                let reads=match &mut ability.trigger.kind {
+                let condition_reads = ability.intervening_if.as_mut().map_or(0, |condition| bind_condition(condition, pair));
+                let reads=condition_reads + match &mut ability.trigger.kind {
                     TriggerKind::SpellCast{filter:Some(filter),..}|TriggerKind::SpellCastQualified{filter:Some(filter),..}=>bind_filter(filter,pair),
                     _=>0,
                 };

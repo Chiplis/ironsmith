@@ -12,6 +12,19 @@ use crate::target::ChooseSpec;
 use crate::zone::Zone;
 pub type TagMatchingObjectsEffect = ironsmith_core::TagMatchingObjectsEffect;
 
+fn capture_match(
+    object: &crate::object::Object,
+    game: &GameState,
+) -> Result<ObjectSnapshot, ExecutionError> {
+    // A battlefield object's name may differ from the printed name, including
+    // a Room with both doors locked, which has no name at all.
+    if object.zone == Zone::Battlefield {
+        ObjectSnapshot::try_from_object_with_calculated_characteristics(object, game)
+    } else {
+        Ok(ObjectSnapshot::from_object(object, game))
+    }
+}
+
 fn effect_zones(effect: &TagMatchingObjectsEffect) -> Vec<Zone> {
     let mut zones = Vec::new();
     if let Some(zone) = effect.zone.or(effect.filter.zone) {
@@ -161,12 +174,16 @@ impl EffectExecutor for TagMatchingObjectsEffect {
         }));
         let snapshots = object_ids
             .iter()
-            .filter_map(|id| {
-                game.object(*id)
-                    .map(|obj| ObjectSnapshot::from_object(obj, game))
-            })
-            .collect::<Vec<_>>();
+            .filter_map(|id| game.object(*id))
+            .map(|object| capture_match(object, game))
+            .collect::<Result<Vec<_>, _>>()?;
         ctx.set_tagged_objects(self.tag.clone(), snapshots);
+        // The compiler may snapshot "the rest" before the optional choice.
+        // A card subsequently put onto the battlefield is no longer among
+        // the original library objects to put on the bottom (CR 400.7).
+        if self.tag.as_str() == "rest" && effect_zones(self) == [Zone::Library] {
+            ctx.exact_object_reference_tags.insert(self.tag.clone());
+        }
         Ok(EffectOutcome::with_objects(object_ids))
     }
 }
@@ -207,7 +224,8 @@ impl crate::effects::CostExecutableEffect for TagMatchingObjectsEffect {
             }
             let snapshots = ids.into_iter().filter_map(|id| game.object(id))
                 .filter(|object| !excluded.contains(&object.stable_id))
-                .map(|object| ObjectSnapshot::from_object(object, game)).collect();
+                .map(|object| capture_match(object, game))
+                .collect::<Result<Vec<_>, _>>()?;
             ctx.set_tagged_objects(self.tag.clone(), snapshots);
             return Ok(());
         }

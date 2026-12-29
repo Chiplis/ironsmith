@@ -390,6 +390,8 @@ fn narci(c: &Case) {
     let mut g = game();
     let x = put(&mut g, &c.def);
     let y = put(&mut g, &fixture("The Birth of Meletis"));
+    let card = g.create_object_from_definition(&simple_spell(), A, L);
+    let drawn = key(&g, card);
     for i in 1..=3 {
         effect(
             &mut g,
@@ -409,11 +411,40 @@ fn narci(c: &Case) {
             usize::from(i == 3),
             "Narci after chapter {i}"
         );
+        if i == 3 {
+            let trigger = q.entries.iter().find(|v| v.source == x).unwrap();
+            assert_eq!(trigger.triggering_event.object_id(), Some(y));
+            assert_eq!(trigger.controller, A);
+            assert_eq!(trigger.triggering_event.source_snapshot().map(|s| s.mana_value()), Some(2));
+            assert_eq!(g.player(A).unwrap().life, 22, "chapter III");
+        }
         from(&mut g, q, x, usize::from(i == 3));
     }
+    // Stacking the chapter trigger also checks state-based actions. The
+    // Saga is sacrificed and Narci's independent draw goes on top.
+    assert_eq!(g.stack.len(), 2);
+    let draw = g.stack.last().unwrap();
+    assert_eq!(draw.object_id, x);
+    assert_eq!(
+        draw.triggering_event.as_ref().unwrap().kind(),
+        ironsmith::events::EventKind::Sacrifice
+    );
     resolve(&mut g);
-    assert_eq!(g.player(B).unwrap().life, 18);
-    assert_eq!(g.player(A).unwrap().life, 24);
+    assert!(g.player(A).unwrap().hand.contains(&now(&g, drawn)));
+    assert_eq!((g.player(B).unwrap().life, g.player(A).unwrap().life), (20, 22));
+
+    let entry = g.stack.last().expect("final chapter trigger on stack");
+    assert_eq!(entry.object_id, x);
+    assert_eq!(
+        entry.triggering_event.as_ref().unwrap().kind(),
+        ironsmith::events::EventKind::ChapterAbilityResolved
+    );
+    resolve(&mut g);
+    assert_eq!(
+        (g.player(B).unwrap().life, g.player(A).unwrap().life),
+        (18, 24),
+        "opponent loses the Saga's mana value and controller gains it"
+    );
 }
 fn rebound(c: &Case) {
     let mut g = game();

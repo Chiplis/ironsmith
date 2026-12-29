@@ -60,6 +60,18 @@ impl ResolvedPowerToughness {
             ctx: &ExecutionContext,
             value: &Value,
         ) -> Result<i32, ExecutionError> {
+            // Value::absolute_difference lowers to -min(a-b, b-a).
+            // The leading minus belongs to the arithmetic, not to the
+            // modifier's sign. Resolve before clamping any intermediate.
+            if let Value::Scaled(minimum, -1) = value
+                && let Value::Min(forward, reverse) = minimum.as_ref()
+                && let Value::Add(left, neg_right) = forward.as_ref()
+                && let Value::Add(right, neg_left) = reverse.as_ref()
+                && matches!(neg_right.as_ref(), Value::Scaled(r, -1) if r == right)
+                && matches!(neg_left.as_ref(), Value::Scaled(l, -1) if l == left)
+            {
+                return resolve_value(game, value, ctx);
+            }
             Ok(match value {
                 Value::SurfaceHinted { value, .. } => amount(game, ctx, value)?,
                 Value::Fixed(n) => *n,

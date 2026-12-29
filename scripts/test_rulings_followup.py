@@ -23,6 +23,17 @@ class FollowupTests(unittest.TestCase):
         pending = outstanding([self.row], [dict(self.verified, result="failed")])
         self.assertEqual(len(pending), 2)
 
+    def test_draft_uses_executable_scenario_without_changing_history(self):
+        case = dict(self.case, id=3, family="draftactions", fixture_id=12199,
+                    scenario="unsupported:look at the next draft pick", comment="rule")
+        job = dict(name="Cogwork Spy", cases=[case])
+        row = dict(id=3, card=job["name"], comment="rule", checks=[case])
+        pending = outstanding([row], [])
+        plan = restrict_plan([job], pending)
+        self.assertEqual(plan[0]["cases"][0]["scenario"], "spy")
+        self.assertTrue(case["scenario"].startswith("unsupported:"))
+        self.assertIn((3, "draftactions", case["scenario"]), pending)
+
     def test_rejects_wrong_card_and_duplicate_results(self):
         for results in ([dict(self.verified, card="B")], [self.verified, self.verified]):
             with self.assertRaises(ValueError):

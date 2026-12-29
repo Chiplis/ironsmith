@@ -53,6 +53,67 @@ pub struct ForPlayersEffect {
     pub announcement_condition: Option<crate::effect::Condition>,
 }
 
+// An artifact creature can fill either slot. Keep precisely the choices
+// which allow a maximum matching of the remaining slots to other permanents.
+fn choose_sacrifice_list(
+    game: &GameState,
+    ctx: &mut ExecutionContext,
+    player: PlayerId,
+    choices: &[&crate::effects::ChooseObjectsEffect],
+) -> Result<Vec<crate::ids::ObjectId>, ExecutionError> {
+    use crate::ids::ObjectId;
+    use crate::filter::ObjectFilterExt as _;
+    use std::collections::{HashMap, HashSet};
+    fn maximum(slots: &[Vec<ObjectId>], used: &[ObjectId]) -> usize {
+        fn assign(slot: usize, slots: &[Vec<ObjectId>], used: &[ObjectId],
+                  owners: &mut HashMap<ObjectId, usize>, seen: &mut HashSet<ObjectId>) -> bool {
+            for &id in &slots[slot] {
+                if used.contains(&id) || !seen.insert(id) { continue; }
+                if owners.get(&id).copied().is_none_or(|previous|
+                    assign(previous, slots, used, owners, seen)) {
+                    owners.insert(id, slot);
+                    return true;
+                }
+            }
+            false
+        }
+        let mut owners = HashMap::new();
+        for slot in 0..slots.len() {
+            assign(slot, slots, used, &mut owners, &mut HashSet::new());
+        }
+        owners.len()
+    }
+    let context = ctx.filter_context(game);
+    let slots = choices.iter().map(|choice| {
+        let mut filter = choice.filter.clone();
+        filter.tagged_constraints.retain(|constraint| constraint.tag != choice.tag);
+        game.battlefield.iter().copied().filter(|&id|
+            game.current_controller(id) == Some(player)
+            && game.can_be_sacrificed_with_cause(id, &ctx.cause)
+            && game.object(id).is_some_and(|object| filter.matches(object, &context, game))
+        ).collect::<Vec<_>>()
+    }).collect::<Vec<_>>();
+    let required = maximum(&slots, &[]);
+    let mut chosen = Vec::new();
+    for (index, candidates) in slots.iter().enumerate() {
+        let options = candidates.iter().copied().filter(|id| {
+            if chosen.contains(id) { return false; }
+            let mut proposed = chosen.clone();
+            proposed.push(*id);
+            proposed.len() + maximum(&slots[index+1..], &proposed) == required
+        }).collect::<Vec<_>>();
+        if options.is_empty() { continue; }
+        if let Some(id) = super::captured_selection::choose_captured_object(
+            game, ctx, player, &options, "Choose a permanent to sacrifice",
+            super::captured_selection::CapturedChoicePolicy::EXPLICIT_FIRST,
+        )? {
+            chosen.push(id);
+        }
+        if ctx.decision_maker.awaiting_choice() { break; }
+    }
+    Ok(chosen)
+}
+
 impl ForPlayersEffect {
     /// Create a new ForPlayers effect.
     pub fn new(filter: PlayerFilter, effects: Vec<Effect>) -> Self {
@@ -89,6 +150,21 @@ impl ForPlayersEffect {
                     && choice.filter.zone == Some(crate::zone::Zone::Library))
             && offer.effects.last().is_some_and(|action| action.downcast_ref::<crate::effects::ShuffleLibraryEffect>()
                 .is_some_and(|shuffle| shuffle.player == PlayerFilter::IteratedPlayer))
+    }
+
+    // A single "for each ... create ... unless that player pays"
+    // instruction gathers all offers before committing the resulting action.
+    fn runs_sequentially(&self) -> bool {
+        // A single creation instruction may specify a different attack
+        // target for each opponent. All of its tokens still enter together.
+        if matches!(self.effects.as_slice(), [only] if super::for_each_object::is_token_creation_instruction(only)) {
+            return false;
+        }
+        self.sequential && !matches!(self.effects.as_slice(), [only]
+            if only.downcast_ref::<crate::effects::UnlessPaysEffect>().is_some_and(|clause|
+                clause.player == PlayerFilter::IteratedPlayer &&
+                matches!(clause.effects.as_slice(), [action]
+                    if action.downcast_ref::<crate::effects::CreateTokenEffect>().is_some())))
     }
 
     // CR 121.2c: for "each player draws up to N cards", choosing how
@@ -427,7 +503,26 @@ impl OptionalActionProgram {
                     let Some((action, selections)) = optional.effects.split_last() else {
                         return false;
                     };
-                    !selections.is_empty()
+                    // A resolving choice of one prepared payment (discard
+                    // or sacrifice) can share the player-major selection pass.
+                    if selections.is_empty()
+                        && action.0.supports_prepared_action_program()
+                        && let Some(mode) = action.downcast_ref::<crate::effects::ChooseModeEffect>()
+                        && mode.chooser == Some(PlayerFilter::IteratedPlayer)
+                        && mode.common_prefix_effects.is_empty()
+                        && mode.modes.iter().all(|arm| arm.effects.last().is_some_and(|effect|
+                            effect.downcast_ref::<crate::effects::DiscardEffect>().is_some()
+                                || effect.downcast_ref::<crate::effects::zones::SacrificePlayerEffect>().is_some()))
+                    {
+                        return true;
+                    }
+                    // A discard collects its own hand selection in the native
+                    // proposal. It needs no separate ChooseObjects prelude.
+                    (selections.is_empty() && action.downcast_ref::<crate::effects::DiscardEffect>()
+                        .is_some_and(|discard| discard.player == PlayerFilter::IteratedPlayer
+                            && matches!(discard.count, crate::effect::Value::Fixed(1))
+                            && !discard.any_number))
+                        || !selections.is_empty()
                         && selections.iter().all(|selection| {
                             super::may::is_object_selection(selection)
                                 && selection.0.is_read_only_simultaneous_player_action()
@@ -910,7 +1005,7 @@ impl ForPlayersEffect {
         // substitute target for a new iteration.
         if matches!(self.filter, PlayerFilter::Target(_))
             && filter_ctx.target_players.is_empty()
-            && ctx.announced_targets.is_some()
+            && (ctx.announced_targets.is_some() || ctx.triggering_event.is_some())
         {
             return Ok(Vec::new());
         }
@@ -962,7 +1057,7 @@ impl ForPlayersEffect {
             });
         }
         let (progress, prefix_outputs) =
-            if self.sequential || self.starting_with_controller || self.stop_after_first_happened || self.chooses_draw_count() || self.offers_individual_library_searches() {
+            if self.runs_sequentially() || self.starting_with_controller || self.stop_after_first_happened || self.chooses_draw_count() || self.offers_individual_library_searches() {
                 ForPlayersSequentialState::new(self, players, ctx)
                     .run_with_outputs(game, ctx, true)?
             } else {
@@ -1068,7 +1163,7 @@ impl ForPlayersEffect {
                     Target::Object(id) => game.current_controller(*id) == Some(player),
                 }
             { continue; }
-            let candidates = ctx.with_temp_iterated_player(Some(player), |ctx| {
+            let candidates = ctx.with_player_iteration(Some(player), |ctx| {
                 use crate::filter::ObjectFilterExt as _;
                 let filter_ctx = ctx.filter_context(game);
                 legal.iter().copied().filter(|t| match t {
@@ -1245,6 +1340,103 @@ impl ForPlayersEffect {
             ));
         }
 
+        // Repeated sacrifices and paired categories belong to one action.
+        // Gather each participant's whole choice in APNAP order first.
+        if matches!(purpose, crate::effects::EffectExecutionPurpose::Action)
+            && !self.sequential && !self.stop_after_first_happened
+        {
+            // Plain AST sequences lower inline. Explicit coordinations
+            // keep a SequenceEffect wrapper around the same instructions.
+            let instructions = match self.effects.as_slice() {
+                [action] => action.downcast_ref::<crate::effects::SequenceEffect>()
+                    .map_or(self.effects.as_slice(), |sequence| sequence.effects.as_slice()),
+                actions => actions,
+            };
+            if let Some((last, selectors)) = instructions.split_last()
+                && selectors.len() >= 2
+                && let Some(choices) = selectors.iter()
+                    .map(|op| op.downcast_ref::<crate::effects::ChooseObjectsEffect>())
+                    .collect::<Option<Vec<_>>>()
+                // The result of a sacrifice can be tagged for a later
+                // instruction. It still belongs to this simultaneous action.
+                && let tagged = last.downcast_ref::<crate::effects::TaggedEffect>()
+                && let Some(sacrifice) = tagged.map_or(last, |wrapper| wrapper.effect.as_ref())
+                    .downcast_ref::<crate::effects::zones::SacrificePlayerEffect>()
+                && sacrifice.player == PlayerFilter::IteratedPlayer
+                && sacrifice.filter.tagged_constraints.iter().any(|constraint|
+                    constraint.tag == choices[0].tag &&
+                    constraint.relation == crate::filter::TaggedOpbjectRelation::IsTaggedObject)
+                && choices.iter().all(|choice| choice.tag == choices[0].tag
+                    && choice.chooser == PlayerFilter::IteratedPlayer
+                    && choice.count.min == 1 && choice.count.max == Some(1)
+                    && choice.filter.tagged_constraints.iter().any(|constraint|
+                        constraint.tag == choice.tag &&
+                        constraint.relation == crate::filter::TaggedOpbjectRelation::IsNotTaggedObject))
+            {
+                let mut selected = Vec::new();
+                for &player in &players {
+                    selected.extend(ctx.with_player_iteration(Some(player), |ctx|
+                        choose_sacrifice_list(game, ctx, player, &choices))?);
+                    if ctx.decision_maker.awaiting_choice() {
+                        return Ok(crate::effects::CompletedEffectOutputs::aggregate_only(EffectOutcome::count(0)));
+                    }
+                }
+                let snapshots = selected.iter().filter_map(|id| game.object(*id))
+                    .map(|object| crate::snapshot::ObjectSnapshot::from_object_with_calculated_characteristics(object, game))
+                    .collect();
+                ctx.set_tagged_objects(choices[0].tag.clone(), snapshots);
+                let captured = tagged.map(|wrapper| {
+                    let runtime = super::tagging_runtime::capture_tagged_runtime_state(
+                        game, &wrapper.effect, ctx,
+                    );
+                    (wrapper, runtime)
+                });
+                return crate::effects::zones::sacrifice_selected_objects_with_original_outputs(
+                    game, ctx, &[], &[], selected,
+                    |game, ctx, outputs| {
+                        if let Some((wrapper, runtime)) = captured {
+                            super::tagged::apply_outcome_tags(
+                                wrapper, game, ctx, &outputs.outcome, runtime,
+                            );
+                        }
+                        Ok(outputs)
+                    },
+                );
+            }
+        }
+        if matches!(purpose, crate::effects::EffectExecutionPurpose::Action)
+            && !self.sequential && !self.stop_after_first_happened
+            && let [action] = self.effects.as_slice()
+        {
+            use crate::effects::zones::{choose_sacrifice_group, sacrifice_choice_pair, sacrifice_selected_objects_with_outputs};
+            let group = if let Some(repeat) = action.downcast_ref::<crate::effects::RepeatEffectsEffect>() {
+                sacrifice_choice_pair(&repeat.effects).map(|first| (first, None, Some(&repeat.count)))
+            } else if let Some(sequence) = action.downcast_ref::<crate::effects::SequenceEffect>()
+                && sequence.effects.len() == 4
+                && let Some(first) = sacrifice_choice_pair(&sequence.effects[..2])
+                && let Some(second) = sacrifice_choice_pair(&sequence.effects[2..])
+                && second.chooser == first.chooser
+            {
+                Some((first, Some(second), None))
+            } else { None };
+            if let Some((first, second, repeat)) = group
+                && first.chooser == PlayerFilter::IteratedPlayer
+            {
+                let mut chosen = Vec::new();
+                for &player in &players {
+                    chosen.extend(ctx.with_player_iteration(Some(player), |ctx| {
+                        let count = repeat.map(|value| crate::effects::helpers::resolve_value(game, value, ctx))
+                            .transpose()?.unwrap_or(1).max(0) as usize;
+                        choose_sacrifice_group(game, ctx, player, first, second, count)
+                    })?);
+                    if ctx.decision_maker.awaiting_choice() {
+                        return Ok(crate::effects::CompletedEffectOutputs::aggregate_only(EffectOutcome::count(0)));
+                    }
+                }
+                return sacrifice_selected_objects_with_outputs(game, ctx, &[], &[], chosen);
+            }
+        }
+
         if matches!(purpose, crate::effects::EffectExecutionPurpose::Action)
             && let Some(outputs) = self.resolve_controller_draw_offers(&players, game, ctx)?
         {
@@ -1272,7 +1464,7 @@ impl ForPlayersEffect {
         }
 
         let (progress, retained_outputs) =
-            if self.sequential || self.starting_with_controller || self.stop_after_first_happened || self.chooses_draw_count() || self.offers_individual_library_searches() {
+            if self.runs_sequentially() || self.starting_with_controller || self.stop_after_first_happened || self.chooses_draw_count() || self.offers_individual_library_searches() {
                 ForPlayersSequentialState::new(self, players, ctx)
                     .with_purpose(purpose)
                     .run_with_outputs(game, ctx, false)?
@@ -1780,7 +1972,7 @@ impl ForPlayersSequentialState {
                     )?;
                 }
                 let pending = self.pending_child.take();
-                let prepared = ctx.with_temp_iterated_player(Some(player), |ctx| {
+                let prepared = ctx.with_player_iteration(Some(player), |ctx| {
                     if let Some(pending) = pending {
                         let outputs =
                             crate::effects::replacement::resume_replacement_child_with_outputs(
@@ -1951,8 +2143,35 @@ impl ForPlayersActionState {
         let units = super::action_units::partition_action_units(
             simultaneous_effects,
             |index| optional_program.markers[index].map(|(_, begin)| begin),
-            |previous, next| optional_program.paths[previous] == optional_program.paths[next],
+            |previous, next| {
+                // A read-only choice preceding an action with no preparation
+                // support must still finish for the whole table first.
+                let action = &simultaneous_effects[next];
+                optional_program.paths[previous] == optional_program.paths[next]
+                    && !(simultaneous_effects[previous].downcast_ref::<crate::effects::ChooseObjectsEffect>().is_some()
+                        && !action.0.is_read_only_simultaneous_player_action()
+                        && !action.0.supports_prepared_action_program()
+                        && !action.0.supports_simultaneous_player_action())
+            },
         );
+
+        // "Each player may draw": collect the APNAP choices before any
+        // draws. The draws themselves still resolve in order (CR 121.2c).
+        let mut draw_units = Vec::with_capacity(units.len());
+        for mut unit in units {
+            if let [marker, wrappers @ .., action] = unit.as_slice()
+                && wrappers.iter().all(|index| matches!(optional_program.markers[*index], Some((_, true))))
+                && let Some((group, true)) = optional_program.markers[*marker]
+                && optional_program.is_optional[group]
+                && crate::effects::replacement::replacement_effect_contains_draw(
+                    &simultaneous_effects[*action],
+                )
+            {
+                draw_units.push(vec![unit.remove(0)]);
+            }
+            draw_units.push(unit);
+        }
+        let units = draw_units;
 
         let tagged_objects_by_player = vec![
             std::collections::HashMap::<
@@ -2376,7 +2595,7 @@ impl ForPlayersActionState {
                         let mut paused_child = None;
                         let mut paused_prefix = None;
                         let mut paused_effect_position = 0;
-                        let result = ctx.with_temp_iterated_player(Some(player_id), |ctx| {
+                        let result = ctx.with_player_iteration(Some(player_id), |ctx| {
                             for (effect_position, &effect_index) in unit.iter().enumerate().skip(start_effect) {
                                 if ctx.resolution_stopped() { break; }
                                 if unit_has_draw {
@@ -2612,13 +2831,25 @@ impl ForPlayersActionState {
                         &tagged_objects_by_player[player_index],
                         &loop_local_tags,
                     );
+                    // A "hasn't been chosen this way" restriction reads the
+                    // earlier participants' choices even in a local frame.
+                    for &index in &unit {
+                        if let Some(choice) = simultaneous_effects[index].downcast_ref::<crate::effects::ChooseObjectsEffect>()
+                            && choice.filter.tagged_constraints.iter().any(|constraint|
+                                constraint.tag == choice.tag &&
+                                constraint.relation == crate::filter::TaggedOpbjectRelation::IsNotTaggedObject)
+                            && let Some(earlier) = readonly_unit_tags.get(&choice.tag)
+                        {
+                            ctx.tagged_objects.insert(choice.tag.clone(), Vec::clone(earlier));
+                        }
+                    }
                     ctx.effect_outcomes = effect_outcomes_by_player[player_index].clone();
                     if matches!(purpose, crate::effects::EffectExecutionPurpose::Payment) {
                         ctx.x_value = payment_x_by_player[player_index];
                     }
                     ctx.tagged_players = tagged_players_by_player[player_index].clone();
                     let pre_player_tagged_objects = ctx.tagged_objects.clone();
-                    ctx.with_temp_iterated_player(Some(player_id), |ctx| {
+                    ctx.with_player_iteration(Some(player_id), |ctx| {
                         for &effect_index in &unit {
                             let path = &optional_program.paths[effect_index];
                             let execute_child = prepare_optional_instruction(
@@ -2697,8 +2928,25 @@ impl ForPlayersActionState {
                                             player_index,
                                         );
                                         with_program_scope(ctx, &scopes, |ctx| {
-                                            let cursor =
-                                                effect.select_prepared_action_program(game, ctx)?;
+                                            let cursor = if path.iter().any(|&group|
+                                                optional_program.offers[group].pay_as_cost)
+                                                && let Some(mode) = effect.downcast_ref::<crate::effects::ChooseModeEffect>()
+                                            {
+                                                // Each accepting participant pays their own cost.
+                                                // Preflight must see that player's hand and permanents,
+                                                // while the enclosing ability keeps its controller.
+                                                super::execute_with_source::with_actor_binding(
+                                                    ctx, player_id, None, |ctx| {
+                                                        super::choose_mode_runtime::select_mode_program(
+                                                            mode, game, ctx, crate::effects::EffectExecutionPurpose::Payment,
+                                                        )
+                                                    },
+                                                )?.map(|selected| super::choose_mode_runtime::selected_mode_cursor(
+                                                    mode, selected, ctx,
+                                                ))
+                                            } else {
+                                                effect.select_prepared_action_program(game, ctx)?
+                                            };
                                             Ok(cursor.map(|cursor| {
                                                 super::action_program::ProgramParticipant::new(
                                                     cursor, ctx,
@@ -2969,7 +3217,7 @@ impl ForPlayersActionState {
                     ctx.tagged_objects = tags.clone();
                     ctx.effect_outcomes = effect_outcomes_by_player[*index].clone();
                     ctx.tagged_players = tagged_players_by_player[*index].clone();
-                    ctx.with_temp_iterated_player(Some(players[*index]), |ctx| {
+                    ctx.with_player_iteration(Some(players[*index]), |ctx| {
                         in_optional_action(ctx, *optional, |ctx| {
                             let scopes = program_path_scopes(path, &program_groups, *index);
                             with_program_scope(ctx, &scopes, |ctx| {
@@ -3029,7 +3277,7 @@ impl ForPlayersActionState {
                         ctx.x_value = payment_x_by_player[*index];
                     }
                     ctx.tagged_players = tagged_players_by_player[*index].clone();
-                    ctx.with_temp_iterated_player(Some(players[*index]), |ctx| {
+                    ctx.with_player_iteration(Some(players[*index]), |ctx| {
                         in_optional_action(ctx, *optional, |ctx| {
                             let scopes = program_path_scopes(path, &program_groups, *index);
                             with_program_scope(ctx, &scopes, |ctx| {
@@ -3091,7 +3339,7 @@ impl ForPlayersActionState {
                             ctx.x_value = payment_x_by_player[*index];
                         }
                         ctx.tagged_players = tagged_players_by_player[*index].clone();
-                        let result = ctx.with_temp_iterated_player(Some(players[*index]), |ctx| {
+                        let result = ctx.with_player_iteration(Some(players[*index]), |ctx| {
                             in_optional_action(ctx, *optional, |ctx| {
                                 let scopes = program_path_scopes(path, &program_groups, *index);
                                 with_program_scope(ctx, &scopes, |ctx| {
@@ -3257,7 +3505,7 @@ impl ForPlayersActionState {
                     }
                     let proposal_baseline = prepared_tagged_objects.clone();
                     match crate::effects::with_action_observations(game, |game| {
-                        ctx.with_temp_iterated_player(Some(players[player_index]), |ctx| {
+                        ctx.with_player_iteration(Some(players[player_index]), |ctx| {
                             in_optional_action(ctx, optional, |ctx| {
                                 let scopes =
                                     program_path_scopes(&path, &program_groups, player_index);
@@ -3371,7 +3619,7 @@ impl ForPlayersActionState {
                                 captured.restore_ref_preserving_resolution_control(ctx);
                                 let baseline = ctx.tagged_objects.clone();
                                 let prepared =
-                                    ctx.with_temp_iterated_player(Some(players[*index]), |ctx| {
+                                    ctx.with_player_iteration(Some(players[*index]), |ctx| {
                                         in_optional_action(ctx, *optional, |ctx| {
                                             let scopes =
                                                 program_path_scopes(path, &program_groups, *index);
@@ -3524,7 +3772,7 @@ impl ForPlayersActionState {
                         if ctx.resolution_stopped() {
                             receipt.completion = None;
                         } else {
-                            receipt = ctx.with_temp_iterated_player(Some(players[index]), |ctx| {
+                            receipt = ctx.with_player_iteration(Some(players[index]), |ctx| {
                                 in_optional_action(ctx, optional, |ctx| {
                                     let scopes = program_path_scopes(&path, &program_groups, index);
                                     with_program_scope(ctx, &scopes, |ctx| {
@@ -3605,7 +3853,7 @@ impl ForPlayersActionState {
                                     active_binding_player = Some(index);
                                 }
                                 let binding =
-                                    ctx.with_temp_iterated_player(Some(players[index]), |ctx| {
+                                    ctx.with_player_iteration(Some(players[index]), |ctx| {
                                         in_optional_action(ctx, optional, |ctx| {
                                             let scopes =
                                                 program_path_scopes(&path, &program_groups, index);
@@ -3673,7 +3921,7 @@ impl ForPlayersActionState {
                             };
                             captured.restore_preserving_resolution_control(ctx);
                             let baseline = ctx.tagged_objects.clone();
-                            outcome = ctx.with_temp_iterated_player(
+                            outcome = ctx.with_player_iteration(
                                         Some(players[player_index]),
                                         |ctx| {
                                             in_optional_action(ctx, optional, |ctx| {
@@ -3830,6 +4078,22 @@ fn finish_players_outcome(
             .map(|iteration| EffectOutcome::aggregate_summing_counts(iteration.iter().cloned()))
             .find(EffectOutcome::something_happened)
             .unwrap_or_else(|| EffectOutcome::aggregate_summing_counts(outcomes))
+    } else if !effect.sequential && matches!(effect.effects.as_slice(), [offer]
+        if offer.downcast_ref::<crate::effects::MayEffect>().is_some())
+    {
+        // "If a player does" asks whether any participant performed
+        // the action. Keep each successful result, without a sibling's
+        // Declined fact vetoing it. PlayerCounts still covers every seat.
+        let performed = outcomes_by_player.iter()
+            .filter(|iteration| !iteration.is_empty())
+            .map(|iteration| EffectOutcome::aggregate_summing_counts(iteration.iter().cloned()))
+            .filter(EffectOutcome::something_happened)
+            .collect::<Vec<_>>();
+        if performed.is_empty() {
+            EffectOutcome::aggregate_summing_counts(outcomes)
+        } else {
+            EffectOutcome::aggregate_summing_counts(performed)
+        }
     } else {
         EffectOutcome::aggregate_summing_counts(outcomes)
     };

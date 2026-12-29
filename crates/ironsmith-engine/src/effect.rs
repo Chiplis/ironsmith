@@ -311,8 +311,8 @@ pub enum ExecutionFact {
     /// A reflexive "Draw N cards. When you do ..." observes completed draws
     /// by this player, including replacement draws, independently of LKI.
     DrawInstructionCompleted(bool),
-    /// Number actually placed by an instruction to put a single counter.
-    SingularCounterPlacements(u32),
+    /// Complete groups actually placed by one fixed-count instruction.
+    CounterPlacementGroups(u32),
     /// Matching token identities after replacing a singular creation.
     SingularTokenCreations(Vec<crate::ids::ObjectId>),
 }
@@ -2916,6 +2916,8 @@ pub struct Effect(
     Option<RetainedEffectModel>,
     Arc<TextChangeCache>,
     Option<Arc<crate::game_loop::target_plan::Instruction>>,
+    // The right half of a fused spell begins a new target declaration scope.
+    bool,
 );
 
 /// Immutable transformed executors are memoized by original executor and
@@ -2952,7 +2954,7 @@ impl std::fmt::Debug for Effect {
 
 impl Clone for Effect {
     fn clone(&self) -> Self {
-        Effect(Arc::clone(&self.0), self.1.clone(), Arc::clone(&self.2), self.3.clone())
+        Effect(Arc::clone(&self.0), self.1.clone(), Arc::clone(&self.2), self.3.clone(), self.4)
     }
 }
 
@@ -3010,6 +3012,14 @@ impl Effect {
         ))
     }
 
+    pub(crate) fn begin_fused_half(&mut self) {
+        self.4 = true;
+    }
+
+    pub(crate) fn begins_fused_half(&self) -> bool {
+        self.4
+    }
+
     pub(crate) fn bind_targets(&mut self, binding: crate::game_loop::target_plan::Instruction) {
         self.3 = Some(Arc::new(binding));
     }
@@ -3052,7 +3062,7 @@ impl Effect {
             values: std::sync::Mutex::new(std::collections::HashMap::new()),
             unaffected: std::sync::Mutex::new(Vec::new()),
         };
-        Effect(executor, None, Arc::new(cache), None)
+        Effect(executor, None, Arc::new(cache), None, false)
     }
 
     /// Rewrite this immutable definition through typed native owners. A
@@ -3134,7 +3144,7 @@ impl Effect {
             values: std::sync::Mutex::new(std::collections::HashMap::new()),
             unaffected: std::sync::Mutex::new(Vec::new()),
         };
-        Effect(executor, None, Arc::new(cache), None)
+        Effect(executor, None, Arc::new(cache), None, false)
     }
 
     /// Retain the canonical model encoded by the compiler/artifact service.

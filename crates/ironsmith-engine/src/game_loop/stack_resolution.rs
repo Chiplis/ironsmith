@@ -4,6 +4,63 @@ use crate::effects::rebase_target_scope;
 use crate::game_loop::targeting::DeclaredTarget;
 use crate::triggers::Trigger;
 
+// The compiler lowers a mixed "for each target" to parallel views
+// of the same declaration. They form one ordered instruction. Let the
+// controller pick the next recipient after each complete iteration.
+fn mixed_target_iterations(
+    game: &mut GameState,
+    ctx: &mut crate::effects::ExecutionContext,
+    effects: &[Effect],
+) -> Result<Option<Vec<crate::effects::CompletedEffectOutputs>>, crate::effects::ExecutionError> {
+    use crate::effects::{ForEachTaggedEffect, ForPlayersEffect, TaggedEffect, TargetOnlyEffect};
+    use crate::effects::composition::scoped_choice::{SingleChoicePolicy, select_typed_option};
+    let [declaration, players, objects] = effects else { return Ok(None) };
+    let Some(declaration) = declaration.downcast_ref::<TaggedEffect>() else { return Ok(None) };
+    let Some(players) = players.downcast_ref::<ForPlayersEffect>() else { return Ok(None) };
+    let Some(group) = objects.downcast_ref::<ForEachTaggedEffect>() else { return Ok(None) };
+    if group.tag != declaration.tag || !players.sequential
+        || !matches!(players.filter, crate::target::PlayerFilter::AliasedTarget(_))
+        || !declaration.effect.downcast_ref::<TargetOnlyEffect>().is_some_and(|target|
+            target.explicit_declaration && matches!(target.target.base(), crate::target::ChooseSpec::ObjectOrPlayer(..)))
+    {
+        return Ok(None);
+    }
+    let mut remaining = Vec::new();
+    for id in players.selected_players(game, ctx)? {
+        if let Some(player) = game.player(id) {
+            remaining.push((player.name.clone(), Some(id), None));
+        }
+    }
+    for card in ctx.get_tagged_all(&group.tag).into_iter().flatten() {
+        remaining.push((card.name.to_string(), None, Some(card.clone())));
+    }
+    let mut outputs = Vec::new();
+    while !remaining.is_empty() {
+        let index = if remaining.len() == 1 {
+            0
+        } else {
+            let options = remaining.iter().enumerate()
+                .map(|(index, (name, _, _))| (index, name.clone())).collect::<Vec<_>>();
+            let controller = ctx.controller;
+            let Some(index) = select_typed_option(game, ctx, controller,
+                "Choose the next target", &options, SingleChoicePolicy::Strict)? else { break };
+            index
+        };
+        let (_, player, object) = remaining.remove(index);
+        let result = if let Some(player) = player {
+            let mut one = players.clone();
+            one.filter = crate::target::PlayerFilter::Specific(player);
+            crate::effects::execute_effect_with_outputs(game, &Effect::new(one), ctx)?
+        } else {
+            ctx.with_object_tag(group.tag.clone(), object.into_iter().collect(), |ctx|
+                crate::effects::execute_effect_with_outputs(game, objects, ctx))?
+        };
+        outputs.push(result);
+        if ctx.decision_maker.awaiting_choice() || ctx.resolution_stopped() { break; }
+    }
+    Ok(Some(outputs))
+}
+
 pub(crate) fn active_target_assignments_for_effect(
     effect: &Effect,
     chosen_modes: Option<&[usize]>,
@@ -511,6 +568,16 @@ fn apply_self_replacement_declared_target_tags(
                 crate::effects::ResolvedTarget::Player(_) => None,
             })
             .collect::<Vec<_>>();
+        // A replacement of "put a counter on that creature" inherits
+        // the original, nontargeted recipient. The default instruction
+        // doesn't execute, so its output tag has no receipt of its own.
+        if snapshots.is_empty()
+            && let Some(counters) = tagged.effect.downcast_ref::<crate::effects::PutCountersEffect>()
+            && let crate::target::ChooseSpec::Tagged(tag) = counters.target.base()
+            && let Some(bound) = ctx.get_tagged_all(tag)
+        {
+            snapshots.extend(bound.iter().cloned());
+        }
         if snapshots.is_empty()
             && effect.target_selection_profile().is_some()
             && let Some(snapshot) = ctx.targets.iter().find_map(|target| match target {
@@ -1105,7 +1172,29 @@ fn execute_resolution_program_inner(
         };
         segment_offset += selected_effects.len();
         let mut previous_entry_outcome: Option<crate::effect::EffectOutcome> = None;
+        let mut skip_object_iteration = false;
         for (effect_index, effect) in selected_effects.iter().enumerate() {
+            if std::mem::take(&mut skip_object_iteration) { continue; }
+            if effect_index > 0 && effect_index + 1 < selected_effects.len()
+                && let Some(iterations) = mixed_target_iterations(
+                    game, ctx, &selected_effects[effect_index - 1..=effect_index + 1],
+                )?
+            {
+                for iteration in iterations {
+                    if match_triggers_per_instruction {
+                        unmatched_outcome_events.extend(iteration.outcome.events.iter().cloned());
+                    } else {
+                        all_events.extend(iteration.outcome.events.iter().cloned());
+                    }
+                    outputs.push(iteration);
+                }
+                if ctx.decision_maker.awaiting_choice() || ctx.resolution_stopped() {
+                    all_events.append(&mut unmatched_outcome_events);
+                    return Ok(ResolutionProgramOutputs { events: all_events, outputs });
+                }
+                skip_object_iteration = true;
+                continue;
+            }
             if on_decline_only && effect_index == 1
                 && !previous_entry_outcome.as_ref().is_some_and(|outcome| {
                     outcome.status == crate::effect::OutcomeStatus::Declined
@@ -1469,12 +1558,21 @@ pub(crate) fn stack_entry_execution_context<'a>(
     ctx.linked_exile_owner = entry.linked_exile_owner.clone();
     ctx.source_number_owner = entry.source_number_owner.clone();
     ctx.iteration = entry.iteration;
+    ctx.tagged_players = entry.tagged_players.clone();
     // CR 400.7j: only objects this resolution moves are new objects its
     // instructions may still find.
     ctx.resolution_object_id_floor = Some(crate::ids::ObjectId::from_raw(
         game.next_object_id_counter(),
     ));
-    if let Some(x) = entry.x_value {
+    // Read the linked spell's current X while it remains on the
+    // stack. When it has left, the trigger retains the last known X.
+    let live_cast_x = entry.triggering_event.as_ref()
+        .filter(|event| event.uses_cast_spell_x)
+        .and_then(|event| event.downcast::<crate::events::SpellCastEvent>())
+        .and_then(|cast| game.stack.iter()
+            .find(|spell| !spell.is_ability && spell.object_id == cast.spell))
+        .and_then(|spell| spell.x_value);
+    if let Some(x) = live_cast_x.or(entry.x_value) {
         ctx = ctx.with_x(x);
     }
     ctx.effect_outcomes = entry.effect_outcomes.clone();
@@ -1937,7 +2035,7 @@ fn resolve_stack_entry_full_inner(
     }
     if let Some(ref condition) = entry.intervening_if
         && let Some(ref triggering_event) = entry.triggering_event
-        && !crate::triggers::check::verify_intervening_if_at_resolution_with_memory_owner_checked(
+        && !crate::triggers::check::verify_intervening_if_at_resolution_with_context_checked(
             game,
             condition,
             entry.controller,
@@ -1945,7 +2043,7 @@ fn resolve_stack_entry_full_inner(
             execution_source,
             entry.trigger_identity,
             Some(&entry.optional_costs_paid),
-            entry.source_number_owner.as_ref(),
+            &ctx,
         )
         .map_err(GameLoopError::ExecutionFailed)?
     {
@@ -2089,6 +2187,9 @@ fn resolve_stack_entry_full_inner(
             {
                 root_outputs.retain_published_children([receipt]);
             }
+        } else {
+            // Standalone resolution drains pending triggers after completion.
+            game.queue_trigger_event(event_provenance, event);
         }
     }
 
@@ -2729,7 +2830,9 @@ fn resolve_stack_entry_full_inner(
             // CR 715.3c/d: a copy of an Adventure spell is exiled as it resolves.
             let copied_adventure = obj.kind == crate::object::ObjectKind::SpellCopy
                 && obj.subtypes.contains(&crate::types::Subtype::Adventure);
-            let should_exile = copied_adventure || match entry.casting_method.origin_method() {
+            let should_exile = copied_adventure
+                || obj.cast_play_permission.as_ref().is_some_and(|receipt| receipt.exile_after_resolution)
+                || match entry.casting_method.origin_method() {
                 CastingMethod::AlternativePrice { .. } | CastingMethod::ExactPermission { .. } => {
                     false
                 }

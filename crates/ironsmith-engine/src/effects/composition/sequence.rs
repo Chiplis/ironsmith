@@ -632,6 +632,21 @@ fn execute_sequence_with_outputs(
         ctx,
         || crate::effects::CompletedEffectOutputs::aggregate_only(EffectOutcome::count(0)),
         |game, ctx| {
+            use crate::effects::zones::{choose_sacrifice_group, sacrifice_choice_pair, sacrifice_selected_objects_with_outputs};
+            let body = sequence.effects.as_slice();
+            let body = if body.first().is_some_and(|e| e.downcast_ref::<crate::effects::TargetOnlyEffect>().is_some()) {
+                &body[1..]
+            } else { body };
+            if matches!(purpose, crate::effects::EffectExecutionPurpose::Action)
+                && body.len() == 4
+                && let Some(first) = sacrifice_choice_pair(&body[..2])
+                && let Some(second) = sacrifice_choice_pair(&body[2..])
+                && first.chooser == second.chooser
+            {
+                let player = crate::effects::helpers::resolve_player_filter(game, &first.chooser, ctx)?;
+                let chosen = choose_sacrifice_group(game, ctx, player, first, Some(second), 1)?;
+                return sacrifice_selected_objects_with_outputs(game, ctx, &[], &[], chosen);
+            }
             let cursor = if matches!(purpose, crate::effects::EffectExecutionPurpose::Action)
                 && sequence.supports_damage_action_cohort()
             {
@@ -643,12 +658,23 @@ fn execute_sequence_with_outputs(
             } else {
                 resolving_sequence_cursor(sequence, game, ctx)
             };
+            // One exile instruction can have several distinct target
+            // clauses. All observers look back to the same pre-exile state.
+            let joint_exile = sequence.surface.is_coordinated() && sequence.effects.len() > 1
+                && sequence.effects.iter().all(|child| {
+                    let leaf = child.downcast_ref::<crate::effects::TaggedEffect>()
+                        .map_or(child, |tag| tag.effect.as_ref());
+                    leaf.downcast_ref::<crate::effects::ExileEffect>()
+                        .is_some_and(|exile| exile.spec.is_target())
+                });
+            let pinned = joint_exile && crate::effects::helpers::begin_simultaneous_zone_change_lookback(game);
             let opened = matches!(purpose, crate::effects::EffectExecutionPurpose::Action)
-                && sequence.is_coordinated_token_creation()
+                && (sequence.is_coordinated_token_creation() || joint_exile)
                 && game.open_simultaneous_action();
             let result =
                 super::action_program::execute_action_program_with_outputs(cursor, game, ctx, purpose);
             game.close_simultaneous_action(opened);
+            crate::effects::helpers::end_simultaneous_zone_change_lookback(game, pinned);
             result
         },
     )
@@ -797,6 +823,27 @@ impl SequenceCursor {
         let mut effects = sequence.effects.clone();
         if sequence.surface.is_coordinated() {
             coordinated_blocking_scope(&mut effects);
+            // A shared group can be lowered as a targeted size change, a
+            // grant referring to that tag, and a type change repeating the
+            // original spec. A single announced group owns all three.
+            if ctx.target_assignments.len() == 1
+                && let [first, grant, last] = effects.as_mut_slice()
+                && let Some(first) = first.downcast_ref::<crate::effects::TaggedEffect>()
+                && let Some(size) = first.effect.downcast_ref::<crate::effects::ApplyContinuousEffect>()
+                && let Some(spec) = size.target_spec.as_ref().filter(|spec| spec.is_target())
+                && let Some(grant) = grant.downcast_ref::<crate::effects::TaggedEffect>()
+                    .and_then(|tag| tag.effect.downcast_ref::<crate::effects::ApplyContinuousEffect>())
+                && matches!(grant.target_spec.as_ref(), Some(crate::target::ChooseSpec::Tagged(tag)) if *tag == first.tag)
+                && let Some(wrapper) = last.downcast_ref::<crate::effects::TaggedEffect>()
+                && let Some(change) = wrapper.effect.downcast_ref::<crate::effects::ApplyContinuousEffect>()
+                && change.target_spec.as_ref() == Some(spec)
+            {
+                let mut change = change.clone();
+                change.target_spec = grant.target_spec.clone();
+                let mut binding = wrapper.clone();
+                binding.effect = Box::new(Effect::new(change));
+                *last = Effect::new(binding);
+            }
         }
         Self {
             effects,

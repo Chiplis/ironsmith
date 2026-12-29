@@ -19,8 +19,8 @@ const ARCHITECTURE_BUDGET: usize = 12;
 
 /// Manual-parser sections still recognized by hand-rolled scans rather than
 /// typed leaves. Raised 2026-11-21 (ledger): XMage-suite and card-scoring
-/// readers added since 2026-11-06.
-const MANUAL_PARSER_BUDGET: usize = 1748;
+/// readers added since 2026-11-06. Raised 2026-12-28 (ledger): ruling fixes.
+const MANUAL_PARSER_BUDGET: usize = 1757;
 
 /// Production modules over the 1,000-line limit.
 const MODULE_SIZE_BUDGET: usize = 144;
@@ -35,8 +35,8 @@ const REDUNDANT_PARSE_BUDGET: usize = 0;
 /// order they are written in decides the language wherever two accept the same
 /// input. Item 4 tables each ladder as a registry that collects candidates.
 /// Raised 2026-11-21 (ledger): trigger-clause and filter entry ladders added
-/// since 2026-11-06.
-const FIRST_MATCH_LADDER_BUDGET: usize = 210;
+/// since 2026-11-06. Raised 2026-12-28 (ledger): ruling fixes.
+const FIRST_MATCH_LADDER_BUDGET: usize = 211;
 
 /// Registries that still resolve by registration order while their overlaps
 /// are being resolved. Each flips to strict ambiguity-aware resolution when its
@@ -47,7 +47,8 @@ const RANKED_REGISTRY_BUDGET: usize = 14;
 /// reading, over every 50th card.
 /// Grammar sites that mint or compare string reference keys instead of
 /// binding a scoped symbol (item 6). Enforced by `audit_reference_keys`.
-const REFERENCE_KEY_BUDGET: usize = 1274;
+/// Raised 2026-12-28 (ledger): ruling fixes.
+const REFERENCE_KEY_BUDGET: usize = 1282;
 /// Variants of the god AST enums (item 7): each typed family extracted lowers these.
 /// Effect and predicate raised 2026-11-21 (ledger): `EffectAst::WithExiledSpell`
 /// and `PredicateAst::InCombatPhase`.

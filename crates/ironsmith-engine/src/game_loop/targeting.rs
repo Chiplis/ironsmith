@@ -1339,6 +1339,12 @@ fn drain_pending_trigger_events_inner<E>(
             // the players answering the entry choices; without a player
             // decision channel they wait for the next caller that has one.
             if execute_duration_returns(game, trigger_queue)? {
+                // The simultaneous entry can capture its triggers immediately.
+                // Those entries no longer have unmatched events to drain.
+                for entry in game.take_pending_trigger_entries() {
+                    trigger_queue.add(entry);
+                }
+                trigger_queue.class_event_choices.append(&mut game.effect_store.pending_trigger_class_choices);
                 continue;
             }
             break;
@@ -1856,6 +1862,37 @@ impl CoordinatedTargetState {
     }
 }
 
+// A later player role may determine the upper bound on an earlier
+// target set. The menu shows the largest legal set, and the response is
+// checked against the actual player before any costs are paid.
+pub(super) fn player_dependent_target_maximum(
+    game: &GameState,
+    source: ObjectId,
+    caster: PlayerId,
+    spec: &ChooseSpec,
+    selected: Option<PlayerId>,
+) -> Option<usize> {
+    if !spec.count().is_up_to_dynamic_x() { return None; }
+    let value = spec.count_value()?;
+    let player = plan::counted_player_target(value)?;
+    let crate::effect::Value::Count(filter) = value.unhinted() else {
+        return None;
+    };
+    let mut decisions = crate::decision::SelectFirstDecisionMaker;
+    let ctx = crate::effects::ExecutionContext::new(source, caster, &mut decisions);
+    crate::targeting::compute_legal_targets(
+        game, &ChooseSpec::Player(player.clone()), caster, Some(source),
+    ).into_iter().filter_map(|target| {
+        let Target::Player(id) = target else { return None; };
+        if selected.is_some_and(|chosen| chosen != id) { return None; }
+        let mut bound = filter.clone();
+        bound.controller = Some(PlayerFilter::Specific(id));
+        crate::effects::helpers::resolve_value(
+            game, &crate::effect::Value::Count(bound), &ctx,
+        ).ok().map(|count| count.max(0) as usize)
+    }).max()
+}
+
 fn resolved_target_bounds(
     game: &GameState,
     profile: &ExtractedTarget<'_>,
@@ -1870,6 +1907,9 @@ fn resolved_target_bounds(
     let Some(source_id) = source_id else {
         return (profile.min_targets, profile.max_targets);
     };
+    if let Some(maximum) = player_dependent_target_maximum(game, source_id, caster, profile.spec, None) {
+        return (0, Some(maximum));
+    }
     let resolved = if let Some(count_value) = profile.count_value {
         let mut decision_maker = crate::decision::SelectFirstDecisionMaker;
         let mut ctx = crate::effects::ExecutionContext::new(source_id, caster, &mut decision_maker);
@@ -1943,7 +1983,11 @@ fn profile_reuses_declared_target(
     declared: &mut [DeclaredTarget],
 ) -> bool {
     if profile.reuse_policy == crate::effects::TargetReusePolicy::SyntheticPrelude {
-        return false;
+        // An enclosing sequence can hoist the same synthetic declaration
+        // as its conditional branch. The inner prelude does not consume it.
+        return declared.iter().any(|prior| prior.synthetic_prelude
+            && !prior.synthetic_prelude_consumed && !prior.reference_only
+            && prior.spec == *profile.spec);
     }
 
     for declared in declared {
@@ -2562,6 +2606,9 @@ fn spell_effect_has_legal_targets_internal_with_preview_mode_selection(
     require_full_mode_selection: bool,
     view: &crate::derived_view::DerivedGameView<'_>,
 ) -> bool {
+    if effect.begins_fused_half() {
+        declared_targets.clear();
+    }
     if let Some(with_id) = effect.downcast_ref::<crate::effects::WithIdEffect>() {
         return spell_effect_has_legal_targets_internal_with_preview_mode_selection(
             game,
@@ -2786,8 +2833,15 @@ pub(super) fn with_trigger_context_target_requirements<R>(
 }
 
 fn keep_trigger_target_requirement(spec: &ChooseSpec, minimum: usize) -> bool {
+    // "Exile it at the beginning of the next end step" names an object fixed
+    // before the ability triggered. Nothing is announced for it, so a missing
+    // candidate must not remove the ability from the stack (CR 603.7c).
+    let fixed_reference = matches!(
+        spec.base(),
+        ChooseSpec::Tagged(_) | ChooseSpec::SpecificObject(_) | ChooseSpec::Source
+    );
     KEEP_TRIGGER_CONTEXT_TARGETS.with(|flag| flag.get())
-        && (minimum > 0
+        && ((minimum > 0 && !fixed_reference)
             || spec.mentions_player_filter(&PlayerFilter::IteratedPlayer)
             || spec.mentions_player_filter(&PlayerFilter::DamagedPlayer))
 }
@@ -2804,6 +2858,9 @@ pub(super) fn extract_target_requirements_from_effect_internal(
     references: Option<&crate::cost::prospective_references::CostReferenceBindings>,
     declaration: Option<crate::cost::CounterRemovalDeclaration>,
 ) {
+    if effect.begins_fused_half() {
+        declared_targets.clear();
+    }
     if let Some(with_id) = effect.downcast_ref::<crate::effects::WithIdEffect>() {
         extract_target_requirements_from_effect_internal(
             game,
@@ -3208,6 +3265,7 @@ fn relax_prior_target_player_filter(filter: &PlayerFilter) -> PlayerFilter {
     }
     match filter {
         PlayerFilter::Target(_)
+        | PlayerFilter::AliasedTarget(_)
         | PlayerFilter::TargetPlayerOrControllerOfTarget
         | PlayerFilter::TargetPlayerOrRelatedPlayerOfTarget(_)
         | PlayerFilter::ControllerOf(crate::filter::ObjectRef::Target)
@@ -3262,7 +3320,7 @@ fn prior_shared_player_requirement(
     }
     if [&filter.controller, &filter.owner]
         .iter()
-        .any(|relation| matches!(relation, Some(PlayerFilter::Target(_))))
+        .any(|relation| matches!(relation, Some(PlayerFilter::Target(_) | PlayerFilter::AliasedTarget(_))))
     {
         return requirements
             .iter()
@@ -3428,7 +3486,8 @@ fn link_target_controller_requirement(
         });
     }
     let by_owner = !filter.controller.as_ref().is_some_and(|controller| {
-        *controller == PlayerFilter::TargetPlayerOrControllerOfTarget
+        matches!(controller, PlayerFilter::TargetPlayerOrControllerOfTarget
+            | PlayerFilter::Target(_) | PlayerFilter::AliasedTarget(_))
             || player_filter_has_prior_object_controller(controller)
     });
     let group = requirements
@@ -3727,7 +3786,12 @@ fn extract_target_requirements_from_iterated_effect(
         ) && aggregate_constraint
             .as_ref()
             .is_none_or(|constraint| constraint.supports_minimum(min_targets));
-        if has_enough_targets || extracted.chooser.is_some() {
+        // An explicit declaration for each player needs a legal choice for
+        // every iteration (CR 603.3d). Keep an impossible slot for validation.
+        let explicit = target_producer_tags(effect).1
+            .downcast_ref::<crate::effects::TargetOnlyEffect>()
+            .is_some_and(|target| target.explicit_declaration);
+        if has_enough_targets || extracted.chooser.is_some() || explicit {
             requirements.push(TargetRequirement {
                     supports_additional_targets: effect.0.supports_additional_target_role(extracted.spec),
                 spec,
@@ -4047,6 +4111,9 @@ fn count_target_selection_slots_from_effect_internal(
     consumed_modal_selection: &mut bool,
     declared_targets: &mut Vec<DeclaredTarget>,
 ) -> usize {
+    if effect.begins_fused_half() {
+        declared_targets.clear();
+    }
     if let Some(with_id) = effect.downcast_ref::<crate::effects::WithIdEffect>() {
         return count_target_selection_slots_from_effect_internal(
             &with_id.effect,
@@ -5133,6 +5200,9 @@ pub(super) fn collect_validation_target_specs_from_effect(
     declared_targets: &mut Vec<DeclaredTarget>,
     specs: &mut Vec<ChooseSpec>,
 ) {
+    if effect.begins_fused_half() {
+        declared_targets.clear();
+    }
     if let Some(steps) = sequential_target_steps(effect) {
         for inner in steps {
             collect_validation_target_specs_from_effect(
@@ -5904,6 +5974,7 @@ fn stack_entry_current_assignment_legal_targets(
     // Reflexive entries retain the resolving parent's results. Use
     // them again when rechecking legality after players can respond.
     let legal_targets = if !entry.effect_outcomes.is_empty()
+        || !entry.tagged_players.is_empty()
         || entry.x_value.is_some()
         || needs_trigger_target_context(entry)
         || super::sba_triggers::trigger_target_depends_on_selected_player(&resolved_spec)
@@ -5924,6 +5995,7 @@ fn stack_entry_current_assignment_legal_targets(
             })
             .collect();
         ctx.tagged_objects = entry.tagged_objects.clone();
+        ctx.tagged_players = entry.tagged_players.clone();
         ctx.source_snapshot = entry.source_snapshot.clone();
         if let Some(event) = entry.triggering_event.clone() {
             ctx = ctx.with_triggering_event(event);
@@ -6083,6 +6155,7 @@ fn assignment_aggregate_still_legal(
         ctx = ctx.with_event_value_amount(amount);
     }
     ctx = ctx.with_tagged_objects(entry.tagged_objects.clone());
+    ctx.tagged_players = entry.tagged_players.clone();
     ctx.targets = entry
         .targets
         .iter()

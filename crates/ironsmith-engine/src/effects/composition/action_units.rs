@@ -19,6 +19,15 @@ pub(super) fn partition_action_units(
     let mut units = Vec::new();
     let mut current: Vec<usize> = Vec::new();
     for (index, effect) in effects.iter().enumerate() {
+        // A begin marker stands for the wrapped action at the current
+        // scope. Check the prelude boundary before entering that scope,
+        // since the child itself follows a marker, not the prelude.
+        if current
+            .last()
+            .is_some_and(|previous| marker(*previous).is_none() && !same_scope(*previous, index))
+        {
+            units.push(std::mem::take(&mut current));
+        }
         if let Some(begin) = marker(index) {
             if begin {
                 current.push(index);
@@ -29,12 +38,6 @@ pub(super) fn partition_action_units(
                 units.push(vec![index]);
             }
             continue;
-        }
-        if current
-            .last()
-            .is_some_and(|previous| marker(*previous).is_none() && !same_scope(*previous, index))
-        {
-            units.push(std::mem::take(&mut current));
         }
         current.push(index);
         if effect.0.is_read_only_simultaneous_player_action() {

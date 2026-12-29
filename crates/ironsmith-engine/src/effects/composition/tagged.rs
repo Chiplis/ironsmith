@@ -58,6 +58,29 @@ pub(crate) fn apply_outcome_tags(
     mut runtime: TaggedRuntimeState,
 ) {
     let outcome = outcome.instruction_result();
+    // A source reference can supply its last controller after departure.
+    // The sacrifice still requires that exact permanent on the battlefield.
+    if effect.effect.downcast_ref::<crate::effects::TargetOnlyEffect>()
+        .is_some_and(|target| matches!(target.target.base(), crate::target::ChooseSpec::Source))
+        && game.object(ctx.source).is_none()
+        && let Some(source) = game.source_departure_snapshot(ctx.source)
+            .or_else(|| ctx.source_snapshot.as_ref().filter(|source| source.object_id == ctx.source))
+    {
+        ctx.set_tagged_objects(effect.tag.clone(), vec![source.clone()]);
+        return;
+    }
+    if !effect.outcome_only
+        && let Some(sacrifice) = effect.effect.downcast_ref::<crate::effects::SacrificeTargetEffect>()
+        && let crate::target::ChooseSpec::Object(filter) = sacrifice.target.base()
+        && let [constraint] = filter.tagged_constraints.as_slice()
+        && constraint.relation == crate::filter::TaggedOpbjectRelation::SameObjectId
+        && let Some(subject) = ctx.get_tagged(&constraint.tag)
+        && subject.object_id == ctx.source && game.object(ctx.source).is_none()
+    {
+        let last = game.source_departure_snapshot(ctx.source).unwrap_or(subject).clone();
+        ctx.set_tagged_objects(effect.tag.clone(), vec![last]);
+        return;
+    }
     if let Some(action) = effect.action {
         let objects: Vec<_> = outcome.action_objects(action, None).into_iter().cloned().collect();
         if action == crate::effect::PriorEffectAction::Sacrificed {
@@ -79,7 +102,36 @@ pub(crate) fn apply_outcome_tags(
             countered,
         );
     }
+    // "Tap [the object]. It deals ..." refers to the subject even
+    // when it left and can no longer be tapped. An outcome-only tag
+    // ("tapped this way") must still require an actual result.
+    if !effect.outcome_only
+        && let Some(tap) = effect.effect.downcast_ref::<crate::effects::TapEffect>()
+        && let crate::target::ChooseSpec::Object(filter) = tap.target.base()
+        && let [constraint] = filter.tagged_constraints.as_slice()
+        && constraint.relation == crate::filter::TaggedOpbjectRelation::SameObjectId
+        && let Some(snapshot) = ctx.get_tagged(&constraint.tag)
+        && game.object(snapshot.object_id).is_none()
+        && let Some(last) = game.source_departure_snapshot(snapshot.object_id).cloned()
+    {
+        ctx.set_tagged_objects(effect.tag.clone(), vec![last.clone()]);
+        ctx.set_tagged_objects("__it__", vec![last]);
+        return;
+    }
     runtime.outcome_only = effect.outcome_only;
+    // A completed connive action names the permanent that connived. Its
+    // nested draw and discard own separate receipts.
+    if effect.effect.downcast_ref::<crate::effects::ConniveEffect>().is_some() {
+        let subjects: Vec<_> = outcome.events_of_type::<crate::events::KeywordActionEvent>()
+            .filter(|event| event.action == crate::events::KeywordActionKind::Connive)
+            .filter_map(|event| event.snapshot.clone())
+            .collect();
+        if !subjects.is_empty() {
+            ctx.set_tagged_objects(effect.tag.clone(), subjects.clone());
+            ctx.set_tagged_objects("__it__", subjects);
+            return;
+        }
+    }
     let drawn_snapshots = crate::effects::outcome_recording::action_objects(
         outcome,
         crate::effect::PriorEffectAction::Drawn,
@@ -132,7 +184,25 @@ pub(crate) fn apply_outcome_tags(
             }
         }
     }
+    // Multiple explicit target declarations contribute to a single
+    // "those creatures" collection. Each declaration also owns its own
+    // independent tag. An empty surviving role contributes nothing.
+    let prior_choices = (effect.tag.as_str() == crate::tag::CHOSEN_OBJECTS_TAG
+        && effect.outcome_only
+        && effect.effect.downcast_ref::<TaggedEffect>().is_some_and(|child| {
+            child.effect.downcast_ref::<crate::effects::TargetOnlyEffect>()
+                .is_some_and(|target| target.explicit_declaration)
+        }))
+        .then(|| ctx.get_tagged_all(&effect.tag).cloned().unwrap_or_default());
     apply_tagged_runtime_state(game, ctx, effect.tag.clone(), outcome, runtime.clone());
+    if let Some(prior) = prior_choices {
+        // Explicit TargetOnly instructions publish ChosenObjectMemory,
+        // even when there is no affected result for an outcome-only tag.
+        let selected = outcome.chosen_object_memory().map(|chosen| chosen.to_vec())
+            .or_else(|| ctx.get_tagged_all(&effect.tag).cloned()).unwrap_or_default();
+        ctx.set_tagged_objects(effect.tag.clone(), prior);
+        ctx.tag_objects_unique(effect.tag.clone(), selected);
+    }
     if effect.tag.as_str() != "__it__" && effect.tag.as_str() != "__copied_stack_object__" {
         let subject_binding = keyword_action_subject_binding(ctx);
         apply_tagged_runtime_state(game, ctx, TagKey::from("__it__"), outcome, runtime);

@@ -1017,8 +1017,8 @@ fn dragon(c: &Case) {
     assert!(g.player(A).unwrap().hand.is_empty());
 }
 struct Search {
-    cards: Vec<ObjectId>,
-    back: ObjectId,
+    back: ironsmith::ids::StableId,
+    other: ironsmith::ids::StableId,
     spell: ObjectId,
     seen: bool,
 }
@@ -1028,33 +1028,32 @@ impl DecisionMaker for Search {
     }
     fn decide_objects(&mut self, g: &GameState, c: &SelectObjectsContext) -> Vec<ObjectId> {
         let legal = |x| c.candidates.iter().any(|o| o.id == x && o.legal);
+        // Follow the physical cards across zone changes, but answer each
+        // prompt with the current object ID for the expected zone.
         if c.player == B {
-            assert!(legal(self.back));
-            return vec![self.back];
+            let back = get(g, self.back, X);
+            assert!(legal(back));
+            assert!(legal(get(g, self.other, X)));
+            return vec![back];
         }
+        assert_eq!(c.player, A);
         if !self.seen {
-            for &x in &self.cards {
+            let cards = [self.back, self.other].map(|k| get(g, k, Zone::Library));
+            for &x in &cards {
                 assert!(legal(x));
             }
             for x in &g.player(A).unwrap().library {
-                if !self.cards.contains(x) {
+                if !cards.contains(x) {
                     assert!(!legal(*x));
                 }
             }
             self.seen = true;
+            return cards.to_vec();
         }
-        let choices = self
-            .cards
-            .iter()
-            .copied()
-            .filter(|&x| legal(x))
-            .take(c.max.unwrap_or(3))
-            .collect::<Vec<_>>();
-        if choices.is_empty() {
-            First.decide_objects(g, c)
-        } else {
-            choices
-        }
+        let other = get(g, self.other, X);
+        assert!(legal(other));
+        assert!(!legal(get(g, self.back, Zone::Library)));
+        vec![other]
     }
     fn decide_targets(&mut self, _: &GameState, c: &TargetsContext) -> Vec<Target> {
         let t = Target::Object(self.spell);
@@ -1095,8 +1094,8 @@ fn ultimatum(c: &Case) {
         );
     }
     let mut dm = Search {
-        cards: vec![back, other],
-        back,
+        back: key(&g, back),
+        other: ko,
         spell: s,
         seen: false,
     };
@@ -1104,6 +1103,7 @@ fn ultimatum(c: &Case) {
         .unwrap()
         .expect_complete();
     assert!(dm.seen);
+    get(&g, dm.back, Zone::Library);
     get(&g, k, X);
     assert!(
         g.player(A).unwrap().library.contains(&blank)

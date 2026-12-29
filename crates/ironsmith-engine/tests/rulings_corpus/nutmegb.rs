@@ -125,6 +125,7 @@ use ironsmith::{Effect, EffectContext, EffectExecutor, LegalAction};
 #[derive(Default)]
 struct Decide {
     exclude_elf: bool,
+    spell_face: Option<&'static str>,
     no: bool,
     prefer: Vec<ObjectId>,
     public: Vec<ObjectId>,
@@ -146,6 +147,13 @@ impl DecisionMaker for Decide {
     }
     fn decide_options(&mut self, g: &GameState, c: &SelectOptionsContext) -> Vec<usize> {
         self.choices.push(c.player);
+        if c.description == "Choose which spell to cast"
+            && let Some(face) = self.spell_face
+        {
+            let choice = c.options.iter().find(|o| o.legal && o.description == face)
+                .expect("missing eligible split half");
+            return vec![choice.index];
+        }
         if c.description == "Choose what to copy as this permanent enters" {
             if self.exclude_elf {
                 assert!(
@@ -175,6 +183,18 @@ impl DecisionMaker for Decide {
             }
         }
         First.decide_options(g, c)
+    }
+    fn decide_distribute(
+        &mut self,
+        _: &GameState,
+        c: &ironsmith::decisions::context::DistributeContext,
+    ) -> Vec<(Target, u32)> {
+        if self.spell_face == Some("Fire") {
+            assert_eq!(c.targets.len(), 1);
+            assert_eq!(c.targets[0].target, Pl(B));
+            return vec![(Pl(B), c.total)];
+        }
+        Vec::new()
     }
     fn view_cards(
         &mut self,
@@ -427,25 +447,31 @@ fn initial(c: &Case) {
                 2,
                 "two ordinary artifacts with total mana value 10"
             );
-            let split = subject(&json!({"route":"fire-ice","faces":["Fire","Ice"]})).remove(0);
-            put(&mut g, &split, L);
+            let halves = subject(&json!({"route":"fire-ice","faces":["Fire","Ice"]}));
+            for half in &halves {
+                g.register_linked_face_definition(half);
+            }
+            let split = put(&mut g, &halves[0], L);
+            assert_eq!(g.object(split).unwrap().linked_face_mana_value(), Some(4));
             put(&mut g, &plain(T::Artifact, 8), L);
-            g.move_object_by_effect(x, G).unwrap();
-            assert_eq!(after(&mut g, x), 1);
-            yes(&mut g);
-            assert_eq!(g.stack.len(), 2);
-            let sum: u32 = g
-                .stack
-                .iter()
-                .map(|e| {
-                    g.object(e.object_id)
-                        .unwrap()
-                        .mana_cost_owned()
-                        .unwrap()
-                        .mana_value()
-                })
-                .sum();
-            assert_eq!(sum, 10);
+            let land = place(&mut g, &plain(T::Land, 0), A);
+            for face in ["Fire", "Ice"] {
+                let mut h = g.clone();
+                h.move_object_by_effect(x, G).unwrap();
+                assert_eq!(after(&mut h, x), 1);
+                let mut dm = Decide {
+                    spell_face: Some(face),
+                    prefer: if face == "Ice" { vec![land] } else { vec![] },
+                    ..Default::default()
+                };
+                pop(&mut h, &mut dm);
+                assert_eq!(h.stack.len(), 2, "casting {face} with an eight-mana spell");
+                assert!(h.stack.iter().any(|e| h.current_name(e.object_id).as_deref() == Some(face)));
+                let sum: u32 = h.stack.iter().map(|e| {
+                    h.object(e.object_id).unwrap().mana_cost_owned().unwrap().mana_value()
+                }).sum();
+                assert_eq!(sum, 10);
+            }
         }
         50149 => {
             for n in ["One", "Two"] {

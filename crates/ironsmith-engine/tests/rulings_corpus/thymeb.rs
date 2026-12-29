@@ -386,11 +386,20 @@ pub(super) fn run(c: &Case) {
             }
             73806 => {
                 let s = place(&mut g, &c.def, A);
-                let x = named_a(&mut g, "Chainer, Nightmare Adept", "copy");
+                // Keep both legendary permanents through state-based actions.
+                // The original must still be a legal target for the second activation.
+                let x = place(&mut g, &named("Chainer, Nightmare Adept", "copy"), B);
                 g.add_counters(x, P, 1).unwrap();
-                let e = entry(&g, s, true, 0, vec![Target::Object(x)]);
-                g.push_to_stack(e.clone());
-                resolve(&mut g, true);
+                let copy = |g: &mut GameState| {
+                    fund(g, "1");
+                    let action = can(g, A, s).expect("Volrath can activate the copy ability");
+                    act(g, A, action, &mut Pick(x)).unwrap();
+                    assert_eq!(g.stack.last().unwrap().targets, vec![Target::Object(x)]);
+                    resolve(g, true);
+                    assert_eq!(g.current_power(s), Some(7));
+                    assert!(g.battlefield.contains(&x));
+                };
+                copy(&mut g);
                 for _ in 0..2 {
                     filler(&mut g, A, T::Land, H);
                 }
@@ -398,11 +407,17 @@ pub(super) fn run(c: &Case) {
                 act(&mut g, A, a, &mut First).unwrap();
                 resolve(&mut g, true);
                 assert_eq!(hand(&g), 1);
+                assert!(can(&g, A, s).is_none());
                 if yes {
-                    g.push_to_stack(e);
-                    resolve(&mut g, true)
+                    copy(&mut g);
                 }
-                assert_eq!(can(&g, A, s).is_some(), yes);
+                let fresh = can(&g, A, s);
+                assert_eq!(fresh.is_some(), yes);
+                if let Some(a) = fresh {
+                    act(&mut g, A, a, &mut First).unwrap();
+                    resolve(&mut g, true);
+                    assert_eq!(hand(&g), 0);
+                }
             }
             73828 | 73845 => {
                 let s = place(&mut g, &c.def, A);

@@ -3,8 +3,15 @@
 #[path="p09_common/mod.rs"] mod common;
 use ironsmith::{GameState,ObjectId,PlayerId,Zone,Target};
 const A:PlayerId=PlayerId(0);const B:PlayerId=PlayerId(1);
+struct Accept(bool);
+impl ironsmith::DecisionMaker for Accept {
+    fn decide_boolean(&mut self, _: &GameState, _: &ironsmith::decisions::context::BooleanContext) -> bool {
+        self.0
+    }
+}
 fn permitted(game:&GameState,id:ObjectId)->bool{
  game.object_has_static_ability_id(id,ironsmith::static_abilities::StaticAbilityId::MayAssignDamageAsUnblocked)
+  ||game.object_has_static_ability_id(id,ironsmith::static_abilities::StaticAbilityId::AssignsDamageAsUnblocked)
   ||game.effect_store.cant_effects.object_has_rule(id,&ironsmith_core::ObjectRule::MayAssignCombatDamageAsThoughUnblocked)
 }
 #[test]
@@ -18,15 +25,15 @@ fn unblocked_assignment_is_granted_to_your_creatures(){
   let mut combat=ironsmith::combat_state::CombatState::default();combat.attackers.push(ironsmith::combat_state::AttackerInfo{creature:attacker,target:ironsmith::combat_state::AttackTarget::Player(B)});combat.blockers.insert(attacker,vec![blocker]);
   let source_damage=if name=="Siege Behemoth"&&enabled{combat.attackers.push(ironsmith::combat_state::AttackerInfo{creature:source,target:ironsmith::combat_state::AttackTarget::Player(B)});game.current_power(source).unwrap()}else{0};
   game.combat=Some(combat.clone());
-  if name=="Predatory Focus"&&enabled{
-   let effects=definition.spell_effect.as_ref().unwrap().all_effects_owned();ironsmith::effects::execute_effect(&mut game,&ironsmith::Effect::new(ironsmith::effects::SequenceEffect::new(effects)),&mut ironsmith::effects::EffectContext::new_default(source,A)).unwrap();
+  if name=="Predatory Focus"{
+   let effects=definition.spell_effect.as_ref().unwrap().all_effects_owned();ironsmith::effects::execute_effect(&mut game,&ironsmith::Effect::new(ironsmith::effects::SequenceEffect::new(effects)),&mut ironsmith::effects::EffectContext::new(source,A,&mut Accept(enabled))).unwrap();
   }
   game.refresh_continuous_state().unwrap();assert_eq!(permitted(&game,attacker),enabled,"{name}: actual actor-scoped permission");assert!(!permitted(&game,blocker),"{name}: opposing creatures cannot receive your permission");
   let prompt=ironsmith::game_loop::next_combat_damage_assignment_prompt(&game,&combat,false,None);
-  if enabled{
+  if enabled && name=="Siege Behemoth"{
    let prompt=prompt.expect("a blocked attacker may choose the defending-player alternative");assert_eq!(prompt.source,attacker);assert_eq!(prompt.player,A);assert!(prompt.division.targets().contains(&Target::Player(B)));
    let choice=[(Target::Player(B),2)];prompt.validate(&game,&choice).unwrap();prompt.record(&mut game,&choice);
-  }else{assert!(prompt.is_none(),"one blocker and no permission has no player-damage alternative");}
+  }else{assert!(prompt.is_none(),"a mandatory assignment needs no prompt");}
   ironsmith::game_loop::try_execute_combat_damage_step(&mut game,&combat,false).unwrap();
   assert_eq!(game.player(B).unwrap().life,20-source_damage-if enabled{2}else{0},"{name}: chosen combat damage reaches the defender only when permitted");assert_eq!(game.damage_on(blocker),if enabled{0}else{2});
   if enabled{

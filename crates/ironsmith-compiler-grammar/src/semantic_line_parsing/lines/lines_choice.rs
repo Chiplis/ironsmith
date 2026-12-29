@@ -66,7 +66,12 @@ pub(super) fn try_parse_chosen_type_behold_two_additional_cost(
         .controlled_by(PlayerFilter::You)
         .in_zone(Zone::Battlefield);
     battlefield.chosen_creature_type = true;
-    let mut hand = ObjectFilter::default()
+    let hand_filter = if words.contains(&"creatures") {
+        ObjectFilter::creature()
+    } else {
+        ObjectFilter::default()
+    };
+    let mut hand = hand_filter
         .owned_by(PlayerFilter::You)
         .in_zone(Zone::Hand);
     hand.chosen_creature_type = true;

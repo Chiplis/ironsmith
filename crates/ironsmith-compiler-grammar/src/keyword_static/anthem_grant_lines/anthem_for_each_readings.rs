@@ -148,6 +148,9 @@ fn read_special_shape(
 ) -> Result<Option<AnthemCountExpression>, CardTextError> {
     let tokens = input.tokens;
     let rest = input.rest;
+    if let Some(count) = super::completed_dungeon_count(rest) {
+        return Ok(Some(count));
+    }
     if let Some(shape) = anthem_grant_grammar::parse_for_each_special_shape(rest) {
         match shape {
             anthem_grant_grammar::ForEachSpecialShape::AffectedAttackedThisTurn => {

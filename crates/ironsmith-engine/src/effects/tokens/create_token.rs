@@ -73,6 +73,12 @@ fn materialize_named_creator_source_spec(
     source: ObjectId,
     token_name: &str,
 ) -> bool {
+    if matches!(spec.base(), ChooseSpec::Tagged(tag) if tag.as_str() == crate::tag::GRANTING_SOURCE_TAG) {
+        // A token's CDA outlives the execution context. Keep the exact
+        // creator incarnation, so a second creator cannot supply its value.
+        **spec = ChooseSpec::SpecificObject(source).with_surface_hints(spec.surface_hints().to_vec());
+        return true;
+    }
     if !matches!(spec.base(), ChooseSpec::Source) {
         return false;
     }
@@ -191,6 +197,7 @@ fn cost_exiled_objects(
 struct TokenProposal {
     effect: CreateTokenEffect,
     resolved_token: CardDefinition,
+    standalone_abilities: Vec<crate::ability::Ability>,
     initial_counters: Vec<(crate::object::CounterType, u32)>,
     completion: Option<(crate::events::KeywordActionKind, u32)>,
     token_grants: Vec<super::NamedActionTokenGrant>,
@@ -226,6 +233,7 @@ fn prepare_token_proposal(
         return Ok(TokenProposal {
             effect: effect.clone(),
             resolved_token: effect.token.clone(),
+            standalone_abilities: Vec::new(),
             initial_counters: Vec::new(),
             completion: None,
             token_grants: Vec::new(),
@@ -275,6 +283,12 @@ fn prepare_token_proposal(
     for ability in &mut resolved_token.abilities {
         crate::effects::continuous::capture_ability_object_references(ability, ctx);
     }
+    // A separate instruction that grants abilities to the created
+    // token does not define its copiable characteristics (CR 707.2).
+    let tail = effect.ability_presentation.map_or(0, |style| style.standalone_tail_count());
+    let standalone_abilities = resolved_token.abilities.split_off(
+        resolved_token.abilities.len().saturating_sub(tail),
+    );
     // CR 122.6: counters a token "enters with" are part of its entry event;
     // their amounts are fixed as the instruction resolves.
     let mut initial_counters = Vec::with_capacity(effect.entry_counters.len());
@@ -299,6 +313,7 @@ fn prepare_token_proposal(
     Ok(TokenProposal {
         effect: effect.clone(),
         resolved_token,
+        standalone_abilities,
         initial_counters,
         completion: None,
         token_grants,
@@ -556,6 +571,7 @@ fn commit_token_proposal(
             game.with_frozen_static_replacements(|game| game.with_grouped_entry(|game| commit_token_original(
                 &proposal.effect,
                 &proposal.resolved_token,
+                &proposal.standalone_abilities,
                 &proposal.initial_counters,
                 &proposal.token_grants,
                 preview,
@@ -587,6 +603,7 @@ fn commit_token_proposal(
 fn commit_token_original(
     effect: &CreateTokenEffect,
     resolved_token: &CardDefinition,
+    standalone_abilities: &[crate::ability::Ability],
     initial_counters: &[(crate::object::CounterType, u32)],
     token_grants: &[super::NamedActionTokenGrant],
     token_preview: crate::object::Object,
@@ -857,6 +874,15 @@ fn commit_token_original(
         return Ok(crate::effects::SimultaneousEffectCommit::finished(
             crate::effects::CompletedEffectOutputs::aggregate_only(EffectOutcome::with_objects(Vec::new())),
         ));
+    }
+    for ability in standalone_abilities {
+        for &id in &created_ids {
+            let grant = crate::continuous::ContinuousEffect::new(
+                ctx.source, ctx.controller, crate::continuous::EffectTarget::Specific(id),
+                crate::continuous::Modification::AddAbilityGeneric(ability.clone()),
+            ).until(crate::effect::Until::Forever);
+            game.effect_store.continuous_effects.add_effect(grant);
+        }
     }
     // CR 508.1d: "tokens that attack that opponent this turn if able".
     if let Some(player_filter) = &effect.must_attack_player_this_turn

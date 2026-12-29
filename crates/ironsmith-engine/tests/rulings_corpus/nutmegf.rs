@@ -137,6 +137,7 @@ struct Decide {
     seen: Vec<(PlayerId, usize, usize)>,
     targets: Vec<Target>,
     followup_targets: Vec<Target>,
+    bounded_card_target: Option<ObjectId>,
 
     no: bool,
     prefer: Vec<ObjectId>,
@@ -275,6 +276,24 @@ impl DecisionMaker for Decide {
             g.players[0].graveyard.len(),
         ));
         assert!(self.seen.len() < 4);
+        if let Some(card) = self.bounded_card_target {
+            assert_eq!(c.player, A);
+            let mut selected = Vec::new();
+            for role in &c.requirements {
+                let target = if role.legal_targets.contains(&O(card)) {
+                    assert_eq!((role.min_targets, role.max_targets), (0, Some(1)), "{role:?}");
+                    O(card)
+                } else {
+                    assert_eq!(role.legal_targets, vec![Pl(B)], "{role:?}");
+                    assert_eq!((role.min_targets, role.max_targets), (1, Some(1)), "{role:?}");
+                    Pl(B)
+                };
+                assert!(!self.targets.contains(&target), "duplicate target role {role:?}");
+                self.targets.push(target);
+                selected.push(target);
+            }
+            return selected;
+        }
         if self.seen.len() > 1 && !self.followup_targets.is_empty() {
             return self.followup_targets.clone();
         }
@@ -989,8 +1008,10 @@ fn reap(c: &Case) {
             let t = filler(&mut g, A, T::Land, G);
             let x = put(&mut g, &c.def, H);
             fund(&mut g, "1g");
-            d.targets = vec![O(t), Pl(B)];
+            d.bounded_card_target = Some(t);
             cast(&mut g, x, &mut d);
+            assert_eq!(d.targets.len(), 2);
+            assert!(d.targets.contains(&O(t)) && d.targets.contains(&Pl(B)));
             assert_eq!(g.stack[0].targets, d.targets);
             g.move_object_by_effect(z, G).unwrap();
             yes(&mut g);

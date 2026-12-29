@@ -579,6 +579,8 @@ impl GameState {
             | Count::PlayersLostGame
             | Count::ManaSymbolsOfColorInAffectedCost(_)
             | Count::BushidoOfAffected
+            | Count::CompletedDungeons
+            | Count::DifferentlyNamedCompletedDungeons
             | Count::SourcePower => false,
         }
     }

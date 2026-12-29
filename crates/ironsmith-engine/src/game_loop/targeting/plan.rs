@@ -385,6 +385,19 @@ impl Builder {
             }
             return Some(());
         }
+        // Lowering can hoist a conditional's target prelude into its
+        // enclosing sequence. Reuse the still-pending slot without
+        // consuming it until the actual instruction visits the target.
+        if p.reuse_policy == TargetReusePolicy::SyntheticPrelude
+            && let Some(&slot) = slots.iter().find(|slot| {
+                self.pending[slot.0] && self.declarations[slot.0].spec == *p.spec
+            })
+        {
+            for tag in target_producer_tags(effect).0 {
+                self.producers.insert(tag, slot);
+            }
+            return Some(());
+        }
         if p.reuse_policy != TargetReusePolicy::SyntheticPrelude
             && let Some(index) = self.declarations.iter().enumerate().position(|(i, d)| {
                 (self.pending[i] || p.reuse_policy == TargetReusePolicy::ReuseCompatiblePrevious)

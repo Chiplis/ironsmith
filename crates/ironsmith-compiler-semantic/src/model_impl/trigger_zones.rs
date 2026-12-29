@@ -164,7 +164,11 @@ fn trigger_references_attached_object(trigger: &TriggerSpec) -> bool {
         | TriggerSpec::ConditionQualified { trigger, .. } => {
             trigger_references_attached_object(trigger)
         }
-        TriggerSpec::PutIntoGraveyard(filter)
+        TriggerSpec::ZoneChange(change) => change.filter.as_ref().is_some_and(|filter|
+            filter.contains_tag_key("enchanted") || filter.contains_tag_key("equipped")),
+        TriggerSpec::Dies(filter)
+        | TriggerSpec::DiesOneOrMore(filter)
+        | TriggerSpec::PutIntoGraveyard(filter)
         | TriggerSpec::PutIntoGraveyardOneOrMore(filter)
         | TriggerSpec::PutIntoGraveyardFromZone { filter, .. }
         | TriggerSpec::PutIntoGraveyardFromAnyExcept { filter, .. } => {

@@ -773,7 +773,8 @@ impl DecisionMaker for Aim {
         if let Some(o) = c
             .options
             .iter()
-            .find(|o| o.legal && o.description.to_lowercase().contains("behold"))
+            .find(|o| o.legal && (c.description.starts_with("Choose optional costs")
+                    || o.description.to_lowercase().contains("behold")))
         {
             return vec![o.index];
         }

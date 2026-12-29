@@ -511,6 +511,21 @@ impl Plan {
             }
             return;
         }
+        // Endure picks counters or a Spirit on resolution, so it has no
+        // announced modes, but either outcome can justify the spell.
+        if let Some(menu) = e.downcast_ref::<ironsmith::effects::ChooseModeEffect>()
+            && menu.endure
+        {
+            self.mode_range = Some((1, 1));
+            for mode in &menu.modes {
+                let mut branch = Self::default();
+                for child in &mode.effects {
+                    branch.visit(child, depth + 1)
+                }
+                self.modes.push(branch);
+            }
+            return;
+        }
         if let Some(each) = e.downcast_ref::<ironsmith::effects::ForPlayersEffect>() {
             self.each_opponent |= each.filter == ironsmith::PlayerFilter::Opponent;
             self.each_player |= each.filter == ironsmith::PlayerFilter::Any;

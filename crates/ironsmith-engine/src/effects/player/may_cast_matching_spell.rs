@@ -79,7 +79,27 @@ impl EffectExecutor for MayCastMatchingSpellWithoutPayingManaCostEffect {
                 // The permitted cards can be named by a tag bound earlier in this
                 // resolution ("a spell from among them"), so the filter has to be read
                 // against this resolution's bindings rather than the game alone.
-                let filter_ctx = ctx.filter_context(game).with_caster(Some(player_id));
+                let mut filter_ctx = ctx.filter_context(game).with_caster(Some(player_id));
+                // A comparison to the returned spell or permanent uses its
+                // mana value before the move, including X on the stack.
+                // Keep this historical view local to the cast comparison.
+                for constraint in &self.filter.tagged_constraints {
+                    if constraint.relation == crate::filter::TaggedOpbjectRelation::ManaValueLteTagged
+                        && let Some(history) = ctx.get_tagged_all(
+                            ironsmith_core::tag::pre_move_history_tag(&constraint.tag),
+                        )
+                        && let Some(results) = filter_ctx.tagged_objects.get_mut(&constraint.tag)
+                    {
+                        for result in results {
+                            if let Some(before) = history.iter().find(|old| {
+                                old.stable_id == result.stable_id
+                                    && matches!(old.zone, Zone::Battlefield | Zone::Stack)
+                            }) {
+                                *result = before.clone();
+                            }
+                        }
+                    }
+                }
                 for object_id in object_ids {
                     options.extend(effect_driven_cast_options_for_card_in_context(
                         game,

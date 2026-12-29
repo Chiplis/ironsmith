@@ -2032,12 +2032,29 @@ fn compute_object_targets_with_filter_context(
         if !filter.matches_with_view(object, candidate_filter_ctx, game, view) {
             continue;
         }
-        // "can't be the target of spells or abilities that can target only
-        // Walls" reads this requirement's own filter, not the source.
-        if !game
-            .effect_store
-            .cant_effects
-            .can_target_object_for_requirement(object_id, filter)
+        // A modal spell is limited to a scope only if every possible
+        // targeting mode is limited to it, even after modes are announced.
+        if game.effect_store.cant_effects.cant_be_targeted_by_limited_requirements
+            .iter().any(|restriction| {
+                let scope = &restriction.requirement_scope;
+                restriction.object == object_id
+                    && crate::game_state::target_requirement_limited_to_scope(filter, scope)
+                    && !source_id.and_then(|id| game.object(id))
+                        .and_then(|source| source.spell_effect.as_ref())
+                        .is_some_and(|program| program.iter().any(|effect| {
+                            effect.modal_effect_spec().is_some_and(|modal| {
+                                modal.modes.iter().flat_map(|mode| &mode.effects).any(|child| {
+                                    child.target_selection_profile().is_some_and(|target| {
+                                        target.spec.is_target() && match target.spec.base() {
+                                            ChooseSpec::Object(other) =>
+                                                !crate::game_state::target_requirement_limited_to_scope(other, scope),
+                                            _ => true,
+                                        }
+                                    })
+                                })
+                            })
+                        }))
+            })
         {
             continue;
         }

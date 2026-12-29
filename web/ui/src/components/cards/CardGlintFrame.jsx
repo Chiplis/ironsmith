@@ -229,7 +229,7 @@ export default function CardGlintFrame({snapshot,imageUrl,stackKey,faceIndex=0,f
       <canvas ref={canvas} data-card-glint-colors={stackKey ? liveColors.join('') || 'C' : undefined}
         data-card-glint-frame={updating?'updating':ready?'ready':result?'unavailable':error?'error':'pending'}
         data-card-glint-error={error?.message}
-        aria-label={`${shown.face.name}: ${shown.face.typeLine}. ${shown.face.rulesText}`} role="img"/>
+        aria-label={(shown.face.faces ?? [shown.face]).map(part=>`${part.name}: ${part.typeLine}. ${part.rulesText}`).join(' // ')} role="img"/>
       {changingColor && <span className="card-glint-pending-colors">
         {(liveColors.length ? liveColors : ['C']).map(color=><span key={color} data-color={color}>{color}</span>)}
       </span>}

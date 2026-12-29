@@ -523,22 +523,30 @@ fn move_entry_options(
     // battlefield puts it under that player's control unless it says
     // otherwise. A "put" from another zone without an explicit controller or
     // per-player iteration is performed by the effect's controller.
-    // Returning a dead permanent as an Aura also instructs the resolving
-    // player to put it onto the battlefield. Its graveyard owner may differ
-    // from the player who chose the Aura's host.
+    // The same default applies to "return it". The controller of the
+    // resolving ability can differ from the owner of the exiled card.
+    let instructs_entry = effect.verb_surface == ironsmith_core::MoveToZoneVerbSurface::Put
+        || (effect.verb_surface == ironsmith_core::MoveToZoneVerbSurface::Return
+            && (effect.as_aura.is_some() || matches!(effect.target.base(),
+                ChooseSpec::Tagged(_) | ChooseSpec::Source)
+                || matches!(effect.target.base(), ChooseSpec::Object(filter)
+                    if filter.source && filter.zone == Some(Zone::Graveyard)
+                        && !filter.has_enters_under_controller_surface())));
     let instructed_put = matches!(effect.battlefield_controller, BattlefieldController::Preserve)
-        && (effect.verb_surface == ironsmith_core::MoveToZoneVerbSurface::Put
-            || (effect.verb_surface == ironsmith_core::MoveToZoneVerbSurface::Return
-                && effect.as_aura.is_some()))
+        && instructs_entry
         && effect.actor_surface.is_none()
-        && ctx.iteration.iterated_player.is_none()
+        // A trigger binding by itself is not a player instruction. Within
+        // "each player puts", even the event's player acts for themselves.
+        && !ctx.iteration.in_player_iteration
+        && (ctx.iteration.iterated_player.is_none()
+            || ctx.iteration.iterated_player == ctx.iteration.trigger_bound_player)
         && game
             .object(object)
             .is_some_and(|candidate| candidate.zone != Zone::Battlefield);
     // "That player puts that card onto the battlefield": the named actor is
     // the player instructed to put it there (CR 110.2a).
     let instructed_actor = (matches!(effect.battlefield_controller, BattlefieldController::Preserve)
-        && effect.verb_surface == ironsmith_core::MoveToZoneVerbSurface::Put
+        && instructs_entry
         && game
             .object(object)
             .is_some_and(|candidate| candidate.zone != Zone::Battlefield))
@@ -1066,6 +1074,22 @@ impl SharedLookbackExecute for MoveToZoneEffect {
                 },
             );
             return Ok(EffectOutcome::resolved());
+        }
+        if prepared.is_none()
+            && let ChooseSpec::Tagged(tag) = self.target.base()
+            && self.target.surface_hints().iter().any(|hint| matches!(hint,
+                crate::target::ChooseSpecSurfaceHint::SourceReference(
+                    crate::target::SourceReferenceSurface::ThisPermanentType(noun)
+                ) if noun.eq_ignore_ascii_case("those cards")))
+            && let Some(first) = ctx.get_tagged_all(format!("__joint_choices__{}", tag.as_str()))
+        {
+            for card in first {
+                if game.object(card.object_id).is_some_and(|obj| obj.zone == card.zone)
+                    && !object_ids.contains(&card.object_id)
+                {
+                    object_ids.push(card.object_id);
+                }
+            }
         }
         // CR 400.7: an object that has left the zone its trigger recorded is
         // a new object. A tagged reference to the triggering object follows
@@ -1664,7 +1688,7 @@ impl SharedLookbackExecute for MoveToZoneEffect {
                                     }
                                     parent.restore(ctx);
                                 }
-                                if final_zone == Zone::Exile {
+                                if requested_zone == Zone::Exile && final_zone == Zone::Exile {
                                     if let Some(owner) = &ctx.linked_exile_owner {
                                         game.add_linked_exile_pair_member(owner.clone(), new_id);
                                     }

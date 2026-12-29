@@ -176,7 +176,13 @@ impl TriggerMatcher for CounterPutOnTrigger {
         let Some(obj) = ctx.game.object(permanent) else {
             return false;
         };
-        if !self.filter.matches(obj, &ctx.filter_ctx, ctx.game) {
+        // In “an opponent puts ... on a creature that player controls”,
+        // the recipient restriction refers to the player placing counters.
+        let mut recipient_ctx = ctx.filter_ctx.clone();
+        if self.source_controller.is_some() {
+            recipient_ctx.iterated_player = source_controller;
+        }
+        if !self.filter.matches(obj, &recipient_ctx, ctx.game) {
             return false;
         }
         if let Some(counter_number) = self.counter_number {

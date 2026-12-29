@@ -3,7 +3,7 @@ use super::*;
 use crate::rules::damage::{
     commit_prepared_damage_original_with_outputs, complete_observed_damage_original_with_outputs, freeze_damage_original,
     observe_damage_original,
-    prepare_processed_damage_assignment,
+    prepare_damage_with_counter_total,
 };
 
 struct Original {
@@ -72,6 +72,33 @@ pub(super) fn commit_combat_damage_batch(
                 _ => None,
             }),
     );
+    // Damage stays per source for triggers, lifelink and deathtouch. The
+    // simultaneous -1/-1 counters are a single placement per recipient.
+    // CR 120.3c/h. Loyalty and defense are removed once per
+    // recipient, regardless of the number of combat damage sources.
+    let mut removal_totals = std::collections::HashMap::<ObjectId, u32>::new();
+    for assignment in processed.iter().flat_map(|result| &result.assignments) {
+        if let EventDamageTarget::Object(id) = assignment.target {
+            let total = removal_totals.entry(id).or_default();
+            *total = total.saturating_add(assignment.amount);
+        }
+    }
+    let mut counter_totals = std::collections::HashMap::<ObjectId, u32>::new();
+    for (plan, result) in planned.iter().zip(&processed) {
+        if plan.result.has_infect || plan.result.has_wither
+            || game.effect_store.cant_effects.all_damage_as_though_wither
+        {
+            for assignment in &result.assignments {
+                if let EventDamageTarget::Object(id) = assignment.target {
+                    let total = counter_totals.entry(id).or_default();
+                    *total = total.checked_add(assignment.amount).ok_or_else(||
+                        CombatDamageAssignmentError::execution(plan.source,
+                            crate::effects::ExecutionError::InternalError(
+                                "simultaneous counter total overflow".into())))?;
+                }
+            }
+        }
+    }
     let mut events = Vec::new();
     let mut originals = Vec::new();
     let mut additions = Vec::new();
@@ -118,12 +145,24 @@ pub(super) fn commit_combat_damage_batch(
             let mut ctx = ExecutionContext::new(plan.source, plan.controller, &mut *dm)
                 .with_cause(plan.cause.clone());
             ctx.source_snapshot = Some(plan.source_snapshot.clone());
-            let prepared = prepare_processed_damage_assignment(
+            let prepared = prepare_damage_with_counter_total(
                 game,
                 &mut ctx,
                 assignment.target,
                 assignment.amount,
                 keywords,
+                match assignment.target {
+                    EventDamageTarget::Object(id) if assignment.amount > 0
+                        && (keywords.has_infect || keywords.has_wither
+                            || game.effect_store.cant_effects.all_damage_as_though_wither) =>
+                        counter_totals.remove(&id).unwrap_or(0),
+                    _ => 0,
+                },
+                match assignment.target {
+                    EventDamageTarget::Object(id) if assignment.amount > 0 =>
+                        removal_totals.remove(&id).unwrap_or(0),
+                    _ => 0,
+                },
             )
             .map_err(|error| CombatDamageAssignmentError::execution(plan.source, error))?;
             if ctx.decision_maker.awaiting_choice() {
@@ -339,6 +378,14 @@ pub(super) fn commit_combat_damage_batch(
             game.record_commander_damage(player, event.source, event.amount);
         }
     }
+    // Original life-loss triggers are captured here, before receipts
+    // are appended to CombatDamageEvent for publication. Bind the totals
+    // now, after replacements have fixed the actual loss and recipient.
+    crate::game_loop::turn_execution::bind_combat_life_loss_totals(
+        receipts.iter_mut()
+            .filter_map(|receipt| receipt.damage.original.consequence_outcome.as_mut())
+            .flat_map(|outputs| outputs.outcome.events.iter_mut()),
+    );
     if let Some((source, controller)) = receipts
         .first()
         .map(|receipt| (receipt.source, receipt.controller))

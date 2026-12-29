@@ -72,7 +72,7 @@ impl TriggerMatcher for PlayerLosesLifeTrigger {
             return false;
         }
         if let Some(exact) = self.exact_amount
-            && e.amount != exact
+            && e.combat_total.unwrap_or(u64::from(e.amount)) != u64::from(exact)
         {
             return false;
         }

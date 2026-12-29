@@ -1244,6 +1244,30 @@ fn static_ability_may_affect_untap(
             .is_some()
 }
 
+/// CR 504.1, 121.2c. Finish the active draw first, then any
+/// emblem-directed draws in APNAP order, before giving priority.
+pub(crate) fn draw_step_players(game: &GameState) -> Vec<PlayerId> {
+    let mut players = game.turn_players();
+    if game.command_zone.is_empty() { return players; }
+    for player in game.team_apnap_player_order() {
+        if !game.are_opponents(player, game.turn.active_player) { continue; }
+        for id in &game.command_zone {
+            let Some(object) = game.object(*id) else { continue; };
+            if object.kind != crate::object::ObjectKind::Emblem || game.controller_of(object) != player {
+                continue;
+            }
+            for ability in object.abilities.iter() {
+                if matches!(&ability.kind, crate::ability::AbilityKind::Static(rule)
+                    if rule.id() == crate::static_abilities::StaticAbilityId::DrawDuringEachOpponentsDrawStep)
+                {
+                    players.push(player);
+                }
+            }
+        }
+    }
+    players
+}
+
 /// Executes the draw step for the active player.
 /// Active player draws a card.
 ///
@@ -1277,7 +1301,7 @@ pub fn execute_draw_step_with(
 
     let checkpoint = game.clone();
     let mut events = Vec::new();
-    for player in active_players {
+    for player in draw_step_players(game) {
         match execute_draw_step_for_player_with(game, player, decision_maker) {
             Ok(drawn) => events.extend(drawn),
             Err(error) => {
@@ -1522,7 +1546,11 @@ pub fn try_execute_cleanup_step(game: &mut GameState)
 
     // End "until end of turn" effects would happen here
     // (Handled by continuous effect manager)
-    game.effect_store.continuous_effects.cleanup_ending_turn(Some(turn_number));
+    let players_in_game = game.players.iter()
+        .filter(|player| player.is_in_game())
+        .map(|player| player.id)
+        .collect::<Vec<_>>();
+    game.effect_store.continuous_effects.cleanup_ending_turn(Some(turn_number), &players_in_game);
     // CR 514.2: "ignore this effect until end of turn" payments end here too.
     game.turn_store
         .turn_history

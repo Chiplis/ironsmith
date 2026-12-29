@@ -57,13 +57,37 @@ impl TriggerMatcher for YouGainLifeTrigger {
             return false;
         }
         if let Some(cause_filter) = &self.cause_filter {
+            // Lifelink retains its damage source for ordinary life events,
+            // while a spell that instructed the damage also caused the gain.
+            if let Some(spell) = &e.instructing_spell
+                && spell.zone == Zone::Stack
+                && (cause_filter.zone == Some(Zone::Stack)
+                    || matches!(cause_filter.stack_kind, Some(crate::filter::StackObjectKind::Spell)))
+            {
+                let mut spell_filter = cause_filter.clone();
+                spell_filter.stack_kind = None;
+                spell_filter.zone = None;
+                if spell_filter.matches_snapshot(spell, &ctx.filter_ctx, ctx.game) {
+                    return self.during_turn.as_ref().is_none_or(|turn| current_turn_matches_player_filter(turn, ctx, None));
+                }
+            }
             let Some(source) = e.source else {
                 return false;
             };
             let mut cause_filter = cause_filter.clone();
-            // The event itself establishes that this object caused the gain as
-            // a spell. Match its card characteristics even when the stack
-            // entry has already been removed during trigger processing.
+            // An ability on an instant or sorcery card can also cause a gain.
+            // Check the source zone before relaxing the stack-entry lookup
+            // for a spell that has already finished resolving.
+            let source_snapshot = event.source_snapshot()
+                .filter(|snapshot| snapshot.object_id == source)
+                .or_else(|| ctx.game.source_departure_snapshot(source));
+            if (cause_filter.zone == Some(Zone::Stack)
+                || matches!(cause_filter.stack_kind, Some(crate::filter::StackObjectKind::Spell)))
+                && !ctx.game.object(source).is_some_and(|object| object.zone == Zone::Stack)
+                && !source_snapshot.is_some_and(|snapshot| snapshot.zone == Zone::Stack)
+            {
+                return false;
+            }
             if cause_filter.zone == Some(Zone::Stack) {
                 cause_filter.zone = None;
             }
@@ -77,7 +101,7 @@ impl TriggerMatcher for YouGainLifeTrigger {
                 .game
                 .object(source)
                 .is_some_and(|object| cause_filter.matches(object, &ctx.filter_ctx, ctx.game))
-                || event.source_snapshot().is_some_and(|snapshot| {
+                || source_snapshot.is_some_and(|snapshot| {
                     cause_filter.matches_snapshot(snapshot, &ctx.filter_ctx, ctx.game)
                 });
             if !matches_source {

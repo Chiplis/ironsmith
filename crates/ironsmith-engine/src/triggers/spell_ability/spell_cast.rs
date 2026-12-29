@@ -203,7 +203,16 @@ impl TriggerMatcher for SpellCastTrigger {
         // Check spell filter if present.
         let spell_matches = if let Some(ref filter) = self.filter {
             let mut object_filter = filter.clone();
-            let use_completed_characteristics = filter.has_only_completed_cast_characteristics();
+            if e.from_zone == Zone::Exile
+                && ctx.game.object(e.spell)
+                    .and_then(|spell| spell.cast_tagged_objects.get("__cast_exile_sources__"))
+                    .is_some_and(|sources| sources.iter().any(|source| source.object_id == ctx.source_id))
+            {
+                object_filter.tagged_constraints.retain(|constraint|
+                    constraint.tag.as_str() != crate::tag::SOURCE_EXILED_TAG
+                        || constraint.relation != crate::filter::TaggedOpbjectRelation::IsTaggedObject);
+            }
+            let use_completed_characteristics = object_filter.has_only_completed_cast_characteristics();
             let completed_quantity = |quantity| match e.cast_quantity(quantity) {
                 Ok(value) => Some(value),
                 Err(error) => { ctx.game.record_token_resource_failure(&error); None }

@@ -76,6 +76,32 @@ fn retain_sacrifice_payment_bindings(
             _ => None,
         })
         .unwrap_or_default();
+    // CR 400.7j allows a later instruction to find the exact public
+    // incarnation made by sacrificing the ability source as a cost.
+    if originals.iter().any(|old| old.object_id == execution.source)
+        && let [arrival_id] = game.zone_change_result_ids(execution.source)
+        && let Some(arrival) = game.object(*arrival_id)
+        && arrival.zone.is_public()
+    {
+        execution.set_tagged_objects(crate::tag::SOURCE_COST_PUBLIC_ARRIVAL_TAG,
+            vec![ObjectSnapshot::from_object(arrival, game)]);
+    }
+    // Selection snapshots may already have followed their zone change.
+    // Pin characteristics from the actual sacrificed permanents.
+    let mut departures = Vec::new();
+    for (tag, selected) in &execution.tagged_objects {
+        if tag.as_str().starts_with("__") { continue; }
+        let paid = originals.iter().filter(|old| selected.iter().any(|item| {
+            item.object_id == old.object_id
+                || game.zone_change_result_ids(old.object_id).contains(&item.object_id)
+        })).cloned().collect::<Vec<_>>();
+        if !paid.is_empty() {
+            departures.push((TagKey::from(format!("__paid_departure__{}", tag.as_str())), paid));
+        }
+    }
+    for (tag, paid) in departures {
+        execution.set_tagged_objects(tag, paid);
+    }
     let result_tags = execution
         .tagged_objects
         .iter()
@@ -910,7 +936,70 @@ impl PreparedSacrifices {
     }
 }
 
-fn sacrifice_selected_objects_with_outputs(
+/// Recognize the compiler's "choose one, sacrifice the chosen permanent"
+/// instruction. Its choices can be collected before committing any moves.
+pub(crate) fn sacrifice_choice_pair(
+    effects: &[crate::effect::Effect],
+) -> Option<&crate::effects::ChooseObjectsEffect> {
+    let [choice, action] = effects else { return None };
+    let choice = choice.downcast_ref::<crate::effects::ChooseObjectsEffect>()?;
+    let action = action.downcast_ref::<SacrificePlayerEffect>()?;
+    (choice.count.min == 1 && choice.count.max == Some(1)
+        && choice.count_value.is_none() && !choice.is_search && !choice.count.random
+        && action.player == choice.chooser && action.count == Value::Fixed(1)
+        && tagged_selection_tag(&action.filter) == Some(&choice.tag))
+        .then_some(choice)
+}
+
+/// CR 608.2d: where two different kinds of permanent are required, a
+/// permanent satisfying both requirements must leave a legal second choice.
+pub(crate) fn choose_sacrifice_group(
+    game: &GameState,
+    ctx: &mut ExecutionContext,
+    player: PlayerId,
+    first: &crate::effects::ChooseObjectsEffect,
+    second: Option<&crate::effects::ChooseObjectsEffect>,
+    count: usize,
+) -> Result<Vec<ObjectId>, ExecutionError> {
+    let candidates = |filter: &ObjectFilter| {
+        let context = ctx.filter_context(game);
+        game.battlefield.iter().copied().filter(|id| {
+            game.object(*id).is_some_and(|object| {
+                game.controller_of(object) == player
+                    && filter.matches(object, &context, game)
+                    && can_sacrifice_in_execution(game, ctx, *id)
+            })
+        }).collect::<Vec<_>>()
+    };
+    let mut left = candidates(&first.filter);
+    let right = second.map(|choice| candidates(&choice.filter)).unwrap_or_default();
+    if right.len() == 1 && left.len() > 1 {
+        left.retain(|id| *id != right[0]);
+    }
+    let mut chosen = Vec::new();
+    for (choice, options, required) in [(Some(first), left, count), (second, right, 1)] {
+        let Some(choice) = choice else { continue };
+        let matching = options.into_iter().filter(|id| !chosen.contains(id)).collect::<Vec<_>>();
+        let required = required.min(matching.len());
+        if required == 0 { continue; }
+        let spec = crate::decisions::specs::ChooseObjectsSpec::new(
+            ctx.source,
+            format!("Choose {} {} to sacrifice", required, choice.filter.description()),
+            matching.clone(), required, Some(required),
+        );
+        let selected = crate::decisions::make_decision(game, ctx.decision_maker, player, Some(ctx.source), spec);
+        if ctx.decision_maker.awaiting_choice() { return Ok(Vec::new()); }
+        let ids = normalize_object_selection(selected, &matching, required);
+        let snapshots = ids.iter().filter_map(|id| game.object(*id))
+            .map(|object| ObjectSnapshot::from_object_with_calculated_characteristics(object, game))
+            .collect();
+        ctx.set_tagged_objects(choice.tag.clone(), snapshots);
+        chosen.extend(ids);
+    }
+    Ok(chosen)
+}
+
+pub(crate) fn sacrifice_selected_objects_with_outputs(
     game: &mut GameState,
     ctx: &mut ExecutionContext,
     event_object_tags: &[TagKey],
@@ -1085,6 +1174,7 @@ fn commit_sacrifices(
                     sacrifice_events.push(TriggerEvent::new_with_provenance(
                         SacrificeEvent::new(id, Some(ctx.source))
                             .with_snapshot(pre_snapshot, sacrificing_player)
+                            .with_cast_context(game)
                             .with_destination(
                                 result
                                     .new_object_id

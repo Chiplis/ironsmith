@@ -40,6 +40,33 @@ pub struct DraftSelection {
     pub public_notes: HashMap<u64, String>,
 }
 
+/// Choices submitted atomically with the picks. Keys are (acting seat,
+/// draft-card ID). A guess can belong to a seat with no pick this step.
+#[derive(Debug, Clone, Default)]
+pub struct DraftStepActions {
+    /// Keyed by the pick granting the option. Omit the entry to decline.
+    pub additional_boosters: HashMap<(PlayerId, u64), Vec<crate::cards::CardDefinition>>,
+    /// Keyed by the pick to remove. Value is the face-up source in the pile.
+    pub remove_face_down: HashMap<(PlayerId, u64), u64>,
+    /// Keyed by the source of the guessing instruction. Submit at that
+    /// source's pick or along with the next sealed pick from its pack.
+    pub guesses: HashMap<(PlayerId, u64), String>,
+}
+
+#[derive(Debug, Clone)]
+enum NextPick {
+    Look(PlayerId, u64),
+    Guess(PlayerId, u64, String, Option<String>),
+}
+
+#[derive(Debug, Clone)]
+struct DraftGuess {
+    player: PlayerId,
+    source_name: String,
+    guess: String,
+    revealed: String,
+}
+
 /// Viewer-safe description of one drafted card slot.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DraftCardView {
@@ -63,7 +90,13 @@ pub struct ConspiracyDraftState {
     random_progress: HashMap<u64, u8>,
     // Clone with the transaction so a rejected pick cannot reroll a blind draw.
     draft_rng: ChaCha12Rng,
-    waiting_packs: Vec<(PlayerId, PlayerId, Vec<DraftCard>)>,
+    waiting_packs: Vec<(PlayerId, Option<PlayerId>, Vec<DraftCard>)>,
+    // The first remaining ID identifies an intact pack until its next
+    // selection, even while it waits in a queue or passes a skipped seat.
+    next_picks: HashMap<u64, NextPick>,
+    private_looks: HashMap<(PlayerId, u64), String>,
+    draft_guesses: HashMap<u64, DraftGuess>,
+    removed_face_down: HashMap<(PlayerId, String), Vec<DraftCard>>,
     skipped_packs: HashMap<PlayerId, usize>,
     stopped: HashSet<PlayerId>,
     complete: bool,
@@ -228,6 +261,10 @@ impl ConspiracyDraftState {
             random_progress: HashMap::new(),
             draft_rng: ChaCha12Rng::from_seed(rand::random()),
             waiting_packs: Vec::new(),
+            next_picks: HashMap::new(),
+            private_looks: HashMap::new(),
+            draft_guesses: HashMap::new(),
+            removed_face_down: HashMap::new(),
             skipped_packs: HashMap::new(),
             stopped: HashSet::new(),
             complete: false,
@@ -289,11 +326,19 @@ impl ConspiracyDraftState {
     /// the canonical direction. The operation validates against a clone first,
     /// so an illegal batch cannot partially mutate private draft state.
     pub fn draft_step(&mut self, selections: Vec<DraftSelection>) -> Result<(), String> {
+        self.draft_step_with_actions(selections, DraftStepActions::default())
+    }
+
+    pub fn draft_step_with_actions(
+        &mut self,
+        selections: Vec<DraftSelection>,
+        actions: DraftStepActions,
+    ) -> Result<(), String> {
         if self.complete {
             return Err("the draft is complete".to_string());
         }
         let mut next = self.clone();
-        next.apply_draft_step(selections)?;
+        next.apply_draft_step(selections, actions)?;
         *self = next;
         Ok(())
     }
@@ -309,7 +354,25 @@ impl ConspiracyDraftState {
         self.stopped.contains(&player) || self.skipped_packs.get(&player).is_some_and(|n| *n > 0)
     }
 
-    fn apply_draft_step(&mut self, selections: Vec<DraftSelection>) -> Result<(), String> {
+    /// Private permission granted by a look instruction, even for a pick
+    /// removed face down. The ID identifies the source of the instruction.
+    pub fn look_at_next_pick(&self, viewer: PlayerId, source: u64) -> Option<&str> {
+        self.private_looks.get(&(viewer, source)).map(String::as_str)
+    }
+
+    /// The guess and revealed name are public only after both are committed.
+    pub fn revealed_pick(&self, source: u64) -> Option<(&str, &str)> {
+        self.draft_guesses.get(&source).map(|g| (g.guess.as_str(), g.revealed.as_str()))
+    }
+
+    fn apply_draft_step(
+        &mut self,
+        selections: Vec<DraftSelection>,
+        mut actions: DraftStepActions,
+    ) -> Result<(), String> {
+        if actions.guesses.values().any(|guess| guess.trim().is_empty()) {
+            return Err("a guess requires a card name".into());
+        }
         let expected = self
             .players
             .iter()
@@ -337,6 +400,7 @@ impl ConspiracyDraftState {
                 *n = n.saturating_sub(1);
             }
         }
+        let mut additions = Vec::new();
         for selection in selections {
             let pack_len = self
                 .current_packs
@@ -394,6 +458,7 @@ impl ConspiracyDraftState {
                 .current_packs
                 .get_mut(&selection.player)
                 .expect("validated current pack");
+            let mut next_pick = self.next_picks.remove(&pack[0].id);
             let mut indices = Vec::new();
             for card_id in &selection.card_ids {
                 let index = pack
@@ -447,9 +512,46 @@ impl ConspiracyDraftState {
                 pack.push(returned);
             }
 
-            for mut card in picked {
+            let mut picked = picked.into_iter();
+            while let Some(mut card) = picked.next() {
+                let player = selection.player;
+                match next_pick.take() {
+                    Some(NextPick::Look(viewer, source)) if viewer != player => {
+                        self.private_looks.insert((viewer, source), card.definition.name().to_owned());
+                    }
+                    Some(NextPick::Guess(guesser, source, source_name, early)) => {
+                        let guess = early.or_else(|| actions.guesses.remove(&(guesser, source)))
+                            .ok_or("the next sealed pick requires a guess before revealing it")?;
+                        self.draft_guesses.insert(source, DraftGuess {
+                            player: guesser,
+                            source_name,
+                            guess,
+                            revealed: card.definition.name().to_owned(),
+                        });
+                    }
+                    _ => {}
+                }
+                if picked.len() > 0 || !pack.is_empty() {
+                    if has_draft_action(&card, DraftAction::LookAtNextCardFromThisPack) {
+                        next_pick = Some(NextPick::Look(player, card.id));
+                    } else if has_draft_action(&card, DraftAction::GuessNextDraftedCardName) {
+                        next_pick = Some(NextPick::Guess(
+                            player, card.id, card.definition.name().to_owned(),
+                            actions.guesses.remove(&(player, card.id)),
+                        ));
+                    }
+                }
+                if has_draft_action(&card, DraftAction::AddBoosterPack)
+                    && let Some(definitions) = actions.additional_boosters.remove(&(player, card.id))
+                {
+                    if definitions.is_empty() {
+                        return Err("a supplied booster must contain cards".into());
+                    }
+                    additions.push((player, definitions));
+                }
                 let pile = self.drafted.get_mut(&selection.player).expect("validated seat");
                 if let Some(previous) = pile.last_mut()
+                    && previous.public_note.is_none()
                     && has_draft_action(previous, DraftAction::RevealNextDraftedAndNoteName)
                 {
                     previous.public_note = Some(card.definition.name().to_string());
@@ -502,11 +604,35 @@ impl ConspiracyDraftState {
                 } else if is_drafted_face_up(&card.definition) {
                     card.visibility = DraftVisibility::FaceUp;
                 }
-                self.drafted
-                    .get_mut(&selection.player)
-                    .expect("validated drafted pile")
-                    .push(card);
+                if let Some(source) = actions.remove_face_down.remove(&(player, card.id)) {
+                    let ability = pile.iter().find(|prior| prior.id == source
+                        && prior.visibility == DraftVisibility::FaceUp
+                        && has_draft_action(prior, DraftAction::RemoveDraftedCardFaceDown))
+                        .ok_or("removal requires a previously drafted face-up source")?;
+                    card.visibility = DraftVisibility::FaceDown;
+                    let name = super::normalize_draft_note_card_name(ability.definition.name());
+                    self.removed_face_down.entry((player, name)).or_default().push(card);
+                } else {
+                    pile.push(card);
+                }
             }
+            if let (Some(first), Some(watch)) = (pack.first(), next_pick) {
+                self.next_picks.insert(first.id, watch);
+            }
+        }
+        if !actions.additional_boosters.is_empty() || !actions.guesses.is_empty()
+            || !actions.remove_face_down.is_empty()
+        {
+            return Err("a draft action has no corresponding pick or ability".into());
+        }
+
+        // All seats can stop in the same round. Still let each supplier
+        // inspect newly opened boosters once, but never circulate packs
+        // forever when nobody can take a pick from them.
+        if self.stopped.len() == self.players.len() {
+            self.current_packs.clear();
+            self.next_picks.clear();
+            self.waiting_packs.retain(|(_, passer, _)| passer.is_none());
         }
 
         // With only one eligible receiver the last-card handoff is
@@ -516,7 +642,9 @@ impl ConspiracyDraftState {
                 has_draft_action(card, DraftAction::ReceiveLastCards)
             })
         }).collect();
-        if self.waiting_packs.is_empty() && self.current_packs.values().all(Vec::is_empty) {
+        if additions.is_empty() && self.waiting_packs.is_empty()
+            && self.current_packs.values().all(Vec::is_empty)
+        {
             return self.open_round();
         }
 
@@ -533,18 +661,25 @@ impl ConspiracyDraftState {
             let destination = self.players[destination_index];
             let pack = self.current_packs.remove(&holder).unwrap_or_default();
             if pack.len() == 1 && let [receiver] = receivers.as_slice() {
-                self.waiting_packs.push((*receiver, holder, pack));
+                self.waiting_packs.push((*receiver, Some(holder), pack));
             } else if !pack.is_empty() {
-                passed.insert(destination, pack);
-                passers.insert(destination, holder);
+                self.waiting_packs.push((destination, Some(holder), pack));
             }
+        }
+        // Finish all picks and pass the original packs before opening new
+        // ones. The supplier's incoming packs keep their relative order.
+        for (player, definitions) in additions.into_iter().rev() {
+            let pack = self.wrap_pack(definitions);
+            self.waiting_packs.insert(0, (player, None, pack));
         }
         self.waiting_packs.retain_mut(|(receiver, holder, pack)| {
             if passed.contains_key(receiver) {
                 return true;
             }
             passed.insert(*receiver, std::mem::take(pack));
-            passers.insert(*receiver, *holder);
+            if let Some(passer) = holder {
+                passers.insert(*receiver, *passer);
+            }
             false
         });
         self.current_packs = passed;
@@ -557,6 +692,19 @@ impl ConspiracyDraftState {
         if self.must_pass(holder) {
             return Vec::new();
         }
+        self.pack_view(viewer, holder)
+    }
+
+    /// A player who stopped drafting may inspect a booster they added
+    /// before passing it. This never grants a pick or exposes incoming packs.
+    pub fn inspect_opened_pack(&self, player: PlayerId) -> Vec<DraftCardView> {
+        if self.pack_passers.contains_key(&player) {
+            return Vec::new();
+        }
+        self.pack_view(player, player)
+    }
+
+    fn pack_view(&self, viewer: PlayerId, holder: PlayerId) -> Vec<DraftCardView> {
         let visible = viewer == holder && !self.must_pick_blind(holder);
         self.current_packs
             .get(&holder)
@@ -908,6 +1056,27 @@ impl GameState {
     /// (read by "any color chosen as you drafted cards named ..."). Players
     /// are matched by seat id; seats absent from this game are ignored.
     pub fn record_conspiracy_draft_choices(&mut self, draft: &ConspiracyDraftState) {
+        let mut correct = HashMap::new();
+        for guess in draft.draft_guesses.values() {
+            if self.player(guess.player).is_some()
+                && super::normalize_draft_note_card_name(&guess.guess)
+                    == super::normalize_draft_note_card_name(&guess.revealed)
+            {
+                let name = super::normalize_draft_note_card_name(&guess.source_name);
+                *correct.entry((guess.player, name)).or_insert(0u32) += 1;
+            }
+        }
+        let removed: Vec<_> = draft.removed_face_down.iter()
+            .filter(|(key, _)| self.player(key.0).is_some())
+            .map(|(key, cards)| (key.clone(), cards.len()))
+            .collect();
+        if !correct.is_empty() || !removed.is_empty() {
+            let tracking = self.auxiliary_tracking_mut();
+            tracking.draft_correct_guesses.extend(correct);
+            tracking.draft_face_down_removals.extend(removed);
+            self.bump_mutation_revision();
+            self.mark_continuous_state_dirty();
+        }
         let mut chosen = Vec::new();
         let mut noted_players = Vec::new();
         for (player, cards) in &draft.drafted {

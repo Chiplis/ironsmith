@@ -122,6 +122,18 @@ fn resolution(g: &mut GameState, entry: StackEntry, dm: &mut SearchChoices) {
     ironsmith::game_loop::resolve_stack_entry_with(g, dm).unwrap().expect_complete();
 }
 
+/// Rootweaver Druid's ruling (2020-11-10): each opponent decides, searches and
+/// puts the lands onto the battlefield before the next opponent decides.
+fn individual_searches(offered: &[PlayerId], searching: &[PlayerId]) -> Vec<Step> {
+    offered
+        .iter()
+        .flat_map(|&p| {
+            let search = searching.contains(&p).then_some([Look(p, p), Find(p)]);
+            std::iter::once(Offer(p)).chain(search.into_iter().flatten())
+        })
+        .collect()
+}
+
 #[test]
 fn group_searches_across_seating_and_acceptance_choices() {
     let cases = [
@@ -166,11 +178,15 @@ fn group_searches_across_seating_and_acceptance_choices() {
                     };
                     resolution(&mut g, entry.clone(), &mut dm);
                     let mut expected = Vec::new();
-                    if *optional {
-                        expected.extend(eligible.iter().copied().map(Offer));
+                    if *route == "rootweaver-druid" {
+                        expected.extend(individual_searches(&eligible, &yes));
+                    } else {
+                        if *optional {
+                            expected.extend(eligible.iter().copied().map(Offer));
+                        }
+                        expected.extend(yes.iter().map(|&p| Look(p, p)));
+                        expected.extend(yes.iter().copied().map(Find));
                     }
-                    expected.extend(yes.iter().map(|&p| Look(p, p)));
-                    expected.extend(yes.iter().copied().map(Find));
                     if *route == "jungle-wayfinder" {
                         expected.extend(yes.iter().copied().map(Reveal));
                     }
@@ -179,7 +195,8 @@ fn group_searches_across_seating_and_acceptance_choices() {
                         "{route} seats={seats} active={active} mask={mask}"
                     );
                     assert!(
-                        dm.libraries_at_choice.iter().all(|l| l == &libraries),
+                        *route == "rootweaver-druid"
+                            || dm.libraries_at_choice.iter().all(|l| l == &libraries),
                         "{route}"
                     );
                     assert!(
@@ -229,11 +246,15 @@ fn optional_and_mandatory_searchers_share_their_inspection_step() {
         let mut dm = SearchChoices::default();
         resolution(&mut g, entry, &mut dm);
         let mut expected = Vec::new();
-        if optional {
-            expected.extend(order.iter().copied().map(Offer));
+        if route == "rootweaver-druid" {
+            expected.extend(individual_searches(&order, &order));
+        } else {
+            if optional {
+                expected.extend(order.iter().copied().map(Offer));
+            }
+            expected.extend(order.iter().map(|&p| Look(p, p)));
+            expected.extend(order.iter().copied().map(Find));
         }
-        expected.extend(order.iter().map(|&p| Look(p, p)));
-        expected.extend(order.iter().copied().map(Find));
         if route == "jungle-wayfinder" {
             expected.extend(order.iter().copied().map(Reveal));
             assert!(
@@ -267,7 +288,8 @@ fn optional_and_mandatory_searchers_share_their_inspection_step() {
         }
         assert_eq!(dm.steps, expected, "{route}");
         assert!(
-            dm.libraries_at_choice.windows(2).all(|w| w[0] == w[1]),
+            route == "rootweaver-druid"
+                || dm.libraries_at_choice.windows(2).all(|w| w[0] == w[1]),
             "{route}"
         );
     }

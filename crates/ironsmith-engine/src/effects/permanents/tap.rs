@@ -411,7 +411,23 @@ impl EffectExecutor for TapEffect {
             let actor = self.actor.as_ref()
                 .map(|actor| crate::effects::helpers::resolve_player_filter(game, actor, ctx))
                 .transpose()?.unwrap_or(ctx.controller);
-            let selected = crate::effects::helpers::resolve_objects_for_effect(game, ctx, &self.target)?;
+            let selected = crate::effects::helpers::resolve_objects_for_effect(game, ctx, &self.target);
+            // An already identified permanent can leave before "tap it"
+            // resolves. Complete the impossible non-targeted instruction
+            // with zero taps so its enclosing reference tag can retain
+            // the departed subject for later instructions (CR 608.2h).
+            if matches!(&selected, Err(ExecutionError::InvalidTarget))
+                && !self.target.is_target()
+                && ctx.cause.cause_type != crate::events::cause::CauseType::Cost
+                && let ChooseSpec::Object(filter) = self.target.base()
+                && let [constraint] = filter.tagged_constraints.as_slice()
+                && constraint.relation == crate::filter::TaggedOpbjectRelation::SameObjectId
+                && let Some([subject]) = ctx.get_tagged_all(&constraint.tag).map(Vec::as_slice)
+                && game.object(subject.object_id).is_none()
+            {
+                return Ok(EffectOutcome::count(0));
+            }
+            let selected = selected?;
             if let Some(name) = &self.named_payment {
                 if ctx.cause.cause_type != crate::events::cause::CauseType::Cost
                     || selected.iter().any(|id| !crate::filter::admits_named_tap_payment(game, *id, name)) {

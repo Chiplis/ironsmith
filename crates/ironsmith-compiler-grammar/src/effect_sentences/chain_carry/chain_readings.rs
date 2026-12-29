@@ -1604,6 +1604,7 @@ fn read_put_triggering_counter_kind(
     // The subject, "put" and the exact counter noun phrase before the target.
     crate::word_claims::claim_tokens(&tokens[..target_start]);
     Ok(Some(vec![EffectAst::PutTriggeringCounterKind {
+        placer_from_trigger: matches!(&words[..put], ["they"] | ["that", "player"]),
         target,
         one_of_each,
     }]))

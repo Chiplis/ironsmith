@@ -140,6 +140,8 @@ fn cast_from_among(
 ) -> Vec<EffectAst> {
     let chosen_tag = helper_tag_for_tokens(sentence.lowered(), "chosen_milled_castable");
     let mut filter = ObjectFilter::default().in_zone(Zone::Graveyard);
+    // "From among them" follows the exact mill results to any public zone.
+    filter.match_captured_public_destination = true;
     if let Some(maximum) = maximum {
         let mut instant = ObjectFilter::default();
         instant.card_types = vec![CardType::Instant];

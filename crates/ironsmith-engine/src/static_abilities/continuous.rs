@@ -1569,6 +1569,8 @@ fn describe_anthem_count_expression(expr: &AnthemCountExpression) -> String {
             format!("{} mana symbol in its mana cost", color.name())
         }
         AnthemCountExpression::BushidoOfAffected => "point of bushido it has".to_string(),
+        AnthemCountExpression::CompletedDungeons => "dungeon you've completed".to_string(),
+        AnthemCountExpression::DifferentlyNamedCompletedDungeons => "differently named dungeon you've completed".to_string(),
         AnthemCountExpression::SourcePower => "point of this creature's power".to_string(),
         AnthemCountExpression::AffectedAttackedThisTurn => {
             "time it has attacked this turn".to_string()
@@ -1816,6 +1818,8 @@ fn describe_anthem_for_each_count_expression(expr: &AnthemCountExpression) -> Op
             color.name()
         )),
         AnthemCountExpression::BushidoOfAffected => Some("point of bushido it has".to_string()),
+        AnthemCountExpression::CompletedDungeons => Some("dungeon you've completed".to_string()),
+        AnthemCountExpression::DifferentlyNamedCompletedDungeons => Some("differently named dungeon you've completed".to_string()),
         AnthemCountExpression::SourcePower => {
             Some("point of this creature's power".to_string())
         }
@@ -4563,6 +4567,8 @@ pub(crate) fn resolve_anthem_count_expression_in_context(
             game.players.iter().filter(|player| player.has_lost).count() as i32
         }
         AnthemCountExpression::BushidoOfAffected => bushido_total(game, source),
+        AnthemCountExpression::CompletedDungeons => game.completed_dungeons(controller).len() as i32,
+        AnthemCountExpression::DifferentlyNamedCompletedDungeons => game.completed_different_dungeon_names_count(controller) as i32,
         AnthemCountExpression::SourcePower => game.calculated_power(source).unwrap_or(0),
         AnthemCountExpression::ManaSymbolsOfColorInAffectedCost(color) => {
             crate::filter::object_current_mana_cost(game, source)

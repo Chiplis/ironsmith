@@ -138,7 +138,7 @@ fn cohort_experience_cost_reduction_preserves_colored_mana_and_spell_trigger_thr
 }
 
 #[test]
-fn cohort_defender_attack_permission_keeps_defender_and_expires_for_fixed_recipients() {
+fn cohort_defender_attack_permission_keeps_defender_and_expires_for_all_recipients() {
     let oracle = "Defender, flying\n{1}{W}: Creatures you control with defender can attack this turn as though they didn't have defender.";
     let card = crate::CardDefinitionBuilder::new(CardId::new(), "Vorazel")
         .card_types(vec![CardType::Creature])
@@ -210,13 +210,15 @@ fn cohort_defender_attack_permission_keeps_defender_and_expires_for_fixed_recipi
     ));
     let later = game.create_object_from_definition(&wall, alice, Zone::Battlefield);
     game.remove_summoning_sickness(later);
-    assert!(!crate::rules::combat::can_attack(
+    // This changes the rules of the game, not characteristics, so it also
+    // applies to creatures that arrive later in the turn (CR 611.2c).
+    assert!(crate::rules::combat::can_attack(
         game.object(later).unwrap(),
         &game
     ));
     game.effect_store.continuous_effects.cleanup_end_of_turn();
     game.turn.turn_number += 1;
-    for id in [source, own] {
+    for id in [source, own, later] {
         assert!(!crate::rules::combat::can_attack(
             game.object(id).unwrap(),
             &game

@@ -1002,11 +1002,6 @@ fn demon(c: &Case) {
     }
 }
 fn payment(c: &Case) {
-    use ironsmith::game_loop::{
-        PriorityLoopState, PriorityResponse, apply_priority_response_with_dm,
-        mana_ability_is_undo_safe,
-    };
-    use ironsmith::mana_payment::ManaPaymentResponse;
     let g = &mut game();
     let s = put(g, &c.def, BF);
     g.remove_summoning_sickness(s);
@@ -1015,47 +1010,17 @@ fn payment(c: &Case) {
     let top = put(g, &probe(Land, 1), Library);
     let topkey = g.object(top).unwrap().stable_id;
     fund(g, "1");
-    let index = g
-        .object(s)
-        .unwrap()
-        .abilities
-        .iter()
-        .position(|a| a.is_mana_ability())
-        .expect("historical ruling requires a mana ability despite the mill cost (superseded by CR 605.1a)");
-    assert!(!mana_ability_is_undo_safe(g, s, index));
-    let a = offer(g, x).expect("the milled card and floating mana should cover the artifact");
-    let mut q = TriggerQueue::new();
-    let mut state = PriorityLoopState::new(2);
-    apply_priority_response_with_dm(
-        g,
-        &mut q,
-        &mut state,
-        &PriorityResponse::PriorityAction(a),
-        &mut First,
-    )
-    .unwrap();
-    assert!(state.pending_cast.is_some());
-    apply_priority_response_with_dm(
-        g,
-        &mut q,
-        &mut state,
-        &PriorityResponse::ManaPaymentPlan(ManaPaymentResponse::Activate {
-            source: s,
-            ability_index: index,
-        }),
-        &mut First,
-    )
-    .unwrap();
+    // The current instant-only activation can't be used during payment.
+    // The irreversible mill is paid on activation, before mana resolves.
+    assert!(!g.object(s).unwrap().abilities.iter().any(|a| a.is_mana_ability()));
+    assert!(offer(g, x).is_none());
+    activate(g, s, vec![]);
     assert!(g.is_tapped(s));
-    assert_eq!(g.player(A).unwrap().mana_pool.total(), 2);
-    let _ = apply_priority_response_with_dm(
-        g,
-        &mut q,
-        &mut state,
-        &PriorityResponse::ManaPaymentPlan(ManaPaymentResponse::Cancel),
-        &mut First,
-    );
-    assert!(state.pending_cast.is_none() && g.stack.is_empty());
+    assert_eq!(g.stack.len(), 1);
+    assert_eq!(g.player(A).unwrap().mana_pool.total(), 1);
+    assert!(g.player(A).unwrap().graveyard.contains(&g.find_object_by_stable_id(topkey).unwrap()));
+    pop(g);
+    assert!(offer(g, x).is_some());
     assert!(
         g.player(A)
             .unwrap()

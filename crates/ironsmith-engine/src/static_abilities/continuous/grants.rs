@@ -210,6 +210,14 @@ impl StaticAbilityKind for EnchantedLandIsChosenType {
                 Modification::SetSubtypes(vec![chosen_type]),
             )
             .with_source_type(EffectSourceType::StaticAbility),
+            // CR 305.7 applies equally to chosen and fixed basic land types.
+            ContinuousEffect::new(
+                source,
+                controller,
+                EffectTarget::AttachedTo(source),
+                Modification::RemoveLandRulesTextAbilities,
+            )
+            .with_source_type(EffectSourceType::StaticAbility),
         ]
     }
 }
@@ -1202,6 +1210,35 @@ impl StaticAbilityKind for GrantObjectAbilityForFilter {
                         .generate_effects(source, controller, game)
                 })
                 .collect();
+        }
+        // A keyword family acquired from removed cards includes the exact
+        // variants those cards have. A restricted hexproof variant must
+        // never be promoted into unconditional hexproof.
+        if let Some(crate::ConditionExpr::PlayerRemovedDraftCardMatching {
+            player: crate::target::PlayerFilter::You, filter, with_cards_named,
+        }) = &self.condition
+            && matches!(&self.ability.kind, AbilityKind::Static(s) if s.id() == StaticAbilityId::Hexproof)
+            && filter.static_abilities.as_slice() == [StaticAbilityId::Hexproof]
+        {
+            let mut eligible = filter.clone();
+            eligible.static_abilities.clear();
+            let frame = game.filter_context_for(controller, Some(source));
+            let mut effects = Vec::new();
+            for card in game.removed_draft_cards(controller, with_cards_named) {
+                // Draft records use the removed card's printed characteristics.
+                // A live query would restart discovery of this very grant.
+                if !eligible.matches_non_recursive(card, &frame, game) { continue; }
+                for ability in card.abilities.iter() {
+                    if matches!(&ability.kind, AbilityKind::Static(s)
+                        if matches!(s.id(), StaticAbilityId::Hexproof | StaticAbilityId::HexproofFrom))
+                    {
+                        effects.push(ContinuousEffect::new(source, controller,
+                            self.effect_target(source), Modification::AddAbilityGeneric(ability.clone()))
+                            .with_source_type(EffectSourceType::StaticAbility));
+                    }
+                }
+            }
+            return effects;
         }
         let mut target = self.effect_target(source);
         let mut condition = self.condition.clone();

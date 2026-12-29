@@ -1246,7 +1246,7 @@ pub fn parse_become_clause(
         let authored_card_type = descriptor_words
             .iter()
             .any(|word| crate::util::parse_card_type(word).is_some());
-        let card_types = if authored_card_type || preserve_other_types {
+        let card_types = if authored_card_type {
             descriptor.card_types
         } else {
             Vec::new()

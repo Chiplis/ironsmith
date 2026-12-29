@@ -816,6 +816,11 @@ fn dying(c: &Case) {
                 1,
                 "reflexive trigger must target creature of mana value {n}"
             );
+            let entry = &g.stack[0];
+            assert_eq!(entry.targets, vec![t.unwrap()]);
+            let (valid, _, fizzles) =
+                ironsmith::game_loop::validate_stack_entry_targets(&g, entry).unwrap();
+            assert!(!fizzles && valid.len() == 1, "lost legal target at power {n}");
         } else if c.id == 15013 {
             pop(&mut g);
             dm = queue(

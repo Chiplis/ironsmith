@@ -85,9 +85,6 @@ pub(crate) fn granted_spell_keywords(
     caster: PlayerId,
     prospective: bool,
 ) -> Vec<GrantedSpellKeywordInstance> {
-    let Some(spell) = game.object(spell_id) else {
-        return Vec::new();
-    };
     if let Some(acquired) = game.acquired_spell_keywords(spell_id) {
         let view = crate::derived_view::DerivedGameView::new(game);
         let Some(current) = view.static_abilities_rc(spell_id) else { return Vec::new(); };
@@ -97,6 +94,33 @@ pub(crate) fn granted_spell_keywords(
             Some(GrantedSpellKeywordInstance { identity: instance.identity.clone(), keyword: keyword.clone() })
         }).collect();
     }
+    live_spell_keyword_grants(game, spell_id, caster, prospective)
+}
+
+// "Has conspire" is continuous. Recheck that the very instance paid for
+// still applies at CR 601.2i, after sacrifices and other payments (702.78b).
+// A one-shot grant on the spell itself is included in this same discovery.
+pub(crate) fn conspire_grant_still_applies(
+    game: &GameState,
+    spell: ObjectId,
+    caster: PlayerId,
+    paid: &OptionalCostRef,
+) -> bool {
+    live_spell_keyword_grants(game, spell, caster, false).into_iter().any(|instance| {
+        instance.keyword.kind == GrantedSpellKeywordKind::Conspire
+            && OptionalCostRef::with_discriminator(OptionalCostKind::GrantedConspire, instance.identity) == *paid
+    })
+}
+
+fn live_spell_keyword_grants(
+    game: &GameState,
+    spell_id: ObjectId,
+    caster: PlayerId,
+    prospective: bool,
+) -> Vec<GrantedSpellKeywordInstance> {
+    let Some(spell) = game.object(spell_id) else {
+        return Vec::new();
+    };
     let mut spell_for_filter = spell.clone();
     if let Some(chars) = game.current_characteristics(spell_id) {
         spell_for_filter.name = chars.name;
@@ -278,36 +302,6 @@ fn any_amount_of_mana_entry_counters_grant(
     )
 }
 
-/// Sticker kicker: "then you may put a sticker on it" (the ticket counter is
-/// part of the kicked cost, CR 702.33h). Granted to the spell for this one instance; it resolves as the
-/// resulting permanent enters, if that instance's cost was paid.
-fn sticker_kicker_entry_trigger_grant(
-    reference: OptionalCostRef,
-) -> crate::static_abilities::StaticAbility {
-    use crate::ability::{Ability, AbilityKind, TriggeredAbility};
-    let trigger = Ability {
-        kind: AbilityKind::Triggered(TriggeredAbility {
-            trigger: crate::triggers::Trigger::this_enters_battlefield(),
-            effects: crate::resolution::ResolutionProgram::from_effects(vec![
-                crate::effect::Effect::may(vec![crate::effect::Effect::put_sticker(
-                    crate::target::ChooseSpec::Source,
-                    crate::events::KeywordActionKind::Sticker,
-                )]),
-            ]),
-            choices: vec![],
-            intervening_if: Some(crate::ConditionExpr::ThisSpellPaidLabel(reference)),
-            presentation_label: None,
-        }),
-        designations: Default::default(),
-        functional_zones: vec![Zone::Battlefield],
-    };
-    crate::static_abilities::StaticAbility::grant_object_ability_for_filter(
-        crate::target::ObjectFilter::source(),
-        trigger,
-        "Sticker kicker".to_string(),
-    )
-}
-
 /// Announce every applicable granted optional-cost keyword on the spell being
 /// cast (CR 601.2b). Instances already announced by an earlier pass over the
 /// same proposal are not added again. Returns whether the spell changed.
@@ -344,9 +338,6 @@ pub(crate) fn ensure_granted_spell_keyword_optional_costs(
         for cost in new_costs {
             if cost.kind == OptionalCostKind::Offspring {
                 entry_grants.push(offspring_entry_trigger_grant(cost.reference.clone()));
-            }
-            if cost.source_label == "Sticker kicker" {
-                entry_grants.push(sticker_kicker_entry_trigger_grant(cost.reference.clone()));
             }
             if cost.source_label == ANY_AMOUNT_OF_MANA_LABEL {
                 entry_grants.push(any_amount_of_mana_entry_counters_grant(

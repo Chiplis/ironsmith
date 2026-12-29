@@ -586,10 +586,11 @@ pub fn lower_parsed_modal(
     )?;
 
     if let Some(trigger) = trigger {
+        let zones = crate::lower::base_trigger_functional_zones(&trigger);
         let mut ability = lower_parsed_ability(assemble_parsed_triggered_ability(
             trigger,
             Vec::new(),
-            vec![Zone::Battlefield],
+            zones,
             intervening_if,
             None,
             ReferenceImports::default(),

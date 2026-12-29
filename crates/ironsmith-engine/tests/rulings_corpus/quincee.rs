@@ -502,16 +502,16 @@ fn stone(c: &Case) {
             assert_eq!(g.object(y).unwrap().attached_to, None);
         }
         62876 => {
-            for reduce in [true, false] {
+            // The optional ruling predates the current unconditional
+            // wording. Check the exact discount with and without the source.
+            for calendar in [false, true] {
                 let mut g = game();
-                real(&mut g, c);
-                d.skip = !reduce;
-                announce(&mut g, &named("Grizzly Bears"), "1g", &mut d);
-                if reduce {
-                    assert_eq!(g.player(A).unwrap().mana_pool.total(), 1);
-                } else {
-                    assert_eq!(g.player(A).unwrap().mana_pool.total(), 0, "historical optional reduction");
+                if calendar {
+                    real(&mut g, c);
                 }
+                d.skip = true;
+                announce(&mut g, &named("Grizzly Bears"), "1g", &mut d);
+                assert_eq!(g.player(A).unwrap().mana_pool.total(), u32::from(calendar));
             }
         }
         62885 | 62886 => {

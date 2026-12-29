@@ -3715,7 +3715,7 @@ pub(super) fn parse_split_the_spoils_divvy_uses_splitter_then_opponent_choice() 
 
     let debug = format!("{:#?}", def.spell_effect);
     assert!(
-        debug.contains("UnlessActionEffect"),
+        debug.contains("ChooseModeEffect"),
         "expected Split the Spoils to preserve opponent pile choice as a branch, got {debug}"
     );
     assert!(
@@ -3724,7 +3724,7 @@ pub(super) fn parse_split_the_spoils_divvy_uses_splitter_then_opponent_choice() 
         "expected caster-owned pile split tagging, got {debug}"
     );
     assert!(
-        debug.contains("player: Opponent"),
+        debug.contains("filter: Opponent") && debug.contains("chooser: Some(") && debug.contains("TaggedPlayer"),
         "expected the opponent to own the final pile-selection branch, got {debug}"
     );
 

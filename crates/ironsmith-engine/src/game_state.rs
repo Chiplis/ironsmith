@@ -88,7 +88,7 @@ pub use attractions::AttractionVisitProfile;
 pub use commander_draft::{CommanderDraftBooster, CommanderDraftProduct, CommanderDraftState};
 pub use conspiracy::{
     ConspiracyDraftState, DeckConstructionColorNote, DraftCard, DraftCardView, DraftSelection,
-    DraftVisibility, deck_construction_color_choice_count, deck_construction_color_note_error,
+    DraftStepActions, DraftVisibility, deck_construction_color_choice_count, deck_construction_color_note_error,
     split_deck_construction_color_note,
 };
 pub use emperor::EmperorState;
@@ -842,6 +842,9 @@ struct CombatTransientState {
     departed_block_relations: HashSet<(ObjectId, ObjectId)>,
     attacking_roles: Vec<crate::combat_state::RetainedAttackingRole>,
     current_attacking_roles: HashMap<ObjectId, crate::combat_state::AttackingRoleId>,
+    /// Creatures made attacking after a control change whose publication
+    /// is deferred to the end of a simultaneous action.
+    pending_attacker_controllers: HashMap<ObjectId, PlayerId>,
     combat_defending_players: Vec<(PlayerId, Vec<PlayerId>)>,
     /// Soulbond pairings (stored bidirectionally: A -> B and B -> A).
     soulbond_pairs: crate::incremental::TrackedValue<HashMap<ObjectId, ObjectId>>,
@@ -946,6 +949,9 @@ struct AuxiliaryTrackingState {
     /// they were placed with. Stored object identities retain complete printed
     /// characteristics and abilities for ordinary `ObjectFilter` matching.
     draft_removed_cards: HashMap<(PlayerId, String), HashSet<ObjectId>>,
+    /// Private removals aren't objects in a player's sideboard. Only the
+    /// count by removing player and source name carries into the game.
+    draft_face_down_removals: HashMap<(PlayerId, String), usize>,
     /// Correct guesses a player made during the draft for the guessing
     /// instruction of cards with a given name ("guess that card's name",
     /// Spire Phantasm).
@@ -1455,6 +1461,9 @@ pub struct TurnStateRecords {
     /// casualty, replicate, conspire, demonstrate) still copy a spell that
     /// left the stack before they resolved, using this information.
     pub cast_spell_lki: im::HashMap<ObjectId, Arc<(Object, StackEntry)>>,
+    /// "The next spell you cast from [zone] this turn" is selected on cast,
+    /// even when a later counter or exile prevents its finishing move.
+    pub(crate) next_cast_zone_replacements: Vec<(ObjectId, PlayerId, ironsmith_core::RegisterFutureZoneReplacementEffect)>,
     /// Last known stack entry of each ability countered or otherwise removed
     /// from the stack this turn, keyed by the entry's provenance. "Copy that
     /// ability" still copies it as it last existed on the stack (CR 608.2h,
@@ -1731,6 +1740,7 @@ pub struct ChoiceStore {
     /// of "the first/second chosen type" index this sequence.
     pub chosen_basic_land_type_sequences: HashMap<ObjectId, Vec<crate::types::Subtype>>,
     /// Chosen creature types for permanents ("as this enters, choose a creature type").
+    pub(crate) creature_type_choice_origin: HashMap<ObjectId, crate::continuous::AbilityOrigin>,
     pub chosen_creature_types: HashMap<ObjectId, crate::types::Subtype>,
     /// "Each player chooses a creature type" with a follow-up that reads
     /// that participant's own choice rather than the union of choices.
@@ -3486,6 +3496,9 @@ pub struct RestrictionEffectInstance {
     pub source: ObjectId,
     pub iterated_player: Option<PlayerId>,
     pub starts_next_turn_of: Option<PlayerId>,
+    /// For "during its controller's next turn", follow the affected object
+    /// until the required turn starts, even if it changes controllers.
+    pub next_turn_object: Option<ObjectId>,
     pub starts_in_added_combat: Option<u64>,
     /// Pending queue slot, remapped or discarded together with its extra turn.
     pub bound_extra_turn_index: Option<usize>,
@@ -5596,6 +5609,8 @@ pub struct StackEntry {
     /// This supports resolution-time references like `sacrifice_cost_0`.
     pub tagged_objects:
         std::collections::HashMap<crate::tag::TagKey, Vec<crate::snapshot::ObjectSnapshot>>,
+    /// Player references inherited by a reflexive trigger from its parent.
+    pub tagged_players: HashMap<crate::tag::TagKey, Vec<PlayerId>>,
     /// Outcomes preserved from cost effects labeled with `WithIdEffect`.
     pub effect_outcomes:
         std::collections::HashMap<crate::effect::EffectId, crate::effect::EffectOutcome>,
@@ -5666,6 +5681,7 @@ impl StackEntry {
             crew_contributors: Vec::new(),
             saddle_contributors: Vec::new(),
             tagged_objects: std::collections::HashMap::new(),
+            tagged_players: std::collections::HashMap::new(),
             effect_outcomes: std::collections::HashMap::new(),
         }
     }
@@ -5720,6 +5736,7 @@ impl StackEntry {
             crew_contributors: Vec::new(),
             saddle_contributors: Vec::new(),
             tagged_objects: std::collections::HashMap::new(),
+            tagged_players: std::collections::HashMap::new(),
             effect_outcomes: std::collections::HashMap::new(),
         }
     }
@@ -6895,6 +6912,13 @@ impl GameState {
         self.mark_continuous_state_dirty();
     }
 
+    pub(crate) fn draft_noted_card_names(&self, player: PlayerId, card_name: &str) -> &[String] {
+        self.auxiliary_tracking.draft_noted_names
+            .get(&(player, normalize_draft_note_card_name(card_name)))
+            .map(Vec::as_slice)
+            .unwrap_or_default()
+    }
+
     /// Whether `name` is one `player` noted while drafting cards named
     /// `card_name`. Outside a draft nothing is noted.
     pub fn draft_noted_name_matches(
@@ -7267,6 +7291,15 @@ impl GameState {
             .draft_removed_cards
             .get(&key)
             .map_or(0, |cards| cards.len())
+            + self.auxiliary_tracking.draft_face_down_removals.get(&key).copied().unwrap_or(0)
+    }
+
+    pub(crate) fn removed_draft_cards(&self, player: PlayerId, name: &str) -> impl Iterator<Item = &crate::object::Object> {
+        let mut cards = self.auxiliary_tracking.draft_removed_cards
+            .get(&(player, normalize_draft_note_card_name(name)))
+            .into_iter().flatten().copied().collect::<Vec<_>>();
+        cards.sort_unstable();
+        cards.into_iter().filter_map(move |id| self.object(id))
     }
 
     pub(crate) fn removed_from_draft_card_matches(
@@ -7568,7 +7601,9 @@ impl GameState {
         self.object_annotations_mut().object_stickers.entry(stable_id).or_default().push(StickerMarker {
             action: KeywordActionKind::ArtSticker, name_letter_count: None, name: None, sticker_id: Some(sticker_id),
             name_effect: None, ability_effects: Vec::new(), power_toughness: None,
-        }); Some(())
+        });
+        self.mark_continuous_state_dirty();
+        Some(())
     }
 
     /// Register a physical P/T sticker from an accessible sheet.
@@ -10264,6 +10299,7 @@ impl GameState {
                 source,
                 iterated_player,
                 starts_next_turn_of,
+                next_turn_object: None,
                 starts_in_added_combat: None,
                 bound_extra_turn_index: None,
                 tagged_objects,
@@ -10289,11 +10325,26 @@ impl GameState {
             }
         }
         let had_restrictions = !self.effect_store.restriction_effects.is_empty();
+        let pending_controllers = self.effect_store.restriction_effects.iter().enumerate()
+            .filter_map(|(index, effect)| {
+                let object = effect.next_turn_object?;
+                Some((index, self.controller_of_id(object)))
+            }).collect::<Vec<_>>();
+        for (index, controller) in pending_controllers {
+            let effect = &mut self.effect_store.restriction_effects[index];
+            if let Some(controller) = controller {
+                effect.starts_next_turn_of = Some(controller);
+            } else {
+                effect.starts_next_turn_of = None;
+                effect.expires_end_of_turn = current_turn.saturating_sub(1);
+            }
+        }
         for effect in &mut self.effect_store.restriction_effects {
             if effect
                 .starts_next_turn_of
                 .is_some_and(|player| active_players.contains(&player))
             {
+                effect.next_turn_object = None;
                 effect.starts_next_turn_of = None;
                 if matches!(effect.duration, crate::effect::Until::EndOfTurn) {
                     effect.expires_end_of_turn = current_turn;
@@ -13140,15 +13191,15 @@ impl GameState {
     /// 121.1), or the bottom while a draw-from-bottom rule applies to them.
     pub fn next_draw_card(&self, player: PlayerId) -> Option<ObjectId> {
         let library = &self.player(player)?.library;
-        if self
-            .effect_store
-            .cant_effects
-            .draws_from_bottom
-            .contains(&player)
-        {
-            library.first().copied()
+        // CR 111.8: tokens that left the battlefield cannot move again.
+        // They may still be in the library until the next SBA check.
+        let mut cards = library.iter().copied().filter(|id| {
+            self.object(*id).is_some_and(|o| o.kind == crate::object::ObjectKind::Card)
+        });
+        if self.effect_store.cant_effects.draws_from_bottom.contains(&player) {
+            cards.next()
         } else {
-            library.last().copied()
+            cards.next_back()
         }
     }
 

@@ -1764,6 +1764,24 @@ pub(crate) fn check_triggers_batch(
         })
         .collect::<Vec<_>>();
     suppress_lookback_triggers_of_batch_departures(game, trigger_events, &view, &mut batches);
+    // CR 603.6a. Pending events can span several sequential instructions.
+    // An observer entering in a later instruction cannot see an earlier
+    // entry. Keep simultaneous entrants, including separate event envelopes.
+    let mut later_entries = std::collections::HashMap::new();
+    for (event, triggers) in trigger_events.iter().zip(&mut batches).rev() {
+        if let Some(change) = event.downcast::<crate::events::ZoneChangeEvent>()
+            && change.is_etb()
+        {
+            triggers.retain(|trigger| {
+                later_entries.get(&trigger.source).is_none_or(|batch|
+                    change.destination_objects().contains(&trigger.source)
+                    || (event.simultaneous_batch().is_some() && *batch == event.simultaneous_batch()))
+            });
+            for &id in change.destination_objects() {
+                later_entries.insert(id, event.simultaneous_batch());
+            }
+        }
+    }
 
     // CR 805.4d does not turn an ordinary "each upkeep" trigger into one
     // trigger per teammate. Multiple events produce multiple triggers only
@@ -2874,6 +2892,11 @@ fn trigger_instance_events(
     trigger_event: &TriggerEvent,
     ctx: &TriggerContext<'_>,
 ) -> Vec<TriggerEvent> {
+    if let Some(qualified) = trigger.downcast_ref::<crate::triggers::ConditionQualifiedTrigger>()
+        && let Some(draws) = qualified.matching_draws(trigger_event, ctx)
+    {
+        return draws;
+    }
     if let Some(mana) = trigger_event.downcast::<crate::events::ManaAddedEvent>()
         && mana.controller != mana.player
         && let Some(player) = trigger.mana_trigger_player(trigger_event, ctx)
@@ -3059,7 +3082,7 @@ fn presentation_labeled_snapshot_trigger_is_active(
     };
 
     // CR 716.2: class levels are a designation, not level counters.
-    game.class_level(source.object_id) >= level
+    source.class_level.max(game.class_level(source.object_id)) >= level
 }
 
 /// CR 603.10a: a look-back zone-change trigger is checked against the game
@@ -3827,6 +3850,13 @@ fn check_triggers_with_view_and_registry(
             {
                 continue;
             }
+            if matches!(reference.kind, crate::cost::OptionalCostKind::GrantedConspire)
+                && !crate::granted_spell_keywords::conspire_grant_still_applies(
+                    game, cast.spell, cast.caster, reference,
+                )
+            {
+                continue;
+            }
             let copy_effect_id = crate::effect::EffectId(0);
             let ability = TriggeredAbility {
                 trigger: Trigger::you_cast_this_spell(),
@@ -3918,6 +3948,19 @@ fn check_triggers_with_view_and_registry(
     // even if state-based actions remove that source before announcement.
     // Scope the binding to this trigger, leaving the shared event intact.
     for entry in &mut triggered {
+        // "A player puts" refers to the actor of the move. A replacement
+        // can change the entrant's controller without changing that actor.
+        if let Some(ironsmith_core::trigger_model::TriggerKind::ZoneChange(change)) =
+            entry.ability.trigger.compiled_model().map(|model| &model.kind)
+            && change.filter.as_ref().is_some_and(|filter| filter.has_player_puts_onto_battlefield_surface())
+            && let Some(movement) = entry.triggering_event.downcast::<crate::events::ZoneChangeEvent>()
+            && movement.to == Zone::Battlefield
+            && let Some(actor) = movement.cause.source_controller
+        {
+            let mut tags = entry.triggering_event.player_tags().clone();
+            tags.insert(crate::tag::ENTRY_ACTOR_TAG.into(), vec![actor]);
+            entry.triggering_event = entry.triggering_event.clone().with_player_tags(tags);
+        }
         let players = game.chosen_players(entry.source);
         if !players.is_empty() {
             let mut tags = entry.triggering_event.player_tags().clone();
@@ -4750,12 +4793,24 @@ pub fn check_delayed_triggers_for_simultaneous_events(
                             {
                                 let attachment_hosts =
                                     crate::effects::helpers::attachment_host_reference_tags(&delayed.effects);
+                                let mut combat_history = Vec::new();
                                 for (tag, snapshots) in &mut tagged {
                                     // Pre-move history is last-known information
                                     // (CR 608.2h), never an object the trigger
                                     // affects, so it survives the zone change.
                                     if tag.as_str().starts_with("__pre_move_history__") {
                                         continue;
+                                    }
+                                    // Keep departed combatants for historical predicates
+                                    // only. They remain invalid for actions on the live tag.
+                                    if snapshots.iter().any(|s| s.zone == Zone::Battlefield
+                                        && !game.battlefield.contains(&s.object_id)
+                                        && (game.creature_blocked_this_turn(s.object_id)
+                                            || game.creature_was_blocked_this_turn(s.object_id)))
+                                    {
+                                        combat_history.push((crate::tag::TagKey::from(
+                                            format!("__pre_move_history__{}", tag.as_str())
+                                        ), snapshots.clone()));
                                     }
                                     snapshots.retain(|snapshot| {
                                         game.find_object_by_stable_id(snapshot.stable_id)
@@ -4766,6 +4821,9 @@ pub fn check_delayed_triggers_for_simultaneous_events(
                                                     .is_some_and(|last| last.zone == snapshot.zone
                                                         && last.stable_id == snapshot.stable_id))
                                     });
+                                }
+                                for (tag, history) in combat_history {
+                                    tagged.entry(tag).or_insert(history);
                                 }
                             }
                             for (tag, snapshots) in tagged_objects_for_matched_trigger(
@@ -5440,12 +5498,12 @@ pub fn verify_intervening_if_at_resolution_checked(
         trigger_identity, optional_costs_paid, true, None)
 }
 
-pub(crate) fn verify_intervening_if_at_resolution_with_memory_owner_checked(
+pub(crate) fn verify_intervening_if_at_resolution_with_context_checked(
     game:&GameState,condition:&crate::ConditionExpr,controller:PlayerId,event:&TriggerEvent,
     source:ObjectId,identity:Option<TriggerIdentity>,paid:Option<&crate::cost::OptionalCostsPaid>,
-    owner:Option<&crate::linked_exile::LinkedExileOwner>,
+    resolution: &crate::effects::ExecutionContext,
 )->Result<bool,crate::effects::ExecutionError>{
-    verify_intervening_if_checked_impl(game,condition,controller,event,source,identity,paid,true,owner)
+    verify_intervening_if_checked_impl(game,condition,controller,event,source,identity,paid,true,Some(resolution))
 }
 
 fn verify_intervening_if_checked_impl(
@@ -5457,7 +5515,7 @@ fn verify_intervening_if_checked_impl(
     trigger_identity: Option<TriggerIdentity>,
     optional_costs_paid: Option<&crate::cost::OptionalCostsPaid>,
     triggering_object_current: bool,
-    memory_owner:Option<&crate::linked_exile::LinkedExileOwner>,
+    resolution: Option<&crate::effects::ExecutionContext>,
 ) -> Result<bool, crate::effects::ExecutionError> {
     let defending_player = if event.kind() == crate::events::traits::EventKind::CreatureAttacked {
         event
@@ -5531,7 +5589,7 @@ fn verify_intervening_if_checked_impl(
             ..Default::default()
         },
     };
-    crate::condition_eval::evaluate_condition_external_with_memory_owner_checked(game, condition, &eval_ctx, optional_costs_paid,memory_owner)
+    crate::condition_eval::evaluate_condition_external_with_resolution_checked(game, condition, &eval_ctx, optional_costs_paid, resolution)
 }
 
 #[cfg(test)]

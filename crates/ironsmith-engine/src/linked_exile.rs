@@ -88,7 +88,12 @@ impl LinkedExileOwner {
         pair: Option<LinkedExilePair>,
         origin: Option<&AbilityOrigin>,
     ) -> Option<Self> {
-        if pair.is_none() && let Some(origin @ AbilityOrigin::Borrowed { .. }) = origin {
+        // An unstamped pool on a copied text box also belongs to that
+        // acquisition. Recopying the same donor creates a fresh owner.
+        if pair.is_none() && let Some(origin) = origin
+            && (matches!(origin, AbilityOrigin::Borrowed { .. })
+                || matches!(origin, AbilityOrigin::Effect { effect, .. } if effect.defines_rules_text()))
+        {
             // A separate namespace for legacy source-wide readers. Explicit
             // compiled pairs always retain their own definition and slot.
             return Some(Self {
@@ -101,6 +106,66 @@ impl LinkedExileOwner {
             });
         }
         Self::capture(host, pair, origin)
+    }
+
+    /// A transforming permanent keeps its identity. For a single printed
+    /// exile activation on one face and a linked return on the other, use a
+    /// shared acquisition even when the two faces were compiled separately.
+    pub(crate) fn across_faces(
+        game: &crate::game_state::GameState,
+        entry: &crate::game_state::StackEntry,
+    ) -> Option<Self> {
+        use crate::ability::AbilityKind;
+        use crate::effects::{ExileEffect, MoveToZoneEffect, TaggedEffect};
+        let Some(AbilityOrigin::Printed(slot)) = &entry.activation_origin else { return None };
+        let host = entry.object_id;
+        let source = game.object(host)?;
+        if source.linked_face_layout != crate::card::LinkedFaceLayout::TransformLike {
+            return None;
+        }
+        let other = game.linked_face_definition_by_name_or_id(
+            source.other_face_name.as_deref(), source.other_face,
+        )?;
+        if !other.card.transforming_dfc { return None; }
+        let roles = |abilities: &[crate::ability::Ability]| {
+            let mut producers = Vec::new();
+            let mut readers = Vec::new();
+            for (index, ability) in abilities.iter().enumerate() {
+                let AbilityKind::Activated(ability) = &ability.kind else { continue };
+                if ability.effects.linked_exile_pair.is_some() { continue; }
+                for effect in ability.effects.flattened_default_effects() {
+                    let inner = effect.downcast_ref::<TaggedEffect>()
+                        .map_or(effect, |tagged| tagged.effect.as_ref());
+                    if inner.downcast_ref::<ExileEffect>().is_some() {
+                        producers.push(index);
+                    }
+                    if let Some(movement) = inner.downcast_ref::<MoveToZoneEffect>()
+                        && matches!(movement.target.base(), crate::target::ChooseSpec::Object(filter)
+                            if filter.zone == Some(crate::zone::Zone::Exile)
+                                && filter.tagged_constraints.iter().any(|constraint|
+                                    constraint.tag.as_str() == crate::tag::SOURCE_EXILED_TAG
+                                    && constraint.relation == crate::filter::TaggedOpbjectRelation::IsTaggedObject))
+                    {
+                        readers.push(index);
+                    }
+                }
+            }
+            (producers, readers)
+        };
+        let (front, back) = (roles(&source.abilities), roles(&other.abilities));
+        let producer = match (front.0.as_slice(), front.1.as_slice(), back.0.as_slice(), back.1.as_slice()) {
+            ([producer], [], [], [_]) if producer == slot => *producer,
+            ([], [reader], [producer], []) if reader == slot => *producer,
+            _ => return None,
+        };
+        Some(Self {
+            host,
+            pair: LinkedExilePair {
+                definition: ironsmith_core::LinkedExileDefinition(*b"ironsmith-cross-face-exile-v1___"),
+                pair: producer as u32,
+            },
+            acquisition: LinkedExileAcquisition::Printed,
+        })
     }
 
     pub fn capture(host: ObjectId, pair: Option<LinkedExilePair>, origin: Option<&AbilityOrigin>) -> Option<Self> {

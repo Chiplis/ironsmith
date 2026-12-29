@@ -103,6 +103,13 @@ impl crate::effects::TargetingCapability for PutCountersEffect {
     fn supports_additional_target_role(&self,spec:&ChooseSpec)->bool {self.target==*spec}
 
     fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        // Blight chooses a creature as the action is performed (CR 701.68).
+        // A later reflexive trigger announces its own targets separately.
+        if self.completion_action == Some(crate::events::KeywordActionKind::Blight)
+            && !self.target.is_target()
+        {
+            return None;
+        }
         Some(&self.target)
     }
 
@@ -676,6 +683,16 @@ fn resolve_counter_inputs(
         // on their own creature (CR 701.68a), so "whenever you put counters"
         // (Nest of Scarabs) credits that player, not the ability's controller.
         let mut cause = ctx.cause.clone();
+        if effect.placer_from_trigger {
+            // Match CounterPutOnTrigger's attribution, including CR 122.6a
+            // for placements with no named player.
+            cause.source_controller = ctx.triggering_event.as_ref().and_then(|event| {
+                if let Some(placed) = event.downcast::<crate::events::other::CounterPlacedEvent>() {
+                    return game.object(placed.permanent).map(|obj| game.controller_of(obj));
+                }
+                event.downcast::<crate::events::other::MarkersChangedEvent>()?.source_controller
+            });
+        }
         if effect.completion_action == Some(crate::events::KeywordActionKind::Blight)
             && let Some(performer) = ctx.iteration.iterated_player
         {
@@ -1150,11 +1167,13 @@ fn counter_action_completed_outputs_in_group(
     batch: Option<crate::provenance::ProvNodeId>,
 ) -> Result<crate::effects::CompletedEffectOutputs, ExecutionError> {
     let mut outputs = outputs;
-    if matches!(effect.amount, Value::Fixed(1)) && effect.completion_action.is_none() {
+    if matches!(effect.amount, Value::Fixed(_)) && amount > 0
+        && (amount == 1 || effect.target.is_single()) && effect.completion_action.is_none()
+    {
         let placed = u32::try_from(outputs.outcome.count_or_zero()).unwrap_or_default();
-        if placed > 1 {
+        if placed / amount != 1 {
             outputs.outcome = outputs.outcome.with_execution_fact(
-                ExecutionFact::SingularCounterPlacements(placed),
+                ExecutionFact::CounterPlacementGroups(placed / amount),
             );
         }
     }
@@ -1186,6 +1205,22 @@ fn counter_action_completed_outputs_in_group(
 }
 
 impl CostExecutableEffect for PutCountersEffect {
+    fn cost_choice_candidate_is_eligible(
+        &self,
+        game: &GameState,
+        _execution: &mut ExecutionContext,
+        _reason: crate::costs::PaymentReason,
+        tag: &crate::tag::TagKey,
+        object: ObjectId,
+    ) -> Option<bool> {
+        let consumes = match self.target.base() {
+            ChooseSpec::Tagged(target) => target == tag,
+            ChooseSpec::Object(filter) => crate::game_loop::tagged_filter_matches(filter, tag),
+            _ => false,
+        };
+        consumes.then(|| can_receive_payment_counters(self, game, object))
+    }
+
     fn can_execute_as_cost(
         &self,
         game: &GameState,

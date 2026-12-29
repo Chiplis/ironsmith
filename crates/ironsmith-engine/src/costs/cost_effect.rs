@@ -432,6 +432,15 @@ fn tagged_choice_consumer_cost_precheck(
             "cost consumer has no bound choice".into(),
         )));
     };
+    if let Some(placement) = effect.downcast_ref::<crate::effects::PutCountersEffect>()
+        && !matches!(placement.amount, crate::effect::Value::Fixed(0))
+        && chosen.iter().any(|snapshot|
+            !game.can_have_counter_type_placed(snapshot.object_id, placement.counter_type))
+    {
+        return Some(Err(CostPaymentError::Other(
+            "chosen object cannot receive the required counters".into(),
+        )));
+    }
     if chosen.iter().all(|snapshot| {
         game.object(snapshot.object_id)
             .is_some_and(|object| object.zone == snapshot.zone)

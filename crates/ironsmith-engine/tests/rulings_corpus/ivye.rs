@@ -985,6 +985,11 @@ fn trials(c: &Case) {
                         })
                         .collect()
                 }
+                fn decide_objects(&mut self, g: &GameState, c: &SelectObjectsContext) -> Vec<ObjectId> {
+                    let returned = g.battlefield[0];
+                    assert!(c.candidates.iter().any(|o| o.id == returned && o.legal));
+                    vec![returned]
+                }
                 fn decide_distribute(
                     &mut self,
                     g: &GameState,

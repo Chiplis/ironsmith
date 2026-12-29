@@ -1139,6 +1139,10 @@ pub(super) fn apply_admitted_priority_action(
             if let Some(activator) = game.turn.priority_player {
                 game.record_activation_for_fragmented_loop(activator, *source, *ability_index);
             }
+            // Discovery used a refreshed view. Recheck the same granted
+            // abilities, payment permissions and target restrictions.
+            game.refresh_continuous_state()
+                .map_err(crate::effects::ExecutionError::ContinuousDiscovery)?;
             // Re-check activation legality at execution time so stale actions can’t
             // bypass constraints discovered after action discovery.
             if game.object(*source).is_some() {
@@ -1181,11 +1185,6 @@ pub(super) fn apply_admitted_priority_action(
             // Save checkpoint before starting the action chain
             // This allows rollback if the player makes an invalid choice
             state.save_checkpoint(game);
-            // CR 115.4 / 702.16b: target legality must see current
-            // restrictions (e.g. player protection) the same way the legal
-            // action query did.
-            game.refresh_continuous_state()
-                .map_err(crate::effects::ExecutionError::ContinuousDiscovery)?;
             game.begin_exhaust_activation(*source, *ability_index);
 
             // Get the ability cost, effects, tracking info, and source info for the stack entry
@@ -1503,6 +1502,14 @@ pub(super) fn apply_admitted_priority_action(
                     pips_to_announce,
                 );
 
+                // A fixed replacement price can remove a cycling cost's X
+                // without removing the discard or the cycle keyword event.
+                // The event and all its triggers see zero (CR 107.3).
+                if !activation_cost_has_x && pending.alternative_cost_branches.is_empty()
+                    && base_cost.mana_cost().is_some_and(|mana| mana.has_x())
+                {
+                    pending.x_value = Some(0);
+                }
                 pending.announced_cost = Some(super::priority_state::AnnouncedActivationCost {
                     ability: announced_ability,
                     facts: announced_facts,
@@ -1972,12 +1979,24 @@ pub(super) fn apply_targets_response(
     })?;
 
     let prompt_count = pending.active_target_requirement_count.max(1);
-    let requirements = pending
+    let mut requirements = pending
         .remaining_requirements
         .iter()
         .take(prompt_count)
         .cloned()
         .collect::<Vec<_>>();
+    if let Some(&Target::Player(player)) = targets.iter().find(|target| matches!(target, Target::Player(_)))
+        && targets.iter().filter(|target| matches!(target, Target::Player(_))).count() == 1
+    {
+        for requirement in &mut requirements {
+            if let Some(bound) = super::targeting::player_dependent_target_maximum(
+                game, pending.spell_id, pending.caster, &requirement.spec, Some(player),
+            ) {
+                let cap = bound.saturating_add(requirement.additional_target_budget);
+                requirement.max_targets = Some(requirement.max_targets.unwrap_or(cap).min(cap));
+            }
+        }
+    }
     let assignments =
         match build_target_assignments(&requirements, targets, pending.chosen_targets.len()) {
             Ok(assignments) => assignments,
@@ -2235,6 +2254,20 @@ pub(super) fn apply_x_value_response(
                 assign_pending_activation_cost(game, &mut pending, &locked_cost, decision_maker)?;
             }
         }
+
+        // The initial target domains were captured before X was known.
+        // Recompute the complete declarations now, so both the prompt and
+        // its stored validation see the announced X (including nonmana X).
+        pending.remaining_requirements =
+            super::targeting::extract_target_requirements_with_modes_and_announcements(
+                game,
+                pending.effects.flattened_default_effects(),
+                pending.activator,
+                Some(pending.source),
+                pending.chosen_modes.as_deref(),
+                Some(&pending.tagged_objects),
+                pending.counter_removal_declaration,
+            );
 
         // Modes have already been announced. Continue with payment-symbol
         // announcements, targets, and the locked payment transaction.

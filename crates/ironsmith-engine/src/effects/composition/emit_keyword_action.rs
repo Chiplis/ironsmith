@@ -217,8 +217,25 @@ impl EffectExecutor for KeywordActionCompletion {
 pub(super) struct PublishKeywordActionCompletion(pub(super) TriggerEvent);
 
 crate::effect_defaults!(PublishKeywordActionCompletion => PublishKeywordActionCompletion;
-    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+    EffectStructure, TargetingCapability, CostCapability, ManaProductionCapability, EffectForecast
 );
+
+impl crate::effects::PreparedActionCapability for PublishKeywordActionCompletion {
+    fn supports_simultaneous_player_action(&self) -> bool { true }
+
+    fn prepare_simultaneous_player_action(
+        &self,
+        _game: &GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<Box<dyn crate::effects::SimultaneousEffectProposal>, ExecutionError> {
+        // The mode selection has already frozen the player and event. Publish
+        // it only when the simultaneous action actually commits.
+        Ok(Box::new(crate::effects::DeferredPlayerActionProposal {
+            effect: crate::effect::Effect::new(self.clone()),
+            iterated_player: ctx.iteration.iterated_player,
+        }))
+    }
+}
 
 impl EffectExecutor for PublishKeywordActionCompletion {
     #[crate::effects::project_effect_outcome]

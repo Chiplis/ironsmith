@@ -535,9 +535,11 @@ impl EffectExecutor for RetargetStackObjectEffect {
             // "Choose new targets" may leave targets unchanged (CR 115.7d);
             // "change the target" must pick a new legal one if it can
             // (CR 115.7a).
-            let keep_unchanged =
-                (matches!(self.mode, RetargetMode::All) && !self.require_change)
-                    || matches!(self.mode, RetargetMode::One);
+            // Random reselection draws only from currently legal targets.
+            // An old, illegal target may stay only if no legal choice exists.
+            let keep_unchanged = !self.random_targets
+                && ((matches!(self.mode, RetargetMode::All) && !self.require_change)
+                    || matches!(self.mode, RetargetMode::One));
             let Some(slots) = stack_entry_retarget_requirements(game, &entry, keep_unchanged)?
             else {
                 continue;

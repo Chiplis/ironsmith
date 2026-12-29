@@ -503,16 +503,19 @@ pub(super) fn run(c: &Case) {
                     .loyalty(4)
                     .build();
                 let w = place(&mut g, &other, A);
-                let e = entry(
-                    &g,
-                    s,
-                    true,
-                    0,
-                    vec![Target::Object(if yes { x } else { w })],
-                );
+                // The delayed trigger asks for the planeswalkers at end step.
+                let e = entry(&g, s, true, 0, vec![]);
                 g.push_to_stack(e);
                 resolve(&mut g, true);
-                end(&mut g);
+                let mut q = TriggerQueue::new();
+                TurnRunner::from_state_for_sync(State::EndStep)
+                    .advance(&mut g, &mut q)
+                    .unwrap();
+                let chosen = if yes { x } else { w };
+                put_triggers_on_stack_with_dm(&mut g, &mut q, &mut Pick(chosen)).unwrap();
+                assert_eq!(g.stack.last().unwrap().targets, vec![Target::Object(chosen)]);
+                resolve(&mut g, true);
+                assert_eq!(g.is_phased_out(w), !yes);
                 assert_eq!(g.is_phased_out(x), yes);
                 assert_eq!(g.current_controller(y), Some(if yes { B } else { A }))
             }

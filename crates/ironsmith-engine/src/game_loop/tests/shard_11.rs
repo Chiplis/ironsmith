@@ -2680,12 +2680,18 @@ pub(super) fn test_split_the_spoils_opponent_can_take_the_split_pile_into_hand()
     }
 
     impl DecisionMaker for SplitTheSpoilsDecisionMaker {
-        fn decide_boolean(
+        fn decide_options(
             &mut self,
             _game: &GameState,
-            _ctx: &crate::decisions::context::BooleanContext,
-        ) -> bool {
-            self.choose_split_pile
+            ctx: &crate::decisions::context::SelectOptionsContext,
+        ) -> Vec<usize> {
+            if !ctx.player_choices.is_empty() {
+                assert_eq!(ctx.player, self.caster);
+                return vec![ctx.player_choices.iter().position(|p| *p == self.opponent).unwrap()];
+            }
+            assert_eq!(ctx.player, self.opponent);
+            assert_eq!(ctx.options.len(), 2);
+            vec![ctx.options[usize::from(!self.choose_split_pile)].index]
         }
 
         fn decide_objects(
@@ -2811,12 +2817,18 @@ pub(super) fn test_split_the_spoils_opponent_can_take_the_other_pile_into_hand()
     }
 
     impl DecisionMaker for SplitTheSpoilsDecisionMaker {
-        fn decide_boolean(
+        fn decide_options(
             &mut self,
             _game: &GameState,
-            _ctx: &crate::decisions::context::BooleanContext,
-        ) -> bool {
-            self.choose_split_pile
+            ctx: &crate::decisions::context::SelectOptionsContext,
+        ) -> Vec<usize> {
+            if !ctx.player_choices.is_empty() {
+                assert_eq!(ctx.player, self.caster);
+                return vec![ctx.player_choices.iter().position(|p| *p == self.opponent).unwrap()];
+            }
+            assert_eq!(ctx.player, self.opponent);
+            assert_eq!(ctx.options.len(), 2);
+            vec![ctx.options[usize::from(!self.choose_split_pile)].index]
         }
 
         fn decide_objects(

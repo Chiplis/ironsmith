@@ -2305,6 +2305,7 @@ fn normalized_choice_collection_object_kind(
     kind.controller = None;
     kind.owner = None;
     kind.other = false;
+    kind.set_conjunctive_set_surface(false);
     kind.tagged_constraints.clear();
     kind
 }
@@ -2437,6 +2438,26 @@ fn direct_destroy_consumes_choice_collection(effect: &EffectAst) -> bool {
 /// reserved chosen-set tag preserves every iteration. A surface `all other`
 /// destroy is then made explicit as the complement of that same union.
 fn bind_quantified_choice_collections_to_destroy_followups(effects: &mut [EffectAst]) {
+    // "Choose a creature or planeswalker, then destroy all other
+    // creatures and planeswalkers" retains the comma-then coordination.
+    for effect in effects.iter_mut() {
+        if let EffectAst::Coordination(coordination) = effect {
+            let mut members: Vec<_> = coordination.effects_mut().collect();
+            if let [producer, consumer] = members.as_mut_slice()
+                && let Some(tag) = common_object_choice_tag(std::slice::from_ref(peel_single_source_sentence(producer)))
+                && let Some(filter) = direct_destroy_filter_mut(consumer)
+                && filter.other && filter.tagged_constraints.is_empty()
+                && choice_collection_producer_matches_object_kind(
+                    producer, &normalized_choice_collection_object_kind(filter),
+                )
+            {
+                filter.other = false;
+                filter.tagged_constraints.push(crate::filter::TaggedObjectConstraint {
+                    tag, relation: crate::filter::TaggedOpbjectRelation::IsNotTaggedObject,
+                });
+            }
+        }
+    }
     for consumer_index in 1..effects.len() {
         if !direct_destroy_consumes_choice_collection(&effects[consumer_index]) {
             continue;

@@ -252,6 +252,16 @@ fn execute_surveil_body(
                         .map(|object| ObjectSnapshot::from_object(object, game))
                 })
                 .collect::<Vec<_>>();
+            // Record the resulting incarnations. A card kept on top and
+            // later milled is a different object from the one surveilled.
+            let mut surveilled_snapshots = surveilled_snapshots;
+            for moved in &put_into_graveyard {
+                if let Some(seen) = surveilled_snapshots.iter_mut()
+                    .find(|seen| seen.stable_id == moved.stable_id)
+                {
+                    *seen = moved.clone();
+                }
+            }
             ctx.set_tagged_objects(
                 TagKey::from(SURVEIL_PUT_INTO_GRAVEYARD_TAG),
                 put_into_graveyard,

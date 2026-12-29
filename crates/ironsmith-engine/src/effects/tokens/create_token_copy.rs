@@ -485,6 +485,23 @@ fn prepare_single_token_copy_proposal(
         let ChooseSpec::Tagged(tag) = effect.target.base() else {
             return None;
         };
+        // “That card” in a dies trigger refers to the graveyard
+        // incarnation. A subsequent exile must not restore battlefield
+        // copy effects. Follow only this trigger's exact arrival.
+        if matches!(effect.target.source_reference_surface(),
+            Some(crate::target::SourceReferenceSurface::ThisPermanentType(noun)) if noun == "that card")
+            && let Some(change) = ctx.triggering_event.as_ref()
+                .and_then(|event| event.downcast::<crate::events::ZoneChangeEvent>())
+            && change.to == Zone::Graveyard
+            && let Some(tagged) = ctx.get_tagged(tag.as_str())
+            && let Some(snapshot) = change.result_objects.iter().find_map(|id| {
+                game.source_last_known_snapshot(*id)
+                    .or_else(|| change.destination_snapshot(*id))
+                    .filter(|snapshot| snapshot.stable_id == tagged.stable_id && snapshot.zone == Zone::Graveyard)
+            })
+        {
+            return Some(snapshot.clone());
+        }
         let left_battlefield = |snapshot: &&ObjectSnapshot| {
             snapshot.zone == Zone::Battlefield
                 && game
@@ -2324,7 +2341,7 @@ mod tests {
             "zone change should create a new object id"
         );
 
-        let effect = CreateTokenCopyEffect::one(ChooseSpec::creature());
+        let effect = CreateTokenCopyEffect::one(ChooseSpec::target(ChooseSpec::creature()));
         let result = effect.execute(&mut game, &mut ctx).unwrap();
 
         if let crate::effect::OutcomeValue::Objects(ids) = result.value {

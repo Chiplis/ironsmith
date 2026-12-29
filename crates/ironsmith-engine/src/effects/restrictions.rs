@@ -116,6 +116,14 @@ fn collapse_tagged_filter_to_specific_objects(
         })
         .collect::<Vec<_>>();
 
+    // An explicitly empty selection ("up to one") cannot be rebound
+    // to the source or to another unrelated tag in this instruction.
+    if object_ids.is_empty() && filter.tagged_constraints.iter().any(|constraint|
+        ctx.get_tagged_all(&constraint.tag).is_some_and(Vec::is_empty))
+    {
+        return filter.clone();
+    }
+
     if object_ids.is_empty()
         && let Some(source) = restriction_source_object(game, ctx).filter(|source| {
             game.object(*source)
@@ -176,8 +184,10 @@ fn bind_restriction_target_players(
                 // the player a tagged object names is fixed as it resolves.
                 || matches!(
                     reference,
-                    crate::target::PlayerFilter::ControllerOf(crate::target::ObjectRef::Tagged(_))
-                        | crate::target::PlayerFilter::AliasedControllerOf(crate::target::ObjectRef::Tagged(_))
+                    crate::target::PlayerFilter::ControllerOf(
+                        crate::target::ObjectRef::Tagged(_) | crate::target::ObjectRef::Target)
+                        | crate::target::PlayerFilter::AliasedControllerOf(
+                            crate::target::ObjectRef::Tagged(_) | crate::target::ObjectRef::Target)
                 )
                 // "creatures that player controls don't untap" after a clash
                 // (Pollen Lullaby): the clashed opponent is a tagged player
@@ -1097,6 +1107,14 @@ impl EffectExecutor for CantEffect {
                 tagged_objects: ctx.tagged_objects.clone(),
                 through_next_turn: self.duration_surface == ironsmith_core::RestrictionDurationSurface::ThisTurnAndNextTurn,
             }.register(game, ctx);
+            if let RestrictionStart::NextTurn(crate::target::PlayerFilter::ControllerOf(
+                crate::target::ObjectRef::Tagged(tag),
+            )) = &self.start
+                && let Some(subject) = ctx.get_tagged(tag.as_str())
+                && let Some(added) = game.effect_store.restriction_effects.last_mut()
+            {
+                added.next_turn_object = Some(subject.object_id);
+            }
         }
         game.update_cant_effects();
         Ok(EffectOutcome::resolved())

@@ -458,6 +458,12 @@ pub(super) fn predicate_matches_with_context(
             .sum();
         return drawn >= surface.required_count.unwrap_or(1);
     }
+    // An "unless" clause may have exited its payer scope. The single
+    // target player remains bound for the next sentence.
+    let that_player = ctx.iteration.iterated_player.or_else(|| match ctx.targets.as_slice() {
+        [crate::effects::ResolvedTarget::Player(player)] => Some(*player),
+        _ => None,
+    });
     if surface.filter == crate::target::ObjectFilter::default()
         && surface.required_count.is_none()
         && surface.shared_characteristic.is_none()
@@ -465,7 +471,7 @@ pub(super) fn predicate_matches_with_context(
         let player = match surface.actor {
             crate::effect::PriorEffectResultActor::You => Some(ctx.controller),
             crate::effect::PriorEffectResultActor::ThatPlayer => {
-                let Some(player) = ctx.iteration.iterated_player else {
+                let Some(player) = that_player else {
                     return false;
                 };
                 Some(player)
@@ -486,7 +492,7 @@ pub(super) fn predicate_matches_with_context(
     let actor = match surface.actor {
         crate::effect::PriorEffectResultActor::You => Some(ctx.controller),
         crate::effect::PriorEffectResultActor::ThatPlayer => {
-            let Some(player) = ctx.iteration.iterated_player else {
+            let Some(player) = that_player else {
                 return false;
             };
             Some(player)

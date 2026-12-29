@@ -219,6 +219,24 @@ pub fn parse_return(tokens: &[OwnedLexToken]) -> Result<EffectAst, CardTextError
         }
     }
 
+    // Entry orientation is chosen only after the player elects to
+    // return the card. Both alternatives use ordinary return semantics.
+    if let Some(at) = tokens.windows(5).position(|part|
+        crate::lexer::token_word_refs(part) == ["face", "up", "or", "face", "down"])
+    {
+        use crate::cards::builders::{ChooseOneModeAst, ObjectChoiceEffectAst};
+        let mut up = tokens.to_vec();
+        up.drain(at..at+5);
+        let mut down = tokens.to_vec();
+        down.drain(at..at+3);
+        return Ok(EffectAst::ObjectChoices(ObjectChoiceEffectAst::ChooseOneOf {
+            chooser: PlayerFilter::You,
+            modes: vec![
+                ChooseOneModeAst { description: "Face up".into(), effects: vec![parse_return(&up)?] },
+                ChooseOneModeAst { description: "Face down".into(), effects: vec![parse_return(&down)?] },
+            ],
+        }));
+    }
     let clause_text = crate::lexer::token_word_refs(tokens).join(" ");
     if let Some(unless_idx) =
         crate::slice_primitives::select_position(tokens, |token| token.is_word("unless"))

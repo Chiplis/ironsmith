@@ -435,6 +435,13 @@ pub(super) fn compile_put_counters_action(
         super::collect_value_player_target_choices(&resolved, &mut value_choices);
     }
     let (mut effects, mut choices) = compile_put_counters_action_inner(subject_verb, ctx)?;
+    // A controller target inside a resolution-time recipient choice is
+    // announced now. The recipient permanents are still chosen later.
+    for effect in &effects {
+        if let Some(choose) = effect.downcast_ref::<crate::effects::ChooseObjectsEffect>() {
+            super::collect_object_filter_player_target_choices(&choose.filter, &mut value_choices);
+        }
+    }
     let mut prelude = Vec::new();
     for choice in value_choices {
         let reuses_prior_player_target = ctx
@@ -972,7 +979,12 @@ pub(super) fn compile_subject_verb_late(
                     source_spec.base(),
                     ChooseSpec::Tagged(tag) if tag.as_str().starts_with("returned_")
                 );
-            let source_spec = if source_names_bounced_object
+            // A damage recipient may be a player. "It deals ... to any
+            // other target" retains the spell as subject after that action.
+            let repeats_source = source_is_bare_it
+                && matches!(target, TargetAst::AnyOtherTarget(_))
+                && matches!(source_spec.base(), ChooseSpec::Tagged(tag) if tag.as_str().starts_with("damaged_"));
+            let source_spec = if repeats_source || source_names_bounced_object
                 || source_is_bare_it
                     && matches!(
                         source_spec.base(),
@@ -1064,7 +1076,7 @@ pub(super) fn compile_subject_verb_late(
             };
 
             let mut effects = Vec::new();
-            let damage_source_spec = source_spec.clone();
+            let mut damage_source_spec = source_spec.clone();
             // `this creature` still names the resolving ability's source
             // when another object deals damage. Capture it before the
             // execution wrapper temporarily changes the damage source.
@@ -1110,12 +1122,13 @@ pub(super) fn compile_subject_verb_late(
                         .tag(source_tag.clone()),
                 );
                 ctx.last_object_tag = Some(source_tag.clone());
-                // Keep the explicit target contract on the acting source.
-                // The tag remains available for its controller/owner and
-                // later references, but must not turn an illegal target into
-                // a non-target source eligible for LKI (CR 608.2b, 608.2h).
+                // A reflexive instruction has just one announced target.
+                // TargetOnly retains its legality check. Read the same
+                // selection for both roles instead of projecting another
+                // target slot into the damage instruction.
                 if source == target {
-                    damage_target_spec = ChooseSpec::Tagged(source_tag.as_str().into());
+                    damage_source_spec = ChooseSpec::Tagged(source_tag.clone());
+                    damage_target_spec = ChooseSpec::Tagged(source_tag.clone());
                 }
                 // "... deals damage ... to that player" where that player is
                 // the targeted source's controller: bind to the declaration.
@@ -1138,7 +1151,21 @@ pub(super) fn compile_subject_verb_late(
                     _ => None,
                 }
             };
-            if let Some(filter) = mass_damage_filter
+            // CR 614.6. A replacement can turn "create a token" into
+            // several tokens. "It deals ... to you" then refers to every
+            // created object in the original instruction's receipt.
+            if let ChooseSpec::Tagged(tag) = damage_source_spec.base()
+                && ctx.created_token_names.iter().any(|(_, created)| created.as_str() == tag.as_str())
+                && matches!(damage_target_spec.base(),
+                    ChooseSpec::SourceController | ChooseSpec::Player(PlayerFilter::You))
+            {
+                effects.push(Effect::new(
+                    crate::effects::DealDamageBySourcesEffect::new(
+                        vec![damage_source_spec.clone()], damage_amount.clone(), damage_target_spec.clone(),
+                    ).with_source_binding(ironsmith_core::DamageSourceSetBinding::CapturedIncarnations)
+                     .with_unpreventable(*unpreventable),
+                ));
+            } else if let Some(filter) = mass_damage_filter
                 && source != target
             {
                 // One source dealing to a quantified recipient set is one
@@ -2043,8 +2070,8 @@ pub(super) fn compile_subject_verb_late(
                 outer_env
             };
             let resolved_count = resolve_value_it_tag(count, &count_env)?;
-            let mut effect = Effect::for_each(
-                resolved_filter,
+            let effect = Effect::for_each(
+                resolved_filter.clone(),
                 vec![Effect::put_counters(
                     *counter_type,
                     resolved_count,
@@ -2053,8 +2080,16 @@ pub(super) fn compile_subject_verb_late(
             );
             if ctx.auto_tag_object_targets {
                 let tag = ctx.next_tag("counters");
-                effect = effect.tag_all(tag.clone());
+                // "Those creatures" names the whole instructed set, even
+                // if some members cannot receive counters. Explicit action
+                // counts continue to read the counter placement receipts.
+                let mut effects = target_actor.as_ref().map(|actor| actor.target_prelude()).unwrap_or_default();
+                effects.push(Effect::new(crate::effects::TagMatchingObjectsEffect::new(
+                    resolved_filter, tag.clone(),
+                )));
+                effects.push(effect);
                 ctx.last_object_tag = Some(tag);
+                return Ok(Some((effects, target_actor.map(|actor| actor.into_choices()).unwrap_or_default())));
             }
             match target_actor {
                 Some(actor) => {
@@ -3909,6 +3944,11 @@ pub(super) fn compile_subject_verb_late(
                 .take_reserved_object_result_tag("sacrificed")
                 .unwrap_or_else(|| ctx.next_tag("sacrificed"));
             ctx.last_object_tag = Some(tag.clone());
+            // CR 701.21a also applies to the selection preceding the
+            // sacrifice, including choices inside an opponent iteration.
+            if resolved_filter.controller.is_none() {
+                resolved_filter.controller = Some(chooser.clone());
+            }
             let choose = Effect::choose_objects(
                 resolved_filter,
                 *count as usize,

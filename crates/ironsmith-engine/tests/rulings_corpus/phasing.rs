@@ -244,8 +244,17 @@ fn watch(c: &Case) {
             let mut h = g.clone();
             h.phase_out(x);
             pending(&mut h, s, 1);
+            resolve(&mut h);
+            assert_eq!(h.counter_count(s, ironsmith::CounterType::Time), 1);
+            // The historical ruling says this won't trigger, but CR
+            // 603.10b requires looking back before both permanents phase
+            // out. The absent source cannot receive a counter (702.26b).
             g.phase_out_simultaneously(&[s, x]);
-            pending(&mut g, s, 0);
+            pending(&mut g, s, 1);
+            resolve(&mut g);
+            assert!(g.is_phased_out(s));
+            g.phase_in(s);
+            assert_eq!(g.counter_count(s, ironsmith::CounterType::Time), 0);
         }
         _ => unreachable!(),
     }

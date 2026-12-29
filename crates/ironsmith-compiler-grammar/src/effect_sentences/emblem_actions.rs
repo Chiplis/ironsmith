@@ -82,18 +82,17 @@ fn parse_emblem_ability_tokens(tokens: &[OwnedLexToken]) -> Option<EmblemAbility
     } else {
         tokens
     };
-    // "You draw a card during each opponent's draw step." (Teferi, Who
-    // Slows the Sunset's emblem): an extra draw for you in each opponent's
-    // draw step, read as the draw-step trigger with that effect.
+    // An extra turn-based draw precedes priority and uses no stack.
     if matches!(
         crate::lexer::token_word_refs(tokens).as_slice(),
         ["you", "draw", "a", "card", "during", "each", "opponent's" | "opponents", "draw", "step"]
-    ) && let Ok(trigger_tokens) =
-        crate::lexer::lex_line("At the beginning of each opponent's draw step, you draw a card.", 0)
-    {
-        // The exact authored sentence, read as this synthetic trigger.
+    ) {
         crate::word_claims::claim_tokens(tokens);
-        return parse_complete_typed_emblem_trigger(&trigger_tokens);
+        return Some(EmblemAbilityAst::Static(vec![StaticAbilityAst::Static(
+            crate::model::CompilerStaticAbilityCore::new(
+                crate::static_abilities::StaticAbilityId::DrawDuringEachOpponentsDrawStep,
+            ),
+        )]));
     }
     let input = emblem_ability_readings::EmblemAbility { tokens };
     match emblem_ability_readings::read(&input) {

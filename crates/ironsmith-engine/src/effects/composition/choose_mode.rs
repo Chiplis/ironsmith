@@ -24,12 +24,28 @@ impl crate::effects::EffectStructure for ChooseModeEffect {
     }
 }
 
+pub(super) fn alternative_action(mut effect: &crate::effect::Effect) -> &crate::effect::Effect {
+    while let Some(inner) = effect.transparent_child_effect() {
+        effect = inner;
+    }
+    effect
+}
+
 // An untargeted "tap all ... or untap all ..." instruction is a choice
 // on resolution. Printed modal lists carry faces_dilemma (CR 700.2).
-fn resolving_tap_choice(effect: &ChooseModeEffect) -> bool {
+pub(super) fn resolving_alternative(effect: &ChooseModeEffect) -> bool {
     let [first, second] = effect.modes.as_slice() else { return false };
     let ([tap], [untap]) = (first.effects.as_slice(), second.effects.as_slice())
         else { return false };
+    if !effect.faces_dilemma
+        && let Some(put) = alternative_action(tap).downcast_ref::<crate::effects::PutCountersEffect>()
+        && let Some(remove) = alternative_action(untap).downcast_ref::<crate::effects::RemoveCountersEffect>()
+        && put.counter_type == remove.counter_type
+        && matches!(put.target.base(), crate::target::ChooseSpec::Source)
+        && matches!(remove.target.base(), crate::target::ChooseSpec::Source)
+    {
+        return true;
+    }
     !effect.faces_dilemma
         && tap.downcast_ref::<crate::effects::TapEffect>()
             .is_some_and(|action| matches!(action.target.base(), crate::target::ChooseSpec::All(_)))
@@ -38,10 +54,24 @@ fn resolving_tap_choice(effect: &ChooseModeEffect) -> bool {
 }
 
 impl crate::effects::TargetingCapability for ChooseModeEffect {
+    // "Target creature endures 2": the player picks counters or a token on
+    // resolution, but the creature is targeted as the spell is cast.
+    fn get_target_spec(&self) -> Option<&crate::target::ChooseSpec> {
+        if !self.endure {
+            return None;
+        }
+        self.modes
+            .first()?
+            .effects
+            .iter()
+            .find_map(|effect| effect.0.get_target_spec())
+            .filter(|spec| spec.is_target())
+    }
+
     fn get_modal_spec(&self) -> Option<ModalSpec> {
         // Fabricate and endure are resolution instructions, not modal
         // abilities. The source can leave before counters are chosen.
-        if resolving_tap_choice(self) || self.endure || self.chooser.is_some() || self.announced_modes.is_some() {
+        if resolving_alternative(self) || self.endure || self.chooser.is_some() || self.announced_modes.is_some() {
             return None;
         }
         Some(ModalSpec {
@@ -61,7 +91,7 @@ impl crate::effects::TargetingCapability for ChooseModeEffect {
     }
 
     fn modal_effect_spec(&self) -> Option<ModalEffectSpec<'_>> {
-        if resolving_tap_choice(self) || self.endure || self.chooser.is_some() {
+        if resolving_alternative(self) || self.endure || self.chooser.is_some() {
             return None;
         }
         Some(ModalEffectSpec {

@@ -316,6 +316,7 @@ struct UnlessPaysProgram {
     declarations: Vec<crate::effects::CompletedEffectOutputs>,
     paying_players: Option<Vec<PlayerId>>,
     next_payer: usize,
+    remaining_repetitions: Option<usize>,
     payment: Option<crate::effects::CompletedEffectOutputs>,
     consequence: Option<Box<dyn crate::effects::ActionProgramCursor>>,
     result: Option<crate::effects::ProgramCompletion>,
@@ -346,6 +347,7 @@ impl UnlessPaysProgram {
             declarations: Vec::new(),
             paying_players: None,
             next_payer: 0,
+            remaining_repetitions: None,
             payment: None,
             consequence: None,
             result: None,
@@ -373,7 +375,13 @@ impl UnlessPaysProgram {
                 // This status is the actual total-cost owner's acknowledgement,
                 // independent of the component packets' physical outcomes.
                 if outputs.outcome.status == crate::effect::OutcomeStatus::Succeeded {
-                    self.payment = Some(outputs);
+                    if let Some(remaining) = &mut self.remaining_repetitions {
+                        *remaining = remaining.saturating_sub(1);
+                        self.declarations.push(outputs);
+                        self.next_payer = 0;
+                    } else {
+                        self.payment = Some(outputs);
+                    }
                 }
             }
             PendingUnlessInstruction::Consequence => accept_consequence(
@@ -442,6 +450,38 @@ impl crate::effects::ActionProgramCursor for UnlessPaysProgram {
             return Ok(Some(action));
         }
         if self.paying_players.is_none() {
+            // "For each card drawn this way, ... unless you pay" has
+            // one payment per card. Finish payments before the consequences.
+            if self.clause.player == PlayerFilter::You
+                && let [body] = self.clause.effects.as_slice()
+                && let Some(repeat) = body.downcast_ref::<crate::effects::RepeatEffectsEffect>()
+                && repeat.count.has_surface_hint(ironsmith_core::ValueSurfaceHint::ForEach)
+                && repeat.count.has_surface_hint(ironsmith_core::ValueSurfaceHint::CardsDrawnThisWay)
+            {
+                self.remaining_repetitions = Some(super::repeat_effects::resolve_repeat_count(
+                    game, &repeat.count, ctx,
+                )?);
+            }
+            // The paid alternative still refers to the announced target
+            // even when the primary damage instruction never executes.
+            if self.clause.player == PlayerFilter::TargetPlayerOrControllerOfTarget
+                && let [body] = self.clause.effects.as_slice()
+                && let Some(tagged) = body.downcast_ref::<crate::effects::TaggedEffect>()
+                && !tagged.outcome_only
+                && let Some(damage) = tagged.effect.downcast_ref::<crate::effects::DealDamageEffect>()
+                && matches!(damage.target.base(), crate::target::ChooseSpec::AnyTarget)
+            {
+                let objects = crate::effects::helpers::matching_object_targets_for_spec(
+                    game, &damage.target, ctx,
+                ).into_iter().filter_map(|id| game.object(id))
+                    .map(|object| crate::snapshot::ObjectSnapshot::from_object(object, game))
+                    .collect();
+                let players = crate::effects::helpers::matching_player_targets_for_spec(
+                    game, &damage.target, ctx,
+                );
+                ctx.set_tagged_objects(tagged.tag.clone(), objects);
+                ctx.set_tagged_players(tagged.tag.clone(), players);
+            }
             self.paying_players = Some(match self.clause.player {
                 PlayerFilter::Any => players_in_turn_order(game),
                 PlayerFilter::Opponent => {
@@ -458,7 +498,9 @@ impl crate::effects::ActionProgramCursor for UnlessPaysProgram {
             .paying_players
             .as_ref()
             .expect("selected paying players");
-        while let Some(&payer) = paying_players.get(self.next_payer) {
+        while self.remaining_repetitions != Some(0)
+            && let Some(&payer) = paying_players.get(self.next_payer)
+        {
             let index = self.next_payer;
             self.next_payer += 1;
             let Some(wants_to_pay) = select_payment_offer(game, payer, &self.clause.cost, ctx)?
@@ -500,6 +542,13 @@ impl crate::effects::ActionProgramCursor for UnlessPaysProgram {
             return Ok(Some(action));
         }
         if self.consequence.is_none() {
+            if let Some(remaining) = self.remaining_repetitions
+                && let Some(repeat) = self.clause.effects[0].downcast_ref::<crate::effects::RepeatEffectsEffect>()
+            {
+                self.clause.effects[0] = Effect::new(crate::effects::RepeatEffectsEffect::new(
+                    Value::Fixed(remaining as i32), repeat.effects.clone(),
+                ));
+            }
             let player = match paying_players.as_slice() {
                 [player] if ctx.iteration.iterated_player.is_none() => Some(*player),
                 _ => ctx.iteration.iterated_player,

@@ -22,6 +22,7 @@ pub struct SacrificeEvent {
     /// (its owner's graveyard, or wherever a replacement sent it). CR 400.7e:
     /// "that card" can find this object if that zone is public.
     pub destination: Option<ObjectId>,
+    pub while_casting_emerge: bool,
 }
 
 impl SacrificeEvent {
@@ -33,6 +34,7 @@ impl SacrificeEvent {
             snapshot: None,
             sacrificing_player: None,
             destination: None,
+            while_casting_emerge: false,
         }
     }
 
@@ -44,6 +46,7 @@ impl SacrificeEvent {
             snapshot: None,
             sacrificing_player: None,
             destination: None,
+            while_casting_emerge: false,
         }
     }
 
@@ -55,6 +58,7 @@ impl SacrificeEvent {
             snapshot: self.snapshot.clone(),
             sacrificing_player: self.sacrificing_player,
             destination: self.destination,
+            while_casting_emerge: self.while_casting_emerge,
         }
     }
 
@@ -66,6 +70,12 @@ impl SacrificeEvent {
     ) -> Self {
         self.snapshot = snapshot;
         self.sacrificing_player = sacrificing_player;
+        self
+    }
+
+    // Mana abilities can cause the sacrifice while an outer spell is being cast.
+    pub(crate) fn with_cast_context(mut self, game: &GameState) -> Self {
+        self.while_casting_emerge = self.sacrificing_player.is_some_and(|p| game.announcing_spell_with_emerge(p));
         self
     }
 

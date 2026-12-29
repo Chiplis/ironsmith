@@ -836,17 +836,61 @@ fn rooms(c: &Case) {
             assert_eq!(h.player(A).unwrap().hand.len(), usize::from(locked));
         }
     } else {
-        let s = enter(&mut g, &c.faces[1]);
-        g.mark_room_fully_unlocked(s);
-        assert_eq!(
-            ironsmith::special_actions::unlocked_room_doors(&g, s).len(),
-            2
-        );
-        for (idx,defs) in [other,subject(&json!({"route":"charred-foyer-warped-space","faces":["Charred Foyer","Warped Space"]})),subject(&json!({"route":"cramped-vents-access-maze","faces":["Cramped Vents","Access Maze"]}))].into_iter().enumerate(){
- for d in &defs{g.register_linked_face_definition(d);}let x=enter(&mut g,&defs[0]);while !g.stack.is_empty(){resolve(&mut g,true);}if idx==2{
- for full in [false,true]{let mut h=g.clone();if full{h.mark_room_fully_unlocked(x);}assert_eq!(ironsmith::special_actions::unlocked_room_doors(&h,x).len(),1+usize::from(full));h.refresh_continuous_state().unwrap();let mut q=step(&mut h,Phase::Beginning,Some(Step::Upkeep));q.entries.retain(|e|e.source==s);stack(&mut h,q);resolve(&mut h,true);assert_eq!(h.player(A).unwrap().has_won,full);}
- }else{g.mark_room_fully_unlocked(x);}
- }
+        use ironsmith::special_actions::{RoomDoor, SpecialAction, perform, unlocked_room_doors};
+
+        fn unlock(g: &mut GameState, room_id: ObjectId, linked: &CardDefinition) {
+            fund(g, A, linked);
+            g.turn.priority_player = Some(A);
+            perform(
+                SpecialAction::UnlockRoomDoor { room_id, door: RoomDoor::Linked },
+                g, A, &mut First,
+            ).unwrap();
+            drain(g);
+            while !g.stack.is_empty() {
+                resolve(g, true);
+            }
+            assert_eq!(unlocked_room_doors(g, room_id).len(), 2);
+        }
+
+        let s = enter(&mut g, &c.faces[0]);
+        while !g.stack.is_empty() {
+            resolve(&mut g, true);
+        }
+        unlock(&mut g, s, &c.faces[1]);
+        let rooms = [
+            other,
+            subject(&json!({"route":"charred-foyer-warped-space","faces":["Charred Foyer","Warped Space"]})),
+            subject(&json!({"route":"cramped-vents-access-maze","faces":["Cramped Vents","Access Maze"]})),
+        ];
+        for (idx, defs) in rooms.iter().enumerate() {
+            for d in defs {
+                g.register_linked_face_definition(d);
+            }
+            let x = enter(&mut g, &defs[0]);
+            while !g.stack.is_empty() {
+                resolve(&mut g, true);
+            }
+            if idx != rooms.len() - 1 {
+                unlock(&mut g, x, &defs[1]);
+                continue;
+            }
+            for full in [false, true] {
+                let mut h = g.clone();
+                if full {
+                    unlock(&mut h, x, &defs[1]);
+                }
+                assert_eq!(unlocked_room_doors(&h, x).len(), 1 + usize::from(full));
+                h.refresh_continuous_state().unwrap();
+                let mut q = step(&mut h, Phase::Beginning, Some(Step::Upkeep));
+                q.entries.retain(|e| e.source == s);
+                stack(&mut h, q);
+                resolve(&mut h, true);
+                // WinTheGameEffect records opponents' losses. The winner
+                // remains in the game in the two-player resolution fixture.
+                assert!(h.player(A).unwrap().is_in_game());
+                assert_eq!(h.player(B).unwrap().has_lost, full);
+            }
+        }
     }
 }
 fn abilities(c: &Case) {

@@ -639,7 +639,7 @@ fn materialize_ability(
         semantic_facts.triggered_ability.leading_unless_surface,
     );
     apply_ability_stack_rules(&mut ability, semantic_facts);
-    Ok(builder.with_ability(ability))
+    attach_materialized_ability(builder, ability)
 }
 
 fn materialize_triggered(
@@ -649,7 +649,32 @@ fn materialize_triggered(
     max_triggers_per_turn: Option<u32>,
     semantic_facts: &LineSemanticFacts,
 ) -> Result<CardDefinitionBuilder, CardTextError> {
-    Ok(builder.with_ability(materialize_triggered_ability(trigger, prepared, max_triggers_per_turn, semantic_facts)?))
+    let ability = materialize_triggered_ability(trigger, prepared, max_triggers_per_turn, semantic_facts)?;
+    attach_materialized_ability(builder, ability)
+}
+
+fn attach_materialized_ability(
+    builder: CardDefinitionBuilder,
+    ability: Ability,
+) -> Result<CardDefinitionBuilder, CardTextError> {
+    // On an instant or sorcery this combat trigger is created by spell
+    // resolution and can fire once per unblocked attacker in this combat.
+    if builder.card_builder.card_types_ref().iter().any(|kind|
+        matches!(kind, crate::types::CardType::Instant | crate::types::CardType::Sorcery))
+        && let AbilityKind::Triggered(triggered) = &ability.kind
+        && let ironsmith_core::TriggerKind::AttacksAndIsntBlocked { filter } = &triggered.trigger.kind
+        && triggered.intervening_if.is_none()
+    {
+        let mut builder = builder;
+        let delayed = crate::effects::ScheduleDelayedTriggerEffect::new(
+            ironsmith_core::DelayedTriggerSpec::AttacksAndIsntBlocked(filter.clone()),
+            triggered.effects.all_effects_owned(), false, triggered.choices.clone(), PlayerFilter::You,
+        ).until_end_of_combat();
+        builder.spell_effect.get_or_insert_with(Default::default)
+            .push(crate::effect::Effect::new(delayed));
+        return Ok(builder);
+    }
+    Ok(builder.with_ability(ability))
 }
 
 /// Lower one complete triggered occurrence independently of where it is held.

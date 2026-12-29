@@ -6823,17 +6823,19 @@ if filter.zone == Some(Zone::Hand)
         return format!("{} unless {}", inner_text, unless_clause);
     }
     if let Some(put_counters) = effect.downcast_ref::<crate::effects::PutCountersEffect>() {
-        if put_counters.counter_kind_from_trigger
-            && matches!(put_counters.amount.unhinted(), Value::Fixed(1))
-        {
-            return format!(
-                "{} one of each of those kinds of counters on {}", instruction_lead(put_counters, "put", "puts"),
-                describe_choose_spec(&put_counters.target)
-            );
-        }
         if put_counters.counter_kind_from_trigger {
+            let lead = if put_counters.placer_from_trigger {
+                "They put".to_owned()
+            } else {
+                instruction_lead(put_counters, "put", "puts")
+            };
+            let quantity = if matches!(put_counters.amount.unhinted(), Value::Fixed(1)) {
+                "one of each of those kinds"
+            } else {
+                "the same number and kind"
+            };
             return format!(
-                "{} the same number and kind of counters on {}", instruction_lead(put_counters, "put", "puts"),
+                "{lead} {quantity} of counters on {}",
                 describe_choose_spec(&put_counters.target)
             );
         }
@@ -9660,6 +9662,9 @@ if filter.zone == Some(Zone::Hand)
         let destination = match (search_library.destination, search_library.alternative_destination) {
             (Zone::Hand, Some(Zone::Graveyard)) | (Zone::Graveyard, Some(Zone::Hand)) => {
                 "into your hand or graveyard".to_string()
+            }
+            (Zone::Hand, Some(Zone::Battlefield)) => {
+                "into your hand or onto the battlefield".to_string()
             }
             _ => destination,
         };

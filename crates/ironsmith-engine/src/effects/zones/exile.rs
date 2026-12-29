@@ -407,6 +407,15 @@ impl ZoneMovementInstruction for ExileEffect {
         if ctx.decision_maker.awaiting_choice() {
             return Ok(SelectedZoneMovement::Finished(EffectOutcome::count(0)));
         }
+        // Exiling one's hand is possible even when it contains no cards.
+        // A voluntary "if you do" observes the completed action (CR 118.12).
+        if objects.is_empty()
+            && let ChooseSpec::All(filter) = self.spec.base()
+            && *filter == ObjectFilter::default().in_zone(Zone::Hand)
+                .owned_by(crate::target::PlayerFilter::You)
+        {
+            return Ok(SelectedZoneMovement::Finished(EffectOutcome::resolved()));
+        }
         // Selection can name the exact source through an object filter or
         // tagged choice as well as a bare Source operand. Its move receipt
         // carries the same cross-zone identity; no other incarnation or
@@ -651,6 +660,26 @@ impl ZoneMovementInstruction for ExileEffect {
 }
 
 impl CostExecutableEffect for ExileEffect {
+    fn finalize_payment_bindings(
+        &self,
+        _game: &GameState,
+        outcome: &EffectOutcome,
+        execution: &mut ExecutionContext,
+        _payment_x: Option<u32>,
+    ) -> Result<(), crate::cost::CostPaymentError> {
+        // The additional cost can remove a card type from the graveyard.
+        // Retain the calculated characteristics from before that move.
+        if let Some(departures) = outcome.instruction_result().affected_object_memory()
+            && matches!(self.spec.base(), ChooseSpec::Object(filter)
+                if filter.zone == Some(Zone::Graveyard))
+        {
+            let key = ironsmith_core::tag::pre_move_history_tag(
+                &crate::tag::TagKey::from(crate::tag::SOURCE_EXILED_TAG));
+            execution.tag_objects_unique(key, departures.to_vec());
+        }
+        Ok(())
+    }
+
     fn can_execute_as_cost(
         &self,
         game: &GameState,

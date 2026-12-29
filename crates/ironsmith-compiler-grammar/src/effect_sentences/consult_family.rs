@@ -234,6 +234,32 @@ pub fn parse_consult_traversal_with_inline_followup(
     let Some(parts) = parse_consult_traversal_sentence(tokens)? else {
         return Ok(None);
     };
+    // An inline "then you may cast that card" has the same optional
+    // caster and matched-card binding as a separate consult follow-up.
+    // The player traversing their library need not be the caster.
+    if let [then, clause @ ..] = shape.trailing_effect.as_slice()
+        && then.is_word("then")
+        && let Some(EffectAst::SubjectVerb(consult)) = parts.effects.last()
+        && let crate::cards::builders::SubjectVerbActionAst::Library(
+            crate::cards::builders::LibraryActionAst::ConsultTopOfLibrary {
+                mode: LibraryConsultModeAst::Exile, stop_rule, ..
+            },
+        ) = &consult.action
+        && super::dispatch_entry::consult_stop_rule_is_single_match(stop_rule)
+        && let Some(cast) = parse_consult_cast_clause(clause)
+        && matches!(cast.timing, ConsultCastTiming::Immediate)
+        && !cast.allow_land
+    {
+        crate::word_claims::claim_tokens(&shape.trailing_effect);
+        let mut effects = parts.effects;
+        effects.extend(consult_cast_effects(&cast, parts.match_tag)?);
+        let sequence = vec![EffectAst::CommaThen { effects }];
+        return Ok(Some(if each_opponent {
+            wrap_each_opponent_consult(sequence)
+        } else {
+            sequence
+        }));
+    }
     let mut trailing = if let Some(effects) =
         parse_typed_consult_damage_and_collection_disposition(&shape.trailing_effect, &parts)?
     {

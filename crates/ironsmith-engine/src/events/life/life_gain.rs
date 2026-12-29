@@ -15,6 +15,8 @@ pub struct LifeGainEvent {
     pub amount: u32,
     /// The spell, ability source, or damage source that caused the life gain.
     pub source: Option<ObjectId>,
+    /// Resolving spell that instructed another lifelink source to deal damage.
+    pub instructing_spell: Option<Box<crate::snapshot::ObjectSnapshot>>,
     /// The controller of the spell or ability whose effect causes this gain.
     /// `None` for gains that are not a spell or ability's effect, such as
     /// lifelink (CR 702.15b): the damage, not an effect, causes that gain.
@@ -28,6 +30,7 @@ impl LifeGainEvent {
             player,
             amount,
             source: None,
+            instructing_spell: None,
             effect_controller: None,
         }
     }

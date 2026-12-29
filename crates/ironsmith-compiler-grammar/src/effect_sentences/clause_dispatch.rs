@@ -841,7 +841,15 @@ pub fn parse_for_each_counter_group_removed_this_way_clause(
 
     let effects = parse_effect_chain_with_subject_verb_primitives(shape.effect_tokens)?;
     Ok(Some(EffectAst::ForEach(ForEachEffectAst::RepeatEffects {
-        count: Value::DividedRoundedDown(Box::new(Value::X), shape.group_size as i32)
+        count: Value::DividedRoundedDown(
+            Box::new(Value::PendingPriorEffectMetric(
+                ironsmith_core::PriorEffectMetricQuery::new(
+                    ironsmith_core::EffectMetricSource::Outcome,
+                    ironsmith_core::EffectMetric::Count,
+                ).with_action(ironsmith_core::PriorEffectAction::Removed),
+            )),
+            shape.group_size as i32,
+        )
             .with_surface_hint(ValueSurfaceHint::CountersRemovedThisWay),
         effects,
     })))

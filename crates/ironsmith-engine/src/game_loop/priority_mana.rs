@@ -4216,6 +4216,8 @@ fn propose_spell_cast_with_origin_and_dm(
     let proposed_query = proposed_face.as_deref()
         .map(|face| crate::grant_registry::query_with_spell_face(game, face)).transpose()?;
     let permission_game = proposed_query.as_deref().unwrap_or(game);
+    let face_down_additional = exact_grant.as_ref()
+        .and_then(crate::alternative_cast::play_permission::face_down_permission_cost);
     let selected_plain_grant = if exact_grant.is_some() {
         exact_grant
     } else if let Some(origin) = price_route
@@ -4474,6 +4476,19 @@ fn propose_spell_cast_with_origin_and_dm(
         };
         replacement_source
     } else {None};
+    // Moving a card out of exile breaks its links. Freeze the sources
+    // that exiled this exact incarnation for completed-cast triggers.
+    let mut exile_sources = Vec::new();
+    if _from_zone == Zone::Exile && !copies_source {
+        for (source, cards) in game.exiled_with_source_entries() {
+            if cards.contains(&spell_id)
+                && let Some(snapshot) = crate::snapshot::ObjectSnapshot::from_object_id(game, *source)
+            {
+                exile_sources.push(snapshot);
+            }
+        }
+        exile_sources.sort_by_key(|source| source.object_id);
+    }
     let new_id = if copies_source {
         let source = game.object(spell_id).cloned().ok_or_else(||
             GameLoopError::InvalidState("Copy casting donor disappeared before proposal".into()))?;
@@ -4523,6 +4538,9 @@ fn propose_spell_cast_with_origin_and_dm(
         spell.cast_grant_usage_identity = usage_identity.map(Box::new);
         spell.cast_price = price_receipt.map(Box::new);
         spell.cast_play_permission = exact_receipt.map(Box::new);
+        if !exile_sources.is_empty() {
+            spell.cast_tagged_objects.insert("__cast_exile_sources__".into(), exile_sources);
+        }
         if let Some(snapshot) = price_provider_snapshot {
             spell
                 .cast_tagged_objects
@@ -4711,6 +4729,9 @@ fn propose_spell_cast_with_origin_and_dm(
                 let disguise_ward =
                     face_down_kind.is_some_and(crate::game_state::FaceDownCastKind::grants_ward);
                 obj.apply_face_down_cast_overlay_with_disguise_ward(disguise_ward);
+                if let Some(cost) = face_down_additional {
+                    obj.additional_cost = cost.into();
+                }
                 mark_face_down = true;
             }
             CastingMethod::SplitOtherHalf | CastingMethod::SplitOtherHalfPlayFrom { .. } => {
@@ -5313,11 +5334,30 @@ pub(super) fn finalize_spell_cast(
     // Cast-time trigger filters inspect the spell object itself. Preserve the
     // same tagged LKI there that the stack entry carries through resolution.
     if let Some(spell) = game.object_mut(new_id) {
+        if let Some(sources) = spell.cast_tagged_objects.remove("__cast_exile_sources__") {
+            stack_entry_tagged_objects.insert("__cast_exile_sources__".into(), sources);
+        }
         spell.cast_tagged_objects = stack_entry_tagged_objects.clone();
         // The completed proposal owns every payment fact. Keep the spell
         // object's cast-time filter view identical to the stack receipt,
         // including payments announced outside optional-cost slot choices.
         spell.optional_costs_paid = optional_costs_paid.clone();
+    }
+
+    // CR 702.33h: the ticket has been paid. Offer each sticker before
+    // recording the completed cast, so cast triggers see the modified spell.
+    let sticker_count = game.object(new_id).filter(|spell| spell.owner == caster)
+        .map_or(0, |spell| spell.optional_costs.iter()
+            .filter(|cost| cost.source_label == "Sticker kicker")
+            .map(|cost| optional_costs_paid.times_paid_label(cost.reference.clone()))
+            .sum::<u32>());
+    for _ in 0..sticker_count {
+        let effect = crate::effect::Effect::may(vec![crate::effect::Effect::put_sticker(
+            crate::target::ChooseSpec::Source,
+            crate::events::KeywordActionKind::Sticker,
+        )]);
+        let mut ctx = crate::effects::EffectContext::new(new_id, caster, _decision_maker);
+        crate::effects::execute_effect(game, &effect, &mut ctx)?;
     }
 
     // CR 702.51c: contributors recorded by the automatic payment planner on
@@ -5462,6 +5502,30 @@ pub(super) fn finalize_spell_cast(
     }
 
     game.record_completed_cast_origin(new_id, from_zone);
+    if !game.turn_store.next_cast_zone_replacements.is_empty() {
+        let pending = std::mem::take(&mut game.turn_store.next_cast_zone_replacements);
+        for (source, player, replacement) in pending {
+            let mut filter = replacement.filter.clone();
+            let origin = filter.zone.take();
+            filter.cast_by = None;
+            let context = game.filter_context_for(player, Some(source)).with_caster(Some(caster));
+            if caster != player || origin != Some(from_zone)
+                || !game.object(new_id).is_some_and(|spell| filter.matches(spell, &context, game))
+            {
+                game.turn_store.next_cast_zone_replacements.push((source, player, replacement));
+                continue;
+            }
+            let mut matcher = crate::events::zones::matchers::WouldChangeZoneMatcher::new(
+                crate::target::ObjectFilter::specific(new_id), Some(Zone::Stack), replacement.to_zone,
+            );
+            matcher.require_resolving_object_match = true;
+            let effect = crate::replacement::ReplacementEffect::with_matcher(
+                source, player, matcher,
+                crate::replacement::ReplacementAction::ChangeDestination(replacement.replacement_zone),
+            );
+            game.effect_store.replacement_effects.add_one_shot_effect(effect);
+        }
+    }
     if land_play_method.is_some()
         && let Some(player)=game.player_mut(caster) {
         // This price spends a land allowance (MSEM702.215b), without

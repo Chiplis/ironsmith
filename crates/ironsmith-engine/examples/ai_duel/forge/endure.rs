@@ -14,6 +14,7 @@ use ironsmith::{
     object::{CounterType, ObjectKind},
     resolution::ResolutionProgram,
 };
+use ironsmith_core::effect_capabilities::EffectKind;
 
 const PLAY: i32 = 600;
 
@@ -41,12 +42,14 @@ fn token(e: &Effect, depth: u8) -> Option<ironsmith::CardDefinition> {
 
 // The endure instruction leading a program. Fabricate shares the
 // counters-else-token shape, but its token is a Servo, not a Spirit.
-fn read(program: &ResolutionProgram) -> Option<Endure> {
+// "It" names the triggering object, which is the host when the ability
+// triggers on its own source.
+fn read(program: &ResolutionProgram, host_triggers: bool) -> Option<Endure> {
     let first = program
         .segments
         .iter()
         .flat_map(|s| &s.default_effects)
-        .next()?;
+        .find(|e| cards::instruction(e).0.effect_kind() != EffectKind::TagTriggeringObjectEffect)?;
     let choice = cards::instruction(first).downcast_ref::<ChooseModeEffect>()?;
     let [counters, spirit] = choice.modes.as_slice() else {
         return None;
@@ -59,7 +62,11 @@ fn read(program: &ResolutionProgram) -> Option<Endure> {
     };
     let put = cards::instruction(put).downcast_ref::<PutCountersEffect>()?;
     if put.counter_type != CounterType::PlusOnePlusOne
-        || !matches!(put.target.base(), ChooseSpec::Source)
+        || !match put.target.base() {
+            ChooseSpec::Source => true,
+            ChooseSpec::Tagged(tag) => host_triggers && tag.as_str() == "triggering",
+            _ => false,
+        }
     {
         return None;
     }
@@ -171,12 +178,23 @@ fn program(g: &GameState, id: ObjectId) -> Option<(Endure, Option<u32>)> {
         .rev()
         .find(|s| s.ability_id == Some(id) || s.object_id == id)
     {
-        return Some((read(entry.ability_effects.as_ref()?)?, entry.x_value));
+        let host_triggers = entry
+            .triggering_event
+            .as_ref()
+            .is_some_and(|event| event.object_id() == Some(id));
+        return Some((
+            read(entry.ability_effects.as_ref()?, host_triggers)?,
+            entry.x_value,
+        ));
     }
     let o = g.object(id)?;
     o.abilities.iter().find_map(|a| match &a.kind {
-        AbilityKind::Triggered(t) => read(&t.effects).map(|e| (e, None)),
-        AbilityKind::Activated(act) => read(&act.effects).map(|e| (e, None)),
+        AbilityKind::Triggered(t) => {
+            let trigger = t.trigger.display();
+            let host_triggers = trigger.starts_with("When this") || trigger.starts_with("Whenever this");
+            read(&t.effects, host_triggers).map(|e| (e, None))
+        }
+        AbilityKind::Activated(act) => read(&act.effects, false).map(|e| (e, None)),
         _ => None,
     })
 }
@@ -212,7 +230,7 @@ pub(super) fn activate(
     plan: &mut Plan,
     memory: &mut Memory,
 ) -> Option<i32> {
-    let endure = read(&act.effects)?;
+    let endure = read(&act.effects, false)?;
     let life_x = act.mana_cost.costs().iter().any(|c| {
         c.effect_ref().is_some_and(|e| {
             cards::instruction(e)

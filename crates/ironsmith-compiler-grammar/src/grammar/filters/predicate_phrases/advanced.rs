@@ -7731,25 +7731,24 @@ pub fn parse_predicate(tokens: &[OwnedLexToken]) -> Result<PredicateAst, CardTex
         crate::word_claims::claim_tokens(tokens);
         return Ok(PredicateAst::Source(SourcePredicateAst::SourceAttackedThisCombat));
     }
-    // "if Kytheon and at least two other creatures attacked this combat"
-    // (Kytheon, Hero of Akros; checked at end of combat, CR 506.4: the
-    // attackers are still attacking creatures until combat ends).
+    // Attack declarations survive departure and exclude creatures put into combat.
     if let ["this", "and", "at", "least", count, "other", "creatures", "attacked", "this", "combat"]
     | ["this", "creature", "and", "at", "least", count, "other", "creatures", "attacked", "this", "combat"] =
         monarch_words.as_slice()
         && let Some(count) = crate::util::parse_number_word_u32(count)
     {
-        let mut others = ObjectFilter::creature();
-        others.zone = Some(Zone::Battlefield);
-        others.attacking = true;
-        others.other = true;
         crate::word_claims::claim_tokens(tokens);
         return Ok(PredicateAst::And(
             Box::new(PredicateAst::Source(SourcePredicateAst::SourceAttackedThisCombat)),
-            Box::new(PredicateAst::CountComparison {
-                count: crate::static_abilities::AnthemCountExpression::MatchingFilter(others),
-                comparison: crate::effect::Comparison::GreaterThanOrEqual(count as i32),
-                display: None,
+            Box::new(PredicateAst::ValueComparison {
+                left: Value::TurnHistoryCount(ironsmith_core::TurnHistoryCount::CreaturesAttackedWith {
+                    player: PlayerFilter::You,
+                    filter: ObjectFilter::creature(),
+                    this_combat: true,
+                    attacked: None,
+                }),
+                operator: ValueComparisonOperator::GreaterThanOrEqual,
+                right: Value::Fixed((count as i32).saturating_add(1)),
             }),
         ));
     }

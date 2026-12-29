@@ -493,8 +493,38 @@ fn opening(c: &Case) {
                     AttackTarget::Player(PlayerId(2))
                 };
                 g.remove_summoning_sickness(x);
+                // Creating the blocker and planeswalker invalidates the
+                // continuous control layer before the low-level declaration.
+                g.refresh_continuous_state().unwrap();
+                assert_eq!(g.current_controller(x), Some(A));
                 g.turn.phase = Phase::Combat;
                 g.turn.step = Some(Step::DeclareAttackers);
+                // Exercise both permanent attack destinations on a separate
+                // board so the declaration below still tests the block rule.
+                use ironsmith::combat_state::{CombatError, declare_attackers};
+                let mut probe = g.clone();
+                let siege = CardDefinitionBuilder::new(CardId::new(), "Fort")
+                    .card_types(vec![Battle])
+                    .subtypes(vec![Subtype::Siege])
+                    .defense(5)
+                    .build();
+                let fort = place(&mut probe, &siege, A, BF);
+                assert!(probe.set_battle_protector(fort, B));
+                probe.refresh_continuous_state().unwrap();
+                for invalid in [AttackTarget::Planeswalker(b), AttackTarget::Battle(b)] {
+                    let result = declare_attackers(
+                        &mut probe,
+                        &mut CombatState::default(),
+                        vec![(x, invalid.clone())],
+                    );
+                    assert_eq!(result, Err(CombatError::InvalidAttackTarget(invalid)));
+                }
+                declare_attackers(
+                    &mut probe,
+                    &mut CombatState::default(),
+                    vec![(x, AttackTarget::Battle(fort))],
+                )
+                .expect("the enchanted creature can attack a protected Siege");
                 let mut co = CombatState::default();
                 let mut q = TriggerQueue::new();
                 ironsmith::apply_attacker_declarations(

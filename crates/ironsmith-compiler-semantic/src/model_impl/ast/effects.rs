@@ -177,7 +177,7 @@ pub enum EffectAst {
     /// kind and amount onto `target`.
     /// With `one_of_each`, "put one of each of those kinds of counters on
     /// <target>" (Aragorn, Company Leader): one counter of the placed kind.
-    PutTriggeringCounterKind { target: TargetAst, one_of_each: bool },
+    PutTriggeringCounterKind { target: TargetAst, one_of_each: bool, placer_from_trigger: bool },
     /// "Target spell's controller exiles it ..." (Ertai's Meddling): keep the
     /// target spell's announced choices (targets, X, modes, optional costs)
     /// with its card, by stable identity, before it leaves the stack.
@@ -1136,6 +1136,7 @@ impl EffectAst {
     }
 
     pub fn subject_verb_prevent_damage_to_target_put_counters(
+        proposed_amount: bool,
         amount: Option<Value>,
         target: TargetAst,
         duration: Until,
@@ -1150,6 +1151,7 @@ impl EffectAst {
                     target,
                     duration,
                     counter_type,
+                    proposed_amount,
                 },
             ),
         )

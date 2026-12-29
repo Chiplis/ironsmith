@@ -138,6 +138,7 @@ pub enum DamagePreventionActionAst {
         target: TargetAst,
         duration: Until,
         counter_type: CounterType,
+        proposed_amount: bool,
     },
     PreventDamageEach {
         amount: Value,

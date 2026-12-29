@@ -183,7 +183,12 @@ fn each_player_mill_selection_chooses_among_milled_cards() {
         .find("ChooseObjectsEffect")
         .unwrap_or_else(|| panic!("no milled-card choice: {debug}"));
     let choose_tail = &debug[choose..];
-    assert!(choose_tail.contains("zone: Some(Graveyard)"), "{choose_tail}");
+    // CR 701.17c: a milled card can be found in whichever public zone it went
+    // to, so the choice follows the milled cards rather than the graveyard.
+    assert!(
+        choose_tail.contains("match_captured_public_destination: true"),
+        "{choose_tail}"
+    );
     assert!(choose_tail.contains("milled"), "{choose_tail}");
     assert!(choose_tail.contains("chooser: You"), "{choose_tail}");
 }

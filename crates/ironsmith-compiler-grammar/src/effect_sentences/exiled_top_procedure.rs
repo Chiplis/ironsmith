@@ -123,6 +123,29 @@ fn cast_collection(
     let Some(mut filter) = parse_collection_cast_filter(&shape)? else {
         return Ok(None);
     };
+    let mut cast = EffectAst::subject_verb_cast_tagged(
+        crate::tag::CompilerReferenceTag::It.bind(),
+        PlayerAst::You,
+        false,
+        false,
+        true,
+        None,
+    );
+    if let Some(cap) = &shape.total_mana_value
+        && let EffectAst::SubjectVerb(effect) = &mut cast
+        && let SubjectVerbActionAst::Stack(
+            crate::cards::builders::StackActionAst::CastTagged { required_spell, .. },
+        ) = &mut effect.action
+    {
+        // Measure the proposed spells on the stack, before adding the
+        // exile zone and collection membership requirements for selection.
+        let mut requirement = filter.clone();
+        requirement.target_set_aggregate_constraint = Some(Box::new(
+            crate::effect::ChoiceAggregateConstraint::total_mana_value_at_most(cap.clone()),
+        ));
+        *required_spell = Some(requirement);
+        filter.castable_face_match = true;
+    }
     filter.zone = Some(Zone::Exile);
     filter.tagged_constraints.push(TaggedObjectConstraint {
         tag: exiled.clone(),
@@ -156,14 +179,7 @@ fn cast_collection(
             choose,
             EffectAst::ForEach(ForEachEffectAst::ForEachTagged {
                 tag: crate::tag::TagRef::of(chosen_tag.clone()),
-                effects: vec![EffectAst::subject_verb_cast_tagged(
-                    crate::tag::CompilerReferenceTag::It.bind(),
-                    PlayerAst::You,
-                    false,
-                    false,
-                    true,
-                    None,
-                )],
+                effects: vec![cast],
             }),
         ],
         chosen_tag.key.clone(),

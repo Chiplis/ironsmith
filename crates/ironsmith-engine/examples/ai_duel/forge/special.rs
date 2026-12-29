@@ -215,7 +215,7 @@ impl Sequence {
                 .is_some_and(|x|x.counter_type==CounterType::Named("cage".into()))=>Cage,
             (Other,K::ForPlayersEffect)
                 if e.downcast_ref::<ironsmith::effects::ForPlayersEffect>()
-                    .is_some_and(|x|x.filter==ironsmith::PlayerFilter::Opponent && x.stop_after_first_happened)=>CombatTribute,
+                    .is_some_and(|x|x.filter==ironsmith::PlayerFilter::Opponent && offers_sacrifice(x))=>CombatTribute,
             (CombatTribute,K::SacrificePlayerEffect)=>TributeSacrifice,
             (TributeSacrifice,K::TapEffect) if e.downcast_ref::<ironsmith::effects::TapEffect>()
                 .is_some_and(|x|matches!(x.target.base(),ironsmith::ChooseSpec::Source))=>TributeTap,
@@ -395,6 +395,18 @@ pub(super) fn activation(
         return if use_now { score.max(200) } else { 0 };
     }
     score
+}
+
+// "Any opponent may sacrifice a creature": every opponent decides for
+// themselves, and the accepted sacrifices happen together.
+fn offers_sacrifice(offer: &ironsmith::effects::ForPlayersEffect) -> bool {
+    let [action] = offer.effects.as_slice() else {
+        return false;
+    };
+    cards::instruction(action)
+        .downcast_ref::<ironsmith::effects::MayEffect>()
+        .and_then(|may| may.effects.last())
+        .is_some_and(|e| cards::instruction(e).0.effect_kind() == K::SacrificePlayerEffect)
 }
 
 fn nonbasic_damage(e: &Effect) -> bool {

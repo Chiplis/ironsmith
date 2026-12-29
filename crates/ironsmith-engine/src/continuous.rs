@@ -2017,16 +2017,20 @@ impl ContinuousEffectManager {
 
     /// Remove all effects whose outer duration ends with the current turn.
     pub fn cleanup_end_of_turn(&mut self) {
-        self.cleanup_ending_turn(None);
+        self.cleanup_ending_turn(None, &[]);
     }
 
-    pub(crate) fn cleanup_ending_turn(&mut self, turn: Option<u32>) {
+    pub(crate) fn cleanup_ending_turn(&mut self, turn: Option<u32>, players_in_game: &[PlayerId]) {
         let effects = Arc::make_mut(&mut self.effects);
         let before = effects.len();
         effects.retain(|effect| {
             // CR 514.2. The prediction is corrected at every turn start.
             // Retire the effect now, before cleanup SBAs and priority.
-            !(effect.duration == Until::YourNextTurnEnd && turn == Some(effect.expires_end_of_turn))
+            // A departed player's effects instead last until that turn would
+            // have begun, so they outlive the preceding cleanup (CR 800.4m).
+            !(effect.duration == Until::YourNextTurnEnd
+                && turn == Some(effect.expires_end_of_turn)
+                && players_in_game.contains(&effect.controller))
             && !(effect.duration == Until::YourNextUpkeepEnd && effect.expires_end_of_turn != u32::MAX)
             && !matches!(
                 effect.duration,
@@ -4965,10 +4969,16 @@ fn calculate_characteristics_layer_batch_internal(
             );
         }
         prune_ability_gain_prohibitions(chars);
-        // Publish the precondition frame only for an actual static.
-        if chars.abilities.iter().any(|ability| matches!(ability.kind, AbilityKind::Static(_))) {
+        // A static condition on an earlier permanent may read this
+        // object's counter-adjusted power. Publish the entire board before
+        // testing activity so battlefield order cannot change the result.
+        if final_frames_observable {
             guards[idx].update(chars);
         }
+    }
+    for (idx, &id) in order.iter().enumerate() {
+        let Some(object) = objects.get(&id) else { continue };
+        let Some(chars) = chars_by_id.get_mut(&id) else { continue };
         refresh_active_static_abilities(chars, game, id);
         clear_type_dependent_numbers(object, chars);
         if final_frames_observable && idx + 1 < order.len() {

@@ -1204,7 +1204,7 @@ fn max_attackers_this_blocker_can_block(
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum BlockingRequirement<'a> {
-    AttackerMustBeBlocked(ObjectId),
+    AttackerMustBeBlocked(ObjectId, bool),
     AttackerMustBeBlockedBy(ObjectId, &'a HashSet<ObjectId>),
     /// "must be blocked by two or more creatures if able" (Gorm the Great):
     /// obeyed only when at least this many creatures block the attacker.
@@ -1273,10 +1273,15 @@ fn blocking_requirements<'a>(
                 .copied()
                 .unwrap_or(1)
                 .max(1);
-            requirements.extend(std::iter::repeat_n(
-                BlockingRequirement::AttackerMustBeBlocked(attacker.creature),
-                count,
-            ));
+            let exact = game.current_abilities(attacker.creature).into_iter().flatten()
+                .filter_map(|ability| match &ability.kind {
+                    crate::ability::AbilityKind::Static(value) => Some(value.clone()),
+                    _ => None,
+                }).collect::<Vec<_>>().windows(3)
+                .filter(|group| crate::rules::combat::exactly_one_blocker_group(group)).count();
+            requirements.extend((0..count).map(|i| {
+                BlockingRequirement::AttackerMustBeBlocked(attacker.creature, (i as usize) < exact)
+            }));
         }
         if let Some(minimums) = game
             .effect_store
@@ -1367,9 +1372,9 @@ fn block_requirement_is_obeyed(
         BlockingRequirement::AttackerMustBeBlockedBy(attacker, matching) => blockers_by_attacker
             .get(&attacker)
             .is_some_and(|blockers| blockers.iter().any(|id| matching.contains(id))),
-        BlockingRequirement::AttackerMustBeBlocked(attacker) => blockers_by_attacker
+        BlockingRequirement::AttackerMustBeBlocked(attacker, exact) => blockers_by_attacker
             .get(&attacker)
-            .is_some_and(|blockers| !blockers.is_empty()),
+            .is_some_and(|blockers| if exact { blockers.len() == 1 } else { !blockers.is_empty() }),
         BlockingRequirement::AttackerMustBeBlockedByAtLeast(attacker, minimum) => {
             blockers_by_attacker
                 .get(&attacker)
@@ -1406,7 +1411,7 @@ fn blocking_requirement_defending_player(
     requirement: BlockingRequirement,
 ) -> Option<PlayerId> {
     match requirement {
-        BlockingRequirement::AttackerMustBeBlocked(attacker)
+        BlockingRequirement::AttackerMustBeBlocked(attacker, _)
         | BlockingRequirement::AttackerMustBeBlockedBy(attacker, _)
         | BlockingRequirement::AttackerMustBeBlockedByAtLeast(attacker, _) => {
             defending_player_for_attacker(game, combat, attacker)
@@ -1469,7 +1474,7 @@ fn block_edge_can_obey_requirement(
         BlockingRequirement::AttackerMustBeBlockedBy(required_attacker, matching) => {
             matching.contains(&blocker) && attackers_share_band(combat, attacker, required_attacker)
         }
-        BlockingRequirement::AttackerMustBeBlocked(required_attacker)
+        BlockingRequirement::AttackerMustBeBlocked(required_attacker, _)
         | BlockingRequirement::AttackerMustBeBlockedByAtLeast(required_attacker, _) => {
             attackers_share_band(combat, attacker, required_attacker)
         }
@@ -1728,7 +1733,7 @@ fn first_unsatisfied_block_requirement_error(
             continue;
         }
         match requirement {
-            BlockingRequirement::AttackerMustBeBlocked(attacker)
+            BlockingRequirement::AttackerMustBeBlocked(attacker, _)
             | BlockingRequirement::AttackerMustBeBlockedBy(attacker, _) => {
                 let can_obey = game.battlefield.iter().copied().any(|blocker| {
                     if let BlockingRequirement::AttackerMustBeBlockedBy(_, matching) = requirement

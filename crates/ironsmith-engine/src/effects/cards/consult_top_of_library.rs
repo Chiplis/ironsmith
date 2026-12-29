@@ -56,7 +56,18 @@ impl EffectExecutor for ConsultTopOfLibraryEffect {
             }
             (ConsultTopOfLibraryStopRule::FirstMatch, None) => LibraryConsultStopRule::FirstMatch,
             (ConsultTopOfLibraryStopRule::MatchCount(value), _) => {
-                let resolved = resolve_value(game, value, ctx)?.max(0) as u32;
+                // "For each creature exiled this way" counts the recorded
+                // action, even after state-based actions erase exiled tokens.
+                let resolved = if let crate::effect::Value::Count(count) = value
+                    && let [constraint] = count.tagged_constraints.as_slice()
+                    && constraint.tag.as_str().starts_with("__sentence_helper_exiled_")
+                    && *count == crate::filter::ObjectFilter::tagged(constraint.tag.clone())
+                    && let Some(exiled) = ctx.get_tagged_all(&constraint.tag)
+                {
+                    exiled.len() as u32
+                } else {
+                    resolve_value(game, value, ctx)?.max(0) as u32
+                };
                 LibraryConsultStopRule::MatchCount(resolved)
             }
         };

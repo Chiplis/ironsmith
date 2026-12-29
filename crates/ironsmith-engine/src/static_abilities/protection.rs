@@ -220,6 +220,20 @@ impl StaticAbilityKind for Protection {
             return Ok(None);
         };
         let mut colors = crate::color::ColorSet::new();
+        // "That creature's colors" refers to the permanent as it left
+        // the battlefield, even when the tag also records its new zone.
+        if let crate::target::ChooseSpec::Tagged(tag) = spec.base()
+            && let Some(history) = ctx.get_tagged_all(format!("__pre_move_history__{}", tag.as_str()))
+            && history.iter().any(|snapshot| snapshot.zone == crate::zone::Zone::Battlefield)
+        {
+            for snapshot in history {
+                colors = colors.union(snapshot.colors);
+            }
+            return Ok(Some(super::StaticAbility::new(Self {
+                from: ProtectionFrom::Color(colors),
+                descriptive: self.descriptive.clone(),
+            })));
+        }
         let objects =
             crate::effects::helpers::resolve_objects_from_spec(game, spec, ctx).unwrap_or_default();
         if objects.is_empty() {

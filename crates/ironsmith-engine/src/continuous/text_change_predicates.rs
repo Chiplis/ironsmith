@@ -473,6 +473,8 @@ pub(crate) fn rewrite_anthem_count_words(count: &AnthemCountExpression, change: 
         | AnthemCountExpression::BlockingSource
         | AnthemCountExpression::PlayersLostGame
         | AnthemCountExpression::BushidoOfAffected
+        | AnthemCountExpression::CompletedDungeons
+        | AnthemCountExpression::DifferentlyNamedCompletedDungeons
         | AnthemCountExpression::SourcePower => {}
     }
     Ok(rewritten)

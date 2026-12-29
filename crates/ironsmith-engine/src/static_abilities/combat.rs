@@ -3269,7 +3269,16 @@ pub fn player_was_active_during_their_last_turn(
             || history
                 .entered_battlefield_snapshots_this_turn()
                 .iter()
-                .any(|snapshot| snapshot.controller == player && !snapshot.is_token)
+                .any(|snapshot| {
+                    if snapshot.is_token { return false; }
+                    // The entering controller can be changed by a replacement.
+                    // Use the actor of the move for the exact arrival.
+                    let actor = history.projected_records().rev()
+                        .filter_map(|record| record.event.downcast::<crate::events::ZoneChangeEvent>())
+                        .find(|change| change.is_etb() && change.destination_objects().contains(&snapshot.object_id))
+                        .and_then(|change| change.cause.source_controller);
+                    actor.unwrap_or(snapshot.controller) == player
+                })
     })
 }
 

@@ -2381,6 +2381,7 @@ pub(super) fn branching_evolution_runtime_doubles_only_your_plus_one_counters() 
         distributed: false,
         required_recipient: None,
         counter_kind_from_trigger: false,
+        placer_from_trigger: false,
         keyword_grant: None,
     };
     plus_one
@@ -2413,6 +2414,7 @@ pub(super) fn branching_evolution_runtime_doubles_only_your_plus_one_counters() 
         distributed: false,
         required_recipient: None,
         counter_kind_from_trigger: false,
+        placer_from_trigger: false,
         keyword_grant: None,
     };
     deathtouch_counter

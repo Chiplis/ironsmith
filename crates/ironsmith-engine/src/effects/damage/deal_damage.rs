@@ -848,6 +848,28 @@ impl DamageInstructionInputsExt for DealDamageEffect {
             ));
         }
 
+        // A random recipient is chosen during resolution, without targeting.
+        if let ChooseSpec::WithCount(inner, count) = self.target.unhinted()
+            && count.random
+            && let ChooseSpec::Player(filter) = inner.unhinted()
+        {
+            let mut players = crate::effects::helpers::resolve_player_filter_to_list(
+                game, filter, &ctx.filter_context(game), ctx,
+            )?;
+            game.shuffle_slice(&mut players);
+            players.truncate(count.max.unwrap_or(players.len()));
+            if players.is_empty() {
+                return Ok(DamageInstructionPlan::Finished(EffectOutcome::count(0)));
+            }
+            return Ok(DamageInstructionPlan::recipients(
+                ctx,
+                players.into_iter().map(DamageTarget::Player).collect(),
+                amount,
+                self.source_is_combat,
+                self.unpreventable,
+            ));
+        }
+
         // "Each player" is one simultaneous damage event per matching player,
         // not a request to resolve the player filter to a single representative.
         // This distinction is observable in shared-life variants (CR 810.9).
@@ -865,6 +887,18 @@ impl DamageInstructionInputsExt for DealDamageEffect {
                 amount,
                 self.source_is_combat,
                 self.unpreventable,
+            ));
+        }
+
+        // A prior "any target" can name a player even when the follow-up
+        // uses a single tagged reference for either type of recipient.
+        if let ChooseSpec::Tagged(tag) = self.target.base()
+            && ctx.get_tagged(tag).is_none()
+            && let Some([player]) = ctx.get_tagged_players(tag).map(Vec::as_slice)
+            && game.player(*player).is_some_and(|player| player.is_in_game())
+        {
+            return Ok(DamageInstructionPlan::single(
+                ctx, DamageTarget::Player(*player), amount, self.source_is_combat, self.unpreventable,
             ));
         }
 
@@ -1147,6 +1181,15 @@ impl DamageInstructionInputsExt for DealDamageEffect {
                 self.source_is_combat,
                 self.unpreventable,
             ));
+        }
+
+        // A retained empty object role is a target that became illegal, even
+        // when another role (e.g. the dealer) would fit the same filter.
+        if self.target.is_target()
+            && matches!(self.target.base(), ChooseSpec::Object(_))
+            && crate::effects::target_packets::retained(ctx, &self.target)
+        {
+            return Ok(DamageInstructionPlan::Finished(EffectOutcome::target_invalid()));
         }
 
         // Otherwise, use pre-resolved targets from ctx.targets

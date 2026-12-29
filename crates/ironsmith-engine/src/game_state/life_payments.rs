@@ -403,7 +403,7 @@ impl GameState {
             })
     }
 
-    fn pay_life_outputs_simultaneously_with_context(
+    pub(crate) fn pay_life_outputs_simultaneously_with_context(
         &mut self,
         payments: &[(PlayerId, u32)],
         ctx: &mut crate::effects::ExecutionContext,

@@ -114,6 +114,13 @@ pub fn parse_effect_with_verb(
                     return Ok(effect);
                 }
                 let mut effect = parse_put_counters(tokens)?;
+                // This route has already consumed the subject and verb. Bind
+                // the explicit actor just as in the whole-clause reading.
+                if let Some(player) = extract_subject_player(subject)
+                    && matches!(effect, EffectAst::PutTriggeringCounterKind { .. })
+                {
+                    super::bind_implicit_player_context(&mut effect, player);
+                }
                 if let Some(player) = extract_subject_player(subject)
                     && let EffectAst::SubjectVerb(SubjectVerbEffectAst {
                         subject: counter_subject,

@@ -555,15 +555,13 @@ fn summon(c: &Case) {
     match c.id {
         63827 | 63836 | 63837 => {
             let s = real(&mut g, c);
-            let x = place(
-                &mut g,
-                A,
-                &named(if c.id == 63827 {
-                    "Arcbound Worker"
-                } else {
-                    "Grizzly Bears"
-                }),
-            );
+            // A Worker placed directly is a 0/0. Give it its actual
+            // modular entry so it survives the cast's state-based checks.
+            let x = if c.id == 63827 {
+                enter(&mut g, A, &named("Arcbound Worker"))
+            } else {
+                place(&mut g, A, &named("Grizzly Bears"))
+            };
             extra(
                 &mut g,
                 s,
@@ -597,16 +595,16 @@ fn summon(c: &Case) {
         }
         63846 => {
             let x = body(&mut g, A);
-            let y = place(&mut g, B, &named("Pacifism"));
-            let k = g.object(y).unwrap().stable_id;
-            // Animate an enchantment after it loses Aura. A creature Aura cannot legally stay attached.
-            change(&mut g, y, Modification::SetSubtypes(vec![]));
-            change(
-                &mut g,
-                y,
-                Modification::SetCardTypes(vec![CardType::Enchantment, CardType::Creature]),
-            );
-            stats(&mut g, y, 2, 2);
+            // A manifested Aura is a legal creature for the chapter,
+            // then reverts to its face-up card as it enters exile.
+            let card = g.create_object_from_definition(&named("Pacifism"), B, Lib);
+            let k = g.object(card).unwrap().stable_id;
+            let source = g.new_object_id();
+            g.push_to_stack(StackEntry::ability(source, B, vec![
+                Effect::manifest_top_card_of_library(ironsmith::PlayerFilter::You),
+            ]));
+            pop(&mut g, &mut d);
+            let y = g.find_object_by_stable_id(k).unwrap();
             let s = real(&mut g, c);
             assert!(g.current_is_creature(y));
             assert_eq!(g.current_controller(y), Some(B));

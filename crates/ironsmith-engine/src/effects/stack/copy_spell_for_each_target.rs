@@ -80,10 +80,9 @@ impl crate::effects::EffectExecutor for CopySpellForEachTargetEffect {
 
         // CR 707.10d: the target slots come from the entry's announced
         // assignments (the chosen modes' targets for a modal spell, CR 700.2g),
-        // and legality is judged for the copies' controller.
-        let mut probe_entry = original_entry.clone();
-        probe_entry.controller = copier;
-        let Some(slots) = stack_entry_retarget_requirements(game, &probe_entry, false)? else {
+        // and "could target" asks about the original spell. The copies
+        // themselves use the copier's perspective when they resolve.
+        let Some(slots) = stack_entry_retarget_requirements(game, &original_entry, false)? else {
             return Ok(EffectOutcome::resolved());
         };
         let slots: Vec<_> = slots

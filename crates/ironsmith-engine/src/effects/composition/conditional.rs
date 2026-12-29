@@ -317,6 +317,38 @@ fn select_conditional_branch(
     game: &GameState,
     ctx: &ExecutionContext,
 ) -> Result<SelectedConditionalBranch, ExecutionError> {
+    // CR 601.3e. "You may cast it ... if the two spells have the same
+    // mana value" compares the proposed spell to the triggering spell.
+    // Defer the equality to the cast, preserving the original may decision.
+    if effect.surface == ironsmith_core::ConditionalSurface::TrailingIf
+        && !effect.capture_condition_result && effect.if_false.is_empty()
+        && let Condition::ValueComparison {
+            left, operator: ironsmith_core::ValueComparisonOperator::Equal, right,
+        } = &effect.condition
+        && let crate::effect::Value::ManaValueOf(first) = left.unhinted()
+        && let crate::effect::Value::ManaValueOf(second) = right.unhinted()
+        && let (ChooseSpec::Tagged(trigger), ChooseSpec::Tagged(revealed)) = (first.base(), second.base())
+        && trigger.as_str() == "triggering"
+        && let [optional] = effect.if_true.as_slice()
+        && let Some(may) = optional.downcast_ref::<crate::effects::MayEffect>()
+        && let [action] = may.effects.as_slice()
+        && let Some(cast) = action.downcast_ref::<crate::effects::CastTaggedEffect>()
+        && &cast.tag == revealed && !cast.as_copy && !cast.allow_land
+        && cast.required_spell.is_none() && cast.without_paying_mana_cost
+    {
+        let mut filter = crate::target::ObjectFilter::default();
+        filter.mana_value = Some(crate::filter::Comparison::Equal(
+            crate::effects::helpers::resolve_value(game, left, ctx)?,
+        ));
+        let mut cast = cast.clone();
+        cast.required_spell = Some(filter);
+        let mut may = may.clone();
+        may.effects = vec![crate::effect::Effect::new(cast)];
+        return Ok(SelectedConditionalBranch {
+            effects: vec![crate::effect::Effect::new(may)],
+            identity_guard: None, branch: 0, condition_matched: true,
+        });
+    }
     if let Some(cast) = spell_qualified_cast(effect) {
         return Ok(SelectedConditionalBranch {
             effects: vec![crate::effect::Effect::new(cast)],

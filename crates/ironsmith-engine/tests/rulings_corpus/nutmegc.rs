@@ -803,10 +803,11 @@ fn pulse(c: &Case) {
             let x = vanilla(&mut g);
             let y = fighter(&mut g, B, Subtype::Human);
             let q = step(&mut g, Step::Upkeep);
-            d.targets = vec![O(x), O(y)];
+            // The second prompt depends on the first permanent's mana value.
+            d.prefer.extend([x, y]);
             runq(&mut g, q, &mut d);
             assert_eq!(g.stack.len(), 1, "two legal MV-zero nonland permanents");
-            assert_eq!(g.stack[0].targets, d.targets);
+            assert_eq!(g.stack[0].targets, vec![O(x), O(y)]);
             d.no = true;
             pop(&mut g, &mut d);
             assert_eq!(g.current_controller(x), Some(A));

@@ -58,6 +58,7 @@ enum CopyStatement {
     Times(CopyInstructionSurface, crate::effect::Value),
     /// "Copy them." / "Copy those cards." — one copy of each exiled card.
     Each,
+    LinkedCard,
     /// "For each card exiled this way, copy it, and you may cast the copy
     /// [without paying its mana cost]." (Mizzix's Mastery) — one copy of each
     /// exiled card, the cast stated with it.
@@ -445,6 +446,12 @@ pub(super) fn open(
             && let Ok(filter) = crate::object_filters::parse_object_filter(filter_tokens, false)
             && let Some(zone) = filter.zone.filter(|zone| *zone != Zone::Battlefield)
         {
+            // CR 607.3: even a singular "the exiled card" can refer to
+            // several cards if the linked exile ability was copied.
+            let linked = filter.tagged_constraints.iter().any(|constraint| {
+                constraint.tag.as_str() == CompilerReferenceTag::SourceExiled.as_str()
+                    && constraint.relation == TaggedOpbjectRelation::IsTaggedObject
+            });
             let tag = helper_tag_for_tokens(sentence.lowered(), "copied");
             let select = EffectAst::subject_verb_tag_matching_objects(
                 filter,
@@ -457,6 +464,8 @@ pub(super) fn open(
                 exiled: Exiled::Card {
                     copy: Some(if plural {
                         CopyStatement::Each
+                    } else if linked {
+                        CopyStatement::LinkedCard
                     } else {
                         CopyStatement::Separate(CopyInstructionSurface::SeparateThatCard)
                     }),
@@ -733,7 +742,7 @@ pub(super) fn finish(mut group: CopyCastGroup) -> Vec<EffectAst> {
                         },
                     ));
                 }
-                Some(CopyStatement::Each | CopyStatement::EachThenCast) => {
+                Some(CopyStatement::Each | CopyStatement::EachThenCast | CopyStatement::LinkedCard) => {
                     // Each exiled card is copied, and each copy may be cast
                     // in turn; the iteration binds the current card as "it".
                     cast.tag = CompilerReferenceTag::It.bind().key.clone();

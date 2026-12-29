@@ -2085,6 +2085,12 @@ pub struct PutCountersEffect {
         serde(default, skip_serializing_if = "std::ops::Not::not")
     )]
     pub counter_kind_from_trigger: bool,
+    /// "They put" preserves the player who made the triggering placement.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "std::ops::Not::not")
+    )]
+    pub placer_from_trigger: bool,
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -2129,6 +2135,7 @@ impl PutCountersEffect {
             distributed: false,
             required_recipient: None,
             counter_kind_from_trigger: false,
+            placer_from_trigger: false,
             keyword_grant: None,
         }
     }

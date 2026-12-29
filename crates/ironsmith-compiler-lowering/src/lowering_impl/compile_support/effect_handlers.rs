@@ -1036,7 +1036,20 @@ fn compile_duration_scoped_delayed_trigger(
             ..Default::default()
         },
     )?;
-    let delayed_effects = lowered.effects.into_iter().collect::<Vec<_>>();
+    let mut delayed_effects = lowered.effects.into_iter().collect::<Vec<_>>();
+    // "Exile that creature. When this leaves, return that card": the
+    // captured entrant and the delayed event would both use "triggering".
+    // Keep the captured card instead of rebinding it to the departing source.
+    if matches!(trigger_without_intro(trigger),
+        TriggerSpec::ThisLeavesBattlefield | TriggerSpec::ThisLeavesBattlefieldWithSurface(_))
+        && let [prelude, movement] = delayed_effects.as_slice()
+        && let Some(bind) = prelude.downcast_ref::<crate::effects::TagTriggeringObjectEffect>()
+        && let Some(movement) = movement.downcast_ref::<crate::effects::MoveToZoneEffect>()
+        && movement.zone == Zone::Battlefield
+        && matches!(movement.target.base(), ChooseSpec::Tagged(tag) if tag == &bind.tag)
+    {
+        delayed_effects.remove(0);
+    }
     let refs = current_reference_env(ctx);
     let mut watched_tag = None;
     let mut watched_filter = None;
@@ -2582,6 +2595,20 @@ pub(super) fn try_compile_stack_and_condition_effect(
                     "trailing-if condition did not lower to a conditional".to_string(),
                 ));
             };
+            // “Do X at the beginning of ... if ...” schedules the trigger
+            // unconditionally. The trailing predicate belongs to its body.
+            if let [scheduled] = lowered_conditional.if_true.as_slice()
+                && lowered_conditional.if_false.is_empty()
+                && let Some(schedule) = scheduled.downcast_ref::<crate::effects::ScheduleDelayedTriggerEffect>()
+                && matches!(lowered_conditional.condition, crate::effect::Condition::TaggedObjectMatches(..))
+            {
+                let mut schedule = schedule.clone();
+                schedule.effects = vec![Effect::new(crate::effects::ConditionalEffect::new(
+                    lowered_conditional.condition.clone(), std::mem::take(&mut schedule.effects), vec![],
+                ).with_surface(ironsmith_core::ConditionalSurface::TrailingIf))];
+                compiled.push(Effect::new(schedule));
+                return Ok(Some((compiled, choices)));
+            }
             compiled.push(Effect::new(
                 crate::effects::ConditionalEffect::new(
                     super::trailing_if_antecedent::narrow_trailing_condition_to_consequence_object(
@@ -2688,12 +2715,48 @@ fn compile_conditional_ast(
     let saved_last_player = ctx.last_player_filter.clone();
     let saved_source_object_antecedent = ctx.source_object_antecedent;
     ctx.source_object_antecedent |= predicate.establishes_source_object_antecedent();
-    let (true_effects, true_choices) = compile_effects(&effective_if_true, ctx)?;
+    let (mut true_effects, true_choices) = compile_effects(&effective_if_true, ctx)?;
+    // In "if there are no cards exiled with this permanent, sacrifice
+    // it", the surviving antecedent is the permanent, not a card that
+    // a previous choice just removed from the linked collection.
+    if let PredicateAst::ValueComparison {
+        left: Value::Count(filter),
+        operator: ironsmith_core::ValueComparisonOperator::LessThanOrEqual,
+        right: Value::Fixed(0),
+    } = predicate
+        && filter.zone == Some(crate::zone::Zone::Exile)
+        && filter.source_surface.is_some()
+        && filter.tagged_constraints.iter().any(|constraint|
+            constraint.tag.as_str() == "__source_exiled__")
+        && let [effect] = true_effects.as_mut_slice()
+        && let Some(sacrifice) = effect.downcast_ref::<crate::effects::SacrificeTargetEffect>()
+        && let ChooseSpec::Object(object) = sacrifice.target.base()
+        && matches!(object.tagged_constraints.as_slice(), [constraint]
+            if constraint.relation == TaggedOpbjectRelation::SameObjectId)
+    {
+        let mut sacrifice = sacrifice.clone();
+        sacrifice.target = ChooseSpec::Source;
+        *effect = Effect::new(sacrifice);
+    }
     let true_last_tag = ctx.last_object_tag.clone();
     ctx.last_object_tag = saved_last_tag.clone();
     ctx.source_object_antecedent =
         saved_source_object_antecedent || predicate.establishes_source_object_antecedent();
-    let (false_effects, false_choices) = compile_effects(if_false, ctx)?;
+    let (mut false_effects, false_choices) = compile_effects(if_false, ctx)?;
+    // "Gain life equal to its mana value. Otherwise, lose that much life."
+    // The mutually exclusive branch shares the amount expression. It cannot
+    // read a gain receipt, and the previous zone move only counts objects.
+    if let ([gain], [loss]) = (true_effects.as_slice(), false_effects.as_mut_slice())
+        && let Some(gain) = gain.downcast_ref::<crate::effects::GainLifeEffect>()
+        && let Some(lose) = loss.downcast_ref::<crate::effects::LoseLifeEffect>()
+        && matches!(gain.amount.unhinted(), Value::ManaValueOf(_))
+        && matches!(lose.amount.unhinted(), Value::EffectValue(_))
+        && matches!(gain.player.base(), ChooseSpec::Player(player) if *player == lose.player)
+    {
+        let mut bound = lose.clone();
+        bound.amount = gain.amount.clone();
+        *loss = Effect::new(bound);
+    }
     ctx.source_object_antecedent = saved_source_object_antecedent;
     let predicate_references_it = predicate_uses_implicit_object_reference(predicate)
         || predicate_references_tag(predicate, crate::tag::CompilerReferenceTag::It.as_str());

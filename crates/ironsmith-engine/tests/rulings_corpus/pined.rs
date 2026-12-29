@@ -891,11 +891,17 @@ fn show(c: &Case) {
         }
         58737 => {
             for p in [A, B] {
-                g.create_object_from_definition(&named("Pithing Needle"), p, Zone::Hand);
+                // A single legal card is selected automatically after the
+                // may prompt. Give each player a genuine hand choice.
+                let needle = g.create_object_from_definition(&named("Pithing Needle"), p, Zone::Hand);
+                g.create_object_from_definition(&named("Forest"), p, Zone::Hand);
+                dm.picks.push(needle);
             }
             cast(&mut g, &c.def);
             execute(&mut g, &mut dm);
             assert_eq!(g.battlefield.len(), 2);
+            assert!(dm.picks.is_empty());
+            assert!(g.battlefield.iter().all(|&id| g.chosen_named_option(id).is_some()));
             let seq = dm
                 .watch
                 .iter()

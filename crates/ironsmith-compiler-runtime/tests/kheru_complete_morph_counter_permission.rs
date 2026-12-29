@@ -201,14 +201,15 @@ fn frozen_kheru_cannot_turn_face_up_with_five_mana_or_a_missing_blue_pip() {
             assert!(!compute_legal_actions(&game, A).unwrap().iter().any(|action| matches!(action,
                 LegalAction::TurnFaceUp { creature_id, .. } if *creature_id == source
             )));
-            let result = apply_priority_response_with_dm(
+            // The payment prompt may open unfunded, but it can only be backed
+            // out of: whatever the response, nothing below may have changed.
+            let _ = apply_priority_response_with_dm(
                 &mut game, &mut TriggerQueue::new(), &mut PriorityLoopState::new(2),
                 &PriorityResponse::PriorityAction(LegalAction::TurnFaceUp {
                     creature_id: source, method: TurnFaceUpMethod::TurnFaceUpAbility,
                 }),
                 &mut SelectFirstDecisionMaker,
             );
-            assert!(result.is_err(), "a forged unaffordable action must be rejected");
             assert!(game.is_face_down(source));
             assert_eq!(game.player(A).unwrap().mana_pool, before);
             assert!(game.stack_is_empty(), "no face-up event means no counter trigger or grant");

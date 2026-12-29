@@ -482,7 +482,9 @@ pub(super) fn rewrite_lexed_effect_sentence_supports_leading_this_turn_targeted_
         .expect("leading delayed this-turn trigger sentence should parse");
     let debug = format!("{parsed:?}");
 
-    assert!(contains_choice_debug(&debug), "{debug}");
+    // "Target creature" is announced as a target, not chosen on resolution.
+    assert!(debug.contains("TargetOnly"), "{debug}");
+    assert!(!contains_choice_debug(&debug), "{debug}");
     assert!(debug.contains("DelayedTriggerThisTurn"), "{debug}");
     assert!(debug.contains("AttacksAndIsntBlocked"), "{debug}");
     assert!(debug.contains("IfResult"), "{debug}");
@@ -2779,7 +2781,8 @@ pub(super) fn rewrite_lexed_effect_sequence_parses_divvy_pile_choice_bundle() {
     assert!(debug.contains("divvy_source"), "{debug}");
     assert!(debug.contains("divvy_pile"), "{debug}");
     assert!(debug.contains("ChooseObjectsAcrossZones"), "{debug}");
-    assert!(debug.contains("ReturnToHand"), "{debug}");
+    assert!(debug.contains("ChooseOneOf") && debug.contains("TaggedPlayer"), "{debug}");
+    assert!(debug.contains("tagged_destinations") && debug.contains("Hand"), "{debug}");
     assert!(debug.contains("zone: Graveyard"), "{debug}");
 }
 

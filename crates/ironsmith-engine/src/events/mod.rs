@@ -271,6 +271,7 @@ impl Event {
                 from_damage,
                 from_radiation: false,
                 from_payment: false,
+                combat_total: None,
             },
             ProvNodeId::default(),
         )

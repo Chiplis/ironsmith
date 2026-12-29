@@ -151,9 +151,9 @@ fn burrenton_choice_is_limited_to_red_sources_and_follows_the_chosen_source() {
         execute_effect(&mut game, &shield, &mut EffectContext::new(tender, A, &mut dm)).unwrap();
         assert_eq!(damage(&mut game, red, recipient), 0, "the chosen red source is prevented");
         assert_eq!(damage(&mut game, green, recipient), 3, "other sources still deal damage");
-        // The descriptor only limited the choice: a later color change does
-        // not end the shield on the chosen object.
+        // Ruling (2017-11-17): if the chosen source changes colors before it
+        // deals damage, the prevention effect doesn't apply.
         game.object_mut(red).unwrap().color_override = Some(ColorSet::BLUE);
-        assert_eq!(damage(&mut game, red, recipient), 0);
+        assert_eq!(damage(&mut game, red, recipient), 3);
     }
 }

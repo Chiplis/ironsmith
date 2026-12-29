@@ -844,13 +844,17 @@ impl GameState {
         rolls.try_reserve_exact(physical_count as usize).map_err(|_| crate::effects::ExecutionError::ResourceAllocationFailed {
             resource: "physical planar dice", requested: physical_count as usize,
         })?;
-        for _ in 0..physical_count {
-            let (random_count_before, random_count_after) = self.record_irreversible_random();
-            rolls.push(self.take_forced_die_roll()
-                .unwrap_or_else(|| (self.next_random_u64() % 6) as u32 + 1));
-            self.push_hidden_info_operation(HiddenInfoOperation::FairRandom {
+        let roll_face = |game: &mut GameState| {
+            let (random_count_before, random_count_after) = game.record_irreversible_random();
+            let face = game.take_forced_die_roll()
+                .unwrap_or_else(|| (game.next_random_u64() % 6) as u32 + 1);
+            game.push_hidden_info_operation(HiddenInfoOperation::FairRandom {
                 random_count_before, random_count_after, reason: "planar die roll".to_string(),
             });
+            face
+        };
+        for _ in 0..physical_count {
+            rolls.push(roll_face(self));
         }
         // Replacements complete inside-out; an effect may give the ignore
         // choice to someone other than the roller. Ignored symbols never
@@ -870,13 +874,6 @@ impl GameState {
           }
         }
         self.consume_extra_die_replacements(&applied.iter().filter_map(|rule| rule.3).collect::<Vec<_>>());
-        let raw = rolls[0];
-        let face = match raw {
-            1 => PlanarDieFace::Planeswalker,
-            2 => PlanarDieFace::Chaos,
-            _ => PlanarDieFace::Blank,
-        };
-
         let face_controller = if self.grand_melee().is_some() {
             player
         } else {
@@ -892,6 +889,22 @@ impl GameState {
         let mut decisions = decision_maker;
         let mut ctx = crate::effects::ExecutionContext::new(source, player, &mut decisions);
         let mut payments = Vec::new();
+        // Only the kept die can be rerolled. Interpret its symbol after
+        // rerolls so the original face produces no events or consequences.
+        use crate::effects::player::die_roll_transaction::{ResolvedDieRoll, apply_reroll_modifiers};
+        let mut kept = [ResolvedDieRoll { natural_result: rolls[0], result: rolls[0] }];
+        if !apply_reroll_modifiers(
+            self, &mut ctx, player, |game| Ok(roll_face(game)), &mut kept, &mut payments,
+        )? {
+            return Ok(None);
+        }
+        let raw = kept[0].natural_result;
+        let face = match raw {
+            1 => PlanarDieFace::Planeswalker,
+            2 => PlanarDieFace::Chaos,
+            _ => PlanarDieFace::Blank,
+        };
+
         if !crate::effects::player::die_roll_transaction::apply_numerical_modifiers(
             self, &mut ctx, player, None, &mut payments, None,
         )? {

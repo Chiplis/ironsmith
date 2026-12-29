@@ -419,7 +419,7 @@ pub(super) fn select_mode_program(
     // even though that choice now counts as "previously chosen".
     // A surrounding modal spell's choice does not select the branch
     // of an embedded endure instruction.
-    let announced = if effect.endure || effect.chooser.is_some() {
+    let announced = if effect.endure || effect.chooser.is_some() || super::choose_mode::resolving_alternative(effect) {
         None
     } else {
         effect.announced_modes.as_ref().or(ctx.chosen_modes.as_ref()).cloned()
@@ -492,6 +492,18 @@ pub(super) fn select_mode_program(
                 Err(crate::effects::CostValidationError::ExecutionFailed(error)) => return Err(error),
                 Err(_) => false,
             };
+        }
+    }
+    // CR 608.2d: an impossible counter removal is not an option
+    // when the alternatives are chosen as the instruction resolves.
+    if super::choose_mode::resolving_alternative(effect) {
+        for (index, mode) in effect.modes.iter().enumerate() {
+            if let [child] = mode.effects.as_slice()
+                && let Some(remove) = super::choose_mode::alternative_action(child).downcast_ref::<crate::effects::RemoveCountersEffect>()
+            {
+                let count = resolve_value(game, &remove.count, ctx)?.max(0) as u32;
+                payable_modes[index] &= game.counter_count(ctx.source, remove.counter_type) >= count;
+            }
         }
     }
     let is_mode_available = |mode_idx: usize| {
@@ -844,6 +856,19 @@ impl crate::effects::ActionProgramCursor for SelectedModalCursor {
         let Some(child) = self.children.get(self.next) else {
             return Ok(None);
         };
+        // CR 608.2c, 603.6a: complete observation of the preceding
+        // mode before a later mode can add or remove trigger sources.
+        if self.active_group.is_some_and(|group| group != child.group) {
+            crate::effects::match_triggers_at_instruction_boundary(
+                game,
+                ctx,
+                Some(&child.effect),
+                self.outputs.iter().flat_map(|output| output.outcome.events.iter()),
+            )?;
+            if ctx.decision_maker.awaiting_choice() {
+                return Ok(None);
+            }
+        }
         if self.active_group != Some(child.group) {
             self.active_group = Some(child.group);
             self.active_scope = None;

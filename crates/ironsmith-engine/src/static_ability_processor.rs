@@ -563,6 +563,19 @@ fn generate_direct_static_effects_as(
         }
         let mut ability_effects = static_ability.generate_effects(object_id, controller, game);
         let origin = abilities.origin(slot).expect("static source has paired origins").clone();
+        // CR 607.5: copying a new text box doesn't repeat its as-enters
+        // choice. Preserve the original choice for when the copy expires.
+        if game.creature_type_choice_origin(object_id)
+            .is_some_and(|chosen| *chosen != origin.acquisition_origin())
+        {
+            if matches!(static_ability.compiled_model().map(|model| &model.payload),
+                Some(ironsmith_core::StaticAbilityPayload::AddChosenCreatureType { .. }))
+            {
+                continue;
+            }
+            ability_effects.retain(|effect| !matches!(&effect.applies_to,
+                EffectTarget::Filter(filter) if filter.chosen_creature_type));
+        }
         let acquired_at = match &origin {
             crate::continuous::AbilityOrigin::Temporary(origin) => origin.acquired_at(),
             _ => None,

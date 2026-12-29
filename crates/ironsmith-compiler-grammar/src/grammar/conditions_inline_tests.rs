@@ -300,8 +300,10 @@ fn deferred_player_subject_modes_keep_contextual_lowering_distinct() {
         Some(PlayerFilter::IteratedPlayer)
     );
     assert_eq!(
+        // The player whose event triggered the condition, not every player
+        // sharing the active turn.
         parse_spell_cast_this_turn_subject_clause(that_player),
-        Some(PlayerFilter::Active)
+        Some(PlayerFilter::IteratedPlayer)
     );
 
     let source_contraction = lex_line("you've", 0).expect("lex");

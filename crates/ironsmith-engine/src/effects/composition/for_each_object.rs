@@ -21,7 +21,15 @@ pub(crate) fn matching_objects(
     game: &GameState,
     ctx: &ExecutionContext,
 ) -> Vec<(crate::ids::ObjectId, ObjectSnapshot)> {
-    let filter_ctx = ctx.filter_context(game);
+    let mut filter_ctx = ctx.filter_context(game);
+    // When the quantified permanents are the dealers, the announced
+    // recipient is unrelated to the "each other" source exclusion.
+    if effect.filter.other && effect.effects.iter().any(|child| {
+        child.downcast_ref::<crate::effects::ExecuteWithSourceEffect>()
+            .is_some_and(|bound| matches!(bound.source.base(), ChooseSpec::Iterated))
+    }) {
+        filter_ctx.target_objects.clear();
+    }
 
     // CR 608.2h: "for each ... attached to this" reads the departed
     // source's last attachment set. An Aura may already be in a graveyard
@@ -50,7 +58,9 @@ pub(crate) fn matching_objects(
         let mut seen = HashSet::new();
         let mut candidates = Vec::new();
         for constraint in &effect.filter.tagged_constraints {
-            let Some(snapshots) = ctx.get_tagged_all(&constraint.tag) else {
+            // The filter's source-exiled binding carries the entire linked
+            // collection, including cards from earlier resolutions.
+            let Some(snapshots) = filter_ctx.tagged_objects.get(&constraint.tag) else {
                 continue;
             };
             // Announced targets: CR 608.2b, a target that is no longer legal
@@ -109,7 +119,15 @@ pub(crate) fn matching_objects(
     }
 }
 
+fn iteration_caster(ctx: &ExecutionContext) -> Option<crate::ids::PlayerId> {
+    ctx.iteration.iterated_player.or_else(|| {
+        ctx.triggering_event.as_ref()?.downcast::<crate::events::SpellCastEvent>()
+            .map(|event| event.caster)
+    })
+}
+
 struct ObjectIterationPlan {
+    cast_player: Option<crate::ids::PlayerId>,
     matching: Vec<(crate::ids::ObjectId, ObjectSnapshot)>,
     effects: Vec<Effect>,
 }
@@ -134,7 +152,7 @@ impl super::iteration_program::SelectedIterationPlan for ObjectIterationPlan {
         let (object, snapshot) = &self.matching[index];
         Ok(super::iteration_program::IterationInput {
             object: Some(*object),
-            player: snapshot.controller,
+            player: self.cast_player.unwrap_or(snapshot.controller),
             tags: vec![(TagKey::from("__it__"), vec![snapshot.clone()])],
         })
     }
@@ -153,6 +171,19 @@ pub(super) fn order_cast_iterations<T>(
     if cards.len() < 2 {
         return;
     }
+    // A per-card "for each card exiled this way" guard does not
+    // determine the order in which its controller may cast the copies.
+    let child = if let Some(guard) = child.downcast_ref::<crate::effects::ConditionalEffect>() {
+        let [body] = guard.if_true.as_slice() else { return };
+        if !guard.if_false.is_empty()
+            || !matches!(&guard.condition, crate::effect::Condition::TaggedObjectMatchedLastKnown(tag, _) if tag.as_str() == "__it__")
+        {
+            return;
+        }
+        body
+    } else {
+        child
+    };
     let cast = if let Some(optional) = child.downcast_ref::<crate::effects::MayEffect>() {
         let [child] = optional.effects.as_slice() else {
             return;
@@ -170,6 +201,10 @@ pub(super) fn order_cast_iterations<T>(
     let caster = match cast.player {
         PlayerFilter::You | PlayerFilter::EffectController => ctx.controller,
         PlayerFilter::Specific(player) => player,
+        PlayerFilter::IteratedPlayer => {
+            let Some(player) = iteration_caster(ctx) else { return };
+            player
+        }
         _ => return,
     };
     let items: Vec<_> = cards
@@ -420,6 +455,16 @@ fn object_iteration_cursor(
     }
     Ok(super::iteration_program::selected_iteration_cursor(
         Box::new(ObjectIterationPlan {
+            // "That player may cast" continues to refer to the player
+            // who cast the triggering spell, regardless of card ownership.
+            cast_player: if let [child] = effect.effects.as_slice()
+                && let Some(offer) = child.downcast_ref::<crate::effects::MayEffect>()
+                && offer.decider == Some(crate::target::PlayerFilter::IteratedPlayer)
+                && let [cast] = offer.effects.as_slice()
+                && cast.downcast_ref::<crate::effects::CastTaggedEffect>().is_some()
+            {
+                iteration_caster(ctx)
+            } else { None },
             matching,
             effects: reciprocal_damage(effect, ctx)
                 .map_or_else(|| effect.effects.clone(), |child| vec![child]),
@@ -456,7 +501,7 @@ impl crate::effects::PreparedActionCapability for ForEachObject {
         // per-iteration cursor would publish each token as its own event.
         // Execute it as a whole so `execute_object_iterations` can hold one
         // simultaneous action open across the iterations.
-        if matches!(self.effects.as_slice(), [child] if is_token_creation_instruction(child)) {
+        if life_or_sacrifice(self).is_some() || matches!(self.effects.as_slice(), [child] if is_token_creation_instruction(child)) {
             return false;
         }
         self.effects
@@ -577,11 +622,153 @@ pub(super) fn is_token_creation_instruction(effect: &Effect) -> bool {
             .is_some()
 }
 
+fn life_or_sacrifice(effect: &ForEachObject) -> Option<(&crate::effects::UnlessActionEffect, &crate::effects::PayLifeEffect)> {
+    let [child] = effect.effects.as_slice() else { return None };
+    let unless = child.downcast_ref::<crate::effects::UnlessActionEffect>()?;
+    let [cost] = unless.alternative.as_slice() else { return None };
+    let [action] = unless.effects.as_slice() else { return None };
+    let pay = cost.downcast_ref::<crate::effects::PayLifeEffect>()?;
+    let sacrifice = action.downcast_ref::<crate::effects::SacrificeTargetEffect>()?;
+    (matches!(sacrifice.target.base(), ChooseSpec::Iterated)
+        && matches!(&unless.player, crate::target::PlayerFilter::AliasedControllerOf(
+            crate::filter::ObjectRef::Tagged(tag)) if tag.as_str() == "__it__")
+        && matches!(pay.player.base(), ChooseSpec::Player(player) if player == &unless.player))
+        .then_some((unless, pay))
+}
+
 fn execute_object_iterations(
     effect: &ForEachObject,
     game: &mut GameState,
     ctx: &mut ExecutionContext,
 ) -> Result<crate::effects::CompletedEffectOutputs, ExecutionError> {
+    // CR 101.4: all controllers decide before any life changes or
+    // sacrifices. Reserve accepted costs so the next choice remains payable.
+    if let Some((unless, pay)) = life_or_sacrifice(effect) {
+        let objects = matching_objects(effect, game, ctx);
+        let tag = TagKey::from("__it__");
+        let mut payments = Vec::new();
+        let mut sacrifices = Vec::new();
+        return super::with_iteration_tags(ctx, vec![(tag.clone(), None)], |ctx| {
+            for player in game.team_apnap_player_order() {
+                for (id, card) in objects.iter().filter(|(_, card)| card.controller == player) {
+                    ctx.set_tagged_objects(tag.clone(), vec![card.clone()]);
+                    let amount = crate::effects::helpers::resolve_value(game, &pay.amount, ctx)?.max(0) as u32;
+                    payments.push((player, amount));
+                    if !game.can_pay_life_simultaneously(&payments)
+                        || !ctx.with_temp_iterated_object(Some(*id), |ctx| unless.choose_alternative(game, ctx, player))
+                    {
+                        payments.pop();
+                        if game.can_be_sacrificed_with_cause(*id, &ctx.cause) {
+                            sacrifices.push(*id);
+                        }
+                    }
+                    if ctx.decision_maker.awaiting_choice() {
+                        return Ok(crate::effects::CompletedEffectOutputs::aggregate_only(EffectOutcome::count(0)));
+                    }
+                }
+            }
+            let opened = game.open_simultaneous_action();
+            let result = (|| {
+                let Some(outputs) = game.pay_life_outputs_simultaneously_with_context(&payments, ctx)? else {
+                    return Ok(crate::effects::CompletedEffectOutputs::aggregate_only(EffectOutcome::count(0)));
+                };
+                let mut result = crate::effects::zones::sacrifice_selected_objects_with_outputs(
+                    game, ctx, &[], &[], sacrifices)?;
+                result.retain_published_children(outputs);
+                Ok(result)
+            })();
+            game.close_simultaneous_action(opened);
+            result
+        });
+    }
+    // For each permanent its controller pays or sacrifices. Count the
+    // obligations before any sacrifice, then commit all choices together.
+    if let [child] = effect.effects.as_slice()
+        && let Some(unless) = child.downcast_ref::<crate::effects::UnlessPaysEffect>()
+        && let Some(choice) = crate::effects::zones::sacrifice_choice_pair(&unless.effects)
+        && choice.chooser == unless.player
+        && matches!(&unless.player, crate::target::PlayerFilter::ControllerOf(crate::filter::ObjectRef::Tagged(tag)) if tag.as_str() == "__it__")
+    {
+        let obligations = matching_objects(effect, game, ctx);
+        let mut payment = unless.clone();
+        payment.effects.clear();
+        let mut selected = Vec::new();
+        let mut payments = Vec::new();
+        let tag = TagKey::from("__it__");
+        return super::with_iteration_tags(ctx, vec![(tag.clone(), None)], |ctx| {
+            for player in game.team_apnap_player_order() {
+                let mut unpaid = 0;
+                for (id, snapshot) in obligations.iter().filter(|(_, s)| s.controller == player) {
+                    ctx.set_tagged_objects(tag.clone(), vec![snapshot.clone()]);
+                    let result = ctx.with_temp_iterated_object(Some(*id), |ctx| payment.execute_with_outputs(game, ctx))?;
+                    if ctx.decision_maker.awaiting_choice() { return Ok(result); }
+                    if result.outcome.status == crate::effect::OutcomeStatus::Declined {
+                        payments.push(result);
+                    } else {
+                        unpaid += 1;
+                    }
+                }
+                if unpaid > 0 {
+                    selected.extend(crate::effects::zones::choose_sacrifice_group(game, ctx, player, choice, None, unpaid)?);
+                    if ctx.decision_maker.awaiting_choice() {
+                        return Ok(crate::effects::CompletedEffectOutputs::aggregate_only(EffectOutcome::count(0)));
+                    }
+                }
+            }
+            let mut result = crate::effects::zones::sacrifice_selected_objects_with_outputs(game, ctx, &[], &[], selected)?;
+            result.retain_published_children(payments);
+            Ok(result)
+        });
+    }
+    // One optional attachment per host. Each Equipment can be chosen
+    // only once and no attachment moves until every choice is complete.
+    if let [outer] = effect.effects.as_slice()
+        && let Some(offer) = outer.downcast_ref::<crate::effects::MayEffect>()
+        && let [inner] = offer.effects.as_slice()
+        && let Some(attach) = inner.downcast_ref::<crate::effects::AttachObjectsEffect>()
+        && matches!(attach.target, ChooseSpec::Iterated)
+        && matches!(attach.objects.base(), ChooseSpec::Object(_))
+        && !attach.objects.is_target()
+        && attach.objects.count().max == Some(1)
+    {
+        use crate::effects::permanents::{attachment_can_attach_during_effect, attach_battlefield_object_during_effect};
+        use crate::object::AttachmentTarget;
+        use super::captured_selection::{choose_captured_object, CapturedChoicePolicy};
+        let hosts = matching_objects(effect, game, ctx);
+        let mut reserved = HashSet::new();
+        let plans = super::scoped_choice::collect_choices_before_commit(
+            game, ctx, hosts, |game, ctx, (host, _)| {
+                ctx.with_temp_iterated_object(Some(host), |ctx| {
+                    let target = AttachmentTarget::Object(host);
+                    let candidates = crate::effects::helpers::preview_object_ids_for_choose_spec(
+                        game, &attach.objects, ctx,
+                    ).unwrap_or_default().into_iter().filter(|id|
+                        !reserved.contains(id)
+                        && attachment_can_attach_during_effect(game, ctx, *id, target)
+                        && !crate::targeting::has_protection_from_source(game, host, *id)
+                    ).collect::<Vec<_>>();
+                    if candidates.is_empty() || !offer.prepare_optional_choice(game, ctx)? {
+                        return Ok(None);
+                    }
+                    let chooser = ctx.controller;
+                    let selected = choose_captured_object(game, ctx, chooser, &candidates,
+                        "Choose an attachment", CapturedChoicePolicy::EXPLICIT_FIRST)?;
+                    Ok(selected.map(|id| { reserved.insert(id); (id, target) }))
+                })
+            },
+        )?;
+        let mut count = 0;
+        if let Some(plans) = plans {
+            let opened = game.open_simultaneous_action();
+            for (id, target) in plans.into_iter().flatten() {
+                if attach_battlefield_object_during_effect(game, ctx, id, target) {
+                    count += 1;
+                }
+            }
+            game.close_simultaneous_action(opened);
+        }
+        return Ok(crate::effects::CompletedEffectOutputs::aggregate_only(EffectOutcome::count(count)));
+    }
     if !effect.effects.is_empty()
         && effect
             .effects

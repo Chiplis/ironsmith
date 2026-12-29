@@ -1951,6 +1951,15 @@ impl OptionalCostsPaid {
         self.was_paid_label("Kicker") || self.was_paid_label("Multikicker")
     }
 
+    /// A linked printed ability checks the spell's own kicker costs (CR 702.33).
+    /// Granted kicker instances still count for other objects observing a kicked spell.
+    pub fn paid_intrinsic_kicker(&self) -> bool {
+        self.costs.iter().any(|(reference, count)| {
+            *count > 0 && matches!(reference.kind, OptionalCostKind::Kicker | OptionalCostKind::Multikicker)
+                && !reference.discriminator.as_deref().is_some_and(|id| id.starts_with("granted-"))
+        })
+    }
+
     pub fn kick_count(&self) -> u32 {
         self.times_paid_label("Kicker") + self.times_paid_label("Multikicker")
     }

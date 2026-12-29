@@ -3756,6 +3756,7 @@ pub fn bind_prevention_followup(effects: &mut Vec<EffectAst>, sentence: &[OwnedL
             }
             if !*combat_only && sequence_grammar::parse_prevention_counter_followup_shape(sentence) {
                 let replacement = EffectAst::subject_verb_prevent_damage_to_target_put_counters(
+                    false,
                     Some(amount.clone()),
                     target.clone(),
                     duration.clone(),
@@ -3863,6 +3864,7 @@ pub fn bind_prevention_followup(effects: &mut Vec<EffectAst>, sentence: &[OwnedL
             if !*combat_only && sequence_grammar::parse_prevention_counter_followup_shape(sentence)
             {
                 let replacement = EffectAst::subject_verb_prevent_damage_to_target_put_counters(
+                    false,
                     None,
                     target.clone(),
                     duration.clone(),
@@ -4043,6 +4045,26 @@ pub fn bind_each_card_exiled_this_way_gains_suspend(
 ) -> bool {
     let tokens = crate::util::trim_edge_punctuation_tokens(sentence);
     let words = crate::lexer::parser_token_word_refs(tokens);
+    // A singular "it" after a per-card time counter instruction
+    // continues inside its nonland (or other qualifying card) branch.
+    if matches!(words.as_slice(),
+        ["if", "it", "doesn't" | "doesnt", "have", "suspend", "it", "gains", "suspend"]
+        | ["if", "it", "does", "not", "have", "suspend", "it", "gains", "suspend"])
+        && let Some(EffectAst::ForEach(ForEachEffectAst::ForEachTagged { effects: body, .. })) = effects.last_mut()
+        && let [EffectAst::Conditionals(ConditionalEffectAst::Conditional {
+            predicate: PredicateAst::ItMatchedLastKnown(_), if_true, ..
+        })] = body.as_mut_slice()
+        && let Some(EffectAst::SubjectVerb(SubjectVerbEffectAst {
+            action: SubjectVerbActionAst::Counters(crate::cards::builders::CounterActionAst::PutCounters {
+                counter_type: crate::object::CounterType::Time, ..
+            }), ..
+        })) = if_true.last()
+        && let Ok(grant) = super::parse_effect_sentence_lexed(tokens)
+        && !grant.is_empty()
+    {
+        if_true.extend(grant);
+        return true;
+    }
     let singular = matches!(
         words.as_slice(),
         ["each", "card", "exiled", "this", "way", "that", "doesn't" | "doesnt" | "does", .., "suspend", "gains", "suspend"]

@@ -2504,6 +2504,7 @@ fn prepare_and_apply_state_based_actions(
                 game,
                 action,
                 &pre_captured_snapshots,
+                &lookback,
                 &damage_destroyed_object_ids,
                 before_destruction.as_ref(),
                 &simultaneous_zone_changes,
@@ -2524,6 +2525,32 @@ fn prepare_and_apply_state_based_actions(
     order.finish(game, decision_maker, None, matches!(committed, Ok(true)));
     if !committed? || decision_maker.awaiting_choice() {
         return Ok(false);
+    }
+    // CR 401.4. Replacement effects can put multiple dying permanents
+    // onto the same library. Order only the arriving cards, in private,
+    // before any follow-up instruction can inspect the library.
+    if simultaneous_zone_changes.len() > 1 {
+        let arrivals: std::collections::HashSet<_> = simultaneous_zone_changes.keys()
+            .flat_map(|id| game.zone_change_result_ids(*id).iter().copied())
+            .filter(|id| game.object(*id).is_some_and(|object| object.zone == Zone::Library))
+            .collect();
+        if arrivals.len() > 1 {
+            for owner in game.team_apnap_player_order() {
+                let Some(player) = game.player(owner) else { continue };
+                let mut library = player.library.to_vec();
+                let top = library.iter().rev().take_while(|id| arrivals.contains(*id))
+                    .copied().collect::<Vec<_>>();
+                if top.len() < 2 { continue; }
+                let mut ctx = crate::effects::ExecutionContext::new(top[0], owner, decision_maker);
+                let ordered = crate::effects::cards::order_library_cards_top_to_bottom(
+                    game, &mut ctx, owner, "Order cards on top of your library", &top,
+                );
+                if decision_maker.awaiting_choice() { return Ok(false); }
+                library.truncate(library.len() - top.len());
+                library.extend(ordered.into_iter().rev());
+                game.set_player_library_order_with_audit(owner, library, "simultaneous top placements");
+            }
+        }
     }
     crate::events::processing::commit_player_loss_receipts(game, &mut loss_receipts)?;
     let sibling_additions = committed_zones
@@ -2993,6 +3020,7 @@ fn apply_single_sba_with_snapshots(
     game: &mut GameState,
     action: StateBasedAction,
     pre_captured_snapshots: &std::collections::HashMap<ObjectId, ObjectSnapshot>,
+    lookback: &[ObjectSnapshot],
     damage_destroyed_object_ids: &HashSet<ObjectId>,
     before_destruction: Option<&GameState>,
     simultaneous_zone_changes: &HashMap<ObjectId, Zone>,
@@ -3235,7 +3263,7 @@ fn apply_single_sba_with_snapshots(
                     crate::events::permanents::SacrificeEvent::new(obj_id, Some(obj_id))
                         .with_snapshot(snapshot, controller),
                     crate::provenance::ProvNodeId::default(),
-                );
+                ).with_lookback_source_snapshots(lookback.to_vec());
                 game.queue_trigger_event(event.provenance(), event);
             }
         }

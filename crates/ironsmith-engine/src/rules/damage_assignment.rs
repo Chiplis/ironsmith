@@ -56,6 +56,18 @@ pub(crate) fn prepare_processed_damage_assignment(
     amount: u32,
     keywords: SourceDamageKeywords,
 ) -> Result<PreparedDamageAssignment, ExecutionError> {
+    prepare_damage_with_counter_total(game, ctx, target, amount, keywords, amount, amount)
+}
+
+pub(crate) fn prepare_damage_with_counter_total(
+    game: &mut GameState,
+    ctx: &mut ExecutionContext,
+    target: DamageTarget,
+    amount: u32,
+    keywords: SourceDamageKeywords,
+    minus_counters: u32,
+    removal_total: u32,
+) -> Result<PreparedDamageAssignment, ExecutionError> {
     // "All damage is dealt as though its source had wither" (Everlasting
     // Torment): the frozen proposal carries wither, so the commit places
     // -1/-1 counters on a creature instead of marking damage (CR 702.80a).
@@ -181,9 +193,9 @@ pub(crate) fn prepare_processed_damage_assignment(
                 (planeswalker, crate::CounterType::Loyalty),
                 (battle, crate::CounterType::Defense),
             ] {
-                if applies {
+                if applies && removal_total > 0 {
                     let event = crate::events::Event::new_with_provenance(
-                        crate::events::RemoveCountersEvent::new(object.id, kind, amount)
+                        crate::events::RemoveCountersEvent::new(object.id, kind, removal_total)
                             .as_damage_result(),
                         ctx.provenance,
                     );
@@ -196,12 +208,12 @@ pub(crate) fn prepare_processed_damage_assignment(
                     }
                 }
             }
-            if plan.creature && (keywords.has_infect || keywords.has_wither) {
+            if plan.creature && minus_counters > 0 && (keywords.has_infect || keywords.has_wither) {
                 Some(
                     crate::events::Event::put_counters(
                         object.id,
                         crate::CounterType::MinusOneMinusOne,
-                        amount,
+                        minus_counters,
                         damage_cause.clone(),
                     )
                     .with_provenance(ctx.provenance),

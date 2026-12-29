@@ -1047,6 +1047,13 @@ where
             );
         }
         let text = self.display_base();
+        // "... without paying their mana costs and as though they had flash"
+        // (Aluren): the timing belongs to this free price.
+        if self.instant_timing
+            && matches!(&self.grantable, Grantable::AlternativePrice { costs, .. } if costs.is_empty())
+        {
+            return format!("{text} and as though they had flash");
+        }
         if self.instant_timing {
             format!("{text}. If you cast a spell this way, you may cast it as though it had flash")
         } else { text }

@@ -366,6 +366,8 @@ impl StaticAbility {
             Some(StaticAbilityId::AllPermanentsEnterTapped) => Self::permanents_enter_tapped(),
             Some(StaticAbilityId::PlayersCantCycle) => Self::players_cant_cycle(),
             Some(StaticAbilityId::PlayersSkipUpkeep) => Self::players_skip_upkeep(),
+            Some(StaticAbilityId::DrawDuringEachOpponentsDrawStep) =>
+                Self::new(super::misc::DrawDuringEachOpponentsDrawStep),
             Some(StaticAbilityId::PlayerSkipsDrawStep) => {
                 Self::player_skips_draw_step(crate::target::PlayerFilter::You)
             }

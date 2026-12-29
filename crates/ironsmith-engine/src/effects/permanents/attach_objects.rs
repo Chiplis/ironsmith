@@ -66,9 +66,29 @@ fn resolve_attachment_target(
 pub(crate) fn attachment_destinations(
     game: &GameState, spec: &ChooseSpec, ctx: &ExecutionContext,
 ) -> Result<Vec<AttachmentTarget>, ExecutionError> {
-    let assignments = ctx.target_assignments.iter().filter(|assignment| {
-        assignment.spec == *spec || assignment.spec.base() == spec.base()
-    }).collect::<Vec<_>>();
+    // A preceding mandatory target may have the same base filter as
+    // the optional host. An empty host slot must never borrow it.
+    let mut assignments = ctx.target_assignments.iter()
+        .filter(|assignment| assignment.spec == *spec).collect::<Vec<_>>();
+    if assignments.is_empty() && spec.is_target() && spec.count().min == 0 {
+        if let Some(slot) = ctx.announced_target_assignments.iter().find(|a| a.spec == *spec)
+            && let Some(hosts) = ctx.announced_target_slots.get(slot.range.clone())
+        {
+            return Ok(hosts.iter().filter_map(|(target, legal)| {
+                legal.then(|| match target {
+                    crate::effects::ResolvedTarget::Object(id) => AttachmentTarget::Object(*id),
+                    crate::effects::ResolvedTarget::Player(id) => AttachmentTarget::Player(*id),
+                })
+            }).collect());
+        }
+        if ctx.target_assignments.iter().any(|a| a.spec.base() == spec.base() && a.spec.count().min > 0) {
+            return Ok(Vec::new());
+        }
+    }
+    if assignments.is_empty() {
+        assignments.extend(ctx.target_assignments.iter()
+            .filter(|assignment| assignment.spec.base() == spec.base()));
+    }
     if !assignments.is_empty() {
         return Ok(assignments.into_iter().flat_map(|assignment| ctx.targets[assignment.range.clone()].iter())
             .map(|target| match target {
@@ -79,6 +99,20 @@ pub(crate) fn attachment_destinations(
     if matches!(spec.base(), ChooseSpec::Tagged(_)) {
         return crate::effects::helpers::resolve_objects_from_spec(game, spec, ctx)
             .map(|objects| objects.into_iter().map(AttachmentTarget::Object).collect());
+    }
+    // A non-targeted host is chosen at entry, independently of a
+    // targeted Aura card. The entry procedure checks enchant legality.
+    if let ChooseSpec::Object(filter) = spec.base()
+        && !spec.is_target() && !filter.source
+        // A relation such as "shares a creature type with it" restricts
+        // the pool. Preserve every match until protection and enchant
+        // legality can be checked against the prospective entering Aura.
+        && !crate::effects::helpers::filter_names_tagged_members(filter)
+        && filter.zone == Some(Zone::Battlefield)
+    {
+        return crate::effects::helpers::resolve_objects_from_spec(
+            game, &ChooseSpec::all(filter.clone()), ctx,
+        ).map(|objects| objects.into_iter().map(AttachmentTarget::Object).collect());
     }
     // "As this permanent transforms into Curse of Leeches, attach it to a
     // player." An untargeted player host is chosen by the attachment's
@@ -450,6 +484,16 @@ impl EffectExecutor for AttachObjectsEffect {
                     .map(|target| target.map(|target| (object, target)))
             },
         )? else { return Ok(EffectOutcome::count(0)); };
+        // "Attach them to [a chosen creature]" requires a common
+        // destination. An independently targeted host instead gets every
+        // attachment that can legally move to it.
+        if matches!(self.objects.base(), ChooseSpec::All(_))
+            && matches!(self.target.base(), ChooseSpec::Tagged(_))
+            && destinations.len() == 1
+            && assignments.iter().any(Option::is_none)
+        {
+            return Ok(EffectOutcome::count(0));
+        }
         // The historical source fallback is also chosen before any attachment
         // mutation, so suspending its controller's menu cannot partially commit.
         let fallback = if !attempted_source && assignments.iter().all(Option::is_none) {

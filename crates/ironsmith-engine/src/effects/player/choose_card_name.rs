@@ -94,6 +94,7 @@ pub(crate) fn synthetic_chosen_name_snapshot(
                     related_exiled_cards: Default::default(),
         was_enchanted: false,
         is_monstrous: false,
+        class_level: 1,
         case_solved: false,
         is_prepared: false,
         is_commander: false,
@@ -195,7 +196,9 @@ impl EffectExecutor for ChooseCardNameEffect {
         let chooser =
             crate::effects::helpers::resolve_player_filter_as_chooser(game, &self.chooser, ctx)?;
         let mut choice_ctx = TextInputContext::new(chooser, Some(ctx.source), "Choose a card name")
-            .with_placeholder("Enter a card name").require_known_value(true);
+            .with_placeholder("Enter a card name")
+            // An authored menu already supplies its legal names.
+            .require_known_value(self.options.is_empty());
         if self.exclude_source_history {
             choice_ctx.excluded_names = game.chosen_named_option(ctx.source)
                 .map(split_chosen_card_names).unwrap_or_default();

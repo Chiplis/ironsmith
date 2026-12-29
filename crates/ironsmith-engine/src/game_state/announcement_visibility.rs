@@ -134,6 +134,16 @@ impl GameState {
         self.retain_duration_window(owner);
         self.runtime_cache.library_top_announcements.entry(owner).or_insert(boundary);
     }
+    pub(crate) fn announcing_spell_with_emerge(&self, player: PlayerId) -> bool {
+        self.runtime_cache.library_top_announcements.keys().any(|owner| {
+            let LibraryTopAnnouncement::Cast(id) = owner else { return false };
+            self.object(*id).is_some_and(|spell| {
+                self.controller_of(spell) == player
+                    && spell.alternative_casts.iter().any(|method| method.name().eq_ignore_ascii_case("Emerge"))
+            })
+        })
+    }
+
     pub(crate) fn begin_library_top_announcement(&mut self, owner: LibraryTopAnnouncement) {
         if !self.runtime_cache.library_top_announcements.contains_key(&owner) {
             let boundary = self.capture_library_top_visibility_boundary();

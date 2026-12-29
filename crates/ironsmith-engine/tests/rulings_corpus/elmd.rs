@@ -976,9 +976,16 @@ fn late(c: &Case) {
             }
             18586 => {
                 let x = permanent(&mut g, c);
-                let a = add(&mut g, "Grizzly Bears", B, BF);
-                let b = add(&mut g, "Grizzly Bears", B, BF);
-                add(&mut g, "Forest", A, BF);
+                // Leave the attacker alive so state-based deaths cannot
+                // be mistaken for an extra sacrifice.
+                let blocker = CardDefinitionBuilder::new(CardId::new(), "Blocker")
+                    .card_types(vec![CardType::Creature])
+                    .power_toughness(ironsmith::card::PowerToughness::fixed(1, 2))
+                    .build();
+                let a = g.create_object_from_definition(&blocker, B, BF);
+                let b = g.create_object_from_definition(&blocker, B, BF);
+                let land = add(&mut g, "Forest", A, BF);
+                dm.ids = vec![land];
                 attack(&mut g, &[x]);
                 blockers(&mut g, &[(a, x), (b, x)]);
                 let co = g.combat.clone().unwrap();
@@ -997,6 +1004,7 @@ fn late(c: &Case) {
                 ironsmith::game_loop::queue_combat_damage_triggers(&mut g, &ev, &mut q);
                 put(&mut g, &mut dm, q, 1);
                 resolve(&mut g, &mut dm);
+                assert!(g.battlefield.contains(&x) && !g.battlefield.contains(&land));
                 assert_eq!(g.player(A).unwrap().graveyard.len(), 1);
             }
             18597 => {

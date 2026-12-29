@@ -459,7 +459,8 @@ fn unblocked_attacker_offer_keeps_offset_target_and_followup_identity() {
         .find_map(|effect| effect.downcast_ref::<crate::effects::IfEffect>())
         .expect("followup should test the optional offer result");
     assert_eq!(result.condition, offer.id);
-    assert_eq!(result.predicate, crate::effect::EffectPredicate::Happened);
+    // Accepting the offer is what counts, even if the damage is prevented.
+    assert_eq!(result.predicate, crate::effect::EffectPredicate::Chosen);
     let [assignment_effect] = result.then.as_slice() else {
         panic!("expected one no-combat-damage assignment: {result:#?}");
     };

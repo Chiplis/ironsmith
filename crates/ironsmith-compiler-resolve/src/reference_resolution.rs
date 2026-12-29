@@ -2989,7 +2989,15 @@ fn advance_reference_frame_for_effect(
                         }
                         remember_local_sacrifice_alias_if_unbound(frame, &sacrificed_tag);
                         remember_object_kind_binding(frame, &sacrificed_tag, filter);
-                        frame.last_object_tag = Some(sacrificed_tag);
+                        // In “sacrifice it and ... its power” the antecedent
+                        // already exists, including when sacrifice fails.
+                        // Keep the receipt for “sacrificed this way” only.
+                        let identified = matches!(target, Some(TargetAst::Tagged(tag, _))
+                            if tag.as_str() == crate::tag::CompilerReferenceTag::It.as_str()
+                                || frame.last_object_tag.as_ref().is_some_and(|last| last.as_str() == tag.as_str()));
+                        if !identified || frame.last_object_tag.is_none() {
+                            frame.last_object_tag = Some(sacrificed_tag);
+                        }
                     }
                 }
                 SubjectVerbActionAst::ZoneMoves(ZoneMoveActionAst::SacrificeAll { filter }) => {
@@ -3956,7 +3964,8 @@ fn advance_reference_frame_for_effect(
         }
         EffectAst::ForEach(ForEachEffectAst::ForEachOpponent { effects })
         | EffectAst::ForEach(ForEachEffectAst::ForEachPlayersFiltered { effects, .. })
-        | EffectAst::ForEach(ForEachEffectAst::ForEachPlayer { effects }) => {
+        | EffectAst::ForEach(ForEachEffectAst::ForEachPlayer { effects })
+        | EffectAst::ForEach(ForEachEffectAst::ForEachTaggedPlayer { effects, .. }) => {
             let before = frame.last_object_tag.clone();
             advance_effects_in_iterated_player_context(effects, id_gen, frame, None)?;
             if frame.last_object_tag == before
@@ -3977,8 +3986,7 @@ fn advance_reference_frame_for_effect(
             }
         }
         EffectAst::Permissions(PermissionEffectAst::AnyPlayerMay { effects, .. })
-        | EffectAst::ForEach(ForEachEffectAst::ForEachTargetPlayers { effects, .. })
-        | EffectAst::ForEach(ForEachEffectAst::ForEachTaggedPlayer { effects, .. }) => {
+        | EffectAst::ForEach(ForEachEffectAst::ForEachTargetPlayers { effects, .. }) => {
             advance_effects_in_iterated_player_context(effects, id_gen, frame, None)?;
         }
         EffectAst::ForEach(ForEachEffectAst::ForEachObject { effects, .. }) => {
@@ -4413,6 +4421,11 @@ pub fn predicate_comparison_operands(
             };
             (left, right)
         }
+        PredicateAst::Triggering(
+            crate::cards::builders::TriggeringPredicateAst::TriggeringSpellManaSpentToCastAtLeast {
+                amount, symbol: None,
+            },
+        ) => (Value::ManaSpentToCastTriggeringObject, Value::Fixed(i32::try_from(*amount).ok()?)),
         // "When this creature dies, if it had one or more -1/-1 counters on
         // it, its owner draws that many cards" (Oft-Nabbed Goat): the tested
         // quantity is the triggering object's last-known counter count.
@@ -5897,7 +5910,9 @@ fn result_gate_exports_outcome_to_fallback(effect: &EffectAst, next: Option<&Eff
     // card this way, ..." tests the conditional draw's own outcome.
     // Keep parallel conditions about the original action bound to it.
     let follows_gated_action = next.and_then(typed_result_gate_action).is_some_and(|action| {
-        action == PriorEffectAction::Drawn
+        // A conditional exile after an optional selection similarly
+        // exports the exiled object, not the original choice.
+        matches!(action, PriorEffectAction::Drawn | PriorEffectAction::Exiled)
             && typed_result_gate_action(effect) != Some(action)
             && effect_can_supply_object_memory_for_action(effect, action)
     });
@@ -8983,7 +8998,7 @@ fn resolve_effect_result_value(
         Value::EventValue(EventValueSpec::Amount)
             if !state.allow_life_event_value
                 && state.last_value_comparison.is_some_and(|(left, right)| {
-                    (matches!(left.unhinted(), Value::CountersOn(..))
+                    (matches!(left.unhinted(), Value::CountersOn(..) | Value::ManaSpentToCastTriggeringObject)
                         || matches!(left.unhinted(), Value::ManaValueOf(spec)
                             if matches!(spec.base(), ChooseSpec::Tagged(_))))
                         && matches!(right.unhinted(), Value::Fixed(_))

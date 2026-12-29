@@ -835,7 +835,7 @@ impl PreparedDamageBatch {
             assignment_follow_ups,
             follow_ups,
             originals,
-            projection,
+            mut projection,
             payloads,
             programs,
             original_programs,
@@ -861,6 +861,7 @@ impl PreparedDamageBatch {
                 "prepared damage lost replacement assignment ownership".into(),
             ));
         }
+        let observe_after_replacements = !original_programs.is_empty();
         let receipts = crate::effects::composition::with_held_original_triggers(game, |game| {
             let mut receipts = Vec::new();
             for group in original_programs {
@@ -890,6 +891,14 @@ impl PreparedDamageBatch {
             return Ok(crate::effects::SimultaneousEffectCommit::finished(
                 crate::effects::CompletedEffectOutputs::aggregate_only(EffectOutcome::count(0)),
             ));
+        }
+        if observe_after_replacements {
+            // Original replacement actions (such as sacrificing permanents
+            // instead of taking damage) occur simultaneously with the rest
+            // of the damage. Only surviving observers see that damage.
+            crate::effects::runtime::capture_triggers_before_added_program(
+                game, parent, None, projection.reported.iter_mut(),
+            )?;
         }
         let primary = projection.project(game, &(0..assignment_count).collect::<Vec<_>>())?;
         let participant_primaries = participants
@@ -2006,7 +2015,7 @@ fn prepare_damage_batch_inputs(
                         .current_has_card_type(target, crate::types::CardType::Planeswalker)
                         .then(|| {
                             game.object(target)
-                                .and_then(|object| object.loyalty())
+                                .and_then(|object| object.counters.get(&crate::CounterType::Loyalty).copied())
                                 .unwrap_or(0)
                         });
                     let defense = game
@@ -2171,12 +2180,11 @@ fn prepare_damage_batch_inputs(
     crate::events::damage::bind_received_damage_amounts(&mut reported);
     // Damage-trigger predicates observe the completed actual damage batch
     // before damage's life/counter results can remove qualified observers.
-    crate::effects::runtime::capture_triggers_before_added_program(
-        game,
-        parent,
-        None,
-        reported.iter_mut(),
-    )?;
+    if original_programs.is_empty() {
+        crate::effects::runtime::capture_triggers_before_added_program(
+            game, parent, None, reported.iter_mut(),
+        )?;
+    }
     let mut life_prepared = Vec::new();
     for (index, amount, contributions) in lifelink {
         let observation = game.alloc_child_event_provenance(

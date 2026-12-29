@@ -3005,10 +3005,16 @@ pub(super) fn describe_choose_filter_from_tagged_cards(
     choose: &crate::effects::ChooseObjectsEffect,
     source_tag: &str,
 ) -> Option<String> {
-    if !matches!(
-        choose_primary_zone(choose),
-        Some(Zone::Library | Zone::Graveyard)
-    ) || choose.is_search
+    // A choice among milled cards names no zone when it follows them to the
+    // public zone they reached (CR 701.17c).
+    let follows_public_destination = choose.filter.match_captured_public_destination
+        && choose_primary_zone(choose).is_none();
+    if !(follows_public_destination
+        || matches!(
+            choose_primary_zone(choose),
+            Some(Zone::Library | Zone::Graveyard)
+        ))
+        || choose.is_search
         || choose.count.min > 1
         || (choose.count.max != Some(1) && !choose_count_is_any_number(choose))
         || choose.count.dynamic_x
@@ -3028,6 +3034,7 @@ pub(super) fn describe_choose_filter_from_tagged_cards(
 
     let mut base_filter = choose.filter.clone();
     base_filter.zone = None;
+    base_filter.match_captured_public_destination = false;
     base_filter.tagged_constraints.retain(|constraint| {
         !(matches!(
             constraint.relation,

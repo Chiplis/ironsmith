@@ -58,6 +58,8 @@ impl ShuffleHandAndGraveyardIntoLibraryEffect {
                 .filter(|object_id| {
                     game.object(*object_id)
                         .is_some_and(|object| object.owner == player_id)
+                        && ctx.simultaneous_zone_destination(*object_id)
+                            .is_none_or(|zone| zone == crate::zone::Zone::Library)
                 })
                 .collect::<Vec<_>>()
         } else {

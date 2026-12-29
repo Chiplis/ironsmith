@@ -6020,6 +6020,14 @@ impl StaticAbilityKind for PlayersSkipUpkeep {
     }
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub struct DrawDuringEachOpponentsDrawStep;
+
+impl StaticAbilityKind for DrawDuringEachOpponentsDrawStep {
+    fn id(&self) -> StaticAbilityId { StaticAbilityId::DrawDuringEachOpponentsDrawStep }
+    fn display(&self) -> String { "You draw a card during each opponent's draw step".to_string() }
+}
+
 /// The matching player skips each draw step while this ability is active.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PlayerSkipsDrawStep {

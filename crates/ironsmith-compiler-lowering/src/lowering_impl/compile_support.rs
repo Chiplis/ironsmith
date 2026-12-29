@@ -392,6 +392,9 @@ pub fn compile_annotated_effects_with_context(
         idx += 1;
     }
 
+    bind_optional_search_receipts(&mut compiled);
+    bind_returned_attachment_hosts(&mut compiled);
+    separate_attachment_damage_loops(&mut compiled);
     rebind_attachment_host_followups(&mut compiled, ctx);
     tag_counter_recipients_this_way_by_outcome(&mut compiled);
     bind_exiled_host_before_its_attachments(&mut compiled);
@@ -854,6 +857,92 @@ fn effect_contains_coordinated_sequence(effect: &Effect) -> bool {
     });
     found
 }
+
+/// A conditional destination between a search and its shuffle does not
+/// establish a new search. Keep the receipt on the optional search itself.
+fn bind_optional_search_receipts(compiled: &mut [Effect]) {
+    fn contains_search(effect: &Effect) -> bool {
+        if effect.downcast_ref::<crate::effects::ChooseObjectsEffect>()
+            .is_some_and(|choice| choice.is_search && choice.zone == Some(Zone::Library))
+        {
+            return true;
+        }
+        effect.downcast_ref::<crate::effects::SequenceEffect>()
+            .is_some_and(|sequence| sequence.effects.iter().any(contains_search))
+    }
+    for index in 2..compiled.len() {
+        if let Some(gate) = compiled[index].as_if_effect()
+            && gate.predicate == EffectPredicate::SearchedLibrary
+            && let Some(result) = compiled[index - 1].downcast_ref::<crate::effects::WithIdEffect>()
+            && result.id == gate.condition
+            && result.effect.downcast_ref::<crate::effects::ConditionalEffect>().is_some()
+            && let Some(may) = compiled[index - 2].downcast_ref::<crate::effects::MayEffect<Effect>>()
+            && may.effects.iter().any(contains_search)
+        {
+            let id = result.id;
+            compiled[index - 1] = (*result.effect).clone();
+            compiled[index - 2] = Effect::with_id(id.0, compiled[index - 2].clone());
+        }
+    }
+}
+
+/// When one permanent separates into multiple returning cards, "create an
+/// Aura attached to it" applies independently to each actual arrival.
+fn bind_returned_attachment_hosts(compiled: &mut Vec<Effect>) {
+    let [movement, creation, attachment] = compiled.as_slice() else { return };
+    let Some(returned) = movement.downcast_ref::<crate::effects::TaggedEffect>() else { return };
+    let Some(created) = creation.downcast_ref::<crate::effects::TaggedEffect>() else { return };
+    let Some(attach) = attachment.downcast_ref::<crate::effects::AttachObjectsEffect>() else { return };
+    if returned.effect.downcast_ref::<crate::effects::MoveToZoneEffect>()
+        .is_some_and(|movement| movement.zone == Zone::Battlefield)
+        && created.effect.downcast_ref::<crate::effects::CreateTokenEffect>()
+            .is_some_and(|token| token.suppress_aura_attachment_choice)
+        && matches!(attach.target.base(), ChooseSpec::Tagged(tag) if tag == &returned.tag)
+        && attach.objects == ChooseSpec::All(ObjectFilter::tagged(created.tag.clone()))
+    {
+        let mut attach = attach.clone();
+        attach.target = ChooseSpec::Iterated;
+        let per_card = Effect::for_each_tagged(returned.tag.clone(), vec![creation.clone(), Effect::new(attach)]);
+        compiled.truncate(1);
+        compiled.push(per_card);
+    }
+}
+
+/// "Each enchantment deals ... then each Aura deals ... to the creature it
+/// enchants" has two independent sets of sources. The second recipient is
+/// the host of the current Aura, not another attachment on it.
+fn separate_attachment_damage_loops(compiled: &mut Vec<Effect>) {
+    let [outer] = compiled.as_slice() else { return };
+    let Some(group) = outer.downcast_ref::<crate::effects::ForEachObject>() else { return };
+    if !group.filter.card_types.contains(&CardType::Enchantment) { return; }
+    let [sequence] = group.effects.as_slice() else { return };
+    let Some(sequence) = sequence.downcast_ref::<crate::effects::SequenceEffect>() else { return };
+    let [first, next] = sequence.effects.as_slice() else { return };
+    let Some(auras) = next.downcast_ref::<crate::effects::ForEachObject>() else { return };
+    if !auras.filter.subtypes.contains(&Subtype::Aura) { return; }
+    let [action] = auras.effects.as_slice() else { return };
+    let Some(tagged) = action.downcast_ref::<crate::effects::TaggedEffect>() else { return };
+    let Some(source) = tagged.effect.downcast_ref::<crate::effects::ExecuteWithSourceEffect>() else { return };
+    let Some(damage) = source.effect.as_deal_damage() else { return };
+    let ChooseSpec::Object(host) = damage.target.base() else { return };
+    let [constraint] = host.tagged_constraints.as_slice() else { return };
+    if constraint.relation != TaggedOpbjectRelation::AttachedToTaggedObject
+        || constraint.tag.as_str() != "__it__" || source.source != ChooseSpec::Iterated { return; }
+    let mut host = host.clone();
+    host.with_attached_object = Some(Box::new(ObjectFilter::tagged(constraint.tag.clone())));
+    host.tagged_constraints.clear();
+    let mut damage = damage.clone();
+    damage.target = ChooseSpec::All(host);
+    let mut source = source.clone();
+    source.effect = Box::new(Effect::new(damage));
+    let mut tagged = tagged.clone();
+    tagged.effect = Box::new(Effect::new(source));
+    *compiled = vec![
+        Effect::for_each(group.filter.clone(), vec![first.clone()]),
+        Effect::for_each(auras.filter.clone(), vec![Effect::new(tagged)]),
+    ];
+}
+
 
 fn assign_effect_result_id(
     effects: &mut Vec<Effect>,
@@ -2336,7 +2425,21 @@ fn lower_granted_ability_grant_modifications(
     for ability in lowered {
         match ability.kind {
             crate::ability::AbilityKind::Static(static_ability) => {
-                modifications.push(crate::continuous::Modification::AddAbility(static_ability));
+                // "Those creatures have [a characteristic definition]":
+                // the outer action already binds the recipients. Installing
+                // a second grant would leave its pronoun unbound in layers.
+                let mut granted = static_ability;
+                if let ironsmith_core::StaticAbilityPayload::GrantObjectAbilityForFilter(grant) = &granted.payload
+                    && grant.condition.is_none() && grant.additional_abilities.is_empty()
+                    && let [constraint] = grant.filter.tagged_constraints.as_slice()
+                    && constraint.tag.as_str() == crate::tag::CompilerReferenceTag::It.as_str()
+                    && constraint.relation == crate::filter::TaggedOpbjectRelation::IsTaggedObject
+                    && let crate::ability::AbilityKind::Static(inner) = &grant.ability.kind
+                    && matches!(inner.payload, ironsmith_core::StaticAbilityPayload::CharacteristicDefiningPt { .. })
+                {
+                    granted = inner.clone();
+                }
+                modifications.push(crate::continuous::Modification::AddAbility(granted));
             }
             _ => modifications.push(crate::continuous::Modification::AddAbilityGeneric(ability)),
         }
@@ -3607,7 +3710,9 @@ fn build_artifact_token_definition(
     }
     if !shape.colors.is_empty() {
         builder = builder.color_indicator(shape.colors);
-    } else if shape.colorless {
+    } else if shape.colorless && shape.mana_cost.is_some() {
+        // A token without a mana cost is already colorless. Describing
+        // that characteristic does not give the token devoid.
         builder = builder.with_ability(Ability::static_ability(StaticAbility::make_colorless(
             ObjectFilter::source(),
         )));

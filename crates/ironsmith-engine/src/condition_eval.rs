@@ -2183,6 +2183,33 @@ fn evaluate_value_comparison(
     // "If you haven't added mana with this ability this turn": the ability's
     // own resolution count needs its identity outside resolution too.
     ctx.trigger_identity = ability_identity.0;
+    // At admission, intervening conditions run before the trigger's
+    // regular tags are installed. Resolution uses the saved group.
+    if let Some(attacked) = triggering_event.and_then(|event|
+        event.downcast::<crate::events::combat::CreatureAttackedEvent>())
+        && let Some(identity) = ability_identity.0
+    {
+        let snapshot = game.source_last_known_snapshot(source);
+        let abilities = game.current_abilities(source)
+            .or_else(|| snapshot.map(|s| s.abilities.to_vec()));
+        if let Some(attack) = abilities.as_ref().and_then(|abilities| abilities.iter().find_map(|ability| {
+            let crate::ability::AbilityKind::Triggered(trigger) = &ability.kind else { return None };
+            if crate::triggers::compute_trigger_identity(trigger) != identity { return None; }
+            trigger.trigger.downcast_ref::<crate::triggers::AttacksTrigger>()
+        })).filter(|attack| attack.one_or_more) {
+            if game.object(source).is_none() {
+                ctx.source_snapshot = snapshot.cloned();
+            }
+            let trigger_ctx = crate::triggers::TriggerContext::for_source(source, controller, game);
+            let members = attacked.declared_attackers.as_deref()
+                .or_else(|| game.combat.as_ref().map(|combat| combat.attackers.as_slice()))
+                .into_iter().flatten()
+                .filter(|info| attack.matches_attacker_info(info, &trigger_ctx))
+                .filter_map(|info| crate::snapshot::ObjectSnapshot::from_object_id(game, info.creature))
+                .collect();
+            ctx.set_tagged_objects(ironsmith_core::ATTACKING_GROUP_TAG, members);
+        }
+    }
     ctx.ability_index = ability_identity.1;
     if let Some(attached) = game
         .object(source)
@@ -2465,10 +2492,16 @@ fn triggering_event_object_matches(
     };
     // The legacy global filter-source option does not erase a linked source
     // operand in an event-object characteristic predicate.
-    let filter_ctx = game.filter_context_for(
-        ctx.controller,
-        Some(ctx.filter_source.unwrap_or(ctx.source)),
-    );
+    let source = ctx.filter_source.unwrap_or(ctx.source);
+    let mut filter_ctx = game.filter_context_for(ctx.controller, Some(source));
+    // The watcher can leave together with the object being compared.
+    // Bind both sides of the comparison to the same pre-departure world.
+    if game.object(source).is_none() {
+        filter_ctx.source_snapshot = event.lookback_source_snapshots().iter()
+            .find(|snapshot| snapshot.object_id == source)
+            .or_else(|| game.source_departure_snapshot(source))
+            .cloned();
+    }
     if ctx.options.triggering_object_current {
         triggering_event_object_matches_at_resolution(game, event, filter, &filter_ctx)
     } else {
@@ -3271,7 +3304,7 @@ fn evaluate_turn_history_condition(
         }
         TurnHistoryCondition::SourceWasKicked { .. } => game
             .object(ctx.source)
-            .is_some_and(|object| object.optional_costs_paid.was_kicked()),
+            .is_some_and(|object| object.optional_costs_paid.paid_intrinsic_kicker()),
         TurnHistoryCondition::SourceEnteredBattlefieldThisTurn { .. } => game
             .object(ctx.source)
             .map(|source| source.stable_id)
@@ -3701,6 +3734,8 @@ fn evaluate_turn_history_condition(
                 .stack
                 .iter()
                 .find(|entry| entry.object_id == cast.spell)
+                .or_else(|| game.turn_store.cast_spell_lki.get(&cast.spell)
+                    .map(|saved| &saved.as_ref().1))
             else {
                 return Ok(false);
             };
@@ -3793,15 +3828,7 @@ fn evaluate_turn_history_condition(
         TurnHistoryCondition::TriggeringSacrificePaidEmergeCost => ctx
             .triggering_event
             .and_then(|event| event.downcast::<crate::events::SacrificeEvent>())
-            .and_then(|event| event.source)
-            .and_then(|source| game.object(source))
-            .is_some_and(|spell| {
-                spell.zone == Zone::Stack
-                    && spell
-                        .cast_alternative_method
-                        .as_deref()
-                        .is_some_and(|method| method.name().eq_ignore_ascii_case("Emerge"))
-            }),
+            .is_some_and(|event| event.while_casting_emerge),
     })
 }
 
@@ -3925,17 +3952,28 @@ pub fn evaluate_condition_external(
 
 /// Source-noted information reads the acquisition captured by the stack
 /// entry; admission derives it from the exact acquired trigger identity.
-pub(crate) fn evaluate_condition_external_with_memory_owner_checked(
+pub(crate) fn evaluate_condition_external_with_resolution_checked(
     game:&GameState,condition:&Condition,ctx:&ExternalEvaluationContext<'_>,
-    paid:Option<&crate::cost::OptionalCostsPaid>,owner:Option<&crate::linked_exile::LinkedExileOwner>,
+    paid:Option<&crate::cost::OptionalCostsPaid>,resolution: Option<&ExecutionContext>,
 )->Result<bool,ExecutionError>{
     match condition{
-        Condition::Not(inner)=>Ok(!evaluate_condition_external_with_memory_owner_checked(game,inner,ctx,paid,owner)?),
-        Condition::And(a,b)=>Ok(evaluate_condition_external_with_memory_owner_checked(game,a,ctx,paid,owner)? && evaluate_condition_external_with_memory_owner_checked(game,b,ctx,paid,owner)?),
-        Condition::Or(a,b)=>Ok(evaluate_condition_external_with_memory_owner_checked(game,a,ctx,paid,owner)? || evaluate_condition_external_with_memory_owner_checked(game,b,ctx,paid,owner)?),
+        Condition::Not(inner)=>Ok(!evaluate_condition_external_with_resolution_checked(game,inner,ctx,paid,resolution)?),
+        Condition::And(a,b)=>Ok(evaluate_condition_external_with_resolution_checked(game,a,ctx,paid,resolution)? && evaluate_condition_external_with_resolution_checked(game,b,ctx,paid,resolution)?),
+        Condition::Or(a,b)=>Ok(evaluate_condition_external_with_resolution_checked(game,a,ctx,paid,resolution)? || evaluate_condition_external_with_resolution_checked(game,b,ctx,paid,resolution)?),
+        // Use the originally matched group. The declaration can include
+        // attackers that did not qualify, and some members may now be gone.
+        Condition::ValueComparison { left, operator, right }
+            if ironsmith_core::tag::TagKeyWalk::contains_tag_key(condition, ironsmith_core::ATTACKING_GROUP_TAG) =>
+        {
+            if let Some(exec) = resolution {
+                compare_resolved_values(game, left, *operator, right, exec)
+            } else {
+                evaluate_condition_external_checked(game, condition, ctx, paid)
+            }
+        }
         Condition::TaggedObjectMatches(tag,filter) if filter.name_noted_for.is_some()=>{
             if tag.as_str()!="triggering"{return Err(ExecutionError::IncompleteEvidence("external noted-name predicate has no bound object reference".into()));}
-            let owned=match owner{
+            let owned=match resolution.and_then(|exec| exec.source_number_owner.as_ref()){
                 Some(owner)=>owner.clone(),
                 None=>crate::source_numbers::trigger_memory_owner(game,ctx.source,filter.noted_name_pair,ctx.trigger_identity)?,
             };
@@ -3976,7 +4014,7 @@ pub fn evaluate_condition_external_checked(
             Ok(evaluate_condition_external_checked(game, left, ctx, paid)?
                 || evaluate_condition_external_checked(game, right, ctx, paid)?)
         }
-        Condition::ThisSpellWasKicked if paid.is_some() => Ok(paid.unwrap().was_kicked()),
+        Condition::ThisSpellWasKicked if paid.is_some() => Ok(paid.unwrap().paid_intrinsic_kicker()),
         Condition::ThisSpellPaidLabel(label) if paid.is_some() => {
             evaluate_paid_cost_receipt(paid.unwrap(), label, game.turn.turn_number, ctx.controller)
         }
@@ -4547,7 +4585,12 @@ fn evaluate_condition_in_context(
                 // A quantified player ("an opponent", "a player") matches
                 // when any such player satisfies the condition.
                 let matched = (|| -> Result<bool, ExecutionError> {
-                    let filter_ctx = ctx.player_filter_context(game, player, player_id);
+                    let mut filter_ctx = ctx.player_filter_context(game, player, player_id);
+                    // In "if you control another ...", another is relative
+                    // to the source. A preceding target isn't the antecedent.
+                    if filter.other && filter.tagged_constraints.is_empty() && !filter.is_target_object {
+                        filter_ctx.target_objects.clear();
+                    }
                     let has_matching = condition_objects_for_zone(game, filter.zone)
                         .filter(|obj| {
                             condition_object_matches_player_zone(game, obj, player_id, filter.zone)
@@ -5214,7 +5257,7 @@ fn evaluate_condition_in_context(
             } else {
                 Ok(game
                     .object(ctx.source)
-                    .is_some_and(|obj| obj.optional_costs_paid.was_kicked()))
+                    .is_some_and(|obj| obj.optional_costs_paid.paid_intrinsic_kicker()))
             }
         }
         Condition::ThisSpellEscaped => Ok(source_escaped(game, shared.source)),
@@ -5558,12 +5601,23 @@ fn evaluate_condition_in_context(
         }
         Condition::SourceMatches(filter) => {
             let filter_ctx = game.filter_context_for(shared.controller, Some(shared.source));
-            // A counter predicate can be lowered either as a dedicated
-            // condition or as a filter. Use the same departure evidence.
-            let snapshot = if filter.with_counter.is_some() || filter.without_counter.is_some() {
+            // A resolving ability checks its source's characteristics
+            // using the same exact departure evidence as a counter check.
+            let snapshot = if ctx.execution().is_some()
+                || filter.with_counter.is_some() || filter.without_counter.is_some()
+            {
                 source_characteristic_condition_snapshot(game, ctx)
             } else {
-                projected_source_condition_snapshot(game, ctx)
+                projected_source_condition_snapshot(game, ctx).or_else(|| {
+                    // A dies trigger checks the watcher's types immediately before
+                    // the move, even if the watcher stayed on the battlefield.
+                    ctx.external()
+                        .filter(|external| !external.options.triggering_object_current)
+                        .and_then(|external| external.triggering_event)
+                        .and_then(|event| event.lookback_source_snapshots().iter()
+                            .find(|source| source.object_id == shared.source))
+                        .cloned()
+                })
             };
             if let Some(snapshot) = snapshot {
                 Ok(filter.matches_snapshot(&snapshot, &filter_ctx.with_source_snapshot(Some(snapshot.clone())), game))
@@ -6000,6 +6054,18 @@ fn evaluate_condition_in_context(
             };
             let mut filter_ctx = ctx.filter_context(game);
             filter_ctx.iterated_player = Some(player_id);
+            // A player who shuffled a permanent into their library is its
+            // owner. Test the permanent before the shuffle, including when
+            // it was controlled by another player or was a copy.
+            if filter.zone == Some(Zone::Battlefield)
+                && let Some(departures) = ctx.get_tagged_all(ironsmith_core::tag::pre_move_history_tag(tag))
+                && tagged.iter().any(|card| card.zone == Zone::Library)
+            {
+                return Ok(departures.iter().any(|old| {
+                    old.owner == player_id && filter.matches_snapshot(old, &filter_ctx, game)
+                        && tagged.iter().any(|new| new.stable_id == old.stable_id && new.zone == Zone::Library)
+                }));
+            }
             for snapshot in tagged {
                 if *mode == crate::effect::TaggedObjectMatchMode::CurrentOrLastKnown {
                     let current_id = game

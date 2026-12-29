@@ -24084,7 +24084,9 @@ fn cr_506_4d_blocking_creature_planeswalker_keeps_each_combat_role_while_its_typ
             assert!(combat_state::is_blocked(&combat, second));
             assert!(combat_state::is_unblocked(&combat, first));
             game.combat = Some(combat);
-            let mut types = vec![CardType::Artifact];
+            // Becoming an artifact creature would retain the planeswalker type
+            // (CR 205.1b), so the replacement type has to be another one.
+            let mut types = vec![CardType::Enchantment];
             if creature {
                 types.push(CardType::Creature);
             }

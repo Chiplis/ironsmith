@@ -566,6 +566,15 @@ pub fn maximum_blockers(attacker: &Object, game: &crate::game_state::GameState) 
     maximum_blockers_with_view(attacker, &view)
 }
 
+// The compiler encodes "exactly one ... if able" as two members on a
+// single static line. Together they form one requirement (CR 509.1c).
+pub(crate) fn exactly_one_blocker_group(group: &[crate::static_abilities::StaticAbility]) -> bool {
+    matches!(group, [line, required, limit]
+        if line.source_line_static_group_member_count() == Some(2)
+        && matches!(required.rule_restriction_parts(), Some((crate::effect::Restriction::MustBeBlocked(filter), _, _)) if filter.source)
+        && limit.maximum_blockers() == Some(1))
+}
+
 pub(crate) fn maximum_blockers_with_view(
     attacker: &Object,
     view: &DerivedGameView<'_>,
@@ -575,7 +584,12 @@ pub(crate) fn maximum_blockers_with_view(
         .map(|c| c.static_abilities)
         .unwrap_or_else(|| get_static_abilities(attacker).into());
 
-    abilities.iter().filter_map(|ability| ability.maximum_blockers())
+    abilities.iter().enumerate().filter_map(|(index, ability)| {
+        if index >= 2 && exactly_one_blocker_group(&abilities[index-2..=index]) {
+            return None;
+        }
+        ability.maximum_blockers()
+    })
         .chain(view.rule_maximum_blockers(attacker.id))
         .min()
 }
@@ -828,7 +842,8 @@ fn can_attack_defender_kind_with_view(
     for ability in &abilities {
         // Attacking a permanent isn't attacking its controller or protector.
         if target.is_some_and(|target| target.attacked_permanent().is_some())
-            && ability.id() == StaticAbilityId::CantAttackItsOwner
+            && matches!(ability.id(), StaticAbilityId::CantAttackItsOwner
+                | StaticAbilityId::CantAttackPlayerAlreadyAttackedThisTurn)
         {
             continue;
         }

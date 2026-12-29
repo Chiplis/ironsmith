@@ -255,7 +255,7 @@ pub(crate) fn read(
             return Ok(None);
         }
         let chosen = crate::util::helper_tag_for_tokens(cast, "cast_copies");
-        let mut filter = crate::target::ObjectFilter::default();
+        let mut filter = crate::target::ObjectFilter::default().in_zone(crate::zone::Zone::Exile);
         filter.tagged_constraints.push(crate::target::TaggedObjectConstraint {
             tag: tag.key.clone(),
             relation: crate::target::TaggedOpbjectRelation::IsTaggedObject,

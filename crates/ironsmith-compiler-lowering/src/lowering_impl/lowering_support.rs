@@ -1281,6 +1281,11 @@ fn default_trigger_last_object_prelude(
             tag.clone(),
             event_participant_filter(filter),
         )),
+        // In "a creature blocks this creature", the other creature
+        // referred to by the effect is the blocker, not the source.
+        TriggerSpec::BlocksObject { blocker, blocked } if blocked.source => Some(
+            EffectPreludeTag::TriggeringBlockers(tag.clone(), event_participant_filter(blocker)),
+        ),
         TriggerSpec::BlocksObjectWithLesserPower { blocked, .. }
         | TriggerSpec::BlocksObject { blocked, .. } => Some(EffectPreludeTag::TriggeringAttacker(
             tag.clone(),
@@ -1846,11 +1851,52 @@ fn effect_copies_triggering_stack_object(effect: &EffectAst) -> bool {
     found
 }
 
+// "Whenever this creature becomes the target of a spell or ability, counter
+// it": only the spell or ability can be countered (CR 701.6a), so here the
+// pronoun can't name the targeted permanent.
+fn bind_countered_targeting_object(effects: &mut [EffectAst], trigger: &TriggerSpec) {
+    match trigger {
+        TriggerSpec::WithIntro { trigger, .. } => {
+            return bind_countered_targeting_object(effects, trigger);
+        }
+        TriggerSpec::ThisBecomesTargetedBySpell(_)
+        | TriggerSpec::ThisBecomesTargetedByStackObject(_)
+        | TriggerSpec::BecomesTargetedByStackObject { .. }
+        | TriggerSpec::BecomesTargetedByAbilitySource { .. }
+        | TriggerSpec::BecomesTargetedBySourceController { .. } => {}
+        _ => return,
+    }
+    fn visit(effects: &mut [EffectAst]) {
+        for effect in effects {
+            if let EffectAst::SubjectVerb(SubjectVerbEffectAst {
+                action:
+                    SubjectVerbActionAst::Stack(
+                        StackActionAst::Counter { target, .. }
+                        | StackActionAst::CounterUnlessPays { target, .. },
+                    ),
+                ..
+            }) = effect
+                && let TargetAst::Tagged(tag, span) = target
+                && (tag.as_str() == crate::tag::CompilerReferenceTag::Triggering.as_str()
+                    || tag.as_str() == crate::tag::CompilerReferenceTag::It.as_str())
+            {
+                *target = TargetAst::Tagged(
+                    crate::tag::CompilerReferenceTag::TriggeringSource.bind(),
+                    *span,
+                );
+            }
+            for_each_nested_effects_mut(effect, true, |children| visit(children));
+        }
+    }
+    visit(effects);
+}
+
 // "Whenever a creature enters, you may transform it": the plain
 // pronoun names the entrant. Bind before nested may effects are lowered,
 // since the nested context need not inherit the trigger's object tag.
 fn bind_entrant_transform(effects: &mut [EffectAst], trigger: &TriggerSpec) {
     match trigger {
+        TriggerSpec::WithIntro { trigger, .. } => return bind_entrant_transform(effects, trigger),
         TriggerSpec::EntersBattlefield { filter, .. }
         | TriggerSpec::EntersBattlefieldFromZone { filter, .. }
         | TriggerSpec::EntersBattlefieldTapped { filter, .. }
@@ -3871,6 +3917,7 @@ pub fn stage_effects_with_trigger_context_for_lowering(
         preserve_copy_reference_kind_from_trigger(&mut normalized, trigger);
         bind_entrant_transform(&mut normalized, trigger);
         bind_targeting_spell(&mut normalized, trigger);
+        bind_countered_targeting_object(&mut normalized, trigger);
         bind_post_copy_cast_spell_exile_to_triggering_object(&mut normalized, trigger);
         bind_unblocked_trigger_attacker_combat_assignment(&mut normalized, trigger);
         bind_cast_trigger_entry_grants_to_source(&mut normalized, trigger);
@@ -4427,6 +4474,7 @@ pub fn stage_owned_triggered_effects_for_lowering(
     preserve_copy_reference_kind_from_trigger(&mut normalized, &trigger);
     bind_entrant_transform(&mut normalized, &trigger);
     bind_targeting_spell(&mut normalized, &trigger);
+    bind_countered_targeting_object(&mut normalized, &trigger);
     bind_post_copy_cast_spell_exile_to_triggering_object(&mut normalized, &trigger);
     bind_source_and_trigger_object_destroy_pair(&mut normalized, &trigger);
     preserve_blocker_regeneration_followup_as_restriction(&mut normalized, &trigger);
@@ -5382,6 +5430,24 @@ fn direct_named_granting_source_spec(effect: &Effect) -> Option<ChooseSpec> {
 }
 
 fn preserve_named_granting_source_in_effect(effect: Effect) -> Effect {
+    // In a granted ability, “attached to this creature other than
+    // [grantor]” excludes the granting attachment, not its host.
+    if let Some(counters) = effect.downcast_ref::<crate::effects::PutCountersEffect>() {
+        let mut counters = counters.clone();
+        let mut value = &mut counters.amount;
+        while let Value::SurfaceHinted { value: inner, .. } = value {
+            value = inner;
+        }
+        if let Value::Count(filter) = value
+            && let Some(host) = filter.attached_to_object.as_mut()
+            && host.source && host.other && host.has_other_than_source_surface()
+        {
+            host.other = false;
+            host.set_other_than_source_surface(false);
+            *filter = filter.clone().not_tagged(crate::tag::CompilerReferenceTag::GrantingSource.key());
+            return Effect::new(counters);
+        }
+    }
     // A fight has two independent participants. Rebinding the whole effect
     // would also change the receiving creature's "this creature" reference.
     if let Some(fight) = effect.downcast_ref::<crate::effects::FightEffect>() {

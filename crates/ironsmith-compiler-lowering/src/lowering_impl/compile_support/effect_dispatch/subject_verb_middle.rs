@@ -4373,7 +4373,16 @@ pub(super) fn compile_subject_verb_middle(
                     sequence_effects.push(Effect::shuffle_library_player(player_filter.clone()));
                     sequence_effects.push(Effect::for_each_tagged(tag, vec![move_effect]));
                 } else {
-                    sequence_effects.push(Effect::for_each_tagged(tag, vec![move_effect]));
+                    // A later choice among the exiled search results needs
+                    // the new public incarnations, not the library selections.
+                    let movement = Effect::for_each_tagged(tag, vec![move_effect]);
+                    if *destination == Zone::Exile && ctx.auto_tag_object_targets {
+                        let exiled = ctx.next_tag("exiled");
+                        ctx.last_object_tag = Some(exiled.clone());
+                        sequence_effects.push(movement.tag(exiled));
+                    } else {
+                        sequence_effects.push(movement);
+                    }
                     if *shuffle {
                         sequence_effects.push(Effect::shuffle_library_player(player_filter));
                     }

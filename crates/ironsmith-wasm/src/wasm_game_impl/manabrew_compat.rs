@@ -5939,9 +5939,10 @@ mod manabrew_tests {
     fn known_card_name_input_uses_bounded_selection_prompts_and_dispatches_text() {
         let _id_guard = crate::test_id_counter_guard();
         let mut game = game();
+        // Only the name of an existing card can be chosen (CR 201.4).
         game.external_parse_sources.insert(
-            "protocol test card".to_string(),
-            ("Protocol Test Card".to_string(), String::new()),
+            "grizzly bears".to_string(),
+            ("Grizzly Bears".to_string(), String::new()),
         );
         let context = DecisionContext::TextInput(
             ironsmith::decisions::context::TextInputContext::new(

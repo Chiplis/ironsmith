@@ -1296,6 +1296,27 @@ mod dynamic_modifier_surface_tests;
 #[path = "for_each_helpers_inline_participant_choice_ownership_tests_2.rs"]
 mod participant_choice_ownership_tests;
 
+pub(crate) fn parse_each_player_sacrifice_list(
+    tokens: &[OwnedLexToken],
+) -> Result<Option<EffectAst>, CardTextError> {
+    // All nouns in "each player sacrifices a ..., a ..., and a ..."
+    // belong to a single action. Keep them together before comma dispatch.
+    if let [each, player, verb, body @ ..] = crate::util::trim_edge_punctuation_tokens(tokens)
+        && each.is_word("each") && player.is_word("player") && verb.is_word("sacrifices")
+        && crate::effect_sentences::zone_handlers::sacrifice_object_list_members(body).is_some()
+        && let action @ EffectAst::Sequence { .. } =
+            crate::effect_sentences::zone_handlers::parse_sacrifice(
+                body, Some(crate::util::SubjectAst::Player(PlayerAst::That)), None,
+            )?
+    {
+        crate::word_claims::claim_tokens(tokens);
+        return Ok(Some(EffectAst::ForEach(
+            crate::cards::builders::ForEachEffectAst::ForEachPlayer { effects: vec![action] },
+        )));
+    }
+    Ok(None)
+}
+
 #[path = "for_each_helpers/participant_scopes.rs"]
 mod participant_scopes;
 use participant_scopes::{

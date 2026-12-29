@@ -1208,6 +1208,7 @@ impl std::fmt::Debug for SubjectVerbActionAst {
                     target,
                     duration,
                     counter_type,
+                    proposed_amount,
                 },
             ) => f
                 .debug_struct("PreventDamageToTargetPutCounters")
@@ -1215,6 +1216,7 @@ impl std::fmt::Debug for SubjectVerbActionAst {
                 .field("target", target)
                 .field("duration", duration)
                 .field("counter_type", counter_type)
+                .field("proposed_amount", proposed_amount)
                 .finish(),
             Self::DamagePrevention(DamagePreventionActionAst::PreventDamageEach {
                 amount,

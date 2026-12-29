@@ -1,7 +1,7 @@
 import { alignCardAnimation } from "@/lib/graphics-quality";
 import { handManaCostPresentation } from "@/lib/hand-mana-cost";
 import { customCardAssets, customCardImageUrl } from "@/lib/custom-card-assets";
-import { withOfficialOracleText } from "@/lib/hand-oracle-text";
+import { combinedFaceLayout, withOfficialOracleText } from "@/lib/hand-oracle-text";
 import { loadHandSource, peekHandSource } from "@/lib/card-glint/hand.mjs";
 import useBattlefieldAppearance from '@/hooks/useBattlefieldAppearance';
 import { cardArtCropUrl } from '@/lib/card-image-variants';
@@ -783,15 +783,19 @@ export default function GameCard({
       const selected = cardFrameFaceIndex({ ...source, name: face.name }) > 0
         ? { ...face, layout: source.layout, card_faces: source.card_faces, printing: card.printing ?? source.printing }
         : face;
-      setHandFace({id:card.id, sourceName:card.name, face:selected});
+      setHandFace({id:card.id, sourceName:card.name, face:selected, combined:Boolean(combinedFaceLayout(source))});
     };
     window.addEventListener("ironsmith:hand-action-hover", onActionHover);
     return () => { request++; window.removeEventListener("ironsmith:hand-action-hover", onActionHover); };
   }, [card, variant]);
   const shownHandFace = variant === "hand" && handFace?.id === card.id && handFace.sourceName === card.name ? handFace.face : null;
   const shownCard = shownHandFace ? {...shownHandFace, id:card.id, stable_id:card.stable_id} : card;
-  const presentationCard = variant === "hand" ? handManaCostPresentation(shownCard, state) : shownCard;
-  const name = presentationCard.name || "";
+  // Choosing the other half of an Adventure or similar card names that half,
+  // but the frame keeps printing the whole card with its own art and price.
+  const shownHalf = shownHandFace && handFace.combined ? shownHandFace : null;
+  const presentationCard = variant === "hand" ? handManaCostPresentation(shownHalf ? card : shownCard, state) : shownCard;
+  const name = shownCard.name || "";
+  const frameName = presentationCard.name || "";
   // English name stays the lookup key everywhere (art, mana parsing, DOM
   // attributes); only user-facing labels use the localized name.
   const displayName = useTranslatedCardName(name, card.oracle_id || card.oracleId || null);
@@ -800,7 +804,7 @@ export default function GameCard({
   const compactArtwork = variant === "battlefield" && (battlefieldAppearance.compactCards || smallLand);
   const usePortraitBattlefield = variant === "battlefield" && !compactArtwork;
   const artVersion = variant === "hand" || usePortraitBattlefield ? "normal" : "art_crop";
-  const { url: resolvedArtUrl, ready: artResolved } = useScryfallImage(sourceImageUrl ? "" : name, artVersion);
+  const { url: resolvedArtUrl, ready: artResolved } = useScryfallImage(sourceImageUrl ? "" : frameName, artVersion);
   // A face-down permanent shows its back; when this perspective knows the
   // face (its controller, or an earlier look) the name rides on top.
   const faceDownPermanent = variant === "battlefield" && Boolean(card.face_down);
@@ -809,35 +813,35 @@ export default function GameCard({
   const artUrl = sourceImageUrl || resolvedArtUrl;
   // Render hand text and frames locally. The selected printing still supplies
   // art/metadata; a custom card's complete print is swapped for its art crop.
-  const customPrint = isCompiledCardName(name) ? customCardAssets(name) : null;
+  const customPrint = isCompiledCardName(frameName) ? customCardAssets(frameName) : null;
   const useHandFrame = variant === "hand";
-  const frameArtUrl = customPrint?.art ? customCardImageUrl(name, "art_crop") : artUrl;
+  const frameArtUrl = customPrint?.art ? customCardImageUrl(frameName, "art_crop") : artUrl;
   const [loadedSource, setLoadedSource] = useState(null);
   const officialSource = useHandFrame && !customPrint
-    ? peekHandSource(name) ?? (loadedSource?.name === name ? loadedSource.source : undefined)
+    ? peekHandSource(frameName) ?? (loadedSource?.name === frameName ? loadedSource.source : undefined)
     : null;
   useEffect(() => {
-    if (!name || officialSource !== undefined) return undefined;
+    if (!frameName || officialSource !== undefined) return undefined;
     let cancelled = false;
-    loadHandSource(name).catch(() => null).then(source => {
-      if (!cancelled) setLoadedSource({ name, source: source ?? null });
+    loadHandSource(frameName).catch(() => null).then(source => {
+      if (!cancelled) setLoadedSource({ name: frameName, source: source ?? null });
     });
     return () => { cancelled = true; };
-  }, [name, officialSource]);
+  }, [frameName, officialSource]);
   const handOracleSource = customPrint
     ? (presentationCard.card_faces?.length
       ? {card_faces: presentationCard.card_faces.map(face => ({name: face.name, oracle_text: customCardAssets(face.name)?.displayOracleText}))}
-      : {oracle_text: customPrint.displayOracleText})
-    : officialSource?.name === name || officialSource?.card_faces?.some(face => face.name === name) ? officialSource : null;
+      : {oracle_text: customPrint.displayOracleText, ...customPrint.printed})
+    : officialSource?.name === frameName || officialSource?.card_faces?.some(face => face.name === frameName) ? officialSource : null;
   const englishFrameCard = useHandFrame ? withOfficialOracleText(presentationCard, handOracleSource) : presentationCard;
   const frameCard = useLocalizedHandFrameCard(englishFrameCard, useHandFrame && !customPrint);
   const faceIndex = cardFrameFaceIndex(presentationCard, frameArtUrl);
   const displayedFace = presentationCard.card_faces?.[faceIndex] ?? presentationCard;
-  const displayedHandManaCost = displayedFace.display_mana_cost ?? presentationCard.display_mana_cost
+  const displayedHandManaCost = shownHalf ? shownHalf.mana_cost : displayedFace.display_mana_cost ?? presentationCard.display_mana_cost
     ?? displayedFace.mana_cost ?? presentationCard.mana_cost;
   // The engine's temporary compiled wording is not the printed hand face.
   // Wait for the shared official source before requesting the first texture.
-  const frame = { card: frameCard, imageUrl: frameArtUrl, pending: (!frameArtUrl && !artResolved) || (Boolean(name) && officialSource === undefined), faceIndex };
+  const frame = { card: frameCard, imageUrl: frameArtUrl, pending: (!frameArtUrl && !artResolved) || (Boolean(frameName) && officialSource === undefined), faceIndex };
   useDragFrameSource(isDragging && !faceDownPermanent && (useHandFrame || usePortraitBattlefield) ? card.id : null, frame);
   const imageLoading = variant === "hand" ? "eager" : "lazy";
   const imageFetchPriority = variant === "hand" ? "high" : "auto";
@@ -849,7 +853,7 @@ export default function GameCard({
   const useTokenBattlefield = useArenaBattlefield;
   // Foil is the local deck's choice, so only the viewer's own copies shine.
   // Hand and battlefield snapshots carry no owner: they sit under their player.
-  const foilMarked = useIsFoilCard(name);
+  const foilMarked = useIsFoilCard(frameName);
   const isFoil = foilMarked
     && (variant === "hand" || variant === "battlefield")
     && !useTokenBattlefield

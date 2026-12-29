@@ -89,6 +89,16 @@ impl DecisionMaker for Plan {
         }
         First.decide_options(g, c)
     }
+    fn decide_distribute(
+        &mut self, _: &GameState, c: &ironsmith::decisions::context::DistributeContext,
+    ) -> Vec<(Target, u32)> {
+        // Fire requires a legal division during announcement, even when
+        // the spell is being cast for free from a copy.
+        let spare = c.total - c.min_per_target * c.targets.len() as u32;
+        c.targets.iter().enumerate().map(|(i, recipient)| {
+            (recipient.target, c.min_per_target + if i == 0 { spare } else { 0 })
+        }).collect()
+    }
     fn decide_targets(&mut self, g: &GameState, c: &TargetsContext) -> Vec<Target> {
         if self.no && self.ts.is_empty() && c.requirements.iter().all(|r| r.min_targets == 0) {
             return vec![];
@@ -814,6 +824,7 @@ pub(super) fn run(c: &Case) {
                 let x = put(&mut g, c);
                 let y = place(&mut g, "Rescuer Sphinx", A, Stack);
                 d.pick = vec![x];
+                d.m = vec![usize::from(flag)];
                 d.last = flag;
                 g.push_to_stack(StackEntry::new(y, A));
                 pop(&mut g, &mut d);

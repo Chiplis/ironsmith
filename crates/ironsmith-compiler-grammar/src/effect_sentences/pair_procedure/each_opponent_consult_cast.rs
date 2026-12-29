@@ -204,8 +204,8 @@ pub(super) fn read_each_player_opponent_excludes(
 /// other cards exiled this way on the bottom of your library in a random
 /// order." (Invasion of Alara): the cast chooses up to one of the matched
 /// cards; the hand pick then chooses among the matched cards still in exile
-/// (the other one when a card was cast, CR 608.2c); every remaining exiled
-/// card goes to the bottom.
+/// (the other one when a card was cast, CR 608.2c). "Other cards"
+/// excludes both matches, including any unchosen match left in exile.
 pub(super) fn read_cast_one_then_hand_one(
     sentences: &[SentenceInput],
     index: usize,
@@ -304,7 +304,7 @@ pub(super) fn read_cast_one_then_hand_one(
         ),
         EffectAst::subject_verb_put_tagged_remainder_on_bottom_of_library(
             crate::tag::TagRef::of(parts.all_tag.clone()),
-            None,
+            Some(crate::tag::TagRef::of(parts.match_tag.clone())),
             order,
             PlayerAst::You,
         ),

@@ -15,6 +15,28 @@ pub struct ConditionQualifiedTrigger {
 }
 
 impl ConditionQualifiedTrigger {
+    // CR 121.2: a grouped draw still has a distinct event object for
+    // each "draws a card" qualifier. Keep the parent occurrence receipt.
+    pub(crate) fn matching_draws(&self, event: &TriggerEvent, ctx: &TriggerContext) -> Option<Vec<TriggerEvent>> {
+        let draw = event.downcast::<crate::events::CardsDrawnEvent>()?;
+        if draw.cards.len() < 2
+            || !self.trigger.downcast_ref::<crate::triggers::PlayerDrawsCardTrigger>()?.per_card
+        {
+            return None;
+        }
+        Some(draw.cards.iter().enumerate().filter_map(|(index, &card)| {
+            let mut single = crate::events::CardsDrawnEvent::new_with_step_context(
+                draw.player, vec![card], index == 0 && draw.is_first_this_turn,
+                draw.is_during_players_draw_step,
+                draw.cards_previously_drawn_this_draw_step.saturating_add(index as u32),
+            );
+            single.snapshots.extend(draw.snapshots.iter().find(|s| s.object_id == card).cloned());
+            if index == 0 { single.miracle = draw.miracle.clone(); }
+            let instance = event.with_inner_event(single);
+            self.matches(&instance, ctx).then_some(instance)
+        }).collect())
+    }
+
     pub fn new(trigger: Trigger, condition: Condition, surface: String) -> Self {
         Self {
             trigger,
@@ -35,6 +57,9 @@ pub const LEVEL_RANGE_SURFACE_PREFIX: &str = "__ironsmith_level_range:";
 
 impl TriggerMatcher for ConditionQualifiedTrigger {
     fn matches(&self, event: &TriggerEvent, ctx: &TriggerContext) -> bool {
+        if let Some(draws) = self.matching_draws(event, ctx) {
+            return !draws.is_empty();
+        }
         self.trigger.matches(event, ctx)
             && evaluate_condition_external(
                 ctx.game,
@@ -65,6 +90,9 @@ impl TriggerMatcher for ConditionQualifiedTrigger {
     }
 
     fn trigger_count_with_context(&self, event: &TriggerEvent, ctx: &TriggerContext) -> u32 {
+        if let Some(draws) = self.matching_draws(event, ctx) {
+            return draws.len() as u32;
+        }
         if self.matches(event, ctx) {
             self.trigger.trigger_count_with_context(event, ctx)
         } else {

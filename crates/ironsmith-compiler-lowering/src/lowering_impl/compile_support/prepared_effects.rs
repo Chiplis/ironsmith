@@ -131,6 +131,30 @@ fn preserve_counter_recipients(program: &mut crate::resolution::ResolutionProgra
 
 fn fuse_trigger_context_battlefield_entry_counters(mut lowered: LoweredEffects) -> LoweredEffects {
     preserve_counter_recipients(&mut lowered.effects);
+    // "Until ..., target ... has base P/T ... and becomes ..." has
+    // a single subject. The second modification uses the first result.
+    if let [first, second] = lowered.choices.as_slice()
+        && first == second && first.is_target()
+        && let [effect] = lowered.effects.flattened_default_effects()
+        && let Some(sequence) = effect.downcast_ref::<crate::effects::SequenceEffect>()
+        && sequence.surface == ironsmith_core::SequenceSurface::CoordinatedLeadingDuration
+        && let [a, b] = sequence.effects.as_slice()
+        && let Some(a) = a.downcast_ref::<crate::effects::TaggedEffect>()
+        && let Some(b) = b.downcast_ref::<crate::effects::TaggedEffect>()
+        && let Some(set) = a.effect.downcast_ref::<crate::effects::ApplyContinuousEffect>()
+        && let Some(change) = b.effect.downcast_ref::<crate::effects::ApplyContinuousEffect>()
+        && set.target_spec.as_ref() == Some(first) && change.target_spec.as_ref() == Some(first)
+        && set.resolve_set_pt_values_at_resolution && change.animation_duration_surface.is_some()
+    {
+        let mut change = change.clone();
+        change.target_spec = Some(ChooseSpec::Tagged(a.tag.clone()));
+        let mut second = b.clone();
+        second.effect = Box::new(Effect::new(change));
+        let mut sequence = sequence.clone();
+        sequence.effects[1] = Effect::new(second);
+        lowered.effects = crate::resolution::ResolutionProgram::from_effects(vec![Effect::new(sequence)]);
+        lowered.choices.truncate(1);
+    }
     // Activated abilities also use this path, but skip the triggered-ability
     // finalizer. A single player declaration may have generated synthetic
     // target preludes inside a tracked sequence.
@@ -1369,6 +1393,47 @@ fn normalize_coordinated_two_target_fight_window(
     candidate.try_into().ok()
 }
 
+// CR 611.2e. A permanent described as having no abilities and an
+// additional subtype must have both characteristics as it enters. Ordinary
+// temporary grants and later instructions to lose abilities stay separate.
+fn bind_ability_free_arrivals(segments: &mut [crate::resolution::ResolutionSegment]) {
+    use crate::effects::{ApplyContinuousEffect, MoveToZoneEffect, TaggedEffect};
+    use crate::effects::continuous::RuntimeModification;
+    use crate::continuous::Modification;
+    for i in 1..segments.len() {
+        let (before, after) = segments.split_at_mut(i);
+        let previous = &mut before[i - 1];
+        let current = &mut after[0];
+        if !previous.self_replacements.is_empty() || !current.self_replacements.is_empty() {
+            continue;
+        }
+        let Some(last) = previous.default_effects.last_mut() else { continue };
+        let Some(tagged) = last.downcast_ref::<TaggedEffect>() else { continue };
+        let Some(movement) = tagged.effect.downcast_ref::<MoveToZoneEffect>() else { continue };
+        if movement.zone != crate::zone::Zone::Battlefield { continue; }
+        let [remove, types] = current.default_effects.as_slice() else { continue };
+        let Some(remove) = remove.downcast_ref::<TaggedEffect>() else { continue };
+        let Some(remove) = remove.effect.downcast_ref::<ApplyContinuousEffect>() else { continue };
+        let Some(types) = types.downcast_ref::<ApplyContinuousEffect>() else { continue };
+        if ![remove, types].iter().all(|apply| {
+            apply.until == ironsmith_core::Until::Forever && apply.condition.is_none()
+                && matches!(apply.target_spec.as_ref(), Some(ChooseSpec::Tagged(tag)) if *tag == tagged.tag)
+        }) || !matches!(remove.runtime_modifications.as_slice(), [RuntimeModification::RemoveAllAbilities])
+            || remove.modification.is_some() || !remove.additional_modifications.is_empty()
+            || !types.runtime_modifications.is_empty()
+            || !matches!(types.additional_modifications.as_slice(), [Modification::AddSubtypes(_)])
+        {
+            continue;
+        }
+        let mut movement = movement.clone();
+        movement.entry_modifications.push(Modification::RemoveAllAbilities);
+        movement.entry_modifications.extend(types.modification.iter().cloned());
+        movement.entry_modifications.extend(types.additional_modifications.iter().cloned());
+        *last = Effect::new(tagged.with_effect(Effect::new(movement)));
+        current.default_effects.clear();
+    }
+}
+
 // "Deal damage to target creature. Other creatures can't attack ..."
 // excludes the preceding target, even when it is the only survivor.
 // Keep the restriction live for creatures that enter later (CR 611.2c).
@@ -1920,6 +1985,37 @@ fn materialize_source_sentence_segments(
     normalize_cross_segment_fight_sequences(&mut segments);
     bind_mutual_fight_to_tapped_pair(&mut segments);
     bind_other_creature_restrictions(&mut segments);
+    bind_ability_free_arrivals(&mut segments);
+    // A card put "from it" after a targeted hand reveal comes from
+    // that player's hand. A bare card filter otherwise defaults to play.
+    for index in 1..segments.len() {
+        if let [reveal] = segments[index - 1].default_effects.as_slice()
+            && let Some(hand) = reveal.downcast_ref::<crate::effects::LookAtHandEffect>()
+            && hand.reveal && hand.target.is_target()
+            && let ChooseSpec::Player(player) = hand.target.base()
+            && let [may] = segments[index].default_effects.as_slice()
+            && let Some(may) = may.downcast_ref::<crate::effects::MayEffect<Effect>>()
+            && let [tagged] = may.effects.as_slice()
+            && let Some(tagged) = tagged.downcast_ref::<crate::effects::TaggedEffect>()
+            && let Some(movement) = tagged.effect.downcast_ref::<crate::effects::MoveToZoneEffect>()
+            && movement.zone == crate::zone::Zone::Battlefield
+            && let ChooseSpec::WithCount(spec, count) = &movement.target
+            && let ChooseSpec::Object(filter) = spec.as_ref()
+            && filter.zone == Some(crate::zone::Zone::Battlefield)
+            && filter.owner.is_none()
+        {
+            let mut filter = filter.clone();
+            filter.zone = Some(crate::zone::Zone::Hand);
+            filter.owner = Some(PlayerFilter::AliasedTarget(Box::new(player.clone())));
+            let mut movement = movement.clone();
+            movement.target = ChooseSpec::WithCount(Box::new(ChooseSpec::Object(filter)), *count);
+            let mut tagged = tagged.clone();
+            tagged.effect = Box::new(Effect::new(movement));
+            let mut may = may.clone();
+            may.effects = vec![Effect::new(tagged)];
+            segments[index].default_effects = vec![Effect::new(may)];
+        }
+    }
     link_death_replacement_to_exiled_attachment(&mut segments);
     bind_returned_attachment_history_to_triggering_object(&mut segments);
     bind_exchange_of_declared_target_and_its_referent(&mut segments);
@@ -2351,6 +2447,32 @@ fn materialize_trailing_self_replacement(
         // a separate instruction, before testing the resulting counter count.
         let mut replacement_effects = replacement_effects;
         let mut segments = Vec::new();
+        // An antecedent-producing instruction shared by two modifiers
+        // survives replacement. The replacement cannot read the result of
+        // the skipped modifier, so bind it to the same input as the default.
+        if let [producer, ordinary] = default_effects.as_slice()
+            && let [replacement] = replacement_effects.as_mut_slice()
+            && let Some(producer) = producer.downcast_ref::<crate::effects::TaggedEffect>()
+            && let Some(ordinary) = ordinary.downcast_ref::<crate::effects::TaggedEffect>()
+            && let Some(base) = ordinary.effect.downcast_ref::<crate::effects::ApplyContinuousEffect>()
+            && let Some(input) = &base.target_spec
+            && matches!(input.base(), ChooseSpec::Tagged(tag) if tag == &producer.tag)
+            && let Some(wrapper) = replacement.downcast_ref::<crate::effects::TaggedEffect>()
+            && let Some(change) = wrapper.effect.downcast_ref::<crate::effects::ApplyContinuousEffect>()
+            && matches!(change.target_spec.as_ref().map(ChooseSpec::base), Some(ChooseSpec::Tagged(tag)) if tag == &ordinary.tag)
+        {
+            let mut change = change.clone();
+            change.target_spec = Some(input.clone());
+            let mut wrapper = wrapper.clone();
+            wrapper.effect = Box::new(Effect::new(change));
+            *replacement = Effect::new(wrapper);
+            segments.push(crate::resolution::ResolutionSegment {
+                ability_designations: Default::default(),
+                default_effects: vec![default_effects.remove(0)],
+                self_replacements: Vec::new(),
+                starts_new_source_line: false,
+            });
+        }
         if let [replacement] = replacement_effects.as_mut_slice()
             && let Some(loss) = replacement.downcast_ref::<crate::effects::LoseLifeEffect>()
             && loss.player == PlayerFilter::IteratedPlayer

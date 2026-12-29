@@ -26,6 +26,11 @@ fn same_number_and_kind_of_counters_copies_the_triggering_placement() {
             .unwrap_or_else(|error| panic!("{name} should compile: {error:?}"));
         let debug = format!("{:?}", definition.abilities);
         assert!(debug.contains("counter_kind_from_trigger: true"), "{name}: {debug}");
+        assert_eq!(
+            debug.contains("placer_from_trigger: true"),
+            text.contains("they put the same number"),
+            "{name}: {debug}"
+        );
         assert!(debug.contains("CounterPutOnTrigger") || debug.contains("CounterPutOn"), "{name}: {debug}");
     }
 

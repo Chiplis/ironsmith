@@ -1907,14 +1907,19 @@ fn subject_shares_creature_type_with_source(
     let Some(source_id) = ctx.source else {
         return false;
     };
-    let Some(source) = game.object(source_id) else {
-        return false;
-    };
     let subject_subtypes = subject_creature_subtypes(subject, game);
     if subject_subtypes.is_empty() {
         return false;
     }
-    let source_subtypes = object_creature_subtypes(source, game);
+    let source_subtypes = if let Some(snapshot) =
+        game.source_characteristic_lki_snapshot(source_id, ctx.source_snapshot.as_ref())
+    {
+        subject_creature_subtypes(snapshot, game)
+    } else if let Some(source) = game.object(source_id) {
+        object_creature_subtypes(source, game)
+    } else {
+        return false;
+    };
     subject_subtypes
         .iter()
         .any(|subtype| source_subtypes.contains(subtype))
@@ -2198,7 +2203,20 @@ fn tagged_constraint_matches_subject(
         }),
         TaggedOpbjectRelation::WasAttachedToTaggedObject => tagged_snapshots
             .iter()
-            .any(|snapshot| snapshot.attachments.contains(&subject.subject_object_id())),
+            .any(|snapshot| snapshot.attachments.iter().any(|id| {
+                *id == subject.subject_object_id()
+                    || game.zone_change_result_ids(*id).contains(&subject.subject_object_id())
+                    // The move owner may have consumed the immediate receipt.
+                    // Follow only the recorded first arrival, never a later
+                    // incarnation with the same stable identity (CR 400.7).
+                    || game.turn_store.turn_history.projected_records().any(|record| {
+                        record.event.downcast::<crate::events::ZoneChangeEvent>().is_some_and(|event|
+                            event.from == Zone::Battlefield && event.objects.contains(id)
+                            && event.result_objects.contains(&subject.subject_object_id())
+                            && event.snapshots().iter().any(|old| old.object_id == *id
+                                && old.stable_id == subject.subject_stable_id()))
+                    })
+            })),
         TaggedOpbjectRelation::SameNameAsTaggedChosenByOwner => tagged_snapshots
             .iter()
             .filter(|snapshot| snapshot.controller == subject.subject_owner())
@@ -2322,15 +2340,14 @@ fn tagged_constraint_matches_subject(
         TaggedOpbjectRelation::TargetedByTaggedObject => {
             let subject_id = subject.subject_object_id();
             tagged_snapshots.iter().any(|snapshot| {
-                game.stack.iter().any(|entry| {
-                    (entry.object_id == snapshot.object_id
-                        || entry.target_id() == snapshot.object_id)
-                        && entry.targets.iter().any(|target| {
-                            matches!(
-                                target,
-                                crate::game_state::Target::Object(id) if *id == subject_id
-                            )
-                        })
+                // A spell that has left the stack retains its final targets,
+                // including any changes made after it was cast (CR 608.2h).
+                game.stack.iter().find(|entry| {
+                    entry.object_id == snapshot.object_id || entry.target_id() == snapshot.object_id
+                }).or_else(|| {
+                    game.turn_store.cast_spell_lki.get(&snapshot.object_id).map(|saved| &saved.1)
+                }).is_some_and(|entry| {
+                    entry.targets.contains(&crate::game_state::Target::Object(subject_id))
                 })
             })
         }
@@ -2729,7 +2746,6 @@ fn resolve_filter_comparison_rhs_value(
         stack_entry: Option<&crate::game_state::StackEntry>,
     ) -> Option<i64> {
         ctx.x_value
-            .or_else(|| stack_entry.and_then(|entry| entry.x_value))
             .or_else(|| {
                 ctx.source.and_then(|source| {
                     game.stack
@@ -2742,6 +2758,9 @@ fn resolve_filter_comparison_rhs_value(
                 ctx.source
                     .and_then(|source| game.object(source).and_then(|object| object.x_value))
             })
+            // The candidate spell's X determines its mana value. The
+            // comparison expression belongs to the source spell.
+            .or_else(|| stack_entry.and_then(|entry| entry.x_value))
             .map(|value| value as i64)
     }
 
@@ -2804,11 +2823,16 @@ fn resolve_filter_comparison_rhs_value(
         power: bool,
     ) -> Option<i64> {
         match spec.base() {
-            ChooseSpec::Source => current_object_pt(game, ctx.source?, power).or_else(|| {
-                ctx.source_snapshot
-                    .as_ref()
-                    .and_then(|snapshot| snapshot_pt(snapshot, power))
-            }),
+            ChooseSpec::Source => {
+                // A reflexive target comparison may run after the source
+                // left and its card moved again. Use the same exact
+                // departure evidence as the resolving ability.
+                let source = ctx.source.or_else(|| ctx.source_snapshot.as_ref().map(|s| s.object_id))?;
+                if let Some(snapshot) = game.source_characteristic_lki_snapshot(source, ctx.source_snapshot.as_ref()) {
+                    return snapshot_pt(snapshot, power);
+                }
+                current_object_pt(game, source, power)
+            }
             ChooseSpec::SpecificObject(object_id) => current_object_pt(game, *object_id, power),
             ChooseSpec::Tagged(tag) => ctx
                 .tagged_objects
@@ -3001,6 +3025,11 @@ fn resolve_filter_comparison_rhs_value(
             crate::effects::helpers::resolve_value_wide(game, rhs, &execution).ok()
         }
         Value::EffectValue(effect_id) => ctx.effect_outcomes.get(effect_id).and_then(|outcome| {
+            // Declining an optional payment contributes zero to numeric
+            // comparisons while retaining its distinct status for "if you do".
+            if outcome.status == crate::effect::OutcomeStatus::Declined {
+                return Some(0);
+            }
             outcome.as_count().or_else(|| {
                 outcome
                     .explicit_objects()
@@ -3037,6 +3066,16 @@ fn resolve_filter_comparison_rhs_value(
             ),
         ),
         Value::Count(filter) => {
+            // CR 702.51c. Convoke contributions survive the contributors
+            // leaving play. Use their payment snapshots for X comparisons.
+            if matches!(filter.tagged_constraints.as_slice(), [tag]
+                if tag.tag.as_str() == "convoked_this_spell")
+                && let Some(snapshots) = aggregate_tagged_snapshots(filter, ctx)
+            {
+                return Some(snapshots.into_iter()
+                    .filter(|snapshot| filter.matches_snapshot(snapshot, ctx, game))
+                    .count() as i64);
+            }
             let objects = game.objects_in_deterministic_order();
             let matching = objects.iter().copied().filter(|object| filter.matches(object, ctx, game));
             Some(crate::static_abilities::set_constrained_count(filter, matching, game) as i64)
@@ -3383,13 +3422,12 @@ fn resolve_filter_comparison_rhs_value(
                 Some(mana_value.unwrap_or(0))
             }
             ChooseSpec::Tagged(tag) => {
-                let snapshot = ctx.tagged_objects.get(tag)?.first()?;
-                Some(
-                    snapshot
-                        .mana_cost
-                        .as_ref()
-                        .map_or(0, |cost| cost.mana_value() as i64),
-                )
+                // A paid sacrifice may also export its new graveyard
+                // object. Read the permanent as it was sacrificed (CR 608.2h).
+                let paid = crate::tag::TagKey::from(format!("__paid_departure__{}", tag.as_str()));
+                let snapshot = ctx.tagged_objects.get(&paid)
+                    .or_else(|| ctx.tagged_objects.get(tag))?.first()?;
+                Some(i64::from(snapshot.mana_value()))
             }
             // "with greater mana value than that creature" (Evil's Thrall):
             // a gate comparing against the announced target reads it from
@@ -3670,6 +3708,19 @@ fn creature_blocked_or_was_blocked_by_matching_this_turn(
     creature: ObjectId,
     partner_filter: &ObjectFilter,
 ) -> bool {
+    // CR 608.2h: which creature blocked the tagged object is fixed by
+    // the declaration. A later departure invalidates its live reference,
+    // but not that combat history.
+    let mut historical = None;
+    for constraint in &partner_filter.tagged_constraints {
+        if let Some(snapshots) = ctx.tagged_objects.get(&TagKey::from(
+            format!("__pre_move_history__{}", constraint.tag.as_str())
+        )) {
+            historical.get_or_insert_with(|| ctx.clone()).tagged_objects
+                .insert(constraint.tag.clone(), snapshots.clone());
+        }
+    }
+    let ctx = historical.as_ref().unwrap_or(ctx);
     let mut missing_evidence = false;
     for event in game
         .turn_store
@@ -3791,7 +3842,7 @@ fn object_could_be_targeted_by(
         }
     }
 
-    if live.is_none() {
+    if live.is_none() && !entry.target_assignments.is_empty() {
         return entry.target_assignments.iter().any(|assignment| {
             crate::targeting::compute_legal_targets_with_tagged_objects(
                 game, &assignment.spec, entry.controller, Some(entry.object_id),
@@ -3799,7 +3850,18 @@ fn object_could_be_targeted_by(
             ).contains(&crate::game_state::Target::Object(object_id))
         });
     }
-    effects_for_stack_entry(game, entry).iter().any(|effect| {
+    // A simple spell can retain its targets without a separate slot
+    // assignment. Read its saved spell program, never the card it became.
+    let effects = if live.is_some() {
+        effects_for_stack_entry(game, entry)
+    } else if entry.chosen_modes.is_none() && !entry.targets.is_empty() {
+        game.turn_store.cast_spell_lki.get(&stack_object_id)
+            .and_then(|saved| saved.as_ref().0.spell_effect.as_ref())
+            .map(|program| program.to_vec()).unwrap_or_default()
+    } else {
+        return false;
+    };
+    effects.iter().any(|effect| {
         let Some(spec) = effect.0.get_target_spec() else {
             return false;
         };
@@ -3962,6 +4024,11 @@ impl PlayerFilterExt for PlayerFilter {
             PlayerFilter::OwnerOf(object_ref) => resolve_player_filter_object_ref(object_ref, ctx)
                 .is_some_and(|snapshot| snapshot.owner == player),
             PlayerFilter::AliasedControllerOf(object_ref) => {
+                if matches!(object_ref, ObjectRef::Tagged(tag) if tag.as_str() == "triggering")
+                    && let Some(actors) = ctx.tagged_players.get(crate::tag::ENTRY_ACTOR_TAG)
+                {
+                    return actors.contains(&player);
+                }
                 resolve_player_filter_object_ref(object_ref, ctx)
                     .is_some_and(|snapshot| snapshot.controller == player)
             }
@@ -5126,6 +5193,19 @@ impl ObjectFilterExt for ObjectFilter {
                     }
                     continue;
                 }
+                // A dying host has already dropped out of play when some
+                // zone-change checks run. Its own snapshot records the exact
+                // Aura/Equipment incarnation attached immediately beforehand.
+                if matches!(constraint.tag.as_str(), "enchanted" | "equipped" | "fortified")
+                    && ctx.source.is_some_and(|source| subject.subject_attachments().contains(&source))
+                    && matches!(constraint.relation, TaggedOpbjectRelation::IsTaggedObject
+                        | TaggedOpbjectRelation::IsNotTaggedObject)
+                {
+                    if constraint.relation == TaggedOpbjectRelation::IsNotTaggedObject {
+                        return false;
+                    }
+                    continue;
+                }
                 // A source-relative attachment reference has no subject when
                 // that Aura or Equipment is unattached.
                 if matches!(constraint.tag.as_str(), "enchanted" | "equipped" | "fortified")
@@ -5213,6 +5293,15 @@ impl ObjectFilterExt for ObjectFilter {
             {
                 continue;
             }
+            // A sacrificed creature's type is evaluated immediately before
+            // sacrifice, even if the same tag now identifies its new zone.
+            let tagged_snapshots = if matches!(constraint.relation,
+                TaggedOpbjectRelation::SharesSubtypeWithTagged | TaggedOpbjectRelation::SharesSubtypeWithEachTagged)
+            {
+                ctx.tagged_objects.get(&crate::tag::TagKey::from(
+                    format!("__paid_departure__{}", constraint.tag.as_str())
+                )).unwrap_or(tagged_snapshots)
+            } else { tagged_snapshots };
             // A reference to the departing permanent uses its battlefield names.
             // A reference to the card in its new zone uses its new characteristics.
             if constraint.relation == TaggedOpbjectRelation::SameNameAsTagged

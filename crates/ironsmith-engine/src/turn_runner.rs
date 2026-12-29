@@ -3345,7 +3345,7 @@ impl TurnRunner {
         game: &mut GameState,
     ) -> Result<RunnerProgress<Vec<crate::triggers::TriggerEvent>>, GameLoopError> {
         if self.remaining_draw_players.is_empty() {
-            self.remaining_draw_players = game.turn_players();
+            self.remaining_draw_players = crate::turn::draw_step_players(game);
             self.shared_draw_events.clear();
         }
 

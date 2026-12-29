@@ -485,6 +485,7 @@ fn put_triggers_on_stack_with_dm_inner(
         u32,
     >::new();
 
+    let mut forced_chain = Vec::new();
     loop {
         drain_pending_trigger_events_with_dm(game, trigger_queue, decision_maker)?;
         if decision_maker.awaiting_choice() {
@@ -533,6 +534,48 @@ fn put_triggers_on_stack_with_dm_inner(
             // Nothing is waiting to be stacked: no CR 603.7b choice is open.
             game.clear_delayed_trigger_alternatives(None);
             return Ok(());
+        }
+
+        // A compulsory target announcement can itself cause another
+        // announcement before priority. The stack grows without resolving,
+        // so checking only repeated resolutions misses this cycle.
+        let forced = ordinary.first().and_then(|trigger| {
+            if ordinary.len() != 1 || !triggered_by_ability.is_empty()
+                || trigger.ability.intervening_if.is_some()
+                || trigger.ability.choices.len() != 1
+                || !matches!(trigger.ability.trigger.compiled_model().map(|model| &model.kind),
+                    Some(ironsmith_core::trigger_model::TriggerKind::BecomesTargetedBySourceController { .. }))
+            {
+                return None;
+            }
+            let event = trigger.triggering_event.downcast::<crate::events::BecomesTargetedEvent>()?;
+            if !event.by_ability { return None; }
+            let effects = game.cached_continuous_effects_snapshot();
+            let entry = triggered_to_stack_entry_with_effects(game, trigger, &effects);
+            let mut requirements = target_requirements_from_explicit_choices(game, trigger, &entry);
+            refresh_trigger_program_target_requirements(game, trigger, &entry, &mut requirements);
+            let [requirement] = requirements.as_slice() else { return None; };
+            let [Target::Object(target)] = requirement.legal_targets.as_slice() else { return None; };
+            if requirement.min_targets != 1 || requirement.max_targets != Some(1)
+                || !game.battlefield.contains(target)
+                || !matches!(trigger.ability.effects.flattened_default_effects(), [effect]
+                    if effect.target_selection_profile().is_some_and(|profile|
+                        profile.spec == &trigger.ability.choices[0]))
+            {
+                return None;
+            }
+            Some((trigger.controller, trigger.source, trigger.trigger_identity,
+                event.source, event.target.clone(), *target, sba_control_fingerprint_with(game, "")))
+        });
+        if let Some(link) = forced {
+            if let Some(start) = forced_chain.iter().position(|previous| previous == &link) {
+                forced_chain.push(link);
+                game.mark_mandatory_loop_draw_for(forced_chain[start..].iter().map(|step| step.0));
+                return Ok(());
+            }
+            forced_chain.push(link);
+        } else {
+            forced_chain.clear();
         }
 
         // First complete APNAP pass: trigger conditions other than another
@@ -1386,7 +1429,7 @@ fn resolve_triggered_stack_entry_immediately_with_outputs(
 
     if let Some(ref condition) = entry.intervening_if
         && let Some(ref triggering_event) = entry.triggering_event
-        && !crate::triggers::check::verify_intervening_if_at_resolution_with_memory_owner_checked(
+        && !crate::triggers::check::verify_intervening_if_at_resolution_with_context_checked(
             game,
             condition,
             entry.controller,
@@ -1394,7 +1437,7 @@ fn resolve_triggered_stack_entry_immediately_with_outputs(
             ctx.source,
             None,
             Some(&entry.optional_costs_paid),
-            entry.source_number_owner.as_ref(),
+            &ctx,
         )
         .map_err(GameLoopError::ExecutionFailed)?
     {
@@ -2959,6 +3002,36 @@ pub(super) fn triggered_to_stack_entry_with_effects(
         entry.tagged_objects.insert(
             crate::tag::TagKey::from(format!("__step_host__{}", tag.as_str())), vec![snapshot],
         );
+    }
+    // When the host itself is the event participant, retain it for
+    // references to that participant even if the attachment moves.
+    fn participant_filter(kind: &ironsmith_core::trigger_model::TriggerKind)
+        -> Option<&crate::target::ObjectFilter>
+    {
+        use ironsmith_core::trigger_model::TriggerKind;
+        match kind {
+            TriggerKind::BlocksOrBecomesBlockedByObject { subject, .. } => Some(subject),
+            TriggerKind::PermanentBecomesTapped { filter, .. } => Some(filter),
+            TriggerKind::Either { left, right } => participant_filter(&left.kind)
+                .or_else(|| participant_filter(&right.kind)),
+            _ => None,
+        }
+    }
+    if let Some(filter) = trigger.ability.trigger.compiled_model()
+        .and_then(|model| participant_filter(&model.kind))
+        && let Some(crate::object::AttachmentTarget::Object(host)) =
+            source_snapshot.as_ref().and_then(|source| source.attached_to)
+        && let Some(snapshot) = ObjectSnapshot::from_object_id(game, host)
+    {
+        for constraint in &filter.tagged_constraints {
+            if matches!(constraint.tag.as_str(), "enchanted" | "equipped") {
+                entry.tagged_objects.insert(constraint.tag.clone(), vec![snapshot.clone()]);
+                entry.tagged_objects.insert(
+                    crate::tag::TagKey::from(format!("__step_host__{}", constraint.tag.as_str())),
+                    vec![snapshot.clone()],
+                );
+            }
+        }
     }
     add_triggering_object_tag(game, &trigger.triggering_event, &mut entry.tagged_objects);
     if let Some(snapshot) = source_snapshot {

@@ -4530,6 +4530,41 @@ fn check_total_cost_components(
     }
     match cost.kind() {
         ironsmith_core::TotalCostKind::All(costs) => {
+            // A type chosen as part of this payment constrains subsequent
+            // selections. Test the whole cost under one common type without
+            // publishing an announcement on the live spell.
+            if game.chosen_subtype(source).is_none()
+                && let Some((first, tail)) = costs.split_first()
+                && let Some(choose) = first.effect_ref().and_then(|effect|
+                    effect.downcast_ref::<crate::effects::ChooseCreatureTypeEffect>())
+                && !choose.secretly
+                && tail.iter().filter_map(crate::cost::cost_object_choice).any(|selection|
+                    selection.filter.chosen_creature_type
+                    || selection.filter.any_of.iter().any(|branch| branch.chosen_creature_type))
+            {
+                let mut preview = game.clone();
+                let candidates = game.battlefield.iter().chain(game.player(payer).into_iter()
+                    .flat_map(|player| player.hand.iter()))
+                    .filter_map(|&id| game.current_subtypes(id)).flatten()
+                    .collect::<std::collections::HashSet<_>>();
+                for subtype in game.subtypes_in_family(choose.family) {
+                    if !candidates.contains(&subtype) || choose.excluded_subtypes.contains(&subtype)
+                        || (!choose.allowed_subtypes.is_empty() && !choose.allowed_subtypes.contains(&subtype))
+                    {
+                        continue;
+                    }
+                    preview.set_chosen_subtype(source, subtype);
+                    let checked = execution_ctx.with_query_scope(|ctx| {
+                        check_total_cost_components(&preview, payer, source, cost, reason, ctx, funding)
+                    });
+                    if checked.is_ok() || matches!(checked, Err(CostPaymentError::ExecutionFailed(_))) {
+                        return checked;
+                    }
+                }
+                return Err(CostPaymentError::Other(
+                    "no common type satisfies the required object choices".into(),
+                ));
+            }
             // Reject an impossible source tap before asking how to fund an
             // earlier mana component. That query reserves this source untapped;
             // when it is already tapped, repeatable producers can otherwise
@@ -6183,6 +6218,7 @@ fn resolve_cost_choice_with_outputs(
                             TriggerEvent::new_with_provenance(
                                 SacrificeEvent::new(target_id, Some(ctx.source))
                                     .with_snapshot(snapshot, sacrificing_player)
+                                    .with_cast_context(game)
                                     .with_destination(destination),
                                 provenance,
                             ),

@@ -3,6 +3,7 @@
 import argparse
 from pathlib import Path
 
+from ruling_families import draftactions
 from rulings_corpus import write_rows
 from rulings_replay import key
 from stream_scryfall_blocks import iter_cards
@@ -43,6 +44,14 @@ def restrict_plan(plan, failed):
                     or job["name"] != remaining[k]["card"]):
                 raise ValueError(f"Duplicate or changed case {k}")
             del remaining[k]
+            # The frozen plan contains placeholders for draft choices that
+            # did not exist at audit time. Keep the original label in the
+            # ledger, but run the executable scenario when one is available.
+            if case["family"] == "draftactions" and case["scenario"].startswith("unsupported:"):
+                selector_row = dict(case, card=job["name"], id=case.get("fixture_id", case["id"]))
+                current = draftactions.select(selector_row, None)
+                if current and not current.startswith("unsupported:"):
+                    case = dict(case, scenario=current)
             cases.append(case)
         if cases:
             selected.append(dict(job, cases=cases))

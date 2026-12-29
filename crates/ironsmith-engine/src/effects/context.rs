@@ -216,6 +216,9 @@ pub struct IterationContext {
     /// The player a triggered ability bound from its event ("that player"),
     /// as opposed to a per-player iteration.
     pub trigger_bound_player: Option<PlayerId>,
+    /// A loop can select the very same player that the event bound. Player
+    /// identity alone cannot distinguish these scopes.
+    pub(crate) in_player_iteration: bool,
 }
 
 /// A triggered ability's "Do this only once each turn" (or N times) limit.
@@ -526,6 +529,7 @@ pub struct ExecutionContext<'a> {
     /// Delayed effects that explicitly reference damage "prevented this way"
     /// capture this stable identity when they are scheduled.
     pub last_prevention_shield: Option<crate::prevention::PreventionShieldId>,
+    pub(crate) last_play_permission_tag: Option<crate::tag::TagKey>,
     pub last_play_permissions: Vec<crate::grant_registry::GrantPermissionIdentity>,
     /// Structural identity of the resolving triggered ability, when available.
     pub trigger_identity: Option<crate::triggers::TriggerIdentity>,
@@ -722,6 +726,7 @@ execution_context_snapshots! {
         activation_values: Vec<(crate::effect::Value, Option<i32>)>,
         event_value_amount: Option<i32>,
         last_prevention_shield: Option<crate::prevention::PreventionShieldId>,
+        last_play_permission_tag: Option<crate::tag::TagKey>,
         last_play_permissions: Vec<crate::grant_registry::GrantPermissionIdentity>,
         trigger_identity: Option<crate::triggers::TriggerIdentity>,
         ability_index: Option<usize>,
@@ -900,6 +905,7 @@ impl<'a> ExecutionContext<'a> {
             triggering_event: None,
             event_value_amount: None,
             last_prevention_shield: None,
+            last_play_permission_tag: None,
             last_play_permissions: Vec::new(),
             trigger_identity: None,
             do_this_limit: None,
@@ -1357,6 +1363,19 @@ impl<'a> ExecutionContext<'a> {
             std::mem::replace(&mut self.iteration.iterated_player, iterated_player);
         let result = f(self);
         self.iteration.iterated_player = original_iterated_player;
+        result
+    }
+
+    /// Enter an actual player loop. Rebinding an event player in a prepared
+    /// instruction or a conditional branch must not create such a loop.
+    pub(crate) fn with_player_iteration<R>(
+        &mut self,
+        player: Option<PlayerId>,
+        f: impl FnOnce(&mut Self) -> R,
+    ) -> R {
+        let outer_scope = std::mem::replace(&mut self.iteration.in_player_iteration, player.is_some());
+        let result = self.with_temp_iterated_player(player, f);
+        self.iteration.in_player_iteration = outer_scope;
         result
     }
 

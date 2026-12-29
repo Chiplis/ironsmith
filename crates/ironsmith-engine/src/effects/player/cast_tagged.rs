@@ -254,6 +254,9 @@ impl EffectExecutor for CastTaggedEffect {
                             .filter_map(|outcome| outcome.result_objects())
                             .flatten()
                             .copied()
+                            // A tagged move need not also have a WithId slot.
+                            // Its direct successor is exact even then.
+                            .chain(game.zone_change_result_ids(snapshot.object_id).iter().copied())
                             .find(|id| {
                                 game.object(*id).is_some_and(|object| {
                                     object.stable_id == snapshot.stable_id
@@ -521,9 +524,28 @@ impl EffectExecutor for CastTaggedEffect {
                     }
                 };
 
+                let mut requirement = self.required_spell.clone();
+                if let Some(filter) = &mut requirement
+                    && let Some(bound) = filter.target_set_aggregate_constraint.take()
+                    && bound.metric == crate::effect::ChoiceAggregateMetric::ManaValue
+                {
+                    let mut remaining = crate::effects::helpers::resolve_value(game, &bound.maximum, ctx)?;
+                    for previous in ctx.get_tagged_all(ironsmith_core::PREVIOUS_ITERATED_OBJECTS_TAG)
+                        .into_iter().flatten()
+                    {
+                        if let Some(entry) = game.stack.iter().find(|entry| !entry.is_ability
+                            && game.cast_origin_snapshot(entry.object_id)
+                                .is_some_and(|origin| origin.object_id == previous.object_id))
+                        {
+                            remaining = remaining.saturating_sub(
+                                crate::filter::object_current_mana_value(game, entry.object_id) as i32);
+                        }
+                    }
+                    filter.mana_value = Some(crate::filter::Comparison::LessThanOrEqual(remaining));
+                }
                 let cast_tags = ctx.tagged_objects.clone();
                 let requirement_ctx =
-                    self.required_spell.as_ref().map(|_| ctx.filter_context(game));
+                    requirement.as_ref().map(|_| ctx.filter_context(game));
                 let result =
                     crate::game_loop::cast_spell_from_resolving_effect_with_named_price_lock_and_outputs(
                         game,
@@ -541,7 +563,7 @@ impl EffectExecutor for CastTaggedEffect {
                         cast_tags,
                         ctx.provenance,
                         &mut ctx.decision_maker,
-                        self.required_spell.as_ref().zip(requirement_ctx.as_ref()),
+                        requirement.as_ref().zip(requirement_ctx.as_ref()),
                     );
 
                 let result=result.map_err(super::runtime_helpers::effect_driven_cast_error)?;

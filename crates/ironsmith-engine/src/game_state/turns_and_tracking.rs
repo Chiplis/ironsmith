@@ -1267,6 +1267,7 @@ impl GameState {
 
         {
             let choices = self.choice_store_mut();
+            choices.creature_type_choice_origin.retain(|source, _| !removed_ids.contains(source));
             choices.chosen_color_acquisitions.retain(|source, _| !removed_ids.contains(source));
             choices
                 .chosen_modes_by_ability
@@ -1982,6 +1983,7 @@ impl GameState {
         self.auxiliary_tracking_mut().simultaneous_library_placements.clear();
         self.turn_store.grant_cast_uses_this_turn.clear();
         self.turn_store.cast_spell_lki.clear();
+        self.turn_store.next_cast_zone_replacements.clear();
         self.turn_store.departed_ability_entries.clear();
         self.cleanup_custom_statuses_end_of_turn();
         self.battlefield_flags_mut()
@@ -3949,6 +3951,9 @@ impl GameState {
         -> Result<(), crate::static_ability_processor::StaticEffectDiscoveryError>
     {
         let checkpoint = self.clone();
+        if entry.is_ability && entry.linked_exile_owner.is_none() {
+            entry.linked_exile_owner = crate::linked_exile::LinkedExileOwner::across_faces(self, &entry);
+        }
         // Target-relative participant bindings are announcement facts. Store
         // them in the entry's existing retained-reference map so copies and
         // retargeting retain the same designated players for each slot.

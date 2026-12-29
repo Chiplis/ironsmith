@@ -1359,6 +1359,21 @@ impl ReplacementEffectManager {
             .any(|frame| frame.contains(&id))
     }
 
+    /// Attach a delayed return to the most recent linked exile instruction
+    /// from this resolution. Each replacement occurrence schedules its own
+    /// trigger, using that move's exact destination object.
+    pub(crate) fn bind_exile_return(&mut self, source: ObjectId, followup: Effect) -> bool {
+        let Some(index) = self.effects.iter().rposition(|effect| {
+            effect.source == source && self.until_end_of_turn_effects.contains(&effect.id)
+                && matches!(effect.replacement, ReplacementAction::ExileWithSourceLink)
+        }) else {
+            return false;
+        };
+        self.effects.mutate()[index].replacement =
+            ReplacementAction::ExileWithSourceLinkThen(vec![followup]);
+        true
+    }
+
     /// Add a replacement effect that lasts until cleanup.
     pub fn add_until_end_of_turn_effect(
         &mut self,

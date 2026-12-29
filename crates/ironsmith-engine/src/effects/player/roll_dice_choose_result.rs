@@ -105,6 +105,32 @@ impl EffectExecutor for RollDiceChooseResultEffect {
                     ));
                 }
 
+                // "Roll a die twice" creates two distinct roll events. Finish
+                // each roll (including replacement choices) before the next.
+                if self.in_order && count == 2 && !self.total && !self.ignore_lower {
+                    use super::die_roll_transaction::DieRollCompletion;
+                    use crate::effects::CompletedEffectOutputs;
+                    let mut children = Vec::new();
+                    let mut results = [0; 2];
+                    for result in &mut results {
+                        let Some(transaction) = roll_dice_with_authored_modifier(
+                            game, ctx, player, 1, self.sides, None, false,
+                        )? else {
+                            return Ok(CompletedEffectOutputs::aggregate_only(EffectOutcome::count(0)));
+                        };
+                        *result = transaction.rolls[0].result;
+                        children.push(transaction.complete_with_outputs(
+                            game, ctx, player, self.sides, *result, DieRollCompletion::Single,
+                            EffectOutcome::count(i64::from(*result)),
+                        )?);
+                    }
+                    let primary = EffectOutcome::count(i64::from(results[0]))
+                        .with_execution_fact(ExecutionFact::ChosenNumber(results[0]))
+                        .with_execution_fact(ExecutionFact::OtherNumber(results[1]));
+                    return Ok(CompletedEffectOutputs::from_children(children, |outcomes|
+                        EffectOutcome::aggregate_with_primary_result(primary, outcomes)));
+                }
+
                 let Some(transaction) =
                     roll_dice_with_authored_modifier(game, ctx, player, count, self.sides, None, self.ignore_lower)?
                 else {

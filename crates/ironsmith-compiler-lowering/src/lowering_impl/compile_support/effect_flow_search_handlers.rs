@@ -692,11 +692,9 @@ fn try_compile_for_each_object_as_damage_source(
         return Ok(None);
     }
 
-    let resolved_amount = if source.is_none() {
-        bind_iterated_source_stat_value(amount)
-    } else {
-        resolve_value_it_tag(amount, &refs)?
-    };
+    // Whether implicit or repeated, this subject is the iterand. Bind
+    // “its power/toughness” before resolving remaining outer references.
+    let resolved_amount = resolve_value_it_tag(&bind_iterated_source_stat_value(amount), &refs)?;
     if source.is_some_and(|source| source == target) {
         let recipients = ChooseSpec::All(resolved_filter);
         let damage = Effect::new(
@@ -1042,6 +1040,22 @@ pub(super) fn try_compile_flow_and_iteration_effect(
                 || compiled_effects_handle_their_own_optional_cast_choice(&inner_effects)
             {
                 return Ok(Some((inner_effects, choices)));
+            }
+            // "You may put a sticker on it, then it becomes ..." changes
+            // subject after the comma. Only placement is the player's choice.
+            if let [program] = inner_effects.as_slice()
+                && let Some(sequence) = program.downcast_ref::<crate::effects::SequenceEffect>()
+                && sequence.surface == ironsmith_core::SequenceSurface::CommaThen
+                && let [first, second] = sequence.effects.as_slice()
+                && first.downcast_ref::<crate::effects::TaggedEffect>()
+                    .is_some_and(|tag| tag.effect.downcast_ref::<crate::effects::PutStickerEffect>().is_some())
+                && second.downcast_ref::<crate::effects::TaggedEffect>()
+                    .is_some_and(|tag| tag.effect.downcast_ref::<crate::effects::ApplyContinuousEffect>().is_some())
+            {
+                return Ok(Some((vec![
+                    Effect::may_player(player_filter, vec![first.clone()]),
+                    second.clone(),
+                ], choices)));
             }
             let effect = Effect::may_player(player_filter, inner_effects);
             let effect = with_optional_payment_mode(effect, payment_actions.is_some());
@@ -1880,6 +1894,16 @@ pub(super) fn try_compile_flow_and_iteration_effect(
             let mut compiled = body_effects
                 .drain(..target_prelude_count)
                 .collect::<Vec<_>>();
+            // A repeated single-card play consumes the current selection. Appending
+            // the next choice would keep casting the first, now stale, incarnation.
+            if let [selection, action] = body_effects.as_mut_slice()
+                && let Some(choice) = selection.downcast_ref::<crate::effects::ChooseObjectsEffect>()
+                && let Some(gate) = action.downcast_ref::<crate::effects::WithIdEffect>()
+                && let Some(cast) = gate.effect.downcast_ref::<crate::effects::CastTaggedEffect>()
+                && cast.tag == choice.tag
+            {
+                *selection = Effect::new(choice.clone().replace_tagged_objects());
+            }
             let choice_history = repeat_process_choice_history(&body_effects);
             let effect = Effect::new(
                 crate::effects::RepeatProcessEffect::new(

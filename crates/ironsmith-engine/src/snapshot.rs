@@ -820,6 +820,9 @@ mod fields {
         pub was_enchanted: bool,
         /// Whether the permanent was monstrous.
         pub is_monstrous: bool,
+        /// Class levels are designations and disappear on a zone change.
+        #[cfg_attr(feature = "serialization", serde(default))]
+        pub class_level: u32,
         /// Whether the permanent was a solved Case (CR 719.2).
         #[cfg_attr(feature = "serialization", serde(default))]
         pub case_solved: bool,
@@ -1119,6 +1122,7 @@ impl ObjectSnapshot {
             related_exiled_cards: Default::default(),
             was_enchanted: false,
             is_monstrous: false,
+            class_level: 1,
             case_solved: false,
             is_prepared: false,
             is_commander: false,
@@ -1372,6 +1376,7 @@ impl ObjectSnapshot {
             } else { Default::default() },
             was_enchanted,
             is_monstrous: game.is_monstrous(obj.id),
+            class_level: game.class_level(obj.id),
             case_solved: game.is_case_solved(obj.id),
             is_prepared: game.is_prepared(obj.id),
             is_commander: game.is_commander(obj.id),
@@ -1826,6 +1831,7 @@ impl ObjectSnapshot {
             related_exiled_cards: Default::default(),
             was_enchanted: false,
             is_monstrous: false,
+            class_level: 1,
             case_solved: false,
             is_prepared: false,
             is_commander: false,

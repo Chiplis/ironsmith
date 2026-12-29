@@ -154,6 +154,29 @@ fn apply_set_life_total(
 }
 
 impl SetLifeTotalEffect {
+    fn amount_for_player(
+        &self,
+        game: &GameState,
+        ctx: &ExecutionContext,
+        player: crate::PlayerId,
+    ) -> Result<i32, ExecutionError> {
+        // In a limited-range game each recipient compares their own neighbors.
+        // The simultaneous proposal still reads all totals before any change.
+        if self.player == PlayerFilter::IteratedPlayer
+            && matches!(self.amount.unhinted(), Value::MaximumLifeTotal(PlayerFilter::Any) | Value::MinimumLifeTotal(PlayerFilter::Any))
+        {
+            let totals = game.players_within_range(player).into_iter()
+                .filter_map(|id| game.player(id).filter(|p| p.is_in_game()))
+                .map(|p| p.life_for_rules());
+            return Ok(if matches!(self.amount.unhinted(), Value::MaximumLifeTotal(_)) {
+                totals.max()
+            } else {
+                totals.min()
+            }.unwrap_or(0));
+        }
+        resolve_value(game, &self.amount, ctx)
+    }
+
     /// Create a new set life total effect.
     pub fn new(amount: impl Into<Value>, player: PlayerFilter) -> Self {
         Self {
@@ -188,7 +211,7 @@ impl crate::effects::PreparedActionCapability for SetLifeTotalEffect {
         ctx: &mut ExecutionContext,
     ) -> Result<Box<dyn SimultaneousEffectProposal>, ExecutionError> {
         let player = resolve_player_filter(game, &self.player, ctx)?;
-        let amount = resolve_value(game, &self.amount, ctx)?;
+        let amount = self.amount_for_player(game, ctx, player)?;
         let current = game
             .player(player)
             .map(|candidate| candidate.life)
@@ -211,7 +234,7 @@ impl EffectExecutor for SetLifeTotalEffect {
         ctx: &mut ExecutionContext,
     ) -> Result<EffectOutcome, ExecutionError> {
         let player_id = resolve_player_filter(game, &self.player, ctx)?;
-        let amount = resolve_value(game, &self.amount, ctx)?;
+        let amount = self.amount_for_player(game, ctx, player_id)?;
 
         let current = game.player(player_id).map(|p| p.life).unwrap_or(amount);
         let can_change = game.can_change_life_total(player_id);

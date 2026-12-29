@@ -188,11 +188,11 @@ fn mark_used(game: &mut GameState, modifier: &AvailableDieRollModifier) {
     }
 }
 
-fn apply_reroll_modifiers(
+pub(crate) fn apply_reroll_modifiers(
     game: &mut GameState,
     ctx: &mut ExecutionContext,
     player: PlayerId,
-    sides: u32,
+    draw: impl Fn(&mut GameState) -> Result<u32, ExecutionError>,
     rolls: &mut [ResolvedDieRoll],
     payments: &mut Vec<CompletedEffectOutputs>,
 ) -> Result<bool, ExecutionError> {
@@ -265,7 +265,7 @@ fn apply_reroll_modifiers(
         }
         for index in selected {
             if let Some(roll) = rolls.get_mut(index) {
-                let face = draw_die_face(game, sides)?;
+                let face = draw(game)?;
                 roll.natural_result = face;
                 roll.result = face;
             }
@@ -691,7 +691,7 @@ pub(crate) fn roll_dice_with_authored_modifier(
         rolls.truncate(1);
     }
     let mut payments = Vec::new();
-    if !apply_reroll_modifiers(game, ctx, player, sides, &mut rolls, &mut payments)? {
+    if !apply_reroll_modifiers(game, ctx, player, |game| draw_die_face(game, sides), &mut rolls, &mut payments)? {
         return Ok(None);
     }
     for roll in &mut rolls {

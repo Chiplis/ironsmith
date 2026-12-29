@@ -323,6 +323,7 @@ pub(crate) fn tagged_object_follow_permitted(
         // A cast trigger refers to the spell on the stack. If another
         // effect removed it before resolution, it cannot be exiled again.
         crate::events::EventKind::SpellCast
+            | crate::events::EventKind::Damage
             | crate::events::EventKind::CreatureAttacked
             | crate::events::EventKind::CreatureAttackedAndUnblocked
             | crate::events::EventKind::CreatureBlocked
@@ -455,6 +456,9 @@ fn aura_source_graveyard_incarnation(
         .as_ref()
         .and_then(|target| target.object_id())
         .is_some_and(|host| trigger.objects.contains(&host))
+        || trigger.snapshots().iter().any(|host| {
+            trigger.objects.contains(&host.object_id) && host.attachments.contains(&ctx.source)
+        })
         || attached_sources.is_some_and(|sources| {
             sources.iter().any(|source| {
                 source.object_id == ctx.source && source.stable_id == snapshot.stable_id
@@ -463,22 +467,29 @@ fn aura_source_graveyard_incarnation(
     if !was_attached {
         return None;
     }
-    let Some(transition) = game
+    let Some((transition, batch)) = game
         .turn_store
         .turn_history
         .event_records
         .iter()
         .chain(game.turn_store.turn_history.staged_event_records.iter())
-        .filter_map(|record| record.event.downcast::<crate::events::ZoneChangeEvent>())
-        .find(|event| event.from == Zone::Battlefield && event.objects.contains(&ctx.source))
+        .filter_map(|record| Some((record.event.downcast::<crate::events::ZoneChangeEvent>()?,
+            record.event.simultaneous_batch())))
+        .find(|(event, _)| event.from == Zone::Battlefield && event.objects.contains(&ctx.source))
     else {
         game.record_token_resource_failure(&ExecutionError::IncompleteEvidence(
             "attached Aura return requires its exact first battlefield departure receipt".into(),
         ));
         return None;
     };
+    // Trigger dispatch may narrow a batch to the single enchanted
+    // creature. Its Aura can have departed in the same batch (400.7e),
+    // as well as by the subsequent state-based action (400.7f).
+    let simultaneous = trigger.objects.iter().any(|id| transition.objects.contains(id))
+        || batch.is_some_and(|id| ctx.triggering_event.as_ref()
+            .is_some_and(|event| event.simultaneous_batch() == Some(id)));
     if transition.to != Zone::Graveyard
-        || transition.cause.cause_type != crate::events::cause::CauseType::StateBasedAction
+        || (!simultaneous && transition.cause.cause_type != crate::events::cause::CauseType::StateBasedAction)
     {
         return None;
     }
@@ -1158,6 +1169,48 @@ fn resolve_prior_effect_metric(
             (arrival.zone == query.original_destination.unwrap_or(*authored) && seen.insert(origin.object_id))
                 .then(|| origin.clone())
         }).collect::<Vec<_>>())
+    } else if query.action == Some(ironsmith_core::PriorEffectAction::Exiled)
+        && query.metric == EffectMetric::Count
+        && query.source == EffectMetricSource::AffectedObjects
+        && query.player.is_none() && query.original_destination.is_none()
+        && query.filter.as_ref().is_some_and(|filter| filter.has_explicit_card_noun())
+    {
+        // Count cards that actually arrived in exile. A replacement can
+        // give a movement a different destination or split a merged card.
+        ctx.get_outcome(effect_id).and_then(|outcome| {
+            let mut cards = None;
+            for fact in &outcome.instruction_result().execution_facts {
+                if let crate::effect::ExecutionFact::OriginalZoneMoveCards(arrivals) = fact {
+                    cards.get_or_insert_with(Vec::new).extend(arrivals.iter()
+                        .filter(|card| card.zone == crate::zone::Zone::Exile && !card.is_token)
+                        .cloned());
+                }
+            }
+            cards
+        })
+    } else if query.action == Some(ironsmith_core::PriorEffectAction::Returned)
+        && query.metric == EffectMetric::Count
+        && query.source == EffectMetricSource::AffectedObjects
+        && query.filter.as_ref().is_some_and(|filter| filter.has_explicit_card_noun())
+    {
+        // "Cards returned" counts each physical component at its destination,
+        // while "permanents returned" continues to count departures.
+        ctx.get_outcome(effect_id).and_then(|outcome| {
+            let mut cards = None;
+            for fact in &outcome.instruction_result().execution_facts {
+                if let crate::effect::ExecutionFact::OriginalZoneMoveObjects(moves) = fact {
+                    let arrivals = cards.get_or_insert_with(Vec::new);
+                    for (_, authored, arrival) in moves {
+                        if arrival.zone == query.original_destination.unwrap_or(*authored)
+                            && !arrival.is_token
+                        {
+                            arrivals.push(arrival.clone());
+                        }
+                    }
+                }
+            }
+            cards
+        })
     } else if let Some(destination) = query.original_destination {
         if query.source != EffectMetricSource::AffectedObjects {
             return Err(ExecutionError::UnresolvableValue(
@@ -1491,12 +1544,18 @@ fn resolve_prior_effect_metric(
         return Ok(amounts.fold(0i64, |sum, amount| sum.saturating_add(i64::from(amount))));
     }
 
+    // “Power of creatures they controlled that were exiled this way”
+    // partitions the battlefield snapshots by controller, not by the
+    // player who performed the exile action.
+    let by_exiled_controller = query.action == Some(ironsmith_core::PriorEffectAction::Exiled)
+        && matches!(query.metric, EffectMetric::TotalPower | EffectMetric::FirstPower)
+        && query.player == Some(crate::target::PlayerFilter::IteratedPlayer);
     let action_memory = if query.source == EffectMetricSource::AffectedObjects {
         query.action.and_then(|action| {
             crate::effects::outcome_recording::action_objects(
                 outcome,
                 action,
-                selected_players.as_deref(),
+                if by_exiled_controller { None } else { selected_players.as_deref() },
             )
         })
     } else {
@@ -1533,8 +1592,8 @@ fn resolve_prior_effect_metric(
         });
     }
     if let Some(selected_players) = selected_players.as_ref()
-        && !has_action_memory
-        && outcome.player_affected_object_memory().is_none()
+        && (by_exiled_controller
+            || (!has_action_memory && outcome.player_affected_object_memory().is_none()))
     {
         memory.retain(|object| selected_players.contains(&object.controller));
     }
@@ -1846,9 +1905,30 @@ pub(crate) fn source_attachment_target_with_lki(
     if let Some(source) = game.object(source) {
         return source.attached_to;
     }
-    game.source_departure_snapshot(source)
-        .or_else(|| retained.filter(|snapshot| snapshot.object_id == source))
-        .and_then(|snapshot| snapshot.attached_to)
+    let departure = game.source_departure_snapshot(source)
+        .or_else(|| retained.filter(|snapshot| snapshot.object_id == source))?;
+    if departure.attached_to.is_some()
+        || departure.zone != Zone::Battlefield
+        || !departure.subtypes.contains(&crate::types::Subtype::Aura)
+    {
+        return departure.attached_to;
+    }
+    // A host leaving detaches its Aura before the subsequent SBA moves
+    // the Aura. The host's own battlefield departure is the last record
+    // of what was enchanted (CR 608.2h). Require the original Aura ID
+    // on that host, never a later incarnation or just an old ETB binding.
+    let mut movements = game.turn_store.turn_history.projected_records().rev()
+        .filter_map(|record| record.event.downcast::<crate::events::ZoneChangeEvent>())
+        .filter(|event| event.from == Zone::Battlefield);
+    let aura_move = movements.find(|event| event.objects.contains(&source))?;
+    if aura_move.to != Zone::Graveyard
+        || aura_move.cause.cause_type != crate::events::cause::CauseType::StateBasedAction
+    {
+        return None;
+    }
+    movements.find_map(|event| event.snapshots().iter()
+        .find(|host| host.attachments.contains(&source))
+        .map(|host| crate::object::AttachmentTarget::Object(host.object_id)))
 }
 
 fn object_lki_snapshot<'a>(
@@ -2117,11 +2197,14 @@ fn value_tagged_snapshots_for_filter<'a>(
         && constraint.relation == crate::filter::TaggedOpbjectRelation::WasAttachedToTaggedObject
     {
         let tagged_hosts = ctx.get_tagged_all(&constraint.tag)?;
-        let attached_snapshots = ctx.get_tagged_all("attached_source")?;
+        // Simultaneous departures can remove an Aura before its host
+        // is committed. The frozen host still has its attachment snapshots.
+        let attached_snapshots = ctx.get_tagged_all("attached_source")
+            .into_iter().flatten()
+            .chain(tagged_hosts.iter().flat_map(|host| host.attachment_snapshots.iter()));
         let mut seen = HashSet::new();
         return Some(
             attached_snapshots
-                .iter()
                 .filter(|attachment| {
                     tagged_hosts
                         .iter()
@@ -2651,6 +2734,19 @@ pub fn resolve_player_filter(
                     return Ok(*id);
                 }
             }
+            // A later object-targeted instruction can narrow the active
+            // scope. Resolve an earlier player alias against its original
+            // role, preserving the legality checked at resolution.
+            if !ctx.targets_are_cost_choices
+                && let Some(assignment) = ctx.announced_target_assignments.iter()
+                    .find(|assignment| assignment.spec.base() == role.base())
+                && let Some(slots) = ctx.announced_target_slots.get(assignment.range.clone())
+            {
+                return slots.iter().find_map(|(target, legal)| match target {
+                    ResolvedTarget::Player(player) if *legal => Some(*player),
+                    _ => None,
+                }).ok_or(ExecutionError::InvalidTarget);
+            }
             let filter_ctx = ctx.filter_context(game);
             ctx.get_tagged_players(crate::tag::DELAYED_TARGET_PLAYERS_TAG)
                 .and_then(|players| {
@@ -2720,7 +2816,11 @@ pub fn resolve_player_filter(
         // target at resolution, even if the first instruction takes control.
         // "Its controller" still follows the live permanent below.
         PlayerFilter::AliasedControllerOf(object_ref @ ObjectRef::Tagged(tag)) => {
-            if let Some(target) = ctx.get_tagged(tag)
+            if tag.as_str() == "triggering"
+                && let Some([actor]) = ctx.get_tagged_players(crate::tag::ENTRY_ACTOR_TAG).map(Vec::as_slice)
+            {
+                Ok(*actor)
+            } else if let Some(target) = ctx.get_tagged(tag)
                 && let Some(original) = ctx.target_snapshots.get(&target.object_id)
             {
                 Ok(original.controller)
@@ -3031,10 +3131,17 @@ fn resolve_controller_of(
                         .ok_or(ExecutionError::ObjectNotFound(*object_id)),
                 }
             } else if tag.as_str() == crate::tag::SOURCE_OBJECT_TAG {
-                // "This permanent's controller": the ability's own source.
+                // "This permanent's controller": the ability's own source, or
+                // its last known controller once it has left (CR 608.2h). The
+                // ability's controller can be someone else entirely.
                 Ok(game
                     .object(ctx.source)
                     .map(|source| game.controller_of(source))
+                    .or_else(|| ctx.source_snapshot.as_ref().map(|snapshot| snapshot.controller))
+                    .or_else(|| {
+                        game.source_characteristic_lki_snapshot(ctx.source, None)
+                            .map(|snapshot| snapshot.controller)
+                    })
                     .unwrap_or(ctx.controller))
             } else {
                 Err(ExecutionError::TagNotFound(tag.to_string()))
@@ -4095,6 +4202,17 @@ pub(crate) fn resolve_effect_source_with_lki(
     if ctx.decision_maker.awaiting_choice() {
         return None;
     }
+    // An enchanted or equipped object is already identified by the
+    // attachment prelude. Its departure does not require a new selection.
+    if let ChooseSpec::Object(filter) = spec
+        && let [constraint] = filter.tagged_constraints.as_slice()
+        && constraint.relation == crate::filter::TaggedOpbjectRelation::IsTaggedObject
+        && matches!(constraint.tag.as_str(), "enchanted" | "equipped")
+        && let Some(snapshot) = ctx.get_tagged(&constraint.tag)
+        && game.object(snapshot.object_id).is_none()
+    {
+        return Some((snapshot.object_id, Some(snapshot.clone())));
+    }
     let selected = resolve_single_object_for_effect(game, ctx, spec).ok();
     if ctx.decision_maker.awaiting_choice()
         || (selected.is_none() && !source_binding_is_locked(spec))
@@ -4748,6 +4866,19 @@ pub fn resolve_objects_from_spec(
             };
             let mut filter_ctx = ctx.filter_context(game);
             filter_ctx.source = Some(id);
+            // "Return this card from its owner's graveyard" refers to
+            // the Aura itself. The new attachment target can have a different
+            // owner, and is never the owner reference for this return.
+            let mut adjusted;
+            let filter = if filter.zone == Some(Zone::Graveyard)
+                && matches!(filter.owner.as_ref(), Some(crate::target::PlayerFilter::OwnerOf(_)))
+                && ctx.source_snapshot.as_ref().is_some_and(|source|
+                    source.zone == Zone::Battlefield && source.subtypes.contains(&crate::types::Subtype::Aura))
+            {
+                adjusted = filter.clone();
+                adjusted.owner = None;
+                &adjusted
+            } else { filter };
             Ok(game
                 .object(id)
                 .filter(|object| filter.matches(object, &filter_ctx, game))
@@ -7768,6 +7899,28 @@ mod aura_source_incarnation_tests {
             Default::default(),
         )
     }
+    #[test]
+    fn aura_detached_by_departing_host_uses_host_receipt_for_both_references() {
+        let (mut game, host, source, graveyard, mut aura) = setup();
+        let mut before = ObjectSnapshot::from_object(game.object(host).unwrap(), &game);
+        before.attachments.push(source);
+        let arrived = game.move_object_by_effect(host, Zone::Graveyard).unwrap();
+        record(&mut game, host, arrived, before.clone(), EventCause::from_game_rule());
+        aura.attached_to = None;
+        record(&mut game, source, graveyard, aura.clone(), EventCause::from_sba());
+
+        assert_eq!(source_attachment_target_with_lki(&game, source, Some(&aura)),
+            Some(AttachmentTarget::Object(host)));
+        let event = ZoneChangeEvent::with_results(
+            host, vec![arrived], Zone::Battlefield, Zone::Graveyard,
+            EventCause::from_game_rule(), Some(before),
+        );
+        let ctx = ExecutionContext::new_default(source, PlayerId(0))
+            .with_source_snapshot(aura)
+            .with_triggering_event(TriggerEvent::new_with_provenance(event, Default::default()));
+        assert_eq!(resolve_source_object_id(&game, &ctx), Some(graveyard));
+    }
+
     #[test]
     fn aura_exception_returns_the_recorded_sba_arrival_never_an_exile_return() {
         let (mut game, host, source, graveyard, snapshot) = setup();

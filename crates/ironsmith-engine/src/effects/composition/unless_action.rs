@@ -434,7 +434,7 @@ impl UnlessActionEffect {
         Some(piles)
     }
 
-    fn choose_alternative(
+    pub(super) fn choose_alternative(
         &self,
         game: &GameState,
         ctx: &mut ExecutionContext,
@@ -468,7 +468,13 @@ impl UnlessActionEffect {
         game: &GameState,
         ctx: &mut ExecutionContext,
     ) -> Result<Option<SelectedUnlessBranch>, ExecutionError> {
-        if self.player != PlayerFilter::Any {
+        // "Unless an opponent has you draw" gives every opponent an
+        // offer in turn order. The spell controller still draws the card.
+        let opponent_offers_draw = self.player == PlayerFilter::Opponent
+            && matches!(self.alternative.as_slice(), [only]
+                if only.downcast_ref::<crate::effects::DrawCardsEffect>()
+                    .is_some_and(|draw| draw.player == PlayerFilter::You));
+        if self.player != PlayerFilter::Any && !opponent_offers_draw {
             let player = resolve_player_filter(game, &self.player, ctx)?;
             let bound = ctx.iteration.iterated_player.or(Some(player));
             let combined = ctx.with_temp_iterated_player(bound, |ctx| {
@@ -478,7 +484,10 @@ impl UnlessActionEffect {
                 return ctx.with_temp_iterated_player(bound, |ctx| combined.select(self, game, ctx));
             }
         }
-        let deciding_players = if matches!(self.player, PlayerFilter::Any) {
+        let deciding_players = if opponent_offers_draw {
+            crate::effects::ForPlayersEffect::new(PlayerFilter::Opponent, Vec::new())
+                .selected_players(game, ctx)?
+        } else if matches!(self.player, PlayerFilter::Any) {
             players_in_turn_order(game)
         } else {
             vec![resolve_player_filter(game, &self.player, ctx)?]
@@ -505,7 +514,7 @@ impl UnlessActionEffect {
                         iterated_player: Some(bound_player),
                         payment: Some(crate::costs::PaymentScope::new(
                             ctx,
-                            deciding_player,
+                            if opponent_offers_draw { ctx.controller } else { deciding_player },
                             crate::costs::PaymentReason::Effect,
                         )),
                         ..Default::default()

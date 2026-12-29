@@ -436,7 +436,8 @@ impl DecisionMaker for Number {
             .iter()
             .find(|o| o.legal && o.description.to_lowercase().contains("squad"))
         {
-            return vec![o.index];
+            // Repeatable optional costs take one selected index per payment.
+            return vec![o.index; self.0 as usize];
         }
         First.decide_options(g, c)
     }

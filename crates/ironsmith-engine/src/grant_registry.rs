@@ -933,6 +933,40 @@ impl GrantUseCompletion {
     }
 }
 
+/// Jump-start permits casting from the graveyard and adds a discard. It
+/// does not replace the spell's mana cost. Append the combined prices after
+/// the original grants so existing permission indices remain stable.
+pub(crate) fn append_jump_start_prices(card: &crate::object::Object, grants: &mut Vec<GrantedAlternativeCast>) {
+    if card.alternative_casts.is_empty()
+        || !card.card_types.iter().any(|t| matches!(t, crate::CardType::Instant | crate::CardType::Sorcery))
+    {
+        return;
+    }
+    for index in 0..grants.len() {
+        let grant = grants[index].clone();
+        let AlternativeCastingMethod::JumpStart { additional_cost } = &grant.method else { continue };
+        let Some(extra) = additional_cost.as_all() else { continue };
+        for price in card.alternative_casts.iter() {
+            let AlternativeCastingMethod::Composed {
+                total_cost, condition, instructions, prototype_power_toughness: None, uses_land_play: false, ..
+            } = price else { continue };
+            let Some(parts) = total_cost.as_all() else { continue };
+            let mut combined = grant.clone();
+            combined.method = AlternativeCastingMethod::FromZone {
+                name: format!("Jump-start ({})", price.name()).into(),
+                zone: Zone::Graveyard,
+                total_cost: crate::cost::TotalCost::from_costs(parts.iter().chain(extra).cloned().collect()),
+                condition: condition.clone(),
+                exiles_after_resolution: true,
+                entry_counters: Vec::new(),
+                preparation_total_cost: None,
+                instructions: instructions.clone(),
+            };
+            grants.push(combined);
+        }
+    }
+}
+
 /// A granted alternative casting method for a specific card.
 #[derive(Debug, Clone, PartialEq)]
 pub struct GrantedAlternativeCast {
@@ -970,11 +1004,22 @@ impl GrantedPlayFrom {
     /// permission only, so it never replaces this one's ordinary cost
     /// (Court of Locthwain's paid play permission beside its free cast).
     pub(crate) fn requires_alternative(&self, alternatives: &[GrantedAlternativeCast]) -> bool {
+        if self.constraints.requires_tagged_price {
+            return true;
+        }
         alternatives.iter().any(|alt| alt.source_id == self.source_id
             && (alt.shared_usage_id.is_none() || alt.shared_usage_id == self.shared_usage_id)
             && !matches!((&self.permission_identity, &alt.permission_identity),
                 (Some(GrantPermissionIdentity::Static { .. }), Some(GrantPermissionIdentity::Static { .. }))
-                if self.permission_identity != alt.permission_identity))
+                if self.permission_identity != alt.permission_identity)
+            // A FromZone grant supplies its own origin, so another stored
+            // permission can still offer the ordinary price. A Composed
+            // price needs the accompanying PlayFrom grant (e.g. airbend),
+            // even when the two instructions have separate storage IDs.
+            && !matches!((&self.permission_identity, &alt.permission_identity),
+                (Some(GrantPermissionIdentity::Stored(a)), Some(GrantPermissionIdentity::Stored(b)))
+                if a != b && alt.shared_usage_id.is_none()
+                    && matches!(&alt.method, AlternativeCastingMethod::FromZone { .. })))
     }
 }
 
@@ -1033,6 +1078,10 @@ pub struct PlayFromConstraints {
     /// A linked cast watcher requires the chosen grant's immutable receipt.
     #[cfg_attr(feature = "serialization", serde(default))]
     pub requires_cast_receipt: bool,
+    /// A second instruction supplies the mandatory casting price for this
+    /// permission. Land plays do not use the casting price.
+    #[cfg_attr(feature = "serialization", serde(default))]
+    pub requires_tagged_price: bool,
 }
 impl PlayFromConstraints {
     pub fn requires_exact_selection(&self) -> bool {
@@ -1752,14 +1801,18 @@ impl GrantRegistry {
             let matches = if let Some(target_id) = grant.target_id {
                 target_id == card_id
             } else if let Some(ref filter) = grant.filter {
-                filter.matches(card, &grant_filter_context(&ctx, &grant, game), game)
+                let frame = grant_filter_context(&ctx, &grant, game);
+                filter.matches(card, &frame, game)
+                    || top_spell_can_meet_minimum(game, &grant, card, &frame)
             } else {
                 false
             };
 
             if matches
                 && grant.filter.as_ref().is_none_or(|filter| {
-                    filter.matches(card, &grant_filter_context(&ctx, &grant, game), game)
+                    let frame = grant_filter_context(&ctx, &grant, game);
+                    filter.matches(card, &frame, game)
+                        || top_spell_can_meet_minimum(game, &grant, card, &frame)
                 })
             {
                 result.push(grant);
@@ -1994,12 +2047,16 @@ impl GrantRegistry {
         zone: Zone,
         player: PlayerId,
     ) -> Vec<GrantedAlternativeCast> {
-        self.get_grants_for_card(game, card_id, alternative_cast_grant_zone(zone), player)
+        let mut grants = self.get_grants_for_card(game, card_id, alternative_cast_grant_zone(zone), player)
             .into_iter()
             .filter_map(|grant| materialize_granted_alternative_cast(game, card_id, grant))
             .chain(game.plotted_cast_permission(card_id, zone, player))
             .chain(game.object(card_id).and_then(|card| game.foretold_face_cast_permission(card, zone, player)))
-            .collect()
+            .collect();
+        if let Some(card) = game.object(card_id) {
+            append_jump_start_prices(card, &mut grants);
+        }
+        grants
     }
 
     /// Get all "play from zone" grants for a card.
@@ -2392,7 +2449,9 @@ impl GrantRegistry {
                             .zip(card.map(|card| card.stable_id))
                             .is_some_and(|(expected, actual)| expected == actual))
             } else if let (Some(filter), Some(card)) = (&grant.filter, card) {
-                filter.matches(card, &grant_filter_context(&ctx, grant, game), game)
+                let frame = grant_filter_context(&ctx, grant, game);
+                filter.matches(card, &frame, game)
+                    || top_spell_can_meet_minimum(game, grant, card, &frame)
             } else {
                 false
             };
@@ -2400,7 +2459,9 @@ impl GrantRegistry {
                 || !grant_card_conditions_match(game, grant, card_id)
                 || grant.filter.as_ref().is_some_and(|filter| {
                     card.is_none_or(|card| {
-                        !filter.matches(card, &grant_filter_context(&ctx, grant, game), game)
+                        let frame = grant_filter_context(&ctx, grant, game);
+                        !filter.matches(card, &frame, game)
+                            && !top_spell_can_meet_minimum(game, grant, card, &frame)
                     })
                 })
             {
@@ -2977,6 +3038,63 @@ fn linked_exile_targets_for_identity(
                 .is_some_and(|object| object.zone == Zone::Exile)
         })
         .collect())
+}
+
+// CR 601.3: test a proposed X spell using the least X that satisfies
+// the permission. Preserve every other qualification, including the
+// land/spell branches of a combined play permission.
+fn top_spell_x(
+    game: &crate::game_state::GameState,
+    grant: &Grant,
+    card: &crate::object::Object,
+    ctx: &crate::filter::FilterContext,
+) -> Option<u32> {
+    if !grant.play_from_constraints.top_card_only || !matches!(grant.grantable, Grantable::PlayFrom)
+        || grant.zone != Zone::Library || card.is_land() { return None; }
+    let cost = card.mana_cost.as_ref().filter(|cost| cost.has_x())?;
+    let xs = cost.mana_value_with_x(1).checked_sub(cost.mana_value()).filter(|n| *n > 0)?;
+    let filter = grant.filter.as_ref()?;
+    let mut proposed = card.clone();
+    proposed.zone = grant.zone;
+    let frame = ctx.clone().with_prospective_cast(card.id);
+    std::iter::once(filter).chain(filter.any_of.iter()).filter_map(|branch| {
+        let threshold = match branch.mana_value.as_ref()? {
+            crate::filter::Comparison::GreaterThanOrEqual(n) => *n,
+            crate::filter::Comparison::GreaterThan(n) => n.saturating_add(1),
+            _ => return None,
+        };
+        let x = (threshold.max(0) as u32).saturating_sub(cost.mana_value()).div_ceil(xs);
+        proposed.x_value = Some(x);
+        filter.matches_non_recursive(&proposed, &frame, game).then_some(x)
+    }).min()
+}
+
+pub(crate) fn top_spell_can_meet_minimum(
+    game: &crate::game_state::GameState,
+    grant: &Grant,
+    card: &crate::object::Object,
+    ctx: &crate::filter::FilterContext,
+) -> bool {
+    card.zone == Zone::Library && card.x_value.is_none()
+        && top_spell_x(game, grant, card, ctx).is_some()
+}
+
+pub(crate) fn permission_minimum_x(
+    game: &crate::game_state::GameState,
+    caster: PlayerId,
+    card: &crate::object::Object,
+    method: &crate::alternative_cast::CastingMethod,
+) -> u32 {
+    let crate::alternative_cast::CastingMethod::PlayFrom {
+        source, zone: Zone::Library, use_alternative: None,
+    } = method.origin_method() else { return 0; };
+    if !card.mana_cost.as_ref().is_some_and(|cost| cost.has_x()) { return 0; }
+    let ctx = game.filter_context_for(caster, Some(*source));
+    game.effect_store.grant_registry.active_grants(game).iter()
+        .filter(|grant| grant.player == caster && grant.source.source_id() == *source
+            && card.cast_grant_usage_identity.as_deref().is_none_or(|id| grant.permission_identity.as_ref() == Some(id)))
+        .filter_map(|grant| top_spell_x(game, grant, card, &grant_filter_context(&ctx, grant, game)))
+        .min().unwrap_or_default()
 }
 
 pub(crate) fn grant_filter_context(

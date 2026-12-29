@@ -927,6 +927,9 @@ pub(super) fn finalize_lowered_card(
                 bind_selected_exile_card_play_permission(&mut triggered.effects);
                 bind_unattach_to_attached_object(&mut triggered.effects);
                 hoist_optional_target_declaration(&mut triggered.effects);
+                if matches!(&triggered.trigger.kind, ironsmith_core::TriggerKind::BecomesTargetedBySpell { .. }) {
+                    bind_targeted_source_power(&mut triggered.effects);
+                }
                 finalize_program_references(&mut triggered.effects);
                 bind_counted_exiles_after_source_sacrifice(
                     triggered.intervening_if.as_ref(), &mut triggered.effects,
@@ -2224,8 +2227,272 @@ fn bind_declined_move_references(effects: &mut [crate::effect::Effect]) {
     }
 }
 
+/// Resolve references whose antecedents cross a sentence boundary.
+fn bind_grouped_action_references(actions: &mut [crate::effect::Effect]) {
+    use crate::effect::Effect;
+    use crate::effects::{ApplyContinuousEffect, ConditionalEffect, ForEachTaggedEffect,
+        ForPlayersEffect, IfEffect, LoseLifeEffect, MayEffect, SacrificePlayerEffect,
+        SequenceEffect, TaggedEffect, WithIdEffect};
+    for index in 1..actions.len() {
+        let (prefix, suffix) = actions.split_at_mut(index);
+        let previous = &mut prefix[index - 1];
+        let next = &mut suffix[0];
+        // A "for each ... destroyed this way" loop consumes the actual
+        // destruction receipts, even when every target survived.
+        if let Some(destruction) = previous.downcast_ref::<TaggedEffect>()
+            && destruction.effect.downcast_ref::<crate::effects::DestroyEffect>().is_some()
+            && let Some(followup) = next.downcast_ref::<TaggedEffect>()
+            && let Some(each) = followup.effect.downcast_ref::<ForEachTaggedEffect<Effect>>()
+            && each.tag == destruction.tag
+        {
+            let mut destruction = destruction.clone();
+            destruction.action = Some(ironsmith_core::PriorEffectAction::Destroyed);
+            destruction.outcome_only = true;
+            *previous = Effect::new(destruction);
+        }
+        // Parallel mass bonuses: "other creatures" excludes the subtype
+        // group fixed by the preceding bonus at resolution.
+        if let Some(first) = previous.downcast_ref::<TaggedEffect>()
+            && let Some(first_bonus) = first.effect.downcast_ref::<ApplyContinuousEffect>()
+            && let crate::continuous::EffectTarget::Filter(group) = &first_bonus.target
+            && !group.subtypes.is_empty() && first_bonus.lock_filter_at_resolution
+            && let Some(second) = next.downcast_ref::<TaggedEffect>()
+            && let Some(second_bonus) = second.effect.downcast_ref::<ApplyContinuousEffect>()
+            && second_bonus.lock_filter_at_resolution && first_bonus.until == second_bonus.until
+            && !first_bonus.runtime_modifications.is_empty() && !second_bonus.runtime_modifications.is_empty()
+        {
+            let mut bonus = second_bonus.clone();
+            if let crate::continuous::EffectTarget::Filter(filter) = &mut bonus.target
+                && filter.other && filter.controller == group.controller
+                && filter.card_types.contains(&crate::types::CardType::Creature)
+            {
+                filter.other = false;
+                filter.tagged_constraints.push(crate::filter::TaggedObjectConstraint {
+                    tag: first.tag.clone(),
+                    relation: crate::filter::TaggedOpbjectRelation::IsNotTaggedObject,
+                });
+                *next = Effect::new(second.with_effect(Effect::new(bonus)));
+            }
+        }
+        // "If a player does" after a simultaneous sacrifice offer applies
+        // a source-only consequence once, regardless of how many accepted.
+        if let Some(result) = previous.downcast_ref::<WithIdEffect>()
+            && let Some(players) = result.effect.downcast_ref::<ForPlayersEffect<Effect>>()
+            && !players.sequential
+            && let [offer] = players.effects.as_slice()
+            && let Some(offer) = offer.downcast_ref::<MayEffect<Effect>>()
+            && offer.effects.last().is_some_and(|e| e.downcast_ref::<SacrificePlayerEffect>().is_some())
+            && let Some(branch) = next.downcast_ref::<IfEffect>()
+            && branch.condition == result.id && branch.per_player_result
+            && let [body] = branch.then.as_slice()
+            && let Some(body) = body.downcast_ref::<SequenceEffect>()
+            && body.effects.iter().all(|e| {
+                e.as_tap().is_some_and(|tap| matches!(tap.target.base(), ChooseSpec::Source))
+                    || e.downcast_ref::<crate::effects::PutCountersEffect>()
+                        .is_some_and(|put| matches!(put.target.base(), ChooseSpec::Source))
+            })
+        {
+            let mut branch = branch.clone();
+            branch.per_player_result = false;
+            *next = Effect::new(branch);
+        }
+        // Alternative recipients of "that much life" use the amount in
+        // the other arm, which was never executed in this branch.
+        if let Some(branch) = next.downcast_ref::<ConditionalEffect>()
+            && let [loss] = branch.if_true.as_slice()
+            && let Some(loss) = loss.downcast_ref::<LoseLifeEffect>()
+            && matches!(loss.amount.unhinted(), Value::ManaValueOf(_))
+            && let [players] = branch.if_false.as_slice()
+            && let Some(players) = players.downcast_ref::<ForPlayersEffect<Effect>>()
+            && let [other] = players.effects.as_slice()
+            && let Some(other) = other.downcast_ref::<LoseLifeEffect>()
+            && matches!(other.amount, Value::EffectMetric { metric: ironsmith_core::EffectMetric::IteratedPlayerCount, .. })
+        {
+            let mut other = other.clone();
+            other.amount = loss.amount.clone();
+            let mut players = players.clone();
+            players.effects[0] = Effect::new(other);
+            let mut branch = branch.clone();
+            branch.if_false[0] = Effect::new(players);
+            *next = Effect::new(branch);
+        }
+    }
+}
+
+/// In "when this becomes the target ... sacrifice it and create ... equal
+/// to its power", both pronouns name the source even if it already left.
+fn bind_targeted_source_power(program: &mut crate::resolution::ResolutionProgram) {
+    use crate::effect::Effect;
+    use crate::effects::{CreateTokenEffect, SacrificeTargetEffect, SequenceEffect, TaggedEffect};
+    for segment in &mut program.segments {
+        for action in &mut segment.default_effects {
+            let Some(sequence) = action.downcast_ref::<SequenceEffect>() else { continue };
+            let [first, second] = sequence.effects.as_slice() else { continue };
+            let Some(tagged) = first.downcast_ref::<TaggedEffect>() else { continue };
+            let Some(sacrifice) = tagged.effect.downcast_ref::<SacrificeTargetEffect>() else { continue };
+            let Some(create) = second.downcast_ref::<CreateTokenEffect>() else { continue };
+            if matches!(create.count.unhinted(), Value::PowerOf(spec)
+                if matches!(spec.base(), ChooseSpec::Tagged(tag) if tag == &tagged.tag))
+                && matches!(sacrifice.target.base(), ChooseSpec::Object(filter) if filter.contains_tag_key("triggering"))
+            {
+                let mut sacrifice = sacrifice.clone();
+                sacrifice.target = ChooseSpec::Source;
+                let mut create = create.clone();
+                create.count = Value::PowerOf(Box::new(ChooseSpec::Source));
+                let mut sequence = sequence.clone();
+                sequence.effects[0] = Effect::new(tagged.with_effect(Effect::new(sacrifice)));
+                sequence.effects[1] = Effect::new(create);
+                *action = Effect::new(sequence);
+            }
+        }
+    }
+}
+
+/// Keep a conditional response inside its controller's iteration. With no
+/// eligible attackers there is neither a payment offer nor a blocker bonus.
+fn bind_attacker_payment(program: &mut ResolutionProgram) {
+    use crate::effect::{Effect, EffectPredicate};
+    use crate::effects::{ApplyContinuousEffect, ForEachObject, IfEffect, MayEffect, PayManaEffect, WithIdEffect};
+    for index in 1..program.segments.len() {
+        let [first] = program.segments[index - 1].default_effects.as_slice() else { continue };
+        let [second] = program.segments[index].default_effects.as_slice() else { continue };
+        if !program.segments[index - 1].self_replacements.is_empty()
+            || !program.segments[index].self_replacements.is_empty() { continue; }
+        let Some(action) = first.downcast_ref::<WithIdEffect>() else { continue };
+        let Some(each) = action.effect.downcast_ref::<ForEachObject>() else { continue };
+        let [offer] = each.effects.as_slice() else { continue };
+        let Some(may) = offer.downcast_ref::<MayEffect<Effect>>() else { continue };
+        let Some(response) = second.downcast_ref::<IfEffect>() else { continue };
+        let [bonus] = response.then.as_slice() else { continue };
+        let Some(bonus) = bonus.downcast_ref::<ApplyContinuousEffect>() else { continue };
+        if each.filter.attacking && response.condition == action.id
+            && response.predicate == EffectPredicate::DidNotHappen && response.else_.is_empty()
+            && matches!(may.effects.as_slice(), [payment] if payment.downcast_ref::<PayManaEffect>().is_some())
+            && matches!(&bonus.target, crate::continuous::EffectTarget::Filter(f) if f.blocking && f.in_combat_with.is_none())
+        {
+            let mut bonus = bonus.clone();
+            if let crate::continuous::EffectTarget::Filter(f) = &mut bonus.target {
+                f.in_combat_with = Some(crate::filter::ObjectRef::Tagged("__it__".into()));
+            }
+            let mut response = response.clone();
+            response.then[0] = Effect::new(bonus);
+            let mut each = each.clone();
+            each.effects = vec![Effect::with_id(action.id.0, offer.clone()), Effect::new(response)];
+            program.segments[index - 1].default_effects[0] = Effect::new(each);
+            program.segments[index].default_effects.clear();
+        }
+    }
+}
+
+fn bind_result_collections(flat: &mut [crate::effect::Effect]) {
+    use crate::effect::Effect;
+    use crate::effects::{CreateTokenEffect, DealDamageEffect, MoveToZoneEffect, ReflexiveTriggerEffect,
+        RepeatProcessEffect, SearchLibraryEffect, SequenceEffect, TaggedEffect, WithIdEffect};
+    use ironsmith_core::tag::SacrificeCostTag;
+    for index in 0..flat.len() {
+        // "Search ... and exile them. An opponent chooses one of those
+        // cards." The search tag names the original library objects. A
+        // choice requiring public destinations must read the movement tag.
+        if let Some(choice) = flat[index].downcast_ref::<crate::effects::ChooseObjectsEffect>()
+            && choice.filter.match_captured_public_destination
+        {
+            let mut choice = choice.clone();
+            let mut changed = false;
+            for constraint in &mut choice.filter.tagged_constraints {
+                if constraint.relation != crate::filter::TaggedOpbjectRelation::IsTaggedObject {
+                    continue;
+                }
+                let destination = flat[..index].iter().rev().find_map(|parent| {
+                    let sequence = parent.downcast_ref::<SequenceEffect>()?;
+                    let [search, movement, ..] = sequence.effects.as_slice() else { return None; };
+                    let search = search.downcast_ref::<crate::effects::ChooseObjectsEffect>()?;
+                    let movement = movement.downcast_ref::<TaggedEffect>()?;
+                    let each = movement.effect.downcast_ref::<crate::effects::ForEachTaggedEffect<Effect>>()?;
+                    let [step] = each.effects.as_slice() else { return None; };
+                    let step = step.downcast_ref::<MoveToZoneEffect>()?;
+                    (search.is_search && search.tag == constraint.tag && each.tag == search.tag
+                        && step.zone == Zone::Exile && matches!(step.target, ChooseSpec::Iterated))
+                        .then(|| movement.tag.clone())
+                });
+                if let Some(tag) = destination {
+                    constraint.tag = tag;
+                    changed = true;
+                }
+            }
+            if changed {
+                flat[index] = Effect::new(choice);
+            }
+        }
+        // A repeat's last optional payment was declined. A reflexive
+        // "twice that many" uses the completed iteration count instead.
+        if index > 0
+            && let Some(total) = flat[index - 1].downcast_ref::<WithIdEffect>()
+            && let Some(repeat) = total.effect.downcast_ref::<RepeatProcessEffect>()
+            && let Some(trigger) = flat[index].downcast_ref::<ReflexiveTriggerEffect>()
+            && trigger.condition == total.id
+        {
+            let id = total.id;
+            let condition = repeat.condition;
+            flat[index] = map_effect_tree(&flat[index], &mut |effect| {
+                let create = effect.downcast_ref::<CreateTokenEffect>()?;
+                let Value::Scaled(value, factor) = create.count.unhinted() else { return None };
+                if !matches!(value.unhinted(), Value::EffectValue(inner) if *inner == condition) { return None; }
+                let mut create = create.clone();
+                create.count = Value::Scaled(Box::new(Value::EffectValue(id)), *factor);
+                Some(Effect::new(create))
+            });
+        }
+        // In "instant or sorcery card that shares ..." the relation
+        // modifies the single card noun shared by both types.
+        if let Some(tagged) = flat[index].downcast_ref::<TaggedEffect>()
+            && let Some(search) = tagged.effect.downcast_ref::<SearchLibraryEffect>()
+            && let [left, right] = search.filter.any_of.as_slice()
+            && left.card_types.as_slice() == [crate::types::CardType::Instant]
+            && right.card_types.as_slice() == [crate::types::CardType::Sorcery]
+            && left.characteristic_relations.is_empty() && !right.characteristic_relations.is_empty()
+            && !left.has_explicit_card_noun() && right.has_explicit_card_noun()
+        {
+            let mut search = search.clone();
+            search.filter.any_of[0].characteristic_relations = right.characteristic_relations.clone();
+            flat[index] = Effect::new(tagged.with_effect(Effect::new(search)));
+        }
+        // "Total power of the creatures sacrificed this way ... exile
+        // those creature cards" reads the sacrifice departures for power
+        // and the corresponding cost arrivals for the movement.
+        let Some(sequence) = flat[index].downcast_ref::<SequenceEffect>() else { continue };
+        let [hit, follow] = sequence.effects.as_slice() else { continue };
+        let Some(hit) = hit.downcast_ref::<TaggedEffect>() else { continue };
+        let Some(damage) = hit.effect.downcast_ref::<DealDamageEffect>() else { continue };
+        let Value::TotalPower(group) = damage.amount.unhinted() else { continue };
+        let [constraint] = group.tagged_constraints.as_slice() else { continue };
+        let Some(SacrificeCostTag::OriginalResult(n)) = SacrificeCostTag::parse(&constraint.tag) else { continue };
+        let Some(pair) = follow.downcast_ref::<SequenceEffect>() else { continue };
+        let [source, cards] = pair.effects.as_slice() else { continue };
+        let Some(source) = source.downcast_ref::<TaggedEffect>() else { continue };
+        let Some(cards) = cards.downcast_ref::<TaggedEffect>() else { continue };
+        let Some(movement) = cards.effect.downcast_ref::<MoveToZoneEffect>() else { continue };
+        let ChooseSpec::Object(filter) = movement.target.base() else { continue };
+        if movement.zone == Zone::Exile && source.tag == cards.tag
+            && filter.card_types == group.card_types && movement.target_plural_surface
+            && matches!(filter.tagged_constraints.as_slice(), [c] if c.tag == source.tag)
+        {
+            let mut filter = filter.clone();
+            filter.tagged_constraints[0].tag = SacrificeCostTag::Selected(n).key();
+            filter.zone = Some(Zone::Graveyard);
+            let mut movement = movement.clone();
+            movement.target = ChooseSpec::all(filter);
+            let mut pair = pair.clone();
+            pair.effects[1] = Effect::new(cards.with_effect(Effect::new(movement)));
+            let mut sequence = sequence.clone();
+            sequence.effects[1] = Effect::new(pair);
+            flat[index] = Effect::new(sequence);
+        }
+    }
+}
+
 fn finalize_program_references(program: &mut crate::resolution::ResolutionProgram) {
     let mut pass = |program: &mut crate::resolution::ResolutionProgram| {
+        bind_attacker_payment(program);
         separate_shared_type_choice(program);
         share_revealing_player_target(program);
         for segment in &mut program.segments {
@@ -2303,6 +2570,7 @@ fn finalize_program_references(program: &mut crate::resolution::ResolutionProgra
         if program.segments.iter().all(|segment| segment.self_replacements.is_empty()) {
             crate::compile_support::tag_counter_recipients_this_way_by_outcome(&mut flat);
         }
+        bind_result_collections(&mut flat);
         bind_counted_life_exchange(&mut flat);
         bind_chosen_attachment_host(&mut flat);
         bind_discarded_card_quantities(&mut flat);
@@ -2311,6 +2579,7 @@ fn finalize_program_references(program: &mut crate::resolution::ResolutionProgra
         bind_bare_for_each_to_looked_cards(&mut flat);
         restrict_choice_among_targets_to_battlefield(&mut flat);
         exclude_prior_objects_from_other_mass_action(&mut flat);
+        bind_grouped_action_references(&mut flat);
         let mut rest = flat.into_iter();
         for (segment, length) in program.segments.iter_mut().zip(lengths) {
             segment.default_effects = rest.by_ref().take(length).collect();

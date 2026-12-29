@@ -1490,6 +1490,15 @@ pub(super) fn parse_trigger_clause_lexed_unstacked(
                 other.set_union_one_or_more(one_or_more);
                 // "blocks or becomes blocked by": both blocking relations.
                 crate::word_claims::claim_tokens(&tokens[subject_end..other_start]);
+                // "A creature ... blocks or becomes blocked by this
+                // creature, destroy that creature" refers to the non-source
+                // participant in either direction.
+                if other.source && !subject.source {
+                    return Ok(TriggerSpec::BlocksOrBecomesBlockedByObject {
+                        subject: other,
+                        other: subject,
+                    });
+                }
                 return Ok(TriggerSpec::BlocksOrBecomesBlockedByObject { subject, other });
             }
         }
@@ -6562,6 +6571,15 @@ pub(super) fn parse_trigger_clause_lexed_unstacked(
             trigger_word_token_start(tokens, becomes_word + 3).unwrap_or(tokens.len());
         if subject_end > 0 && blocker_start < tokens.len() {
             let raw_blocker_tokens = trim_commas(&tokens[blocker_start..]);
+            // Singular blocker wording is evaluated on each blocking pair,
+            // including when the attacker is an attachment's host.
+            if matches!(&words[becomes_word + 3..], ["a", "creature"])
+                && let Some(blocked) = parse_attack_trigger_subject_filter_lexed(&tokens[..subject_end])?
+            {
+                crate::word_claims::claim_tokens(&tokens[subject_end..blocker_start]);
+                let blocker = parse_object_filter_lexed(&raw_blocker_tokens, false)?;
+                return Ok(TriggerSpec::BlocksObject { blocker, blocked });
+            }
             if has_leading_one_or_more(&raw_blocker_tokens)
                 && let Some(subject_filter) =
                     parse_attack_trigger_subject_filter_lexed(&tokens[..subject_end])?
@@ -7164,6 +7182,16 @@ pub(super) fn parse_trigger_clause_lexed_unstacked(
             }
 
             if let Ok(mut filter) = parse_object_filter_lexed(subject_tokens, other) {
+                // "An equipped creature" is an indefinite subject, even
+                // when this ability is later carried by an Equipment.
+                if words.starts_with(&["an", "equipped"])
+                    && filter.with_attached_object.is_none()
+                {
+                    filter.tagged_constraints.retain(|constraint| constraint.tag.as_str() != "equipped");
+                    let mut equipment = ObjectFilter::default();
+                    equipment.subtypes.push(ironsmith_core::Subtype::Equipment);
+                    filter.with_attached_object = Some(Box::new(equipment));
+                }
                 preserve_trigger_filter_union_surface(&mut filter, subject_tokens);
                 return Ok(if one_or_more {
                     TriggerSpec::DiesOneOrMore(filter)

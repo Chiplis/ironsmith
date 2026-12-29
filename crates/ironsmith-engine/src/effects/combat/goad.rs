@@ -321,6 +321,7 @@ mod tests {
                     related_exiled_cards: Default::default(),
                 was_enchanted: false,
                 is_monstrous: false,
+                class_level: 1,
                 case_solved: false,
                 is_prepared: false,
                 is_commander: false,

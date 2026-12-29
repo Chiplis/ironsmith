@@ -1048,6 +1048,89 @@ impl MayEffect {
         game: &GameState,
         ctx: &mut ExecutionContext,
     ) -> Result<bool, ExecutionError> {
+        // A single optional control transfer requires both a legal
+        // recipient and a legal permanent before offering the choice.
+        if !ctx.all_targets_legal
+            && let [recipient, transfer] = self.effects.as_slice()
+            && recipient.downcast_ref::<crate::effects::TargetOnlyEffect>().is_some()
+        {
+            let mut action = transfer;
+            while let Some(inner) = action.transparent_child_effect() {
+                action = inner;
+            }
+            if let Some(change) = action.downcast_ref::<crate::effects::ApplyContinuousEffect>()
+                && change.target_spec.as_ref().is_some_and(|target| target.is_target())
+                && matches!(change.runtime_modifications.as_slice(), [
+                    crate::effects::RuntimeModification::ChangeControllerToPlayer(PlayerFilter::Target(_))
+                ])
+            {
+                return Ok(true);
+            }
+        }
+        // "You may copy that spell. The copy targets this permanent."
+        // The fixed recipient must be legal before creating the copy.
+        if let [first, second] = self.effects.as_slice()
+            && let Some(retarget) = second.downcast_ref::<crate::effects::RetargetStackObjectEffect>()
+            && matches!(&retarget.mode, crate::effects::RetargetMode::AllToFixed(crate::target::ChooseSpec::Source))
+        {
+            let mut action = first;
+            while let Some(child) = action.transparent_child_effect() {
+                action = child;
+            }
+            if let Some(copy) = action.downcast_ref::<crate::effects::CopySpellEffect>()
+                && let crate::target::ChooseSpec::Tagged(tag) = copy.target.base()
+                && let Some(spell) = ctx.get_tagged(tag)
+                && let Some(entry) = game.stack.iter().find(|entry| entry.object_id == spell.object_id)
+                    .or_else(|| game.turn_store.cast_spell_lki.get(&spell.object_id).map(|saved| &saved.1))
+            {
+                let copier = crate::effects::helpers::resolve_player_filter(game, &copy.copier, ctx)?;
+                let fixed = crate::game_state::Target::Object(ctx.source);
+                if entry.target_assignments.iter().any(|assignment| {
+                    !assignment.range.is_empty() && !crate::targeting::compute_legal_targets_with_tagged_objects(
+                        game, &assignment.spec, copier, Some(entry.object_id), Some(&entry.tagged_objects)
+                    ).contains(&fixed)
+                }) {
+                    return Ok(true);
+                }
+            }
+        }
+        if let [only] = self.effects.as_slice() {
+            let mut action = only;
+            while let Some(child) = action.transparent_child_effect() {
+                action = child;
+            }
+            if let Some(ret) = action.downcast_ref::<crate::effects::ReturnToHandEffect>()
+                && let crate::target::ChooseSpec::WithCount(inner, count) = ret.spec.unhinted()
+                && let crate::target::ChooseSpec::Object(filter) = inner.as_ref()
+                && count.min > 0
+            {
+                let all = crate::target::ChooseSpec::All(filter.clone());
+                if crate::effects::helpers::resolve_objects_from_spec(game, &all, ctx)?.len() < count.min {
+                    return Ok(true);
+                }
+            }
+        }
+        // "You may pay ... and exile it" is one optional payment. A
+        // required card must still be the incarnation left by the event
+        // before the player can spend the mana (CR 118.12, 400.7).
+        if let [only] = self.effects.as_slice()
+            && let Some(sequence) = only.downcast_ref::<crate::effects::SequenceEffect>()
+            && sequence.surface == ironsmith_core::SequenceSurface::Coordinated
+            && let [mana, movement] = sequence.effects.as_slice()
+            && mana.downcast_ref::<crate::effects::PayManaEffect>().is_some()
+            && let Some(exile) = movement.downcast_ref::<crate::effects::ExileEffect>()
+            && let crate::target::ChooseSpec::Tagged(tag) = exile.spec.base()
+            && tag.as_str() == "triggering"
+            && let Some(event) = ctx.triggering_event.as_ref()
+                .and_then(|event| event.downcast::<crate::events::ZoneChangeEvent>())
+            && !ctx.get_tagged_all(tag).into_iter().flatten().any(|snapshot| {
+                crate::effects::helpers::resolve_tagged_object_id(game, ctx, snapshot)
+                    .is_some_and(|id| game.find_object_by_stable_id(snapshot.stable_id) == Some(id)
+                        && game.object(id).is_some_and(|object| object.zone == event.to))
+            })
+        {
+            return Ok(true);
+        }
         if self.pay_as_cost {
             let cost = crate::costs::Cost::try_effects(optional_cost_components(&self.effects)).map_err(ExecutionError::InternalError)?;
             let payer = match self.decider.as_ref() {

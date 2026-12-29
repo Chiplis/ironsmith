@@ -2811,6 +2811,7 @@ pub fn parse_generic_damage_replacement_counters_subject_verb(
 
     Ok(Some(
         EffectAst::subject_verb_prevent_damage_to_target_put_counters(
+            true,
             None,
             target,
             Until::EndOfTurn,

@@ -1018,6 +1018,9 @@ fn middle(c: &Case) {
                 g.refresh_continuous_state().unwrap();
                 assert_eq!(g.current_power(y), Some(if d { 4 } else { 2 }));
                 if d {
+                    g.record_completed_dungeon(A, "Lost Mine of Phandelver");
+                    g.refresh_continuous_state().unwrap();
+                    assert_eq!(g.current_power(y), Some(4));
                     g.record_completed_dungeon(A, "Tomb of Annihilation");
                     g.refresh_continuous_state().unwrap();
                     assert_eq!(g.current_power(y), Some(6));

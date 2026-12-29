@@ -50,6 +50,19 @@ fn with_indefinite_article(text: &str) -> String {
 
 impl TriggerMatcher for ThisBecomesBlockedByObjectTrigger {
     fn matches(&self, event: &TriggerEvent, ctx: &TriggerContext) -> bool {
+        if self.blocker_filter.union_is_one_or_more() {
+            let Some(e) = event.downcast::<crate::events::combat::CreatureBecameBlockedEvent>() else {
+                return false;
+            };
+            return e.attacker == ctx.source_id && e.blockers.iter().any(|id| {
+                e.blocker_snapshots.iter().find(|s| s.object_id == *id).map_or_else(
+                    || ctx.game.object(*id).is_some_and(|obj| {
+                        self.blocker_filter.matches(obj, &ctx.filter_ctx, ctx.game)
+                    }),
+                    |snapshot| self.blocker_filter.matches_snapshot(snapshot, &ctx.filter_ctx, ctx.game),
+                )
+            });
+        }
         if event.kind() != EventKind::CreatureBlocked {
             return false;
         }
@@ -74,7 +87,11 @@ impl TriggerMatcher for ThisBecomesBlockedByObjectTrigger {
     }
 
     fn subscribed_kinds(&self) -> Option<Vec<EventKind>> {
-        Some(vec![EventKind::CreatureBlocked])
+        Some(vec![if self.blocker_filter.union_is_one_or_more() {
+            EventKind::CreatureBecameBlocked
+        } else {
+            EventKind::CreatureBlocked
+        }])
     }
 
     fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {

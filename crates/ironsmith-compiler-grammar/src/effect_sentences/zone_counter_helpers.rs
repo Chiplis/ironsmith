@@ -555,6 +555,7 @@ pub fn parse_put_counters(tokens: &[OwnedLexToken]) -> Result<EffectAst, CardTex
                 crate::word_claims::claim_tokens(&body[..start]);
                 return Ok(EffectAst::PutTriggeringCounterKind {
                     target,
+                    placer_from_trigger: false,
                     one_of_each: false,
                 });
             }
@@ -574,6 +575,7 @@ pub fn parse_put_counters(tokens: &[OwnedLexToken]) -> Result<EffectAst, CardTex
                 crate::word_claims::claim_tokens(&body[..start]);
                 return Ok(EffectAst::PutTriggeringCounterKind {
                     target,
+                    placer_from_trigger: false,
                     one_of_each: true,
                 });
             }

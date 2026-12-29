@@ -53,6 +53,7 @@ fn missing() -> ExecutionError { ExecutionError::IncompleteEvidence("numeric cho
 
 pub(crate) fn contains_value(value:&Value)->bool{
     match value {
+        Value::Count(filter) => filter_requires_number(filter),
         Value::SourceChosenNumber{..}=>true,
         Value::SurfaceHinted{value,..}|Value::Scaled(value,_)|Value::DividedRoundedDown(value,_)|Value::HalfRoundedDown(value)=>contains_value(value),
         Value::Add(a,b)|Value::Min(a,b)=>contains_value(a)||contains_value(b),
@@ -61,6 +62,7 @@ pub(crate) fn contains_value(value:&Value)->bool{
 }
 pub(crate) fn value_pair(value: &Value) -> Option<LinkedExilePair> {
     match value {
+        Value::Count(filter) => filter_pair(filter),
         Value::SourceChosenNumber{pair,..}=>*pair,
         Value::SurfaceHinted{value,..}|Value::Scaled(value,_)|Value::DividedRoundedDown(value,_)|Value::HalfRoundedDown(value)=>value_pair(value),
         Value::Add(a,b)|Value::Min(a,b)=>value_pair(a).or_else(||value_pair(b)),

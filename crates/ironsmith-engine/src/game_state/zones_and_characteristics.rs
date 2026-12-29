@@ -1593,11 +1593,12 @@ impl GameState {
             self.refresh_pending_ability_source_lki(snapshot);
         }
 
-        if self
-            .object(old_id)
-            .is_some_and(|object| object.zone == Zone::Battlefield)
-            && new_zone != Zone::Battlefield
-        {
+        // An Aura can also enchant a card outside the battlefield. Its
+        // host leaving that zone ends the attachment before the Aura's SBA.
+        if self.object(old_id).is_some_and(|object| {
+            (object.zone == Zone::Battlefield && new_zone != Zone::Battlefield)
+                || (object.zone != Zone::Battlefield && !object.attachments.is_empty())
+        }) {
             self.detach_relations_for_leaving_object(old_id);
         }
         if self
@@ -4321,6 +4322,9 @@ impl GameState {
                 choice_store
                     .chosen_basic_land_type_sequences
                     .insert(new_id, land_types);
+            }
+            if let Some(origin) = choice_store.creature_type_choice_origin.remove(&old_id) {
+                choice_store.creature_type_choice_origin.insert(new_id, origin);
             }
             if let Some(creature_type) = choice_store.chosen_creature_types.remove(&old_id) {
                 choice_store

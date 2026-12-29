@@ -209,6 +209,16 @@ impl DecisionMaker for Decide {
         }
         First.decide_targets(g, c)
     }
+    fn decide_distribute(
+        &mut self,
+        g: &GameState,
+        c: &ironsmith::decisions::context::DistributeContext,
+    ) -> Vec<(Target, u32)> {
+        if c.targets.len() == 1 && c.targets[0].target == Pl(B) {
+            return vec![(Pl(B), c.total)];
+        }
+        First.decide_distribute(g, c)
+    }
     fn decide_objects(&mut self, g: &GameState, c: &SelectObjectsContext) -> Vec<ObjectId> {
         self.record.push((
             c.player,
@@ -628,6 +638,8 @@ fn casts(c: &Case) {
                     3,
                     "one half can be cast against a two-mana spell"
                 );
+                assert_eq!(g.object(g.stack[2].object_id).unwrap().name.as_str(), "Fire");
+                assert_eq!(g.stack[2].targets, vec![Pl(B)]);
                 assert_eq!(
                     g.object(g.stack[2].object_id)
                         .unwrap()

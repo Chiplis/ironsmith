@@ -868,7 +868,10 @@ fn adversary(c: &Case) {
                 cleanup(&mut g);
                 if flag {
                     assert!(g.leave_game(B).unwrap());
-                    untap(&mut g, C);
+                    g.next_turn();
+                    assert_eq!(g.turn.active_player, C);
+                    ironsmith::turn::execute_untap_step(&mut g);
+                    refresh(&mut g);
                 } else {
                     untap(&mut g, B);
                 }

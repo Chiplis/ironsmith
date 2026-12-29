@@ -90,7 +90,8 @@ fn target_bound_conditional_animation_lowers_inside_the_spell_program() {
     );
     assert_eq!(
         usize::from(animation.modification.is_some()) + animation.additional_modifications.len(),
-        4,
-        "card types, subtype replacement, and base P/T must be fused into the animation"
+        3,
+        "card types, added subtype, and base P/T must be fused into the animation; becoming an \
+         artifact creature keeps the prior subtypes (CR 205.1b)"
     );
 }

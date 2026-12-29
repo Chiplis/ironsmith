@@ -95,13 +95,13 @@ fn shared_x_definition_scales_only_the_declared_skeleton_subject() {
         game.create_object_from_definition(&enchantment, alice, Zone::Battlefield);
         let skeleton = ironsmith_compiler_runtime::compile_to_runtime_definition("Skeleton", "Mana cost: {B}\nType: Creature — Skeleton\nPower/Toughness: 1/1", false).unwrap();
         let first = game.create_object_from_definition(&skeleton, alice, Zone::Battlefield);
-        assert_eq!(game.current_power(first), Some(2));
+        assert_eq!(game.current_power(first), Some(1), "X counts other Skeletons only");
         let enemy = game.create_object_from_definition(&skeleton, bob, Zone::Battlefield);
-        assert_eq!(game.current_power(first), Some(2), "opponent's Skeleton is not part of X");
+        assert_eq!(game.current_power(first), Some(1), "opponent's Skeleton is not part of X");
         assert_eq!(game.current_power(enemy), Some(1));
         let second = game.create_object_from_definition(&skeleton, alice, Zone::Battlefield);
-        assert_eq!(game.current_power(first), Some(3));
-        assert_eq!(game.current_power(second), Some(3));
+        assert_eq!(game.current_power(first), Some(2));
+        assert_eq!(game.current_power(second), Some(2));
         assert!(game.calculated_characteristics(first).unwrap().static_abilities.iter().any(|a| a.id() == StaticAbilityId::Trample));
         assert!(!game.calculated_characteristics(enemy).unwrap().static_abilities.iter().any(|a| a.id() == StaticAbilityId::Trample));
     }

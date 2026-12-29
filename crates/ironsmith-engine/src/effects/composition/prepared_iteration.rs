@@ -66,7 +66,7 @@ impl IterationTagScope {
 /// a participant frame. Only the installed fields are restored on completion.
 pub(super) struct IterationScope {
     object: Option<Option<ObjectId>>,
-    player: Option<Option<PlayerId>>,
+    player: Option<(Option<PlayerId>, bool)>,
     tags: IterationTagScope,
 }
 impl IterationScope {
@@ -96,8 +96,10 @@ impl IterationScope {
         }
         let object = object
             .map(|object| std::mem::replace(&mut ctx.iteration.iterated_object, Some(object)));
-        let player = player
-            .map(|player| std::mem::replace(&mut ctx.iteration.iterated_player, Some(player)));
+        let player = player.map(|player| (
+            ctx.iteration.iterated_player.replace(player),
+            std::mem::replace(&mut ctx.iteration.in_player_iteration, true),
+        ));
         Self {
             object,
             player,
@@ -105,8 +107,9 @@ impl IterationScope {
         }
     }
     pub(super) fn leave(self, ctx: &mut ExecutionContext) {
-        if let Some(player) = self.player {
+        if let Some((player, outer_scope)) = self.player {
             ctx.iteration.iterated_player = player;
+            ctx.iteration.in_player_iteration = outer_scope;
         }
         if let Some(object) = self.object {
             ctx.iteration.iterated_object = object;

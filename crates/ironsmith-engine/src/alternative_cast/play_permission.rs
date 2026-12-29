@@ -8,6 +8,19 @@ use crate::grant_registry::{Grant, GrantPermissionIdentity, PlayFromConstraints,
 use crate::object::Object;
 use crate::{GameState, ObjectId, PlayerId, Zone};
 
+/// An ordinary graveyard permission priced at the card's mana cost is
+/// also a legal origin for a printed alternative (CR 118.9). Permissions
+/// with additional payments or special conditions still need their own route.
+pub(crate) fn printed_price_permission(grant: &Grant) -> Option<(Option<crate::grant::GrantUsageLimit>, bool)> {
+    match &grant.grantable {
+        Grantable::DerivedAlternativeCast(crate::grant::DerivedAlternativeCast::GraveyardCastFromCardManaCost {
+            usage_limit, additional_costs, condition: None, exiles_after_resolution,
+        }) if grant.zone == Zone::Graveyard && additional_costs.is_empty() =>
+            Some(((*usage_limit).or(grant.usage_limit), *exiles_after_resolution)),
+        _ => None,
+    }
+}
+
 /// Resolve an announcement-local index only when its immutable identity still
 /// agrees. A stale index may not adopt another grant from the same host.
 pub(crate) fn resolve(
@@ -16,6 +29,25 @@ pub(crate) fn resolve(
     face: &Object,
     zone: Zone,
     selection: &GrantSelection,
+) -> Result<Grant, ExecutionError> {
+    resolve_origin(game, player, face, zone, selection, None)
+}
+
+// CR 118.9a: face-down casting replaces only the mana cost. Retain
+// additional nonmana costs imposed by the selected zone permission.
+pub(crate) fn face_down_permission_cost(grant: &Grant) -> Option<crate::cost::TotalCost> {
+    let Grantable::DerivedAlternativeCast(crate::grant::DerivedAlternativeCast::ZoneCastFromCardManaCost {
+        zone, additional_costs,
+    }) = &grant.grantable else { return None; };
+    if *zone != grant.zone || additional_costs.iter().any(|cost| cost.mana_cost_ref().is_some()) {
+        return None;
+    }
+    Some(crate::cost::TotalCost::from_costs(additional_costs.clone()))
+}
+
+fn resolve_origin(
+    game: &GameState, player: PlayerId, face: &Object, zone: Zone,
+    selection: &GrantSelection, origin: Option<&CastingMethod>,
 ) -> Result<Grant, ExecutionError> {
     if face.zone == Zone::Stack || face.zone != zone
         || !game.object(face.id).is_some_and(|physical|
@@ -28,8 +60,12 @@ pub(crate) fn resolve(
     let grant = grants.get(selection.index).filter(|grant|
         grant.permission_identity.as_ref() == Some(&selection.identity)
             && grant.source.source_id() == selection.source
-            && matches!(grant.grantable, Grantable::PlayFrom)
-            && grant_usage_limit_allows(&query, player, grant.permission_identity.as_ref(), grant.usage_limit)
+            && (matches!(grant.grantable, Grantable::PlayFrom) || (matches!(origin, Some(CastingMethod::PlayFrom { use_alternative: Some(_), .. }))
+                    && printed_price_permission(grant).is_some())
+                || (matches!(origin, Some(CastingMethod::FaceDownPlayFrom { .. }))
+                    && face_down_permission_cost(grant).is_some()))
+            && grant_usage_limit_allows(&query, player, grant.permission_identity.as_ref(),
+                printed_price_permission(grant).map_or(grant.usage_limit, |(limit, _)| limit))
     ).cloned().ok_or_else(|| ExecutionError::IncompleteEvidence("selected play permission is no longer available".into()))?;
     if let Some(error) = query.token_resource_failure() { return Err(error); }
     Ok(grant)
@@ -45,6 +81,7 @@ pub struct PlayPermissionReceipt {
     pub zone: Zone,
     pub player: PlayerId,
     pub constraints: PlayFromConstraints,
+    pub exile_after_resolution: bool,
     /// Chosen spell face and native alternative cost, fixed at announcement.
     pub origin_method: Option<Box<super::CastingMethod>>,
 }
@@ -59,6 +96,7 @@ impl PlayPermissionReceipt {
         Ok(Self { identity: grant.permission_identity.clone().ok_or_else(||
             ExecutionError::IncompleteEvidence("selected permission lost its immutable identity".into()))?,
             source: grant.source.source_id(), origin, zone, player,
+            exile_after_resolution: printed_price_permission(grant).is_some_and(|(_, exile)| exile),
             constraints: grant.play_from_constraints.clone(), origin_method: Some(Box::new(origin_method.clone())),
         })
     }
@@ -73,6 +111,7 @@ impl PlayPermissionReceipt {
         let grant = resolve(game, player, face, zone, selection)?;
         Ok(Self {
             identity: selection.identity.clone(), source: selection.source,
+            exile_after_resolution: printed_price_permission(&grant).is_some_and(|(_, exile)| exile),
             origin: face.id, zone, player, constraints: grant.play_from_constraints, origin_method: None,
         })
     }
@@ -156,7 +195,16 @@ pub(crate) fn resolve_method(
     let super::CastingMethod::ExactPermission { permission, .. } = method else { return Ok(None); };
     let (face, source, zone) = selected_face(game, player, spell, method)?;
     if source != permission.source { return Err(ExecutionError::IncompleteEvidence("selected permission source does not match its origin".into())); }
-    resolve(game, player, &face, zone, permission).map(Some)
+    let grant = resolve_origin(game, player, &face, zone, permission, Some(method.origin_method()))?;
+    if let Some((limit, _)) = printed_price_permission(&grant) {
+        if !matches!(method.origin_method(), CastingMethod::PlayFrom { use_alternative: Some(_), .. }) {
+            return Err(ExecutionError::IncompleteEvidence("derived origin requires a printed alternative".into()));
+        }
+        let mut grant = grant;
+        grant.usage_limit = limit;
+        return Ok(Some(grant));
+    }
+    Ok(Some(grant))
 }
 
 pub(crate) fn receipt_for_method(
@@ -174,11 +222,9 @@ pub(crate) fn receipt_for_method(
         if receipt.source != source || receipt.zone != zone { return Err(ExecutionError::IncompleteEvidence("cast receipt and selected origin disagree".into())); }
         return Ok(Some(receipt.clone()));
     }
-    let (face, source, zone) = selected_face(game, player, spell, method)?;
-    if source != permission.source { return Err(ExecutionError::IncompleteEvidence("selected permission source does not match its origin".into())); }
-    let mut receipt = PlayPermissionReceipt::capture(game, player, &face, zone, permission)?;
-    receipt.origin_method = Some(origin.clone());
-    Ok(Some(receipt))
+    let grant = resolve_method(game, player, spell, method)?.ok_or_else(||
+        ExecutionError::IncompleteEvidence("missing selected play permission".into()))?;
+    PlayPermissionReceipt::from_resolved_grant(&grant, player, spell.id, grant.zone, origin).map(Some)
 }
 
 pub(crate) fn receipt_or_latch(

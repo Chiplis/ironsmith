@@ -687,7 +687,7 @@ pub(super) fn read_cast_or_play_tagged(
             false,
         ),
     };
-    if let Some(effect) = parse_cast_or_play_tagged_clause(tokens)? {
+    if let Some(effect) = crate::permission_helpers::parse_cast_or_play_tagged_clause_keeping_may(tokens)? {
         return Ok(Some(effect));
     }
     Ok(None)

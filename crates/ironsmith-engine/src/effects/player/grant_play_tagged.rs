@@ -382,7 +382,8 @@ impl EffectExecutor for GrantPlayTaggedEffect {
         game: &mut GameState,
         ctx: &mut ExecutionContext,
     ) -> Result<EffectOutcome, ExecutionError> {
-        ctx.last_play_permissions.clear();
+        let previous_permissions = std::mem::take(&mut ctx.last_play_permissions);
+        let same_play_tag = ctx.last_play_permission_tag.take().as_ref() == Some(&self.tag);
         // A rider on a control-duration permission cannot outlive that
         // permission or authorize another independently granted cast.
         let permission_bound_mana = self.permission_bound_mana
@@ -700,6 +701,7 @@ impl EffectExecutor for GrantPlayTaggedEffect {
                 lands_enter_tapped: self.lands_enter_tapped,
                 top_card_only: false, instant_timing: false, may_look_at_top: false,
                 requires_cast_receipt: false,
+                requires_tagged_price: false,
                 cast_mana_spend_mode: if permission_bound_mana { self.mana_spend_mode } else { ironsmith_core::value_model::ManaSpendMode::Normal },
                 max_total_mana_spent: None,
             };
@@ -742,6 +744,22 @@ impl EffectExecutor for GrantPlayTaggedEffect {
                 let mut components = cost.costs().iter().filter(|cost| cost.mana_cost_ref().is_none()).cloned().collect::<Vec<_>>();
                 if !mana.is_empty() { components.insert(0, crate::costs::Cost::mana(mana)); }
                 let price = crate::cost::TotalCost::from_costs(components);
+                // Older programs emit "play ... without paying" as a play
+                // permission followed by a free price on the same tag. Keep
+                // the ordinary route only for land plays. An earlier separate
+                // permission (even from this source) retains its own price.
+                if same_play_tag && price.costs().is_empty() && shared_usage_id.is_none() {
+                    for prior in &mut game.effect_store.grant_registry.grants {
+                        if prior.target_id == Some(object_id) && prior.player == player_id
+                            && prior.source == source && prior.zone == object_zone
+                            && matches!(prior.grantable, Grantable::PlayFrom)
+                            && prior.shared_usage_id.is_none()
+                            && prior.permission_identity.as_ref().is_some_and(|id| previous_permissions.contains(id))
+                        {
+                            prior.play_from_constraints.requires_tagged_price = true;
+                        }
+                    }
+                }
                 game.effect_store.grant_registry.grant_to_card(object_id, object_zone, player_id,
                     Grantable::AlternativeCast(crate::alternative_cast::AlternativeCastingMethod::cast_from_zone_with_total_cost(
                         if price.costs().is_empty() { "Without paying its mana cost" } else { "Effect casting price" }, object_zone, price, None, false)), source.clone());
@@ -964,6 +982,7 @@ impl EffectExecutor for GrantPlayTaggedEffect {
             );
         }
 
+        ctx.last_play_permission_tag = Some(self.tag.clone());
         ctx.last_play_permissions = game.effect_store.grant_registry.grants[first_grant..].iter()
             .filter_map(|grant| grant.permission_identity.clone()).collect();
         Ok(EffectOutcome::count(granted as i32))

@@ -559,6 +559,11 @@ fn parse_gain_all_basic_land_types_sentence(
 fn parse_effect_sentence_lexed_uncached_inner(
     tokens: &[OwnedLexToken],
 ) -> Result<Vec<EffectAst>, CardTextError> {
+    if let Some(action) =
+        crate::effect_sentences::for_each_helpers::parse_each_player_sacrifice_list(tokens)?
+    {
+        return Ok(vec![action]);
+    }
     // A complete sacrifice/list/draw sentence owns its internal commas.
     // Preserve the producing sacrifice before the result-dependent draw.
     match crate::effect_sentences::subject_verb_special_recognizers::parse_sacrifice_any_number_then_draw_that_many_rule_lexed(

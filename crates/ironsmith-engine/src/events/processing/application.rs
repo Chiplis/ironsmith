@@ -272,7 +272,14 @@ pub(super) fn apply_trait_replacement(
                 *max_amount,
             );
             for follow_up in result.follow_ups {
-                let follow_up_damage = damage.with_amount(follow_up.prevented);
+                // An inline counter instruction refers to the proposed
+                // damage even when prevention fails (CR 615.12).
+                let proposed = damage.is_unpreventable
+                    && matches!(follow_up.effects.as_slice(), [action]
+                        if action.downcast_ref::<crate::effects::PutCountersEffect>().is_some_and(|put|
+                            matches!(put.amount, crate::effect::Value::EventValue(crate::effect::EventValueSpec::Amount))
+                            && matches!(put.target, crate::target::ChooseSpec::AnyTarget)));
+                let follow_up_damage = damage.with_amount(if proposed { damage.amount } else { follow_up.prevented });
                 queue_prevention_follow_up(
                     game,
                     follow_up,

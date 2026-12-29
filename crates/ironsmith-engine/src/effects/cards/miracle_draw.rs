@@ -288,6 +288,8 @@ pub(crate) fn draw_cards_with_miracle_window(
     // saturated count does at most library size + 1 units of work.
     let library_len = game.player(player).map_or(0, |player| player.library.len());
     let count = count.min(library_len.saturating_add(1));
+    let draws_before = game.turn_store.turn_history.cards_drawn_by_player(player)
+        .max(u32::from(!first_this_turn));
     for _ in 0..count {
         let drawn = game.draw_cards_with_dm(player, 1, decision_maker);
         if decision_maker.awaiting_choice() {
@@ -312,16 +314,17 @@ pub(crate) fn draw_cards_with_miracle_window(
                 };
                 completed.miracle = Some(MiracleDrawDecision::Deferred(captured));
             }
-            // A replacement may append another instruction or multiply this
-            // draw. The first card's distinct reveal choices finish before
-            // either can see or change the next card or the reveal source.
+        }
+        // Miracle is limited to the first draw. Static reveal instructions
+        // apply independently to each card before the next draw (CR 121.2).
+        if !drawn.is_empty() {
             completed
                 .automatic_reveals
                 .extend(super::automatic_reveal_events_for_draw(
                     game,
                     player,
-                    &[card],
-                    0,
+                    &drawn,
+                    draws_before.saturating_add(completed.cards.len() as u32),
                     decision_maker,
                     provenance,
                     super::HiddenDrawRevealMode::Inline,

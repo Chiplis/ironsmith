@@ -4,7 +4,8 @@ use ironsmith::game_loop::{
     validate_stack_entry_targets,
 };
 use ironsmith::{
-    AbilityKind, CardId, GameState, PlayerId, ResolutionProgram, StackEntry, Target, Zone,
+    AbilityKind, CardId, ChooseSpec, GameState, PlayerFilter, PlayerId, ResolutionProgram,
+    StackEntry, Target, Zone,
 };
 use std::path::{Path, PathBuf};
 
@@ -147,6 +148,18 @@ fn board() -> GameState {
     game
 }
 
+/// Announcement binds "they control" to the player who chose the target.
+/// `board` has a single opponent, who makes every delegated choice.
+fn bind_delegated_chooser(spec: &mut ChooseSpec, chooser: PlayerId) {
+    match spec {
+        ChooseSpec::Target(inner) => bind_delegated_chooser(inner, chooser),
+        ChooseSpec::Object(filter) if filter.controller == Some(PlayerFilter::IteratedPlayer) => {
+            filter.controller = Some(PlayerFilter::Specific(chooser));
+        }
+        _ => {}
+    }
+}
+
 fn audit(
     game: &GameState,
     program: &ResolutionProgram,
@@ -250,7 +263,12 @@ fn audit(
                 "offered={offered} selection={selection:?} announcement={bindings:?}"
             ));
         }
-        let Ok(assignments) = bindings else { continue };
+        let Ok(mut assignments) = bindings else { continue };
+        for (req, assignment) in reqs.iter().zip(&mut assignments) {
+            if req.chooser == Some(PlayerFilter::Opponent) {
+                bind_delegated_chooser(&mut assignment.spec, PlayerId(1));
+            }
+        }
         accepted += 1;
         if selection.is_empty() {
             continue;

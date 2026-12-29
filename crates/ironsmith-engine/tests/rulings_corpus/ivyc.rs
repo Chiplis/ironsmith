@@ -9,7 +9,7 @@ use ironsmith::{
     continuous::{ContinuousEffect, EffectTarget, Modification},
     decision::{BlockerDeclaration, SelectFirstDecisionMaker as First},
     decisions::context::{
-        BooleanContext, NumberContext, SelectObjectsContext, SelectOptionsContext, TargetsContext,
+        BooleanContext, DistributeContext, NumberContext, SelectObjectsContext, SelectOptionsContext, TargetsContext,
     },
     game_loop::{
         apply_multiplayer_blocker_declarations, execute_combat_damage_step,
@@ -29,6 +29,15 @@ struct Pick {
     number: Option<u32>,
 }
 impl DecisionMaker for Pick {
+    fn decide_distribute(&mut self, _: &GameState, c: &DistributeContext) -> Vec<(Target, u32)> {
+        assert_eq!(Some(c.total), self.number);
+        assert_eq!(c.targets.len(), usize::from(self.target.is_some()));
+        c.targets.iter().map(|candidate| {
+            assert_eq!(Some(&candidate.target), self.target.as_ref());
+            (candidate.target.clone(), c.total)
+        }).collect()
+    }
+
     fn decide_number(&mut self, g: &GameState, c: &NumberContext) -> u32 {
         self.number
             .map_or_else(|| First.decide_number(g, c), |n| n.clamp(c.min, c.max))

@@ -183,6 +183,9 @@ pub fn parse_for_each_participant_you_clause(
 pub fn parse_for_each_player_clause(
     tokens: &[OwnedLexToken],
 ) -> Result<Option<EffectAst>, CardTextError> {
+    if let Some(action) = super::parse_each_player_sacrifice_list(tokens)? {
+        return Ok(Some(action));
+    }
     // "each player gains control of a nonland permanent of your choice
     // controlled by the player to their right" (Inniaz): one simultaneous
     // exchange, not a per-player loop.

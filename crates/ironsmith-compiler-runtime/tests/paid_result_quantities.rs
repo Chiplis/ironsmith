@@ -571,6 +571,7 @@ fn bishop_borrowed_plain_exile_neither_boosts_the_linked_reader_nor_returns_on_d
         let recipient = creature(&mut game, A, Zone::Battlefield, "Recipient", 2, 4, "Vampire");
         let mut dm = Choices::default();
         let source = bishop_waiting_for_entry(&mut game, &definition, victim, &mut dm);
+        let bishop = game.stack.last().unwrap().linked_exile_owner.clone().unwrap();
         resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         let donor = compile_to_runtime_definition("Borrowed plain exile donor",
             "Type: Creature\nPower/Toughness: 1/1\n{0}: Exile target creature.", false).unwrap();
@@ -585,7 +586,8 @@ fn bishop_borrowed_plain_exile_neither_boosts_the_linked_reader_nor_returns_on_d
             }));
         game.refresh_continuous_state().unwrap();
         dm.target = Some(Target::Object(unrelated)); activate(&mut game, source, 0, &mut dm);
-        assert!(game.stack.last().unwrap().linked_exile_owner.is_none());
+        // A borrowed ability has a pool of its own, never Bishop's (CR 607.5).
+        assert_ne!(game.stack.last().unwrap().linked_exile_owner.as_ref(), Some(&bishop));
         resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(game.get_exiled_with_source_links(source).len(), 2);
         assert_eq!(bishop_attack(&mut game, source, recipient, &mut dm), 1);

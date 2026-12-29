@@ -230,6 +230,14 @@ impl ZoneMovementInstruction for ReturnToHandEffect {
         if single_target {
             objects.truncate(1);
         }
+        // A required return with no eligible permanent cannot satisfy
+        // "if you do", even if the player accepted the optional action.
+        if matches!(self.spec.unhinted(), ChooseSpec::WithCount(..))
+            && matches!(self.spec.base(), ChooseSpec::Object(_))
+            && !self.spec.is_target() && objects.len() < self.spec.count().min
+        {
+            return Ok(SelectedZoneMovement::Finished(EffectOutcome::impossible()));
+        }
         if objects.is_empty()
             && (self.spec.is_target() || matches!(self.spec.base(), ChooseSpec::Tagged(_)))
         {
@@ -292,10 +300,16 @@ impl ZoneMovementInstruction for ReturnToHandEffect {
                     .iter()
                     .flat_map(|(_, change, _)| change.new_object_ids.iter().copied())
                     .collect::<Vec<_>>();
-                let memories = originals
-                    .iter()
-                    .map(|(_, _, snapshot)| snapshot.clone())
-                    .collect();
+                // CR 118.11. Returning a permanent still counts for the
+                // instruction if a replacement changes its destination.
+                // Actual hand arrivals remain separate zone-change facts.
+                let memories = receipts.iter().filter_map(|(id, receipt)| {
+                    let snapshot = snapshots.get(id)?;
+                    let moved = originals.iter().any(|(original, _, _)| original == id)
+                        || (matches!(receipt.original, EventOutcome::Replaced)
+                            && snapshot.zone == Zone::Battlefield && game.object(*id).is_none());
+                    moved.then(|| snapshot.clone())
+                }).collect::<Vec<_>>();
                 let outcome = if single_target {
                     match receipts.first().map(|(_, receipt)| &receipt.original) {
                         Some(EventOutcome::Proceed(_)) => EffectOutcome::resolved(),
@@ -308,6 +322,11 @@ impl ZoneMovementInstruction for ReturnToHandEffect {
                 };
                 Ok(outcome
                     .with_affected_objects(affected)
+                    .with_execution_fact(crate::effect::ExecutionFact::ActionObjects {
+                        action: crate::effect::PriorEffectAction::Returned,
+                        player: Some(ctx.controller),
+                        objects: memories.clone(),
+                    })
                     .with_affected_object_memory(memories)
                     .with_execution_fact(crate::effect::ExecutionFact::OriginalZoneMoveObjects(original_moves)))
             },

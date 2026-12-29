@@ -575,6 +575,18 @@ fn parse_unpriced_collection_cast_clause(
     exclude_lands_from_spell_filter(&mut filter);
     filter.mana_value = mana_value;
     normalize_castable_card_filter(&mut filter);
+    // A limit on *spells* is applied to the proposed face of each
+    // spell. The corresponding card outside the stack may have a
+    // different mana value or card types (CR 709.3, 712.12).
+    let spell_requirement = total_mana_value_cap.as_ref()
+        .filter(|_| subject_words.last() == Some(&"spells"))
+        .map(|cap| {
+            let mut requirement = filter.clone();
+            requirement.target_set_aggregate_constraint = Some(Box::new(
+                crate::effect::ChoiceAggregateConstraint::total_mana_value_at_most(cap.clone()),
+            ));
+            requirement
+        });
     let count = match authored_count {
         Some(count) => count,
         None if plural_subject => ChoiceCount::any_number(),
@@ -651,6 +663,7 @@ fn parse_unpriced_collection_cast_clause(
         }
     }
 
+    filter.castable_face_match |= spell_requirement.is_some();
     let chosen = super::super::util::helper_tag_for_tokens(tokens, "cast_from_collection");
     let choose = if let Some(source) = source_reference {
         EffectAst::ObjectChoices(
@@ -685,23 +698,29 @@ fn parse_unpriced_collection_cast_clause(
             tag: crate::tag::TagRef::of(chosen.clone()),
         }),
     }};
+    let mut cast = EffectAst::subject_verb_cast_tagged_with_additional_cost_and_mana_spend_mode(
+        crate::tag::CompilerReferenceTag::It.bind(),
+        PlayerAst::You,
+        false,
+        false,
+        without_paying_mana_cost,
+        None,
+        None,
+        mana_spend_mode,
+    );
+    if let EffectAst::SubjectVerb(effect) = &mut cast
+        && let crate::cards::builders::SubjectVerbActionAst::Stack(
+            crate::cards::builders::StackActionAst::CastTagged { required_spell, .. }
+        ) = &mut effect.action
+    {
+        *required_spell = spell_requirement;
+    }
     Ok(Some(EffectAst::Sequence {
         effects: vec![
             choose,
             EffectAst::ForEach(ForEachEffectAst::ForEachTagged {
                 tag: crate::tag::TagRef::of(chosen),
-                effects: vec![
-                    EffectAst::subject_verb_cast_tagged_with_additional_cost_and_mana_spend_mode(
-                        crate::tag::CompilerReferenceTag::It.bind(),
-                        PlayerAst::You,
-                        false,
-                        false,
-                        without_paying_mana_cost,
-                        None,
-                        None,
-                        mana_spend_mode,
-                    ),
-                ],
+                effects: vec![cast],
             }),
         ],
     }))

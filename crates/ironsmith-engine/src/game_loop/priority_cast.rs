@@ -264,6 +264,17 @@ fn ensure_prototype_choice_optional_cost(game: &mut GameState, pending: &mut Pen
     {
         return false;
     }
+    if let Some((requirement, context)) = &pending.effect_spell_requirement
+        && let Some((cost, pt)) = spell_prototype_characteristics(spell)
+    {
+        let mut prototype = spell.clone();
+        prototype.apply_prototype_cast_overlay(cost, pt);
+        if !crate::decision::proposed_spell_matches_requirement(
+            game, pending.caster, &prototype, requirement, context,
+        ).unwrap_or_else(|error| { game.record_token_resource_failure(&error); false }) {
+            return false;
+        }
+    }
     let normal_cast_from_hand = matches!(pending.casting_method, CastingMethod::Normal)
         && pending.from_zone == Zone::Hand
         && !pending.base_mana_cost_waived;
@@ -844,7 +855,8 @@ pub(super) fn compute_spell_cast_x_bounds(
     };
     let min_x = min_x_from_static_abilities(game, caster, stack_id)
         .unwrap_or(0)
-        .max(method_min_x);
+        .max(method_min_x)
+        .max(crate::grant_registry::permission_minimum_x(game, caster, spell, casting_method));
     // CR 107.3b: X in the printed cost cannot be chosen for a fixed
     // alternative price, unless the spell itself defines X.
     if printed_has_x && !text_defines_x && selected_fixed_alternative_price(game, caster, spell, casting_method) {
@@ -2257,6 +2269,7 @@ fn cast_spell_from_resolving_effect_with_captured_price_and_outputs(
     // lets them cast any face it can be cast as (a split half, an
     // Adventure, a modal DFC's back face). A spell requirement (CR 601.3e)
     // narrows the choice to the faces that qualify.
+    let mut required_prototype = None;
     let selected_face = if face_already_selected {
         None
     } else {
@@ -2283,6 +2296,18 @@ fn cast_spell_from_resolving_effect_with_captured_price_and_outputs(
                 ).unwrap_or_else(|error| { game.record_token_resource_failure(&error); false })
             };
             front_allowed &= face_matches(spell.projected_front_half().as_ref().unwrap_or(spell));
+            // Prototype is a characteristic choice even when a resolving
+            // effect waives the mana cost. If only that form qualifies, make
+            // that choice before validating the proposed stack object.
+            if !front_allowed && base_mana_cost_waived
+                && let Some((cost, pt)) = spell_prototype_characteristics(spell)
+            {
+                let mut prototype = spell.clone();
+                if prototype.apply_prototype_cast_overlay(cost.clone(), pt) && face_matches(&prototype) {
+                    required_prototype = Some((cost, pt));
+                    front_allowed = true;
+                }
+            }
             other = other.filter(|view| face_matches(view));
             fused = fused.filter(|view| face_matches(view));
         }
@@ -2368,12 +2393,26 @@ fn cast_spell_from_resolving_effect_with_captured_price_and_outputs(
             let spell = game.object(spell_id).ok_or_else(|| {
                 GameLoopError::InvalidState("Effect-authorized spell disappeared".into())
             })?;
-            let prices = crate::alternative_cast::price_routes::effect_candidates(
+            let mut prices = crate::alternative_cast::price_routes::effect_candidates(
                 game,
                 caster,
                 spell,
                 casting_method,
             )?;
+            // CR 118.9. A normal cast from hand may also use an alternative
+            // printed on the card. The resolving effect supplies timing.
+            if matches!(casting_method, CastingMethod::Normal) && spell.zone == Zone::Hand {
+                let view = crate::derived_view::DerivedGameView::new(game);
+                for (index, method) in spell.alternative_casts.iter().enumerate() {
+                    if method.cast_from_zone() == Zone::Hand
+                        && crate::decision::can_cast_with_alternative_with_view_any_time(
+                            game, caster, spell, method, &view,
+                        )
+                    {
+                        prices.push(CastingMethod::Alternative(index));
+                    }
+                }
+            }
             if prices.is_empty() {
                 None
             } else {
@@ -2397,6 +2436,10 @@ fn cast_spell_from_resolving_effect_with_captured_price_and_outputs(
                                     ""
                                 }
                             ),
+                            CastingMethod::Alternative(index) => {
+                                let (name, cost) = format_alternative_method(&spell.alternative_casts[*index], spell);
+                                format!("Use alternative cost {name} {cost}")
+                            }
                             _ => "Pay the ordinary mana cost".into(),
                         };
                         crate::decisions::context::SelectableOption::new(index, description)
@@ -2526,6 +2569,14 @@ fn cast_spell_from_resolving_effect_with_captured_price_and_outputs(
             return Err(error);
         }
     };
+    if selected_face.is_none()
+        && let Some((cost, pt)) = required_prototype
+        && let Some(spell) = game.object_mut(stack_id)
+    {
+        spell.apply_prototype_cast_overlay(cost, pt);
+        spell.optional_costs_paid.mark_label_paid(PROTOTYPE_CHOICE_LABEL);
+        game.refresh_continuous_state().map_err(crate::effects::ExecutionError::ContinuousDiscovery)?;
+    }
     // CR 601.3e: an instruction permitting only a spell with certain
     // qualities considers the proposed spell as it exists on the stack (the
     // face being cast). A spell without them can't be cast this way; the
@@ -4448,8 +4499,15 @@ fn specialize_target_requirement_for_chooser(
     {
         return;
     }
-    requirement.spec =
+    let specialized =
         super::targeting::specialize_iterated_player_choose_spec(&requirement.spec, chooser);
+    // The original domain already incorporates restrictive clauses outside
+    // the spec (e.g. a spell's ordinal this turn). Recomputing the plain
+    // filter for an unchanged, nondelegated slot loses those restrictions.
+    if requirement.chooser.is_none() && specialized == requirement.spec {
+        return;
+    }
+    requirement.spec = specialized;
     // A player relation to an earlier target is enforced by the shared-player
     // group, not by the candidate filter.
     let candidate_spec = if requirement.shared_player_group.is_some() {
@@ -5844,6 +5902,51 @@ fn auto_pay_spell_tap_cost_steps_inner(
     }
 }
 
+/// A deferred battlefield choice is paid separately from the component that
+/// consumes its tag. Apply the same eligibility predicate as admission before
+/// asking for a selection, keeping the authored count and filter constraints.
+fn pay_deferred_cost(
+    game: &mut GameState,
+    ctx: &mut CostContext<'_>,
+    cost: &crate::costs::Cost,
+    next: Option<&ActivationCostStep>,
+) -> Result<crate::costs::CostPaymentReceipt, crate::cost::CostPaymentError> {
+    if let Some(choice) = cost.effect_ref()
+        .and_then(|effect| effect.downcast_ref::<crate::effects::ChooseObjectsEffect>())
+        && choice.zone.or(choice.filter.zone) == Some(Zone::Battlefield)
+        && choice.additional_zones.is_empty()
+        && choice.count.min > 0 && choice.count_value.is_none()
+        && let Some(ActivationCostStep::Cost(next)) = next
+        && crate::cost::cost_consumed_choice_tag(next).as_ref() == Some(&choice.tag)
+        && let Some(consumer) = next.effect_ref().and_then(|effect| effect.0.as_cost_executable())
+    {
+        let eligible = ctx.with_execution_context(|execution| {
+            game.battlefield.iter().copied().filter(|id| {
+                consumer.cost_choice_candidate_is_eligible(
+                    game, execution, ctx.reason, &choice.tag, *id,
+                ) != Some(false)
+            }).collect::<Vec<_>>()
+        });
+        if eligible.len() < game.battlefield.len() {
+            if eligible.len() < choice.count.min {
+                return Err(crate::cost::CostPaymentError::Other(
+                    "no eligible battlefield object for this cost".into(),
+                ));
+            }
+            let mut limited = choice.clone();
+            let branches = std::mem::take(&mut limited.filter.any_of);
+            limited.filter.any_of = eligible.into_iter().map(|id| {
+                let mut candidate = ObjectFilter::specific(id);
+                candidate.any_of = branches.clone();
+                candidate
+            }).collect();
+            return crate::costs::Cost::validated_effect(crate::effect::Effect::new(limited))
+                .pay_with_outputs(game, ctx);
+        }
+    }
+    cost.pay_with_outputs(game, ctx)
+}
+
 pub(super) fn continue_spell_cost_payment(
     game: &mut GameState,
     trigger_queue: &mut TriggerQueue,
@@ -5871,7 +5974,9 @@ pub(super) fn continue_spell_cost_payment(
             cost_ctx.x_value = pending.x_value;
             cost_ctx.announced_targets = pending.chosen_targets.clone();
 
-            let payment = match cost.pay_with_outputs(game, &mut cost_ctx) {
+            let payment = match pay_deferred_cost(
+                game, &mut cost_ctx, &cost, pending.remaining_cost_steps.get(1),
+            ) {
                 Ok(payment) => payment,
                 Err(err) => {
                     // CR 601.2h: a cost that cannot be paid makes the cast
@@ -8306,7 +8411,9 @@ pub(super) fn continue_activation_cost_payment(
                 )
             });
 
-            let payment = match cost.pay_with_outputs(game, &mut cost_ctx) {
+            let payment = match pay_deferred_cost(
+                game, &mut cost_ctx, &cost, pending.remaining_cost_steps.get(1),
+            ) {
                 Ok(payment) => payment,
                 Err(err) => {
                     // CR 602.2b: an unpayable cost reverses the activation.

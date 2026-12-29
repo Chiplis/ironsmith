@@ -3902,11 +3902,20 @@ pub(super) fn compile_subject_verb_early(
                 target,
                 duration,
                 counter_type,
+                proposed_amount,
             },
         ) => {
             let follow_up = vec![Effect::put_counters(
                 *counter_type,
-                Value::EventValue(EventValueSpec::Amount),
+                if *proposed_amount {
+                    Value::EventValue(EventValueSpec::Amount)
+                } else {
+                    // "For each 1 damage prevented this way" explicitly
+                    // measures prevention, even when the original event survives.
+                    let mut prevented = ObjectFilter::default();
+                    prevented.set_prior_effect_action_surface(Some(ironsmith_core::PriorEffectAction::Prevented));
+                    Value::Count(prevented)
+                },
                 ChooseSpec::AnyTarget,
             )];
             match amount {

@@ -253,6 +253,17 @@ impl EffectExecutor for ReflexiveTriggerEffect {
             .get_outcome(self.condition)
             .cloned()
             .unwrap_or_else(EffectOutcome::impossible);
+        self.queue_from_outcome(game, ctx, outcome)
+    }
+}
+
+impl ReflexiveTriggerEffect {
+    pub(crate) fn queue_from_outcome(
+        &self,
+        game: &mut GameState,
+        ctx: &mut ExecutionContext,
+        outcome: EffectOutcome,
+    ) -> Result<EffectOutcome, ExecutionError> {
         // "Mill N cards. When you do" requires completing the mill.
         // A partial mill still publishes its actual cards to other consumers.
         if matches!(self.predicate, EffectPredicate::Happened)
@@ -337,6 +348,27 @@ impl EffectExecutor for ReflexiveTriggerEffect {
         // chosen card may only have been tagged in the destination. The
         // reflexive trigger needs the departure even at announcement time,
         // when the controller divides a quantity among targets (CR 601.2d).
+        // Movement may publish zone events to the pending queue separately
+        // from its outcome. The original movement receipt still pairs the
+        // exact chosen permanent with the resulting exiled card.
+        for fact in outcome.instruction_result().execution_facts() {
+            let crate::effect::ExecutionFact::OriginalZoneMoveObjects(moves) = fact else { continue };
+            for (before, _, after) in moves {
+                if before.zone != crate::zone::Zone::Battlefield || after.zone != crate::zone::Zone::Exile {
+                    continue;
+                }
+                for (tag, members) in &tagged_objects {
+                    if ironsmith_core::tag::pre_move_history_base_tag(tag).is_none()
+                        && members.iter().any(|m| m.object_id == before.object_id || m.object_id == after.object_id)
+                    {
+                        let cards = departures.entry(ironsmith_core::tag::pre_move_history_tag(tag)).or_default();
+                        if !cards.iter().any(|old| old.object_id == before.object_id) {
+                            cards.push(before.clone());
+                        }
+                    }
+                }
+            }
+        }
         for event in outcome.events_of_type::<crate::events::ZoneChangeEvent>() {
             if event.from != crate::zone::Zone::Battlefield || event.to != crate::zone::Zone::Exile {
                 continue;
@@ -401,7 +433,7 @@ impl EffectExecutor for ReflexiveTriggerEffect {
             )
         });
         // CR 603.12: "put a counter ... when you do" observes each
-        // occurrence after replacement. A group of N remains one instruction.
+        // complete group of N counters placed after replacement.
         let creations = outcome.instruction_result().execution_facts().iter().find_map(|fact| {
             match fact {
                 crate::effect::ExecutionFact::SingularTokenCreations(ids)
@@ -413,7 +445,7 @@ impl EffectExecutor for ReflexiveTriggerEffect {
             ids.len() as u32
         } else if matches!(self.predicate, EffectPredicate::Happened) {
             outcome.instruction_result().execution_facts().iter().find_map(|fact| {
-                if let crate::effect::ExecutionFact::SingularCounterPlacements(count) = fact {
+                if let crate::effect::ExecutionFact::CounterPlacementGroups(count) = fact {
                     Some(*count)
                 } else {
                     None
@@ -761,6 +793,7 @@ pub(crate) fn reflexive_trigger_stack_entry(
     entry.linked_exile_owner = pending.linked_exile_owner.clone();
     entry.source_number_owner = pending.source_number_owner.clone();
     entry.iteration = pending.iteration;
+    entry.tagged_players = pending.tagged_players;
     entry.chosen_modes = chosen_modes;
     entry.triggering_event = pending.triggering_event;
     entry.event_value_amount = pending.event_value_amount;
@@ -788,12 +821,16 @@ pub(crate) fn reflexive_trigger_stack_entry(
     if let Some(defending_player) = pending.combat.defending_player {
         entry = entry.with_defending_player(defending_player);
     }
-    if let Some(source) = game.object(pending.source) {
-        entry = entry.with_source_info(source.stable_id, source.name.to_string());
-    } else if let Some(snapshot) = pending.source_snapshot {
+    // A preceding instruction may have followed the card to a new zone
+    // (CR 400.7). Keep the same source evidence used to choose targets:
+    // otherwise pushing the entry snapshots the new card and revalidation
+    // reads its printed stats instead of the departed permanent (CR 608.2h).
+    if let Some(snapshot) = pending.source_snapshot {
         entry = entry
             .with_source_info(snapshot.stable_id, snapshot.name.to_string())
             .with_source_snapshot(snapshot);
+    } else if let Some(source) = game.object(pending.source) {
+        entry = entry.with_source_info(source.stable_id, source.name.to_string());
     }
     Some(Some(entry))
 }

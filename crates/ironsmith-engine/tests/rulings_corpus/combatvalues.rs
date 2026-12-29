@@ -357,7 +357,9 @@ fn power_cases(c: &Case) {
         let memory = g.numeric_choice_memory(s);
         assert_eq!(memory.len(), 1);
         assert_eq!(memory.values().next().unwrap().number, 3);
-        for n in 0..=2 {
+        // A creature that changed size and then left must use its final
+        // characteristics, even though the original attacker qualified.
+        for n in 0..=3 {
             let mut h = g.clone();
             if n == 0 {
                 set(&mut h, x, 4, 4);
@@ -365,9 +367,10 @@ fn power_cases(c: &Case) {
             let q = start(&mut h, &[x]);
             trig(&mut h, q, s, None, usize::from(n != 0));
             if n != 0 {
-                if n == 1 {
+                if n == 1 || n == 3 {
                     set(&mut h, x, 4, 4);
-                } else {
+                }
+                if n >= 2 {
                     leave(&mut h, x);
                 }
                 resolve(&mut h, true);

@@ -221,7 +221,7 @@ fn kess_prices(c: &Case) {
             "normal and overload for {zone:?}: {options:?}"
         );
         let alt=options.into_iter().find(|a|matches!(a,LegalAction::CastSpell{casting_method,..}
-            if matches!(casting_method.origin_method(),CastingMethod::Alternative(_)|CastingMethod::PlayFrom{use_alternative:Some(_),..}))).expect("overload");
+            if matches!(casting_method.origin_method(),CastingMethod::Alternative(0)|CastingMethod::PlayFrom{use_alternative:Some(0),..}))).expect("overload");
         action(&mut g, alt);
         assert!(g.stack.last().unwrap().targets.is_empty());
         assert_eq!(g.player(A).unwrap().mana_pool.total(), 0);

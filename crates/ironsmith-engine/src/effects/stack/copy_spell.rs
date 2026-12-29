@@ -48,12 +48,16 @@ pub(crate) fn resolving_source_stack_entry(ctx: &ExecutionContext) -> StackEntry
     entry.activation_origin = ctx.activation_origin.clone();
     entry.activation_definition = ctx.activation_definition;
     entry.ability_index = ctx.ability_index;
-    entry.targets = ctx
-        .targets
-        .iter()
-        .map(target_from_resolved_target)
-        .collect();
-    entry.target_assignments = ctx.target_assignments.clone();
+    // CR 707.10 copies the choices on the stack, including targets that
+    // failed the current resolution's legality check (CR 608.2b).
+    if ctx.announced_target_slots.is_empty() {
+        entry.targets = ctx.targets.iter().map(target_from_resolved_target).collect();
+        entry.target_assignments = ctx.target_assignments.clone();
+    } else {
+        entry.targets = ctx.announced_target_slots.iter()
+            .map(|(target, _)| target_from_resolved_target(target)).collect();
+        entry.target_assignments = ctx.announced_target_assignments.clone();
+    }
     entry.target_distributions = ctx.target_distributions.clone();
     // A copy keeps the stack object's own bindings (CR 707.10), never the
     // resolution-time player a nested "may"/"for each" bound: Chain of
@@ -728,6 +732,27 @@ fn countered_spell_receipt(spec: &ChooseSpec) -> Option<crate::tag::TagKey> {
     Some(format!("__countered_history__{}", reference.tag.as_str()).into())
 }
 
+/// “The copy targets the chosen object” constrains creation itself.
+/// The original's current characteristics can allow a choice that the
+/// copiable spell cannot target (for example after a color change).
+fn fixed_copy_recipient(ctx: &ExecutionContext) -> Option<Target> {
+    let identity = ctx.trigger_identity?;
+    let snapshot = ctx.source_snapshot.as_ref()?;
+    let trigger = snapshot.abilities.iter().find_map(|ability| {
+        let crate::ability::AbilityKind::Triggered(trigger) = &ability.kind else { return None };
+        (crate::triggers::compute_trigger_identity(trigger) == identity).then_some(trigger)
+    })?;
+    trigger.effects.all_effects().into_iter().find_map(|effect| {
+        let retarget = effect.downcast_ref::<crate::effects::RetargetStackObjectEffect>()?;
+        if !matches!(retarget.target.base(), ChooseSpec::Tagged(tag) if tag.as_str() == "__copied_stack_object__") {
+            return None;
+        }
+        let crate::effects::RetargetMode::AllToFixed(spec) = &retarget.mode else { return None };
+        let ChooseSpec::Tagged(tag) = spec.base() else { return None };
+        ctx.get_tagged(tag).map(|chosen| Target::Object(chosen.object_id))
+    })
+}
+
 impl EffectExecutor for CopySpellEffect {
     fn execute(
         &self,
@@ -744,6 +769,14 @@ impl EffectExecutor for CopySpellEffect {
             let mut copy = self.clone();
             copy.target = ChooseSpec::Tagged(receipt);
             return copy.execute(game, ctx);
+        }
+        // Each optional cast is independent. No spell in one result set
+        // must not prevent copying a later result in the same instruction.
+        if !self.target.is_target()
+            && let ChooseSpec::Tagged(tag) = self.target.base()
+            && ctx.get_tagged_all(tag).is_some_and(Vec::is_empty)
+        {
+            return Ok(EffectOutcome::with_objects(Vec::new()));
         }
         let copy_count = resolve_value(game, &self.count, ctx)?.max(0) as usize;
         let loyalty = self.set_base_loyalty.as_ref().map(|value|
@@ -882,6 +915,33 @@ impl EffectExecutor for CopySpellEffect {
             } else {
                 spell_copy_count
             };
+            let fixed = if !original_entry.is_ability
+                && matches!(self.target.base(), ChooseSpec::Tagged(tag) if tag.as_str() == "triggering")
+                && !original_entry.targets.is_empty()
+                && original_entry.targets.iter().all(|target| *target == original_entry.targets[0])
+            {
+                fixed_copy_recipient(ctx)
+            } else { None };
+            if let Some(recipient) = fixed {
+                // Probe in a private game. An illegal copy must never publish
+                // stack insertion, target or copy events in the actual game.
+                let mut proposed = game.clone();
+                let Some(id) = create_stack_copy_from_object(
+                    &mut proposed, &target, target_id, &original_entry, copier,
+                    &self.removed_supertypes,
+                    |copy| self.apply_copy_characteristic_modifiers(copy, loyalty),
+                    None,
+                )? else { continue };
+                let Some(copy) = proposed.stack.iter().find(|entry| entry.object_id == id) else { continue };
+                let Some(slots) = super::retarget_stack_object::stack_entry_retarget_requirements(
+                    &proposed, copy, false,
+                )? else { continue };
+                if slots.iter().any(|slot| !slot.range.is_empty()
+                    && !slot.requirement.legal_targets.contains(&recipient)) {
+                    prevented_copy = true;
+                    continue;
+                }
+            }
             for index in 0..this_count {
                 let Some(copy_id) = create_stack_copy_from_object_with_context(
                     game,
@@ -891,7 +951,7 @@ impl EffectExecutor for CopySpellEffect {
                     copier,
                     &self.removed_supertypes,
                     |copy| self.apply_copy_characteristic_modifiers(copy, loyalty),
-                    None,
+                    fixed.map(|target| vec![target; original_entry.targets.len()]),
                     ctx,
                 )?
                 else {

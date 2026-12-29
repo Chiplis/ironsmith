@@ -4863,6 +4863,21 @@ fn anthem_count_expression_from_value(value: Value) -> Option<AnthemCountExpress
     }
 }
 
+fn completed_dungeon_count(rest: &[OwnedLexToken]) -> Option<AnthemCountExpression> {
+    let words = crate::lexer::token_word_refs(rest);
+    let distinct = words.strip_prefix(&["differently", "named"]);
+    match distinct.unwrap_or(words.as_slice()) {
+        ["dungeon", "youve" | "you've", "completed"] | ["dungeon", "you", "have", "completed"] => {
+            Some(if distinct.is_some() {
+                AnthemCountExpression::DifferentlyNamedCompletedDungeons
+            } else {
+                AnthemCountExpression::CompletedDungeons
+            })
+        }
+        _ => None,
+    }
+}
+
 fn anthem_for_each_prefers_specialized_parser(tokens: &[OwnedLexToken]) -> bool {
     let Some(rest) = anthem_grant_grammar::parse_for_each_rest(tokens) else {
         return false;
@@ -4870,7 +4885,8 @@ fn anthem_for_each_prefers_specialized_parser(tokens: &[OwnedLexToken]) -> bool 
     // Stickers and attached permanents also use source-relative wording such
     // as "on this Aura"/"attached to it", but they are not counter values.
     // Keep their typed grammar ahead of the generic object/count fallback.
-    parse_sticker_count_expression(rest).is_some()
+    completed_dungeon_count(rest).is_some()
+        || parse_sticker_count_expression(rest).is_some()
         || anthem_grant_grammar::parse_for_each_special_shape(rest).is_some()
         || parse_commander_cast_count_player(rest).is_some()
 }

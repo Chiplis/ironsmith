@@ -464,17 +464,22 @@ fn idol(c: &Case) {
     let mut g = game();
     match c.id {
         32231 => {
-            for early in [false, true] {
+            // CR 613.6 preserves the layer-four type change. The ability
+            // grant uses the permanent's timestamp (613.7a). Adding the
+            // eighth counter restamps only the counters (613.7c), so a
+            // later removal wins in layer six in either order. Include the
+            // unmodified permanent to check that annihilator can trigger.
+            for (remove_before, remove_after) in [(false, false), (true, false), (false, true)] {
                 let mut h = game();
                 let x = permanent(&mut h, c);
                 h.add_counters(x, P, 7).unwrap();
                 assert!(!h.current_is_creature(x));
-                if early {
+                if remove_before {
                     change(&mut h, x, Modification::RemoveAllAbilities);
                 }
                 h.add_counters(x, P, 1).unwrap();
                 h.refresh_continuous_state().unwrap();
-                if !early {
+                if remove_after {
                     change(&mut h, x, Modification::RemoveAllAbilities);
                 }
                 assert!(
@@ -487,7 +492,7 @@ fn idol(c: &Case) {
                 let q = attack(&mut h, &[x]);
                 assert_eq!(
                     q.entries.iter().filter(|e| e.source == x).count(),
-                    usize::from(early)
+                    usize::from(!remove_before && !remove_after)
                 );
             }
         }

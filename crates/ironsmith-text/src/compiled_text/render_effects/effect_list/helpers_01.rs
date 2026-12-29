@@ -818,6 +818,12 @@ pub(crate) fn describe_fixed_binary_pile_bundle(filtered: &[&Effect]) -> Option<
     if destroys {
         return Some("Separate all creatures target player controls into two piles. Destroy all creatures in the pile of that player's choice. They can't be regenerated.".to_string());
     }
+    if choose.chooser == Some(PlayerFilter::target_player())
+        && choose.modes.iter().all(|mode| mode.effects.iter().any(|effect|
+            inner(effect).downcast_ref::<crate::effects::zones::SacrificePlayerEffect>().is_some()))
+    {
+        return Some("Separate all permanents target player controls into two piles. That player sacrifices all permanents in the pile of their choice.".to_string());
+    }
     let [exile_effect, ..] = rest else { return None; };
     let exile = downcast_exile(exile_effect)?;
     let opponent_chooses = rest.iter().any(|effect| effect
@@ -827,6 +833,14 @@ pub(crate) fn describe_fixed_binary_pile_bundle(filtered: &[&Effect]) -> Option<
         return None;
     }
     let exile_text = describe_effect(exile_effect).trim().trim_end_matches('.').to_string();
+    if let Some(PlayerFilter::TaggedPlayer(tag)) = &choose.chooser
+        && rest.iter().any(|effect| effect.downcast_ref::<crate::effects::ChoosePlayerEffect>()
+            .is_some_and(|choice| &choice.tag == tag && choice.filter == PlayerFilter::Opponent))
+    {
+        return Some(format!(
+            "{exile_text} and separate them into two piles. An opponent chooses one of those piles. Put that pile into your hand and the other into your graveyard."
+        ));
+    }
     Some(format!(
         "{exile_text}. An opponent separates those cards into two piles. Put all cards from the pile of your choice onto the battlefield under your control and the rest into their owners' graveyards."
     ))

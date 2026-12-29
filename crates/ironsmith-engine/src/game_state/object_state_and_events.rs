@@ -2189,14 +2189,16 @@ impl GameState {
     }
 
     /// CR 702.26n: directly phased-out permanents whose departed controller's
-    /// next turn would have begun before `turn_number`.
+    /// next turn would have begun by `turn_number`. A departed seat is
+    /// skipped without incrementing the turn number, so the next real
+    /// untap can share that hypothetical turn number.
     pub(crate) fn phased_out_under_departed_due(&self, turn_number: u32) -> Vec<ObjectId> {
         let mut due: Vec<ObjectId> = self
             .battlefield_flags
             .phased_out_under_departed_until_turn
             .iter()
             .filter(|(id, boundary)| {
-                turn_number > **boundary
+                turn_number >= **boundary
                     && self.is_phased_out(**id)
                     && !self.battlefield_flags.indirectly_phased_out.contains(id)
                     && !self.is_phase_out_held(**id)
@@ -2446,6 +2448,13 @@ impl GameState {
         // made attacking by one instruction isn't added again by another.
         if self.current_attack_target_across_lanes(creature).is_some() {
             return;
+        }
+        if self.control_transition_boundary_is_held()
+            && let Some(player) = self.controller_of_id(creature)
+            && self.battlefield_flags.controller_at_last_refresh.get(&creature)
+                .is_some_and(|old| *old != player)
+        {
+            self.combat_transients_mut().pending_attacker_controllers.insert(creature, player);
         }
         let turn = self
             .controller_of_id(creature)
@@ -2999,6 +3008,7 @@ impl GameState {
             choices.chosen_basic_land_types.remove(&id);
             choices.chosen_land_types.remove(&id);
             choices.chosen_basic_land_type_sequences.remove(&id);
+            choices.creature_type_choice_origin.remove(&id);
             choices.chosen_creature_types.remove(&id);
             choices.chosen_types_by_player.remove(&id);
             choices.secret_chosen_subtypes.remove(&id);
@@ -3602,12 +3612,24 @@ impl GameState {
 
     // === Chosen creature type helpers ===
 
+    pub(crate) fn creature_type_choice_origin(&self, source: ObjectId) -> Option<&crate::continuous::AbilityOrigin> {
+        self.choice_store.creature_type_choice_origin.get(&source)
+    }
+
     /// Record a chosen creature type for a permanent.
     pub fn set_chosen_creature_type(
         &mut self,
         permanent_id: ObjectId,
         subtype: crate::types::Subtype,
     ) {
+        let origin = self.current_characteristics(permanent_id).and_then(|chars| {
+            chars.abilities.iter().enumerate().find_map(|(slot, ability)| {
+                let crate::ability::AbilityKind::Static(ability) = &ability.kind else { return None; };
+                ability.creature_type_choice_as_enters()?;
+                Some(chars.abilities.origin(slot)?.acquisition_origin())
+            })
+        }).unwrap_or(crate::continuous::AbilityOrigin::Printed(0));
+        self.choice_store_mut().creature_type_choice_origin.insert(permanent_id, origin);
         self.set_chosen_subtype(permanent_id, subtype);
     }
 

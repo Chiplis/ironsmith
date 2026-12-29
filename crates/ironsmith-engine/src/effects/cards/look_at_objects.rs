@@ -52,18 +52,27 @@ impl EffectExecutor for LookAtObjectsEffect {
                 resolve_player_filter_to_list(game, &self.viewer, &ctx.filter_context(game), ctx)?;
             let mut entitled = 0;
             for snapshot in snapshots {
-                if snapshot.zone != Zone::Exile
-                    || !game
-                        .object(snapshot.object_id)
+                // The antecedent may remember the card as it was before this
+                // ability exiled it. That exile's own recorded result is the
+                // same card (CR 400.7j); a later incarnation is not.
+                let exiled = if snapshot.zone == Zone::Exile {
+                    vec![snapshot.object_id]
+                } else {
+                    game.zone_change_result_ids(snapshot.object_id).to_vec()
+                };
+                for id in exiled {
+                    if !game
+                        .object(id)
                         .is_some_and(|object| object.zone == Zone::Exile)
-                    || !game.is_face_down(snapshot.object_id)
-                {
-                    continue;
+                        || !game.is_face_down(id)
+                    {
+                        continue;
+                    }
+                    for viewer in &viewers {
+                        game.grant_face_down_exile_view(id, *viewer);
+                    }
+                    entitled += 1;
                 }
-                for viewer in &viewers {
-                    game.grant_face_down_exile_view(snapshot.object_id, *viewer);
-                }
-                entitled += 1;
             }
             return Ok(crate::effects::CompletedEffectOutputs::aggregate_only(
                 EffectOutcome::count(entitled),

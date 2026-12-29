@@ -9,6 +9,7 @@ import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { classifyCard } from "../src/lib/random-game.js";
+import { combinedFaceLayout } from "../src/lib/hand-oracle-text.js";
 import { poolImageHint, RANDOM_CARD_POOL_FORMAT } from "../src/lib/random-card-pool.js";
 import { isVerifiedStandardLocalPrinting, localScryfallPayloadForName } from "../src/lib/scryfall.js";
 import { localCardBuildSource } from "../src/lib/card-build-draft.js";
@@ -20,6 +21,8 @@ const checksumPath = path.join(cardsDir, ".ironsmith_frontend_cards_checksum");
 const outputPath = path.join(uiRoot, "public", "random-card-pool.json");
 const handDir = path.join(uiRoot, "public", "hand-frames");
 const handChunkSize = 32;
+// Bump when a hand entry changes shape, so existing chunks are rebuilt.
+const handFormat = 2;
 const READ_CONCURRENCY = 64;
 
 // Mirror the lightweight HandCardSnapshot, with the same official text that
@@ -30,6 +33,8 @@ function handSource(asset, name) {
   if (!front || front.name !== name || front.oracle_text == null) return null;
   const definition = asset.artifacts[0].payload.definition.card;
   const { power, toughness } = definition.power_toughness ?? {};
+  // Both parts of an Adventure or similar card are printed on its one side.
+  const layout = combinedFaceLayout(source);
   return {
     name, oracle_text: front.oracle_text, mana_cost: front.mana_cost,
     power_toughness: power?.Fixed != null && toughness?.Fixed != null ? `${power.Fixed}/${toughness.Fixed}` : undefined,
@@ -37,6 +42,11 @@ function handSource(asset, name) {
     // The engine serializes rules-text color identity in WUBRG bit order.
     color_identity: definition.card_types.includes("Land")
       ? [..."WUBRG"].filter((_, i) => definition.rules_text_color_identity & (1 << i)) : undefined,
+    ...(layout ? { layout, keywords: source.keywords, card_faces: source.card_faces.map(face => ({
+      name: face.name, mana_cost: face.mana_cost, type_line: face.type_line, oracle_text: face.oracle_text,
+      flavor_text: face.flavor_text, color_indicator: face.color_indicator, power: face.power, toughness: face.toughness,
+      loyalty: face.loyalty, defense: face.defense,
+    })) } : {}),
   };
 }
 
@@ -67,7 +77,7 @@ async function main() {
   const existing = await readJson(outputPath);
   const chunks = new Set(await readdir(handDir).catch(() => []));
   if (existing?.format === RANDOM_CARD_POOL_FORMAT && existing?.cardsFingerprint === fingerprint
-    && existing.handChunkSize === handChunkSize && !process.argv.includes("--force")
+    && existing.handChunkSize === handChunkSize && existing.handFormat === handFormat && !process.argv.includes("--force")
     && existing.cards.every((_, i) => i % handChunkSize || chunks.has(`${i / handChunkSize}.json`))) {
     console.log(`Random card pool is current (${existing.cards.length} cards)`);
     return;
@@ -134,6 +144,7 @@ async function main() {
     format: RANDOM_CARD_POOL_FORMAT,
     cardsFingerprint: fingerprint,
     handChunkSize,
+    handFormat,
     ...dictionaries,
     cards,
   }));

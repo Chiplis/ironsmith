@@ -1791,7 +1791,7 @@ impl<'a> DerivedGameView<'a> {
         };
         let ctx = self.game.filter_context_for(player, None);
         let grants = self.active_grants();
-        let grants: Vec<_> = grants
+        let mut grants: Vec<_> = grants
             .iter()
             .filter(|grant| {
                 grant.player == player
@@ -1836,6 +1836,7 @@ impl<'a> DerivedGameView<'a> {
             .chain(self.game.plotted_cast_permission(card_id, zone, player))
             .chain(self.game.foretold_face_cast_permission(card, zone, player))
             .collect();
+        crate::grant_registry::append_jump_start_prices(card, &mut grants);
         self.granted_alternative_casts
             .borrow_mut()
             .insert(key, grants.clone());
@@ -1895,7 +1896,7 @@ impl<'a> DerivedGameView<'a> {
         let ctx = self.game.filter_context_for(player, None);
         // CR 601.3e: continuous grants apply to the characteristics of the
         // proposed face when checking permission to cast it.
-        self.active_grants()
+        let mut grants = self.active_grants()
             .iter()
             .filter(|grant| {
                 grant.player == player
@@ -1944,7 +1945,9 @@ impl<'a> DerivedGameView<'a> {
             // `granted_alternative_casts_for_card`).
             .chain(self.game.plotted_cast_permission(card_id, zone, player))
             .chain(self.game.foretold_face_cast_permission(card, zone, player))
-            .collect()
+            .collect();
+        crate::grant_registry::append_jump_start_prices(card, &mut grants);
+        grants
     }
 
     pub(crate) fn granted_play_from_for_card_view(
@@ -2809,7 +2812,11 @@ fn grant_applies_to_card(
     grant
         .filter
         .as_ref()
-        .is_some_and(|filter| filter.matches(card, &grant_filter_context(ctx, grant, game), game))
+        .is_some_and(|filter| {
+            let frame = grant_filter_context(ctx, grant, game);
+            filter.matches(card, &frame, game)
+                || crate::grant_registry::top_spell_can_meet_minimum(game, grant, card, &frame)
+        })
 }
 
 fn grant_applies_to_card_non_recursive(
@@ -2848,7 +2855,9 @@ fn grant_applies_to_card_non_recursive(
     }
 
     grant.filter.as_ref().is_some_and(|filter| {
-        filter.matches_non_recursive(card, &grant_filter_context(ctx, grant, game), game)
+        let frame = grant_filter_context(ctx, grant, game);
+        filter.matches_non_recursive(card, &frame, game)
+            || crate::grant_registry::top_spell_can_meet_minimum(game, grant, card, &frame)
     })
 }
 

@@ -543,7 +543,9 @@ fn leading_this_turn_target_attack_unblocked_uses_captured_subject() {
         .expect("targeted attack-unblocked delayed trigger parser should match");
     let debug = format!("{effects:#?}");
 
-    assert!(debug.contains("ChooseObjects"), "{debug}");
+    // "Target creature" is announced as a target, not chosen on resolution.
+    assert!(debug.contains("TargetOnly"), "{debug}");
+    assert!(!debug.contains("ChooseObjects"), "{debug}");
     assert!(debug.contains("DelayedTriggerThisTurn"), "{debug}");
     assert!(debug.contains("AttacksAndIsntBlocked"), "{debug}");
     assert!(debug.contains("Draw"), "{debug}");

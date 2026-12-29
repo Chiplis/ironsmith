@@ -256,6 +256,15 @@ fn counter_cost_outcome(
                 | crate::effect::ExecutionFact::Replaced
         )
     });
+    if physical_count {
+        // This producer reports counter units, not the number of objects
+        // that paid them. Keep the typed action alongside the count.
+        payment.execution_facts.push(crate::effect::ExecutionFact::ActionObjects {
+            action: crate::effect::PriorEffectAction::Removed,
+            player: None,
+            objects: Vec::new(),
+        });
+    }
     let payment = payment.with_execution_fact(crate::effect::ExecutionFact::Accepted);
     Ok(payment
         .with_authoritative_observations(EffectOutcome::aggregate(outcomes))

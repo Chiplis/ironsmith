@@ -469,6 +469,11 @@ impl DecisionMaker for Choose {
             .collect()
     }
     fn decide_options(&mut self, _: &GameState, c: &SelectOptionsContext) -> Vec<usize> {
+        if self.0 && c.description == "Choose what to copy as this permanent enters" {
+            let donor = c.options.iter().find(|item| item.legal && item.object_id.is_some())
+                .expect("a copy source must be available");
+            return vec![donor.index];
+        }
         c.options
             .iter()
             .filter(|i| i.legal)

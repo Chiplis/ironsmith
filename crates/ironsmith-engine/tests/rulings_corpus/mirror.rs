@@ -517,6 +517,15 @@ fn mirror(c: &Case) {
         assert!(alive(&g, A));
         assert!(!g.battlefield.contains(&m));
         assert_eq!(life(&g, A), 20);
+        if let Some(token_id) = token {
+            // The first SBA pass replaced the loss. The token changed zones
+            // but wasn't drawn and ceases to exist only on the next pass.
+            let moved = g.find_object_by_stable_id(token_id).unwrap();
+            assert!(g.player(A).unwrap().library.contains(&moved));
+            assert_eq!(g.player(A).unwrap().hand.len(), 7);
+            sba(&mut g);
+            assert!(g.find_object_by_stable_id(token_id).is_none());
+        }
         let p = g.player(A).unwrap();
         assert_eq!(p.hand.len(), 7);
         assert_eq!(p.library.len() + p.hand.len(), expected);

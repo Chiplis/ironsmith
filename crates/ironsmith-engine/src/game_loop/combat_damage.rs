@@ -1493,7 +1493,7 @@ impl CombatDamageDivision {
             .creatures
             .iter()
             .copied()
-            .chain(self.planeswalker)
+            .chain(self.planeswalker.filter(|id| !self.creatures.contains(id)))
             .map(Target::Object)
             .chain(self.excess_target)
             .chain(self.separate_unblocked_alternative())
@@ -1669,13 +1669,21 @@ impl CombatDamageDivision {
             })
             .collect::<Vec<_>>();
         if let Some(planeswalker) = self.planeswalker {
+            // A blocking planeswalker is one recipient. Its blocker share
+            // also counts toward the loyalty threshold (CR 702.19c).
+            let prior = allocation.iter_mut().find(|(target, _)| *target == Target::Object(planeswalker));
+            let assigned = prior.as_ref().map_or(0, |entry| entry.1);
             let amount = if self.excess_target.is_some() {
-                remaining.min(self.loyalty_needed(game, others))
+                remaining.min(self.loyalty_needed(game, others).saturating_sub(assigned))
             } else {
                 remaining
             };
             remaining = remaining.saturating_sub(amount);
-            allocation.push((Target::Object(planeswalker), amount));
+            if let Some(entry) = prior {
+                entry.1 += amount;
+            } else {
+                allocation.push((Target::Object(planeswalker), amount));
+            }
         }
         if let Some(target) = self.excess_target {
             allocation.push((target, remaining));
@@ -1773,7 +1781,7 @@ impl CombatDamageDivision {
             .creatures
             .iter()
             .copied()
-            .chain(self.planeswalker)
+            .chain(self.planeswalker.filter(|id| !self.creatures.contains(id)))
             .map(Target::Object)
             .chain(self.excess_target)
             .chain(self.unblocked_alternative)
@@ -1839,13 +1847,12 @@ impl CombatDamageDivision {
                     .to_string(),
             ));
         }
-        if self
-            .planeswalker
-            .is_some_and(|walker| !shared_thresholds.contains(&walker))
-            && self.excess_target.is_some()
+        if let Some(walker) = self.planeswalker
+            && !shared_thresholds.contains(&walker)
+            && let Some(excess) = self.excess_target
         {
-            let to_planeswalker = amounts[creature_count];
-            let to_controller = amounts[creature_count + 1];
+            let to_planeswalker = amounts[targets.iter().position(|t| *t == Target::Object(walker)).unwrap()];
+            let to_controller = amounts[targets.iter().position(|t| *t == excess).unwrap()];
             // CR 702.19c: the controller gets damage only once the
             // planeswalker is assigned damage equal to its loyalty.
             if to_controller > 0 && to_planeswalker < self.loyalty_needed(game, others) {

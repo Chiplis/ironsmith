@@ -113,3 +113,48 @@ pub(super) fn return_exiled_creature_pile() -> Vec<EffectAst> {
     }));
     effects
 }
+
+pub(super) fn sacrifice_permanent_pile() -> Vec<EffectAst> {
+    let mut effects = vec![EffectAst::subject_verb_explicit_target_only(
+        TargetAst::Player(PlayerFilter::Any, None),
+    )];
+    effects.extend(partition(
+        ObjectFilter::permanent().controlled_by(PlayerFilter::target_player()),
+        Zone::Battlefield,
+        PlayerAst::You,
+    ));
+    effects.push(choose(PlayerFilter::target_player(), |chosen, _| {
+        vec![EffectAst::subject_verb_sacrifice_all(
+            PlayerAst::Target, captured(chosen, Zone::Battlefield),
+        )]
+    }));
+    effects
+}
+
+pub(super) fn return_exiled_pile_to_hand() -> Vec<EffectAst> {
+    let mut effects = partition(
+        ObjectFilter::tagged(CompilerReferenceTag::It.bind()),
+        Zone::Exile,
+        PlayerAst::You,
+    );
+    let opponent = CompilerReferenceTag::DivvyOpponent.bind();
+    effects.push(EffectAst::subject_verb_choose_player(
+        PlayerAst::You, PlayerFilter::Opponent, opponent.clone(), false, 0,
+    ));
+    effects.push(choose(PlayerFilter::TaggedPlayer(opponent.into()), |chosen, other| {
+        let mut union = ObjectFilter::default().in_zone(Zone::Exile);
+        union.any_of = vec![captured(chosen, Zone::Exile), captured(other, Zone::Exile)];
+        vec![EffectAst::subject_verb_move_all_to_zone(
+            TargetAst::Object(union, None, None),
+            Zone::Graveyard,
+            false,
+            ReturnControllerAst::Preserve,
+            false,
+            None,
+        ).with_tagged_destinations(vec![
+            (chosen.clone(), Zone::Hand),
+            (other.clone(), Zone::Graveyard),
+        ])]
+    }));
+    effects
+}

@@ -744,6 +744,17 @@ fn collect_candidates_in_zone(
                 .collect()
         }
         Zone::Graveyard => {
+            // An Aura referring to itself in a graveyard after its host
+            // died uses the object produced by its own subsequent SBA.
+            // Keep the owner restriction and never follow a later zone move.
+            if hidden_zone_filter.source && game.object(ctx.source).is_none()
+                && ctx.source_snapshot.as_ref().is_some_and(|source|
+                    source.zone == Zone::Battlefield && source.subtypes.contains(&crate::types::Subtype::Aura))
+                && let Some(&arrival) = game.zone_change_result_ids(ctx.source).first()
+            {
+                hidden_zone_filter.source = false;
+                hidden_zone_filter.specific = Some(arrival);
+            }
             let owner_ids =
                 graveyard_candidate_players(effect, game, ctx, &filter_ctx, chooser_id)?;
 
@@ -849,6 +860,27 @@ fn collect_candidates_in_zone(
                             .is_some_and(|obj| hidden_zone_filter.matches(obj, &filter_ctx, game))
                 })
                 .collect()
+        }
+        Zone::Exile if effect.filter.any_of.iter().any(|branch|
+            branch.zone == Some(Zone::Exile) && branch.has_search_stated_quality()) =>
+        {
+            // CR 406.3: a player who may inspect the face-down card can
+            // consider its printed characteristics without revealing it.
+            let mut eligible = Vec::new();
+            for id in game.objects_in_zone(search_zone) {
+                if game.is_face_down(id) {
+                    if game.can_player_look_at_face_down_exiled_card(id, chooser_id)
+                        && let Some(view) = game.hypothetical_face_up(id)
+                            .map_err(ExecutionError::ContinuousDiscovery)?
+                        && view.object(id).is_some_and(|obj| effect.filter.matches(obj, &filter_ctx, &view))
+                    {
+                        eligible.push(id);
+                    }
+                } else if game.object(id).is_some_and(|obj| effect.filter.matches(obj, &filter_ctx, game)) {
+                    eligible.push(id);
+                }
+            }
+            eligible
         }
         _ => game
             .objects_in_zone(search_zone)
@@ -2064,6 +2096,28 @@ pub(crate) fn run_choose_objects_with_outputs(
     game: &mut GameState,
     ctx: &mut ExecutionContext,
 ) -> Result<crate::effects::CompletedEffectOutputs, ExecutionError> {
+    // A reciprocal choice names the owner of the first selected card.
+    // If no opponent had an eligible card, the controller still appoints
+    // an opponent to choose from their graveyard.
+    if let PlayerFilter::AliasedOwnerOf(ObjectRef::Tagged(prior)) = &effect.chooser
+        && effect.zone == Some(Zone::Graveyard)
+        && effect.filter.owner == Some(PlayerFilter::You)
+        && let Some(first) = ctx.get_tagged_all(prior).cloned()
+        && first.iter().all(|card| card.zone == Zone::Graveyard
+            && game.are_opponents(ctx.controller, card.owner))
+    {
+        let mut choice = effect.clone();
+        if first.is_empty() {
+            choice.chooser = PlayerFilter::Opponent;
+        }
+        let result = run_choose_objects_phase_with_outputs(&choice, game, ctx, None, None)?;
+        if !ctx.decision_maker.awaiting_choice() {
+            // Retain each individual referent and a distinct plural group.
+            let group = format!("__joint_choices__{}", effect.tag.as_str());
+            ctx.set_tagged_objects(group, first);
+        }
+        return Ok(result);
+    }
     run_choose_objects_phase_with_outputs(effect, game, ctx, None, None)
 }
 
@@ -2223,7 +2277,10 @@ fn run_choose_objects_phase_with_outputs(
                         && effect.count_value.is_none()
                         && ctx.x_value.is_none()
                         && !effect.is_search;
-                    if candidates.is_empty() && !hidden_identity_choice && !inspect_private_pool {
+                    // An explicit “exactly N” choice cannot bind a partial group.
+                    let impossible_group = effect.count.explicit_exactly
+                        && !effect.is_search && candidates.len() < effect.count.min;
+                    if (candidates.is_empty() || impossible_group) && !hidden_identity_choice && !inspect_private_pool {
                         if binds_undefined_x {
                             ctx.x_value = Some(0);
                         }
@@ -2638,15 +2695,43 @@ fn run_choose_objects_phase_with_outputs(
                     let chosen = if let Some(constraint) = aggregate_constraint.clone()
                         && !chose_placeholder
                     {
-                        normalize_chosen_aggregate_constraint(
-                            game,
-                            chosen,
-                            &candidates,
-                            min,
-                            max,
-                            !allow_hidden_partial,
-                            constraint,
-                        )
+                        if effect.filter.castable_face_match
+                            && constraint.metric == crate::effect::ChoiceAggregateMetric::ManaValue
+                            && let crate::effect::Value::Fixed(limit) = constraint.maximum.unhinted()
+                        {
+                            // Keep a set if at least one choice of eligible
+                            // faces fits. Each cast checks its actual face
+                            // against the remaining budget.
+                            let mut budget = *limit;
+                            let filter_ctx = ctx.filter_context(game);
+                            let mut filter = effect.filter.clone();
+                            filter.castable_face_match = false;
+                            chosen.into_iter().filter(|id| {
+                                let Some(card) = game.object(*id) else { return false };
+                                let front = card.projected_front_half();
+                                let back = crate::decision::spell_view_for_split_other_half_cast(game, card);
+                                let cost = std::iter::once(front.as_ref().unwrap_or(card)).chain(back.iter())
+                                    .filter(|face| !face.is_land() && filter.matches_snapshot(
+                                        &ObjectSnapshot::from_object(face, game), &filter_ctx, game))
+                                    .map(crate::filter::object_mana_value_for_filter).min();
+                                if let Some(cost) = cost && cost <= budget {
+                                    budget -= cost;
+                                    true
+                                } else {
+                                    false
+                                }
+                            }).collect()
+                        } else {
+                            normalize_chosen_aggregate_constraint(
+                                game,
+                                chosen,
+                                &candidates,
+                                min,
+                                max,
+                                !allow_hidden_partial,
+                                constraint,
+                            )
+                        }
                     } else {
                         chosen
                     };

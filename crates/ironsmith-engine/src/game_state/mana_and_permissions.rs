@@ -1492,11 +1492,16 @@ impl GameState {
             .into_iter()
             .filter(|&id| {
                 self.object(id).is_some()
-                    && (controller_changed.contains(&id)
+                    && ((controller_changed.contains(&id)
+                        && !self.combat_transients.pending_attacker_controllers.get(&id)
+                            .is_some_and(|player| self.current_controller(id) == Some(*player)))
                         || !self.object_has_card_type(id, crate::types::CardType::Creature)
                         || self.object_has_card_type(id, crate::types::CardType::Battle))
             })
             .collect::<Vec<_>>();
+        if !self.combat_transients.pending_attacker_controllers.is_empty() {
+            self.combat_transients_mut().pending_attacker_controllers.clear();
+        }
         for id in removed {
             self.remove_object_from_combat(id);
         }
@@ -2819,9 +2824,9 @@ impl GameState {
     }
 
     pub fn mark_room_fully_unlocked(&mut self, object_id: ObjectId) {
-        self.battlefield_flags_mut()
-            .fully_unlocked_rooms
-            .insert(object_id);
+        if self.battlefield_flags_mut().fully_unlocked_rooms.insert(object_id) {
+            self.mark_continuous_state_dirty();
+        }
     }
 
     /// CR 709.5c: lock the only unlocked door of a Room, leaving it with
@@ -6353,7 +6358,12 @@ impl GameState {
                 .try_shared_object_snapshot_with_calculated_characteristics_and_effects(
                     object, &effects,
                 )?;
-            if snapshot
+            // A suppressed trigger needs a pre-event snapshot too. Otherwise
+            // post-event discovery sees the restored ability when the source
+            // of the ability loss leaves (CR 603.10a).
+            if object.abilities.iter().chain(object.counters.occurrence_abilities())
+                .any(|ability| Self::ability_is_trigger_lookback_relevant(ability, object.zone))
+                || snapshot
                 .abilities
                 .iter()
                 .any(|ability| Self::ability_is_trigger_lookback_relevant(ability, snapshot.zone))

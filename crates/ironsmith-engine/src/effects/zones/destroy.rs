@@ -294,7 +294,17 @@ pub(crate) fn execute_simultaneous_destroy_with_outputs(
             } else {
                 spec
             };
-            let selected_objects = match resolve_objects_for_effect(game, ctx, spec) {
+            // "Destroy that permanent" refers to the exact source of a
+            // countered ability. It was never a target of the instruction.
+            let selected = if let ChooseSpec::Tagged(tag) = spec.base()
+                && let Some(sources) = ctx.get_tagged_all(format!("__countered_source__{}", tag.as_str()))
+            {
+                Ok(sources.iter().map(|source| source.object_id)
+                    .filter(|id| game.battlefield.contains(id)).collect())
+            } else {
+                resolve_objects_for_effect(game, ctx, spec)
+            };
+            let selected_objects = match selected {
                 Ok(objects) => objects,
                 Err(ExecutionError::InvalidTarget) => {
                     return Ok(crate::effects::CompletedEffectOutputs::aggregate_only(

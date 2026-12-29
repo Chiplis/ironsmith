@@ -1427,6 +1427,12 @@ pub fn apply_attacker_declarations_with_dm(
     if decision_maker.awaiting_choice() {
         return Ok(());
     }
+    // Moving into declare attackers can invalidate the continuous view.
+    // Reestablish layer-two control (including Auras) before filtering
+    // attackers by active player or deriving their legal defenders.
+    if !game.continuous_state_is_clean() {
+        game.refresh_continuous_state().map_err(crate::effects::ExecutionError::ContinuousDiscovery)?;
+    }
     let prepared = prepare_attacker_declarations(game, combat, declarations)?;
     let face_up_checkpoint = game.clone();
     match prepare_attackers_to_tap_face_up(game, &prepared, decision_maker) {

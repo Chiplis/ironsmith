@@ -1,10 +1,8 @@
 //! "You may have creatures you control assign their combat damage this turn as
 //! though they weren't blocked." (Predatory Focus)
 //!
-//! A resolving grant of the unblocked-assignment permission (CR 510.1c) to the
-//! creatures you control until end of turn; the affected set is locked in as
-//! the spell resolves (CR 611.2c). The choice is still made per creature as
-//! combat damage is assigned, by that creature's controller.
+//! The controller chooses once at resolution. If accepted, the assignment
+//! rule applies to all their creatures for the turn, including later arrivals.
 
 use crate::word_primitives::WordWindows as _;
 use super::dispatch_entry::SentenceInput;
@@ -38,12 +36,14 @@ pub(super) fn open(
     let grant = EffectAst::subject_verb_grant_abilities_all(
         filter,
         vec![GrantedAbilityAst::StaticAbility(Box::new(StaticAbilityAst::Static(
-            StaticAbility::may_assign_damage_as_unblocked(),
+            StaticAbility::assigns_damage_as_unblocked(),
         )))],
         Until::EndOfTurn,
     );
     Ok(Some(AssignUnblockedGroup {
-        effects: vec![grant],
+        effects: vec![EffectAst::Permissions(
+            crate::cards::builders::PermissionEffectAst::May { effects: vec![grant] },
+        )],
         first_sentence: sentence_idx,
         consumed: 1,
     }))

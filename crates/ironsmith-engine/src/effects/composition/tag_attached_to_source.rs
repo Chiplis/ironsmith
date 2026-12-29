@@ -38,8 +38,13 @@ impl crate::effects::ResolutionPreludeBinding for TagAttachedToSourceEffect {
         // a new object in another zone.  In that case the source ID no longer
         // exists, so use the trigger's battlefield LKI to remember what the
         // Aura or Equipment was attached to as it left.
-        let attached_target = ctx.get_tagged(format!("__step_host__{}", self.tag.as_str()))
-            .map(|host| crate::object::AttachmentTarget::Object(host.object_id))
+        // “Enters attached to” names the host in the entry event, even
+        // if the Aura changes hosts before the ability resolves.
+        let entered_host = self.entered_attached_host_surface.and_then(|_| {
+            ctx.source_snapshot.as_ref().and_then(|source| source.attached_to)
+        });
+        let attached_target = entered_host.or_else(|| ctx.get_tagged(format!("__step_host__{}", self.tag.as_str()))
+            .map(|host| crate::object::AttachmentTarget::Object(host.object_id)))
             .or_else(|| crate::effects::helpers::source_attachment_target_with_lki(
                 game,
                 ctx.source,

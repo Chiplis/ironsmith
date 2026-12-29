@@ -2179,7 +2179,7 @@ pub fn graveyard_cast_with_exile_replacement_surface(
     cast_from_your_graveyard: bool,
 ) -> Result<Option<Vec<EffectAst>>, CardTextError> {
     graveyard_cast_with_exile_replacement_and_surcharge(
-        first, shape, cast_this_way, cast_from_your_graveyard, None,
+        first, shape, cast_this_way, cast_from_your_graveyard, None, false,
     )
 }
 
@@ -2191,6 +2191,7 @@ pub fn graveyard_cast_with_exile_replacement_and_surcharge(
     cast_this_way: bool,
     cast_from_your_graveyard: bool,
     unless_targets_surcharge: Option<(crate::mana::ManaCost, ObjectFilter)>,
+    instant_or_sorcery_rider: bool,
 ) -> Result<Option<Vec<EffectAst>>, CardTextError> {
     // Keep the participant binder around the entire target/cast/replacement
     // procedure. Its target's "that player" is local to this iteration.
@@ -2200,7 +2201,7 @@ pub fn graveyard_cast_with_exile_replacement_and_surcharge(
         let body = trim_commas(&first[start..]);
         return Ok(graveyard_cast_with_exile_replacement_and_surcharge(
             &body, shape, cast_this_way, cast_from_your_graveyard,
-            unless_targets_surcharge,
+            unless_targets_surcharge, instant_or_sorcery_rider,
         )?.map(|effects| vec![EffectAst::ForEach(ForEachEffectAst::ForEachOpponent { effects })]));
     }
     // "you may cast a spell from each opponent's graveyard without paying its
@@ -2471,6 +2472,10 @@ pub fn graveyard_cast_with_exile_replacement_and_surcharge(
     );
     if shape.replacement_to_your_graveyard {
         replacement_filter = replacement_filter.owned_by(PlayerFilter::You);
+    }
+
+    if instant_or_sorcery_rider {
+        replacement_filter.card_types = vec![CardType::Instant, CardType::Sorcery];
     }
 
     // CR 601.3e: "cast an instant or sorcery spell with mana value ..."

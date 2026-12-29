@@ -1280,28 +1280,36 @@ fn middle(c: &Case) {
             let y = land(&mut g, "Pacifism", B);
             attach(&mut g, y, x);
             announce(&mut g, s, 2, vec![P(B)]);
-            struct Split(ObjectId, bool);
+            struct Split(ObjectId, bool, bool);
             impl DecisionMaker for Split {
-                fn decide_partition(
+                fn decide_objects(
                     &mut self,
                     _: &GameState,
-                    c: &ironsmith::decisions::context::PartitionContext,
+                    c: &ironsmith::decisions::context::SelectObjectsContext,
                 ) -> Vec<ObjectId> {
                     assert_eq!(c.player, A);
-                    assert_eq!(c.cards.len(), 2);
+                    assert_eq!(c.candidates.iter().filter(|o| o.legal).count(), 2);
+                    assert!(c.candidates.iter().any(|o| o.id == self.0 && o.legal));
                     self.1 = true;
                     vec![self.0]
                 }
-                fn decide_boolean(&mut self, _: &GameState, c: &BooleanContext) -> bool {
+                fn decide_options(
+                    &mut self,
+                    _: &GameState,
+                    c: &ironsmith::decisions::context::SelectOptionsContext,
+                ) -> Vec<usize> {
                     assert_eq!(c.player, B);
-                    true
+                    assert_eq!(c.options.iter().filter(|o| o.legal).count(), 2);
+                    self.2 = true;
+                    vec![0]
                 }
             }
-            let mut split = Split(y, false);
+            let mut split = Split(y, false, false);
             resolve_stack_entry_with(&mut g, &mut split)
                 .unwrap()
                 .expect_complete();
-            assert!(split.1, "no partition choice offered");
+            assert!(split.1 && split.2, "both players must make their pile decisions");
+            assert!(!g.battlefield.contains(&y), "the chosen pile held the Aura");
             assert_eq!(
                 usize::from(g.battlefield.contains(&x)) + usize::from(g.battlefield.contains(&y)),
                 1

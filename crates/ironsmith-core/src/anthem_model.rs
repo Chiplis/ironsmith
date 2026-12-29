@@ -81,6 +81,10 @@ pub enum AnthemCountExpression {
     /// The source's current power ("as long as Kianne's power is even",
     /// Kianne, Corrupted Memory). Appended.
     SourcePower,
+    /// Count every completion, including repeated visits to the same dungeon.
+    CompletedDungeons,
+    /// Count each completed dungeon name only once.
+    DifferentlyNamedCompletedDungeons,
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]

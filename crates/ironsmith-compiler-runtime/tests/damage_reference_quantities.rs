@@ -352,7 +352,7 @@ fn destruction_quantities_read_calculated_departure_power_only_when_the_creature
 }
 
 #[test]
-fn returned_card_quantity_reads_the_current_hand_object_after_the_legal_move() {
+fn returned_card_quantity_uses_the_power_last_seen_in_the_graveyard() {
     for definition in definitions("Morgue Burst") {
         let mut game = game();
         let creature = compile_to_runtime_definition("Graveyard-count creature", "Mana cost: {3}\nType: Creature — Lhurgoyf\nPower/Toughness: */*\nThis creature's power and toughness are each equal to the number of creature cards in all graveyards.", false).unwrap();
@@ -376,8 +376,8 @@ fn returned_card_quantity_reads_the_current_hand_object_after_the_legal_move() {
         assert_eq!(game.object(hand_object).unwrap().zone, Zone::Hand);
         assert_eq!(
             game.player(B).unwrap().life,
-            18,
-            "power after returning is two, not the graveyard snapshot's three"
+            17,
+            "Morgue Burst's ruling uses the power last seen in the graveyard, three, not two in hand"
         );
     }
 }

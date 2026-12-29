@@ -1908,7 +1908,22 @@ impl Object {
         self.abilities_mut().extend(other.abilities.iter().cloned());
 
         let mut effects = self.spell_effect_owned().unwrap_or_default();
-        effects.extend(other.spell_effect.clone().unwrap_or_default());
+        let mut right = other.spell_effect.clone().unwrap_or_default();
+        // CR 702.102: each half supplies independent target occurrences,
+        // even if both halves happen to use the same target filter.
+        if !effects.is_empty() && !right.is_empty() && other.has_fuse {
+            let mut segments = std::mem::take(&mut right.segments);
+            if let Some(first) = segments.iter_mut().find(|segment| !segment.default_effects.is_empty()) {
+                first.default_effects[0].begin_fused_half();
+                for branch in &mut first.self_replacements {
+                    if let Some(effect) = branch.replacement_effects.first_mut() {
+                        effect.begin_fused_half();
+                    }
+                }
+            }
+            right.replace_segments(segments);
+        }
+        effects.extend(right);
         self.spell_effect = Some(effects.into());
         self.aura_attach_filter = None;
         self.bestow_cast_state = None;

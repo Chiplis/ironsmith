@@ -1403,6 +1403,10 @@ fn subject_verb_action_value(action: &SubjectVerbActionAst) -> Option<&Value> {
             ..
         })
         | SubjectVerbActionAst::Stack(StackActionAst::CopySpell { count: amount, .. })
+        | SubjectVerbActionAst::Stack(StackActionAst::ReduceMatchingSpellCostThisTurn {
+            reduction: amount,
+            ..
+        })
         | SubjectVerbActionAst::Counters(CounterActionAst::PutCounters { count: amount, .. })
         | SubjectVerbActionAst::Counters(CounterActionAst::PutCounterChoice {
             count: amount,
@@ -1573,7 +1577,6 @@ fn subject_verb_action_value(action: &SubjectVerbActionAst) -> Option<&Value> {
         | SubjectVerbActionAst::Control(ControlActionAst::ControlPlayer { .. })
         | SubjectVerbActionAst::Stack(StackActionAst::ReduceNextSpellCostThisTurn { .. })
         | SubjectVerbActionAst::Stack(StackActionAst::FreeCastNextSpellThisTurn { .. })
-        | SubjectVerbActionAst::Stack(StackActionAst::ReduceMatchingSpellCostThisTurn { .. })
         | SubjectVerbActionAst::Grants(GrantActionAst::GrantNextSpellAbilityThisTurn { .. })
         | SubjectVerbActionAst::KeywordActions(KeywordActionAst::RingTemptsYou)
         | SubjectVerbActionAst::KeywordActions(KeywordActionAst::VentureIntoDungeon { .. })

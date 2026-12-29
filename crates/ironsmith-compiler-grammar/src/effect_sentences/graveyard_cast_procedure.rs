@@ -22,6 +22,7 @@ pub(super) struct GraveyardCastGroup {
     when_result: bool,
     /// The rider read "If an instant or sorcery spell cast this way ...".
     cast_this_way: bool,
+    instant_or_sorcery_rider: bool,
     /// The rider specifically says "cast from your graveyard this way".
     cast_from_your_graveyard: bool,
     /// No exile rider follows the permission.
@@ -182,6 +183,9 @@ pub(super) fn open(
         shape,
         when_result,
         cast_this_way,
+        instant_or_sorcery_rider: crate::word_primitives::sequence_occurs(
+            &rider_words, &["instant", "or", "sorcery", "spell"],
+        ),
         cast_from_your_graveyard,
         replaced: permission_only,
         permission_only,
@@ -227,6 +231,7 @@ pub(super) fn finish(group: GraveyardCastGroup) -> Vec<EffectAst> {
         group.cast_this_way,
         group.cast_from_your_graveyard,
         group.surcharge.clone(),
+        group.instant_or_sorcery_rider,
     )
     .ok()
     .flatten()

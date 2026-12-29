@@ -412,9 +412,10 @@ fn picker(c: &Case) {
                     resolve(&mut printed);
                     assert!(printed.object_has_ability(arrived, &SA::menace()));
                 }
-                // Check Bog Badger's actual effect. A granted sticker
-                // trigger on the same object is a separate issue.
+                // Neither the unpaid printed kicker nor a paid sticker
+                // kicker creates an entry trigger here.
                 let q = pending(&mut g, body);
+                assert!(q.entries.is_empty());
                 stack(&mut g, q, None);
                 while !g.stack.is_empty() {
                     resolve(&mut g);
@@ -472,7 +473,7 @@ fn letters(c: &Case) {
         }
         resolve(&mut g);
         if fire {
-            assert_eq!(g.player(B).unwrap().life, 17);
+            assert_eq!(g.player(B).unwrap().life, 17, "source left = {leave}");
         } else {
             assert!(g.is_tapped(x) && g.is_tapped(y));
             assert!(!g.is_tapped(_third));

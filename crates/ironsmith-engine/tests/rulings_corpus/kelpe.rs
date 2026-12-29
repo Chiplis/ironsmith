@@ -722,6 +722,9 @@ fn middle(c: &Case) {
             enter(&mut g, c);
             let host = make(&mut g, A, F, Creature);
             let aura = real(&mut g, "Holy Strength", A, F);
+            // The original Aura needs a legal host through the SBA
+            // checkpoint or its own death puts another trigger on top.
+            attach(&mut g, aura, host);
             let x = real(&mut g, "Grizzly Bears", A, F);
             let k = key(&g, x);
             super::prepare::copy_as(&mut g, x, aura);
@@ -729,6 +732,8 @@ fn middle(c: &Case) {
             attach(&mut g, x, host);
             move_to(&mut g, x, G);
             queued(&mut g);
+            assert_eq!(g.stack.len(), 1);
+            assert!(g.battlefield.contains(&aura));
             done(&mut g);
             assert_eq!(zone(&g, k), X);
             fund(&mut g, "1g");

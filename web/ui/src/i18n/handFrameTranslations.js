@@ -13,6 +13,11 @@ const viewKey = (locale, card) => JSON.stringify([locale, card.name, card.type_l
 // Retain only the translated fields. The dealt card may have a different
 // live price or stats from the original deck entry.
 export async function warmLocalizedHandFrame(card, locale) {
+  if (card.card_faces?.length) {
+    const card_faces = await Promise.all(card.card_faces.map(face => warmLocalizedHandFrame(face, locale)));
+    const top = card.card_faces.findIndex(face => face.name === card.name);
+    return { ...card, card_faces, ...(top >= 0 ? { name: card_faces[top].name } : {}) };
+  }
   const key = viewKey(locale, card);
   if (!warmedViews.has(key)) {
     const view = await loadTranslatedCardView(locale, {

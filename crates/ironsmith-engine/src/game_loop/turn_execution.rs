@@ -565,6 +565,26 @@ fn can_batch_combat_damage_trigger_events(game: &GameState) -> bool {
         && !matches!(game.player_speed(game.turn.active_player), Some(1..=3))
 }
 
+/// CR 510.2: match exact losses against the whole simultaneous result
+/// for each player, preserving the individual source receipts for history.
+pub(super) fn bind_combat_life_loss_totals<'a>(
+    events: impl Iterator<Item = &'a mut TriggerEvent>,
+) {
+    let mut totals = std::collections::HashMap::new();
+    let mut losses = Vec::new();
+    for event in events {
+        if let Some(loss) = event.downcast::<LifeLossEvent>().filter(|loss| loss.from_damage) {
+            *totals.entry(loss.player).or_insert(0u64) += u64::from(loss.amount);
+            losses.push(event);
+        }
+    }
+    for event in losses {
+        let mut loss = event.downcast::<LifeLossEvent>().expect("collected life loss").clone();
+        loss.combat_total = totals.get(&loss.player).copied();
+        *event = event.with_inner_event(loss);
+    }
+}
+
 /// Freeze the whole completed combat occurrence. Shared by publication and
 /// the before-additions capture owner, so thresholds and object identities
 /// remain identical through either route.
@@ -572,6 +592,9 @@ pub(super) fn prepare_combat_damage_receipts(
     game: &mut GameState,
     events: &mut [CombatDamageEvent],
 ) {
+    bind_combat_life_loss_totals(events.iter_mut()
+        .filter_map(|event| event.consequence_outcome.as_mut())
+        .flat_map(|outcome| outcome.events.iter_mut()));
     if events
         .iter()
         .all(|event| event.amount == 0 || event.damage_receipt.is_some())

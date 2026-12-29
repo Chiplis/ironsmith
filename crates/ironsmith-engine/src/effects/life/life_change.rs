@@ -480,9 +480,16 @@ fn commit_resolved_life_change(
             return Ok(EffectOutcome::count(0));
         }
         let actual = game.gain_life(gain.player, gain.amount);
+        let mut committed = gain.with_amount(actual);
+        if let Some(spell) = ctx.cause.resolving_spell
+            && gain.source != Some(spell)
+            && gain.effect_controller.is_none()
+        {
+            committed.instructing_spell = crate::snapshot::ObjectSnapshot::from_object_id(game, spell).map(Box::new);
+        }
         (
             actual,
-            TriggerEvent::new_with_provenance(gain.with_amount(actual), provenance),
+            TriggerEvent::new_with_provenance(committed, provenance),
         )
     } else if let Some(loss) = downcast_event::<LifeLossEvent>(event.inner()) {
         if loss.amount == 0 {

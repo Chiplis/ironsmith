@@ -172,6 +172,9 @@ fn advance_priority_unrecorded(
             }
             return Err(error);
         }
+        if game.mandatory_loop_draw_pending() {
+            return finish_mandatory_loop_draw(game, decision_maker);
+        }
         // CR 610.3c: an exile-until duration that ended where no player could be
         // asked (a cost payment, the monarch changing, a default-chooser drain)
         // returns its cards now, before anyone receives priority, with the

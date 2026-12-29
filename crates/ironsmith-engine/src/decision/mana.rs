@@ -2245,7 +2245,23 @@ where
                     })
                     .unwrap_or(0);
 
-                for x_value in 0..=max_x {
+                // A target-dependent reduction may pay generic X pips. Use
+                // the possible discount only as a search bound, then require
+                // a legal, payable target at each additional X.
+                let target_discount = if combined_cost.is_some_and(|cost| cost.has_x()) {
+                    proposal.abilities.iter().filter_map(|ability| {
+                        let AbilityKind::Static(rule) = &ability.kind else { return None };
+                        let discount = rule.this_spell_cost_reduction()?;
+                        matches!(&discount.condition,
+                            crate::static_abilities::ThisSpellCostCondition::TargetsObject(_)
+                            | crate::static_abilities::ThisSpellCostCondition::TargetsPlayer(_)
+                            | crate::static_abilities::ThisSpellCostCondition::TargetsObjectWhoseControllerHasCardsInGraveyardOrMore { .. }
+                        ).then(|| resolve_this_spell_cost_reduction_value(
+                            hypothetical, player, &proposal, discount,
+                        ).max(0) as u32)
+                    }).fold(0u32, u32::saturating_add)
+                } else { 0 };
+                for x_value in 0..=max_x.saturating_add(target_discount) {
                     // Paying a larger X never takes less mana, so X = 0 decides
                     // whether this proposal can be afforded at all. Larger values are
                     // still offered to the predicate (a target can depend on X) but
@@ -2341,6 +2357,15 @@ where
                         return Break(false);
                     }
                     let x_view = DerivedGameView::new(&x_game);
+                    if x_value > max_x {
+                        let Some(base) = combined_cost else { continue };
+                        let locked = mana_cost_with_locked_x_and_generic_reduction(base, x_value, 0);
+                        if !affordable_with_target_dependent_reduction(
+                            &x_game, player, &x_proposal, &locked, casting_method, &x_view,
+                        ) {
+                            continue;
+                        }
+                    }
                     if predicate(&x_game, &x_proposal, effective_cost.as_ref(), &x_view) {
                         return Break(true);
                     }
@@ -2858,7 +2883,11 @@ pub(crate) fn spell_cast_restrictions_allow(
                     .timing
                     .is_none_or(|timing| this_spell_cast_timing_allows(game, player, timing))
                     && crate::condition_eval::evaluate_condition_cast_time(
-                        game, condition, player, spell.id,
+                        // CR 601.2e checks conditions after the proposed spell
+                        // leaves its previous zone. SourceIsInZone above is
+                        // explicitly an origin restriction.
+                        &game_for_spell_characteristics(game, spell, player),
+                        condition, player, spell.id,
                     );
             }
             this_spell_cast_restriction_allows(game, player, &kind)
@@ -4717,6 +4746,7 @@ fn mana_cost_can_be_paid_by_caster_or_assist_with_view(
     } else {
         0
     };
+    let minimum = minimum.max(crate::grant_registry::permission_minimum_x(game, caster, spell, method));
     mana_cost_can_be_paid_by_caster_or_assist_with_view_at_x(game, caster, spell.id, cost, minimum, view, Some((spell, method)))
 }
 
@@ -4990,7 +5020,14 @@ pub(crate) fn can_cast_spell_with_context(
         let prices = view.granted_alternative_casts_for_card_view(
             spell.id, spell_for_checks, *zone, player,
         );
-        if prices.iter().any(|price| price.source_id == *source) {
+        // Only the exact derived origin paying the normal mana cost
+        // can be combined with this printed alternative.
+        let printed_origin = matches!(casting_method, CastingMethod::ExactPermission { .. })
+            && crate::alternative_cast::play_permission::resolve_method(game, player, spell, casting_method)
+                .is_ok_and(|grant| grant.as_ref().and_then(
+                    crate::alternative_cast::play_permission::printed_price_permission,
+                ).is_some());
+        if !printed_origin && prices.iter().any(|price| price.source_id == *source) {
             let permissions = view.granted_play_from_for_card_view(
                 spell.id, spell_for_checks, *zone, player,
             );
@@ -5089,6 +5126,17 @@ pub(crate) fn can_cast_spell_with_context(
 
     let commander_tax_life = commander_tax_life_payment_amount(game, spell, spell.zone);
     let mut additional_costs = spell_for_checks.additional_non_mana_costs();
+    if spell.zone != Zone::Stack
+        && matches!(casting_method.origin_method(), CastingMethod::FaceDownPlayFrom { .. })
+        && matches!(casting_method, CastingMethod::ExactPermission { .. })
+    {
+        let Ok(Some(grant)) = crate::alternative_cast::play_permission::resolve_method(
+            game, player, spell, casting_method,
+        ) else { return false; };
+        if let Some(cost) = crate::alternative_cast::play_permission::face_down_permission_cost(&grant) {
+            additional_costs.extend(cost.non_mana_costs().cloned());
+        }
+    }
     // CR 601.2f-h / 119.4: a zone permission's selected price ("pay life
     // equal to its mana value rather than pay its mana cost" — Valgavoth,
     // Bolas's Citadel) is part of the total cost; its non-mana components
@@ -5964,7 +6012,10 @@ fn affordable_with_target_dependent_reduction(
     casting_method: &CastingMethod,
     view: &DerivedGameView<'_>,
 ) -> bool {
-    if view.battlefield_spell_cost_modifier_sources().is_empty() {
+    if view.battlefield_spell_cost_modifier_sources().is_empty()
+        && !spell.abilities.iter().any(|ability| matches!(&ability.kind,
+            AbilityKind::Static(rule) if rule.this_spell_cost_reduction().is_some()))
+    {
         return false;
     }
     let Some(program) = spell.spell_effect.as_deref() else {
@@ -7970,7 +8021,7 @@ pub(crate) fn collect_spell_cost_modifiers(
     for (static_ability, functions_in_current_zone) in own_statics.chain(
         granted_cost_abilities
             .iter()
-            .map(|static_ability| (static_ability, false)),
+            .map(|static_ability| (static_ability, static_ability.cost_reduction().is_some())),
     ) {
         if let Some(reduction) = static_ability.this_spell_cost_reduction() {
             let casting_method_matches = reduction.alternative_cast.is_none_or(|kind| {
@@ -8381,7 +8432,8 @@ pub(crate) fn resolve_this_spell_cost_reduction_value(
 /// "This spell costs {N} less to cast for each <object> <action> this way"
 /// reduction counts once that cost is paid: sacrifices (Torgaar, Dargo) and
 /// taps (Explosive Singularity).
-const COST_PAYMENT_METRIC_ACTIONS: [ironsmith_core::PriorEffectAction; 4] = [
+const COST_PAYMENT_METRIC_ACTIONS: [ironsmith_core::PriorEffectAction; 5] = [
+    ironsmith_core::PriorEffectAction::Removed,
     ironsmith_core::PriorEffectAction::Sacrificed,
     ironsmith_core::PriorEffectAction::Tapped,
     ironsmith_core::PriorEffectAction::Exiled,
@@ -8560,6 +8612,19 @@ fn max_cost_payment_sacrifice_reduction_for_selection(
     costs.extend(spell.optional_costs.iter().enumerate()
         .filter(|(index, _)| !only_selected_optional_costs || spell.optional_costs_paid.was_paid(*index))
         .flat_map(|(_, optional)| optional.cost.non_mana_costs().cloned()));
+    let mut removable = 0i32;
+    for cost in &costs {
+        if let Some(remove) = cost.effect_ref().and_then(|effect|
+            effect.downcast_ref::<crate::effects::counters::RemoveAnyCountersAmongEffect>())
+        {
+            let available = crate::effects::counters::total_available_with_tags(
+                remove, game, spell.id, player, &Default::default(),
+            );
+            removable = removable.saturating_add(
+                available.min(u64::from(remove.count)).min(i32::MAX as u64) as i32,
+            );
+        }
+    }
     for cost in costs {
         if let Some(effect) = cost.effect_ref() {
             collect_cost_choices(effect, &mut choices);
@@ -8609,7 +8674,7 @@ fn max_cost_payment_sacrifice_reduction_for_selection(
             choose.count.max.map_or(available, |max| available.min(max))
         })
         .sum::<usize>() as i32;
-    if sacrificable == 0 && !metric_actions.contains(&ironsmith_core::PriorEffectAction::Exiled) {
+    if sacrificable == 0 && removable == 0 && !metric_actions.contains(&ironsmith_core::PriorEffectAction::Exiled) {
         return 0;
     }
     let mut dm = SelectFirstDecisionMaker;
@@ -8617,6 +8682,9 @@ fn max_cost_payment_sacrifice_reduction_for_selection(
     let mut total = 0u32;
     for reduction in spell_cost_payment_sacrifice_reductions(spell) {
         let best = substitute_cost_payment_sacrifice_metric(&reduction.reduction, &|query| {
+            if query.action == Some(ironsmith_core::PriorEffectAction::Removed) {
+                return crate::effect::Value::Fixed(removable);
+            }
             crate::effect::Value::Fixed(exile_payment_preview::maximum(game, player, spell, only_selected_optional_costs, query)
                 .or_else(|| payment_characteristic_preview::maximum(game, player, spell.id, &choices, &tap_tags, query))
                 .unwrap_or(sacrificable))
@@ -8701,6 +8769,14 @@ pub(crate) fn cost_payment_sacrifice_reduction(
     let mut total = 0u32;
     for reduction in spell_cost_payment_sacrifice_reductions(spell) {
         let paid = substitute_cost_payment_sacrifice_metric(&reduction.reduction, &|query| {
+            if query.action == Some(ironsmith_core::PriorEffectAction::Removed) {
+                let total = outcomes.values().filter(|outcome|
+                    crate::effects::outcome_recording::action_objects(
+                        outcome.instruction_result(), ironsmith_core::PriorEffectAction::Removed, None,
+                    ).is_some()
+                ).fold(0i64, |sum, outcome| sum.saturating_add(outcome.instruction_result().count_or_zero()));
+                return crate::effect::Value::Fixed(total.clamp(0, i64::from(i32::MAX)) as i32);
+            }
             // The sacrificed objects' memory is last-known information; the
             // query's zone names where they were, not where they are now.
             let mut query = query.clone();
@@ -9112,7 +9188,7 @@ pub(crate) fn spell_granted_cost_static_abilities(
     let mut granted = spell.temporary_static_ability_grants.iter()
         .filter(|grant|grant.expires_end_of_turn.is_none())
         .filter_map(|grant|grant.ability_payload.as_ref())
-        .filter(|ability|ability.this_spell_cost_reduction().is_some())
+        .filter(|ability| ability.this_spell_cost_reduction().is_some() || ability.cost_reduction().is_some())
         .cloned().collect::<Vec<_>>();
     // Cost checks for convoke, delve and improvise share this scan. A
     // settled view with no ability-changing effects can rule it out from
@@ -9134,6 +9210,7 @@ pub(crate) fn spell_granted_cost_static_abilities(
             .filter_map(|ability| match ability.kind {
                 crate::ability::AbilityKind::Static(static_ability)
                     if static_ability.this_spell_cost_reduction().is_some()
+                        || static_ability.cost_reduction().is_some()
                         || static_ability.id() == crate::static_abilities::StaticAbilityId::AffinityForArtifacts
                         => Some(static_ability),
                 _ => None,

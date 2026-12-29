@@ -7,7 +7,7 @@ use crate::effects::EffectExecutor;
 use crate::effects::{ExecutionContext, ExecutionError};
 use crate::game_state::GameState;
 use crate::ids::{ObjectId, PlayerId};
-use crate::types::{CardType, Subtype};
+use crate::types::Subtype;
 
 pub use ironsmith_core::{
     GrantLoyaltyActivationAllowanceEffect, LoyaltyActivationAllowance, LoyaltyActivationScope,
@@ -23,6 +23,10 @@ fn allowance_name(allowance: LoyaltyActivationAllowance) -> &'static str {
 
 fn object_counter(allowance: LoyaltyActivationAllowance, object: ObjectId) -> String {
     format!("loyalty_allowance:{}:object:{}", allowance_name(allowance), object.0)
+}
+
+pub(crate) fn ability_allowance_counter(object: ObjectId, index: usize) -> String {
+    format!("loyalty_allowance:extra:ability:{}:{index}", object.0)
 }
 
 fn player_counter(
@@ -92,25 +96,24 @@ impl EffectExecutor for GrantLoyaltyActivationAllowanceEffect {
                 LoyaltyActivationScope::Source => {
                     let source = crate::effects::helpers::resolve_source_object_id(game, ctx)
                         .unwrap_or(ctx.source);
-                    game.increment_named_turn_counter(object_counter(self.allowance, source));
+                    // A source's own loyalty ability can grant itself more
+                    // uses without also enabling a different granted ability.
+                    if self.allowance == LoyaltyActivationAllowance::ExtraActivation
+                        && let Some(index) = ctx.ability_index
+                        && game.current_ability(source, index).is_some_and(|ability|
+                            matches!(&ability.kind, crate::ability::AbilityKind::Activated(a) if a.is_loyalty_ability()))
+                    {
+                        game.increment_named_turn_counter(ability_allowance_counter(source, index));
+                    } else {
+                        game.increment_named_turn_counter(object_counter(self.allowance, source));
+                    }
                 }
                 LoyaltyActivationScope::EachControlledPlaneswalkerNow => {
-                    let planeswalkers = game
-                        .battlefield
-                        .iter()
-                        .copied()
-                        .filter(|id| {
-                            game.object(*id)
-                                .is_some_and(|object| game.controller_of(object) == ctx.controller)
-                                && game.object_has_card_type(*id, CardType::Planeswalker)
-                        })
-                        .collect::<Vec<_>>();
-                    for planeswalker in planeswalkers {
-                        game.increment_named_turn_counter(object_counter(
-                            self.allowance,
-                            planeswalker,
-                        ));
-                    }
+                    // CR 611.2c: this modifies the rules for activating
+                    // abilities, including on later arrivals this turn.
+                    game.increment_named_turn_counter(player_counter(
+                        self.allowance, ctx.controller, None,
+                    ));
                 }
                 LoyaltyActivationScope::ControlledPlaneswalkers { subtype } => {
                     game.increment_named_turn_counter(player_counter(
@@ -131,7 +134,7 @@ mod targeted_allowance_tests {
     #[test]
     fn ordinary_object_operand_grants_only_its_exact_recipient_incarnation(){
         let mut game=crate::tests::test_helpers::setup_two_player_game();let player=PlayerId(0);
-        let definition=crate::cards::builders::CardDefinitionBuilder::new(crate::ids::CardId::new(),"Allowance recipient").card_types(vec![CardType::Planeswalker]).loyalty(3).build();
+        let definition=crate::cards::builders::CardDefinitionBuilder::new(crate::ids::CardId::new(),"Allowance recipient").card_types(vec![crate::types::CardType::Planeswalker]).loyalty(3).build();
         let first=game.create_object_from_definition(&definition,player,crate::zone::Zone::Battlefield);
         let other=game.create_object_from_definition(&definition,player,crate::zone::Zone::Battlefield);
         let grant=GrantLoyaltyActivationAllowanceEffect::new(LoyaltyActivationScope::Objects(crate::target::ChooseSpec::SpecificObject(first)),LoyaltyActivationAllowance::ExtraActivation);

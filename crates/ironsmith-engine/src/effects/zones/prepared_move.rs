@@ -20,7 +20,16 @@ pub(crate) fn resolve_zone_move_objects(
     ctx: &mut ExecutionContext,
     spec: &ChooseSpec,
 ) -> Result<Vec<ObjectId>, ExecutionError> {
-    let resolution_spec = if spec.is_target() {
+    // A definite reference to a linked assimilation identifies every
+    // permanent from that ability, even if its type has since changed.
+    let resolution_spec = if !spec.is_target()
+        && let ChooseSpec::Object(filter) | ChooseSpec::All(filter) = spec.base()
+        && filter.assimilated_with_source
+    {
+        let mut linked = filter.clone();
+        linked.subtypes.retain(|ty| *ty != crate::types::Subtype::Borg);
+        ChooseSpec::All(linked)
+    } else if spec.is_target() {
         ChooseSpec::target(spec.base().clone())
     } else {
         spec.clone()
@@ -51,8 +60,21 @@ pub(crate) fn resolve_zone_move_objects(
         }
     };
     if spec.is_target() && matches!(spec.base(), ChooseSpec::Object(_)) {
+        // CR 608.2b checks legality once, before any instructions run.
+        // In particular, a legal card in a targeted player's graveyard
+        // stays legal even if that player was removed from the active
+        // target scope. Only re-evaluate unbound selections here.
+        let validated = ctx.announced_target_assignments.iter()
+            .filter(|assignment| assignment.spec.base() == spec.base())
+            .filter_map(|assignment| ctx.announced_target_slots.get(assignment.range.clone()))
+            .flatten()
+            .filter_map(|(target, legal)| match target {
+                crate::effects::ResolvedTarget::Object(id) if *legal => Some(*id),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
         objects.retain(|id| {
-            crate::effects::helpers::validate_target(
+            validated.contains(id) || crate::effects::helpers::validate_target(
                 game,
                 &crate::effects::ResolvedTarget::Object(*id),
                 &resolution_spec,

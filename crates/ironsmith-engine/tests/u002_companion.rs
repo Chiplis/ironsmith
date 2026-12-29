@@ -148,7 +148,8 @@ fn payment_is_atomic_moves_directly_to_hand_and_is_once_per_game() {
     let mut dm = SelectFirstDecisionMaker;
     assert_eq!(
         perform(action.clone(), &mut game, alice, &mut dm),
-        Err(ActionError::CantPayCost)
+        // The payment prompt opens unfunded and is backed out of.
+        Err(ActionError::Cancelled)
     );
     assert_eq!(
         game.player(alice).unwrap().mana_pool,

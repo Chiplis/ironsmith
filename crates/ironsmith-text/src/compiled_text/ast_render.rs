@@ -13332,7 +13332,7 @@ fn describe_consult_matches_cast_one_hand_one_rest_bottom(effects: &[Effect]) ->
         || keep.zone != Zone::Hand
         || !matches!(&keep.target, ChooseSpec::Tagged(tag) if *tag == keep_choice.tag)
         || rest.tag != consult.all_tag
-        || rest.keep_tagged.is_some()
+        || rest.keep_tagged.as_ref() != Some(&consult.match_tag)
         || rest.player != PlayerFilter::You
     {
         return None;
@@ -26694,9 +26694,13 @@ fn describe_counter_removal_empty_result_otherwise_mana_program(
         return None;
     };
     let otherwise = otherwise_root.downcast_ref::<crate::effects::IfEffect>()?;
-    if otherwise.condition != empty_with_id.id
-        || otherwise.predicate != EffectPredicate::DidNotHappen
-        || !otherwise.else_.is_empty()
+    // "Otherwise" is either the inverse of the empty branch or, once both
+    // branches read the same removal, the case where that removal happened.
+    let is_otherwise = (otherwise.condition == empty_with_id.id
+        && otherwise.predicate == EffectPredicate::DidNotHappen)
+        || (otherwise.condition == remove_with_id.id
+            && otherwise.predicate == EffectPredicate::Happened);
+    if !is_otherwise || !otherwise.else_.is_empty()
     {
         return None;
     }
@@ -30867,6 +30871,20 @@ fn describe_rendered_optional_zone_rewrite_self_replacement(
         let [replacement_effect] = replacement_effects else {
             return None;
         };
+        // The replacement repeats the whole search and offers the
+        // battlefield once the card is found.
+        if let Some(repeated) = replacement_effect.downcast_ref::<crate::effects::TaggedEffect>()
+            && let Some(replacement) = repeated
+                .effect
+                .downcast_ref::<crate::effects::SearchLibraryEffect>()
+        {
+            let expected = search.clone().with_alternative_destination(Zone::Battlefield);
+            return (search.destination == Zone::Hand
+                && search.reveal
+                && repeated.tag == searched.tag
+                && *replacement == expected)
+                .then_some(());
+        }
         let may = replacement_effect.downcast_ref::<crate::effects::MayEffect>()?;
         if may.decider.as_ref() != Some(&PlayerFilter::You) {
             return None;

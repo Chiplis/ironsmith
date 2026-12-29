@@ -530,19 +530,10 @@ fn build_enter_as_copy_effects_for_spec(
     copy_choice_effects: &mut Vec<ReplacementEffect>,
 ) {
     let filter_ctx = game.filter_context_for(controller, Some(source));
-    if let Some(affected_filter) = &spec.affected_filter {
-        let Some(entering) = game.object(entering_object) else {
-            return;
-        };
-        let mut prospective = entering.clone();
-        if entering.zone == Zone::Stack && entering.kind == crate::object::ObjectKind::SpellCopy {
-            prospective.kind = crate::object::ObjectKind::Token;
-        }
-        prospective.zone = Zone::Battlefield;
-        if !affected_filter.matches(&prospective, &filter_ctx, game) {
-            return;
-        }
-    } else if source != entering_object {
+    // CR 616.1b-c: control replacements precede copy replacements. An
+    // external copy's affected filter must run in its matcher against the
+    // evolving proposal, not against the spell before control changes.
+    if source != entering_object && spec.affected_filter.is_none() {
         return;
     }
 
@@ -7022,19 +7013,25 @@ pub enum PlayerLossOutcome {
     Prevented,
 }
 
-fn loss_replacement_source_destination(
+fn loss_replacement_destination(
     game: &GameState,
     player: PlayerId,
     source: crate::ids::ObjectId,
+    object: crate::ids::ObjectId,
     effects: &[crate::effect::Effect],
 ) -> Option<crate::zone::Zone> {
     for effect in effects {
-        if let Some(exile) = effect.downcast_ref::<crate::effects::ExileEffect>()
+        if let Some(sequence) = effect.downcast_ref::<crate::effects::SequenceEffect>()
+            && let Some(zone) = loss_replacement_destination(game, player, source, object, &sequence.effects)
+        {
+            return Some(zone);
+        }
+        if object == source && let Some(exile) = effect.downcast_ref::<crate::effects::ExileEffect>()
             && matches!(exile.spec.base(), crate::target::ChooseSpec::Source)
         {
             return Some(crate::zone::Zone::Exile);
         }
-        if let Some(move_to_zone) = effect.downcast_ref::<crate::effects::MoveToZoneEffect>()
+        if object == source && let Some(move_to_zone) = effect.downcast_ref::<crate::effects::MoveToZoneEffect>()
             && matches!(
                 move_to_zone.target.base(),
                 crate::target::ChooseSpec::Source
@@ -7046,7 +7043,7 @@ fn loss_replacement_source_destination(
             effect.downcast_ref::<crate::effects::ShuffleHandAndGraveyardIntoLibraryEffect>()
             && shuffle.include_owned_permanents
             && game
-                .object(source)
+                .object(object)
                 .is_some_and(|object| object.owner == player)
         {
             return Some(crate::zone::Zone::Library);
@@ -7275,14 +7272,23 @@ pub(crate) fn prepare_player_loss_scoped(
             } => {
                 let source_snapshot = game.object(source).map(|object| crate::snapshot::ObjectSnapshot::try_from_object_with_calculated_characteristics(object, game)).transpose()?;
                 let inherited = ctx.replacement.clone();
-                if let Some(sba_destination) = simultaneous_zone_changes.get(&source).copied()
-                    && let Some(replacement_destination) =
-                        loss_replacement_source_destination(game, player, source, &effects)
-                    && replacement_destination != sba_destination
-                {
+                // CR 400.6 applies to every permanent moved by the replacement,
+                // including owned permanents other than the replacement source.
+                for &object in &game.battlefield {
+                    let Some(&sba_destination) = simultaneous_zone_changes.get(&object) else {
+                        continue;
+                    };
+                    let Some(replacement_destination) =
+                        loss_replacement_destination(game, player, source, object, &effects)
+                    else {
+                        continue;
+                    };
+                    if replacement_destination == sba_destination {
+                        continue;
+                    }
                     let chosen = choose_mutually_exclusive_source_destination(
                         game,
-                        source,
+                        object,
                         replacement_destination,
                         sba_destination,
                         ctx.decision_maker,
@@ -7293,7 +7299,7 @@ pub(crate) fn prepare_player_loss_scoped(
                     if chosen != replacement_destination {
                         ctx.replacement
                             .simultaneous_zone_destinations
-                            .insert(source, chosen);
+                            .insert(object, chosen);
                     }
                 }
                 game.effect_store
@@ -11194,6 +11200,10 @@ fn prepare_etb_replacements_inner(
         let mut paid_labels = Vec::new();
         let mut prepared_ability_ids = std::collections::HashMap::new();
 
+        // CR 614.12: a grant from a permanent that leaves as part of
+        // this entry still applies to the entrant. Preserve the occurrence
+        // across as-enters programs so it can be ordered after that move.
+        let mut granted_programs = Vec::<(ObjectId, ReplacementEffect)>::new();
         loop {
             if let Some(redirected) = downcast_event::<crate::events::CreateCardsEvent>(current_event.inner()) {
                 if !redirected.selection_finalized || redirected.amount != 1 {
@@ -11289,13 +11299,33 @@ fn prepare_etb_replacements_inner(
                 current_event = Event::new_with_provenance(resumed, current_event.provenance());
                 continue;
             }
-            let prepared_object_effects = prepared_object_etb_replacement_effects(
+            let mut prepared_object_effects = prepared_object_etb_replacement_effects(
                 game,
                 &current_event,
                 &mut prepared_ability_ids,
                 &state,
                 &reserved_objects,
             )?;
+            if let Some(effects) = prepared_object_effects.as_mut() {
+                for effect in effects.iter() {
+                    if matches!(effect.replacement, ReplacementAction::AsEntersProgram(_))
+                        && let Some(grantor) = effect.ability_origin.as_ref()
+                            .and_then(|origin| origin.ability.effect_source())
+                        && grantor != object && game.battlefield.contains(&grantor)
+                        && !granted_programs.iter().any(|(_, old)| old.id == effect.id)
+                    {
+                        granted_programs.push((grantor, effect.clone()));
+                    }
+                }
+                for (grantor, effect) in &granted_programs {
+                    if !game.battlefield.contains(grantor)
+                        && !state.was_applied_effect(effect)
+                        && !effects.iter().any(|candidate| candidate.id == effect.id)
+                    {
+                        effects.push(effect.clone());
+                    }
+                }
+            }
             let original_object_effects_still_apply =
                 downcast_event::<EnterBattlefieldEvent>(current_event.inner())
                     .map(|etb| etb.enters_as_copy_of.is_none() && !etb.enters_face_down)

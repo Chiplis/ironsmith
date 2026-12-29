@@ -92,6 +92,7 @@ fn perform_modes(
     .unwrap();
     for _ in 0..30 {
         if s.pending_activation.is_none()
+            && s.pending_mana_ability.is_none()
             && s.pending_cast.is_none()
             && s.pending_method_selection.is_none()
         {
@@ -129,6 +130,7 @@ fn perform_modes(
     }
     assert!(
         s.pending_activation.is_none()
+            && s.pending_mana_ability.is_none()
             && s.pending_cast.is_none()
             && s.pending_method_selection.is_none()
     );
@@ -633,7 +635,28 @@ fn activations(c: &Case) {
             g.remove_summoning_sickness(s);
             mana(&mut g, "4");
             action(&mut g, s, 0, true);
+            assert!(g.is_tapped(s));
+            assert_eq!(g.effect_store.delayed_triggers.len(), 1);
             put(&mut g, &bolter(), LIB);
+            // A two-mana instant with a land back face distinguishes the
+            // type test from the strict mana-value comparison.
+            let shelter = subject(&json!({
+                "route":"sejiri-shelter-sejiri-glacier",
+                "faces":["Sejiri Shelter", "Sejiri Glacier"]
+            }));
+            for (cost, expected) in [(3, "Sejiri Shelter"), (2, "Lightning Bolt")] {
+                let mut h = g.clone();
+                for face in &shelter {
+                    h.register_linked_face_definition(face);
+                }
+                put(&mut h, &shelter[0], LIB);
+                cast(&mut h, A, &boon("Cause", cost), 0, false, &[]);
+                assert_eq!(h.stack.len(), 2);
+                resolve(&mut h, true);
+                let selected = find(&h, EX, expected);
+                assert!(can(&mut h, selected, A));
+                assert_eq!(h.player(A).unwrap().library.len(), 1);
+            }
             for (route, a, b) in [
                 ("fire-ice", "Fire", "Ice"),
                 (
@@ -646,9 +669,13 @@ fn activations(c: &Case) {
                 for face in &ds {
                     g.register_linked_face_definition(face);
                 }
-                put(&mut g, &ds[0], LIB);
+                let witness = put(&mut g, &ds[0], LIB);
+                if route == "fire-ice" {
+                    assert_eq!(g.object(witness).unwrap().linked_face_mana_value(), Some(4));
+                }
             }
             cast(&mut g, A, &boon("Cause", 4), 0, false, &[]);
+            assert_eq!(g.stack.len(), 2, "the next spell must trigger the delayed ability");
             resolve(&mut g, true);
             let x = find(&g, EX, "Lightning Bolt");
             assert_eq!(g.player(A).unwrap().library.len(), 2);
@@ -1040,7 +1067,10 @@ fn entry(c: &Case) {
                 A,
                 vec![Effect::deal_damage(1, Obj(x))],
             ));
-            let q = pass(&mut g, true);
+            let mut q = pass(&mut g, true);
+            // Passes resolve the damage. The next priority checkpoint
+            // performs state-based actions before announcing targets.
+            ironsmith::game_loop::check_and_apply_sbas_with(&mut g, &mut q, &mut Decide(true)).unwrap();
             stack(&mut g, q);
             find(&g, GY, "Child of Night");
             assert_eq!(g.player(A).unwrap().life, 22);

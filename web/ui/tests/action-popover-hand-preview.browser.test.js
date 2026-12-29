@@ -1,5 +1,7 @@
-import test from "node:test";
-import {readFile} from "node:fs/promises";
+import process from "node:process";
+import {Buffer} from "node:buffer";
+import test, {after} from "node:test";
+import {readFile,writeFile} from "node:fs/promises";
 import {localCardBuildSource} from "../src/lib/card-build-draft.js";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
@@ -29,10 +31,24 @@ const state = {
   },
 };
 
+// Only the first page pays for Vite's cold transforms.
+let shared;
+function startShared() {
+  return shared ??= (async () => {
+    const vite = await createServer({ server: { host: "127.0.0.1", port: 0, hmr: false, watch: null }, logLevel: "silent" });
+    await vite.listen();
+    return { vite, browser: await chromium.launch() };
+  })();
+}
+after(async () => {
+  if (!shared) return;
+  const { vite, browser } = await shared;
+  await browser.close();
+  await vite.close();
+});
+
 async function harness(fixtureState = state, renderGate) {
-  const vite = await createServer({ server: { host: "127.0.0.1", port: 0 }, logLevel: "silent" });
-  await vite.listen();
-  const browser = await chromium.launch();
+  const { vite, browser } = await startShared();
   const page = await browser.newPage({ viewport: { width: 1200, height: 700 }, reducedMotion: "reduce" });
   const errors = [];
   page.on("pageerror", (error) => errors.push(String(error?.message || error)));
@@ -47,7 +63,7 @@ async function harness(fixtureState = state, renderGate) {
     actions: fixtureState.decision.actions,
     anchorRect: { left: 520, top: 180, right: 640, bottom: 320, width: 120, height: 140 },
   });
-  await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}/tests/action-popover-hand-preview.html`);
+  await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}/tests/action-popover-hand-preview.html`, { timeout: 90000 });
   await page.locator('[data-action-popover] [data-action-row]').first().waitFor();
   await page.locator('[data-hand-case] .game-card.hand-card').first().waitFor();
   const rows = page.locator('[data-action-popover] [data-action-row]');
@@ -67,7 +83,7 @@ async function harness(fixtureState = state, renderGate) {
       () => Array.from(document.querySelectorAll('[data-hand-case] .game-card.inspected'))
         .map((card) => card.getAttribute("data-object-id")),
     ),
-    close: async () => { await browser.close(); await vite.close(); },
+    close: () => page.close(),
   };
 }
 
@@ -186,6 +202,36 @@ for (const embeddedFaces of [false,true]) {
       await page.waitForFunction(()=>document.querySelector('.hand-card')?.dataset.cardName==='The Arkenstone');
       await away();
       assert.equal(await hand.getAttribute('data-card-name'),'The Arkenstone');
+      assert.deepEqual(errors,[]);
+    } finally {await close();}
+  });
+}
+
+for (const [route, front, back] of [
+  ['bonecrusher-giant', 'Bonecrusher Giant', 'Stomp'],
+  ['sagu-wildling', 'Sagu Wildling', 'Roost Seek'],
+  ['fire', 'Fire', 'Ice'],
+  ['commit', 'Commit', 'Memory'],
+  ['bottomless-pool', 'Bottomless Pool', 'Locker Room'],
+  ['budoka-gardener', 'Budoka Gardener', 'Dokai, Weaver of Life'],
+]) {
+  test(`a front-only ${front} in hand prints ${back} too`, {timeout:120000}, async()=>{
+    const source=localCardBuildSource(JSON.parse(await readFile(new URL(`../public/cards/${route}.json`,import.meta.url),'utf8')));
+    const {name,mana_cost,oracle_text,power,toughness}=source.card_faces[0];
+    // Exactly what the engine's hand snapshot carries.
+    const card={id:9,stable_id:9,name,mana_cost,oracle_text,card_types:source.card_faces[0].type_line.split(' — ')[0].toLowerCase().split(' '),
+      power_toughness:power!=null?`${power}/${toughness}`:null};
+    const actions=[{index:0,kind:'cast_spell',object_id:9,label:`Cast ${front}`,action_ref:{kind:'cast_spell',spell_id:9}}];
+    const {page,errors,close}=await harness({...state,players:[{...state.players[0],hand_cards:[card]}],decision:{...state.decision,actions}});
+    try {
+      const canvas=page.locator('[data-hand-case] .hand-card [data-card-glint-frame="ready"]');
+      await canvas.waitFor({timeout:60000});
+      const label=await canvas.getAttribute('aria-label');
+      assert.ok(label.startsWith(`${front}: `) && label.includes(` // ${back}: `),label);
+      if (process.env.HAND_SHOT_DIR) {
+        const png=await canvas.evaluate(node=>node.toDataURL());
+        await writeFile(`${process.env.HAND_SHOT_DIR}/${route}.png`,Buffer.from(png.split(',')[1],'base64'));
+      }
       assert.deepEqual(errors,[]);
     } finally {await close();}
   });

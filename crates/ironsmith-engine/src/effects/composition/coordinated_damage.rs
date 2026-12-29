@@ -57,6 +57,18 @@ pub(super) fn bind_shared_amount(
 pub(super) fn is_shared_clause(sequence: &super::sequence::SequenceEffect) -> bool {
     sequence.surface.is_coordinated()
         && sequence.effects.len() > 1
+        // "It deals ... and that creature deals ..." binds the second
+        // source to the first instruction's announced recipient. Preparing
+        // both before the first tag is published loses that source.
+        && !sequence.effects.iter().enumerate().any(|(index, effect)| {
+            let Some(binding) = effect.downcast_ref::<crate::effects::ExecuteWithSourceEffect>() else {
+                return false;
+            };
+            let crate::ChooseSpec::Tagged(tag) = binding.source.base() else { return false };
+            sequence.effects[..index].iter().any(|previous|
+                previous.downcast_ref::<crate::effects::TaggedEffect>()
+                    .is_some_and(|earlier| earlier.tag == *tag))
+        })
         && sequence.effects.iter().all(|effect| {
             effect.0.supports_damage_action_cohort()
                 && effect.0.supports_simultaneous_player_action()

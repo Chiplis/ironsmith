@@ -781,7 +781,13 @@ fn herald(c: &Case) {
                 )
                 .unwrap();
                 assert!(!h.battlefield.contains(&s));
-                assert_eq!(h.stack.len(), 1);
+                // Elder Deep-Fiend also puts a cast trigger above the spell.
+                assert_eq!(h.stack.len(), if c.id == 30702 { 2 } else { 1 });
+                assert!(!h.stack[0].is_ability);
+                if c.id == 30702 {
+                    assert!(h.stack[1].is_ability);
+                    assert_eq!(h.stack[1].object_id, h.stack[0].object_id);
+                }
             }
         }
         30729 | 30730 | 30732 => {
@@ -1107,6 +1113,7 @@ fn hidden(c: &Case) {
                 x,
                 &mut Pick {
                     choice: Some(a),
+                    keyword: Some("additional"),
                     number: Some(8),
                     ..Default::default()
                 },

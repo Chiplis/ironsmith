@@ -889,6 +889,13 @@ fn air(c: &Case) {
         }
         if c.id == 43406 {
             fund(&mut g, "1");
+            // The ordinary {X} price must not be offered alongside the fixed
+            // price. Check before SelectFirst can announce an unbounded X.
+            assert!(!compute_legal_actions(&g, A).unwrap().iter().any(|action| {
+                matches!(action, LegalAction::CastSpell { spell_id, casting_method, .. }
+                    if *spell_id == x && matches!(casting_method.origin_method(),
+                        ironsmith::CastingMethod::PlayFrom { use_alternative: None, .. }))
+            }), "airbend offered the printed X cost");
         }
         play(&mut g, x);
         assert_eq!(g.stack.len(), 1);

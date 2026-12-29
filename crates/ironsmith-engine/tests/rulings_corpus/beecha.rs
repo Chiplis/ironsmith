@@ -1100,11 +1100,11 @@ fn last(c: &Case) {
                 direct(
                     &mut g,
                     s,
-                    Effect::destroy(ChooseSpec::All(ObjectFilter::creature().named(if alt {
+                    Effect::destroy_all(ObjectFilter::creature().named(if alt {
                         "E. Honda, Sumo Champion"
                     } else {
                         "Giant Spider"
-                    }))),
+                    })),
                 );
                 assert_eq!(g.battlefield.contains(&x), !alt);
             }

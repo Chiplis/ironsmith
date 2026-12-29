@@ -400,6 +400,31 @@ impl EffectExecutor for ScheduleDelayedTriggerEffect {
         game: &mut GameState,
         ctx: &mut ExecutionContext,
     ) -> Result<EffectOutcome, ExecutionError> {
+        // A future "exile it instead and return it at the next end
+        // step" schedules from each replacement, never from the original
+        // spell. Use a per-move reference, not the source-wide exile pool.
+        if self.one_shot && self.target_tag.is_none() && self.target_objects.is_empty()
+            && let [only] = self.effects.flattened_default_effects()
+            && let Some(tagged) = only.downcast_ref::<crate::effects::TaggedEffect>()
+            && let Some(returned) = tagged.effect.downcast_ref::<crate::effects::ReturnAllToBattlefieldEffect>()
+            && returned.filter.zone == Some(crate::zone::Zone::Exile)
+            && let [link] = returned.filter.tagged_constraints.as_slice()
+            && link.tag.as_str() == crate::tag::SOURCE_EXILED_TAG
+            && link.relation == crate::filter::TaggedOpbjectRelation::IsTaggedObject
+        {
+            let tag = TagKey::from(crate::tag::ZONE_REPLACEMENT_OBJECT_TAG);
+            let mut returned = returned.clone();
+            returned.filter.tagged_constraints[0].tag = tag.clone();
+            let mut tagged = tagged.clone();
+            tagged.effect = Box::new(Effect::new(returned));
+            let mut schedule = self.clone();
+            schedule.target_tag = Some(tag.clone());
+            schedule.target_filter = Some(ObjectFilter::tagged(tag).in_zone(crate::zone::Zone::Exile));
+            schedule.effects = vec![Effect::new(tagged)].into();
+            if game.effect_store.replacement_effects.bind_exile_return(ctx.source, Effect::new(schedule)) {
+                return Ok(EffectOutcome::resolved());
+            }
+        }
         // The effect that scheduled this has usually just changed the board, and
         // everything below reads calculated characteristics — the filter context
         // snapshots targets, and the queued trigger snapshots its source.
@@ -641,6 +666,27 @@ impl EffectExecutor for ScheduleDelayedTriggerEffect {
             let Some(tagged) = tagged_objects.get(tag) else {
                 return Ok(EffectOutcome::count(0));
             };
+            // "Return ... When that permanent enters" observes the
+            // immediately preceding move. A watcher registered now would
+            // miss that event, and a later reentry is a different object.
+            if self.one_shot && self.target_filter.is_none()
+                && bound_trigger.downcast_ref::<crate::triggers::ZoneChangeTrigger>()
+                    .is_some_and(|change| change.this_object
+                        && change.to == crate::zone::Zone::Battlefield.into())
+                && let [snapshot] = tagged.as_slice()
+                && let Some(id) = crate::effects::helpers::resolve_tagged_object_id(game, ctx, snapshot)
+                && ctx.resolution_object_id_floor.is_some_and(|floor| id.0 >= floor.0)
+                && game.object(id).is_some_and(|obj| obj.zone == crate::zone::Zone::Battlefield)
+                && let [effect] = self.effects.flattened_default_effects()
+                && let Some(target) = effect.0.get_target_spec().filter(|spec| spec.is_target())
+            {
+                let followup = crate::effects::ReflexiveTriggerEffect::new(
+                    crate::effect::EffectId::REPLACED_EVENT,
+                    crate::effect::EffectPredicate::Happened,
+                    vec![effect.clone()], vec![target.clone()],
+                );
+                return followup.queue_from_outcome(game, ctx, EffectOutcome::count(1));
+            }
             let mut filter_ctx = ctx.filter_context(game);
             filter_ctx.tagged_objects = tagged_objects.clone();
             let mut matched = 0i32;
@@ -743,9 +789,74 @@ impl EffectExecutor for ScheduleDelayedTriggerEffect {
             );
             return Ok(EffectOutcome::count(1));
         }
+        let mut delayed_effects = self.effects.clone();
+        // "Reveal until you reveal that many ..." uses the size of the
+        // completed exile action. The delayed trigger's live object references
+        // may shrink before the end step (tokens, commander zone changes).
+        // Only bind an unqualified count, never a test of what remains exiled.
+        if let [child] = self.effects.flattened_default_effects()
+            && let Some(sequence) = child.downcast_ref::<crate::effects::SequenceEffect>()
+            && let Some(consult) = sequence.effects.first()
+                .and_then(|effect| effect.downcast_ref::<crate::effects::ConsultTopOfLibraryEffect>())
+            && let crate::effects::ConsultTopOfLibraryStopRule::MatchCount(value) = &consult.stop_rule
+            && let crate::effect::Value::Count(filter) = value.unhinted()
+            && let [constraint] = filter.tagged_constraints.as_slice()
+            && *filter == ObjectFilter::tagged(constraint.tag.clone())
+            && let Some(exiled) = ctx.get_tagged_all(&constraint.tag)
+            && (constraint.tag.as_str().starts_with("__sentence_helper_exiled_")
+                || exiled.iter().all(|object| object.zone == crate::zone::Zone::Exile))
+        {
+            let mut consult = consult.clone();
+            consult.stop_rule = crate::effects::ConsultTopOfLibraryStopRule::MatchCount(
+                crate::effect::Value::Fixed(exiled.len() as i32),
+            );
+            let mut sequence = sequence.clone();
+            sequence.effects[0] = Effect::new(consult);
+            delayed_effects = vec![Effect::new(sequence)].into();
+        }
+        // The delayed trigger resolves outside the object iteration that
+        // created it. "Destroy that object" follows this incarnation only.
+        if let Some(object) = ctx.iteration.iterated_object
+            && let [child] = self.effects.flattened_default_effects()
+            && let Some(destroy) = child.downcast_ref::<crate::effects::DestroyEffect>()
+            && matches!(destroy.spec.base(), crate::target::ChooseSpec::Iterated)
+        {
+            let mut bound = destroy.clone();
+            bound.spec = crate::target::ChooseSpec::SpecificObject(object);
+            delayed_effects = vec![Effect::new(bound)].into();
+        }
+        // A delayed "for each ... returned this way" refers to the
+        // completed instruction in this resolution. Its receipts do not
+        // travel to the trigger, and tokens may cease to exist before then.
+        if let [child] = self.effects.flattened_default_effects()
+            && let Some(tagged) = child.downcast_ref::<crate::effects::TaggedEffect>()
+            && let Some(create) = tagged.effect.downcast_ref::<crate::effects::CreateTokenEffect>()
+            && let crate::effect::Value::PriorEffectMetric { effect_id, query } = create.count.unhinted()
+            && query.action == Some(ironsmith_core::PriorEffectAction::Returned)
+            && ctx.get_outcome(*effect_id).is_some()
+        {
+            let mut create = create.clone();
+            create.count = crate::effects::helpers::resolve_value(game, &create.count, ctx)?.into();
+            let mut tagged = tagged.clone();
+            tagged.effect = Box::new(Effect::new(create));
+            delayed_effects = vec![Effect::new(tagged)].into();
+        }
+        // "Destroy target ... at end of combat" identifies its target now.
+        // The delayed trigger neither targets again nor retests blocking.
+        if let [crate::effects::ResolvedTarget::Object(object)] = ctx.targets.as_slice()
+            && !ctx.targets_are_cost_choices
+            && let [child] = self.effects.flattened_default_effects()
+            && let Some(destroy) = child.downcast_ref::<crate::effects::DestroyEffect>()
+            && destroy.spec.is_target()
+            && matches!(destroy.spec.base(), crate::target::ChooseSpec::Object(filter) if filter.blocking)
+        {
+            let mut bound = destroy.clone();
+            bound.spec = crate::target::ChooseSpec::SpecificObject(*object);
+            delayed_effects = vec![Effect::new(bound)].into();
+        }
         let delayed = DelayedTriggerTemplate::new(
             bound_trigger.clone(),
-            ctx.bind_definition_scope_program(self.effects.clone()),
+            ctx.bind_definition_scope_program(delayed_effects),
             self.one_shot,
             controller_id,
         )

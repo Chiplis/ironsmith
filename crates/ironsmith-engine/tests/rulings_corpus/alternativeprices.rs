@@ -211,7 +211,7 @@ fn resolve(g: &mut GameState) {
         .expect_complete();
 }
 // Historical only. The modern Egg reminder says "Activate only as an instant".
-// Probe the old ability to generate payment during a cast separately from the ordinary activation.
+// Contrast the current payment window with an ordinary activation before casting.
 fn egg(c: &Case) {
     let g = &mut game();
     let egg = put(g, &c.def);
@@ -232,19 +232,39 @@ fn egg(c: &Case) {
     g.create_object_from_definition(&d, A, Zone::Library);
     fund(g, "2");
     let mut ordinary = g.clone();
-    let action=compute_legal_actions(&ordinary,A).unwrap().into_iter().find(|a|matches!(a,LegalAction::ActivateAbility{source,..} |LegalAction::ActivateManaAbility{source,..} if *source==egg)).unwrap();
+    // These draw abilities use the stack. Sacrifice and mana payment
+    // are costs, while both the mana and the card arrive on resolution.
+    let actions = compute_legal_actions(&ordinary, A).unwrap();
+    assert!(!actions.iter().any(|action| matches!(
+        action, LegalAction::ActivateManaAbility { source, .. } if *source == egg
+    )));
+    let action = actions
+        .into_iter()
+        .find(|action| matches!(action, LegalAction::ActivateAbility { source, .. } if *source == egg))
+        .expect("Egg must offer an ordinary activated ability");
     act(&mut ordinary, A, action, &mut First).unwrap();
-    if !ordinary.stack.is_empty() {
-        resolve(&mut ordinary)
-    }
+    assert_eq!(ordinary.stack.len(), 1);
+    assert!(!ordinary.battlefield.contains(&egg));
+    assert_eq!(ordinary.player(A).unwrap().mana_pool.total(), 0);
+    assert_eq!(ordinary.player(A).unwrap().hand.len(), 1);
+    resolve(&mut ordinary);
+    assert!(ordinary.stack.is_empty());
+    assert_eq!(ordinary.player(A).unwrap().mana_pool.total(), 2);
     assert_eq!(ordinary.player(A).unwrap().hand.len(), 2);
     cast(&mut ordinary, spell, &mut First);
     assert_eq!(ordinary.player(A).unwrap().mana_pool.total(), 0);
-    cast(g, spell, &mut First);
+    assert!(!ordinary.battlefield.contains(&egg));
+    assert_eq!(ordinary.stack.len(), 1);
+    // The current instant-only ability cannot fund the colored spell
+    // during payment. With only generic mana it must not be offered.
+    assert!(!compute_legal_actions(g, A).unwrap().iter().any(|action|
+        matches!(action, LegalAction::CastSpell { spell_id, .. } if *spell_id == spell)
+    ));
     assert_eq!(g.player(A).unwrap().hand.len(), 1);
-    assert_eq!(g.stack.len(), 1);
-    assert!(!g.battlefield.contains(&egg));
-    assert_eq!(g.player(A).unwrap().mana_pool.total(), 0);
+    assert!(g.player(A).unwrap().hand.contains(&spell));
+    assert!(g.stack.is_empty());
+    assert!(g.battlefield.contains(&egg));
+    assert_eq!(g.player(A).unwrap().mana_pool.total(), 2);
 }
 struct Reveal {
     card: ObjectId,

@@ -423,7 +423,10 @@ pub(crate) fn resolve_wide(
             let mut seen = HashSet::new();
             context.visit_property_objects(filter, |object| {
                 for ability in abilities {
-                    if object.has_ability(game, *ability) {
+                    if object.has_ability(game, *ability)
+                        || (*ability == crate::static_abilities::StaticAbilityId::Hexproof
+                            && object.has_ability(game, crate::static_abilities::StaticAbilityId::HexproofFrom))
+                    {
                         seen.insert(*ability);
                     }
                 }
@@ -966,9 +969,12 @@ pub(crate) fn resolve_wide(
                 )))
             }
         }
-        Value::NameStickerCharacterCountOnSource { character, .. } => Ok(i64::from(
-            game.name_sticker_character_count_on_object(context.source, *character) as i64,
-        )),
+        Value::NameStickerCharacterCountOnSource { character, .. } => {
+            // Stickers follow the physical card across public zones.
+            let source = game.object(context.source).map(|object| object.id)
+                .or_else(|| game.find_object_by_stable_id(context.execution()?.source_snapshot.as_ref()?.stable_id));
+            Ok(source.map_or(0, |id| i64::from(game.name_sticker_character_count_on_object(id, *character))))
+        }
         Value::StickerCharacteristicTotal { filter, toughness } => {
             let filter_ctx = context.filter_context(game);
             Ok(game.battlefield.iter().filter_map(|id| game.object(*id))
@@ -1888,7 +1894,7 @@ pub(crate) fn resolve_wide(
             // Check if kicker or multikicker was paid
             // First check ctx, then fall back to source object (for ETB triggers)
             let paid = context.optional_costs_paid(value);
-            Ok(i64::from(if paid.was_kicked() { 1 } else { 0 }))
+            Ok(i64::from(if paid.paid_intrinsic_kicker() { 1 } else { 0 }))
         }
         Value::WasBoughtBack => {
             // Check if buyback was paid
@@ -2048,8 +2054,36 @@ pub(crate) fn resolve_wide(
                         .sum::<i64>(),
                 ));
             }
+            // A permanent-or-player target may resolve to a player. Resolving
+            // it as an object list would silently count zero counters.
+            if let Some(ctx) = context.execution()
+                && matches!(spec.base(), ChooseSpec::ObjectOrPlayer(..) | ChooseSpec::Player(_) | ChooseSpec::SpecificPlayer(_))
+                && let Ok(ResolvedTarget::Player(id)) = resolve_single_target_from_spec(game, spec, ctx)
+                && let Some(player) = game.player(id)
+            {
+                return Ok(match counter_type {
+                    Some(kind) => i64::from(player.counter_count(*kind)),
+                    None => player.counter_types_with_counters().into_iter()
+                        .map(|kind| i64::from(player.counter_count(kind))).sum(),
+                });
+            }
             if let Some(ctx) = context.execution() {
                 {
+                    // A delayed trigger may still ask for the number of counters
+                    // on a token that ceased to exist. Its live binding was
+                    // cleared, but the pre-move snapshot remains valid LKI.
+                    if let ChooseSpec::Tagged(tag) = spec.base()
+                        && tagged_snapshots_for_choose_spec(ctx, spec).is_none_or(|s| s.is_empty())
+                        && let Some(history) = ctx.get_tagged_all(ironsmith_core::tag::pre_move_history_tag(tag))
+                        && !history.is_empty()
+                        && history.iter().all(|before| {
+                            before.kind == crate::object::ObjectKind::Token
+                                && before.zone == crate::zone::Zone::Battlefield
+                                && game.object(before.object_id).is_none()
+                        })
+                    {
+                        return Ok(history.iter().map(|before| snapshot_counter_total(before, counter_type)).sum());
+                    }
                     if let Some(snapshots) = tagged_snapshots_for_choose_spec(ctx, spec) {
                         // A reference to the total counters on a permanent
                         // just moved away reads the departure snapshot. The
@@ -2315,12 +2349,17 @@ fn departing_host_stat(
     if change.from != crate::zone::Zone::Battlefield {
         return None;
     }
-    let attachment = change.object_tags.get("attached_source")
-        .and_then(|sources| sources.iter().find(|source| source.object_id == ctx.source))
-        .or(ctx.source_snapshot.as_ref())?;
-    let host = attachment.attached_to.as_ref()?.object_id()?;
+    let host = change.object_tags.get("attached_source")
+        .into_iter().flatten()
+        .chain(ctx.triggering_event.as_ref()?.lookback_source_snapshots().iter())
+        .chain(ctx.source_snapshot.iter())
+        .filter(|source| source.object_id == ctx.source)
+        .find_map(|source| source.attached_to.as_ref()?.object_id());
+    // A simultaneous departure may preserve the link only on the host.
     let departed = change.snapshots.iter().chain(change.snapshot.iter())
-        .find(|snapshot| snapshot.object_id == host)?;
+        .find(|snapshot| Some(snapshot.object_id) == host
+            || snapshot.attachments.contains(&ctx.source)
+            || snapshot.attachment_snapshots.iter().any(|attachment| attachment.object_id == ctx.source))?;
     match stat {
         NumericProperty::Power => departed.power.map(i64::from),
         NumericProperty::Toughness => departed.toughness.map(i64::from),
@@ -2337,6 +2376,25 @@ fn noncreature_permanent_reference(
         return false;
     };
     if let ChooseSpec::Tagged(tag) = spec.base() {
+        // CR 607.3: the cards exiled with a source are summed one by one, so
+        // a single card without power can't make the whole total zero.
+        if tag.as_str() == crate::tag::SOURCE_EXILED_TAG {
+            return false;
+        }
+        // A departing animated permanent may be a noncreature card
+        // without printed stats in its new zone. Let the numeric reader
+        // use this move's battlefield LKI before applying the zero rule.
+        if let Some(current) = ctx.get_tagged(tag)
+            && current.zone != crate::zone::Zone::Battlefield
+            && ctx.get_tagged_all(ironsmith_core::tag::pre_move_history_tag(tag))
+                .is_some_and(|history| history.iter().any(|before| {
+                    before.zone == crate::zone::Zone::Battlefield
+                        && before.stable_id == current.stable_id
+                        && before.card_types.contains(&crate::types::CardType::Creature)
+                }))
+        {
+            return false;
+        }
         // A tagged noncreature with no printed stats (e.g. a Kindred
         // instant) has no numeric value. Do not erase a Vehicle's printed
         // stats or a departed creature's last-known characteristics.

@@ -526,7 +526,11 @@ impl<'a> ObjectSubject<'a> {
             let mid_cast_spell = self.is_live() && self.zone() == Zone::Stack;
             let prospective_spell = (self.zone() == Zone::Stack
                 || ctx.prospective_cast == Some(self.object_id()))
-                && filter.stack_kind == Some(StackObjectKind::Spell)
+                // A nested spell qualification may carry just the stack
+                // zone. Its enclosing payment filter already asserted Spell.
+                && (filter.stack_kind == Some(StackObjectKind::Spell)
+                    || (mid_cast_spell && filter.stack_kind.is_none()
+                        && filter.zone == Some(Zone::Stack) && ctx.caster.is_some()))
                 && (ctx.caster.is_some() || mid_cast_spell)
                 && filter.target_count.is_none()
                 && filter.targets_only_player.is_none()

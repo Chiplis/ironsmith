@@ -1700,7 +1700,7 @@ impl ZoneChangeTrigger {
     /// into exile") describes the objects as they existed before the move, so
     /// the subject must be evaluated against origin LKI (CR 603.6e/603.10a).
     fn subject_names_origin_zone(&self) -> bool {
-        if self.departing_attachment_host() {
+        if self.departing_attachment_host() || self.departing_permanent_source() {
             return true;
         }
         let names_non_destination = |filter: &ObjectFilter| {
@@ -1722,6 +1722,16 @@ impl ZoneChangeTrigger {
                 constraint.relation == crate::filter::TaggedOpbjectRelation::IsTaggedObject
                     && matches!(constraint.tag.as_str(), "enchanted" | "equipped")
             })
+    }
+
+    // "When this creature is exiled" implicitly names a battlefield
+    // origin. In particular, a granted ability exists only before the move.
+    fn departing_permanent_source(&self) -> bool {
+        self.from == ZonePattern::Any
+            && self.to == ZonePattern::Specific(Zone::Exile)
+            && self.object_filter.source
+            && matches!(&self.object_filter.source_surface,
+                Some(crate::target::SourceReferenceSurface::ThisPermanentType(_)))
     }
 
     fn accepts_game_departure(&self) -> bool {
@@ -2137,7 +2147,8 @@ impl TriggerMatcher for ZoneChangeTrigger {
         let leaves_battlefield = zc.from == Zone::Battlefield
             && zc.to != Zone::Battlefield
             && (source_zone_is_explicitly_looked_back(&self.from, Zone::Battlefield)
-                || self.departing_attachment_host());
+                || self.departing_attachment_host()
+                || self.departing_permanent_source());
         // CR 603.6a: an enters trigger can constrain the previous zone
         // while still observing the permanent as it exists after entry.
         let leaves_graveyard = zc.from == Zone::Graveyard

@@ -636,6 +636,8 @@ pub enum StaticAbilityId {
     /// "If a creature you control would enter ..., instead it enters tapped
     /// and attacking" (Kira Nerys, Firebrand). Appended.
     EnterTappedAndAttackingForFilter,
+    /// Additional turn-based draw after the active player's draw.
+    DrawDuringEachOpponentsDrawStep,
 }
 
 impl StaticAbilityId {
@@ -954,6 +956,7 @@ impl StaticAbilityId {
             | ShuffleIntoLibraryFromGraveyard
             | AllPermanentsEnterTapped
             | EnterTappedForFilter
+            | DrawDuringEachOpponentsDrawStep
             | EnterTappedAndAttackingForFilter
             | EnterUntappedForFilter
             | EnterAsCopyAsEnters

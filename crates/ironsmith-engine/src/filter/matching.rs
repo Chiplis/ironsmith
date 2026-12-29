@@ -372,7 +372,7 @@ pub(super) fn matches_subject(
         && !game
             .turn_store
             .turn_history
-            .object_was_surveilled_this_turn(subject.stable_id())
+            .incarnation_was_surveilled_this_turn(subject.object_id())
     {
         return false;
     }
@@ -1061,11 +1061,10 @@ pub(super) fn matches_subject(
         let Some(player) = ctx.you else {
             return false;
         };
-        let subject_name = match subject {
-            ObjectSubject::Live(object) => object.name.to_string(),
-            ObjectSubject::Snapshot(snapshot) => snapshot.name.to_string(),
-        };
-        if !game.draft_noted_name_matches(player, card_name, &subject_name) {
+        if !game.draft_noted_card_names(player, card_name).iter().any(|name| match subject {
+            ObjectSubject::Live(object) => subject_has_name_in_game(object, name, game),
+            ObjectSubject::Snapshot(snapshot) => subject_has_name_in_game(snapshot, name, game),
+        }) {
             return false;
         }
     }
@@ -1221,7 +1220,16 @@ pub(super) fn matches_subject(
     // An explicit "other than this [object]" reference stays relative
     // to the source even when other targets have already been announced.
     let other_relative_to_source = other_member_of_tagged_set || filter.source_surface.is_some();
-    if filter.other
+    // "The other cards exiled this way" already excludes the card
+    // returned by the preceding instruction. The source itself may be
+    // one of the other exiled cards and must not be excluded twice.
+    let explicit_exile_complement = filter.zone == Some(crate::zone::Zone::Exile)
+        && filter.tagged_constraints.iter().any(|constraint|
+            constraint.relation == TaggedOpbjectRelation::IsTaggedObject
+                && constraint.tag.as_str() == crate::tag::SOURCE_EXILED_TAG)
+        && filter.tagged_constraints.iter().any(|constraint|
+            constraint.relation == TaggedOpbjectRelation::IsNotTaggedObject);
+    if filter.other && !explicit_exile_complement
         && (ctx.target_objects.is_empty() || other_relative_to_source)
         && let Some(source_id) = ctx.source
         && (subject.object_id() == source_id
@@ -1236,7 +1244,7 @@ pub(super) fn matches_subject(
     {
         return false;
     }
-    if filter.other
+    if filter.other && !explicit_exile_complement
         && !other_relative_to_source
         && ctx.target_objects.iter().any(|target| {
             target.object_id == subject.object_id() || target.stable_id == subject.stable_id()
@@ -1490,7 +1498,11 @@ pub(super) fn matches_subject(
         // attachment words name this source's current host.
         if partners.is_empty()
             && let ObjectRef::Tagged(tag) = reference
-            && let Some(host) = source_attachment_host_for_tag(ctx.source, tag, game)
+            && matches!(tag.as_str(), "equipped" | "enchanted" | "fortified")
+            && let Some(source) = ctx.source
+            && let Some(host) = crate::effects::helpers::source_attachment_target_with_lki(
+                game, source, ctx.source_snapshot.as_ref(),
+            ).and_then(|target| target.object_id())
         {
             partners.push(host);
         }
@@ -1680,9 +1692,21 @@ pub(super) fn matches_subject(
         }
     }
 
+    // Price filters keep the cast origin for zone restrictions, but CR 202.3
+    // uses the announced spell's X even in that projected view.
+    let mana_value = || match subject {
+        ObjectSubject::Live(object) if ctx.prospective_cast == Some(object.id)
+            && object.zone != Zone::Stack && object.x_value.is_some()
+            && object.mana_cost.as_ref().is_some_and(|cost| cost.has_x()) => {
+            let mut announced = object.clone();
+            announced.zone = Zone::Stack;
+            object_mana_value_for_filter(&announced)
+        }
+        _ => subject.mana_value(game),
+    };
     // Mana value check
     if let Some(mv_cmp) = &filter.mana_value {
-        let mv = subject.mana_value(game);
+        let mv = mana_value();
         let satisfied = if mv_cmp.references_filter_candidate() {
             // The operand is relative to this candidate ("cards in its
             // controller's graveyard"), so bind the candidate's players.
@@ -1702,7 +1726,7 @@ pub(super) fn matches_subject(
         }
     }
     if let Some(mana_value_parity) = filter.mana_value_parity {
-        let mv = subject.mana_value(game);
+        let mv = mana_value();
         if !mana_value_parity.matches(mv, game, ctx) {
             return false;
         }
@@ -1736,7 +1760,7 @@ pub(super) fn matches_subject(
             return false;
         };
         let required = required as i32;
-        let mv = subject.mana_value(game);
+        let mv = mana_value();
         if mv != required {
             return false;
         }

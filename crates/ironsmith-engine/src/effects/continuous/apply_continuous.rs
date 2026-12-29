@@ -101,6 +101,20 @@ fn resolve_target(
     } else {
         resolve_non_target_continuous_objects(game, ctx, spec)?
     };
+    // A plural reference to a triggering spell after a copy instruction
+    // includes the spell copies created in this resolution.
+    if effect.set_quantifier_surface == Some(ironsmith_core::SetQuantifierSurface::Those)
+        && matches!(spec.base(), ChooseSpec::Tagged(tag) if tag.as_str() == "triggering")
+        && let Some(copies) = ctx.get_tagged_all("__copied_stack_object__")
+    {
+        for copy in copies {
+            if game.object(copy.object_id).is_some_and(|object| object.zone == crate::zone::Zone::Stack)
+                && !objects.contains(&copy.object_id)
+            {
+                objects.push(copy.object_id);
+            }
+        }
+    }
     if spec.is_target() {
         objects.retain(|id| validate_target(game, &ResolvedTarget::Object(*id), spec, ctx));
     }
@@ -692,8 +706,20 @@ fn resolve_runtime_modification(
                     }
                     Some(snapshot.clone())
                 });
+            // A targeted donor is a separate announcement role. The
+            // continuous effect itself is scoped to the recipient, so read
+            // the donor from its own retained slot, including illegality.
+            let donor = ctx.announced_target_assignments.iter()
+                .find(|assignment| assignment.spec == *source && source.is_target()
+                    && assignment.range.len() == 1)
+                .and_then(|assignment| ctx.announced_target_slots.get(assignment.range.start));
             let source_id = if let Some(snapshot) = sacrificed_snapshot.as_ref() {
                 snapshot.object_id
+            } else if let Some(slot) = donor {
+                match slot {
+                    (ResolvedTarget::Object(id), true) => *id,
+                    _ => return Err(ExecutionError::InvalidTarget),
+                }
             } else {
                 resolve_objects_for_effect(game, ctx, source)?
                     .into_iter()
@@ -723,7 +749,14 @@ fn resolve_runtime_modification(
                 );
                 values.colors = colors;
             }
-            if let Some((power, toughness)) = copy_pt_exception {
+            // An animation in layer 4 cannot provide characteristics
+            // absent from the copy in layer 1. Preserve printed Vehicle P/T.
+            if let Some((power, toughness)) = copy_pt_exception
+                && (values.power.is_some() || values.card_types.contains(&crate::types::CardType::Creature)
+                    || copy_characteristic_exceptions.iter().any(|m| matches!(m,
+                        Modification::AddCardTypes(types) | Modification::SetCardTypes(types)
+                            if types.contains(&crate::types::CardType::Creature))))
+            {
                 crate::static_abilities::exclude_pt_cdas_from_copy(
                     &mut values.abilities,
                     &mut values.ability_labels,
@@ -1639,14 +1672,16 @@ fn acquire_continuous_action(
     // "Can attack as though they didn't have defender" changes a rule of
     // combat, even though represented by a static permission. CR 611.2c
     // leaves a non-targeted group open to later arrivals.
-    let live_attack_permission = matches!(&definition.modification,
+    let live_combat_rule = matches!(&definition.modification,
         Some(Modification::AddAbility(ability))
-            if ability.id() == crate::static_abilities::StaticAbilityId::CanAttackAsThoughNoDefender)
+            if matches!(ability.id(),
+                crate::static_abilities::StaticAbilityId::CanAttackAsThoughNoDefender
+                | crate::static_abilities::StaticAbilityId::AssignsDamageAsUnblocked))
         && matches!(&definition.target, EffectTarget::Filter(filter) if filter.tagged_constraints.is_empty())
         && definition.target_spec.as_ref().is_none_or(|spec| {
             !spec.is_target() && matches!(spec.base(), ChooseSpec::All(_) | ChooseSpec::Object(_))
         });
-    let (target, spec_locked_targets, target_invalid) = if live_attack_permission {
+    let (target, spec_locked_targets, target_invalid) = if live_combat_rule {
         (definition.target.clone(), None, false)
     } else {
         resolve_target(definition, game, ctx)?
@@ -1671,8 +1706,25 @@ fn acquire_continuous_action(
         // Tagged filters depend on spell-resolution context and cannot be evaluated
         // dynamically once the one-shot effect has finished.
         let must_lock_tagged_filter = !filter.tagged_constraints.is_empty();
-        if (definition.lock_filter_at_resolution && !live_attack_permission) || must_lock_tagged_filter {
-            Some(lock_targets_for_filter(filter, game, ctx))
+        if (definition.lock_filter_at_resolution && !live_combat_rule) || must_lock_tagged_filter {
+            let mut locked = lock_targets_for_filter(filter, game, ctx);
+            // “Equipped creature or a creature ... named ... gets ...”
+            // asks for one recipient on resolution. Neither is targeted.
+            if locked.len() > 1 && filter.any_of.len() == 2
+                && filter.any_of.iter().any(|branch| branch.name.is_some())
+                && filter.any_of.iter().any(|branch| branch.tagged_constraints.iter()
+                    .any(|constraint| constraint.tag.as_str() == "equipped"))
+            {
+                let candidates = locked.iter().filter_map(|id| game.object(*id))
+                    .map(|object| crate::decisions::context::SelectableObject::new(object.id, object.name.to_string()))
+                    .collect();
+                let choice = crate::decisions::context::SelectObjectsContext::new(
+                    ctx.controller, Some(ctx.source), "Choose a creature", candidates, 1, Some(1),
+                );
+                let chosen = ctx.decision_maker.decide_objects(game, &choice);
+                locked = chosen.into_iter().filter(|id| locked.contains(id)).take(1).collect();
+            }
+            Some(locked)
         } else {
             None
         }
@@ -1869,6 +1921,13 @@ fn acquire_continuous_action(
     let copy_color_exception = (has_runtime_copy && definition.runtime_modifications.iter()
         .any(|m| matches!(m, RuntimeModification::RetainSourceColors)))
         .then(|| game.current_colors(ctx.source).unwrap_or_default());
+    // A directly bound recipient has no target spec, but can still name its
+    // own stats in a signed doubling or tripling (CR 107.1b).
+    let bound_recipient = match &definition.target {
+        EffectTarget::Specific(id) => Some(ChooseSpec::SpecificObject(*id)),
+        _ => None,
+    };
+    let recipient = definition.target_spec.as_ref().or(bound_recipient.as_ref());
     for runtime_modification in &definition.runtime_modifications {
         if has_runtime_copy && matches!(runtime_modification, RuntimeModification::CopyAbilityAbsent(_)) { continue; }
         if retain_original_name && matches!(runtime_modification, RuntimeModification::RetainSourceName) { continue; }
@@ -1878,7 +1937,7 @@ fn acquire_continuous_action(
             continue;
         }
         mods.push(resolve_runtime_modification(
-            definition.target_spec.as_ref(),
+            recipient,
             game,
             ctx,
             runtime_modification,

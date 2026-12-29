@@ -58,8 +58,10 @@ fn pair(g: &mut GameState, daybound: bool) -> CardDefinition {
         front = front.daybound();
         back = back.nightbound();
     }
-    let front = front.build();
-    let back = back.build();
+    let mut front = front.build();
+    let mut back = back.build();
+    front.card.transforming_dfc = true;
+    back.card.transforming_dfc = true;
     g.register_linked_face_definition(&front);
     g.register_linked_face_definition(&back);
     front

@@ -54,7 +54,10 @@ pub(super) fn describe_per_card_type_exiled_cast(effects: &[Effect]) -> Option<S
             crate::effects::GrantPlayTaggedDuration::UntilEndOfTurn,
             false, false,
         ).with_max_plays(Some(1)).cast_pool_is_plural(true);
-        expected.spell_filter = Some(ObjectFilter::default().with_type(card_type));
+        // A land with another type can't be cast, so it takes no slot.
+        expected.spell_filter = Some(
+            ObjectFilter::default().with_type(card_type).without_type(CardType::Land),
+        );
         if *grant != expected
             || *free != crate::effects::GrantTaggedSpellFreeCastUntilEndOfTurnEffect::new(
                 pool.clone(), PlayerFilter::You,

@@ -239,11 +239,16 @@ fn append_exact_permission_actions_for_card_selected(
         let grants = query.effect_store.grant_registry.get_grants_for_card(query, card.id, zone, player);
         if let Some(error) = query.token_resource_failure() { return Err(error); }
         for (index, grant) in grants.iter().enumerate() {
-            if !matches!(grant.grantable, crate::grant::Grantable::PlayFrom)
-                || selected.map_or(!grant.play_from_constraints.requires_exact_selection()
+            let derived = crate::alternative_cast::play_permission::printed_price_permission(grant)
+                .filter(|_| matches!(&origin, CastingMethod::PlayFrom { use_alternative: Some(_), .. }));
+            let additional = matches!(&origin, CastingMethod::FaceDownPlayFrom { .. })
+                && crate::alternative_cast::play_permission::face_down_permission_cost(grant).is_some();
+            if (!additional && derived.is_none() && !matches!(grant.grantable, crate::grant::Grantable::PlayFrom))
+                || selected.map_or(!additional && derived.is_none() && !grant.play_from_constraints.requires_exact_selection()
                     && !is_limited_budget_choice(query, player, &grants, grant), |selected|
                     grant.permission_identity.as_ref() != Some(&selected.identity) || grant.source.source_id() != selected.source)
-                || !grant_usage_limit_allows(query, player, grant.permission_identity.as_ref(), grant.usage_limit) { continue; }
+                || !grant_usage_limit_allows(query, player, grant.permission_identity.as_ref(),
+                    derived.map_or(grant.usage_limit, |(limit, _)| limit)) { continue; }
             let identity = grant.permission_identity.clone().ok_or_else(|| crate::effects::ExecutionError::IncompleteEvidence(
                 "permission-local mana omitted its immutable acquisition identity".into()))?;
             let source = grant.source.source_id();
@@ -1783,6 +1788,11 @@ fn add_hand_alternative_cast_actions(
                 summary.card,
                 view,
             );
+            if summary.has_split_other_half {
+                append_graveyard_granted_adventure_alternative_cast_actions_for_card(
+                    game, actions, player, summary.card_id, summary.card, Zone::Hand, view,
+                );
+            }
         }
         if summary.can_cast_face_down
             && can_cast_spell_with_context(summary.card, &CastingMethod::FaceDown, cast_ctx)
@@ -2705,17 +2715,45 @@ pub(crate) fn can_invoke_designated_ability_without_costs(
     let view = DerivedGameView::new(game);
     activation_precheck_with_policy(game, source, ability_index, activated, &view, None, None, Some(activator)).is_some()
         && game.object_is_within_range(activator, source, Some(source))
-        && activated_ability_has_legal_targets_with_view(activated, activator, source, &view)
+        && activated_ability_has_legal_targets_with_view(game, activated, activator, source, &view)
 }
 
 fn activated_ability_has_legal_targets_with_view(
+    game: &GameState,
     activated: &crate::ability::ActivatedAbility,
     controller: PlayerId,
     source: ObjectId,
     view: &DerivedGameView<'_>,
 ) -> bool {
     let effects = activated.effects.flattened_default_effects();
-    effects.is_empty() || view.spell_has_legal_targets(effects, controller, Some(source), None)
+    if effects.is_empty() || view.spell_has_legal_targets(effects, controller, Some(source), None) {
+        return true;
+    }
+    // A monotone power ceiling is widest at the largest payable X.
+    // Preflight runs before the normal announcement stores the chosen X.
+    if let [choice] = activated.choices.as_slice()
+        && let crate::target::ChooseSpec::Object(filter) = choice.base()
+        && let Some(crate::filter::Comparison::LessThanOrEqualExpr(value)) = &filter.power
+        && matches!(value.as_ref(), crate::effect::Value::X)
+    {
+        let cost = &activated.mana_cost;
+        let facts = ActivationCostAbility::of(game, controller, source, activated);
+        let mana_max = crate::decision::maximum_x_for_activation_cost(
+            game, controller, source, cost, &[], &facts,
+        ).ok().flatten();
+        let other_max = cost.as_all().into_iter().flatten()
+            .filter_map(|c| c.effect_ref()?.max_cost_x(game, source, controller))
+            .min();
+        if let Some(x) = mana_max.into_iter().chain(other_max).min() {
+            let mut proposal = game.clone();
+            if let Some(object) = proposal.object_mut(source) {
+                object.x_value = Some(x);
+            }
+            return DerivedGameView::new(&proposal)
+                .spell_has_legal_targets(effects, controller, Some(source), None);
+        }
+    }
+    false
 }
 
 pub(crate) fn activation_timing_allows(
@@ -2908,6 +2946,7 @@ fn loyalty_activation_special_rules_allow(
     game: &GameState,
     controller: PlayerId,
     source: ObjectId,
+    ability_index: usize,
     activated: &crate::ability::ActivatedAbility,
     view: &DerivedGameView<'_>,
 ) -> bool {
@@ -2948,6 +2987,9 @@ fn loyalty_activation_special_rules_allow(
     {
         allowed = allowed.saturating_add(1);
     }
+    allowed = allowed.saturating_add(game.named_turn_counter(
+        &crate::effects::player::loyalty_activation_allowance::ability_allowance_counter(source, ability_index),
+    ));
     game.loyalty_activations_this_turn(source) < allowed
         && ((game.is_active_player(controller)
             && matches!(game.turn.phase, Phase::FirstMain | Phase::NextMain)
@@ -3004,7 +3046,11 @@ fn loyalty_precheck_cost<'a>(
                 .is_some_and(|costs| loyalty_negative_costs_payable(game, source, costs))
         }),
     };
-    if !activated.is_loyalty_ability() || payable(&activated.mana_cost) {
+    // A granted activation can carry its own reduction without any
+    // battlefield cost modifier. Preflight the price before paying costs.
+    if activated.effects.activation_self_cost_reduction.is_none()
+        && (!activated.is_loyalty_ability() || payable(&activated.mana_cost))
+    {
         return Some(std::borrow::Cow::Borrowed(&activated.mana_cost));
     }
     let effective = calculate_effective_activation_total_cost_with_view(
@@ -3030,6 +3076,37 @@ fn total_cost_branch_is_payable_with_view(
     let mut decision_maker = crate::decision::SelectFirstDecisionMaker;
     let mut execution =
         crate::effects::ExecutionContext::new(source, controller, &mut decision_maker);
+    // CR 601.2g precedes 601.2h. For an untap cost, a currently
+    // untapped mana creature can be both producer and cost object.
+    let components = cost.as_all().unwrap_or_default();
+    if components.iter().any(|component| component.is_mana_cost())
+        && components.iter().enumerate().any(|(index, _)| {
+            crate::cost::tagged_choice_pair_at(components, index).is_some_and(|choice| {
+                choice.filter.tapped && components[index + 1].effect_ref()
+                    .is_some_and(|effect| effect.downcast_ref::<crate::effects::UntapEffect>().is_some())
+            })
+        })
+    {
+        for &id in &game.battlefield {
+            if game.is_tapped(id) { continue; }
+            let Some(abilities) = game.current_abilities_shared(id) else { continue };
+            for (index, ability) in abilities.iter().enumerate() {
+                if !matches!(&ability.kind, crate::ability::AbilityKind::Activated(a) if a.has_tap_cost())
+                    || super::mana::simple_battlefield_mana_ability_output(game, controller, id, index, ability, view).is_none()
+                { continue; }
+                let mut trial = game.clone();
+                if crate::special_actions::perform_activate_mana_ability(
+                    &mut trial, controller, id, index, &mut crate::decision::SelectFirstDecisionMaker,
+                ).is_ok() && trial.is_tapped(id)
+                    && activation_total_cost_is_payable_with_view(
+                        &trial, controller, source, cost, &DerivedGameView::new(&trial), reason,
+                    )
+                {
+                    return true;
+                }
+            }
+        }
+    }
     if view.has_activated_ability_cost_modifiers()
         || view.source_has_activated_ability_cost_modifiers(source)
     {
@@ -3469,7 +3546,7 @@ fn activation_precheck_with_policy(
     }
 
     if activated_ability_uses_simple_precheck(activated) {
-        if !loyalty_activation_special_rules_allow(game, controller, source, activated, view) {
+        if !loyalty_activation_special_rules_allow(game, controller, source, ability_index, activated, view) {
             if let Some(perf_ctx) = perf_ctx {
                 perf_ctx.add_precheck_ms(started_at.elapsed_ms());
             }
@@ -3556,7 +3633,7 @@ fn activation_precheck_with_policy(
         options: Default::default(),
     };
 
-    if !loyalty_activation_special_rules_allow(game, controller, source, activated, view) {
+    if !loyalty_activation_special_rules_allow(game, controller, source, ability_index, activated, view) {
         if let Some(perf_ctx) = perf_ctx {
             perf_ctx.add_precheck_ms(started_at.elapsed_ms());
         }
@@ -3760,7 +3837,7 @@ pub(crate) fn can_activate_ability_with_restrictions_with_view(
 
     let target_started_at = PerfTimer::start();
     let has_legal_targets =
-        activated_ability_has_legal_targets_with_view(activated, controller, source, view);
+        activated_ability_has_legal_targets_with_view(game, activated, controller, source, view);
     if let Some(perf_ctx) = perf_ctx {
         perf_ctx.add_target_legality_ms(target_started_at.elapsed_ms());
     }
@@ -3778,6 +3855,7 @@ pub(crate) fn can_activate_ability_with_restrictions_with_view(
         || view.source_has_activated_ability_cost_modifiers(source)
         || !game.effect_store.activation_cost_alternatives.is_empty();
     if !has_activation_cost_modifiers
+        && facts.self_cost_reduction.is_none()
         && !activated.mana_cost.dynamic_mana_cost().is_some_and(activation_price_needs_target)
     {
         // The precheck already validated the printed activation costs, so when

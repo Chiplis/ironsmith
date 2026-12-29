@@ -779,7 +779,10 @@ fn procession(c: &Case) {
         targets.push(g.object(t).unwrap().stable_id);
         // Each activation remembers the transform count at announcement.
         // Constructing a bare stack program bypasses that activation step.
+        let index = g.current_abilities(s).unwrap().iter()
+            .position(|a| matches!(&a.kind, AbilityKind::Activated(_))).unwrap();
         let e = ability(&g, s, false, false)
+            .with_ability_index(index)
             .with_source_snapshot(ironsmith::UnifiedObjectSnapshot::from_object(g.object(s).unwrap(), &g))
             .with_targets(vec![Target::Object(t)]);
         g.push_to_stack(e);

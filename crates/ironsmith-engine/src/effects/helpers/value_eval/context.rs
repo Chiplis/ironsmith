@@ -239,6 +239,55 @@ impl<'a, 'game> EvaluationContext<'a, 'game> {
             return prevented.max(0);
         }
         let filter_ctx = ctx.filter_context(self.game);
+        // "Any of those creatures" can produce a union of power and
+        // toughness filters. Restrict the count to the original group even
+        // when each branch carries its own tag. Use the exact incarnation's
+        // current characteristics or its last known ones (CR 608.2h).
+        fn requires_attacking_group(filter: &ObjectFilter) -> bool {
+            filter.tagged_constraints.iter().any(|constraint| {
+                constraint.relation == crate::filter::TaggedOpbjectRelation::IsTaggedObject
+                    && constraint.tag.as_str() == ironsmith_core::ATTACKING_GROUP_TAG
+            }) || (!filter.any_of.is_empty() && filter.any_of.iter().all(requires_attacking_group))
+        }
+        if requires_attacking_group(filter)
+            && let Some(group) = ctx.get_tagged_all(ironsmith_core::ATTACKING_GROUP_TAG)
+        {
+            return group.iter().filter(|member| {
+                if let Some(object) = self.game.object(member.object_id) {
+                    return filter.matches(object, &filter_ctx, self.game);
+                }
+                let last = self.game.source_departure_snapshot(member.object_id).unwrap_or(member);
+                filter.matches_snapshot(last, &filter_ctx, self.game)
+            }).count() as i32;
+        }
+        // An intervening attack condition uses current combat information
+        // for surviving attackers and departure information for those gone.
+        if filter.attacking
+            && filter.attacking_player_or_planeswalker_controlled_by == Some(PlayerFilter::You)
+            && let Some(declaration) = ctx.triggering_event.as_ref()
+                .and_then(|event| event.downcast::<crate::events::CreatureAttackedEvent>())
+                .and_then(|event| event.declared_attackers.as_ref())
+        {
+            let mut historical = filter.clone();
+            historical.attacking_player_or_planeswalker_controlled_by = None;
+            return declaration.iter().filter(|attack| {
+                if let Some(object) = self.game.object(attack.creature) {
+                    return filter.matches(object, &filter_ctx, self.game);
+                }
+                let Some(snapshot) = self.game.source_departure_snapshot(attack.creature) else {
+                    return false;
+                };
+                let defending = match attack.target {
+                    crate::combat_state::AttackTarget::Player(player) => Some(player),
+                    crate::combat_state::AttackTarget::Planeswalker(id) =>
+                        self.game.current_controller(id).or_else(||
+                            self.game.source_departure_snapshot(id).map(|walker| walker.controller)),
+                    _ => None,
+                };
+                defending == Some(ctx.controller) && snapshot.attacking
+                    && historical.matches_snapshot(snapshot, &filter_ctx, self.game)
+            }).count() as i32;
+        }
         // "Cards exiled with this" counts the full live set of linked
         // cards, not just the last action's "exiled this way" receipts.
         // filter_context already narrows that set for a linked ability pair.
@@ -917,6 +966,19 @@ impl EvaluationContext<'_, '_> {
                 Ok(total.saturating_add(i64::from(property.snapshot(snapshot).unwrap_or(0))))
             });
         }
+        // CR 608.2h: the resolving spell reads the power/toughness of
+        // its graveyard exile payment as it was paid. A later permanent's
+        // linked ability still reads the live exiled cards (CR 607.3).
+        if matches!(property, NumericProperty::Power | NumericProperty::Toughness)
+            && let ChooseSpec::Tagged(tag) = spec.base()
+            && tag.as_str() == crate::tag::SOURCE_EXILED_TAG
+            && let Some(ctx) = self.execution()
+            && self.game.object(ctx.source).is_some_and(|obj| obj.zone == crate::zone::Zone::Stack)
+            && let Some(cards) = ctx.get_tagged_all(ironsmith_core::tag::pre_move_history_tag(tag))
+            && !cards.is_empty()
+        {
+            return Ok(cards.iter().map(|card| i64::from(property.snapshot(card).unwrap_or(0))).sum());
+        }
         if matches!(property, NumericProperty::Power | NumericProperty::BasePower
             | NumericProperty::Toughness | NumericProperty::ManaValue | NumericProperty::ColorCount)
             && let Some(total) = self.linked_exile_characteristic_sum(spec, |chars| {
@@ -1061,9 +1123,13 @@ impl EvaluationContext<'_, '_> {
         // no history; the result itself is then the creature (CR 608.2h).
         if let ChooseSpec::Tagged(tag) = spec.base()
             && let Some(base) = ironsmith_core::tag::pre_move_history_base_tag(tag)
-            && ctx.get_tagged_all(tag).is_none()
         {
-            return self.object_number(&ChooseSpec::Tagged(base), property);
+            if let Some(previous) = ctx.get_tagged(tag) {
+                return Ok(property.snapshot(previous).unwrap_or(0));
+            }
+            if ctx.get_tagged_all(tag).is_none() {
+                return self.object_number(&ChooseSpec::Tagged(base), property);
+            }
         }
         if matches!(spec.base(), ChooseSpec::Source) && property.is_power_or_toughness() {
             return self.source_number(property);
@@ -1105,13 +1171,13 @@ impl EvaluationContext<'_, '_> {
                 .get_tagged_all(ironsmith_core::tag::pre_move_history_tag(tag))
                 .and_then(|history| {
                     history.iter().find(|before| {
-                        // A graveyard target moved to hand or exile is
+                        // A graveyard target moved to hand, library, or exile is
                         // likewise read as it last existed in the graveyard.
                         // Its own departure can change a characteristic-
                         // defining count such as cards in graveyards.
                         (before.zone == crate::zone::Zone::Battlefield
                             || (before.zone == crate::zone::Zone::Graveyard
-                                && matches!(current.zone, crate::zone::Zone::Exile | crate::zone::Zone::Hand)))
+                                && matches!(current.zone, crate::zone::Zone::Exile | crate::zone::Zone::Hand | crate::zone::Zone::Library)))
                             && (before.stable_id == current.stable_id
                                 || self
                                     .game

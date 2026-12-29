@@ -384,7 +384,7 @@ fn resolution_conditions(def: &CardDefinition) -> Vec<ConditionExpr> {
     out
 }
 
-/// Evaluate `condition` with `__it__` bound to an object named `it_name` in
+/// Evaluate `condition` with the tested object bound to an object named `it_name` in
 /// `it_zone`, against a reference card named "Matching Card" in `ref_zone`.
 fn same_name_gate(
     def: &CardDefinition,
@@ -406,10 +406,20 @@ fn same_name_gate(
     let tested = game.create_object_from_definition(&witness(it_name, vec![ty]), p, it_zone);
     let mut dm = ironsmith::decision::SelectFirstDecisionMaker;
     let mut ctx = ironsmith::effects::EffectContext::new(source, p, &mut dm);
-    ctx.tag_object(
-        ironsmith::TagKey::from("__it__"),
-        ironsmith::snapshot::ObjectSnapshot::from_object(game.object(tested).unwrap(), &game),
-    );
+    // The gate may name the tested object by the tag of the instruction that
+    // introduced it rather than by the generic pronoun tag.
+    let mut tested_tags = vec![ironsmith::TagKey::from("__it__")];
+    ironsmith_core::tag::TagKeyWalk::map_tag_keys(&mut condition.clone(), &mut |tag| {
+        if !extra_tags.contains(&tag.as_str()) {
+            tested_tags.push(tag.clone());
+        }
+    });
+    for tag in tested_tags {
+        ctx.tag_object(
+            tag,
+            ironsmith::snapshot::ObjectSnapshot::from_object(game.object(tested).unwrap(), &game),
+        );
+    }
     for tag in extra_tags {
         ctx.tag_object(
             ironsmith::TagKey::from(*tag),

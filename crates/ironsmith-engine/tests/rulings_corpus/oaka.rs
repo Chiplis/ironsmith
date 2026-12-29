@@ -48,6 +48,10 @@ impl DecisionMaker for Plan {
         !self.no && c.can_accept
     }
     fn decide_number(&mut self, _: &GameState, c: &NumberContext) -> u32 {
+        if c.description.contains("prevention shield") {
+            self.opts.push(c.player);
+            return if self.last { c.max } else { c.min };
+        }
         2.clamp(c.min, c.max)
     }
     fn decide_objects(&mut self, g: &GameState, c: &SelectObjectsContext) -> Vec<ObjectId> {

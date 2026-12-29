@@ -1,7 +1,7 @@
 import { baseAssetUrl } from '../asset-base.js';
 import { CARD_ASSET_FETCH_OPTIONS, versionedCardAssetUrl } from '../card-asset-cache.js';
 import { cardFrameSnapshot, cardFrameFaceIndex } from '../card-frame-snapshot.mjs';
-import { withOfficialOracleText } from '../hand-oracle-text.js';
+import { combinedFaceLayout, withOfficialOracleText } from '../hand-oracle-text.js';
 import { fetchCardFaceSource } from '../scryfall.js';
 import { cardGlintFace } from './card.mjs';
 
@@ -59,7 +59,10 @@ export function loadHandSource(name) {
 }
 
 export function handFrameFace(card, { source, imageUrl, printing }) {
-  const snapshot = cardFrameSnapshot(withOfficialOracleText(card, source));
+  // A deck entry carries its own printed parts. Combine them exactly as the
+  // mounted hand card does, so both request the same finished canvas.
+  const live = !source && combinedFaceLayout(card) ? { ...card, card_faces: undefined } : card;
+  const snapshot = cardFrameSnapshot(withOfficialOracleText(live, source ?? card));
   return cardGlintFace(JSON.parse(snapshot), {
     imageUrl, printing, faceIndex: cardFrameFaceIndex(card, imageUrl),
   });

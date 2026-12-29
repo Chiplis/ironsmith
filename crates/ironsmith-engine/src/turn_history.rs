@@ -1931,6 +1931,14 @@ impl TurnHistory {
     }
 
     pub fn object_was_surveilled_this_turn(&self, stable_id: StableId) -> bool {
+        self.any_surveilled_this_turn(|snapshot| snapshot.stable_id == stable_id)
+    }
+
+    pub(crate) fn incarnation_was_surveilled_this_turn(&self, object_id: ObjectId) -> bool {
+        self.any_surveilled_this_turn(|snapshot| snapshot.object_id == object_id)
+    }
+
+    fn any_surveilled_this_turn(&self, matches: impl Fn(&ObjectSnapshot) -> bool) -> bool {
         self.projected_records()
             .filter_map(|record| record.event.downcast::<KeywordActionEvent>())
             .filter(|event| event.action == KeywordActionKind::Surveil)
@@ -1938,11 +1946,7 @@ impl TurnHistory {
                 event
                     .object_tags
                     .get(crate::tag::SURVEILLED_THIS_TURN_TAG)
-                    .is_some_and(|snapshots| {
-                        snapshots
-                            .iter()
-                            .any(|snapshot| snapshot.stable_id == stable_id)
-                    })
+                    .is_some_and(|snapshots| snapshots.iter().any(&matches))
             })
     }
 

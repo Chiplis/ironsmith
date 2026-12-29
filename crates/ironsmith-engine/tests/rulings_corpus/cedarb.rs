@@ -1067,6 +1067,9 @@ fn maintenance(c: &Case) {
                         .sum::<u32>(),
                     5
                 );
+                // The win instruction removes opponents. Priority advancement
+                // records the last remaining player as winner.
+                ironsmith::game_loop::advance_priority(&mut h, &mut TriggerQueue::new()).unwrap();
                 assert_eq!(h.player(A).unwrap().has_won, distinct);
             }
         }

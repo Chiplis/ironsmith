@@ -926,13 +926,13 @@ fn slot_separator<'a>(input: &mut LexStream<'a>) -> WResult<()> {
     alt((
         (
             repeat::<_, _, (), _, _>(1.., primitives::comma().void()),
-            opt(primitives::kw("and").void()),
+            opt(alt((primitives::kw("and/or"), primitives::kw("and"))).void()),
             commas(),
             peek(alt((primitives::kw("a"), primitives::kw("an")))),
         )
             .void(),
         (
-            primitives::kw("and").void(),
+            alt((primitives::kw("and/or"), primitives::kw("and"))).void(),
             commas(),
             peek(alt((primitives::kw("a"), primitives::kw("an")))),
         )

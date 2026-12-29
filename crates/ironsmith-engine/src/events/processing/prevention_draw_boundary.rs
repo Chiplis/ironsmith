@@ -30,6 +30,13 @@ pub(super) fn context<'a>(
             follow_up.controller,
         ))
         .with_provenance(pending.provenance);
+    if follow_up.effects.iter().any(|effect| {
+        effect.downcast_ref::<crate::effects::PutCountersEffect>().is_some_and(|put|
+            matches!(&put.amount, crate::effect::Value::Count(filter)
+                if filter.prior_effect_action_surface() == Some(crate::effect::PriorEffectAction::Prevented)))
+    }) {
+        ctx.event_value_amount = Some(i32::try_from(follow_up.prevented).unwrap_or(i32::MAX));
+    }
     ctx.replacement = pending.replacement_scope.clone();
     ctx.source_snapshot = game
         .object(follow_up.source)

@@ -23,7 +23,8 @@ fn aluren_preserves_its_permission() {
         let text = support::rendered(&definition);
         assert!(text.contains("without paying"), "{text}");
         assert!(definition.spell_effect.is_none(), "permanent permission must be static");
-        assert_eq!(definition.abilities.iter().filter(|ability| matches!(&ability.kind, ironsmith::ability::AbilityKind::Static(ability) if ability.id() == ironsmith::static_abilities::StaticAbilityId::Grants)).count(), 2);
+        assert_eq!(definition.abilities.iter().filter(|ability| matches!(&ability.kind, ironsmith::ability::AbilityKind::Static(ability) if ability.id() == ironsmith::static_abilities::StaticAbilityId::Grants)).count(), 1,
+            "the free cast and flash are one permission: neither can be used alone");
     }
 }
 
