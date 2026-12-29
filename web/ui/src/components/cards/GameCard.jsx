@@ -1516,6 +1516,7 @@ export default function GameCard({
         !compact && variant !== "hand" && "w-[124px] min-w-[124px] min-h-[172px]",
         battlefieldStackDepth > 0 && "battlefield-grouped-card",
         card.tapped && "tapped",
+        variant === "battlefield" && card.phased_out && "phased-out",
         isPlayable && !targetingMode && !glowKind && "playable",
         glowKind === "land" && "glow-land",
         glowKind === "spell" && "glow-spell",

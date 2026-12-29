@@ -11,9 +11,22 @@ Both replay orders passed all 1,941 checks across 1,364 cards. Every check acces
 | Engine or compiler | 1,603 |
 | Fixture | 188 |
 | Engine and fixture | 53 |
-| Historical conflict tested against current behavior | 97 |
+| Historical discrepancy resolved under current rules or Oracle text | 94 |
+| Disputed pending clarification from r/AskAJudge | 3 |
 
-These are classifications of checks. Several checks can exercise the same underlying bug, and the review notes include intermediate hypotheses. The 97 historical conflicts are excluded from the 1,844 checks consistent with the original rulings.
+These are classifications of checks. Several checks can exercise the same underlying bug, and the review notes include intermediate hypotheses. Of the 97 historical discrepancies, 94 are resolved under current rules or Oracle text. These cover 72 modal double-faced cards, 10 enchantments with special casting timing, five Odyssey Eggs and seven individual cards. The [focused replay](../../../../output/remaining/updated87results.jsonl) covered the first 87, including the strengthened Egg timing checks.
+
+## Disputed rulings
+
+The following three cases remain open pending clarification from r/AskAJudge. The tests pass under the engine's current interpretation. The [dispute list](../../../../output/remaining/disputed.csv) preserves each original ruling and the reasoning behind the current expectation.
+
+| Ruling | Question | Current test expectation |
+| --- | --- | --- |
+| 30177 · Headliner Scarlett | Can the player still look at the face-down card after the turn ends? | Looking remains allowed under CR 406.3. Playing it no longer is. |
+| 32231 · Idol of False Gods | Does gaining the eighth counter after losing abilities restore annihilator 2? | No. The test uses the original static ability timestamp under CR 613.7a. |
+| 67613 · The War Doctor | Does the ability trigger when the Doctor phases out with another permanent? | Yes under CR 603.10b. The phased-out Doctor receives no time counter. |
+
+## Examples of fixes
 
 Examples include keeping the acting player distinct from a trigger's player during permanent returns, charging the correct price for airbent cards, collecting simultaneous sacrifice choices before moving permanents, and crediting copied counters to the player instructed to put them. The Reap fixture now chooses targets by role. The revised test passed on two earlier versions of the engine. The Narci fixture now resolves the sacrifice trigger and the chapter trigger separately.
 
@@ -24,7 +37,7 @@ Examples include keeping the acting player distinct from a trigger's player duri
 - [Historical conflicts](../../../../output/remaining/conflicts.csv) separates current behavior from the older ruling. A pass there applies to the current test. For example, the [Hobbit rules update](https://magic.wizards.com/en/news/announcements/the-hobbit-update-bulletin) changed which mana-producing abilities can be activated while casting. For Idol of False Gods the comparison follows rules 613.6 and 613.7a of the [November rules](https://media.wizards.com/2026/downloads/MagicCompRules%2020261106.txt) and retains the conflicting [release note](https://magic.wizards.com/en/news/feature/modern-horizons-3-release-notes).
 - [Control checks](../../../../output/remaining/regressions.csv) cover initially passing scenarios and previously verified fixes. A failure here needs separate follow-up even if the original failing case passes.
 
-The reviewers used the failure's first observable cause for classification. An engine label includes parsing, lowering and execution. A fixture label means the setup, decision maker or assertion needed correction. Mixed cases exposed problems in both. Obsolete indicates a conflict with newer rules or Oracle text. The original ruling remains in the table. The review column records a second reader's opinion at review time, before later changes. A disagreement or an uncertain review warrants reading both notes. Neither is a separate gameplay result.
+The reviewers used the failure's first observable cause for classification. An engine label includes parsing, lowering and execution. A fixture label means the setup, decision maker or assertion needed correction. Mixed cases exposed problems in both. Obsolete marks a historical ruling resolved under current rules or Oracle text. Disputed marks an interpretation still awaiting clarification. The original ruling remains in the table. The review column records a second reader's opinion at review time, before later changes. A disagreement or an uncertain review warrants reading both notes. Neither is a separate gameplay result.
 
 The initial replay records what already passed on the baseline build. The historical fixture probe ran an earlier version of the revised tests against the original engine and card definitions. It helps separate test corrections from engine fixes at that point. The intermediate fixture probe ran revised tests for the 388 failures still present at resumption against the resumed engine. Blank cells indicate checks outside that probe. Later changes to tests, code and definitions mean these comparisons cannot establish causality for the final build.
 

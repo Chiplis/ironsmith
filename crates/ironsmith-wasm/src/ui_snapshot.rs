@@ -55,6 +55,7 @@ struct BattlefieldGroupKey {
     lane: BattlefieldLane,
     name: String,
     tapped: bool,
+    phased_out: bool,
     damage: u32,
     summoning_sick: bool,
     has_active_aura: bool,
@@ -120,6 +121,7 @@ impl PermanentObjectView {
             && self.damage == other.damage
             && self.lane == other.lane
             && self.face_down == other.face_down
+            && self.phased_out == other.phased_out
             && self.characteristic_signature == other.characteristic_signature
             && self.counter_signature == other.counter_signature
             && self.mana_cost == other.mana_cost
@@ -150,6 +152,7 @@ struct PermanentObjectView {
     damage: u32,
     lane: BattlefieldLane,
     face_down: bool,
+    phased_out: bool,
     characteristic_signature: String,
     counter_signature: String,
     mana_cost: Option<String>,
@@ -658,6 +661,7 @@ impl IncrementalBattlefieldGroups {
                 lane: view.lane,
                 name: view.name.clone(),
                 tapped: view.tapped,
+                phased_out: view.phased_out,
                 damage: view.damage,
                 summoning_sick: game.is_summoning_sick(id),
                 has_active_aura: view.has_active_aura,
@@ -1162,6 +1166,7 @@ impl SnapshotObjectViewCache {
             damage,
             lane: battlefield_lane_for_card_types(current_card_types),
             face_down: key.face_down,
+            phased_out: key.phased_out,
             characteristic_signature: object_characteristic_signature(game, obj, true),
             counter_signature,
             mana_cost: obj.mana_cost.as_ref().map(|mc| mc.to_oracle()),
@@ -2211,6 +2216,7 @@ fn grouped_battlefield_for_ids(
             lane: view.lane,
             name: view.name.clone(),
             tapped: view.tapped,
+            phased_out: view.phased_out,
             damage: view.damage,
             summoning_sick: game.is_summoning_sick(obj.id),
             has_active_aura: view.has_active_aura,
@@ -2303,6 +2309,7 @@ fn permanent_group_snapshot(
                 token: key.token,
                 face_down: representative.is_some_and(|view| view.face_down),
                 tapped: key.tapped,
+                phased_out: key.phased_out,
                 damage: key.damage,
                 count: member_ids.len().max(1),
                 member_ids,
@@ -2681,6 +2688,8 @@ pub(super) struct PermanentSnapshot {
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub(super) face_down: bool,
     pub(super) tapped: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub(super) phased_out: bool,
     pub(super) damage: u32,
     pub(super) count: usize,
     pub(super) member_ids: Vec<u64>,
@@ -7565,6 +7574,40 @@ retain_original_types: false, retain_original_name: false,
         groups.update(&game, &protected, &views);
         assert_eq!(groups.for_player(alice).0.len(), 1);
         assert_eq!(groups.for_player(alice).0[0].damage, 0);
+    }
+
+    #[test]
+    fn phased_out_permanents_leave_their_group_and_rejoin_on_phasing_in() {
+        let _id_counter_guard = crate::test_id_counter_guard();
+        let mut game = GameState::new(vec!["Alice".into(), "Bob".into()], 20);
+        let alice = PlayerId::from_index(0);
+        let card = test_bears_card();
+        let first = game.create_object_from_card(&card, alice, Zone::Battlefield);
+        game.create_object_from_card(&card, alice, Zone::Battlefield);
+        game.refresh_continuous_state().expect("test continuous state should refresh");
+        let views = SnapshotObjectViewCache::default();
+        let mut groups = IncrementalBattlefieldGroups::default();
+        let protected = HashSet::new();
+        groups.update(&game, &protected, &views);
+        let present = groups.for_player(alice).0;
+        assert_eq!(present.len(), 1);
+        assert!(serde_json::to_value(&*present[0]).unwrap().get("phased_out").is_none());
+
+        game.phase_out(first);
+        groups.update(&game, &protected, &views);
+        let split = groups.for_player(alice).0;
+        assert_eq!(split.len(), 2, "a phased-out bear is still shown, apart from the other");
+        for group in split.iter() {
+            assert_eq!(group.phased_out, group.id == first.0);
+        }
+        let out = split.iter().find(|group| group.phased_out).unwrap();
+        assert_eq!(serde_json::to_value(&**out).unwrap()["phased_out"], true);
+
+        game.phase_in(first);
+        groups.update(&game, &protected, &views);
+        let rejoined = groups.for_player(alice).0;
+        assert_eq!(rejoined.len(), 1);
+        assert!(!rejoined[0].phased_out);
     }
 
     #[test]

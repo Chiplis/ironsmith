@@ -470,6 +470,12 @@
   opacity: 1;
 }
 
+/* Phased-out permanents stay on the table but don't exist for the game. A
+   card being moved keeps its fainter drag opacity. */
+.game-card.field-card.phased-out:not(.battlefield-row-card--drag-source) {
+  opacity: 0.5;
+}
+
 /* Battlefield cards: remove side blur and keep color inside the card bounds. */
 .game-card.field-card {
   border-radius: 0;
