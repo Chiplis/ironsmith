@@ -2239,10 +2239,13 @@ fn bind_grouped_action_references(actions: &mut [crate::effect::Effect]) {
         let next = &mut suffix[0];
         // A "for each ... destroyed this way" loop consumes the actual
         // destruction receipts, even when every target survived.
+        let followup = next.downcast_ref::<TaggedEffect>().map(|tagged| tagged.effect.as_ref())
+            .or_else(|| next.downcast_ref::<WithIdEffect>().map(|with_id| with_id.effect.as_ref()));
         if let Some(destruction) = previous.downcast_ref::<TaggedEffect>()
-            && destruction.effect.downcast_ref::<crate::effects::DestroyEffect>().is_some()
-            && let Some(followup) = next.downcast_ref::<TaggedEffect>()
-            && let Some(each) = followup.effect.downcast_ref::<ForEachTaggedEffect<Effect>>()
+            && (destruction.effect.downcast_ref::<crate::effects::DestroyEffect>().is_some()
+                || destruction.effect.downcast_ref::<crate::effects::DestroyNoRegenerationEffect>().is_some())
+            && let Some(followup) = followup
+            && let Some(each) = followup.downcast_ref::<ForEachTaggedEffect<Effect>>()
             && each.tag == destruction.tag
         {
             let mut destruction = destruction.clone();

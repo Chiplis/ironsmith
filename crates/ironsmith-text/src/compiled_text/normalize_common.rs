@@ -1925,7 +1925,15 @@ fn describe_token_blueprint_reading(
         ));
     }
 
-    let explicit_colorless = token.abilities.iter().any(|ability| {
+    // An artifact token without a color is colorless by CR 105.2c. Its
+    // description says so only when the instruction does ("a colorless
+    // artifact token named Land Mine").
+    let named_colorless = !card.is_creature()
+        && card.card_types.contains(&CardType::Artifact)
+        && color_role == Some(ironsmith_core::TokenWordRole::Authored)
+        && card.color_indicator.is_none()
+        && card.mana_cost.is_none();
+    let explicit_colorless = named_colorless || token.abilities.iter().any(|ability| {
         matches!(
             &ability.kind,
             AbilityKind::Static(static_ability)

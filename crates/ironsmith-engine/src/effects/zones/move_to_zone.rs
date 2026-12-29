@@ -2749,7 +2749,9 @@ mod tests {
         ctx.tag_objects("batch", snapshots);
         let outcome = effect.execute(&mut game, &mut ctx).unwrap();
         assert_eq!(outcome.affected_objects().unwrap().len(), 3);
-        assert_eq!(ctx.get_tagged_all(SOURCE_EXILED_TAG).unwrap().len(), 3);
+        // The instruction asked for the graveyard. Cards that a replacement
+        // exiles instead are not "exiled with" this source (Shelob ruling).
+        assert!(ctx.get_tagged_all(SOURCE_EXILED_TAG).is_none());
         for before in ctx.get_tagged_all("batch").unwrap() {
             assert!(outcome.affected_objects().unwrap().iter().any(|moved| {
                 game.object(*moved).is_some_and(|object| {

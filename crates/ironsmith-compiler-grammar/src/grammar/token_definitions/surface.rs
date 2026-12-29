@@ -275,9 +275,15 @@ fn token_color_words(words: &[&str]) -> (ColorSet, ironsmith_core::TokenWordRole
             colors = colors.union(color);
         }
     }
-    // "colorless" is the empty color set read above.
-    common::word_read(words, "colorless");
-    (colors, ironsmith_core::TokenWordRole::Authored)
+    // "colorless" is the empty color set read above. A description without
+    // any color word is colorless only by rule (CR 105.2c).
+    let colorless = common::word_read(words, "colorless");
+    let role = if colorless || !colors.is_empty() {
+        ironsmith_core::TokenWordRole::Authored
+    } else {
+        ironsmith_core::TokenWordRole::RulesImplied
+    };
+    (colors, role)
 }
 
 /// Parse the postnominal color surface used after a token noun, as in

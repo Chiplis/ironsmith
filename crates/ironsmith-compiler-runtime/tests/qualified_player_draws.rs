@@ -1264,8 +1264,8 @@ fn optional_player_draw_cursor_retains_first_choice_and_asks_later_players_in_se
             }
             assert_eq!(
                 dm.observed,
-                vec![(A, 20), (B, if first_accepts { 22 } else { 20 })],
-                "pause cannot repeat the first choice or preask later sequential draw choices"
+                vec![(A, 20), (B, 20)],
+                "every player chooses in turn order before anyone draws (Explosion of Riches ruling), and a pause repeats no choice"
             );
             assert_eq!(
                 game.player(A).unwrap().hand.len(),

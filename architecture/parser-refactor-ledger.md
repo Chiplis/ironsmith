@@ -462,4 +462,14 @@ gates. Measured on that commit:
 | First-match ladders | 210 | 211 | raised |
 | Reference-key sites | 1,274 | 1,282 | raised |
 
+890a1b3eb9 ("Fix remaining ruling discrepancies and test failures") added further
+readers for the last misread wordings. Measured after its follow-up fixes:
+
+| Audit | Previous budget | Measured | Action |
+| --- | --- | --- | --- |
+| Manual-parser sections | 1,757 | 1,761 | raised |
+| Reference-key sites | 1,282 | 1,287 | raised |
+
+`parse_emblem_ability_tokens` no longer lexes, so it left the relexing list.
+
 The raises are explicit migration debt. No audit logic changed.

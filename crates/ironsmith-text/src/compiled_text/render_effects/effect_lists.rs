@@ -20019,6 +20019,8 @@ pub(crate) fn describe_you_and_assisting_player_each_draw(effects: &[Effect]) ->
 }
 
 pub(crate) fn describe_effect_list(effects: &[Effect]) -> String {
+    let view = presentation_view(effects);
+    let effects = view.as_deref().unwrap_or(effects);
     // An ability body opens the controller's instructions: its first
     // clause of yours reads in the imperative.
     if effect_render_depth() != 0 || controller_subject_stated() {

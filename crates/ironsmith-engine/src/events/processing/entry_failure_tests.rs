@@ -8885,10 +8885,17 @@ mod destruction_primary_observation_contract_tests {
         game.take_pending_trigger_events();
         let outcome = crate::effects::execute_effect(
             &mut game,
-            &Effect::new(crate::effects::DestroyEffect::all(
-                crate::target::ObjectFilter::artifact(),
-            ))
-            .tag("destroyed"),
+            // "Destroyed this way": an outcome tag, unlike a plain tag, which
+            // names every permanent the instruction applied to.
+            &Effect::new(crate::effects::TaggedEffect {
+                outcome_only: true,
+                ..crate::effects::TaggedEffect::new(
+                    "destroyed",
+                    Effect::new(crate::effects::DestroyEffect::all(
+                        crate::target::ObjectFilter::artifact(),
+                    )),
+                )
+            }),
             &mut ctx,
         )
         .unwrap();

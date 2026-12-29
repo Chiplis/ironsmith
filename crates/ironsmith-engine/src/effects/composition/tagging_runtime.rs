@@ -29,6 +29,7 @@ pub(crate) struct TaggedRuntimeState {
     pub(crate) outcome_only: bool,
     result_object_reference: bool,
     tagged_battlefield_entry: bool,
+    returned_to_hand: bool,
     /// The pre-snapshots are a bounded choice's whole candidate pool and the
     /// player could leave some of it unchosen, so the pool itself is never
     /// the instruction's result.
@@ -255,6 +256,7 @@ pub(crate) fn capture_tagged_runtime_state(
             || targeted_spells,
         stable_id_fallback: capture_stable_id_fallback(game, effect, ctx),
         pre_snapshots_are_choice_pool,
+        returned_to_hand: effect.downcast_ref::<crate::effects::ReturnToHandEffect>().is_some(),
         bounded_choice_mark: (
             ctx.get_tagged_all(BOUNDED_CHOICE_TAG).map_or(0, Vec::len),
             ctx.tagged_players.get(BOUNDED_CHOOSERS_TAG).map_or(0, Vec::len),
@@ -488,6 +490,17 @@ fn tag_instruction_result(
         }
     }
 
+    // A redirected permanent still counts as returned (CR 118.11), but a
+    // later instruction must not follow it to where it went instead.
+    let redirected_return = |snapshot: &ObjectSnapshot| {
+        state.returned_to_hand
+            && !state.outcome_only
+            && game
+                .find_object_by_stable_id(snapshot.stable_id)
+                .and_then(|id| game.object(id))
+                .is_some_and(|object| object.zone != Zone::Hand && object.zone != snapshot.zone)
+    };
+
     // Decision hints describe candidates, not the objects actually selected.
     // Resolve these from exact instruction facts before a destination-based
     // fallback: a replacement may redirect some or all selected objects.
@@ -563,6 +576,7 @@ fn tag_instruction_result(
                     .is_some_and(|object| object.zone == fallback.zone)
             });
         }
+        snapshots.retain(|snapshot| !redirected_return(snapshot));
         let mut distinct_snapshots = HashSet::new();
         snapshots.retain(|snapshot| distinct_snapshots.insert(snapshot.object_id));
         ctx.set_tagged_objects(tag, snapshots);
@@ -622,6 +636,7 @@ fn tag_instruction_result(
             })
             .flatten()
             .filter(|memory| seen.insert(memory.object_id))
+            .filter(|memory| !redirected_return(memory))
             .map(|memory| memory.clone())
             .collect::<Vec<_>>();
         if !snapshots.is_empty() {

@@ -1948,7 +1948,11 @@ mod tests {
             .card_types(vec![CardType::Planeswalker])
             .loyalty(3)
             .build();
-        game.add_object(Object::from_card(id, &card, bob, Zone::Battlefield));
+        // CR 306.5c: on the battlefield, loyalty is the number of loyalty
+        // counters, which a bare fixture has to receive explicitly.
+        let mut walker = Object::from_card(id, &card, bob, Zone::Battlefield);
+        walker.counters.insert(crate::object::CounterType::Loyalty, 3);
+        game.add_object(walker);
         let mut ctx = ExecutionContext::new_default(source, alice);
 
         let outcome = DealDamageEffect::new(5, ChooseSpec::SpecificObject(id))

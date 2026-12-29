@@ -13,7 +13,8 @@ use ironsmith::{
     ability::{ActivatedAbility, ActivationTiming},
     effect::Value,
     effects::{
-        EffectContext, ForEachObject, MayEffect, PutCountersEffect, TaggedEffect,
+        EffectContext, ForEachObject, MayEffect, PutCountersEffect, TagMatchingObjectsEffect,
+        TaggedEffect,
         helpers::resolve_objects_from_spec,
     },
     object::CounterType,
@@ -66,6 +67,12 @@ fn program_effects(program: &ResolutionProgram) -> Vec<Effect> {
         .segments
         .iter()
         .flat_map(|s| &s.default_effects)
+        // The instructed set is named before the counters are placed.
+        .filter(|e| {
+            cards::instruction(e)
+                .downcast_ref::<TagMatchingObjectsEffect>()
+                .is_none()
+        })
         .cloned()
         .collect()
 }

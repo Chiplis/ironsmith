@@ -253,10 +253,30 @@ fn grouped_copy_triggers() {
     for label in ["Replicate", "Granted Conspire"] {
         let mut g = game();
         let c = ironsmith::cost::OptionalCost::custom(label, TotalCost::mana(ManaCost::new()));
+        let mut costs = [c.clone(), c];
+        if label == "Granted Conspire" {
+            // CR 702.78b: the spell must still have each paid instance of
+            // conspire as it becomes cast, so two permanents grant it.
+            for cost in &mut costs {
+                let granter = ironsmith_registry::cards::builders::CardDefinitionBuilder::new(
+                    CardId::new(),
+                    "Conspire granter",
+                )
+                .card_types(vec![CardType::Enchantment])
+                .parse_text("Each sorcery spell you cast has conspire.")
+                .unwrap();
+                let granter = g.create_object_from_definition(&granter, A, Zone::Battlefield);
+                cost.reference = ironsmith::cost::OptionalCostRef::with_discriminator(
+                    ironsmith::cost::OptionalCostKind::GrantedConspire,
+                    format!("granted-{}-0", g.object(granter).unwrap().stable_id.0.0),
+                );
+            }
+        }
+        let [first, second] = costs;
         let d = B::new(CardId::new(), label)
             .card_types(vec![CardType::Sorcery])
-            .optional_cost(c.clone())
-            .optional_cost(c)
+            .optional_cost(first)
+            .optional_cost(second)
             .build();
         let id = g.create_object_from_definition(&d, A, Zone::Stack);
         let mut e = StackEntry::new(id, A);

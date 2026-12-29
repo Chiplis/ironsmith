@@ -38,5 +38,87 @@
         "to": null
       }
     ]
+  },
+  {
+    "source_index": 65,
+    "assertions": [
+      0,
+      1
+    ],
+    "reason": "The copied Room isn't a creature, and the exception doesn't make it one. Upstream still applies the exception's power and toughness, but per the Mindlink Mech ruling a copy effect can't set the power and toughness of a permanent if being a creature isn't part of that permanent's copiable characteristics.",
+    "rules_url": "https://media.wizards.com/2026/downloads/MagicCompRules%2020260925.txt",
+    "changes": [
+      {
+        "path": "/expected/CardPT/CardPT",
+        "from": {
+          "Power": 4,
+          "Toughness": 4
+        },
+        "to": null
+      }
+    ]
+  },
+  {
+    "source_index": 71,
+    "assertions": [
+      0,
+      1
+    ],
+    "reason": "The copied Room isn't a creature, and the exception doesn't make it one. Upstream still applies the exception's power and toughness, but per the Mindlink Mech ruling a copy effect can't set the power and toughness of a permanent if being a creature isn't part of that permanent's copiable characteristics.",
+    "rules_url": "https://media.wizards.com/2026/downloads/MagicCompRules%2020260925.txt",
+    "changes": [
+      {
+        "path": "/expected/CardPT/CardPT",
+        "from": {
+          "Power": 4,
+          "Toughness": 3
+        },
+        "to": null
+      }
+    ]
+  },
+  {
+    "source_index": 99,
+    "assertions": [
+      0
+    ],
+    "reason": "The copied Room isn't a creature, and the exception doesn't make it one. Upstream still applies the exception's power and toughness, but per the Mindlink Mech ruling a copy effect can't set the power and toughness of a permanent if being a creature isn't part of that permanent's copiable characteristics.",
+    "rules_url": "https://media.wizards.com/2026/downloads/MagicCompRules%2020260925.txt",
+    "changes": [
+      {
+        "path": "/expected/FrontFace/CardPT/CardPT",
+        "from": {
+          "Power": 4,
+          "Toughness": 4
+        },
+        "to": null
+      },
+      {
+        "path": "/expected/BackFace/CardPT/CardPT",
+        "from": {
+          "Power": 4,
+          "Toughness": 4
+        },
+        "to": null
+      }
+    ]
+  },
+  {
+    "source_index": 99,
+    "assertions": [
+      1
+    ],
+    "reason": "The copied Room isn't a creature, and the exception doesn't make it one. Upstream still applies the exception's power and toughness, but per the Mindlink Mech ruling a copy effect can't set the power and toughness of a permanent if being a creature isn't part of that permanent's copiable characteristics.",
+    "rules_url": "https://media.wizards.com/2026/downloads/MagicCompRules%2020260925.txt",
+    "changes": [
+      {
+        "path": "/expected/CardPT/CardPT",
+        "from": {
+          "Power": 4,
+          "Toughness": 4
+        },
+        "to": null
+      }
+    ]
   }
 ]

@@ -41,7 +41,6 @@ const LEXING_FUNCTIONS: &[&str] = &[
     "effect_sentences/creation_handlers.rs::parse_create",
     "effect_sentences/dispatch_entry.rs::assign",
     "effect_sentences/dispatch_entry.rs::parse_described_effect_bundle",
-    "effect_sentences/emblem_actions.rs::parse_emblem_ability_tokens",
     "grammar/activation_costs/components.rs::parse_artifact_creature_tap_price",
     "grammar/shared_util/alternative_cost_lines.rs::described_spell_text_substitution",
     "grammar/shared_util/alternative_cost_lines.rs::parse_self_zone_alternative_cost",

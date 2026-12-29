@@ -363,6 +363,9 @@ mod continuous_and_choices;
 mod costs_and_triggers;
 #[path = "render_effects/effect_lists.rs"]
 mod effect_lists;
+#[path = "render_effects/presentation_view.rs"]
+mod presentation_view;
+pub(super) use presentation_view::{presentation_view, presentation_view_program};
 #[path = "render_effects/emblem_surfaces.rs"]
 mod emblem_surfaces;
 #[path = "render_effects/looked_partition.rs"]

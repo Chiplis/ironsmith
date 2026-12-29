@@ -177,6 +177,13 @@ pub(super) fn check(group: &str, text: &[&str], rows: &str) {
             let play = ai.decide_priority(&g, &choice) == cast(id);
             let (decision, target) = overrides.remove(&row).unwrap_or((fields[10], fields[11]));
             let wanted = decision == "cast";
+            // Blight's creature is chosen on resolution, not targeted
+            // (CR 701.68), so casting it announces nothing.
+            let target = if text[kind].starts_with("Blight ") {
+                "-"
+            } else {
+                target
+            };
             let selected = if play {
                 let program = g.object(id).unwrap().spell_effect.as_ref().unwrap();
                 let reqs = extract_target_requirements_from_program_with_modes(

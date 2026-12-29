@@ -2018,8 +2018,8 @@ fn full_tezzeret_the_schemer_keeps_etherium_cell_mana_ability_once() {
 
     assert_eq!(
         create.token.abilities.len(),
-        2,
-        "the colorless marker and specialized mana rule should each occur once: {create:#?}"
+        1,
+        "the specialized mana rule should occur once, with no colorless marker: {create:#?}"
     );
     let activated = create
         .token
@@ -2062,8 +2062,8 @@ fn full_toggo_keeps_rock_grant_and_equip_once_each() {
 
     assert_eq!(
         create.token.abilities.len(),
-        3,
-        "Rock should own one colorless marker, one attached grant, and one equip ability: {create:#?}"
+        2,
+        "Rock should own one attached grant and one equip ability: {create:#?}"
     );
     let debug = format!("{:#?}", create.token.abilities);
     assert_eq!(

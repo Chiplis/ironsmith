@@ -129,6 +129,19 @@ fn parse_cross_zone_target_swap(
         effect: Box::new(EffectAst::subject_verb_explicit_target_only(target)),
         tag: crate::tag::TagRef::of(tag.clone()),
     };
+    // The same player returns the card, so it enters under that player's
+    // control (CR 110.2a).
+    let mut returned = EffectAst::subject_verb_return_to_battlefield(
+        TargetAst::Tagged(crate::tag::TagRef::of(second_tag.key.clone()), None),
+        false,
+        false,
+        false,
+        ReturnControllerAst::Preserve,
+        None,
+    );
+    if let EffectAst::SubjectVerb(instruction) = &mut returned {
+        instruction.subject.player = PlayerAst::ThatPlayerOrTargetController;
+    }
     Ok(Some(vec![
         declare_target(
             TargetAst::Object(first_filter, first_span, first_ref),
@@ -152,14 +165,7 @@ fn parse_cross_zone_target_swap(
                         None,
                     )),
                 ),
-                EffectAst::subject_verb_return_to_battlefield(
-                    TargetAst::Tagged(crate::tag::TagRef::of(second_tag.key.clone()), None),
-                    false,
-                    false,
-                    false,
-                    ReturnControllerAst::Preserve,
-                    None,
-                ),
+                returned,
             ],
             if_false: Vec::new(),
         }),

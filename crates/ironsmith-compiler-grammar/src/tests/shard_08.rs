@@ -741,10 +741,12 @@ pub(super) fn return_then_create_preserves_the_token_effect() -> Result<(), Card
     assert!(debug.contains("AttachObjectsEffect"), "{debug}");
     assert!(debug.contains("tapped: true"), "{debug}");
     assert!(debug.contains("battlefield_controller: Owner"), "{debug}");
+    // One Role per creature actually returned: none if nothing came back.
     assert!(
-        debug.contains("target: Tagged(TagKey(\"returned_0\"))"),
+        debug.contains("ForEachTaggedEffect { tag: TagKey(\"returned_0\")"),
         "{debug}"
     );
+    assert!(debug.contains("target: Iterated"), "{debug}");
     Ok(())
 }
 

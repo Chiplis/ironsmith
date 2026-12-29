@@ -2085,7 +2085,9 @@ fn cr_702_33h_sticker_kicker_is_kicker_plus_ticket_counter_as_a_cost() {
         "CR 702.33h: getting the ticket counter is part of the additional cost paid while casting"
     );
     resolve_all(&mut game, &mut dm);
-    assert_eq!(life(&game, ALICE), 23, "CR 702.33h: sticker kicker means kicker, so the spell was kicked");
+    // Wicker Picker ruling: "if it was kicked" is linked to the spell's own
+    // printed kicker, so sticker kicker doesn't turn it on.
+    assert_eq!(life(&game, ALICE), 20, "sticker kicker doesn't satisfy the spell's own linked ability");
 }
 
 // ===========================================================================

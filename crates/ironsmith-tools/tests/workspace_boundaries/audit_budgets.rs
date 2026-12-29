@@ -20,7 +20,7 @@ const ARCHITECTURE_BUDGET: usize = 12;
 /// Manual-parser sections still recognized by hand-rolled scans rather than
 /// typed leaves. Raised 2026-11-21 (ledger): XMage-suite and card-scoring
 /// readers added since 2026-11-06. Raised 2026-12-28 (ledger): ruling fixes.
-const MANUAL_PARSER_BUDGET: usize = 1757;
+const MANUAL_PARSER_BUDGET: usize = 1761;
 
 /// Production modules over the 1,000-line limit.
 const MODULE_SIZE_BUDGET: usize = 144;
@@ -48,7 +48,7 @@ const RANKED_REGISTRY_BUDGET: usize = 14;
 /// Grammar sites that mint or compare string reference keys instead of
 /// binding a scoped symbol (item 6). Enforced by `audit_reference_keys`.
 /// Raised 2026-12-28 (ledger): ruling fixes.
-const REFERENCE_KEY_BUDGET: usize = 1282;
+const REFERENCE_KEY_BUDGET: usize = 1287;
 /// Variants of the god AST enums (item 7): each typed family extracted lowers these.
 /// Effect and predicate raised 2026-11-21 (ledger): `EffectAst::WithExiledSpell`
 /// and `PredicateAst::InCombatPhase`.

@@ -929,7 +929,10 @@ fn leading_effect(program: &ResolutionProgram) -> Option<&Effect> {
         }
         let e = cards::instruction(e);
         match e.0.effect_kind() {
-            K::TargetOnlyEffect | K::TagTriggeringObjectEffect => None,
+            // Naming the affected set is not an action either.
+            K::TargetOnlyEffect
+            | K::TagTriggeringObjectEffect
+            | K::TagMatchingObjectsEffect => None,
             K::ExecuteWithSourceEffect => first(
                 &e.downcast_ref::<ironsmith::effects::ExecuteWithSourceEffect>()?
                     .effect,

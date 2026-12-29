@@ -696,7 +696,10 @@ mod tests {
         let crate::ability::AbilityKind::Triggered(triggered) = &definition.abilities[0].kind else {
             panic!("expected a triggered ability");
         };
-        let effects = &triggered.effects.segments[0].default_effects;
+        // Rendering reads the presentation view, as the public entry points do.
+        let stored = &triggered.effects.segments[0].default_effects;
+        let view = crate::compiled_text::render_effects::presentation_view(stored);
+        let effects = view.as_deref().unwrap_or(stored);
         assert_eq!(
             find_retained_cast(effects).as_deref(),
             Some("You may cast any number of spells with total mana value 10 or less from among them without paying their mana costs")

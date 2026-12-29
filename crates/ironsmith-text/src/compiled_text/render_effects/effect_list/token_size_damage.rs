@@ -18,20 +18,19 @@ pub(super) fn describe(effects: &[Effect]) -> Option<String> {
     {
         return None;
     }
-    let damage_source = damage_effect.downcast_ref::<crate::effects::ExecuteWithSourceEffect>()?;
-    if !matches!(damage_source.source.base(), ChooseSpec::Tagged(tag) if tag == &tagged.tag) {
+    let damage = damage_effect.downcast_ref::<crate::effects::DealDamageBySourcesEffect>()?;
+    if !matches!(damage.sources.as_slice(), [source]
+        if matches!(source.base(), ChooseSpec::Tagged(tag) if tag == &tagged.tag))
+    {
         return None;
     }
-    let damage = damage_source.effect.downcast_ref::<crate::effects::DealDamageEffect>()?;
     let Value::HalfRoundedDown(inner) = damage.amount.unhinted() else { return None };
     let Value::Add(life, offset) = inner.unhinted() else { return None };
     if !matches!(life.unhinted(), Value::LifeTotal(PlayerFilter::You))
         || !matches!(offset.unhinted(), Value::Fixed(1))
         || !damage.amount.has_surface_hint(ironsmith_core::ValueSurfaceHint::WhereXIs)
         || damage.target != ChooseSpec::SourceController
-        || damage.source_is_combat
         || damage.unpreventable
-        || damage.excess_to_controller.is_some()
     {
         return None;
     }

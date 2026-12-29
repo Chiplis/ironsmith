@@ -3587,7 +3587,7 @@ mod source_exile_duration_tests {
     }
 
     #[test]
-    fn narset_spell_pool_is_narrowed_before_play_and_free_cast_grants() {
+    fn narset_spell_restriction_is_checked_on_the_proposed_spell() {
         let text = "Until end of turn, you may cast noncreature spells from among those cards without paying their mana costs";
         let tokens = lex_line(text, 0).expect("permission should lex");
         let effect = parse_cast_or_play_tagged_clause(&tokens)
@@ -3595,9 +3595,12 @@ mod source_exile_duration_tests {
             .expect("permission should parse");
         let debug = format!("{effect:#?}");
         let compact = debug.split_whitespace().collect::<String>();
-        assert!(debug.contains("TagMatchingObjects"), "{debug}");
+        // CR 601.3: "noncreature spells" describes the face being cast, so
+        // the restriction belongs to the permission, not to the exiled pool.
+        assert!(!debug.contains("TagMatchingObjects"), "{debug}");
         assert!(
-            compact.contains("excluded_card_types:[Creature,Land,]"),
+            compact.contains("spell_filter:Some(")
+                && compact.contains("excluded_card_types:[Creature,Land,]"),
             "{debug}"
         );
         assert!(

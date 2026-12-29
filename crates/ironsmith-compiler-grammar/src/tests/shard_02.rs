@@ -2490,7 +2490,7 @@ pub(super) fn where_x_half_life_create_token_keeps_rounded_up_tail() {
     assert!(
         debug.contains("CreateTokenEffect")
             && debug.contains("HalfLifeTotalRoundedUp")
-            && debug.contains("DealDamageEffect"),
+            && debug.contains("DealDamageBySourcesEffect"),
         "expected rounded-up half-life create token plus X damage, got {debug}"
     );
 }
@@ -4704,9 +4704,10 @@ pub(super) fn narset_enlightened_master_compiles_filtered_temporary_free_cast_po
     let compact = debug.split_whitespace().collect::<String>();
 
     assert!(debug.contains("ExileTopOfLibraryEffect"), "{debug}");
-    assert!(debug.contains("TagMatchingObjectsEffect"), "{debug}");
+    // The restriction applies to the spell being cast (CR 601.3).
     assert!(
-        compact.contains("excluded_card_types:[Creature,Land,]"),
+        compact.contains("spell_filter:Some(")
+            && compact.contains("excluded_card_types:[Creature,Land,]"),
         "{debug}"
     );
     assert!(debug.contains("GrantPlayTaggedEffect"), "{debug}");

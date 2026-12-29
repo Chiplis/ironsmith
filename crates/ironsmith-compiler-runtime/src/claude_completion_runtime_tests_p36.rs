@@ -168,8 +168,11 @@ fn kytheon_transforms_only_when_it_and_two_other_creatures_attacked() {
         "Mana cost: {W}\nType: Legendary Creature — Human Soldier\nPower/Toughness: 2/1\nAt end of combat, if Kytheon and at least two other creatures attacked this combat, exile Kytheon, then return him to the battlefield transformed under his owner's control.\n{2}{W}: Kytheon gains indestructible until end of turn.");
     let debug = format!("{:?}", definition.abilities);
     assert!(debug.contains("SourceAttackedThisCombat"), "{debug}");
-    assert!(debug.contains("GreaterThanOrEqual(2)"), "{debug}");
-    assert!(debug.contains("attacking: true"), "{debug}");
+    // Kytheon plus two others, counted from this combat's attack declarations
+    // (CR 508.3a) so that attackers which have since left still count.
+    assert!(debug.contains("CreaturesAttackedWith"), "{debug}");
+    assert!(debug.contains("this_combat: true"), "{debug}");
+    assert!(debug.contains("Fixed(3)"), "{debug}");
 }
 
 #[test]
