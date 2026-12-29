@@ -5290,9 +5290,6 @@ retain_original_types: false, retain_original_name: false,
                     stack.retain(|entry| entry.object_id != id || entry.is_ability);
                     removed |= stack.len() != before;
                 });
-                if removed {
-                    self.mark_stack_entries_edited();
-                }
             }
         }
         if removed {

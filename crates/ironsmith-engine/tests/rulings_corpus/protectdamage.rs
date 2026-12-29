@@ -326,7 +326,7 @@ fn state(g: &mut GameState, n: usize) {
     let mut q = TriggerQueue::new();
     try_drain_pending_trigger_events(g, &mut q).unwrap();
     let (entries, active) = check_state_triggers(g, &q.entries);
-    g.effect_store.active_state_trigger_conditions = active;
+    *g.effect_store.active_state_trigger_conditions = active;
     assert_eq!(
         q.entries.len() + entries.len(),
         n,

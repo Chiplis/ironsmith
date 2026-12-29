@@ -1239,7 +1239,7 @@ pub(crate) fn activation_cost_with_locked_x(
 /// Maximum ordinary mana-funded X for one selected activation-cost branch.
 /// The upper bound retains all matching generic reduction capacity, then each
 /// binary-search candidate is locked and priced by the same total-cost owner.
-/// No fixed trial X clips a large legitimate reduction.
+/// Stay within the same X expansion limit used when committing the activation.
 pub(crate) fn maximum_x_for_activation_cost(
     game: &GameState, activator: PlayerId, source: ObjectId,
     original: &crate::cost::TotalCost, targets: &[Target], facts: &ActivationCostAbility,
@@ -1280,7 +1280,8 @@ fn maximum_x_for_activation_cost_in_query(
         .filter(|cost| cost.source_mana_cost_reduction_condition.is_some())
         .and_then(|_| game.object(source)).and_then(|object| object.mana_cost.as_ref())
         .map_or(0, |cost| cost.mana_value());
-    let mut high = potential.total().saturating_add(budget).saturating_add(intrinsic_credit) / x_pips.max(1);
+    let mut high = potential.total().saturating_add(budget).saturating_add(intrinsic_credit)
+        .min(crate::mana_payment::PAYMENT_UNIT_LIMIT) / x_pips.max(1);
     let mut low = 0;
     while low < high {
         let middle = low + (high - low).div_ceil(2);
@@ -2231,9 +2232,9 @@ where
                         // With multiple X symbols, a partial discount can combine
                         // with spare mana to fund one further increment.
                         if x_reduction % pips != 0 && max < u32::MAX {
-                            let next = mana_cost_with_locked_x_and_generic_reduction(
+                            let Some(next) = try_mana_cost_with_locked_x_and_generic_reduction(
                                 cost, max + 1, x_reduction,
-                            );
+                            ) else { return max };
                             if mana_cost_can_be_paid_by_caster_or_assist_with_view_at_x(
                                 hypothetical, player, proposal.id, &next, 0,
                                 &hypothetical_view, Some((&proposal, casting_method)),
@@ -2369,7 +2370,7 @@ where
                     let x_view = DerivedGameView::new(&x_game);
                     if x_value > max_x {
                         let Some(base) = combined_cost else { continue };
-                        let locked = mana_cost_with_locked_x_and_generic_reduction(base, x_value, 0);
+                        let Some(locked) = try_mana_cost_with_locked_x_and_generic_reduction(base, x_value, 0) else { continue };
                         if !affordable_with_target_dependent_reduction(
                             &x_game, player, &x_proposal, &locked, casting_method, &x_view,
                         ) {
@@ -4734,6 +4735,11 @@ fn caster_or_assist_can_pay(
     x_value: u32,
     view: &DerivedGameView<'_>,
 ) -> bool {
+    // Assist enumerates contributions up to the generic total. Reject
+    // out-of-scope prices before that loop or any X=0 recheck.
+    if crate::mana::validate_payment_units(cost, cost.payment_x_value(x_value)).is_err() {
+        return false;
+    }
     if mana_cost_can_be_paid_with_view_at_x(game, caster, spell_id, cost, x_value, view) {
         return true;
     }
@@ -9673,7 +9679,7 @@ pub(crate) fn can_pay_mana_cost_with_available_sources_except(
         return false;
     };
 
-    let Some(mut pips) = crate::mana::try_unit_payment_pips(cost, x_value, life_payments) else {
+    let Ok(mut pips) = crate::mana::try_unit_payment_pips(cost, x_value, life_payments) else {
         return false;
     };
     pips.sort_by_key(|pip| pip_payment_sort_key(pip));

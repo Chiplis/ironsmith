@@ -439,18 +439,9 @@ fn rules_out_payment_inner(
             && request.reserved_tap_sources.is_empty();
         let compute = || compute_tally_supply(game, request, view);
         let supply = if can_cache {
-            if let Some(hit) = game.cached_tally_supply(request.payer) {
-                hit
-            } else {
-                let key = game.tally_supply_memo_key();
-                let marker = crate::continuous::provisional_condition_marker();
-                let computed =
-                    crate::decision::root_tally_supply(game, request.payer, compute);
-                if !crate::continuous::computed_provisionally(marker) {
-                    game.store_tally_supply(request.payer, key, computed.clone());
-                }
-                computed
-            }
+            // Only reuse this within the immutable query root. Effect lists
+            // can change contents while retaining the same length.
+            crate::decision::root_tally_supply(game, request.payer, compute)
         } else {
             compute()
         };

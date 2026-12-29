@@ -946,7 +946,7 @@ fn immortal(c: &Case) {
                 g.update_cant_effects();
             }
             let (entries, active) = ironsmith::triggers::check_state_triggers(&g, &[]);
-            g.effect_store.active_state_trigger_conditions = active;
+            *g.effect_store.active_state_trigger_conditions = active;
             let mut q = TriggerQueue::new();
             for e in entries {
                 q.add(e);

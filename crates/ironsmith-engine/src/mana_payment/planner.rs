@@ -76,29 +76,13 @@ pub(crate) const PAYMENT_UNIT_LIMIT: u32 = crate::events::mana::MATERIALIZED_MAN
 /// Mana units the expanded payment of `cost` with `x_value` requires, computed
 /// without materializing its pips.
 pub(crate) fn payment_unit_count(cost: &crate::mana::ManaCost, x_value: u32) -> u64 {
-    let x_value = u64::from(cost.payment_x_value(x_value));
-    cost.pips()
-        .iter()
-        .map(|pip| match pip.as_slice() {
-            [ManaSymbol::Generic(amount)] => u64::from(*amount),
-            [ManaSymbol::X] => x_value,
-            _ => 1,
-        })
-        .fold(0, u64::saturating_add)
+    crate::mana::unit_count(cost, cost.payment_x_value(x_value))
 }
 
 pub(crate) fn validate_payment_unit_scope(
     request: &ManaPaymentRequest,
 ) -> Result<(), crate::effects::ExecutionError> {
-    let requested = payment_unit_count(&request.cost, request.x_value);
-    if requested > u64::from(PAYMENT_UNIT_LIMIT) {
-        return Err(crate::effects::ExecutionError::ResourceLimitExceeded {
-            resource: "mana payment units",
-            requested: u128::from(requested),
-            maximum: u128::from(PAYMENT_UNIT_LIMIT),
-        });
-    }
-    Ok(())
+    crate::mana::validate_payment_units(&request.cost, request.cost.payment_x_value(request.x_value))
 }
 
 pub fn last_mana_payment_perf() -> ManaPaymentPerfMetrics {
@@ -129,6 +113,9 @@ pub fn mana_payment_expanded_pips(
 ) -> Vec<Vec<ManaSymbol>> {
     let life_payments = requested_life_payments(game, request);
     GameState::expanded_payment_pips(&request.cost, request.x_value, life_payments)
+        // Display the compact price if it cannot be materialized. Payment
+        // itself uses the checked expansion and rejects an oversized request.
+        .unwrap_or_else(|_| request.cost.pips().to_vec())
 }
 
 /// Individually selectable life alternatives, identified in the expanded cost.
@@ -206,14 +193,6 @@ pub fn plan_prompt_mana_payment(
     });
     let started = diag.map(|_| std::time::Instant::now());
     let result = plan_prompt_mana_payment_inner(game, request, initial);
-    LAST_PROMPT_PLAN.with(|slot| {
-        *slot.borrow_mut() = match &result {
-            Ok(plan) if plan.payable && crate::game_loop::priority_analysis_bounded() => {
-                Some((payment_world_fingerprint(game), plan.id, plan.request_hash))
-            }
-            _ => None,
-        };
-    });
     if let (Some(threshold), Some(started)) = (diag, started)
         && started.elapsed().as_micros() >= threshold
     {
@@ -230,17 +209,6 @@ pub fn plan_prompt_mana_payment(
     result
 }
 
-thread_local! {
-    /// The last proposal this thread planned, with the payment-world
-    /// fingerprint it was planned in (see `payment_world_fingerprint`).
-    static LAST_PROMPT_PLAN: std::cell::RefCell<Option<(u64, u64, u64)>> =
-        const { std::cell::RefCell::new(None) };
-}
-
-/// Everything a whole-cost mana plan reads, condensed: object and effect
-/// revisions, turn position, every player's pools, the battlefield with its
-/// tapped flags, and the stack. Equal fingerprints mean the plan's world is
-/// unchanged.
 struct HashFmt<'a, H>(&'a mut H);
 
 impl<H: std::hash::Hasher> std::fmt::Write for HashFmt<'_, H> {
@@ -248,46 +216,6 @@ impl<H: std::hash::Hasher> std::fmt::Write for HashFmt<'_, H> {
         self.0.write(s.as_bytes());
         Ok(())
     }
-}
-
-pub(crate) fn payment_world_fingerprint(game: &GameState) -> u64 {
-    use std::fmt::Write as _;
-    use std::hash::{Hash, Hasher};
-    let mut hasher = std::collections::hash_map::DefaultHasher::new();
-    game.mutation_revision_for_fingerprint().hash(&mut hasher);
-    game.effect_store.continuous_effects.revision().hash(&mut hasher);
-    game.continuous_context_revision().hash(&mut hasher);
-    game.turn.turn_number.hash(&mut hasher);
-    std::mem::discriminant(&game.turn.phase).hash(&mut hasher);
-    std::mem::discriminant(&game.turn.step).hash(&mut hasher);
-    for player in game.players.iter() {
-        player.id.hash(&mut hasher);
-        player.life.hash(&mut hasher);
-        if player.mana_pool.total() == 0 && player.restricted_mana.is_empty() {
-            0_u8.hash(&mut hasher);
-        } else {
-            let _ = write!(HashFmt(&mut hasher), "{:?}{:?}", player.mana_pool, player.restricted_mana);
-        }
-        player.hand.len().hash(&mut hasher);
-    }
-    for &id in game.battlefield.iter() {
-        id.hash(&mut hasher);
-        game.is_tapped(id).hash(&mut hasher);
-    }
-    game.stack.len().hash(&mut hasher);
-    game.effect_store.pending_trigger_events.len().hash(&mut hasher);
-    hasher.finish()
-}
-
-/// Whether `plan` is the proposal this thread made for an unchanged world, so
-/// confirming it needs no second search. Planned activations still validate
-/// each step as they execute, and the payment itself is checked after them.
-pub(crate) fn proposal_is_current(game: &GameState, plan: &ManaPaymentPlan) -> bool {
-    LAST_PROMPT_PLAN.with(|slot| {
-        slot.borrow().is_some_and(|(fingerprint, id, hash)| {
-            id == plan.id && hash == plan.request_hash && fingerprint == payment_world_fingerprint(game)
-        })
-    })
 }
 
 fn plan_prompt_mana_payment_inner(
@@ -766,7 +694,7 @@ fn useful_manual_mana_abilities_with_resolved(
         }
         return result;
     }
-    let mut coverage = game.mana_coverage(request);
+    let Ok(mut coverage) = game.mana_coverage(request) else { return Vec::new() };
     let before = coverage.count();
     let choices = if simulate_unknown {
         collect_projected_choices(game, &unconstrained, false, &analysis, |choice, p| (choice, p))
@@ -3628,16 +3556,20 @@ fn alternative_payment_selections(
     request: &ManaPaymentRequest,
 ) -> AlternativeSelectionStream {
     let actual_life_payments = requested_life_payments(game, request);
-    let mut pips =
-        GameState::expanded_payment_pips(&request.cost, request.x_value, actual_life_payments)
-            .into_iter()
-            .enumerate()
-            .map(|(index, alternatives)| PaymentPipSlot {
-                pip: ManaPipId(index as u32),
-                printed_index: index,
-                alternatives,
-            })
-            .collect::<Vec<_>>();
+    let Ok(expanded) = GameState::expanded_payment_pips(
+        &request.cost, request.x_value, actual_life_payments,
+    ) else {
+        return AlternativeSelectionStream::only(Vec::new());
+    };
+    let mut pips = expanded
+        .into_iter()
+        .enumerate()
+        .map(|(index, alternatives)| PaymentPipSlot {
+            pip: ManaPipId(index as u32),
+            printed_index: index,
+            alternatives,
+        })
+        .collect::<Vec<_>>();
 
     for required in &request.preferences.required_life_pips {
         let Some(slot) = pips.get_mut(required.0 as usize) else {
@@ -6390,7 +6322,7 @@ mod tests {
             ManaCost::from_pips(vec![vec![Blue, Green], vec![Blue, ManaSymbol::White]]),
         );
         let analysis = super::super::sources::ManaSourceAnalysis::new(&game);
-        let mut coverage = game.mana_coverage(&request);
+        let mut coverage = game.mana_coverage(&request).unwrap();
         for (id, expected) in [(green, true), (red, false), (green, true)] {
             let projected = analysis.project(&preview_choice(id, 0)).unwrap();
             assert_eq!(coverage.improves_with(&projected.credits), Some(expected));

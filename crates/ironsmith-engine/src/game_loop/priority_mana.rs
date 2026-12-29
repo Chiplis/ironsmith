@@ -325,7 +325,7 @@ pub(super) fn expand_mana_cost_to_pips(
     x_value: usize,
     hybrid_choices: &[(usize, crate::mana::ManaSymbol)],
 ) -> Vec<Vec<crate::mana::ManaSymbol>> {
-    try_expand_mana_cost_to_pips(cost, x_value, hybrid_choices).unwrap_or_default()
+    try_expand_mana_cost_to_pips(cost, x_value, hybrid_choices).expect("bounded test cost")
 }
 
 /// Expand a ManaCost into display pips for the UI overlay.
@@ -337,7 +337,7 @@ pub fn expand_mana_cost_to_display_pips(
     cost: &crate::mana::ManaCost,
     x_value: usize,
 ) -> Vec<Vec<crate::mana::ManaSymbol>> {
-    try_expand_mana_cost_to_pips(cost, x_value, &[]).unwrap_or_default()
+    try_expand_mana_cost_to_pips(cost, x_value, &[]).unwrap_or_else(|| cost.pips().to_vec())
 }
 
 pub fn mana_ability_is_undo_safe(game: &GameState, source: ObjectId, ability_index: usize) -> bool {
@@ -1164,13 +1164,8 @@ fn revalidate_authoritative_payment_plan(
     payment: &crate::mana_payment::PendingManaPayment,
     label: &str,
 ) -> Result<crate::mana_payment::ManaPaymentPlan, GameLoopError> {
-    // Bounded synchronous callers confirm the proposal in the world it was
-    // planned in; replanning it would repeat the same search.
-    if crate::game_loop::priority_analysis_bounded()
-        && crate::mana_payment::proposal_is_current(game, &payment.plan)
-    {
-        return Ok(payment.plan.clone());
-    }
+    // A request can outlive a step change or a same-size stack edit.
+    // Revalidate even when the original search was bounded.
     // A displayed first plan is already authoritative. Validate that same
     // proposal without running the optional ranking pass on confirmation.
     match crate::mana_payment::plan_first_mana_payment(game, &payment.request) {

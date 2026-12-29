@@ -339,7 +339,6 @@ pub(super) fn commit_retarget(
     }
     let final_targets = updated.targets.clone();
     game.stack[index] = updated;
-    game.mark_stack_entries_edited();
     game.refresh_cast_spell_lki_for_stack_index(index);
     game.drop_pending_stale_becomes_targeted_events(
         BecomesTargetedEvent::source_for_stack_entry(&entry),

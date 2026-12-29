@@ -737,7 +737,7 @@ fn continuous(c: &Case) {
             if c.id == 9440 {
                 let (entries, active) = ironsmith::triggers::check_state_triggers(&g, &[]);
                 assert_eq!(entries.len(), 1);
-                g.effect_store.active_state_trigger_conditions = active;
+                *g.effect_store.active_state_trigger_conditions = active;
                 let mut q = TriggerQueue::new();
                 for e in entries {
                     q.add(e);

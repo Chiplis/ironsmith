@@ -1,21 +1,50 @@
 pub use ironsmith_core::mana::*;
 
-/// Hard bound on expanding generic/X mana pips into individual `{1}` slots.
+/// Host limit on payment slots after expanding generic and X mana.
 /// CR 601.2b allows announcing arbitrarily large X (up to `u32::MAX`) before
 /// payment; unpayable announcements must fail cleanly instead of allocating
 /// gigabytes of `Vec<Vec<ManaSymbol>>`.
-pub(crate) const MAX_EXPANDED_GENERIC_PIPS: usize = 4096;
+pub(crate) const MAX_EXPANDED_GENERIC_PIPS: usize = crate::events::mana::MATERIALIZED_MANA_LIMIT;
+
+/// Count the slots before allocating. The caller resolves the X binding:
+/// a solver probing a candidate X can intentionally override a bound value.
+pub(crate) fn unit_count(cost: &ManaCost, x_value: u32) -> u64 {
+    let x_value = u64::from(x_value);
+    cost.pips()
+        .iter()
+        .map(|pip| match pip.as_slice() {
+            [ManaSymbol::Generic(amount)] => u64::from(*amount),
+            [ManaSymbol::X] => x_value,
+            _ => 1,
+        })
+        .fold(0, u64::saturating_add)
+}
+
+pub(crate) fn validate_payment_units(
+    cost: &ManaCost,
+    x_value: u32,
+) -> Result<(), crate::effects::ExecutionError> {
+    let requested = unit_count(cost, x_value);
+    if requested > MAX_EXPANDED_GENERIC_PIPS as u64 {
+        return Err(crate::effects::ExecutionError::ResourceLimitExceeded {
+            resource: "mana payment units",
+            requested: u128::from(requested),
+            maximum: MAX_EXPANDED_GENERIC_PIPS as u128,
+        });
+    }
+    Ok(())
+}
 
 /// Expand a price in printed order using the caller's resolved X and the
-/// symbols the payer may pay with life. Returns `None` if generic/X expansion
-/// exceeds `MAX_EXPANDED_GENERIC_PIPS`.
+/// symbols the payer may pay with life. An oversized price is a resource error,
+/// distinct from the empty list returned for a free payment.
 pub(crate) fn try_unit_payment_pips(
     cost: &ManaCost,
     x_value: u32,
     life_payments: ManaLifePayments,
-) -> Option<Vec<Vec<ManaSymbol>>> {
+) -> Result<Vec<Vec<ManaSymbol>>, crate::effects::ExecutionError> {
+    validate_payment_units(cost, x_value)?;
     let mut pips = Vec::new();
-    let mut total_generic = 0usize;
     for pip in cost.pips() {
         let units = match pip.as_slice() {
             [ManaSymbol::Generic(n)] => usize::from(*n),
@@ -32,21 +61,7 @@ pub(crate) fn try_unit_payment_pips(
                 continue;
             }
         };
-        total_generic = total_generic.saturating_add(units);
-        if total_generic > MAX_EXPANDED_GENERIC_PIPS {
-            return None;
-        }
         pips.extend((0..units).map(|_| vec![ManaSymbol::Generic(1)]));
     }
-    Some(pips)
-}
-
-/// Expand a price in printed order using the caller's resolved X and the
-/// symbols the payer may pay with life.
-pub(crate) fn unit_payment_pips(
-    cost: &ManaCost,
-    x_value: u32,
-    life_payments: ManaLifePayments,
-) -> Vec<Vec<ManaSymbol>> {
-    try_unit_payment_pips(cost, x_value, life_payments).unwrap_or_default()
+    Ok(pips)
 }

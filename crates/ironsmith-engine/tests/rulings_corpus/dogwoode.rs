@@ -836,7 +836,7 @@ fn daylight(c: &Case) {
 }
 fn designs(g: &mut GameState, s: ObjectId, x: ObjectId, p: PlayerId) {
     let (triggers, active) = ironsmith::triggers::check_state_triggers(g, &[]);
-    g.effect_store.active_state_trigger_conditions = active;
+    *g.effect_store.active_state_trigger_conditions = active;
     let mut q = TriggerQueue::new();
     try_drain_pending_trigger_events(g, &mut q).unwrap();
     for e in triggers {

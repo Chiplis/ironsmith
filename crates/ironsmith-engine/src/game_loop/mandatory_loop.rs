@@ -5,7 +5,6 @@ use crate::events::EventKind;
 use crate::game_state::GameState;
 use crate::game_state::StackEntry;
 use crate::ids::{ObjectId, PlayerId, StableId};
-use crate::provenance::ProvNodeId;
 use crate::triggers::{TriggerIdentity, TriggeredAbilityEntry};
 
 mod zone_cycle;
@@ -87,7 +86,7 @@ impl MandatoryProcedureObservation {
     pub(super) fn from_stack_entry_cached(
         game: &GameState,
         entry: &StackEntry,
-        stack_cache: Option<&mut (u64, Vec<(ObjectId, Option<ObjectId>, ProvNodeId, PlayerId, usize, u64)>)>,
+        stack_cache: Option<&mut StackHashCache>,
     ) -> Option<Self> {
         let source = entry
             .source_stable_id
@@ -363,12 +362,18 @@ fn hash_stack_entry(hasher: &mut DefaultHasher, entry: &StackEntry) {
     }
 }
 
+#[derive(Debug, Clone, Default)]
+pub(super) struct StackHashCache {
+    cursor: Option<crate::incremental::ChangeCursor>,
+    hashes: Vec<u64>,
+}
+
 fn source_control_fingerprint(
     game: &GameState,
     source: StableId,
     fallback: Option<&crate::snapshot::ObjectSnapshot>,
     repeating_event: Option<EventKind>,
-    stack_cache: Option<&mut (u64, Vec<(ObjectId, Option<ObjectId>, ProvNodeId, PlayerId, usize, u64)>)>,
+    stack_cache: Option<&mut StackHashCache>,
 ) -> u64 {
     let mut hasher = DefaultHasher::new();
     for player in &game.players {
@@ -397,56 +402,27 @@ fn source_control_fingerprint(
     game.turn.hash(&mut hasher);
     {
         let stack_len = game.stack.len().saturating_sub(1);
-        match stack_cache {
-            Some((cached_epoch, cached_entries)) => {
-                let epoch = game.stack_edit_epoch();
-                if *cached_epoch != epoch {
-                    cached_entries.clear();
-                    *cached_epoch = epoch;
-                }
-                if cached_entries.len() > stack_len {
-                    cached_entries.truncate(stack_len);
-                }
-                for (i, entry) in game.stack.iter().take(stack_len).enumerate() {
-                    let key = (
-                        entry.object_id,
-                        entry.ability_id,
-                        entry.provenance,
-                        entry.controller,
-                        entry.targets.len(),
-                    );
-                    let entry_hash = if let Some(&(oid, aid, prov, ctrl, tlen, h)) =
-                        cached_entries.get(i)
-                        && (oid, aid, prov, ctrl, tlen) == key
-                    {
-                        #[cfg(feature = "paranoid-invariants")]
-                        {
-                            let mut check = DefaultHasher::default();
-                            hash_stack_entry(&mut check, entry);
-                            assert_eq!(h, check.finish(), "stale stack entry hash cache at index {i}");
-                        }
-                        h
-                    } else {
-                        let mut eh = DefaultHasher::default();
-                        hash_stack_entry(&mut eh, entry);
-                        let h = eh.finish();
-                        if i < cached_entries.len() {
-                            cached_entries[i] = (key.0, key.1, key.2, key.3, key.4, h);
-                        } else {
-                            debug_assert_eq!(i, cached_entries.len());
-                            cached_entries.push((key.0, key.1, key.2, key.3, key.4, h));
-                        }
-                        h
-                    };
-                    entry_hash.hash(&mut hasher);
-                }
+        let entries = game.stack.iter().take(stack_len);
+        let digest = |entry: &StackEntry| {
+            let mut h = DefaultHasher::default();
+            hash_stack_entry(&mut h, entry);
+            h.finish()
+        };
+        if let Some(cache) = stack_cache {
+            // Direct edits, including a retarget with the same target count,
+            // and divergent branches all get distinct tracked stack cursors.
+            let cursor = game.stack.cursor();
+            if cache.cursor != Some(cursor) {
+                cache.hashes.clear();
+                cache.hashes.extend(entries.map(digest));
+                cache.cursor = Some(cursor);
             }
-            None => {
-                for entry in game.stack.iter().take(stack_len) {
-                    let mut eh = DefaultHasher::default();
-                    hash_stack_entry(&mut eh, entry);
-                    eh.finish().hash(&mut hasher);
-                }
+            for hash in &cache.hashes {
+                hash.hash(&mut hasher);
+            }
+        } else {
+            for hash in entries.map(digest) {
+                hash.hash(&mut hasher);
             }
         }
     }
@@ -550,7 +526,7 @@ pub(super) struct MandatoryLoopTracker {
     optional_action_seen: bool,
     pending_windows: Vec<HistoricalWindow>,
     history_windows: Vec<Vec<HistoricalWindow>>,
-    stack_hash_cache: (u64, Vec<(ObjectId, Option<ObjectId>, ProvNodeId, PlayerId, usize, u64)>),
+    stack_hash_cache: StackHashCache,
 }
 
 impl MandatoryLoopTracker {
@@ -745,6 +721,30 @@ impl MandatoryLoopTracker {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn stack_fingerprint_tracks_same_length_retargets_and_rollback() {
+        use crate::game_state::Target;
+        let alice = PlayerId::from_index(0);
+        let bob = PlayerId::from_index(1);
+        let mut game = GameState::new(vec!["Alice".into(), "Bob".into()], 20);
+        let id = ObjectId::from_raw(1);
+        game.stack.push(StackEntry::new(id, alice).with_targets(vec![Target::Player(alice)]));
+        // The procedure being examined sits above the cached prefix.
+        game.stack.push(StackEntry::new(ObjectId::from_raw(2), alice));
+        let original = game.clone();
+        let mut cache = StackHashCache::default();
+        let mut fingerprint = |game: &GameState| {
+            let source = StableId::from(id);
+            let cached = source_control_fingerprint(game, source, None, None, Some(&mut cache));
+            assert_eq!(cached, source_control_fingerprint(game, source, None, None, None));
+            cached
+        };
+        let before = fingerprint(&game);
+        game.stack[0].targets[0] = Target::Player(bob);
+        assert_ne!(before, fingerprint(&game));
+        assert_eq!(before, fingerprint(&original));
+    }
 
     #[test]
     fn object_fingerprint_cache_tracks_mutation_branches_and_rollback() {

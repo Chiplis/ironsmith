@@ -1911,13 +1911,6 @@ struct RuntimeCacheState {
             Arc<Vec<(PlayerId, crate::mana::ManaLifePayments)>>,
         )>,
     >,
-    /// Memoized unconstrained `tally_bound` supply per player.
-    tally_supply_memo: RefCell<
-        Option<(
-            (DirtyStateKey, crate::incremental::ChangeCursor, usize, usize, usize, usize, usize, usize),
-            Arc<Vec<(PlayerId, Option<(Vec<u8>, usize)>)>>,
-        )>,
-    >,
     /// Monotonic generation for state changes that can alter calculated
     /// characteristics without changing the object, zone, or effect lists.
     /// Combat declarations are the important example: a conditional ability
@@ -2007,7 +2000,6 @@ struct RuntimeCacheState {
     // candidate sets until a pass actually updates them.
     sba_candidates: RefCell<Arc<crate::rules::state_based::SbaCandidateCache>>,
     characteristics_cache: CharacteristicsCache,
-    stack_edit_epoch: Cell<u64>,
     work_counters: WorkCounters,
 }
 
@@ -2061,7 +2053,6 @@ impl Clone for RuntimeCacheState {
             continuous_state_phase: Cell::new(self.continuous_state_phase.get()),
             continuous_state_step: Cell::new(self.continuous_state_step.get()),
             mana_life_payments_memo: RefCell::new(self.mana_life_payments_memo.borrow().clone()),
-            tally_supply_memo: RefCell::new(self.tally_supply_memo.borrow().clone()),
             continuous_context_revision: Cell::new(self.continuous_context_revision.get()),
             // Preserve the revision/epoch-keyed caches: checkpoint restores
             // and hypothetical clones start warm instead of re-deriving the
@@ -2085,7 +2076,6 @@ impl Clone for RuntimeCacheState {
             replacement_discovery_memo: RefCell::new(self.replacement_discovery_memo.borrow().clone()),
             sba_candidates: RefCell::new(self.sba_candidates.borrow().clone()),
             characteristics_cache: CharacteristicsCache::cloned_from(&self.characteristics_cache),
-            stack_edit_epoch: Cell::new(self.stack_edit_epoch.get()),
             work_counters: WorkCounters::default(),
         }
     }
@@ -2132,7 +2122,6 @@ impl RuntimeCacheState {
             continuous_state_phase: Cell::new(Phase::Beginning),
             continuous_state_step: Cell::new(Some(Step::Untap)),
             mana_life_payments_memo: RefCell::new(None),
-            tally_supply_memo: RefCell::new(None),
             continuous_context_revision: Cell::new(0),
             effects_snapshot: RefCell::new(None),
             controller_cache: RefCell::new(None),
@@ -2150,7 +2139,6 @@ impl RuntimeCacheState {
             replacement_discovery_memo: RefCell::new(None),
             sba_candidates: RefCell::new(Default::default()),
             characteristics_cache: CharacteristicsCache::default(),
-            stack_edit_epoch: Cell::new(0),
             work_counters: WorkCounters::default(),
         }
     }
@@ -2454,9 +2442,9 @@ pub(crate) struct SourceIndexes {
     /// The replacement manager's `static_publication` token when this index
     /// last published, so `replacements` describes what that manager holds.
     pub(crate) replacement_publication: Option<Arc<()>>,
-    /// Stamp `(changes, continuous_rev, context_rev, turn)` of last clean
+    /// Object cursor and full state key of last clean
     /// `update_replacement_effects` publication.
-    pub(crate) replacement_pub_stamp: Option<(crate::incremental::ChangeCursor, u64, u64, u32)>,
+    pub(crate) replacement_pub_stamp: Option<(crate::incremental::ChangeCursor, DirtyStateKey)>,
     /// True when every source published at `replacement_pub_stamp` was
     /// self-contained, `view.is_some()`, and no continuous effect could grant
     /// a replacement ability. Allows skipping regeneration when `changes`
@@ -8422,18 +8410,6 @@ impl GameState {
 
     pub(crate) fn mutation_revision_for_fingerprint(&self) -> u64 {
         self.mutation_revision
-    }
-
-    pub(crate) fn stack_edit_epoch(&self) -> u64 {
-        self.runtime_cache.stack_edit_epoch.get()
-    }
-
-    /// Call whenever `game.stack` is modified other than by pushing/popping the top entry.
-    pub(crate) fn mark_stack_entries_edited(&self) {
-        static NEXT_STACK_EDIT_EPOCH: std::sync::atomic::AtomicU64 =
-            std::sync::atomic::AtomicU64::new(1);
-        let next = NEXT_STACK_EDIT_EPOCH.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        self.runtime_cache.stack_edit_epoch.set(next);
     }
 
     pub(crate) fn continuous_context_revision(&self) -> u64 {

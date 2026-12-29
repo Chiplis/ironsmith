@@ -1079,7 +1079,7 @@ fn bone(c: &Case) {
                 g.add_counters(x, CounterType::Fuse, if alt { 5 } else { 4 })
                     .unwrap();
                 let (entries, active) = ironsmith::triggers::check_state_triggers(&g, &[]);
-                g.effect_store.active_state_trigger_conditions = active;
+                *g.effect_store.active_state_trigger_conditions = active;
                 assert_eq!(entries.len(), n);
                 let mut q = TriggerQueue::new();
                 q.entries.extend(entries);

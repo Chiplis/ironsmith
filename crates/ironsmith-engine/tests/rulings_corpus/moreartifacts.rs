@@ -724,7 +724,7 @@ fn boiler(c: &Case) {
             let b = put(g, &sample(Land));
             g.add_counters(s, Plague, 3).unwrap();
             let (entries, active) = ironsmith::triggers::check_state_triggers(g, &[]);
-            g.effect_store.active_state_trigger_conditions = active;
+            *g.effect_store.active_state_trigger_conditions = active;
             let mut q = TriggerQueue::new();
             for e in entries {
                 if e.source == s {

@@ -71,7 +71,9 @@ pub(crate) fn pay_mana_cost_with_choices_and_outputs(
             ))
         })?;
         let cost = cost.clone().bind_x_payment_if_unbound(x_value);
-        let cost = cost.with_pips(GameState::expanded_payment_pips(&cost, x_value, crate::mana::ManaLifePayments::NONE));
+        let pips = GameState::expanded_payment_pips(&cost, x_value, crate::mana::ManaLifePayments::NONE)
+            .map_err(CostPaymentError::ExecutionFailed)?;
+        let cost = cost.with_pips(pips);
         return crate::mana_payment::pay_mana_interactively_in_context_with_outputs(
             game,
             payer,
@@ -87,14 +89,15 @@ pub(crate) fn pay_mana_cost_with_choices_and_outputs(
     if game.player(payer).is_none() {
         return Err(CostPaymentError::PlayerNotFound);
     }
-    if !game.can_pay_mana_cost_with_reason(payer, source, cost, x_value, reason) {
-        return Err(CostPaymentError::InsufficientMana);
-    }
     let policy = game.mana_spend_policy_with_reason(payer, source, reason);
     let life_payments = game.player_mana_life_payments_for_cost(payer, source, reason, cost);
     // Expand optional life-for-mana substitutions once. After a player chooses
     // mana for a pip, the solver must not substitute life for that choice.
-    let mut pips = GameState::expanded_payment_pips(cost, x_value, life_payments);
+    let mut pips = GameState::expanded_payment_pips(cost, x_value, life_payments)
+        .map_err(CostPaymentError::ExecutionFailed)?;
+    if !game.can_pay_mana_cost_with_reason(payer, source, cost, x_value, reason) {
+        return Err(CostPaymentError::InsufficientMana);
+    }
     for index in 0..pips.len() {
         if pips[index].len() < 2
             || !pips[index]
@@ -393,7 +396,7 @@ impl CostPayer for ManaPaymentCost {
             &cost,
             ctx.x_value.unwrap_or(0),
             crate::mana::ManaLifePayments::NONE,
-        ));
+        ).map_err(CostPaymentError::ExecutionFailed)?);
         let outputs = crate::mana_payment::pay_mana_interactively_in_context_with_outputs(
             game,
             ctx.payer,

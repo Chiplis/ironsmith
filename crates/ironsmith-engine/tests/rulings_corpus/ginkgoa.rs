@@ -325,7 +325,7 @@ fn activated(g: &GameState, x: ObjectId) -> LegalAction {
 }
 fn state(g: &mut GameState, n: usize) {
     let (entries, active) = check_state_triggers(g, &[]);
-    g.effect_store.active_state_trigger_conditions = active;
+    *g.effect_store.active_state_trigger_conditions = active;
     assert_eq!(
         entries.len(),
         n,

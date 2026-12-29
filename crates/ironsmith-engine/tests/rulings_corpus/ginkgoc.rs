@@ -389,7 +389,7 @@ fn block(g: &mut GameState, x: ObjectId, b: ObjectId) -> TriggerQueue {
 
 fn state(g: &mut GameState, n: usize) {
     let (entries, active) = ironsmith::triggers::check_state_triggers(g, &[]);
-    g.effect_store.active_state_trigger_conditions = active;
+    *g.effect_store.active_state_trigger_conditions = active;
     assert_eq!(
         entries.len(),
         n,

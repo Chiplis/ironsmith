@@ -2832,7 +2832,7 @@ fn can_suspend(game: &GameState, player: PlayerId, card_id: ObjectId) -> Result<
     if let Some(minimum) = time.minimum_x() {
         let cost = crate::mana::ManaCost::from_pips(GameState::expanded_payment_pips(
             &cost, minimum, crate::mana::ManaLifePayments::NONE,
-        ));
+        ).map_err(|error| ActionError::ExecutionFailure { source: card_id, error })?);
         check_special_action_payment(
             game,
             player,
@@ -5742,7 +5742,7 @@ fn pay_component_without_execution_context_with_outputs(
                 &adjusted_cost,
                 cost_ctx.x_value.unwrap_or(0),
                 crate::mana::ManaLifePayments::NONE,
-            ));
+            ).map_err(CostPaymentError::ExecutionFailed)?);
             return crate::mana_payment::pay_mana_interactively_in_context_with_outputs(
                 game,
                 cost_ctx.payer,

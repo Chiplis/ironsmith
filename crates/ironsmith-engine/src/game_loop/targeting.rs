@@ -195,7 +195,6 @@ pub(crate) fn capture_completed_spell_cast_with_outputs(
                 game.object_mut(spell).expect("the spell is present").optional_costs_paid.cast_origin = origin;
                 if let Some(entry) = game.stack.iter_mut().find(|entry| !entry.is_ability && entry.object_id == spell) {
                     entry.optional_costs_paid.cast_origin = origin;
-                    game.mark_stack_entries_edited();
                 }
             }
             let cast = SpellCastEvent::try_from_completed_cast(spell, caster, from_zone, game)?;
@@ -913,9 +912,6 @@ pub(super) fn capture_announced_targeting(
     );
     queue_random_target_selection_event(game, &mut captured, &entry);
     let removed = game.stack.remove(slot);
-    if slot < game.stack.len() {
-        game.mark_stack_entries_edited();
-    }
     debug_assert_eq!(removed.target_id(), entry.target_id());
     game.bump_mutation_revision();
     game.mark_continuous_state_dirty();

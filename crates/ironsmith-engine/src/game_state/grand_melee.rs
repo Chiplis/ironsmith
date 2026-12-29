@@ -1340,7 +1340,6 @@ impl GameState {
                 }
             }
         };
-        self.mark_stack_entries_edited();
         update(&mut self.stack, &mut self.turn_store);
         if let Some(state) = &mut self.grand_melee {
             for marker in &mut state.markers {

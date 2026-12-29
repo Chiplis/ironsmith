@@ -50,14 +50,17 @@ fn branch_mana_options(parts: &[Cost], x: u32) -> Vec<ManaCost> {
     let mut options = vec![ManaCost::new()];
     for part in parts {
         let additions = if let Some(recipe) = recipe(part) {
-            let bound =
-                crate::decision::mana_cost_with_locked_x_and_generic_reduction(&recipe.base, x, 0);
+            let Some(bound) =
+                crate::decision::try_mana_cost_with_locked_x_and_generic_reduction(&recipe.base, x, 0)
+            else { return Vec::new() };
             bound.reduced_by_mana_cost_options_with_spill(
                 &ManaCost::new().add_generic(recipe.generic_reduction),
                 true,
             )
         } else if let Some(mana) = part.mana_cost_ref() {
-            vec![crate::decision::mana_cost_with_locked_x_and_generic_reduction(mana, x, 0)]
+            let Some(bound) = crate::decision::try_mana_cost_with_locked_x_and_generic_reduction(mana, x, 0)
+            else { return Vec::new() };
+            vec![bound]
         } else if part.is_mana_cost() {
             return Vec::new();
         } else {
@@ -107,7 +110,8 @@ pub(crate) fn bind_mana(
    pips.push(vec![symbol]);
   }else{pips.push(pip.clone())}
  }
- Ok(crate::decision::mana_cost_with_locked_x_and_generic_reduction(&mana.with_pips(pips),x,reduction))
+ crate::decision::try_mana_cost_with_locked_x_and_generic_reduction(&mana.with_pips(pips),x,reduction)
+     .ok_or_else(|| "Announced X exceeds the mana payment limit".to_owned())
 }
 pub(crate) fn bind_price(
  cost:&TotalCost,x:u32,choices:&[(usize,crate::mana::ManaSymbol)],hybrid_indices:&[usize],cursor:&mut usize,

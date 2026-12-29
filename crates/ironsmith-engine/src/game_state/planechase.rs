@@ -1037,7 +1037,6 @@ impl GameState {
                 !(entry.trigger_identity == Some(PLANESWALKING_ABILITY_IDENTITY)
                     && entry.object_id == ObjectId::from_raw(0))
             });
-            self.mark_stack_entries_edited();
         }
         if lost_face && !grand_melee {
             // CR 901.11a: turning the new card face up because the owner of a

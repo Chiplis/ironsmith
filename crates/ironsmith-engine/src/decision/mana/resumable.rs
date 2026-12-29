@@ -760,12 +760,15 @@ fn root_fact<T: Clone + PartialEq + std::fmt::Debug>(
         assert_eq!(known, compute(), "a session root fact changed under its root");
         return known;
     }
+    let marker = crate::continuous::provisional_condition_marker();
     let guard = root_fact_guard(game);
     let had_failure = game.token_resource_failure().is_some();
     let value = compute();
     // A suspended, failed or re-rooted computation answered provisionally.
     if guard.is_some()
         && guard == root_fact_guard(game)
+        && !crate::continuous::computed_provisionally(marker)
+        && !crate::game_loop::turn_deadline_exceeded()
         && !had_failure
         && game.token_resource_failure().is_none()
     {

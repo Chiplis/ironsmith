@@ -519,6 +519,40 @@ fn target_count_without_a_target_predicate_can_match_zero_targets() {
 }
 
 #[test]
+fn oversized_payments_cannot_become_free() {
+    use crate::effects::ExecutionError;
+    use ManaSymbol::{Blue, Generic, X};
+
+    let mut game = GameState::new(vec!["Alice".into(), "Bob".into()], 20);
+    let payer = PlayerId::from_index(0);
+    game.player_mut(payer).unwrap().mana_pool.add(Blue, 1);
+    let limit = crate::mana_payment::PAYMENT_UNIT_LIMIT;
+    let variable = ManaCost::from_pips(vec![vec![X]]);
+    let expand = |x| GameState::expanded_payment_pips(
+        &variable, x, crate::mana::ManaLifePayments::NONE,
+    );
+    assert!(expand(0).unwrap().is_empty());
+    assert_eq!(expand(limit).unwrap().len(), limit as usize);
+    assert!(game.can_pay_mana_cost(payer, None, &variable, 0));
+
+    for (cost, x) in [
+        (variable.clone(), limit + 1),
+        (variable.clone(), u32::MAX),
+        (variable.with_waterbend().bind_x_payment(limit + 1), 0),
+        (ManaCost::from_pips(vec![vec![Blue], vec![X]]), limit),
+        (ManaCost::from_pips(crate::mana::generic_mana_pips(limit + 1).collect()), 0),
+        (ManaCost::from_pips(vec![vec![Generic(1)], vec![X], vec![X]]), limit / 2),
+    ] {
+        assert!(!game.can_pay_mana_cost(payer, None, &cost, x));
+        assert!(matches!(
+            game.try_pay_mana_cost(payer, None, &cost, x),
+            Err(ExecutionError::ResourceLimitExceeded { resource: "mana payment units", .. })
+        ));
+        assert_eq!(game.player(payer).unwrap().mana_pool.blue, 1);
+    }
+}
+
+#[test]
 fn payment_pips_keep_bound_x_and_stable_payment_order() {
     use ManaSymbol::{Black, Generic, Life, Red, Snow, X};
 
@@ -538,7 +572,7 @@ fn payment_pips_keep_bound_x_and_stable_payment_order() {
             &cost,
             0,
             crate::mana::ManaLifePayments::single(Black, 2),
-        ),
+        ).unwrap(),
         [
             vec![Snow],
             vec![Black, Life(2)],
@@ -549,7 +583,7 @@ fn payment_pips_keep_bound_x_and_stable_payment_order() {
     );
     // The affordability solver supplies its own X and orders the result itself.
     assert_eq!(
-        crate::mana::unit_payment_pips(&cost, 0, crate::mana::ManaLifePayments::NONE),
+        crate::mana::try_unit_payment_pips(&cost, 0, crate::mana::ManaLifePayments::NONE).unwrap(),
         [vec![Black], vec![Generic(2), Red], vec![Snow]],
     );
 }

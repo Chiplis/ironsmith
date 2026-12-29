@@ -1366,7 +1366,6 @@ impl GameState {
         self.for_each_stack_mut(|stack| {
             stack.retain(|entry| !entry.is_ability || entry.controller != player);
         });
-        self.mark_stack_entries_edited();
         self.remove_objects_controlled_by_departed_players(Some(player));
 
         // Remove future turn and per-player step state. An active player's turn
