@@ -27,6 +27,8 @@ getrandom = { version = "0.4.2", features = ["wasm_js"], optional = true }
 stacker = "0.1.23"
 
 [dev-dependencies]
+mimalloc = "0.1"
+rayon = "1"
 sha2 = "0.11"
 criterion = "0.7"
 serde_json = "1.0.149"

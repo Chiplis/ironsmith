@@ -137,6 +137,10 @@ fn deal_format(
 ) -> (GameState, interaction::Lists) {
     let first = (seed & 1) as usize;
     let lists = interaction::Lists::new([&decks[first], &decks[first ^ 1]]);
+    (deal_views(seed,[&decks[first], &decks[first ^ 1]],fmt), lists)
+}
+
+fn deal_views(seed:u64, decks:[&[CardDefinition];2],fmt:&str)->GameState {
     let (life, threshold) = match fmt {
         "commander" => (40, 21),
         "paupercommander" => (30, 16),
@@ -149,7 +153,7 @@ fn deal_format(
     }
     let mut rng = Rng(seed);
     for seat in 0..2 {
-        let deck = &decks[seat ^ (seed & 1) as usize];
+        let deck = decks[seat];
         let player = PlayerId::from_index(seat as u8);
         let deck = if threshold > 0 {
             let (leader, library) = deck.split_last().expect("validated commander mainboard");
@@ -157,7 +161,7 @@ fn deal_format(
             game.set_as_commander(id, player);
             library
         } else {
-            deck.as_slice()
+            deck
         };
         let mut order: Vec<_> = (0..deck.len()).collect();
         for i in (1..order.len()).rev() {
@@ -168,5 +172,5 @@ fn deal_format(
         }
         game.draw_cards(player, 7);
     }
-    (game, lists)
+    game
 }

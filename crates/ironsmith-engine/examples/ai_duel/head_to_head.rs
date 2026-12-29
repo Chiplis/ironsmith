@@ -172,6 +172,8 @@ pub fn run(args: &[String]) -> Result<(), String> {
     let london = std::env::var_os("IRONSMITH_LONDON").is_some();
     ironsmith::game_loop::set_priority_analysis_bounded(true);
     ironsmith::game_loop::set_priority_analysis_bounded_proof_budget(0);
+    let live = std::env::var("IRONSMITH_TRANSFORMER_VALUE").ok()
+        .map(|v| crate::guide::belief::Trainer::load(&v, None)).transpose()?;
     for line in io::stdin().lock().lines() {
         let line = line.map_err(|e| e.to_string())?;
         let (seed, bots): (u64, [&str; 2]) =
@@ -206,6 +208,12 @@ pub fn run(args: &[String]) -> Result<(), String> {
             openings[i] = bot == "ironsmith" && knobs.opening;
             let new = |kind| Guide::with_knobs(lists, kind, knobs);
             match bot {
+                "transformer" => {
+                    if !cfg!(unix) || live.is_none() || std::env::var_os("IRONSMITH_TRANSFORMER_SOCKET").is_none() {
+                        return Err("missing transformer server".into());
+                    }
+                    manual[i] = 0;
+                }
                 "v115" => (),
                 "v115-ui" => openings[i] = true,
                 "v115-keep" | "v115-redraw" => {
@@ -241,6 +249,13 @@ pub fn run(args: &[String]) -> Result<(), String> {
         for (memory, deck) in agent.forge.iter_mut().zip(lists) {
             memory.register_deck(deck)
         }
+        let trace = Rc::new(std::cell::RefCell::new(crate::guide::belief::Examples::default()));
+        trace.borrow_mut().seed = seed;
+        let neural = bots.map(|b| b == "transformer");
+        if let Some(trainer) = live {
+            trainer.attach(&mut agent,trace.clone());
+        }
+        let actor = agent.guide.take();
         let hooks = guides.clone();
         // IRONSMITH_RECORD=1: value features for each seat once per turn,
         // labelled with the result after the game (train_guide_value.py).
@@ -278,7 +293,9 @@ pub fn run(args: &[String]) -> Result<(), String> {
                     }
                 }
             }
-            if let Some(controller) = &hooks[c.player().index()] {
+            if neural[c.player().index()] {
+                actor.as_ref().unwrap()(a,g,r,q,state,c)
+            } else if let Some(controller) = &hooks[c.player().index()] {
                 controller.prepare(a, g, r, q, state, c)
             } else {
                 a.port = None;
@@ -322,7 +339,12 @@ pub fn run(args: &[String]) -> Result<(), String> {
                     } else {
                         first
                     };
-                    let n = crate::opening::redraw_with_first(&mut game, p, seed, plan, first)?;
+                    let n = if let Some(t) = live.filter(|t| t.full && neural[i]) {
+                        crate::opening::redraw_policy(&mut game,p,seed,plan,first,|g,items,b|
+                            t.decide(&mut trace.borrow_mut(),g,p,None,items,b))?
+                    } else {
+                        crate::opening::redraw_with_first(&mut game, p, seed, plan, first)?
+                    };
                     mulligans[i] = n;
                     if n > 0 {
                         agent.events[i].insert("mulligans", n as _);
@@ -336,6 +358,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
             Ok(w) => (w, None),
             Err(e) => (None, Some(e)),
         };
+        let belief = guides.each_ref().map(|g| g.as_ref().map(Guide::belief_counts));
         let stats = guides.each_ref().map(|g| g.as_ref().map(Guide::counts));
         let finishes = guides.each_ref().map(|g| g.as_ref().map(Guide::finishes));
         let coverage = guides.each_ref().map(|g| g.as_ref().map(Guide::coverage));
@@ -357,7 +380,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
             })
             .collect();
         let mut report = json!({"seed":seed,"pair":pair,"bots":bots,"winner":winner,"error":error,
-            "stats":stats,"finishes":finishes,"coverage":coverage,"skips":skips,"menus":menus,"reader":reader,"samples":samples,"ms":start.elapsed().as_millis()});
+            "transformer":trace.borrow().positions,"stats":stats,"belief":belief,"finishes":finishes,"coverage":coverage,"skips":skips,"menus":menus,"reader":reader,"samples":samples,"ms":start.elapsed().as_millis()});
         if record_hands {
             report["hands"] = json!(*hands.borrow());
         }

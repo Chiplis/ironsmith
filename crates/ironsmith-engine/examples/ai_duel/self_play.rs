@@ -197,7 +197,8 @@ pub fn run(args: &[String]) -> Result<(), String> {
     let groups: Result<Vec<_>, String> = pool.install(|| {
         indices
             .par_chunks(2)
-            .map(|indices| catalog::compile_decks(&data, indices))
+            .map(|indices| catalog::decks(&data, [indices[0],*indices.last().unwrap()])
+                    .map(|pair|pair.into_iter().take(indices.len()).collect::<Vec<_>>()))
             .collect()
     });
     let decks: Vec<_> = groups?.into_iter().flatten().collect();

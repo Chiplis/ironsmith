@@ -783,15 +783,20 @@ pub(crate) fn redraw_with_first(
     plan: Plan,
     first: Option<bool>,
 ) -> Result<usize, String> {
+    redraw_policy(g,p,seed,plan,first,|_,_,base|base)
+}
+
+pub(crate) fn redraw_policy(
+    g:&mut GameState,p:PlayerId,seed:u64,plan:Plan,first:Option<bool>,
+    mut pick:impl FnMut(&GameState,&[crate::port::Item],usize)->usize,
+)->Result<usize,String>{
+    use crate::port::Item;
     let mut rng = Rng(seed ^ 0x26bf12a438dda12a ^ ((p.index() as u64) << 62));
     let mut n = 0;
-    while n < 2
-        && if n == 0 {
-            first.unwrap_or_else(|| wants_redraw(g, p, plan, true))
-        } else {
-            wants_redraw(g, p, plan, false)
-        }
-    {
+    while n < 2 {
+        let redraw = if n == 0 {first.unwrap_or_else(||wants_redraw(g,p,plan,true))}
+                     else {wants_redraw(g,p,plan,false)};
+        if pick(g,&[Item::Yes(false),Item::Yes(true)],redraw as usize)==0 {break;}
         n += 1;
         let hand = g.players[p.index()].hand.to_vec();
         for id in hand {
@@ -807,11 +812,15 @@ pub(crate) fn redraw_with_first(
         {
             return Err("mulligan shuffle failed".into());
         }
-        for id in bottom(g, p, n, plan)
-            .ok_or("missing bottom selection")?
-            .into_iter()
-            .rev()
-        {
+        let preferred = bottom(g,p,n,plan).ok_or("missing bottom selection")?;
+        let mut cards:Vec<_> = g.players[p.index()].hand.iter().copied().map(Item::Card).collect();
+        let mut selected=Vec::new();
+        for id in preferred.into_iter().rev() {
+            let base=cards.iter().position(|&v|v==Item::Card(id)).unwrap_or(0);
+            let Item::Card(id)=cards.remove(pick(g,&cards,base)) else {unreachable!()};
+            selected.push(id);
+        }
+        for id in selected {
             let card = g
                 .move_object_by_game_rule(id, Zone::Library)
                 .ok_or("bottom failed")?;

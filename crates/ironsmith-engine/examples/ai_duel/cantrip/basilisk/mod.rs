@@ -9,7 +9,7 @@ mod encode;
 mod net;
 
 
-fn best(logits: &[f32]) -> usize {
+pub(super) fn best(logits: &[f32]) -> usize {
     (0..logits.len())
         .max_by(|&i, &j| logits[i].total_cmp(&logits[j]).then(j.cmp(&i)))
         .unwrap()
@@ -31,7 +31,7 @@ fn map_rows(items: &[Item], scores: Vec<f32>) -> Option<Vec<f32>> {
     (items.len() == scores.len()).then_some(scores)
 }
 
-fn scores(
+pub(super) fn scores(
     g: &GameState,
     p: PlayerId,
     source: Option<ObjectId>,

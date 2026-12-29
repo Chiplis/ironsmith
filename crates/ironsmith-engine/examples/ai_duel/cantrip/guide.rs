@@ -1,6 +1,8 @@
 //! Local implementation of the guide-long policy in jepa_turn.py.
 //! A checkpoint belongs to a single priority or combat window. Hypothetical
 //! branches get their own decision hooks and cannot recurse into the guide.
+#[path = "belief.rs"]
+pub(crate) mod belief;
 #[path = "ace.rs"]
 pub(crate) mod ace;
 #[path = "ace_value.rs"]
@@ -72,6 +74,7 @@ pub(super) struct Knobs {
     pub cands: usize,
     card_value: Option<&'static ace_value::Model>,
     blend: Option<&'static crate::guide_value::Blend>,
+    lbs: Option<&'static belief::ActionValue>,
     retention: Option<&'static hand_prior::Prior>,
     /// Replacement leaf value heads (`value=PATH`).
     pub value: Option<&'static Value>,
@@ -104,6 +107,7 @@ impl Default for Knobs {
             cands: 5,
             card_value: None,
             blend: None,
+            lbs: None,
             retention: None,
             value: None,
             reader: reader::Reader::shipped(),
@@ -190,6 +194,7 @@ struct Policy {
 
 #[derive(Default)]
 struct Stats {
+    belief: [u32; 3],
     finish: std::collections::VecDeque<Pick>,
     attempts: u32,
     trials: u32,
@@ -371,6 +376,10 @@ impl Guide {
             stats: Default::default(),
         })
     }
+    pub(super) fn belief_counts(&self) -> [u32; 3] {
+        self.stats.borrow().belief
+    }
+
     pub(super) fn counts(&self) -> [u32; 3] {
         let s = self.stats.borrow();
         [
