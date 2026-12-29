@@ -7,7 +7,7 @@ This is the lean Ironsmith build: engine code is included, but the global card r
 ## Install
 
 ```sh
-npm install ironsmith-wasm@1.1.2
+npm install ironsmith-wasm@1.1.3
 ```
 
 ## Initialize
