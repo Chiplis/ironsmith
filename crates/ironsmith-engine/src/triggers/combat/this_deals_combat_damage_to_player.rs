@@ -72,7 +72,7 @@ impl TriggerMatcher for ThisDealsCombatDamageToPlayerTrigger {
         (e.is_combat
             && e.source == ctx.source_id
             && player_filter_matches_game(&self.player, damaged_player, ctx.game, &ctx.filter_ctx))
-        .then_some(e.amount as i32)
+        .then_some(i32::try_from(e.amount).unwrap_or(i32::MAX))
     }
 }
 

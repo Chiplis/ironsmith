@@ -908,6 +908,8 @@ pub struct SelectOptionsContext {
     pub exile_play_choice: bool,
     /// Public kind declaration for the opaque, no-reveal exile cast owner.
     pub exile_face_down_choice: bool,
+    /// Before a casting method is chosen, the card may still be cast face down.
+    pub casting_method_choice: bool,
 }
 
 impl SelectOptionsContext {
@@ -935,6 +937,7 @@ impl SelectOptionsContext {
             soulbond_partners: Vec::new(),
             exile_play_choice: false,
             exile_face_down_choice: false,
+            casting_method_choice: false,
         }
     }
 

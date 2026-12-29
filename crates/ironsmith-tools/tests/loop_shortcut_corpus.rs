@@ -59,6 +59,11 @@ const CARDS: &[&str] = &[
     "Heliod, Sun-Crowned",
     "Walking Ballista",
     "Gravecrawler",
+    "Genesis Chamber",
+    "Grizzly Bears",
+    "Short Sword",
+    "Walking Corpse",
+    "Ward of Bones",
     "Phyrexian Altar",
     "Blood Artist",
     "Diregraf Ghoul",
@@ -337,7 +342,11 @@ struct Table {
 
 impl Table {
     fn new(shortcuts: bool) -> Self {
-        let mut game = GameState::new(vec!["Alice".into(), "Bob".into()], 20);
+        Self::with_players(shortcuts, vec!["Alice".into(), "Bob".into()])
+    }
+
+    fn with_players(shortcuts: bool, players: Vec<String>) -> Self {
+        let mut game = GameState::new(players, 20);
         game.turn.turn_number = 3;
         game.turn.active_player = ALICE;
         game.turn.priority_player = Some(ALICE);
@@ -728,6 +737,81 @@ const BASALT_RINGS: Combo = Combo {
 #[test]
 fn basalt_monolith_rings_of_brighthearth() {
     check(&BASALT_RINGS, 4);
+}
+
+#[test]
+fn phase_rules_departure_invalidates_loop_and_allows_fresh_proof() {
+    let mut t = Table::with_players(true, vec!["Alice".into(), "Bob".into(), "Carol".into()]);
+    (BASALT_RINGS.setup)(&mut t);
+    (BASALT_RINGS.lap)(&mut t);
+    let carol = PlayerId(2);
+    assert_eq!(
+        t.game.loop_shortcut_offer().unwrap().responders,
+        [BOB, carol]
+    );
+    t.game.mark_player_lost(carol).unwrap();
+    t.state.player_left_game(&t.game);
+    assert!(t.game.loop_shortcut_offer().is_none());
+    t.progress = None;
+    (BASALT_RINGS.lap)(&mut t);
+    assert_eq!(t.game.loop_shortcut_offer().unwrap().responders, [BOB]);
+    t.shortcut(2);
+    assert_eq!(t.game.last_loop_shortcut_report().unwrap().executed, 2);
+}
+
+#[test]
+fn phase_rules_equipping_same_host_does_not_offer_to_waste_mana() {
+    use ironsmith::object::AttachmentTarget;
+    let mut t = Table::new(true);
+    let bears = t.put("Grizzly Bears", ALICE, Zone::Battlefield);
+    let zombie = t.put("Walking Corpse", ALICE, Zone::Battlefield);
+    let sword = t.put("Short Sword", ALICE, Zone::Battlefield);
+    t.game
+        .attach_object_to_target(sword, AttachmentTarget::Object(bears));
+    t.mana(ManaSymbol::Colorless, 6);
+    t.pilot.target_rules.push(("", "Walking Corpse"));
+    for _ in 0..3 {
+        t.activate("Short Sword");
+        t.resolve_all();
+        assert_eq!(
+            t.game.object(sword).unwrap().attached_to,
+            Some(AttachmentTarget::Object(zombie))
+        );
+        assert!(!t.offered());
+    }
+}
+
+#[test]
+fn phase_rules_cast_loop_stops_at_permanent_count_restriction() {
+    let mut t = Table::new(true);
+    t.battlefield(&[
+        "Phyrexian Altar",
+        "Walking Corpse",
+        "Gravecrawler",
+        "Genesis Chamber",
+    ]);
+    t.pilot.color = Some(Color::Black);
+    t.put("Ward of Bones", BOB, Zone::Battlefield);
+    for _ in 0..6 {
+        t.put("Grizzly Bears", BOB, Zone::Battlefield);
+    }
+    for _ in 0..2 {
+        t.pilot.next_objects.push_back(vec!["Gravecrawler"]);
+        t.tap_for_mana("Phyrexian Altar");
+        t.resolve_all();
+        t.cast("Gravecrawler");
+        t.resolve_all();
+    }
+    // At the next cast Alice controls Walking Corpse and two Myr.
+    // She can cast at counts 3, 4, 5 and 6, then must stop.
+    assert_eq!(t.game.loop_shortcut_offer().unwrap().max_laps, Some(4));
+    t.shortcut(2);
+    assert_eq!(t.game.loop_shortcut_offer().unwrap().max_laps, Some(2));
+    t.shortcut(10);
+    let report = t.game.last_loop_shortcut_report().unwrap();
+    assert_eq!((report.accepted, report.executed), (2, 2));
+    assert_eq!(report.stop, LoopShortcutStop::Completed);
+    assert!(!t.offered());
 }
 
 /// Isochron Scepter + Dramatic Reversal with Sol Ring and Mind Stone.

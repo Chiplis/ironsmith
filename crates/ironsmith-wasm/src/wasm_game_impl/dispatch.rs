@@ -1648,7 +1648,7 @@ impl WasmGame {
             !recompute_decision && self.should_preserve_decision_after_hidden_reveal();
         if preserve_decision {
             if self.pending_live_continuation.is_some() {
-                return self.refresh_live_continuation_after_hidden_reveal();
+                return self.refresh_live_continuation();
             }
             return self.snapshot();
         }
@@ -4443,8 +4443,29 @@ impl WasmGame {
             ));
         }
 
-        self.game.mark_player_lost(player_id).map_err(|error| JsValue::from_str(&format!("player departure execution incomplete: {error}")))?;
-        self.priority_state.player_left_game(&self.game);
+        // A suspended resolution is replayed from the final pass, not from
+        // the speculative board displayed at the unanswered prompt.
+        let resolving = self.pending_live_continuation.take_if(|live| {
+            let (passes, seats) = live.checkpoint.priority_state.priority_tracker_snapshot();
+            matches!(
+                live.root,
+                PendingPriorityContinuation::ApplyResponse(PriorityResponse::PriorityAction(
+                    LegalAction::PassPriority
+                ))
+            ) && passes + 1 >= seats && !live.checkpoint.game.stack.is_empty()
+        });
+        if let Some(live) = &resolving {
+            self.restore_replay_checkpoint(&live.checkpoint);
+        } else if self.priority_state.pending_cast.as_ref().is_some_and(|cast| cast.caster == player_id) {
+            self.priority_state.rollback_action(&mut self.game);
+        }
+        let depart = |game: &mut GameState| {
+            game.mark_player_lost(player_id).map_err(|error| {
+                JsValue::from_str(&format!("player departure execution incomplete: {error}"))
+            })
+        };
+        depart(&mut self.game)?;
+        self.clear_stale_decision_views();
         self.priority_grants.remove(&player_index);
         self.pass_intents.clear();
         self.cached_snapshot = None;
@@ -4467,6 +4488,57 @@ impl WasmGame {
             self.record_game_result(result);
         }
 
+        if let Some(mut live) = resolving {
+            let old_top = live.checkpoint.game.stack.last().expect("checked above");
+            if self.game_over.is_none() && self.game.stack.last().is_some_and(|top| {
+                top.object_id == old_top.object_id && top.ability_id == old_top.ability_id
+            }) {
+                // Preserve the passes that already started resolution. Replaying
+                // the final pass updates the count of surviving players.
+                live.answers.retain(|(seat, _)| *seat != player_id);
+                live.checkpoint = self.capture_replay_checkpoint_tagged("departure");
+                self.pending_live_continuation = Some(live);
+                return self.refresh_live_continuation();
+            }
+            // Abandon only the removed object. CR 117.3b gives the active
+            // player priority, even if another seat was the last passer.
+            self.priority_state.reset_for_new_priority_window(&mut self.game);
+        } else {
+            self.priority_state.player_left_game(&self.game);
+            if self.game_over.is_none() && self.priority_state.pending_cast.is_some() {
+                // A later cancellation must not bring the departed player back.
+                if let Some(checkpoint) = self.priority_state.checkpoint.as_mut() {
+                    depart(checkpoint)?;
+                }
+                if let Some(checkpoint) = self.pending_action_checkpoint.as_mut() {
+                    depart(&mut checkpoint.game)?;
+                    checkpoint.priority_state.player_left_game(&checkpoint.game);
+                }
+                let mut dm = WasmReplayDecisionMaker::new(&[]);
+                match self.priority_state.resume_cast_targets_after_departure(
+                    &mut self.game,
+                    &mut self.trigger_queue,
+                    player_id,
+                    &mut dm,
+                ) {
+                    Ok(Some(progress)) => {
+                        return self.finish_live_priority_dispatch(progress, None, None);
+                    }
+                    Ok(None) => {}
+                    Err(error) => {
+                        // A departure can also make the proposal impossible.
+                        if let Some(checkpoint) = self.pending_action_checkpoint.take() {
+                            return self.rollback_live_action_chain_to_checkpoint(
+                                checkpoint, &error, &self.game.clone(),
+                            );
+                        }
+                        if !self.priority_state.rollback_action(&mut self.game) {
+                            return Err(runtime_execution_error(&format!("resume targeting: {error}")));
+                        }
+                    }
+                }
+            }
+        }
         self.recompute_ui_decision()?;
         self.snapshot()
     }

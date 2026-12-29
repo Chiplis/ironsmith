@@ -251,6 +251,97 @@ pub(crate) fn prepare_total_cost(
     prepare_selected_total_cost(cost, game, ctx, payer, reason, false)
 }
 
+/// A single fixed sacrifice or discard chosen from a payable alternative
+/// has no dependencies on other components. Select its objects now, and
+/// leave replacement processing, receipts and tags to the native owners.
+/// The second return value contains only the publicly knowable choice.
+pub(crate) fn prepare_polled_object_payment(
+    cost: &crate::cost::TotalCost,
+    game: &mut GameState,
+    ctx: &mut ExecutionContext,
+    payer: PlayerId,
+) -> Result<Option<(Box<dyn SimultaneousEffectProposal>, String)>, ExecutionError> {
+    use crate::effect::Value;
+    use crate::target::PlayerFilter;
+    let ironsmith_core::TotalCostKind::All(costs) = cost.kind() else {
+        return Ok(None);
+    };
+    let [component] = costs.as_slice() else {
+        return Ok(None);
+    };
+    let Some(effect) = component.effect_ref() else {
+        return Ok(None);
+    };
+    let mut action = effect;
+    while let Some(child) = action.0.transparent_cost_precheck_child_effect() {
+        action = child;
+    }
+    let scope = PaymentScope::new(ctx, payer, PaymentReason::Effect);
+    let selection = scope.run(ctx, |ctx| {
+        let (selected, description) = if let Some(sacrifice) =
+            action.downcast_ref::<crate::effects::SacrificeEffect>()
+            && sacrifice.player == PlayerFilter::You
+            && let Value::Fixed(count) = sacrifice.count
+            && count > 0
+        {
+            let ids = sacrifice.choose_for_payment(game, ctx, payer, count as usize)?;
+            if ctx.decision_maker.awaiting_choice() {
+                return Ok(None);
+            }
+            if ids.len() != count as usize {
+                return Err(ExecutionError::Impossible(
+                    "incomplete sacrifice payment".into(),
+                ));
+            }
+            let names = ids
+                .iter()
+                .map(|id| {
+                    let name = if game.is_face_down(*id) {
+                        "face-down permanent".to_string()
+                    } else {
+                        game.current_name(*id)
+                            .unwrap_or_else(|| "permanent".to_string())
+                    };
+                    format!("{name} (#{})", id.0)
+                })
+                .collect::<Vec<_>>();
+            (Some(ids), format!("sacrifice {}", names.join(", ")))
+        } else if let Some(discard) = action.downcast_ref::<crate::effects::DiscardEffect>()
+            && discard.player == PlayerFilter::You
+            && !discard.any_number
+            && !discard.random
+            && discard.card_filter.is_none()
+            && matches!(discard.count, Value::Fixed(n) if n > 0)
+        {
+            // CR 101.4a: the identities of cards chosen in a hidden zone
+            // aren't available to the next participant.
+            (None, cost.display())
+        } else {
+            return Ok(None);
+        };
+        let previous = std::mem::replace(&mut ctx.preselected_objects, selected);
+        let result = effect.prepare_simultaneous_player_action(game, ctx);
+        ctx.preselected_objects = previous;
+        let mut proposal = result?;
+        proposal.prepare_selection(game, ctx)?;
+        Ok(Some((proposal, description)))
+    })?;
+    Ok(selection.map(|(proposal, description)| {
+        let payment = PreparedPayment {
+            scope,
+            components: vec![PreparedCostComponent {
+                cost: component.clone(),
+                proposal,
+            }],
+            acknowledge_program: false,
+        };
+        (
+            Box::new(payment) as Box<dyn SimultaneousEffectProposal>,
+            description,
+        )
+    }))
+}
+
 /// The program forwards a selected cost to its existing native owner. Its
 /// successful acknowledgement is independent of replaced physical results.
 pub(crate) fn prepare_total_cost_program_action(

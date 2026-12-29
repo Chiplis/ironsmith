@@ -262,10 +262,108 @@ fn assemble_triggered_line(
     ))
 }
 
+/// Suffix recovery must not widen a class to "spells you cast" or turn
+/// a one-shot price into a battlefield modifier. Both static lines and
+/// statement groups can reach the static fallback.
+fn spell_modifier_program(
+    tokens: &[crate::lexer::OwnedLexToken],
+) -> Result<Option<crate::cards::builders::LineAst>, CardTextError> {
+    use crate::cards::builders::{
+        EffectAst, LineAst, PlayerAst, StackActionAst, SubjectVerbActionAst, SubjectVerbRoleAst,
+    };
+    use crate::grammar::filters::parse_spell_filter_with_grammar_entrypoint_lexed as parse;
+
+    if !tokens
+        .iter()
+        .any(|t| t.matches_any_word(&["spell", "spells"]))
+    {
+        return Ok(None);
+    }
+    let sentences = crate::grammar::structure::split_lexed_sentences(tokens);
+    for (index, sentence) in sentences.iter().copied().enumerate() {
+        let words = crate::lexer::parser_token_word_refs(sentence);
+        if words.starts_with(&["the", "next"])
+            && words
+                .windows(4)
+                .any(|w| w == ["spell", "you", "cast", "costs"])
+            && words.ends_with(&["less", "to", "cast"])
+        {
+            // Without "this turn" a resolving modifier waits for the
+            // next matching spell, even after the turn changes.
+            let unsupported =
+                || CardTextError::ParseError("unsupported next-spell cost modifier".into());
+            let noun = sentence
+                .iter()
+                .position(|t| t.matches_word("spell"))
+                .ok_or_else(unsupported)?;
+            let filter = parse(sentence.get(2..noun).ok_or_else(unsupported)?);
+            if index + 1 != sentences.len()
+                || noun > 3
+                || (noun > 2 && filter == crate::target::ObjectFilter::default())
+            {
+                return Err(unsupported());
+            }
+            let price = sentence.get(noun + 4..).ok_or_else(unsupported)?;
+            let parsed = crate::grammar::leaf::parse_leaf_fixed_mana_cost_prefix_tokens(price)
+                .ok_or_else(unsupported)?;
+            let [pip] = parsed.cost.pips() else {
+                return Err(unsupported());
+            };
+            let [crate::mana::ManaSymbol::Generic(amount)] = pip.as_slice() else {
+                return Err(unsupported());
+            };
+            if price.len() != parsed.consumed + 3 {
+                return Err(unsupported());
+            }
+            let mut effects = if index == 0 {
+                Vec::new()
+            } else {
+                let prefix_len = tokens
+                    .iter()
+                    .position(|t| std::ptr::eq(t, &sentence[0]))
+                    .ok_or_else(unsupported)?;
+                crate::semantic_line_parsing::parse_effect_sentences_preserving_source_boundaries(
+                    &tokens[..prefix_len],
+                )?
+            };
+            crate::word_claims::claim_tokens(sentence);
+            effects.push(EffectAst::subject_verb(
+                SubjectVerbRoleAst::AffectedPlayer,
+                PlayerAst::You,
+                SubjectVerbActionAst::Stack(StackActionAst::ReduceMatchingSpellCostThisTurn {
+                    filter,
+                    reduction: crate::effect::Value::Fixed(i32::from(*amount)),
+                    duration: crate::effect::Until::Forever,
+                    next_only: true,
+                    increase: false,
+                }),
+            ));
+            return Ok(Some(LineAst::Statement { effects }));
+        }
+        if let [class, "spells", "you", "cast", "have" | "gain", ..] = words.as_slice()
+            && !matches!(*class, "all" | "any")
+            && let Some(noun) = sentence.iter().position(|t| t.matches_word("spells"))
+        {
+            let (unqualified, _) = crate::word_claims::speculative(|| {
+                parse(&sentence[..=noun]) == parse(&sentence[noun..=noun])
+            });
+            if unqualified {
+                return Err(CardTextError::ParseError(format!(
+                    "unsupported spell class in grant: {class}"
+                )));
+            }
+        }
+    }
+    Ok(None)
+}
+
 fn assemble_static_line(
     static_line: RecognizedStaticLine,
 ) -> Result<RewriteSemanticItem, CardTextError> {
     let info = static_line.info;
+    if let Some(program) = spell_modifier_program(&static_line.parse_tokens)? {
+        return Ok(parsed_line_item(info, vec![program], ParsedRestrictions::default()));
+    }
     if let Some(parsed) = static_line.parsed {
         let parsed = crate::semantic_line_parsing::wrap_chosen_option_static_chunk(
             *parsed,
@@ -303,6 +401,25 @@ fn assemble_statement_line(
     statement_line: RecognizedStatementLine,
 ) -> Result<RewriteSemanticItem, CardTextError> {
     let info = statement_line.info;
+    // Statement groups can also lower individual sentences as statics.
+    if let Some(program) = spell_modifier_program(&statement_line.parse_tokens)? {
+        return Ok(parsed_line_item(info, vec![program], ParsedRestrictions::default()));
+    }
+    // A first-activation alternative is a static ability. If its keyword
+    // was not recognized, the generic optional-payment reader must not
+    // consume only the price and discard the activation restriction.
+    let words = crate::lexer::parser_token_word_refs(&info.source_tokens);
+    if words.windows(4).any(|w| w == ["rather", "than", "pay", "the"])
+        && words.windows(4).any(|w| w == ["cost", "of", "the", "first"])
+        && words.windows(3).any(|w| w == ["ability", "you", "activate"])
+        && crate::grammar::semantic_lowering::parse_first_keyword_cost_alternative_tokens(
+            &statement_line.parse_tokens,
+        ).is_none()
+    {
+        return Err(CardTextError::ParseError(
+            "unsupported first-activation cost alternative".into(),
+        ));
+    }
 
     let chunks = match statement_line.parsed_effects {
         Some(effects) => vec![crate::cards::builders::LineAst::Statement { effects }],

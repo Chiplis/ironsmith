@@ -190,24 +190,55 @@ impl PriorityCandidate {
 /// has not found a payment by now is proving a negative the slow way.
 const PRIORITY_CANDIDATE_WORK_CAP: usize = 128;
 
-/// Passing and making mana never count as something to do at a stop.
-pub(super) fn priority_action_is_meaningful(action: &LegalAction) -> bool {
-    !matches!(action, LegalAction::PassPriority | LegalAction::ActivateManaAbility { .. })
+/// With retention or conversion, floating mana is itself useful at a stop.
+/// Evaluate conversion once per menu, only when a mana action exists.
+fn meaningful_at_stop(game: &GameState, player: PlayerId) -> impl Fn(&LegalAction) -> bool + '_ {
+    use ironsmith::ability::ActivatedAbilityRuntimeExt;
+    let converts = std::cell::OnceCell::new();
+    move |action| {
+        let LegalAction::ActivateManaAbility { source, ability_index } = action else {
+            return !matches!(action, LegalAction::PassPriority);
+        };
+        if *converts.get_or_init(|| {
+            game.battlefield.iter().any(|id| {
+                game.object_has_static_ability_id(*id, StaticAbilityId::ConvertUnspentMana)
+                    && game.current_controller(*id) == Some(player)
+            })
+        }) {
+            return true;
+        }
+        let Some(scopes) = game.effect_store.cant_effects.retained_mana_scopes(player) else {
+            return false;
+        };
+        if scopes.contains(&None) {
+            return true;
+        }
+        // Keep the stop for variable or unknown outputs. For known colors,
+        // a source producing only mana that will empty can still be skipped.
+        let Some(ironsmith::AbilityKind::Activated(ability)) =
+            game.current_ability(*source, *ability_index).map(|ability| ability.kind)
+        else {
+            return true;
+        };
+        let symbols = ability.inferred_mana_symbols(game, *source, player);
+        symbols.is_empty() || symbols.iter().any(|symbol| scopes.contains(&symbol.unit_color()))
+    }
 }
 
-/// Whether the priority player can do anything besides pass or make mana.
+/// Whether the priority player has a meaningful action at this stop.
 /// None while the payment analysis could still change the answer, including a
 /// pass-only placeholder whose eligibility was never computed.
-pub(super) fn priority_can_act(ctx: &ironsmith::decisions::context::PriorityContext) -> Option<bool> {
+pub(super) fn priority_can_act(game: &GameState, ctx: &ironsmith::decisions::context::PriorityContext) -> Option<bool> {
+    let meaningful = meaningful_at_stop(game, ctx.player);
     let proven = |action: &LegalAction| ctx.payment_proven_actions.as_ref()
         .is_none_or(|proven| proven.contains(action));
-    if ctx.actions.iter().any(|action| priority_action_is_meaningful(action) && proven(action)) {
+    if ctx.actions.iter().any(|action| meaningful(action) && proven(action)) {
         return Some(true);
     }
     if ctx.payment_unresolved { return Some(true); }
     if ctx.analysis_complete { return Some(false); }
     ctx.payment_proven_actions.as_ref()?;
-    let eligible = ctx.actions.iter().chain(&ctx.presentation_actions).any(priority_action_is_meaningful);
+    let eligible = ctx.actions.iter().chain(&ctx.presentation_actions).any(meaningful);
     (!eligible).then_some(false)
 }
 
@@ -289,9 +320,10 @@ impl WasmGame {
             // unaffordable. The source's actions stay offered as unproven
             // (never highlighted as payable), the stop is kept so the player
             // can still try one, and the rest of the menu can complete.
+            let meaningful = meaningful_at_stop(&job.game, candidate.player);
             let unknown: Vec<_> = job.presentation_actions.iter().filter(|action| {
                 ironsmith::decision::legal_action_source(action) == candidate.source
-                    && priority_action_is_meaningful(action)
+                    && meaningful(action)
                     && !job.actions.contains(action)
             }).cloned().collect();
             if !unknown.is_empty() {
@@ -556,7 +588,7 @@ impl WasmGame {
             return Ok(JsValue::NULL);
         };
         if self.pregame.is_some() { return Ok(JsValue::NULL); }
-        if let Some(known) = priority_can_act(ctx) { return Ok(JsValue::from_bool(known)); }
+        if let Some(known) = priority_can_act(&self.game, ctx) { return Ok(JsValue::from_bool(known)); }
         if ctx.payment_proven_actions.is_some() { return Ok(JsValue::NULL); }
         let counters = snapshot_id_counters();
         let eligible = (|| {
@@ -570,7 +602,7 @@ impl WasmGame {
         })();
         restore_id_counters(counters);
         let eligible = eligible.map_err(|error| JsValue::from_str(&format!("priority eligibility failed: {error}")))?;
-        Ok(if !eligible.iter().any(priority_action_is_meaningful) {
+        Ok(if !eligible.iter().any(meaningful_at_stop(&self.game, ctx.player)) {
             JsValue::FALSE
         } else if eligible.iter().any(|action| matches!(action,
             LegalAction::PlayLand { .. } | LegalAction::PlayLandBackFace { .. })) {
@@ -803,17 +835,6 @@ mod priority_analysis_tests {
         ));
         (wasm, restore)
     }
-    // Fixture registration compiles cards and needs more stack than a small
-    // libtest worker in debug builds. Browser WASM uses optimized code.
-    fn with_fixture_stack(run: impl FnOnce() + Send + 'static) {
-        std::thread::Builder::new()
-            .stack_size(32 * 1024 * 1024)
-            .spawn(run)
-            .unwrap()
-            .join()
-            .unwrap();
-    }
-
     fn main_phase_with(wasm: &mut WasmGame, name: &str, text: &str, zone: ironsmith::Zone) -> ObjectId {
         let alice = PlayerId::from_index(0);
         wasm.game.turn.active_player = alice;
@@ -865,13 +886,34 @@ mod priority_analysis_tests {
             assert!(!ctx.actions.contains(&action), "nothing can pay for it");
             assert!(ctx.presentation_actions.contains(&action));
             assert!(may_announce_unfunded(&action));
-            assert_eq!(priority_can_act(ctx), Some(false), "an action nothing can pay for never holds priority");
+            assert_eq!(priority_can_act(&wasm.game, ctx), Some(false), "an action nothing can pay for never holds priority");
             let resolved = resolve_priority_action(&wasm.game, ctx, None, Some(&priority_action_ref(&action))).unwrap();
             assert_eq!(resolved, Some(action.clone()));
             // Another player's turn still rules it out.
             wasm.game.turn.active_player = PlayerId::from_index(1);
             let Some(DecisionContext::Priority(ctx)) = wasm.pending_decision.as_ref() else { panic!() };
             assert_eq!(resolve_priority_action(&wasm.game, ctx, None, Some(&priority_action_ref(&action))).unwrap(), None);
+        });
+    }
+
+    #[test]
+    fn phase_rules_retained_and_converted_mana_hold_priority() {
+        with_fixture_stack(|| {
+            let _ids = crate::test_id_counter_guard();
+            let alice = PlayerId::from_index(0);
+            for (text, expected) in [
+                ("You don't lose unspent green mana as steps and phases end.", true),
+                ("You don't lose unspent red mana as steps and phases end.", false),
+                ("If you would lose unspent mana, that mana becomes red instead.", true),
+            ] {
+                let (mut wasm, _restore) = fixture();
+                main_phase_with(&mut wasm, "Green source", "Type: Artifact\n{T}: Add {G}.", ironsmith::Zone::Battlefield);
+                main_phase_with(&mut wasm, "Reservoir", &format!("Type: Enchantment\n{text}"), ironsmith::Zone::Battlefield);
+                wasm.game.refresh_continuous_state().unwrap();
+                wasm.game.update_cant_effects();
+                let exact = ironsmith::game_loop::analyze_priority_context(&wasm.game, alice).unwrap();
+                assert_eq!(priority_can_act(&wasm.game, &exact), Some(expected), "{text}");
+            }
         });
     }
 
@@ -887,14 +929,14 @@ mod priority_analysis_tests {
                     ironsmith::game_loop::priority_context(&wasm.game, alice).unwrap(),
                 ));
                 let Some(DecisionContext::Priority(ctx)) = wasm.pending_decision.as_ref() else { panic!() };
-                let placeholder = priority_can_act(ctx);
+                let placeholder = priority_can_act(&wasm.game, ctx);
                 wasm.refresh_priority_presentation_unless_automating().unwrap();
                 let Some(DecisionContext::Priority(ctx)) = wasm.pending_decision.as_ref() else { panic!() };
-                let seeded = priority_can_act(ctx);
+                let seeded = priority_can_act(&wasm.game, ctx);
                 assert!(wasm.begin_priority_analysis("can-act".into()));
                 while wasm.advance_priority_analysis("can-act", 64).unwrap() == Some(false) {}
                 let Some(DecisionContext::Priority(ctx)) = wasm.pending_decision.as_ref() else { panic!() };
-                (placeholder, seeded, priority_can_act(ctx))
+                (placeholder, seeded, priority_can_act(&wasm.game, ctx))
             };
             assert_eq!(can_act(&mut wasm), (None, Some(false), Some(false)),
                 "a mana ability alone is not something to do");
@@ -920,7 +962,7 @@ mod priority_analysis_tests {
                 ));
                 wasm.refresh_priority_presentation_unless_automating().unwrap();
                 let Some(DecisionContext::Priority(ctx)) = wasm.pending_decision.as_ref() else { panic!() };
-                priority_can_act(ctx)
+                priority_can_act(&wasm.game, ctx)
             };
             assert_eq!(seat(&mut wasm, 1), Some(false));
             assert_eq!(seat(&mut wasm, 0), Some(false), "the new seat's pass-only menu is seeded too");

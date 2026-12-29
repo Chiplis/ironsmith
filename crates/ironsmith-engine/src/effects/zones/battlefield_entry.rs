@@ -98,6 +98,8 @@ pub(crate) fn finish_battlefield_entry_receipts_with_outputs<
 pub(crate) struct BattlefieldEntryOptions {
     /// The individual movement cause when a simultaneous instruction joins durations.
     pub cause_override: Option<crate::events::cause::EventCause>,
+    /// Player instructed to put this object, independent of its recipient.
+    pub putting_player: Option<PlayerId>,
     /// An instruction with an already chosen defender, such as ninjutsu.
     pub recorded_attack_target: Option<crate::combat_state::AttackTarget>,
     pub controller: BattlefieldEntryController,
@@ -134,6 +136,7 @@ impl BattlefieldEntryOptions {
     pub(crate) fn preserve(tapped: bool) -> Self {
         Self {
             cause_override: None,
+            putting_player: None,
             recorded_attack_target: None,
             controller: BattlefieldEntryController::Preserve,
             tapped,
@@ -162,6 +165,7 @@ impl BattlefieldEntryOptions {
     pub(crate) fn owner(tapped: bool) -> Self {
         Self {
             cause_override: None,
+            putting_player: None,
             recorded_attack_target: None,
             controller: BattlefieldEntryController::Owner,
             tapped,
@@ -186,6 +190,7 @@ impl BattlefieldEntryOptions {
     pub(crate) fn specific(controller: PlayerId, tapped: bool) -> Self {
         Self {
             cause_override: None,
+            putting_player: None,
             recorded_attack_target: None,
             controller: BattlefieldEntryController::Specific(controller),
             tapped,
@@ -984,6 +989,16 @@ fn prepare_battlefield_entry_batch_inner(
             scope.event = crate::events::Event::new_with_provenance(zone.clone(), ctx.provenance);
             scope.zone_change_context = Some(zone);
         }
+        if let Some(actor) = options.putting_player {
+            if scope.zone_change_context.is_none() {
+                scope.zone_change_context = crate::events::downcast_event::<crate::events::ZoneChangeEvent>(
+                    scope.event.inner(),
+                ).cloned();
+            }
+            if let Some(change) = &mut scope.zone_change_context {
+                change.putting_player = Some(actor);
+            }
+        }
         scope.entry_program_imports.extend(options.entry_tagged_objects.clone());
         deferred_programs[index].extend(programs);
         proposal_lookbacks.insert(index, lookback);
@@ -1040,7 +1055,7 @@ fn prepare_battlefield_entry_batch_inner(
 
     let mut prepared_entries = vec![None; requests.len()];
     let mut controllers = vec![None; requests.len()];
-    for index in preparation_order {
+    for &index in &preparation_order {
         let Some((old_zone, proposal)) = proposals[index].take() else {
             continue;
         };
@@ -1106,7 +1121,8 @@ fn prepare_battlefield_entry_batch_inner(
     // Choose hosts against each prospective entrant and the pre-event battlefield.
     // Even a single request can be one player’s part of a simultaneous action.
     // Companion permanents cannot change the available hosts (CR 101.4, 303.4f–g).
-    for (index, (object, options)) in requests.iter().enumerate() {
+    for index in preparation_order {
+        let (object, options) = &requests[index];
         let Some((_, prepared)) = prepared_entries[index].as_mut() else { continue };
         if prohibited_entries.contains(&index) || prepared.result.prevented { continue; }
         let destinations = options.entry_attachment_candidates.as_deref()

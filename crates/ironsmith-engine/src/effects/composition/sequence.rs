@@ -638,6 +638,8 @@ fn execute_sequence_with_outputs(
                 &body[1..]
             } else { body };
             if matches!(purpose, crate::effects::EffectExecutionPurpose::Action)
+                // "Sacrifices ..., then sacrifices ..." is two actions.
+                && sequence.surface.is_coordinated()
                 && body.len() == 4
                 && let Some(first) = sacrifice_choice_pair(&body[..2])
                 && let Some(second) = sacrifice_choice_pair(&body[2..])

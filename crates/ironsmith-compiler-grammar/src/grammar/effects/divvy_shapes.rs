@@ -22,6 +22,7 @@ pub use pile_programs::{ExilePlayDuration, PileObjectKind, PileOp, PilePickActor
 pub enum DivvyChooserShape {
     Opponent,
     TargetOpponent,
+    SearchedOpponent,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -900,6 +901,25 @@ fn parse_search_different_names(sentence_words: &[Vec<&str>]) -> Option<DivvySeq
     let [search, choose, rest @ ..] = sentence_words else {
         return None;
     };
+    // When the search already targets an opponent, "that player"
+    // reuses the same target for both the subset choice and shuffle.
+    if let [put, shuffle] = rest
+        && prefix(search, &["search", "target", "opponent's", "library", "for", "four"])
+        && phrase_anywhere(search, &["cards", "with", "different", "names"])
+        && phrase_anywhere(search, &["reveal", "them"])
+        && exact(choose, &["that", "player", "chooses", "two", "of", "those", "cards"])
+        && exact(put, &[
+            "put", "the", "chosen", "cards", "into", "that", "player's", "graveyard",
+            "and", "the", "rest", "into", "your", "hand",
+        ])
+        && exact(shuffle, &["then", "that", "player", "shuffles"])
+    {
+        return Some(DivvySequenceShape::SearchFourDifferentNames {
+            chooser: DivvyChooserShape::SearchedOpponent,
+            rest: DivvyRestDestinationShape::Hand,
+            shuffle: true,
+        });
+    }
     if !(prefix(search, &["search", "your", "library", "for", "up", "to", "four"])
         && phrase_anywhere(search, &["cards", "with", "different", "names"])
         && phrase_anywhere(search, &["reveal", "them"]))

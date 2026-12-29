@@ -29,6 +29,7 @@ fn select_payment_offer(
     payer: PlayerId,
     cost: &crate::cost::TotalCost,
     ctx: &mut ExecutionContext,
+    prior_choices: &[String],
 ) -> Result<Option<bool>, ExecutionError> {
     // CR 800.4f: a player who has left the game is never asked to pay and
     // can't pay, even a zero cost; the unpaid consequence happens.
@@ -43,7 +44,11 @@ fn select_payment_offer(
         &mut ctx.decision_maker,
         payer,
         ctx.source,
-        format!("{} to prevent effect?", cost.display()),
+        if prior_choices.is_empty() {
+            format!("{} to prevent effect?", cost.display())
+        } else {
+            format!("{}. {} to prevent effect?", prior_choices.join(". "), cost.display())
+        },
         FallbackStrategy::Accept,
     );
     Ok((!ctx.decision_maker.awaiting_choice()).then_some(wants_to_pay))
@@ -503,7 +508,7 @@ impl crate::effects::ActionProgramCursor for UnlessPaysProgram {
         {
             let index = self.next_payer;
             self.next_payer += 1;
-            let Some(wants_to_pay) = select_payment_offer(game, payer, &self.clause.cost, ctx)?
+            let Some(wants_to_pay) = select_payment_offer(game, payer, &self.clause.cost, ctx, &[])?
             else {
                 return Ok(None);
             };
@@ -755,12 +760,69 @@ impl crate::effects::PreparedActionCapability for UnlessPaysEffect {
         game: &GameState,
         ctx: &mut ExecutionContext,
     ) -> Result<Box<dyn crate::effects::SimultaneousEffectProposal>, ExecutionError> {
+        let (payer, cost) = self.select_polled_payment(game, ctx, &[])?;
+        self.prepare_poll(game, ctx, payer, cost)
+    }
+}
+
+impl UnlessPaysEffect {
+    fn select_polled_payment(
+        &self,
+        game: &GameState,
+        ctx: &mut ExecutionContext,
+        prior_choices: &[String],
+    ) -> Result<(PlayerId, Option<crate::cost::TotalCost>), ExecutionError> {
         if self.player != PlayerFilter::IteratedPlayer {
             return Err(ExecutionError::Impossible(
                 "simultaneous unless-payment requires an iterated-player payer".to_string(),
             ));
         }
         let payer = resolve_player_filter(game, &self.player, ctx)?;
+        let offer = select_payment_offer(game, payer, &self.cost, ctx, prior_choices)?;
+        let cost = if offer == Some(true) {
+            choose_payable_cost_for_simultaneous_action(game, payer, ctx.source, &self.cost, ctx)?
+        } else {
+            None
+        };
+        Ok((payer, cost))
+    }
+
+    pub(super) fn prepare_player_poll(
+        &self,
+        game: &mut GameState,
+        ctx: &mut ExecutionContext,
+        prior_choices: &mut Vec<String>,
+    ) -> Result<Box<dyn crate::effects::SimultaneousEffectProposal>, ExecutionError> {
+        let (payer, cost) = self.select_polled_payment(game, ctx, prior_choices)?;
+        if matches!(self.cost.kind(), ironsmith_core::TotalCostKind::OneOf(_))
+            && !ctx.decision_maker.awaiting_choice()
+            && !ctx.resolution_stopped()
+        {
+            let name = game
+                .player(payer)
+                .map(|player| player.name.clone())
+                .unwrap_or_default();
+            if let Some(cost) = &cost {
+                if let Some((inner, description)) =
+                    crate::costs::prepare_polled_object_payment(cost, game, ctx, payer)?
+                {
+                    prior_choices.push(format!("{name} chose to {description}"));
+                    return Ok(UnlessBranch::PaidCost.prepared(inner));
+                }
+            } else {
+                prior_choices.push(format!("{name} declined payment"));
+            }
+        }
+        self.prepare_poll(game, ctx, payer, cost)
+    }
+
+    fn prepare_poll(
+        &self,
+        game: &GameState,
+        ctx: &mut ExecutionContext,
+        payer: PlayerId,
+        cost: Option<crate::cost::TotalCost>,
+    ) -> Result<Box<dyn crate::effects::SimultaneousEffectProposal>, ExecutionError> {
         let fallback =
             |cost, iterated_player| -> Box<dyn crate::effects::SimultaneousEffectProposal> {
                 Box::new(DeferredUnlessPayment {
@@ -770,13 +832,7 @@ impl crate::effects::PreparedActionCapability for UnlessPaysEffect {
                     effects: self.effects.clone(),
                 })
             };
-        let offer = select_payment_offer(game, payer, &self.cost, ctx)?;
-        let cost = if offer == Some(true) {
-            choose_payable_cost_for_simultaneous_action(game, payer, ctx.source, &self.cost, ctx)?
-        } else {
-            None
-        };
-        if offer.is_none() || ctx.decision_maker.awaiting_choice() || ctx.resolution_stopped() {
+        if ctx.decision_maker.awaiting_choice() || ctx.resolution_stopped() {
             return Ok(fallback(None, ctx.iteration.iterated_player));
         }
         let iterated_player = ctx.iteration.iterated_player;

@@ -8,6 +8,7 @@ include!("external_registry.rs");
 include!("dispatch.rs");
 include!("undo.rs");
 include!("pregame.rs");
+mod commander_colors;
 #[cfg(test)]
 mod partners_deck_tests;
 #[cfg(test)]
@@ -21,6 +22,18 @@ include!("manabrew_compat.rs");
 #[cfg(test)]
 #[path = "manabrew_payment_conformance.rs"]
 mod manabrew_payment_conformance;
+
+#[cfg(test)]
+// Fixture registration compiles cards and needs more stack than a small
+// libtest worker in debug builds. Browser WASM uses optimized code.
+fn with_fixture_stack(run: impl FnOnce() + Send + 'static) {
+    std::thread::Builder::new()
+        .stack_size(32 * 1024 * 1024)
+        .spawn(run)
+        .unwrap()
+        .join()
+        .unwrap();
+}
 
 include!("priority_analysis.rs");
 

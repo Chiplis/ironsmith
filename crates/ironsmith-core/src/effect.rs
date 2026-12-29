@@ -355,6 +355,8 @@ pub enum Until {
     EndOfCombatOnYourNextTurn,
     /// The next planeswalk by any player after this effect resolves.
     APlayerPlaneswalks { planeswalks_observed: u64 },
+    /// A perpetual grant follows its recipient card through zone changes.
+    Perpetual,
 }
 
 impl Until {
@@ -6854,6 +6856,10 @@ pub enum TokenCreationMethod { Embalm, Eternalize }
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Debug, Clone, PartialEq, TagKeyWalk)]
 pub struct CreateTokenCopyEffect<A> {
+    /// A printed card named directly as the copy source, independent of
+    /// any object in play or the spell creating the token.
+    #[cfg_attr(feature = "serde", serde(default, skip_serializing_if = "Option::is_none"))]
+    pub catalog_name: Option<String>,
     #[cfg_attr(feature = "serde", serde(default))]
     pub creation_method: Option<TokenCreationMethod>,
     pub target: ChooseSpec,
@@ -6958,6 +6964,7 @@ impl<A> CreateTokenCopyEffect<A> {
 
     pub fn new(target: ChooseSpec, count: impl Into<Value>, controller: PlayerFilter) -> Self {
         Self {
+            catalog_name: None,
             creation_method: None,
             target,
             count: count.into(),

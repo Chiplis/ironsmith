@@ -1801,7 +1801,13 @@ fn rebind_fight_death_replacement_target(
     if !sentence_contains(sentence_tokens, WOULD_DIE_THIS_TURN_PHRASE)
         || !sentence_contains(sentence_tokens, EXILE_PHRASE)
         || (!sentence_contains(sentence_tokens, THAT_CREATURE_WOULD_DIE_THIS_TURN_PHRASE)
-            && !sentence_contains(sentence_tokens, CREATURE_OPPONENT_CONTROLS_WOULD_DIE_PHRASE))
+            && !sentence_contains(sentence_tokens, CREATURE_OPPONENT_CONTROLS_WOULD_DIE_PHRASE)
+            && !["don't", "dont"].iter().any(|negation| {
+                sentence_contains(
+                    sentence_tokens,
+                    &["the", "creature", "you", negation, "control", "would", "die"],
+                )
+            }))
     {
         return;
     }
@@ -8504,6 +8510,17 @@ pub(crate) fn parse_described_effect_bundle(tokens: &[OwnedLexToken]) -> Result<
 pub fn parse_effect_sentences_lexed(
     tokens: &[OwnedLexToken],
 ) -> Result<Vec<EffectAst>, CardTextError> {
+    // Opening a pack produces the collection referenced by later clauses.
+    // Verb discovery must not skip it and start at "reveal" or "put".
+    if tokens.first().is_some_and(|token| token.matches_word("open"))
+        && tokens.windows(2).any(|pair| {
+            pair[0].matches_word("booster") && pair[1].is_any_word(&["pack", "packs"])
+        })
+    {
+        return Err(CardTextError::ParseError(
+            "opening booster packs is unsupported".to_string(),
+        ));
+    }
     // This entrypoint owns a complete instruction program. An unmatched
     // executable/name quote cannot be discarded by a narrower fallback reader.
     if tokens.iter().filter(|token| token.kind == TokenKind::Quote).count() % 2 != 0 {

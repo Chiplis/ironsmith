@@ -3293,6 +3293,8 @@ pub(super) fn compile_subject_verb_late(
                     duration.clone(),
                 )
             };
+            // A single use and the expiration of that use are independent.
+            reduction_effect.duration = duration.clone();
             if *increase {
                 reduction_effect = reduction_effect.increasing_cost();
             }

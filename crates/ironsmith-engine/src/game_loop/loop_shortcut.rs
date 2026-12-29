@@ -546,6 +546,16 @@ impl Step {
         }
     }
 
+    fn is_cast(&self) -> bool {
+        matches!(
+            self.call,
+            Call::Response(ResponseKey::Action(ActionKey::Cast { .. }))
+        ) || self
+            .answers
+            .iter()
+            .any(|answer| matches!(answer.kind, AnswerKind::Priority(ActionKey::Cast { .. })))
+    }
+
     /// Answers other than the pass itself.
     fn choices(&self) -> &[Answer] {
         match &self.call {
@@ -876,8 +886,8 @@ pub struct LoopShortcutOffer {
     /// the accepted laps have finished, so a driver says so before asking how
     /// many to perform.
     pub draws_cards: bool,
-    /// The most laps a draw loop can run before a library is empty. `None`
-    /// when no lap draws.
+    /// Remaining repetitions for a bounded offer, e.g. cards available to
+    /// draw or repetitions proved legal under a count-dependent cast ban.
     pub max_laps: Option<u32>,
     lap: Arc<[Step]>,
     delta: Delta,
@@ -961,6 +971,15 @@ fn delta_entries(delta: &Delta) -> Vec<LoopDeltaEntry> {
 // Tracker (lives in GameState so it follows every checkpoint and restore)
 // ---------------------------------------------------------------------------
 
+// A departure changes both the pass sequence and who gets to shorten
+// the loop. Invalidate the recording as well as the offer in that case.
+type LoopEpoch = (
+    u32,
+    (crate::game_state::Phase, Option<crate::game_state::Step>),
+    PlayerId,
+    usize,
+);
+
 #[derive(Debug, Clone)]
 pub(crate) struct LoopShortcutTracker {
     /// Detection is on by default; the priority action (`as_action`) is not.
@@ -970,7 +989,7 @@ pub(crate) struct LoopShortcutTracker {
     as_action: bool,
     /// Bumped on every committed step; detects a restore during a call.
     serial: u64,
-    epoch: Option<(u32, (crate::game_state::Phase, Option<crate::game_state::Step>), PlayerId)>,
+    epoch: Option<LoopEpoch>,
     // Checkpoints read the lap but only committed calls extend it.
     // Keep recorded answers shared until an actual branch appends.
     steps: crate::cow::CowArc<Vec<Step>>,
@@ -1089,11 +1108,12 @@ impl GameState {
     }
 }
 
-fn epoch_of(game: &GameState) -> (u32, (crate::game_state::Phase, Option<crate::game_state::Step>), PlayerId) {
+fn epoch_of(game: &GameState) -> LoopEpoch {
     (
         game.turn.turn_number,
         (game.turn.phase, game.turn.step),
         game.turn.active_player,
+        game.players_in_game(),
     )
 }
 
@@ -2051,6 +2071,18 @@ fn try_detect(
         if delta.is_empty() {
             return Err("the game returned to exactly the same state".to_string());
         }
+        // Re-equipping the same creature, for example, can do nothing
+        // except consume mana. Preserve casts (storm count) and keep
+        // looking for a larger productive lap.
+        if delta.iter().all(|(quantity, amount)| {
+            *amount < 0
+                && matches!(quantity, Quantity::Mana(player, _) | Quantity::RestrictedMana(player, _)
+                    if *player == proposer)
+        }) && !tracker.steps[start..].iter().any(Step::is_cast)
+        {
+            first_failure.get_or_insert_with(|| "the actions only spend mana".to_string());
+            continue;
+        }
         candidates += 1;
         match prove_lap(game, trigger_queue, state, proposer, progress, &current, start, delta) {
             Ok(offer) => return Ok(offer),
@@ -2118,26 +2150,61 @@ fn prove_lap(
     let mut trial_state = state
         .cloned()
         .unwrap_or_else(|| PriorityLoopState::new(game.players_in_game()));
-    match run_lap(
-        &mut trial,
-        &mut trial_queue,
-        &mut trial_state,
-        &lap,
-        proposer,
-        progress.clone(),
-    ) {
-        Ok(LapEnd::Completed(_)) => {
-            if current.delta_to(&LoopStateSummary::of(&trial)).as_ref() != Some(&delta) {
-                return Err("repeating the actions once more changed the game differently".to_string());
-            }
-        }
-        // A lap that ends the game is repeatable exactly once more.
-        Ok(LapEnd::GameOver(_)) => {}
-        Err(reason) => return Err(format!("the actions could not be repeated: {reason}")),
-    }
-    let max_laps = draw_lap_limit(game, &delta);
+    let mut max_laps = draw_lap_limit(game, &delta);
     if max_laps == Some(0) {
         return Err("a library has too few cards left for another repetition".to_string());
+    }
+    // A stable token delta can change cast legality mid-lap. Prove a
+    // bounded batch on the same trial game, where sacrifices, intervening
+    // triggers and the spell's types are checked at the actual cast point.
+    // Never look deeper into a library to discover a stopping point.
+    const CAST_PROOF_BATCH: u32 = 8;
+    let proof_laps = if count_sensitive_cast(game, proposer, &lap, &delta) {
+        if max_laps.is_some() {
+            return Err("a count-dependent cast limit would require previewing future draws".to_string());
+        }
+        max_laps = Some(CAST_PROOF_BATCH);
+        CAST_PROOF_BATCH
+    } else {
+        1
+    };
+    let mut next = progress.clone();
+    let mut previous = None;
+    for proved in 0..proof_laps {
+        match run_lap(
+            &mut trial,
+            &mut trial_queue,
+            &mut trial_state,
+            &lap,
+            proposer,
+            next,
+        ) {
+            Ok(LapEnd::Completed(progress)) => {
+                let after = LoopStateSummary::of(&trial);
+                if previous.as_ref().unwrap_or(current).delta_to(&after).as_ref() != Some(&delta) {
+                    if proved == 0 {
+                        return Err("repeating the actions once more changed the game differently".to_string());
+                    }
+                    max_laps = Some(proved);
+                    break;
+                }
+                previous = Some(after);
+                next = progress;
+            }
+            Ok(LapEnd::GameOver(_)) => {
+                if proof_laps > 1 {
+                    max_laps = Some(proved + 1);
+                }
+                break;
+            }
+            Err(reason) => {
+                if proved == 0 {
+                    return Err(format!("the actions could not be repeated: {reason}"));
+                }
+                max_laps = Some(proved);
+                break;
+            }
+        }
     }
     Ok(LoopShortcutOffer {
         proposer,
@@ -2152,6 +2219,28 @@ fn prove_lap(
         lap,
         delta,
     })
+}
+
+fn count_sensitive_cast(game: &GameState, proposer: PlayerId, lap: &[Step], delta: &Delta) -> bool {
+    use crate::effect::Restriction;
+    use crate::target::PlayerFilter;
+
+    delta.iter().any(|(q, _)| matches!(q, Quantity::Other(..)))
+        && lap.iter().any(Step::is_cast)
+        && game
+            .with_active_battlefield_static_abilities(|_, controller, ability| {
+                let (restriction, _, _) = ability.rule_restriction_parts()?;
+                let Restriction::CastSpellsMatching(
+                    PlayerFilter::OpponentWithMoreControlledObjectsThan { player, .. },
+                    _,
+                ) = restriction else {
+                    return None;
+                };
+                (!matches!(player.as_ref(), PlayerFilter::You)
+                    || game.are_opponents(controller, proposer))
+                .then_some(())
+            })
+            .is_some()
 }
 
 /// How many more laps of a draw loop every library can pay for.
@@ -2354,8 +2443,7 @@ pub(super) fn execute(
     // shortened it wants a real priority window, so the next lap is manual.
     if matches!(stop, LoopShortcutStop::Completed) && executed > 0 {
         let mut offer = offer;
-        offer.max_laps = draw_lap_limit(game, &offer.delta);
-        // A draw loop with no card left to draw has no repetition to offer.
+        offer.max_laps = offer.max_laps.map(|limit| limit.saturating_sub(executed));
         if offer.max_laps != Some(0) {
             game.loop_shortcut.offer = Some(offer);
         }

@@ -278,10 +278,11 @@ pub(super) fn parse_granted_trigger_with_nested_token_rule(
         return Ok(None);
     }
 
+    let zones = crate::grammar::functional_zones::granted_trigger_zones(&trigger, ability_tokens);
     Ok(Some(parsed_triggered_ability(
         trigger,
         effects,
-        vec![Zone::Battlefield],
+        zones,
         trigger_surface::parse_trigger_frequency_condition_tokens(ability_tokens, None),
         None,
         ReferenceImports::default(),
@@ -414,10 +415,11 @@ fn parse_granted_composable_event_trigger(
     } else {
         super::super::parse_effect_sentence_lexed(effect_tokens)?
     };
+    let zones = crate::grammar::functional_zones::granted_trigger_zones(&trigger, ability_tokens);
     Ok(Some(parsed_triggered_ability(
         trigger,
         effects,
-        vec![Zone::Battlefield],
+        zones,
         trigger_surface::parse_trigger_frequency_condition_tokens(ability_tokens, None),
         None,
         ReferenceImports::default(),
@@ -550,10 +552,11 @@ fn recognize_granted_trigger_ability(
                 }
                 _ => (effects, frequency),
             };
+            let zones = crate::grammar::functional_zones::granted_trigger_zones(&trigger, tokens);
             Ok(Some(parsed_triggered_ability(
                 trigger,
                 effects,
-                vec![Zone::Battlefield],
+                zones,
                 intervening_if,
                 None,
                 ReferenceImports::default(),
@@ -1130,10 +1133,11 @@ pub(super) fn parse_granted_triggered_otherwise_ability(
         *if_false = vec![false_effect.take().expect("otherwise branch effect")];
     }
 
+    let zones = crate::grammar::functional_zones::granted_trigger_zones(&trigger, ability_tokens);
     Ok(Some(parsed_triggered_ability(
         trigger,
         vec![conditional],
-        vec![Zone::Battlefield],
+        zones,
         None,
         None,
         ReferenceImports::default(),

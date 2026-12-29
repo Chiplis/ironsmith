@@ -186,6 +186,9 @@ pub struct PendingCast {
     pub active_target_requirement_count: usize,
     pub additional_target_budgets: std::collections::HashMap<PlayerId,usize>,
     pub active_target_chooser: Option<PlayerId>,
+    /// Unbound requirements for the current delegation, before the chosen
+    /// player and that player's legal targets are substituted.
+    pub delegated_target_requirements: Option<Vec<TargetRequirement>>,
     pub target_count_choice_choosers: std::collections::HashSet<PlayerId>,
     pub announced_target_counts: std::collections::BTreeMap<usize,usize>,
     pub pending_target_count: Option<(usize,Option<usize>,usize)>,
@@ -358,6 +361,7 @@ impl PendingCast {
             active_target_requirement_count: 0,
             additional_target_budgets: std::collections::HashMap::new(),
             active_target_chooser: None,
+            delegated_target_requirements: None,
             target_count_choice_choosers: std::collections::HashSet::new(),
             announced_target_counts: std::collections::BTreeMap::new(),
             pending_target_count: None,
@@ -1370,6 +1374,9 @@ pub struct PriorityLoopState {
     pub opened_exile_play: Option<PendingExilePlay>,
     /// Physical rules state/queues before opening, distinct from learned identity.
     pub(crate) exile_play_before_opening: Option<Box<(GameState, TriggerQueue)>>,
+    /// Held through hybrid announcement until the payment frame takes ownership.
+    /// A child activation cannot start until the declaration is complete.
+    pub(crate) mana_ability_declaration: Option<crate::events::spells::ActivationDeclaration>,
     /// A pending mana ability activation waiting for mana payment.
     pub pending_mana_ability: Option<PendingManaAbility>,
     /// Enclosing mana activations, oldest first. The active child owns the live payment.
@@ -1402,6 +1409,7 @@ impl PriorityLoopState {
             exile_face_down_root_queue: None,
             opened_exile_play: None,
             exile_play_before_opening: None,
+            mana_ability_declaration: None,
             pending_mana_ability: None,
             pending_mana_parents: Vec::new(),
             pending_continuation: None,
@@ -1445,6 +1453,7 @@ impl PriorityLoopState {
         if self.opened_exile_play.is_some() {
             self.checkpoint = Some(game.clone());
         }
+        self.mana_ability_declaration = None;
         self.pending_mana_ability = None;
         self.pending_mana_parents.clear();
         self.pending_continuation = None;

@@ -413,6 +413,28 @@ impl crate::effects::SimultaneousEffectProposal for MoveZoneProposal {
     }
 }
 
+// Collect simultaneous replacement decisions in APNAP order (CR 101.4).
+// Commander redirection belongs to the owner even under a control change.
+// The eventual moves must still respect the chosen library order.
+fn proposal_indices(game: &GameState, objects: &[crate::ids::ObjectId], zone: Zone) -> Vec<usize> {
+    let mut indices: Vec<_> = (0..objects.len()).collect();
+    // Battlefield batches already order their decisions by the incoming
+    // controller and need their original request indices through commit.
+    if objects.len() > 1 && zone != Zone::Battlefield {
+        let order = game.team_apnap_player_order();
+        indices.sort_by_cached_key(|&index| {
+            let id = objects[index];
+            let chooser = if game.is_commander(id) {
+                game.object(id).map(|obj| obj.owner)
+            } else {
+                game.controller_of_id(id)
+            };
+            order.iter().position(|&p| Some(p) == chooser).unwrap_or(usize::MAX)
+        });
+    }
+    indices
+}
+
 fn prepare_move_zone_proposals(
     effect: &MoveToZoneEffect,
     game: &mut GameState,
@@ -425,7 +447,8 @@ fn prepare_move_zone_proposals(
     let additional = ctx.additional_replacement_effects_snapshot();
     let mut entry_proposals = std::collections::HashMap::new();
     let mut entry_requests = Vec::new();
-    for &object in &prepared.objects {
+    for index in proposal_indices(game, &prepared.objects, effect.zone) {
+        let object = prepared.objects[index];
         let Some(snapshot) = prepared.snapshots.get(&object) else {
             continue;
         };
@@ -508,7 +531,17 @@ fn move_entry_options(
 ) -> BattlefieldEntryOptions {
     // "If a land enters this way, it enters tapped": a per-object entry
     // status inside the one simultaneous move.
+    // When "that player instead puts that land ... then ..." resumes
+    // the same entry, the actor does not overwrite an explicit recipient
+    // or the tapped status of the original instruction.
+    let resumed_entry = ctx.triggering_event.as_ref()
+        .and_then(|event| event.downcast::<crate::events::EnterBattlefieldEvent>())
+        .filter(|entry| entry.object == object
+            && ctx.replacement.original_zone_event.is_some()
+            && matches!(effect.actor_surface, Some(crate::target::PlayerFilter::IteratedPlayer))
+            && matches!(effect.battlefield_controller, BattlefieldController::Preserve));
     let enters_tapped = effect.enters_tapped
+        || resumed_entry.is_some_and(|entry| entry.enters_tapped)
         || effect.enters_tapped_if.as_ref().is_some_and(|filter| {
             // The filter describes the entering object ("a land enters"); it
             // is checked before the move, so its battlefield zone is not
@@ -564,7 +597,9 @@ fn move_entry_options(
     // "that creature's controller returns this Aura ... to the battlefield"
     // (Traveling Plague): the returning player puts it onto the battlefield
     // and controls it (CR 110.2a).
-    let options = if let Some(player) = graveyard_entry.returning_player {
+    let options = if let Some(player) = resumed_entry.and_then(|entry| entry.controller_override) {
+        BattlefieldEntryOptions::specific(player, enters_tapped)
+    } else if let Some(player) = graveyard_entry.returning_player {
         BattlefieldEntryOptions::specific(player, enters_tapped)
     } else { match effect.battlefield_controller {
         BattlefieldController::Preserve if instructed_put => {
@@ -584,6 +619,10 @@ fn move_entry_options(
         .with_entry_attachment(None)
         .transformed(effect.enters_transformed)
         .face_down(effect.enters_face_down);
+    options.putting_player = instructed_actor
+        .or_else(|| effect.actor_surface.as_ref()
+            .and_then(|actor| resolve_player_filter(game, actor, ctx).ok()))
+        .or_else(|| ctx.iteration.in_player_iteration.then_some(ctx.iteration.iterated_player).flatten());
     options.face_down_form = effect.face_down_form.clone();
     for grant in &effect.face_down_ability_grants {
         let mut ability = match grant {
@@ -1372,7 +1411,8 @@ impl SharedLookbackExecute for MoveToZoneEffect {
         let pinned_lookback = self.zone != Zone::Battlefield
             && crate::effects::helpers::begin_simultaneous_zone_change_lookback(game);
         let mut prepared_moves = Vec::new();
-        for object_id in object_ids {
+        for index in proposal_indices(game, &object_ids, self.zone) {
+            let object_id = object_ids[index];
             let Some(target_lki_before_move) = original_snapshots.get(&object_id).cloned() else {
                 continue;
             };
@@ -1459,6 +1499,7 @@ impl SharedLookbackExecute for MoveToZoneEffect {
             }
 
             prepared_moves.push((
+                index,
                 object_id,
                 from_zone,
                 requested_zone,
@@ -1468,8 +1509,10 @@ impl SharedLookbackExecute for MoveToZoneEffect {
                 result,
             ));
         }
+        prepared_moves.sort_unstable_by_key(|item| item.0);
         let mut companion_moves = Vec::new();
         for (
+            _,
             object_id,
             from_zone,
             requested_zone,

@@ -126,6 +126,24 @@ impl EffectExecutor for CreateCardsEffect {
                                     object.card.and_then(|id|game.retained_card_definition(id))
                                         .filter(|definition|!definition.card.is_token && definition_matches_current_names(definition,&snapshot)).cloned()
                                 }else{None};
+                                // Outside the stack a duplicate of an Adventure
+                                // or Omen spell has the card's normal face
+                                // (CR 715.4, 720.4). Use the linked definition,
+                                // never a name lookup for the inset spell.
+                                let retained = retained.map(|definition| {
+                                    if self.zone != Zone::Stack
+                                        && object.zone == Zone::Stack
+                                        && definition.card.subtypes.iter().any(|kind| {
+                                            matches!(kind, crate::types::Subtype::Adventure | crate::types::Subtype::Omen)
+                                        })
+                                        && let Some(id) = definition.card.other_face
+                                        && let Some(front) = game.linked_face_definition_by_name_or_id(None, Some(id))
+                                        && !front.card.is_token
+                                    {
+                                        return front;
+                                    }
+                                    definition
+                                });
                                 (Some(snapshot),retained)
                             },None=>(None,None),
                         }

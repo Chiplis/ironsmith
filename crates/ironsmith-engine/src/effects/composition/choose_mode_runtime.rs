@@ -870,6 +870,23 @@ impl crate::effects::ActionProgramCursor for SelectedModalCursor {
             }
         }
         if self.active_group != Some(child.group) {
+            // CR 700.2d. Each occurrence makes its own choices. Discard
+            // only the tags this mode will bind again, retaining choices
+            // from a shared prefix or a different mode.
+            if let Some(occurrence) = child.group.checked_sub(1)
+                && let Some(mode) = self.chosen_indices.get(occurrence)
+                && self.chosen_indices[..occurrence].contains(mode)
+                && let Some(range) = &child.mode_range
+            {
+                for mut action in &self.effects[range.clone()] {
+                    while let Some(inner) = action.0.transparent_child_effect() {
+                        action = inner;
+                    }
+                    if let Some(choice) = action.downcast_ref::<crate::effects::ChooseObjectsEffect>() {
+                        ctx.clear_object_tag(choice.tag.as_str());
+                    }
+                }
+            }
             self.active_group = Some(child.group);
             self.active_scope = None;
             self.mode_source = self.use_target_scopes.then_some(ctx.source);

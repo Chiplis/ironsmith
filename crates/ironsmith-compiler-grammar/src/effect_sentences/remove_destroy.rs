@@ -45,6 +45,27 @@ pub fn parse_remove(tokens: &[OwnedLexToken]) -> Result<EffectAst, CardTextError
         } => {
             let counter_type = parse_counter_type_from_descriptor_tokens(counter_descriptor);
             let target_words = crate::lexer::token_word_refs(target_tokens);
+            // Player counters belong to each participant, so both the holder
+            // and the quantity are relative to that player (CR 122.1).
+            if !leave_one
+                && let ["each", holder @ ("player" | "opponent")] = target_words.as_slice()
+                && (counter_descriptor.is_empty() || counter_type.is_some())
+            {
+                crate::word_claims::claim_tokens(target_tokens);
+                let player = PlayerFilter::IteratedPlayer;
+                let amount = match counter_type {
+                    Some(kind) => Value::PlayerCounters(player.clone(), kind),
+                    None => Value::CountersOn(Box::new(ChooseSpec::EachPlayer(player.clone())), None),
+                };
+                let effects = vec![EffectAst::subject_verb_remove_up_to_any_counters(
+                    amount, TargetAst::Player(player, None), counter_type, false,
+                )];
+                return Ok(EffectAst::ForEach(if *holder == "opponent" {
+                    ForEachEffectAst::ForEachOpponent { effects }
+                } else {
+                    ForEachEffectAst::ForEachPlayer { effects }
+                }));
+            }
             if !leave_one && target_words.first().copied() == Some("all") {
                 let filter_tokens = strip_leading_token_words_any(target_tokens, &["all"]);
                 let filter = parse_object_filter(filter_tokens, false)?;

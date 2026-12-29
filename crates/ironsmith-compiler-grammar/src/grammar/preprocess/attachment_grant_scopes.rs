@@ -42,6 +42,8 @@ pub fn attachment_grant_name_is_operand(previous: Option<&str>, before_previous:
         // "{15}, Exile The Dominion Bracelet: ..." — an exile cost in the
         // granted ability names the grantor, like a sacrifice cost.
         Some("sacrifice" | "tap" | "untap" | "exile") => true,
+        // "Exile it and [name]" has a second, named action operand.
+        Some("and") if before_previous == Some("it") => !colon_follows,
         // "... dealt to this creature by Torrent of Lava": the damage source
         // a granted ability names is the grantor, never the holder.
         Some("by") => !colon_follows,

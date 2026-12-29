@@ -389,6 +389,17 @@ fn prepare_token_copy_proposal(
     let resolved = crate::effects::helpers::resolve_objects_from_spec(game, &effect.target, ctx);
     let Ok(ids) = resolved else { return prepare_single_token_copy_proposal(effect, game, ctx); };
     if ids.len() <= 1 { return prepare_single_token_copy_proposal(effect, game, ctx); }
+    // CR 730.2a, 707.2. A merged or melded permanent can leave several
+    // cards in the destination. A copy of the one departing permanent
+    // uses its pre-move copiable values, not one copy per resulting card.
+    if let ChooseSpec::Tagged(tag) = effect.target.base()
+        && let Some(history) = ctx.get_tagged_all(format!("__pre_move_history__{}", tag.as_str()))
+        && let [departed] = history.as_slice()
+        && departed.zone == Zone::Battlefield
+        && ids.iter().all(|id| game.zone_change_result_ids(departed.object_id).contains(id))
+    {
+        return prepare_single_token_copy_proposal(effect, game, ctx);
+    }
     // Every member uses the same pre-creation world, but all members form one
     // creation instruction. Replacement multipliers and "plus one" see the
     // complete group instead of being applied once per linked card (607.3).
@@ -521,7 +532,19 @@ fn prepare_single_token_copy_proposal(
         }
         game.source_characteristic_lki_snapshot(id, None).cloned()
     });
-    let target_id = if let Some(snapshot) = departed_snapshot.as_ref() {
+    let catalog_source = if let Some(name) = &effect.catalog_name {
+        let definition = game.printed_definition_for_noted_name(name)
+            .filter(|definition| !definition.card.is_token)
+            .ok_or_else(|| ExecutionError::IncompleteEvidence(
+                format!("named copy source {name} has no printed definition")
+            ))?;
+        Some(Object::from_token_definition(ObjectId::from_raw(0), &definition, controller_id))
+    } else {
+        None
+    };
+    let target_id = if let Some(source) = &catalog_source {
+        source.id
+    } else if let Some(snapshot) = departed_snapshot.as_ref() {
         snapshot.object_id
     } else if let Some(id) = cast_source {
         id
@@ -564,10 +587,9 @@ fn prepare_single_token_copy_proposal(
 
     // Resolve target object, falling back to stored LKI snapshots when needed.
     let resolved_target_id = target_id;
-    let target_object = departed_snapshot
-        .is_none()
-        .then(|| game.object(resolved_target_id).cloned())
-        .flatten();
+    let target_object = catalog_source.or_else(|| {
+        departed_snapshot.is_none().then(|| game.object(resolved_target_id).cloned()).flatten()
+    });
     let mut stored_snapshot = departed_snapshot;
     if target_object.is_none() {
         if stored_snapshot.is_some() {
@@ -601,6 +623,7 @@ fn prepare_single_token_copy_proposal(
         }
     }
     if stored_snapshot.is_none()
+        && effect.catalog_name.is_none()
         && let Some(target) = target_object.as_ref()
     {
         stored_snapshot =
@@ -845,8 +868,9 @@ impl crate::effects::SimultaneousEffectProposal for TokenCopyProposal {
                 }
             }
         }
-        if (ctx.pending_entry_attachment.is_some() || self.effect.ability_loss_until.is_some())
-            && let crate::events::processing::PreparedTokenCreation::Proceed { event, provenance, .. } = &prepared
+        if let crate::events::processing::PreparedTokenCreation::Proceed { event, provenance, .. } = &prepared
+            && (ctx.pending_entry_attachment.is_some() || self.effect.ability_loss_until.is_some()
+                || (!self.effect.suppress_aura_attachment_choice && super::lifecycle::includes_aura(event)))
         {
             let mut counters = Vec::new();
             for counter in &self.effect.entry_counters {
@@ -918,6 +942,10 @@ fn execute_token_instruction(
     game: &mut GameState,
     ctx: &mut ExecutionContext,
 ) -> Result<crate::effects::CompletedEffectOutputs, ExecutionError> {
+    if let Some(name) = &effect.catalog_name {
+        // Prime the same catalog used by conjure before read-only proposal preparation.
+        game.conjure_definition(name).map_err(ExecutionError::IncompleteEvidence)?;
+    }
     if let Some(target) = copy_choice_spec(effect) {
         let chosen =
             crate::effects::helpers::resolve_objects_for_effect(game, ctx, &target)?;

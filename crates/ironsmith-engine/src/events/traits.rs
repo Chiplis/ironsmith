@@ -354,6 +354,15 @@ crate::boxed_clone::define_boxed_clone!(ReplacementMatcherClone, ReplacementMatc
 /// All replacement condition types implement this trait. Each matcher is responsible
 /// for determining if it applies to a given event.
 pub trait ReplacementMatcher: Debug + Send + Sync + ReplacementMatcherClone + Any {
+    /// Locked object identities referred to by this pending effect (CR 609.7a).
+    /// A filter by itself does not refer to every object it could match.
+    fn referenced_objects(&self, _objects: &mut Vec<crate::ids::ObjectId>) {}
+
+    /// True only for unconditional "damage would be dealt to you" matchers.
+    /// These see all simultaneous damage to their controller as one event.
+    fn matches_all_damage_to_controller(&self) -> bool {
+        false
+    }
 
     /// Exact mana-event predicate for compact evaluation. Wrappers with
     /// additional conditions must expose those conditions or leave this unknown.
@@ -425,6 +434,12 @@ pub trait ReplacementMatcher: Debug + Send + Sync + ReplacementMatcherClone + An
         ctx: &EventContext,
     ) -> Result<bool, crate::static_ability_processor::StaticEffectDiscoveryError> {
         self.matches_event(event, ctx)
+    }
+
+    /// Restrict an entry-counter replacement to the player placing that
+    /// portion of the counters (CR 122.6a). None means no actor restriction.
+    fn entry_counter_actors(&self, _game: &GameState) -> Option<Vec<PlayerId>> {
+        None
     }
 
     /// A counter-placement matcher can match the counter component of an

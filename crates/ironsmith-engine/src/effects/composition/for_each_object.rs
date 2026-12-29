@@ -100,12 +100,8 @@ pub(crate) fn matching_objects(
             })
             .collect()
     } else {
-        let candidate_ids: Vec<_> = if let Some(zone) = effect.filter.zone {
-            game.zone_ids(zone).collect()
-        } else {
-            game.battlefield.to_vec()
-        };
-        candidate_ids
+        // Disjunctions can name different zones, e.g. permanents and suspended cards.
+        crate::object_query::candidate_ids_for_filter(game, &effect.filter)
             .into_iter()
             .filter_map(|id| {
                 game.object(id).and_then(|object| {
@@ -401,6 +397,21 @@ fn object_iteration_cursor(
     } else {
         effect.effects.as_slice()
     };
+    // "Put N counters on each ..." is one placement instruction (CR 603.2c).
+    // Use the multi-recipient path so replacements are prepared together
+    // and the counter events share one batch, retaining individual targets.
+    if let [child] = batched_effects
+        && let Some(put) = child.downcast_ref::<crate::effects::PutCountersEffect>()
+        && put.target == ChooseSpec::Iterated
+        && matches!(put.amount.unhinted(), crate::effect::Value::Fixed(_))
+        && !put.distributed && put.target_count.is_none() && put.required_recipient.is_none()
+    {
+        let mut batch = put.clone();
+        batch.target = ChooseSpec::all(effect.filter.clone());
+        return Ok(super::sequence::sequence_cursor(
+            &crate::effects::SequenceEffect::new(vec![Effect::new(batch)]), ctx,
+        ));
+    }
     if let [child] = batched_effects
         && let Some(movement) = child.downcast_ref::<crate::effects::MoveToLibraryTopOrBottomChoiceEffect>()
         && movement.target == ChooseSpec::Iterated
@@ -532,8 +543,9 @@ impl crate::effects::PreparedActionCapability for ForEachObject {
     }
 
     fn supports_simultaneous_player_action(&self) -> bool {
-        self.supports_damage_action_cohort()
-            && self.effects[0].0.supports_simultaneous_player_action()
+        matches!(self.effects.as_slice(), [child] if
+            (self.supports_damage_action_cohort() || is_token_creation_instruction(child))
+                && child.0.supports_simultaneous_player_action())
     }
 
     fn prepare_simultaneous_player_action(
@@ -787,6 +799,16 @@ fn execute_object_iterations(
             ctx,
             crate::effects::EffectExecutionPurpose::Action,
         );
+    }
+    // A single creation instruction spans every iteration (CR 603.2c).
+    // Freeze each donor, replacement and attachment menu before committing
+    // any original. Merely grouping the resulting events is too late for
+    // an Aura whose legal hosts depend on a co-entering static ability.
+    if matches!(effect.effects.as_slice(), [child] if is_token_creation_instruction(child))
+        && effect.supports_simultaneous_player_action()
+    {
+        let proposal = effect.prepare_simultaneous_player_action(game, ctx)?;
+        return super::complete_prepared_original_with_outputs(proposal, game, ctx, true);
     }
     let cursor = object_iteration_cursor(effect, game, ctx)?;
     // A compound body contains distinct authored actions. Only a direct

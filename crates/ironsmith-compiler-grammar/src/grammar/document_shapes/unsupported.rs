@@ -14,6 +14,7 @@ use crate::lexer::{OwnedLexToken, TokenWordView};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UnsupportedRewriteLineKind {
+    SpellbookDraft,
     FirstSpellCostModifier,
     StaticClause,
     TrailingPreventNextDamage,
@@ -44,6 +45,7 @@ pub enum UnsupportedRewriteLineKind {
 impl UnsupportedRewriteLineKind {
     pub fn diagnostic(self) -> &'static str {
         match self {
+            Self::SpellbookDraft => "unsupported draft from a spellbook",
             Self::FirstSpellCostModifier => "unsupported first-spell cost modifier mechanic",
             Self::StaticClause => "unsupported static clause",
             Self::TrailingPreventNextDamage => "unsupported trailing prevent-next damage clause",
@@ -187,6 +189,13 @@ pub fn parse_unsupported_rewrite_line_kind(
         return None;
     }
     let words = TokenWordView::new(tokens).word_refs();
+    // Without the draft result, a following "exile it" would exile
+    // the ability source. Reject the whole instruction before splitting it.
+    if words.windows(4).any(|phrase| phrase == ["draft", "a", "card", "from"])
+        && words.contains(&"spellbook")
+    {
+        return Some(UnsupportedRewriteLineKind::SpellbookDraft);
+    }
     for rule in RULES {
         if let Some(kind) = parse_static_rule(&words, *rule) {
             return Some(kind);

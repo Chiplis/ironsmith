@@ -2788,6 +2788,17 @@ impl Comparison {
         }
     }
 
+    /// Compare an event quantity without wrapping or equating large values to i32::MAX.
+    pub fn satisfies_unsigned(&self, value: u32) -> bool {
+        match i32::try_from(value) {
+            Ok(value) => self.satisfies(value),
+            Err(_) => matches!(
+                self,
+                Self::NotEqual(_) | Self::GreaterThan(_) | Self::GreaterThanOrEqual(_)
+            ),
+        }
+    }
+
     pub fn satisfies(&self, value: i32) -> bool {
         match self {
             Self::Equal(n) => value == *n,

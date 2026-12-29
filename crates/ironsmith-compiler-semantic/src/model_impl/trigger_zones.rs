@@ -74,6 +74,10 @@ pub fn base_trigger_functional_zones(trigger: &TriggerSpec) -> Vec<Zone> {
         TriggerSpec::ZoneChange(ironsmith_core::trigger_model::ZoneChangeTrigger {
             this: true, from: Some(origin), ..
         }) => vec![*origin],
+        // CR 603.10a: leaving a graveyard looks back to that graveyard.
+        TriggerSpec::CardsLeaveYourGraveyard { filter, .. } if filter.source => {
+            vec![Zone::Graveyard]
+        }
         TriggerSpec::YouCastThisSpell => vec![Zone::Stack],
         TriggerSpec::CounterRemovedFrom { filter, .. } if filter.source && filter.zone.is_some() => {
             vec![filter.zone.unwrap()]

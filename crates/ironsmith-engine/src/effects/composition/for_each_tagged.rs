@@ -6,6 +6,7 @@
 //!   they controlled that was destroyed this way."
 
 use crate::effects::PreparedActionCapability as _;
+use crate::effects::consult_helpers::attempted_entry_tag;
 use crate::effect::{Effect, EffectOutcome};
 use crate::effects::{EffectExecutor, SimultaneousEffectProposal};
 use crate::effects::{ExecutionContext, ExecutionError};
@@ -573,10 +574,6 @@ fn tagged_remainder_move(effect: &ForEachTaggedEffect) -> Option<(&TagKey, &Effe
     (keep != &effect.tag).then_some((keep, move_child))
 }
 
-fn attempted_entry_tag(selection: &TagKey) -> TagKey {
-    TagKey::from(format!("__attempted_entry__{}", selection.as_str()))
-}
-
 fn tagged_object_cursor(
     effect: &ForEachTaggedEffect,
     game: &GameState,
@@ -674,6 +671,18 @@ fn tagged_object_cursor(
                 &crate::effects::SequenceEffect::new(vec![Effect::new(plain)]), ctx,
             ));
         }
+    }
+    // Retain the same attempted set for entries that have to execute
+    // individually (e.g. put onto the battlefield tapped).
+    if let [child] = effect.effects.as_slice()
+        && snapshots.iter().all(|s| s.zone == crate::zone::Zone::Library)
+        && (child.downcast_ref::<crate::effects::PutOntoBattlefieldEffect>()
+            .is_some_and(|entry| matches!(entry.target, crate::target::ChooseSpec::Iterated))
+            || child.downcast_ref::<crate::effects::MoveToZoneEffect>()
+                .is_some_and(|entry| entry.zone == crate::zone::Zone::Battlefield
+                    && matches!(entry.target, crate::target::ChooseSpec::Iterated)))
+    {
+        ctx.set_tagged_objects(attempted_entry_tag(&effect.tag), snapshots.clone());
     }
     // "Put the rest into your graveyard" is one action that moves every
     // remaining card at once (CR 608.2c), so a "one or more cards are put

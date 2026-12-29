@@ -44,7 +44,15 @@ impl EffectExecutor for RepeatProcessPromptEffect {
         let decider = if let Some(player) = &self.decider {
             crate::effects::helpers::resolve_player_filter_as_chooser(game, player, ctx)?
         } else {
-            ctx.iteration.iterated_player.unwrap_or(ctx.controller)
+            // A triggering event binds "that player", not "you" (CR 109.5).
+            // Only a participant loop changes the implicit decision maker.
+            ctx.iteration
+                .iterated_player
+                .filter(|player| {
+                    ctx.iteration.in_player_iteration
+                        || Some(*player) != ctx.iteration.trigger_bound_player
+                })
+                .unwrap_or(ctx.controller)
         };
         let should_continue = ask_may_choice(
             game,

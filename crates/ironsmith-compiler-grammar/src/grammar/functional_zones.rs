@@ -251,3 +251,22 @@ use reference_programs::{
 #[path = "functional_zones/activated_zone_resolution.rs"]
 mod activated_zone_resolution;
 pub use activated_zone_resolution::parse_activated_functional_zones_tokens;
+
+pub(crate) fn granted_trigger_zones(
+    trigger: &crate::cards::builders::TriggerSpec,
+    tokens: &[OwnedLexToken],
+) -> Vec<Zone> {
+    // A granted trigger has its own source. Determine its functional
+    // zones from the quoted ability just as for a printed trigger.
+    let facts = crate::grammar::functional_zones::parse_trigger_functional_zone_facts_tokens(tokens);
+    crate::semantic_line_parsing::derive_triggered_ability_functional_zones_from_facts(
+        trigger,
+        &crate::model::facts::TriggerFunctionalZoneFacts {
+            excluded_zones: facts.excluded_zones,
+            explicit_zone: facts.explicit_zone,
+            explicit_zone_or_battlefield: facts.explicit_zone_or_battlefield,
+            returns_self_from_graveyard: facts.returns_self_from_graveyard,
+            discards_this_card: facts.discards_this_card,
+        },
+    )
+}

@@ -315,6 +315,11 @@ pub(crate) fn create_stack_copy_from_object(
     mut customize_copy: impl FnMut(&mut Object),
     targets_override: Option<Vec<Target>>,
 ) -> Result<Option<crate::ids::ObjectId>, ExecutionError> {
+    // CR 800.4d: a copy that would be created under the control of a
+    // departed player is never put on the stack, even if LKI is available.
+    if !game.player(copier).is_some_and(|player| player.is_in_game()) {
+        return Ok(None);
+    }
     // CR 101.2: copying is prohibited even when another instruction offers it.
     // A copied ability is independent of the spell's prohibition. A departed
     // spell is evaluated from its captured stack incarnation, never a newer
@@ -778,6 +783,13 @@ impl EffectExecutor for CopySpellEffect {
         {
             return Ok(EffectOutcome::with_objects(Vec::new()));
         }
+        let copier = resolve_player_filter(game, &self.copier, ctx)?;
+        // CR 800.4d. If the copier left while this instruction was pending,
+        // there is no copy event to replace or retarget. Their original
+        // spell may also have left the game, so stop before looking it up.
+        if !game.player(copier).is_some_and(|player| player.is_in_game()) {
+            return Ok(EffectOutcome::with_objects(Vec::new()));
+        }
         let copy_count = resolve_value(game, &self.count, ctx)?.max(0) as usize;
         let loyalty = self.set_base_loyalty.as_ref().map(|value|
             crate::effects::helpers::resolve_nonnegative_u32(game, value, ctx)).transpose()?;
@@ -828,7 +840,6 @@ impl EffectExecutor for CopySpellEffect {
                 Err(ExecutionError::InvalidTarget)
             };
         }
-        let copier = resolve_player_filter(game, &self.copier, ctx)?;
         // CR 707.10, 614.1a: "If you would copy a spell one or more times,
         // instead copy it that many times plus an additional time" changes
         // the number of copies of a spell (not of an ability).

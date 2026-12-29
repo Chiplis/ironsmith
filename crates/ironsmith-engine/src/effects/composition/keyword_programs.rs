@@ -154,22 +154,31 @@ fn commit_keyword_program(
         // CR 701.31a: a player may planeswalk only during a Planechase
         // game, and only the planar controller may. Otherwise the
         // instruction does nothing.
-        let may_planeswalk = if game.grand_melee().is_some() {
-            game.planar_controllers().contains(&ctx.controller)
+        // A winning planeswalk vote instructs the planar controller to
+        // planeswalk, even if another player controlled the vote.
+        let actor = if game.grand_melee().is_some() {
+            game.planar_controllers()
+                .contains(&ctx.controller)
+                .then_some(ctx.controller)
+        } else if ctx.vote_results.get(&ctx.source)
+            .is_some_and(|vote| vote.option_gets_more_votes("planeswalk"))
+        {
+            game.planar_controller()
         } else {
-            game.planar_controller_acting_for(ctx.controller).is_some()
+            game.planar_controller_acting_for(ctx.controller)
+                .map(|_| ctx.controller)
         };
-        if !may_planeswalk {
+        let Some(actor) = actor else {
             return Ok(crate::effects::CompletedEffectOutputs::aggregate_only(
                 EffectOutcome::count(0),
             ));
-        }
+        };
         let mut outcomes = Vec::with_capacity(amount as usize);
         for _ in 0..amount {
             let would_event = Event::new_with_provenance(
                 KeywordActionEvent::new(
                     KeywordActionKind::Planeswalk,
-                    ctx.controller,
+                    actor,
                     ctx.source,
                     1,
                 ),

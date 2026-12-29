@@ -85,6 +85,15 @@ fn player_filter_matches(filter: &PlayerFilter, player: PlayerId, ctx: &TriggerC
         PlayerFilter::Any => true,
         PlayerFilter::Specific(id) => player == *id,
         PlayerFilter::Active => ctx.game.is_active_player(player),
+        PlayerFilter::OwnerOf(crate::target::ObjectRef::Tagged(tag))
+            if tag.as_str() == ironsmith_core::SOURCE_EXILED_TAG =>
+        {
+            ctx.game.get_exiled_with_source_links(ctx.source_id).iter().any(|&id| {
+                ctx.game.object(id).is_some_and(|card| {
+                    card.zone == crate::zone::Zone::Exile && card.owner == player
+                })
+            })
+        }
         PlayerFilter::ControllerOf(crate::target::ObjectRef::Tagged(tag))
             if matches!(tag.as_str(), "enchanted" | "equipped") =>
         {

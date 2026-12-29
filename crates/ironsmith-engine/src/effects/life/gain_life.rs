@@ -4,7 +4,7 @@ use crate::effects::EffectForecast as _;
 #[cfg(test)]
 use crate::effect::EffectOutcome;
 use crate::effects::EffectExecutor;
-use crate::effects::helpers::{resolve_player_from_spec, resolve_value};
+use crate::effects::helpers::{resolve_player_from_spec, resolve_nonnegative_u32};
 use crate::effects::{CostExecutableEffect, CostValidationError, ExecutionContext, ExecutionError};
 #[cfg(test)]
 use crate::events::LifeGainEvent;
@@ -40,7 +40,7 @@ fn prepare_proposal(
     ctx: &ExecutionContext,
 ) -> Result<super::life_change::LifeChangeProposal, ExecutionError> {
     let player = resolve_player_from_spec(game, &effect.player, ctx)?;
-    let amount = resolve_value(game, &effect.amount, ctx)?.max(0) as u32;
+    let amount = resolve_nonnegative_u32(game, &effect.amount, ctx)?;
     Ok(super::life_change::LifeChangeProposal::gain(player, amount))
 }
 

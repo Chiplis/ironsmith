@@ -881,6 +881,51 @@ fn fuse_source_return_entry_counters(effects: &mut Vec<Effect>) {
     }
 }
 
+// CR 611.2e: "It has base power and toughness N/M" describes the
+// returned object as it enters. Preserve the optional return and keep
+// temporary grants and dynamic values in their own instructions.
+fn attach_base_pt_to_producer(producer: &Effect, followup: &Effect) -> Option<Effect> {
+    use crate::continuous::{Modification, PtSublayer};
+    use crate::effect::Value;
+    use crate::effects::{ApplyContinuousEffect, MayEffect, MoveToZoneEffect, TaggedEffect};
+
+    let rider = followup.downcast_ref::<TaggedEffect>()?;
+    let apply = rider.effect.downcast_ref::<ApplyContinuousEffect>()?;
+    let modification @ Modification::SetPowerToughness {
+        power: Value::Fixed(_),
+        toughness: Value::Fixed(_),
+        sublayer: PtSublayer::Setting,
+    } = apply.modification.as_ref()? else { return None };
+    if apply.until != ironsmith_core::Until::Forever || apply.condition.is_some()
+        || !apply.runtime_modifications.is_empty() || !apply.additional_modifications.is_empty()
+    {
+        return None;
+    }
+    let optional = producer.downcast_ref::<MayEffect<Effect>>();
+    let returned = match optional {
+        Some(choice) if choice.effects.len() == 1 => &choice.effects[0],
+        Some(_) => return None,
+        None => producer,
+    };
+    let tagged = returned.downcast_ref::<TaggedEffect>()?;
+    let movement = tagged.effect.downcast_ref::<MoveToZoneEffect>()?;
+    if movement.zone != Zone::Battlefield
+        || !matches!(apply.target_spec.as_ref()?.base(), ChooseSpec::Tagged(tag) if *tag == tagged.tag)
+    {
+        return None;
+    }
+    let mut movement = movement.clone();
+    movement.entry_modifications.push(modification.clone());
+    let bound = Effect::new(tagged.with_effect(Effect::new(movement)));
+    Some(if let Some(choice) = optional {
+        let mut choice = choice.clone();
+        choice.effects = vec![bound];
+        Effect::new(choice)
+    } else {
+        bound
+    })
+}
+
 fn fuse_effect_list(effects: &mut Vec<Effect>) {
     for effect in effects.iter_mut() {
         *effect = fuse_nested_effect(effect);
@@ -892,6 +937,11 @@ fn fuse_effect_list(effects: &mut Vec<Effect>) {
 
     let mut index = 0usize;
     while index + 1 < effects.len() {
+        if let Some(bound) = attach_base_pt_to_producer(&effects[index], &effects[index + 1]) {
+            effects[index] = bound;
+            effects.remove(index + 1);
+            continue;
+        }
         let Some(producer_tag) = entry_producer_tag(&effects[index]) else {
             index += 1;
             continue;
@@ -944,10 +994,9 @@ fn fuse_effect_list(effects: &mut Vec<Effect>) {
     }
 }
 
-/// Fuse an explicitly authored entry-time counter sentence with the move in
-/// the preceding source sentence. Ordinary later "put a counter" actions stay
-/// separate; only the InlineBattlefieldEntryCounter marker can cross a source
-/// sentence boundary.
+/// Attach an arrival characteristic or entry-time counter sentence to the
+/// preceding move. Ordinary later "put a counter" actions stay separate;
+/// only explicitly marked entry counters can cross a sentence boundary.
 fn fuse_across_segment_boundaries(segments: &mut Vec<crate::resolution::ResolutionSegment>) {
     let mut index = 0usize;
     while index + 1 < segments.len() {
@@ -965,6 +1014,15 @@ fn fuse_across_segment_boundaries(segments: &mut Vec<crate::resolution::Resoluti
             index += 1;
             continue;
         };
+        if let Some(bound) = attach_base_pt_to_producer(&producer, followup_effect) {
+            let producer_index = segments[index].default_effects.len() - 1;
+            segments[index].default_effects[producer_index] = bound;
+            segments[index + 1].default_effects.remove(0);
+            if segments[index + 1].default_effects.is_empty() {
+                segments.remove(index + 1);
+            }
+            continue;
+        }
         let producer_id = producer_effect_id(&producer);
         let (followups, result_wrapper) =
             if let Some(followup) = result_counter_followup(followup_effect, producer_id) {

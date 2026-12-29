@@ -55,6 +55,10 @@ pub enum PreventNextTimeDamageTarget {
 struct CombatDamageOnly(PreventableDamageConstraintMatcher);
 
 impl crate::events::traits::ReplacementMatcher for CombatDamageOnly {
+    fn referenced_objects(&self, objects: &mut Vec<crate::ids::ObjectId>) {
+        self.0.referenced_objects(objects);
+    }
+
     fn may_match_event_kind(&self, kind: crate::events::EventKind) -> bool {
         self.0.may_match_event_kind(kind)
     }
@@ -80,6 +84,10 @@ impl crate::events::traits::ReplacementMatcher for CombatDamageOnly {
 struct UnpreventableAlsoMatches(PreventableDamageConstraintMatcher);
 
 impl crate::events::traits::ReplacementMatcher for UnpreventableAlsoMatches {
+    fn referenced_objects(&self, objects: &mut Vec<crate::ids::ObjectId>) {
+        self.0.referenced_objects(objects);
+    }
+
     fn may_match_event_kind(&self, kind: crate::events::EventKind) -> bool {
         self.0.may_match_event_kind(kind)
     }

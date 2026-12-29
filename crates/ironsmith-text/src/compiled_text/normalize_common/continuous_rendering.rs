@@ -6193,6 +6193,7 @@ pub(crate) fn describe_attached_object_type_condition(
 pub(crate) fn describe_until(until: &Until) -> String {
     match until {
         Until::Forever => "forever".to_string(),
+        Until::Perpetual => "perpetually".to_string(),
         Until::EndOfTurn => "until end of turn".to_string(),
         Until::EndOfTurnOrAnyPlayerRolls { result, .. } => format!(
             "until end of turn, or until any player rolls a {result}, whichever comes first"

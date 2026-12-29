@@ -479,6 +479,10 @@ fn open_private_consult_run<Output>(
     Ok(matches!(step, crate::effects::verified_consult::BatchStep::Suspended))
 }
 
+pub(super) fn attempted_entry_tag(selection: &TagKey) -> TagKey {
+    TagKey::from(format!("__attempted_entry__{}", selection.as_str()))
+}
+
 pub fn move_tagged_remainder_to_library_bottom(
     game: &mut GameState,
     ctx: &mut ExecutionContext,
@@ -516,12 +520,22 @@ pub fn move_tagged_remainder_to_library_bottom_with_outputs(
                     EffectOutcome::resolved(),
                 ));
             };
-            let keep_ids = keep_tagged
-                .and_then(|keep| ctx.get_tagged_all(keep.as_str()).cloned())
-                .unwrap_or_default()
+            let mut keep_ids = keep_tagged
+                .and_then(|keep| ctx.get_tagged_all(keep.as_str()))
                 .into_iter()
+                .flatten()
                 .map(|snapshot| snapshot.object_id)
                 .collect::<HashSet<_>>();
+            // A blocked battlefield entry leaves the original card among
+            // "the rest". Successful entries have lost their original ID,
+            // so BottomCandidate will already skip them.
+            if let Some(attempted) = keep_tagged
+                .and_then(|keep| ctx.get_tagged_all(&attempted_entry_tag(keep)))
+            {
+                for card in attempted {
+                    keep_ids.remove(&card.object_id);
+                }
+            }
             let mut owner_order = Vec::new();
             let mut by_owner: HashMap<PlayerId, Vec<BottomCandidate>> = HashMap::new();
             let mut selected = HashSet::new();

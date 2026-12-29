@@ -35,6 +35,7 @@ pub fn resolve_condition_from_predicate(
         PredicateAst::InCombatPhase => Condition::InCombatPhase,
         PredicateAst::FirstCombatPhaseOfTurn => Condition::FirstCombatPhaseOfTurn,
         PredicateAst::FirstEndStepOfTurn => Condition::FirstEndStepOfTurn,
+        PredicateAst::ActivePlayersFirstTurn => Condition::ActivePlayersFirstTurn,
         PredicateAst::FirstUpkeepStepOfTurn => Condition::FirstUpkeepStepOfTurn,
         PredicateAst::SecondMainPhaseOfTurn => Condition::SecondMainPhaseOfTurn,
         PredicateAst::Source(SourcePredicateAst::SourceControllersCombatPhase) => {

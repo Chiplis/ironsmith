@@ -803,12 +803,31 @@ pub(super) fn parse_effect_clause_unstacked(
     {
         return Ok(effect);
     }
-    let for_each_subject_filter = parse_for_each_object_subject(subject_tokens)?;
     let subject_words = crate::lexer::parser_token_word_refs(subject_tokens);
     let each_other_player = crate::word_primitives::parse_choice_sequence_complete(
         &subject_words,
         &[&["each"], &["other"], &["player", "players"]],
     );
+    // A participant phrase consumes the whole subject. Running object
+    // parsing too can wrap the same action in an unrestricted object loop.
+    let participant = if each_other_player {
+        Some(PlayerFilter::NotYou)
+    } else if crate::word_primitives::parse_sequence_complete(
+        &subject_words,
+        &["each", "of", "your", "other", "opponents"],
+    ) {
+        Some(PlayerFilter::excluding(
+            PlayerFilter::Opponent,
+            PlayerFilter::TargetPlayerOrControllerOfTarget,
+        ))
+    } else {
+        None
+    };
+    let for_each_subject_filter = if participant.is_none() {
+        parse_for_each_object_subject(subject_tokens)?
+    } else {
+        None
+    };
     let another_target_player = crate::word_primitives::parse_sequence_complete(
         &subject_words,
         &["another", "target", "player"],
@@ -901,7 +920,7 @@ pub(super) fn parse_effect_clause_unstacked(
     } else if matches!(verb, Verb::Become) {
         parse_become_clause(subject_tokens, rest)?
     } else {
-        let subject = if each_other_player {
+        let subject = if participant.is_some() {
             SubjectAst::Player(PlayerAst::That)
         } else {
             parse_subject(subject_tokens)
@@ -980,10 +999,10 @@ pub(super) fn parse_effect_clause_unstacked(
             effects: vec![effect],
         });
     }
-    if each_other_player {
+    if let Some(filter) = participant {
         effect = EffectAst::ForEach(ForEachEffectAst::ForEachPlayersFiltered {
             sequential: false,
-            filter: PlayerFilter::NotYou,
+            filter,
             effects: vec![effect],
         });
     }

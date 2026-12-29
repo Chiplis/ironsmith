@@ -915,6 +915,16 @@ impl CostPayer for CostEffect {
         ctx.completed_sacrifice = retain_original_sacrifice_bindings(
             &self.effect, game, &outputs.outcome, &mut exec_ctx,
         )?;
+        // Entry replacements read the stable payment reference, while
+        // resolution instructions can refer to the concrete discard tag.
+        if ctx.reason == super::PaymentReason::CastSpell
+            && let Some(discard) = crate::cost::payment_action(&self.effect)
+                .downcast_ref::<crate::effects::DiscardEffect>()
+            && let Some(tag) = &discard.tag
+            && let Some(cards) = exec_ctx.tagged_objects.get(tag).cloned()
+        {
+            exec_ctx.tagged_objects.insert(crate::tag::TagKey::from("discarded_cost"), cards);
+        }
         ctx.execution_inputs = Some(Box::new(crate::effects::PaymentExecutionInputs::capture(
             &exec_ctx,
         )));

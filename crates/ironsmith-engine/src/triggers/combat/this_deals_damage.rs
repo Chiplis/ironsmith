@@ -102,7 +102,7 @@ impl TriggerMatcher for ThisDealsDamageTrigger {
             return false;
         }
         if let Some(amount) = &self.amount
-            && !amount.satisfies(e.amount as i32)
+            && !amount.satisfies_unsigned(e.amount)
         {
             return false;
         }

@@ -4393,6 +4393,7 @@ fn describe_condition_body(condition: &Condition) -> String {
         Condition::InCombatPhase => "it's a combat phase".to_string(),
         Condition::FirstCombatPhaseOfTurn => "it's the first combat phase of the turn".to_string(),
         Condition::FirstEndStepOfTurn => "it's the first end step of the turn".to_string(),
+        Condition::ActivePlayersFirstTurn => "it is the active player’s first turn".to_string(),
         Condition::FirstUpkeepStepOfTurn => "it's the first upkeep of the turn".to_string(),
         Condition::SecondMainPhaseOfTurn => "it's the second main phase of the turn".to_string(),
         Condition::FirstMainPhaseOfTurn => "it's the first main phase of the turn".to_string(),

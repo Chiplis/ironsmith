@@ -134,7 +134,7 @@ impl TriggerMatcher for DealsDamageToTrigger {
                 .as_ref()
                 .and_then(|snapshot| snapshot.toughness)
                 .or_else(|| ctx.game.calculated_toughness(target_id));
-            if toughness != Some(damage.amount as i32) {
+            if toughness.map(i64::from) != Some(i64::from(damage.amount)) {
                 return false;
             }
         }

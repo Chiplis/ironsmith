@@ -319,6 +319,15 @@ pub(crate) fn cost_consumed_choice_tag(cost: &Cost) -> Option<crate::tag::TagKey
     cost.effect_ref().and_then(effect_consumed_choice_tag)
 }
 
+/// Inspect the action inside result and tag wrappers. Validation and
+/// payment must still use the complete component, including those wrappers.
+pub(crate) fn payment_action(mut effect: &crate::effect::Effect) -> &crate::effect::Effect {
+    while let Some(inner) = effect.transparent_child_effect() {
+        effect = inner;
+    }
+    effect
+}
+
 /// Selection decorators retain identity and receipt ownership while exposing
 /// their underlying choice. Opaque scopes must supply their own cost query.
 pub(crate) fn cost_object_choice(cost: &Cost) -> Option<&crate::effects::ChooseObjectsEffect> {

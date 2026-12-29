@@ -818,6 +818,13 @@ pub enum DamageSourceConstraint {
 }
 
 impl DamageSourceConstraint {
+    pub(crate) fn specific_object(&self) -> Option<ObjectId> {
+        match self {
+            Self::Specific(id) | Self::SpecificMatching { source: id, .. } => Some(*id),
+            Self::Filter(_) => None,
+        }
+    }
+
     /// Whether the damage source satisfies this constraint, using the source's
     /// current characteristics or its last known information.
     pub(crate) fn matches_damage_source(
@@ -883,6 +890,13 @@ impl PreventableDamageConstraintMatcher {
 }
 
 impl ReplacementMatcher for PreventableDamageConstraintMatcher {
+    fn referenced_objects(&self, objects: &mut Vec<ObjectId>) {
+        objects.extend(self.source.specific_object());
+        if let DamageTargetConstraint::Object(id) = self.target {
+            objects.push(id);
+        }
+    }
+
     fn ignores_event_amount(&self) -> bool {
         true
     }

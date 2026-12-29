@@ -1028,6 +1028,14 @@ fn compile_duration_scoped_delayed_trigger(
         Some(trigger),
         effects,
         &ReferenceImports {
+            // A named duration's actor was fixed at registration. "That
+            // player" in its delayed body must not alias the controller
+            // of the outer triggering object (e.g. the attacker).
+            last_player_filter: match trigger_without_intro(trigger) {
+                TriggerSpec::SpellCast { caster: actor @ PlayerFilter::TaggedPlayer(_), .. } =>
+                    Some(actor.clone()),
+                _ => None,
+            },
             last_object_tag: if trigger_supplies_own_object {
                 None
             } else {

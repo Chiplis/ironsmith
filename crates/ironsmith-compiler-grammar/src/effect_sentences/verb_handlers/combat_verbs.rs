@@ -885,6 +885,14 @@ fn parse_damage_each_filter(
     if words.first() == Some(&"those")
         || crate::word_primitives::parse_sequence_prefix(&words, &["of", "those"])
     {
+        // "Each of those creatures" refers only to the set produced by the
+        // preceding instruction. The quantifier surface alone is display data.
+        if filter.tagged_constraints.is_empty() {
+            filter.tagged_constraints.push(TaggedObjectConstraint {
+                tag: crate::tag::CompilerReferenceTag::It.bind().into(),
+                relation: TaggedOpbjectRelation::IsTaggedObject,
+            });
+        }
         filter.set_set_quantifier_surface(Some(ironsmith_core::SetQuantifierSurface::Those));
     }
     Ok(filter)

@@ -124,12 +124,16 @@ impl StaticAbilityKind for EventReplacementWithEffects {
                     action,
                 ),
             // Zone-change owners bind the moving object as "it".
-            ReplacedEventSpec::ZoneChange { object, from, to } => ReplacementEffect::with_matcher(
-                source,
-                controller,
-                WouldChangeZoneMatcher::new(object.clone(), *from, *to),
-                action,
-            ),
+            ReplacedEventSpec::ZoneChange { object, from, to } => {
+                let mut matcher = WouldChangeZoneMatcher::new(object.clone(), *from, *to);
+                // The player-qualified "would put ... onto the battlefield"
+                // grammar stores its subject in the owner slot. Test it on
+                // the instruction's actor, independently of the card.
+                if from.is_none() && *to == Some(crate::zone::Zone::Battlefield) {
+                    matcher.putting_player = matcher.filter.owner.take();
+                }
+                ReplacementEffect::with_matcher(source, controller, matcher, action)
+            }
         };
         Some(if self.optional {
             replacement.optional()
@@ -179,6 +183,17 @@ fn damage_target_object_matches(
 }
 
 impl ReplacementMatcher for ReplacedEventMatcher {
+    fn matches_all_damage_to_controller(&self) -> bool {
+        matches!(
+            &self.event,
+            ReplacedEventSpec::DamageToPlayer {
+                player: crate::target::PlayerFilter::You,
+                source_filter: None,
+                combat_only: false,
+            }
+        )
+    }
+
     fn ignores_event_amount(&self) -> bool {
         match &self.event {
             // Thresholds over the proposed amount.

@@ -106,8 +106,15 @@ pub fn parse_search_library_sentence_with_grammar_entrypoint_lexed(
         search_library_subject_wraps_each_target_player_lexed(subject_tokens);
     let player_iteration_filter =
         search_library_subject_player_iteration_filter_lexed(subject_tokens);
-    let iterated_subject_filter =
-        parse_search_library_iterated_object_subject_lexed(subject_tokens)?;
+    // "Each other player searches their library" already has a complete
+    // subject. An additional object iterator would repeat the search once
+    // per permanent and bind "their library" to the permanent's controller.
+    let iterated_subject_filter = if player_iteration_filter.is_some() || wrap_each_target_player {
+        crate::word_claims::claim_tokens(subject_tokens);
+        None
+    } else {
+        parse_search_library_iterated_object_subject_lexed(subject_tokens)?
+    };
     // A leading `for each <object>` clause is parsed as an effect prelude and
     // therefore removed from `subject_tokens`.  It still supplies the
     // contextual player for possessives in the search body (for example,

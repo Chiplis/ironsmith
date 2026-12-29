@@ -2138,12 +2138,14 @@ impl GameState {
             self.transfer_cast_linked_exile_pairs(old_id, new_id);
             self.transfer_exiled_with_source_links(old_id, new_id);
             self.effect_store
-                .continuous_effects
-                .retarget_resolved_permanent_spell(old_id, new_id);
-            self.effect_store
                 .prevention_effects
                 .link_resolved_permanent_spell(old_id, new_id);
         }
+        self.effect_store.continuous_effects.retarget_resolved_effects(
+            old_id,
+            new_id,
+            old_zone == Zone::Stack && new_zone == Zone::Battlefield,
+        );
         self.move_stickers_to_new_object(sticker_identity, new_id, new_zone);
         if new_zone == Zone::Battlefield {
             self.note_attraction_entered_battlefield(new_id);
@@ -5957,11 +5959,26 @@ retain_original_types: false, retain_original_name: false,
         let marker = crate::continuous::provisional_condition_marker();
         // `try_get_all_continuous_effects`, keeping the discovered part.
         crate::perf::work(crate::perf::Work::StaticRegeneration);
-        let (statics, validated) =
+        // A simultaneous counter placement requests one checked snapshot per
+        // recipient. On an effect-free board the object journal already proves
+        // ordinary counter arithmetic safe, so avoid deriving the entire board
+        // after each write. Discovery still owns every nontrivial layer or limit.
+        let limits = self.static_effect_discovery_limits();
+        let locally_checked = limits.max_rounds > 0
+            && self.effect_store.continuous_effects.effects().is_empty()
+            && self.effect_free_gate_open()
+            && {
+                let summary = self.board_static_summary();
+                summary.pt_counters && !summary.may_emit && !summary.level_grants_emitter
+                    && !summary.check_counter_range
+            };
+        let (statics, validated) = if locally_checked {
+            (Vec::new(), None)
+        } else {
             crate::static_ability_processor::try_generate_continuous_effects_and_final_characteristics(
-                self,
-                self.static_effect_discovery_limits(),
-            )?;
+                self, limits,
+            )?
+        };
         let statics = Arc::new(statics);
         let sorted = self.effect_store.continuous_effects.effects_sorted();
         // The discovery derived every object's characteristics from the
@@ -8792,12 +8809,36 @@ retain_original_types: false, retain_original_name: false,
                 subscribe(&ability);
             }
         }
+        let pt_counters = object.counters.iter()
+            .any(|(counter, count)| *count != 0 && counter.pt_delta().is_some());
+        // With only +1/+1 counters, a printed base or zero plus the count
+        // bounds both results. Level symbols may replace the base, and hone
+        // counters on attached Equipment may contribute another delta.
+        let check_counter_range = !object.attachments.is_empty() || (pt_counters && (
+            uncertain || object.counters.has_ability_occurrences()
+            || object.counters.counts().len() != 1
+            || !object.counters.get(&crate::CounterType::PlusOnePlusOne).is_some_and(|count| {
+                [object.base_power, object.base_toughness].into_iter().all(|base| {
+                    let base = base.map_or(0, |value| value.base_value()).max(0);
+                    base.checked_add_unsigned(*count).is_some()
+                })
+            })
+            || unmodified.iter().any(|ability| matches!(&ability.kind,
+                AbilityKind::Static(ability) if ability.level_abilities().is_some()))
+        ));
+        let off_board_trigger = object.zone != Zone::Battlefield
+            && (uncertain || object.counters.has_ability_occurrences()
+                || unmodified.iter().any(|ability| {
+                    matches!(ability.kind, AbilityKind::Triggered(_))
+                        && ability.functions_in(&object.zone)
+                }));
         crate::game_state::ObjectStaticSummary {
             may_emit: functioning_statics().any(|ability| ability.may_generate_continuous_effects())
                 || live_grants.iter().any(|ability| ability.may_generate_continuous_effects()),
             level_grants_emitter: crate::static_ability_processor::abilities_grant_continuous_levels(&object.abilities)
                 || crate::static_ability_processor::abilities_grant_continuous_levels(&granted),
-            pt_counters: object.counters.iter().any(|(counter, count)| *count != 0 && counter.pt_delta().is_some()),
+            pt_counters,
+            check_counter_range,
             requires_cant_update,
             history_designation: object.abilities.iter().any(|ability| matches!(&ability.kind,
                     AbilityKind::Static(static_ability) if Self::static_is_history_designation(static_ability)))
@@ -8816,12 +8857,9 @@ retain_original_types: false, retain_original_name: false,
                     .any(crate::triggers::class_event_choice::static_is_class_event_choice)
                 || live_grants.iter().any(crate::triggers::class_event_choice::static_is_class_event_choice),
             triggers_on_any_kind,
-            off_board_trigger: object.zone != Zone::Battlefield
-                && (uncertain || object.counters.has_ability_occurrences()
-                    || unmodified.iter().any(|ability| {
-                        matches!(ability.kind, AbilityKind::Triggered(_))
-                            && ability.functions_in(&object.zone)
-                    })),
+            off_board_trigger,
+            hidden_zone_trigger: off_board_trigger
+                && matches!(object.zone, Zone::Hand | Zone::Library | Zone::OutsideGame),
             token_or_copy: matches!(object.kind, crate::object::ObjectKind::Token | crate::object::ObjectKind::SpellCopy),
             // Use the same predicates as the full view. Include printed
             // siblings even if an overlay has hidden them, and keep dynamic
@@ -9211,6 +9249,8 @@ retain_original_types: false, retain_original_name: false,
                 // `apply_restrictions`, hand-size or cast-number behavior.
                 | StaticAbilityId::DoubleTokenCreationReplacement
                 | StaticAbilityId::MultiplyTokenCreationReplacement
+                | StaticAbilityId::AddTokenCreationReplacement
+                | StaticAbilityId::CreateOneOfEachTokenReplacement
                 | StaticAbilityId::SourceLineKeywordGroup
                 | StaticAbilityId::SourceLineStaticGroup
                 // Attachment legality only; its model has no leaf static.

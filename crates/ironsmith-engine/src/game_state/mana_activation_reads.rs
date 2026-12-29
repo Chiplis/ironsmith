@@ -763,7 +763,7 @@ impl GameState {
             | ConditionExpr::ItIsNight
             | ConditionExpr::FirstCombatPhaseOfTurn
             | ConditionExpr::FirstEndStepOfTurn
-            | ConditionExpr::FirstUpkeepStepOfTurn
+            | ConditionExpr::ActivePlayersFirstTurn | ConditionExpr::FirstUpkeepStepOfTurn
             | ConditionExpr::FirstMainPhaseOfTurn
             | ConditionExpr::SecondMainPhaseOfTurn
             | ConditionExpr::SourceControllersMainPhase

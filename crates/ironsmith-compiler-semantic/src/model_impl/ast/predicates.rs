@@ -44,6 +44,7 @@ pub enum PredicateAst {
     FirstCombatPhaseOfTurn,
     FirstEndStepOfTurn,
     FirstUpkeepStepOfTurn,
+    ActivePlayersFirstTurn,
     SecondMainPhaseOfTurn,
     ItIsLandCard,
     ItIsSoulbondPaired,

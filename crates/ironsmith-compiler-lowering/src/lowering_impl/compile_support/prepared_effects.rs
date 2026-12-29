@@ -2447,6 +2447,17 @@ fn materialize_trailing_self_replacement(
         // a separate instruction, before testing the resulting counter count.
         let mut replacement_effects = replacement_effects;
         let mut segments = Vec::new();
+        // When both branches perform a search, "instead search ..." replaces
+        // only that instruction. Resolve any prior sacrifice, etc. before
+        // evaluating the replacement condition.
+        let prefix_len = prefix_lowered.effects.flattened_default_effects().len();
+        if prefix_len > 0
+            && unique_library_search_result_tag(&default_effects[prefix_len..]).is_some()
+            && unique_library_search_result_tag(&replacement_effects).is_some()
+        {
+            segments.extend(prefix_lowered.effects.segments.iter().cloned());
+            default_effects.drain(..prefix_len);
+        }
         // An antecedent-producing instruction shared by two modifiers
         // survives replacement. The replacement cannot read the result of
         // the skipped modifier, so bind it to the same input as the default.
@@ -3145,13 +3156,19 @@ fn fold_local_zone_change_self_replacements(effects: Vec<Effect>) -> Vec<Effect>
             idx += 2;
             continue;
         }
+        // "Unless its controller pays" wraps the targeted counter. As in
+        // the cross-segment case, scope the rider to that counter before
+        // it moves the spell, even when the wrapper has no target itself.
         if idx + 1 < effects.len()
-            && effects[idx].target_spec().is_some()
             && let Some(zone_replacements) =
                 extract_local_zone_replacement_followups(&effects[idx + 1..idx + 2], &effects[idx])
             && zone_replacements.iter().all(|replacement| {
                 replacement.from_zone == Some(crate::zone::Zone::Stack)
                     && replacement.to_zone == Some(crate::zone::Zone::Graveyard)
+                    && (effects[idx].target_spec().is_some()
+                        || tagged_counter_spell_target(&effects[idx]).is_some_and(|(tag, _)| {
+                            matches!(&replacement.target, ChooseSpec::Tagged(t) if t == tag)
+                        }))
             })
         {
             rewritten.push(Effect::new(crate::effects::LocalRewriteEffect::new(

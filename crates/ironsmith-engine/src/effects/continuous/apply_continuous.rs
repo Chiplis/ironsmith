@@ -1736,11 +1736,13 @@ fn acquire_continuous_action(
     if let Some(locked_targets) = locked_targets {
         source_type = Some(EffectSourceType::Resolution { locked_targets });
     }
-    if let Some(EffectSourceType::Resolution { locked_targets }) = &source_type
-        && locked_targets.is_empty()
-    {
-        // CR 611.2c: no object can join a recipient set locked at resolution.
-        return Ok(AcquiredContinuousAction::Terminal(EffectOutcome::resolved()));
+    if let Some(EffectSourceType::Resolution { locked_targets }) = &mut source_type {
+        // CR 702.26b, 611.2c. Even a direct reference to the source cannot
+        // lock in a phased-out permanent when the ability resolves.
+        locked_targets.retain(|id| !game.is_phased_out(*id));
+        if locked_targets.is_empty() {
+            return Ok(AcquiredContinuousAction::Terminal(EffectOutcome::resolved()));
+        }
     }
 
     let materialized_until = match &definition.until {

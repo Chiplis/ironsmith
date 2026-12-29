@@ -743,6 +743,8 @@ struct ObjectAnnotationStore {
 /// Commander-format tracking grouped behind copy-on-write storage.
 #[derive(Debug, Clone, Default)]
 struct CommanderTracking {
+    /// CR 903.4b choices belong to the commander card across zone changes.
+    pregame_colors: HashMap<StableId, crate::color::Color>,
     /// Objects designated as commanders.
     commanders: HashSet<ObjectId>,
     /// Number of times each commander has been cast from the command zone.
@@ -1759,6 +1761,9 @@ pub struct ChoiceStore {
     pub chosen_card_types: HashMap<ObjectId, crate::types::CardType>,
     /// Chosen players for permanents ("as this enters, choose a player").
     pub chosen_players: HashMap<ObjectId, PlayerId>,
+    /// A resolving copy effect grants a separate set of linked abilities
+    /// (CR 607.5), even if an earlier copy used the same donor.
+    pub(crate) copied_player_choices: HashMap<ObjectId, HashMap<crate::continuous::ContinuousEffectId, PlayerId>>,
     /// Several players chosen by one permanent ("as this enters, choose two
     /// players", Sower of Discord), in choice order.
     pub chosen_player_sets: HashMap<ObjectId, Vec<PlayerId>>,
@@ -2206,6 +2211,8 @@ pub(crate) struct ObjectStaticSummary {
     pub(crate) level_grants_emitter: bool,
     /// A nonzero counter with a power/toughness delta.
     pub(crate) pt_counters: bool,
+    /// P/T counters whose numeric range could not be proved locally.
+    pub(crate) check_counter_range: bool,
     /// An ability the cant tracker must apply
     /// (`cant_effects_static_scan_can_stay_empty`).
     pub(crate) requires_cant_update: bool,
@@ -2238,6 +2245,8 @@ pub(crate) struct ObjectStaticSummary {
     /// A trigger can function outside the battlefield, or that object's
     /// ability list cannot be proved from its current printed text.
     pub(crate) off_board_trigger: bool,
+    /// The subset in hand, library or sideboard.
+    pub(crate) hidden_zone_trigger: bool,
     /// An activation outside the battlefield or a static permission
     /// that can make another zone legal.
     pub(crate) off_board_activation: bool,
@@ -2266,11 +2275,11 @@ pub(crate) struct ObjectStaticSummary {
 }
 
 impl ObjectStaticSummary {
-    fn flags(self) -> [bool; 25] {
-        [self.may_emit, self.level_grants_emitter, self.pt_counters, self.requires_cant_update,
+    fn flags(self) -> [bool; 27] {
+        [self.may_emit, self.level_grants_emitter, self.pt_counters, self.check_counter_range, self.requires_cant_update,
             self.history_designation, self.enter_as_copy, self.goad, self.grant_holder,
             self.class_event_choice, self.triggers_on_any_kind, self.permission_grantor,
-            self.hand_reveal_cast_grantor, self.mana_trigger, self.state_trigger, self.off_board_trigger, self.off_board_activation,
+            self.hand_reveal_cast_grantor, self.mana_trigger, self.state_trigger, self.off_board_trigger, self.hidden_zone_trigger, self.off_board_activation,
             self.count_designation, self.day_night, self.intrinsic_action, self.filtered_ability_grant,
             self.optional_cost_provider, self.battlefield_special_action,
             self.payment_modifier, self.restricted_mana, self.token_or_copy]
@@ -2281,6 +2290,7 @@ impl ObjectStaticSummary {
             may_emit: self.may_emit || other.may_emit,
             level_grants_emitter: self.level_grants_emitter || other.level_grants_emitter,
             pt_counters: self.pt_counters || other.pt_counters,
+            check_counter_range: self.check_counter_range || other.check_counter_range,
             requires_cant_update: self.requires_cant_update || other.requires_cant_update,
             history_designation: self.history_designation || other.history_designation,
             enter_as_copy: self.enter_as_copy || other.enter_as_copy,
@@ -2293,6 +2303,7 @@ impl ObjectStaticSummary {
             mana_trigger: self.mana_trigger || other.mana_trigger,
             state_trigger: self.state_trigger || other.state_trigger,
             off_board_trigger: self.off_board_trigger || other.off_board_trigger,
+            hidden_zone_trigger: self.hidden_zone_trigger || other.hidden_zone_trigger,
             off_board_activation: self.off_board_activation || other.off_board_activation,
             count_designation: self.count_designation || other.count_designation,
             day_night: self.day_night || other.day_night,
@@ -2312,13 +2323,13 @@ impl ObjectStaticSummary {
 /// combined summary follows object changes without re-inspecting the rest.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct SummaryCounts {
-    flags: [u32; 25],
+    flags: [u32; 27],
     kinds: [u32; 128],
 }
 
 impl Default for SummaryCounts {
     fn default() -> Self {
-        Self { flags: [0; 25], kinds: [0; 128] }
+        Self { flags: [0; 27], kinds: [0; 128] }
     }
 }
 
@@ -2346,19 +2357,19 @@ impl SummaryCounts {
     }
 
     pub(crate) fn combined(&self) -> ObjectStaticSummary {
-        let [may_emit, level_grants_emitter, pt_counters, requires_cant_update, history_designation,
+        let [may_emit, level_grants_emitter, pt_counters, check_counter_range, requires_cant_update, history_designation,
             enter_as_copy, goad, grant_holder, class_event_choice, triggers_on_any_kind,
-            permission_grantor, hand_reveal_cast_grantor, mana_trigger, state_trigger, off_board_trigger,
+            permission_grantor, hand_reveal_cast_grantor, mana_trigger, state_trigger, off_board_trigger, hidden_zone_trigger,
             off_board_activation, count_designation, day_night, intrinsic_action, filtered_ability_grant,
             optional_cost_provider, battlefield_special_action, payment_modifier, restricted_mana, token_or_copy] = self.flags.map(|count| count != 0);
         let trigger_kinds = self.kinds.iter().enumerate()
             .filter(|(_, count)| **count != 0)
             .fold(0u128, |mask, (bit, _)| mask | (1 << bit));
         ObjectStaticSummary {
-            may_emit, level_grants_emitter, pt_counters, requires_cant_update,
+            may_emit, level_grants_emitter, pt_counters, check_counter_range, requires_cant_update,
             history_designation, enter_as_copy, goad, grant_holder, class_event_choice,
             triggers_on_any_kind, permission_grantor, hand_reveal_cast_grantor,
-            mana_trigger, state_trigger, off_board_trigger, off_board_activation, count_designation, day_night, intrinsic_action,
+            mana_trigger, state_trigger, off_board_trigger, hidden_zone_trigger, off_board_activation, count_designation, day_night, intrinsic_action,
             filtered_ability_grant, optional_cost_provider, battlefield_special_action, payment_modifier, restricted_mana, token_or_copy, trigger_kinds,
         }
     }
@@ -3636,7 +3647,7 @@ pub struct TriggerMultiplierEffectInstance {
 impl TriggerMultiplierEffectInstance {
     pub fn is_active(&self, game: &GameState, current_turn: u32) -> bool {
         match self.duration {
-            crate::effect::Until::Forever => true,
+            crate::effect::Until::Forever | crate::effect::Until::Perpetual => true,
             crate::effect::Until::EndOfTurn => current_turn <= self.expires_end_of_turn,
             crate::effect::Until::YourNextTurn => {
                 !(current_turn > self.expires_end_of_turn && game.is_active_player(self.controller))
@@ -3739,7 +3750,7 @@ impl TemporarySpellCostReductionEffectInstance {
                 game.turn.turn_number > self.expires_end_of_turn
                     && game.is_active_player(self.duration_controller)
             }
-            crate::effect::Until::Forever => false,
+            crate::effect::Until::Forever | crate::effect::Until::Perpetual => false,
             _ => game.turn.turn_number > self.expires_end_of_turn,
         }
     }
@@ -10284,7 +10295,7 @@ impl GameState {
                 // added or skipped after the restriction starts.
                 crate::effect::Until::YourNextTurnEnd => self.next_turn_number_if_player_stayed(controller),
                 crate::effect::Until::EndOfTurn => self.turn.turn_number,
-                crate::effect::Until::Forever => u32::MAX,
+                crate::effect::Until::Forever | crate::effect::Until::Perpetual => u32::MAX,
                 _ => self.turn.turn_number,
             }
         };
@@ -10392,7 +10403,7 @@ impl GameState {
 
         let expires_end_of_turn = match duration {
             crate::effect::Until::EndOfTurn => self.turn.turn_number,
-            crate::effect::Until::Forever => u32::MAX,
+            crate::effect::Until::Forever | crate::effect::Until::Perpetual => u32::MAX,
             _ => self.turn.turn_number,
         };
 
@@ -10416,7 +10427,7 @@ impl GameState {
         source: ObjectId,
     ) {
         let expires_end_of_turn = match duration {
-            crate::effect::Until::Forever => u32::MAX,
+            crate::effect::Until::Forever | crate::effect::Until::Perpetual => u32::MAX,
             _ => self.turn.turn_number,
         };
         self.effect_store

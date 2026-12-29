@@ -1169,6 +1169,21 @@ fn resolve_prior_effect_metric(
             (arrival.zone == query.original_destination.unwrap_or(*authored) && seen.insert(origin.object_id))
                 .then(|| origin.clone())
         }).collect::<Vec<_>>())
+    } else if query.action == Some(ironsmith_core::PriorEffectAction::Sacrificed)
+        && query.source == EffectMetricSource::AffectedObjects
+        && query.original_destination.is_none()
+        && query.player.is_none()
+        && ctx.get_outcome(effect_id).is_some_and(|outcome| {
+            crate::effects::outcome_recording::action_objects(
+                outcome, ironsmith_core::PriorEffectAction::Sacrificed, None,
+            ).is_none()
+        })
+    {
+        // Resolution-local result IDs may shadow a separately compiled cost.
+        // Use the tagged sacrifice receipt before falling back to generic
+        // affected objects of an unrelated instruction (e.g. a pump).
+        // An explicit empty action receipt above remains authoritative.
+        ctx.get_tagged_all(ironsmith_core::tag::SACRIFICED_THIS_WAY_TAG).cloned()
     } else if query.action == Some(ironsmith_core::PriorEffectAction::Exiled)
         && query.metric == EffectMetric::Count
         && query.source == EffectMetricSource::AffectedObjects

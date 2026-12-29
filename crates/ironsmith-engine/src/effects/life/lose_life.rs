@@ -1,7 +1,7 @@
 //! Lose life effect implementation.
 
 use crate::effect::Value;
-use crate::effects::helpers::{resolve_player_from_spec, resolve_value};
+use crate::effects::helpers::{resolve_player_from_spec, resolve_nonnegative_u32};
 use crate::effects::{CostExecutableEffect, EffectExecutor, SimultaneousEffectProposal};
 use crate::effects::{ExecutionContext, ExecutionError};
 use crate::game_state::GameState;
@@ -72,7 +72,7 @@ impl LoseLifeEffect {
         ctx: &ExecutionContext,
     ) -> Result<super::life_change::LifeChangeProposal, ExecutionError> {
         let player = resolve_player_from_spec(game, &self.player, ctx)?;
-        let amount = resolve_value(game, &self.amount, ctx)?.max(0) as u32;
+        let amount = resolve_nonnegative_u32(game, &self.amount, ctx)?;
         Ok(super::life_change::LifeChangeProposal::loss(
             player,
             amount,
@@ -119,7 +119,7 @@ impl crate::effects::CostCapability for LoseLifeEffect {
         if matches!(self.player, ChooseSpec::Player(PlayerFilter::You))
             && let Value::Fixed(n) = self.amount
         {
-            return Some(n as u32);
+            return Some(n.max(0) as u32);
         }
         None
     }
@@ -213,10 +213,9 @@ impl CostExecutableEffect for LoseLifeEffect {
             Value::Fixed(n) => (*n).max(0) as u32,
             _ => {
                 let ctx = ExecutionContext::new_default(source, controller);
-                let resolved = resolve_value(game, &self.amount, &ctx).map_err(|err| {
+                resolve_nonnegative_u32(game, &self.amount, &ctx).map_err(|err| {
                     CostValidationError::Other(format!("Unable to resolve life cost: {err}"))
-                })?;
-                resolved.max(0) as u32
+                })?
             }
         };
 
@@ -225,7 +224,7 @@ impl CostExecutableEffect for LoseLifeEffect {
         }
 
         if let Some(player) = game.player(controller) {
-            if player.life < amount as i32 {
+            if i64::from(player.life) < i64::from(amount) {
                 return Err(CostValidationError::NotEnoughLife);
             }
         } else {

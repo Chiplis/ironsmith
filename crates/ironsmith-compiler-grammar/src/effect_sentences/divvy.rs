@@ -999,6 +999,7 @@ fn try_parse_divvy_sentence_sequence_program(
         let choose_player = match chooser {
             DivvyChooserShape::Opponent => PlayerAst::Opponent,
             DivvyChooserShape::TargetOpponent => PlayerAst::TargetOpponent,
+            DivvyChooserShape::SearchedOpponent => PlayerAst::ThatPlayerOrTargetController,
         };
         let (rest_zone, rest_enters_tapped) = match rest {
             DivvyRestDestinationShape::Hand => (Zone::Hand, false),
@@ -1007,7 +1008,11 @@ fn try_parse_divvy_sentence_sequence_program(
 
         let mut effects = parse_effect_sentence_lexed(sentences[0].lowered())?;
         effects.push(EffectAst::subject_verb_tag_matching_objects(
-            ObjectFilter::tagged(crate::tag::CompilerReferenceTag::It.bind()),
+            ObjectFilter::tagged(if chooser == DivvyChooserShape::SearchedOpponent {
+                crate::tag::CompilerReferenceTag::Searched.bind()
+            } else {
+                crate::tag::CompilerReferenceTag::It.bind()
+            }),
             vec![Zone::Library],
             crate::tag::CompilerReferenceTag::DivvySource.bind(),
         ));
@@ -1051,7 +1056,11 @@ fn try_parse_divvy_sentence_sequence_program(
         if shuffle {
             effects.push(EffectAst::subject_verb(
                 SubjectVerbRoleAst::LibraryOwner,
-                PlayerAst::You,
+                if chooser == DivvyChooserShape::SearchedOpponent {
+                    choose_player
+                } else {
+                    PlayerAst::You
+                },
                 SubjectVerbActionAst::Library(LibraryActionAst::ShuffleLibrary),
             ));
         }

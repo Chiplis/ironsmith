@@ -593,19 +593,8 @@ pub(super) fn begin_mana_ability_activation_with_outputs(
                     .with_activation_cost_has_x(announced_x.is_some())
                     .with_activation_cost_has_tap(activation_cost_has_tap),
                 );
+                state.mana_ability_declaration = Some(declaration);
                 let progress = prompt_pending_mana_ability_payment(game, state, pending, context)?;
-                let payment = state
-                    .pending_mana_ability
-                    .as_mut()
-                    .and_then(|pending| pending.pending_mana_payment.as_mut())
-                    .ok_or_else(|| {
-                        GameLoopError::ExecutionFailed(
-                            crate::effects::ExecutionError::IncompleteEvidence(
-                                "mana declaration lost its native payment frame".into(),
-                            ),
-                        )
-                    })?;
-                payment.activation_declaration = Some(declaration);
                 return Ok(ManaActivationProgress::without_outputs(progress));
             }
         }
@@ -1073,7 +1062,7 @@ pub(super) fn apply_admitted_priority_action(
                         .object(*spell_id)
                         .map(|o| o.name.to_string())
                         .unwrap_or_else(|| "spell".to_string());
-                    let ctx = crate::decisions::context::SelectOptionsContext::new(
+                    let mut ctx = crate::decisions::context::SelectOptionsContext::new(
                         player,
                         Some(*spell_id),
                         format!("Choose casting method for {}", spell_name),
@@ -1081,6 +1070,7 @@ pub(super) fn apply_admitted_priority_action(
                         1,
                         1,
                     );
+                    ctx.casting_method_choice = true;
                     return Ok(GameProgress::NeedsDecisionCtx(
                         crate::decisions::context::DecisionContext::SelectOptions(ctx),
                     ));
@@ -2011,6 +2001,7 @@ pub(super) fn apply_targets_response(
     let extra_used:usize=requirements.iter().zip(&assignments).map(|(requirement,assignment)| {
         requirement.max_targets.map_or(0,|max|assignment.range.len().saturating_sub(max.saturating_sub(requirement.additional_target_budget)))
     }).sum();
+    pending.delegated_target_requirements = None;
     if let Some(chooser)=pending.active_target_chooser.take() {
         if let Some(remaining)=pending.additional_target_budgets.get_mut(&chooser) {
             *remaining=remaining.saturating_sub(extra_used);
@@ -2108,6 +2099,7 @@ pub(super) fn apply_target_chooser_response(
             .copied()
             .ok_or_else(|| GameLoopError::InvalidState("Invalid target chooser".to_string()))?;
         pending.pending_target_chooser_candidates.clear();
+        pending.delegated_target_requirements = Some(pending.remaining_requirements.clone());
         let requirement = pending.remaining_requirements.first_mut().ok_or_else(|| {
             GameLoopError::InvalidState("Missing delegated target requirement".to_string())
         })?;

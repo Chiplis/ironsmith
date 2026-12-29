@@ -1684,6 +1684,47 @@ mod checked_discovery_tests {
     }
 
     #[test]
+    fn phase_rules_token_additions_do_not_force_layer_and_restriction_scans() {
+        use ironsmith_core::AdditionalTokenKind::{Clue, Food, Squirrel, Treasure};
+        let source = ObjectId::from_raw(1);
+        let player = PlayerId::from_index(0);
+        for ability in [
+            StaticAbility::add_token_per_created_replacement(
+                PlayerFilter::You, ObjectFilter::default(), Squirrel, "Add squirrels".into(),
+            ),
+            StaticAbility::create_one_of_each_token_replacement(
+                vec![Clue, Food, Treasure], "Create one of each",
+            ),
+        ] {
+            assert!(!ability.may_generate_continuous_effects());
+            assert!(!GameState::static_ability_requires_cant_update(&ability));
+            assert!(ability.generate_replacement_effect(source, player).is_some());
+        }
+    }
+
+    #[test]
+    fn phase_rules_checked_snapshots_prove_ordinary_counters_and_recheck_overflow() {
+        let mut game = discovery_test_game(vec!["Alice".into(), "Bob".into()], 20);
+        let player = game.players[0].id;
+        let card = CardBuilder::new(CardId::new(), "Plain creature")
+            .card_types(vec![CardType::Creature])
+            .power_toughness(crate::card::PowerToughness::fixed(2, 2))
+            .build();
+        let id = game.create_object_from_card(&card, player, Zone::Battlefield);
+        let counter = crate::CounterType::PlusOnePlusOne;
+        game.object_mut(id).unwrap().counters.insert(counter, 1);
+        assert!(!game.board_static_summary().check_counter_range);
+        let snapshot = crate::snapshot::ObjectSnapshot::from_object_id(&game, id).unwrap();
+        assert_eq!(snapshot.power, Some(3));
+        game.object_mut(id).unwrap().counters.insert(counter, i32::MAX as u32);
+        assert!(game.board_static_summary().check_counter_range);
+        // The ordinary layer-7 calculation clamps wide sums at the i32 boundary.
+        let snapshot = crate::snapshot::ObjectSnapshot::from_object_id(&game, id).unwrap();
+        assert_eq!(snapshot.power, Some(i32::MAX));
+        assert_eq!(snapshot.toughness, Some(i32::MAX));
+    }
+
+    #[test]
     fn counters_without_emitters_still_validate_final_characteristics_and_limits() {
         let mut game = discovery_test_game(vec!["Alice".into(), "Bob".into()], 20);
         let player = game.players[0].id;

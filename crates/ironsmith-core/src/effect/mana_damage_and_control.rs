@@ -5477,7 +5477,7 @@ impl TransformEffect {
     }
 
     pub fn target_permanent() -> Self {
-        Self::new(ChooseSpec::permanent())
+        Self::new(ChooseSpec::target(ChooseSpec::permanent()))
     }
 }
 

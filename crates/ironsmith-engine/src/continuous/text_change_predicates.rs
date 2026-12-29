@@ -707,7 +707,7 @@ pub(crate) fn rewrite_condition_words(condition: &Condition, change: TextChange)
         | Condition::ColoredManaSpentToCastThisSpellAtLeast(_) | Condition::TriggeringSpellColoredManaSpentToCastAtLeast(_)
         | Condition::TriggeringSpellWasKicked | Condition::YouControlMoreCreaturesThanTargetSpellController
         | Condition::TargetHasGreatestPowerAmongCreatures | Condition::TargetManaValueLteColorsSpentToCastThisSpell
-        | Condition::InEndingPhase | Condition::InCombatPhase | Condition::ItIsNight | Condition::FirstCombatPhaseOfTurn | Condition::FirstEndStepOfTurn | Condition::FirstUpkeepStepOfTurn | Condition::SecondMainPhaseOfTurn | Condition::FirstMainPhaseOfTurn | Condition::SourceControllersMainPhase
+        | Condition::InEndingPhase | Condition::InCombatPhase | Condition::ItIsNight | Condition::FirstCombatPhaseOfTurn | Condition::FirstEndStepOfTurn | Condition::ActivePlayersFirstTurn | Condition::FirstUpkeepStepOfTurn | Condition::SecondMainPhaseOfTurn | Condition::FirstMainPhaseOfTurn | Condition::SourceControllersMainPhase
         | Condition::SourceControllersCombatPhase | Condition::SourceControllersEndStep | Condition::SourceControllersUntapStep | Condition::SourceStartedTurnUntapped | Condition::OpponentsEndStep | Condition::SourceIsTapped
         | Condition::SourceIsSaddled | Condition::SourceDevouredCreaturesOrMore(_) | Condition::SourceIsMonstrous
         | Condition::SourceHasDealtDamageSinceEntered

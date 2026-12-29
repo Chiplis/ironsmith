@@ -91,9 +91,11 @@ impl UnlessActionEffect {
         let mut planned_choice_limits = std::collections::HashMap::new();
         for effect in &self.alternative {
             if let Some(choice) = effect.downcast_ref::<crate::effects::ChooseObjectsEffect>() {
-                // Event amounts and the triggering source's controller are
-                // available on this resolution, not on a fresh cost context.
-                let feasibility = if choice.count_value.is_some() {
+                // A fixed count can still depend on a participant binding.
+                // Reuse this resolution for "that player" and event amounts.
+                let feasibility = if choice.count_value.is_some()
+                    || choice.chooser.mentions_iterated_player()
+                {
                     let snapshot = crate::effects::ExecutionContextCheckpoint::capture(ctx);
                     let mut dm = crate::decision::SelectFirstDecisionMaker;
                     let mut query = snapshot.into_context(&mut dm);

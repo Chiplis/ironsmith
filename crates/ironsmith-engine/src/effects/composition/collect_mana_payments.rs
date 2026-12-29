@@ -82,15 +82,11 @@ impl EffectExecutor for CollectManaPaymentsEffect {
                         ctx.x_value = None;
                         // Value::X is signed at its consumers: the offered
                         // maximum saturates at that boundary.
-                        let potential = crate::derived_view::DerivedGameView::new(game)
-                            .potential_mana(player)
-                            .total_wide();
-                        let maximum = i32::try_from(potential).unwrap_or(i32::MAX);
                         let payment = PayManaEffect::new(
                             ManaCost::from_symbols(vec![ManaSymbol::X]),
                             ChooseSpec::SpecificPlayer(player),
                         )
-                        .with_x_maximum(Value::Fixed(maximum));
+                        .with_x_maximum(Value::Fixed(i32::MAX));
                         // Contributions retain ordinary action cancellation semantics;
                         // mandatory payment validation belongs to cost owners.
                         let receipt = crate::effects::execute_effect_with_outputs(

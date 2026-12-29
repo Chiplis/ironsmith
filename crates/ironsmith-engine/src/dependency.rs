@@ -2574,7 +2574,7 @@ pub(crate) fn condition_could_be_affected_by(
         | C::InCombatPhase
         | C::FirstCombatPhaseOfTurn
         | C::FirstEndStepOfTurn
-        | C::FirstUpkeepStepOfTurn
+        | C::ActivePlayersFirstTurn | C::FirstUpkeepStepOfTurn
         | C::SecondMainPhaseOfTurn
         | C::FirstMainPhaseOfTurn
         | C::SourceControllersMainPhase

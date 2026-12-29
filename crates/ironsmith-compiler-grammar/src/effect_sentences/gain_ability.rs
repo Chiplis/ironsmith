@@ -2580,6 +2580,13 @@ fn parse_simple_ability_modifier_clause_lexed(
     let subject_tokens = trim_trailing_also(trim_lexed_commas(
         &tokens[subject_start_token_idx..verb_token_idx],
     ));
+    let (subject_tokens, default_duration) = match subject_tokens {
+        [subject @ .., adverb] if adverb.is_word("perpetually") => {
+            crate::word_claims::claim_tokens(std::slice::from_ref(adverb));
+            (subject, Until::Perpetual)
+        }
+        _ => (subject_tokens, Until::Forever),
+    };
     if subject_tokens.is_empty() && !implied_it_subject {
         return Ok(None);
     }
@@ -2625,7 +2632,7 @@ fn parse_simple_ability_modifier_clause_lexed(
                 .as_ref()
                 .map(|(_, duration)| duration.clone())
         })
-        .unwrap_or(Until::Forever);
+        .unwrap_or(default_duration);
 
     let shared_gain_tail_word_idx = if losing {
         gain_shapes::find_shared_ability_tail(

@@ -12,6 +12,7 @@ use crate::zone::Zone;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct KickedMultiZoneSearchDestinationShape {
+    pub optional_search_zones: bool,
     pub filter: ObjectFilter,
     pub count: ChoiceCount,
     pub search_mode: SearchSelectionMode,
@@ -56,17 +57,17 @@ fn destination_zone<'a>(input: &mut LexStream<'a>) -> WResult<Zone> {
     .parse_next(input)
 }
 
-fn multi_zone_search_head<'a>(input: &mut LexStream<'a>) -> WResult<Vec<Zone>> {
+fn multi_zone_search_head<'a>(input: &mut LexStream<'a>) -> WResult<bool> {
     primitives::phrase(&["search", "your", "library"]).parse_next(input)?;
-    alt((
-        (primitives::kw("and/or"), primitives::kw("graveyard")).void(),
-        primitives::phrase(&["and", "or", "graveyard"]),
-        primitives::phrase(&["and", "graveyard"]),
-        primitives::phrase(&["or", "graveyard"]),
+    let optional = alt((
+        (primitives::kw("and/or"), primitives::kw("graveyard")).value(true),
+        primitives::phrase(&["and", "or", "graveyard"]).value(true),
+        primitives::phrase(&["and", "graveyard"]).value(false),
+        primitives::phrase(&["or", "graveyard"]).value(false),
     ))
     .parse_next(input)?;
     primitives::kw("for").parse_next(input)?;
-    Ok(vec![Zone::Library, Zone::Graveyard])
+    Ok(optional)
 }
 
 fn reveal_and_put_destination<'a>(input: &mut LexStream<'a>) -> WResult<Zone> {
@@ -108,7 +109,7 @@ pub fn parse_kicked_multi_zone_search_destination_tokens(
         return None;
     };
 
-    let (zones, search_tail) = primitives::parse_prefix(search, multi_zone_search_head)?;
+    let (optional_search_zones, search_tail) = primitives::parse_prefix(search, multi_zone_search_head)?;
     let (selection_tokens, reveal_tail) =
         primitives::split_lexed_once_on_separator(search_tail, || primitives::kw("reveal").void())?;
     let ((up_to, count), filter_tokens) = primitives::parse_prefix(
@@ -159,7 +160,8 @@ pub fn parse_kicked_multi_zone_search_destination_tokens(
         } else {
             SearchSelectionMode::Exact
         },
-        zones,
+        optional_search_zones,
+        zones: vec![Zone::Library, Zone::Graveyard],
         default_destination,
         kicked_destination,
     })

@@ -238,9 +238,10 @@ fn cast_condition_subject(source: ObjectId, triggering_event: Option<&TriggerEve
 }
 
 /// Whether `source` was cast and its most recent cast was from a zone other
-/// than its owner's hand.
+/// than the controller's hand.
 fn source_was_cast_from_non_hand(
     game: &GameState,
+    controller: PlayerId,
     source: ObjectId,
     triggering_event: Option<&TriggerEvent>,
 ) -> bool {
@@ -248,7 +249,7 @@ fn source_was_cast_from_non_hand(
         return false;
     }
     if let Some(cast) = game.object(source).and_then(|obj| obj.optional_costs_paid.cast_origin) {
-        return cast.zone != Zone::Hand;
+        return cast.zone != Zone::Hand || cast.zone_owner != controller;
     }
     let stable_id = game.object(source).map(|obj| obj.stable_id).or_else(|| {
         triggering_event
@@ -256,8 +257,8 @@ fn source_was_cast_from_non_hand(
             .map(|snapshot| snapshot.stable_id)
     });
     stable_id
-        .and_then(|stable_id| game.turn_store.turn_history.latest_cast_zone(stable_id))
-        .is_some_and(|zone| zone != Zone::Hand)
+        .and_then(|stable_id| game.turn_store.turn_history.latest_cast_event(stable_id))
+        .is_some_and(|event| cast_outside_controllers_hand(game, event, controller))
 }
 
 /// CR 707.10 / 707.10f: a copy of a permanent spell becomes a token as it
@@ -531,6 +532,15 @@ fn this_spell_was_cast_from_zone(
     }
 }
 
+fn cast_outside_controllers_hand(
+    game: &GameState,
+    event: &crate::events::SpellCastEvent,
+    controller: PlayerId,
+) -> bool {
+    event.from_zone != Zone::Hand
+        || event.origin_zone_owner(game).is_some_and(|owner| owner != controller)
+}
+
 fn this_spell_was_cast_from_non_hand(
     game: &GameState,
     source: ObjectId,
@@ -540,7 +550,7 @@ fn this_spell_was_cast_from_non_hand(
         return false;
     }
     if let Some(cast) = game.object(source).and_then(|obj| obj.optional_costs_paid.cast_origin) {
-        return cast.zone != Zone::Hand;
+        return cast.zone != Zone::Hand || cast.zone_owner != ctx.controller;
     }
     match ctx.casting_method.origin_method() {
         crate::alternative_cast::CastingMethod::AlternativePrice { .. }
@@ -549,7 +559,9 @@ fn this_spell_was_cast_from_non_hand(
         | crate::alternative_cast::CastingMethod::FaceDown
         | crate::alternative_cast::CastingMethod::SplitOtherHalf
         | crate::alternative_cast::CastingMethod::Fuse => {
-            recorded_cast_zone(game, source).is_some_and(|cast_zone| cast_zone != Zone::Hand)
+            game.object(source)
+                .and_then(|obj| game.turn_store.turn_history.latest_cast_event(obj.stable_id))
+                .is_some_and(|event| cast_outside_controllers_hand(game, event, ctx.controller))
         }
         crate::alternative_cast::CastingMethod::GrantedFlashback
         | crate::alternative_cast::CastingMethod::GrantedEscape { .. } => true,
@@ -4514,6 +4526,7 @@ fn evaluate_condition_in_context(
             game.turn.phase,
             crate::game_state::Phase::FirstMain | crate::game_state::Phase::NextMain
         ) && game.turn_store.main_phases_started_this_turn == 2),
+        Condition::ActivePlayersFirstTurn => Ok(game.turns_taken_by(game.turn.active_player) <= 1),
         Condition::FirstUpkeepStepOfTurn => Ok(game.turn.step
             == Some(crate::game_state::Step::Upkeep)
             && game.turn_store.upkeep_steps_started_this_turn <= 1),
@@ -5302,6 +5315,7 @@ fn evaluate_condition_in_context(
             // casting method; read the recorded cast zone instead.
             Ok(source_was_cast_from_non_hand(
                 game,
+                shared.controller,
                 cast_condition_subject(shared.source, shared.triggering_event),
                 shared.triggering_event,
             ))

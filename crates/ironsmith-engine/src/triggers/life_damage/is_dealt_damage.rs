@@ -221,7 +221,7 @@ impl TriggerMatcher for IsDealtDamageTrigger {
             }
             return event
                 .downcast::<DamageEvent>()
-                .map(|damage| damage.excess_damage as i32);
+                .map(|damage| i32::try_from(damage.excess_damage).unwrap_or(i32::MAX));
         }
         // Per-recipient groups sum "that much damage" across the sources
         // merged into one trigger (see `simultaneous_trigger_key`).
@@ -230,7 +230,7 @@ impl TriggerMatcher for IsDealtDamageTrigger {
         }
         event
             .downcast::<DamageEvent>()
-            .map(|damage| damage.amount as i32)
+            .map(|damage| i32::try_from(damage.amount).unwrap_or(i32::MAX))
     }
 }
 

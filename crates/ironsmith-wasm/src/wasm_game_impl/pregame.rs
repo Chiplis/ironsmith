@@ -1827,7 +1827,7 @@ impl WasmGame {
                 commander_identity =
                     commander_identity.union(self.commander_definition_color_identity(definition)?);
             }
-            let allowance = Self::commander_deck_allowance(&commander_definitions);
+            let allowance = Self::initial_commander_allowance(&commander_definitions);
             let mut extra_colors_used = ColorSet::COLORLESS;
             for definition in &main_deck {
                 extra_colors_used = extra_colors_used.union(
@@ -1939,7 +1939,7 @@ impl WasmGame {
 
             // CR 903.5a: 100 cards including the commander(s), unless a
             // commander lifts the maximum.
-            let allowance = Self::commander_deck_allowance(&commander_definitions);
+            let allowance = Self::initial_commander_allowance(&commander_definitions);
             let expected_deck_size = if commander_list.len() == 2 { 98 } else { 99 };
             let manifest = manifest_by_player[player_index];
             if deck.is_empty() {
@@ -2668,6 +2668,9 @@ impl WasmGame {
                 return Ok(());
             };
 
+            if !pregame.commander_color_choices.is_empty() {
+                return Ok(());
+            }
             match &pregame.stage {
                 PregameStage::SourceSetupPrograms { queue,sticker_sheets } => {
                     if !queue.is_empty() {
@@ -2826,6 +2829,9 @@ impl WasmGame {
         let Some(pregame) = self.pregame.as_ref() else {
             return Ok(None);
         };
+        if let Some(prompt) = self.commander_color_prompt() {
+            return Ok(Some(prompt));
+        }
         if let Some((_, context)) = pregame.pending_opening_entry.as_deref() {
             return Ok(Some(context.clone()));
         }
@@ -3301,6 +3307,15 @@ impl WasmGame {
                 Err(err)
             };
 
+        if self.pregame.as_ref().is_some_and(|state| !state.commander_color_choices.is_empty()) {
+            let answer = self.command_to_replay_answer(&pending_ctx, command);
+            if let Err(error) = answer.and_then(|answer| self.apply_commander_color(answer)) {
+                return restore(self, pending_ctx, error);
+            }
+            self.advance_until_decision()?;
+            return self.snapshot();
+        }
+
         if let Some((entry, _)) = self
             .pregame
             .as_ref()
@@ -3624,10 +3639,12 @@ impl WasmGame {
             })
             .collect::<HashMap<_, _>>();
         let source_queue = self.source_setup_programs();
-        let chosen_setup = if source_queue.is_empty() { self.prepare_chosen_card_setup()? } else { None };
+        let commander_colors = self.commander_color_queue(&pregame_order);
+        let setup_pending = !source_queue.is_empty() || !commander_colors.is_empty();
+        let chosen_setup = if !setup_pending { self.prepare_chosen_card_setup()? } else { None };
         let initial_shuffles = std::mem::take(&mut self.pending_setup_shuffles);
-        if chosen_setup.is_none() && source_queue.is_empty() { for player in &initial_shuffles { self.game.shuffle_player_library(*player); } }
-        for player_id in pregame_order.iter().filter(|_| sticker_sheet_choices.is_empty() && chosen_setup.is_none() && source_queue.is_empty()) {
+        if chosen_setup.is_none() && !setup_pending { for player in &initial_shuffles { self.game.shuffle_player_library(*player); } }
+        for player_id in pregame_order.iter().filter(|_| sticker_sheet_choices.is_empty() && chosen_setup.is_none() && !setup_pending) {
             let size = opening_hand_sizes
                 .get(player_id)
                 .copied()
@@ -3640,7 +3657,8 @@ impl WasmGame {
             opening_hand_sizes,
             self.match_format,
         );
-        if !source_queue.is_empty() {
+        pregame.commander_color_choices = commander_colors;
+        if setup_pending {
             pregame.chosen_setup = Some(ironsmith::pregame_setup::PregameSetupSession::new(&self.game,vec![]).map_err(|e|format!("source setup initialization failed: {e:?}"))?);
             pregame.chosen_deferred_shuffles = initial_shuffles;
             pregame.stage = PregameStage::SourceSetupPrograms { queue:source_queue,sticker_sheets:sticker_sheet_choices };

@@ -655,7 +655,12 @@ fn hidden_library_pool_choice(
             .filter_map(|owner| game.player(owner))
             .flat_map(|player| player.library.iter())
             .any(|id| {
-                game.hidden_card_info(*id).is_some()
+                // A private look must not disclose eligibility by skipping an
+                // optional prompt, even when all identities are known locally.
+                (game.hidden_card_info(*id).is_some()
+                    || (effect.count.min == 0
+                        && ctx.face_down_exile_viewers_for(*id)
+                            .is_some_and(|viewers| viewers.contains(&chooser_id))))
                     && game
                         .object(*id)
                         .is_some_and(|object| generic.matches(object, &filter_ctx, game))
@@ -810,11 +815,11 @@ fn collect_candidates_in_zone(
             };
             let mut library_ids = Vec::new();
             let mut collect = |ids: &[ObjectId]| {
+                let remaining = top_only_limit.saturating_sub(library_ids.len());
                 if effect.top_only {
-                    let remaining = top_only_limit.saturating_sub(library_ids.len());
                     library_ids.extend(ids.iter().rev().copied().filter(matches).take(remaining));
                 } else {
-                    library_ids.extend(ids.iter().copied().filter(matches));
+                    library_ids.extend(ids.iter().copied().filter(matches).take(remaining));
                 }
             };
             if let Some(cards) = library_scope {
@@ -1608,6 +1613,16 @@ pub(super) fn fixed_choice_availability(
     game: &GameState,
     ctx: &ExecutionContext,
 ) -> Result<FixedChoiceAvailability, ExecutionError> {
+    // A prohibited search cannot be chosen (CR 608.2d). This concerns
+    // access only, never whether the hidden zone contains a match.
+    if effect.is_search && search_zones(effect)? == [Zone::Library] {
+        let chooser = crate::effects::helpers::resolve_player_filter_as_chooser(game, &effect.chooser, ctx)?;
+        let filter_ctx = choice_filter_context(effect, game, ctx, chooser);
+        let owners = library_candidate_players(effect, game, ctx, &filter_ctx, chooser)?;
+        if !owners.iter().any(|owner| game.can_search_library_from_effect(chooser, *owner, ctx.controller)) {
+            return Ok(FixedChoiceAvailability::Impossible);
+        }
+    }
     if effect.is_search
         || effect.count.dynamic_x
         || effect.count.up_to_x

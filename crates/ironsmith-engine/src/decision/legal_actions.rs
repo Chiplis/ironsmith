@@ -1311,8 +1311,10 @@ fn add_land_actions(
             Zone::Exile,
             view,
         )?;
+    } else {
+        // The public-zone scan already checks every land, including Adventures.
+        append_adventure_exiled_land_play_actions(game, actions, player)?;
     }
-    append_adventure_exiled_land_play_actions(game, actions, player)?;
     if library_has_active_grants
         && let Some(card_id) = game
             .player(player)
@@ -1751,15 +1753,6 @@ fn add_exile_cast_actions(
                 casting_method: CastingMethod::Normal,
             });
         }
-    }
-    if exile_has_active_grants {
-        append_granted_land_play_actions_from_public_zone(
-            game,
-            actions,
-            player,
-            Zone::Exile,
-            view,
-        )?;
     }
     Ok(())
 }
@@ -2718,6 +2711,22 @@ pub(crate) fn can_invoke_designated_ability_without_costs(
         && activated_ability_has_legal_targets_with_view(game, activated, activator, source, &view)
 }
 
+fn sacrifice_x_values(
+    game: &GameState,
+    source: ObjectId,
+    payer: PlayerId,
+    cost: &crate::cost::TotalCost,
+) -> Option<Vec<u32>> {
+    let filter = cost
+        .as_all()?
+        .iter()
+        .filter_map(|c| c.sacrifice_filter())
+        .find(|filter| crate::effects::SacrificeEffect::mana_value_is_x(filter))?;
+    Some(crate::effects::SacrificeEffect::sacrifice_mana_values(
+        game, source, payer, filter,
+    ))
+}
+
 fn activated_ability_has_legal_targets_with_view(
     game: &GameState,
     activated: &crate::ability::ActivatedAbility,
@@ -2726,6 +2735,26 @@ fn activated_ability_has_legal_targets_with_view(
     view: &DerivedGameView<'_>,
 ) -> bool {
     let effects = activated.effects.flattened_default_effects();
+    if let Some(values) = sacrifice_x_values(game, source, controller, &activated.mana_cost) {
+        // CR 602.2b: use one announcement for the cost and all targets.
+        return values.into_iter().any(|x| {
+            let mut trial = game.clone();
+            let Some(object) = trial.object_mut(source) else {
+                return false;
+            };
+            object.x_value = Some(x);
+            let view = DerivedGameView::new(&trial);
+            view.spell_has_legal_targets(effects, controller, Some(source), None)
+                && activation_total_cost_is_payable_with_view(
+                    &trial,
+                    controller,
+                    source,
+                    &activated.mana_cost,
+                    &view,
+                    activated.payment_reason(game, source, controller),
+                )
+        });
+    }
     if effects.is_empty() || view.spell_has_legal_targets(effects, controller, Some(source), None) {
         return true;
     }
@@ -3073,6 +3102,23 @@ fn total_cost_branch_is_payable_with_view(
     reason: crate::costs::PaymentReason,
     view: &DerivedGameView<'_>,
 ) -> bool {
+    if let Some(values) = sacrifice_x_values(game, source, controller, cost) {
+        return values.into_iter().any(|x| {
+            let mut trial = game.clone();
+            let Some(object) = trial.object_mut(source) else {
+                return false;
+            };
+            object.x_value = Some(x);
+            activation_total_cost_is_payable_with_view(
+                &trial,
+                controller,
+                source,
+                cost,
+                &DerivedGameView::new(&trial),
+                reason,
+            )
+        });
+    }
     let mut decision_maker = crate::decision::SelectFirstDecisionMaker;
     let mut execution =
         crate::effects::ExecutionContext::new(source, controller, &mut decision_maker);
@@ -3106,6 +3152,48 @@ fn total_cost_branch_is_payable_with_view(
                 }
             }
         }
+    }
+    // A mana ability can supply a removable counter during CR 601.2g.
+    // Validate the complete cost again on the funded position, respecting
+    // once-per-turn limits and counter replacements in the activation.
+    if components.iter().any(|component| component.is_mana_cost())
+        && components.iter().any(|component| {
+            component
+                .effect_ref()
+                .map(crate::cost::payment_action)
+                .is_some_and(|effect| {
+                    effect
+                        .downcast_ref::<crate::effects::RemoveAnyCountersAmongEffect>()
+                        .is_some()
+                })
+        })
+        && !activation_total_cost_is_payable_with_view(game, controller, source, cost, view, reason)
+        && super::mana::mana_activation_unlocks_cost(
+            game,
+            controller,
+            |cost| {
+                cost.effect_ref()
+                    .map(crate::cost::payment_action)
+                    .is_some_and(|effect| {
+                        effect
+                            .downcast_ref::<crate::effects::PutCountersEffect>()
+                            .is_some()
+                    })
+            },
+            false,
+            |trial| {
+                activation_total_cost_is_payable_with_view(
+                    trial,
+                    controller,
+                    source,
+                    cost,
+                    &DerivedGameView::new(trial),
+                    reason,
+                )
+            },
+        )
+    {
+        return true;
     }
     if view.has_activated_ability_cost_modifiers()
         || view.source_has_activated_ability_cost_modifiers(source)

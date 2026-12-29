@@ -7405,8 +7405,15 @@ pub(super) fn parse_trigger_clause_lexed_unstacked(
         _ if trigger_pattern_accepts(words, BEGINNING_UPKEEP_TRIGGER_PATTERN) => {
             claim_definite_beginning(words);
             claim_step_phrase(words, &[&["upkeeps"], &["upkeep"]]);
-            let upkeep =
-                TriggerSpec::BeginningOfUpkeep(parse_possessive_clause_player_filter(words));
+            let player = if matches!(words, [.., "upkeep", "of", "the", "exiled", "cards" | "card", "owner"]) {
+                crate::word_claims::claim_words(&words[words.len() - 5..]);
+                PlayerFilter::OwnerOf(crate::filter::ObjectRef::Tagged(
+                    ironsmith_core::SOURCE_EXILED_TAG.into(),
+                ))
+            } else {
+                parse_possessive_clause_player_filter(words)
+            };
+            let upkeep = TriggerSpec::BeginningOfUpkeep(player);
             // The ordinal (and "each turn") qualifying which upkeep, read as
             // the condition below.
             let claim_qualifier = |phrase: &[&str], qualifier: std::ops::Range<usize>| {
@@ -7437,6 +7444,17 @@ pub(super) fn parse_trigger_clause_lexed_unstacked(
                         Box::new(PredicateAst::FirstUpkeepStepOfTurn),
                     ),
                     surface: "at the beginning of your first upkeep".to_string(),
+                })
+            } else if crate::word_primitives::sequence_occurs(words, &["first", "upkeep"]) {
+                use crate::cards::builders::PredicateAst;
+                claim_qualifier(&["first", "upkeep"], 0..1);
+                Ok(TriggerSpec::ConditionQualified {
+                    trigger: Box::new(upkeep),
+                    condition: PredicateAst::And(
+                        Box::new(PredicateAst::ActivePlayersFirstTurn),
+                        Box::new(PredicateAst::FirstUpkeepStepOfTurn),
+                    ),
+                    surface: "during that player's first upkeep".to_string(),
                 })
             } else {
                 Ok(upkeep)

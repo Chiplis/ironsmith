@@ -823,6 +823,10 @@ impl ReplacementMatcher for WouldPutCountersOrEnterWithCountersMatcher {
         matches!(kind, crate::events::EventKind::PutCounters | crate::events::EventKind::EnterBattlefield)
     }
 
+    fn entry_counter_actors(&self, game: &crate::game_state::GameState) -> Option<Vec<PlayerId>> {
+        self.actor.as_ref().map(|filter| player_ids_for_filter(game, filter.clone(), self.controller))
+    }
+
     fn matches_entry_counter_kind(&self, kind: CounterType) -> bool {
         (self.player_filter.is_none() || self.includes_permanents)
             && self.counter_type.is_none_or(|required| required == kind)
@@ -906,26 +910,28 @@ impl ReplacementMatcher for WouldPutCountersOrEnterWithCountersMatcher {
                 if etb.object == self.ability_source && !self.filter.source {
                     return false;
                 }
-                // CR 122.6: the player who will control the permanent as it
-                // enters puts its entry counters, not its pre-entry controller.
+                // CR 122.6a. The entering controller puts only counters for
+                // which the instruction did not specify another player.
                 let entering_controller = ctx
                     .prospective_entry_world(etb.object)
                     .and_then(|world| world.controller_of_id(etb.object))
                     .or(etb.controller_override)
                     .or_else(|| ctx.game.controller_of_id(etb.object));
-                if self.actor.is_some() && !self.actor_matches(entering_controller, ctx.game) {
-                    return false;
-                }
-                if !etb
-                    .enters_with_counters
-                    .iter()
-                    .any(|(counter_type, count)| {
-                        *count > 0
-                            && self
-                                .counter_type
-                                .is_none_or(|required| required == *counter_type)
-                    })
-                {
+                if !etb.enters_with_counters.iter().any(|&(kind, count)| {
+                    if count == 0 || !self.matches_entry_counter_kind(kind) {
+                        return false;
+                    }
+                    let mut implicit = count;
+                    for &(placed_kind, amount, payer) in &etb.counter_placers {
+                        if placed_kind == kind && amount > 0 && implicit > 0 {
+                            if self.actor_matches(Some(payer), ctx.game) {
+                                return true;
+                            }
+                            implicit = implicit.saturating_sub(amount);
+                        }
+                    }
+                    implicit > 0 && self.actor_matches(entering_controller, ctx.game)
+                }) {
                     return false;
                 }
                 // Match the characteristics and controller the object will have
@@ -1331,6 +1337,11 @@ impl AddTokenCreationReplacement {
 impl StaticAbilityKind for AddTokenCreationReplacement {
     fn id(&self) -> StaticAbilityId {
         StaticAbilityId::AddTokenCreationReplacement
+    }
+
+    // This changes the token creation proposal, not any continuous layer.
+    fn may_generate_continuous_effects(&self) -> bool {
+        false
     }
 
     fn display(&self) -> String {
@@ -2825,6 +2836,11 @@ impl CreateOneOfEachTokenReplacement {
 impl StaticAbilityKind for CreateOneOfEachTokenReplacement {
     fn id(&self) -> StaticAbilityId {
         StaticAbilityId::CreateOneOfEachTokenReplacement
+    }
+
+    // This changes the token creation proposal, not any continuous layer.
+    fn may_generate_continuous_effects(&self) -> bool {
+        false
     }
 
     fn display(&self) -> String {

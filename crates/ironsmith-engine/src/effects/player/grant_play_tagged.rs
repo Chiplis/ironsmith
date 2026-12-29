@@ -529,12 +529,23 @@ impl EffectExecutor for GrantPlayTaggedEffect {
             // default battlefield zone on its characteristic filter describes
             // the noun, not where the card must be.
             let matches_characteristics = |filter: &ObjectFilter| {
-                if filter.zone == Some(crate::zone::Zone::Battlefield)
+                let unzoned;
+                let filter = if filter.zone == Some(crate::zone::Zone::Battlefield)
                     && object.zone != crate::zone::Zone::Battlefield
                 {
-                    let mut unzoned = filter.clone();
-                    unzoned.zone = None;
-                    unzoned.matches(object, &filter_ctx, game)
+                    let mut copy = filter.clone();
+                    copy.zone = None;
+                    unzoned = copy;
+                    &unzoned
+                } else {
+                    filter
+                };
+                // Evaluate the proposed face-up spell without exposing the face
+                // to other filters or changing the card's state in exile.
+                if object.zone == crate::zone::Zone::Exile && game.is_face_down(object_id) {
+                    let mut face = crate::snapshot::ObjectSnapshot::from_object(object, game);
+                    face.face_down = false;
+                    filter.matches_snapshot(&face, &filter_ctx, game)
                 } else {
                     filter.matches(object, &filter_ctx, game)
                 }

@@ -566,22 +566,12 @@ fn normalize_restriction_for_resolution(
                 bind_named_restriction_player(player, ctx, game),
             )
         }
-        // "You can't attack that player this turn" (Call for Aid): the
-        // protected player is the one this resolution named; the attackers
-        // stay a live "creatures you control" set.
-        Restriction::AttackPlayer { attackers, player }
-            if !matches!(
-                player,
-                crate::target::PlayerFilter::You
-                    | crate::target::PlayerFilter::Any
-                    | crate::target::PlayerFilter::Opponent
-            ) =>
-        {
-            Restriction::attack_player(
-                bind_restriction_target_players(attackers, ctx, game),
-                bind_named_restriction_player(player, ctx, game),
-            )
-        }
+        // Either side can name a target. Bind the players even when the
+        // protected player is "you", keeping the set of creatures live.
+        Restriction::AttackPlayer { attackers, player } => Restriction::attack_player(
+            bind_restriction_target_players(attackers, ctx, game),
+            bind_named_restriction_player(player, ctx, game),
+        ),
         // "Other creatures that player controls" refers to the tagged
         // creature whose controller was named, not the resolving spell.
         Restriction::Block(filter) if filter.other && matches!(&filter.controller,

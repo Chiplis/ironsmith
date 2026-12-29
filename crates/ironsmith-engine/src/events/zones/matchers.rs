@@ -552,6 +552,8 @@ impl ReplacementMatcher for WouldGoToGraveyardMatcher {
 /// Matches when an object matching the filter would move between specific zones.
 #[derive(Debug, Clone)]
 pub struct WouldChangeZoneMatcher {
+    /// Subject of "if a player would put ... onto the battlefield".
+    pub(crate) putting_player: Option<crate::target::PlayerFilter>,
     pub filter: ObjectFilter,
     pub from_zone: Option<Zone>,
     pub to_zone: Option<Zone>,
@@ -573,12 +575,22 @@ impl WouldChangeZoneMatcher {
             filter,
             from_zone,
             to_zone,
+            putting_player: None,
             excluded_to_zones: Vec::new(),
             cause_filter: None,
             require_cause_source_match: false,
             require_resolving_object_match: false,
             frozen_tagged_objects: std::collections::HashMap::new(),
         }
+    }
+
+    pub(crate) fn entry_actor(
+        &self, change: &ZoneChangeEvent, game: &crate::game_state::GameState,
+    ) -> Option<crate::ids::PlayerId> {
+        self.putting_player.as_ref()?;
+        change.putting_player.or(change.cause.source_controller)
+            .or_else(|| change.snapshot.as_ref().map(|snapshot| snapshot.owner))
+            .or_else(|| game.object(*change.objects.first()?).map(|obj| obj.owner))
     }
 
     pub fn excluding_destinations(mut self, zones: Vec<Zone>) -> Self {
@@ -627,6 +639,12 @@ impl ReplacementMatcher for WouldChangeZoneMatcher {
             return false;
         };
 
+        if let Some(filter) = &self.putting_player
+            && !self.entry_actor(zone_change, ctx.game)
+                .is_some_and(|actor| filter.matches_player(actor, &ctx.filter_ctx))
+        {
+            return false;
+        }
         if self.from_zone.is_some_and(|zone| zone_change.from != zone) {
             return false;
         }

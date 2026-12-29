@@ -774,7 +774,6 @@ pub fn parse_draw_counter_reference_shape(tokens: &[OwnedLexToken]) -> Option<Va
     let choose = if exact_any(
         reference_tokens,
         &[
-            &["it"],
             &["this"],
             &["this", "artifact"],
             &["this", "aura"],
@@ -795,6 +794,7 @@ pub fn parse_draw_counter_reference_shape(tokens: &[OwnedLexToken]) -> Option<Va
     } else if exact_any(
         reference_tokens,
         &[
+            &["it"],
             &["that"],
             &["that", "creature"],
             &["that", "object"],

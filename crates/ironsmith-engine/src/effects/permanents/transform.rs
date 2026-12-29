@@ -57,7 +57,7 @@ impl TransformLikeAction {
 ///
 /// ```ignore
 /// // Transform target permanent
-/// let effect = TransformEffect::new(ChooseSpec::permanent());
+/// let effect = TransformEffect::target_permanent();
 ///
 /// // Transform this permanent (the source)
 /// let effect = TransformEffect::source();
@@ -81,7 +81,7 @@ impl ConvertEffect {
 
     /// Create an effect that converts target permanent.
     pub fn target_permanent() -> Self {
-        Self::new(ChooseSpec::permanent())
+        Self::new(ChooseSpec::target(ChooseSpec::permanent()))
     }
 }
 
@@ -204,7 +204,7 @@ impl crate::effects::TargetingCapability for TransformEffect {
     fn supports_additional_target_role(&self, spec: &ChooseSpec) -> bool { &self.target == spec }
 
     fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        Some(&self.target)
+        self.target.is_target().then_some(&self.target)
     }
 
     fn target_description(&self) -> &'static str {
@@ -243,7 +243,7 @@ impl crate::effects::TargetingCapability for ConvertEffect {
     fn supports_additional_target_role(&self, spec: &ChooseSpec) -> bool { &self.target == spec }
 
     fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        Some(&self.target)
+        self.target.is_target().then_some(&self.target)
     }
 
     fn target_description(&self) -> &'static str {

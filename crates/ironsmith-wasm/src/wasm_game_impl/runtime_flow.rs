@@ -178,6 +178,14 @@ impl WasmGame {
         self.pending_live_action_root = None;
         self.pending_live_continuation = None;
         self.priority_state.pending_continuation = None;
+        self.clear_stale_decision_views();
+        if self.game_over.is_some() {
+            return Ok(());
+        }
+        self.advance_until_decision()
+    }
+
+    fn clear_stale_decision_views(&mut self) {
         self.priority_epoch_checkpoint = None;
         self.priority_epoch_has_undoable_action = false;
         self.priority_epoch_undo_locked_by_mana = false;
@@ -187,10 +195,6 @@ impl WasmGame {
         self.pending_decision_game = None;
         self.active_audit_viewed_cards.clear();
         self.clear_active_resolving_stack_object();
-        if self.game_over.is_some() {
-            return Ok(());
-        }
-        self.advance_until_decision()
     }
 
     fn live_action_error_checkpoint(
@@ -993,7 +997,7 @@ impl WasmGame {
                 Some(continuation.checkpoint.clone()),
             );
         }
-        continuation.answers.push(answer);
+        continuation.answers.push((pending_ctx.player(), answer));
 
         // Diagnostic: record whether checkpoint has pending_activation before restore
         let checkpoint_diag_tag = continuation.checkpoint.diag_tag;
@@ -1024,7 +1028,7 @@ impl WasmGame {
         self.priority_state.pending_continuation = None;
 
         let live_pa_after = self.priority_state.pending_activation.is_some();
-        let mut live_dm = WasmReplayDecisionMaker::new(&continuation.answers);
+        let mut live_dm = WasmReplayDecisionMaker::from_continuation(&continuation);
         let result = match &continuation.root {
             PendingPriorityContinuation::ApplyResponse(response) => {
                 apply_priority_response_with_dm(
@@ -1092,7 +1096,7 @@ impl WasmGame {
         }
     }
 
-    fn refresh_live_continuation_after_hidden_reveal(&mut self) -> Result<JsValue, JsValue> {
+    fn refresh_live_continuation(&mut self) -> Result<JsValue, JsValue> {
         let mut continuation = self
             .pending_live_continuation
             .take()
@@ -1105,7 +1109,7 @@ impl WasmGame {
         self.pending_crypto_audit_before = pending_crypto_audit_before;
         self.priority_state.pending_continuation = None;
 
-        let mut live_dm = WasmReplayDecisionMaker::new(&continuation.answers);
+        let mut live_dm = WasmReplayDecisionMaker::from_continuation(&continuation);
         let result = match &continuation.root {
             PendingPriorityContinuation::ApplyResponse(response) => {
                 apply_priority_response_with_dm(
@@ -1136,7 +1140,7 @@ impl WasmGame {
         if let Some(next_ctx) = pending_context {
             self.sync_active_resolving_stack_object_for_prompt(Some(&continuation.checkpoint));
             self.priority_state.pending_continuation = None;
-            continuation.checkpoint.diag_tag = "continuation_hidden_reveal_refresh";
+            continuation.checkpoint.diag_tag = "continuation_refresh";
             continuation.speculative_progress = match (&next_ctx, &result) {
                 (DecisionContext::Boolean(_), Ok(progress)) => Some(progress.clone()),
                 _ => None,
@@ -1157,8 +1161,8 @@ impl WasmGame {
                 self.priority_state.pending_continuation = None;
                 self.pending_live_continuation = Some(continuation);
                 self.pending_decision = pending_ctx;
-                Err(JsValue::from_str(&format!(
-                    "hidden reveal continuation refresh failed: {err}"
+                Err(runtime_execution_error(&format!(
+                    "live continuation refresh failed: {err}"
                 )))
             }
         }
@@ -2583,6 +2587,8 @@ mod live_action_rollback_tests {
         assert!(wasm.game.stack.is_empty());
         assert!(!wasm.is_cancelable(), "undo should not manufacture another undoable action");
     }
+
+    include!("departure_tests.rs");
 
     fn manual_payment_fixture() -> (WasmGame, ObjectId) {
         let alice = PlayerId::from_index(0);

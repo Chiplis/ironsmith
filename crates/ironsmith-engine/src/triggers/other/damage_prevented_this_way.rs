@@ -68,7 +68,7 @@ impl TriggerMatcher for DamagePreventedThisWayTrigger {
     fn event_value_amount(&self, event: &TriggerEvent, _ctx: &TriggerContext) -> Option<i32> {
         event
             .downcast::<crate::events::DamagePreventedEvent>()
-            .map(|prevented| prevented.amount as i32)
+            .map(|prevented| i32::try_from(prevented.amount).unwrap_or(i32::MAX))
     }
 }
 
@@ -98,7 +98,7 @@ impl DamageToPlayerPreventedTrigger {
                 crate::events::DamageTarget::Object(_) => false,
             })
             .map(|application| application.amount)
-            .sum()
+            .fold(0, u32::saturating_add)
     }
 }
 
@@ -128,7 +128,9 @@ impl TriggerMatcher for DamageToPlayerPreventedTrigger {
     fn event_value_amount(&self, event: &TriggerEvent, ctx: &TriggerContext) -> Option<i32> {
         event
             .downcast::<crate::events::DamagePreventedEvent>()
-            .map(|prevented| self.prevented_to_matching_player(prevented, ctx) as i32)
+            .map(|prevented| {
+                i32::try_from(self.prevented_to_matching_player(prevented, ctx)).unwrap_or(i32::MAX)
+            })
     }
 }
 
@@ -173,6 +175,6 @@ impl TriggerMatcher for DamagePreventedBySourceTrigger {
     fn event_value_amount(&self, event: &TriggerEvent, _ctx: &TriggerContext) -> Option<i32> {
         event
             .downcast::<crate::events::DamagePreventedEvent>()
-            .map(|prevented| prevented.amount as i32)
+            .map(|prevented| i32::try_from(prevented.amount).unwrap_or(i32::MAX))
     }
 }

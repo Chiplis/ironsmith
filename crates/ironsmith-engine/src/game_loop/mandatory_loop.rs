@@ -7,6 +7,8 @@ use crate::game_state::StackEntry;
 use crate::ids::{PlayerId, StableId};
 use crate::triggers::{TriggerIdentity, TriggeredAbilityEntry};
 
+mod zone_cycle;
+
 const MAX_MANDATORY_ACTION_HISTORY: usize = 64;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash)]
@@ -369,6 +371,23 @@ impl HistoricalWindow {
         Self(std::sync::Arc::new(std::sync::Mutex::new(game.clone())))
     }
 
+    fn offers_loop_action(
+        &self,
+        sources: &std::collections::HashSet<StableId>,
+    ) -> Result<bool, super::GameLoopError> {
+        let game = self.query();
+        for player in game.priority_team_players() {
+            if crate::decision::compute_legal_actions(&game, player)?
+                .into_iter()
+                .chain(crate::decision::compute_commander_actions(&game, player)?)
+                .any(|action| action_involves_loop_object(&game, &action, sources))
+            {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
     fn query(&self) -> GameState {
         self.0.lock().expect("historical priority window").clone()
     }
@@ -383,6 +402,7 @@ impl HistoricalWindow {
 /// loop merely because its final two actions happened to share an identity.
 #[derive(Debug, Clone, Default)]
 pub(super) struct MandatoryLoopTracker {
+    zone_cycle: zone_cycle::ZoneCycle,
     actions: Vec<MandatoryProcedureSignature>,
     life_history: Vec<Vec<i32>>,
     optional_action_seen: bool,
@@ -392,6 +412,11 @@ pub(super) struct MandatoryLoopTracker {
 
 impl MandatoryLoopTracker {
     pub(super) fn reset(&mut self) {
+        self.zone_cycle = Default::default();
+        self.reset_actions();
+    }
+
+    fn reset_actions(&mut self) {
         self.actions.clear();
         self.life_history.clear();
         self.pending_windows.clear();
@@ -438,8 +463,11 @@ impl MandatoryLoopTracker {
             self.reset();
             return Ok(None);
         };
+        if let Some(controllers) = self.zone_cycle.observe(&self.pending_windows)? {
+            return Ok(Some(controllers));
+        }
         if resolved.blocks_mandatory_proof {
-            self.reset();
+            self.reset_actions();
             return Ok(None);
         }
 
@@ -471,21 +499,11 @@ impl MandatoryLoopTracker {
             self.actions.iter().map(|signature| signature.source).collect();
         let mut last_optional = None;
         for (index, windows) in self.history_windows.iter().enumerate() {
-            let mut optional = false;
             for window in windows {
-                let game = &window.query();
-                for player in game.priority_team_players() {
-                    if crate::decision::compute_legal_actions(game, player)?
-                        .into_iter().chain(crate::decision::compute_commander_actions(game, player)?)
-                        .any(|action| action_involves_loop_object(game, &action, &loop_sources)) {
-                        optional = true;
-                        break;
-                    }
+                if window.offers_loop_action(&loop_sources)? {
+                    last_optional = Some(index);
+                    break;
                 }
-                if optional { break; }
-            }
-            if optional {
-                last_optional = Some(index);
             }
         }
         if let Some(index) = last_optional {

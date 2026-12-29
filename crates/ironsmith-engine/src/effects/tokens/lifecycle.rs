@@ -182,6 +182,16 @@ impl TokenEntryAttachmentPlan {
     }
 }
 
+pub(super) fn includes_aura(creation: &crate::events::CreateTokensEvent) -> bool {
+    use crate::types::Subtype::Aura;
+    creation.token.as_ref().is_some_and(|token| token.subtypes.contains(&Aura))
+        || creation.additional_copies.iter().any(|group| group.token.subtypes.contains(&Aura))
+        || creation.additional_templates.iter().any(|group| group.definition.card.subtypes.contains(&Aura))
+        || creation.additional_tokens.iter().any(|(kind, _)| {
+            crate::events::tokens::additional_token_definition(*kind).card.subtypes.contains(&Aura)
+        })
+}
+
 /// Prepare every actual original/replacement-added token before any entry.
 /// This belongs to proposal preparation, including all host menus, so another
 /// participant's original cannot change a pending token's offered hosts.
@@ -195,7 +205,7 @@ pub(crate) fn prepare_token_entry_attachments(
 ) -> Result<Option<TokenEntryAttachmentPlan>, ExecutionError> {
     use crate::events::tokens::TokenGroupKey;
     let spec=ctx.pending_entry_attachment.clone();
-    if spec.is_none() && entry_modifications.is_empty() {return Ok(None)}
+
     // An illegal authored host leaves no destination (CR 608.2b): the token
     // is still created; an Equipment enters unattached and an Aura with no
     // legal object can't enter (CR 303.4i, 301.5c).
@@ -277,7 +287,21 @@ pub(crate) fn prepare_token_entry_attachments(
     for (_, entries) in &mut plan.groups {
         for entry in entries.iter_mut().flatten() {
             let Some(prepared) = &mut entry.prepared else { continue; };
-            if spec.is_none() {continue;}
+            if spec.is_none() {
+                // CR 303.4f–g. Even an Aura with no authored attachment needs
+                // its host chosen before any co-entering static ability applies.
+                if entry.choose_aura_attachment && !prepared.result.prevented
+                    && let Some(prospective) = game.prepared_entry_attachment_game_state(entry.id, prepared, None)?
+                    && prospective.calculated_subtypes(entry.id).contains(&crate::types::Subtype::Aura)
+                    && let Some(filter) = prospective.object(entry.id).and_then(|card| card.aura_attach_filter_owned())
+                {
+                    prepared.choices.prepared_attachment = Some(prospective.choose_entering_aura_host(
+                        entry.id, filter, None, ctx.decision_maker,
+                    ));
+                    if ctx.decision_maker.awaiting_choice() { return Ok(None); }
+                }
+                continue;
+            }
             prepared.entry_attachment_specified = true;
             prepared.entry_attachment_requires_aura = true;
             if prepared.result.prevented { continue; }

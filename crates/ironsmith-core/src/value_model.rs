@@ -3637,6 +3637,8 @@ pub enum Condition {
     /// "if it's a combat phase" (Merciful Mandate): any player's combat
     /// phase is in progress (CR 506). Appended.
     InCombatPhase,
+    /// The current turn is the active player's first turn of this game.
+    ActivePlayersFirstTurn,
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]

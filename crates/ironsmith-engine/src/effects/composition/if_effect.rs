@@ -94,6 +94,13 @@ fn restriction_mentions_iterated_player(restriction: &crate::effect::Restriction
 }
 
 fn effect_mentions_iterated_player(effect: &crate::effect::Effect) -> bool {
+    // A resolved conditional nested inside an opponent loop retains its
+    // participant in the draw instruction, even without a target slot.
+    if let Some(draw) = effect.downcast_ref::<crate::effects::DrawCardsEffect>()
+        && draw.player.mentions_iterated_player()
+    {
+        return true;
+    }
     if let Some(cant) = effect.downcast_ref::<crate::effects::CantEffect>()
         && restriction_mentions_iterated_player(&cant.restriction)
     {
@@ -825,6 +832,14 @@ impl crate::effects::EffectStructure for IfEffect {
 }
 
 impl crate::effects::TargetingCapability for IfEffect {
+    fn target_reuse_policy(&self) -> crate::effects::TargetReusePolicy {
+        // A fresh target in a conditional branch is still announced at cast time.
+        super::target_metadata::first_targeted_effect(&[&self.then, &self.else_])
+            .map_or(crate::effects::TargetReusePolicy::ReuseCompatiblePrevious, |effect| {
+                effect.0.target_reuse_policy()
+            })
+    }
+
     fn get_target_spec(&self) -> Option<&ChooseSpec> {
         super::target_metadata::first_target_spec(&[&self.then, &self.else_])
     }

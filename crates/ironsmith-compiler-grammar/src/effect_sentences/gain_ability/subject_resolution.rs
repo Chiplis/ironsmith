@@ -256,7 +256,11 @@ pub(super) fn parse_gain_ability_sentence_with_subject(
                 .map(|(_, duration)| duration.clone())
         })
         .unwrap_or(Until::Forever);
-    let has_explicit_duration = duration_phrase.is_some()
+    if gain_token_idx > 0 && tokens[gain_token_idx - 1].is_word("perpetually") {
+        duration = Until::Perpetual;
+    }
+    let has_explicit_duration = duration == Until::Perpetual
+        || duration_phrase.is_some()
         || nested_quoted_ability.is_some()
         || leading_duration_phrase.as_ref().is_some();
 
@@ -707,7 +711,14 @@ pub(super) fn parse_gain_ability_sentence_with_subject(
         .unwrap_or_default();
     let real_subject_token_storage =
         trim_commas(typed_subject_tokens.unwrap_or(inferred_subject_tokens));
-    let real_subject_tokens = trim_trailing_also(&real_subject_token_storage);
+    // The duration adverb is not part of the recipient's filter.
+    let real_subject_tokens = match trim_trailing_also(&real_subject_token_storage) {
+        [subject @ .., adverb] if adverb.is_word("perpetually") => {
+            crate::word_claims::claim_tokens(std::slice::from_ref(adverb));
+            subject
+        }
+        subject => subject,
+    };
     let following_become_effect = if let Some((_, become_tail_tokens)) = &following_become {
         let mut effect = parse_become_clause(real_subject_tokens, become_tail_tokens)?;
         if has_explicit_duration {

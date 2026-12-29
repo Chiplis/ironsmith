@@ -315,6 +315,9 @@ pub enum ExecutionFact {
     CounterPlacementGroups(u32),
     /// Matching token identities after replacing a singular creation.
     SingularTokenCreations(Vec<crate::ids::ObjectId>),
+    /// Choosing zero satisfies an "any number" offer but causes no discard
+    /// event for a reflexive "when you do" ability.
+    EmptyOptionalDiscard,
 }
 
 impl ExecutionFact {

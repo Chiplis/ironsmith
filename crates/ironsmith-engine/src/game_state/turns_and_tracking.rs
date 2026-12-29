@@ -1306,6 +1306,9 @@ impl GameState {
                 .chosen_players
                 .retain(|source, _| !removed_ids.contains(source));
             choices
+                .copied_player_choices
+                .retain(|source, _| !removed_ids.contains(source));
+            choices
                 .chosen_player_sets
                 .retain(|source, _| !removed_ids.contains(source));
             choices
@@ -1324,14 +1327,27 @@ impl GameState {
         }
 
         {
+            // On shared turns an active control effect already controls the
+            // entire team. Keep it on a surviving member for its duration.
+            let successor = departing_team
+                .filter(|_| self.shared_team_turns_enabled())
+                .and_then(|team| self.primary_player_for_team(team));
             let aux = self.auxiliary_tracking_mut();
             // A pending routing view belongs to the interrupted decision.
             // Player departure invalidates that view before subsequent choices.
             aux.pending_decision_controllers = None;
-            aux.player_control_effects
-                .retain(|effect| effect.controller != player && effect.target != player);
-            aux.scoped_player_control_effects
-                .retain(|effect| effect.controller != player && effect.target != player);
+            aux.player_control_effects.retain_mut(|effect| {
+                if effect.active && effect.target == player && let Some(next) = successor {
+                    effect.target = next;
+                }
+                effect.controller != player && effect.target != player
+            });
+            aux.scoped_player_control_effects.retain_mut(|effect| {
+                if effect.target == player && let Some(next) = successor {
+                    effect.target = next;
+                }
+                effect.controller != player && effect.target != player
+            });
             aux.combat_choice_control_effects
                 .retain(|effect| effect.controller != player);
             aux.vote_control_effects
@@ -4612,6 +4628,11 @@ impl GameState {
     /// overlay shows.
     pub fn object_color_identity(&self, object: &crate::object::Object) -> crate::color::ColorSet {
         let mut identity = object.color_identity();
+        if !self.is_face_down(object.id)
+            && let Some(&color) = self.commander_tracking.pregame_colors.get(&object.stable_id)
+        {
+            identity = identity.with(color);
+        }
         if !self.is_face_down(object.id)
             && let Some(other_face) = self.linked_face_definition_by_name_or_id(
                 object.other_face_name.as_deref(),

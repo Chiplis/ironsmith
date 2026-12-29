@@ -92,9 +92,14 @@ pub fn apply_metadata_line(
             card = card.attraction_lights(lights);
         }
         crate::front_end::MetadataLine::PowerToughness(raw) => {
-            if let Some(pt) = crate::util::parse_power_toughness(&raw) {
-                card = card.power_toughness(pt);
-            }
+            // The legacy leaf reader approximates .5 as zero. A printed
+            // creature cannot use that approximation for state-based actions.
+            let pt = crate::util::parse_power_toughness(&raw)
+                .filter(|_| !raw.contains('.'))
+                .ok_or_else(|| CardTextError::ParseError(format!(
+                    "invalid or unsupported power/toughness: {raw}"
+                )))?;
+            card = card.power_toughness(pt);
         }
         crate::front_end::MetadataLine::Loyalty(raw) => {
             if let Ok(value) = raw.trim().parse::<u32>() {

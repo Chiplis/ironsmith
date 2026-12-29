@@ -2740,18 +2740,6 @@ fn check_battlefield_trigger_subscriber(
         return;
     };
 
-    let source_snapshot = match ObjectSnapshot::try_from_object_with_known_characteristics(
-        obj, game, view.calculated_characteristics_arc(obj_id).as_deref(),
-    ) {
-        Ok(snapshot) => snapshot,
-        Err(error) => { game.record_token_resource_failure(&error); return; }
-    };
-
-    let controller = view
-        .calculated_characteristics(obj_id)
-        .map(|chars| chars.controller)
-        .unwrap_or_else(|| game.controller_of(obj));
-
     let calculated_abilities = view
         .abilities_rc(obj_id)
         .unwrap_or_else(|| obj.abilities.clone());
@@ -2761,6 +2749,16 @@ fn check_battlefield_trigger_subscriber(
     let AbilityKind::Triggered(trigger_ability) = &ability.kind else {
         return;
     };
+    // A completed entry fixes the entering objects' types. Reject a
+    // mandatory singleton type mismatch before building per-source context
+    // (e.g. hundreds of landfall listeners observing a creature token).
+    if let Some(event) = trigger_event.downcast::<crate::events::zones::ZoneChangeEvent>()
+        && let Some(change) = trigger_ability.trigger
+            .downcast_ref::<crate::triggers::zone_changes::ZoneChangeTrigger>()
+        && change.excludes_completed_entry_types(event)
+    {
+        return;
+    }
     let Some(trigger_identity) =
         shared_trigger_identity(&calculated_abilities, subscriber.ability_index)
     else {
@@ -2769,6 +2767,7 @@ fn check_battlefield_trigger_subscriber(
     let Some(chars) = view.calculated_characteristics_arc(obj_id) else {
         return;
     };
+    let controller = chars.controller;
     let ctx = TriggerContext::for_source(obj_id, controller, game)
         .with_trigger_identity(trigger_identity)
         .with_ability_index_and_characteristics(subscriber.ability_index, &chars);
@@ -2794,6 +2793,14 @@ fn check_battlefield_trigger_subscriber(
     {
         return;
     }
+
+    // Only a match needs to retain this source for the queued ability.
+    let source_snapshot = match ObjectSnapshot::try_from_object_with_known_characteristics(
+        obj, game, Some(&chars),
+    ) {
+        Ok(snapshot) => snapshot,
+        Err(error) => { game.record_token_resource_failure(&error); return; }
+    };
 
     for instance in trigger_instance_events(game, &trigger_ability.trigger, trigger_event, &ctx) {
         let trigger_event = &instance;
@@ -3689,8 +3696,8 @@ fn check_triggers_with_view_and_registry(
     // Battlefield subscribers and lookback snapshots above are independent
     // of ordinary off-board subscriptions. Projected occurrences below can
     // ignore functional zones and must always get their own pass.
-    let no_off_board = game.effect_free_gate_open()
-        && view.ability_scan_summary().is_some_and(|summary| !summary.off_board_trigger);
+    let scan = game.effect_free_gate_open().then(|| view.ability_scan_summary()).flatten();
+    let no_off_board = scan.as_ref().is_some_and(|summary| !summary.off_board_trigger);
     if !no_off_board || cfg!(feature = "paranoid-invariants") {
         #[cfg(feature = "paranoid-invariants")]
         let before = triggered.len();
@@ -3699,6 +3706,18 @@ fn check_triggers_with_view_and_registry(
             check_triggers_in_zone(game, obj_id, trigger_event, view, &mut triggered);
         });
 
+        #[cfg(feature = "paranoid-invariants")]
+        if no_off_board {
+            assert_eq!(before, triggered.len(), "missed off-board trigger");
+        }
+    }
+
+    // A public listener (e.g. a graveyard landfall ability) should not
+    // force a walk of every library on every event.
+    let no_hidden = scan.is_some_and(|summary| !summary.hidden_zone_trigger);
+    if !no_hidden || cfg!(feature = "paranoid-invariants") {
+        #[cfg(feature = "paranoid-invariants")]
+        let before = triggered.len();
         // Explicit functional zones can include hand, library or outside the game.
         // Hand mechanics such as Miracle are the common case.
         // Cards backed by a cryptographic hidden slot are skipped on every peer so
@@ -3707,8 +3726,8 @@ fn check_triggers_with_view_and_registry(
             check_triggers_in_zone(game, obj_id, trigger_event, view, &mut triggered);
         });
         #[cfg(feature = "paranoid-invariants")]
-        if no_off_board {
-            assert_eq!(before, triggered.len(), "missed off-board trigger");
+        if no_hidden {
+            assert_eq!(before, triggered.len(), "missed hidden-zone trigger");
         }
     }
 
@@ -4748,14 +4767,12 @@ pub fn check_delayed_triggers_for_simultaneous_events(
                     let per_event_prevented = trigger_event
                         .downcast::<crate::events::DamagePreventedEvent>()
                         .filter(|_| delayed.prevention_shield.is_some())
-                        .map(|prevented| prevented.amount as i32);
+                        .map(|prevented| i32::try_from(prevented.amount).unwrap_or(i32::MAX));
                     let event_value_amount = per_event_prevented.or_else(|| delayed
                         .prevention_shield
                         .map(|shield_id| {
-                            game.effect_store
-                                .prevention_effects
-                                .prevented_by_shield(shield_id)
-                                as i32
+                            i32::try_from(game.effect_store.prevention_effects.prevented_by_shield(shield_id))
+                                .unwrap_or(i32::MAX)
                         })
                         .or_else(|| delayed.trigger.event_value_amount(trigger_event, &ctx)));
                     let entry = TriggeredAbilityEntry {
@@ -5415,10 +5432,18 @@ pub(crate) fn first_time_this_turn_event(
         game.turn_store.turn_history.simultaneous_batch_start
             .map_or(end, |start| end.min(start))
     };
-    !records
-        .iter()
-        .take(end)
-        .any(|record| trigger_ability.trigger.matches(&record.event, ctx))
+    // "Deals combat damage to a player for the first time" tracks the
+    // source/player pair. A later combat can hit a different player.
+    let recipient = trigger_ability.trigger
+        .downcast_ref::<crate::triggers::ThisDealsCombatDamageToPlayerTrigger>()
+        .and_then(|_| trigger_event.downcast::<crate::events::DamageEvent>())
+        .map(|damage| damage.target);
+    !records.iter().take(end).any(|record| {
+        recipient.is_none_or(|target| {
+            record.event.downcast::<crate::events::DamageEvent>()
+                .is_some_and(|damage| damage.target == target)
+        }) && trigger_ability.trigger.matches(&record.event, ctx)
+    })
 }
 
 pub fn verify_intervening_if(
@@ -5615,6 +5640,37 @@ mod tests {
     #[cfg(ironsmith_runtime_parser_tests)]
     use crate::types::Subtype;
     use crate::zone::Zone;
+
+    #[test]
+    fn phase_rules_graveyard_listener_does_not_force_library_scans() {
+        let mut game = crate::tests::test_helpers::setup_two_player_game();
+        let alice = PlayerId::from_index(0);
+        let mut listener = crate::Ability::triggered(
+            Trigger::spell_cast(None, PlayerFilter::You),
+            vec![Effect::gain_life(2)],
+        );
+        listener.functional_zones = vec![Zone::Graveyard];
+        let definition = CardDefinitionBuilder::new(CardId::new(), "Zone observer")
+            .card_types(vec![CardType::Creature])
+            .with_ability(listener)
+            .build();
+        let grave = game.create_object_from_definition(&definition, alice, Zone::Graveyard);
+        let library = game.create_object_from_definition(&definition, alice, Zone::Library);
+        let spell = game.create_object_from_definition(&definition, alice, Zone::Hand);
+        let event = TriggerEvent::new_with_provenance(
+            SpellCastEvent::new(spell, alice, Zone::Hand),
+            Default::default(),
+        );
+        assert!(!game.board_static_summary().hidden_zone_trigger);
+        let hits = check_triggers(&game, &event);
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].source, grave);
+        game.object_mut(library).unwrap().abilities_mut()[0].functional_zones = vec![Zone::Library];
+        assert!(game.board_static_summary().hidden_zone_trigger);
+        let hits = check_triggers(&game, &event);
+        assert_eq!(hits.len(), 2);
+        assert!(hits.iter().any(|hit| hit.source == library));
+    }
 
     #[test]
     fn zone_trigger_identity_preserves_zone_eligibility_and_branch_mutations() {

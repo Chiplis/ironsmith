@@ -8,7 +8,7 @@ use crate::cards::builders::{
     SubjectVerbEffectAst, TagKey, TargetAst, TextSpan, ZoneMoveActionAst,
 };
 use crate::effect::Value;
-use crate::target::ObjectFilter;
+use crate::target::{ObjectFilter, PlayerFilter};
 use crate::zone::Zone;
 
 fn comma_then_segments(tokens: &[OwnedLexToken]) -> Option<Vec<&[OwnedLexToken]>> {
@@ -199,14 +199,16 @@ pub(super) fn parse_controller_and_defending_player_discard_or_sacrifice(
 
     let moved_tag = crate::tag::CompilerReferenceTag::JointDiscardOrSacrifice.bind();
     Some(vec![EffectAst::TagAffected {
-        effect: Box::new(EffectAst::Coordinated {
-            effects: vec![
-                player_choice(PlayerAst::You),
-                player_choice(PlayerAst::Defending),
-            ],
-            leading_duration: false,
-            result_conjunction: false,
-        }),
+        // A single simultaneous instruction (CR 101.4). The participants
+        // are everyone except noncontrollers who aren't defending.
+        effect: Box::new(EffectAst::ForEach(ForEachEffectAst::ForEachPlayersFiltered {
+            sequential: false,
+            filter: PlayerFilter::excluding(
+                PlayerFilter::Any,
+                PlayerFilter::excluding(PlayerFilter::NotYou, PlayerFilter::Defending),
+            ),
+            effects: vec![player_choice(PlayerAst::That)],
+        })),
         tag: moved_tag,
     }])
 }

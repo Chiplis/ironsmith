@@ -847,42 +847,40 @@ fn compound_optional_payment_actions(effects: &[EffectAst]) -> Option<Vec<Effect
     {
         return Some(effects.to_vec());
     }
-    let [
-        EffectAst::SubjectVerb(SubjectVerbEffectAst {
-            subject: mana_subject,
-            action: SubjectVerbActionAst::Mana(crate::cards::builders::ManaActionAst::PayMana {
-                cost,
-                x_value: None,
-                x_maximum: None,
-                independent_x_choice: false,
-                mana_cost_of: None,
-                instant_speed_window: false,
-            }),
-        }),
-        EffectAst::SubjectVerb(SubjectVerbEffectAst {
-            subject: payment_subject,
-            action: SubjectVerbActionAst::ZoneMoves(
-                ZoneMoveActionAst::Sacrifice {
-                    count: 1,
-                    one_of_referenced_set: false,
-                    ..
-                }
-                | ZoneMoveActionAst::Discard {
-                    count: Value::Fixed(1),
-                    any_number: false,
-                    random: false,
-                    ..
-                },
-            ),
-        }),
-    ] = effects else {
+    // Match either written order, but preserve the original order when
+    // lowering the payment program.
+    let [EffectAst::SubjectVerb(first), EffectAst::SubjectVerb(second)] = effects else {
         return None;
     };
-    // Both components are one optional price. Failure to pay mana
-    // cannot allow the player to discard independently.
-    (!cost.has_x()
-        && matches!(mana_subject.player, PlayerAst::You | PlayerAst::Implicit)
-        && matches!(payment_subject.player, PlayerAst::You | PlayerAst::Implicit))
+    let (mana, payment) = if matches!(first.action, SubjectVerbActionAst::Mana(_)) {
+        (first, second)
+    } else {
+        (second, first)
+    };
+    let SubjectVerbActionAst::Mana(crate::cards::builders::ManaActionAst::PayMana {
+        cost,
+        x_value: None,
+        x_maximum: None,
+        independent_x_choice: false,
+        mana_cost_of: None,
+        instant_speed_window: false,
+    }) = &mana.action else {
+        return None;
+    };
+    let payment_component = matches!(
+        &payment.action,
+        SubjectVerbActionAst::ZoneMoves(
+            ZoneMoveActionAst::Sacrifice { count: 1, one_of_referenced_set: false, .. }
+            | ZoneMoveActionAst::Discard {
+                count: Value::Fixed(1), any_number: false, random: false, ..
+            }
+        ) | SubjectVerbActionAst::LifeResources(
+            crate::cards::builders::LifeResourceActionAst::PayLife { .. }
+        )
+    );
+    (payment_component && !cost.has_x()
+        && matches!(mana.subject.player, PlayerAst::You | PlayerAst::Implicit)
+        && matches!(payment.subject.player, PlayerAst::You | PlayerAst::Implicit))
         .then(|| effects.to_vec())
 }
 

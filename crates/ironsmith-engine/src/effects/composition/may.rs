@@ -320,7 +320,22 @@ impl MayEffect {
             return Ok(None);
         }
         let leading_choice = self.effects.first().and_then(|effect| {
-            effect.downcast_ref::<crate::effects::ChooseObjectsEffect>()
+            if let Some(choose) = effect.downcast_ref::<crate::effects::ChooseObjectsEffect>() {
+                return Some(choose);
+            }
+            // A search followed by disposition and shuffle is commonly
+            // grouped in a sequence. Test access before offering that sequence.
+            let mut first = effect;
+            loop {
+                if let Some(child) = first.transparent_child_effect() {
+                    first = child;
+                } else if let Some(sequence) = first.downcast_ref::<super::SequenceEffect>() {
+                    first = sequence.effects.first()?;
+                } else {
+                    return first.downcast_ref::<crate::effects::ChooseObjectsEffect>()
+                        .filter(|choose| choose.is_search);
+                }
+            }
         });
         let availability = match leading_choice {
             Some(choose) => fixed_choice_availability(choose, game, ctx)?,
@@ -962,14 +977,17 @@ fn execute_may_with_outputs(
         // the action and destination observations of the payment program.
         let output = if effect.pay_as_cost && output.outcome.status.is_success()
             && let [only] = effect.effects.as_slice()
-            && only.downcast_ref::<crate::effects::DiscardEffect>().is_some()
+            && let Some(discard) = only.downcast_ref::<crate::effects::DiscardEffect>()
         {
             let cards = output.outcome.events_of_type::<crate::events::other::CardDiscardedEvent>()
                 .map(|event| event.card).collect::<std::collections::HashSet<_>>();
-            if cards.is_empty() {
+            if cards.is_empty() && !discard.any_number {
                 output
             } else {
                 let mut outcome = output.outcome.clone();
+                if cards.is_empty() {
+                    outcome = outcome.with_execution_fact(ExecutionFact::EmptyOptionalDiscard);
+                }
                 outcome.value = crate::effect::OutcomeValue::Count(cards.len() as i64);
                 if let Some(primary) = outcome.instruction_result.as_mut() {
                     primary.value = outcome.value.clone();
@@ -1048,6 +1066,21 @@ impl MayEffect {
         game: &GameState,
         ctx: &mut ExecutionContext,
     ) -> Result<bool, ExecutionError> {
+        // CR 307.5: nobody has priority during resolution. An instruction
+        // to cast now cannot override an "only as a sorcery" restriction.
+        // A "play" instruction may still allow a land.
+        if let [effect] = self.effects.as_slice()
+            && let Some(cast) = effect.downcast_ref::<crate::effects::CastTaggedEffect>()
+            && !cast.allow_land
+            && !game.effect_store.cant_effects.cast_spells_only_as_sorcery.is_empty()
+        {
+            let caster = crate::effects::helpers::resolve_player_filter_as_chooser(
+                game, &cast.player, ctx,
+            )?;
+            if game.effect_store.cant_effects.cast_spells_only_as_sorcery.contains(&caster) {
+                return Ok(true);
+            }
+        }
         // A single optional control transfer requires both a legal
         // recipient and a legal permanent before offering the choice.
         if !ctx.all_targets_legal
@@ -1137,8 +1170,39 @@ impl MayEffect {
                 Some(filter) => crate::effects::helpers::resolve_player_filter_as_chooser(game, filter, ctx)?,
                 None => ctx.controller,
             };
-            let possible = crate::special_actions::can_pay_non_mana_parts_of_cost_in_context(game, payer, ctx.source, &cost, crate::costs::PaymentReason::Effect, ctx);
+            let possible = if matches!(cost.kind(), ironsmith_core::TotalCostKind::All(parts) if parts.len() > 1) {
+                crate::special_actions::can_potentially_pay_total_cost_in_context_with_view(
+                    game, payer, ctx.source, &cost, crate::costs::PaymentReason::Effect, ctx,
+                    &crate::derived_view::DerivedGameView::new(game),
+                )
+            } else {
+                crate::special_actions::can_pay_non_mana_parts_of_cost_in_context(
+                    game, payer, ctx.source, &cost, crate::costs::PaymentReason::Effect, ctx,
+                )
+            };
             if crate::costs::acknowledged_total_cost(possible)?.is_none() { return Ok(true); }
+        }
+        // A coordinated exile is one choice. Check public, fixed groups
+        // before moving even the first object (which can be the spell itself).
+        if let Some(sequence) = self.effects.first().and_then(|e| e.downcast_ref::<super::SequenceEffect>())
+            && sequence.surface == ironsmith_core::SequenceSurface::Coordinated
+        {
+            for mut effect in &sequence.effects {
+                while let Some(child) = effect.transparent_child_effect() {
+                    effect = child;
+                }
+                if let Some(exile) = effect.downcast_ref::<crate::effects::ExileEffect>()
+                    && let crate::target::ChooseSpec::WithCount(inner, count) = &exile.spec
+                    && count.min > 0
+                    && let crate::target::ChooseSpec::Object(filter) = inner.as_ref()
+                    && filter.zone == Some(crate::zone::Zone::Graveyard)
+                {
+                    let all = crate::target::ChooseSpec::All(filter.clone());
+                    if crate::effects::helpers::resolve_objects_from_spec(game, &all, ctx)?.len() < count.min {
+                        return Ok(true);
+                    }
+                }
+            }
         }
         // A fixed movement of several cards is a single choice. Replacing
         // their destination cannot make the same card available twice.

@@ -1543,6 +1543,23 @@ impl ZoneChangeTrigger {
         }
     }
 
+    /// A narrow negative check on the calculated trigger's filter. Keep
+    /// partial or reordered batches and disjunctions on the full matcher.
+    pub(crate) fn excludes_completed_entry_types(&self, event: &ZoneChangeEvent) -> bool {
+        let filter = &self.object_filter;
+        let [required] = filter.card_types.as_slice() else { return false };
+        event.to == Zone::Battlefield
+            && !filter.type_or_subtype_union
+            && filter.any_of.is_empty()
+            && !filter.match_captured_public_destination
+            && !event.destination_snapshots.is_empty()
+            && event.destination_snapshots.len() == event.destination_objects().len()
+            && event.destination_snapshots.iter().zip(event.destination_objects()).all(|(snapshot, id)| {
+                snapshot.object_id == *id && snapshot.zone == Zone::Battlefield
+                    && !snapshot.card_types.contains(required)
+            })
+    }
+
     // CR 603.6a. Match, count and bind entrants using the same completed-entry
     // characteristics. Later instructions may already have changed the object
     // by the time the trigger queue is drained.
@@ -2255,6 +2272,31 @@ mod tests {
             .power_toughness(PowerToughness::fixed(2, 2))
             .build();
         game.create_object_from_card(&card, owner, zone)
+    }
+
+    #[test]
+    fn phase_rules_entry_type_filter_requires_complete_unambiguous_evidence() {
+        let alice = PlayerId::from_index(0);
+        let first = ObjectId::from_raw(1);
+        let second = ObjectId::from_raw(2);
+        let mut event = ZoneChangeEvent::batch(
+            vec![first, second], Zone::Hand, Zone::Battlefield,
+            EventCause::from_effect(first, alice),
+        );
+        let mut trigger = ZoneChangeTrigger::enters_battlefield(ObjectFilter::land());
+        let mut creature = make_creature_snapshot(first, alice, "Creature");
+        creature.zone = Zone::Battlefield;
+        event.destination_snapshots.push(creature.clone());
+        assert!(!trigger.excludes_completed_entry_types(&event));
+        creature.object_id = second;
+        event.destination_snapshots.push(creature);
+        assert!(trigger.excludes_completed_entry_types(&event));
+        trigger.object_filter.type_or_subtype_union = true;
+        trigger.object_filter.subtypes = vec![crate::types::Subtype::Insect];
+        assert!(!trigger.excludes_completed_entry_types(&event));
+        trigger.object_filter = ObjectFilter::land();
+        event.destination_snapshots[1].card_types.push(CardType::Land);
+        assert!(!trigger.excludes_completed_entry_types(&event));
     }
 
     #[test]

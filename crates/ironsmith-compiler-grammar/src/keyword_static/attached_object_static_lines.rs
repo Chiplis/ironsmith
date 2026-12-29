@@ -1007,10 +1007,11 @@ fn parse_attached_granted_triggered_line(
         ),
         None => trigger,
     };
+    let zones = crate::grammar::functional_zones::granted_trigger_zones(&trigger, &trimmed);
     let parsed = parsed_triggered_ability(
         trigger,
         effects,
-        vec![Zone::Battlefield],
+        zones,
         trigger_surface::parse_trigger_frequency_condition_tokens(&trimmed, max_triggers_per_turn),
         None,
         ReferenceImports::default(),

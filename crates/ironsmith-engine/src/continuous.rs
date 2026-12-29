@@ -1784,11 +1784,18 @@ impl ContinuousEffectManager {
     }
 
     /// CR 400.7a: resolved characteristic/control changes follow a permanent
-    /// spell to the permanent it becomes. Static effects keep their own scope.
-    pub(crate) fn retarget_resolved_permanent_spell(&mut self, old: ObjectId, new: ObjectId) {
+    /// spell to the permanent it becomes. Only perpetual grants follow their
+    /// recipient through other zone changes. Static effects keep their own scope.
+    pub(crate) fn retarget_resolved_effects(
+        &mut self,
+        old: ObjectId,
+        new: ObjectId,
+        resolving_permanent: bool,
+    ) {
         let ids = self
             .effects
             .iter()
+            .filter(|effect| resolving_permanent || effect.duration == Until::Perpetual)
             .filter_map(|effect| {
                 let EffectSourceType::Resolution { locked_targets } = &effect.source_type else {
                     return None;
@@ -1798,7 +1805,9 @@ impl ContinuousEffectManager {
                 .then_some(effect.id)
             })
             .collect::<Vec<_>>();
-        self.retarget_entry_effects(&ids, old, new);
+        if !ids.is_empty() {
+            self.retarget_entry_effects(&ids, old, new);
+        }
     }
 
     /// CR 702.140f: effects that modified a mutating creature spell apply to

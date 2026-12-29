@@ -121,6 +121,7 @@ impl EnterBattlefieldEvent {
     pub(crate) fn plain_entry_shape(&self) -> Option<PlainEntryShape> {
         static DEFAULT_CHOICES: std::sync::OnceLock<String> = std::sync::OnceLock::new();
         let plain = self.creation.is_none()
+            && self.counter_placers.is_empty()
             && self.linked_exile_with_entering.is_empty()
             && self.enters_as_copy_of.is_none()
             && self.copy_followups.is_empty()

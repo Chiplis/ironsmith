@@ -346,6 +346,9 @@ pub enum ManaPaymentWarning {
 /// Lexicographic score. Lower values are preferred in every field.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct ManaPaymentScore {
+    /// Rank survival ahead of saving sources. A legal payment may still use
+    /// the last life when explicitly selected or no safe plan exists.
+    pub leaves_nonpositive_life: bool,
     pub irreversible_cost: u32,
     pub life_paid: u32,
     pub preserved_sources_used: u32,
@@ -357,7 +360,8 @@ pub struct ManaPaymentScore {
 impl ManaPaymentScore {
     /// No ranked alternative can beat this score, so ranking may stop here.
     pub fn reaches_search_floor(self) -> bool {
-        self.irreversible_cost == 0
+        !self.leaves_nonpositive_life
+            && self.irreversible_cost == 0
             && self.life_paid == 0
             && self.preserved_sources_used == 0
             && self.excess_mana == 0

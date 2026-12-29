@@ -913,6 +913,7 @@ pub(super) fn finalize_lowered_card(
         preserve_optional_search_destination(spell_effect);
         strip_terminal_unconsumed_damage_aggregate_id(spell_effect);
         merge_whole_spell_instead_replacement(spell_effect);
+        bind_spell_copy_sources(spell_effect, builder.card_builder.name_ref());
         bind_unattach_to_attached_object(spell_effect);
         hoist_optional_target_declaration(spell_effect);
         distribute_unless_over_tagged_controllers(spell_effect);
@@ -1481,6 +1482,52 @@ fn merge_whole_spell_instead_replacement(program: &mut crate::resolution::Resolu
     last.default_effects = merged;
     let last = program.segments.pop().expect("last segment");
     program.segments = vec![last];
+}
+
+/// A copy instruction in a spell can name a printed card independently
+/// of the spell. Resolve this ambiguity before runtime, when a spell can
+/// itself have been copied or renamed.
+fn bind_spell_copy_sources(program: &mut ResolutionProgram, spell_name: &str) {
+    use crate::effects::{CreateTokenCopyEffect, CreateTokenEffect, ExileEffect, TaggedEffect};
+    use crate::target::SourceReferenceSurface;
+    fn inner(effect: &crate::effect::Effect) -> &crate::effect::Effect {
+        effect.downcast_ref::<TaggedEffect>().map_or(effect, |tag| tag.effect.as_ref())
+    }
+    for segment in &mut program.segments {
+        for action in segment.default_effects.iter_mut().chain(
+            segment.self_replacements.iter_mut().flat_map(|branch| &mut branch.replacement_effects)
+        ) {
+            let Some(copy) = inner(action).downcast_ref::<CreateTokenCopyEffect>() else { continue };
+            if matches!(copy.target.base(), ChooseSpec::Source)
+                && let Some(SourceReferenceSurface::FullName(name)) = copy.target.source_reference_surface()
+                && !spell_name.split(" // ").any(|face| face.to_lowercase() == name.to_lowercase())
+            {
+                let mut copy = copy.clone();
+                copy.catalog_name = Some(name.to_string());
+                let mut replacement = crate::effect::Effect::new(copy);
+                if let Some(tag) = action.downcast_ref::<TaggedEffect>() {
+                    let mut tag = tag.clone();
+                    tag.effect = Box::new(replacement);
+                    replacement = crate::effect::Effect::new(tag);
+                }
+                *action = replacement;
+            }
+        }
+        // "Exile target ... Create ... If ... instead create ...": the
+        // replacement changes what is created, leaving exile unconditional.
+        if let [exile, create] = segment.default_effects.as_slice()
+            && inner(exile).downcast_ref::<ExileEffect>().is_some_and(|e| e.spec.is_target())
+            && inner(create).downcast_ref::<CreateTokenEffect>().is_some()
+        {
+            for branch in &mut segment.self_replacements {
+                if let [instead] = branch.replacement_effects.as_slice()
+                    && inner(instead).downcast_ref::<CreateTokenCopyEffect>().is_some()
+                {
+                    branch.replacement_effects.insert(0, exile.clone());
+                }
+            }
+        }
+    }
 }
 
 /// Rebuild an effect tree bottom-up through the common instruction

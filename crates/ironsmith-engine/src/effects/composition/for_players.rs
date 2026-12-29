@@ -1412,6 +1412,8 @@ impl ForPlayersEffect {
             let group = if let Some(repeat) = action.downcast_ref::<crate::effects::RepeatEffectsEffect>() {
                 sacrifice_choice_pair(&repeat.effects).map(|first| (first, None, Some(&repeat.count)))
             } else if let Some(sequence) = action.downcast_ref::<crate::effects::SequenceEffect>()
+                // "Sacrifices ..., then sacrifices ..." is two actions.
+                && sequence.surface.is_coordinated()
                 && sequence.effects.len() == 4
                 && let Some(first) = sacrifice_choice_pair(&sequence.effects[..2])
                 && let Some(second) = sacrifice_choice_pair(&sequence.effects[2..])
@@ -2481,6 +2483,9 @@ impl ForPlayersActionState {
                     bool,
                     Vec<usize>,
                 )> = Vec::new();
+                // CR 101.4b: choices made earlier in this same APNAP poll
+                // are known before the next player chooses.
+                let mut prior_choices = Vec::new();
                 let mut prepared_programs: Vec<(
                     usize,
                     PlayerObjectTags,
@@ -2981,6 +2986,16 @@ impl ForPlayersActionState {
                                             player_index,
                                         );
                                         with_program_scope(ctx, &scopes, |ctx| {
+                                            if matches!(purpose, crate::effects::EffectExecutionPurpose::Action)
+                                                && let Some(clause) = effect.downcast_ref::<crate::effects::UnlessPaysEffect>()
+                                            {
+                                                let proposal = clause.prepare_player_poll(
+                                                    game, ctx, &mut prior_choices,
+                                                )?;
+                                                return Ok(Some(crate::effects::outcome_recording::record_proposal(
+                                                    proposal, effect.0.result_action(),
+                                                )));
+                                            }
                                             super::prepared_branch::prepare_action_for_purpose(
                                                 effect, purpose, game, ctx,
                                             )

@@ -750,6 +750,29 @@ pub(super) fn prompt_pending_mana_ability_payment(
     mut pending: PendingManaAbility,
     subject: String,
 ) -> Result<GameProgress, GameLoopError> {
+    // CR 602.2b and 601.2b. Announce each alternative before opening
+    // the payment window, including when another payment is suspended.
+    if let Some((index, alternatives)) = get_pips_requiring_announcement(&pending.mana_cost).first() {
+        use crate::decisions::context::{DecisionContext, HybridChoiceContext, HybridOption};
+        let options = alternatives
+            .iter()
+            .enumerate()
+            .map(|(index, symbol)| HybridOption {
+                index,
+                label: format_mana_symbol_for_choice(symbol),
+                symbol: *symbol,
+            })
+            .collect();
+        let ctx = HybridChoiceContext::new(
+            pending.activator,
+            Some(pending.source),
+            subject,
+            index + 1,
+            options,
+        );
+        state.pending_mana_ability = Some(pending);
+        return Ok(GameProgress::NeedsDecisionCtx(DecisionContext::HybridChoice(ctx)));
+    }
     let refining_existing_plan = pending.pending_mana_payment.is_some();
     let spend_policy =
         game.mana_spend_policy_with_reason(pending.activator, Some(pending.source), pending.payment_reason);
@@ -809,6 +832,11 @@ pub(super) fn prompt_pending_mana_ability_payment(
         })
         .with_completed_prefix_from(pending.pending_mana_payment.as_ref()),
     );
+    if let Some(declaration) = state.mana_ability_declaration.take()
+        && let Some(payment) = pending.pending_mana_payment.as_mut()
+    {
+        payment.activation_declaration = Some(declaration);
+    }
     state.pending_mana_ability = Some(pending);
     Ok(GameProgress::NeedsDecisionCtx(
         crate::decisions::context::DecisionContext::ManaPayment(
@@ -1357,6 +1385,12 @@ fn apply_mana_payment_plan_response_inner(
     use crate::mana_payment::ManaPaymentResponse;
     game.refresh_continuous_state().map_err(crate::effects::ExecutionError::ContinuousDiscovery)?;
 
+    if state.mana_ability_declaration.is_some() && !matches!(response, ManaPaymentResponse::Cancel) {
+        return Err(GameLoopError::InvalidState(
+            "Announce the mana ability's hybrid cost before paying".into(),
+        ));
+    }
+
     if let ManaPaymentResponse::Activate {
         source,
         ability_index,
@@ -1433,6 +1467,7 @@ fn apply_mana_payment_plan_response_inner(
         ));
     }
     if matches!(response, ManaPaymentResponse::Cancel) {
+        state.mana_ability_declaration = None;
         let canceled = state.pending_mana_ability.take();
         let canceled_provenance = canceled.as_ref().map(|pending| pending.provenance);
         if let Some(mut child) = canceled {
@@ -2216,6 +2251,14 @@ pub(super) fn apply_optional_costs_response(
                 "optional-cost response contains an invalid choice".to_string(),
             ));
         }
+        if !super::priority_cast::optional_cost_allows_chosen_modes(
+            game, &pending, &optional_costs[index],
+        ) {
+            state.rollback_action(game);
+            return Err(GameLoopError::ActionCancelled(
+                "optional cost conflicts with the announced modes".to_string(),
+            ));
+        }
         let total = announced_counts.entry(index).or_default();
         *total = total.saturating_add(times);
         if !optional_costs[index].repeatable && *total > 1 {
@@ -2354,6 +2397,23 @@ pub(super) fn apply_hybrid_choice_response(
     choice: usize,
     decision_maker: &mut impl DecisionMaker,
 ) -> Result<GameProgress, GameLoopError> {
+    if let Some(pending) = state.pending_mana_ability.as_ref() {
+        let mut pips = pending.mana_cost.pips().to_vec();
+        let pip = pips.iter_mut().find(|pip| pip.len() > 1).ok_or_else(|| {
+            GameLoopError::InvalidState("No pending mana ability hybrid choice".into())
+        })?;
+        let symbol = *pip.get(choice).ok_or_else(|| {
+            GameLoopError::InvalidState("Invalid mana ability hybrid choice".into())
+        })?;
+        *pip = vec![symbol];
+        let mut pending = state.pending_mana_ability.take().expect("checked above");
+        pending.mana_cost = pending.mana_cost.with_pips(pips);
+        let subject = game.object(pending.source)
+            .map(|o| format!("{}'s ability", o.name))
+            .unwrap_or_else(|| "ability".into());
+        return prompt_pending_mana_ability_payment(game, state, pending, subject);
+    }
+
     // Check if this is for a pending cast (spell) or pending activation (ability)
     if let Some(mut pending) = state.pending_cast.take() {
         if let Err(err) = apply_next_hybrid_choice(
@@ -2888,15 +2948,20 @@ pub(super) fn apply_next_cost_choice_response(
     }
 
     let cost_index = choice.saturating_sub(usize::from(has_mana_option));
-    if cost_index >= pending.remaining_cost_steps.len() {
+    let indices = spell_cost_indices(&pending.remaining_cost_steps);
+    let Some(&index) = indices.get(cost_index) else {
         return Err(GameLoopError::InvalidState(format!(
             "Invalid spell next-cost choice: {} >= {}",
             cost_index,
-            pending.remaining_cost_steps.len()
+            indices.len()
         )));
-    }
-
-    pending.remaining_cost_steps.swap(0, cost_index);
+    };
+    let width = if spell_cost_pair(&pending.remaining_cost_steps[index..]) {
+        2
+    } else {
+        1
+    };
+    pending.remaining_cost_steps[..index + width].rotate_right(width);
     pending.stage = CastStage::ProcessingCosts;
     continue_spell_cost_payment(game, trigger_queue, state, pending, decision_maker)
 }

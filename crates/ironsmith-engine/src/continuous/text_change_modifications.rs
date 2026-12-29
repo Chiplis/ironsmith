@@ -81,7 +81,7 @@ pub(crate) fn rewrite_until_words(until: &Until, change: TextChange) -> Result<U
             check(predicate);
             until.clone()
         }
-        Until::Forever | Until::EndOfTurn | Until::EndOfTurnOrAnyPlayerRolls { .. }
+        Until::Forever | Until::Perpetual | Until::EndOfTurn | Until::EndOfTurnOrAnyPlayerRolls { .. }
         | Until::YourNextTurn | Until::YourNextTurnEnd | Until::YourNextUpkeep
         | Until::YourNextUpkeepEnd
         | Until::ControllersNextUntapStep | Until::NextEndStep | Until::YourNextEndStep | Until::EndOfCombat

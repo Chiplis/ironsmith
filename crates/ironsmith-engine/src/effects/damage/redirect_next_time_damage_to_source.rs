@@ -33,6 +33,13 @@ struct DamageSourceToSpecificTargetMatcher {
 }
 
 impl ReplacementMatcher for DamageSourceToSpecificTargetMatcher {
+    fn referenced_objects(&self, objects: &mut Vec<crate::ids::ObjectId>) {
+        objects.extend(self.source.specific_object());
+        if let RedirectDamageRecipient::Specific(DamageTarget::Object(id)) = self.recipient {
+            objects.push(id);
+        }
+    }
+
     fn ignores_event_amount(&self) -> bool {
         true
     }

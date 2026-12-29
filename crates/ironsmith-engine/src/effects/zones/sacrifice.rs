@@ -302,6 +302,43 @@ pub struct SacrificeEffect {
 }
 
 impl SacrificeEffect {
+    pub(crate) fn mana_value_is_x(filter: &ObjectFilter) -> bool {
+        matches!(&filter.mana_value, Some(crate::filter::Comparison::EqualExpr(value))
+            if matches!(value.as_ref(), Value::X))
+    }
+
+    /// For "sacrifice a creature with mana value X", the domain of X is
+    /// the actual set of payable mana values, not the number of creatures.
+    pub(crate) fn sacrifice_mana_values(
+        game: &GameState,
+        source: ObjectId,
+        payer: PlayerId,
+        filter: &ObjectFilter,
+    ) -> Vec<u32> {
+        let mut values = Vec::new();
+        let cause = crate::events::cause::EventCause::from_cost(source, payer);
+        for &id in &game.battlefield {
+            let Some(object) = game.object(id) else {
+                continue;
+            };
+            if game.controller_of(object) != payer {
+                continue;
+            }
+            let x = crate::filter::object_current_mana_value(game, id);
+            let ctx = game
+                .filter_context_for(payer, Some(source))
+                .with_x_value(Some(x));
+            if filter.matches(object, &ctx, game)
+                && game.can_be_sacrificed_with_cause(id, &cause)
+                && !game.player_cant_sacrifice_object_to_cast_or_activate(payer, id)
+                && !values.contains(&x)
+            {
+                values.push(x);
+            }
+        }
+        values
+    }
+
     /// Create a new sacrifice effect.
     pub fn new(filter: ObjectFilter, count: impl Into<Value>, player: PlayerFilter) -> Self {
         Self {
@@ -493,10 +530,14 @@ impl crate::effects::CostCapability for SacrificeEffect {
     }
 
     fn references_cost_x(&self) -> bool {
-        self.count == Value::X
+        self.count == Value::X || Self::mana_value_is_x(&self.filter)
     }
 
     fn max_cost_x(&self, game: &GameState, source: ObjectId, controller: PlayerId) -> Option<u32> {
+        if Self::mana_value_is_x(&self.filter) {
+            return Self::sacrifice_mana_values(game, source, controller, &self.filter)
+                .into_iter().max();
+        }
         if !self.references_cost_x() {
             return None;
         }
@@ -719,6 +760,16 @@ impl crate::effects::SimultaneousEffectProposal for SacrificeProposal {
 }
 
 impl SacrificeEffect {
+    pub(crate) fn choose_for_payment(
+        &self,
+        game: &mut GameState,
+        ctx: &mut ExecutionContext,
+        payer: PlayerId,
+        count: usize,
+    ) -> Result<Vec<ObjectId>, ExecutionError> {
+        choose_objects_to_sacrifice(game, ctx, payer, &self.filter, count)
+    }
+
     /// Choose this player's sacrifices against immutable pre-action state.
     fn prepare_proposal(
         &self,

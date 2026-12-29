@@ -1821,33 +1821,45 @@ fn multi_zone_search_destination_effects(
 ) -> Vec<EffectAst> {
     let searched_tag = crate::tag::CompilerReferenceTag::SearchedMultiZone.bind();
     vec![
-        EffectAst::ObjectChoices(ObjectChoiceEffectAst::ChooseObjectsAcrossZones {
-            optional_search_zones: false,
-            filter: shape.filter.clone(),
-            count: shape.count,
-            count_value: None,
-            player: PlayerAst::You,
-            tag: searched_tag.clone(),
-            zones: shape.zones.clone(),
-            search_mode: Some(shape.search_mode),
-        }),
-        EffectAst::subject_verb_reveal_tagged(searched_tag.clone()),
-        EffectAst::ForEach(ForEachEffectAst::ForEachTagged {
-            tag: searched_tag.clone(),
-            effects: vec![EffectAst::subject_verb_move_to_zone(
-                TargetAst::Tagged(searched_tag, None),
-                destination,
-                false,
-                ReturnControllerAst::Preserve,
-                false,
-                None,
+        // "Search ..., reveal them, and put them ..." is one coordinated
+        // instruction. Its result includes the search event even when no
+        // card was found and the final movement did nothing.
+        EffectAst::Coordinated {
+            leading_duration: false,
+            result_conjunction: false,
+            effects: vec![
+                EffectAst::ObjectChoices(ObjectChoiceEffectAst::ChooseObjectsAcrossZones {
+                    optional_search_zones: shape.optional_search_zones,
+                    filter: shape.filter.clone(),
+                    count: shape.count,
+                    count_value: None,
+                    player: PlayerAst::You,
+                    tag: searched_tag.clone(),
+                    zones: shape.zones.clone(),
+                    search_mode: Some(shape.search_mode),
+                }),
+                EffectAst::subject_verb_reveal_tagged(searched_tag.clone()),
+                EffectAst::ForEach(ForEachEffectAst::ForEachTagged {
+                    tag: searched_tag.clone(),
+                    effects: vec![EffectAst::subject_verb_move_to_zone(
+                        TargetAst::Tagged(searched_tag, None),
+                        destination,
+                        false,
+                        ReturnControllerAst::Preserve,
+                        false,
+                        None,
+                    )],
+                }),
+            ],
+        },
+        EffectAst::Conditionals(ConditionalEffectAst::IfResult {
+            predicate: IfResultPredicate::SearchedLibrary,
+            effects: vec![EffectAst::subject_verb(
+                SubjectVerbRoleAst::LibraryOwner,
+                PlayerAst::You,
+                SubjectVerbActionAst::Library(LibraryActionAst::ShuffleLibrary),
             )],
         }),
-        EffectAst::subject_verb(
-            SubjectVerbRoleAst::LibraryOwner,
-            PlayerAst::You,
-            SubjectVerbActionAst::Library(LibraryActionAst::ShuffleLibrary),
-        ),
     ]
 }
 

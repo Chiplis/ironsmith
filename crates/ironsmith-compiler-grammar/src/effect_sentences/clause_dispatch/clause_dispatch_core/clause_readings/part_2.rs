@@ -90,7 +90,11 @@ pub(super) fn read_leading_may_additional_land_plays(
                 && effect_tokens.len() > 3
             {
                 let stripped = &effect_tokens[..effect_tokens.len() - 3];
-                if let Some(to_idx) = stripped.iter().rposition(|token| token.matches_word("to"))
+                // "put ... on target ... of their choice" delegates the
+                // target in the same way as "deal ... to target ...".
+                if let Some(to_idx) = stripped.iter().rposition(|token| {
+                    token.matches_word("to") || token.matches_word("on")
+                })
                     && stripped[to_idx + 1..]
                         .iter()
                         .any(|token| token.matches_word("target"))

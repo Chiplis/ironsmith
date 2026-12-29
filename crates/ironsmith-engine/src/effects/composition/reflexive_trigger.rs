@@ -264,11 +264,12 @@ impl ReflexiveTriggerEffect {
         ctx: &mut ExecutionContext,
         outcome: EffectOutcome,
     ) -> Result<EffectOutcome, ExecutionError> {
-        // "Mill N cards. When you do" requires completing the mill.
-        // A partial mill still publishes its actual cards to other consumers.
+        // A partial mill or an accepted zero-card discard does not trigger
+        // "when you do". Preserve the original result for other consumers.
         if matches!(self.predicate, EffectPredicate::Happened)
             && outcome.instruction_result().has_execution_fact(|fact|
-                matches!(fact, crate::effect::ExecutionFact::IncompleteMill))
+                matches!(fact, crate::effect::ExecutionFact::IncompleteMill
+                    | crate::effect::ExecutionFact::EmptyOptionalDiscard))
         {
             return Ok(EffectOutcome::resolved());
         }

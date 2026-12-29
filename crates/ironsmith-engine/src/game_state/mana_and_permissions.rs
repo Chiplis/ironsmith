@@ -423,6 +423,10 @@ impl GameState {
                     .into_iter()
                     .flat_map(|alternative| alternative.token_copy_choice_alternatives(game))
                     .collect();
+                // A decline is meaningful only when a legal choice exists.
+                if alternatives.is_empty() {
+                    continue;
+                }
                 for alternative in alternatives {
                     self.effect_store
                         .replacement_effects
@@ -1954,7 +1958,7 @@ impl GameState {
             .insert(stack_id, snapshot);
     }
 
-    fn with_active_battlefield_static_abilities<T>(
+    pub(crate) fn with_active_battlefield_static_abilities<T>(
         &self,
         f: impl FnMut(ObjectId, PlayerId, &crate::static_abilities::StaticAbility) -> Option<T>,
     ) -> Option<T> {
@@ -3795,6 +3799,7 @@ impl GameState {
         x_value: u32,
         pip_index: usize,
         units: &[PayableManaUnit],
+        spend_threshold: Option<(crate::mana::ManaSymbol, usize)>,
         used: &mut [bool],
         selected: &mut Vec<ManaPipCommit>,
         life_to_pay: u32,
@@ -3908,6 +3913,7 @@ impl GameState {
                     x_value,
                     pip_index + 1,
                     units,
+                    spend_threshold,
                     used,
                     selected,
                     life_to_pay.saturating_add(amount as u32),
@@ -3927,17 +3933,26 @@ impl GameState {
             // plan for a combined cost already visits colored pips first;
             // this ordering covers effects such as "pay {2}" followed by a
             // spell whose printed cost still needs {U}{U}.
-            let mut unit_indices = units
-                .iter()
-                .enumerate()
-                .filter(|(_, unit)| unit.symbol == ManaSymbol::Colorless)
-                .collect::<Vec<_>>();
-            unit_indices.extend(
-                units
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, unit)| unit.symbol != ManaSymbol::Colorless),
-            );
+            // A spell with a color-dependent self-replacement (adamant)
+            // wants that color until the threshold is met. This is only a
+            // search order: normal restrictions and backtracking still apply.
+            let preferred = spend_threshold.and_then(|(symbol, target)| {
+                let spent = selected.iter().filter(|payment| matches!(
+                    payment, ManaPipCommit::ManaUnit { index, .. } if units[*index].symbol == symbol
+                )).count();
+                (spent < target).then_some(symbol)
+            });
+            let matching = |symbol| {
+                units.iter().enumerate().filter(move |(_, unit)| unit.symbol == symbol)
+            };
+            let unit_indices = preferred
+                .filter(|symbol| *symbol != ManaSymbol::Colorless)
+                .into_iter()
+                .flat_map(matching)
+                .chain(matching(ManaSymbol::Colorless))
+                .chain(units.iter().enumerate().filter(|(_, unit)| {
+                    unit.symbol != ManaSymbol::Colorless && Some(unit.symbol) != preferred
+                }));
             // Swapping indistinguishable pool units cannot change payment or
             // its continuation. Keep provenance/restriction indices distinct:
             // those can change receipts and subsequent legal actions.
@@ -3969,6 +3984,7 @@ impl GameState {
                     x_value,
                     pip_index + 1,
                     units,
+                    spend_threshold,
                     used,
                     selected,
                     life_to_pay,
@@ -4046,6 +4062,29 @@ impl GameState {
         if units.len() < minimum_mana_units {
             return None;
         }
+        let spend_threshold = if reason == crate::costs::PaymentReason::CastSpell
+            && cost.required_actual_payment().is_none()
+            && cost.required_x_allocation().is_none()
+            && let Some(program) = source
+                .and_then(|id| self.object(id))
+                .and_then(|object| object.spell_effect.as_ref())
+        {
+            program.segments.iter()
+                .flat_map(|segment| &segment.self_replacements)
+                .find_map(|branch| match &branch.condition {
+                    crate::effect::Condition::ManaSpentToCastThisSpellAtLeast {
+                        amount,
+                        symbol: Some(symbol),
+                    } if *amount as usize <= pips.len()
+                        && units.iter().filter(|unit| unit.symbol == *symbol).count() >= *amount as usize =>
+                    {
+                        Some((*symbol, *amount as usize))
+                    }
+                    _ => None,
+                })
+        } else {
+            None
+        };
         let mut used = vec![false; units.len()];
         let mut selected = Vec::new();
         let plan = self.search_mana_payment_plan(
@@ -4057,6 +4096,7 @@ impl GameState {
             x_value,
             0,
             &units,
+            spend_threshold,
             &mut used,
             &mut selected,
             0,
@@ -5417,6 +5457,17 @@ impl GameState {
         };
         let identity = self.commander_object_color_identity(object);
         let printed = object.card;
+        let stable_id = object.stable_id;
+        if let Some(color) = self.chosen_color(card_object)
+            && object.abilities.iter().any(|ability| matches!(
+                &ability.kind,
+                crate::ability::AbilityKind::Static(ability)
+                    if matches!(ability.pregame_action_kind(),
+                        Some(crate::static_abilities::PregameActionKind::ChooseColor))
+            ))
+        {
+            self.commander_tracking_mut().pregame_colors.insert(stable_id, color);
+        }
         if let Some(player) = self.player_mut(owner) {
             player
                 .commander_color_identities
@@ -6201,7 +6252,13 @@ impl GameState {
         // independent source of static, replacement or triggered abilities.
         let mut ids: Vec<_> = self.objects.keys().copied().filter(|id| {
             let Some(object) = self.object(*id) else { return false };
-            if object.zone != Zone::Battlefield || self.battlefield.contains(id) {
+            // Token creation changes object membership repeatedly. Without
+            // merged components, no object needs a battlefield membership
+            // search (a linear scan for each permanent).
+            if self.commander_tracking.merged_permanents.is_empty()
+                || object.zone != Zone::Battlefield
+                || self.battlefield.contains(id)
+            {
                 return true;
             }
             !self.commander_tracking.merged_permanents.iter().any(|(host, group)| {

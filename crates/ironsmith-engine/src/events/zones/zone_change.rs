@@ -30,6 +30,9 @@ pub struct ZoneChangeEvent {
     pub to: Zone,
     /// What caused this zone change (effect, cost, SBA, game rule, etc.)
     pub cause: EventCause,
+    /// An instruction can name a player other than the source's controller
+    /// to put a card onto the battlefield, even under a third player's control.
+    pub putting_player: Option<PlayerId>,
     /// Snapshot of the object's state before the zone change (for LKI).
     /// For batch events, this is the snapshot of the first/primary object.
     pub snapshot: Option<ObjectSnapshot>,
@@ -60,6 +63,7 @@ impl ZoneChangeEvent {
             from,
             to,
             cause,
+            putting_player: None,
             snapshots: snapshot.iter().cloned().collect(),
             snapshot,
             object_tags: HashMap::new(),
@@ -83,6 +87,7 @@ impl ZoneChangeEvent {
             from,
             to,
             cause,
+            putting_player: None,
             snapshots: snapshot.iter().cloned().collect(),
             snapshot,
             object_tags: HashMap::new(),
@@ -111,6 +116,7 @@ impl ZoneChangeEvent {
             from,
             to,
             cause,
+            putting_player: None,
             snapshot,
             snapshots,
             object_tags: HashMap::new(),
@@ -224,6 +230,7 @@ impl ZoneChangeEvent {
                 from: self.from,
                 to: self.to,
                 cause: self.cause.clone(),
+                putting_player: self.putting_player,
                 snapshots: snapshot.iter().cloned().collect(),
                 snapshot,
                 object_tags: self.object_tags.clone(),

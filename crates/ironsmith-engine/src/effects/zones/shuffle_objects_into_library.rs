@@ -203,8 +203,13 @@ fn prepare_shuffle_objects_action_from_ids(
     players_to_shuffle.sort_by_key(|p| seat(*p));
     Ok(PreparedShuffleObjectsAction {
         missing_required_card: objects.is_empty()
-            && effect.target.count().min > 0
-            && matches!(effect.target.base(), ChooseSpec::Object(filter) if filter.zone == Some(Zone::Hand)),
+            && match effect.target.base() {
+                ChooseSpec::Source => true,
+                ChooseSpec::Object(filter) => {
+                    filter.zone == Some(Zone::Hand) && effect.target.count().min > 0
+                }
+                _ => false,
+            },
         shuffler: shuffler(effect, game, ctx)?,
         objects,
         players_to_shuffle,
@@ -395,9 +400,9 @@ impl ShuffleObjectsIntoLibraryProposal {
             }
             receipts.push(((object_id, receipt), ranges));
         }
-        // A mandatory card selection from an empty hand was impossible.
-        // A library shuffle event cannot satisfy the card-movement cost
-        // in a subsequent "if you do" clause.
+        // CR 701.24c still calls for shuffling the library when a specific
+        // object is missing. That shuffle alone cannot pay the card-movement
+        // cost for a subsequent "if you do" clause.
         let mut original = if self.prepared.missing_required_card {
             EffectOutcome::impossible()
         } else if moved_ids.is_empty() {

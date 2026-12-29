@@ -320,6 +320,11 @@ pub fn lower_parsed_modal(
                     {
                         crate::cost::OptionalCostRef::new(crate::cost::OptionalCostKind::Additional)
                     }
+                    crate::effect::Condition::ThisSpellPaidLabel(label)
+                        if label.kind == crate::cost::OptionalCostKind::Teamwork =>
+                    {
+                        label.clone()
+                    }
                     _ => return None,
                 };
                 let (min_modes, max_modes) = match selection {

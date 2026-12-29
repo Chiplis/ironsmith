@@ -307,6 +307,9 @@ impl GameState {
                 if let Some(owner) = restarted.player_mut(card.owner) {
                     owner.add_commander(commander_identity);
                 }
+                if let Some(&color) = self.commander_tracking.pregame_colors.get(&card.stable_id) {
+                    restarted.commander_tracking_mut().pregame_colors.insert(card.stable_id, color);
+                }
                 restarted.record_commander_color_identity(card.owner, commander_identity, new_id);
             }
             if card.is_vanguard {

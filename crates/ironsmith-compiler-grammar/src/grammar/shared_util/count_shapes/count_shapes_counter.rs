@@ -15,7 +15,6 @@ pub(super) fn is_source_counter_reference(words: &[&str]) -> bool {
     exact_one_of(
         words,
         &[
-            &["it"],
             // Oracle's gendered object pronouns name the legendary source
             // ("the number of +1/+1 counters on him", Red Hulk).
             &["him"],
@@ -36,6 +35,7 @@ pub(super) fn is_tagged_counter_reference(words: &[&str]) -> bool {
     exact_one_of(
         words,
         &[
+            &["it"],
             &["that"],
             &["that", "card"],
             &["that", "creature"],

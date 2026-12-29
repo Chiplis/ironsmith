@@ -352,8 +352,8 @@ impl crate::effects::SimultaneousEffectProposal for TokenProposal {
             ctx,
         )?;
         if ctx.decision_maker.awaiting_choice() { return Ok(()); }
-        if ctx.pending_entry_attachment.is_some()
-            && let crate::events::processing::PreparedTokenCreation::Proceed { event, provenance, .. } = &mut prepared
+        if let crate::events::processing::PreparedTokenCreation::Proceed { event, provenance, .. } = &mut prepared
+            && (ctx.pending_entry_attachment.is_some() || super::lifecycle::includes_aura(event))
         {
             super::resources::reserve_token_batch(game, event)?;
             let registration_id = event.token.as_ref().map(|object| object.id).unwrap_or(ctx.source);

@@ -2261,6 +2261,16 @@ where
                         ).max(0) as u32)
                     }).fold(0u32, u32::saturating_add)
                 } else { 0 };
+                // CR 107.3b: a fixed price replacing the printed X cost
+                // still binds X to zero for targets unless the text defines X.
+                let bind_x = effective_cost.as_ref().is_some_and(|cost| cost.has_x())
+                    || (proposal.x_value.is_none()
+                        && proposal.mana_cost.as_ref().is_some_and(|cost| cost.has_x())
+                        && !proposal.abilities.iter().any(|ability| {
+                            ability.functional_zones.contains(&Zone::Stack)
+                                && matches!(&ability.kind, AbilityKind::Static(rule)
+                                    if rule.this_spell_x_definition_value().is_some())
+                        }));
                 for x_value in 0..=max_x.saturating_add(target_discount) {
                     // Paying a larger X never takes less mana, so X = 0 decides
                     // whether this proposal can be afforded at all. Larger values are
@@ -2332,7 +2342,7 @@ where
                         break;
                     }
 
-                    if !effective_cost.as_ref().is_some_and(|cost| cost.has_x()) {
+                    if !bind_x {
                         if predicate(
                             hypothetical,
                             &proposal,
@@ -4311,6 +4321,40 @@ pub(crate) fn payment_requires_stateful_sources(game: &GameState, player: Player
     }
 }
 
+// CR 702.66: a card exiled for a separate cost cannot also pay a
+// generic pip. Keep the preview on the same reservation path as payment.
+fn reserve_graveyard_exile_costs(
+    game: &GameState,
+    spell: &crate::object::Object,
+    request: &mut crate::mana_payment::ManaPaymentRequest,
+) {
+    let Some(player) = game.player(request.payer) else { return };
+    let context = game.filter_context_for(request.payer, Some(spell.id));
+    for cost in spell.additional_cost.non_mana_costs() {
+        let Some(mut effect) = cost.effect_ref() else { continue };
+        while let Some(inner) = effect.downcast_ref::<crate::effects::WithIdEffect>() {
+            effect = &inner.effect;
+        }
+        let Some(exile) = effect.downcast_ref::<crate::effects::ExileEffect>() else { continue };
+        let ChooseSpec::Object(filter) = exile.spec.base() else { continue };
+        if filter.zone != Some(Zone::Graveyard)
+            || filter.owner != Some(crate::target::PlayerFilter::You)
+        {
+            continue;
+        }
+        let mut count = exile.spec.count().min;
+        for &id in &player.graveyard {
+            if count == 0 { break; }
+            if id != spell.id && !request.reserved_graveyard_sources.contains(&id)
+                && game.object(id).is_some_and(|object| filter.matches(object, &context, game))
+            {
+                request.reserved_graveyard_sources.push(id);
+                count -= 1;
+            }
+        }
+    }
+}
+
 fn mana_cost_can_be_paid_with_view_at_x(
     game: &GameState,
     player: PlayerId,
@@ -4368,6 +4412,12 @@ fn mana_cost_can_be_paid_with_view_at_x(
         )
         .with_spend_policy(game.mana_spend_policy_for_cast(player, Some(spell_id)));
         request.x_value = x_value;
+        if let Some(spell) = game.object(spell_id)
+            && !spell.additional_cost.is_free()
+            && spell_has_delve(game, spell)
+        {
+            reserve_graveyard_exile_costs(game, spell, &mut request);
+        }
         // K'rrik's "pay 2 life rather than {B}" applies to this proof as it
         // does to the real cast request (priority_cast).
         request.life_payments = view.player_mana_life_payments_for_cost(
@@ -5127,7 +5177,8 @@ pub(crate) fn can_cast_spell_with_context(
     let commander_tax_life = commander_tax_life_payment_amount(game, spell, spell.zone);
     let mut additional_costs = spell_for_checks.additional_non_mana_costs();
     if spell.zone != Zone::Stack
-        && matches!(casting_method.origin_method(), CastingMethod::FaceDownPlayFrom { .. })
+        && matches!(casting_method.origin_method(), CastingMethod::FaceDownPlayFrom { .. }
+            | CastingMethod::PlayFrom { use_alternative: Some(_), .. })
         && matches!(casting_method, CastingMethod::ExactPermission { .. })
     {
         let Ok(Some(grant)) = crate::alternative_cast::play_permission::resolve_method(
@@ -5136,6 +5187,9 @@ pub(crate) fn can_cast_spell_with_context(
         if let Some(cost) = crate::alternative_cast::play_permission::face_down_permission_cost(&grant) {
             additional_costs.extend(cost.non_mana_costs().cloned());
         }
+        additional_costs.extend_from_slice(
+            crate::alternative_cast::play_permission::printed_price_additional_costs(&grant),
+        );
     }
     // CR 601.2f-h / 119.4: a zone permission's selected price ("pay life
     // equal to its mana value rather than pay its mana cost" — Valgavoth,
@@ -6553,6 +6607,83 @@ pub(crate) fn can_cast_with_alternative_with_context(
     true
 }
 
+/// CR 601.2g precedes payment of nonmana costs. Verify that an eligible
+/// mana ability actually unlocks the blocked payment on a private copy.
+/// A sacrifice ability can have multiple legal payments with different
+/// consequences, so try each controlled permanent as its first choice.
+pub(super) fn mana_activation_unlocks_cost(
+    game: &GameState,
+    player: PlayerId,
+    changes_state: impl Fn(&crate::costs::Cost) -> bool,
+    choose_sacrifice: bool,
+    payable: impl Fn(&GameState) -> bool,
+) -> bool {
+    struct Prefer(ObjectId);
+    impl crate::decision::DecisionMaker for Prefer {
+        fn decide_objects(
+            &mut self,
+            _: &GameState,
+            ctx: &crate::decisions::context::SelectObjectsContext,
+        ) -> Vec<ObjectId> {
+            let mut ids: Vec<_> = ctx
+                .candidates
+                .iter()
+                .filter(|o| o.legal)
+                .map(|o| o.id)
+                .collect();
+            ids.sort_by_key(|id| *id != self.0);
+            ids.truncate(ctx.min);
+            ids
+        }
+    }
+    let controlled = |id: &&ObjectId| {
+        game.object(**id)
+            .is_some_and(|o| game.controller_of(o) == player)
+    };
+    let view = DerivedGameView::new(game);
+    for &id in game.battlefield.iter().filter(controlled) {
+        let Some(abilities) = game.current_abilities_shared(id) else {
+            continue;
+        };
+        for (index, ability) in abilities.iter().enumerate() {
+            let crate::ability::AbilityKind::Activated(a) = &ability.kind else {
+                continue;
+            };
+            if !a.is_runtime_mana_ability(game, id, player)
+                || !a.mana_cost.costs().iter().any(&changes_state)
+                || crate::special_actions::can_activate_mana_ability_check_with_view(
+                    game, player, id, index, ability, &view, None,
+                )
+                .is_err()
+            {
+                continue;
+            }
+            let attempt = |dm: &mut dyn crate::decision::DecisionMaker| {
+                let mut trial = game.clone();
+                crate::special_actions::perform_activate_mana_ability(
+                    &mut trial, player, id, index, dm,
+                )
+                .is_ok()
+                    && trial.refresh_continuous_state().is_ok()
+                    && payable(&trial)
+            };
+            if choose_sacrifice {
+                if game
+                    .battlefield
+                    .iter()
+                    .filter(controlled)
+                    .any(|&candidate| attempt(&mut Prefer(candidate)))
+                {
+                    return true;
+                }
+            } else if attempt(&mut crate::decision::SelectFirstDecisionMaker) {
+                return true;
+            }
+        }
+    }
+    false
+}
+
 pub(crate) fn can_pay_non_mana_cost_sequence_for_cast(
     game: &GameState,
     player: PlayerId,
@@ -6566,10 +6697,37 @@ pub(crate) fn can_pay_non_mana_cost_sequence_for_cast(
     if payable(game) {
         return true;
     }
-    // CR 601.2g precedes payment of nonmana costs. A creature required
-    // to be tapped when returned may still be untapped at announcement.
-    // Witness the mana activation rather than weakening the return filter.
     let components = total.costs();
+    // Sacrificing a permanent for mana may remove a sacrifice prohibition.
+    let sacrifices = |cost: &crate::costs::Cost| {
+        cost.is_sacrifice_self()
+            || cost
+                .effect_ref()
+                .map(crate::cost::payment_action)
+                .is_some_and(|effect| {
+                    effect
+                        .downcast_ref::<crate::effects::SacrificeEffect>()
+                        .is_some()
+                        || effect
+                            .downcast_ref::<ironsmith_core::SacrificePlayerEffect>()
+                            .is_some()
+                })
+    };
+    if components.iter().any(sacrifices)
+        && game
+            .object(source)
+            .is_some_and(|spell| spell.mana_cost.is_some())
+        && game.battlefield.iter().any(|&id| {
+            game.object(id).is_some_and(|object| {
+                game.controller_of(object) == player && !game.can_be_sacrificed(id)
+            })
+        })
+        && mana_activation_unlocks_cost(game, player, sacrifices, true, payable)
+    {
+        return true;
+    }
+    // A creature required to be tapped when returned may still be untapped
+    // at announcement. Witness the activation instead of relaxing the filter.
     if !components.iter().enumerate().any(|(idx, cost)| {
         matches!(cost.processing_mode(),
             crate::costs::CostProcessingMode::ReturnToHandTarget { filter } if filter.tapped
@@ -7614,6 +7772,28 @@ impl SpellCostModifierTotals {
     /// as two independent W/U/B pips without also inventing WW/UU/BB.
     pub(crate) fn apply_options(self, cost: &crate::mana::ManaCost) -> Vec<crate::mana::ManaCost> {
         use crate::mana::ManaCost;
+        // CR 601.2b precedes 601.2f. An affordability preview may still
+        // have unannounced {2/B} pips. Bind their generic branches before
+        // applying a reduction, once to the whole price. Actual announced
+        // prices already have these choices locked.
+        if self.total_reduction > self.total_increase.max(0)
+            && (self.total_reduction - self.total_increase.max(0)) as u32 > cost.generic_mana_total()
+            && let Some((index, pip)) = cost.pips().iter().enumerate().find(|(_, pip)| {
+                pip.len() > 1 && pip.iter().any(|s| matches!(s, ManaSymbol::Generic(_)))
+            })
+        {
+            let mut options = Vec::new();
+            for &symbol in pip {
+                let mut pips = cost.pips().to_vec();
+                pips[index] = vec![symbol];
+                for price in self.clone().apply_options(&cost.with_pips(pips)) {
+                    if !options.contains(&price) {
+                        options.push(price);
+                    }
+                }
+            }
+            return options;
+        }
         let increased = apply_base_cost_modifiers(
             cost, self.increase_pips, self.total_increase, self.total_reduction,
         );
@@ -9039,6 +9219,17 @@ pub(crate) fn resolve_cost_modifier_value_for_cast(
     let mut dm = SelectFirstDecisionMaker;
     let mut ctx = ExecutionContext::new(source, controller, &mut dm);
     ctx.iteration.iterated_player = Some(caster);
+    // In "for each artifact its controller controls" the referent is
+    // the spell being priced. A cost modifier has no selected target.
+    if let crate::effect::Value::Count(filter) = value.unhinted()
+        && filter.controller == Some(crate::target::PlayerFilter::ControllerOf(
+            crate::filter::ObjectRef::Target,
+        ))
+    {
+        let mut count = filter.clone();
+        count.controller = Some(crate::target::PlayerFilter::IteratedPlayer);
+        return resolve_value(game, &crate::effect::Value::Count(count), &ctx).unwrap_or(0);
+    }
     // While pricing "each other spell that player cast", the spell being
     // announced has not yet been cast. Every prior cast counts, including
     // the spell that resolved into the permanent imposing this price.

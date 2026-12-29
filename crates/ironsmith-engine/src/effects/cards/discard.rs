@@ -1922,12 +1922,17 @@ impl crate::effects::CostCapability for DiscardEffect {
 impl crate::effects::PreparedActionCapability for DiscardEffect {
     fn supports_simultaneous_player_action(&self)->bool {true}
     fn prepare_simultaneous_player_action(
-        &self,_game:&GameState,_ctx:&mut ExecutionContext,
+        &self,_game:&GameState,ctx:&mut ExecutionContext,
     )->Result<Box<dyn crate::effects::SimultaneousEffectProposal>,ExecutionError>{
         // The ordinary native proposal already freezes player, count and
         // selected cards before any original commits. Reuse it for random,
         // filtered and any-number discards as well as fixed plain discards.
-        Ok(Box::new(DiscardProposal::native(self.clone())))
+        let mut proposal = DiscardProposal::native(self.clone());
+        // A combined discard-or-sacrifice poll already selected the hand
+        // card. The surrounding branch restores its selection before the
+        // delayed proposal runs.
+        proposal.selected = ctx.preselected_objects.take();
+        Ok(Box::new(proposal))
     }
 }
 

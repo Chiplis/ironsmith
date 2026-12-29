@@ -2469,6 +2469,11 @@ fn advance_reference_frame_for_effect(
                     }
                     track_player_from_object_filter(filter, frame);
                 }
+                SubjectVerbActionAst::PermanentState(PermanentStateActionAst::BecomeBlocked { target }) => {
+                    // A following "each of those creatures" consumes the
+                    // same result set that lowering names "blocked".
+                    maybe_tag_target(target, frame, id_gen, "blocked")?;
+                }
                 SubjectVerbActionAst::PermanentState(PermanentStateActionAst::Tap { target }) => {
                     maybe_tag_target(target, frame, id_gen, "tapped")?;
                     remember_explicit_object_target_binding(target, frame);

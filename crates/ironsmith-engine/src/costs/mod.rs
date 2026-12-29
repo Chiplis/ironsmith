@@ -43,7 +43,7 @@ mod prepared_payment;
 mod processing_mode;
 pub(crate) use prepared_payment::{
     PaymentScope, acknowledged_total_cost, acknowledged_payment_program_outcome,
-    execute_total_cost_program_action, prepare_total_cost,
+    execute_total_cost_program_action, prepare_total_cost, prepare_polled_object_payment,
     prepare_total_cost_program_action, select_payable_total_cost,
     total_cost_supports_prepared_program,
 };

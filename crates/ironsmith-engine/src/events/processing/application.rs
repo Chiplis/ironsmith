@@ -61,6 +61,46 @@ pub(super) fn apply_trait_replacement(
     event: Event,
     effect: &ReplacementEffect,
 ) -> Result<TraitApplyResult, crate::effects::ExecutionError> {
+    if let Some(entry) = crate::events::downcast_event::<crate::events::EnterBattlefieldEvent>(event.inner())
+        && !entry.counter_placers.is_empty()
+        && let Some(matcher) = effect.matcher.as_ref()
+        && let Some(actors) = matcher.entry_counter_actors(game)
+    {
+        // An entrant can have both tribute and ordinary counters of the
+        // same kind. Replace just the matching placements, retaining each
+        // player's share for subsequent replacements and counter triggers.
+        let mut entry = entry.clone();
+        let controller = entry.controller_override.or_else(|| game.controller_of_id(entry.object));
+        let adjust = |amount: u32| -> Result<u32, crate::effects::ExecutionError> {
+            if amount == 0 { return Ok(0); }
+            let total = match &effect.replacement {
+                ReplacementAction::DoubleCounters { .. } => u128::from(amount) * 2,
+                ReplacementAction::HalveCounters { .. } => u128::from(amount / 2),
+                ReplacementAction::AddCountersToPlacement { additional, .. } =>
+                    (i128::from(amount) + i128::from(*additional)).max(0) as u128,
+                ReplacementAction::Prevent => 0,
+                _ => u128::from(amount),
+            };
+            crate::events::damage::checked_damage_amount(total, "entry counter placement")
+        };
+        for (kind, count) in &mut entry.enters_with_counters {
+            if !matcher.matches_entry_counter_kind(*kind) { continue; }
+            let mut implicit = *count;
+            let mut total = 0u128;
+            for (placed_kind, amount, payer) in &mut entry.counter_placers {
+                if placed_kind != kind { continue; }
+                *amount = (*amount).min(implicit);
+                implicit -= *amount;
+                if actors.contains(payer) { *amount = adjust(*amount)?; }
+                total += u128::from(*amount);
+            }
+            if controller.is_some_and(|p| actors.contains(&p)) { implicit = adjust(implicit)?; }
+            *count = crate::events::damage::checked_damage_amount(
+                total + u128::from(implicit), "entry counter total",
+            )?;
+        }
+        return Ok(TraitApplyResult::Modified(event.rewrap(entry)));
+    }
     Ok(match &effect.replacement {
         ReplacementAction::Prevent => {
             if let Some(entry) = crate::events::downcast_event::<crate::events::EnterBattlefieldEvent>(event.inner())

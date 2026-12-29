@@ -70,6 +70,12 @@ impl DamageToSpecificTargetMatcher {
 }
 
 impl ReplacementMatcher for DamageToSpecificTargetMatcher {
+    fn referenced_objects(&self, objects: &mut Vec<crate::ids::ObjectId>) {
+        if let DamageTarget::Object(id) = self.target {
+            objects.push(id);
+        }
+    }
+
     fn ignores_event_amount(&self) -> bool {
         true
     }
@@ -106,6 +112,13 @@ struct DamageFromChosenSourceMatcher {
 }
 
 impl ReplacementMatcher for DamageFromChosenSourceMatcher {
+    fn referenced_objects(&self, objects: &mut Vec<crate::ids::ObjectId>) {
+        objects.push(self.source);
+        if let Some(DamageTarget::Object(id)) = self.specific {
+            objects.push(id);
+        }
+    }
+
     fn ignores_event_amount(&self) -> bool {
         true
     }

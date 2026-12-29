@@ -1935,7 +1935,11 @@ fn parse_triggered_line_lexed_inner(tokens: &[OwnedLexToken]) -> Result<LineAst,
                 };
                 parse_effect_sentences_lexed(stripped)
             });
-            if let Ok(effects) = effects {
+            // The final period alone parses as an empty program. Accepting
+            // that split lets a permissive trigger filter eat the entire body.
+            if let Ok(effects) = effects
+                && !effects.is_empty()
+            {
                 let mut max_triggers_per_turn =
                     parse_triggered_times_each_turn_lexed_from_sentences(&rewritten_effects_tokens);
                 if let Some(max) = max_triggers_from_trigger_clause {

@@ -3162,6 +3162,15 @@ impl ReplacementEventContext {
 
     fn for_effect(game: &GameState, event: Event, state: &TraitEventProcessingState, effect: &ReplacementEffect) -> Self {
         let mut context = Self::new(game, event, state);
+        // The permanent's incoming controller chooses replacement order
+        // (616.1), but "that player" in a put instruction is its actor.
+        if let Some(matcher) = effect.matcher.as_ref().and_then(|matcher|
+            matcher.downcast_ref::<crate::events::zones::matchers::WouldChangeZoneMatcher>())
+            && let Some(change) = context.zone_change_context.as_ref()
+            && let Some(actor) = matcher.entry_actor(change, game)
+        {
+            context.affected_player = actor;
+        }
         context.linked_exile_owner = crate::linked_exile::LinkedExileOwner::capture(
             effect.source, effect.linked_exile_pair, effect.ability_origin.as_ref().map(|origin| &origin.ability),
         );
@@ -9225,6 +9234,84 @@ pub(crate) fn prepare_simultaneous_damage_assignments_with_scopes(
     )
 }
 
+/// CR 700.1, 616.1: "if damage would be dealt to you, put that many
+/// counters on this permanent instead" sees one event per recipient. Only
+/// combine when the event must be replaced in full and no competing effect
+/// can distinguish sources. Keep an output slot for every original assignment.
+fn combine_damage_replaced_by_counters(
+    game: &GameState,
+    events: &mut [SimultaneousDamageEvent],
+    scopes: &[&crate::effects::ReplacementExecutionContext],
+) -> Vec<bool> {
+    let mut merged = Vec::new();
+    if events.len() < 2
+        || !game.effect_store.prevention_effects.shields().is_empty()
+        || scopes.iter().any(|scope| {
+            !scope.additional_replacement_effects.is_empty()
+                || !scope.suppressed_replacement_effects.is_empty()
+                || !scope.suppressed_replacement_effect_keys.is_empty()
+        })
+    {
+        return merged;
+    }
+    let mut recipients = Vec::new();
+    for effect in game.effect_store.replacement_effects.effects() {
+        let Some(matcher) = &effect.matcher else {
+            continue;
+        };
+        if !matcher.may_match_event_kind(crate::events::EventKind::Damage) {
+            continue;
+        }
+        if effect.optional
+            || effect.optional_by_controller
+            || !matcher.matches_all_damage_to_controller()
+        {
+            return merged;
+        }
+        let ReplacementAction::Instead(actions) = &effect.replacement else {
+            return merged;
+        };
+        let [action] = actions.as_slice() else {
+            return merged;
+        };
+        let Some(put) = action.downcast_ref::<crate::effects::PutCountersEffect>() else {
+            return merged;
+        };
+        if !matches!(put.target.unhinted(), crate::target::ChooseSpec::Source)
+            || !matches!(
+                put.amount.unhinted(),
+                crate::effect::Value::EventValue(crate::effect::EventValueSpec::Amount)
+            )
+            || put.placer_from_trigger
+            || put.counter_kind_from_trigger
+        {
+            return merged;
+        }
+        if !recipients.contains(&effect.controller) {
+            recipients.push(effect.controller);
+        }
+    }
+    if recipients.is_empty() {
+        return merged;
+    }
+    merged.resize(events.len(), false);
+    for player in recipients {
+        let mut first: Option<usize> = None;
+        for index in 0..events.len() {
+            if events[index].target != DamageTarget::Player(player) || events[index].amount == 0 {
+                continue;
+            }
+            if let Some(owner) = first {
+                events[owner].amount = events[owner].amount.saturating_add(events[index].amount);
+                merged[index] = true;
+            } else {
+                first = Some(index);
+            }
+        }
+    }
+    merged
+}
+
 fn process_simultaneous_damage_assignments_with_completion<R>(
     game: &mut GameState,
     events: &[SimultaneousDamageEvent],
@@ -9271,7 +9358,6 @@ fn process_simultaneous_damage_assignments_with_completion<R>(
                     crate::snapshot::ObjectSnapshot::from_object_with_calculated_characteristics(object, game));
             }
         }
-        let events = events.as_slice();
         game.update_cant_effects();
         game.update_replacement_effects()
             .map_err(|error| DamageProcessingError {
@@ -9282,6 +9368,8 @@ fn process_simultaneous_damage_assignments_with_completion<R>(
         // The prevention events of this batch are coalesced below.
         game.effect_store.trigger_matching_holds += 1;
         let schedule_redirect_budget = simultaneous_redirect_budget::needed(game);
+        let merged = combine_damage_replaced_by_counters(game, &mut events, replacement_scopes);
+        let events = events.as_slice();
         let allocations = if schedule_redirect_budget {
             Vec::new()
         } else {
@@ -9304,6 +9392,16 @@ fn process_simultaneous_damage_assignments_with_completion<R>(
             let mut results = Vec::with_capacity(events.len());
             let mut follow_up_owners = Vec::new();
             for (index, item) in events.iter().enumerate() {
+                if merged.get(index) == Some(&true) {
+                    results.push(ProcessedDamageResult {
+                        assignments: Vec::new(),
+                        replacement_prevented: true,
+                        original_payloads: Vec::new(),
+                        payload_outcome: None,
+                        programs: Vec::new(),
+                    });
+                    continue;
+                }
                 let before = game
                     .effect_store
                     .prevention_effects

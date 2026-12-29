@@ -1647,7 +1647,7 @@ impl ReplacementEffect {
     /// (CR 616.1, 707.2). Offer one alternative per candidate; like a
     /// choose-one template list, every alternative shares this effect's
     /// application identity, so accepting any of them (or declining) uses the
-    /// same CR 614.5 opportunity. A unique or absent match stays as is.
+    /// same CR 614.5 opportunity. An optional choice needs at least one legal candidate.
     pub fn token_copy_choice_alternatives(
         &self,
         game: &crate::game_state::GameState,
@@ -1681,6 +1681,9 @@ impl ReplacementEffect {
                     .is_some_and(|object| filter.matches(object, &filter_ctx, game))
             })
             .collect();
+        if candidates.is_empty() && self.optional && templates.len() == 1 {
+            return Vec::new();
+        }
         if candidates.len() <= 1 {
             return vec![self.clone()];
         }

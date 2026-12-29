@@ -3,7 +3,7 @@
 use crate::effect::{ChoiceCount, Effect};
 use crate::target::ChooseSpec;
 
-fn first_targeted_effect<'a>(groups: &[&'a [Effect]]) -> Option<&'a Effect> {
+pub(super) fn first_targeted_effect<'a>(groups: &[&'a [Effect]]) -> Option<&'a Effect> {
     groups
         .iter()
         .flat_map(|group| group.iter())

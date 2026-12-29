@@ -582,6 +582,7 @@ where
         M::downcast_ref::<ironsmith_core::CreateTokenCopyEffect<M::StaticAbility>>(&effect)
     {
         return Ok(Effect::new(crate::effects::CreateTokenCopyEffect {
+            catalog_name: payload.catalog_name.clone(),
             creation_method: payload.creation_method,
             target: payload.target.clone(),
             count: payload.count.clone(),

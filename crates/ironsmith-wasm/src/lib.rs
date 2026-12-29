@@ -3463,7 +3463,7 @@ impl DecisionView {
     ) -> Self {
         // Search limits and even the wording of a multi-zone prompt can depend
         // on private matches. Observers only need to know who is searching.
-        let public_search;
+        let public_prompt;
         let ctx = if let DecisionContext::SelectObjects(objects) = ctx
             && objects.private_search && objects.player != perspective
             && game.controlling_player_for(objects.player) != perspective
@@ -3473,8 +3473,21 @@ impl DecisionView {
             );
             waiting.selection_identity = objects.selection_identity;
             waiting.reveal_policy = objects.reveal_policy;
-            public_search = DecisionContext::SelectObjects(waiting);
-            &public_search
+            public_prompt = DecisionContext::SelectObjects(waiting);
+            &public_prompt
+        } else if let DecisionContext::SelectOptions(options) = ctx
+            && options.casting_method_choice
+            && options.player != perspective
+            && game.controlling_player_for(options.player) != perspective
+        {
+            // The name, cost labels and source ID can all identify a card
+            // before the caster decides whether to cast it face down.
+            public_prompt = DecisionContext::SelectOptions(
+                ironsmith::decisions::context::SelectOptionsContext::new(
+                    options.player, None, "Choosing casting method", Vec::new(), 0, 0,
+                ),
+            );
+            &public_prompt
         } else {
             ctx
         };
@@ -3609,7 +3622,7 @@ impl DecisionView {
                 }
                 DecisionView::Priority {
                     analysis_complete: priority.analysis_complete,
-                    can_act: wasm_game_impl::priority_can_act(priority),
+                    can_act: wasm_game_impl::priority_can_act(game, priority),
                     player: decision_player.0,
                     actions,
                 }
@@ -4159,7 +4172,7 @@ impl DecisionView {
                 reason,
             },
             DecisionContext::Attackers(attackers) => DecisionView::Attackers {
-                player: decision_player_for(attackers.player).0,
+                player: wasm_game_impl::decision_player_for_context(game, ctx).0,
                 attacker_options: attackers
                     .attacker_options
                     .iter()
@@ -4176,7 +4189,7 @@ impl DecisionView {
                     .collect(),
             },
             DecisionContext::Blockers(blockers) => DecisionView::Blockers {
-                player: decision_player_for(blockers.player).0,
+                player: wasm_game_impl::decision_player_for_context(game, ctx).0,
                 blocker_options: blockers
                     .blocker_options
                     .iter()
@@ -4574,7 +4587,9 @@ struct PendingReplayAction {
 struct LivePriorityContinuation {
     checkpoint: ReplayCheckpoint,
     root: PendingPriorityContinuation,
-    answers: Vec<ReplayDecisionAnswer>,
+    // Polls and APNAP choices skip departing seats on replay. Never feed a
+    // departed player's answer to the next player in turn order.
+    answers: Vec<(PlayerId, ReplayDecisionAnswer)>,
     speculative_progress: Option<GameProgress>,
 }
 
@@ -4645,6 +4660,12 @@ struct WasmReplayDecisionMaker {
 }
 
 impl WasmReplayDecisionMaker {
+    fn from_continuation(continuation: &LivePriorityContinuation) -> Self {
+        let mut dm = Self::new(&[]);
+        dm.answers.extend(continuation.answers.iter().map(|(_, answer)| answer.clone()));
+        dm
+    }
+
     fn new(answers: &[ReplayDecisionAnswer]) -> Self {
         Self {
             answers: answers.iter().cloned().collect(),
@@ -6202,6 +6223,7 @@ impl MatchFormatInput {
 
 #[derive(Debug, Clone)]
 struct PregameState {
+    commander_color_choices: Vec<(PlayerId, ObjectId)>,
     player_order: Vec<PlayerId>,
     opening_hand_size: usize,
     opening_hand_sizes: HashMap<PlayerId, usize>,
@@ -6303,6 +6325,7 @@ impl PregameState {
             pending_opening_entry: None,
             chosen_deferred_shuffles: Vec::new(),
             source_setup_answers: Vec::new(),
+            commander_color_choices: Vec::new(),
             source_setup_context: None,
             source_setup_counters: None,
             stage: PregameStage::MulliganDecision {

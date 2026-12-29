@@ -1224,7 +1224,12 @@ pub(super) fn decision_player_for_context(
     game: &GameState,
     decision: &DecisionContext,
 ) -> PlayerId {
-    game.controlling_player_for(decision.player())
+    let chooser = match decision {
+        DecisionContext::Attackers(_) => game.combat_choice_controller_for_attackers(),
+        DecisionContext::Blockers(_) => game.combat_choice_controller_for_blockers(),
+        _ => None,
+    };
+    game.controlling_player_for(chooser.unwrap_or_else(|| decision.player()))
 }
 
 pub(super) fn decision_exposes_object_to_perspective(

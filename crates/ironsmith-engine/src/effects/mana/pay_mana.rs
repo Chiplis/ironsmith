@@ -227,12 +227,11 @@ fn maximum_affordable_bounded_x(
 
     // Paying a mana cost with a larger X cannot require less mana than paying
     // the same cost with a smaller X, so affordability is monotonic.
+    // A pool may contain enormous amounts of the wrong color. Start at one
+    // and bracket the affordable range before materializing larger requests.
+    // This also avoids treating a source estimate (which may omit triggered
+    // or replaced production) as an upper bound on a voluntary payment.
     let mut lower = 0;
-    let mut upper = semantic_maximum;
-    // A pool can hold far more mana than one payment can be planned for. Probe
-    // the host bound first: if even it is unaffordable the true maximum lies
-    // below it; otherwise the maximum is beyond what can be planned, which is a
-    // typed resource limit rather than a silently truncated choice.
     let limit = u64::from(crate::mana_payment::PAYMENT_UNIT_LIMIT);
     let fixed_units = crate::mana_payment::payment_unit_count(&adjusted_cost, 0);
     let units_per_x =
@@ -242,16 +241,37 @@ fn maximum_affordable_bounded_x(
     } else {
         u32::try_from(limit.saturating_sub(fixed_units) / units_per_x).unwrap_or(u32::MAX)
     };
-    if upper > plannable_x {
-        if can_pay(plannable_x)? {
-            return Err(ExecutionError::ResourceLimitExceeded {
-                resource: "mana payment units",
-                requested: u128::from(fixed_units)
-                    + u128::from(semantic_maximum) * u128::from(units_per_x),
-                maximum: u128::from(limit),
-            });
+    let ceiling = semantic_maximum.min(plannable_x);
+    let mut upper = 1u32.min(ceiling);
+    while lower < upper {
+        if !can_pay(upper)? {
+            upper -= 1;
+            break;
         }
-        upper = plannable_x.saturating_sub(1);
+        lower = upper;
+        upper = upper.saturating_mul(2).min(ceiling);
+    }
+    if lower == plannable_x && semantic_maximum > plannable_x {
+        // The exact affordable maximum can coincide with the host limit.
+        // Only return it when the conservative bound rules out the next X,
+        // without asking the planner to materialize an oversized payment.
+        let next = planner_request(
+            game,
+            player_id,
+            ctx.source,
+            adjusted_cost.clone(),
+            lower + 1,
+            reason,
+        );
+        if crate::mana_payment::affordability_rules_out_payment(game, &next) {
+            return Ok(Some(lower));
+        }
+        return Err(ExecutionError::ResourceLimitExceeded {
+            resource: "mana payment units",
+            requested: u128::from(fixed_units)
+                + u128::from(semantic_maximum) * u128::from(units_per_x),
+            maximum: u128::from(limit),
+        });
     }
     while lower < upper {
         let distance = upper - lower;
@@ -377,9 +397,7 @@ impl EffectExecutor for PayManaEffect {
                             },
                         )?
                     } else {
-                        crate::derived_view::DerivedGameView::new(game)
-                            .potential_mana(player_id)
-                            .total()
+                        u32::MAX
                     };
                     let Some(affordable_maximum) =
                         maximum_affordable_bounded_x(this, game, ctx, player_id, semantic_maximum)?

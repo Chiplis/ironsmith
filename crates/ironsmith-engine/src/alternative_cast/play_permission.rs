@@ -10,14 +10,23 @@ use crate::{GameState, ObjectId, PlayerId, Zone};
 
 /// An ordinary graveyard permission priced at the card's mana cost is
 /// also a legal origin for a printed alternative (CR 118.9). Permissions
-/// with additional payments or special conditions still need their own route.
+/// retain their additional nonmana costs when the printed cost is replaced.
 pub(crate) fn printed_price_permission(grant: &Grant) -> Option<(Option<crate::grant::GrantUsageLimit>, bool)> {
     match &grant.grantable {
         Grantable::DerivedAlternativeCast(crate::grant::DerivedAlternativeCast::GraveyardCastFromCardManaCost {
             usage_limit, additional_costs, condition: None, exiles_after_resolution,
-        }) if grant.zone == Zone::Graveyard && additional_costs.is_empty() =>
+        }) if grant.zone == Zone::Graveyard && additional_costs.iter().all(|cost| cost.mana_cost_ref().is_none()) =>
             Some(((*usage_limit).or(grant.usage_limit), *exiles_after_resolution)),
         _ => None,
+    }
+}
+
+pub(crate) fn printed_price_additional_costs(grant: &Grant) -> &[crate::costs::Cost] {
+    match &grant.grantable {
+        Grantable::DerivedAlternativeCast(crate::grant::DerivedAlternativeCast::GraveyardCastFromCardManaCost {
+            additional_costs, ..
+        }) if printed_price_permission(grant).is_some() => additional_costs,
+        _ => &[],
     }
 }
 
@@ -82,6 +91,9 @@ pub struct PlayPermissionReceipt {
     pub player: PlayerId,
     pub constraints: PlayFromConstraints,
     pub exile_after_resolution: bool,
+    /// Additional payments imposed by the selected permission survive
+    /// replacing the printed price and expire with this cast.
+    pub additional_costs: Vec<crate::costs::Cost>,
     /// Chosen spell face and native alternative cost, fixed at announcement.
     pub origin_method: Option<Box<super::CastingMethod>>,
 }
@@ -96,6 +108,7 @@ impl PlayPermissionReceipt {
         Ok(Self { identity: grant.permission_identity.clone().ok_or_else(||
             ExecutionError::IncompleteEvidence("selected permission lost its immutable identity".into()))?,
             source: grant.source.source_id(), origin, zone, player,
+            additional_costs: printed_price_additional_costs(grant).to_vec(),
             exile_after_resolution: printed_price_permission(grant).is_some_and(|(_, exile)| exile),
             constraints: grant.play_from_constraints.clone(), origin_method: Some(Box::new(origin_method.clone())),
         })
@@ -111,6 +124,7 @@ impl PlayPermissionReceipt {
         let grant = resolve(game, player, face, zone, selection)?;
         Ok(Self {
             identity: selection.identity.clone(), source: selection.source,
+            additional_costs: printed_price_additional_costs(&grant).to_vec(),
             exile_after_resolution: printed_price_permission(&grant).is_some_and(|(_, exile)| exile),
             origin: face.id, zone, player, constraints: grant.play_from_constraints, origin_method: None,
         })

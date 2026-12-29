@@ -2523,7 +2523,9 @@ fn build_zone_card_snapshot_with_visibility(
         mana_cost: visible
             .then(|| object.mana_cost.as_ref().map(|mc| mc.to_oracle()))
             .flatten(),
-        color_identity: visible.then(|| color_identity_codes(game, object)),
+        color_identity: (visible
+            && !(matches!(object.zone, Zone::Battlefield | Zone::Stack) && game.is_face_down(object.id)))
+            .then(|| color_identity_codes(game, object)),
         oracle_text: if visible {
             object.compiled_card_text.to_string()
         } else {
@@ -2828,6 +2830,13 @@ fn zone_transition_snapshots(
             // identity from a later object via its stable ID.
             let card = game.object(transition.new_object_id)
                 .filter(|object| object_visible_to_perspective(game, perspective, viewed_cards, object.id))
+                // A face-down permanent is public, but linking it back to the
+                // card in the previous zone reveals private information.
+                .filter(|object| {
+                    !matches!(object.zone, Zone::Battlefield | Zone::Stack)
+                        || !game.is_face_down(object.id)
+                        || game.physical_card_viewable_by(object.id, perspective)
+                })
                 .map(|object| build_zone_card_snapshot(game, perspective, viewed_cards, object, transition.to))
                 .filter(|card| card.name.trim().to_ascii_lowercase() != hidden_label);
             let visible = card.is_some();
@@ -4827,6 +4836,59 @@ mod tests {
                 assert_eq!(events[0].to_zone, to.to_string());
             }
         }
+    }
+
+    #[test]
+    fn phase_rules_face_down_journal_is_anonymous() {
+        let _guard = crate::test_id_counter_guard();
+        let alice = PlayerId::from_index(0);
+        let bob = PlayerId::from_index(1);
+        let mut game = GameState::new(vec!["Alice".into(), "Bob".into()], 20);
+        let card = game.create_object_from_card(&test_bears_card(), alice, Zone::Library);
+        let permanent = game.move_object_by_effect(card, Zone::Battlefield).unwrap();
+        game.set_face_down(permanent);
+        assert_anonymous_zone_transition(&zone_transition_snapshots(&game, bob, None)[0]);
+        let owner = zone_transition_snapshots(&game, alice, None);
+        assert_eq!(owner[0].new_object_id, Some(permanent.0));
+        assert!(owner[0].card.as_ref().unwrap().color_identity.is_none());
+    }
+
+    #[test]
+    fn phase_rules_combat_chooser_receives_defenders_prompt() {
+        let _guard = crate::test_id_counter_guard();
+        let alice = PlayerId::from_index(0);
+        let bob = PlayerId::from_index(1);
+        let mut game = GameState::new(vec!["Alice".into(), "Bob".into()], 20);
+        game.add_combat_choice_control(alice, false, true);
+        let ctx = DecisionContext::Blockers(ironsmith::decisions::context::BlockersContext::new(
+            bob, vec![],
+        ));
+        let view = crate::DecisionView::from_context(&game, &ctx, bob, None, None);
+        assert!(matches!(view, crate::DecisionView::Blockers { player, .. } if player == alice.0));
+        assert_eq!(ctx.player(), bob);
+    }
+
+    #[test]
+    fn phase_rules_casting_method_observers_see_no_identity_or_costs() {
+        use ironsmith::decisions::context::{SelectOptionsContext, SelectableOption};
+        let _guard = crate::test_id_counter_guard();
+        let alice = PlayerId::from_index(0);
+        let bob = PlayerId::from_index(1);
+        let mut game = GameState::new(vec!["Alice".into(), "Bob".into()], 20);
+        let card = game.create_object_from_card(&test_bears_card(), alice, Zone::Hand);
+        let mut prompt = SelectOptionsContext::new(
+            alice, Some(card), "Choose casting method for Grizzly Bears",
+            vec![SelectableOption::new(0, "Morph: {3}")], 1, 1,
+        );
+        prompt.casting_method_choice = true;
+        let ctx = DecisionContext::SelectOptions(prompt);
+        let view = |viewer| crate::DecisionView::from_context(&game, &ctx, viewer, None, None);
+        assert!(matches!(view(bob), crate::DecisionView::SelectOptions {
+            description, options, source_id: None, source_name: None, ..
+        } if options.is_empty() && !description.contains("Bears")));
+        assert!(matches!(view(alice), crate::DecisionView::SelectOptions {
+            description, options, ..
+        } if options.len() == 1 && description.contains("Bears")));
     }
 
     #[test]

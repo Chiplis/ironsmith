@@ -2190,6 +2190,7 @@ fn parse_source_mana_value_filter(words: &[&str], other: bool) -> Option<Result<
         (&["with", "same", "mana", "value", "as"], 0),
         (&["with", "mana", "value", "less", "than"], 1),
         (&["with", "mana", "value", "greater", "than"], 2),
+        (&["with", "greater", "mana", "value", "than"], 2),
     ];
     for &(marker, kind) in markers {
         if let Some(start) = words.windows(marker.len()).position(|part| part == marker)
@@ -2258,6 +2259,9 @@ pub fn parse_object_filter(
         read_relative_copulas(tokens, || parse_object_filter_unaudited(tokens, other))
     })?;
     preserve_adventure_spell_relation(&mut filter, tokens);
+    if tokens.iter().any(|token| token.is_word("dealt")) {
+        validate_damage_recipient(&filter, &parser_token_word_refs(tokens))?;
+    }
     // "legendary attacking creature" (Tilonalli's Skinshifter): the authored
     // supertype precedes the state, against Oracle's usual order.
     let words = parser_token_word_refs(tokens);
@@ -2267,6 +2271,31 @@ pub fn parse_object_filter(
         filter.set_supertype_before_state_surface(true);
     }
     Ok(filter)
+}
+
+// An unread relative clause must not silently widen the target to every
+// creature, even in a subparse with no outer audit (e.g. Visit or Saga).
+fn validate_damage_recipient(
+    filter: &ObjectFilter,
+    words: &[&str],
+) -> Result<(), CardTextError> {
+    fn has_recipient(filter: &ObjectFilter) -> bool {
+        filter.dealt_damage_to_player_this_turn.is_some()
+            || filter.tagged_constraints.iter().any(|constraint| {
+                matches!(constraint.relation, TaggedOpbjectRelation::DealtDamageToTaggedThisTurn { .. })
+            })
+            || filter.any_of.iter().any(has_recipient)
+    }
+
+    if (crate::word_primitives::parse_sequence_start(words, &["that", "dealt", "damage", "to"]).is_some()
+        || crate::word_primitives::parse_sequence_start(words, &["that", "dealt", "combat", "damage", "to"]).is_some())
+        && !has_recipient(filter)
+    {
+        return Err(CardTextError::ParseError(format!(
+            "unsupported damage recipient in object filter '{}'", words.join(" ")
+        )));
+    }
+    Ok(())
 }
 
 /// Finite verbs that open a relative clause after "that": "creatures you
@@ -2974,9 +3003,11 @@ pub fn parse_object_filter_words(
     other: bool,
 ) -> Result<ObjectFilter, CardTextError> {
     let caller = std::panic::Location::caller();
-    crate::word_claims::audit_filter_words(word_refs, caller, || {
+    let filter = crate::word_claims::audit_filter_words(word_refs, caller, || {
         read_relative_copula_words(word_refs, || parse_object_filter_words_unaudited(word_refs, other))
-    })
+    })?;
+    validate_damage_recipient(&filter, word_refs)?;
+    Ok(filter)
 }
 
 /// [`read_relative_copulas`] for a filter given registered words.
@@ -3174,6 +3205,9 @@ pub fn parse_object_filter_lexed(
         read_relative_copulas(tokens, || parse_object_filter_lexed_unaudited(tokens, other))
     })?;
     preserve_adventure_spell_relation(&mut filter, tokens);
+    if tokens.iter().any(|token| token.is_word("dealt")) {
+        validate_damage_recipient(&filter, &parser_token_word_refs(tokens))?;
+    }
     Ok(filter)
 }
 

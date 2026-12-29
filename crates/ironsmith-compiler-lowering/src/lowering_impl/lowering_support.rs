@@ -5680,6 +5680,120 @@ fn bind_granting_source_unattach_costs(
     changed.then(|| crate::cost::TotalCost::from_costs(rebuilt))
 }
 
+/// Keep the original creature available to "that creature" across a
+/// delayed optional tap of the granting attachment. The attachment still
+/// supplies the result condition for "if you do".
+fn bind_delayed_grant_target(effects: &mut [Effect]) {
+    for index in 1..effects.len() {
+        let Some(targeted) = effects[index - 1].downcast_ref::<crate::effects::TaggedEffect>()
+        else {
+            continue;
+        };
+        let Some(tap) = targeted.effect.downcast_ref::<crate::effects::TapEffect>() else {
+            continue;
+        };
+        if !tap.target.is_target()
+            || !matches!(tap.target.base(),ChooseSpec::Object(filter) if filter.card_types.contains(&crate::types::CardType::Creature))
+        {
+            continue;
+        }
+        let Some(schedule) =
+            effects[index].downcast_ref::<crate::effects::ScheduleDelayedTriggerEffect>()
+        else {
+            continue;
+        };
+        let mut schedule = schedule.clone();
+        let mut changed = false;
+        for child in &mut schedule.effects {
+            let Some(branch) = child.downcast_ref::<crate::effects::IfEffect>() else {
+                continue;
+            };
+            let mut branch = branch.clone();
+            for action in &mut branch.then {
+                let Some(untap) = action.downcast_ref::<crate::effects::UntapEffect>() else {
+                    continue;
+                };
+                if matches!(untap.target.base(),ChooseSpec::Tagged(tag) if tag.as_str() == crate::tag::CompilerReferenceTag::GrantingSource.as_str())
+                    && matches!(untap.target.source_reference_surface(),Some(SourceReferenceSurface::ThisPermanentType(noun)) if noun=="that creature")
+                {
+                    let mut untap = untap.clone();
+                    untap.target = ChooseSpec::Tagged(targeted.tag.clone())
+                        .with_surface_hints(untap.target.surface_hints().iter().cloned());
+                    *action = Effect::new(untap);
+                    changed = true;
+                }
+            }
+            *child = Effect::new(branch);
+        }
+        if changed {
+            effects[index] = Effect::new(schedule);
+        }
+    }
+}
+
+/// "Exile it and [grantor]. Return it ... at [step], then return
+/// [grantor] ... attached to that creature." A plural exile result cannot
+/// serve both singular returns. Keep two exile receipts and schedule the
+/// reattachment with the first return, which produces its destination.
+fn bind_delayed_attachment_return(exiles: &mut Effect, returns: &mut Effect) -> Option<()> {
+    use crate::effects::{
+        AttachObjectsEffect, ExileEffect, MoveToZoneEffect, ScheduleDelayedTriggerEffect,
+        SequenceEffect, TaggedEffect,
+    };
+    let mut pair = exiles.downcast_ref::<SequenceEffect>()?.clone();
+    let [host, attachment] = pair.effects.as_mut_slice() else {
+        return None;
+    };
+    let host = host.downcast_ref::<TaggedEffect>()?;
+    let mut grantor = attachment.downcast_ref::<TaggedEffect>()?.clone();
+    let names_grantor = |spec: &ChooseSpec| matches!(spec.base(),ChooseSpec::Tagged(tag) if tag.as_str() == crate::tag::CompilerReferenceTag::GrantingSource.as_str());
+    if host.tag != grantor.tag
+        || !names_grantor(&grantor.effect.downcast_ref::<ExileEffect>()?.spec)
+    {
+        return None;
+    }
+    host.effect.downcast_ref::<ExileEffect>()?;
+    let [schedule, return_attachment, attach] =
+        returns.downcast_ref::<SequenceEffect>()?.effects.as_slice()
+    else {
+        return None;
+    };
+    let mut schedule = schedule
+        .downcast_ref::<ScheduleDelayedTriggerEffect>()?
+        .clone();
+    let [return_host] = schedule.effects.as_mut_slice() else {
+        return None;
+    };
+    let return_host = return_host.downcast_ref::<TaggedEffect>()?;
+    let moved_host = return_host.effect.downcast_ref::<MoveToZoneEffect>()?;
+    let mut return_attachment = return_attachment.downcast_ref::<TaggedEffect>()?.clone();
+    let mut moved_attachment = return_attachment
+        .effect
+        .downcast_ref::<MoveToZoneEffect>()?
+        .clone();
+    let mut attach = attach.downcast_ref::<AttachObjectsEffect>()?.clone();
+    if moved_host.zone != Zone::Battlefield
+        || moved_attachment.zone != Zone::Battlefield
+        || !matches!(moved_host.target.base(),ChooseSpec::Tagged(tag) if tag.as_str() == host.tag.as_str())
+        || !matches!(attach.target.base(),ChooseSpec::Tagged(tag) if tag.as_str() == host.tag.as_str())
+        || !names_grantor(&moved_attachment.target)
+    {
+        return None;
+    }
+    grantor.tag = format!("{}_attachment", host.tag.as_str()).into();
+    moved_attachment.target = ChooseSpec::Tagged(grantor.tag.clone());
+    moved_attachment.required_from_zones = vec![Zone::Exile];
+    return_attachment.effect = Box::new(Effect::new(moved_attachment));
+    attach.target = ChooseSpec::Tagged(return_host.tag.clone());
+    schedule
+        .effects
+        .extend([Effect::new(return_attachment), Effect::new(attach)]);
+    *attachment = Effect::new(grantor);
+    *exiles = Effect::new(pair);
+    *returns = Effect::new(schedule);
+    Some(())
+}
+
 /// A proper-name reference inside a quoted attached-object ability names the
 /// granting attachment, not the object receiving the ability. Keep that
 /// distinction through lowering by executing the source sentence with the
@@ -5691,6 +5805,7 @@ fn preserve_named_granting_source(mut ability: Ability) -> Ability {
             *effect = preserve_named_granting_source_in_effect(effect.clone());
         }
         rebind_draw_after_granting_source_sacrifice(effects);
+        bind_delayed_grant_target(effects);
     }
 
     if let AbilityKind::Activated(activated) = &mut ability.kind
@@ -5708,6 +5823,15 @@ fn preserve_named_granting_source(mut ability: Ability) -> Ability {
         wrap_effects(&mut segment.default_effects);
         for replacement in &mut segment.self_replacements {
             wrap_effects(&mut replacement.replacement_effects);
+        }
+    }
+    for index in 1..segments.len() {
+        let (before, after) = segments.split_at_mut(index);
+        if let (Some(exiles), Some(returns)) = (
+            before[index - 1].default_effects.last_mut(),
+            after[0].default_effects.first_mut(),
+        ) {
+            bind_delayed_attachment_return(exiles, returns);
         }
     }
     let self_cost_reduction = program.activation_self_cost_reduction.take();

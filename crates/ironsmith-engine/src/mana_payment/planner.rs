@@ -1325,7 +1325,7 @@ fn every_mana_ability_is_used_at_most_once(
 /// microseconds. A "yes" from the solver decides nothing and the search runs
 /// unchanged; only a "no" short-circuits, and only when the solver could see
 /// everything the planner could have spent.
-fn affordability_rules_out_payment(game: &GameState, request: &ManaPaymentRequest) -> bool {
+pub(crate) fn affordability_rules_out_payment(game: &GameState, request: &ManaPaymentRequest) -> bool {
     if !affordability_solver_sees_every_resource(game, request) {
         crate::perf::tier("neg", "decline:unseen-resource");
         return false;
@@ -3547,6 +3547,7 @@ fn delve_cards(game: &GameState, request: &ManaPaymentRequest) -> Vec<ObjectId> 
                 .copied()
                 .filter(|id| {
                     *id != request.source
+                        && !request.reserved_graveyard_sources.contains(id)
                         && game.object(*id).is_some_and(|obj| {
                             !matches!(obj.kind, crate::object::ObjectKind::Token)
                         })
@@ -4274,7 +4275,21 @@ pub(super) fn collect_search_choices(
                 owner.is_some() && !pip.iter().any(|s| matches!(s, ManaSymbol::Generic(_)))
             })
             .count();
-        let costly = activation_consumes_resources(game, choice);
+        // Spending the last life is legal, but must not tie with spending a
+        // Treasure in an automatic proposal. Recompute on the staged board
+        // so two individually safe activations cannot hide a lethal second
+        // payment. Explicitly required activations still take precedence.
+        let life_cost = activated
+            .and_then(|ability| ability.mana_cost.as_all())
+            .into_iter()
+            .flatten()
+            .filter_map(|cost| cost.life_amount())
+            .fold(0u32, u32::saturating_add);
+        let costly = if life_cost > 0 && leaves_nonpositive_life(game, request.payer, life_cost) {
+            2
+        } else {
+            activation_consumes_resources(game, choice)
+        };
         let open_colour_choice = choice.color_restriction.is_none()
             && colour_variants.contains(&(choice.source, choice.ability_index));
         // Tier: 0 useful and free, 1 fuel (assigned below), 2 useful but
@@ -4873,6 +4888,13 @@ fn preview_life_to_pay(game: &GameState, request: &ManaPaymentRequest) -> u32 {
     .unwrap_or(0)
 }
 
+/// The candidate board already reflects activation costs. Include any
+/// remaining life payment for the spell or ability in both ranking passes.
+fn leaves_nonpositive_life(game: &GameState, payer: crate::ids::PlayerId, life_to_pay: u32) -> bool {
+    game.player(payer)
+        .is_some_and(|player| life_to_pay >= player.life.max(0) as u32)
+}
+
 fn search_candidate_score(
     game: &GameState,
     request: &ManaPaymentRequest,
@@ -4903,12 +4925,14 @@ fn search_candidate_score(
     } else {
         u32::MAX
     };
+    let life_paid = preview_life_to_pay(game, request);
     ManaPaymentScore {
+        leaves_nonpositive_life: leaves_nonpositive_life(game, request.payer, life_paid),
         irreversible_cost: activations
             .iter()
             .filter(|activation| !activation.undo_safe)
             .count() as u32,
-        life_paid: preview_life_to_pay(game, request),
+        life_paid,
         preserved_sources_used: activations
             .iter()
             .filter(|activation| {
@@ -4997,6 +5021,7 @@ fn build_plan(
             .filter(|source| request.preferences.preserve_sources.contains(source))
             .count() as u32;
     let score = ManaPaymentScore {
+        leaves_nonpositive_life: leaves_nonpositive_life(game, request.payer, life_to_pay),
         irreversible_cost: non_undo_safe,
         life_paid: life_to_pay,
         preserved_sources_used,

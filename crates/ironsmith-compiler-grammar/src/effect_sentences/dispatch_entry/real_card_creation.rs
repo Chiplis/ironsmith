@@ -132,6 +132,18 @@ pub(crate) fn read_conjure(tokens:&[OwnedLexToken])->Result<Option<EffectAst>,Ca
   }
  };
  if name_end<=name_start{return Ok(None);}
+ // "A duplicate of that card" selects the existing referent, not
+ // a catalog card literally named "duplicate of that".
+ if words[name_start..name_end].starts_with(&["duplicate", "of"]) {
+  let Some(span) = view.token_span_for_words(name_start + 2, subject_end) else { return Ok(None); };
+  let target = parse_target_phrase(&tokens[span])?;
+  crate::word_claims::claim_tokens(tokens);
+  let result_tag = crate::tag::TagRef::of(crate::util::helper_tag_for_tokens(tokens, "conjured-cards"));
+  return Ok(Some(EffectAst::CreateCards {
+   selection: CardCreationSelectionAst::Duplicate(target), count, player: *player,
+   zone: *zone, library_position: *library_position, operation_label: None, result_tag,
+  }));
+ }
  let Some(name_span)=view.token_span_for_words(name_start,name_end)else{return Ok(None);};
  let name=crate::lexer::render_token_slice(&tokens[name_span]).trim_matches('"').trim().to_string();
  if name.is_empty(){return Ok(None);}
@@ -148,6 +160,28 @@ pub(crate) fn read_seek(tokens:&[OwnedLexToken])->Result<Option<EffectAst>,CardT
  let tokens=crate::util::trim_edge_punctuation_tokens(tokens);
  let view=crate::lexer::TokenWordView::new(tokens);let words=view.word_refs();
  if words.first()!=Some(&"seek")||words.len()<3{return Ok(None);}
+ // The card goes to hand first. Bind the result of that random move so
+ // the following "it" cannot select a different card already in hand.
+ if let [prefix @ .., "card", "and", "put", "it", "onto", "the", "battlefield"] =
+     words.strip_suffix(&["tapped"]).unwrap_or(words.as_slice())
+ {
+     let tapped = words.last() == Some(&"tapped");
+     let head = &tokens[..view.token_start_indices()[prefix.len() + 1]];
+     let Some(seek) = read_seek(head)? else { return Ok(None) };
+     let tag = crate::tag::TagRef::of(crate::util::helper_tag_for_tokens(head, "sought-card"));
+     crate::word_claims::claim_tokens(&tokens[head.len()..]);
+     return Ok(Some(EffectAst::Sequence {
+         effects: vec![
+             EffectAst::TagAffected { effect: Box::new(seek), tag: tag.clone() },
+             EffectAst::subject_verb_put_onto_battlefield(
+                 PlayerAst::You,
+                 crate::cards::builders::TargetAst::Tagged(tag, None),
+                 tapped,
+                 crate::cards::builders::ReturnControllerAst::Preserve,
+             ),
+         ],
+     }));
+ }
  if !matches!(words.last(),Some(&"card"|&"cards")){return Ok(None);}
  let Some(span)=view.token_span_for_words(1,words.len())else{return Ok(None);};
  // Splice the descriptor's own tokens into the equivalent move phrase

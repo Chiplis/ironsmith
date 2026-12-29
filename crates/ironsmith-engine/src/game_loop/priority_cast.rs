@@ -788,8 +788,10 @@ fn min_x_from_static_abilities(
 
 pub(super) fn activation_cost_steps_reference_x(steps: &[ActivationCostStep]) -> bool {
     steps.iter().any(|step| match step {
-        ActivationCostStep::Cost(cost) => cost_references_x(cost),
-        ActivationCostStep::Sacrifice { .. } | ActivationCostStep::CardChoice(_) => false,
+        ActivationCostStep::Cost(cost) | ActivationCostStep::Sacrifice { cost, .. } => {
+            cost_references_x(cost)
+        }
+        ActivationCostStep::CardChoice(_) => false,
     })
 }
 
@@ -802,8 +804,10 @@ pub(super) fn max_x_from_activation_cost_steps(
     let costs: Vec<_> = steps
         .iter()
         .filter_map(|step| match step {
-            ActivationCostStep::Cost(cost) => Some(cost.clone()),
-            ActivationCostStep::Sacrifice { .. } | ActivationCostStep::CardChoice(_) => None,
+            ActivationCostStep::Cost(cost) | ActivationCostStep::Sacrifice { cost, .. } => {
+                Some(cost.clone())
+            }
+            ActivationCostStep::CardChoice(_) => None,
         })
         .collect();
     max_x_from_non_mana_costs(game, caster, source, &costs)
@@ -827,6 +831,9 @@ pub(super) fn compute_spell_cast_x_bounds(
 
     let mut non_mana_costs = non_mana_costs_for_casting_method(game, caster, spell, casting_method);
     non_mana_costs.extend(spell.additional_non_mana_costs());
+    if let Some(receipt) = &spell.cast_play_permission {
+        non_mana_costs.extend_from_slice(&receipt.additional_costs);
+    }
 
     let costs_need_x = non_mana_costs.iter().any(cost_references_x);
     // "As an additional cost to cast this spell, choose a number between 0
@@ -3106,6 +3113,24 @@ fn optional_mana_cost_is_affordable_with_spell_modifiers(
     }))
 }
 
+/// A mandatory mode-count change ("choose both instead") also constrains
+/// which optional costs remain legal once the modes have been announced.
+pub(super) fn optional_cost_allows_chosen_modes(
+    game: &GameState,
+    pending: &PendingCast,
+    cost: &crate::cost::OptionalCost,
+) -> bool {
+    let Some(modes) = pending.chosen_modes.as_deref() else { return true; };
+    let Some(modal) = extract_modal_spec_from_spell(game, pending.spell_id, pending.caster)
+        else { return true; };
+    let Some(range) = modal.conditional_mode_range.as_ref()
+        .filter(|range| cost.cost_ref().matches_query(&range.required_optional_cost))
+        else { return true; };
+    let max = resolve_modal_count_value(&range.max_modes, pending.x_value, modal.mode_descriptions.len());
+    let min = resolve_modal_count_value(&range.min_modes, pending.x_value, max);
+    mode_point_total(&modal, modes).is_some_and(|total| (min..=max).contains(&total))
+}
+
 fn optional_cost_is_affordable_for_pending(
     game: &GameState,
     pending: &PendingCast,
@@ -3128,6 +3153,9 @@ fn optional_cost_branch_is_affordable_for_pending(
     else {
         return false;
     };
+    if !optional_cost_allows_chosen_modes(game, pending, optional_cost) {
+        return false;
+    }
     // CR 702.42b / 601.2c: entwining chooses every mode, so each mode needs a
     // legal target before entwine can be announced.
     if optional_cost.kind.chooses_all_modes()
@@ -4555,6 +4583,37 @@ fn specialize_target_requirement_for_chooser(
     );
 }
 
+impl PriorityLoopState {
+    /// A player leaving during announcement does not end the cast. Rebuild
+    /// the current prompt without touching the targets already announced.
+    pub fn resume_cast_targets_after_departure(
+        &mut self,
+        game: &mut GameState,
+        trigger_queue: &mut TriggerQueue,
+        departed: PlayerId,
+        decision_maker: &mut impl DecisionMaker,
+    ) -> Result<Option<GameProgress>, GameLoopError> {
+        if !self.pending_cast.as_ref().is_some_and(|cast| {
+            cast.caster != departed
+                && matches!(cast.stage, CastStage::ChoosingTargets | CastStage::ChoosingTargetChooser)
+        }) {
+            return Ok(None);
+        }
+        let mut pending = self.pending_cast.take().expect("checked above");
+        if pending.active_target_chooser == Some(departed) {
+            if let Some(original) = pending.delegated_target_requirements.take() {
+                pending.remaining_requirements = original;
+            }
+            pending.active_target_chooser = None;
+            pending.active_target_requirement_count = 0;
+        }
+        pending.pending_target_chooser_candidates.clear();
+        pending.stage = CastStage::ChoosingTargets;
+        continue_to_targets_or_mana_payment(game, trigger_queue, self, pending, decision_maker)
+            .map(Some)
+    }
+}
+
 pub(super) fn continue_to_targets_or_mana_payment(
     game: &mut GameState,
     trigger_queue: &mut TriggerQueue,
@@ -5135,8 +5194,10 @@ pub(super) fn continue_spell_next_cost_or_finalize(
         return Ok(GameProgress::Continue);
     }
     pending.stage = spell_stage_after_targets(&pending);
-    let option_count =
-        usize::from(pending.mana_cost_to_pay.is_some()) + pending.remaining_cost_steps.len();
+    // CR 601.2h. Even a cost with no choices can change what a subsequent
+    // cost does (for instance sacrificing permanents before discarding).
+    let orderable = spell_cost_indices(&pending.remaining_cost_steps);
+    let option_count = usize::from(pending.mana_cost_to_pay.is_some()) + orderable.len();
 
     if option_count == 1 {
         if pending.mana_cost_to_pay.is_some() {
@@ -5161,18 +5222,12 @@ pub(super) fn continue_spell_next_cost_or_finalize(
 
     match pending.stage {
         CastStage::ChoosingNextCost => {
-            // Same as the activation path: a component that asks the player for
-            // nothing is paid here instead of appearing on the ordering menu.
-            if let Some(index) = next_atomic_cost_step_index(&pending.remaining_cost_steps) {
-                pending.remaining_cost_steps.swap(0, index);
+            // Keep the fast path for one immediate component and mana.
+            if pending.remaining_cost_steps.len() == 1
+                && is_atomic_cost_step(&pending.remaining_cost_steps[0])
+            {
                 pending.stage = CastStage::ProcessingCosts;
-                return continue_spell_cost_payment(
-                    game,
-                    trigger_queue,
-                    state,
-                    pending,
-                    decision_maker,
-                );
+                return continue_spell_cost_payment(game, trigger_queue, state, pending, decision_maker);
             }
 
             let source_name = game
@@ -5185,7 +5240,7 @@ pub(super) fn continue_spell_next_cost_or_finalize(
                 source_name,
                 pending.mana_cost_to_pay.as_ref(),
                 pending.pending_mana_payment.is_some(),
-                &pending.remaining_cost_steps,
+                orderable.iter().map(|&i| &pending.remaining_cost_steps[i]),
             );
             state.pending_cast = Some(pending);
             Ok(GameProgress::NeedsDecisionCtx(
@@ -5968,6 +6023,7 @@ pub(super) fn continue_spell_cost_payment(
         ActivationCostStep::Cost(cost) => {
             let mut cost_ctx =
                 CostContext::new(pending.spell_id, pending.caster, &mut *decision_maker)
+                    .with_reason(crate::costs::PaymentReason::CastSpell)
                     .with_provenance(pending.provenance);
             cost_ctx.tagged_objects = pending.tagged_objects.clone();
             cost_ctx.effect_outcomes = pending.effect_outcomes.clone();
@@ -6004,8 +6060,12 @@ pub(super) fn continue_spell_cost_payment(
                     );
                     pending.tagged_objects = cost_ctx.tagged_objects;
                     pending.effect_outcomes = cost_ctx.effect_outcomes;
+                    let completes_choice = spell_cost_pair(&pending.remaining_cost_steps);
                     pending.remaining_cost_steps.remove(0);
                     try_drain_pending_trigger_events(game, trigger_queue)?;
+                    if completes_choice {
+                        return continue_spell_cost_payment(game, trigger_queue, state, pending, decision_maker);
+                    }
                     continue_spell_next_cost_or_finalize(
                         game,
                         trigger_queue,
@@ -7432,6 +7492,9 @@ pub(super) fn collect_spell_cost_steps(
             extend_non_mana(&mut cost_steps, &method_specific_additional_cost);
         }
         extend_non_mana(&mut cost_steps, &obj.additional_cost);
+        if let Some(receipt) = &obj.cast_play_permission {
+            append_activation_cost_steps_from_components(&receipt.additional_costs, &mut cost_steps);
+        }
         if escape {
             extend_non_mana(&mut cost_steps, &method_specific_additional_cost);
         }
@@ -7525,6 +7588,21 @@ pub(super) fn describe_cost_component(cost: &crate::costs::Cost) -> String {
         return "Untap this permanent".to_string();
     }
 
+    if let Some(action) = cost.effect_ref().map(crate::cost::payment_action) {
+        if let Some(description) = action.0.cost_description() {
+            return description;
+        }
+        if let Some(sacrifice) = action.downcast_ref::<ironsmith_core::SacrificePlayerEffect>()
+            && matches!(&sacrifice.count, crate::effect::Value::Count(filter) if filter == &sacrifice.filter)
+        {
+            return format!(
+                "Sacrifice all {}",
+                crate::runtime_display::pluralize_noun_phrase_for_trigger(
+                    &sacrifice.filter.description(),
+                )
+            );
+        }
+    }
     let display = cost.display();
     if !display.trim().is_empty() {
         display
@@ -7551,12 +7629,8 @@ pub(super) fn describe_pending_cost_step(step: &ActivationCostStep) -> String {
     }
 }
 
-/// A cost component the player pays without supplying anything further.
-///
-/// CR 601.2h lets the components of a total cost be paid in any order, so
-/// asking which of these to pay first is a prompt whose every answer leads to
-/// the same place. Anything that opens its own selection — mana, sacrifice,
-/// card choices, staged counter removal — still belongs on the ordering menu.
+/// A component without a separate staged payment prompt. This does not
+/// imply that it commutes with the other components of a spell's cost.
 pub(super) fn is_atomic_cost_step(step: &ActivationCostStep) -> bool {
     match step {
         ActivationCostStep::Cost(cost) => {
@@ -7903,13 +7977,27 @@ pub(super) fn apply_target_distribution_response(
     continue_activation(game, trigger_queue, state, pending, decision_maker)
 }
 
-pub(super) fn build_next_cost_context(
+// A choice and the action consuming its tag form one payment. Keep the
+// two steps adjacent, including when a later cost is selected first.
+pub(super) fn spell_cost_pair(steps: &[ActivationCostStep]) -> bool {
+    matches!(steps, [ActivationCostStep::Cost(first), ActivationCostStep::Cost(second), ..]
+        if crate::cost::cost_object_choice(first).is_some_and(|choice|
+            crate::cost::cost_consumed_choice_tag(second).as_ref() == Some(&choice.tag)))
+}
+
+pub(super) fn spell_cost_indices(steps: &[ActivationCostStep]) -> Vec<usize> {
+    (0..steps.len())
+        .filter(|&i| i == 0 || !spell_cost_pair(&steps[i - 1..]))
+        .collect()
+}
+
+pub(super) fn build_next_cost_context<'a>(
     player: PlayerId,
     source: ObjectId,
     source_name: String,
     mana_cost: Option<&crate::mana::ManaCost>,
     mana_option_legal: bool,
-    remaining_cost_steps: &[ActivationCostStep],
+    remaining_cost_steps: impl IntoIterator<Item = &'a ActivationCostStep>,
 ) -> crate::decisions::context::SelectOptionsContext {
     let mut options = Vec::new();
     let mut next_index = 0usize;
@@ -7940,7 +8028,7 @@ pub(super) fn build_next_cost_context(
         1,
     )
     .with_context_text(
-        "Costs that need nothing from you are already paid. Each choice left here opens its own payment prompt.",
+        "Choose which component of the total cost to pay next.",
     )
 }
 
@@ -8534,7 +8622,7 @@ pub(super) fn continue_activation_cost_payment(
             let ctx = crate::decisions::context::SelectObjectsContext::new(
                 player,
                 Some(source),
-                format!("Choose a creature to sacrifice: {}", description),
+                format!("Choose a permanent to sacrifice: {}", description),
                 candidates,
                 1,
                 Some(1),

@@ -3016,6 +3016,7 @@ impl GameState {
             choices.chosen_creature_type_sets.remove(&id);
             choices.chosen_card_types.remove(&id);
             choices.chosen_players.remove(&id);
+            choices.copied_player_choices.remove(&id);
             choices.chosen_player_sets.remove(&id);
             choices.chosen_objects.remove(&id);
             choices.chosen_named_options.remove(&id);
@@ -3502,7 +3503,10 @@ impl GameState {
 
     /// Get a chosen color for a permanent, if any.
     pub fn chosen_color(&self, permanent_id: ObjectId) -> Option<crate::color::Color> {
-        self.choice_store.chosen_colors.get(&permanent_id).copied()
+        self.choice_store.chosen_colors.get(&permanent_id).copied().or_else(|| {
+            let card = self.object(permanent_id)?;
+            self.commander_tracking.pregame_colors.get(&card.stable_id).copied()
+        })
     }
 
     /// An acquired reader cannot reuse a choice made by a different text box.
@@ -3738,12 +3742,31 @@ impl GameState {
 
     // === Chosen player helpers ===
 
+    /// Resolve the current copy acquisition without recalculating the
+    /// object's abilities: filter contexts themselves read chosen players.
+    fn player_choice_copy(&self, id: ObjectId) -> Option<crate::continuous::ContinuousEffectId> {
+        use crate::continuous::{EffectSourceType, Modification};
+        self.effect_store.continuous_effects.effects().iter()
+            .filter(|effect| {
+                matches!(effect.modification, Modification::CopyOf { .. })
+                    && matches!(&effect.source_type, EffectSourceType::Resolution { locked_targets }
+                        if locked_targets.contains(&id))
+                    && crate::continuous::continuous_effect_duration_and_condition_are_active(effect, self)
+            })
+            .max_by_key(|effect| effect.timestamp)
+            .and_then(|effect| effect.registration_id)
+    }
+
     /// Record a chosen player for a permanent.
     pub fn set_chosen_player(&mut self, permanent_id: ObjectId, player: PlayerId) {
+        let copy = self.player_choice_copy(permanent_id);
         self.mark_continuous_state_dirty();
-        self.choice_store_mut()
-            .chosen_players
-            .insert(permanent_id, player);
+        let choices = self.choice_store_mut();
+        if let Some(copy) = copy {
+            choices.copied_player_choices.entry(permanent_id).or_default().insert(copy, player);
+        } else {
+            choices.chosen_players.insert(permanent_id, player);
+        }
     }
 
     /// Store a hidden player choice on this exact source, without publishing
@@ -3774,7 +3797,15 @@ impl GameState {
 
     /// Get a chosen player for a permanent, if any.
     pub fn chosen_player(&self, permanent_id: ObjectId) -> Option<PlayerId> {
-        self.choice_store.chosen_players.get(&permanent_id).copied()
+        let printed = self.choice_store.chosen_players.get(&permanent_id);
+        let copied = self.choice_store.copied_player_choices.get(&permanent_id);
+        if printed.is_none() && copied.is_none() {
+            return None;
+        }
+        match self.player_choice_copy(permanent_id) {
+            Some(copy) => copied?.get(&copy).copied(),
+            None => printed.copied(),
+        }
     }
 
     /// Record several chosen players for a permanent ("choose two players").

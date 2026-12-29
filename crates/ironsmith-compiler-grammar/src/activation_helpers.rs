@@ -293,6 +293,15 @@ pub fn parse_add_mana(
     let player = extract_subject_player(subject).unwrap_or(PlayerAst::Implicit);
     let clause_word_view = TokenWordView::new(tokens);
     let clause_words = clause_word_view.to_word_refs();
+    // A leading integer is only the whole part of a mixed quantity.
+    // Do not let the one-color default discard the fractional part.
+    if clause_words.windows(2).any(|pair| {
+        pair[1] == "mana" && matches!(pair[0], "half" | "one-half" | "onehalf" | "1/2")
+    }) {
+        return Err(CardTextError::ParseError(
+            "fractional mana is unsupported".to_string(),
+        ));
+    }
     let facts = activation_grammar::parse_add_mana_clause_facts(tokens);
     let wrap_instead_if_tail = |base_effect: EffectAst,
                                 tail_tokens: &[OwnedLexToken]|
