@@ -18,7 +18,7 @@ test('rounded panels mask complete initial letters and P/T never paints a scroll
     }, printing);
     await page.route('https://cards.scryfall.io/**', route => route.fulfill({
       contentType: 'image/jpeg', headers: {'Access-Control-Allow-Origin': '*'},
-      body: fixture(`thundering-giant-${route.request().url().includes('/art_crop/') ? 'art_crop' : 'normal'}.jpg`),
+      body: fixture(`thundering-giant-${/\/art(?:_crop)?\//.test(route.request().url()) ? 'art_crop' : 'normal'}.jpg`),
     }));
     await page.route('https://api.scryfall.com/**', route => route.fulfill({
       json: route.request().url().includes('/sets/') ? {icon_svg_uri: 'https://svgs.scryfall.io/sets/w17.svg'} : printing,

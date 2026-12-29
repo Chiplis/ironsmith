@@ -1,4 +1,5 @@
 import { resolveAssetUrl } from "./card-art-url.js";
+import { currentCardImageUrl } from "./card-image-variants.js";
 
 const imported = new Map();
 const typeLine = face => [...(face.supertypes || []), ...(face.cardTypes || []), ...(face.subtypes?.length ? ['—', ...face.subtypes] : [])].join(' ');
@@ -8,7 +9,7 @@ const printedFace = face => ({
   power: face.power || undefined, toughness: face.toughness || undefined,
   loyalty: face.loyalty || undefined, defense: face.defense || undefined,
   ...(face.colorIndicator?.length ? { color_indicator: face.colorIndicator } : {}),
-  ...(face.artUrl ? { own_art: resolveAssetUrl(face.artUrl) } : {}),
+  ...(face.artUrl ? { own_art: resolveAssetUrl(currentCardImageUrl(face.artUrl)) } : {}),
 });
 export function registerCustomCardAssets(cards) {
   for (const card of cards || []) for (const face of card.draft.faces) {
@@ -17,7 +18,7 @@ export function registerCustomCardAssets(cards) {
     if (!face.imageUrl && !face.attribution && !card.draft.attribution) continue;
     const meta = face.attribution || card.draft.attribution || {};
     imported.set(face.name.trim().toLowerCase(), {
-      full: face.imageUrl || face.artUrl || '', art: face.artUrl || '',
+      full: currentCardImageUrl(face.imageUrl || face.artUrl), art: currentCardImageUrl(face.artUrl),
       typeLine: typeLine(face),
       displayOracleText: face.displayOracleText ?? face.oracleText,
       manaCost: face.manaCost, flavorText: face.flavorText, power: face.power, toughness: face.toughness,

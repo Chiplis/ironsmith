@@ -16,9 +16,15 @@ destination.mkdir(parents=True, exist_ok=True)
 catalog = {card['id']: card for card in json.loads((root / 'cards.json').read_text())}
 
 def fetch(url):
-    request = urllib.request.Request(url, headers={'User-Agent': 'Ironsmith card-frame regression audit', 'Accept': 'application/json,image/jpeg'})
+    request = urllib.request.Request(url, headers={'User-Agent': 'Ironsmith-CardFrameAudit/1.1', 'Accept': 'application/json,image/webp,image/jpeg'})
     with urllib.request.urlopen(request, timeout=45) as response:
         return response.read()
+
+def current_url(url):
+    """Metadata cached before the WebP change still names the retired JPEG crop."""
+    if url and '/art_crop/' in url:
+        return url.replace('/art_crop/', '/art/').replace('.jpg', '.webp')
+    return url
 
 jobs = []
 for case in cases:
@@ -31,9 +37,12 @@ for case in cases:
         path.write_text(json.dumps(card, indent=2))
     card = json.loads(path.read_text())
     face = card['card_faces'][case['face']] if 'face' in case else card
-    for variant in ['normal', 'art_crop']:
+    # Scryfall keeps one JPEG ("jpeg", formerly "normal"); crops are WebP only.
+    # Browsers read either format, so the fixture file names stay the same.
+    for variant, key in [('normal', 'jpeg'), ('art_crop', 'art')]:
         image = destination / (case['slug'] + '-' + variant + '.jpg')
-        url = face.get('image_uris', {}).get(variant)
+        uris = face.get('image_uris', {})
+        url = uris.get(key) or current_url(uris.get(variant))
         if url and not image.exists():
             jobs.append((image, url))
 

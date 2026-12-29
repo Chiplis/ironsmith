@@ -950,7 +950,7 @@ function ShaderCanvas({ effects, quality }) {
         }
 
         // Visible Scryfall card images intentionally load without anonymous
-        // CORS because the final cards.scryfall.io JPEG response does not send
+        // CORS because the final cards.scryfall.io response has not always sent
         // ACAO headers. For WebGL sampling, try a CORS-tagged mirror only; if
         // the host rejects it, the visible DOM image still renders normally.
         if (

@@ -19,7 +19,7 @@ try{
 const page=await browser.newPage({viewport:{width:1824,height:1916},deviceScaleFactor:2});
 page.setDefaultTimeout(180000);
 await page.addInitScript(cards=>window.__comparisonCards=cards,cards);
-await page.route('https://cards.scryfall.io/**',r=>{const i=prints.findIndex(p=>r.request().url().includes(p.id));return i<0?r.abort():r.fulfill({contentType:'image/jpeg',headers:{'Access-Control-Allow-Origin':'*'},body:readFileSync(base+slugs[i]+'-'+(r.request().url().includes('/art_crop/')?'art_crop':'normal')+'.jpg')});});
+await page.route('https://cards.scryfall.io/**',r=>{const i=prints.findIndex(p=>r.request().url().includes(p.id));return i<0?r.abort():r.fulfill({contentType:'image/jpeg',headers:{'Access-Control-Allow-Origin':'*'},body:readFileSync(base+slugs[i]+'-'+(/\/art(?:_crop)?\//.test(r.request().url())?'art_crop':'normal')+'.jpg')});});
 await page.route('https://api.scryfall.com/**',r=>{
   const setCode=r.request().url().match(/\/sets\/([^?]+)/)?.[1];
   if(setCode)try{return r.fulfill({json:JSON.parse(readFileSync(base+setCode+'-set.json'))});}catch{return r.fulfill({json:{}});}

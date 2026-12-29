@@ -19,7 +19,7 @@ try {
     await page.addInitScript(printing=>window.__highlightPrinting=printing,printing);
     await page.route('**/api.scryfall.com/**',r=>r.fulfill({json:printing}));
     await page.route('**/cards/*.json',r=>r.fulfill({json:{scryfall:printing}}));
-    await page.route('**/cards.scryfall.io/**',r=>r.fulfill({contentType:'image/jpeg',headers:{'Access-Control-Allow-Origin':'*'},body:readFileSync(`${fixtures}/${slug}-${r.request().url().includes('/art_crop/')?'art_crop':'normal'}.jpg`)}));
+    await page.route('**/cards.scryfall.io/**',r=>r.fulfill({contentType:'image/jpeg',headers:{'Access-Control-Allow-Origin':'*'},body:readFileSync(`${fixtures}/${slug}-${/\/art(?:_crop)?\//.test(r.request().url())?'art_crop':'normal'}.jpg`)}));
     await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}/tests/ability-highlight-comparison.html`);
     await page.waitForSelector('[data-render-ready="true"][data-card-colors="sampled"]');
     await page.evaluate(()=>document.fonts.ready);

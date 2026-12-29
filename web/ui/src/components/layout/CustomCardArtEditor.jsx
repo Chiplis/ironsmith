@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Crop, Upload, X } from 'lucide-react';
 import useUiText from '@/i18n/useUiText';
+import { currentCardImageUrl } from '@/lib/card-image-variants';
 import { ART_RATIO, DEFAULT_ART_CROP, drawArtCrop, loadArtImage, readLocalArt } from '@/lib/custom-card-art';
 
 export default function CustomCardArtEditor({ face, updateFace }) {
@@ -21,7 +22,7 @@ export default function CustomCardArtEditor({ face, updateFace }) {
     setLoading(true);
     setError('');
     try {
-      const source = file ? await readLocalArt(file) : (face.artSourceUrl || face.artUrl);
+      const source = file ? await readLocalArt(file) : currentCardImageUrl(face.artSourceUrl || face.artUrl);
       const image = await loadArtImage(source);
       if (request !== generation.current) return;
       setEditor({ source, image, crop: { ...DEFAULT_ART_CROP, ...(!file ? face.artCrop : {}) } });
@@ -60,7 +61,7 @@ export default function CustomCardArtEditor({ face, updateFace }) {
   return <div className="card-forge-inline-art-field">
     <span className="card-forge-section-label">{ui('Artwork')}</span>
     <div className="build-art">
-      {face.artUrl && <img src={face.artUrl} alt="" referrerPolicy="no-referrer" />}
+      {face.artUrl && <img src={currentCardImageUrl(face.artUrl)} alt="" referrerPolicy="no-referrer" />}
       <input className="card-forge-input card-forge-input--compact" aria-label={ui('Art URL')}
         placeholder={face.artUrl?.startsWith('data:') ? ui('Local image') : 'https://...'}
         value={face.artUrl?.startsWith('data:') ? '' : (face.artUrl || '')}

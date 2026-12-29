@@ -1,6 +1,7 @@
 // Populate a pinned, offline full-card corpus. Re-running preserves existing fixtures.
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
+import {cardImageUri} from '../src/lib/card-image-variants.js';
 const base=fileURLToPath(new URL('../tests/fixtures/bilingual-frames/',import.meta.url));
 await mkdir(base,{recursive:true});
 const seeds=[['Ornithopter','dmr'],['Yawgmoth, Thran Physician','dmr'],['Sigarda, Host of Herons','avr'],['Counterspell','dmr'],['Swords to Plowshares','dmr'],['Lightning Bolt','m11'],['Sylvan Library','dmr'],['Swamp','m11'],['Force of Will','dmr'],['Vampiric Tutor','dmr'],['Birds of Paradise','dmr'],['Wrath of God','dmr'],['Urza, Lord High Artificer','dmr'],['Entomb','dmr'],['Royal Assassin','dmr'],['High Tide','dmr'],['Opt','m21'],['Cultivate','m21'],['Solemn Simulacrum','m21'],['Scavenging Ooze','m21'],['Heroic Intervention','m21'],['Baneslayer Angel','m21'],['Terror of the Peaks','m21'],["Teferi's Tutelage",'m21'],['Golos, Tireless Pilgrim','m20'],['Field of the Dead','m20'],['Agent of Treachery','m20'],['Risen Reef','m20'],['Omnath, Locus of the Roil','m20'],['Leyline of Anticipation','m20'],['Cavalier of Thorns','m20'],['Dungeon Geists','m20'],['Thorn Lieutenant','m19'],['Elvish Clancaller','m19'],['Reclamation Sage','m19'],['Dismissive Pyromancer','m19'],['Satyr Enchanter','m19'],["Ajani's Pridemate",'m19'],['Death Baron','m19'],['Crucible of Worlds','m19'],['Guttersnipe','m19'],['Meteor Golem','m19'],["Stitcher's Supplier",'m19'],['Exclusion Mage','m19'],['Cleansing Nova','m19'],['Resplendent Angel','m19'],["Sarkhan's Unsealing",'m19'],['Poison-Tip Archer','m19']];
@@ -15,7 +16,7 @@ for(const [name,set]of seeds){
   const key=slug+'-'+lang,old=existing.find(c=>c.slug===key&&c.printing.set===set);
   if(old)continue;
   const printing=lang==='en'?english:await(await get(`https://api.scryfall.com/cards/${english.set}/${english.collector_number}/es`)).json();
-  for(const variant of ['normal','art_crop'])await writeFile(base+key+'-'+variant+'.jpg',Buffer.from(await(await get(printing.image_uris[variant])).arrayBuffer()));
+  for(const variant of ['normal','art_crop'])await writeFile(base+key+'-'+variant+'.jpg',Buffer.from(await(await get(variant==='normal'?printing.image_uris.jpeg??printing.image_uris.normal:cardImageUri(printing.image_uris,variant))).arrayBuffer()));
   const setData=await(await get(`https://api.scryfall.com/sets/${printing.set}`)).json();
   await writeFile(base+printing.set+'.svg',Buffer.from(await(await get(setData.icon_svg_uri)).arrayBuffer()));
   entries.push({slug:key,printing,setSymbol:setData.icon_svg_uri});

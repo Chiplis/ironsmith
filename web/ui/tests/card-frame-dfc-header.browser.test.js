@@ -19,7 +19,7 @@ test('header registration preserves face indicators and rejects misplaced showca
   const page=await browser.newPage();
   await page.route('https://cards.scryfall.io/**',async route=>{
    const url=route.request().url();const face=url.includes('/back/')?1:0;const printingId=url.includes(id)?id:url.includes(showcase.id)?showcase.id:reverseControl.id;
-   return route.fulfill({contentType:'image/jpeg',headers:{'Access-Control-Allow-Origin':'*'},body:await readFile(join(cache,printingId+(printingId===showcase.id?'':'-'+face)+'-'+(url.includes('/art_crop/')?'art_crop':'normal')+'.jpg'))});
+   return route.fulfill({contentType:'image/jpeg',headers:{'Access-Control-Allow-Origin':'*'},body:await readFile(join(cache,printingId+(printingId===showcase.id?'':'-'+face)+'-'+(/\/art(?:_crop)?\//.test(url)?'art_crop':'normal')+'.jpg'))});
   });
   await page.route('**/fixture-symbol.svg',async route=>route.fulfill({contentType:'image/svg+xml',body:await readFile(join(cache,'lcc.svg'))}));
   await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}/tests/card-frame-comparison.html`);

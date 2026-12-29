@@ -27,7 +27,7 @@ test('every history face selects a registration through production preparation',
         const c = cases.find(c => url.includes(c.id) && url.includes(c.source.includes('/back/') ? '/back/' : '/front/'));
         if (!c) return route.abort();
         return route.fulfill({contentType: 'image/jpeg', headers: {'Access-Control-Allow-Origin': '*'},
-          body: await readFile(join(cache, c.slug + (url.includes('/art_crop/') ? '-art_crop.jpg' : '-normal.jpg')))});
+          body: await readFile(join(cache, c.slug + (/\/art(?:_crop)?\//.test(url) ? '-art_crop.jpg' : '-normal.jpg')))});
       }
       if (url.startsWith('https://api.scryfall.com/cards/')) {
         const printing = printings.get(new URL(url).pathname.split('/').at(-1));

@@ -19,7 +19,7 @@ test('complete text bounds include capitals and descenders without absorbing a f
 });
 
 test('color reference preserves the displayed printing, face, and cache version', () => {
-  assert.equal(fullCardImageUrl('https://cards.scryfall.io/art_crop/back/a/b/id.jpg?123'), 'https://cards.scryfall.io/normal/back/a/b/id.jpg?123');
+  assert.equal(fullCardImageUrl('https://cards.scryfall.io/art_crop/back/a/b/id.jpg?123'), 'https://cards.scryfall.io/grid/back/a/b/id.webp?123');
   assert.equal(fullCardImageUrl('https://custom.example/art.jpg'), '');
 });
 

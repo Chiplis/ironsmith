@@ -9,7 +9,7 @@ const ROOT = process.cwd();
 const DEFAULT_LOCALE = "es";
 const BULK_DATA_URL = "https://api.scryfall.com/bulk-data";
 const SCHEMA_VERSION = 5;
-const USER_AGENT = "Ironsmith i18n asset builder (local development)";
+const USER_AGENT = "Ironsmith-I18nAssetBuilder/1.0";
 
 function parseArgs(argv) {
   const args = {

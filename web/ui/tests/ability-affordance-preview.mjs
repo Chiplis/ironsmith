@@ -8,7 +8,7 @@ try{
  const data=JSON.parse(await readFile('public/cards/yawgmoth-thran-physician.json','utf8'));
  const page=await browser.newPage({viewport:{width:1440,height:930},deviceScaleFactor:1});
  const errors=[];page.on('pageerror',error=>errors.push(error.message));
- await page.addInitScript(art=>window.__abilityArt=art,data.scryfall.image_uris.normal);
+ await page.addInitScript(art=>window.__abilityArt=art,data.scryfall.image_uris.grid??data.scryfall.image_uris.normal);
  await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}/tests/ability-affordance-preview.html`,{waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>document.querySelectorAll('[data-card-glint-frame="ready"]').length===3,{},{timeout:120000});
  await page.waitForFunction(()=>document.querySelectorAll('.parchment-action').length===6);

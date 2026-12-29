@@ -38,8 +38,15 @@ for set_code,label in [('exp','Zendikar Expeditions'),('mps','Kaladesh Invention
 for sets,key,label in [(['eld','woe'],'storybook','Eldraine storybook'),(['iko'],'comic','Ikoria comic'),(['khm'],'nordic','Kaldheim showcase'),(['neo'],'ninja','Kamigawa showcase'),(['sta'],'archive','Mystical Archive'),(['snc'],'deco','New Capenna showcase')]:
     family('showcase-'+key,label,'('+' or '.join('set:'+s for s in sets)+') is:showcase',lambda p,ss=sets:p.get('set') in ss and 'showcase' in p.get('frame_effects',[]),LAYOUTS)
 
+def scan(face):
+    # Scryfall's one remaining JPEG is "jpeg", formerly "normal".
+    uris=face.get('image_uris') or {}
+    return uris.get('jpeg') or uris.get('normal')
+def crop(url):
+    # Crops are WebP only; pinned manifests still name the retired JPEG.
+    return url and url.replace('/art_crop/','/art/').replace('.jpg','.webp')
 def eligible(p):
-    return p.get('lang')=='en' and 'paper' in p.get('games',[]) and not p.get('oversized') and p.get('layout') not in ['art_series','planar','scheme','vanguard','token','double_faced_token','emblem'] and p.get('border_color') not in ['silver','gold'] and p.get('security_stamp')!='acorn' and p.get('image_status') not in ['placeholder','missing'] and (p.get('image_uris',{}).get('normal') or any(f.get('image_uris',{}).get('normal') for f in p.get('card_faces',[])))
+    return p.get('lang')=='en' and 'paper' in p.get('games',[]) and not p.get('oversized') and p.get('layout') not in ['art_series','planar','scheme','vanguard','token','double_faced_token','emblem'] and p.get('border_color') not in ['silver','gold'] and p.get('security_stamp')!='acorn' and p.get('image_status') not in ['placeholder','missing'] and (scan(p) or any(scan(f) for f in p.get('card_faces',[])))
 def traits(p):
     color=''.join(p.get('colors',p.get('color_identity',[]))) or 'C'
     text=p.get('oracle_text','') or '\n'.join(f.get('oracle_text','') for f in p.get('card_faces',[]))
@@ -60,7 +67,7 @@ def fetch(url):
         time.sleep(max(0,.2-(time.monotonic()-last_request)));last_request=time.monotonic()
     for attempt in range(4):
         try:
-            req=urllib.request.Request(url,headers={'User-Agent':'IronsmithFrameHistoryAudit/1.0','Accept':'application/json,image/jpeg,image/svg+xml'})
+            req=urllib.request.Request(url,headers={'User-Agent':'IronsmithFrameHistoryAudit/1.1','Accept':'application/json,image/webp,image/jpeg,image/svg+xml'})
             with urllib.request.urlopen(req,timeout=45) as r:return r.read()
         except Exception:
             if attempt==3:raise
@@ -96,8 +103,8 @@ def main():
         for id,p in sorted(chosen.items()):
             faces=[(None,p)] if p.get('image_uris') else list(enumerate(p.get('card_faces',[])))
             for index,face in faces:
-                if not face.get('image_uris',{}).get('normal'):continue
-                cases.append({'id':id,'face':index,'slug':id+(f'-{index}' if index is not None else ''),'name':face['name'],'set':p['set'],'number':p['collector_number'],'families':[g['key'] for g in groups if id in g['ids']],'source':face['image_uris']['normal'],'art':face['image_uris'].get('art_crop'),'frame':p.get('frame'),'layout':p.get('layout')})
+                if not scan(face):continue
+                cases.append({'id':id,'face':index,'slug':id+(f'-{index}' if index is not None else ''),'name':face['name'],'set':p['set'],'number':p['collector_number'],'families':[g['key'] for g in groups if id in g['ids']],'source':scan(face),'art':face['image_uris'].get('art') or crop(face['image_uris'].get('art_crop')),'frame':p.get('frame'),'layout':p.get('layout')})
         manifest.write_text(json.dumps({'version':1,'reproductions':REPRODUCTIONS,'targetPerFamily':args.count,'scope':'English, standard-size, paper playable cards; no novelty/oversized/art-series/token cards','families':groups,'cases':cases},indent=2)+'\n')
     corpus=json.loads(manifest.read_text());jobs=[]
     sets_path=cache/'sets.json'
@@ -111,7 +118,7 @@ def main():
     for c in corpus['cases']:
         meta=cache/(c['id']+'.json')
         if not meta.exists():meta.write_bytes(fetch('https://api.scryfall.com/cards/'+c['id']))
-        for kind,url in ([] if args.symbols_only else [('normal',c['source']),('art_crop',c['art'])]):
+        for kind,url in ([] if args.symbols_only else [('normal',c['source']),('art_crop',crop(c['art']))]):
             path=cache/(c['slug']+'-'+kind+'.jpg')
             if url and not path.exists():jobs.append((path,url))
     def download(job):

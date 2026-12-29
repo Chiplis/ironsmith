@@ -2,6 +2,7 @@ import { cardRouteKey } from "./scryfall.js";
 import { versionedCardAssetUrl } from "./card-asset-cache.js";
 import { resolveAssetUrl, resolveCardAssetUrl } from "./card-art-url.js";
 import { readEmbeddedCardSource } from "./embedded-card-catalog.js";
+import { cardImageUri } from "./card-image-variants.js";
 
 function normalize(value) {
   return String(value || "")
@@ -168,9 +169,7 @@ export async function loadLocalCardArt(cardName, { fetchImpl = globalThis.fetch 
       if (!response?.ok) return "";
       payload = await response.json();
     }
-    return payload?.scryfall?.image_uris?.art_crop
-      || payload?.scryfall?.image_uris?.normal
-      || "";
+    return cardImageUri(payload?.scryfall?.image_uris, "art_crop");
   })()
     .catch(() => "");
   cardArtRequests.set(route, request);

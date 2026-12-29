@@ -3,6 +3,7 @@ import { deckCardBaseName } from "./deck-color-notes.js";
 import { customCardAssets, customCardImageUrl } from "./custom-card-assets.js";
 import { localizedPrintingFlavor } from './printing-flavor.js';
 import { printingForImageFace } from './card-printing-face.js';
+import { cardImageUri, currentCardImageUrl } from './card-image-variants.js';
 import { cardRouteKey, CARD_ASSET_FETCH_OPTIONS, versionedCardAssetUrl } from './card-asset-cache.js';
 import { resolveAssetUrl, resolveCardAssetUrl } from './card-art-url.js';
 import { readEmbeddedCardSource } from './embedded-card-catalog.js';
@@ -190,7 +191,7 @@ export function customCardArtUrl(cardName) {
   const key = customArtKey(cardName);
   if (!key) return "";
   const url = readCustomCardArtUrlMap()[key];
-  return typeof url === "string" ? url.trim() : "";
+  return typeof url === "string" ? currentCardImageUrl(url.trim()) : "";
 }
 
 // Counter Lab can preview a mixed numeric stack without changing the engine's
@@ -365,7 +366,7 @@ function scryfallCardMatchesName(card, cardName) {
 }
 
 function imageUrlFromScryfallCard(card, version = "normal") {
-  return imageUrlFromImageUris(
+  return cardImageUri(
     card?.image_uris
       || (Array.isArray(card?.card_faces)
         ? card.card_faces.find((face) => face?.image_uris)?.image_uris
@@ -374,25 +375,17 @@ function imageUrlFromScryfallCard(card, version = "normal") {
   );
 }
 
-function imageUrlFromImageUris(imageUris, version = "normal") {
-  const wanted = String(version || "normal").trim() || "normal";
-  if (!imageUris) return "";
-  return String(
-    imageUris[wanted]
-    || imageUris.normal
-    || imageUris.large
-    || imageUris.art_crop
-    || imageUris.small
-    || ""
-  );
-}
+// The versions components look up synchronously.
+const CACHED_IMAGE_VERSIONS = ["normal", "art_crop"];
 
 const imageFlavorTextCache = new Map();
 
 function cacheImageFlavorText(card, known = true) {
   if (!card) return;
   if (known || Object.hasOwn(card, "flavor_text")) {
-    for (const url of Object.values(card.image_uris || {})) {
+    const uris = card.image_uris;
+    const shown = CACHED_IMAGE_VERSIONS.map((version) => cardImageUri(uris, version));
+    for (const url of [...Object.values(uris || {}), ...shown]) {
       if (url) imageFlavorTextCache.set(String(url), String(card.flavor_text || "").trim());
     }
   }
@@ -436,18 +429,17 @@ function cacheResolvedImageUrls(cardName, card, printPreference = null) {
       ? card.card_faces.find((face) => face?.image_uris)?.image_uris
       : null);
   if (!imageUris) return;
-  for (const [version, url] of Object.entries(imageUris)) {
-    if (!url) continue;
-    resolvedCardImageUrlCache.set(cardImageCacheKey(cardName, version, printPreference),
-      imageUrlForResolvedCard(cardName, card, version));
+  for (const version of CACHED_IMAGE_VERSIONS) {
+    const url = imageUrlForResolvedCard(cardName, card, version);
+    if (url) resolvedCardImageUrlCache.set(cardImageCacheKey(cardName, version, printPreference), url);
   }
 }
 
 function cacheImageUris(cardName, imageUris) {
   if (!imageUris || typeof imageUris !== "object") return;
-  for (const [version, url] of Object.entries(imageUris)) {
-    if (!url) continue;
-    resolvedCardImageUrlCache.set(cardImageCacheKey(cardName, version), String(url));
+  for (const version of CACHED_IMAGE_VERSIONS) {
+    const url = cardImageUri(imageUris, version);
+    if (url) resolvedCardImageUrlCache.set(cardImageCacheKey(cardName, version), url);
   }
 }
 
@@ -732,7 +724,7 @@ export function createArtPreviewLookup() {
     const key = customArtKey(name);
     const preference = preferences[key] || null;
     const url = (isCompiledCardName(name) && customCardImageUrl(name))
-      || (typeof custom[key] === "string" && custom[key].trim())
+      || (typeof custom[key] === "string" && currentCardImageUrl(custom[key].trim()))
       || resolvedCardImageUrlCache.get(cardImageCacheKey(name, "normal", preference))
       || (!preference && !prefersLiveScryfallCard(name) && hint);
     return { url, preference };
@@ -785,7 +777,7 @@ export async function resolveScryfallImageUrl(cardName, version = "normal", { sk
   const localPayload = skipLocal ? null : await fetchLocalCardPayload(query).catch(() => null);
   const localScryfall = localScryfallPayloadForName(localPayload, query);
   const localResolved = isVerifiedStandardLocalPrinting(localScryfall)
-    ? imageUrlFromImageUris(localScryfall.image_uris, version)
+    ? cardImageUri(localScryfall.image_uris, version)
     : "";
   if (localResolved) {
     resolvedCardImageUrlCache.set(defaultKey, localResolved);

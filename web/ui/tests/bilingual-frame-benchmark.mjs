@@ -17,7 +17,7 @@ try{for(const entry of selected){
  await page.addInitScript(p=>{localStorage.setItem('ironsmith.locale',p.lang);window.__comparisonCards=[{...p,id:1,sourceImageUrl:p.image_uris.normal}];window.__comparisonShowOriginals=true;},p);
  await page.route('https://**',async route=>{
   const url=route.request().url();
-  if(url.startsWith('https://cards.scryfall.io/')){const c=corpus.find(c=>url.includes(c.printing.id));if(!c)return route.abort();return route.fulfill({contentType:'image/jpeg',headers:{'Access-Control-Allow-Origin':'*'},body:await readFile(new URL(c.slug+(url.includes('/art_crop/')?'-art_crop.jpg':'-normal.jpg'),base))});}
+  if(url.startsWith('https://cards.scryfall.io/')){const c=corpus.find(c=>url.includes(c.printing.id));if(!c)return route.abort();return route.fulfill({contentType:'image/jpeg',headers:{'Access-Control-Allow-Origin':'*'},body:await readFile(new URL(c.slug+(/\/art(?:_crop)?\//.test(url)?'-art_crop.jpg':'-normal.jpg'),base))});}
   if(url.startsWith('https://svgs.scryfall.io/'))return route.fulfill({contentType:'image/svg+xml',headers:{'Access-Control-Allow-Origin':'*'},body:await readFile(new URL(p.set+'.svg',base))});
   if(url.startsWith('https://api.scryfall.com/')){
    const u=new URL(url);let c=corpus.find(c=>u.pathname.endsWith('/'+c.printing.id)||u.pathname.endsWith(`/${c.printing.set}/${c.printing.collector_number}/${c.printing.lang}`));

@@ -1272,12 +1272,21 @@ def is_standard_printing(card: dict) -> bool:
 def compact_image_uris(raw: object) -> dict:
     if not isinstance(raw, dict):
         return {}
-    out = {}
-    for key in ("small", "normal", "large", "png", "art_crop", "border_crop"):
-        value = raw.get(key)
-        if isinstance(value, str) and value.strip():
-            out[key] = value.strip()
-    return out
+    # Scryfall drops the old JPEG versions after January 1, 2027. Fall back to
+    # them only for a cards.json that predates the WebP keys; the UI upgrades
+    # those URLs when it reads them.
+    for keys in (
+        ("thumb", "grid", "display", "crop", "art"),
+        ("small", "normal", "large", "border_crop", "art_crop"),
+    ):
+        out = {
+            key: raw[key].strip()
+            for key in keys
+            if isinstance(raw.get(key), str) and raw[key].strip()
+        }
+        if out:
+            return out
+    return {}
 
 
 def compact_scryfall_metadata(card: dict, *, face: dict | None = None) -> dict:

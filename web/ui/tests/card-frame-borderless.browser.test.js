@@ -27,7 +27,7 @@ test('borderless title masks include the first capital on English and Spanish sc
       await page.route('https://cards.scryfall.io/**',async route=>{
         const i=prints.findIndex(p=>route.request().url().includes(p.id));
         if(i<0)return route.abort();
-        const variant=route.request().url().includes('/art_crop/')?'art_crop':'normal';
+        const variant=/\/art(?:_crop)?\//.test(route.request().url())?'art_crop':'normal';
         await route.fulfill({contentType:'image/jpeg',headers:{'Access-Control-Allow-Origin':'*'},body:await readFile(join(fixtures,slugs[i]+'-'+variant+'.jpg'))});
       });
       await page.route('https://api.scryfall.com/**',route=>{

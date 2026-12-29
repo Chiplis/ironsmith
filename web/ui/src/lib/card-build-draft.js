@@ -1,3 +1,4 @@
+import { cardFaceArtUrl } from './card-image-variants.js';
 const COLOR_CODES = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G', colorless: 'C' };
 
 // Local catalog Scryfall metadata is deliberately sparse. The canonical
@@ -57,7 +58,7 @@ export function cardBuildDraft(card) {
         colorIndicator: face.color_indicator || [], oracleText: face.oracle_text || '',
         power: String(face.power ?? ''), toughness: String(face.toughness ?? ''),
         loyalty: String(face.loyalty ?? ''), defense: String(face.defense ?? ''),
-        artUrl: face.image_uris?.art_crop || card.image_uris?.art_crop || '',
+        artUrl: cardFaceArtUrl(face) || cardFaceArtUrl(card),
       };
     }),
   };

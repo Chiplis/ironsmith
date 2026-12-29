@@ -16,7 +16,7 @@ test('the store-championship rules box removes first-line ascenders without eras
   try{
     const page=await browser.newPage();
     await page.addInitScript(p=>{window.__comparisonCards=[{...p,id:1,sourceImageUrl:p.image_uris.normal}];},printing);
-    await page.route('https://cards.scryfall.io/**',async route=>route.fulfill({contentType:'image/jpeg',headers:{'Access-Control-Allow-Origin':'*'},body:await readFile(join(cache,id+'-'+(route.request().url().includes('/art_crop/')?'art_crop':'normal')+'.jpg'))}));
+    await page.route('https://cards.scryfall.io/**',async route=>route.fulfill({contentType:'image/jpeg',headers:{'Access-Control-Allow-Origin':'*'},body:await readFile(join(cache,id+'-'+(/\/art(?:_crop)?\//.test(route.request().url())?'art_crop':'normal')+'.jpg'))}));
     await page.route('https://api.scryfall.com/**',route=>route.fulfill({json:route.request().url().includes(id)?printing:{}}));
     await page.route('https://svgs.scryfall.io/**',route=>route.abort());
     await page.route('**/cards/*.json',route=>route.fulfill({json:{scryfall:printing}}));

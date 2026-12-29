@@ -25,7 +25,7 @@ test(
           if (url.pathname.startsWith('/card-glint/')) local.push(url.pathname);
           return route.continue();
         }
-        if (url.hostname === 'cards.scryfall.io' && url.pathname.startsWith('/art_crop/')) {
+        if (url.hostname === 'cards.scryfall.io' && url.pathname.startsWith('/art/')) {
           art.push(url.pathname);
           return route.fulfill({
             path: 'src/assets/mtg-card-back.jpg',

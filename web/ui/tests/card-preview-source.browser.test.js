@@ -30,7 +30,7 @@ test('battlefield hover shows a live frame with its art while card images are st
     // bare printing or art crop is never shown in its place.
     assert.equal(
       await frame.locator('.interactive-card-frame__art img').getAttribute('src'),
-      (await page.getByAltText('Field card 1').getAttribute('src')).replace('/normal/', '/art_crop/'),
+      (await page.getByAltText('Field card 1').getAttribute('src')).replace('/normal/', '/art/').replace('.jpg', '.webp'),
     );
     assert.equal(await page.locator('.card-frame-art-preview').count(), 0);
     releaseImages();
@@ -71,7 +71,7 @@ test('hover reuses the displayed object image and follows per-object changes', {
     page.on('request', request => requests.push(request.url()));
     page.on('pageerror', error => errors.push(error.message));
     await page.route('https://cards.scryfall.io/**', async route => {
-      if (route.request().url().includes('/art_crop/')) await new Promise(resolve => setTimeout(resolve, 1500));
+      if (/\/art(?:_crop)?\//.test(route.request().url())) await new Promise(resolve => setTimeout(resolve, 1500));
       await route.fulfill({ contentType: 'image/svg+xml', headers: { 'access-control-allow-origin': '*' }, body: '<svg xmlns="http://www.w3.org/2000/svg" width="488" height="684"><rect width="488" height="684" fill="#917659"/></svg>' });
     });
     await page.route('https://api.scryfall.com/**', route => route.fulfill({ status: 404, body: '' }));
@@ -80,7 +80,7 @@ test('hover reuses the displayed object image and follows per-object changes', {
     await first.hover();
     const placeholderArt = page.locator('[data-card-hover-preview][data-visible="true"] [data-loading-frame="true"] .interactive-card-frame__art img');
     await placeholderArt.waitFor();
-    assert.equal(await placeholderArt.getAttribute('src'), (await first.getAttribute('src')).replace('/normal/', '/art_crop/'));
+    assert.equal(await placeholderArt.getAttribute('src'), (await first.getAttribute('src')).replace('/normal/', '/art/').replace('.jpg', '.webp'));
     assert.equal(await page.locator('.interactive-card-frame-stage').getAttribute('data-render-ready'), 'false', 'field art appears in the placeholder frame before art-crop reconstruction finishes');
     await page.getByRole('button', { name: 'Change field image' }).click();
     await page.waitForFunction(() => {
@@ -102,7 +102,7 @@ test('hover reuses the displayed object image and follows per-object changes', {
       node.querySelector('.original-card-fallback > img, .interactive-card-frame__art img')?.getAttribute('src') || node.style.getPropertyValue('--source-frame-image'));
     assert.ok([fieldTwoSource, `url("${fieldTwoSource}")`].includes(previewSource), previewSource);
     assert.equal(requests.some(url => url.includes('/cards/named') || url.includes('/cards/same-name-different-field-images')), false, 'displayed assets must not trigger a name-based image lookup');
-    assert.equal(requests.filter(url => url.includes('cards.scryfall.io')).every(url => url.includes('/back/a/b/aaaaaaaa-bbbb-cccc-dddd-000000000077.jpg?printing=selected')), true);
+    assert.equal(requests.filter(url => url.includes('cards.scryfall.io')).every(url => /\/back\/a\/b\/aaaaaaaa-bbbb-cccc-dddd-000000000077\.(?:jpg|webp)\?printing=selected/.test(url)), true);
     assert.deepEqual(errors, []);
   } finally { await browser.close(); await vite.close(); }
 });

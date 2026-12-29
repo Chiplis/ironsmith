@@ -12,7 +12,7 @@ test('live text, colors and stats override physical printing metadata', () => {
   assert.deepEqual(face.currentColors,['R']); assert.deepEqual(face.frameColors,['R']);
   assert.deepEqual(face.manaSymbols,['2','U']); assert.equal(face.power,'5');
   assert.equal(face.frameStyle,'retro'); assert.equal(face.artist,'Artist');
-  assert.equal(face.illustration,'https://cards.scryfall.io/art_crop/front/a/b/id.jpg');
+  assert.equal(face.illustration,'https://cards.scryfall.io/art/front/a/b/id.webp');
 });
 test('promo frames retain their collector code and print ability words and reminders in italics', () => {
   const text = 'Flurry — Draw a card. (Then discard it.)\nEquip — Pay 2 life.';
@@ -100,7 +100,7 @@ test('Build drafts carry their printing style, border and rarity to the painter'
   const current = cardGlintDraftFace({layout:'single',faces:[{...face,artUrl:''}]},0,
     {printing:{set:'m21',rarity:'uncommon',frame:'2015',artist:'Printed Artist'},imageUrl:'https://cards.scryfall.io/normal/front/a/b/id.jpg'});
   assert.equal(current.printingChoice,undefined); assert.equal(current.setCode,'m21'); assert.equal(current.rarity,'uncommon');
-  assert.equal(current.illustration,'https://cards.scryfall.io/art_crop/front/a/b/id.jpg');
+  assert.equal(current.illustration,'https://cards.scryfall.io/art/front/a/b/id.webp');
   const split = cardGlintDraftFace({layout:'split',faces:[face,{...face,name:'Other Half'}],presentation:{style:'8ed'}});
   assert.deepEqual(split.printingChoice,{style:'8ed'});
   assert.deepEqual(split.faces.map(part => [part.name,part.printingChoice]),[['Forge Adept',undefined],['Other Half',undefined]]);

@@ -1,4 +1,5 @@
 import { resolveScryfallEnglishPrinting, resolveScryfallFlavorText, resolveScryfallPrintingMetadata, resolveScryfallSetSymbol } from './scryfall';
+import { cardImageUri } from './card-image-variants.js';
 import { fullCardImageUrl, placedFrameStyle, preloadCardFrameSource } from './card-frame-colors';
 import { sampleCardFrameColors } from './card-frame-processing';
 import { cardTypography } from './card-typography';
@@ -146,8 +147,7 @@ export function prepareCardFrame(imageUrl, typeLine = '') {
     if (!registration && style?.['--source-frame-status'] !== 'masked' && printing?.lang && printing.lang !== 'en') {
       try {
         const english = await resolveScryfallEnglishPrinting(imageUrl, printing);
-        const englishUrl = english?.image_uris?.normal
-          || fullCardImageUrl(english?.image_uris?.art_crop);
+        const englishUrl = cardImageUri(english?.image_uris, 'normal');
         if (englishUrl && englishUrl !== scanUrl) {
           const englishTypography = await prepareTypography(english);
           const englishStyle = await sampleCardFrameColors(englishUrl, {

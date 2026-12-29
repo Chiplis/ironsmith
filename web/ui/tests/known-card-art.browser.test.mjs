@@ -70,8 +70,8 @@ test("known decks compose the actual hand canvas while WASM is blocked", { timeo
       });
       try {
         const requests = [
-          new RegExp("/art_crop/front/1/3/" + id),
-          ...isDeck ? [] : [new RegExp("/normal/front/1/3/" + id),
+          new RegExp("/art/front/1/3/" + id),
+          ...isDeck ? [] : [new RegExp("/grid/front/1/3/" + id),
             /\/card-glint\/printings\/132\.json|api\.scryfall\.com\/cards\/132dc/,
             /\/card-glint\/shared\/.*\.(?:png|webp|svg)|cdn\.jsdelivr\.net\/gh\//],
         ];
@@ -122,8 +122,8 @@ test("known decks compose the actual hand canvas while WASM is blocked", { timeo
         }
         assert.deepEqual(cards, []);
         assert.deepEqual(errors, []);
-        assert.equal(scans.filter(url => url.includes("/art_crop/")).length, 1);
-        if (isDeck) assert.ok(scans.every(url => url.includes("/art_crop/")));
+        assert.equal(scans.filter(url => /\/art(?:_crop)?\//.test(url)).length, 1);
+        if (isDeck) assert.ok(scans.every(url => /\/art(?:_crop)?\//.test(url)));
       } catch (error) {
         t.diagnostic(JSON.stringify({ errors, cards, scans, trace: trace.slice(-18) }));
         throw error;

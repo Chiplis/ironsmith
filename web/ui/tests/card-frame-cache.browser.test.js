@@ -12,7 +12,7 @@ test('reopened frames reuse completed assets and never flash the raw image', { t
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.route('https://cards.scryfall.io/**', async route => {
-      if (route.request().url().includes('/art_crop/')) await new Promise(resolve => setTimeout(resolve, 700));
+      if (/\/art(?:_crop)?\//.test(route.request().url())) await new Promise(resolve => setTimeout(resolve, 700));
       await route.fulfill({ contentType: 'image/svg+xml', headers: { 'access-control-allow-origin': '*' }, body: '<svg xmlns="http://www.w3.org/2000/svg" width="488" height="684"><rect width="488" height="684" fill="#917659"/></svg>' });
     });
     await page.route('https://api.scryfall.com/**', route => route.fulfill({ status: 404, body: '' }));

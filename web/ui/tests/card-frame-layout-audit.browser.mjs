@@ -32,7 +32,7 @@ try {
     await page.route('https://cards.scryfall.io/**',async route=>{
       const url=route.request().url();const match=cached.find(({case:c})=>url.includes(c.id)&&url.includes(c.source.includes('/back/')?'/back/':'/front/'));
       if(!match)return route.abort();
-      const variant=url.includes('/art_crop/')?'art_crop':'normal';
+      const variant=/\/art(?:_crop)?\//.test(url)?'art_crop':'normal';
       try {await route.fulfill({contentType:'image/jpeg',headers:{'Access-Control-Allow-Origin':'*'},body:await readFile(join(base,match.case.slug+'-'+variant+'.jpg'))});}
       catch {await route.abort();}
     });

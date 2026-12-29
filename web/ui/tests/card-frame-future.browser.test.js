@@ -27,7 +27,7 @@ test('Future Sight masks retain the original art, curved frame and off-title man
     await page.addInitScript(p=>{window.__comparisonCards=[{...p,id:1,sourceImageUrl:p.image_uris.normal}];},printing);
     await page.route('https://cards.scryfall.io/**',async route=>{
       assert.ok(route.request().url().includes(printing.id));
-      const variant=route.request().url().includes('/art_crop/')?'art_crop':'normal';
+      const variant=/\/art(?:_crop)?\//.test(route.request().url())?'art_crop':'normal';
       await route.fulfill({contentType:'image/jpeg',headers:{'Access-Control-Allow-Origin':'*'},body:await readFile(fixtureFile(variant+'.jpg'))});
     });
     await page.route('https://api.scryfall.com/**',route=>route.fulfill({json:route.request().url().includes(printing.id)?printing:{}}));

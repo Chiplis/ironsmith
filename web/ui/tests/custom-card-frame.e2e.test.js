@@ -42,7 +42,7 @@ async function routeScryfall(page) {
     const entry = english.find(entry => url.includes(entry.printing.id));
     if (!entry) return route.abort();
     return route.fulfill({contentType: "image/jpeg", headers: {"Access-Control-Allow-Origin": "*"},
-      body: await readFile(new URL(`${entry.slug}${url.includes("/art_crop/") ? "-art_crop" : "-normal"}.jpg`, fixtures))});
+      body: await readFile(new URL(`${entry.slug}${/\/art(?:_crop)?\//.test(url) ? "-art_crop" : "-normal"}.jpg`, fixtures))});
   });
   await page.route("https://api.scryfall.com/**", route => {
     const url = new URL(route.request().url());

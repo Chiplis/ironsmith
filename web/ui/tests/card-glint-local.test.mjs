@@ -121,7 +121,7 @@ test('an alternate print found by Scryfall search is reused for the frame', asyn
   });
   const { resolveScryfallImageUrl, resolveScryfallPrintingMetadata } = await import('../src/lib/scryfall.js');
   const image = await resolveScryfallImageUrl(card.name);
-  assert.equal(image, url);
+  assert.equal(image, 'https://cards.scryfall.io/grid/front/f/2/' + id + '.webp');
   assert.equal((await resolveScryfallPrintingMetadata(image)).artist, 'Artist');
   assert.equal(requests.filter((url) => url.includes('api.scryfall.com')).length, 1);
 });

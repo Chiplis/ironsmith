@@ -1,7 +1,7 @@
 import { warmLocalizedHandFrame } from "../i18n/handFrameTranslations.js";
 import { getActiveLocale } from "../i18n/catalog.js";
 import { resolveAssetUrl } from "./card-art-url.js";
-import { cardArtCropUrl } from "./card-image-variants.js";
+import { cardArtCropUrl, currentCardImageUrl } from "./card-image-variants.js";
 import { cardGlintFace } from "./card-glint/card.mjs";
 import { presentCardGlintFace } from "./card-glint/printing-choices.mjs";
 import { handFrameFace, readDeckHandSource } from "./card-glint/hand.mjs";
@@ -160,7 +160,8 @@ export function preloadDraftArt(draft, visible) {
     const art = face.artUrl || face.imageUrl;
     if (!art || /^(?:data|blob):/i.test(art)) continue;
     try {
-      warmImageUrls(resolveAssetUrl(face.imageUrl || art), resolveAssetUrl(art), visible);
+      warmImageUrls(resolveAssetUrl(currentCardImageUrl(face.imageUrl || art)),
+        resolveAssetUrl(currentCardImageUrl(art)), visible);
     } catch { /* An invalid optional URL must not break the deal. */ }
   }
 }

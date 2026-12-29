@@ -11,7 +11,7 @@ let url = `https://api.scryfall.com/cards/search?${new URLSearchParams({ q: 'is:
 while (url) {
   let response;
   for (let attempt = 0; attempt < 5; attempt++) {
-    response = await fetch(url, { headers: { 'user-agent': 'IronSmith format catalog', accept: 'application/json' } });
+    response = await fetch(url, { headers: { 'user-agent': 'Ironsmith-FormatCatalog/1.0', accept: 'application/json' } });
     if (response.status !== 429) break;
     await new Promise(resolve => setTimeout(resolve, 1000 * (Number(response.headers.get('retry-after')) || 15 * (attempt + 1))));
   }

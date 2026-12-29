@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, readdir, stat, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { cardImageUri } from '../../src/lib/card-image-variants.js';
 import { download } from './frame-assets.mjs';
 
 // Keep the displayed printing's decoration and face identity. Artwork and
@@ -41,8 +42,8 @@ export function compactPrinting(card) {
     value.card_faces = card.card_faces.map((face) => {
       const result = pick(face, faceFields);
       // printingForImageFace matches by side and ID across all CDN variants.
-      const image = face.image_uris?.art_crop ?? face.image_uris?.normal;
-      if (image) result.image_uris = { art_crop: image };
+      const image = cardImageUri(face.image_uris, 'art_crop');
+      if (image) result.image_uris = { art: image };
       return result;
     });
   return value;

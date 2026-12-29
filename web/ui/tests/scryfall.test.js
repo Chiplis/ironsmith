@@ -582,3 +582,18 @@ test("compiled names and custom art work with storage unavailable", () => {
     else delete globalThis.localStorage;
   }
 });
+
+test("resolution keeps working once Scryfall drops the old image keys", async () => {
+  const previousFetch = globalThis.fetch;
+  const name = "WebP Only Card";
+  const image = version => `https://cards.scryfall.io/${version}/front/1/2/12345678-1234-1234-1234-123456789abc.webp?9`;
+  globalThis.fetch = async (url) => String(url).includes("api.scryfall.com")
+    ? { ok: true, json: async () => ({ data: [{ name, image_uris: { grid: image("grid"), art: image("art") } }] }) }
+    : { ok: false, status: 404 };
+  try {
+    assert.equal(await resolveScryfallImageUrl(name, "normal"), image("grid"));
+    assert.equal(scryfallImageUrl(name, "art_crop"), image("art"));
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
+});

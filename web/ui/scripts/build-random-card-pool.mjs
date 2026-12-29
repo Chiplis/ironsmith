@@ -10,6 +10,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { classifyCard } from "../src/lib/random-game.js";
 import { combinedFaceLayout } from "../src/lib/hand-oracle-text.js";
+import { cardImageUri } from "../src/lib/card-image-variants.js";
 import { poolImageHint, RANDOM_CARD_POOL_FORMAT } from "../src/lib/random-card-pool.js";
 import { isVerifiedStandardLocalPrinting, localScryfallPayloadForName } from "../src/lib/scryfall.js";
 import { localCardBuildSource } from "../src/lib/card-build-draft.js";
@@ -99,7 +100,7 @@ async function main() {
       card.hand = handSource(asset, card.name);
       const printing = localScryfallPayloadForName(asset, card.name);
       if (isVerifiedStandardLocalPrinting(printing)) {
-        card.image = poolImageHint(printing.image_uris?.normal);
+        card.image = poolImageHint(cardImageUri(printing.image_uris, "normal"));
       } else {
         // The renderer would go straight to live search after reading this
         // entry. Let preloading start the same lookup without the worker.

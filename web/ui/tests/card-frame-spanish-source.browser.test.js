@@ -20,7 +20,7 @@ test('English mask stays identical in Spanish, with clean type text and translat
         window.__comparisonCards=[{...printing,id:1,sourceImageUrl:printing.image_uris.normal}];
         window.__comparisonShowOriginals=true;
       },{printing,locale});
-      await page.route('https://cards.scryfall.io/**',async route=>route.fulfill({contentType:'image/jpeg',headers:{'Access-Control-Allow-Origin':'*'},body:await readFile(join(fixture,route.request().url().includes('/art_crop/')?'art_crop.jpg':'normal.jpg'))}));
+      await page.route('https://cards.scryfall.io/**',async route=>route.fulfill({contentType:'image/jpeg',headers:{'Access-Control-Allow-Origin':'*'},body:await readFile(join(fixture,/\/art(?:_crop)?\//.test(route.request().url())?'art_crop.jpg':'normal.jpg'))}));
       await page.route('https://api.scryfall.com/**',route=>route.fulfill({json:route.request().url().endsWith('/es')?localized:route.request().url().includes(printing.id)?printing:{}}));
       await page.route('https://svgs.scryfall.io/**',route=>route.abort());
       await page.route('**/cards/*.json',route=>route.fulfill({json:{}}));

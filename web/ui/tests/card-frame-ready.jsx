@@ -37,7 +37,7 @@ Object.defineProperty(HTMLImageElement.prototype, 'src', {...src, set(url) {
   const s = scenarios.find(s => String(url).includes(s.uuid));
   if (!s) {src.set.call(this, url);return;}
   requests.set(this, {url,s});
-  const normal = String(url).includes('/normal/');
+  const normal = /\/(?:normal|grid)\//.test(String(url));
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="488" height="${normal ? 684 : 356}"><rect width="488" height="684" fill="#171612"/><rect x="24" y="28" width="440" height="625" fill="#9c7848"/><rect x="48" y="70" width="390" height="300" fill="#b4d2f0"/><rect x="48" y="416" width="390" height="185" fill="#ece0ca"/></svg>`;
   if (normal && s.fail) {queueMicrotask(() => this.onerror?.(new Event('error'))); return;}
   if (normal && s.textureDelay) {

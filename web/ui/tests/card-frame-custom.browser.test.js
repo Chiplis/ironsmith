@@ -72,7 +72,7 @@ test('an unmasked printing renders the custom frame around its art crop', {timeo
     }, printing);
     await page.route('https://cards.scryfall.io/**', route => route.fulfill({
       contentType: 'image/png', headers: {'Access-Control-Allow-Origin': '*'},
-      body: route.request().url().includes('/art_crop/') ? flatPng(488, 372, [104, 108, 112]) : flatPng(488, 680, [104, 108, 112]),
+      body: /\/art(?:_crop)?\//.test(route.request().url()) ? flatPng(488, 372, [104, 108, 112]) : flatPng(488, 680, [104, 108, 112]),
     }));
     await page.route('https://api.scryfall.com/**', route => route.fulfill({json: printing}));
     await page.route('https://svgs.scryfall.io/**', route => route.abort());
@@ -108,8 +108,8 @@ test('an unmasked printing renders the custom frame around its art crop', {timeo
     });
     assert.equal(custom.edge, '#3f7054', 'the frame is painted in the card\'s color');
     assert.equal(custom.printedLayout, '', 'no scan geometry reaches the custom frame');
-    assert.ok(!custom.frameBackground.includes('/normal/'), `the full scan is not drawn: ${custom.frameBackground}`);
-    assert.equal(custom.artSrc, printing.image_uris.art_crop);
+    assert.ok(!/\/(?:normal|grid)\//.test(custom.frameBackground), `the full scan is not drawn: ${custom.frameBackground}`);
+    assert.equal(custom.artSrc, printing.image_uris.art_crop.replace('/art_crop/', '/art/').replace('.jpg', '.webp'));
     assert.equal(custom.artFit, 'cover');
     assert.ok(custom.artFillsBox, 'the art crop fills the art box');
     assert.notEqual(custom.titleBackground, 'rgb(8, 9, 11)', 'no opaque black container');

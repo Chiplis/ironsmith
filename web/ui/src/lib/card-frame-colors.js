@@ -5,15 +5,13 @@ import { locateSetSymbol } from './card-set-symbol.js';
 import { fontGuidedPanelAsync, inpaintGlyphMask, hasOutlinedLightText, isPanelInk } from './card-frame-font-mask.js';
 import { maskSourceFrameAsync } from './card-frame-source.js';
 import { frameCanvas, frameCanvasUrl } from './card-frame-canvas.js';
+import { cardArtCropUrl, fullCardImageUrl } from './card-image-variants.js';
 
 // Printing materials, source panel reconstruction, and frame geometry.
 // Panel reconstruction is independent of the typography selection.
 const cache = new Map();
 
-export function fullCardImageUrl(artUrl) {
-  return /^https:\/\/cards\.scryfall\.io\/art_crop\//.test(artUrl || '')
-    ? artUrl.replace('/art_crop/', '/normal/') : '';
-}
+export { fullCardImageUrl };
 
 export function materialColor(data) {
   const counts = new Uint32Array(512), sums = new Float64Array(512 * 3), first = new Uint32Array(512);
@@ -993,7 +991,7 @@ async function sample(fullUrl, typography, printing, setSymbolUrl, execute) {
   // their regions are still measured: the frame places its own containers over
   // the printing rather than leaving the scan without live text.
   const layoutGap=sourceMaskLayoutGap(printing);
-  const artUrl = /^https:\/\/cards\.scryfall\.io\/normal\//.test(fullUrl) ? fullUrl.replace('/normal/', '/art_crop/') : '';
+  const artUrl = /^https:\/\/cards\.scryfall\.io\/(?:normal|grid)\//.test(fullUrl) ? cardArtCropUrl(fullUrl) : '';
   const [image, art] = await Promise.all([loadImage(fullUrl), artUrl ? loadImage(artUrl).catch(() => null) : null]);
   const canvas = document.createElement('canvas');
   canvas.width = 488; canvas.height = Math.round(image.height * 488 / image.width);

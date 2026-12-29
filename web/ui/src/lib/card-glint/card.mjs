@@ -2,7 +2,7 @@ import {printedRulesRuns} from '../printed-rules-runs.js';
 import {printedManaCost,printedTypeLine} from '../card-print-order.mjs';
 import {cardFlavorSource} from '../card-flavor-source.js';
 import {cardDisplayTypeLine} from '../card-display-type-line.js';
-import {cardArtCropUrl} from '../card-image-variants.js';
+import {cardArtCropUrl, cardFaceArtUrl} from '../card-image-variants.js';
 import {capitalizeSentences} from '../sentence-case.js';
 import {cardIntrinsicManaColors} from '../land-mana-choices.js';
 import {cardPresentation,cardPrintingChoice,isBuilderCreatedCard} from './printing-choices.mjs';
@@ -117,7 +117,7 @@ export function cardGlintFace(card, {imageUrl, faceIndex = 0, printing, presenta
       ...text.split('\n').filter(Boolean).map(text => ({role:'rules',runs:printedRulesRuns(text)})),
       ...(printableFlavor ? [{role:'flavor',runs:[{text:printableFlavor,italic:true}]}] : []),
     ],
-    illustration: cardArtCropUrl(face.image_uris?.art_crop ?? imageUrl) || null,
+    illustration: cardArtCropUrl(cardFaceArtUrl(face) || imageUrl) || null,
     power: printedStat(face.power ?? (power || undefined)), toughness: printedStat(face.toughness ?? toughness),
     loyalty: face.loyalty, defense: face.defense,
     setCode: print.set,
@@ -155,7 +155,7 @@ export function cardGlintFace(card, {imageUrl, faceIndex = 0, printing, presenta
   else if (print.frame === 'future') result.frameTemplate = 'future';
   if (['split','aftermath','adventure','prepare','flip'].includes(result.layout) && card.card_faces?.length > 1) {
     result.faces = card.card_faces.map((part, index) => cardGlintFace({...part, printing:print}, {
-      imageUrl:part.image_uris?.art_crop ?? imageUrl, printing:print, faceIndex:index, builderCreated, presentation:chosen && {rarity:chosen.rarity,artist:chosen.artist,setCode:chosen.setCode,collectorNumber:chosen.collectorNumber},
+      imageUrl:cardFaceArtUrl(part) || imageUrl, printing:print, faceIndex:index, builderCreated, presentation:chosen && {rarity:chosen.rarity,artist:chosen.artist,setCode:chosen.setCode,collectorNumber:chosen.collectorNumber},
     }));
   }
   // Printing treatments are decoration; keep current rules and characteristics.

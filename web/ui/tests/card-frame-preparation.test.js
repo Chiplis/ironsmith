@@ -1,12 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {cardImageUri} from '../src/lib/card-image-variants.js';
 const source = await readFile(new URL('../src/lib/card-frame-preparation.js', import.meta.url), 'utf8');
 async function fixture({lang='es', localMask=false, englishMask=true, reject=false}={}) {
   const calls=[];
   let release;
   const gate=new Promise(resolve=>{release=resolve;});
   globalThis.__frameMocks={
+    cardImageUri,
     resolveScryfallFlavorText:async()=> 'Translated flavor',
     resolveScryfallPrintingMetadata:async()=>({lang}),
     resolveScryfallSetSymbol:async()=>null,

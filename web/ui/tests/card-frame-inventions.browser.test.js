@@ -14,7 +14,7 @@ test('Inventions erase black lettering on dark copper rails',{skip:!cache,timeou
   await vite.listen();const browser=await chromium.launch();
   try{
     const page=await browser.newPage();
-    await page.route('https://cards.scryfall.io/**',async route=>route.fulfill({contentType:'image/jpeg',headers:{'Access-Control-Allow-Origin':'*'},body:await readFile(join(cache,id+'-'+(route.request().url().includes('/art_crop/')?'art_crop':'normal')+'.jpg'))}));
+    await page.route('https://cards.scryfall.io/**',async route=>route.fulfill({contentType:'image/jpeg',headers:{'Access-Control-Allow-Origin':'*'},body:await readFile(join(cache,id+'-'+(/\/art(?:_crop)?\//.test(route.request().url())?'art_crop':'normal')+'.jpg'))}));
     await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}/tests/card-frame-comparison.html`);
     const result=await page.evaluate(async printing=>{
       const {sampleCardFramePixels}=await import('/src/lib/card-frame-colors.js');

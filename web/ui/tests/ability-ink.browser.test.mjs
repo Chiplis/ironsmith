@@ -10,7 +10,7 @@ test('renderer uses blue, green and red ink and blocks unavailable activations',
   const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[];
   page.on('pageerror',error=>errors.push(error.message));
   const data=JSON.parse(await readFile('public/cards/yawgmoth-thran-physician.json','utf8'));
-  await page.addInitScript(art=>window.__abilityArt=art,data.scryfall.image_uris.normal);
+  await page.addInitScript(art=>window.__abilityArt=art,data.scryfall.image_uris.grid??data.scryfall.image_uris.normal);
   await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}/tests/ability-ink-preview.html`,{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>document.querySelectorAll('[data-card-glint-frame="ready"]').length===3);
   const available=page.locator('[data-example=available] .mse-card-hit-target').first();

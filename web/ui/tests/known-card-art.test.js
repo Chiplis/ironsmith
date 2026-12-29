@@ -73,18 +73,20 @@ test("verified and trusted requests stay scoped, even with live fallback and WAS
   }), { knownOnly: true });
   warm("verified");
   await tick();
-  assert.deepEqual(scans, ["/art_crop/front/1/3/" + id + ".jpg"]);
+  assert.deepEqual(scans, ["/art/front/1/3/" + id + ".webp"]);
   assert.deepEqual(searches, []);
   warm("trusted");
   await tick();
   assert.equal(searches.length, 1);
   assert.match(searches[0], /Storm Crow/);
-  assert.deepEqual(scans, ["/art_crop/front/1/3/" + id + ".jpg", "/art_crop/front/0/0/crow.jpg"]);
+  assert.deepEqual(scans, ["/art/front/1/3/" + id + ".webp", "/art/front/0/0/crow.webp"]);
 });
 
 test("pool hints preserve CDN revisions and respect live basic land selection", () => {
   const url = "https://cards.scryfall.io/normal/front/1/3/132dc07f-74e2-4bd7-bdb1-4f5d5253c7f2.jpg?1787678033";
-  assert.equal(poolImageUrl(poolImageHint(url)), url);
+  const webp = url.replace("/normal/", "/grid/").replace(".jpg", ".webp");
+  assert.equal(poolImageUrl(poolImageHint(url)), webp);
+  assert.equal(poolImageUrl(poolImageHint(webp)), webp);
   assert.equal(poolImageHint(url.replace("/front/", "/back/")), null);
   assert.equal(poolImageHint(url.replace("/1/3/", "/0/0/")), null);
   assert.equal(poolImageUrl(false), "");

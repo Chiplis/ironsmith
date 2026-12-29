@@ -12,7 +12,8 @@ export function regionTextScore(a, b) {
   return 2*matched/(aa.length+bb.length);
 }
 
-const scanPath = url => { try { return new URL(url, 'https://cards.scryfall.io').pathname.split('/').slice(-4).join('/'); } catch { return ''; } };
+// Match the picture itself: registrations name the JPEG scan, the app shows WebP.
+const scanPath = url => { try { return new URL(url, 'https://cards.scryfall.io').pathname.split('/').slice(-4).join('/').replace(/\.\w+$/, ''); } catch { return ''; } };
 const scanFace = url => /\/back\//.test(String(url || '')) ? 'back' : 'front';
 
 export function registrationForImage(registrations, url) {
