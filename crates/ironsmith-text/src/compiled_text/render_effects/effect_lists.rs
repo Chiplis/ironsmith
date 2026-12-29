@@ -17605,7 +17605,7 @@ fn describe_coordinated_counter_fanout(effects: &[Effect]) -> Option<String> {
 /// sentence as a granted static model so layers remain correct; rendering it
 /// as "it gains this creature has ..." exposes that implementation detail.
 fn describe_optional_return_with_base_pt_and_haste(effects: &[Effect]) -> Option<String> {
-    let [may_effect, base_pt_effect, haste_effect] = effects else {
+    let [may_effect, middle @ .., haste_effect] = effects else {
         return None;
     };
     let may = structural_unwrap_render_wrappers(may_effect)
@@ -17617,27 +17617,42 @@ fn describe_optional_return_with_base_pt_and_haste(effects: &[Effect]) -> Option
         return None;
     };
     let returned_tag = wrapped_effect_tag(returned_effect)?;
-    let returned = structural_unwrap_render_wrappers(returned_effect)
-        .downcast_ref::<crate::effects::MoveToZoneEffect>().and_then(crate::effect_text_shared::GraveyardReturn::from_move)?;
+    let movement = structural_unwrap_render_wrappers(returned_effect)
+        .downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+    let returned = crate::effect_text_shared::GraveyardReturn::from_move(movement)?;
     if returned.tapped || returned.as_aura.is_some() || !returned.target.is_single() {
         return None;
     }
 
-    let base_pt = structural_unwrap_render_wrappers(base_pt_effect)
-        .downcast_ref::<crate::effects::ApplyContinuousEffect>()?;
-    if base_pt.target != crate::continuous::EffectTarget::Source
-        || base_pt.until != Until::Forever
-        || base_pt.condition.is_some()
-        || !base_pt.additional_modifications.is_empty()
-        || !base_pt.runtime_modifications.is_empty()
-        || !base_pt
-            .target_spec
-            .as_ref()
-            .is_some_and(|spec| choose_spec_references_tagged_object(spec, returned_tag))
-    {
-        return None;
-    }
-    let (power, toughness) = match base_pt.modification.as_ref()? {
+    let (modification, returned_text) = match (middle, movement.entry_modifications.as_slice()) {
+        ([], [entry @ crate::continuous::Modification::SetPowerToughness { .. }]) => {
+            // Render the entry modification once, in the linked sentence below.
+            let mut plain = movement.clone();
+            plain.entry_modifications.clear();
+            let mut optional = may.clone();
+            optional.effects = vec![Effect::new(plain)];
+            (entry, describe_effect(&Effect::new(optional)))
+        }
+        ([base_pt_effect], []) => {
+            let base_pt = structural_unwrap_render_wrappers(base_pt_effect)
+                .downcast_ref::<crate::effects::ApplyContinuousEffect>()?;
+            if base_pt.target != crate::continuous::EffectTarget::Source
+                || base_pt.until != Until::Forever
+                || base_pt.condition.is_some()
+                || !base_pt.additional_modifications.is_empty()
+                || !base_pt.runtime_modifications.is_empty()
+                || !base_pt
+                    .target_spec
+                    .as_ref()
+                    .is_some_and(|spec| choose_spec_references_tagged_object(spec, returned_tag))
+            {
+                return None;
+            }
+            (base_pt.modification.as_ref()?, describe_effect(may_effect))
+        }
+        _ => return None,
+    };
+    let (power, toughness) = match modification {
         crate::continuous::Modification::SetPowerToughness { power, toughness, sublayer: crate::continuous::PtSublayer::Setting } => {
             (describe_value(power), describe_value(toughness))
         }
@@ -17656,7 +17671,6 @@ fn describe_optional_return_with_base_pt_and_haste(effects: &[Effect]) -> Option
         return None;
     }
 
-    let returned_text = describe_effect(may_effect);
     Some(format!(
         "{}. It has base power and toughness {power}/{toughness}. It gains haste until end of turn",
         returned_text.trim().trim_end_matches('.')
@@ -18602,7 +18616,7 @@ mod coordinated_counter_fanout_tests {
         let effects = &triggered.effects.segments[0].default_effects;
         assert_eq!(
             effects.len(),
-            3,
+            2,
             "compiled abilities: {:#?}",
             definition.abilities
         );
@@ -18625,7 +18639,7 @@ mod coordinated_counter_fanout_tests {
             Until::EndOfTurn,
         );
         wrong_haste.target_spec = Some(ChooseSpec::tagged("different_return"));
-        effects[2] = Effect::new(wrong_haste);
+        effects[1] = Effect::new(wrong_haste);
         assert!(describe_optional_return_with_base_pt_and_haste(&effects).is_none());
     }
 }

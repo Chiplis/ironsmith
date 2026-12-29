@@ -7716,6 +7716,20 @@ mod replacement_owner_tests {
             &mut initial,
         )
         .unwrap();
+        // CR 601.2h lets the payer order these costs. Select life first
+        // to exercise rollback of an already-paid component.
+        let progress = if let GameProgress::NeedsDecisionCtx(
+            crate::decisions::context::DecisionContext::SelectOptions(menu),
+        ) = &progress {
+            let life = menu.options.iter().find(|option| option.description == "Pay 1 life")
+                .expect("life payment is offered").index;
+            apply_priority_response_with_dm(
+                &mut game, &mut queue, &mut state,
+                &PriorityResponse::NextCostChoice(life), &mut initial,
+            ).unwrap()
+        } else {
+            progress
+        };
         assert!(
             matches!(
                 progress,
@@ -7728,7 +7742,7 @@ mod replacement_owner_tests {
         assert_eq!(
             game.player(alice).unwrap().life,
             19,
-            "the earlier automatic life cost has committed"
+            "the earlier life cost has committed"
         );
         let mut payload = vec![Effect::gain_life(2)];
         if mode == 1 {

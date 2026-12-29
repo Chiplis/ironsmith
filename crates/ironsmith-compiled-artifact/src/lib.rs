@@ -13,6 +13,8 @@ use sha2::{Digest, Sha256};
 // extensions. Earlier format versions require recompilation.
 pub const FORMAT_VERSION: u32 = 20;
 pub const ENGINE_SCHEMA_HASH: &str =
+    "76680a43b4f2f64ce3719fa97f36f17af59ab7b207996ef568620b6b5a412c0b";
+const TRIGGERED_COUNTER_PLACER_SCHEMA_HASH: &str =
     "446ec3ab50ce24d358ea921103930f653b4228eb41ce98f35fa742bc8a74f1e7";
 const ADVENTURE_SELECTOR_SCHEMA_HASH: &str =
     "3275f2e13f70bd54bf9bd9dd5b62c53f88500adefe8d00d1bd23dfaa2c6ed858";
@@ -411,6 +413,7 @@ impl CompiledCardArtifact {
             });
         }
         if self.engine_schema_hash != ENGINE_SCHEMA_HASH
+            && self.engine_schema_hash != TRIGGERED_COUNTER_PLACER_SCHEMA_HASH
             && self.engine_schema_hash != ADVENTURE_SELECTOR_SCHEMA_HASH
             && self.engine_schema_hash != CORE_MODEL_REFRESH_SCHEMA_HASH
             && self.engine_schema_hash != PERSONAL_CAST_ZONES_SCHEMA_HASH
@@ -544,7 +547,7 @@ mod tests {
 
     #[test]
     fn current_golden_matches_the_integrated_source() {
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/v20-triggered-counter-placer.golden");
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/v20-perpetual-and-catalog-copy.golden");
         let actual = String::from_utf8(fixture().to_json().unwrap()).unwrap();
         if std::env::var_os("IRONSMITH_UPDATE_ARTIFACT_GOLDEN").is_some() {
             std::fs::write(&path, &actual).unwrap();
@@ -634,7 +637,9 @@ mod tests {
 
     #[test]
     fn current_descriptor_matches_the_declared_schema_fingerprint() {
-        let bytes = include_bytes!("../../../architecture/triggered-counter-placer-schema.descriptor");
+        let bytes = include_bytes!("../../../architecture/perpetual-and-catalog-copy-schema.descriptor");
+        let placer = include_bytes!("../../../architecture/triggered-counter-placer-schema.descriptor");
+        assert_eq!(sha256_hex(placer), TRIGGERED_COUNTER_PLACER_SCHEMA_HASH);
         let adventure = include_bytes!("../../../architecture/adventure-selector-schema.descriptor");
         assert_eq!(sha256_hex(adventure), ADVENTURE_SELECTOR_SCHEMA_HASH);
         let refresh = include_bytes!("../../../architecture/core-model-refresh-schema.descriptor");
@@ -646,7 +651,9 @@ mod tests {
         assert_eq!(sha256_hex(parent), PLANAR_AND_SCHEME_INSTRUCTIONS_SCHEMA_HASH);
         let descriptor: Value = serde_json::from_slice(bytes).unwrap();
         assert_eq!(descriptor["artifact_format"], FORMAT_VERSION);
-        assert_eq!(descriptor["parent_schema_hash"], ADVENTURE_SELECTOR_SCHEMA_HASH);
+        assert_eq!(descriptor["parent_schema_hash"], TRIGGERED_COUNTER_PLACER_SCHEMA_HASH);
+        let placer: Value = serde_json::from_slice(placer).unwrap();
+        assert_eq!(placer["parent_schema_hash"], ADVENTURE_SELECTOR_SCHEMA_HASH);
         let adventure: Value = serde_json::from_slice(adventure).unwrap();
         assert_eq!(adventure["parent_schema_hash"], CORE_MODEL_REFRESH_SCHEMA_HASH);
         let refresh: Value = serde_json::from_slice(refresh).unwrap();
@@ -662,6 +669,13 @@ mod tests {
         for (file, digest) in files.as_object().unwrap() {
             assert_eq!(*digest, sha256_hex(&std::fs::read(root.join(file)).unwrap()), "{file}");
         }
+    }
+
+    #[test]
+    fn perpetual_and_catalog_copy_preserve_triggered_counter_placer_artifacts() {
+        let old = CompiledCardArtifact::from_json(include_bytes!("../fixtures/v20-triggered-counter-placer.golden")).unwrap();
+        assert_eq!(old.engine_schema_hash, TRIGGERED_COUNTER_PLACER_SCHEMA_HASH);
+        assert_eq!(old.payload, fixture().payload);
     }
 
     #[test]

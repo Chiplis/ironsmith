@@ -121,9 +121,7 @@ impl MandatoryProcedureObservation {
                 .ability_effects
                 .as_ref()
                 .is_some_and(program_contains_control_branch);
-        if blocks_mandatory_proof {
-            return None;
-        }
+        // Zone-cycle detection still needs the observation when ordinary proof is blocked.
         let event_kind = entry.triggering_event.as_ref().map(|event| event.kind());
         Some(Self {
             signature: MandatoryProcedureSignature {

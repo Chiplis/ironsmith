@@ -35,7 +35,6 @@ pub fn resolve_condition_from_predicate(
         PredicateAst::InCombatPhase => Condition::InCombatPhase,
         PredicateAst::FirstCombatPhaseOfTurn => Condition::FirstCombatPhaseOfTurn,
         PredicateAst::FirstEndStepOfTurn => Condition::FirstEndStepOfTurn,
-        PredicateAst::ActivePlayersFirstTurn => Condition::ActivePlayersFirstTurn,
         PredicateAst::FirstUpkeepStepOfTurn => Condition::FirstUpkeepStepOfTurn,
         PredicateAst::SecondMainPhaseOfTurn => Condition::SecondMainPhaseOfTurn,
         PredicateAst::Source(SourcePredicateAst::SourceControllersCombatPhase) => {
@@ -1060,6 +1059,9 @@ pub fn resolve_condition_from_predicate(
         PredicateAst::ThisSpellWasCastFromNonHand => Condition::ThisSpellWasCastFromNonHand,
         PredicateAst::ThisSpellWasForetold => Condition::ThisSpellWasForetold,
         PredicateAst::TurnHistory(predicate) => Condition::TurnHistory(match predicate {
+            TurnHistoryPredicateAst::ActivePlayersFirstTurn => {
+                return Ok(Condition::ActivePlayersFirstTurn);
+            }
             TurnHistoryPredicateAst::SpellsCastLastTurnAtLeast(count) => {
                 ironsmith_core::TurnHistoryCondition::SpellsCastLastTurnAtLeast(*count)
             }

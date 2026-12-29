@@ -87,7 +87,7 @@ pub(crate) fn read(tokens:&[OwnedLexToken])->Result<Option<EffectAst>,CardTextEr
    if let Some(frame)=view.token_span_for_words(subject_end-1,subject_end){crate::word_claims::claim_tokens(&tokens[frame]);}
   }
  }
- let result_tag=crate::tag::TagRef::of(crate::util::helper_tag_for_tokens(tokens,"created-real-cards"));
+ let result_tag=crate::util::helper_tag_for_tokens(tokens,"created-real-cards");
  Ok(Some(EffectAst::CreateCards {selection,count,player:*player,zone:*zone,library_position:*library_position,operation_label,result_tag}))
 }
 
@@ -138,7 +138,7 @@ pub(crate) fn read_conjure(tokens:&[OwnedLexToken])->Result<Option<EffectAst>,Ca
   let Some(span) = view.token_span_for_words(name_start + 2, subject_end) else { return Ok(None); };
   let target = parse_target_phrase(&tokens[span])?;
   crate::word_claims::claim_tokens(tokens);
-  let result_tag = crate::tag::TagRef::of(crate::util::helper_tag_for_tokens(tokens, "conjured-cards"));
+  let result_tag = crate::util::helper_tag_for_tokens(tokens, "conjured-cards");
   return Ok(Some(EffectAst::CreateCards {
    selection: CardCreationSelectionAst::Duplicate(target), count, player: *player,
    zone: *zone, library_position: *library_position, operation_label: None, result_tag,
@@ -148,7 +148,7 @@ pub(crate) fn read_conjure(tokens:&[OwnedLexToken])->Result<Option<EffectAst>,Ca
  let name=crate::lexer::render_token_slice(&tokens[name_span]).trim_matches('"').trim().to_string();
  if name.is_empty(){return Ok(None);}
  crate::word_claims::claim_tokens(tokens);
- let result_tag=crate::tag::TagRef::of(crate::util::helper_tag_for_tokens(tokens,"conjured-cards"));
+ let result_tag=crate::util::helper_tag_for_tokens(tokens,"conjured-cards");
  Ok(Some(EffectAst::CreateCards{selection:CardCreationSelectionAst::Catalog(name),count,player:*player,zone:*zone,library_position:*library_position,operation_label:None,result_tag}))
 }
 
@@ -168,7 +168,7 @@ pub(crate) fn read_seek(tokens:&[OwnedLexToken])->Result<Option<EffectAst>,CardT
      let tapped = words.last() == Some(&"tapped");
      let head = &tokens[..view.token_start_indices()[prefix.len() + 1]];
      let Some(seek) = read_seek(head)? else { return Ok(None) };
-     let tag = crate::tag::TagRef::of(crate::util::helper_tag_for_tokens(head, "sought-card"));
+     let tag = crate::util::helper_tag_for_tokens(head, "sought-card");
      crate::word_claims::claim_tokens(&tokens[head.len()..]);
      return Ok(Some(EffectAst::Sequence {
          effects: vec![

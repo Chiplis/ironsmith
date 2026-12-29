@@ -318,6 +318,24 @@ pub fn parse_where_x_usage_shape_tokens(tokens: &[OwnedLexToken]) -> Option<Wher
     })
 }
 
+/// The document reader accepts either participant. A local flip branch
+/// only consumes a reflexive about its own player.
+pub(crate) fn reflexive_flip_subject(tokens: &[OwnedLexToken]) -> Option<&str> {
+    let words = crate::lexer::token_word_refs(tokens);
+    let tail = primitives::parse_word_sequence_prefix(&words, &["when"])?;
+    let (&subject, tail) = tail.split_first()?;
+    let (&outcome, tail) = tail.split_first()?;
+    if !matches!(outcome, "win" | "lose") {
+        return None;
+    }
+    primitives::parse_word_sequence_prefix(tail, &["the", "flip"])?;
+    match subject {
+        "you" => Some("you"),
+        "they" => Some("they"),
+        _ => None,
+    }
+}
+
 fn parse_flip_result_lexed<'a>(
     input: &mut LexStream<'a>,
 ) -> WResult<(IfResultPredicate, &'a [OwnedLexToken])> {

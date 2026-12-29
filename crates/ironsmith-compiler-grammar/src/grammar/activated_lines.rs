@@ -716,6 +716,13 @@ pub fn parse_inline_activated_sentence_kind_tokens(
     None
 }
 
+pub(crate) fn parse_activate_once_tokens(tokens: &[OwnedLexToken]) -> Option<()> {
+    primitives::parse_word_sequence_complete(
+        &parser_token_word_refs(tokens),
+        &["activate", "this", "ability", "only", "once"],
+    )
+}
+
 pub fn parse_exhaust_once_restriction_tokens(tokens: &[OwnedLexToken]) -> Option<()> {
     let words = parser_token_word_refs(tokens);
     primitives::parse_full_word_slice(

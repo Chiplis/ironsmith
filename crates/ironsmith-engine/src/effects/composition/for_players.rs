@@ -815,7 +815,15 @@ fn attach_result_player_counts(
             .filter_map(|(&player, results)| {
                 results
                     .get(&id)
-                    .map(|outcome| (player, outcome.count_or_zero()))
+                    .map(|outcome| {
+                        // A nonnumeric action such as shuffling can still be
+                        // accepted. Preserve explicit counts, including zero.
+                        let count = outcome.as_count().unwrap_or_else(|| {
+                            i64::from(outcome.instruction_result().execution_facts
+                                .contains(&crate::effect::ExecutionFact::Accepted))
+                        });
+                        (player, count)
+                    })
             })
             .collect::<Vec<_>>();
         for results in effect_outcomes_by_player.iter_mut() {

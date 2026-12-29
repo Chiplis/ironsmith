@@ -424,13 +424,9 @@ fn source_abilities(
                 .unwrap_or_else(|| object.abilities.clone().into())
         }).clone()
     } else {
-        object
-            .abilities
-            .iter()
-            .filter(|ability| matches!(ability.kind, AbilityKind::Static(_)))
-            .cloned()
-            .collect::<Vec<_>>()
-            .into()
+        // Printed origins use the original ability index. Filtering out
+        // activated and triggered abilities would renumber later statics.
+        object.abilities.clone().into()
     };
     if object.zone == Zone::Battlefield
         && let Some(full_text) = full_text_box_abilities(game, object_id, registered_effects, &abilities)
@@ -712,16 +708,9 @@ pub fn generate_continuous_effects_from_static_abilities(
         if object.zone == crate::zone::Zone::Battlefield && game.is_phased_out(object_id) {
             continue;
         }
-        let may_have_static = (object.zone == crate::zone::Zone::Battlefield
-            && (text_box_scope.includes(object_id) || !object.level_granted_abilities().is_empty()))
-            || !object.temporary_static_ability_grants.is_empty()
-            || object
-                .abilities
-                .iter()
-                .any(|ability| matches!(ability.kind, AbilityKind::Static(_)));
-        if !may_have_static {
-            continue;
-        }
+        // Even a vanilla object can receive an effect-generating ability
+        // in a later discovery round. Filter recipients only after collecting
+        // the direct effects from every source.
         let abilities = source_abilities(
             game,
             object_id,
@@ -1166,8 +1155,8 @@ fn validate_final_pt_characteristics(game: &GameState, effects: &[ContinuousEffe
     if narrow_fast_nopt {
         // No effect can alter power, toughness, card types, text-change domain,
         // or optional text fragments: validate the narrowed candidates against
-        // an empty effect list and return an empty map so callers never seed
-        // incomplete characteristics into the clean cache.
+        // an empty effect list. Only publish those characteristics when
+        // there were no other layers to apply.
         let chars = crate::continuous::calculate_characteristics_batch_with_effects(
             &ids,
             game.objects_map(),
@@ -1179,7 +1168,7 @@ fn validate_final_pt_characteristics(game: &GameState, effects: &[ContinuousEffe
         for value in chars.values() {
             value.validate_numeric_range()?;
         }
-        return Ok(FinalCharacteristics::new());
+        return Ok(if effects.is_empty() { chars } else { FinalCharacteristics::new() });
     }
     let chars = crate::continuous::calculate_characteristics_batch_with_effects(&ids,
         game.objects_map(), effects, &game.battlefield, game.commander_objects(), game);
@@ -1240,16 +1229,9 @@ pub(crate) fn try_generate_continuous_effects_and_final_characteristics(
     for object_id in game.object_ids_in_deterministic_order() {
         let Some(object) = game.object(object_id) else { continue; };
         if object.zone == Zone::Battlefield && game.is_phased_out(object_id) { continue; }
-        let may_have_static = (object.zone == Zone::Battlefield
-            && (scope.includes(object_id) || !object.level_granted_abilities().is_empty()))
-            || !object.temporary_static_ability_grants.is_empty()
-            || object
-                .abilities
-                .iter()
-                .any(|ability| matches!(ability.kind, AbilityKind::Static(_)));
-        if !may_have_static {
-            continue;
-        }
+        // Even a vanilla object can receive an effect-generating ability
+        // in a later discovery round. Filter recipients only after collecting
+        // the direct effects from every source.
         let abilities = source_abilities(game, object_id, &registered, &scope, &mut text_cache);
         // A functioning static that cannot emit effects has no mana-scalar
         // values to validate either (only effect-emitting statics override

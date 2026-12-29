@@ -602,9 +602,9 @@ fn preserves_ability_scans(effect: &ContinuousEffect) -> bool {
         return true;
     }
     match &effect.modification {
-        Modification::AddAbilityGeneric(ability) => {
-            !matches!(ability.kind, crate::ability::AbilityKind::Static(_))
-        }
+        // Granted activated and triggered abilities can invalidate the
+        // off-board, hidden-zone and mana trigger absence proofs too.
+        Modification::AddAbilityGeneric(_) => false,
         Modification::ModifyPowerToughness { .. }
         | Modification::AddAllSubtypesOfFamily(_)
         | Modification::RemoveAllSubtypesOfFamily(_)

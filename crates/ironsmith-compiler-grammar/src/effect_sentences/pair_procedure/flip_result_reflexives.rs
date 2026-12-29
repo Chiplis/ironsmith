@@ -13,11 +13,7 @@ use crate::lexer::TokenKind;
 use ironsmith_core::tag::TagKeyWalk as _;
 
 fn is_flip_result_sentence(sentence: &SentenceInput) -> bool {
-    let words = crate::lexer::token_word_refs(sentence.lowered());
-    matches!(
-        words.as_slice(),
-        ["when", "you", "win" | "lose", "the", "flip", ..]
-    )
+    crate::grammar::effects::dispatch_entry_shapes::reflexive_flip_subject(sentence.lowered()) == Some("you")
 }
 
 fn unwrap_single(effects: &mut Vec<EffectAst>) -> &mut Vec<EffectAst> {

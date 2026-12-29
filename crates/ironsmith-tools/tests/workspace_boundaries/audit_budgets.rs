@@ -47,8 +47,8 @@ const RANKED_REGISTRY_BUDGET: usize = 14;
 /// reading, over every 50th card.
 /// Grammar sites that mint or compare string reference keys instead of
 /// binding a scoped symbol (item 6). Enforced by `audit_reference_keys`.
-/// Raised 2026-12-28 (ledger): ruling fixes.
-const REFERENCE_KEY_BUDGET: usize = 1287;
+/// Lowered 2026-12-29 (ledger) after reusing scoped helper tags.
+const REFERENCE_KEY_BUDGET: usize = 1285;
 /// Variants of the god AST enums (item 7): each typed family extracted lowers these.
 /// Effect and predicate raised 2026-11-21 (ledger): `EffectAst::WithExiledSpell`
 /// and `PredicateAst::InCombatPhase`.

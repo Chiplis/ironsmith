@@ -473,3 +473,14 @@ readers for the last misread wordings. Measured after its follow-up fixes:
 `parse_emblem_ability_tokens` no longer lexes, so it left the relexing list.
 
 The raises are explicit migration debt. No audit logic changed.
+
+## 2026-12-29: first-turn predicate and scoped references
+
+The active player's first turn now belongs to `TurnHistoryPredicateAst`.
+This keeps the distinct runtime condition and restores the top-level
+predicate count to 88.
+
+The conjure and seek readers now use the scoped reference returned by
+`helper_tag_for_tokens` directly. This lowers the reference-key budget
+from 1,287 to 1,285. Shared grammar leaves for single-use activations and
+coin-flip reflexives bring the manual-parser count back to 1,761.

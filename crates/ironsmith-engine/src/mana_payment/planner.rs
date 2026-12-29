@@ -1326,6 +1326,11 @@ fn remaining_mana_is_unpayable(game: &GameState, request: &ManaPaymentRequest) -
         return false;
     }
     let reserved = tap_only_reserved_sources(game, request, &view);
+    // The unit solver declines oversized requests. That is not proof of
+    // insufficient resources when bracketing a voluntary X payment.
+    if validate_payment_unit_scope(request).is_err() {
+        return false;
+    }
     let payable = crate::decision::can_pay_mana_cost_with_available_sources_except(
         game,
         request.payer,

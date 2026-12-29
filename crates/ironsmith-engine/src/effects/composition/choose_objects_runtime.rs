@@ -701,7 +701,7 @@ fn collect_candidates_in_zone(
     library_scope: Option<&[ObjectId]>,
 ) -> Result<Vec<ObjectId>, ExecutionError> {
     let filter_ctx = choice_filter_context(effect, game, ctx, chooser_id);
-    let top_only_limit = top_only_selection_limit(effect, ctx.x_value);
+    let top_only_limit = top_only_selection_limit(effect, game, ctx)?;
     let mut hidden_zone_filter = effect.filter.clone();
     if matches!(
         search_zone,

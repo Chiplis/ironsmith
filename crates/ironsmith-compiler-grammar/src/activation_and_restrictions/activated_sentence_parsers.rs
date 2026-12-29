@@ -139,7 +139,7 @@ fn parse_next_spell_cost_reduction_sentence(tokens: &[OwnedLexToken]) -> Option<
 }
 
 fn is_inline_activated_text_modifier_sentence(tokens: &[OwnedLexToken]) -> bool {
-    crate::lexer::parser_token_word_refs(tokens) == ["activate", "this", "ability", "only", "once"]
+    activated_line_grammar::parse_activate_once_tokens(tokens).is_some()
         || activated_line_grammar::parse_inline_activated_sentence_kind_tokens(tokens).is_some()
 }
 
@@ -163,7 +163,7 @@ fn parse_activated_sentence_modifier_lexed(
             normalized_restriction: None, once_per_turn_after_other_restrictions: false,
         }));
     }
-    if crate::lexer::parser_token_word_refs(tokens) == ["activate", "this", "ability", "only", "once"] {
+    if activated_line_grammar::parse_activate_once_tokens(tokens).is_some() {
         return Some(ActivatedSentenceModifier::ActivateOnly(ActivateOnlySentenceDetails {
             timing: *current_timing,
             condition: Some(PredicateAst::MaxActivationsPerObject(1)),

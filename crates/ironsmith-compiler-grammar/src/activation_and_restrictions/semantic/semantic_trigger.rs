@@ -7451,7 +7451,9 @@ pub(super) fn parse_trigger_clause_lexed_unstacked(
                 Ok(TriggerSpec::ConditionQualified {
                     trigger: Box::new(upkeep),
                     condition: PredicateAst::And(
-                        Box::new(PredicateAst::ActivePlayersFirstTurn),
+                        Box::new(PredicateAst::TurnHistory(
+                            crate::cards::builders::TurnHistoryPredicateAst::ActivePlayersFirstTurn,
+                        )),
                         Box::new(PredicateAst::FirstUpkeepStepOfTurn),
                     ),
                     surface: "during that player's first upkeep".to_string(),

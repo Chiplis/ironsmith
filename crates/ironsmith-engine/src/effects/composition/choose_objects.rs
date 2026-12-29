@@ -51,18 +51,22 @@ pub type ChooseObjectsEffect = ironsmith_core::ChooseObjectsEffect;
 
 pub(crate) fn top_only_selection_limit(
     effect: &ChooseObjectsEffect,
-    x_value: Option<u32>,
-) -> usize {
+    game: &GameState,
+    ctx: &ExecutionContext,
+) -> Result<usize, ExecutionError> {
     if !effect.top_only && !effect.bottom_only {
-        return usize::MAX;
+        return Ok(usize::MAX);
+    }
+    // Bound the ordered candidate window by the same quantity as the
+    // selection. "That many" can come from an event independently of X.
+    if let Some(value) = &effect.count_value {
+        return crate::effects::helpers::resolve_value(game, value, ctx)
+            .map(|value| value.max(0) as usize);
     }
     if effect.count.dynamic_x {
-        return x_value
-            .and_then(|x| usize::try_from(x).ok())
-            .filter(|x| *x > 0)
-            .unwrap_or(1);
+        return Ok(ctx.x_value.unwrap_or(1) as usize);
     }
-    effect.count.max.unwrap_or(effect.count.min).max(1)
+    Ok(effect.count.max.unwrap_or(effect.count.min).max(1))
 }
 
 pub(crate) fn search_zones(effect: &ChooseObjectsEffect) -> Result<Vec<Zone>, ExecutionError> {
@@ -197,7 +201,8 @@ fn cost_candidate_count_with_context(
         };
     let search_zones =
         search_zones(effect).map_err(|err| CostValidationError::Other(format!("{err:?}")))?;
-    let top_only_limit = top_only_selection_limit(effect, ctx.x_value);
+    let top_only_limit = top_only_selection_limit(effect, game, ctx)
+        .map_err(|err| CostValidationError::Other(format!("{err:?}")))?;
 
     let matches_filter = |obj: &crate::object::Object| {
         if effect.filter.other && obj.id == source {

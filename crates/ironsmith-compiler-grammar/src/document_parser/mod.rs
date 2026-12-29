@@ -3135,11 +3135,7 @@ fn split_trigger_sentence_chunks_rewrite_lexed(
 }
 
 fn is_reflexive_flip_result_followup_sentence(tokens: &[OwnedLexToken]) -> bool {
-    let words = crate::lexer::token_word_refs(tokens);
-    matches!(
-        words.as_slice(),
-        ["when", "you" | "they", "win" | "lose", "the", "flip", ..]
-    )
+    crate::grammar::effects::dispatch_entry_shapes::reflexive_flip_subject(tokens).is_some()
 }
 
 fn is_reflexive_this_way_followup_sentence(tokens: &[OwnedLexToken]) -> bool {

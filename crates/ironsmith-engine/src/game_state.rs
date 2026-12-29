@@ -1714,7 +1714,7 @@ impl Default for EffectStore {
             continuous_effects: ContinuousEffectManager::new(),
             replacement_effects: crate::cow::CowArc::new(ReplacementEffectManager::new()),
             prevention_effects: crate::cow::CowArc::new(PreventionEffectManager::new()),
-            cant_effects: CantEffectTracker::clone_pristine(),
+            cant_effects: CantEffectTracker::pristine().clone(),
             mana_spend_effects: crate::cow::CowArc::new(ManaSpendEffectTracker::new()),
             registries: Default::default(),
             pending_trigger_events: im::Vector::new(),
@@ -3921,28 +3921,8 @@ impl CantEffectTracker {
         EMPTY.get_or_init(|| crate::cow::CowArc::new(Self::new()))
     }
 
-    fn clone_pristine() -> crate::cow::CowArc<Self> {
-        thread_local! {
-            static TLS_EMPTY: crate::cow::CowArc<CantEffectTracker> =
-                crate::cow::CowArc::new(CantEffectTracker::new());
-        }
-        TLS_EMPTY.with(|c| c.clone())
-    }
-
     fn is_pristine(&self) -> bool {
-        thread_local! {
-            static TLS_EMPTY_PTR: usize = 0;
-        }
         std::ptr::eq(self, &**Self::pristine())
-            || Self::clone_pristine_ptr_eq(self)
-    }
-
-    fn clone_pristine_ptr_eq(other: &Self) -> bool {
-        thread_local! {
-            static TLS_EMPTY: crate::cow::CowArc<CantEffectTracker> =
-                crate::cow::CowArc::new(CantEffectTracker::new());
-        }
-        TLS_EMPTY.with(|c| std::ptr::eq(other, &**c))
     }
 
     /// Create a new empty tracker.

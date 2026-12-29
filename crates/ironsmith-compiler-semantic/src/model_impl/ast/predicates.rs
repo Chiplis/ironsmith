@@ -44,7 +44,6 @@ pub enum PredicateAst {
     FirstCombatPhaseOfTurn,
     FirstEndStepOfTurn,
     FirstUpkeepStepOfTurn,
-    ActivePlayersFirstTurn,
     SecondMainPhaseOfTurn,
     ItIsLandCard,
     ItIsSoulbondPaired,
@@ -218,6 +217,7 @@ pub enum PredicateAst {
 
 #[derive(Debug, Clone, PartialEq, TagKeyWalk)]
 pub enum TurnHistoryPredicateAst {
+    ActivePlayersFirstTurn,
     SpellsCastLastTurnAtLeast(u32),
     SourceCrewedByAtLeast {
         count: u32,

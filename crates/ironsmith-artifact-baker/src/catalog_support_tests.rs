@@ -1615,16 +1615,24 @@ fn catalog_escape_counts_distinct_card_types_across_the_selected_set() {
                 &mut dm,
             )
             .unwrap();
-            while let engine::decision::GameProgress::NeedsDecisionCtx(
-                engine::decisions::context::DecisionContext::ManaPayment(ref payment),
-            ) = progress
-            {
-                let response = engine::game_loop::PriorityResponse::ManaPaymentPlan(
-                    engine::mana_payment::ManaPaymentResponse::Confirm {
-                        plan_id: payment.plan.id,
-                        request_hash: payment.plan.request_hash,
-                    },
-                );
+            use engine::decisions::context::DecisionContext;
+            use engine::game_loop::PriorityResponse;
+            while let engine::decision::GameProgress::NeedsDecisionCtx(ref context) = progress {
+                let response = match context {
+                    DecisionContext::SelectOptions(menu)
+                        if menu.description.starts_with("Choose the next cost to pay") =>
+                    {
+                        let choice = menu.options.iter().find(|o| o.legal).unwrap();
+                        PriorityResponse::NextCostChoice(choice.index)
+                    }
+                    DecisionContext::ManaPayment(payment) => PriorityResponse::ManaPaymentPlan(
+                        engine::mana_payment::ManaPaymentResponse::Confirm {
+                            plan_id: payment.plan.id,
+                            request_hash: payment.plan.request_hash,
+                        },
+                    ),
+                    _ => break,
+                };
                 progress = engine::game_loop::apply_priority_response_with_dm(
                     &mut game,
                     &mut triggers,
@@ -1634,7 +1642,7 @@ fn catalog_escape_counts_distinct_card_types_across_the_selected_set() {
                 )
                 .unwrap();
             }
-            assert_eq!(game.exile.len(), 3);
+            assert_eq!(game.exile.len(), 3, "{progress:?}");
             assert_eq!(game.stack.len(), 1);
             engine::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             assert!(
