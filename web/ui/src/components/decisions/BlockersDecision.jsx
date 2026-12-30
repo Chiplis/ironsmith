@@ -3,6 +3,7 @@ import useUiText from "@/i18n/useUiText";
 import { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { useGame } from "@/context/GameContext";
 import { useCombatArrowControls } from "@/context/useCombatArrows";
+import { planBlocks, toggleCombatSelection } from "@/lib/combat-stacks";
 import { BLOCKER_COLOR } from "@/lib/combat-arrows";
 import { getCardRect, centerOf } from "@/hooks/useCardPositions";
 import { buildObjectControllerById } from "@/lib/decision-object-meta";
@@ -74,8 +75,6 @@ export default function BlockersDecision({
     () => pivotToBlockerCentric(attackerOptions),
     [attackerOptions]
   );
-  const blockerOptionsRef = useRef(blockerOptions);
-  const selectedBlockerRef = useRef(null);
   const declarationsRef = useRef([]);
   const { style: decisionButtonStyle, isLocal: localDecisionButton } =
     useDecisionButtonAccent(state, decision, playerAccentOverrides);
@@ -85,15 +84,11 @@ export default function BlockersDecision({
   const peerWaitLocked = Boolean(rawPeerWait);
 
   const [declarations, setDeclarations] = useState([]);
-  const [selectedBlockerId, setSelectedBlockerId] = useState(null);
-
-  useEffect(() => {
-    blockerOptionsRef.current = blockerOptions;
-  }, [blockerOptions]);
-
-  useEffect(() => {
-    selectedBlockerRef.current = selectedBlockerId;
-  }, [selectedBlockerId]);
+  const [selected, setSelected] = useState([]);
+  const selectedBlockerId = selected[0] ?? null;
+  const legal = useMemo(() => Object.fromEntries(blockerOptions.map(opt => [
+    opt.blocker, new Set(opt.valid_attackers.map(entry => entry.attacker)),
+  ])), [blockerOptions]);
 
   useEffect(() => {
     declarationsRef.current = declarations;
@@ -117,7 +112,7 @@ export default function BlockersDecision({
       ...prev.filter((d) => d.blocker !== blockerId),
       { blocker: blockerId, blocking: attackerId },
     ]);
-    setSelectedBlockerId(null);
+    setSelected([]);
   }, []);
 
   const toggleBlocker = useCallback((blockerId, attackerId) => {
@@ -127,7 +122,7 @@ export default function BlockersDecision({
       setDeclarations((prev) =>
         prev.filter((d) => !(d.blocker === blockerId && d.blocking === attackerId))
       );
-      setSelectedBlockerId(null);
+      setSelected([]);
       return;
     }
     assignBlocker(blockerId, attackerId);
@@ -137,14 +132,15 @@ export default function BlockersDecision({
     const blockerId = Number(opt.blocker);
     if (declarationsRef.current.some((d) => d.blocker === blockerId)) {
       setDeclarations((prev) => prev.filter((d) => d.blocker !== blockerId));
-      setSelectedBlockerId(null);
+      setSelected([]);
       return;
     }
-    if (selectedBlockerRef.current === blockerId) {
-      setSelectedBlockerId(null);
-      return;
-    }
-    setSelectedBlockerId(blockerId);
+    setSelected(prev => prev.includes(blockerId)
+      ? prev.filter(id => id !== blockerId) : [...prev, blockerId]);
+  }, []);
+
+  const selectStack = useCallback(ids => {
+    setSelected(prev => toggleCombatSelection(prev, ids));
   }, []);
 
   useEffect(() => {
@@ -168,164 +164,49 @@ export default function BlockersDecision({
     };
   }, [endDragArrow, selectedBlockerId, startDragArrow, updateDragArrow]);
 
-  const handleTargetCardClick = useCallback((attackerId) => {
-    const blockerId = selectedBlockerRef.current;
-    if (blockerId == null) return false;
-    const opt = (blockerOptionsRef.current || []).find((entry) => entry.blocker === Number(blockerId));
-    if (!opt) return false;
-    const validAttacker = (opt.valid_attackers || []).find((entry) => entry.attacker === Number(attackerId));
-    if (!validAttacker) return false;
-    assignBlocker(blockerId, attackerId);
+  const assignSelection = useCallback((attackers, distribute, sources = selected) => {
+    const additions = planBlocks(sources, attackers, legal, distribute);
+    if (!additions.length) return false;
+    const used = new Set(additions.map(d => d.blocker));
+    setDeclarations(prev => [...prev.filter(d => !used.has(d.blocker)), ...additions]);
+    setSelected(prev => prev.filter(id => !used.has(id)));
     return true;
-  }, [assignBlocker]);
+  }, [selected, legal]);
 
   const handleDrop = useCallback((fromId, x, y) => {
-    const opt = (blockerOptionsRef.current || []).find((o) => o.blocker === Number(fromId));
-    if (!opt) return;
-
     const el = document.elementFromPoint(x, y);
-    if (!el) return;
-
-    const cardEl = el.closest("[data-object-id]");
-    if (!cardEl) return;
-
-    const targetId = Number(cardEl.dataset.objectId);
-    const validAttacker = opt.valid_attackers.find((a) => a.attacker === targetId);
-    if (validAttacker) {
-      assignBlocker(Number(fromId), targetId);
-    }
-  }, [assignBlocker]);
-
-  // Piles of interchangeable blockers are edited by count, per attacker.
-  const perspective = state?.perspective;
-  const stackTargets = useCallback((ids) => {
-    const first = blockerOptions.find((entry) => entry.blocker === Number(ids[0]));
-    if (!first) return [];
-    const idSet = new Set(ids.map(Number));
-    const current = declarations;
-    const nameCounts = new Map();
-    for (const entry of first.valid_attackers || []) nameCounts.set(entry.name, (nameCounts.get(entry.name) || 0) + 1);
-    const nameSeen = new Map();
-    return (first.valid_attackers || []).map((entry) => {
-      const attackerId = Number(entry.attacker);
-      const key = `attacker:${attackerId}`;
-      const seen = (nameSeen.get(entry.name) || 0) + 1;
-      nameSeen.set(entry.name, seen);
-      const controllerId = objectControllerById.get(String(attackerId));
-      return {
-        key,
-        attacker: attackerId,
-        label: nameCounts.get(entry.name) > 1 ? `${entry.name} ${seen}` : entry.name,
-        accent: getPlayerAccent(players, controllerId ?? perspective, perspective, playerAccentOverrides),
-        count: current.filter((d) => idSet.has(d.blocker) && d.blocking === attackerId).length,
-        minimum: 0,
-      };
-    });
-  }, [declarations, blockerOptions, objectControllerById, perspective, players, playerAccentOverrides]);
-
-  const adjustStack = useCallback((ids, key, delta) => {
-    const stackIds = ids.map(Number);
-    const attackerId = Number(String(key).replace(/^attacker:/, ""));
-    const optionById = new Map((blockerOptionsRef.current || []).map((entry) => [entry.blocker, entry]));
-    const canBlock = (id) => (optionById.get(id)?.valid_attackers || []).some((entry) => entry.attacker === attackerId);
-    if (!canBlock(stackIds[0])) return;
-    setDeclarations((prev) => {
-      if (delta > 0) {
-        const added = stackIds.filter((id) => !prev.some((d) => d.blocker === id) && canBlock(id)).slice(0, delta);
-        if (!added.length) return prev;
-        return [...prev, ...added.map((id) => ({ blocker: id, blocking: attackerId }))];
-      }
-      const blocking = stackIds.filter((id) => prev.some((d) => d.blocker === id && d.blocking === attackerId));
-      const removed = new Set(blocking.slice(Math.max(0, blocking.length + delta)));
-      return removed.size
-        ? prev.filter((d) => !(removed.has(d.blocker) && d.blocking === attackerId))
-        : prev;
-    });
-    setSelectedBlockerId(null);
-  }, []);
-
-  const clickStack = useCallback((ids, key) => {
-    const idSet = new Set(ids.map(Number));
-    const assigned = (declarationsRef.current || []).filter((d) => idSet.has(d.blocker)).length;
-    if (assigned < idSet.size) {
-      adjustStack(ids, key, 1);
-      return;
-    }
-    setDeclarations((prev) => prev.filter((d) => !idSet.has(d.blocker)));
-    setSelectedBlockerId(null);
-  }, [adjustStack]);
-
-  const dropStack = useCallback((ids, x, y) => {
-    const cardEl = document.elementFromPoint(x, y)?.closest?.("[data-object-id]");
-    if (!cardEl) return null;
-    const key = `attacker:${Number(cardEl.dataset.objectId)}`;
-    const first = (blockerOptionsRef.current || []).find((entry) => entry.blocker === Number(ids[0]));
-    if (!(first?.valid_attackers || []).some((entry) => `attacker:${entry.attacker}` === key)) return null;
-    adjustStack(ids, key, 1);
-    return key;
-  }, [adjustStack]);
-
-  const combatOptionsKey = blockerOptions
-    .map((opt) => {
-      const validAttackers = (opt.valid_attackers || [])
-        .map((attacker) => `${Number(attacker.attacker)}`)
-        .join(",");
-      return `${Number(opt.blocker)}:${validAttackers}`;
-    })
-    .join("|");
+    const stack = el?.closest("[data-block-targets]")?.dataset.blockTargets;
+    const card = el?.closest("[data-object-id]");
+    if (!stack && !card) return;
+    const targets = stack ? stack.split(",").map(Number) : [Number(card.dataset.objectId)];
+    assignSelection(targets, !!stack, selected.includes(Number(fromId)) ? selected : [Number(fromId)]);
+  }, [assignSelection, selected]);
 
   useEffect(() => {
     if (!canAct) {
       setCombatMode(null);
       return;
     }
-    const currentOptions = blockerOptionsRef.current || [];
-    const candidateIds = new Set(currentOptions.map((o) => o.blocker));
-    const validTargetObjectsByBlocker = {};
-    for (const opt of currentOptions) {
-      validTargetObjectsByBlocker[Number(opt.blocker)] = new Set(
-        (opt.valid_attackers || []).map((attacker) => Number(attacker.attacker))
-      );
-    }
-    const activeBlockerId = selectedBlockerId != null ? Number(selectedBlockerId) : null;
-    const validTargetObjects = (
-      activeBlockerId != null
-        ? (validTargetObjectsByBlocker[activeBlockerId] || new Set())
-        : new Set()
-    );
     setCombatMode({
       mode: "blockers",
-      candidates: candidateIds,
+      candidates: new Set(blockerOptions.map(o => o.blocker)),
+      attackers: new Set(attackerOptions.map(o => Number(o.attacker))),
       color: BLOCKER_COLOR,
       selectedBlocker: selectedBlockerId,
-      validTargetObjectsByBlocker,
-      validTargetObjects,
+      selectedIds: new Set(selected),
+      validTargetObjectsByBlocker: legal,
+      validTargetObjects: new Set(selected.flatMap(id => [...(legal[id] || [])])),
       onDrop: handleDrop,
-      onClick: (blockerId) => {
-        const opt = (blockerOptionsRef.current || []).find((entry) => entry.blocker === Number(blockerId));
-        if (opt) toggleBlockerSelection(opt);
-      },
-      onTargetCardClick: handleTargetCardClick,
+      onClick: (blockerId) => toggleBlockerSelection({ blocker: blockerId }),
+      onTargetCardClick: id => assignSelection([id], false),
+      onSelectStack: selectStack,
+      onTargetStack: ids => assignSelection(ids, true),
       declarations,
-      stackTargets,
-      adjustStack,
-      onStackClick: clickStack,
-      onStackDrop: dropStack,
     });
     return () => setCombatMode(null);
   }, [
-    canAct,
-    combatOptionsKey,
-    declarations,
-    stackTargets,
-    adjustStack,
-    clickStack,
-    dropStack,
-    handleDrop,
-    handleTargetCardClick,
-    selectedBlockerId,
-    setCombatMode,
-    toggleBlockerSelection,
+    canAct, blockerOptions, attackerOptions, selectedBlockerId, selected, legal,
+    handleDrop, toggleBlockerSelection, assignSelection, selectStack, declarations, setCombatMode,
   ]);
 
   useEffect(() => {
@@ -383,7 +264,7 @@ export default function BlockersDecision({
             const decl = getDeclaration(blockerId);
             const currentDecls = getBlockerDeclarations(blockerId);
             const validAttackers = opt.valid_attackers || [];
-            const isSelected = selectedBlockerId === blockerId;
+            const isSelected = selected.includes(blockerId);
             const blockerAccent = getPlayerAccent(
               players,
               objectControllerById.get(String(blockerId)) ?? state?.perspective,

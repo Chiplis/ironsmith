@@ -350,7 +350,9 @@ function OpponentSlot({
   const zoneIsAttackHoverTarget = (
     combatMode?.mode === "attackers" &&
     Number.isFinite(activeAttackerId) &&
-    !!combatMode?.validTargetPlayersByAttacker?.[activeAttackerId]?.has?.(Number(playerIdx))
+    (combatMode.selectedAttacker != null
+      ? combatMode.validTargetPlayers
+      : combatMode.validTargetPlayersByAttacker?.[activeAttackerId])?.has(Number(playerIdx))
   );
   const attackerArrowActive = (
     combatMode?.mode === "attackers" &&

@@ -48,7 +48,7 @@ const FRONT_REGIONS = new Set(['creatures', 'showcase']);
 /** Pure allocation: membership changes never repack surviving objects. Engine
  * groups remain authoritative: do not merge cards merely because names match. */
 export function allocateBattlefieldScene(cards, previous, {
-  columns = 6, singleRow = false, side = 'bottom', placementSlots = null,
+  columns = 6, singleRow = false, side = 'bottom', placementSlots = null, separateIds = null,
 } = {}) {
   const survivingColumns = (previous?.orderedCards || []).filter(old => cards.some(card => members(card).some(id => members(old).includes(id))))
     .map(card => previous.gridPositionById.get(String(card.id))?.column || 1);
@@ -66,7 +66,7 @@ export function allocateBattlefieldScene(cards, previous, {
   }
   const cellGroups = new Map();
   for (const card of cards) {
-    if (hosts.has(String(card.id))) continue;
+    if (hosts.has(String(card.id)) || separateIds?.has(Number(card.id))) continue;
     const ids = battlefieldObjectIds(card);
     const cells = new Set(ids.map(id => previousCellByObject.get(id)));
     if (cells.size !== 1 || cells.has(undefined)) continue;
@@ -76,11 +76,14 @@ export function allocateBattlefieldScene(cards, previous, {
   }
   const expectedFans = [...cellGroups.values()].reduce((sum, group) => sum + group.length - 1, 0);
   const placedCards = cards.filter(card => !hosts.has(String(card.id)));
-  const frontCount = placedCards.filter(card => FRONT_REGIONS.has(region(card))).length;
+  // During blocking only exposed cells consume tracks, regardless of pile size.
+  const hidden = separateIds && new Set([...cellGroups.values()].flatMap(group => group.slice(1)));
+  const visibleCards = hidden ? placedCards.filter(card => !hidden.has(card)) : placedCards;
+  const frontCount = visibleCards.filter(card => FRONT_REGIONS.has(region(card))).length;
   // Expand tracks before introducing another rank. Bound capacity so a token
   // army eventually scrolls instead of forcing a screen-wide microscopic row.
   const desiredColumns = Math.min(12, Math.max(frontCount, placedCards.length - expectedFans - frontCount));
-  const maxCols = singleRow ? Math.max(1, cards.length, ...survivingColumns)
+  const maxCols = singleRow ? Math.max(1, separateIds ? visibleCards.length : cards.length, ...survivingColumns)
     : Math.max(1, columns, desiredColumns, ...survivingColumns);
   const occupied = new Set(), gridPositionById = new Map(), visualKeyById = new Map();
   const fanIndexById = new Map(), visualKeys = new Set();
@@ -217,7 +220,9 @@ export function fitBattlefieldScene(layout, viewport, options = {}) {
   const widthLimit = (width - (cols - 1) * fittedGap) / cols * baseWidth / clusterWidth;
   const heightLimit = (height - (rows - 1) * fittedGap) / rows * baseWidth / clusterHeight;
   const cardWidth = Math.max(Math.min(minWidth, width), Math.min(preferred, widthLimit, singleRow ? Infinity : heightLimit));
-  const scale = cardWidth / baseWidth;
+  // Ease down slightly as combat pairs spread out, even on height-limited fields.
+  const density = Math.min(0.09, (layout.extraCombatCells || 0) * 0.015);
+  const scale = Math.max(Math.min(minWidth, width), cardWidth * (1 - density)) / baseWidth;
   return geometryForScale(layout, viewport, { ...options, baseWidth, baseHeight, gap: fittedGap, top, bottom, alignStart }, scale);
 }
 

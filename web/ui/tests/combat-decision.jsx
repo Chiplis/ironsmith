@@ -45,7 +45,31 @@ export function CombatDecisionFixture() {
     creature: 10, creature_name: "Myr Moonvessel", valid_targets: validTargets,
     must_attack: params.has("requirement"),
   }]};
+  if (params.has("attackPile")) {
+    const ids = [10, 11, 12, 13];
+    Object.assign(battlefield[0], { member_ids: ids, member_stable_ids: ids, count: ids.length, card_types: ["Creature"] });
+    combatDecision.attacker_options = ids.map(creature => ({
+      ...combatDecision.attacker_options[0], creature,
+      valid_targets: creature === 13 ? [{ Player: 1 }] : validTargets,
+    }));
+  }
   const gameState = {...context.state, decision:started ? combatDecision : {kind:"priority",player:0,actions:[]}, players:context.state.players.map((player,index)=>({...player,life:20,battlefield:index===0?battlefield:[], hand_cards:[],graveyard_cards:[],exile_cards:[],command_cards:[],mana_pool:{}})), snapshot_id:1, perspective:opponent ? 1 : 0, phase:"Combat", step:"DeclareAttackers", cancelable:true};
+  if (params.has("blocking")) {
+    const blockers = [10, 11, 12, 13];
+    const attackers = [20, 21, 22];
+    gameState.step = "DeclareBlockers";
+    gameState.active_player = 1;
+    gameState.players.forEach((player, i) => {
+      const ids = i ? attackers : blockers;
+      player.battlefield = [{
+        ...cards[i], stable_id: ids[0], lane: "creatures", card_types: ["Creature"],
+        member_ids: ids, member_stable_ids: ids, count: ids.length,
+      }];
+    });
+    gameState.decision = { kind: "blockers", player: 0, blocker_options: attackers.map(attacker => ({
+      attacker, attacker_name: cards[1].name, valid_blockers: blockers.map(id => ({ id, name: cards[0].name })),
+    })) };
+  }
   if (params.has("effects")) {
     gameState.combat = { attackers: [{ creature: 10, target: { kind: "player", player: 1 } }], blockers: [] };
   }

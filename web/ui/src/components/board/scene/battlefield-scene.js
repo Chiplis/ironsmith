@@ -61,6 +61,8 @@ export function createBattlefieldScene(root, registry) {
     // Resolve any pending growth as part of making room, never halfway
     // through the drag. Restore the original fit on cancellation as well.
     if (config.layout.hasPlacement || displayedLayout?.hasPlacement) allowGrowth = true;
+    // Undo the small density adjustment even below the normal growth margin.
+    if ((displayedLayout?.extraCombatCells || 0) > (config.layout.extraCombatCells || 0)) allowGrowth = true;
     const wanted = fitBattlefieldScene(config.layout, viewport, sceneOptions());
     let scale = wanted.scale;
     if (targetScale != null && scale > targetScale && !allowGrowth) {

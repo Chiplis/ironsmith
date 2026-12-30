@@ -1,8 +1,9 @@
 import PriorityShortcutHint from "@/components/decisions/PriorityShortcutHint";
 import useUiText from "@/i18n/useUiText";
-import { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { useGame } from "@/context/GameContext";
 import { useCombatArrowControls } from "@/context/useCombatArrows";
+import { toggleCombatSelection } from "@/lib/combat-stacks";
 import { ATTACKER_COLOR } from "@/lib/combat-arrows";
 import { getCardRect, centerOf } from "@/hooks/useCardPositions";
 import { buildObjectControllerById } from "@/lib/decision-object-meta";
@@ -58,11 +59,6 @@ function attackTargetLabel(target, players) {
   }
   return battlefieldObjectName(players, target.object)
     || (target.kind === "battle" ? `Battle ${target.object}` : `Planeswalker ${target.object}`);
-}
-
-function attackTargetKey(target) {
-  if (!target) return null;
-  return target.kind === "player" ? `player:${Number(target.player)}` : `${target.kind}:${Number(target.object)}`;
 }
 
 function attackTargetsEqual(left, right) {
@@ -128,7 +124,7 @@ export default function AttackersDecision({
   const options = useMemo(() => decision.attacker_options || [], [decision.attacker_options]);
   const players = useMemo(() => state?.players || [], [state?.players]);
   const objectControllerById = useMemo(() => buildObjectControllerById(state), [state]);
-  const optionsRef = useRef(options);
+  const byId = useMemo(() => new Map(options.map(opt => [Number(opt.creature), opt])), [options]);
   const attackButtonTransition = useDeclareAttackersButtonTransition(decision);
   const { style: decisionButtonStyle, isLocal: localDecisionButton } =
     useDecisionButtonAccent(state, decision, playerAccentOverrides);
@@ -153,22 +149,8 @@ export default function AttackersDecision({
     return initial;
   });
 
-  // Selected attacker awaiting target click (for multi-target creatures)
-  const [selectedAttackerId, setSelectedAttackerId] = useState(null);
-  const selectedAttackerRef = useRef(null);
-  const declarationsRef = useRef(declarations);
-
-  useEffect(() => {
-    optionsRef.current = options;
-  }, [options]);
-
-  useEffect(() => {
-    selectedAttackerRef.current = selectedAttackerId;
-  }, [selectedAttackerId]);
-
-  useEffect(() => {
-    declarationsRef.current = declarations;
-  }, [declarations]);
+  const [selected, setSelected] = useState([]);
+  const selectedAttackerId = selected[0] ?? null;
 
   const getDeclaration = (creatureId) =>
     declarations.find((d) => d.creature === Number(creatureId));
@@ -176,44 +158,36 @@ export default function AttackersDecision({
   const isAttacking = (creatureId) =>
     declarations.some((d) => d.creature === Number(creatureId));
 
-  const toggleAttacker = useCallback((opt) => {
-    const creatureId = Number(opt.creature);
-    const currentDeclarations = declarationsRef.current || [];
-
-    if (currentDeclarations.some((d) => d.creature === creatureId)) {
-      setDeclarations((prev) => prev.filter((d) => d.creature !== creatureId));
-      setSelectedAttackerId(null);
-    } else if (selectedAttackerRef.current === creatureId) {
-      // Already selected for targeting — deselect
-      setSelectedAttackerId(null);
-    } else if (opt.valid_targets?.length === 1) {
-      const target = decodeAttackTargetChoice(opt.valid_targets[0]);
-      setDeclarations((prev) => [...prev.filter((d) => d.creature !== creatureId), { creature: creatureId, target }]);
-      if (target.kind === "player") focusTargetPlayer(target.player);
-      setSelectedAttackerId(null);
-    } else if (!opt.valid_targets?.length) {
-      return;
-    } else {
-      // Select this creature — arrow will follow mouse via useEffect below
-      setSelectedAttackerId(creatureId);
+  const assignTarget = useCallback((ids, matches) => {
+    const additions = [];
+    for (const creature of ids) {
+      const target = byId.get(creature)?.valid_targets?.map(decodeAttackTargetChoice).find(matches);
+      if (target) additions.push({ creature, target });
     }
-  }, []);
+    if (!additions.length) return false;
+    const assigned = new Set(additions.map(d => d.creature));
+    setDeclarations(prev => [...prev.filter(d => !assigned.has(d.creature)), ...additions]);
+    setSelected(prev => prev.filter(id => !assigned.has(id)));
+    const target = additions[0].target;
+    if (target.kind === "player") focusTargetPlayer(target.player);
+    return true;
+  }, [byId]);
 
-  const commitTargetSelection = useCallback((creatureId, decodedTarget) => {
-    creatureId = Number(creatureId);
-    setDeclarations((prev) => [
-      ...prev.filter((d) => d.creature !== creatureId),
-      { creature: creatureId, target: decodedTarget },
-    ]);
-    if (decodedTarget?.kind === "player") {
-      focusTargetPlayer(decodedTarget.player);
+  const selectTarget = useCallback((id, choice) => {
+    const target = decodeAttackTargetChoice(choice);
+    assignTarget(selected.includes(id) ? selected : [id], t => attackTargetsEqual(t, target));
+  }, [assignTarget, selected]);
+
+  const toggleAttacker = useCallback(opt => {
+    const id = Number(opt.creature);
+    if (declarations.some(d => d.creature === id)) {
+      setDeclarations(prev => prev.filter(d => d.creature !== id));
+    } else if (opt.valid_targets?.length === 1 && !selected.length) {
+      selectTarget(id, opt.valid_targets[0]);
+    } else if (opt.valid_targets?.length) {
+      setSelected(prev => toggleCombatSelection(prev, [id]));
     }
-    setSelectedAttackerId(null);
-  }, []);
-
-  const selectTarget = useCallback((creatureId, target) => {
-    commitTargetSelection(creatureId, decodeAttackTargetChoice(target));
-  }, [commitTargetSelection]);
+  }, [declarations, selectTarget, selected.length]);
 
   // When selectedAttackerId is set, start a drag arrow from the creature
   // and track mouse movement so the arrow follows the cursor
@@ -238,168 +212,25 @@ export default function AttackersDecision({
     };
   }, [selectedAttackerId, startDragArrow, updateDragArrow, endDragArrow]);
 
-  const handleTargetCardClick = useCallback((targetId) => {
-    const attackerId = selectedAttackerRef.current;
-    if (attackerId == null) return false;
-    const opt = (optionsRef.current || []).find((entry) => Number(entry.creature) === Number(attackerId));
-    if (!opt) return false;
+  const handleTargetCardClick = useCallback(objectId =>
+    assignTarget(selected, t => t.object === Number(objectId)), [assignTarget, selected]);
 
-    for (const target of opt.valid_targets || []) {
-      const decoded = decodeAttackTargetChoice(target);
-      if (decoded.object != null && Number(decoded.object) === Number(targetId)) {
-        selectTarget(attackerId, target);
-        return true;
-      }
-    }
+  const handleTargetAreaClick = useCallback((playerId, objectId) => {
+    // Resolve the clicked permanent first, without redirecting ineligible
+    // attackers to its controller.
+    if (objectId != null && handleTargetCardClick(objectId)) return;
+    assignTarget(selected, t => t.kind === "player" && t.player === Number(playerId));
+  }, [assignTarget, handleTargetCardClick, selected]);
 
-    return false;
-  }, [selectTarget]);
-
-  // Handle target area click from opponent zone
-  const handleTargetAreaClick = useCallback((playerIdx, objectId) => {
-    const selId = selectedAttackerRef.current;
-    if (selId == null) return;
-    const opt = (optionsRef.current || []).find((o) => Number(o.creature) === selId);
-    if (!opt) return;
-    const validTargets = opt.valid_targets || [];
-
-    // A click on an attackable permanent takes precedence over its player area.
-    if (objectId != null) {
-      for (const t of validTargets) {
-        const decoded = decodeAttackTargetChoice(t);
-        if (decoded.object != null && decoded.object === objectId) {
-          selectTarget(selId, t);
-          return;
-        }
-      }
-    }
-
-    // Fall back to player target
-    for (const t of validTargets) {
-      const decoded = decodeAttackTargetChoice(t);
-      if (decoded.kind === "player" && decoded.player === playerIdx) {
-        selectTarget(selId, t);
-        return;
-      }
-    }
-  }, [selectTarget]);
-
-  // Handle drop from battlefield drag
   const handleDrop = useCallback((fromId, x, y) => {
-    const opt = (optionsRef.current || []).find((o) => Number(o.creature) === Number(fromId));
-    if (!opt) return;
-
-    const validTargets = opt.valid_targets || [];
-    if (validTargets.length === 0) return;
-
-    // If only one target, declare immediately on any drag release
-    if (validTargets.length === 1) {
-      const creatureId = Number(fromId);
-      const decodedTarget = decodeAttackTargetChoice(validTargets[0]);
-      setDeclarations((prev) => (
-        prev.some((d) => d.creature === creatureId)
-          ? prev
-          : [...prev, { creature: creatureId, target: decodedTarget }]
-      ));
-      if (decodedTarget.kind === "player") {
-        focusTargetPlayer(decodedTarget.player);
-      }
-      return;
-    }
-
-    // Multiple targets — resolve drop position
-    const target = resolveDropTarget(x, y, validTargets);
-    if (target) {
-      commitTargetSelection(Number(fromId), target);
-    }
-  }, [commitTargetSelection]);
-
-  // Piles of interchangeable attackers are edited by count, per target.
-  const perspective = state?.perspective;
-  const stackTargets = useCallback((ids) => {
-    const first = options.find((entry) => Number(entry.creature) === Number(ids[0]));
-    if (!first) return [];
-    const idSet = new Set(ids.map(Number));
-    const current = declarations;
-    return (first.valid_targets || []).map((choice) => {
-      const target = decodeAttackTargetChoice(choice);
-      const key = attackTargetKey(target);
-      const controllerId = target.kind === "player"
-        ? target.player
-        : objectControllerById.get(String(target.object));
-      return {
-        key,
-        target,
-        kind: target.kind,
-        label: attackTargetLabel(target, players),
-        accent: getPlayerAccent(players, controllerId ?? perspective, perspective, playerAccentOverrides),
-        count: current.filter((d) => idSet.has(d.creature) && attackTargetKey(d.target) === key).length,
-        minimum: current.filter((d) => idSet.has(d.creature) && attackTargetKey(d.target) === key
-          && options.some((entry) => Number(entry.creature) === d.creature && entry.must_attack)).length,
-      };
-    });
-  }, [declarations, options, objectControllerById, perspective, players, playerAccentOverrides]);
-
-  const adjustStack = useCallback((ids, key, delta) => {
-    const stackIds = ids.map(Number);
-    const optionById = new Map((optionsRef.current || []).map((entry) => [Number(entry.creature), entry]));
-    const targetFor = (id) => (optionById.get(id)?.valid_targets || [])
-      .map(decodeAttackTargetChoice)
-      .find((target) => attackTargetKey(target) === key);
-    const target = targetFor(stackIds[0]);
-    if (!target) return;
-    setDeclarations((prev) => {
-      if (delta > 0) {
-        const free = stackIds.filter((id) => !prev.some((d) => d.creature === id) && targetFor(id));
-        const added = free.slice(0, delta);
-        if (!added.length) return prev;
-        return [...prev, ...added.map((id) => ({ creature: id, target: targetFor(id) }))];
-      }
-      const removable = stackIds.filter((id) => !optionById.get(id)?.must_attack
-        && prev.some((d) => d.creature === id && attackTargetKey(d.target) === key));
-      const removed = new Set(removable.slice(Math.max(0, removable.length + delta)));
-      return removed.size ? prev.filter((d) => !removed.has(d.creature)) : prev;
-    });
-    if (delta > 0 && target.kind === "player") focusTargetPlayer(target.player);
-    setSelectedAttackerId(null);
-  }, []);
-
-  // Clicking a pile sends one more copy at its current target; once every
-  // copy attacks, a click takes the optional ones back.
-  const clickStack = useCallback((ids, key) => {
-    const idSet = new Set(ids.map(Number));
-    const assigned = (declarationsRef.current || []).filter((d) => idSet.has(d.creature)).length;
-    if (assigned < idSet.size) {
-      adjustStack(ids, key, 1);
-      return;
-    }
-    const mustAttack = new Set((optionsRef.current || []).filter((entry) => entry.must_attack).map((entry) => Number(entry.creature)));
-    setDeclarations((prev) => prev.filter((d) => !idSet.has(d.creature) || mustAttack.has(d.creature)));
-    setSelectedAttackerId(null);
-  }, [adjustStack]);
-
-  // Dragging from a pile sends one more copy wherever it is released, and
-  // returns that target so the pile's stepper follows it.
-  const dropStack = useCallback((ids, x, y) => {
-    const first = (optionsRef.current || []).find((entry) => Number(entry.creature) === Number(ids[0]));
-    const validTargets = first?.valid_targets || [];
-    const target = validTargets.length === 1
-      ? decodeAttackTargetChoice(validTargets[0])
-      : resolveDropTarget(x, y, validTargets);
-    if (!target) return null;
-    const key = attackTargetKey(target);
-    adjustStack(ids, key, 1);
-    return key;
-  }, [adjustStack]);
-
-  const combatOptionsKey = options
-    .map((o) => {
-      const targets = (o.valid_targets || [])
-        .map((t) => JSON.stringify(t))
-        .join(",");
-      return `${Number(o.creature)}:${o.must_attack ? 1 : 0}:${targets}`;
-    })
-    .join("|");
+    const id = Number(fromId);
+    const ids = selected.includes(id) ? selected : [id];
+    const choices = ids.flatMap(source => byId.get(source)?.valid_targets || []);
+    const target = choices.length === 1
+      ? decodeAttackTargetChoice(choices[0])
+      : resolveDropTarget(x, y, choices);
+    if (target) assignTarget(ids, t => attackTargetsEqual(t, target));
+  }, [assignTarget, byId, selected]);
 
   // Register combat mode for battlefield interaction
   useEffect(() => {
@@ -407,11 +238,10 @@ export default function AttackersDecision({
       setCombatMode(null);
       return;
     }
-    const currentOptions = optionsRef.current || [];
-    const candidateIds = new Set(currentOptions.map((o) => Number(o.creature)));
+    const candidateIds = new Set(options.filter(o => o.valid_targets?.length).map(o => Number(o.creature)));
     const validTargetObjectsByAttacker = {};
     const validTargetPlayersByAttacker = {};
-    for (const opt of currentOptions) {
+    for (const opt of options) {
       const creatureId = Number(opt.creature);
       const objectTargets = new Set();
       const playerTargets = new Set();
@@ -426,17 +256,8 @@ export default function AttackersDecision({
       validTargetObjectsByAttacker[creatureId] = objectTargets;
       validTargetPlayersByAttacker[creatureId] = playerTargets;
     }
-    const activeAttackerId = selectedAttackerId != null ? Number(selectedAttackerId) : null;
-    const validTargetObjects = (
-      activeAttackerId != null
-        ? (validTargetObjectsByAttacker[activeAttackerId] || new Set())
-        : new Set()
-    );
-    const validTargetPlayers = (
-      activeAttackerId != null
-        ? (validTargetPlayersByAttacker[activeAttackerId] || new Set())
-        : new Set()
-    );
+    const validTargetObjects = new Set(selected.flatMap(id => [...(validTargetObjectsByAttacker[id] || [])]));
+    const validTargetPlayers = new Set(selected.flatMap(id => [...(validTargetPlayersByAttacker[id] || [])]));
     setCombatMode({
       mode: "attackers",
       candidates: candidateIds,
@@ -447,21 +268,19 @@ export default function AttackersDecision({
       color: ATTACKER_COLOR,
       selectedAttacker: selectedAttackerId,
       onDrop: handleDrop,
-      onClick: (creatureId) => {
-        const opt = (optionsRef.current || []).find((o) => Number(o.creature) === Number(creatureId));
+      selectedIds: new Set(selected),
+      onClick: id => {
+        const opt = byId.get(Number(id));
         if (opt) toggleAttacker(opt);
       },
+      onSelectStack: ids => setSelected(prev => toggleCombatSelection(prev, ids)),
       onTargetCardClick: handleTargetCardClick,
       onTargetAreaClick: handleTargetAreaClick,
-      // Declarations ride along so piles re-read their counts.
       declarations,
-      stackTargets,
-      adjustStack,
-      onStackClick: clickStack,
-      onStackDrop: dropStack,
     });
     return () => setCombatMode(null);
-  }, [canAct, combatOptionsKey, declarations, handleDrop, handleTargetCardClick, selectedAttackerId, handleTargetAreaClick, setCombatMode, toggleAttacker, stackTargets, adjustStack, clickStack, dropStack]);
+  }, [canAct, options, byId, declarations, handleDrop, handleTargetCardClick, selected,
+    selectedAttackerId, handleTargetAreaClick, setCombatMode, toggleAttacker]);
 
   // Update combat arrows when declarations change
   useEffect(() => {
@@ -513,7 +332,7 @@ export default function AttackersDecision({
             const name = opt.creature_name || opt.name || `Creature ${creatureId}`;
             const decl = getDeclaration(creatureId);
             const validTargets = opt.valid_targets || [];
-            const isSelected = selectedAttackerId === creatureId;
+            const isSelected = selected.includes(creatureId);
             const creatureAccent = getPlayerAccent(
               players,
               objectControllerById.get(String(creatureId)) ?? state?.perspective,

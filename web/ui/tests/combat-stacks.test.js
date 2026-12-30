@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { allocateBattlefieldScene } from "../src/lib/battlefield-scene-layout.js";
-import { activeStackTargetKey, combatStackByCardId, combatStacksFromLayout } from "../src/lib/combat-stacks.js";
+import { combatLayout, planBlocks, toggleCombatSelection, combatStackByCardId, combatStacksFromLayout } from "../src/lib/combat-stacks.js";
 
 const bear = (id, extra = {}) => ({ id, stable_id: 100 + id, name: "Grizzly Bears", lane: "creature", card_types: ["Creature"], ...extra });
 const pile = { id: 3, stable_id: 103, name: "Grizzly Bears", lane: "creature", card_types: ["Creature"], count: 4,
@@ -35,10 +35,39 @@ test("cards laid out in their own cells are not stacked", () => {
   assert.deepEqual(combatStacksFromLayout(layout, new Set([3, 4])), []);
 });
 
-test("the stepper edits the picked target, else one with copies, else the first", () => {
-  const targets = [{ key: "a", count: 0 }, { key: "b", count: 2 }];
-  assert.equal(activeStackTargetKey(targets, "a"), "a");
-  assert.equal(activeStackTargetKey(targets, "gone"), "b");
-  assert.equal(activeStackTargetKey([{ key: "a", count: 0 }, { key: "b", count: 0 }], null), "a");
-  assert.equal(activeStackTargetKey([], "a"), null);
+test("selecting a pile completes partial selections and preserves other piles", () => {
+  assert.deepEqual(toggleCombatSelection([9, 3], [3, 4]), [9, 3, 4]);
+  assert.deepEqual(toggleCombatSelection([9, 3, 4], [3, 4]), [9]);
+});
+
+test("attacking copies leave the remaining pile and rejoin on undo", () => {
+  const base = allocateBattlefieldScene([pile], null);
+  const mode = { mode: "attackers", candidates: new Set([3, 4, 5, 6]), declarations: [{ creature: 3 }] };
+  const draft = combatLayout(base, mode);
+  assert.equal(draft.extraCombatCells, 1);
+  assert.deepEqual(combatStacksFromLayout(draft, mode.candidates)[0].ids, [4, 5, 6]);
+  const restored = combatLayout(base, { ...mode, declarations: [] });
+  assert.deepEqual(combatStacksFromLayout(restored, mode.candidates)[0].ids, [3, 4, 5, 6]);
+});
+
+test("one-to-one assignment reserves legal matches and leaves excess blockers free", () => {
+  const legal = { 1: new Set([7, 8]), 2: new Set([7]), 3: new Set([8]) };
+  assert.deepEqual(planBlocks([1, 2, 3], [7, 8], legal, true), [
+    { blocker: 2, blocking: 7 }, { blocker: 1, blocking: 8 },
+  ]);
+  assert.deepEqual(planBlocks([1, 2, 3], [7], legal, false), [
+    { blocker: 1, blocking: 7 }, { blocker: 2, blocking: 7 },
+  ]);
+});
+
+test("draft blocks separate both sides, leave unassigned copies together and undo cleanly", () => {
+  const base = splitAfterPile([bear(3), bear(4), bear(5), bear(6)]);
+  const mode = { candidates: new Set([3, 4, 5, 6]), attackers: new Set([7]),
+    declarations: [{ blocker: 3, blocking: 7 }, { blocker: 4, blocking: 7 }] };
+  const draft = combatLayout(base, mode);
+  assert.equal(draft.extraCombatCells, 2);
+  assert.deepEqual(combatStacksFromLayout(draft, mode.candidates)[0].ids, [5, 6]);
+  const restored = combatLayout(base, { ...mode, declarations: [] });
+  assert.equal(restored.extraCombatCells, 0);
+  assert.deepEqual(combatStacksFromLayout(restored, mode.candidates)[0].ids, [3, 4, 5, 6]);
 });

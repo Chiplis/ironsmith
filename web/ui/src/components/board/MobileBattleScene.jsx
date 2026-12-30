@@ -610,7 +610,7 @@ export default function MobileBattleScene({
     if (hit?.closest(".game-card[data-object-id]")) return;
     event.preventDefault();
     event.stopPropagation();
-    const validTargets = cm.validTargetPlayersByAttacker?.[Number(cm.selectedAttacker)];
+    const validTargets = cm.validTargetPlayers;
     const directId = Number(activeOpponent.id);
     const fallbackId = Number(activeOpponent.index);
     const playerId = validTargets?.has?.(directId) ? directId : fallbackId;

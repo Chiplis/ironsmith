@@ -144,7 +144,7 @@ export default function Topbar({
     ? Number(combatMode?.selectedAttacker ?? NaN)
     : NaN;
   const activeCombatTargetPlayers = Number.isFinite(activeCombatAttackerId)
-    ? combatMode?.validTargetPlayersByAttacker?.[activeCombatAttackerId]
+    ? combatMode?.validTargetPlayers
     : null;
   const activeMobileOpponentCombatTargetable = (
     Number.isFinite(activeCombatAttackerId)
@@ -170,7 +170,7 @@ export default function Topbar({
     if (!activeMobileOpponent || !currentCombatMode?.onTargetAreaClick || currentCombatMode.selectedAttacker == null) {
       return false;
     }
-    const validTargets = currentCombatMode.validTargetPlayersByAttacker?.[Number(currentCombatMode.selectedAttacker)];
+    const validTargets = currentCombatMode.validTargetPlayers;
     const directId = Number(activeMobileOpponent.id);
     const fallbackId = Number(activeMobileOpponent.index);
     const playerId = validTargets?.has?.(directId) ? directId : fallbackId;

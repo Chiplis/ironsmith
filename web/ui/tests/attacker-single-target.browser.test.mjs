@@ -85,3 +85,40 @@ test('a player can change a preselected attack on a battle', {timeout: 120000}, 
     await vite.close();
   }
 });
+
+test('attacker badges select a pile, split legal attackers and restore individual copies', async () => {
+  const vite = await createCombatFixtureServer();
+  await vite.listen();
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await page.route('https://**/*', route => route.abort());
+    await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}/tests/combat-decision.html?targets=siege&attackPile`,
+      { waitUntil: 'domcontentloaded', timeout: 120000 });
+    await page.getByRole('button', { name: 'Go to Attackers' }).click();
+    const badge = n => page.getByRole('button', { name: `Select all ${n} attackers` });
+    const card = id => page.locator(`.battlefield-row .game-card[data-object-id="${id}"]`).first();
+    const arrows = async count => {
+      await page.waitForFunction(n => JSON.parse(document.querySelector('[data-combat-arrows]').dataset.combatArrows).length === n, count);
+      return JSON.parse(await page.locator('[data-combat-arrows]').getAttribute('data-combat-arrows'));
+    };
+    await badge(4).click();
+    assert.equal(await badge(4).getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('.combat-stack-counter').count(), 0);
+    await card(20).click();
+    assert.ok((await arrows(3)).every(a => a.toId === 20));
+    await page.getByRole('button', { name: 'Defend Bob' }).click();
+    assert.equal((await arrows(4)).find(a => a.fromId === 13).toPlayerId, 1);
+    for (const id of [10, 11, 12, 13]) await card(id).click();
+    await arrows(0);
+    await badge(4).waitFor();
+    await card(10).click();
+    await card(20).click();
+    await badge(3).click();
+    await page.getByRole('button', { name: 'Defend Bob' }).click();
+    assert.equal((await arrows(4)).filter(a => a.toPlayerId === 1).length, 3);
+  } finally {
+    await browser.close();
+    await vite.close();
+  }
+});

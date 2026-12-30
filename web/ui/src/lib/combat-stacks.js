@@ -1,4 +1,4 @@
-import { battlefieldObjectIds } from './battlefield-scene-layout.js';
+import { allocateBattlefieldScene, battlefieldObjectIds } from './battlefield-scene-layout.js';
 
 const cellKey = (position) => `${position.row}:${position.column}`;
 
@@ -59,12 +59,71 @@ export function combatStackByCardId(stacks) {
   return map;
 }
 
-/**
- * The target a stack's stepper edits: the one picked last, else the first
- * target that already has copies, else the first legal target.
- */
-export function activeStackTargetKey(targets, preferredKey) {
-  if (!targets?.length) return null;
-  if (preferredKey != null && targets.some((target) => target.key === preferredKey)) return preferredKey;
-  return (targets.find((target) => target.count > 0) || targets[0]).key;
+// Selecting a partially selected pile completes it. A second click clears
+// only this pile, keeping selections from other piles intact.
+export function toggleCombatSelection(selected, ids) {
+  const current = new Set(selected);
+  const remove = ids.every(id => current.has(id));
+  for (const id of ids) {
+    if (remove) current.delete(id);
+    else current.add(id);
+  }
+  return [...current];
+}
+
+// Prefer top-to-top pairs. If a restricted blocker needs an occupied attacker,
+// try moving its current blocker to another legal attacker first.
+export function planBlocks(blockers, attackers, legal, distribute) {
+  if (!distribute) {
+    return blockers.filter(id => legal[id]?.has(attackers[0]))
+      .map(blocker => ({ blocker, blocking: attackers[0] }));
+  }
+  const pairs = new Map();
+  function place(id, visited) {
+    const available = attacker => !visited.has(attacker) && legal[id]?.has(attacker);
+    for (const attacker of attackers) {
+      if (available(attacker) && !pairs.has(attacker)) {
+        pairs.set(attacker, id);
+        return true;
+      }
+    }
+    for (const attacker of attackers) {
+      if (!available(attacker)) continue;
+      visited.add(attacker);
+      if (place(pairs.get(attacker), visited)) {
+        pairs.set(attacker, id);
+        return true;
+      }
+    }
+    return false;
+  }
+  for (const id of blockers) {
+    if (pairs.size === attackers.length) break;
+    place(id, new Set());
+  }
+  return Array.from(pairs, ([blocking, blocker]) => ({ blocker, blocking }));
+}
+
+// Project draft combat assignments from the retained layout every time. Undo therefore
+// restores the original pile even after its top card has moved away.
+export function combatLayout(base, mode, options) {
+  const separateIds = new Set(mode.mode === "attackers"
+    ? mode.declarations.map(d => d.creature)
+    : mode.declarations.flatMap(d => [d.blocker, d.blocking]));
+  const inCombat = id => mode.candidates.has(Number(id)) || mode.attackers?.has(Number(id));
+  if (!base.orderedCards.some(card => battlefieldObjectIds(card).some(inCombat))) return base;
+  const cards = base.orderedCards.flatMap(card => {
+    const ids = battlefieldObjectIds(card);
+    if (ids.length < 2 || !ids.some(inCombat)) return [card];
+    return ids.map((id, i) => ({
+      ...card, id: Number(id), stable_id: card.member_stable_ids?.[i] ?? Number(id),
+      member_ids: [Number(id)], member_stable_ids: [card.member_stable_ids?.[i] ?? Number(id)], count: 1,
+    }));
+  });
+  // Give the remaining pile first claim on its old cell.
+  cards.sort((a, b) => Number(separateIds.has(Number(a.id))) - Number(separateIds.has(Number(b.id))));
+  const layout = allocateBattlefieldScene(cards, base, { ...options, separateIds });
+  const cells = scene => new Set([...scene.gridPositionById.values()].map(cellKey)).size;
+  layout.extraCombatCells = Math.max(0, cells(layout) - cells(base));
+  return layout;
 }
