@@ -19,7 +19,7 @@
        the phase track, so the strip starts 14px above that. */
     --decision-strip-height:150px;
     --decision-strip-rise:20px;
-    /* The title bar of the payment and tutorial windows. */
+    /* The title bar of the tutorial window. */
     --strip-window-header:22px;
     --payment-strip-surface:#111318;
     --payment-strip-edge:#2d3139;
@@ -49,6 +49,9 @@
     display:flex;
     align-items:stretch;
     justify-content:flex-end;
+    /* The chips center on the strip (100cqw), not on what the action column
+       leaves of it. */
+    container-type:inline-size;
     pointer-events:none;
   }
   /* A tutorial step being read stays in view: the window stops at its slot,
@@ -89,8 +92,8 @@
   .desktop-mana-payment .mana-payment-editor {
     position:relative;
     pointer-events:auto;
-    flex-direction:column;
-    align-items:stretch;
+    flex-direction:row;
+    align-items:center;
     flex:1 1 auto;
     width:100%;
     height:100%;
@@ -103,35 +106,46 @@
     background:transparent;
     box-shadow:none;
   }
-  /* A window over the strip. Its title bar names the payment on one line:
-     eyebrow, card, cost and context, with the advanced controls at its right
-     end. The bar is darker than the body so the two read as bar and content. */
-  .desktop-mana-payment .mana-payment-editor-header { flex:0 0 var(--strip-window-header, 22px); box-sizing:border-box; display:flex; align-items:center; gap:10px; min-width:0; padding:0 6px 0 12px; border:0; border-bottom:1px solid var(--payment-strip-edge, #2d3139); background:#07080a; }
-  /* The bar's surface runs on above the action column. */
-  .desktop-mana-payment-panel::after { content:""; position:absolute; top:0; right:0; width:var(--payment-end, 0px); height:var(--strip-window-header, 22px); box-sizing:border-box; border-bottom:1px solid var(--payment-strip-edge, #2d3139); background:#07080a; pointer-events:none; }
-  .desktop-mana-payment .mana-payment-editor-header > * { flex:0 1 auto; min-width:0; }
-  /* Over the card's art (DecisionStripArt) the bar and the chips are smoked
-     plates, so the art shows between them and the text keeps its contrast. */
-  .desktop-mana-payment-panel:has(> .decision-strip-art[data-loaded="true"]) .mana-payment-editor-header { border-bottom-color:#ffffff1f; background:#050609b8; }
-  .desktop-mana-payment-panel:has(> .decision-strip-art[data-loaded="true"])::after { border-bottom-color:#ffffff1f; background:#050609b8; }
+  /* Three zones on one center line: what is being paid, the chips paying for
+     it, and the action column. The chips sit on the strip's center, shrink to
+     stay there, and once too narrow fill what the title leaves. */
+  .desktop-mana-payment .mana-payment-editor {
+    --pip-lines:var(--pip-lines-wide, 1);
+    --pip-columns:var(--pip-columns-wide, 1);
+    --pay-title:clamp(160px, 16vw, 300px);
+    --pay-inset:clamp(12px, 1.75vw, 28px);
+    --pay-gap:16px;
+    --pip-gap:6px;
+    --pip-height:38px;
+    --pip-gaps:calc((var(--pip-columns, 1) - 1) * var(--pip-gap));
+    --pips-width:clamp(
+      var(--pip-columns, 1) * 160px + var(--pip-gaps),
+      100cqw - 2 * (var(--pay-inset) + var(--pay-title) + var(--pay-gap)),
+      var(--pip-columns, 1) * 250px + var(--pip-gaps));
+    --pips-left:max(var(--pay-inset) + var(--pay-title) + var(--pay-gap), 50cqw - var(--pips-width) / 2);
+    --pips-height:calc(var(--pip-lines, 1) * (var(--pip-height) + var(--pip-gap)) - var(--pip-gap));
+  }
+  @container (max-width:900px) {
+    .desktop-mana-payment .mana-payment-editor { --pip-lines:var(--pip-lines-narrow, 1); --pip-columns:var(--pip-columns-narrow, 1); }
+  }
+  .desktop-mana-payment .mana-payment-editor-header { align-self:stretch; flex:0 0 var(--pips-left); box-sizing:border-box; display:flex; flex-direction:column; align-items:flex-start; justify-content:flex-start; gap:5px; min-width:0; padding:6px var(--pay-gap) 8px var(--pay-inset); border:0; background:transparent; text-shadow:0 1px 4px #000; }
+  .desktop-mana-payment .mana-payment-editor-header > * { flex:0 0 auto; min-width:0; max-width:100%; }
+  /* Over the card's art (DecisionStripArt) the chips are smoked plates, so
+     the art shows between them and the text keeps its contrast. */
   .desktop-mana-payment-panel:has(> .decision-strip-art[data-loaded="true"]) .mana-payment-pip-row { border-color:#ffffff33; background:#0b0d12c7; }
   .desktop-mana-payment-panel:has(> .decision-strip-art[data-loaded="true"]) .mana-payment-pip-row:is(:hover, :has([aria-expanded="true"])) { border-color:#c9acff8c; background:#1b1e27e0; }
-  .desktop-mana-payment-panel:has(> .decision-strip-art[data-loaded="true"]) :is(.mana-plan-pool, .mana-payment-additional-sources) { background:#0b0d12c7 !important; }
-  .desktop-mana-payment .mana-payment-editor-heading { display:contents; }
-  .desktop-mana-payment .mana-payment-editor-heading .mana-payment-source-picker { order:9; flex:0 0 auto; display:grid; place-items:center; width:22px; height:18px; min-height:0; margin-left:auto; }
-  .desktop-mana-payment .mana-plan-eyebrow { flex:0 0 auto; font-size:9px; font-weight:700; letter-spacing:.14em; color:var(--action-ink); white-space:nowrap; }
-  .desktop-mana-payment .mana-payment-editor-title { margin:0; font-size:13px; font-weight:700; line-height:1.2; color:#f0f1f3; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .desktop-mana-payment .mana-payment-editor-header > .mana-payment-editor-cost { flex:0 0 auto; }
+  .desktop-mana-payment .mana-payment-advanced { flex:0 0 auto; display:grid; place-items:center; width:28px; height:28px; min-height:0; margin-left:6px; }
+  .desktop-mana-payment .mana-payment-editor-title { margin:0; font-family:var(--font-heading, "Alegreya"), Georgia, serif; font-size:clamp(18px, 1.5vw, 23px); font-weight:700; line-height:1.1; color:#fff; overflow:hidden; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; }
   .desktop-mana-payment .mana-payment-editor-cost { border:0; padding:0; gap:3px; }
   .desktop-mana-payment .mana-payment-editor-cost > span:first-child { display:none; }
-  .desktop-mana-payment .mana-payment-editor-cost > span { gap:2px; }
-  .desktop-mana-payment .mana-payment-editor-cost img { width:15px !important; height:15px !important; }
-  .desktop-mana-payment .mana-payment-editor-scroll { display:flex; align-items:stretch; flex:1 1 0; min-width:0; min-height:0; align-self:stretch; gap:0; padding:0 6px; overflow:auto hidden; max-height:100%; scrollbar-width:thin; }
+  .desktop-mana-payment .mana-payment-editor-cost > span { gap:2px; justify-content:flex-start; }
+  .desktop-mana-payment .mana-payment-editor-cost img { width:18px !important; height:18px !important; }
+  .desktop-mana-payment .mana-payment-editor-scroll { flex:0 1 var(--pips-width); display:flex; align-items:center; align-self:stretch; min-width:0; min-height:0; max-height:100%; padding:0; overflow:auto hidden; scrollbar-width:thin; }
   /* One chip per mana symbol, read left to right: the symbol, the source
-     paying for it, and the menu that changes it. The chips share the
-     window's width up to a comfortable reading size. */
-  .desktop-mana-payment .mana-payment-pip-list { flex:1 1 auto; min-width:0; flex-direction:row; gap:6px; align-items:center; margin-right:auto; }
-  .desktop-mana-payment .mana-payment-pip-row { position:relative; flex:1 1 0; min-width:112px; max-width:250px; height:calc(100% - 12px); min-height:26px; max-height:38px; padding:0 2px 0 8px; display:flex; align-items:center; gap:8px; cursor:pointer; border:1px solid #ffffff1c; border-radius:6px; background:#ffffff0d; }
+     paying for it, and the menu that changes it. A long cost takes two
+     lines instead of cutting the names short. */
+  .desktop-mana-payment .mana-payment-pip-list { flex:1 0 auto; width:100%; min-width:min-content; display:grid; grid-template-columns:repeat(var(--pip-columns, 1), minmax(112px, 1fr)); grid-auto-rows:var(--pip-height); gap:var(--pip-gap); }
+  .desktop-mana-payment .mana-payment-pip-row { position:relative; box-sizing:border-box; min-width:0; min-height:0; padding:0 2px 0 8px; display:flex; align-items:center; gap:8px; cursor:pointer; border:1px solid #ffffff1c; border-radius:6px; background:#ffffff0d; }
   .desktop-mana-payment .mana-payment-pip-row:hover, .desktop-mana-payment .mana-payment-pip-row:has([aria-expanded="true"]) { border-color:#c9acff8c; background:#ffffff17; }
   /* An open chip squares its bottom corners: its menu hangs flush beneath it. */
   .desktop-mana-payment .mana-payment-pip-row:has([aria-expanded="true"]) { border-bottom-left-radius:0; border-bottom-right-radius:0; }
@@ -145,17 +159,20 @@
   .desktop-mana-payment .mana-payment-pip-row .decision-card-name-trigger:hover { text-decoration:none; }
   .desktop-mana-payment .mana-payment-pip-row .decision-card-name-trigger { cursor:pointer; }
   .desktop-mana-payment .decision-card-name-trigger:hover { color:#fff; text-decoration:underline; }
-  .desktop-mana-payment .mana-plan-cost-context { font-size:10px; line-height:1.2; letter-spacing:.06em; color:#9aa0ab; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .desktop-mana-payment .mana-plan-cost-context { font-size:11px; line-height:1.2; letter-spacing:.04em; opacity:1; color:#b0b5bf; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .desktop-mana-payment .mana-payment-source-picker { color:#b0b5bf; border-radius:4px; }
   .desktop-mana-payment .mana-payment-source-picker:hover:not(:disabled),
   .desktop-mana-payment .mana-payment-source-picker[aria-expanded="true"] { background:#ffffff1f; color:#f0f1f3; }
   .desktop-mana-payment :is(button, [role="button"]):focus-visible { outline:2px solid var(--action-ink); outline-offset:2px; }
   .desktop-mana-payment .mana-payment-editor-busy { font-size:10px; }
-  /* Floating mana before and after, one line each at the window's right end. */
-  .desktop-mana-payment .mana-plan-pool { margin:0; flex:0 0 auto; flex-direction:row; align-items:center; align-self:center; gap:8px; margin-left:6px; padding:0 4px 0 12px; border:0 !important; border-left:1px solid #ffffff1c !important; border-radius:0; background:transparent !important; white-space:nowrap; }
-  .desktop-mana-payment .mana-plan-pool .mana-plan-label { font-size:9px; letter-spacing:.14em; color:#9aa0ab; }
-  .desktop-mana-payment .mana-payment-additional-sources { margin:0; flex:0 0 auto; align-self:center; flex-direction:row; align-items:center; gap:8px; padding:0 12px; white-space:nowrap; }
-  .desktop-mana-payment .mana-payment-editor-scroll > [role="status"], .desktop-mana-payment .mana-payment-editor-scroll > [role="alert"] { align-self:center; padding:0 12px; font-size:11px; white-space:nowrap; }
+  /* Floating mana, extra sources and messages: one line under the chips, out
+     of the flow so they never move them. */
+  .desktop-mana-payment .mana-payment-notes { position:absolute; left:var(--pips-left); right:0; top:calc(50% + var(--pips-height) / 2 + 7px); display:flex; align-items:center; gap:18px; min-width:0; overflow:hidden; font-size:11px; line-height:20px; color:#e6dcf5; white-space:nowrap; text-shadow:0 1px 4px #000; }
+  .desktop-mana-payment .mana-payment-notes:empty { display:none; }
+  .desktop-mana-payment .mana-plan-pool { flex:0 0 auto; flex-direction:row; align-items:center; gap:6px; margin:0; padding:0; border:0 !important; background:transparent !important; }
+  .desktop-mana-payment .mana-plan-pool > span:last-child { min-height:0; }
+  .desktop-mana-payment .mana-plan-pool .mana-plan-label { font-size:10px; letter-spacing:.1em; color:#b0b5bf; }
+  .desktop-mana-payment .mana-payment-additional-sources { flex:0 1 auto; min-width:0; flex-direction:row; align-items:center; gap:8px; margin:0; font-size:11px; }
   .table-shell[data-focused-hud="true"] > .table-phase-divider .topbar-phase-shell .phase-track--combat {
     background:radial-gradient(ellipse 53% 68% at center, var(--phase-strip-surface) 55%, transparent 100%) !important;
     box-shadow:none !important;

@@ -89,7 +89,7 @@ export default function MseCardFrame({snapshot,imageUrl,style:requestedStyle,fac
     <div className="mse-card-surface" style={{display:surface?'block':'none',width:`min(100cqw,${100*width/height}cqh)`,height:`min(100cqh,${100*height/width}cqw)`}}>
       <canvas ref={canvas} data-mse-style={style} data-mse-selection={presentation.source} data-mse-frame={status}
         data-mse-error={error?.message||(rendered&&!actionsCovered?'No measured text region for an available ability':undefined)} aria-hidden="true"
-        style={{width:'100%',height:'100%',visibility:ready||stale?'visible':'hidden'}} />
+        style={{width:'100%',height:'100%',visibility:ready||stale?undefined:'hidden'}} />
       {(pendingStandIn||leavingStandIn)&&<MseStandIn key={placeholder.url} frame={placeholder} card={card} imageUrl={imageUrl} faceIndex={faceIndex}
         placeholder={`${frameKey.colors||'C'}${frameKey.kind?`-${frameKey.kind}`:''}`}
         leaving={leavingStandIn} onShown={()=>setShown(request)} onLeft={()=>setDismissed(request)}/>}

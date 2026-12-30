@@ -66,7 +66,12 @@ test("hand and pseudo-hand drops fly to the stack before aiming", { timeout: 180
           null, { timeout: 5000 });
         assert.equal(await arrow.count(), 0);
         if (mode === "bolt") await page.mouse.move(950, 380);
-        assert.equal(await card.getAttribute("data-receiving-drop"), "true");
+        // Atomic: the flight can land between two separate queries.
+        assert.deepEqual(await page.evaluate(() => {
+          const slot = document.querySelector('.stack-card--frame[data-receiving-drop]');
+          return { receiving: Boolean(slot), shown: [...(slot?.querySelectorAll("*") ?? [])]
+            .filter(node => getComputedStyle(node).visibility !== "hidden").map(node => node.className) };
+        }), { receiving: true, shown: [] });
       }
       await card.waitFor({ timeout: 5000 });
       assert.equal(await page.locator("[data-stack-flight]").count(), 0);

@@ -234,7 +234,7 @@ export default function CardGlintFrame({snapshot,imageUrl,stackKey,faceIndex=0,f
         {(liveColors.length ? liveColors : ['C']).map(color=><span key={color} data-color={color}>{color}</span>)}
       </span>}
       {presentation && <canvas ref={liveCanvas} className="card-glint-surface__live" aria-hidden="true"
-        data-card-glint-finish={foil?presentation.finish:undefined} style={{visibility:foil&&!overlayRules?'visible':'hidden'}}/>}
+        data-card-glint-finish={foil?presentation.finish:undefined} style={{visibility:foil&&!overlayRules?undefined:'hidden'}}/>}
       {ready && overlayRules && <CardGlintScrollableRules allowScroll={allowScroll} result={result} rulesView={rulesView}
         onActivate={onActivate} highlighted={highlighted} name={face.name}/>}
       {ready && rulesView && !overlayRules && <CardGlintInteractions result={result} regions={regions} rulesView={rulesView}

@@ -330,7 +330,6 @@ export const messages = {
   "Put on the bottom of your library": "Ponla en el fondo de tu biblioteca",
   "Put into your graveyard": "Ponla en tu cementerio",
   "decision.chooseNone": "No elegir ninguna",
-  "decision.choiceStep": "Elección {current} de {total}",
   "decision.chooseUpTo": "Elige hasta {max}",
   "decision.chooseCount": "Elige {count}",
   "decision.title.objects": "Elegir",

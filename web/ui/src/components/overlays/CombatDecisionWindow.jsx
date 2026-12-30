@@ -56,7 +56,6 @@ export default function CombatDecisionWindow({ decision, canAct, host }) {
     <section className="desktop-decision-window" data-decision-kind={decision.kind}
       aria-label={t(attacking ? "decision.chooseAttackers" : "decision.chooseBlockers")}>
       <DecisionStripHeader
-        stage={ui(attacking ? "Attack" : "Block")}
         title={t(attacking ? "decision.chooseAttackers" : "decision.chooseBlockers")}
         summary={t(waiting ? "decision.waitingForOpponent" : attacking ? "decision.attackersHint" : "decision.blockersHint")}
       />

@@ -26,9 +26,11 @@ export default function MiniatureCardFrame({ card, imageUrl, stackKey, faceIndex
   return <div ref={host} className="battlefield-prepared-frame" style={{position:'absolute',inset:0,zIndex:1,pointerEvents:'none',overflow:'hidden'}}
     aria-hidden={keywordHelpers?undefined:'true'} inert={!keywordHelpers}>
     <div className="battlefield-prepared-frame__composition" style={{
+      // Never 'visible': that would show the frame through a hidden ancestor,
+      // such as the stack slot a dropped card is still flying to.
       width: renderWidth, height: renderHeight,
       position:'absolute',left:'50%',top:'50%',
-      transform: `translate(-50%, -50%) scale(${scale})`, transformOrigin:'center', visibility: scale > 0 ? 'visible' : 'hidden',
+      transform: `translate(-50%, -50%) scale(${scale})`, transformOrigin:'center', visibility: scale > 0 ? undefined : 'hidden',
     }}>
       <CardFramePresentation stackKey={stackKey} card={card} imageUrl={imageUrl} pending={pending} faceIndex={faceIndex} deferUpgrade={deferUpgrade} keywordHelpers={keywordHelpers} dealing={dealing}/>
     </div>

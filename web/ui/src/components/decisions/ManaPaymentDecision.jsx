@@ -1,6 +1,8 @@
 import { observeLayout } from "@/lib/observe-layout";
 import { createPortal } from "react-dom";
 import useUiText from "@/i18n/useUiText";
+import { useI18n } from "@/i18n/I18nContext";
+import { currentPriorityPhaseLabel } from "@/lib/constants";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, ChevronDown, LoaderCircle, RotateCcw, SlidersHorizontal } from "lucide-react";
 import usePaymentDraft from "@/hooks/usePaymentDraft";
@@ -125,6 +127,7 @@ function outputText(source) {
 
 export default function ManaPaymentDecision({ decision, canAct, inlineSubmit = true, onSubmitActionChange = null, quickControls = null, footerHost = undefined, actionsHost = null }) {
   const ui = useUiText();
+  const { t } = useI18n();
   const { state, dispatch, dispatchInBackground, cancelBackgroundDispatch, cancelDecision, requestResolveAfterPayment, priorityPolicy } = useGame();
   const { setPreviewLinkedObjects, clearPreviewLinkedObjects, showAnchoredCardPreview } = useHover();
   const payment = state?.mana_payment || null;
@@ -316,10 +319,35 @@ export default function ManaPaymentDecision({ decision, canAct, inlineSubmit = t
       </div>}
     </div>
   );
-  return <div ref={rolloutRef} className="mana-payment-editor">
+  // On the strip: the payment at the left, its chips on the board's center
+  // line, and what else it touches in a line under the chips.
+  const onStrip = footerHost !== undefined;
+  // Long costs take two lines, sooner on a narrow strip (desktop-mana-strip.css).
+  const wideLines = rows.length > 6 ? 2 : 1;
+  const narrowLines = rows.length > 3 ? 2 : 1;
+  const stripLayout = onStrip ? {
+    '--pip-lines-wide': wideLines, '--pip-columns-wide': Math.max(1, Math.ceil(rows.length / wideLines)),
+    '--pip-lines-narrow': narrowLines, '--pip-columns-narrow': Math.max(1, Math.ceil(rows.length / narrowLines)),
+  } : undefined;
+  const advancedButton = canConfigureSources && <button type="button" className={cn('mana-payment-source-picker', onStrip && 'mana-payment-advanced')} disabled={!canAct || confirming} aria-label={ui('Advanced payment controls')} aria-expanded={menu?.mode === 'advanced'} onClick={openAdvancedMenu}><SlidersHorizontal size={15} /></button>;
+  const notes = <>
+    {additionalSources.length > 0 && <div className="mana-payment-additional-sources"><span>{ui('Additional mana sources')}</span>{additionalSources.map(source => <PaymentCardName key={`${source.choice_key}:${source.occurrence}`} objectId={source.source_id} onInspect={showAnchoredCardPreview}>{source.source_name}</PaymentCardName>)}</div>}
+    {poolEntries(payment.pool_before).length > 0 && <PoolSummary label={ui("Floating mana")} pool={payment.pool_before} />}
+    {poolEntries(payment.pool_after_payment).length > 0 && <PoolSummary label={ui("After payment")} pool={payment.pool_after_payment} />}
+    {payment.activation_options_error && <div role="status">{ui('Payment options could not be loaded.')}</div>}
+    {payment.activation_options_complete === false && <div role="status">{ui('Loading payment options…')}</div>}
+    {editor.error && <div role="alert">{editor.error}</div>}
+  </>;
+  const title = <h3 className="mana-payment-editor-title"><PaymentCardName objectId={decision?.source_id} onInspect={showAnchoredCardPreview}>{payment.source_name || decision?.subject}</PaymentCardName></h3>;
+  return <div ref={rolloutRef} className="mana-payment-editor" style={stripLayout}>
     <div className="mana-payment-editor-header">
-      <div className="mana-payment-editor-heading"><div className="mana-plan-eyebrow">{ui('Mana payment')}</div>{canConfigureSources && <button type="button" className="mana-payment-source-picker" disabled={!canAct || confirming} aria-label={ui('Advanced payment controls')} aria-expanded={menu?.mode === 'advanced'} onClick={openAdvancedMenu}><SlidersHorizontal size={15} /></button>}</div>
-      <h3 className="mana-payment-editor-title"><PaymentCardName objectId={decision?.source_id} onInspect={showAnchoredCardPreview}>{payment.source_name || decision?.subject}</PaymentCardName></h3>
+      {onStrip ? <div className="desktop-decision-window__titlebar">
+        {title}
+        <div className="desktop-decision-window__kicker"><span className="desktop-decision-window__phase">{currentPriorityPhaseLabel(state?.phase, state?.step, t)}</span></div>
+      </div> : <>
+        <div className="mana-payment-editor-heading"><div className="mana-plan-eyebrow">{ui('Mana payment')}</div>{advancedButton}</div>
+        {title}
+      </>}
       <div className="mana-payment-editor-cost"><span>{ui('Cost to pay')}</span><span className="inline-flex flex-wrap justify-end gap-1">{costPips.map((pip, index) => <ManaSymbol key={index} sym={pip.join('/')} size={23} />)}</span></div>
       {payment.cost_context?.length > 0 && <div className="mana-plan-cost-context">{payment.cost_context.map(context => ui(context)).join(' · ')}</div>}
     </div>
@@ -334,13 +362,10 @@ export default function ManaPaymentDecision({ decision, canAct, inlineSubmit = t
           <button type="button" className="mana-payment-source-picker" disabled={!canAct || confirming} aria-expanded={menu?.row?.pip_id === row.pip_id} aria-label={row.source ? ui('Choose payment for {0}', { 0: row.source.source_name || row.source.source_id }) : ui('Choose source for mana pip {0}', { 0: row.pip_id + 1 })} onClick={event => openSourceMenu(event, row)}><ChevronDown size={17} /></button>
         </div>)}
       </div>
-      {additionalSources.length > 0 && <div className="mana-payment-additional-sources"><span>{ui('Additional mana sources')}</span>{additionalSources.map(source => <PaymentCardName key={`${source.choice_key}:${source.occurrence}`} objectId={source.source_id} onInspect={showAnchoredCardPreview}>{source.source_name}</PaymentCardName>)}</div>}
-      {poolEntries(payment.pool_before).length > 0 && <PoolSummary label={ui("Floating mana")} pool={payment.pool_before} />}
-      {poolEntries(payment.pool_after_payment).length > 0 && <PoolSummary label={ui("After payment")} pool={payment.pool_after_payment} />}
-      {payment.activation_options_error && <div role="status">{ui('Payment options could not be loaded.')}</div>}
-      {payment.activation_options_complete === false && <div role="status">{ui('Loading payment options…')}</div>}
-      {editor.error && <div role="alert">{editor.error}</div>}
+      {!onStrip && notes}
     </div>
+    {onStrip && advancedButton}
+    {onStrip && <div className="mana-payment-notes">{notes}</div>}
     {footerHost === undefined ? footer : footerHost ? createPortal(footer, footerHost) : null}
     {stripActions && createPortal(
       <section className="desktop-payment-actions" data-decision-kind="mana_payment"

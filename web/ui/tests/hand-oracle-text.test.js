@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {combinedFaceLayout, withOfficialOracleText} from "../src/lib/hand-oracle-text.js";
+import {combinedFaceLayout, withLiveCombinedFaces, withOfficialOracleText} from "../src/lib/hand-oracle-text.js";
 import {customCardAssets, registerCustomCardAssets} from "../src/lib/custom-card-assets.js";
 import {handFrameFace} from "../src/lib/card-glint/hand.mjs";
 import {cardGlintFace} from "../src/lib/card-glint/card.mjs";
@@ -81,4 +81,50 @@ test("a custom two-part design prints both halves with their own art", () => {
   assert.equal(face.layout, "adventure");
   assert.deepEqual(face.faces.map(part => [part.name, part.rulesText, part.illustration]), [
     ["Test Drake", "Flying", "https://example.test/drake.png"], ["Test Portent", "Draw a card.", "https://example.test/portent.png"]]);
+});
+
+test("an inspected card is printed whole, live on the part the engine describes", () => {
+  const source = {layout: "adventure", card_faces: [
+    {name: "Brazen Borrower", mana_cost: "{1}{U}{U}", type_line: "Creature — Faerie Rogue", oracle_text: "Flash\nFlying", power: "3", toughness: "1"},
+    {name: "Petty Theft", mana_cost: "{1}{U}", type_line: "Instant — Adventure", oracle_text: "Return target nonland permanent an opponent controls to its owner's hand."}]};
+  const live = {id: 7, name: "Brazen Borrower", type_line: "Creature - Faerie Rogue", oracle_text: "Flash\nFlying\nHaste", power: 5, toughness: 3,
+    has_granted_abilities: true, characteristic_signature: "colors:R"};
+  const whole = withLiveCombinedFaces(live, source);
+  assert.equal(whole.layout, "adventure");
+  assert.deepEqual(whole.card_faces.map(face => face.name), ["Brazen Borrower", "Petty Theft"]);
+  assert.equal(whole.card_faces[0].oracle_text, "Flash\nFlying\nHaste");
+  assert.equal(whole.card_faces[0].power, 5);
+  assert.equal(whole.card_faces[1].oracle_text, source.card_faces[1].oracle_text);
+  assert.equal(whole.card_faces[1].characteristic_signature, undefined);
+  assert.equal(whole.characteristic_signature, undefined, "live colors belong to one part only");
+  // On the stack or flipped, the engine describes the second part.
+  const theft = withLiveCombinedFaces({name: "Petty Theft", oracle_text: "live"}, source);
+  assert.deepEqual(theft.card_faces.map(face => face.oracle_text), ["Flash\nFlying", "live"]);
+});
+
+test("halves that share one object each keep their own rules when inspected", () => {
+  const faces = [{name: "Fire", oracle_text: "a"}, {name: "Ice", oracle_text: "b\n(Reminder.)"}];
+  const rules = (card, layout) => withLiveCombinedFaces(card, {layout, card_faces: faces}).card_faces.map(face => face.oracle_text);
+  for (const layout of ["split", "aftermath"]) {
+    assert.deepEqual(rules({name: "Fire", oracle_text: "A\nB"}, layout), ["A", "B\n(Reminder.)"], "live wording, in printed order");
+    assert.deepEqual(rules({name: "Fire", oracle_text: "A\nB\nFlashback"}, layout), ["A\nFlashback", "B\n(Reminder.)"], "a gained ability is not lost");
+    assert.deepEqual(rules({name: "Fire", oracle_text: "A"}, layout), ["a", "b\n(Reminder.)"], "unknown shapes stay as printed");
+  }
+  for (const layout of ["transform", "modal_dfc"]) assert.equal(withLiveCombinedFaces({name: "Fire"}, {layout, card_faces: faces}), null, "sides of a double-faced card stay separate");
+  assert.equal(withLiveCombinedFaces({name: "Other"}, {layout: "split", card_faces: faces}), null);
+});
+
+test("each locked door of a Room in play shows its own Unlock action and cost", () => {
+  const room = {layout: "split", card_faces: [
+    {name: "Bottomless Pool", mana_cost: "{U}", type_line: "Enchantment — Room", oracle_text: "pool\n(You may cast either half.)"},
+    {name: "Locker Room", mana_cost: "{4}{U}", type_line: "Enchantment — Room", oracle_text: "locker\n(You may cast either half.)"}]};
+  const rules = (name, oracle_text, options) => withLiveCombinedFaces({name, oracle_text, has_granted_abilities: true}, room,
+    {battlefield: true, ...options}).card_faces.map(face => face.oracle_text);
+  const both = "Bottomless Pool // Locker Room";
+  assert.deepEqual(rules(both, ""), ["pool\n{U}: Unlock.", "locker\n{4}{U}: Unlock."]);
+  assert.deepEqual(rules("Bottomless Pool", "POOL\n{3}{U}: Unlock Locker Room.", {unlockLines: ["{3}{U}: Unlock Locker Room."]}),
+    ["POOL", "locker\n{3}{U}: Unlock."], "the offered cost wins over the printed one");
+  assert.deepEqual(rules("Locker Room", "LOCKER"), ["pool\n{U}: Unlock.", "LOCKER"]);
+  assert.deepEqual(rules(both, "POOL\nLOCKER"), ["POOL", "LOCKER"], "nothing is left to unlock");
+  assert.deepEqual(rules("Bottomless Pool", "pool\nlocker", {battlefield: false}), room.card_faces.map(face => face.oracle_text), "outside the battlefield doors are not locked");
 });

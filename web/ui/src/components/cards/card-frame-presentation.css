@@ -251,3 +251,8 @@
 .card-glint-pending-colors [data-color="B"] { background: #332b3d; color: white; }
 .card-glint-pending-colors [data-color="R"] { background: #fa8865; }
 .card-glint-pending-colors [data-color="G"] { background: #84cd91; }
+/* A portrait frame turned to fill a landscape preview. The text fallback is
+   upright already, so it turns back and shrinks to the height available. */
+:has(> .card-frame-landscape){container-type:size}
+.card-frame-landscape{position:absolute;top:50%;left:50%;width:100cqh;height:100cqw;transform:translate(-50%,-50%) rotate(90deg)}
+.card-frame-landscape .card-frame-fallback{transform:rotate(-90deg) scale(.7159)}

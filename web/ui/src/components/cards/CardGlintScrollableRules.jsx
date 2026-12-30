@@ -30,7 +30,7 @@ export default function CardGlintScrollableRules({result,allowScroll,rulesView,o
   const bottom=face.loyalty!=null||face.power!=null||face.defense!=null
     ? Math.min(y+h,rects.stats[1]) : y+h;
   const ready=result.rulesOmitted||painted===result;
-  return <div className="card-glint-scrollable" style={{visibility:ready?'visible':'hidden'}}>
+  return <div className="card-glint-scrollable" style={{visibility:ready?undefined:'hidden'}}>
     {!result.rulesOmitted&&<canvas ref={canvas} aria-hidden="true"/>}
     <div ref={scroll} className="card-glint-scrollable__rules" data-scroll={allowScroll} aria-label={`${name} abilities`}
       style={{left:`${(x+inset)*100}%`,top:`${(y+8/680)*100}%`,width:`${(w-inset)*100}%`,height:`${(bottom-y-12/680)*100}%`}}>

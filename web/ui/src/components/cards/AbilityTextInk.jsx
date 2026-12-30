@@ -34,6 +34,29 @@ function paintTapInk(context, symbol, x, y, size, source, ink) {
   context.drawImage(mask, x, y, size, size);
 }
 
+// The parts of a two-part frame have no shared layout to repaint, so recolor
+// the dark glyph pixels already on the card.
+function paintGlyphInk(context, source, region, ink) {
+  const sx = source.width / 488, sy = source.height / 680;
+  const left = Math.round(region.left * sx), top = Math.round(region.top * sy);
+  const width = Math.ceil(region.width * sx), height = Math.ceil(region.height * sy);
+  if (width < 1 || height < 1) return;
+  const mask = document.createElement('canvas');
+  mask.width = width; mask.height = height;
+  const painter = mask.getContext('2d');
+  painter.drawImage(source, left, top, width, height, 0, 0, width, height);
+  const pixels = painter.getImageData(0, 0, width, height);
+  for (let i = 0; i < pixels.data.length; i += 4) {
+    const lightness = Math.max(pixels.data[i], pixels.data[i + 1], pixels.data[i + 2]);
+    pixels.data[i + 3] *= Math.max(0, Math.min(1, (150 - lightness) / 100));
+  }
+  painter.putImageData(pixels, 0, 0);
+  painter.globalCompositeOperation = 'source-in';
+  painter.fillStyle = ink;
+  painter.fillRect(0, 0, width, height);
+  context.drawImage(mask, left / sx, top / sy, width / sx, height / sy);
+}
+
 // Repaint measured text and tap glyphs, leaving the frame and mana unchanged.
 export default function AbilityTextInk({result,regions,states}) {
   const ref=useRef(null);
@@ -48,6 +71,10 @@ export default function AbilityTextInk({result,regions,states}) {
       :kind==='normal'?[api.isRetro(face)?api.retroTextLayout(context,face):api.ordinaryTextLayout(context,face)]:[];
     for(const [key,state] of states){
       const ink=ABILITY_INK[state];if(!ink)continue;
+      if(face.faces?.length){
+        for(const region of regions)if(`${region.lineIndex}:${region.option||''}`===key)paintGlyphInk(context,result.canvas,region,ink);
+        continue;
+      }
       context.save();context.beginPath();
       for(const region of regions)if(`${region.lineIndex}:${region.option||''}`===key)
         context.rect(region.left-1,region.top-1,region.width+2,region.height+2);

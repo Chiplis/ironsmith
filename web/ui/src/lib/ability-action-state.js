@@ -15,6 +15,7 @@ export function abilityActionReason(action) {
 }
 
 // One hit area per ability; distinct mana choices keep their own regions.
+// Only a full-width text box may widen it (`fitted` ones share the card).
 export function abilityHitRegions(regions) {
   const grouped = new Map();
   for (const region of regions) {
@@ -29,7 +30,7 @@ export function abilityHitRegions(regions) {
       prior.height = bottom - prior.top; prior.width = right - prior.left;
     }
   }
-  return [...grouped.values()].map(region => region.option || region.angle ? region : {
+  return [...grouped.values()].map(region => region.option || region.angle || region.fitted ? region : {
     ...region, left: 30, width: 428, top: region.top - 3, height: region.height + 6,
   });
 }

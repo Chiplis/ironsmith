@@ -89,6 +89,13 @@ test('desktop payment covers the middle strip, keeps controls visible and opens 
         const visible = await scroll.boundingBox();
         assert.ok(last.x >= visible.x && last.x + last.width <= visible.x + visible.width + 1);
         await scroll.evaluate(el => { el.scrollLeft = 0; });
+        // The title stands left of the chips, which center on the strip where they fit.
+        const list = await editor.locator('.mana-payment-pip-list').boundingBox();
+        const header = await editor.locator('.mana-payment-editor-header').boundingBox();
+        assert.ok(header.x + header.width <= list.x + 1, 'the title stands left of the chips');
+        assert.ok(Math.abs(list.y + list.height / 2 - lane.y - lane.height / 2) < 1, 'the chips stand on the strip\'s middle line');
+        if (width === 1600 && scenario !== 'long-payment') assert.ok(Math.abs(list.x + list.width / 2 - lane.x - lane.width / 2) < 1, JSON.stringify({scenario,list,lane}));
+        if (scenario === 'kozilek-command') assert.ok(await scroll.evaluate(el => el.scrollWidth <= el.clientWidth), 'four chips never scroll');
       }
       await page.setViewportSize({width:1600,height:1000});
       await editor.locator('.mana-payment-pip-row .mana-payment-source-picker').first().click();

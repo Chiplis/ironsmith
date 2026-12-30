@@ -1,5 +1,7 @@
+import { CARD_ASPECT } from './card-preview-placement.js';
+
 // Find card-shaped space above/below a zone, excluding live decision surfaces.
-export function zonePreviewLayout({ anchor, viewportWidth, viewportHeight, minimumTop = 8, height = 531, obstacles = [] }) {
+export function zonePreviewLayout({ anchor, viewportWidth, viewportHeight, minimumTop = 8, height = 531, obstacles = [], aspect = CARD_ASPECT }) {
   const gap = 8;
   let spaces = [
     { left: 8, right: viewportWidth - 8, top: minimumTop, bottom: anchor.top - gap, above: true },
@@ -18,8 +20,8 @@ export function zonePreviewLayout({ anchor, viewportWidth, viewportHeight, minim
     });
   }
   const candidates = spaces.map(r => {
-    const h = Math.floor(Math.max(0, Math.min(height, r.bottom - r.top, (r.right - r.left) * 88 / 63)));
-    const w = h * 63 / 88;
+    const h = Math.floor(Math.max(0, Math.min(height, r.bottom - r.top, (r.right - r.left) / aspect)));
+    const w = h * aspect;
     const preferredLeft = anchor.right + gap + w <= r.right ? anchor.right + gap : anchor.left - gap - w;
     return {left: Math.max(r.left, Math.min(r.right - w, preferredLeft)), top: r.above ? r.bottom - h : r.top, height: h, width: w, above: r.above};
   }).filter(r => r.height > 0);

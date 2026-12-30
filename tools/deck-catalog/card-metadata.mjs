@@ -77,7 +77,7 @@ export async function fetchCardMetadata(name, {
   const query = encodeURIComponent(text(name));
   const response = await fetchImpl(`https://api.scryfall.com/cards/named?exact=${query}`, {
     signal: signal || AbortSignal.timeout(30_000),
-    headers: { "user-agent": "IronSmith deck catalog (github actions; contact repository owner)" },
+    headers: { "user-agent": "Ironsmith-DeckCatalog/1.0" },
   });
   if (response?.status === 404) return normalizeMetadata(name, null);
   if (response?.status === 429) {

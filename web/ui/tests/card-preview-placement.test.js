@@ -49,3 +49,12 @@ test('keeps stack frames above their floor and beside the stack rail', () => {
     { left: 600, right: 1000, top: 500, bottom: 650 }];
   assertClear(placeCardPreview({ preferred, height, bounds: region, obstacles }), obstacles, region);
 });
+
+test('a card on its side keeps its landscape shape, and shrinks only to fit', () => {
+  const aspect = 88 / 63;
+  const free = placeCardPreview({ preferred, height: 372, bounds, aspect });
+  assert.equal(free.height, '372px');
+  assert.ok(Math.abs(parseFloat(free.width) - 372 * aspect) < 0.001);
+  const narrow = placeCardPreview({ preferred, height: 372, bounds: { ...bounds, right: 208 }, aspect });
+  assert.ok(parseFloat(narrow.width) <= 200 && parseFloat(narrow.height) < 372);
+});

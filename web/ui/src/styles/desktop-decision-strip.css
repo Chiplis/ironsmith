@@ -116,17 +116,24 @@
     flex:0 0 clamp(190px, 23vw, 350px);
     display:flex;
     flex-direction:column;
-    justify-content:center;
-    gap:4px;
+    gap:3px;
     min-width:0;
+    min-height:0;
+    box-sizing:border-box;
+    padding:6px 0 8px;
     text-align:left;
     text-shadow:0 1px 4px #000;
   }
   .desktop-decision-window:has(.decision-options-short) .desktop-decision-window__header { flex:0 1 auto; max-width:44%; }
+  /* The name hugs the top edge and the small print shares its line, leaving
+     the rest of the strip to the card's text. */
+  .desktop-decision-window__titlebar { flex:none; display:flex; align-items:baseline; gap:12px; min-width:0; }
   .desktop-decision-window__kicker {
     display:flex;
-    align-items:center;
+    flex:0 100 auto;
+    align-items:baseline;
     min-width:0;
+    overflow:hidden;
     font-size:10px;
     font-weight:700;
     line-height:12px;
@@ -134,22 +141,6 @@
     text-transform:uppercase;
     white-space:nowrap;
     color:var(--action-ink);
-  }
-  .desktop-decision-window__kicker > * + *::before { content:"\00b7"; margin:0 .5em; }
-  .desktop-decision-window__kicker > .action-strip-decision-title { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; }
-  .desktop-decision-window__kicker > :is(.decision-stage-chip, .action-strip-decision-title) {
-    font:inherit !important;
-    letter-spacing:inherit !important;
-    text-transform:inherit !important;
-    text-shadow:inherit;
-    color:inherit !important;
-  }
-  .desktop-decision-window__kicker > .decision-stage-chip {
-    display:inline;
-    min-height:0;
-    padding:0;
-    border:0;
-    background:none;
   }
   .desktop-decision-window__heading { min-width:0; line-height:1.2; }
   .desktop-decision-window__heading > :is(.action-strip-decision-source, .action-strip-decision-title) {
@@ -176,6 +167,26 @@
     line-height:1.25;
     white-space:normal;
     color:#eceef2 !important;
+  }
+  .decision-resolving-text {
+    position:relative;
+    flex:0 1 auto;
+    min-height:0;
+    overflow:hidden;
+    font-size:14px;
+    line-height:1.25;
+    color:#bfc4ce;
+  }
+  .decision-resolving-text > p { margin:0; }
+  .decision-resolving-text > p + p { margin-top:3px; }
+  .decision-resolving-text [data-current] { font-weight:600; color:#fff; }
+  /* ResolvingDecisionText steps through these until the text fits. */
+  .decision-resolving-text[data-fit="small"], .decision-resolving-text[data-fit="wide"] { font-size:13px; }
+  .decision-resolving-text:is([data-fit="wide-small"], [data-fit="scroll"]) { font-size:12px; line-height:1.2; }
+  .decision-resolving-text[data-fit="scroll"] { overflow-y:auto; scrollbar-width:thin; }
+  .desktop-decision-window .desktop-decision-window__header:has(> :is([data-fit="wide"], [data-fit="wide-small"], [data-fit="scroll"])) {
+    flex:0 0 clamp(300px, 36vw, 620px);
+    max-width:none;
   }
   .desktop-decision-window__header > .desktop-decision-window__search:not(:empty) { flex:none; margin-top:4px; }
   .desktop-decision-window__search:empty { display:none; }

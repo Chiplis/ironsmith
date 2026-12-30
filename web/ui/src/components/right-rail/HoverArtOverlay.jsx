@@ -10,7 +10,7 @@ import { groupManaAbilities } from "@/lib/group-mana-abilities";
 import GroupedManaAbility from "./GroupedManaAbility";
 import { cardArtCropUrl } from "@/lib/card-image-variants";
 import { cachedInspectorDetails, requestInspectorDetails } from "@/lib/inspector-details-cache";
-import { inspectorRulesLines, stripInspectorAbilityPrefixes, normalizeAbilityMatchText, lineAbilityMatchScore, activatedAbilityLineIndices, interactiveRulesView, permanentActionRulesLines } from "@/lib/inspector-ability-lines";
+import { inspectorRulesLines, stripInspectorAbilityPrefixes, normalizeAbilityMatchText, lineAbilityMatchScore, activatedAbilityLineIndices, interactiveRulesView, permanentActionRulesLines, doorRulesView } from "@/lib/inspector-ability-lines";
 import "@/styles/card-typography.css";
 import useCardTypography from "@/hooks/useCardTypography";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -18,6 +18,9 @@ import { useGame } from "@/context/GameContext";
 import CardFramePresentation from "../cards/CardFramePresentation";
 import { intrinsicManaColors, withoutIntrinsicManaLines } from "@/lib/land-mana-choices";
 import { cardFrameFaceIndex } from "@/lib/card-frame-snapshot.mjs";
+import { isRoomSource, withLiveCombinedFaces } from "@/lib/hand-oracle-text";
+import useCombinedFaceSource from "@/hooks/useCombinedFaceSource";
+import { useLocalizedHandFrameCard } from "@/i18n/useLocalizedHandFrameCard";
 import { useScryfallImage } from "@/hooks/useScryfallImageUrl";
 import useScryfallFlavorText from "@/hooks/useScryfallFlavorText";
 import { customCardCounterOverrides, isCompiledCardName } from "@/lib/scryfall";
@@ -660,6 +663,7 @@ export default function HoverArtOverlay({
   onPreferredInspectorWidthChange = null,
   onInspectorAccentChange = null,
   onCardFrameReadyChange = null,
+  onLandscapeChange = null,
   showAbilityPreferences = true,
   sourceImageUrl = null,
   interactiveActions = [],
@@ -813,6 +817,16 @@ export default function HoverArtOverlay({
     || (Number.isFinite(objectIdNum) ? objectNameById.get(objectIdNum) : null)
     || hoveredStackObject?.name
     || null;
+  // A card with two parts on one side is printed whole. An ability on the
+  // stack is only that ability, and forge cards have no printed source.
+  const combinedName = isCardFrameMode && !debugInspector && !hoveredStackObject?.ability_kind
+    && !details?.face_down && !cardSnapshot?.face_down && !isCompiledCardName(objectName) ? objectName : null;
+  const combinedSource = useCombinedFaceSource(combinedName);
+  const localizedCombinedSource = useLocalizedHandFrameCard(combinedSource, Boolean(combinedSource));
+  // Rooms print both doors sideways. A host that can make the space shows the
+  // frame turned, so the doors read upright side by side.
+  const landscape = Boolean(onLandscapeChange) && isRoomSource(combinedSource);
+  useLayoutEffect(() => { onLandscapeChange?.(landscape); }, [landscape, onLandscapeChange]);
   const oracleText = details?.oracle_text
     || String(cardSnapshot?.oracle_text || cardSnapshot?.effect_text || cardSnapshot?.ability_text || "").trim()
     || previewOracleText
@@ -1083,7 +1097,7 @@ export default function HoverArtOverlay({
   const canonicalRulesText = translatedRulesText && activeCardTranslation?.rulesSource === "scryfall"
     && oracleRulesLines.length > 0 ? oracleRulesLines.join("\n") : baseDisplayRulesText;
   const scopedMechanics = useMemo(() => customCardAssets(baseDisplayObjectName)?.customMechanics || [], [baseDisplayObjectName, details?.id]);
-  const permanentActionRules = useMemo(() => permanentActionRulesLines(paymentActions), [paymentActions]);
+  const permanentActionRules = useMemo(() => permanentActionRulesLines(paymentActions, combinedSource?.card_faces.map(face => face.name)), [paymentActions, combinedSource]);
   const abilityLines = Array.isArray(details?.ability_lines) ? details.ability_lines : null;
   const ungroupedRulesView = useMemo(() => {
     const withPermanentActions = text => [text, ...permanentActionRules.lines].filter(Boolean).join("\n");
@@ -2421,28 +2435,35 @@ export default function HoverArtOverlay({
     const translationPending = !debugInspector && locale !== "en"
       && Boolean(baseDisplayObjectName || baseDisplayTypeLine || baseDisplayRulesText || cardTranslationOracleId)
       && translatedCardText?.key !== cardTranslationKey;
-    const framePending = !image.ready || detailsPending || translationPending
+    const framePending = !image.ready || detailsPending || translationPending || combinedSource === undefined
       || (locale !== "en" && flavorText === undefined);
     const liveCard = handManaCostPresentation({...hoveredStackObject, ...previewCard, ...cardSnapshot, ...details}, state);
-    const faceIndex = cardFrameFaceIndex(liveCard, sourceImageUrl || imageUrl);
+    const wholeCard = combinedSource && withLiveCombinedFaces({...liveCard, name: objectName,
+      oracle_text: displayRulesText, type_line: typeLine || liveCard.type_line, type_line_display: displayTypeLine,
+    }, combinedSource, {printed: localizedCombinedSource, unlockLines: permanentActionRules.lines,
+      battlefield: inspectorZone.toLowerCase() === "battlefield"});
+    const faceIndex = wholeCard ? 0 : cardFrameFaceIndex(liveCard, sourceImageUrl || imageUrl);
     const display = {name: displayObjectName, type_line_display: displayTypeLine,
       mana_cost: displayManaCost, oracle_text: displayRulesText, flavor_text: flavorText};
-    const frameCard = {...liveCard, ...display, type_line: typeLine || liveCard.type_line};
+    const singleCard = {...liveCard, ...display, type_line: typeLine || liveCard.type_line};
     // The renderer consumes selected face fields for DFCs. Apply live and
     // localized text to that face without replacing its canonical type.
     if (Array.isArray(liveCard.card_faces) && !['split','aftermath','adventure','prepare','room','flip'].includes(liveCard.layout)) {
-      frameCard.card_faces = liveCard.card_faces.map((face,index) => index === faceIndex
-        ? {...face,...display, type_line: frameCard.type_line,
+      singleCard.card_faces = liveCard.card_faces.map((face,index) => index === faceIndex
+        ? {...face,...display, type_line: singleCard.type_line,
           power: liveCard.power ?? face.power, toughness: liveCard.toughness ?? face.toughness,
           loyalty: liveCard.loyalty ?? face.loyalty, defense: liveCard.defense ?? face.defense} : face);
     }
+    const frameCard = wholeCard || singleCard;
     return <div onContextMenu={openAbilityPreferences} className="absolute inset-0 z-30 pointer-events-auto" data-zone-transition-token={transientPreview?.token || undefined}>
+      <div className={landscape ? "card-frame-landscape" : "contents"}>
       <CardFramePresentation card={frameCard} imageUrl={imageUrl} faceIndex={faceIndex} inspector pending={framePending}
-        rulesView={isMiniatureFrame ? null : frameRulesView} onActivate={onInteractiveAction}
+        rulesView={isMiniatureFrame ? null : wholeCard?.layout === "room" ? doorRulesView(frameRulesView) : frameRulesView} onActivate={onInteractiveAction}
         highlighted={highlightedRuleLineIndices} stats={displayStatsText} counters={displayCountersLine}
         zone={displayZoneLine} badges={displayTypeLineBadges} onReadyChange={onCardFrameReadyChange}>
         {abilityPreferencesButton}
       </CardFramePresentation>
+      </div>
       {chosenValuesBadge}
     </div>;
   }

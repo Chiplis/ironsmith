@@ -5,23 +5,25 @@ import { currentPriorityPhaseLabel } from "@/lib/constants";
 /**
  * The left end of a desktop strip prompt. The card asking for the decision is
  * the heading; without one the decision's own title is. The strip covers the
- * phase track, so the small line above the heading names the current phase.
- * Beside a card, a title such as "Choice 1 of 2" stands in for the stage.
+ * phase track, so the small print beside the heading names the current phase,
+ * and nothing else: the text below says what to do. `text` is a resolving
+ * card's whole text, which takes the summary's place.
  */
-export default function DecisionStripHeader({ stage, title, source = null, summary = null, summaryTitle, children }) {
+export default function DecisionStripHeader({ title, source = null, summary = null, summaryTitle, text = null, children }) {
   const { state } = useGame();
   const { t } = useI18n();
-  const titleElement = title && <span className="action-strip-decision-title">{title}</span>;
   return (
     <header className="desktop-decision-window__header">
-      <div className="desktop-decision-window__kicker">
-        {!(source && title) && stage && <span className="decision-stage-chip">{stage}</span>}
-        {source && titleElement}
-        <span className="desktop-decision-window__phase">{currentPriorityPhaseLabel(state?.phase, state?.step, t)}</span>
+      <div className="desktop-decision-window__titlebar">
+        <div className="desktop-decision-window__heading">
+          {source ? <span className="action-strip-decision-source">{source}</span>
+            : <span className="action-strip-decision-title">{title}</span>}
+        </div>
+        <div className="desktop-decision-window__kicker">
+          <span className="desktop-decision-window__phase">{currentPriorityPhaseLabel(state?.phase, state?.step, t)}</span>
+        </div>
       </div>
-      <div className="desktop-decision-window__heading">
-        {source ? <span className="action-strip-decision-source">{source}</span> : titleElement}
-      </div>
+      {text}
       {summary && (
         <div className="action-strip-decision-inline-summary" aria-live="polite" title={summaryTitle}>{summary}</div>
       )}

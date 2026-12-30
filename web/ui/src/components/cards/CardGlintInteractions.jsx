@@ -32,7 +32,7 @@ export default function CardGlintInteractions({result,regions,rulesView,onActiva
         onFocus={()=>setHovered(key)} onBlur={()=>setHovered(null)}
         data-hovered={hovered===`${region.lineIndex}:${region.option||''}`?'true':undefined}
         onPointerEnter={()=>setHovered(`${region.lineIndex}:${region.option||''}`)} onPointerLeave={()=>setHovered(null)}
-        aria-label={`${name}: ${rulesView.lines[region.lineIndex]}${region.option?` (${region.option})`:''}`}
+        aria-label={`${name}: ${(rulesView.labels || rulesView.lines)[region.lineIndex]}${region.option?` (${region.option})`:''}`}
         data-available={status==='available'?'true':'false'}
         aria-disabled={!onActivate||status==='unavailable'?'true':undefined}
         onPointerDown={event=>event.stopPropagation()}

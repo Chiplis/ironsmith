@@ -45,7 +45,7 @@ test(
       };
       fillsStrip(order, "four cards");
       await choicesClearColumn("four cards");
-      assert.equal(await win.locator(".decision-stage-chip").textContent(), "Choose");
+      assert.equal(await win.locator(".desktop-decision-window__kicker").textContent(), "Main");
       assert.equal(await win.locator(".action-strip-decision-title").textContent(), "Order");
       assert.equal(await body.locator(".decision-section-header:visible").count(), 0);
       const cards = win.locator(".decision-ordering-option");
@@ -73,7 +73,7 @@ test(
         const bounds = await win.boundingBox();
         fillsStrip(bounds, kind);
         await choicesClearColumn(kind);
-        assert.ok(await win.locator(".decision-stage-chip").isVisible(), `${kind}: the stage is named`);
+        assert.equal(await win.locator(".desktop-decision-window__kicker").textContent(), "Main", `${kind}: only the phase stands beside the title`);
         assert.ok(await win.locator(".action-strip-decision-title").isVisible(), `${kind}: the title is visible`);
         assert.equal(await page.locator(".battlefield-decision-disclosure-toggle").count(), 0, `${kind}: options never fold away`);
 
@@ -161,7 +161,7 @@ test(
       await page.goto(base + "/tests/diagnostics-layout.html?kind=select_options&scenario=mana-colors");
       await win.waitFor();
       assert.equal(await win.locator(".desktop-decision-window__heading").textContent(), "Manamorphose");
-      assert.equal(await win.locator(".action-strip-decision-title").textContent(), "Choose color");
+      assert.equal(await win.locator(".desktop-decision-window__titlebar").innerText().then(text => text.replace(/\s+/g, " ").trim().toUpperCase()), "MANAMORPHOSE MAIN");
       await win.locator('.decision-strip-art[data-loaded="true"]').waitFor();
       fillsStrip(await win.boundingBox(), "a card prompt");
 

@@ -256,9 +256,13 @@ const TURN_FACE_UP_KEYWORDS = {
 // carries its own action, so the inspector can render it as an ability.
 // Unlocking a Room's door works the same way (CR 709.5e): the locked half's
 // text isn't on the permanent, so each offered door gets its own line.
-export function permanentActionRulesLines(actions = []) {
+// `doors` puts them in the order the Room prints its doors.
+export function permanentActionRulesLines(actions = [], doors = null) {
   const lines = [];
-  const mapped = actions.map(action => {
+  const door = action => doors.findIndex(name => String(action.label || "").trim().endsWith(`: Unlock ${name}`));
+  const ordered = !doors ? actions : [...actions].sort((a, b) =>
+    isUnlockDoorAction(a) && isUnlockDoorAction(b) ? door(a) - door(b) : 0);
+  const mapped = ordered.map(action => {
     if (isUnlockDoorAction(action)) {
       const line = `${String(action.label || "").trim()}.`;
       if (!lines.includes(line)) lines.push(line);
@@ -272,4 +276,11 @@ export function permanentActionRulesLines(actions = []) {
     return { ...action, ability_text: line };
   });
   return { lines, actions: mapped };
+}
+
+// Printed on its own door, an Unlock line need not repeat the door's name. The
+// full wording stays available as the accessible label.
+export const shortUnlockLine = line => line.replace(/^((?:\{[^{}]+\})*): Unlock .+\.$/, "$1: Unlock.");
+export function doorRulesView(rulesView) {
+  return { ...rulesView, lines: rulesView.lines.map(shortUnlockLine), labels: rulesView.lines };
 }

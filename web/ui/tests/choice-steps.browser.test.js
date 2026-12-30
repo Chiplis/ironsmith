@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { createServer } from "vite";
 
-test("the dock counts the two decisions as three cards are divided among three destinations", async () => {
+test("the dock names each pick, without a counter, as three cards are divided among three destinations", async () => {
   const vite = await createServer({ server: { host: "127.0.0.1", port: 0 }, logLevel: "silent" });
   await vite.listen();
   const browser = await chromium.launch();
@@ -27,7 +27,7 @@ test("the dock counts the two decisions as three cards are divided among three d
     });
     const next = page.getByRole("button", { name: "Next decision", exact: true });
     await next.click();
-    assert.equal(await title.textContent(), "Choice 1 of 2");
+    assert.equal(await title.textContent(), "Choose 1");
     assert.equal(await summary.textContent(), "Put into your hand");
     const options = dock.locator("[data-decision-option-object]");
     assert.equal(await options.count(), 3);
@@ -41,7 +41,7 @@ test("the dock counts the two decisions as three cards are divided among three d
     await candidate.waitFor({ state: "detached" });
     assert.equal(await options.count(), 2);
     assert.equal(await dock.locator('[data-decision-option-object][aria-pressed="true"]').count(), 0);
-    assert.equal(await title.textContent(), "Choice 2 of 2");
+    assert.equal(await title.textContent(), "Choose 1");
     assert.equal(await summary.textContent(), "Put on top of your library");
   } finally {
     await browser.close();

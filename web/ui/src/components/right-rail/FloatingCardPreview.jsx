@@ -2,7 +2,7 @@ import { isPermanentAction } from "@/lib/battlefield-actions";
 import { observeLayout } from "@/lib/observe-layout";
 import { zonePreviewLayout as placeZonePreview } from "@/lib/zone-preview-layout";
 import { classifyViewport } from "@/lib/viewport-layout";
-import { placeCardPreview } from "@/lib/card-preview-placement";
+import { CARD_ASPECT, placeCardPreview } from "@/lib/card-preview-placement";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useFieldHoverDwell } from "@/lib/field-hover-dwell";
@@ -54,7 +54,9 @@ function fieldHeroMotion(objectId, positionStyle) {
     "--preview-hero-scale-from": Math.max(0.25, Math.min(0.85, rect.width / ownScale / width)).toFixed(3),
   };
 }
-const FALLBACK_SIZE = { width: 380, height: 531 };
+const FALLBACK_SIZE = { width: 380, height: 531, aspect: CARD_ASPECT };
+// The same card lying on its side.
+const turned = size => ({ width: size.height, height: size.width, aspect: 1 / CARD_ASPECT });
 
 function phaseToolbarTop(fallbackTop = 0) {
   if (typeof document === "undefined") return fallbackTop;
@@ -120,11 +122,12 @@ function previewObstacleBounds() {
 
 function zonePreviewLayout(anchorRect, size, source = null) {
   return placeZonePreview({
+    aspect: size.aspect,
     anchor: source?.closest?.(".zone-pile-menu")?.getBoundingClientRect() ?? anchorRect,
     viewportWidth: window.innerWidth,
     viewportHeight: window.innerHeight,
     minimumTop: phaseToolbarTop(8),
-    height: Math.max(size.height, FALLBACK_SIZE.height),
+    height: Math.max(size.height, size.aspect > 1 ? FALLBACK_SIZE.width : FALLBACK_SIZE.height),
     obstacles: previewObstacleBounds(),
   });
 }
@@ -168,7 +171,8 @@ function decisionPreviewPosition(source, size, frames) {
   const card = document.querySelector(`.game-card.field-card[data-object-id="${CSS.escape(source.dataset.decisionOptionObject)}"]`);
   if (card) obstacles.push(restingRect(card));
   return placeCardPreview({
-    preferred: { left: rect.left + (rect.width - height * 63 / 88) / 2, top },
+    aspect: size.aspect,
+    preferred: { left: rect.left + (rect.width - height * size.aspect) / 2, top },
     height, frames,
     bounds: { left: margin, right: window.innerWidth - margin, top, bottom },
     obstacles,
@@ -249,7 +253,7 @@ function battlefieldPreviewLayout(rect, size, frames = 1) {
   const minimumTop = phaseToolbarTop(margin);
   const availableHeight = Math.max(0, window.innerHeight - margin - minimumTop);
   const height = Math.min(size.height, availableHeight);
-  const width = Math.min(size.width, height * (63 / 88), window.innerWidth - (margin * 2));
+  const width = Math.min(size.width, height * size.aspect, window.innerWidth - (margin * 2));
   const top = Math.max(
     minimumTop,
     Math.min(window.innerHeight - height - margin, rect.top + (rect.height / 2) - (height / 2))
@@ -267,6 +271,7 @@ function battlefieldPreviewLayout(rect, size, frames = 1) {
   }
   left = Math.max(minimumLeft, Math.min(maximumLeft, left));
   return placeCardPreview({
+    aspect: size.aspect,
     preferred: { left, top }, height,
     bounds: { left: margin, right: window.innerWidth - margin, top: minimumTop, bottom: window.innerHeight - margin },
     obstacles: [...previewObstacleBounds(), rect], frames,
@@ -304,6 +309,7 @@ function stackAnchoredPreviewPosition(anchorRect, size) {
       .reduce((highest, rect) => Math.min(highest, rect.top), Infinity);
     const bottom = Math.min(stackFrameFloor()?.top ?? window.innerHeight, handTop) - margin;
     return placeCardPreview({
+    aspect: size.aspect,
       preferred: { left: railBounds.right + 12, top }, height: size.height,
       bounds: { left: margin, right: window.innerWidth - margin, top, bottom },
       obstacles: [...previewObstacleBounds(), railBounds],
@@ -313,13 +319,14 @@ function stackAnchoredPreviewPosition(anchorRect, size) {
   const availableHeight = Math.max(0, window.innerHeight - margin - minimumTop);
   const rightSpace = Math.max(0, window.innerWidth - margin - anchorRect.right - gap);
   const leftSpace = Math.max(0, anchorRect.left - gap - margin);
-  const desiredWidth = Math.min(size.width, availableHeight * 63 / 88);
+  const desiredWidth = Math.min(size.width, availableHeight * size.aspect);
   const placeRight = rightSpace >= desiredWidth || rightSpace >= leftSpace;
   const availableWidth = placeRight ? rightSpace : leftSpace;
-  const maximumHeight = Math.min(availableHeight, availableWidth * 88 / 63);
+  const maximumHeight = Math.min(availableHeight, availableWidth / size.aspect);
   const height = Math.min(size.height, maximumHeight);
-  const width = Math.min(size.width, height * 63 / 88);
+  const width = Math.min(size.width, height * size.aspect);
   return placeCardPreview({
+    aspect: size.aspect,
     preferred: {
       left: placeRight ? anchorRect.right + gap : anchorRect.left - gap - width,
       top: Math.max(minimumTop, Math.min(anchorRect.top, window.innerHeight - margin - height)),
@@ -350,7 +357,7 @@ function anchoredPreviewPosition(anchorRect, size, frames = 1) {
   const minimumTop = Math.max(bounds.top + margin, phaseToolbarTop(margin));
   const availableHeight = Math.max(0, bounds.bottom - margin - minimumTop);
   const height = Math.min(size.height, availableHeight);
-  const width = Math.min(size.width, height * (63 / 88), availableWidth);
+  const width = Math.min(size.width, height * size.aspect, availableWidth);
   const maxLeft = Math.max(bounds.left + margin, bounds.right - width - margin);
   const left = Math.min(
     maxLeft,
@@ -361,6 +368,7 @@ function anchoredPreviewPosition(anchorRect, size, frames = 1) {
     })
   );
   return placeCardPreview({
+    aspect: size.aspect,
     preferred: { left, top }, height,
     bounds: { left: bounds.left + margin, right: bounds.right - margin, top: minimumTop, bottom: bounds.bottom - margin },
     obstacles: [...previewObstacleBounds(), anchorRect], frames,
@@ -438,7 +446,14 @@ function CardPreviewSurface({
   const onCardFrameReadyChange = useCallback(ready => {
     setReadyObjectId(ready ? renderedObjectId : null);
   }, [renderedObjectId]);
-  const [size, setSize] = useState(FALLBACK_SIZE);
+  const [uprightSize, setSize] = useState(FALLBACK_SIZE);
+  // A Room is read sideways, so its preview lies on its side.
+  const [landscapeObjectId, setLandscapeObjectId] = useState(null);
+  const landscape = landscapeObjectId != null && landscapeObjectId === renderedObjectId;
+  const size = useMemo(() => (landscape ? turned(uprightSize) : uprightSize), [landscape, uprightSize]);
+  const onLandscapeChange = useCallback(value => {
+    setLandscapeObjectId(value ? renderedObjectId : null);
+  }, [renderedObjectId]);
   const [accent, setAccent] = useState(null);
   const [previewHovered, setPreviewHovered] = useState(false);
   const [heroOpenedId, setHeroOpenedId] = useState(null);
@@ -668,7 +683,7 @@ function CardPreviewSurface({
       const width = Number.parseFloat(style.width), height = Number.parseFloat(style.height);
       shell.style.cssText = saved;
       if (width > 0 && height > 0) {
-        setSize(previous => previous.width === width && previous.height === height ? previous : { width, height });
+        setSize(previous => previous.width === width && previous.height === height ? previous : { width, height, aspect: CARD_ASPECT });
       }
     };
     measure();
@@ -813,6 +828,7 @@ function CardPreviewSurface({
       data-frames={previewFrames > 1 ? previewFrames : undefined}
       aria-hidden={!visible}
       inert={!visible}
+      data-landscape={landscape ? "true" : undefined}
       data-hero={heroPhase}
       onAnimationStart={(event) => {
         if (event.target !== event.currentTarget) return;
@@ -877,6 +893,7 @@ function CardPreviewSurface({
           availableInspectorWidth={size.width}
           availableInspectorHeight={size.height}
           onInspectorAccentChange={setAccent}
+          onLandscapeChange={onLandscapeChange}
           onCardFrameReadyChange={onCardFrameReadyChange}
           interactiveActions={interactiveActions}
           onInteractiveAction={triggerInteractiveAction}
@@ -905,7 +922,7 @@ export function NamedCardPreview({ name, anchorRect, onClose }) {
     const width = Number.parseFloat(style.width), height = Number.parseFloat(style.height);
     shell.style.cssText = saved;
     if (width > 0 && height > 0) {
-      setSize(previous => previous.width === width && previous.height === height ? previous : { width, height });
+      setSize(previous => previous.width === width && previous.height === height ? previous : { width, height, aspect: CARD_ASPECT });
     }
   }, []);
   useEffect(() => {

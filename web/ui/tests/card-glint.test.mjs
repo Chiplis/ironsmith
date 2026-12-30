@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {cardGlintFace} from '../src/lib/card-glint/card.mjs';
 import {cardFrameSnapshot} from '../src/lib/card-frame-snapshot.mjs';
-import {measuredRegions,cardGlintActionsCovered} from '../src/lib/card-glint/interactions.mjs';
+import {matchedRegions,measuredRegions,cardGlintActionsCovered} from '../src/lib/card-glint/interactions.mjs';
 
 test('live text, colors and stats override physical printing metadata', () => {
   const face = cardGlintFace({name:'Changed',oracle_text:'Draw two cards.',mana_cost:'{2}{U}',type_line:'Creature — Wizard',
@@ -53,6 +53,18 @@ test('measured wrapped text creates targets and never claims missing actions are
   view.actions.delete(1); assert.equal(cardGlintActionsCovered(regions,view),true);
 });
 
+
+test('a rule on a two-part frame is never matched inside the other part', () => {
+  const chars=['gainsflying','flying'].flatMap((text,lineId)=>[...text].map((letter,index)=>({letter,lineId,left:index,top:lineId*10,width:1,height:8})));
+  const view={lines:['Flying'],actions:new Map([[0,[{id:1}]]])};
+  assert.equal(matchedRegions(chars,view)[0].top,0);
+  assert.deepEqual(matchedRegions(chars,view,{wholeLines:true}).map(({left,top,width,fitted})=>({left,top,width,fitted})),[{left:0,top:10,width:6,fitted:true}]);
+  // The second part's rule comes first when only that part is in effect, and
+  // both parts may print the same words.
+  const doors=['uunlock','rules','uunlock'].flatMap((text,lineId)=>[...text].map((letter,index)=>({letter,lineId,left:index,top:lineId*10,width:1,height:8})));
+  const lines=['Rules','{U}: Unlock.','{U}: Unlock.'];
+  assert.deepEqual(matchedRegions(doors,{lines,actions:new Map()},{wholeLines:true}).map(region=>region.top),[10,0,20]);
+});
 
 test('unmatched cards use explicit modern defaults and their own characteristics', () => {
   const face = cardGlintFace({name:'Custom Sentinel',set:'lea',card_types:['artifact','creature'],

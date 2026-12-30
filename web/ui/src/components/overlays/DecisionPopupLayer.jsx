@@ -2,6 +2,8 @@ import { isTriggerOrderingDecision } from "@/lib/trigger-ordering";
 import DecisionStripArt from "@/components/decisions/DecisionStripArt";
 import DecisionStripBody from "@/components/decisions/DecisionStripBody";
 import DecisionStripHeader from "@/components/decisions/DecisionStripHeader";
+import ResolvingDecisionText from "@/components/decisions/ResolvingDecisionText";
+import { resolvingText } from "@/lib/resolving-text";
 import NextTurnButton from "@/components/decisions/NextTurnButton";
 import HandPriorityAction from '@/components/decisions/HandPriorityAction';
 import useHandPriorityAction from '@/hooks/useHandPriorityAction';
@@ -953,13 +955,14 @@ function PriorityActionStrip({
   );
 }
 
+// One instruction of a resolving card: "Choose 1" says how many it takes.
+function isCountedCardChoice(decision) {
+  return Boolean(decision?.choice_step) && decision.kind === "select_objects" && decision.max != null;
+}
+
 function resolveDecisionTitle(decision, t) {
   if (!decision) return t("decision.title.default");
-  const step = decision.choice_step;
-  if (step?.total > 1) {
-    return t("decision.choiceStep", { current: step.current, total: step.total });
-  }
-  if (step?.text && decision.kind === "select_objects" && decision.max != null) {
+  if (isCountedCardChoice(decision)) {
     if (decision.min === 0 || decision.allow_partial_completion) {
       return t("decision.chooseUpTo", { max: decision.max });
     }
@@ -987,11 +990,6 @@ function resolveDecisionTitle(decision, t) {
     default:
       return t("decision.title.default");
   }
-}
-
-// A generic title ("Choose Option") adds nothing beside the card's name.
-function decisionTitleIsSpecific(decision) {
-  return Boolean(decision?.choice_step || decision?.reason) || isOrderingDecision(decision);
 }
 
 function StripSourceName({ name, objectId, onInspect }) {
@@ -3045,6 +3043,12 @@ function PriorityBar({
   const stripSourceId = decision?.source_id ?? resolvingSource?.inspect_object_id;
   const stripSourceName = stripHost && stripSource && !isHiddenCardName(stripSource)
     ? normalizeDecisionText(stripSource) : "";
+  const resolvingContent = stripHost ? resolvingText({
+    decision,
+    resolving: state?.resolving_stack_object,
+    // Located in the English text, so not the localized summary.
+    prompt: decisionSummaryText(decision, (text) => text),
+  }) : null;
   const decisionMetaContent = (
                     <div className="action-strip-decision-meta flex min-w-0 flex-1 flex-col justify-center px-1">
                       <div className="flex min-w-0 items-baseline gap-2">
@@ -3354,14 +3358,14 @@ function PriorityBar({
                 >
                   <DecisionStripArt name={stripSourceName} />
                   <DecisionStripHeader
-                    stage={decisionStageLabel(decision, t)}
-                    title={stripSourceName && !decisionTitleIsSpecific(decision)
-                      ? null : <SymbolText text={decisionTitle} style={{ whiteSpace: "inherit" }} />}
+                    title={<SymbolText text={decisionTitle} style={{ whiteSpace: "inherit" }} />}
                     source={stripSourceName ? (
                       <StripSourceName name={stripSourceName} objectId={stripSourceId}
                         onInspect={handleActionCardInspect} />
                     ) : null}
-                    summary={toolbarDecisionSummary
+                    text={resolvingContent
+                      ? <ResolvingDecisionText content={resolvingContent} localize={localizeDecisionText} /> : null}
+                    summary={!resolvingContent && toolbarDecisionSummary
                       ? <SymbolText text={ui(toolbarDecisionSummary)} style={{ whiteSpace: "inherit" }} /> : null}
                     summaryTitle={toolbarDecisionSummary || undefined}
                   >
