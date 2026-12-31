@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 
 
 function blockerSubmitLabel(count) {
-  if (count === 0) return "Declare no blockers";
+  if (count === 0) return "No blockers";
   return `Declare ${count} blocker${count === 1 ? "" : "s"}`;
 }
 
@@ -230,7 +230,7 @@ export default function BlockersDecision({
     }
 
     onCompactActionChange({
-      label: blockerSubmitLabel(declarations.length),
+      label: ui(blockerSubmitLabel(declarations.length)),
       disabled: !canAct,
       onSubmit: () =>
         dispatch(
@@ -238,7 +238,7 @@ export default function BlockersDecision({
           `Declared ${declarations.length} blocker(s)`
         ),
     });
-  }, [canAct, compact, declarations, dispatch, onCompactActionChange]);
+  }, [canAct, compact, declarations, dispatch, onCompactActionChange, ui]);
 
   const attackerNameById = useMemo(() => {
     const map = new Map();

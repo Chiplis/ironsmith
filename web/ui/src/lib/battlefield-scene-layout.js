@@ -6,7 +6,7 @@ export const BATTLEFIELD_GROW_DELAY = 400;
 export const BATTLEFIELD_GROW_MARGIN = 1.1;
 export const BATTLEFIELD_MIN_WIDTH = 44;
 const ATTACHMENT_STEP_X = 22, ATTACHMENT_STEP_Y = 16;
-// Copies split off a pile peek out above and to the right of it.
+// Match the horizontal left edges of the grouped battlefield face.
 // Two steps stay within the reserved padding, so the renderer never clips them.
 const FAN_STEP = 6, MAX_FAN_STEPS = 2;
 
@@ -55,9 +55,8 @@ export function allocateBattlefieldScene(cards, previous, {
   const regionById = new Map(cards.map(card => [String(card.id), singleRow ? 'main' : arenaBattlefieldRegion(card)]));
   const region = card => regionById.get(String(card.id)) ?? (singleRow ? 'main' : arenaBattlefieldRegion(card));
   const hosts = attachmentHosts(cards);
-  // A pile that splits (a planned payment source, a legal target, one copy
-  // tapping) stays in the cell it came from, fanned behind the rest of the
-  // pile. Splitting and re-merging then never moves another permanent.
+  // Only interchangeable single copies may fan back into their old cell.
+  // A distinct engine pile or a changed permanent needs its own hit area.
   const previousCellByObject = new Map();
   for (const old of previous?.orderedCards || []) {
     if (previous.attachmentDepthById?.has(String(old.id))) continue;
@@ -68,22 +67,28 @@ export function allocateBattlefieldScene(cards, previous, {
   for (const card of cards) {
     if (hosts.has(String(card.id)) || separateIds?.has(Number(card.id))) continue;
     const ids = battlefieldObjectIds(card);
-    const cells = new Set(ids.map(id => previousCellByObject.get(id)));
-    if (cells.size !== 1 || cells.has(undefined)) continue;
-    const key = [...cells][0];
+    if (ids.length > 1 || card.count > 1) continue;
+    const key = previousCellByObject.get(ids[0]);
+    if (!key) continue;
     if (!cellGroups.has(key)) cellGroups.set(key, []);
     cellGroups.get(key).push(card);
   }
-  const expectedFans = [...cellGroups.values()].reduce((sum, group) => sum + group.length - 1, 0);
+  for (const [key, group] of cellGroups) {
+    const first = group[0];
+    if (group.some(card => card.name !== first.name || !!card.tapped !== !!first.tapped
+      || !!card.summoning_sick !== !!first.summoning_sick || card.power !== first.power
+      || card.toughness !== first.toughness || card.counter_signature !== first.counter_signature
+      || card.power_toughness !== first.power_toughness || card.damage !== first.damage || region(card) !== region(first))) cellGroups.delete(key);
+  }
   const placedCards = cards.filter(card => !hosts.has(String(card.id)));
-  // During blocking only exposed cells consume tracks, regardless of pile size.
-  const hidden = separateIds && new Set([...cellGroups.values()].flatMap(group => group.slice(1)));
-  const visibleCards = hidden ? placedCards.filter(card => !hidden.has(card)) : placedCards;
+  // Only exposed cells consume tracks, regardless of pile size.
+  const hidden = new Set([...cellGroups.values()].flatMap(group => group.slice(1)));
+  const visibleCards = placedCards.filter(card => !hidden.has(card));
   const frontCount = visibleCards.filter(card => FRONT_REGIONS.has(region(card))).length;
   // Expand tracks before introducing another rank. Bound capacity so a token
   // army eventually scrolls instead of forcing a screen-wide microscopic row.
-  const desiredColumns = Math.min(12, Math.max(frontCount, placedCards.length - expectedFans - frontCount));
-  const maxCols = singleRow ? Math.max(1, separateIds ? visibleCards.length : cards.length, ...survivingColumns)
+  const desiredColumns = Math.min(12, Math.max(frontCount, visibleCards.length - frontCount));
+  const maxCols = singleRow ? Math.max(1, visibleCards.length, ...survivingColumns)
     : Math.max(1, columns, desiredColumns, ...survivingColumns);
   const occupied = new Set(), gridPositionById = new Map(), visualKeyById = new Map();
   const fanIndexById = new Map(), visualKeys = new Set();
@@ -158,7 +163,7 @@ export function allocateBattlefieldScene(cards, previous, {
   }
   for (const [key, group] of cellGroups) {
     const holder = holderByCell.get(key);
-    if (!holder || !battlefieldObjectIds(holder).some(id => previousCellByObject.get(id) === key)) continue;
+    if (!group.includes(holder)) continue;
     let fan = 0;
     for (const card of group) {
       const id = String(card.id);
@@ -265,8 +270,8 @@ export function geometryForScale(layout, viewport, options, scale) {
     const landX = (offset?.widthUnits || 0) * (baseWidth + (options.paddingX || 0) * 2 - landWidth) * scale
       + (offset?.gapUnits || 0) * (gap - 6) + (land ? (baseWidth - landWidth) * scale / 2 : 0);
     poses.set(layout.visualKeyById.get(String(card.id)), { ...cell,
-      x: cell.x + (depth * stepX + fan * FAN_STEP) * scale + landX,
-      y: cell.y + (depth * stepY - fan * FAN_STEP) * scale, depth, fan,
+      x: cell.x + (depth * stepX - fan * FAN_STEP) * scale + landX,
+      y: cell.y + depth * stepY * scale, depth, fan,
       faceWidth: land ? landWidth : baseWidth,
       faceHeight: land ? landHeight + (hasStrip ? stripHeight : 0) : baseHeight,
       row: position.row, column: position.column, id: String(card.id) });

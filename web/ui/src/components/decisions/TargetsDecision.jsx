@@ -915,6 +915,14 @@ export default function TargetsDecision({
       // opens -- and releasing on it confirms that pick rather than undoing it.
       const confirmsRelease = event?.detail?.submitIfComplete === true;
       if (event.detail.fromHandDrag) targetPoint.current = event.detail.point;
+      // Each addition goes through the normal legality, compatibility and
+      // capacity checks against the result of the preceding addition.
+      if (Array.isArray(event.detail.pileIds)) {
+        for (const object of event.detail.pileIds) {
+          handleSelectTarget({ kind: "object", object }, currentReqIdx);
+        }
+        return;
+      }
       if (choosePileCopy(target, { confirmsRelease })) return;
       handleSelectTarget(target, currentReqIdx, { toggleExisting: !confirmsRelease });
       if (confirmsRelease) {

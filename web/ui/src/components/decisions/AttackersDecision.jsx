@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 
 
 function attackerSubmitLabel(count) {
-  if (count === 0) return "Declare no attackers";
+  if (count === 0) return "No attackers";
   return `Declare ${count} attacker${count === 1 ? "" : "s"}`;
 }
 
@@ -307,7 +307,7 @@ export default function AttackersDecision({
     }
 
     onCompactActionChange({
-      label: attackerSubmitLabel(declarations.length),
+      label: ui(attackerSubmitLabel(declarations.length)),
       disabled: !canAct || attackButtonTransition.locked,
       onSubmit: () =>
         dispatch(
@@ -315,7 +315,7 @@ export default function AttackersDecision({
           `Declared ${declarations.length} attacker(s)`
         ),
     });
-  }, [attackButtonTransition.locked, canAct, compact, declarations, dispatch, onCompactActionChange]);
+  }, [attackButtonTransition.locked, canAct, compact, declarations, dispatch, onCompactActionChange, ui]);
 
   if (compact) {
     return null;

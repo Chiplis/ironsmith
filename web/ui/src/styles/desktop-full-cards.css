@@ -482,33 +482,9 @@
     background: transparent !important;
   }
 
-  .table-shell[data-focused-hud="true"] .combat-decision-panel .combat-decision-heading {
-    display: flex !important;
-    min-height: 28px !important;
-    align-items: center !important;
-    justify-content: space-between !important;
-    gap: 8px !important;
-    padding: 0 0 0 4px !important;
-    border: 0 !important;
-  }
-
   .table-shell[data-focused-hud="true"] .combat-decision-panel .combat-decision-meta {
     min-width: 0 !important;
     align-items: center !important;
-  }
-
-  .table-shell[data-focused-hud="true"] .combat-decision-panel .combat-decision-minimize {
-    display: grid !important;
-    width: 28px !important;
-    height: 28px !important;
-    flex: 0 0 28px !important;
-    place-items: center !important;
-    margin: 0 !important;
-  }
-
-  .table-shell[data-focused-hud="true"] .combat-decision-panel .combat-decision-minimize:hover {
-    border-color: var(--fc-line-strong) !important;
-    color: var(--fc-ink) !important;
   }
 
   .table-shell[data-focused-hud="true"] .combat-decision-panel .combat-decision-actions {
@@ -533,13 +509,6 @@
     color: var(--fc-ink) !important;
     font-size: 11.5px !important;
     letter-spacing: 0.1em !important;
-  }
-
-  .table-shell[data-focused-hud="true"] .combat-decision-panel .combat-decision-minimize {
-    border: 1px solid var(--fc-line) !important;
-    border-radius: var(--fc-radius) !important;
-    background: transparent !important;
-    color: var(--fc-ink-muted) !important;
   }
 
   .table-shell[data-focused-hud="true"] .combat-decision-panel :is(.decision-main-button, .decision-phase-pass, .battlefield-auto-pass-toggle) {

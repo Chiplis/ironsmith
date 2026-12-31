@@ -4,7 +4,7 @@ import { chromium } from 'playwright';
 import { createServer } from 'vite';
 
 test('a permanent travels from hand to its slot and land copies keep their pile identity', async () => {
-  const server = await createServer({ server: { host: '127.0.0.1', port: 0 }, logLevel: 'silent' });
+  const server = await createServer({ server: { host: '127.0.0.1', port: 0, hmr: false, watch: null }, logLevel: 'silent' });
   await server.listen();
   const browser = await chromium.launch();
   try {
@@ -21,9 +21,17 @@ test('a permanent travels from hand to its slot and land copies keep their pile 
       window.motions = [];
       // Record starts, since a compositor animation can finish between two
       // browser assertions on a busy machine.
+      // This fixture resolves the spell immediately. The held face is
+      // handed to the stack flight before a stack slot can animate it.
+      const releases = new MutationObserver(records => {
+        if (records.some(record => [...record.addedNodes].some(node => node.matches?.('[data-stack-flight="5"]')))) {
+          window.motions.push('release');
+          releases.disconnect();
+        }
+      });
+      releases.observe(document.body, { childList: true });
       const animate = Element.prototype.animate;
       Element.prototype.animate = function (frames, options) {
-        if (this.matches('.dragged-full-card')) window.motions.push('release');
         if (frames[0]?.rotate && this.matches('.field-card')) window.motions.push('split');
         if (frames[0]?.rotate && this.matches('.battlefield-group-stack-layer')) window.motions.push('merge');
         return animate.call(this, frames, options);
@@ -55,7 +63,12 @@ test('a permanent travels from hand to its slot and land copies keep their pile 
     await page.evaluate(() => window.__setTappedCount(1));
     await land(30).locator('.arena-tapped-mark').waitFor();
     assert.equal(await land(31).evaluate(node => node === window.originalPile), true);
-    assert.equal(await land(31).locator('.battlefield-group-badge').innerText(), 'x3');
+    assert.equal(await land(31).locator('.battlefield-group-badge').count(), 0);
+    assert.equal(await land(31).locator('.battlefield-group-stack-layer').count(), 2);
+    await page.waitForFunction(() => !document.querySelector('[data-scene-moving="true"]'));
+    const tapped = await land(30).boundingBox();
+    const ready = await land(31).boundingBox();
+    assert.ok(Math.abs(tapped.x - ready.x) > ready.width * 0.8, 'the two states have separate faces');
     await page.waitForFunction(() => window.motions.includes('split'));
     await page.evaluate(() => window.__setTappedCount(2));
     await page.waitForFunction(() => window.motions.includes('merge'));
@@ -64,7 +77,7 @@ test('a permanent travels from hand to its slot and land copies keep their pile 
 
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.evaluate(() => window.__setTappedCount(0));
-    await land(30).locator('.battlefield-group-badge', { hasText: 'x4' }).waitFor();
+    await land(30).locator('.battlefield-group-badge', { hasText: '×4' }).waitFor();
     await page.waitForFunction(() => !document.querySelector('[data-scene-moving="true"]'));
     assert.deepEqual(await page.evaluate(() => window.motions), ['release', 'split', 'merge']);
     assert.deepEqual(errors, []);

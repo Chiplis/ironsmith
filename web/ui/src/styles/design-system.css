@@ -6134,73 +6134,6 @@ html[data-hand-pointer-suspended="true"] * {
   text-shadow: none !important;
 }
 
-.priority-inline-panel.combat-decision-panel .combat-decision-heading {
-  display: flex;
-  width: 100%;
-  min-width: 0;
-  align-items: flex-start;
-  gap: 8px;
-}
-
-.priority-inline-panel.combat-decision-panel .combat-decision-heading .combat-decision-meta {
-  width: auto;
-  min-width: 0;
-  flex: 1 1 auto;
-}
-
-.combat-decision-minimize {
-  display: inline-grid;
-  width: 26px;
-  min-width: 26px;
-  height: 26px;
-  flex: 0 0 26px;
-  place-items: center;
-  margin: 0;
-  padding: 0;
-  border: 1px solid rgba(235, 229, 255, 0.2);
-  border-radius: 4px;
-  background: rgba(9, 11, 20, 0.46);
-  color: rgba(255, 255, 255, 0.92);
-  cursor: pointer;
-  transition: border-color 120ms ease, background-color 120ms ease, color 120ms ease;
-}
-
-.combat-decision-minimize:hover,
-.combat-decision-minimize:focus-visible {
-  border-color: rgba(206, 178, 255, 0.66);
-  background: rgba(71, 47, 105, 0.48);
-  color: #fff;
-}
-
-.combat-decision-minimize svg {
-  width: 15px;
-  height: 15px;
-  stroke: currentColor;
-  stroke-width: 1.9;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.combat-decision-body {
-  min-width: 0;
-}
-
-.combat-decision-panel[data-minimized="true"] .combat-decision-body {
-  display: none !important;
-}
-
-.combat-decision-panel[data-minimized="true"] .combat-decision-meta .action-strip-decision-inline-summary {
-  display: none !important;
-}
-
-.combat-decision-panel[data-minimized="true"] .combat-decision-toolbar {
-  gap: 6px !important;
-}
-
-.table-action-bar:has(.combat-decision-panel[data-minimized="true"]) {
-  min-height: 96px !important;
-}
-
 /* Multi-select decisions in the battlefield popup are a compact vertical list. */
 .battlefield-human-decision-panel .decision-strip-scroll--vertical-options,
 .battlefield-human-decision-panel .decision-strip-scroll--vertical-object-options,
@@ -6558,11 +6491,6 @@ html[data-hand-pointer-suspended="true"] * {
     backdrop-filter: blur(12px);
   }
 
-  .table-shell[data-focused-hud="true"] .battlefield-human-action-dock .combat-decision-heading {
-    align-items: flex-start !important;
-    gap: 10px !important;
-  }
-
   .table-shell[data-focused-hud="true"] .battlefield-human-action-dock .combat-decision-actions {
     display: flex !important;
     flex-wrap: wrap;
@@ -6572,13 +6500,6 @@ html[data-hand-pointer-suspended="true"] * {
 
   .table-shell[data-focused-hud="true"] .battlefield-human-action-dock .combat-decision-actions > button {
     min-width: 132px !important;
-  }
-
-  .table-shell[data-focused-hud="true"] .battlefield-human-action-dock .combat-decision-minimize {
-    width: 28px !important;
-    height: 28px !important;
-    flex: 0 0 auto;
-    border-radius: 6px !important;
   }
 }
 
@@ -7277,7 +7198,7 @@ html[data-hand-pointer-suspended="true"] * {
   button:is(.decision-main-button, .decision-submit-button, .mobile-decision-primary-button,
     .mobile-decision-secondary-button, .mana-payment-reset-button,
     :is(.priority-inline-panel, .topbar-main-decision-host, .mana-payment-editor-footer) .decision-cancel-button,
-    .battlefield-human-action-dock .decision-phase-pass, .battlefield-decision-disclosure-toggle, .combat-decision-minimize,
+    .battlefield-human-action-dock .decision-phase-pass, .battlefield-decision-disclosure-toggle,
     .trigger-matching-control, .surrender-confirm-yes, .surrender-confirm-no, .desktop-payment-action) {
     --decision-tone: var(--decision-main-accent, var(--action-main));
     --decision-rim: color-mix(in srgb, var(--decision-tone) 48%, white);
@@ -7304,7 +7225,7 @@ html[data-hand-pointer-suspended="true"] * {
     &:is(.decision-phase-pass, .action-strip-resolve-all-button, .action-strip-pregame-button,
       .action-strip-mulligan-button, .mana-payment-pay-hold, .desktop-payment-action--hold,
       .mobile-decision-secondary-button, .trigger-matching-control, .surrender-confirm-no,
-      .battlefield-decision-disclosure-toggle, .combat-decision-minimize, .mana-payment-reset-button) {
+      .battlefield-decision-disclosure-toggle, .mana-payment-reset-button) {
       --decision-tone: var(--action-alt);
     }
     &:is(.decision-cancel-button, .mobile-decision-cancel, .surrender-confirm-yes) {
@@ -7313,7 +7234,7 @@ html[data-hand-pointer-suspended="true"] * {
     &:is(.decision-phase-pass, .action-strip-resolve-all-button, .action-strip-pregame-button,
       .action-strip-mulligan-button, .mana-payment-pay-hold, .desktop-payment-action--hold,
       .mobile-decision-secondary-button, .trigger-matching-control, .surrender-confirm-no,
-      .battlefield-decision-disclosure-toggle, .combat-decision-minimize, .mana-payment-reset-button,
+      .battlefield-decision-disclosure-toggle, .mana-payment-reset-button,
       .decision-cancel-button, .mobile-decision-cancel, .surrender-confirm-yes) {
       --decision-rim: color-mix(in srgb, var(--decision-tone) 82%, white);
       --decision-glow: transparent;
@@ -7468,35 +7389,6 @@ html[data-hand-pointer-suspended="true"] * {
   .table-shell[data-focused-hud="true"] .battlefield-human-action-dock .action-strip-decision-stack[data-details-expanded="false"] .battlefield-decision-disclosure-toggle {
     align-self: center !important;
   }
-  .table-shell[data-focused-hud="true"] .battlefield-human-action-dock .combat-decision-panel[data-minimized="true"] .combat-decision-toolbar {
-    display: flex !important;
-    flex-direction: row !important;
-    flex-wrap: nowrap !important;
-    align-items: center !important;
-  }
-  .table-shell[data-focused-hud="true"] .battlefield-human-action-dock .combat-decision-panel[data-minimized="true"]
-    :is(.combat-decision-heading, .combat-decision-meta, .combat-decision-actions) {
-    display: flex !important;
-    flex-direction: row !important;
-    flex-wrap: nowrap !important;
-    align-items: center !important;
-    min-width: 0 !important;
-  }
-  .table-shell[data-focused-hud="true"] .battlefield-human-action-dock .combat-decision-panel[data-minimized="true"] .action-strip-decision-title {
-    flex: 1 1 auto !important;
-    width: auto !important;
-    white-space: nowrap !important;
-    overflow: hidden !important;
-    text-overflow: ellipsis !important;
-  }
-  .table-shell[data-focused-hud="true"] .battlefield-human-action-dock .combat-decision-panel[data-minimized="true"] .combat-decision-actions {
-    flex: 0 0 auto !important;
-    width: auto !important;
-  }
-  .table-shell[data-focused-hud="true"] .battlefield-human-action-dock
-    .battlefield-human-decision-panel:has(.combat-decision-panel[data-minimized="true"]) {
-    min-height: 0 !important;
-  }
   .table-shell[data-focused-hud="true"] .decision-quick-controls { order: 2; }
 }
 
@@ -7511,7 +7403,7 @@ html[data-hand-pointer-suspended="true"] * {
     display: none !important;
   }
   .table-shell[data-focused-hud="true"] .battlefield-human-action-dock
-    :is(.action-strip-decision-stack[data-details-expanded="false"], .combat-decision-panel[data-minimized="true"])
+    :is(.action-strip-decision-stack[data-details-expanded="false"])
     .decision-quick-controls button:not(.loop-shortcut-action) {
     width: 26px !important;
     min-width: 26px !important;

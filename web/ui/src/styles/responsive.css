@@ -502,8 +502,7 @@
 
   .mobile-battle-opponent-slot .battlefield-row-card--paper-row-1 .battlefield-footer,
   .mobile-battle-opponent-slot .battlefield-row-card--paper-row-1 .battlefield-footer-left,
-  .mobile-battle-opponent-slot .battlefield-row-card--paper-row-1 .battlefield-pt-badge,
-  .mobile-battle-opponent-slot .battlefield-row-card--paper-row-1 .battlefield-group-badge {
+  .mobile-battle-opponent-slot .battlefield-row-card--paper-row-1 .battlefield-pt-badge {
     display: none;
   }
 

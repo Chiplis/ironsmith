@@ -29,21 +29,14 @@ test('looking, combat, and effect ordering keep the primary action in the priori
       await open('combatCycle');
       assert.match(await button.textContent(), /no attackers/i);
       const prompt = page.locator('.desktop-decision-strip .desktop-decision-window');
-      assert.equal(await prompt.getAttribute('data-decision-kind'), 'attackers');
-      assert.equal(await prompt.locator('.combat-declaration-empty').textContent(), 'No attackers declared yet.');
+      assert.equal(await prompt.count(), 0, 'declaring attackers opens no strip');
       const attacking = await button.boundingBox();
-      const instructions = await prompt.locator('.desktop-decision-window__body').boundingBox();
-      assert.ok(instructions.x + instructions.width < attacking.x);
       for (let step = 1; step <= 3; step++) {
         await page.getByRole('button', { name: 'Next decision', exact: true }).click();
         await page.waitForTimeout(500);
         sameSlot(attacking, await button.boundingBox());
-        if (step === 1) {
-          assert.equal(await prompt.getAttribute('data-decision-kind'), 'blockers');
-          assert.equal(await prompt.locator('.combat-declaration-empty').textContent(), 'No blockers declared yet.');
-        } else {
-          assert.equal(await prompt.count(), 0, 'the combat prompt clears when priority returns');
-        }
+        if (step === 1) assert.match(await button.textContent(), /no blockers/i);
+        assert.equal(await prompt.count(), 0, 'combat opens no strip');
       }
       for (const [kind, label, indices] of [
         ['replacement', 'Apply First', [1]],

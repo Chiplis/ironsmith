@@ -6,7 +6,7 @@ import { useI18n } from '@/i18n/I18nContext';
 import useUiText from '@/i18n/useUiText';
 import { normalizePhaseStep, PHASE_TRACK } from '@/lib/constants';
 import { COMBAT_STEPS, priorityStepKey, priorityStopMode, DEFAULT_PRIORITY_STOPS, UNSTOPPABLE_PHASES } from '@/lib/priority-stops';
-import { playerDisplayName, samePlayerId } from '@/lib/player-display';
+import { playerDisplayName } from '@/lib/player-display';
 import TutorialAside from './TutorialAside';
 import { DEFAULT_PLAYER_ACCENT, getPlayerAccent } from '@/lib/player-colors';
 
@@ -34,7 +34,7 @@ const STOP_LEGEND = [['off', 'No stop'], ['can_act', 'Stop if I can act']];
 // One icon per phase. Between the icon and its label sits one dot per player,
 // bordered in that player's color: hollow = no stop on their turn, filled = stop if I can act.
 export default function PhaseTrack({ compact = false, reserveCombatSpace = false }) {
-  const { state, priorityStops = DEFAULT_PRIORITY_STOPS, cyclePriorityStop, priorityPolicy, playerAccentOverrides, surrenderRequested } = useGame();
+  const { state, priorityStops = DEFAULT_PRIORITY_STOPS, cyclePriorityStop, priorityPolicy, playerAccentOverrides } = useGame();
   const priorityStatus = usePrioritySettings();
   const [previewCombat, setPreviewCombat] = useState(false);
   const bodyRef = useRef(null);
@@ -124,8 +124,6 @@ export default function PhaseTrack({ compact = false, reserveCombatSpace = false
   const seat = Math.max(0, players.findIndex(player => Number(player.id) === Number(state?.perspective)));
   const turnPlayers = [...players.slice(seat), ...players.slice(0, seat)];
   const self = turnPlayers[0];
-  const combatChoice = !surrenderRequested && ['attackers', 'blockers'].includes(state?.decision?.kind)
-    ? state.decision.kind : null;
   const playerName = player => playerDisplayName(players, player);
   const accentOf = player => (getPlayerAccent(players, player.id, state?.perspective, playerAccentOverrides) || DEFAULT_PLAYER_ACCENT).hex;
   const ownsTurn = player => Number(state?.active_player) === Number(player.id);
@@ -259,11 +257,6 @@ export default function PhaseTrack({ compact = false, reserveCombatSpace = false
               <span className="phase-track-stop-legend-meaning">{ui(meaning)}</span>
             </li>)}
           </ul>
-          {combatChoice && <div className="phase-combat-hint" role="status">
-            <strong>{t(combatChoice === 'attackers' ? 'decision.chooseAttackers' : 'decision.chooseBlockers')}</strong>
-            <span>{t(!samePlayerId(state.perspective, state.decision.player) ? 'decision.waitingForOpponent'
-              : combatChoice === 'attackers' ? 'decision.attackersHint' : 'decision.blockersHint')}</span>
-          </div>}
         </div>} />}
     </div>
   </div>;

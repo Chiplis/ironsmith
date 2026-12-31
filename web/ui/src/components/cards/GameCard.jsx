@@ -1347,8 +1347,8 @@ export default function GameCard({
           layer.setAttribute("data-arriving", "");
           continue;
         }
-        const targetX = depth * clamp(width * 0.03, 3, 5);
-        const targetY = depth * clamp(height * -0.032, -3, -2);
+        const targetX = -depth * clamp(width * 0.03, 3, 5);
+        const targetY = 0;
         const startX = targetX - clamp(width * 0.96, 184, 244);
         const startY = targetY + clamp(height * 0.09, 12, 22);
         const visibleX = targetX - clamp(width * 0.58, 104, 148);

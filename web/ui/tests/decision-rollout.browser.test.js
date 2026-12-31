@@ -35,6 +35,10 @@ test('decision prompts roll onto the middle strip while the action column stays 
         await page.locator('.decision-cancel-button:visible').first().waitFor();
         continue;
       }
+      if (kind === 'attackers') {
+        assert.equal(await page.locator('.desktop-decision-window').count(), 0, 'attackers are declared from the board and the main button');
+        continue;
+      }
       if (kind !== 'priority') {
         const windows = page.locator('.table-phase-divider .desktop-decision-window, .desktop-mana-payment-panel');
         await windows.first().waitFor();
@@ -57,7 +61,7 @@ test('decision prompts roll onto the middle strip while the action column stays 
       }
       await page.waitForFunction(() => getComputedStyle(document.querySelector('.battlefield-human-decision-panel')).translate === 'none');
       assert.equal(await panel.evaluate(node => getComputedStyle(node).translate), 'none', 'container settles without an inline offset');
-      if (['targets', 'select_options', 'attackers'].includes(kind)) {
+      if (['targets', 'select_options'].includes(kind)) {
         // The prompt opens on the middle strip; the action column keeps one stack of buttons.
         const win = page.locator('.table-phase-divider .desktop-decision-window');
         await win.waitFor();

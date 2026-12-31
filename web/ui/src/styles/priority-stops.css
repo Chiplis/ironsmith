@@ -223,20 +223,8 @@
 .phase-track-guide .phase-track-stop-legend {
   height: 100%; justify-content: space-evenly; gap: 0;
 }
-/* Use the room between the stop dots and the brand without stretching the
-   track or taking any height from the battlefield. */
-.phase-combat-hint {
-  display: flex; flex-direction: column; justify-content: center; gap: 2px;
-  height: 100%; max-width: 310px; min-width: 0;
-  padding-left: 14px; border-left: 1px solid #e6dcf547;
-  color: #e6dcf5; font-size: 12px; line-height: 1.15; white-space: normal;
-  text-shadow: 0 1px 3px #080510;
-}
-.phase-combat-hint strong { color: #fff2c5; font-weight: 750; }
-.topbar-phase-shell:has(.phase-combat-hint) { overflow: visible !important; }
 @media (min-width: 1101px) and (max-width: 1439px) {
   .phase-track-aside { width: 332px; }
-  .phase-combat-hint { font-size: 11px; }
 }
 /* The tutorial is a window on the strip's band, in the payment window's dark
    theme, with its title bar above the strip like that window's. It starts exactly where the payment window stops (this slot's left
@@ -288,16 +276,6 @@
 .tutorial-action[data-primary="true"]:hover:not(:disabled) { background: color-mix(in srgb, var(--action-main) 85%, white); }
 /* Narrow strips drop the legend and its slot; the tutorial still opens there. */
 @media (max-width: 1100px) {
-  .phase-track-aside[data-mode="legend"]:not(:has(.phase-combat-hint)),
-  .phase-track-aside:has(.phase-combat-hint) .phase-track-stop-legend { display: none; }
-  /* The combat row ends one cell before Cleanup. Use that last cell and
-     the space below the brand, leaving all eight phase controls in place. */
-  .phase-track-aside[data-mode="legend"]:has(.phase-combat-hint) {
-    position: absolute; top: calc(var(--phase-strip-height, 57px) + 8px);
-    right: calc(-1 * var(--middle-brand-width, 121px) - 24px);
-    width: calc(12% + var(--middle-brand-width, 121px) + 10px);
-    margin: 0; padding: 0;
-  }
+  .phase-track-aside[data-mode="legend"] { display: none; }
   .phase-track-guide { width: 100%; }
-  .phase-combat-hint { padding-left: 0; border: 0; font-size: 11px; }
 }

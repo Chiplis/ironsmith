@@ -111,10 +111,16 @@ export function combatLayout(base, mode, options) {
     ? mode.declarations.map(d => d.creature)
     : mode.declarations.flatMap(d => [d.blocker, d.blocking]));
   const inCombat = id => mode.candidates.has(Number(id)) || mode.attackers?.has(Number(id));
-  if (!base.orderedCards.some(card => battlefieldObjectIds(card).some(inCombat))) return base;
+  return splitPileLayout(base, inCombat, separateIds, options);
+}
+
+// Use the same projection for selecting objects and targets. Never store
+// temporary choices in the retained layout, so undo can reconstruct the pile.
+export function splitPileLayout(base, eligible, separateIds, options) {
+  if (!base.orderedCards.some(card => battlefieldObjectIds(card).some(eligible))) return base;
   const cards = base.orderedCards.flatMap(card => {
     const ids = battlefieldObjectIds(card);
-    if (ids.length < 2 || !ids.some(inCombat)) return [card];
+    if (ids.length < 2 || !ids.some(eligible)) return [card];
     return ids.map((id, i) => ({
       ...card, id: Number(id), stable_id: card.member_stable_ids?.[i] ?? Number(id),
       member_ids: [Number(id)], member_stable_ids: [card.member_stable_ids?.[i] ?? Number(id)], count: 1,

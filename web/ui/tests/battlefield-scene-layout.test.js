@@ -74,7 +74,7 @@ test('splitting grouped permanents never duplicates a visual identity', () => {
   assert.equal(split.fanIndexById.size, 1);
 });
 
-test('paying from a pile neither adds columns nor moves other permanents, and nothing is stranded afterwards', () => {
+test('payment previews stay grouped, then tapped lands occupy a separate slot', () => {
   const forest = (tapped, ...ids) => card(ids[0], 'lands', { name: 'Forest', tapped, member_ids: ids, member_stable_ids: ids });
   const board = [forest(false, 1, 2, 3, 4, 5, 6), card(7, 'lands', { name: 'Mountain', member_ids: [7, 8], member_stable_ids: [7, 8] }),
     card(9, 'creatures')];
@@ -89,12 +89,13 @@ test('paying from a pile neither adds columns nor moves other permanents, and no
   const viewportGeometry = layout => fitBattlefieldScene(layout, viewport, { compactLands: true, paddingX: 12, paddingY: 12 });
   const mountain = layout => viewportGeometry(layout).poses.get(layout.visualKeyById.get('7'));
   assert.equal(mountain(paying).x, mountain(start).x);
-  // The tapped sources merge; the untapped remainder stays with them.
+  // The tapped sources merge without hiding the untapped remainder.
   const paid = allocateBattlefieldScene([forest(true, 1, 2, 3, 4, 5), forest(false, 6), board[1], board[2]], paying);
   assert.equal(paid.maxCols, start.maxCols);
   assert.deepEqual(paid.gridPositionById.get('6'), start.gridPositionById.get('1'));
-  assert.deepEqual(paid.gridPositionById.get('1'), start.gridPositionById.get('1'));
-  assert.equal(mountain(paid).x, mountain(start).x);
+  assert.notDeepEqual(paid.gridPositionById.get('1'), paid.gridPositionById.get('6'));
+  assert.deepEqual(paid.gridPositionById.get('7'), start.gridPositionById.get('7'));
+  assert.equal(paid.fanIndexById.size, 0);
 });
 
 test('an Aura attaching does not rescale or move the rest of the field', () => {
@@ -175,4 +176,17 @@ test('an animated manland moves from the lands to the creatures and back', () =>
   assert.equal(animated.gridPositionById.get('1').region, 'creatures');
   const back = allocateBattlefieldScene([land, card(2)], animated);
   assert.deepEqual(back.gridPositionById.get('1'), first.gridPositionById.get('1'));
+});
+
+test('ordinary copies fan to the left, while different permanent states stay accessible', () => {
+  const pile = allocateBattlefieldScene([card(1, 'creatures', { member_ids: [1, 2], member_stable_ids: [1, 2] })]);
+  const split = allocateBattlefieldScene([card(1), card(2)], pile);
+  const [front, back] = [...fitBattlefieldScene(split, viewport).poses.values()];
+  assert.equal(front.y, back.y);
+  assert.ok(back.x < front.x);
+  for (const change of [{ tapped: true }, { damage: 1 }, { counter_signature: '+1/+1' }, { summoning_sick: true }]) {
+    const changed = allocateBattlefieldScene([card(1), card(2, 'creatures', change)], split);
+    assert.notDeepEqual(changed.gridPositionById.get('1'), changed.gridPositionById.get('2'));
+    assert.equal(changed.fanIndexById.size, 0);
+  }
 });

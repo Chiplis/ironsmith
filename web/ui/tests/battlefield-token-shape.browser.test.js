@@ -10,7 +10,7 @@ function finishHover(face) {
 
 async function checkManaStrip(face, symbolCount) {
   const strip = face.locator('.arena-land-mana-strip');
-  const count = face.locator('.battlefield-group-badge');
+  const count = face.locator('..').locator('.battlefield-group-badge');
   // Compare both states at the same hover scale.
   await face.hover();
   await finishHover(face);
@@ -26,7 +26,7 @@ async function checkManaStrip(face, symbolCount) {
   assert.ok(Math.abs(after.x - before.x) < 0.5 && Math.abs(after.width - before.width) < 0.5);
   if (pile) {
     assert.deepEqual(await count.boundingBox(), pile);
-    assert.ok(Math.abs(after.y - pile.y) < 0.5 && Math.abs(after.height - pile.height) < 0.5);
+    assert.ok(pile.y + pile.height < after.y);
   }
   const symbols = strip.locator('button img');
   assert.equal(await symbols.count(), symbolCount);
@@ -57,7 +57,7 @@ test('battlefield artwork, token silhouettes and inline mana choices on desktop 
       assert.equal(await wastes.locator('.arena-land-mana-strip > [data-mana-color="C"]').count(), 1);
       const fetch = page.locator('.arena-permanent').filter({has:page.locator('.arena-permanent-name[title="Misty Rainforest"]')});
       assert.equal(await fetch.locator('.arena-land-mana-strip').count(), 0);
-      assert.equal(await fetch.locator('.battlefield-group-badge').innerText(), 'x2');
+      assert.equal(await fetch.locator('..').locator('.battlefield-group-badge').count(), 0);
       const fountain = page.locator('.arena-permanent').filter({has:page.locator('.arena-permanent-name[title="Hallowed Fountain"]')});
       assert.deepEqual(await fountain.locator('.arena-land-mana-strip > [data-mana-color]').evaluateAll(els=>els.map(el=>el.dataset.manaColor)), ['W','U']);
       const strip = await tower.locator('.arena-land-mana-strip').boundingBox();
@@ -109,12 +109,12 @@ test('battlefield artwork, token silhouettes and inline mana choices on desktop 
       const tokenStack = token.locator('xpath=../..').locator('.battlefield-group-stack-layer');
       assert.equal(await tokenStack.count(), 3);
       assert.deepEqual(await tokenStack.evaluateAll(els => els.map(el => getComputedStyle(el).borderTopLeftRadius)), ['48%', '48%', '48%']);
-      const count = await token.locator('.battlefield-group-badge').boundingBox();
+      const count = await token.locator('..').locator('.battlefield-group-badge').boundingBox();
       const stats = await token.locator('.arena-permanent-pt').boundingBox();
       const tokenArt = await token.locator('.arena-permanent-art').boundingBox();
       assert.ok(count.x + count.width <= stats.x, 'count stays left of stats');
-      assert.ok(Math.abs(count.y - stats.y) < 0.5, 'count and stats line up');
-      assert.ok(Math.abs(count.y + count.height - tokenArt.y - tokenArt.height) < 0.5, 'count sits over the bottom of the art');
+      assert.ok(count.y + count.height < stats.y, 'count stays above stats');
+      assert.ok(count.y <= tokenArt.y && count.x <= tokenArt.x, 'count sits at the upper left');
       const tapped = page.locator('.battlefield-arena-card.tapped');
       for (const pile of [token, fountain]) {
         const front = await pile.boundingBox();

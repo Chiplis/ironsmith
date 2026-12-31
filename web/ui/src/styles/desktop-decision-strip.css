@@ -235,7 +235,7 @@
     overflow:visible !important;
   }
   .desktop-decision-window :is(.decision-strip-options-row, .decision-ordering-options-grid,
-    .decision-allocation-rows, .decision-repeatable-rows, .combat-declaration-list) {
+    .decision-allocation-rows, .decision-repeatable-rows) {
     display:flex !important;
     flex-flow:row wrap !important;
     align-items:stretch !important;
@@ -251,7 +251,7 @@
     display:contents !important;
   }
   .desktop-decision-window :is(.decision-strip-options-row > *, .decision-target-meta ~ button,
-    .decision-ordering-option, .decision-field-row, .combat-declaration) {
+    .decision-ordering-option, .decision-field-row) {
     width:var(--dw-column, 150px) !important;
     flex:1 0 auto !important;
     min-width:0 !important;
@@ -421,33 +421,6 @@
   /* The title bar already states the counter range ("up to 2"). */
   .desktop-decision-window[data-decision-kind="select_counters"] .decision-helper-text { display:none !important; }
   .desktop-decision-window[data-decision-kind="select_counters"] [data-slot="scroll-area-viewport"] > div { display:block !important; min-width:0 !important; }
-
-  /* Combat: the declarations so far, one cell per creature and target. */
-  .desktop-decision-window .combat-declaration-list {
-    --dw-column:190px;
-    margin:0;
-    list-style:none;
-  }
-  .desktop-decision-window .combat-declaration {
-    display:flex;
-    align-items:center;
-    gap:6px;
-    height:28px;
-    padding:0 8px;
-    border:1px solid #ff6b5f59;
-    border-radius:5px;
-    background:#ff6b5f14;
-    font-size:12px;
-    font-weight:600;
-    white-space:nowrap;
-  }
-  .desktop-decision-window[data-decision-kind="blockers"] .combat-declaration { border-color:#ff8b6359; background:#ff8b6314; }
-  .desktop-decision-window .combat-declaration__from,
-  .desktop-decision-window .combat-declaration__to { min-width:0; overflow:hidden; text-overflow:ellipsis; }
-  .desktop-decision-window .combat-declaration__count { flex:none; font-size:11px; opacity:.75; }
-  .desktop-decision-window .combat-declaration__arrow { flex:none; opacity:.6; }
-  .desktop-decision-window .combat-declaration__to { color:var(--dw-muted); }
-  .desktop-decision-window .combat-declaration-empty { margin:0; padding:6px 2px; font-size:12px; font-style:italic; color:var(--dw-muted); }
 }
 
 @keyframes desktop-decision-strip-roll {

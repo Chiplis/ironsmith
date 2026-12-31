@@ -1,3 +1,4 @@
+import { ObjectSelectionProvider } from "../src/context/ObjectSelectionContext";
 import GameEffectAnimations from "../src/components/overlays/GameEffectAnimations";
 import React, { useEffect, useState } from "react";
 import { installMainDecisionShortcut } from '../src/lib/main-decision-shortcut';
@@ -70,17 +71,29 @@ export function CombatDecisionFixture() {
       attacker, attacker_name: cards[1].name, valid_blockers: blockers.map(id => ({ id, name: cards[0].name })),
     })) };
   }
+  const pileIds = params.has("targetPile") || params.has("objectPile") ? [10, 11, 12, 13] : [];
+  if (pileIds.length) {
+    Object.assign(battlefield[0], { member_ids: pileIds, member_stable_ids: pileIds, count: 4, card_types: ["Creature"] });
+    gameState.phase = "Main";
+    gameState.step = "Main1";
+    gameState.decision = params.has("objectPile") ? {
+      kind: "select_objects", player: 0, min: 0, max: 2, description: "Choose up to two creatures",
+      candidates: pileIds.map(id => ({ id, legal: true, name: cards[0].name })),
+    } : { kind: "targets", player: 0, description: "Choose up to two creatures",
+      requirements: [{ description: "target creature", min_targets: 0, max_targets: 2,
+        legal_targets: pileIds.map(object => ({ kind: "object", object, name: cards[0].name })) }] };
+  }
   if (params.has("effects")) {
     gameState.combat = { attackers: [{ creature: 10, target: { kind: "player", player: 1 } }], blockers: [] };
   }
-  return <I18nProvider><GameContext.Provider value={{...context, state:gameState, holdRule:"never", setHoldRule:()=>{}, cancelDecision:()=>setResult("cancelled"), dispatch:async action=>setResult(JSON.stringify(action))}}><HoverProvider><DragProvider><CombatArrowProvider><TooltipProvider>
+  return <I18nProvider><GameContext.Provider value={{...context, state:gameState, holdRule:"never", setHoldRule:()=>{}, cancelDecision:()=>setResult("cancelled"), dispatch:async action=>setResult(JSON.stringify(action))}}><ObjectSelectionProvider><HoverProvider><DragProvider><CombatArrowProvider><TooltipProvider>
     <main style={{height:"90vh"}}>
       <button onClick={()=>setStarted(true)}>Go to Attackers</button>
       {params.has("effects") && <GameEffectAnimations />}
-      <TableCore zoneViews={[]} onInspect={()=>{}} middleTopbar={<div style={{height:60}}><div className="topbar-main-decision-host" data-topbar-main-decision-host="true" /></div>} />
+      <TableCore legalTargetObjectIds={new Set(params.has("targetPile") ? pileIds : [])} zoneViews={[]} onInspect={()=>{}} middleTopbar={<div style={{height:60}}><div className="topbar-main-decision-host" data-topbar-main-decision-host="true" /></div>} />
       <DefenderTarget /><button onClick={()=>setOpponent(value=>!value)}>Switch perspective</button>
       <output>{result}</output>
     </main>
-  </TooltipProvider></CombatArrowProvider></DragProvider></HoverProvider></GameContext.Provider></I18nProvider>;
+  </TooltipProvider></CombatArrowProvider></DragProvider></HoverProvider></ObjectSelectionProvider></GameContext.Provider></I18nProvider>;
 }
 createRoot(document.getElementById("root")).render(<CombatDecisionFixture />);

@@ -27,7 +27,6 @@ import { isObjectChosen, requestObjectSelection } from "@/lib/object-selection";
 import { Button } from "@/components/ui/button";
 import SurrenderConfirmation from "@/components/decisions/SurrenderConfirmation";
 import DecisionRouter from "@/components/decisions/DecisionRouter";
-import CombatDecisionWindow from "@/components/overlays/CombatDecisionWindow";
 import { choiceStepKey } from "@/lib/decision-key";
 import { isOrderingDecision } from "@/lib/decision-semantics";
 import { useTranslatedDecisionText } from "@/i18n/useTranslatedDecisionText";
@@ -94,7 +93,7 @@ function safeInlineLabel(value, fallback = "") {
 }
 
 function combatMainDecisionLabel(value) {
-  return safeInlineLabel(value).replace(/^declare\s+/i, "");
+  return safeInlineLabel(value).replace(/^declar(?:e|ar)\s+/i, "");
 }
 
 function combatMainDecisionFontSize(label) {
@@ -2259,7 +2258,7 @@ function MobileBattleDecisionLayer({
           primaryLabel={
             combatMainDecisionLabel(
               combatAction?.label
-              || ui(decision.kind === "attackers" ? "Confirm Attackers (0)" : "Confirm Blockers (0)")
+              || ui(decision.kind === "attackers" ? "No attackers" : "No blockers")
             )
           }
           primaryDisabled={combatAction?.disabled ?? !canAct}
@@ -3830,7 +3829,7 @@ function PriorityBar({
   );
 }
 
-function CombatBar({ anchor = null, inline = false, replaceMiddleControls = false, decision, canAct, quickControls = null, stripHost = null }) {
+function CombatBar({ anchor = null, inline = false, replaceMiddleControls = false, decision, canAct, quickControls = null }) {
   const ui = useUiText();
   const { t } = useI18n();
   const {
@@ -3853,8 +3852,6 @@ function CombatBar({ anchor = null, inline = false, replaceMiddleControls = fals
     decision?.consequence_text || "",
   ].join("|");
   const [combatActionState, setCombatActionState] = useState({ key: "", action: null });
-  const [combatPanelState, setCombatPanelState] = useState({ key: "", minimized: false });
-  const combatPanelMinimized = combatPanelState.key === decisionIdentity && combatPanelState.minimized;
   const rolloutRef = useDecisionRollout(decisionIdentity, true);
   const attackButtonTransition = useDeclareAttackersButtonTransition(decision);
   const rawPeerWait = multiplayer?.peerWait || null;
@@ -3882,7 +3879,7 @@ function CombatBar({ anchor = null, inline = false, replaceMiddleControls = fals
     ? document.querySelector('[data-topbar-main-decision-host="true"]') : null;
   const combatMainLabel = combatMainDecisionLabel(
     combatAction?.label
-    || (decision.kind === "attackers" ? ui("Declare no attackers") : ui("Confirm Blockers (0)"))
+    || ui(decision.kind === "attackers" ? "No attackers" : "No blockers")
   );
   const primaryControl = (
     <PeerWaitPopover peerWait={peerWait}>
@@ -3920,7 +3917,6 @@ function CombatBar({ anchor = null, inline = false, replaceMiddleControls = fals
           {quickControls}
           <DecisionRouter decision={decision} canAct={canAct} combatInline onCombatActionChange={handleCombatActionChange} />
         </div>
-        <CombatDecisionWindow decision={decision} canAct={canAct} host={stripHost} />
       </div>
     );
   }
@@ -3930,46 +3926,24 @@ function CombatBar({ anchor = null, inline = false, replaceMiddleControls = fals
       <div className={inline
         ? "pointer-events-none absolute inset-0 z-[120] flex items-stretch"
         : "pointer-events-none fixed left-2 bottom-[148px] z-[120] w-[min(96vw,740px)]"}>
-        <div ref={rolloutRef} className="priority-inline-panel combat-decision-panel pointer-events-auto"
-          data-replaces-middle-controls={replaceMiddleControls ? "true" : "false"}
-          data-minimized={combatPanelMinimized ? "true" : "false"}
-          style={anchoredStyle || undefined}>
-          <div className="action-strip-decision-toolbar combat-decision-toolbar">
-            <div className="combat-decision-heading">
-              <div className="combat-decision-meta">
-                <span className="decision-stage-chip">{decision.kind === "attackers" ? ui("Attack") : ui("Block")}</span>
-                <span className="action-strip-decision-title">{t(decision.kind === "attackers" ? "decision.chooseAttackers" : "decision.chooseBlockers")}</span>
-                <span className="action-strip-decision-inline-summary">{!canAct ? t("decision.waitingForOpponent") : t(decision.kind === "attackers"
-                  ? "decision.attackersHint"
-                  : "decision.blockersHint")}</span>
+        {!topbarHost || quickControls || canCancelDecision ? (
+          <div ref={rolloutRef} className="priority-inline-panel combat-decision-panel pointer-events-auto"
+            data-replaces-middle-controls={replaceMiddleControls ? "true" : "false"}
+            style={anchoredStyle || undefined}>
+            <div className="action-strip-decision-toolbar combat-decision-toolbar">
+              <div className="combat-decision-actions">
+                {!topbarHost ? primaryControl : null}
+                {quickControls}
+                {canCancelDecision ? <Button type="button" variant="ghost" size="sm"
+                  className="decision-neon-button decision-neon-button--danger decision-cancel-button h-10 shrink-0 rounded-none px-3 font-bold uppercase"
+                  title={`${t("decision.cancel")} (ESC)`}
+                  onClick={() => cancelDecision()}>{t("decision.cancel")}</Button> : null}
               </div>
-              <button
-                type="button"
-                className="combat-decision-minimize"
-                aria-label={t(combatPanelMinimized ? "action.expandCombatPanel" : "action.collapseCombatPanel")}
-                title={t(combatPanelMinimized ? "action.expandCombatPanel" : "action.collapseCombatPanel")}
-                aria-expanded={!combatPanelMinimized}
-                onClick={() => setCombatPanelState({ key: decisionIdentity, minimized: !combatPanelMinimized })}
-              >
-                <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                  <path d={combatPanelMinimized ? "m5.5 12.5 4.5-5 4.5 5" : "m5.5 7.5 4.5 5 4.5-5"} />
-                </svg>
-              </button>
-            </div>
-            <div className="combat-decision-actions">
-              {!topbarHost ? primaryControl : null}
-              {quickControls}
-              {canCancelDecision ? <Button type="button" variant="ghost" size="sm"
-                className="decision-neon-button decision-neon-button--danger decision-cancel-button h-10 shrink-0 rounded-none px-3 font-bold uppercase"
-                title={`${t("decision.cancel")} (ESC)`}
-                onClick={() => cancelDecision()}>{t("decision.cancel")}</Button> : null}
             </div>
           </div>
-          <div className="combat-decision-body" aria-hidden={combatPanelMinimized}>
-            <DecisionRouter decision={decision} canAct={canAct} combatInline
-              onCombatActionChange={handleCombatActionChange} />
-          </div>
-        </div>
+        ) : null}
+        <DecisionRouter decision={decision} canAct={canAct} combatInline
+          onCombatActionChange={handleCombatActionChange} />
       </div>
     </>
   );
@@ -4135,7 +4109,7 @@ export default function DecisionPopupLayer({
       />
     );
   } else if (decision?.kind === "attackers" || decision?.kind === "blockers") {
-    content = <CombatBar anchor={anchor} inline={priorityInline} replaceMiddleControls={replaceMiddleControls} decision={decision} canAct={canAct} quickControls={quickControls} stripHost={stripHost} />;
+    content = <CombatBar anchor={anchor} inline={priorityInline} replaceMiddleControls={replaceMiddleControls} decision={decision} canAct={canAct} quickControls={quickControls} />;
   } else {
     content = (
       <PriorityBar

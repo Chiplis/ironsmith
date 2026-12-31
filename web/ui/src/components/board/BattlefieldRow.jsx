@@ -3,9 +3,9 @@ import { allocateBattlefieldScene, arenaBattlefieldRegion, battlefieldObjectIds 
 import { setFieldHoverDwell } from "@/lib/field-hover-dwell";
 import useBattlefieldScene from '@/hooks/useBattlefieldScene';
 import BattlefieldSceneCard from './scene/BattlefieldSceneCard';
-import './combat-stack-counter.css';
-import { combatLayout, combatStackByCardId, combatStacksFromLayout, fannedPilesFromLayout } from '@/lib/combat-stacks';
+import { splitPileLayout, combatLayout, combatStackByCardId, combatStacksFromLayout, fannedPilesFromLayout } from '@/lib/combat-stacks';
 import { clearBattlefieldPiles, publishBattlefieldPiles, useChosenTargetIds } from '@/lib/battlefield-piles';
+import { requestObjectSelection } from "@/lib/object-selection";
 import { useChosenObjectIds } from "@/context/ObjectSelectionContext";
 import { arenaPermanentKind } from '@/lib/mobile-arena';
 import { isSimpleTapManaAction, manaStripChoices } from "@/lib/land-mana-choices";
@@ -1408,13 +1408,26 @@ export default function BattlefieldRow({
     ),
     [computedPaperLayout, frozenSourcePaperLayout, layoutCards, shouldFreezePaperLayout]
   );
+  const chosenTargetIds = useChosenTargetIds();
+  const chosenSelectIds = useChosenObjectIds();
+  const decisionKind = state?.decision?.kind;
+  const choiceIds = useMemo(() => {
+    if (decisionKind === "targets") return legalTargetObjectIds;
+    if (decisionKind !== "select_objects") return null;
+    return new Set((state.decision.candidates || []).filter(c => c.legal !== false).map(c => Number(c.id)));
+  }, [decisionKind, state?.decision?.candidates, legalTargetObjectIds]);
   const paperLayout = useMemo(() => {
-    if (!sceneEnabled || !isCombatDeclaration(combatMode)) return retainedLayout;
-    return combatLayout(retainedLayout, combatMode, {
+    if (!sceneEnabled) return retainedLayout;
+    const options = {
       columns: Math.max(1, paperGridMinSlots || 6), singleRow: paperLayoutMode === "single-row",
       side: battlefieldSide,
-    });
-  }, [sceneEnabled, combatMode, retainedLayout, paperGridMinSlots, paperLayoutMode, battlefieldSide]);
+    };
+    if (isCombatDeclaration(combatMode)) return combatLayout(retainedLayout, combatMode, options);
+    if (!choiceIds?.size) return retainedLayout;
+    const chosen = new Set((decisionKind === "targets" ? chosenTargetIds : chosenSelectIds).map(Number));
+    return splitPileLayout(retainedLayout, id => choiceIds.has(Number(id)) || chosen.has(Number(id)), chosen, options);
+  }, [sceneEnabled, combatMode, retainedLayout, paperGridMinSlots, paperLayoutMode, battlefieldSide,
+    choiceIds, decisionKind, chosenSelectIds, chosenTargetIds]);
   const displayCards = isPaperBattlefieldLayout ? paperLayout.orderedCards : layoutCards;
   const automaticCompactPlacement = battlefieldAppearance.compactCards
     && !useMobileBattlefieldToken && canPreviewHeldPlacement
@@ -1491,29 +1504,7 @@ export default function BattlefieldRow({
   const pileRowKey = useId();
   useEffect(() => { publishBattlefieldPiles(pileRowKey, fannedPiles); }, [pileRowKey, fannedPiles]);
   useEffect(() => () => clearBattlefieldPiles(pileRowKey), [pileRowKey]);
-  const chosenTargetIds = useChosenTargetIds();
-  const chosenSelectIds = useChosenObjectIds();
-  const decisionKind = state?.decision?.kind;
-  const selectCandidateIds = useMemo(() => new Set(
-    decisionKind === "select_objects"
-      ? (state.decision.candidates || []).filter((candidate) => candidate.legal !== false).map((candidate) => String(candidate.id))
-      : [],
-  ), [decisionKind, state?.decision?.candidates]);
-  // How many copies of each pile the open targets or selection prompt has chosen.
-  const pileChoiceByHolder = useMemo(() => {
-    const choosing = decisionKind === "select_objects" ? "select"
-      : legalTargetObjectIds.size ? "targets" : null;
-    if (!choosing) return new Map();
-    const eligible = (id) => (choosing === "select" ? selectCandidateIds.has(String(id)) : legalTargetObjectIds.has(Number(id)));
-    const chosen = new Set((choosing === "select" ? chosenSelectIds : chosenTargetIds).map(String));
-    const map = new Map();
-    for (const pile of fannedPiles) {
-      const copies = pile.ids.filter(eligible);
-      if (copies.length < 2) continue;
-      map.set(String(pile.holderId), { chosen: copies.filter((id) => chosen.has(String(id))).length, total: copies.length });
-    }
-    return map;
-  }, [decisionKind, legalTargetObjectIds, selectCandidateIds, chosenSelectIds, chosenTargetIds, fannedPiles]);
+  const pileByHolder = useMemo(() => new Map(fannedPiles.map(pile => [pile.holderId, pile.ids])), [fannedPiles]);
   // Fanned piles of interchangeable combat candidates share a selection badge.
   const combatStacks = useMemo(() => {
     if (!sceneEnabled || !isCombatDeclaration(combatMode)) return [];
@@ -3369,14 +3360,31 @@ export default function BattlefieldRow({
             </button>
           );
         }
-        const pileChoice = !isLayoutHold && !stackBadge ? pileChoiceByHolder.get(String(card.id)) : null;
-        if (pileChoice) {
-          stackBadge = (
-            <div className="pile-choice-badge" data-chosen={pileChoice.chosen > 0 ? "true" : "false"}
-              title={ui("{0} of {1} chosen", { 0: pileChoice.chosen, 1: pileChoice.total })}>
-              <b>{pileChoice.chosen}</b>/{pileChoice.total}
-            </div>
-          );
+        const pile = !isLayoutHold && !stackBadge && pileByHolder.get(Number(card.id));
+        if (pile) {
+          const copies = choiceIds ? pile.filter(id => choiceIds.has(id)) : [];
+          if (copies.length > 1 && Number(state.decision.player) === Number(state.perspective)) {
+            const label = ui("Choose up to {0} copies", { 0: copies.length });
+            stackBadge = (
+              <button type="button" className="combat-stack-badge pile-choice-badge" title={label} aria-label={label}
+                onPointerDown={event => event.stopPropagation()}
+                onClick={event => {
+                  event.stopPropagation();
+                  if (decisionKind === "select_objects") {
+                    const limit = state.decision.max ?? copies.length;
+                    for (const id of copies.slice(0, Math.max(0, limit - chosenSelectIds.length))) {
+                      requestObjectSelection(id, "add");
+                    }
+                  } else {
+                    window.dispatchEvent(new CustomEvent("ironsmith:target-choice", {
+                      detail: { target: { kind: "object", object: copies[0] }, pileIds: copies },
+                    }));
+                  }
+                }}>×{copies.length}</button>
+            );
+          } else if (pile.length >= 4) {
+            stackBadge = <span className="battlefield-group-badge">×{pile.length}</span>;
+          }
         }
         return sceneEnabled ? <BattlefieldSceneCard
           key={paperLayout.visualKeyById.get(String(card.id))}
