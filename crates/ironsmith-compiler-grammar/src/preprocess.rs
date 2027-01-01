@@ -3029,6 +3029,21 @@ fn expansion_origins(before: &NormalizedLine, after: &str, line: usize) -> Vec<c
 fn resized_char_map_for_rewrite(original_map: &[usize], previous: &str, normalized: &str) -> Vec<usize> {
     let before: Vec<_> = previous.chars().collect();
     let after: Vec<_> = normalized.chars().collect();
+    // Lexical spacing around punctuation can separate initials ("A.B."
+    // becomes "a. b."). Preserve every non-space character's exact origin
+    // instead of interpolating offsets across the changed range.
+    if original_map.len() == before.len()
+        && before.iter().filter(|c| !c.is_whitespace()).eq(after.iter().filter(|c| !c.is_whitespace()))
+    {
+        let mut positions = before.iter().enumerate().filter(|(_, c)| !c.is_whitespace());
+        let mut previous = 0;
+        return after.iter().map(|ch| {
+            if !ch.is_whitespace() {
+                previous = positions.next().expect("same non-space characters").0;
+            }
+            original_map[previous]
+        }).collect();
+    }
     if let Some(mapped) = word_substitution_char_map(original_map, &before, &after) {
         return mapped;
     }

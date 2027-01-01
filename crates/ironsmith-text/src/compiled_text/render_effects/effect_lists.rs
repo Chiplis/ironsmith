@@ -1639,6 +1639,19 @@ fn describe_extremum_choice_then_action(choose_effect: &Effect, action_effect: &
         Value::LeastManaValue(_) => ("least", "mana value"),
         _ => return None,
     };
+    // A non-targeted destroy choice cannot select an indestructible
+    // permanent to break a tie. The comparison population, however,
+    // includes it. Describe the population used to compute the extremum.
+    if let Value::LeastPower(population) | Value::GreatestPower(population) = value.unhinted()
+        && noun_filter.excluded_static_abilities.as_slice()
+            == [crate::static_abilities::StaticAbilityId::Indestructible]
+        && population.excluded_static_abilities.is_empty()
+        && structural_unwrap_render_wrappers(action_effect)
+            .downcast_ref::<crate::effects::DestroyNoRegenerationEffect>()
+            .is_some()
+    {
+        noun_filter.excluded_static_abilities.clear();
+    }
     let noun = strip_leading_article(&noun_filter.description()).to_string();
     // A filter over a zone other than the battlefield names cards.
     let plural = if noun_filter.zone.is_some_and(|zone| zone != Zone::Battlefield) {

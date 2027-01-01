@@ -2876,9 +2876,28 @@ fn try_parse_triggered_line_with_named_source_rewrite(
     // presentation, not a second executable trigger body, so parentheticals
     // are dropped the way `line.tokens` dropped them.
     let semantic = strip_parenthetical_tokens(authored);
-    let Some(rewritten) = normalize_named_source_trigger_tokens(card, &semantic) else {
+    let Some(mut rewritten) = normalize_named_source_trigger_tokens(card, &semantic) else {
         return Ok(None);
     };
+    // The authored trigger path replaces a source name with two tokens
+    // sharing one name span. Use the actual normalized exclusion tokens
+    // when available, so the filter reader consumes both distinct words.
+    let subject = named_source_subject_for_builder(card);
+    if let Some((_, noun)) = subject.split_once(' ') {
+        let exclusion = |ts: &[OwnedLexToken]| {
+            ts[0].matches_word("other") && ts[1].matches_word("than")
+                && ts[2].matches_word("this") && ts[3].matches_word(noun)
+        };
+        let mut normalized = line.tokens.windows(4).filter(|ts| exclusion(ts));
+        for i in 0..rewritten.len().saturating_sub(3) {
+            if exclusion(&rewritten[i..i+4])
+                && let Some(tokens) = normalized.next()
+                && rewritten[i + 2].span == rewritten[i + 3].span
+            {
+                rewritten[i+2..i+4].clone_from_slice(&tokens[2..]);
+            }
+        }
+    }
     // Recovering the authored name must not undo preprocessing's he/she → it
     // normalization in the effect body (for example, a named source conniving).
     let rewritten = crate::preprocess::rewrite_personal_pronouns_tokens(&rewritten);
@@ -5028,6 +5047,8 @@ fn try_push_dungeon_line(
     }
     let raw_line = line.info.raw_line.as_str();
     if let Some(quality) = dungeon_entry_restriction_quality(raw_line) {
+        // The raw-line reader consumes the restriction and its venture quality.
+        crate::word_claims::claim_tokens(&line.tokens);
         let recognized = RecognizedLine::Static(RecognizedStaticLine {
             info: line.info.clone(),
             parse_tokens: line.tokens.clone(),
@@ -5061,6 +5082,9 @@ fn try_push_dungeon_line(
         .unwrap_or(body_tokens);
     let text = render_token_slice(&parse_tokens).trim().to_string();
     let effects_ast = parse_effect_sentences_lexed(&parse_tokens)?;
+    // The header reader retains the room name as the trigger identity.
+    // The effect parser accounts for the words after the dash separately.
+    crate::word_claims::claim_tokens(&line.tokens[..dash_idx]);
     let recognized = RecognizedLine::DungeonRoom(RecognizedDungeonRoomLine {
         info: line.info.clone(),
         room,
@@ -5093,6 +5117,24 @@ fn try_push_saga_chapter(
         .unwrap_or_else(|| authored.body_tokens.to_vec());
     // Saga chapters bypass ordinary source normalization, so normalize only
     // their parse view while preserving the authored display text.
+    // Read the complete named exile operand in card scope before the
+    // context-free blink parser binds "it" to the exiled object.
+    let source_aliases = crate::grammar::leaf::parse_leaf_source_reference_aliases_for_name(
+        preprocessed.card.name_ref(),
+    );
+    let mut parse_tokens = parse_tokens;
+    if let Some(exile) = parse_tokens.iter().position(|t| t.matches_word("exile"))
+        && let Some(end) = parse_tokens[exile + 1..].iter().position(|t| t.is_comma())
+        && parse_tokens.get(exile + end + 2).is_some_and(|t| t.matches_word("then"))
+    {
+        let operand = &parse_tokens[exile + 1..exile + end + 1];
+        let words = crate::lexer::parser_token_word_refs(operand);
+        if crate::grammar::leaf::parse_leaf_source_reference_alias_words(&source_aliases, &words).is_some()
+            && let Some(source) = normalize_named_source_tokens_for_builder(&preprocessed.card, operand)
+        {
+            parse_tokens.splice(exile + 1..exile + end + 1, source);
+        }
+    }
     let parse_tokens = normalize_named_source_sentence_tokens(&preprocessed.card, &parse_tokens)
         .unwrap_or(parse_tokens);
     let recognized = RecognizedLine::SagaChapter(recognize_saga_chapter_line(
@@ -5128,6 +5170,10 @@ fn try_push_reveal_first_draw_line(
         let chunk_line = rewrite_line_tokens(line, &chunk_tokens);
         if line_starts_with_trigger_intro_tokens(&chunk_line.tokens) {
             for trigger_chunk in split_trigger_sentence_chunks_rewrite_lexed(&chunk_line.tokens) {
+                // Each split trigger still has the enclosing card as its
+                // source, including a named damage source in the result.
+                let trigger_chunk = normalize_named_source_tokens_with_context(context, &trigger_chunk)
+                    .unwrap_or(trigger_chunk);
                 let trigger_line = rewrite_line_tokens(&chunk_line, &trigger_chunk);
                 let recognized =
                     RecognizedLine::Triggered(recognize_triggered_line(&trigger_line)?);
@@ -5981,6 +6027,12 @@ fn try_push_complete_typed_statement(
     let contextual_static_line = normalize_named_source_tokens_for_builder(card, &line.tokens)
         .map(|tokens| rewrite_line_tokens(line, &tokens));
     let static_probe_line = contextual_static_line.as_ref().unwrap_or(line);
+    // This lookahead can try a grant inside a token-copy exception.
+    // The selected line family parses it again. Neither the probe's reads
+    // nor its recovery diagnostics belong to the selected parse.
+    let static_candidate = || crate::word_claims::probe_only(|| {
+        crate::parse_loss::capture(|| matches!(recognize_static_line(static_probe_line), Ok(Some(_)))).0
+    });
     let typed_persistent_anthem =
         crate::keyword_static::parse_enchanted_land_is_chosen_type_line(&static_probe_line.tokens)?
             .is_some()
@@ -5995,7 +6047,7 @@ fn try_push_complete_typed_statement(
                 .iter()
                 .take_while(|token| token.kind != TokenKind::Quote)
                 .any(|token| token.matches_any_word(&["has", "have"]))
-                && matches!(recognize_static_line(static_probe_line), Ok(Some(_))))
+                && static_candidate())
             || crate::keyword_static::parse_attacked_player_can_attack_as_though_no_defender_line(
                 &static_probe_line.tokens,
             )?
@@ -6010,7 +6062,7 @@ fn try_push_complete_typed_statement(
             .is_some()
             || super::grammar::anthem_grants::parse_anthem_modifier_head(&static_probe_line.tokens)
                 .is_some_and(|head| !head.has_target && !head.temporary);
-    if typed_persistent_anthem && matches!(recognize_static_line(static_probe_line), Ok(Some(_))) {
+    if typed_persistent_anthem && static_candidate() {
         return Ok(false);
     }
     let authored_sentence_count = split_lexed_sentences(&line.tokens).len();

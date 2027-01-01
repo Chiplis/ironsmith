@@ -522,9 +522,17 @@ fn enter_as_copy(spec: &ironsmith_core::EnterAsCopyAsEntersSpec<
         // its other types" (Moritte of the Frost), "it's legendary" (Sakashima).
         let supertypes_only = spec.added_subtypes.is_empty() && spec.added_card_types.is_empty();
         exceptions.push(format!(
-            "it's {} {}",
+            "it's {}{}",
             if supertypes_only { types.join(" and ") } else { with_indefinite_article(&types.join(" ")) },
-            if spec.removes_other_card_types { "and loses all other card types" } else { "in addition to its other types" }
+            // A bare card type in a copy exception sets the type. Only
+            // additive changes retain the copied card's other types.
+            if !spec.removes_other_card_types {
+                " in addition to its other types"
+            } else if spec.added_card_types.is_empty() || !spec.added_subtypes.is_empty() {
+                " and loses all other card types"
+            } else {
+                ""
+            }
         ));
     }
     // "it enters with an additional loyalty counter on it if it's a

@@ -126,9 +126,10 @@ continues on the second kind, now across the whole grammar rather than only filt
 the same mechanical conversions (`drain` → `claim_drained`, slice equality →
 `word_primitives::equals`, `kw` and the word-sequence primitives already claim).
 
-The card scope is opened only when auditing or enforcing, so the default path still
-does no recording. The address registry is reset at the card scope, not per filter,
-because readers outside filters now claim words registered before a filter parse runs.
+Card compilation opens a recording scope by default. Whole-line enforcement
+also checks retained filters. A caller can disable both checks for a scoped
+diagnostic run. The address registry resets once per card because readers
+outside filters can claim words registered before a filter parse runs.
 
 ### Callers that pass more than a filter
 

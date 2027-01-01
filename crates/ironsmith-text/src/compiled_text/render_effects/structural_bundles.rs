@@ -7898,6 +7898,33 @@ pub(in crate::compiled_text) fn describe_joint_discard_or_sacrifice_then_draw(
     let [choice_effect, draw_effect] = effects else {
         return None;
     };
+
+    // A single player loop can encode the same pair of choices. The
+    // complement of other players excluding the defender is you plus
+    // that defender. Retain the draw's binding to the whole loop.
+    if let Some(players) = structural_unwrap_render_wrappers(choice_effect)
+        .downcast_ref::<crate::effects::ForPlayersEffect>()
+        && let PlayerFilter::Excluding { base, excluded } = &players.filter
+        && **base == PlayerFilter::Any
+        && let PlayerFilter::Excluding {
+            base,
+            excluded: other,
+        } = excluded.as_ref()
+        && **base == PlayerFilter::NotYou
+        && matches!(**other, PlayerFilter::Defending | PlayerFilter::Attacking)
+        && let [choice] = players.effects.as_slice()
+        && let Some((PlayerFilter::IteratedPlayer, discard, sacrifice)) =
+            discard_or_sacrifice_choice(choice)
+        && let Some(draw) = draw_effect.downcast_ref::<crate::effects::DrawCardsEffect>()
+        && draw.player == PlayerFilter::You
+        && let Some(subject) = prior_choice_graveyard_count_subject(&draw.count, choice_effect)
+    {
+        return Some(format!(
+            "You and {} each discard {} or sacrifice {sacrifice}. You draw a card for each {subject} put into a graveyard this way",
+            joint_player_surface(other),
+            describe_discard_count(&discard.count, discard.card_filter.as_ref())
+        ));
+    }
     let (affected_tag, sequence) = tagged_coordinated_sequence(choice_effect)?;
     let [first_choice, second_choice] = sequence.effects.as_slice() else {
         return None;

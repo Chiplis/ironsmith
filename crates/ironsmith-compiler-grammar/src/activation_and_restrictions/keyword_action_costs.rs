@@ -1405,6 +1405,9 @@ pub fn parse_defined_x_echo_keyword(tokens: &[OwnedLexToken]) -> Option<KeywordA
     let definition = crate::lexer::render_token_slice(tail);
     let definition = definition.strip_prefix("where x is").map_or(definition.clone(), |rest| format!("where X is{rest}"));
     let text = format!("{}, {definition}", echo_text(&total_cost, mana_tokens));
+    // The optional self-grant prefix matched above belongs to this
+    // keyword, even when a static-grant lookahead also recognizes it.
+    crate::word_claims::claim_words(&words[..skip_words]);
     Some(KeywordAction::Echo { total_cost, text, x_value: Some(x_value) })
 }
 

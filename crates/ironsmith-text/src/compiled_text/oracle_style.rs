@@ -35,5 +35,5 @@ pub fn canonical_compiled_lines(def: &CardDefinition) -> Vec<String> {
         })
         .map(super::restore_cleave_bracket_surface)
         .collect();
-    super::append_typed_standard_reminder_lines(def, lines)
+    super::subtype_case::lines(def, super::append_typed_standard_reminder_lines(def, lines))
 }

@@ -2638,6 +2638,25 @@ pub(super) fn run_static_line_family(
     }
     match recognize_static_line(ctx.line) {
         Ok(Some(static_line)) => {
+            // Inside a granted activation, "this" refers to the host. A
+            // possessive naming the grantor must resolve against the outer
+            // card instead. Read the complete alias in that scope only.
+            if let Some(grant) = crate::grammar::attached_object_static_lines::parse_attached_combat_restriction_grant_tokens(&ctx.line.tokens)
+                && let Some(colon) = grant.ability_tokens.iter().position(|t| t.kind == crate::lexer::TokenKind::Colon)
+                && let body = &grant.ability_tokens[colon + 1..]
+                && let Some(role) = body.iter().position(|t| t.is_any_word(&["controller", "owner"]))
+                && role > 0
+            {
+                let aliases = crate::grammar::leaf::parse_leaf_source_reference_aliases_for_name(
+                    &ctx.parse.source().card_name,
+                );
+                let name = crate::lexer::parser_token_word_refs(&body[..role]);
+                if crate::grammar::leaf::parse_leaf_source_reference_possessive_alias_words(
+                    &aliases, &name,
+                ).is_some() {
+                    crate::word_claims::claim_tokens(&body[role..=role]);
+                }
+            }
             // "The Will of the Hive Mind — ...": a leading flavor label.
             claim_presentation_only_label(ctx.preprocessed, ctx.idx, ctx.line);
             line_family_match(

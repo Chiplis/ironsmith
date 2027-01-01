@@ -167,6 +167,29 @@ pub struct CompilePolicy {
     pub allow_unsupported: bool,
 }
 
+impl CompilePolicy {
+    /// Strict compilation owns its diagnostic scope even without an external
+    /// audit. Forward committed losses to callers that collect provenance.
+    pub(crate) fn compile<T>(
+        self,
+        run: impl FnOnce() -> Result<T, CardTextError>,
+    ) -> Result<T, CardTextError> {
+        if self.allow_unsupported {
+            return run();
+        }
+        let (result, loss) = crate::parse_loss::capture(run);
+        crate::parse_loss::replay(loss.diagnostics());
+        let compiled = result?;
+        if loss.is_lossy() {
+            return Err(CardTextError::ParseError(format!(
+                "strict compilation rejected parse loss: {}",
+                loss.reasons_text()
+            )));
+        }
+        Ok(compiled)
+    }
+}
+
 /// Compiler-owned request shape for a parse/compile operation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CompilerCompileRequest<Context> {
@@ -338,7 +361,7 @@ impl CompilerFacade {
     where
         Backend: CompilerBackend<Context, Definition, SemanticDocument>,
     {
-        backend.compile(request)
+        request.policy.compile(|| backend.compile(request))
     }
 
     /// Canonical compiler-owned definition compiler.
@@ -627,7 +650,7 @@ mod tests {
     }
 
     #[test]
-    fn compile_definition_rejects_unsupported_line_fallback_even_when_allowed() {
+    fn compile_definition_rejects_unread_words_even_when_unsupported_is_allowed() {
         let facade = CompilerFacade::new();
         let builder = crate::cards::CardDefinitionBuilder::new(
             crate::ids::CardId::new(),
@@ -647,11 +670,10 @@ mod tests {
         assert!(
             matches!(
                 err,
-                CardTextError::UnsupportedLine(ref message)
-                    if message.contains("UnsupportedParserLine")
-                        || message.contains("without a semantic id")
+                CardTextError::ParseError(ref message)
+                    if message.contains("no reader reads") && message.contains("must not compile as a placeholder")
             ),
-            "expected unsupported fallback parse error, got {err:?}"
+            "expected whole-line coverage to reject the unsupported text, got {err:?}"
         );
     }
 
@@ -695,6 +717,47 @@ mod tests {
 
         assert_eq!(compiled.definition, "compiled:Draw two cards.");
         assert_eq!(analyzed, "Draw two cards.".len());
+    }
+
+    #[test]
+    fn strict_compilation_rejects_any_committed_loss_and_preserves_diagnostics() {
+        let lossy = || {
+            crate::parse_loss::record("future_recovery", "discarded operand");
+            Ok(())
+        };
+        let strict = CompilePolicy::default();
+        let err = strict.compile(lossy).unwrap_err();
+        assert!(err.to_string().contains("future_recovery: discarded operand"));
+
+        let (result, report) = crate::parse_loss::capture(|| strict.compile(lossy));
+        assert!(result.is_err());
+        assert_eq!(report.count(), 1);
+        assert_eq!(report.reasons_text(), "future_recovery: discarded operand");
+
+        let lenient = CompilePolicy { allow_unsupported: true };
+        let (result, report) = crate::parse_loss::capture(|| lenient.compile(lossy));
+        assert!(result.is_ok());
+        assert_eq!(report.count(), 1);
+    }
+
+    #[test]
+    fn strict_compilation_isolates_probes_and_keeps_primary_errors() {
+        let strict = CompilePolicy::default();
+        let (result, report) = crate::parse_loss::capture(|| {
+            crate::parse_loss::record("earlier_card", "unrelated");
+            strict.compile(|| {
+                let _ = crate::parse_loss::capture(|| crate::parse_loss::record("probe", "discarded"));
+                Ok(())
+            })
+        });
+        assert!(result.is_ok());
+        assert_eq!(report.reasons_text(), "earlier_card: unrelated");
+
+        let err = strict.compile::<()>(|| {
+            crate::parse_loss::record("recovery", "secondary");
+            Err(CardTextError::ParseError("invalid cost".into()))
+        }).unwrap_err();
+        assert!(matches!(err, CardTextError::ParseError(message) if message == "invalid cost"));
     }
 
     #[test]

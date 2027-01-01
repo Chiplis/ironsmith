@@ -41,7 +41,8 @@ without the face view must be refreshed before exporting.
 
 ## Full parser coverage
 
-The editor defaults to **Enforce full parser coverage**. The two legacy draft
+Card compilation rejects unclaimed words by default, including in the CLI and
+corpus tools. The editor defaults to **Enforce full parser coverage**. The two legacy draft
 fields travel together. An existing draft opts out only if both are false.
 Line enforcement includes the retained object-filter check. Filter-only
 enforcement remains available for debugging.
@@ -50,7 +51,7 @@ Run the same checks across all faces in an isolated database with
 
 ```sh
 scratch=$(mktemp -d)
-IRONSMITH_LINE_CLAIM_ENFORCE=1 cargo run --release -p ironsmith-tools \
+cargo run --release -p ironsmith-tools \
   --bin sync_card_status_db -- --cards cards.json --strict-only \
   --db-path "$scratch/coverage.sqlite3"
 ```

@@ -49,9 +49,14 @@ pub fn parse_text_with_annotations_lowered_with_facts_context(
     builder: CardDefinitionBuilder,
     text: String,
 ) -> Result<LoweredCardDocument, CardTextError> {
-    let (card, seed) = builder.split_face();
-    let parsed = crate::canonical_pipeline::parse_card_ast_with_context(context, card, text)?;
-    crate::lowering::lower_card_ast(&mut RuntimeCardAstMaterializer { seed: Some(seed) }, parsed)
+    let policy = crate::CompilePolicy {
+        allow_unsupported: context.features().allow_unsupported,
+    };
+    policy.compile(|| {
+        let (card, seed) = builder.split_face();
+        let parsed = crate::canonical_pipeline::parse_card_ast_with_context(context, card, text)?;
+        crate::lowering::lower_card_ast(&mut RuntimeCardAstMaterializer { seed: Some(seed) }, parsed)
+    })
 }
 
 /// Lowers a recognized card AST, starting from the definition seed its caller

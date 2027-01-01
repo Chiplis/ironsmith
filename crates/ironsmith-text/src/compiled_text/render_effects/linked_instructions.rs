@@ -172,6 +172,18 @@ pub(super) fn linked_instruction(effects: &[Effect]) -> Option<String> {
             with_indefinite_article(&removed.to_string())
         ));
     }
+    if let [one] = effects
+        && let Some(draw) = one.downcast_ref::<DrawCardsEffect>()
+        && draw.player == PlayerFilter::You
+        && let Value::TurnHistoryCount(ironsmith_core::TurnHistoryCount::PlayersLostLife(players)) =
+            draw.count.unhinted()
+    {
+        let players = describe_for_each_player_filter(players);
+        return Some(format!(
+            "Draw a card for each {} who lost life this turn",
+            strip_leading_article(&players)
+        ));
+    }
     if let [one] = effects {
         let e = structural_unwrap_render_wrappers(one);
         if let Some(branch) = e.downcast_ref::<ConditionalEffect>() {
@@ -244,8 +256,114 @@ fn mill_target(effects: &[Effect]) -> Option<String> {
     ))
 }
 
+fn declares_player_subject(effects: &[Effect]) -> bool {
+    let Some(seq) = effects
+        .last()
+        .and_then(|e| e.downcast_ref::<SequenceEffect>())
+    else {
+        return false;
+    };
+    let [declaration, actions] = seq.effects.as_slice() else {
+        return false;
+    };
+    let Some(target) = declaration.downcast_ref::<TargetOnlyEffect>() else {
+        return false;
+    };
+    let Some(actions) = actions.downcast_ref::<SequenceEffect>() else {
+        return false;
+    };
+    let Some(first) = actions.effects.first() else {
+        return false;
+    };
+    target.explicit_declaration
+        && target.chooser.is_none()
+        && matches!(&target.target, ChooseSpec::Target(t) if **t == ChooseSpec::Player(PlayerFilter::Any))
+        && (first.downcast_ref::<LoseLifeEffect>().is_some_and(|loss| {
+            matches!(&loss.player, ChooseSpec::Player(PlayerFilter::Target(_)))
+        }) || first
+            .downcast_ref::<DrawCardsEffect>()
+            .is_some_and(|draw| matches!(&draw.player, PlayerFilter::Target(_))))
+}
+
+fn shared_player_subject(def: &CardDefinition, s: &str) -> Option<String> {
+    if !s.contains("target player and target player ") {
+        return None;
+    }
+    let mut bodies = def
+        .spell_effect
+        .iter()
+        .map(|spell| spell.flattened_default_effects())
+        .chain(def.abilities.iter().filter_map(|a| match &a.kind {
+            AbilityKind::Activated(act) => Some(act.effects.flattened_default_effects()),
+            AbilityKind::Triggered(t) => Some(t.effects.flattened_default_effects()),
+            _ => None,
+        }));
+    if !bodies.any(declares_player_subject) {
+        return None;
+    }
+    for (intro, subject) in [("Choose ", "Target player"), ("choose ", "target player")] {
+        let prefix = format!("{intro}target player and target player ");
+        if let Some((head, tail)) = s.split_once(&prefix)
+            && (tail.starts_with("loses ") || tail.starts_with("draws "))
+        {
+            return Some(format!(
+                "{head}{subject}{}",
+                format!(" {tail}")
+                    .replace(" and that player mills ", " and mills ")
+                    .replace(" and that player loses ", " and loses ")
+            ));
+        }
+    }
+    None
+}
+
+// The default return wording assumes a graveyard. Only elide it when the
+// granted trigger's source can in fact move from exile.
+fn granted_return_from_exile(body: &[Effect]) -> Option<()> {
+    let gate = body.last()?.downcast_ref::<IfEffect>()?;
+    let grant = gate.then.first()?.downcast_ref::<ApplyContinuousEffect>()?;
+    let crate::continuous::Modification::AddAbilityGeneric(ability) =
+        grant.modification.as_ref()?
+    else {
+        return None;
+    };
+    let AbilityKind::Triggered(trigger) = &ability.kind else {
+        return None;
+    };
+    let branch = trigger
+        .effects
+        .flattened_default_effects()
+        .last()?
+        .downcast_ref::<IfEffect>()?;
+    let seq = branch.then.first()?.downcast_ref::<SequenceEffect>()?;
+    let movement = structural_unwrap_render_wrappers(seq.effects.first()?)
+        .downcast_ref::<MoveToZoneEffect>()?;
+    (movement.zone == Zone::Battlefield
+        && movement.target == ChooseSpec::Source
+        && movement.required_from_zones.contains(&Zone::Exile))
+    .then_some(())
+}
+
 // References whose antecedent is outside the individual resolution segment.
 pub(in crate::compiled_text) fn references(def: &CardDefinition, mut line: String) -> String {
+    if let Some(shared) = shared_player_subject(def, &line) {
+        line = shared;
+    }
+    if line.starts_with("Commander spells cost ")
+        && line.contains("for each time it's been cast from the command zone")
+        && def.abilities.iter().any(|a| {
+            let AbilityKind::Static(st) = &a.kind else {
+                return false;
+            };
+            st.compiled_model().is_some_and(|m| {
+                matches!(&m.payload,
+                ironsmith_core::StaticAbilityPayload::CostReduction(r)
+                if r.filter.is_commander && r.filter.owner == Some(PlayerFilter::You))
+            })
+        })
+    {
+        line = line.replacen("Commander spells cost ", "Your commander costs ", 1);
+    }
     if line.contains(" created with ")
         && trigger_bodies(def)
             .flatten()
@@ -335,6 +453,104 @@ pub(in crate::compiled_text) fn references(def: &CardDefinition, mut line: Strin
                         "any number of creatures you control:",
                     );
             }
+        }
+    }
+
+    // An open offer followed by one conditional counter. Each player's
+    // choice remains independent, even though the text says "any player".
+    if line.contains("each player may pay ") && trigger_bodies(def).any(|body| {
+        let [start, end]=body else {return false};
+        let Some(id)=start.downcast_ref::<WithIdEffect>() else {return false};
+        let Some(players)=id.effect.downcast_ref::<ForPlayersEffect>() else {return false};
+        let Some(gate)=end.downcast_ref::<IfEffect>() else {return false};
+        let [offer]=players.effects.as_slice() else {return false};
+        let Some(may)=offer.downcast_ref::<MayEffect>() else {return false};
+        players.filter==PlayerFilter::Any && players.sequential && gate.condition==id.id
+            && gate.predicate==EffectPredicate::Happened && gate.else_.is_empty()
+            && may.decider==Some(PlayerFilter::IteratedPlayer)
+            && matches!(may.effects.as_slice(),[action] if action.downcast_ref::<PayLifeEffect>().is_some_and(|p|p.player==ChooseSpec::Player(PlayerFilter::IteratedPlayer)))
+            && matches!(gate.then.as_slice(),[action] if action.downcast_ref::<CounterEffect>().is_some())
+    }) {
+        line=line.replace("each player may pay ", "any player may pay ")
+            .replace("half their life total life", "half their life");
+    }
+    // The sacrifice choice is bound to the same attachment host tagged
+    // at trigger time. A choice of any enchanted permanent would be wider.
+    if line.contains("sacrifices an enchanted ") && trigger_bodies(def).any(|body| {
+        let [bind, branch]=body else {return false};
+        let Some(host)=bind.downcast_ref::<TagAttachedToSourceEffect>() else {return false};
+        let Some(unless)=branch.downcast_ref::<UnlessActionEffect>() else {return false};
+        let [select, sac]=unless.alternative.as_slice() else {return false};
+        let Some(select)=select.downcast_ref::<ChooseObjectsEffect>() else {return false};
+        let Some(sac)=sac.downcast_ref::<crate::effects::zones::SacrificePlayerEffect>() else {return false};
+        select.count.is_single() && select.chooser==unless.player && sac.player==unless.player
+            && matches!(select.filter.tagged_constraints.as_slice(), [link] if link.tag==host.tag && link.relation==crate::filter::TaggedOpbjectRelation::IsTaggedObject)
+            && matches!(sac.filter.tagged_constraints.as_slice(), [link] if link.tag==select.tag && link.relation==crate::filter::TaggedOpbjectRelation::IsTaggedObject)
+    }) && let Some((lead,tail))=line.split_once("unless that player sacrifices an enchanted ")
+        && let Some((kind,end))=tail.split_once(" of their choice")
+        && !kind.contains(' ')
+    {
+        line=format!("{}unless they sacrifice that {kind}{end}",lead.replace("enchanted permanent's controller", &format!("enchanted {kind}'s controller")));
+    }
+
+    // A cast permission for a single exiled card can use a singular
+    // pronoun even when lowering represents the grant as a tagged loop.
+    if line.contains("exile up to one target ")
+        && line.contains("If a card was exiled this way,")
+        && line.contains("for each of those objects, copy it.")
+    {
+        line = line
+            .replace(
+                "If a card was exiled this way,",
+                "If a card is exiled this way,",
+            )
+            .replace(
+                "for each of those objects, copy it.",
+                "copy the exiled card.",
+            )
+            .replace("cast a copy of it ", "cast the copy ");
+    }
+    if line.contains("each other Aura and Equipment attached to ")
+        && line.contains(" creature has ")
+    {
+        if let Some((start, rest)) = line.split_once("each other Aura and Equipment attached to ")
+            && let Some((host, tail)) = rest.split_once('.')
+            && host == "this creature"
+        {
+            line = format!(
+                "{start}each Aura and Equipment attached to {host} other than {}.{tail}",
+                def.card.name
+            );
+        }
+    }
+    if line.contains("if this card is exiled,")
+        && line.contains("return this creature from your graveyard")
+        && let Some((_, intro)) = line.split_once("you may exile ")
+        && let Some((subject, _)) = intro.split_once(". If you do, the exiled card gains ")
+        && def.card.name.split(',').next() == Some(subject)
+        && trigger_bodies(def).any(|body| granted_return_from_exile(body).is_some())
+    {
+        // The source must still be in exile. Use the guard to refer to it
+        // throughout this granted ability and keep the local X binding.
+        line = line
+            .replace("the exiled card gains ", "it gains ")
+            .replace(
+                "if this card is exiled,",
+                &format!("if {subject} is exiled,"),
+            )
+            .replace(
+                "return this creature from your graveyard",
+                &format!("return {subject}"),
+            )
+            .replace(" on this creature", " on it");
+        if let Some((_, basis)) = line.rsplit_once(", where X is ")
+            && let Some((basis, _)) = basis.split_once('.')
+        {
+            line = line.replacen(
+                &format!("with {basis} +1/+1 counters"),
+                "with X +1/+1 counters",
+                1,
+            );
         }
     }
     let short = def.card.name.split(',').next().unwrap_or(&def.card.name);

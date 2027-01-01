@@ -417,7 +417,7 @@ fn debug_compiled_surface_lines(def: &CardDefinition) -> Vec<String> {
 
 /// Render the structured runtime model for debug/inspector use.
 pub fn debug_compiled_lines(def: &CardDefinition) -> Vec<String> {
-    debug_compiled_surface_lines(def)
+    subtype_case::lines(def, debug_compiled_surface_lines(def))
         .into_iter()
         .filter(|line| !ast_render::is_printed_line_boundary_sentinel(line))
         .map(restore_cleave_bracket_surface)
@@ -431,7 +431,8 @@ pub fn debug_compiled_lines(def: &CardDefinition) -> Vec<String> {
 /// check what a compiled model means.
 pub fn semantic_audit_lines(def: &CardDefinition) -> Vec<String> {
     normalize_common::with_audit_card_name(&def.card.name, || {
-        finish_compiled_sentences(def, ast_render::with_card_reference_scopes(def, || semantic_audit_lines_inner(def)))
+        let lines = ast_render::with_card_reference_scopes(def, || semantic_audit_lines_inner(def));
+        subtype_case::lines(def, finish_compiled_sentences(def, lines))
     })
 }
 
@@ -5401,6 +5402,7 @@ fn audit_static_subject_surface(line: &str, subject: &str, attached: Option<&str
 }
 
 mod sentence_grammar;
+mod subtype_case;
 
 // Resolve references across segments before grouping adjacent landcycling keywords.
 
@@ -5456,7 +5458,8 @@ pub fn compiled_text_lines(def: &CardDefinition) -> Vec<String> {
         .into_iter()
         .map(|line| display_audit_line_rephrasings(line, def))
         .collect();
-    prefix_attraction_visit_surface(def, append_typed_standard_reminder_lines(def, lines))
+    let lines = prefix_attraction_visit_surface(def, append_typed_standard_reminder_lines(def, lines));
+    subtype_case::lines(def, lines)
         .into_iter()
         .map(|line| {
             ironsmith_core::comma_surface::apply_comma_surfaces(
@@ -5736,7 +5739,8 @@ pub fn unprocessed_compiled_lines(def: &CardDefinition) -> Vec<String> {
         .collect();
     let lines = collapse_display_aftermath_expansion(finish_compiled_sentences(def, lines));
     let lines = collapse_display_keyword_loss_modes(lines);
-    prefix_attraction_visit_surface(def, append_typed_standard_reminder_lines(def, lines))
+    let lines = prefix_attraction_visit_surface(def, append_typed_standard_reminder_lines(def, lines));
+    subtype_case::lines(def, lines)
 }
 
 /// A card name's terminal `!` or `?` is part of the name, not a sentence
@@ -5829,6 +5833,10 @@ fn visit_effect_prints_its_ability_word(def: &CardDefinition) -> bool {
 
 /// Render a single ability using the same surface renderer as compiled oracle text.
 pub fn ability_surface_text(ability: &Ability) -> String {
+    subtype_case::ability(ability_surface_text_inner(ability))
+}
+
+fn ability_surface_text_inner(ability: &Ability) -> String {
     // An authored ability-word label retained on a conditional static
     // ("Threshold — This creature has flying as long as ...") prefixes the
     // rendered body regardless of the payload shape.

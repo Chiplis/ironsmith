@@ -1,7 +1,160 @@
 //! Sentence boundaries and anaphora shared by both compiled text surfaces.
 use super::*;
 
+// The declaration and the first action sometimes share their grammatical
+// subject. Keep later references to the already declared target.
+fn shared_subject(s: &str) -> Option<String> {
+    if let Some((cost, rest)) = s.split_once(": Choose target ")
+        && let Some((object, action)) = rest.split_once(" and this turn, when target ")
+        && !object.contains('.')
+        && action.starts_with(&format!("{object} attacks "))
+    {
+        return Some(format!(
+            "{cost}: This turn, when target {}",
+            action.replace("this turn and put ", "this turn and you put ")
+        ));
+    }
+    None
+}
+
+fn alternatives(s: &str) -> Option<String> {
+    // Factor a shared destination out of two independent optional returns.
+    if let Some((start, rest)) = s.split_once("return up to one ")
+        && let Some((first, second)) =
+            rest.split_once(" from your graveyard to your hand. Return up to one ")
+        && first.ends_with(" card")
+        && !first.contains('.')
+        && second.contains(" card from your graveyard to your hand")
+    {
+        return Some(format!(
+            "{start}return up to one {first} and up to one {second}"
+        ));
+    }
+    if let Some((start, rest)) = s.split_once("you gain life equal to ")
+        && let Some((amount, loss)) = rest.split_once(". Otherwise, you lose life equal to ")
+        && !amount.contains('.')
+        && let Some(end) = loss.strip_prefix(amount)
+        && end.starts_with('.')
+    {
+        return Some(format!(
+            "{}you gain life equal to {amount}. Otherwise, you lose that much life{end}",
+            start.replace(". Then if ", ". If ")
+        ));
+    }
+    if s.contains("search your library for a card.")
+        && s.contains("you may put that card onto the battlefield.")
+        && s.contains("If you don't put the card onto the battlefield, put it into your hand.")
+    {
+        return Some(s
+            .replace("If you don't put the card onto the battlefield, put it into your hand.",
+                "Otherwise, put that card into your hand.")
+            .replace("You search your library", "Search your library")
+            .replace("you may put that card onto", "you may put it onto"));
+    }
+    if let Some((start, rest)) = s.split_once("If you're the monarch, ")
+        && let Some((yes, no)) = rest.split_once(". Otherwise, ")
+        && !yes.contains('.')
+        && yes.starts_with("you may ")
+        && no.starts_with("you may ")
+    {
+        return Some(format!(
+            "{start}If you're the monarch, {yes}. If you're not the monarch, {no}"
+        ));
+    }
+    None
+}
+
+fn references(s: &str) -> Option<String> {
+    if s.contains("library for a card named ") {
+        return Some(
+            s.replace(" or a permanent named ", " or ")
+                .replace(" Or a Permanent Named ", " or "),
+        );
+    }
+    if s.contains("becomes the target of a spell") && !s.contains("spell or ability") {
+        return Some(
+            s.replace(
+                "counter it unless that source's controller",
+                "counter that spell unless its controller",
+            )
+            .replace("that source's controller", "that spell's controller"),
+        );
+    }
+    if s.contains("Target opponent reveals their hand.") {
+        return Some(s.replace(" card in that player's hand onto ", " card from it onto "));
+    }
+    if let Some((start, rest)) = s.split_once("You may This ")
+        && let Some((noun, action)) = rest.split_once(" assigns ")
+        && action.starts_with("its combat damage")
+        && !noun.contains(' ')
+    {
+        return Some(format!("{start}You may have this {noun} assign {action}"));
+    }
+    if let Some((start, rest)) = s.split_once("there is a ")
+        && start.contains("casts a spell, counter it if ")
+        && let Some((one, rest)) = rest.split_once(" with the same name as that spell in ")
+        && let Some((zone, rest)) = rest.split_once(" or there is a ")
+        && let Some((two, end)) = rest.split_once(" with the same name as it on ")
+    {
+        return Some(format!(
+            "{start}a {one} with the same name is in {zone} or a {two} with the same name is on {end}"
+        ));
+    }
+    if let Some((lead, rest)) = s.split_once(" cards of your library, then exile one of them ")
+        && let Some((how, rest)) = rest.split_once(". Put the rest ")
+        && let Some((bottom, rest)) =
+            rest.split_once(". You may cast that card for as long as it remains exiled ")
+        && !how.contains('.')
+        && !bottom.contains('.')
+    {
+        return Some(format!(
+            "{lead} cards of your library. Exile one {how} and put the rest {bottom}. For as long as it remains exiled, you may cast it {rest}"
+        ));
+    }
+    None
+}
+
 pub(super) fn polish(mut s: String) -> String {
+    if let Some(line) = shared_subject(&s)
+        .or_else(|| alternatives(&s))
+        .or_else(|| references(&s))
+    {
+        s = line;
+    }
+    if s.contains("can't be blocked by more than one creature") {
+        if let Some(body) = s.strip_prefix("Creatures you control can't be blocked by ") {
+            s = format!("Each creature you control can't be blocked by {body}");
+        } else if let Some(body) = s.strip_prefix("A creature you control ") {
+            s = format!("Each creature you control {body}");
+        } else {
+            s = s.replace(". A creature you control ", ". Each creature you control ");
+        }
+    }
+    if s.contains("creature") && s.contains(" is put into a graveyard from the battlefield or is put into exile from the battlefield,") {
+        s=s.replace(" is put into a graveyard from the battlefield or is put into exile from the battlefield,", " dies or is put into exile,")
+            .replace("Whenever creature with ", "Whenever a creature with ");
+    }
+    if s.starts_with("When ") && s.contains(" dies or this creature is put into exile while its ") {
+        s = s.replace(
+            " dies or this creature is put into exile while its ",
+            " dies or is put into exile while its ",
+        );
+    }
+    if s.contains("If you controlled it, return it to the battlefield tapped under your control.") {
+        s = s.replace("tapped under your control.", "tapped.");
+    }
+    if s.contains("deals combat damage to one of your opponents,") {
+        s = s
+            .replace(
+                "deals combat damage to one of your opponents,",
+                "deals combat damage to an opponent,",
+            )
+            .replace(
+                "the top card of their library",
+                "the top card of that player's library",
+            );
+    }
+
     // An object ceasing to be its own subtype is referred to by its
     // persistent kind, even when the outer ability names that subtype.
     if let Some((before, change)) = s.split_once("this Equipment becomes ")

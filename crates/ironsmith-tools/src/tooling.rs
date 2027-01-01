@@ -3091,6 +3091,8 @@ fn definition_from_payload(
         allow_unsupported,
     ) {
         Ok(definition) => definition,
+        // A strict result must cover the complete metadata-bearing input.
+        Err(err) if !allow_unsupported => return Err(err.to_string()),
         Err(parse_input_err) => {
             parse_trace::event(format!(
                 "payload compile: parse_input failed: {parse_input_err}; trying oracle text"
@@ -3478,6 +3480,93 @@ CardDefinition {
     }
 
     #[test]
+    fn strict_coverage_preserves_named_grantor() {
+        let oracle = r#"Enchant creature
+Enchanted creature can't attack or block and has "{5}: Trial Witness's controller sacrifices it and draws a card. Activate only as a sorcery.""#;
+        let payload = registry_payload(&serde_json::json!({
+            "name": "Trial Witness", "type_line": "Enchantment — Aura", "oracle_text": oracle
+        })).unwrap();
+        let snapshot = compile_strict_snapshot_from_payload(&payload);
+        assert_eq!(snapshot.parse_status, ParseStatus::StrictCompiled, "{:?}", snapshot.parse_error);
+        assert_eq!(snapshot.compiled_text.as_deref(), Some(oracle));
+        assert_eq!(snapshot.semantic_similarity_score, Some(1.0));
+        assert_eq!(snapshot.presentation_dependent_lines, 0);
+    }
+
+    #[test]
+    #[ignore = "requires the local cards.json corpus"]
+    fn strict_coverage_preserves_both_corpus_scores() {
+        let cases = [
+            ("Hold for Ransom", 1f32, 1f32),
+            ("Bogbrew Witch", 1f32, 1f32),
+            ("Dragonstorm Forecaster", 1f32, 1f32),
+            ("Sheoldred's Restoration", 1f32, 1f32),
+            ("Druidic Ritual", 1f32, 1f32),
+            ("Temporal Extortion", 1f32, 1f32),
+            ("Kaito, Bane of Nightmares", 0.998032689f32, 0.998032689f32),
+            ("Massimo, the Magician", 1f32, 1f32),
+            ("Eumidian Wastewaker", 1f32, 1f32),
+            ("Dash Hopes", 1f32, 1f32),
+            ("Fecund Greenshell", 1f32, 1f32),
+            ("Familiar Ground", 1f32, 1f32),
+            ("Court of Vantress", 1f32, 1f32),
+            ("Challenger Troll", 1f32, 1f32),
+            ("Blood-Chin Fanatic", 1f32, 1f32),
+            ("Syr Vondam, Sunstar Exemplar", 1f32, 1f32),
+            ("Athreos, Shroud-Veiled", 1f32, 1f32),
+            ("Bazaar of Wonders", 1f32, 1f32),
+            ("Lich Lord of Unx", 1f32, 1f32),
+            ("Dying Wish", 1f32, 1f32),
+            ("Treasure Chest", 1f32, 1f32),
+            ("Treacherous Urge", 1f32, 1f32),
+            ("Animal Friend", 1f32, 1f32),
+            ("Drop of Honey", 1f32, 1f32),
+            ("Porphyry Nodes", 1f32, 1f32),
+            ("Pact of the Serpent", 1f32, 1f32),
+            ("Forsaken Wastes", 1f32, 1f32),
+            ("Reality Smasher", 1f32, 1f32),
+            ("Myth Unbound", 1f32, 1f32),
+            ("Tezzeret, Agent of Bolas", 1f32, 1f32),
+            ("Delif's Cube", 1f32, 1f32),
+            ("Gurzigost", 1f32, 1f32),
+            ("Cosima, God of the Voyage // The Omenkeel", 1f32, 1f32),
+            ("Michelangelo, Mutant BFF", 1f32, 1f32),
+            ("Vivien, Champion of the Wilds", 1f32, 1f32),
+            ("Battlefront Krushok", 1f32, 1f32),
+            ("Unyielding Gatekeeper", 1f32, 1f32),
+            ("Yuan Shao, the Indecisive", 1f32, 1f32),
+            ("Flopsie, Bumi's Buddy", 1f32, 1f32),
+            ("Machine God's Effigy", 0.993426204f32, 1f32),
+            ("Curse Artifact", 0.998002648f32, 0.998002648f32),
+            ("Etrata, Deadly Fugitive", 1f32, 1f32),
+            // Subtype-changing copies and explicit move-result references
+            // must keep their longer wording on both surfaces.
+            ("Imposter Mech", 1f32, 1f32),
+            ("Parcelbeast", 1f32, 1f32),
+            ("Risen Reef", 1f32, 1f32),
+            ("Scholar of New Horizons", 1f32, 1f32),
+            ("Skyclave Aerialist // Skyclave Invader", 1f32, 1f32),
+            ("Wickerfolk Thresher", 1f32, 1f32),
+        ];
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../cards.json");
+        let names = cases.iter().map(|(name, _, _)| name.to_string()).collect::<Vec<_>>();
+        let cards = load_card_payloads_by_names(path, &names).unwrap();
+        for (name, semantic, display) in cases {
+            for payload in &cards[&normalize_lookup_name(name)] {
+                let result = compile_strict_snapshot_from_payload(payload);
+                assert_eq!(result.parse_status, ParseStatus::StrictCompiled,
+                    "{name} failed with {:?}", result.parse_error);
+                assert!(!result.parse_lossy, "{name}");
+                assert_eq!(result.presentation_dependent_lines, 0, "{name}");
+                assert!(result.semantic_similarity_score >= Some(semantic),
+                    "{name} scored {:?} on audit", result.semantic_similarity_score);
+                assert!(result.display_similarity_score >= Some(display),
+                    "{name} scored {:?} on display", result.display_similarity_score);
+            }
+        }
+    }
+
+    #[test]
     fn snapshot_policy_strict_only_preserves_supported_results() {
         let payload = lightning_bolt_payload();
         let strict = compile_strict_snapshot_from_payload(&payload);
@@ -3573,6 +3662,67 @@ CardDefinition {
         assert_eq!(policies, vec![false]);
         assert_eq!(strict.status, ParseStatus::StrictCompiled);
         assert!(!strict.parse_loss.is_lossy());
+    }
+
+    #[test]
+    #[ignore = "requires the local cards.json corpus"]
+    fn strict_payload_preserves_metadata_and_has_no_recovery_diagnostics() {
+        let names = [
+            "Halfdane",
+            "Jill, Shiva's Dominant // Shiva, Warden of Ice",
+            "Keranos, God of Storms",
+            "Massacre Girl",
+            "Mirror Universe Intrusion",
+            "Márton Stromgald",
+            "Terra, Magical Adept // Esper Terra",
+            "U.S.Agent, John Walker",
+            "U.S.S. Prometheus, Prototype",
+            "Zenos yae Galvus // Shinryu, Transcendent Rival",
+        ].map(String::from);
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../cards.json");
+        let cards = load_card_payloads_by_names(path, &names).unwrap();
+        let mut faces = 0;
+        for name in &names {
+            for payload in &cards[&normalize_lookup_name(name)] {
+                let result = parse_card_payload(payload, false);
+                assert_eq!(result.status, ParseStatus::StrictCompiled,
+                    "{} failed with {:?}", payload.name, result.parse_error);
+                assert!(!result.parse_loss.is_lossy(), "{}: {:?}", payload.name, result.parse_loss);
+                let card = result.definition.unwrap().card;
+                assert!(!card.card_types.is_empty(), "missing types for {}", payload.name);
+                if payload.parse_input.lines().any(|line| line.starts_with("Mana cost: {")) {
+                    assert!(card.mana_cost.is_some(), "missing mana cost for {}", payload.name);
+                }
+                faces += 1;
+            }
+        }
+        assert_eq!(faces, 13);
+    }
+
+    #[test]
+    fn strict_echo_reads_its_own_source_prefix() {
+        let payload = registry_payload(&serde_json::json!({
+            "name": "Echo Witness",
+            "type_line": "Creature — Hellion",
+            "oracle_text": "This creature has echo {X}, where X is your life total."
+        })).unwrap();
+        let snapshot = compile_strict_snapshot_from_payload(&payload);
+        assert_eq!(snapshot.parse_status, ParseStatus::StrictCompiled, "{:?}", snapshot.parse_error);
+        assert!(!snapshot.parse_lossy);
+        assert_eq!(snapshot.semantic_similarity_score, Some(1.0));
+        assert_eq!(snapshot.display_similarity_score, Some(1.0));
+    }
+
+    #[test]
+    fn strict_payload_rejects_invalid_metadata_even_with_valid_rules() {
+        let mut payload = lightning_bolt_payload();
+        payload.parse_input = format!("Color indicator: octarine\n{}", payload.parse_input);
+        let strict = compile_strict_snapshot_from_payload(&payload);
+        assert_eq!(strict.parse_status, ParseStatus::ParseFailed);
+        assert!(!strict.parse_lossy);
+        assert!(compile_runtime_definition_from_payload(&payload).is_err());
+        let recovered = parse_card_payload(&payload, true);
+        assert!(recovered.parse_loss.reasons_text().contains("oracle_only_fallback"));
     }
 
     #[test]
@@ -3759,10 +3909,10 @@ CardDefinition {
             raw_oracle_text: "Whenever one or more cards are put into exile during your turn, put a +1/+1 counter on this creature. This ability triggers only once each turn.".to_string(),
             metadata_lines: vec![
                 "Mana cost: {W}".to_string(),
-                "Type: Creature - Spirit Dog".to_string(),
+                "Type: Creature — Spirit Dog".to_string(),
                 "Power/Toughness: 1/1".to_string(),
             ],
-            parse_input: "Mana cost: {W}\nType: Creature - Spirit Dog\nPower/Toughness: 1/1\nWhenever one or more cards are put into exile during your turn, put a +1/+1 counter on this creature. This ability triggers only once each turn.".to_string(),
+            parse_input: "Mana cost: {W}\nType: Creature — Spirit Dog\nPower/Toughness: 1/1\nWhenever one or more cards are put into exile during your turn, put a +1/+1 counter on this creature. This ability triggers only once each turn.".to_string(),
             other_face_name: None,
             linked_face_layout: None,
         }
@@ -3935,7 +4085,17 @@ CardDefinition {
 
     #[test]
     fn snapshot_strictly_compiles_stonebinders_familiar() {
-        let snapshot = compile_snapshot_from_payload(&stonebinders_familiar_payload());
+        let payload = stonebinders_familiar_payload();
+        // A malformed type separator previously passed by dropping the
+        // entire metadata block and compiling only the trigger.
+        let mut malformed = payload.clone();
+        malformed.parse_input = payload.parse_input.replace(" — ", " - ");
+        let rejected = compile_strict_snapshot_from_payload(&malformed);
+        assert_eq!(rejected.parse_status, ParseStatus::ParseFailed);
+        assert!(rejected.parse_error.as_deref().unwrap().contains("type-line"));
+
+        let snapshot = compile_snapshot_from_payload(&payload);
+        assert!(!snapshot.parse_lossy, "{}", snapshot.parse_loss_reasons);
 
         assert_eq!(snapshot.parse_status, ParseStatus::StrictCompiled);
         let compiled = snapshot

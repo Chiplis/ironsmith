@@ -538,6 +538,7 @@ struct SharedDeclineFallback {
     primary: String,
     fallback: String,
     battlefield_tag: Option<TagKey>,
+    direct_move: bool,
     predicate: EffectPredicate,
     declined_cast: Option<(TagKey, &'static str)>,
 }
@@ -613,6 +614,7 @@ fn describe_shared_decline_fallback(
         primary: describe_branch(std::slice::from_ref(primary))?,
         fallback: false_branch,
         battlefield_tag,
+        direct_move: matches!(may.effects.as_slice(), [e] if e.downcast_ref::<crate::effects::MoveToZoneEffect>().is_some()),
         predicate: if_effect.predicate.clone(),
         declined_cast,
     })
@@ -703,6 +705,16 @@ fn describe_observed_conditional(
             let land_card = filters
                 .iter()
                 .all(|filter| filter.card_types.as_slice() == [CardType::Land]);
+            // A direct move shares the same alternative for a nonmatch
+            // and a declined offer. An explicitly tagged move has its own
+            // result reference ("if you don't put the card ...").
+            if land_card
+                && shared.fallback == "put it into your hand"
+                && shared.direct_move
+            {
+                let primary = normalize_optional_battlefield_reference(shared.primary, "it");
+                return Some(format!("{condition_prefix}, {primary}. Otherwise, {}", shared.fallback));
+            }
             let fallback_reference = if land_card { "the card" } else { "it" };
             return describe_was_declined_battlefield_fallback(
                 shared,
