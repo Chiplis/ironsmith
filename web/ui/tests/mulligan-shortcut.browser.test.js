@@ -15,18 +15,22 @@ test('Mulligan uses 0 and action shortcut badges retain the small End turn size'
     const endHint = page.locator('.decision-phase-pass .priority-shortcut-hint');
     await endHint.waitFor();
     const endSize = await endHint.evaluate(node => getComputedStyle(node).fontSize);
-    assert.equal(endSize, '10px');
+    assert.equal(endSize, '8px');
     await page.goto(`${url}&mulligan`);
     const mulligan = page.getByRole('button', { name: 'Mulligan', exact: true });
     await mulligan.waitFor();
     const keep = page.getByRole('button', { name: 'Keep hand', exact: true });
     const keepBox = await keep.boundingBox();
     const mulliganBox = await mulligan.boundingBox();
-    assert.equal(mulliganBox.y, keepBox.y, 'Keep hand and Mulligan must share the row');
+    assert.ok(mulliganBox.y >= keepBox.y + keepBox.height, 'Mulligan sits below Keep hand');
     assert.ok(mulliganBox.y + mulliganBox.height <= page.viewportSize().height);
-    const fill = button => getComputedStyle(button).backgroundImage;
+    const fill = button => getComputedStyle(button).backgroundColor;
     assert.notEqual(await mulligan.evaluate(fill), await keep.evaluate(fill));
-    const hint = page.locator('.action-strip-command-region').filter({ has: mulligan }).locator('kbd');
+    const region = page.locator('.action-strip-main-region').filter({ has: mulligan });
+    const hint = region.locator('kbd');
+    for (const node of [region.locator('.action-strip-main-title-text'), hint]) {
+      assert.equal(await node.evaluate(el => getComputedStyle(el).color), 'rgb(255, 255, 255)');
+    }
     assert.equal(await hint.textContent(), '0');
     for (const badge of await page.locator('.action-strip-main-title-row kbd').all()) {
       assert.equal(await badge.evaluate(node => getComputedStyle(node).fontSize), endSize);

@@ -1755,7 +1755,7 @@ impl WasmGame {
         }
     }
 
-    fn command_to_response(
+    pub(super) fn command_to_response(
         &self,
         ctx: &DecisionContext,
         command: UiCommand,
@@ -2047,6 +2047,17 @@ impl WasmGame {
                 payment_disclosure_error("opened exile play requires one selected option")
             })?;
             return Ok(PriorityResponse::ExilePlayChoice(choice));
+        }
+        if self.priority_state.pending_cast.as_ref().is_some_and(|pending| {
+            pending.stage == CastStage::ChoosingX
+                && options.source == Some(pending.spell_id)
+                && options.player == pending.caster
+        }) {
+            let [value] = option_indices.as_slice() else {
+                return Err(JsValue::from_str("Choose one value of X"));
+            };
+            return Ok(PriorityResponse::XValue(u32::try_from(*value)
+                .map_err(|_| JsValue::from_str("X is out of range"))?));
         }
         if self.priority_state.pending_method_selection.is_some() {
             let choice = option_indices.first().copied().ok_or_else(|| {

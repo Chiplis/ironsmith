@@ -59,6 +59,7 @@ pub fn parse_exile_segment_tokens(
             && words[0] == "exile"
             && words[1..] == *crate::preprocess::GRANTING_SOURCE_SURFACE_WORDS
         {
+            crate::word_claims::claim_tokens(tokens);
             let mut filter = crate::target::ObjectFilter::tagged(
                 crate::tag::CompilerReferenceTag::GrantingSource.key(),
             );

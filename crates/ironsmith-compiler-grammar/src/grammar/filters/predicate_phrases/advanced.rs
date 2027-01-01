@@ -4036,6 +4036,8 @@ fn parse_target_was_cast_for_named_cost_shape(tokens: &[OwnedLexToken]) -> Optio
         _ => return None,
     };
     let keyword = match rest {
+        // "If it emerged" tests the entering object's casting receipt.
+        ["emerged"] if triggering_object => "emerge",
         ["was", "cast", "for", "its", keyword, "cost"] => *keyword,
         ["was", "cast", "using", keyword] if !triggering_object => *keyword,
         _ => return None,

@@ -18,6 +18,7 @@ pub type Hook = std::rc::Rc<
 >;
 #[derive(Clone)]
 pub struct Port {
+    pub scratch: bool,
     pub tactical_costs: bool,
     pub observation: Option<std::rc::Rc<std::cell::Cell<Observation>>>,
     pub hook: Hook,
@@ -127,6 +128,11 @@ impl Port {
         let mut items = vec![];
         for v in &self.safe {
             let item = match *v {
+                SpecialAction(ironsmith::special_actions::SpecialAction::Suspend { card_id })
+                    if self.scratch =>
+                {
+                    Item::CastVia(card_id, 248)
+                }
                 PassPriority => Item::Pass,
                 PlayLand { land_id } => Item::Land(land_id),
                 CastSpell {
@@ -171,7 +177,8 @@ impl Port {
                     ability_index,
                 } if self.expanded[c.player.index()]
                     && ability_index <= 254
-                    && (g.battlefield.contains(&source)
+                    && (self.scratch
+                        || g.battlefield.contains(&source)
                         || (self.tactical_costs
                             && g.players[c.player.index()].hand.contains(&source))) =>
                 {
@@ -183,6 +190,14 @@ impl Port {
                 items.push(item);
                 options.push(v)
             }
+        }
+        if self.scratch {
+            assert_eq!(
+                options.len(),
+                self.safe.len(),
+                "unsupported priority {:?}",
+                self.safe
+            );
         }
         let b = options.iter().position(|v| *v == base)?;
         let i = self.pick(g, l, c.player, None, &items, b);
@@ -427,6 +442,9 @@ impl Port {
             {
                 return next;
             }
+            if self.scratch {
+                assert_eq!(next, old, "invalid attack");
+            }
             return old;
         }
         let mut plans = crate::plans::attacks(c, old);
@@ -487,23 +505,42 @@ impl Port {
                     if next.iter().any(|b| b.blocker == id) {
                         continue;
                     }
+                    let min = if self.scratch {
+                        c.blocker_options
+                            .iter()
+                            .find(|o| o.attacker == attacker)
+                            .unwrap()
+                            .min_blockers
+                    } else {
+                        0
+                    };
+                    let have = next.iter().filter(|b| b.blocking == attacker).count();
+                    let left = offered.iter().skip_while(|&&x| x != choice).filter(|x| matches!(x,Item::Block(i,Some(a)) if *a==attacker && !next.iter().any(|b| b.blocker==*i))).count();
+                    let strict = self.scratch;
+                    if strict && have + left < min {
+                        continue;
+                    }
                     let base = old
                         .iter()
                         .any(|b| b.blocker == id && b.blocking == attacker);
-                    let pick = (self.hook)(
-                        g,
-                        l,
-                        c.player,
-                        None,
-                        &[Item::Block(id, None), choice],
-                        base as usize,
-                        Some(Sequence {
-                            offered: &offered,
-                            prior: &prior,
-                            min: 0,
-                            max: offered.len(),
-                        }),
-                    );
+                    let pick = if strict && have > 0 && have + left == min {
+                        1
+                    } else {
+                        (self.hook)(
+                            g,
+                            l,
+                            c.player,
+                            None,
+                            &[Item::Block(id, None), choice],
+                            base as usize,
+                            Some(Sequence {
+                                offered: &offered,
+                                prior: &prior,
+                                min: 0,
+                                max: offered.len(),
+                            }),
+                        )
+                    };
                     if pick == 1 {
                         prior.push(choice);
                         next.push(ironsmith::decision::BlockerDeclaration {
@@ -524,6 +561,9 @@ impl Port {
                 {
                     next
                 } else {
+                    if self.scratch {
+                        assert_eq!(next, old, "invalid block");
+                    }
                     old
                 };
             }
@@ -636,6 +676,7 @@ mod tests {
         let decks = [crate::deck(true), crate::deck(false)];
         let (g, l) = crate::deal_format(17, &decks, "legacy");
         let p = Port {
+            scratch: false,
             tactical_costs: false,
             hook: std::rc::Rc::new(stop),
             full: true,

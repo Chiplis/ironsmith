@@ -1,3 +1,5 @@
+import { fullCoverageEnabled } from '../src/lib/custom-card-draft.js';
+
 // Shape the existing single-face draft grammar for the standalone compiler.
 // Token attachments still use the full custom-card compiler until its artifact
 // interface can transport them without losing their definitions.
@@ -11,7 +13,7 @@ export function showcaseArtifactInput(draft) {
  if(face.defense!=null)lines.push(`Defense: ${face.defense}`);
  if(face.colorIndicator?.length)lines.push(`Color indicator: ${face.colorIndicator.join(', ')}`);
  return {name:face.name,text:[...lines,face.oracleText].join('\n'),localId:1,
-  enforceFilterClaims:draft.enforceFilterClaims!==false,enforceLineClaims:draft.enforceLineClaims!==false,
+  enforceFilterClaims:fullCoverageEnabled(draft),enforceLineClaims:fullCoverageEnabled(draft),
   customKeywordIdentities:face.customKeywordIdentities||[],customKeywordPayments:face.customKeywordPayments||[],
   customKeywordCounterDefinitions:face.customKeywordCounterDefinitions||[],customSubtypes:draft.customSubtypes||[],suppliedCardDefinitions:draft.suppliedCardDefinitions||[]};
 }

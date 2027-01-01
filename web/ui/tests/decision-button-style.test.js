@@ -11,7 +11,7 @@ const players = [
   { id: 1, name: "Bob" },
 ];
 
-test("decision button uses the turn owner’s accent while the local player has priority", () => {
+test("decision button uses the local accent with priority on another turn", () => {
   const state = {
     players,
     perspective: 0,
@@ -20,11 +20,19 @@ test("decision button uses the turn owner’s accent while the local player has 
   };
   const decision = { kind: "priority", player: 0 };
 
-  assert.equal(decisionButtonPlayerId(state, decision), 1);
+  assert.equal(decisionButtonPlayerId(state, decision), 0);
   const { style, isLocal } = useDecisionButtonAccent(state, decision);
   assert.equal(isLocal, true);
+  assert.equal(style["--decision-main-accent"], "#4da3ff");
+  assert.equal(style["--decision-main-rgb"], "77, 163, 255");
+});
+
+test("waiting on our turn uses the priority player's muted accent", () => {
+  const state = { players, perspective: 0, active_player: 0, priority_player: 1 };
+  const { style, isLocal } = useDecisionButtonAccent(state);
+  assert.equal(isLocal, false);
   assert.equal(style["--decision-main-accent"], "#ff3b30");
-  assert.equal(style["--decision-main-rgb"], "255, 59, 48");
+  assert.equal(decisionButtonPlayerId(state, { kind: "targets", player: 0 }), 0);
 });
 
 test("decision button falls back to the local accent during phase transitions", () => {

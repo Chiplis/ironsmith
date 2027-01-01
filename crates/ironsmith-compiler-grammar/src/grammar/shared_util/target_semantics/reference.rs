@@ -212,6 +212,7 @@ pub fn parse_target_phrase_inner(tokens: &[OwnedLexToken]) -> Result<TargetAst, 
     // The card's own name inside an ability its Equipment or Aura grants:
     // the object that granted the ability, not the ability's source.
     if token_words.as_slice() == crate::preprocess::GRANTING_SOURCE_SURFACE_WORDS {
+        crate::word_claims::claim_tokens(tokens);
         return Ok(TargetAst::Tagged(
             crate::tag::CompilerReferenceTag::GrantingSource.bind(),
             token_slice_span(tokens),

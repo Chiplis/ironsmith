@@ -66,23 +66,8 @@
 @keyframes priority-hold-drain { 0%, 10% { clip-path: inset(0 0 0 0); } 95%, 100% { clip-path: inset(100% 0 0 0); } }
 @media (prefers-reduced-motion: reduce) { .priority-hold-window-fill { animation-timing-function: steps(1, end); } }
 
-/* A single phase row for every player; the legend names each dot color
-   and carries the turn and priority cues. */
-/* The legend stacks the players vertically, left of the Untap icon. */
 .phase-track-body { position: relative; display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
-/* Anchored to the mana symbols' x; measured in PhaseTrack. */
-.phase-track-legend[data-anchored="true"] { position: absolute; top: 0; left: var(--phase-legend-left, 0px); padding-left: 0; }
-.topbar-phase-shell:has(.phase-track-legend[data-anchored="true"]) { overflow: visible !important; }
 .phase-track-tracks { display: flex; flex-direction: column; gap: 3px; flex: 1 1 auto; min-width: 0; }
-.phase-track-legend { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; flex: 0 0 auto; max-width: 140px; min-width: 0; margin: 0; padding: 0 0 0 8px; list-style: none; font-size: 11px; line-height: 1.25; color: #c9b4e6; }
-.phase-track-legend-player { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
-.phase-track-legend-dot { flex: 0 0 auto; width: 7px; height: 7px; border-radius: 50%; background: var(--stop-accent, #4da3ff); }
-.phase-track-player-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 450; }
-.phase-track-legend-player[data-active-turn="true"] .phase-track-player-name { font-weight: 850; }
-.phase-track-legend-player[data-has-priority="true"] .phase-track-player-name { color: #8ae4ac; }
-.phase-track-turn-cue, .phase-track-priority-cue { font-size: 9px; text-transform: uppercase; letter-spacing: .07em; }
-.phase-track-turn-cue { color: #f6d64a; }
-.phase-track-priority-cue { color: #8ae4ac; }
 .phase-track-group--players .phase-track-stop-icon { width: 14px; height: 14px; flex-basis: 14px; }
 /* The current phase or step is the one icon filled white. */
 .phase-track-group--players .phase-track--sequence .phase-track-cell[data-phase-active="true"] .phase-track-stop-icon { stroke: #ffffff; fill: #ffffff; filter: drop-shadow(0 0 3px #ffffffaa); outline: none; }
@@ -123,8 +108,8 @@
 /* Leave the brand lane free beside the shared turn sequence. */
 @media (min-width: 721px) {
   .table-shell.table-shell[data-focused-hud="true"] > .table-phase-divider > .topbar-phase-shell:has(.phase-track-group--players) {
-    /* The seat names stand at the strip's left edge, before Untap. */
-    --seat-names-lane: clamp(24px, 5vw, 76px);
+    /* The stop key and seat names stand at the screen's left edge. */
+    --seat-names-lane: 14px;
     width: calc(100% - var(--middle-brand-width, 121px) - var(--seat-names-lane) - 40px) !important;
     margin-left: var(--seat-names-lane) !important;
     margin-right: 0 !important;
@@ -153,9 +138,6 @@
    an entire battlefield. Keep each sequence centered in its player's lane. */
 @media (min-width: 1440px) {
   .phase-track-group--players { --phase-stop-size: clamp(20px, 1vw, 28px); }
-  .topbar-phase-shell .phase-track-group--players .phase-track-body {
-    width: 100%; max-width: 1050px; margin-inline: auto;
-  }
   .phase-track-group--players .phase-track-stop-icon {
     width: var(--phase-stop-size); height: var(--phase-stop-size);
     flex-basis: var(--phase-stop-size); translate: none;
@@ -185,43 +167,13 @@
 .phase-track-combat-toggle:hover { background: #ffffff18; }
 .phase-track-combat-toggle:focus-visible { outline: 1px solid #ffffff; outline-offset: 1px; }
 .phase-track-group--players .phase-track-combat-toggle[aria-pressed="true"] .phase-track-stop-icon {
-  stroke: #ffffff; filter: drop-shadow(0 0 3px #ffffffcc);
+  stroke: #ffffff; filter: none;
 }
 
-/* Legend for the stop dots, right of the phase strip. Each row is a sample
-   dot followed by what that dot state means. */
-.phase-track-stop-legend {
-  display: flex; flex-direction: column; justify-content: center; gap: 3px; flex: 0 0 auto;
-  align-self: flex-start; margin: 0 0 0 14px; padding: 2px 0 2px 12px; list-style: none;
-  border-left: 1px solid #ffffff1f; color: #c9b4e6; font-size: 10px; line-height: 1.15; white-space: nowrap;
-  pointer-events: auto; cursor: help;
-}
-.phase-track-stop-legend-row { display: flex; align-items: center; gap: 7px; }
-.phase-track-stop-legend-sample { display: flex; flex-direction: column; align-items: center; gap: 1px; width: 30px; }
-.phase-track-stop-legend-dot {
-  box-sizing: border-box; width: 8px; height: 8px; border-radius: 50%;
-  border: 1.5px solid var(--stop-accent, #4da3ff); background: transparent;
-}
-.phase-track-stop-legend-dot[data-stop="can_act"] { background: var(--stop-accent, #4da3ff); box-shadow: 0 0 3px var(--stop-accent, #4da3ff); }
-.phase-track-stop-legend-meaning { color: #e6dcf5; }
-/* The legend's slot also hosts the tutorial: a fixed-width box right of the
-   strip, so swapping the legend for tutorial text never moves the phases. */
 .phase-track-aside {
   position: relative; display: flex; align-items: flex-start; gap: 10px; flex: 0 0 auto; align-self: stretch;
   box-sizing: border-box; width: clamp(214px, 20vw, 288px); margin: 0 0 0 14px; padding: 2px 0 2px 12px;
   pointer-events: auto;
-}
-.phase-track-aside .phase-track-stop-legend { margin: 0; padding: 0; border-left: 0; align-self: auto; }
-/* The three rows spread evenly over the phase strip's own height (the slot
-   also spans the combat steps' row beneath it), so they centre on the band. */
-.phase-track-aside[data-mode="legend"] { padding-top: 0; padding-bottom: 0; }
-.phase-track-guide {
-  display: flex; align-items: center; gap: 16px; flex: none;
-  height: var(--phase-strip-height, 57px);
-  width: max(100%, calc(var(--phase-aside-reserve, 0px) - var(--middle-brand-width, 121px) - 42px));
-}
-.phase-track-guide .phase-track-stop-legend {
-  height: 100%; justify-content: space-evenly; gap: 0;
 }
 @media (min-width: 1101px) and (max-width: 1439px) {
   .phase-track-aside { width: 332px; }
@@ -274,8 +226,119 @@
 .tutorial-action:focus-visible { outline: 1px solid var(--flat-ink-bright); outline-offset: 1px; }
 .tutorial-action[data-primary="true"] { border-color: transparent; background: var(--action-main); color: #fff; }
 .tutorial-action[data-primary="true"]:hover:not(:disabled) { background: color-mix(in srgb, var(--action-main) 85%, white); }
-/* Narrow strips drop the legend and its slot; the tutorial still opens there. */
+
+/* A hairline connects the phase icons without covering the table. The combat
+   row uses the same columns but stops one cell short at either end. */
+.table-phase-divider .phase-track-group--players {
+  --phase-coin: clamp(23.2px, 1.92vw, 30.4px);
+  --phase-text-shadow: 0 1px 2px #101210, 0 0 5px #101210b3;
+}
+.table-phase-divider .phase-track-body { width: 100%; gap: 12px; }
+.table-phase-divider .phase-track-body:has(.phase-stop-key):not(:has(.phase-track-aside)) {
+  justify-content: center;
+  gap: clamp(20px, 4vw, 76px);
+}
+.table-phase-divider .phase-track-body:not(:has(.phase-track-aside)) .phase-track-tracks {
+  max-width: 840px;
+}
+.phase-stop-key {
+  display: grid;
+  align-content: center;
+  flex: none;
+  min-height: calc(var(--phase-coin) + 34px);
+  gap: 3px;
+  color: #fff6dc;
+  font: 600 13px/1.2 var(--ironsmith-ui-font, system-ui);
+  text-shadow: var(--phase-text-shadow);
+  cursor: help;
+}
+.phase-stop-key span { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+.phase-stop-key span::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #202728;
+  border: 1.5px solid #fff6dc;
+  box-shadow: 0 0 0 1px #191d1bda;
+}
+.phase-stop-key [data-stop="can_act"]::before { background: #fff6dc; }
+.phase-track-body:has(.phase-track-aside) .phase-stop-key { display: none; }
+
+.table-phase-divider .phase-track-steps {
+  position: relative;
+  isolation: isolate;
+  padding-top: 5px;
+}
+.table-phase-divider .phase-track-steps::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: calc(var(--phase-coin) / 2 + 5px);
+  inset-inline: 6.25%;
+  height: 1px;
+  background: #f2d797a6;
+  pointer-events: none;
+}
+.table-phase-divider .phase-track--combat .phase-track-steps::before { inset-inline: 18.75%; }
+.table-phase-divider .phase-track-cell { overflow: visible; }
+.table-phase-divider .phase-track-cell::after { display: none; }
+.table-phase-divider .phase-track-tracks { gap: 6px; }
+.table-shell[data-focused-hud="true"] > .table-phase-divider .phase-track-group--players .phase-track-stop-button {
+  gap: 3px;
+}
+.table-phase-divider .phase-medallion {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--phase-coin);
+  height: var(--phase-coin);
+  margin: 0;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid #d4c498;
+  color: #f5eddc;
+  background: #202728;
+}
+.table-phase-divider .phase-medallion .phase-track-stop-icon {
+  width: 56%;
+  height: 56%;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  filter: none;
+}
+.table-phase-divider .phase-track-cell[data-phase-complete="true"] .phase-medallion {
+  color: #b9c0b9;
+  border-color: #9ca79a;
+  background: #303936;
+}
+.table-phase-divider .phase-track-cell[data-phase-active="true"] .phase-medallion {
+  color: white;
+  color: contrast-color(var(--phase-accent));
+  background: var(--phase-accent);
+  border-color: var(--phase-accent);
+}
+.table-phase-divider .phase-track-group--players .phase-track--sequence .phase-track-cell[data-phase-active="true"] .phase-track-stop-icon {
+  fill: currentColor;
+  stroke: currentColor;
+  filter: none;
+}
+.table-phase-divider .phase-track-player-stop {
+  width: 13.2px;
+  height: 13.2px;
+  background: #191d1bda;
+}
+.table-phase-divider .phase-track-player-stop::before { width: 9.6px; height: 9.6px; }
+/* Untap and Cleanup have no dots; the shared height keeps their labels level. */
+.table-phase-divider .phase-track-player-stops { gap: 2px; margin-top: 2px; min-height: 13.2px; }
+.table-shell .table-phase-divider .topbar-phase-shell .phase-track-group--players .phase-track-cell .phase-track-step-label {
+  color: #fff6dc;
+  text-shadow: var(--phase-text-shadow);
+  font-size: clamp(11px, .88vw, 14px) !important;
+  letter-spacing: .02em;
+}
 @media (max-width: 1100px) {
-  .phase-track-aside[data-mode="legend"] { display: none; }
-  .phase-track-guide { width: 100%; }
+  .phase-stop-key { font-size: 11px; }
+  .table-phase-divider .phase-track-body { gap: 6px; }
+  .table-phase-divider .phase-track-player-stops { gap: 0; }
 }

@@ -167,6 +167,38 @@ pub(crate) fn with_unbound_x_relaxed(effect: &ChooseObjectsEffect) -> Option<Cho
     relax_unbound_x_comparisons(&mut relaxed.filter).then_some(relaxed)
 }
 
+/// A mana-value equality cost can have gaps between payable values.
+pub(crate) fn mana_value_cost_choices(
+    effect: &ChooseObjectsEffect,
+    game: &GameState,
+    source: crate::ids::ObjectId,
+    controller: crate::ids::PlayerId,
+) -> Option<Vec<u32>> {
+    if !mana_value_equals_x(&effect.filter) || effect.count.min == 0 {
+        return None;
+    }
+    let mut values: Vec<_> = search_zones(effect)
+        .ok()?
+        .into_iter()
+        .flat_map(|zone| game.objects_in_zone(zone))
+        .map(|id| crate::filter::object_current_mana_value(game, id))
+        .filter_map(|value| u32::try_from(value).ok())
+        .collect();
+    values.sort_unstable();
+    values.dedup();
+    // Recheck the complete filter, including hidden-zone ownership.
+    values.retain(|x| {
+        let required = if effect.count.dynamic_x {
+            effect.count.min.max(*x as usize)
+        } else {
+            effect.count.min
+        };
+        cost_candidate_count(effect, game, source, controller, Some(*x))
+            .is_ok_and(|count| count >= required)
+    });
+    Some(values)
+}
+
 fn cost_candidate_count(
     effect: &ChooseObjectsEffect,
     game: &GameState,
@@ -507,33 +539,8 @@ impl crate::effects::CostCapability for ChooseObjectsEffect {
         if !self.references_cost_x() {
             return None;
         }
-        if mana_value_equals_x(&self.filter) {
-            // Equality gives a finite set of possible X values. Recheck each
-            // against the complete cost filter, including hidden-zone ownership.
-            let mut values: Vec<_> = search_zones(self)
-                .ok()?
-                .into_iter()
-                .flat_map(|zone| game.objects_in_zone(zone))
-                .map(|id| crate::filter::object_current_mana_value(game, id))
-                .filter_map(|value| u32::try_from(value).ok())
-                .collect();
-            values.sort_unstable();
-            values.dedup();
-            return Some(
-                values
-                    .into_iter()
-                    .rev()
-                    .find(|x| {
-                        let required = if self.count.dynamic_x {
-                            self.count.min.max(*x as usize)
-                        } else {
-                            self.count.min
-                        };
-                        cost_candidate_count(self, game, source, controller, Some(*x))
-                            .is_ok_and(|count| count >= required)
-                    })
-                    .unwrap_or(0),
-            );
+        if let Some(values) = mana_value_cost_choices(self, game, source, controller) {
+            return Some(values.last().copied().unwrap_or(0));
         }
         if self.aggregate_constraint.is_some() {
             return aggregate_cost_capacity(self, game, source, controller)

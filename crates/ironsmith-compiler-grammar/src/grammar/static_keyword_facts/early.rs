@@ -269,9 +269,14 @@ pub fn parse_pregame_mulligan_redraw_tokens(
     tokens: &[OwnedLexToken],
 ) -> Option<PregameMulliganRedraw> {
     let words = TokenWordView::new(tokens).word_refs();
+    let hand = if words.starts_with(&["any", "time", "you", "could", "mulligan", "and", "this", "card"]) {
+        &["and", "this", "card", "is", "in", "your", "hand"][..]
+    } else {
+        &["is", "in", "your", "hand"][..]
+    };
     [
         &["any", "time", "you", "could", "mulligan"][..],
-        &["is", "in", "your", "hand"][..],
+        hand,
         &[
             "you", "may", "exile", "all", "the", "cards", "from", "your", "hand",
         ][..],

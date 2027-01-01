@@ -125,6 +125,7 @@ test('real WASM puzzle mounts the forge on desktop and mobile', async () => {
     assert.equal(await page.locator('.battlefield-row[data-bf-side="top"] .arena-permanent[data-kind="creature"]').first().evaluate(el => getComputedStyle(el).boxShadow), 'none');
     assert.ok(await page.locator('.battlefield-small-land').count() >= 2);
     const creature = page.locator('.battlefield-row[data-bf-side="bottom"] .battlefield-artwork-card').filter({ has: page.locator('[data-kind="creature"]') }).first();
+    assert.notEqual(await creature.locator('.battlefield-cast-shadow').evaluate(el => getComputedStyle(el).boxShadow), 'none');
     const land = page.locator('.battlefield-small-land').first();
     assert.ok((await land.boundingBox()).height < (await creature.boundingBox()).height * .8);
     const creatureBounds = await creature.boundingBox();
@@ -158,6 +159,7 @@ test('real WASM puzzle mounts the forge on desktop and mobile', async () => {
     await page.getByLabel('Noncreature lands', { exact: true }).selectOption('standard');
     assert.equal(await page.locator('.battlefield-artwork-card').count(), 0);
     assert.ok(await page.locator('.battlefield-portrait-card').count() >= 3);
+    assert.notEqual(await page.locator('.battlefield-portrait-card .battlefield-cast-shadow').first().evaluate(el => getComputedStyle(el).boxShadow), 'none');
     await page.getByLabel('Noncreature lands', { exact: true }).selectOption('compact');
     assert.equal(await page.locator('.battlefield-small-land').count(), 0, 'full-card appearance keeps full land faces');
     assert.ok(await page.locator('.battlefield-portrait-card').count() >= 1);
@@ -165,7 +167,7 @@ test('real WASM puzzle mounts the forge on desktop and mobile', async () => {
     await page.keyboard.press('Escape');
     await page.reload();
     await page.waitForSelector('.battlefield-artwork-card', { timeout: 90000 });
-    assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('ironsmith.battlefieldAppearance'))), { compactCards: true, compactLands: true });
+    assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('ironsmith.battlefieldAppearance'))), { compactCards: true, compactLands: true, cardFinishEffects: false });
     const assertOpponentRowOrder = async () => {
       const opponentCreature = page.locator('.battlefield-row[data-bf-side="top"] .arena-permanent[data-kind="creature"]').first();
       const opponentLand = page.locator('.battlefield-row[data-bf-side="top"] .arena-permanent[data-kind="land"]').first();

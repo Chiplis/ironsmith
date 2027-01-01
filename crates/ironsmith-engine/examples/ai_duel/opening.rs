@@ -1523,3 +1523,59 @@ mod development_tests {
         assert!(!wants_redraw(&g, p, plan, true));
     }
 }
+
+pub(crate) fn scratch_redraw(
+    g: &mut GameState,
+    p: PlayerId,
+    seed: u64,
+    mut pick: impl FnMut(&GameState, &[crate::port::Item]) -> usize,
+) -> Result<usize, String> {
+    use crate::port::Item;
+    let mut rng = Rng(seed ^ 0x26bf12a438dda12a ^ ((p.index() as u64) << 62));
+    let mut n = 0;
+    while n < 7 {
+        if pick(g, &[Item::Yes(false), Item::Yes(true)]) == 0 {
+            break;
+        }
+        n += 1;
+        let hand = g.players[p.index()].hand.to_vec();
+        for id in hand {
+            g.move_object_by_game_rule(id, Zone::Library)
+                .ok_or("mulligan return failed")?;
+        }
+        let mut order = g.players[p.index()].library.to_vec();
+        for i in (1..order.len()).rev() {
+            order.swap(i, (rng.next() % (i as u64 + 1)) as usize);
+        }
+        if !g.set_player_library_order_with_audit(p, order, "test mulligan")
+            || g.draw_cards(p, 7).len() != 7
+        {
+            return Err("mulligan shuffle failed".into());
+        }
+    }
+    if n > 0 {
+        let mut cards: Vec<_> = g.players[p.index()]
+            .hand
+            .iter()
+            .copied()
+            .map(Item::Card)
+            .collect();
+        let mut selected = Vec::new();
+        for _ in 0..n {
+            let i = if cards.len() == 1 { 0 } else { pick(g, &cards) };
+            let Item::Card(id) = cards.remove(i) else {
+                unreachable!()
+            };
+            selected.push(id);
+        }
+        for id in selected {
+            let card = g
+                .move_object_by_game_rule(id, Zone::Library)
+                .ok_or("bottom failed")?;
+            if !g.move_library_card_to_bottom(p, card, "mulligan") {
+                return Err("invalid bottom".into());
+            }
+        }
+    }
+    Ok(n)
+}

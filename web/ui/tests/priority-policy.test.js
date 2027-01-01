@@ -197,6 +197,18 @@ test('countdown arms a single window, and hold/full control/ability overrides ca
  policy.setRule(entry(),'source',{yield:true},state);assert.ok(policy.evaluate(state));
 });
 
+test('End turn in an AI duel waits only for pending card views', () => {
+ const { policy } = setup();
+ const view = { zone: 'Library', card_ids: [10], inspector_only: false };
+ const state = base({ duel_ai_seat: 1, viewed_cards: { ...view, acknowledged: true } });
+ policy.start('turn', state);
+ assert.deepEqual(policy.evaluate(state), {
+   type: 'priority_action', action_index: pass.index, action_ref: pass.action_ref,
+ });
+ for (const pending of [view, { ...view, acknowledged: false }]) {
+   assert.equal(policy.evaluate({ ...state, viewed_cards: pending }), null);
+ }
+});
 test('End turn declares no attackers but pauses for mandatory attacks and required choices', () => {
  const { policy } = setup();
  const combat = (extra = {}) => base({ phase: 'Combat', step: 'DeclareAttackers',
@@ -226,14 +238,23 @@ test('End turn declares no attackers but pauses for mandatory attacks and requir
 const attackDecision = (options = [{ creature: 10, valid_targets: [{ kind: 'player', player: 1 }], must_attack: false }]) => base({
  phase: 'Combat', step: 'DeclareAttackers', decision: { kind: 'attackers', player: 0, attacker_options: options },
 });
-test('enabled attack protection stops legal attacks even during turn yield; off skips with no combat stops', () => {
+test('End turn skips optional attackers despite participation and combat stops', () => {
+ const { policy, stops } = setup(); const state = attackDecision();
+ stops.setStop('step:DeclareAttackers', 'can_act', state, 0);
+ policy.start('turn', base());
+ assert.deepEqual(policy.evaluate(state), { type: 'declare_attackers', declarations: [] });
+ const [optional] = state.decision.attacker_options;
+ assert.equal(policy.evaluate(attackDecision([optional, { ...optional, creature: 11, must_attack: true }])), null);
+ policy.clear(state);
+ assert.equal(policy.evaluate(state), null);
+});
+test('attack protection stops legal attacks unless disabled or ending the turn', () => {
  const { policy } = setup(); const state = attackDecision();
  assert.equal(policy.evaluate(state), null);
  policy.start('turn', state);
- assert.equal(policy.evaluate(state), null);
- policy.setCombatParticipationStop('attackers', false, state);
  assert.deepEqual(policy.evaluate(state), { type: 'declare_attackers', declarations: [] });
  policy.clear(state);
+ policy.setCombatParticipationStop('attackers', false, state);
  assert.deepEqual(policy.evaluate(state), { type: 'declare_attackers', declarations: [] });
  policy.setCombatParticipationStop('attackers', true, state);
  assert.equal(policy.evaluate(state), null);

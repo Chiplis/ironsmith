@@ -813,6 +813,39 @@ pub(super) fn max_x_from_activation_cost_steps(
     max_x_from_non_mana_costs(game, caster, source, &costs)
 }
 
+pub(super) fn cast_x_choices(
+    game: &GameState,
+    pending: &PendingCast,
+) -> Result<Option<Vec<u32>>, GameLoopError> {
+    let Some(spell) = game.object(pending.spell_id) else {
+        return Ok(None);
+    };
+    let mut choices = crate::decision::spell_defined_x_values(game, pending.caster, spell)
+        .map_err(GameLoopError::ExecutionFailed)?;
+    let mut costs = non_mana_costs_for_casting_method(
+        game, pending.caster, spell, &pending.casting_method,
+    );
+    if let Some(cost) = &pending.effect_alternative_cost {
+        costs.extend(cost.non_mana_costs().cloned());
+    }
+    for cost in costs {
+        let Some(selection) = cost.effect_ref()
+            .and_then(|effect| effect.downcast_ref::<crate::effects::ChooseObjectsEffect>())
+        else {
+            continue;
+        };
+        if let Some(values) = crate::effects::composition::choose_objects::mana_value_cost_choices(
+            selection, game, pending.spell_id, pending.caster,
+        ) {
+            match &mut choices {
+                Some(existing) => existing.retain(|x| values.binary_search(x).is_ok()),
+                None => choices = Some(values),
+            }
+        }
+    }
+    Ok(choices)
+}
+
 pub(super) fn compute_spell_cast_x_bounds(
     game: &GameState,
     caster: PlayerId,
@@ -877,8 +910,8 @@ pub(super) fn compute_spell_cast_x_bounds(
                 .total_cost
                 .costs()
                 .iter()
-                .filter_map(crate::costs::Cost::mana_cost_ref)
-                .any(crate::mana::ManaCost::has_x)
+                .any(|cost| cost.mana_cost_ref().is_some_and(crate::mana::ManaCost::has_x)
+                    || cost_references_x(cost))
         })
     {
         return (true, min_x, 0);
@@ -3927,9 +3960,7 @@ pub(super) fn check_x_or_continue(
     // CR 107.3b: casting without paying the mana cost forces X to 0 only when
     // X is in that mana cost. An X that appears only in an additional cost
     // ("pay X life", "sacrifice X creatures") is still chosen (CR 107.3a).
-    let defined_values = game.object(pending.spell_id)
-        .map(|spell| crate::decision::spell_defined_x_values(game, pending.caster, spell))
-        .transpose().map_err(GameLoopError::ExecutionFailed)?.flatten();
+    let defined_values = cast_x_choices(game, &pending)?;
     if defined_values.is_none() && ((pending.base_mana_cost_waived
         && pending.effect_alternative_cost.as_ref().is_none_or(|cost| {
             !cost.costs().iter().any(|component| {

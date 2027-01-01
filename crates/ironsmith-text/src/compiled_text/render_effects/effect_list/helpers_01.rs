@@ -2392,7 +2392,10 @@ pub(crate) fn describe_graveyard_mana_ladder_return_bundle(filtered: &[&Effect])
         let chooses_zero_or_one = choose.count.min == 0 && choose.count.max == Some(1);
         if choose.chooser != PlayerFilter::You
             || (!chooses_zero_or_one && choose_exact_count(choose) != Some(1))
-            || choose.filter.zone != Some(Zone::Graveyard)
+            || !(choose.filter.zone == Some(Zone::Graveyard)
+                || (choose.filter.zone.is_none() && choose.filter.tagged_constraints.iter().any(|c|
+                    c.relation == crate::filter::TaggedOpbjectRelation::IsTaggedObject &&
+                    c.tag.kind().has_role(crate::tag::TagRole::DiscardedManaLadder))))
             || choose.filter.owner != Some(PlayerFilter::You)
             || choose.filter.card_types.as_slice() != card_types
             || choose.filter.mana_value != Some(crate::filter::Comparison::Equal((idx + 1) as i32))
@@ -3308,7 +3311,26 @@ pub(crate) fn render_search_reveal_opponent_choose_rest_bundle(
         Some((search, true))
     }
 
-    let mut normalized = filtered.to_vec();
+    // A single "If you do" can guard the entire reveal, choice, moves
+    // and shuffle. Keep the gate on the reveal for the existing checks
+    // and validate the rest of that same branch as the division program.
+    let gated_reveal;
+    let mut normalized = if let [search, gate] = filtered
+        && let Some(condition) = gate.downcast_ref::<crate::effects::IfEffect>()
+        && let [reveal, rest @ ..] = condition.then.as_slice()
+        && !rest.is_empty()
+        && !condition.per_player_result
+        && condition.else_.is_empty()
+    {
+        let mut head = condition.clone();
+        head.then = vec![reveal.clone()];
+        gated_reveal = Effect::new(head);
+        let mut steps = vec![*search, &gated_reveal];
+        steps.extend(rest);
+        steps
+    } else {
+        filtered.to_vec()
+    };
     let mut delegated_opponent = false;
     if let Some(index) = normalized.windows(2).position(|window| {
         let Some(player_choice) = window[0].downcast_ref::<crate::effects::ChoosePlayerEffect>()

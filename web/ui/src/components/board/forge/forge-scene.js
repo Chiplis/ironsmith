@@ -20,8 +20,8 @@ export function createForgeScene(host, quality = 'high') {
   const projection = createTablePerspective();
   const { camera } = projection;
   host.dataset.view = "perspective";
-  scene.add(new THREE.HemisphereLight(0x7394c6, 0x080b17, 0.35));
-  const daylight = new THREE.DirectionalLight(0xaecbff, 1.8);
+  scene.add(new THREE.HemisphereLight(0xfff6dd, 0x657759, 0.85));
+  const daylight = new THREE.DirectionalLight(0xffedc0, 2.1);
   daylight.position.set(-300, 450, 700);
 
   scene.add(daylight, daylight.target);
@@ -56,13 +56,11 @@ export function createForgeScene(host, quality = 'high') {
       }
     });
   }
-  // Sanctuary terrain and stone remain lit by the players, without cast shadows.
-  const floorMaterial = own(new THREE.MeshStandardMaterial({
-    color: 0xa4aab5, roughness: .97, metalness: 0,
-  }));
+  // The garden already has painted sunlight. Only the raised scenery needs lighting.
+  const floorMaterial = own(new THREE.MeshBasicMaterial({ toneMapped: false }));
   const floor = new THREE.Mesh(plane, floorMaterial);
   floor.position.z = -60; floor.visible = false; scene.add(floor);
-  new THREE.TextureLoader().load(`${ASSETS}terrain.png`, texture => {
+  new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}theme/garden-terrace.webp`, texture => {
     if (disposed) { texture.dispose(); return; }
     own(texture); texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
@@ -81,7 +79,9 @@ export function createForgeScene(host, quality = 'high') {
     loader.load(`${ASSETS}${file}`, gltf => {
       gltf.scene.traverse(object => {
         for (const material of Array.isArray(object.material) ? object.material : object.material ? [object.material] : []) {
-          material.color?.multiply(new THREE.Color(kind === 'rock' ? 0x657c94 : 0x8d969e));
+          material.color?.multiply(new THREE.Color(kind === 'rock' ? 0xadb18c : 0xb9b59a));
+          // Bounce warm light into crevices along the terrace edge.
+          material.emissive?.setHex(0x444728);
           material.roughness = 0.95;
         }
       });
@@ -151,7 +151,7 @@ export function createForgeScene(host, quality = 'high') {
         prop.screenX = target.x; prop.screenY = target.y;
         const center = projection.point(target.x, target.y, 10);
         const edge = projection.point(target.x + 1, target.y, 10);
-        const worldSize = prop.size * center.distanceTo(edge);
+        const worldSize = prop.size * 0.55 * center.distanceTo(edge);
         prop.group.position.copy(center);
         prop.group.scale.setScalar(worldSize);
       });

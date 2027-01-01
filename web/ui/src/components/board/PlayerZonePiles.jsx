@@ -1,3 +1,4 @@
+import LibraryStack from "./LibraryStack";
 import ZonePileLabel from "./ZonePileLabel";
 import PlayerClock from "./PlayerClock";
 import ZoneIcon, { LookEyeGlyph } from "./ZoneIcon";
@@ -338,7 +339,7 @@ function ZonePile({ player, zone, onCardClick, legalTargetObjectIds, cardsOverri
   // the glyph and hovering the zone shows them.
   const triggerContent = variant === "icon"
     ? <>
-      <ZoneIcon zone={zone} />
+      {zone === "library" ? <LibraryStack count={count} /> : <ZoneIcon zone={zone} />}
       <span className="zone-pile-count-stack">
         {looking && <span className="zone-pile-look" aria-hidden="true"><LookEyeGlyph /></span>}
         <span className="zone-pile-count">{count}</span>

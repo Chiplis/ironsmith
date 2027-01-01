@@ -1,5 +1,5 @@
 import usePrioritySettings from "@/hooks/usePrioritySettings";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Axe, BrushCleaning, CircleCheck, FlagTriangleRight, Layers, RotateCcwSquare, Shield, Sparkles, Sunrise, Sunset, Sword, Swords, Zap } from 'lucide-react';
 import { useGame } from '@/context/GameContext';
 import { useI18n } from '@/i18n/I18nContext';
@@ -27,94 +27,12 @@ const phaseIcons = {
   Combat: Axe, Main2: Sparkles, End: Sunset, Cleanup: BrushCleaning,
 };
 const STOP_STATUS = { can_act: 'Stop when I can act' };
-// The legend on the right of the strip: one sample dot per state, in the
-// order a click cycles them.
-const STOP_LEGEND = [['off', 'No stop'], ['can_act', 'Stop if I can act']];
-
 // One icon per phase. Between the icon and its label sits one dot per player,
 // bordered in that player's color: hollow = no stop on their turn, filled = stop if I can act.
 export default function PhaseTrack({ compact = false, reserveCombatSpace = false }) {
   const { state, priorityStops = DEFAULT_PRIORITY_STOPS, cyclePriorityStop, priorityPolicy, playerAccentOverrides } = useGame();
   const priorityStatus = usePrioritySettings();
   const [previewCombat, setPreviewCombat] = useState(false);
-  const bodyRef = useRef(null);
-  const legendRef = useRef(null);
-  // The legend starts at the same x as the mana symbols on the left edge of
-  // the table. If that would run into the Untap icon (narrow layouts), it
-  // stays in flow beside the track instead.
-  const scheduleLegendMeasure = useRef(null);
-  const hasLegend = Boolean(state?.players?.length);
-  useLayoutEffect(() => {
-    const body = bodyRef.current;
-    const legend = legendRef.current;
-    if (!body || !legend) return undefined;
-    // Measure the symbols themselves, not their padded chips or container.
-    const manaLeft = () => Math.min(...[...document.querySelectorAll('.mana-pool-chip :is(img, svg)')]
-      .map(node => node.getBoundingClientRect()).filter(rect => rect.width > 0).map(rect => rect.left));
-    const collides = () => {
-      const icon = body.querySelector('.phase-track-stop-icon');
-      return Boolean(icon && legend.getBoundingClientRect().right + 12 > icon.getBoundingClientRect().left);
-    };
-    const anchoredOffset = () => parseFloat(legend.style.getPropertyValue('--phase-legend-left') || 'NaN');
-    const measure = () => {
-      // Nothing moved: read only. Writes force extra full-board layouts, and
-      // this runs after every state change.
-      if (legend.dataset.anchored === 'true') {
-        const left = manaLeft();
-        if (Number.isFinite(left)
-          && Math.abs(left - body.getBoundingClientRect().left - anchoredOffset()) < 0.5
-          && !collides()) return;
-      }
-      legend.removeAttribute('data-anchored');
-      legend.style.removeProperty('--phase-legend-left');
-      if (!Number.isFinite(manaLeft())) return;
-      legend.dataset.anchored = 'true';
-      // Taking the legend out of flow can move both the track body and the
-      // mana column, so settle the offset against the anchored layout.
-      for (let pass = 0; pass < 3; pass += 1) {
-        const offset = manaLeft() - body.getBoundingClientRect().left;
-        if (Math.abs(offset - anchoredOffset()) < 0.5) break;
-        legend.style.setProperty('--phase-legend-left', `${offset}px`);
-      }
-      if (collides()) {
-        legend.removeAttribute('data-anchored');
-        legend.style.removeProperty('--phase-legend-left');
-      }
-    };
-    measure();
-    // The mana column and the track can slide without resizing (re-renders,
-    // transitions, late images and fonts), so re-measure after those too, at
-    // most once per frame and just before paint, when layout is computed
-    // anyway.
-    let frame = 0;
-    let disposed = false;
-    const schedule = () => {
-      if (disposed || frame) return;
-      frame = requestAnimationFrame(() => { frame = 0; if (!disposed) measure(); });
-    };
-    scheduleLegendMeasure.current = schedule;
-    const observer = new ResizeObserver(schedule);
-    for (const node of [body, body.closest('.topbar-phase-shell'), body.closest('.topbar-phase-shell')?.parentElement, document.documentElement]) {
-      if (node) observer.observe(node);
-    }
-    const events = ['transitionend', 'animationend', 'load'];
-    // Card art and previews load and animate independently of the strip.
-    const onLayoutEvent = event => {
-      if (event.target.closest?.(".game-card, .battlefield-scene, [role=dialog], .hand-reveal-shell")) return;
-      schedule();
-    };
-    for (const type of events) document.addEventListener(type, onLayoutEvent, true);
-    document.fonts?.ready.then(schedule);
-    return () => {
-      disposed = true;
-      scheduleLegendMeasure.current = null;
-      observer.disconnect();
-      for (const type of events) document.removeEventListener(type, onLayoutEvent, true);
-      cancelAnimationFrame(frame);
-    };
-  }, [hasLegend, compact]);
-  // Any render can move the mana column (a chip appears, a zone grows).
-  useLayoutEffect(() => { scheduleLegendMeasure.current?.(); });
   const { t } = useI18n();
   const ui = useUiText();
   const active = state ? normalizePhaseStep(state.phase, state.step) : null;
@@ -127,12 +45,6 @@ export default function PhaseTrack({ compact = false, reserveCombatSpace = false
   const playerName = player => playerDisplayName(players, player);
   const accentOf = player => (getPlayerAccent(players, player.id, state?.perspective, playerAccentOverrides) || DEFAULT_PLAYER_ACCENT).hex;
   const ownsTurn = player => Number(state?.active_player) === Number(player.id);
-  const hasPriority = player => state?.decision?.kind === "priority"
-    && Number(state.decision.player) === Number(player.id);
-  // Each player's own turn count: the second player's first turn is Turn 1.
-  // Older engine builds only report the game-wide number; assume an even rotation.
-  const turnCount = state?.active_player_turn
-    ?? (state?.turn_number != null ? Math.ceil(state.turn_number / Math.max(1, players.length)) : null);
   const phaseLabel = (entry, kind) => kind === 'step' ? combatLabels[entry] : t(`game.track.${entry}`, null, entry);
   const openPriorityMenu = (event, key, player) => {
     event.preventDefault();
@@ -178,13 +90,15 @@ export default function PhaseTrack({ compact = false, reserveCombatSpace = false
       aria-expanded={entry === 'Combat' && kind === 'phase' ? active === 'Combat' || previewCombat : undefined}
       onContextMenu={disabled ? undefined : event => openPriorityMenu(event, key, self)}>
       {combatKind
-        ? <button type="button" className="phase-track-combat-toggle" data-combat-skip={combatKind}
+        ? <button type="button" className="phase-track-combat-toggle phase-medallion" data-combat-skip={combatKind}
           aria-label={`Stop with legal ${combatKind}`} aria-pressed={combatStopEnabled} disabled={!state}
           title={`${label}: ${combatStopEnabled ? 'On' : 'Off'}. When on, stop to declare ${combatKind} whenever you have legal ${combatKind}, even with no combat stops set. When off, normal phase stop settings apply.${combatKind === 'attackers' ? ' With no combat stops set, declare no attackers automatically (required attacks still stop).' : ''}`}
           onClick={() => priorityPolicy?.setCombatParticipationStop(combatKind, !combatStopEnabled, state)}>
           <Icon className="phase-track-stop-icon" size={14} aria-hidden="true" />
         </button>
-        : <Icon className="phase-track-stop-icon" size={14} aria-hidden="true" />}
+        : <span className="phase-medallion">
+          <Icon className="phase-track-stop-icon" size={14} aria-hidden="true" />
+        </span>}
       {unstoppable
         ? <span className="phase-track-player-stops" aria-hidden="true" />
         : <span className="phase-track-player-stops" role="group" aria-label={`${label} stops`}>
@@ -230,34 +144,21 @@ export default function PhaseTrack({ compact = false, reserveCombatSpace = false
     onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setPreviewCombat(false); }}
     onFocus={event => { if (event.target.closest?.('[data-phase-name="Combat"], .phase-track--combat')) setPreviewCombat(true); }}
     className="phase-track-group phase-track-group--players"
+    style={{ "--phase-accent": accentOf(players.find(ownsTurn) ?? self) }}
     data-player-count={turnPlayers.length}>
-    <div className="phase-track-body" ref={bodyRef}>
-      {realPlayers && <ul ref={legendRef} className="phase-track-legend" aria-label={ui('Players')}>
-        {turnPlayers.map(player => <li key={player.id} className="phase-track-legend-player"
-          style={{ '--stop-accent': accentOf(player) }} data-phase-player={player.id}
-          data-active-turn={ownsTurn(player)} data-has-priority={hasPriority(player)}>
-          <span className="phase-track-legend-dot" aria-hidden="true" />
-          <span className="phase-track-player-name">{playerName(player)}</span>
-          {ownsTurn(player) && <span className="phase-track-turn-cue">{turnCount != null ? ui('Turn {0}', { 0: turnCount }) : ui('Turn')}</span>}
-          {hasPriority(player) && <span className="phase-track-priority-cue">{ui('Priority')}</span>}
-        </li>)}
-      </ul>}
+    <div className="phase-track-body">
       <div className="phase-track-tracks">
         {renderTrack(PHASE_TRACK, active, 'phase')}
         {(showCombat || reserveCombatSpace) && renderTrack(COMBAT_STEPS, priorityStepKey(state), 'step', !showCombat)}
       </div>
-      {reserveCombatSpace && <TutorialAside accent={self ? accentOf(self) : undefined} legend={
-        <div className="phase-track-guide">
-          <ul className="phase-track-stop-legend" aria-label={ui('Stop dots under each phase')}
-            title={ui('Each phase has one dot per player. Click a dot to toggle it; right-click for more.')}>
-            {STOP_LEGEND.map(([mode, meaning]) => <li key={mode} className="phase-track-stop-legend-row">
-              <span className="phase-track-stop-legend-sample" aria-hidden="true">
-                <span className="phase-track-stop-legend-dot" data-stop={mode} />
-              </span>
-              <span className="phase-track-stop-legend-meaning">{ui(meaning)}</span>
-            </li>)}
-          </ul>
-        </div>} />}
+      {realPlayers && reserveCombatSpace && (
+        <div className="phase-stop-key" role="group" aria-label={ui('Stop dots under each phase')}
+          title={ui('Each phase has one dot per player. Click a dot to toggle it; right-click for more.')}>
+          <span data-stop="off">{ui('No stop')}</span>
+          <span data-stop="can_act">{ui('Stop if I can act')}</span>
+        </div>
+      )}
+      {reserveCombatSpace && <TutorialAside accent={self ? accentOf(self) : undefined} />}
     </div>
   </div>;
 }

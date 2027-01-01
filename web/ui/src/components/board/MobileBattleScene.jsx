@@ -677,6 +677,7 @@ export default function MobileBattleScene({
   return (
     <main
       ref={sceneRef}
+      data-table-players={opponentCount + 1}
       className="mobile-battle-scene mobile-mtga-scene table-gradient table-shell relative h-full min-h-0 overflow-hidden"
       data-drop-zone
       data-mobile-battle-scene

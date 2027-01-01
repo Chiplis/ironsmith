@@ -5,7 +5,7 @@
   z-index: -1;
   overflow: hidden;
   pointer-events: none;
-  background: #101a2d linear-gradient(#02081788, #02081788), url('/theme/forge-arena/terrain.png') center / 100% 100% no-repeat;
+  background: #456958 url('/theme/garden-terrace.webp') center / var(--garden-size, cover) no-repeat;
   contain: strict;
 }
 .forge-board canvas { display: block; width: 100%; height: 100%; }

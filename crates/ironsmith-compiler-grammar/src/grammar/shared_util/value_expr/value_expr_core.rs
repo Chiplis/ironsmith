@@ -691,8 +691,8 @@ pub(super) fn parse_value_expr_term_words(words: &[&str]) -> Option<(Value, usiz
                 _ => None,
             };
             if let Some((value, used)) = characteristic {
-                // The characteristic noun after the possessive source.
-                crate::word_claims::claim_words(&words[source_len..used]);
+                // The complete value is the possessive source and its characteristic.
+                crate::word_claims::claim_words(&words[..used]);
                 return Some((value, used));
             }
         }

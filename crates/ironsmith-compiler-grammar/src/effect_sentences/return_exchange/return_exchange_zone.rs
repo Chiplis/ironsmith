@@ -225,6 +225,7 @@ pub fn parse_return(tokens: &[OwnedLexToken]) -> Result<EffectAst, CardTextError
         crate::lexer::token_word_refs(part) == ["face", "up", "or", "face", "down"])
     {
         use crate::cards::builders::{ChooseOneModeAst, ObjectChoiceEffectAst};
+        crate::word_claims::claim_tokens(&tokens[at..at + 5]);
         let mut up = tokens.to_vec();
         up.drain(at..at+5);
         let mut down = tokens.to_vec();

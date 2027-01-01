@@ -8980,6 +8980,7 @@ pub fn parse_enter_as_copy_as_enters_line(
                                     name.push_str(token.literal_surface());
                                 }
                                 if !name.trim().is_empty() {
+                                    crate::word_claims::claim_tokens(name_tokens);
                                     name_override = Some(name.trim().to_string());
                                 }
                             }

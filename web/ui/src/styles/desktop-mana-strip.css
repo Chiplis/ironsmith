@@ -173,10 +173,6 @@
   .desktop-mana-payment .mana-plan-pool > span:last-child { min-height:0; }
   .desktop-mana-payment .mana-plan-pool .mana-plan-label { font-size:10px; letter-spacing:.1em; color:#b0b5bf; }
   .desktop-mana-payment .mana-payment-additional-sources { flex:0 1 auto; min-width:0; flex-direction:row; align-items:center; gap:8px; margin:0; font-size:11px; }
-  .table-shell[data-focused-hud="true"] > .table-phase-divider .topbar-phase-shell .phase-track--combat {
-    background:radial-gradient(ellipse 53% 68% at center, var(--phase-strip-surface) 55%, transparent 100%) !important;
-    box-shadow:none !important;
-  }
   .table-shell[data-focused-hud="true"] > .table-phase-divider .topbar-phase-shell .phase-track--combat:not([aria-hidden="true"]) {
     animation:phase-combat-roll 240ms cubic-bezier(.22,.8,.24,1) both;
   }

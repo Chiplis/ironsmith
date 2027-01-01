@@ -1309,7 +1309,7 @@ impl WasmGame {
         Ok(lines.join("\n"))
     }
 
-    /// Apply the draft’s independently configurable word-coverage checks.
+    /// Apply full parser coverage or the legacy filter-only setting.
     #[cfg(feature = "dynamic-compile")]
     fn compile_custom_card_faces(
         &self,

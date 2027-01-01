@@ -1,0 +1,11 @@
+.card-hover-notes {
+  position: absolute;
+  top: 0;
+  padding: 0 9px 8px;
+  box-sizing: content-box;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  text-align: left;
+}
+.card-hover-notes section + section { margin-top: 7px; }

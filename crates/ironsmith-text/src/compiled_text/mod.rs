@@ -431,7 +431,7 @@ pub fn debug_compiled_lines(def: &CardDefinition) -> Vec<String> {
 /// check what a compiled model means.
 pub fn semantic_audit_lines(def: &CardDefinition) -> Vec<String> {
     normalize_common::with_audit_card_name(&def.card.name, || {
-        ast_render::with_card_reference_scopes(def, || semantic_audit_lines_inner(def))
+        finish_compiled_sentences(def, ast_render::with_card_reference_scopes(def, || semantic_audit_lines_inner(def)))
     })
 }
 
@@ -5400,6 +5400,31 @@ fn audit_static_subject_surface(line: &str, subject: &str, attached: Option<&str
     line
 }
 
+mod sentence_grammar;
+
+// Resolve references across segments before grouping adjacent landcycling keywords.
+
+fn finish_compiled_sentences(def: &CardDefinition, lines: Vec<String>) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut previous = false;
+    for line in lines {
+        let line = sentence_grammar::polish(render_effects::linked_instructions::references(def, line));
+        let bare = line.trim_end_matches('.');
+        let cycling = bare.split_once("cycling ").is_some_and(|(kind, cost)|
+            matches!(kind, "Plains" | "Island" | "Swamp" | "Mountain" | "Forest")
+                && cost.starts_with('{') && cost.ends_with('}') && !cost.contains(' '));
+        if cycling && previous && let Some(last) = out.last_mut() {
+            if last.ends_with('.') { last.pop(); }
+            last.push_str(", ");
+            last.push_str(&lowercase_first(bare));
+        } else {
+            out.push(line);
+        }
+        previous = cycling;
+    }
+    out
+}
+
 pub fn compiled_text_lines(def: &CardDefinition) -> Vec<String> {
     if def.abilities.iter().any(|ability| {
         matches!(&ability.kind, AbilityKind::Static(static_ability)
@@ -5426,7 +5451,7 @@ pub fn compiled_text_lines(def: &CardDefinition) -> Vec<String> {
         .map(|line| restore_lowercased_card_name_case(line, &def.card.name))
         .map(restore_cleave_bracket_surface)
         .collect();
-    let lines = collapse_display_aftermath_expansion(lines);
+    let lines = collapse_display_aftermath_expansion(finish_compiled_sentences(def, lines));
     let lines = collapse_display_keyword_loss_modes(lines)
         .into_iter()
         .map(|line| display_audit_line_rephrasings(line, def))
@@ -5709,7 +5734,7 @@ pub fn unprocessed_compiled_lines(def: &CardDefinition) -> Vec<String> {
         .map(|line| restore_lowercased_card_name_case(line, &def.card.name))
         .map(restore_cleave_bracket_surface)
         .collect();
-    let lines = collapse_display_aftermath_expansion(lines);
+    let lines = collapse_display_aftermath_expansion(finish_compiled_sentences(def, lines));
     let lines = collapse_display_keyword_loss_modes(lines);
     prefix_attraction_visit_surface(def, append_typed_standard_reminder_lines(def, lines))
 }

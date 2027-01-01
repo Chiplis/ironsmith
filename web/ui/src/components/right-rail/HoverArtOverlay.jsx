@@ -1,3 +1,5 @@
+import { hoverKeywords } from "@/lib/card-hover-keywords";
+import CardHoverNotes from "./CardHoverNotes";
 import { isExiledValue } from "@/lib/board-chosen-values";
 import { findAbilityPreference } from '@/lib/ability-preferences';
 import { handManaCostPresentation } from "@/lib/hand-mana-cost";
@@ -25,7 +27,7 @@ import { useScryfallImage } from "@/hooks/useScryfallImageUrl";
 import useScryfallFlavorText from "@/hooks/useScryfallFlavorText";
 import { customCardCounterOverrides, isCompiledCardName } from "@/lib/scryfall";
 import useInspectorPaymentActions from "@/hooks/useInspectorPaymentActions";
-import { ManaCostIcons, SymbolText } from "@/lib/mana-symbols";
+import { KeywordHelpersProvider, ManaCostIcons, SymbolText } from "@/lib/mana-symbols";
 import { getPlayerAccent } from "@/lib/player-colors";
 import { resolveStackInspectObjectId } from "@/lib/inspector-selection";
 import { getVisibleStackObjects } from "@/lib/stack-targets";
@@ -663,6 +665,7 @@ export default function HoverArtOverlay({
   onPreferredInspectorWidthChange = null,
   onInspectorAccentChange = null,
   onCardFrameReadyChange = null,
+  notePosition = null,
   onLandscapeChange = null,
   showAbilityPreferences = true,
   sourceImageUrl = null,
@@ -2455,16 +2458,26 @@ export default function HoverArtOverlay({
           loyalty: liveCard.loyalty ?? face.loyalty, defense: liveCard.defense ?? face.defense} : face);
     }
     const frameCard = wholeCard || singleCard;
+    const battlefield = inspectorZone.toLowerCase() === "battlefield" || state?.players?.some(player => player.battlefield?.includes(cardSnapshot));
+    const noteKeywords = notePosition && !framePending && !liveCard.face_down && !liveCard.is_face_down
+      ? hoverKeywords(liveCard, battlefield, displayRulesText, normalizedCounters, locale, scopedMechanics)
+      : [];
     return <div onContextMenu={openAbilityPreferences} className="absolute inset-0 z-30 pointer-events-auto" data-zone-transition-token={transientPreview?.token || undefined}>
       <div className={landscape ? "card-frame-landscape" : "contents"}>
+      <KeywordHelpersProvider shownKeywords={noteKeywords}>
       <CardFramePresentation card={frameCard} imageUrl={imageUrl} faceIndex={faceIndex} inspector pending={framePending}
         rulesView={isMiniatureFrame ? null : wholeCard?.layout === "room" ? doorRulesView(frameRulesView) : frameRulesView} onActivate={onInteractiveAction}
         highlighted={highlightedRuleLineIndices} stats={displayStatsText} counters={displayCountersLine}
         zone={displayZoneLine} badges={displayTypeLineBadges} onReadyChange={onCardFrameReadyChange}>
         {abilityPreferencesButton}
       </CardFramePresentation>
+      </KeywordHelpersProvider>
       </div>
       {chosenValuesBadge}
+      {notePosition && !framePending && <CardHoverNotes position={notePosition} card={liveCard}
+        battlefield={battlefield}
+        combat={state?.combat} counters={normalizedCounters}
+        keywords={noteKeywords} locale={locale} />}
     </div>;
   }
 

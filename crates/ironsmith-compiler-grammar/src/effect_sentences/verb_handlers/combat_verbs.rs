@@ -152,6 +152,9 @@ pub fn parse_attach_object_phrase(tokens: &[OwnedLexToken]) -> Result<TargetAst,
     let object_span = span_from_tokens(tokens);
     let shape = combat_grammar::parse_combat_attach_object_shape_lexed(tokens)
         .ok_or_else(|| CardTextError::ParseError("missing object to attach".to_string()))?;
+    if crate::lexer::parser_token_word_refs(tokens) == crate::preprocess::GRANTING_SOURCE_SURFACE_WORDS {
+        crate::word_claims::claim_tokens(tokens);
+    }
     match shape {
         combat_grammar::CombatAttachObjectShape::Source => Ok(TargetAst::Source(object_span)),
         // "attach Shifting Shadow to it" (Shifting Shadow, Nettlevine

@@ -64,6 +64,7 @@ test('local art crops, resizes, cancels, and stays editable after saving and rel
     // Exercise the real Build integration, including its save normalization.
     await page.goto(page.url().replace('custom-card-art-preview.html', 'sandbox-preview.html'));
     await page.getByRole('button', {name:'Build', exact:true}).click();
+    await page.getByRole('button', {name:'Artwork', exact:true}).click();
     await page.getByLabel('Upload card art').setInputFiles({name:'local-art.png', mimeType:'image/png', buffer:Buffer.from(png, 'base64')});
     await page.getByLabel('Art crop preview').waitFor();
     await page.getByLabel('Zoom', {exact:true}).fill('2');

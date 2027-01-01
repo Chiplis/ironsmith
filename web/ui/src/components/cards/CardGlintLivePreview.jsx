@@ -17,7 +17,8 @@ function useSettled(value,delay) {
 }
 
 // Keep the preview face rectangular; only the finish follows the pointer.
-export default function CardGlintLivePreview({face,presentation,onBorderClick,onRarityClick,labels={},liveEnabled=true}) {
+// `overlay` draws controls over the card. It stays usable while the painter loads or fails.
+export default function CardGlintLivePreview({face,presentation,onBorderClick,onRarityClick,labels={},liveEnabled=true,overlay}) {
   const still = useRef(null), stage = useRef(null);
   const [api,setApi] = useState(null), [stillKey,setStillKey] = useState(null), [stillFailed,setStillFailed] = useState(false);
   const key = useMemo(() => face ? JSON.stringify(face) : '', [face]);
@@ -72,6 +73,7 @@ export default function CardGlintLivePreview({face,presentation,onBorderClick,on
       {shown && type && onRarityClick && <button type="button" className="card-glint-live__target"
         style={{left:`${(type[0]+type[2])*100-10}%`,top:percent(type[1]),width:'9%',height:percent(type[3])}}
         aria-label={labels.rarity} title={labels.rarity} onClick={onRarityClick}/>}
+      {overlay?.({api,face:settled ?? face,painted:shown && status !== 'error'})}
     </div>
     {status === 'pending' && <div className="card-glint-live__message">{labels.pending}</div>}
     {status === 'error' && <div className="card-glint-live__message">{labels.error}</div>}

@@ -34,21 +34,22 @@ test('Build defers the custom library and compiles only rules changes', { timeou
 
     assert.equal(await dialog.getByRole('combobox', { name: 'Finish', exact: true }).count(), 0);
     assert.equal(await dialog.getByRole('combobox', { name: 'Print effects', exact: true }).count(), 0);
-    await dialog.getByRole('checkbox', { name: 'Preview finish effects', exact: true }).check();
-    await dialog.getByRole('combobox', { name: 'Finish', exact: true }).selectOption({ label: 'None' });
-    await dialog.getByRole('combobox', { name: 'Print effects', exact: true }).selectOption('off');
-    await dialog.getByText('Printing & credits', { exact: true }).click();
-    await dialog.getByRole('combobox', { name: 'Border', exact: true }).selectOption('black');
-    await dialog.getByRole('combobox', { name: 'Rarity', exact: true }).selectOption('rare');
-    await dialog.getByRole('checkbox', { name: 'Preview finish effects', exact: true }).uncheck();
-    assert.equal(await dialog.getByRole('combobox', { name: 'Finish', exact: true }).count(), 0);
+    await dialog.getByRole('button', { name: 'Printing & credits', exact: true }).click();
+    await page.getByRole('checkbox', { name: 'Preview finish effects', exact: true }).check();
+    await page.getByRole('combobox', { name: 'Finish', exact: true }).selectOption({ label: 'None' });
+    await page.getByRole('combobox', { name: 'Print effects', exact: true }).selectOption('off');
+    await page.getByRole('combobox', { name: 'Border', exact: true }).selectOption('black');
+    await page.getByRole('combobox', { name: 'Rarity', exact: true }).selectOption('rare');
+    await page.getByRole('checkbox', { name: 'Preview finish effects', exact: true }).uncheck();
+    assert.equal(await page.getByRole('combobox', { name: 'Finish', exact: true }).count(), 0);
+    assert.equal(await page.locator('.card-forge-printing-controls > :first-child').getByRole('textbox', { name: 'Artist', exact: true }).count(), 1);
+    await page.keyboard.press('Escape');
     const compilation = dialog.getByRole('region', { name: 'Compilation', exact: true });
     assert.equal(await compilation.getByRole('tab', { name: 'Compiled text', exact: true }).getAttribute('aria-selected'), 'true');
     await compilation.getByRole('tab', { name: 'Abilities', exact: true }).click();
     await compilation.getByRole('button', { name: 'Copy card definition', exact: true }).waitFor();
     await compilation.getByRole('tab', { name: 'Compiled text', exact: true }).click();
-    assert.equal(await dialog.locator('.card-forge-side').getByRole('textbox', { name: 'Rules text' }).count(), 1);
-    assert.equal(await dialog.locator('.card-forge-printing-controls > :first-child').getByRole('textbox', { name: 'Artist', exact: true }).count(), 1);
+    assert.equal(await dialog.locator('.card-edit').getByRole('textbox', { name: 'Rules text' }).count(), 1);
     await page.waitForTimeout(400);
     assert.equal(await page.evaluate(() => window.buildPreviewCalls.length), 1, 'appearance changes must not recompile rules');
 
@@ -103,6 +104,8 @@ test('typing stays responsive with real preview assets and no automatic GPU star
     assert.equal(times.length, 'Lightning Bolt'.length);
     assert.ok(longestGap < 1500, `typing stalled for ${Math.round(longestGap)}ms during preview startup`);
     assert.equal(await page.evaluate(() => window.buildWebGlContexts), 0, 'opening and searching Build never starts a GPU effect renderer');
+    const openPrinting = () => page.getByRole('button', { name: 'Printing & credits', exact: true }).click();
+    await openPrinting();
     assert.equal(await page.getByRole('checkbox', { name: 'Preview finish effects', exact: true }).getAttribute('aria-checked'), 'false');
     // Exercise the explicit live-preview fallback independently of the host GPU.
     await page.evaluate(() => {
@@ -119,8 +122,10 @@ test('typing stays responsive with real preview assets and no automatic GPU star
     await page.getByRole('checkbox', { name: 'Preview finish effects', exact: true }).check();
     await page.waitForFunction(() => window.buildCaveatRequests > 0
       && document.querySelector('[data-card-glint-live]')?.dataset.cardGlintLive === 'static');
+    await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Close', exact: true }).click();
     await page.getByRole('button', { name: 'Build', exact: true }).click();
+    await openPrinting();
     assert.equal(await page.getByRole('checkbox', { name: 'Preview finish effects', exact: true }).getAttribute('aria-checked'), 'false', 'each new Build session starts without GPU effects');
 
     assert.deepEqual(errors, []);

@@ -39,6 +39,35 @@ The baked registry exporter reads independently validated face scores and never
 falls back from a missing face score to the combined card score. An old database
 without the face view must be refreshed before exporting.
 
+## Full parser coverage
+
+The editor defaults to **Enforce full parser coverage**. The two legacy draft
+fields travel together. An existing draft opts out only if both are false.
+Line enforcement includes the retained object-filter check. Filter-only
+enforcement remains available for debugging.
+
+Run the same checks across all faces in an isolated database with
+
+```sh
+scratch=$(mktemp -d)
+IRONSMITH_LINE_CLAIM_ENFORCE=1 cargo run --release -p ironsmith-tools \
+  --bin sync_card_status_db -- --cards cards.json --strict-only \
+  --db-path "$scratch/coverage.sqlite3"
+```
+
+Count final card statuses in `latest_card_compilation`. The optional
+`IRONSMITH_LINE_CLAIM_AUDIT` and `IRONSMITH_FILTER_CLAIM_AUDIT` paths collect
+individual parse attempts, including retries. A successful retry can leave
+audit entries for a passing card.
+
+Preprocessing and preflight reads carry no credit. A parser claim can cover
+a replacement through its mapped source span. The check also looks for
+unmapped words in the stripped rules text before normalization. Reminder
+text and recognized ability labels are excluded. A failure can indicate a
+missing source mapping or parser claim even if the effect behaves correctly.
+
+## Investigating failures
+
 Find actual coverage gaps with:
 
 ```sql

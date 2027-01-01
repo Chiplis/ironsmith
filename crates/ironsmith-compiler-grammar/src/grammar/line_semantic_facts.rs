@@ -11,6 +11,81 @@ use super::{
     primitives, structure, trigger_surface,
 };
 
+/// Read the operators attached to a recognized line. Shape probes during
+/// normalization cannot claim these for the document. Each operator has a
+/// typed fact and a grammar position. Its operands keep their own readers.
+pub(crate) fn read_document_facts(line: &crate::preprocess::PreprocessedLine) {
+    use crate::cards::builders::InsteadSemantics;
+    use crate::word_claims::claim_tokens;
+    let facts = &line.info.semantic_facts;
+    let tokens = &line.tokens;
+    let intro: &[&str] = match facts.statement.leading_condition_intro {
+        Some(StatementConditionIntro::AsLongAs) => &["as", "long", "as"],
+        Some(StatementConditionIntro::If) => &["if"],
+        _ => &[],
+    };
+    if !intro.is_empty() && tokens.len() > intro.len()
+        && tokens.iter().zip(intro).all(|(token, word)| token.matches_word(word))
+        && tokens[intro.len()..].iter().any(OwnedLexToken::is_comma)
+    {
+        claim_tokens(&tokens[..intro.len()]);
+    }
+    for sentence in crate::lexer::split_lexed_sentences(tokens) {
+        let words = crate::lexer::parser_token_word_refs(sentence);
+        // A final self-disposition refers to the resolving spell.
+        if matches!(words.as_slice(), ["exile", "this"] |
+            ["put", "this", "on", "the", "bottom", "of", "its", "owners", "library"])
+        {
+            crate::word_claims::claim_words(&words[1..2]);
+        }
+    }
+    if facts.statement.instead_followup.semantics != InsteadSemantics::NonReplacement {
+        for sentence in crate::lexer::split_lexed_sentences(tokens) {
+            let Some(i) = sentence.iter().position(|t| t.matches_word("instead")) else {
+                continue;
+            };
+            let (head, tail) = sentence.split_at(i);
+            let after = &tail[1..];
+            let conditional = head.first().is_some_and(|t| t.matches_word("if"))
+                && head.iter().any(OwnedLexToken::is_comma);
+            let trailing = after.first().is_some_and(|t| t.matches_word("if"))
+                && after.len() > 1 && !head.is_empty();
+            if trailing || (conditional && (after.is_empty()
+                || (head.iter().any(|t| t.matches_word("would"))
+                    && !after.is_empty()
+                    && crate::lexer::parser_token_word_refs(head).ends_with(&["that", "player"]))))
+            {
+                claim_tokens(&tail[..1]);
+            }
+        }
+    }
+    if facts.statement.as_enters_effect_program.as_ref().is_some_and(|fact| fact.also_turns_face_up)
+        && let Some(comma) = tokens.iter().position(OwnedLexToken::is_comma)
+    {
+        let head = &tokens[..comma];
+        for phrase in [&["or", "is", "turned", "face", "up"][..], &["is", "turned", "face", "up"]] {
+            if head.len() >= phrase.len() {
+                let suffix = &head[head.len() - phrase.len()..];
+                if suffix.iter().zip(phrase).all(|(token, word)| token.matches_word(word)) {
+                    claim_tokens(suffix);
+                    break;
+                }
+            }
+        }
+    }
+    if facts.static_ability.this_spell_cost.as_ref().is_some_and(|cost| cost.reduction_cap.is_some()) {
+        for sentence in crate::lexer::split_lexed_sentences(tokens) {
+            let words = crate::lexer::parser_token_word_refs(sentence);
+            if matches!(words.as_slice(), ["this", "effect", "cant", "reduce", "the", "amount", "of",
+                "mana", "this", "spell", "costs", "by", "more", "than", _])
+                && crate::keyword_static::parse_cost_reduction_cap(sentence).is_some()
+            {
+                claim_tokens(sentence);
+            }
+        }
+    }
+}
+
 fn parse_as_enters_effect_program_facts(
     tokens: &[OwnedLexToken],
 ) -> Option<AsEntersEffectProgramFacts> {
@@ -180,22 +255,6 @@ fn parse_trailing_instead_if_predicate(
     let instead_idx =
         crate::slice_primitives::select_position(tokens, |token| token.is_word("instead"))?;
     structure::parse_trailing_instead_if_predicate_lexed(&tokens[instead_idx..])
-}
-
-/// The authored words of a this-spell cost line's reduction cap.
-fn claim_reduction_cap_words(tokens: &[OwnedLexToken]) {
-    if let Some(start) = crate::keyword_static::cost_reduction_cap_sentence_start(tokens) {
-        crate::word_claims::claim_for_line(&tokens[start..]);
-        return;
-    }
-    if let Some(but) = tokens.windows(5).position(|window| {
-        ["but", "not", "by", "more", "than"]
-            .iter()
-            .zip(window)
-            .all(|(word, token)| token.as_word() == Some(*word))
-    }) {
-        crate::word_claims::claim_for_line(&tokens[but..]);
-    }
 }
 
 fn has_repeatable_instant_timing_payment_until_end_of_turn(tokens: &[OwnedLexToken]) -> bool {
@@ -368,15 +427,8 @@ fn parse_line_semantic_facts_tokens_with_optional_context(
             ),
             references_this_ability_cost:
                 activated_lines::parse_this_ability_cost_reference_prefix_tokens(tokens).is_some(),
-            this_spell_cost: static_cost.map(|surface| {
-                // The cap ("This effect can't reduce the amount of mana this
-                // spell costs by more than {5}.", "but not by more than {3}")
-                // is read here as a fact the lowering applies; its words are
-                // read by this fact, not by a reader of the line.
-                if surface.reduction_cap.is_some() {
-                    claim_reduction_cap_words(tokens);
-                }
-                ThisSpellCostFacts { reduction_cap: surface.reduction_cap }
+            this_spell_cost: static_cost.map(|surface| ThisSpellCostFacts {
+                reduction_cap: surface.reduction_cap,
             }),
             presentation_label: None,
         },

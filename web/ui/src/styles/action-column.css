@@ -6,8 +6,7 @@
      --action-main  the next step (Pass, Keep hand, Pay, Submit, Attack)
      --action-alt   any other choice (Mulligan, End turn, Pay & hold, toggles)
      --action-back  backing out (Cancel, Surrender)
-   Cyan marks cards that can be used and gold marks the brand; neither is ever
-   a button's fill. */
+   Desktop primary actions follow the player making the decision. */
 :root {
   --action-main: #914cff;
   --action-ink: #c9acff; /* the main color as text: prompt labels, chosen options */
@@ -93,6 +92,72 @@
         padding:0 !important;
       }
       & .action-strip-main-region > * { grid-area:1 / 1 !important; }
+
+      /* The pass label is a sibling of the button. Share the ink across both. */
+      --primary-action-ink: #101415;
+      @supports (color: contrast-color(red)) {
+        --primary-action-ink: contrast-color(var(--decision-main-accent, #f5d586));
+      }
+      & button:is(.decision-main-button, .decision-submit-button, .desktop-payment-action,
+        .decision-cancel-button, .decision-phase-pass, .trigger-matching-control,
+        .mana-payment-reset-button, .surrender-confirm-yes, .surrender-confirm-no,
+        .battlefield-decision-disclosure-toggle) {
+        --decision-face: var(--decision-main-accent, #f5d586) !important;
+        --decision-rim: #d4c498 !important;
+        --button-ink: var(--primary-action-ink);
+        /* The animated player-color overlay would cover the flat face. */
+        & > .action-current { display: none !important; }
+        border-radius: 7px !important;
+        box-shadow: none !important;
+        color: var(--button-ink) !important;
+        text-shadow: none !important;
+        &:is(.decision-phase-pass, .action-strip-resolve-all-button, .action-strip-pregame-button,
+          .action-strip-mulligan-button, .mana-payment-pay-hold, .desktop-payment-action--hold,
+          .trigger-matching-control, .surrender-confirm-no, .battlefield-decision-disclosure-toggle,
+          .mana-payment-reset-button) {
+          --decision-face: #202728 !important;
+          --button-ink: #fff6dc;
+        }
+        &:is(.decision-cancel-button, .surrender-confirm-yes) {
+          --decision-face: #402527 !important;
+          --decision-rim: #de8981 !important;
+          --button-ink: #ffbbb2;
+        }
+        &[aria-pressed="true"] { --decision-face: #405043 !important; --decision-rim: #8ae4ac !important; }
+        &.priority-hold-window { --button-ink: #f5d586; }
+        &.priority-hold-window > .priority-hold-window-fill { color: var(--primary-action-ink) !important; }
+        &:is(:disabled, [aria-disabled="true"]) {
+          background: #303936 !important;
+          border-color: #78847c !important;
+          --button-ink: #b9c0b9;
+          &.pass-priority-btn[data-local-action="false"]:not(.action-strip-resolve-all-button) {
+            /* Fade only the fill so the rim matches End Turn. */
+            --muted-face: color-mix(in srgb, var(--decision-face) 44%, #10181f);
+            background: color-mix(in srgb, var(--muted-face) 78%, transparent) !important;
+            border-color: var(--decision-rim) !important;
+            opacity: 1 !important;
+          }
+        }
+      }
+      & button.decision-main-button:is(.action-strip-mulligan-button,
+        .action-strip-resolve-all-button, .action-strip-pregame-button) {
+        &, & ~ .action-strip-main-text-stack {
+          --button-ink: white;
+        }
+      }
+      & .decision-main-button ~ .action-strip-main-text-stack {
+        &, & * {
+          color: var(--button-ink, var(--primary-action-ink)) !important;
+          text-shadow: none !important;
+        }
+      }
+      & .decision-main-button:is(:disabled, [aria-disabled="true"]) ~ .action-strip-main-text-stack * {
+        color: #b9c0b9 !important;
+      }
+
+      & .pass-priority-btn[data-local-action="false"]:disabled ~ .action-strip-main-text-stack * {
+        color: #f1f3f2 !important;
+      }
 
       /* Buttons: the main action is taller; everything under it matches. */
       & button:is(.decision-main-button, .decision-cancel-button, .decision-phase-pass, .trigger-matching-control,

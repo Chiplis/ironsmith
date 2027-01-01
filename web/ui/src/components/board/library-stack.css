@@ -1,0 +1,65 @@
+/* Keep the original zone button as the hit area and the popover anchor. */
+.player-zone-piles .zone-pile.zone-pile--icon[data-zone-pile="library"] {
+  position: relative;
+  justify-content: center;
+  width: clamp(34px, 5.6vh, 56px);
+  height: auto;
+  aspect-ratio: 63 / 93;
+  padding: 0;
+  margin: 5px 5px 6px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}
+.library-stack {
+  position: absolute;
+  inset: 0;
+  display: block;
+  pointer-events: none;
+  transform: perspective(280px) rotateX(23deg) rotateZ(-5deg);
+  transform-origin: center;
+  transition: transform 210ms ease;
+  filter: drop-shadow(2px 5px 3px #0009);
+}
+[data-opponent-zone-piles] .library-stack { transform: perspective(280px) rotateX(23deg) rotateZ(5deg); }
+.library-stack::before {
+  content: "";
+  position: absolute;
+  inset: 6% 0 0;
+  border-radius: 6%;
+  background: linear-gradient(90deg,#08080bcc,transparent 15%,#ffffff25 62%,#03030599),
+    repeating-linear-gradient(#686263 0 1px,#242326 1px 2px);
+  box-shadow: inset 0 -2px 0 #151314;
+}
+.library-stack__face {
+  display: block;
+  position: absolute;
+  inset: 0 0 6%;
+  transform: translateY(calc(6% - var(--deck-depth)));
+  border-radius: 6%;
+  background: #161314;
+  box-shadow: 0 1px 2px #000a, 0 0 0 1px #090908;
+  overflow: hidden;
+}
+.library-stack__face > img { width: 100%; height: 100%; object-fit: cover; }
+.library-stack[data-empty="true"]::before { background: #090e1855; border: 1px dashed #b8ccdc77; box-shadow: none; }
+.library-stack[data-empty="true"] .library-stack__face { visibility: hidden; }
+[data-zone-pile="library"] > .zone-pile-count-stack {
+  position: absolute;
+  bottom: -5px;
+  padding: 0 5px;
+  background: #0c1018;
+  border: 1px solid #a5997a;
+  border-radius: 4px;
+  color: #fff9e6;
+  line-height: 16px;
+  box-shadow: 0 2px 4px #000a;
+}
+[data-zone-pile="library"] .zone-pile-look { background: #101926; border-radius: 50%; }
+.zone-pile.library-zone-pile:has(.library-stack) { position: relative; overflow: visible; background: none; box-shadow: none; border: none; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  [data-zone-pile="library"]:is(:hover,:focus-visible) .library-stack {
+    transform: translateY(-3px) perspective(280px) rotateX(8deg) scale(1.07);
+  }
+}

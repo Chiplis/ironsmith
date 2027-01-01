@@ -7,11 +7,8 @@ import {
   startTutorial, subscribeTutorial, tutorialSeats,
 } from '@/lib/tutorial';
 
-// The slot right of the phase strip. It normally holds the stop-dot legend;
-// the tutorial's prompt and steps (opened from the Learn icon under the brand)
-// replace the legend in the same box, so the text never moves while the table
-// changes around it.
-export default function TutorialAside({ legend, accent }) {
+// Reserve space for the tutorial only while it is open.
+export default function TutorialAside({ accent }) {
   const ui = useUiText();
   const { state, priorityStops, automatedSeats, toggleAutomatedSeat } = useGame();
   const tutorial = useSyncExternalStore(subscribeTutorial, getTutorial);
@@ -57,12 +54,10 @@ export default function TutorialAside({ legend, accent }) {
     const divider = aside?.closest('.table-phase-divider');
     if (!divider) return undefined;
     const measure = () => {
-      // Narrow strips hide the legend's slot; nothing is reserved for it then.
       const hidden = aside.getClientRects().length === 0;
       const reserve = hidden ? 0
         : Math.max(0, Math.ceil(divider.getBoundingClientRect().right - aside.getBoundingClientRect().left));
       divider.style.setProperty('--phase-aside-reserve', `${reserve}px`);
-      // Decision prompts cover the legend's box; without one they need a fallback.
       if (hidden) divider.dataset.asideHidden = 'true';
       else delete divider.dataset.asideHidden;
     };
@@ -74,11 +69,11 @@ export default function TutorialAside({ legend, accent }) {
       divider.style.removeProperty('--phase-aside-reserve');
       delete divider.dataset.asideHidden;
     };
-  }, []);
+  }, [tutorialOpen]);
 
   const style = { '--stop-accent': accent };
   if (tutorial.mode === 'idle') {
-    return <div ref={asideRef} className="phase-track-aside" data-mode="legend" style={style}>{legend}</div>;
+    return null;
   }
 
   if (!active) {

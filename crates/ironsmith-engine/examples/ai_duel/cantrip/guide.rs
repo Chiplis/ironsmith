@@ -481,6 +481,7 @@ impl Guide {
         let stats = self.stats.clone();
         let obs = Rc::new(std::cell::Cell::new(Observation::at(priority)));
         a.port = Some(Box::new(Port {
+            scratch: false,
             tactical_costs: self.policy.tactical,
             observation: self.policy.ensemble.then(|| obs.clone()),
             hook: Rc::new(move |g, _, actor, source, items, base, seq| {
@@ -872,6 +873,7 @@ impl Root {
         let turn = g.turn.turn_number;
         let obs = Rc::new(std::cell::Cell::new(Observation::default()));
         a.port = Some(Box::new(Port {
+            scratch: false,
             tactical_costs: tactical,
             observation: ensemble.then(|| obs.clone()),
             expanded: [true; 2],

@@ -46,6 +46,11 @@ export function getZoneAnchorRect(playerKey, zone, { isPerspective = false } = {
     if (handRect) return handRect;
   }
 
+  if (zoneId === "library") {
+    const deck = queryVisible(`[data-zone-pile="library"][data-zone-owner="${key}"] .library-stack__face`);
+    if (deck) return deck;
+  }
+
   // Prefer the persistent pile over a compact HUD count.
   const persistentPile = queryVisible(`[data-zone-pile="${zoneId}"][data-zone-owner="${key}"]`);
   if (persistentPile) return persistentPile;

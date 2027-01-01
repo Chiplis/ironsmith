@@ -3419,6 +3419,65 @@ CardDefinition {
     }
 
     #[test]
+    fn strict_coverage_preserves_typed_operands_and_linked_effects() {
+        let cases = [
+            ("Land", "This land enters tapped unless you control a Dimension.", "dimension"),
+            ("Land", "{T}: Add one mana of any color. Spend this mana only to cast a Cleric, Rogue, Warrior, or Wizard spell or to activate an ability of a Cleric, Rogue, Warrior, or Wizard.", "a cleric, rogue, warrior, or wizard spell"),
+            ("Sorcery", "Create a 3/1 black Mindless-One creature token.", "mindless-one"),
+            ("Creature", "Whenever a creature you control enters, if it emerged, draw two cards, then discard a card.", "emerge"),
+            ("Creature", "Whenever this creature attacks, the next spell you cast this turn costs {1} less to cast.", "next spell"),
+            ("Artifact", "{T}: Add {C}{C}. Spend this mana only to cast artifact spells or activate abilities of artifacts.", "activate abilities of artifacts"),
+            ("Creature", "{T}: Add {C}. Spend this mana only to activate abilities of artifacts.", "activate abilities of artifacts"),
+            ("Creature", "When this creature enters, you may cast target instant, sorcery, or artifact card from your graveyard without paying its mana cost. If an instant or sorcery spell cast this way would be put into your graveyard, exile it instead.", "instant or sorcery spell cast this way"),
+            ("Creature", "When this creature enters, you may search your library for exactly two cards not named Trial Witness that have different names. If you do, reveal those cards. An opponent chooses one of them. Put the chosen card into your hand and the other into your graveyard, then shuffle.", "an opponent chooses one of them"),
+        ];
+        for (kind, oracle, expected) in cases {
+            let payload = registry_payload(&serde_json::json!({
+                "name": "Trial Witness", "type_line": kind, "oracle_text": oracle
+            })).unwrap();
+            let snapshot = ironsmith_compiler::word_claims::with_enforcement_options(true, true, || {
+                compile_strict_snapshot_from_payload(&payload)
+            });
+            assert_eq!(snapshot.parse_status, ParseStatus::StrictCompiled,
+                "{oracle} failed with {:?}", snapshot.parse_error);
+            let text = snapshot.compiled_text.unwrap();
+            assert!(text.to_lowercase().contains(expected), "{oracle} rendered as {text}");
+        }
+    }
+
+    #[test]
+    fn strict_coverage_preserves_linked_instruction_surfaces() {
+        // Alternate names, quantities and costs ensure the renderers follow
+        // the compiled operands on both the display and poisoned audit paths.
+        let cases = [
+            ("Creature", "Whenever a permanent you control is turned face up, you may return this card from your graveyard to the battlefield face up or face down.", "return this card from your graveyard to the battlefield face up or face down"),
+            ("Creature", "When this creature enters, any opponent may have it deal 3 damage to them. If a player does, sacrifice this creature.", "any opponent may have it deal 3 damage"),
+            ("Sorcery", "For each creature, its controller sacrifices it unless they pay X life.", "its controller sacrifices it"),
+            ("Sorcery", "You gain X life if {G} was spent to cast this spell and X life if {W} was spent to cast this spell.", "and X life if {W}"),
+            ("Enchantment", "At the beginning of each player's upkeep, destroy target nonartifact creature that player controls of their choice. It can't be regenerated.", "that player controls of their choice"),
+            ("Instant", "You may cast up to two instant and/or sorcery spells with total mana value 5 or less from your graveyard and/or hand without paying their mana costs. If those spells would be put into your graveyard, exile them instead. Exile Trial Witness.", "total mana value 5 or less"),
+            ("Creature", "At the beginning of your end step, each player may put three +1/+1 counters on a creature they control. Goad each creature that had counters put on it this way.", "three +1/+1 counters on a creature they control"),
+            ("Artifact — Equipment", "{0}: Until end of turn, this permanent becomes a 4/4 Spirit artifact creature that's no longer an Equipment. Activate only if you control no creatures.", "becomes a 4/4 Spirit artifact creature that's no longer an Equipment"),
+        ];
+        for (kind, oracle, expected) in cases {
+            let payload = registry_payload(&serde_json::json!({
+                "name": "Trial Witness", "type_line": kind, "oracle_text": oracle
+            })).unwrap();
+            let snapshot = ironsmith_compiler::word_claims::with_enforcement_options(true, true, || {
+                compile_strict_snapshot_from_payload(&payload)
+            });
+            assert_eq!(snapshot.parse_status, ParseStatus::StrictCompiled,
+                "{oracle} failed with {:?}", snapshot.parse_error);
+            assert_eq!(snapshot.presentation_dependent_lines, 0, "{oracle}");
+            assert!(snapshot.compiled_text.as_deref().unwrap().contains(expected),
+                "{oracle} rendered as {:?}", snapshot.compiled_text);
+            for score in [snapshot.semantic_similarity_score, snapshot.display_similarity_score] {
+                assert!(score.is_some_and(|s| s >= 0.99), "{oracle} scored {score:?}");
+            }
+        }
+    }
+
+    #[test]
     fn snapshot_policy_strict_only_preserves_supported_results() {
         let payload = lightning_bolt_payload();
         let strict = compile_strict_snapshot_from_payload(&payload);

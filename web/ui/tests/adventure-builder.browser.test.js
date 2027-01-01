@@ -11,7 +11,7 @@ test('Adventure builder submits the main card and its Adventure spell', { timeou
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' });
     await page.route('https://**', route => route.abort());
     // Keep this authoring test independent of card-frame image generation.
-    await page.route('**/src/components/layout/CardPrintingStage.jsx*', route => route.fulfill({ contentType: 'text/javascript', body: 'export default function CardPrintingStage() { return null; }' }));
+    await page.route(/\/card-glint\/[^/]+\/(?:magic|local)\.css(?:\?|$)/, route => route.abort());
     await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}/tests/build-workspace.html`);
     await page.addStyleTag({ content: '*, *::before, *::after { animation: none !important; transition: none !important; }' });
     await page.getByRole('button', { name: 'Build', exact: true }).click();

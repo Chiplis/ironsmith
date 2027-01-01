@@ -94,6 +94,10 @@ function shouldKeepKeywordMatch(source, keywordStart, keywordEnd, rule, matchedT
   return true;
 }
 
+export function isKeywordAction(rule) {
+  return rule?.id?.startsWith("action-") === true;
+}
+
 export function splitTextWithMtgKeywordRules(text, locale = "en", definitions = []) {
   const source = String(text || "");
   if (!source) return [];

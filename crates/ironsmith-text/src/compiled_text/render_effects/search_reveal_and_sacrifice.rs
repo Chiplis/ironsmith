@@ -3455,7 +3455,10 @@ fn is_cast_spell_exile_rider(replacement_effect: &Effect, cast_spell_tag: &TagKe
             relation: crate::filter::TaggedOpbjectRelation::IsTaggedObject,
         });
     let replacement_filter = rider_filter_without_your_graveyard_owner(&replacement.filter);
-    (replacement_filter == linked_stack_object || replacement_filter == linked_spell)
+    let mut restricted = linked_spell.clone();
+    restricted.card_types = vec![CardType::Instant, CardType::Sorcery];
+    (replacement_filter == linked_stack_object || replacement_filter == linked_spell
+        || (replacement.cast_this_way_surface && replacement_filter == restricted))
         && replacement.from_zone == Some(Zone::Stack)
         && replacement.to_zone == Some(Zone::Graveyard)
         && replacement.replacement_zone == Zone::Exile
@@ -3717,7 +3720,7 @@ fn graveyard_cast_card_types_are_supported(card_types: &[CardType]) -> bool {
 fn describe_targeted_cast_graveyard(owner: &Option<PlayerFilter>) -> Option<&'static str> {
     match owner {
         Some(PlayerFilter::You) => Some("your graveyard"),
-        None => Some("a graveyard"),
+        None | Some(PlayerFilter::Any) => Some("a graveyard"),
         _ => None,
     }
 }
@@ -3804,7 +3807,15 @@ fn describe_targeted_graveyard_cast_with_gated_replacement(effects: &[&Effect]) 
         });
     // "would be put into your graveyard": the rider may also name the
     // owner's graveyard the spell would reach (an owner-You spell filter).
-    let replacement_filter = rider_filter_without_your_graveyard_owner(&replacement.filter);
+    let mut replacement_filter = rider_filter_without_your_graveyard_owner(&replacement.filter);
+    // The target can include artifacts. Only an instant or sorcery cast
+    // this way gets the restricted exile rider.
+    if replacement.cast_this_way_surface
+        && matches!(replacement_filter.card_types.as_slice(),
+            [CardType::Instant, CardType::Sorcery] | [CardType::Sorcery, CardType::Instant])
+    {
+        replacement_filter.card_types.clear();
+    }
     if (replacement_filter != linked_stack_object && replacement_filter != linked_spell)
         || replacement.from_zone != Some(Zone::Stack)
         || replacement.to_zone != Some(Zone::Graveyard)

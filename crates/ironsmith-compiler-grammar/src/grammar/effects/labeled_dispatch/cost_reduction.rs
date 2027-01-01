@@ -207,6 +207,9 @@ pub fn parse_matching_spell_cost_reduction_shape(
     }
 
     let next_spell = common::prefix(&words, &["the", "next"]);
+    if next_spell {
+        crate::word_claims::claim_words(&words[..2]);
+    }
     let next_spell_mana_reduction = if next_spell && !increase && !scaled_by_for_each {
         leaf::parse_leaf_fixed_mana_cost_prefix_tokens(reduction_tokens)
             .filter(|parsed| parsed.consumed == reduction_tokens.len())

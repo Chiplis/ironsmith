@@ -153,6 +153,10 @@ pub(crate) fn parse_entry_type_rider(
             };
             prior.extend(tail);
         }
+        if let Some(join) = split {
+            // Both the entry description and the following grant committed.
+            crate::word_claims::claim_words(&all_words[join..=join]);
+        }
         return Ok(Some(prior));
     }
     Ok(None)

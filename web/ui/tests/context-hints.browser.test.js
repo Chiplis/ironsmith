@@ -23,6 +23,17 @@ test('table opens directly and teaches the current shortcut on hover or focus', 
     assert.equal(await tooltip.locator('kbd').textContent(), key);
     const box = await tooltip.boundingBox();
     assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= 1280 && box.y + box.height <= 720);
+    if (key === 'H') {
+      const neighbor = page.locator('.hand-card').nth(1);
+      for (const lift of ['-100px', '0px']) {
+        await neighbor.evaluate((card, y) => { card.style.translate = `0 ${y}`; }, lift);
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+        const hint = await tooltip.boundingBox();
+        const highest = await page.locator('.hand-card').evaluateAll(cards =>
+          Math.min(...cards.map(card => card.getBoundingClientRect().top)));
+        assert.ok(hint.y + hint.height <= highest, 'H hint clears the entire hand');
+      }
+    }
     await page.mouse.move(1, 1);
     await tooltip.waitFor({ state: 'hidden' });
   }

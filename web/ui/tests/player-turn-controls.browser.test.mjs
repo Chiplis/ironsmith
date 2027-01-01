@@ -22,18 +22,18 @@ test('shared phase track, full control, public choices and double-click hand pla
     await stop(0, 'Main').waitFor();
     assert.equal(await page.locator('.phase-track--sequence:not(.phase-track--combat) .phase-track-step-label').count(), 8, 'one shared turn sequence');
     const checkDefaults = async (player, perspective) => {
-      const modes = player === perspective ? ['always', 'can_act', 'off'] : ['can_act', 'off', 'can_act'];
+      const modes = player === perspective ? ['can_act', 'can_act', 'off'] : ['can_act', 'off', 'can_act'];
       const actual = await Promise.all(['Main', 'Main2', 'End'].map(phase => stop(player, phase).getAttribute('data-stop')));
       assert.deepEqual(actual, modes, `defaults for player ${player} from seat ${perspective}`);
     };
     await checkDefaults(0, 0);
     await checkDefaults(1, 0);
-    assert.equal(await page.locator('.phase-track-legend-player[data-phase-player="0"]').getAttribute('data-active-turn'), 'true');
-    assert.equal(await page.locator('.phase-track-legend-player[data-phase-player="0"]').getAttribute('data-has-priority'), 'true', 'priority follows the decision player');
+    assert.equal(await stop(0, 'Main').getAttribute('data-active-turn'), 'true');
+    assert.equal(await page.locator('.battlefield-human-action-dock .pass-priority-btn:visible').first().getAttribute('data-local-action'), 'true', 'priority follows the decision player');
     await stop(0, 'Main').click();
     assert.equal(await stop(0, 'Main').getAttribute('data-stop'), 'off');
     assert.equal(await stop(1, 'Main').getAttribute('data-stop'), 'can_act');
-    for (const mode of ['can_act', 'always', 'off']) {
+    for (const mode of ['can_act', 'off']) {
       await stop(1, 'Upkeep').click();
       assert.equal(await stop(1, 'Upkeep').getAttribute('data-stop'), mode);
     }

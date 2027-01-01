@@ -197,7 +197,7 @@ pub(crate) struct Trainer {
     tokens: bool,
     live: bool,
     pub full: bool,
-    value: &'static crate::guide_value::Value,
+    value: Option<&'static crate::guide_value::Value>,
     net: Option<&'static ActionValue>,
 }
 
@@ -220,9 +220,62 @@ impl Trainer {
                 && std::env::var_os("IRONSMITH_TRANSFORMER_SOCKET").is_some(),
             live: cfg!(unix) && std::env::var_os("IRONSMITH_TRANSFORMER_SOCKET").is_some(),
             tokens: std::env::var_os("IRONSMITH_TRANSFORMER_RECORD").is_some(),
-            value: crate::guide_value::Value::from_file(value)?,
+            value: if std::env::var_os("IRONSMITH_SCRATCH").is_some() {
+                None
+            } else {
+                Some(crate::guide_value::Value::from_file(value)?)
+            },
             net: net.map(|p| ActionValue::load(p)).transpose()?,
         })
+    }
+
+    pub(crate) fn scratch(
+        &self,
+        log: &mut Examples,
+        g: &GameState,
+        p: super::PlayerId,
+        source: Option<super::ObjectId>,
+        items: &[super::Item],
+        seq: Option<super::Sequence<'_>>,
+    ) -> usize {
+        if items.len() == 1 {
+            return 0;
+        }
+        let row = transformer_record::scratch(g, p, source, items, seq);
+        #[cfg(not(unix))]
+        let pick: usize = panic!("scratch requires Unix");
+        #[cfg(unix)]
+        let pick = transformer_record::infer(log, &row, items.len()).expect("missing action");
+        log.positions.push(serde_json::json!([p.index(), pick]));
+        pick
+    }
+
+    pub(crate) fn verify_private(g: &GameState) {
+        use crate::port::Item;
+        let p = super::PlayerId::from_index(0);
+        let observe = |g: &GameState| {
+            transformer_record::scratch(g, p, None, &[Item::Yes(false), Item::Yes(true)], None)
+        };
+        let mut other = g.clone();
+        let before = observe(g);
+        for i in [0, 1] {
+            let mut order = other.players[i].library.to_vec();
+            order.reverse();
+            assert!(other.set_player_library_order_with_audit(
+                super::PlayerId::from_index(i as u8),
+                order,
+                "privacy test"
+            ));
+        }
+        for id in other.players[1].hand.to_vec() {
+            other
+                .move_object_by_game_rule(id, crate::Zone::Library)
+                .unwrap();
+        }
+        other.draw_cards(super::PlayerId::from_index(1), 7);
+        assert_eq!(before, observe(&other));
+        other.players[0].life -= 1;
+        assert_ne!(before, observe(&other));
     }
 
     pub fn record_expert(
@@ -238,7 +291,7 @@ impl Trainer {
             return;
         }
         assert!(pick < items.len());
-        let state = self.value.features(g, actor).unwrap_or([0.; 224]);
+        let state = self.value.unwrap().features(g, actor).unwrap_or([0.; 224]);
         let mut row = transformer_record::position(g, actor, source, items, &state, true)
             .expect("expert menu");
         row["pick"] = pick.into();
@@ -256,7 +309,7 @@ impl Trainer {
     ) -> usize {
         #[cfg(unix)]
         {
-            let state = self.value.features(g, actor).unwrap_or([0.; 224]);
+            let state = self.value.unwrap().features(g, actor).unwrap_or([0.; 224]);
             let row = transformer_record::position(g, actor, source, items, &state, true)
                 .expect("full menu");
             let pick = transformer_record::infer(log, &row, items.len())
@@ -280,6 +333,33 @@ impl Trainer {
     ) {
         use super::{DecisionContext, Observation, Port, Rc, basilisk, fingerprint};
         use std::cell::Cell;
+        if agent.scratch.iter().any(|&v| v) {
+            let observation = Rc::new(Cell::new(Observation::default()));
+            let obs = observation.clone();
+            let trace = log.clone();
+            agent.scratch_port = Some(Box::new(Port {
+                scratch: true,
+                tactical_costs: true,
+                observation: Some(observation),
+                full: true,
+                independent_combat: true,
+                expanded: [true; 2],
+                safe: vec![],
+                end: None,
+                suspended: Rc::new(|| false),
+                hook: Rc::new(move |g, _, actor, source, items, _, seq| {
+                    let mut log = trace.borrow_mut();
+                    log.coverage[actor.index()][1] += 1;
+                    self.scratch(&mut log, g, actor, source, items, seq)
+                }),
+            }));
+            agent.guide = Some(Rc::new(move |a, _, _, _, priority, ctx| {
+                log.borrow_mut().coverage[ctx.player().index()][0] += 1;
+                obs.set(Observation::at(priority));
+                a.port = None;
+            }));
+            return;
+        }
         agent.guide = Some(Rc::new(move |a, g, runner, _, priority, ctx| {
             if let Some(obs) = a.port.as_ref().and_then(|p| p.observation.as_ref()) {
                 obs.set(Observation::at(priority));
@@ -312,6 +392,7 @@ impl Trainer {
             let depth = Cell::new(0);
             let log = log.clone();
             a.port = Some(Box::new(Port {
+                scratch: false,
                 tactical_costs: false,
                 observation: Some(obs.clone()),
                 full: true,
@@ -329,7 +410,7 @@ impl Trainer {
                     depth.set(depth.get() + 1);
                     let seat = actor.index();
                     let mut log = log.borrow_mut();
-                    let state = self.value.features(g, actor);
+                    let state = self.value.unwrap().features(g, actor);
                     let choice = if let Some((scores, _)) =
                         basilisk::scores(g, actor, source, items, true, obs.get(), seq)
                     {

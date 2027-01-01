@@ -1283,6 +1283,20 @@ pub(crate) fn with_token_copy_reading_ending<T>(render: impl FnOnce() -> T) -> (
 }
 
 pub(crate) fn describe_effect_impl(effect: &Effect) -> String {
+    if let Some(text) = linked_instruction(std::slice::from_ref(effect)) { return text; }
+    if let Some(movement) = effect.downcast_ref::<crate::effects::MoveToZoneEffect>()
+        && movement.zone == Zone::Battlefield
+        && let [crate::continuous::Modification::RemoveAllAbilities,
+            crate::continuous::Modification::AddCardTypes(types),
+            crate::continuous::Modification::AddSubtypes(subtypes)] = movement.entry_modifications.as_slice()
+        && types.is_empty() && subtypes.len() == 1
+    {
+        let mut plain = movement.clone();
+        plain.entry_modifications.clear();
+        let body = describe_effect(&Effect::new(plain));
+        return format!("{}. It's {} in addition to its other types and has no abilities",
+            body.trim_end_matches('.'), with_indefinite_article(&subtypes[0].to_string()));
+    }
     // A delayed or reflexive trigger is its own trigger clause: its body
     // names the source rather than continuing the outer clause's pronoun
     // ("When you do, this creature deals ...").
@@ -1932,7 +1946,17 @@ pub(super) fn describe_mana_usage_restriction(
                     .as_ref()
                     .and_then(activation_source_payment_filter)
             {
-                let source_text = mana_usage_ability_source_reading(filter)?.plural_sources();
+                let source_text = if filter.zone == Some(Zone::Battlefield) {
+                    let mut permanent = filter.clone();
+                    permanent.zone = None;
+                    match mana_usage_ability_source_reading(&permanent)? {
+                        ManaAbilitySourceReading::Described(noun) => pluralize_noun_phrase(&noun),
+                        ManaAbilitySourceReading::Any => "permanents".to_string(),
+                        ManaAbilitySourceReading::OfChosenType(_) => return None,
+                    }
+                } else {
+                    mana_usage_ability_source_reading(filter)?.plural_sources()
+                };
                 return Some(format!(
                     "Spend this mana only to activate abilities of {source_text}"
                 ));
@@ -2242,6 +2266,22 @@ pub(super) fn describe_mana_usage_spell_filter_target_with_options(
         return Some(special);
     }
 
+    // A union of subtype nouns shares one trailing "spell". The generic
+    // stack description uses repeated "or" between three or more nouns.
+    if filter.subtypes.len() > 2 {
+        let mut rest = filter.clone();
+        rest.subtypes.clear();
+        if rest == ObjectFilter::default()
+            && let Some(ManaAbilitySourceReading::Described(types)) =
+                mana_usage_ability_source_reading(filter)
+        {
+            return Some(if pluralize_origin_spell {
+                format!("{types} spells")
+            } else {
+                format!("{} {types} spell", ManaAbilitySourceReading::article(&types))
+            });
+        }
+    }
     let described = describe_cast_limit_spell_filter(filter);
     if described.is_empty() {
         return None;
@@ -2264,6 +2304,19 @@ pub(super) fn describe_mana_usage_spell_filter_target_with_options(
 }
 
 pub(super) fn describe_mana_usage_ability_source_filter(filter: &ObjectFilter) -> Option<String> {
+    // Only battlefield objects are permanents. Unqualified sources can
+    // activate abilities from other zones too.
+    if filter.zone == Some(Zone::Battlefield) {
+        let mut permanent = filter.clone();
+        permanent.zone = None;
+        return match mana_usage_ability_source_reading(&permanent)? {
+            ManaAbilitySourceReading::Described(noun) => Some(format!(
+                "{} {noun}", ManaAbilitySourceReading::article(&noun)
+            )),
+            ManaAbilitySourceReading::Any => Some("a permanent".to_string()),
+            ManaAbilitySourceReading::OfChosenType(_) => None,
+        };
+    }
     mana_usage_ability_source_reading(filter).map(|reading| reading.singular("source"))
 }
 

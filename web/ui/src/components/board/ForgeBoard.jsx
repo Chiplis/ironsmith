@@ -50,5 +50,5 @@ export default function ForgeBoard({ state, playerAccentOverrides = null, intera
   useEffect(() => {
     controllerRef.current?.update(signal, interactionLocked);
   });
-  return <div ref={hostRef} className="forge-board" aria-hidden="true" data-renderer="fallback" />;
+  return <div ref={hostRef} className="forge-board" data-table-players={signal.players.length} aria-hidden="true" data-renderer="fallback" />;
 }

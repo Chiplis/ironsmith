@@ -114,9 +114,10 @@ pub fn parse_combat_damage_target_shape_lexed(
         // an earlier clause announced as targets, not a battlefield filter.
         if each_of_tokens
             .first()
-            .is_some_and(|token| token.as_word() == Some("those"))
+            .is_some_and(|token| token.matches_word("those"))
             && one_of_words_occurs(each_of_tokens, &["player", "players"])
         {
+            crate::word_claims::claim_tokens(&each_of_tokens[..1]);
             return Ok(CombatDamageTargetShape::EachOfTarget {
                 target_tokens: each_of_tokens,
             });

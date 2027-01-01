@@ -583,7 +583,7 @@ pub fn normalize_leading_named_source_reference_tokens_with_context(
         };
         let mut normalized = Vec::with_capacity(tokens.len() - alias_token_end + 2);
         for word in contextual_this_source_words(context) {
-            normalized.push(OwnedLexToken::word(word, span));
+            normalized.push(OwnedLexToken::reference_word(word, span, &tokens[..alias_token_end]));
         }
         normalized.extend_from_slice(&tokens[alias_token_end..]);
         return normalized;

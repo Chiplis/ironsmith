@@ -79,6 +79,11 @@ pub struct ClaimSet {
 }
 
 impl ClaimSet {
+    /// Carry forward filter obligations without crediting preprocessing reads.
+    pub fn discard_reads(&mut self) {
+        self.spans.clear();
+    }
+
     fn insert(&mut self, span: TextSpan) {
         if span.end > span.start {
             self.spans.insert(span_key(span));
@@ -276,9 +281,9 @@ thread_local! {
     // Set while a caller asked for enforcement on this thread
     // (`with_enforcement`), independent of the process environment.
     static ENFORCED: Cell<bool> = const { Cell::new(false) };
-    // Set while a caller asked for whole-line enforcement on this thread
-    // (`with_line_enforcement`).
-    static LINE_ENFORCED: Cell<bool> = const { Cell::new(false) };
+    // Every compiler thread starts strict. Only a scoped option can opt
+    // out, and whole-line enforcement also covers retained filters.
+    static LINE_ENFORCED: Cell<bool> = const { Cell::new(true) };
 }
 
 /// Whether claims are recorded: when auditing
@@ -313,7 +318,7 @@ pub fn line_audit_enabled() -> bool {
 
 /// Compile inside `f` with whole-line enforcement: a card with an authored
 /// word no reader reads fails, as under `IRONSMITH_LINE_CLAIM_ENFORCE`, but
-/// only for this call on this thread. Independent of [`with_enforcement`].
+/// only for this call on this thread. This also enforces filter coverage.
 pub fn with_line_enforcement<T>(f: impl FnOnce() -> T) -> T {
     struct Restore(bool);
     impl Drop for Restore {
@@ -325,7 +330,7 @@ pub fn with_line_enforcement<T>(f: impl FnOnce() -> T) -> T {
     f()
 }
 
-/// Whether a caller on this thread asked for whole-line enforcement.
+/// Whether whole-line enforcement is active on this thread (default true).
 pub fn line_enforcement_requested() -> bool {
     LINE_ENFORCED.with(Cell::get)
 }
@@ -394,9 +399,12 @@ pub fn register_tokens(tokens: &[OwnedLexToken]) {
         for token in tokens.iter().filter(|token| !is_synthetic(token)) {
             let pieces = token.parser_word_pieces();
             for piece in pieces {
-                spans.insert(key(&piece.text), (filter_hash(&piece.text), vec![piece.span]));
+                let mut origins = vec![piece.span];
+                origins.extend_from_slice(token.reference_spans());
+                spans.insert(key(&piece.text), (filter_hash(&piece.text), origins));
             }
-            let whole: Vec<TextSpan> = pieces.iter().map(|piece| piece.span).collect();
+            let mut whole: Vec<TextSpan> = pieces.iter().map(|piece| piece.span).collect();
+            whole.extend_from_slice(token.reference_spans());
             if let Some(word) = token.as_word() {
                 spans.insert(key(word), (filter_hash(word), whole.clone()));
             }
@@ -528,6 +536,9 @@ pub fn claim_tokens(tokens: &[OwnedLexToken]) {
     for token in tokens.iter().filter(|token| !is_synthetic(token)) {
         for piece in token.parser_word_pieces() {
             claim(piece.span);
+        }
+        for &span in token.reference_spans() {
+            claim(span);
         }
     }
 }
@@ -800,20 +811,22 @@ mod tests {
                     assert_eq!(line_enforcement_requested(), line);
                 });
                 assert!(!enforcement_requested());
-                assert!(!line_enforcement_requested());
+                assert!(line_enforcement_requested());
             }
         }
     }
 
     #[test]
-    fn line_enforcement_is_scoped_to_the_call() {
-        assert!(!line_enforcement_requested());
-        with_line_enforcement(|| {
-            assert!(line_enforcement_requested());
-            assert!(line_audit_enabled());
-            assert!(audit_enabled());
+    fn line_enforcement_is_default_and_scoped_overrides_restore_it() {
+        assert!(line_enforcement_requested());
+        assert!(line_audit_enabled());
+        assert!(audit_enabled());
+        with_enforcement_options(false, false, || {
+            assert!(!line_enforcement_requested());
+            with_line_enforcement(|| assert!(line_enforcement_requested()));
+            assert!(!line_enforcement_requested());
         });
-        assert!(!line_enforcement_requested());
+        assert!(line_enforcement_requested());
     }
 
     #[test]

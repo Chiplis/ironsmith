@@ -779,6 +779,9 @@ fn trigger_controller_reference_words(
         ],
     ) {
         let head = if words.first() == Some(&"the") { 4 } else { 3 };
+        if matches!(&words[head..], ["this"] | ["this", "spell"]) {
+            return Some((TriggerControllerReference::EffectController, whole()));
+        }
         return Some((TriggerControllerReference::EffectController, vec![0..head]));
     }
     if word_slice_is_any(

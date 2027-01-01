@@ -27,7 +27,7 @@ fn play(
     knobs: Option<crate::guide::Knobs>,
     expert: bool,
     decks: &[Vec<CardDefinition>],
-    model: &'static Model,
+    model: Option<&'static Model>,
     trainer: Trainer,
     cache: &mut HashMap<[usize; 2], Lists>,
 ) -> Result<Vec<u8>, String> {
@@ -42,7 +42,17 @@ fn play(
         .or_insert_with(|| Lists::new(views))
         .clone();
     let mut game = deal_views(seed, views, "normal");
-    let mut agent = Agent::new([Seat::Network(model); 2], 0, false);
+    let mut agent = Agent::new([model.map_or(Seat::Random, Seat::Network); 2], 0, false);
+    let scratch = std::env::var_os("IRONSMITH_SCRATCH").is_some();
+    if scratch {
+        assert!(trainer.full && !expert);
+        for i in 0..2 {
+            if ui != Some(i) {
+                agent.scratch[i] = true;
+                agent.seats[i] = Seat::Random;
+            }
+        }
+    }
     agent.spells = true;
     agent.planner.budget = Some(0);
     let log = Rc::new(RefCell::new(Examples::default()));
@@ -80,9 +90,19 @@ fn play(
             crate::guide::Guide::with_knobs(views, crate::guide::PolicyKind::IronSmith, k)?;
         agent.forge_delegate[seat] = crate::guide::delegation(k.manual);
         let actor = agent.guide.take().unwrap();
+        let ui_port = RefCell::new(None);
         agent.guide = Some(Rc::new(move |a, g, r, q, s, c| {
             if c.player().index() == seat {
-                controller.prepare(a, g, r, q, s, c)
+                if scratch {
+                    a.port = ui_port.borrow_mut().take();
+                    let seats = a.scratch;
+                    a.scratch = [false; 2];
+                    controller.prepare(a, g, r, q, s, c);
+                    a.scratch = seats;
+                    *ui_port.borrow_mut() = a.port.clone();
+                } else {
+                    controller.prepare(a, g, r, q, s, c)
+                }
             } else {
                 actor(a, g, r, q, s, c)
             }
@@ -91,9 +111,13 @@ fn play(
     for (i, deck) in views.into_iter().enumerate() {
         agent.forge[i].register_deck(deck);
         let p = PlayerId::from_index(i as u8);
-        if opening::enabled(&agent, p) {
+        if agent.scratch[i] || opening::enabled(&agent, p) {
             let plan = opening::Plan::new(agent.seats[i], &lists.starting()[i]);
-            let n = if trainer.full && ui != Some(i) {
+            let n = if agent.scratch[i] {
+                opening::scratch_redraw(&mut game, p, seed, |g, items| {
+                    trainer.scratch(&mut log.borrow_mut(), g, p, None, items, None)
+                })?
+            } else if trainer.full && ui != Some(i) {
                 opening::redraw_policy(&mut game, p, seed, plan, None, |g, items, b| {
                     trainer.decide(&mut log.borrow_mut(), g, p, None, items, b)
                 })?
@@ -131,6 +155,12 @@ fn play(
         .collect();
     let mut report = json!({"seed":seed,"pair":pair,"winner":winner,"error":error,"coverage":log.coverage,
         "chosen":chosen,"ms":start.elapsed().as_millis()});
+    if scratch {
+        report["rejected"] = json!(agent.payments.rejected);
+        report["events"] = json!(agent.events);
+        report["end"] = json!(agent.scratch_port.as_ref().and_then(|p| p.end));
+        report["counts"] = json!(agent.prompts.counts);
+    }
     if !log.positions.is_empty() {
         report["positions"] = Value::Array(std::mem::take(&mut log.positions));
     }
@@ -159,10 +189,16 @@ pub fn run(args: &[String]) -> Result<(), String> {
     }) {
         return Err("invalid pair".into());
     }
-    let model: &'static Model = Box::leak(Box::new(Model::load(pilot)?));
-    if model.value.is_some() || model.combat.as_ref().is_some_and(|m| m.lookahead) {
-        return Err("requires direct pilot".into());
-    }
+    let model =
+        if std::env::var_os("IRONSMITH_SCRATCH").is_some() && jobs.iter().all(|j| j.2.is_none()) {
+            None
+        } else {
+            let model: &'static Model = Box::leak(Box::new(Model::load(pilot)?));
+            if model.value.is_some() || model.combat.as_ref().is_some_and(|m| m.lookahead) {
+                return Err("requires direct pilot".into());
+            }
+            Some(model)
+        };
     let trainer = Trainer::load(value, extra.first())?;
     let expert = std::env::var_os("IRONSMITH_UI_EXPERT").is_some();
     let mixed = jobs.iter().any(|j| j.2.is_some());
@@ -202,6 +238,9 @@ pub fn run(args: &[String]) -> Result<(), String> {
             .collect()
     });
     let decks: Vec<_> = groups?.into_iter().flatten().collect();
+    if std::env::var_os("IRONSMITH_SCRATCH").is_some() {
+        Trainer::verify_private(&deal_views(42, [&decks[0], &decks[1]], "normal"));
+    }
     let started = Instant::now();
     let mut done = 0;
     for chunk in jobs.chunks(256) {

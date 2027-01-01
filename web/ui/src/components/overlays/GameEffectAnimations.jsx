@@ -20,7 +20,9 @@ import { animateEffect as animate, createEffectTimeline as createTimeline } from
 import { animateCompositor, powerEase } from "@/lib/motion/compositor";
 
 const FLIGHT_MS = 880;
-const DRAW_FLIGHT_MS = 760;
+const DRAW_FLIGHT_MS = 500;
+const RETURN_FLIGHT_MS = 460;
+const RETURN_STAGGER_MS = 60;
 const DRAW_STAGGER_MS = 110;
 const FLIGHT_STAGGER_MS = 150;
 const SHUFFLE_MS = 940;
@@ -124,6 +126,26 @@ function parseManaMotes(text, fallbackCount) {
 
 /* ----------------------------- flights ----------------------------- */
 
+// Project the lift above the table into screen space. The card reaches its
+// destination at the apex, then drops straight down. Sample once per flight.
+function deckFlightFrames(dx, dy, deckScale, returning) {
+  const height = Math.min(66, Math.max(30, Math.hypot(dx, dy) * 0.1));
+  return Array.from({ length: 31 }, (_, index) => {
+    const t = index / 30;
+    const travel = Math.min(1, t / 0.62);
+    const distance = travel * travel * (3 - 2 * travel);
+    const drop = Math.max(0, (t - 0.62) / 0.38);
+    const lift = 1 - (1 - travel) ** 3 - drop ** 3;
+    const tilt = Math.sin(Math.PI * travel) * Math.sign(dx);
+    const atDeck = returning ? distance : 1 - distance;
+    const scale = 0.88 + atDeck * (deckScale - 0.88) + lift * 0.2;
+    return {
+      transform: `translate(${dx * distance}px, ${dy * distance - height * lift}px) perspective(600px) rotateX(${lift * 15}deg) rotateY(${tilt * -22}deg) rotateZ(${tilt * 7}deg) scale(${scale})`,
+      opacity: returning ? Math.min(1, t * 9) : 1 - drop ** 5,
+    };
+  });
+}
+
 function CardFlight({ effect, onDone }) {
   const shellRef = useRef(null);
   const flipRef = useRef(null);
@@ -198,17 +220,21 @@ function CardFlight({ effect, onDone }) {
           });
         }
       };
-      const landingScale = landing
+      const departureScale = Math.min(effect.fromRect.width / FLIGHT_CARD_WIDTH, effect.fromRect.height / FLIGHT_CARD_HEIGHT);
+      const landingScale = landing || effect.toDeck
         ? Math.min(toRect.width / FLIGHT_CARD_WIDTH, toRect.height / FLIGHT_CARD_HEIGHT)
         : 0.5;
-      motionRef.current = animateCompositor(node, [
-        { transform: "translate(0px, 0px) scale(0.5) rotate(0deg)", opacity: 0, offset: 0, easing: powerEase("out", 2) },
-        { transform: "translate(0px, 0px) scale(0.96) rotate(0deg)", opacity: 1, offset: 0.18, easing: powerEase("inOut", 1.4) },
-        { transform: `translate(${dx * 0.55 + px}px, ${dy * 0.55 + py}px) scale(1.04) rotate(${spin * 0.55}deg)`, opacity: 1, offset: 0.6, easing: landing ? powerEase("out", 2.2) : powerEase("in", 1.7) },
-        landing
-          ? { transform: `translate(${dx}px, ${dy}px) scale(${landingScale}) rotate(0deg)`, opacity: 1, offset: 1 }
-          : { transform: `translate(${dx}px, ${dy}px) scale(0.5) rotate(${spin}deg)`, opacity: 0, offset: 1 },
-      ], { duration, delay: effect.delayMs, onComplete: finish });
+      const frames = effect.handDeckFlight
+        ? deckFlightFrames(dx, dy, effect.toDeck ? landingScale : departureScale, effect.toDeck)
+        : [
+            { transform: `translate(0px, 0px) scale(${effect.fromDeck ? departureScale : 0.5}) rotate(0deg)`, opacity: effect.fromDeck ? 1 : 0, offset: 0, easing: powerEase("out", 2) },
+            { transform: "translate(0px, 0px) scale(0.96) rotate(0deg)", opacity: 1, offset: 0.18, easing: powerEase("inOut", 1.4) },
+            { transform: `translate(${dx * 0.55 + px}px, ${dy * 0.55 + py}px) scale(1.04) rotate(${spin * 0.55}deg)`, opacity: 1, offset: 0.6, easing: landing ? powerEase("out", 2.2) : powerEase("in", 1.7) },
+            landing || effect.toDeck
+              ? { transform: `translate(${dx}px, ${dy}px) scale(${landingScale}) rotate(0deg)`, opacity: 1, offset: 1 }
+              : { transform: `translate(${dx}px, ${dy}px) scale(0.5) rotate(${spin}deg)`, opacity: 0, offset: 1 },
+          ];
+      motionRef.current = animateCompositor(node, frames, { duration, delay: effect.delayMs, onComplete: finish });
 
       timer = window.setTimeout(
         () => onDoneRef.current(),
@@ -255,13 +281,13 @@ function CardFlight({ effect, onDone }) {
   // flight.
   useLayoutEffect(() => {
     const flipNode = flipRef.current;
-    if (!flipNode || startedAt == null || !effect.revealsFace || !showsFace) return undefined;
+    if (!flipNode || startedAt == null || (!effect.revealsFace && !effect.toDeck) || !showsFace) return undefined;
 
     const elapsed = performance.now() - startedAt;
     const flipAt = Math.max(0, effect.delayMs + effect.durationMs * 0.3 - elapsed);
     flipMotionRef.current = animateCompositor(flipNode, [
-      { transform: "rotateY(0deg)" },
-      { transform: "rotateY(180deg)" },
+      { transform: startsFaceDown ? "rotateY(0deg)" : "rotateY(180deg)" },
+      { transform: startsFaceDown ? "rotateY(180deg)" : "rotateY(0deg)" },
     ], {
       duration: effect.durationMs * 0.4,
       delay: flipAt,
@@ -270,11 +296,12 @@ function CardFlight({ effect, onDone }) {
     return () => {
       cancelMotion(flipMotionRef.current);
     };
-  }, [effect, showsFace, startedAt]);
+  }, [effect, showsFace, startedAt, startsFaceDown]);
 
   return (
     <div
       ref={shellRef}
+      data-deck-flight={effect.fromDeck ? "out" : effect.toDeck ? "in" : undefined}
       className={`game-fx-flight ${effect.tint ? `game-fx-flight--${effect.tint}` : ""}`}
       style={{
         left: rectCenter(effect.fromRect).x - FLIGHT_CARD_WIDTH / 2,
@@ -1136,12 +1163,14 @@ function flightSpawn(event, spawned, { perspective, previousRectsByStableId, sta
       !entry.ability_kind && String(entry.stable_id) === event.stableId)) return;
     if (event.fromZone === "stack" && cardImpact(state, event.id)) return;
   }
+  const draw = event.fromZone === "library" && event.toZone === "hand";
+  const putBack = event.fromZone === "hand" && event.toZone === "library";
   const sourcePlayer = ["battlefield", "stack"].includes(event.fromZone)
     ? (event.sourcePlayerKey ?? event.playerKey) : event.playerKey;
   const destinationPlayer = event.destinationPlayerKey ?? event.playerKey;
   const fromRect = event.targetPoint
     ? new DOMRect(event.targetPoint.x, event.targetPoint.y, 0, 0)
-    : previousRectsByStableId.get(event.stableId)
+    : (event.fromZone !== "library" && previousRectsByStableId.get(event.stableId))
       || getZoneAnchorRect(sourcePlayer, event.fromZone, { isPerspective: String(perspective) === sourcePlayer });
   let toRect = null;
   // A flight onto the battlefield holds the arriving card hidden and lands in
@@ -1174,15 +1203,20 @@ function flightSpawn(event, spawned, { perspective, previousRectsByStableId, sta
     id: `${event.id}:${nextEffectInstanceId += 1}`,
     fromRect,
     toRect,
+    handDeckFlight: draw || putBack,
+    fromDeck: event.fromZone === "library",
+    toDeck: event.toZone === "library",
     cardName: event.cardName,
     color: event.color,
     revealsFace: event.revealsFace,
     tumble: event.kind === "mill" || event.kind === "discard",
     tint: event.kind === "reanimate" ? "necro" : null,
     arcScale: event.toZone === "battlefield" ? 1.65 : event.toZone === "hand" ? 0.65 : 1,
-    spin: event.toZone === "exile" ? 100 : event.toZone === "command" ? 0 : undefined,
-    durationMs: event.toZone === "command" ? 1100 : event.toZone === "library" ? 720 : FLIGHT_MS,
-    delayMs: Math.min(spawned.filter((effect) => effect.component === "flight").length, 6) * FLIGHT_STAGGER_MS,
+    spin: event.toZone === "exile" ? 100 : ["command", "library"].includes(event.toZone) ? 0 : undefined,
+    durationMs: draw ? DRAW_FLIGHT_MS : putBack ? RETURN_FLIGHT_MS
+      : event.toZone === "command" ? 1100 : event.toZone === "library" ? 720 : FLIGHT_MS,
+    delayMs: Math.min(spawned.filter((effect) => effect.component === "flight").length, 6)
+      * (draw ? DRAW_STAGGER_MS : putBack ? RETURN_STAGGER_MS : FLIGHT_STAGGER_MS),
     seed: nextEffectInstanceId,
   });
 }
@@ -1350,9 +1384,10 @@ function buildSpawnedEffects(events, { perspective, previousRectsByStableId, sta
       flightSpawn(event, spawned, { perspective, previousRectsByStableId, state, stackPile });
     } else if (event.type === "engine-effect") {
       engineEffectSpawn(event, spawned, previousRectsByStableId);
-    } else if (event.type === "draw-burst") {
-      const fromRect = getZoneAnchorRect(event.playerKey, "library", { isPerspective });
-      const toRect = getZoneAnchorRect(event.playerKey, "hand", { isPerspective });
+    } else if (event.type === "draw-burst" || event.type === "return-burst") {
+      const returning = event.type === "return-burst";
+      const fromRect = getZoneAnchorRect(event.playerKey, returning ? "hand" : "library", { isPerspective });
+      const toRect = getZoneAnchorRect(event.playerKey, returning ? "library" : "hand", { isPerspective });
       if (!fromRect || !toRect) continue;
       for (let index = 0; index < event.count; index += 1) {
         spawned.push({
@@ -1360,12 +1395,16 @@ function buildSpawnedEffects(events, { perspective, previousRectsByStableId, sta
           id: `${event.id}:${index}:${nextEffectInstanceId += 1}`,
           fromRect,
           toRect,
+          handDeckFlight: true,
+          fromDeck: !returning,
+          toDeck: returning,
+          spin: returning ? 0 : undefined,
           cardName: "",
           revealsFace: false,
           tumble: false,
           tint: null,
-          durationMs: DRAW_FLIGHT_MS,
-          delayMs: index * DRAW_STAGGER_MS,
+          durationMs: returning ? RETURN_FLIGHT_MS : DRAW_FLIGHT_MS,
+          delayMs: index * (returning ? RETURN_STAGGER_MS : DRAW_STAGGER_MS),
           seed: nextEffectInstanceId,
         });
       }

@@ -4868,6 +4868,7 @@ fn completed_dungeon_count(rest: &[OwnedLexToken]) -> Option<AnthemCountExpressi
     let distinct = words.strip_prefix(&["differently", "named"]);
     match distinct.unwrap_or(words.as_slice()) {
         ["dungeon", "youve" | "you've", "completed"] | ["dungeon", "you", "have", "completed"] => {
+            crate::word_claims::claim_tokens(rest);
             Some(if distinct.is_some() {
                 AnthemCountExpression::DifferentlyNamedCompletedDungeons
             } else {

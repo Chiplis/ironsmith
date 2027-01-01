@@ -107,7 +107,7 @@ pub enum TokenKind {
 /// preprocessing replaced the name with "this". Presentation data only: it
 /// never takes part in token equality.
 #[derive(Debug, Clone, Default)]
-struct SelfReferenceSurface(Option<Box<str>>);
+struct SelfReferenceSurface(Option<Box<str>>, Box<[TextSpan]>);
 
 impl PartialEq for SelfReferenceSurface {
     fn eq(&self, _other: &Self) -> bool {
@@ -337,6 +337,23 @@ impl OwnedLexToken {
 
     pub fn word(slice: impl Into<String>, span: TextSpan) -> Self {
         Self::new(TokenKind::Word, slice, span)
+    }
+
+    /// A typed reference substituted for a parsed proper name. Keep the
+    /// original word spans on the token so only a reader that consumes the
+    /// reference claims them. A discarded parse carries no credit.
+    pub fn reference_word(word: impl Into<String>, span: TextSpan, name: &[Self]) -> Self {
+        let mut token = Self::word(word, span);
+        if crate::word_claims::is_recording() {
+            token.self_reference_surface.1 = name.iter()
+                .flat_map(|part| part.parser_word_pieces().iter().map(|piece| piece.span))
+                .collect();
+        }
+        token
+    }
+
+    pub(crate) fn reference_spans(&self) -> &[TextSpan] {
+        &self.self_reference_surface.1
     }
 
     pub fn comma(span: TextSpan) -> Self {

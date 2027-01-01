@@ -707,8 +707,16 @@ impl Duel {
                         let wrapped = DecisionContext::Attackers(ctx.clone());
                         hook(agent, &self.game, Some(&self.runner), &self.queue, &state, &wrapped);
                     }
-                    let plan = self.plan_attackers(agent, &ctx, search)?;
-                    let plan = if let Some(port) = &agent.port {
+                    let plan = if agent.scratch[ctx.player.index()] {
+                        vec![]
+                    } else {
+                        self.plan_attackers(agent, &ctx, search)?
+                    };
+                    let plan = if let Some(port) = (if agent.scratch[ctx.player.index()] {
+                        &agent.scratch_port
+                    } else {
+                        &agent.port
+                    }) {
                         port.attacks(&self.game, &agent.lists, &ctx, plan)
                     } else {
                         plan
@@ -731,8 +739,16 @@ impl Duel {
                         let wrapped = DecisionContext::Blockers(ctx.clone());
                         hook(agent, &self.game, Some(&self.runner), &self.queue, &state, &wrapped);
                     }
-                    let plan = self.plan_blockers(agent, &ctx, search)?;
-                    let plan = if let Some(port) = &agent.port {
+                    let plan = if agent.scratch[ctx.player.index()] {
+                        vec![]
+                    } else {
+                        self.plan_blockers(agent, &ctx, search)?
+                    };
+                    let plan = if let Some(port) = (if agent.scratch[ctx.player.index()] {
+                        &agent.scratch_port
+                    } else {
+                        &agent.port
+                    }) {
                         port.blocks(&self.game, &agent.lists, &ctx, plan)
                     } else {
                         plan
@@ -814,6 +830,57 @@ impl Duel {
                         .current_combat_damage_assignment_prompt(&self.game)
                     {
                         agent.prompts.count(c.player, "combat_split", false);
+                        if agent.scratch[c.player.index()] {
+                            use crate::port::Item;
+                            let targets: Vec<_> = c.targets.iter().map(|t| t.target).collect();
+                            let mut choices = vec![Vec::new()];
+                            for (i, &target) in targets.iter().enumerate() {
+                                let mut extended = vec![];
+                                for partial in choices {
+                                    let left =
+                                        c.total - partial.iter().map(|&(_, n)| n).sum::<u32>();
+                                    let min = if i + 1 == targets.len() { left } else { 0 };
+                                    for n in min..=left {
+                                        let mut v = partial.clone();
+                                        v.push((target, n));
+                                        extended.push(v);
+                                        if extended.len() > 65536 {
+                                            return Err("damage menu limit".into());
+                                        }
+                                    }
+                                }
+                                choices = extended;
+                            }
+                            choices.retain(|v| prompt.validate(&self.game, v).is_ok());
+                            if choices.is_empty() {
+                                return Err("no valid damage assignment".into());
+                            }
+                            for i in 0..targets.len() {
+                                let mut items = vec![];
+                                for v in &choices {
+                                    let item = Item::Number(v[i].1);
+                                    if !items.contains(&item) {
+                                        items.push(item);
+                                    }
+                                }
+                                let target = match targets[i] {
+                                    ironsmith::game_state::Target::Object(id) => Some(id),
+                                    _ => None,
+                                };
+                                let k = agent.scratch_port.as_ref().unwrap().pick(
+                                    &self.game,
+                                    &agent.lists,
+                                    c.player,
+                                    target,
+                                    &items,
+                                    0,
+                                );
+                                choices.retain(|v| Item::Number(v[i].1) == items[k]);
+                            }
+                            self.runner
+                                .submit_combat_damage_distribution(&self.game, choices.remove(0))?;
+                            return Ok(None);
+                        }
                         let touch = c.source.is_some_and(|id| {
                             crate::mechanics::has(
                                 &self.game,
@@ -957,7 +1024,7 @@ pub(crate) fn play_with_replay<'a>(
             None => duel.step(agent, true),
         }?;
         if let Some(result) = result {
-            if let Some(port) = agent.port.as_mut() {
+            if let Some(port) = agent.scratch_port.as_mut().or(agent.port.as_mut()) {
                 port.end = Some((
                     duel.game.turn.turn_number,
                     [duel.game.players[0].life, duel.game.players[1].life],

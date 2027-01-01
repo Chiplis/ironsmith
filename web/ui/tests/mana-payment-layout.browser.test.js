@@ -29,14 +29,14 @@ test('desktop payment covers the middle strip, keeps controls visible and opens 
       const brand = await page.locator('.navigation-utility-controls').boundingBox();
       const column = await page.locator('[data-human-action-dock]').boundingBox();
       const strip = await page.locator('.table-phase-divider').boundingBox();
-      const playersBox = await page.locator('.phase-track-legend').boundingBox();
+      const key = await page.locator('.phase-stop-key').boundingBox();
       const untap = await page.locator('[data-phase-name="Untap"] .phase-track-stop-icon').boundingBox();
       assert.ok(brand.x > 1400 && brand.y > 900, 'the brand stands in the bottom-right corner');
       assert.ok(column.y >= strip.y - 8 && column.y + column.height <= strip.y + strip.height && column.x + column.width <= strip.x + strip.width, 'the buttons stand in the middle strip');
-      assert.ok(untap.x >= playersBox.x + playersBox.width);
+      assert.ok(key.x + key.width <= column.x);
       const cleanup = await page.locator('[data-phase-name="Cleanup"]').boundingBox();
       const label = await page.locator('[data-phase-name="Cleanup"] .phase-track-step-label').boundingBox();
-      assert.ok(column.x - label.x - label.width >= 75);
+      assert.ok(key.x - label.x - label.width >= 32);
       assert.ok(cleanup.x > untap.x);
       const wordmark = page.locator('.topbar-brand-menu-trigger');
       assert.equal((await wordmark.textContent()).trim(), 'IronSmith');

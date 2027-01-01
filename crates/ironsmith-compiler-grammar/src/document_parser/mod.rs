@@ -1697,15 +1697,10 @@ fn replace_named_source_alias_tokens(
         {
             last.push_str("'s");
         }
-        // The name now reads as the source reference, exactly as a name the
-        // line preprocessing replaced: the typed subject's word pieces carry
-        // no span of their own, so credit the authored name (whole-line check
-        // only).
-        crate::word_claims::claim_for_line(&tokens[first_token..=last_token]);
         out.extend(
             words
                 .into_iter()
-                .map(|word| OwnedLexToken::word(word, span)),
+                .map(|word| OwnedLexToken::reference_word(word, span, &tokens[first_token..=last_token])),
         );
         next_token = last_token + 1;
         word_idx = end_word;
@@ -4419,43 +4414,48 @@ fn parse_card_text_to_semantic_document(
             text.lines().count()
         );
     }
-    let mut preprocessed =
-        preprocess_document_with_provenance(card, text.as_str(), context.provenance().clone())?;
-    context.oracle_short_name = crate::util::record_oracle_short_self_name(
-        &card_name,
-        preprocessed.items.iter().filter_map(|item| match item {
-            PreprocessedItem::Line(line) => Some(line.info.source_tokens.as_slice()),
-            PreprocessedItem::Metadata(_) => None,
-        }),
-    );
-    // Preflight checks read the authored token stream of every line the
-    // document phase produced — the same words, tokenized once.
-    let authored_lines: Vec<&[OwnedLexToken]> = preprocessed
-        .items
-        .iter()
-        .map(|item| match item {
-            PreprocessedItem::Metadata(line) => line.info.source_tokens.as_slice(),
-            PreprocessedItem::Line(line) => line.info.source_tokens.as_slice(),
-        })
-        .collect();
-    for tokens in &authored_lines {
-        let sentences = split_lexed_sentences(tokens);
-        let words =
-            crate::lexer::parser_token_word_refs(sentences.first().copied().unwrap_or(tokens));
-        if words.starts_with(&["if", "you", "would", "draw", "a", "card", "while"])
-            && words.iter().filter(|word| **word == "instead").count() != 1
-        {
-            return Err(CardTextError::ParseError(
-                "conditional draw replacement requires exactly one instead marker".into(),
-            ));
+    // A rewrite or a preflight probe may inspect words the document parser
+    // subsequently ignores. Only the parser can discharge those obligations.
+    let mut preprocessed = crate::word_claims::preprocessing(|| {
+        let preprocessed =
+            preprocess_document_with_provenance(card, text.as_str(), context.provenance().clone())?;
+        context.oracle_short_name = crate::util::record_oracle_short_self_name(
+            &card_name,
+            preprocessed.items.iter().filter_map(|item| match item {
+                PreprocessedItem::Line(line) => Some(line.info.source_tokens.as_slice()),
+                PreprocessedItem::Metadata(_) => None,
+            }),
+        );
+        // Preflight checks read the authored token stream of every line the
+        // document phase produced — the same words, tokenized once.
+        let authored_lines: Vec<&[OwnedLexToken]> = preprocessed
+            .items
+            .iter()
+            .map(|item| match item {
+                PreprocessedItem::Metadata(line) => line.info.source_tokens.as_slice(),
+                PreprocessedItem::Line(line) => line.info.source_tokens.as_slice(),
+            })
+            .collect();
+        for tokens in &authored_lines {
+            let sentences = split_lexed_sentences(tokens);
+            let words =
+                crate::lexer::parser_token_word_refs(sentences.first().copied().unwrap_or(tokens));
+            if words.starts_with(&["if", "you", "would", "draw", "a", "card", "while"])
+                && words.iter().filter(|word| **word == "instead").count() != 1
+            {
+                return Err(CardTextError::ParseError(
+                    "conditional draw replacement requires exactly one instead marker".into(),
+                ));
+            }
         }
-    }
-    if let Some(err) = preflight_invalid_payment_keyword_lines(&authored_lines) {
-        return Err(err);
-    }
-    if !allow_unsupported && let Some(err) = preflight_known_strict_unsupported(&authored_lines) {
-        return Err(err);
-    }
+        if let Some(err) = preflight_invalid_payment_keyword_lines(&authored_lines) {
+            return Err(err);
+        }
+        if !allow_unsupported && let Some(err) = preflight_known_strict_unsupported(&authored_lines) {
+            return Err(err);
+        }
+        Ok(preprocessed)
+    })?;
     context.replace_provenance(preprocessed.provenance.clone());
     let semantic_facts = document_fact_grammar::parse_document_semantic_facts(
         preprocessed.items.iter().filter_map(|item| match item {
@@ -4480,7 +4480,7 @@ fn parse_card_text_to_semantic_document(
     crate::word_claims::note_card_line_normalizations(preprocessed.items.iter().filter_map(
         |item| match item {
             PreprocessedItem::Metadata(_) => None,
-            PreprocessedItem::Line(line) => Some(&line.info.normalized),
+            PreprocessedItem::Line(line) => Some((&line.info.normalized, line.expansion_origins.as_slice())),
         },
     ));
     parse_trace::event(format!(
@@ -4523,6 +4523,13 @@ fn parse_card_text_to_semantic_document(
     let document_context = context.view().child(ParseScopeKind::Document);
     document_context.bind_well_known_keys();
     let recognized = recognize_document_with_context(document_context, &preprocessed)?;
+    if crate::word_claims::is_recording() {
+        for item in &preprocessed.items {
+            if let PreprocessedItem::Line(line) = item {
+                crate::grammar::line_semantic_facts::read_document_facts(line);
+            }
+        }
+    }
     let cleave_recognized = cleave_preprocessed
         .as_ref()
         .map(|document| {

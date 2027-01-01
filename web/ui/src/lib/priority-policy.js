@@ -125,7 +125,10 @@ export function createPriorityPolicy({ stops, storage = playPreferenceStorage() 
     const current = seat(state.perspective);
     if (current.fullControl && !current.resolveGroup) return null;
     if (current.resolveGroup && decision.kind !== 'priority') return replayGroupChoice(current.resolveGroup, state);
-    if (!current.resolveGroup && state.viewed_cards && !state.viewed_cards.inspector_only && !state.viewed_cards.inspectorOnly) return null;
+    const view = state.viewed_cards;
+    // Completed searches can remain visible after the player has acknowledged them.
+    if (!current.resolveGroup && view && !view.inspector_only && !view.inspectorOnly
+      && !(current.yield?.mode === 'turn' && view.acknowledged === true)) return null;
     if (decision.kind !== 'priority') {
       if (decision.kind === 'attackers' && same(state.active_player, state.perspective)
         && Array.isArray(decision.attacker_options)) {
@@ -133,7 +136,6 @@ export function createPriorityPolicy({ stops, storage = playPreferenceStorage() 
         // The engine supplies legal attack targets: creature presence alone
         // cannot account for summoning sickness, defender or attack restrictions.
         const hasAttackers = options.some(option => option.valid_targets?.length > 0);
-        if (current.stopWithAttackers && hasAttackers) return null;
         if (options.some(option => option.must_attack)) return null;
         const configured = stops?.getSnapshot().stops;
         const hasCombatStop = !configured || ['phase:Combat', ...COMBAT_STEPS.map(step => `step:${step}`)]

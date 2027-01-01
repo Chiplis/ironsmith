@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { placeCardPreview } from '../src/lib/card-preview-placement.js';
+import { placeCardPreview, placeHoverNotes } from '../src/lib/card-preview-placement.js';
 
 const bounds = { left: 8, top: 100, right: 1200, bottom: 850 };
 const preferred = { left: 700, top: 220 };
@@ -57,4 +57,15 @@ test('a card on its side keeps its landscape shape, and shrinks only to fit', ()
   assert.ok(Math.abs(parseFloat(free.width) - 372 * aspect) < 0.001);
   const narrow = placeCardPreview({ preferred, height: 372, bounds: { ...bounds, right: 208 }, aspect });
   assert.ok(parseFloat(narrow.width) <= 200 && parseFloat(narrow.height) < 372);
+});
+
+test('hover explanations stay beside the frame and avoid controls and source cards', () => {
+  const frame = { left: 400, width: '360px', top: 100, height: '500px' };
+  const placement = placeHoverNotes(frame, 1100, [
+    { left: 240, right: 394, top: 100, bottom: 600 },
+    { left: 800, right: 1050, top: 100, bottom: 200 },
+  ]);
+  assert.equal(placement.left, '100%');
+  assert.ok(placement.top >= 100);
+  assert.equal(placeHoverNotes({...frame, left: 10}, 390, []), null);
 });

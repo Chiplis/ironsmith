@@ -401,6 +401,10 @@ pub fn parse_become_clause(
         "in", "addition", "to", "their", "other", "colors", "and", "types",
     ]);
 
+    if preserve_other_colors {
+        crate::word_claims::claim_words(&become_words[become_words.len() - 8..]);
+    }
+
     // "up to one target player's life total becomes ..." (Torgaar): declare the
     // optional player target, then set that player's life total.
     let raw_subject_words = crate::lexer::parser_token_word_refs(subject_tokens);

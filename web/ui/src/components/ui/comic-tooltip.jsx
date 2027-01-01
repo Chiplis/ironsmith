@@ -9,6 +9,23 @@ import { cn } from "@/lib/utils"
 // whose portaled content would otherwise outlive it on screen.
 const ComicTooltipHostVisible = React.createContext(true);
 
+function ComicTooltipBody({ title, description }) {
+  return (
+    <div className="pointer-events-none relative grid gap-1">
+      {title ? (
+        <strong className="text-[14px] font-bold text-[var(--flat-ink-bright)]">
+          {title}
+        </strong>
+      ) : null}
+      {description ? (
+        <div className="text-[14px] font-medium leading-snug">
+          {description}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function ComicTooltip({
   children,
   title,
@@ -66,22 +83,11 @@ function ComicTooltip({
             contentClassName
           )}
         >
-          <div className="pointer-events-none relative grid gap-1">
-            {title ? (
-              <div className="text-[14px] font-bold text-[var(--flat-ink-bright)]">
-                {title}
-              </div>
-            ) : null}
-            {description ? (
-              <div className="text-[14px] font-medium leading-snug">
-                {description}
-              </div>
-            ) : null}
-          </div>
+          <ComicTooltipBody title={title} description={description} />
         </PopoverPrimitive.Content>
       </PopoverPrimitive.Portal>
     </PopoverPrimitive.Root>
   );
 }
 
-export { ComicTooltip, ComicTooltipHostVisible }
+export { ComicTooltip, ComicTooltipBody, ComicTooltipHostVisible }

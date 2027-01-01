@@ -1,3 +1,4 @@
+import GameEffectAnimations from "../src/components/overlays/GameEffectAnimations";
 import ShortcutHints from "../src/components/overlays/ShortcutHints";
 import KeyboardShortcutsOverlay from "../src/components/overlays/KeyboardShortcutsOverlay";
 import { createPriorityPolicy } from "../src/lib/priority-policy";
@@ -42,7 +43,7 @@ function Fixture(){
  const multiplayer = new URLSearchParams(location.search).has('multiplayer') ? {mode:'in_match',role:'client'} : {mode:'idle'};
  const [motionStep,setMotionStep]=useState(0);
  const [targeting,setTargeting]=useState(false);
- const state={viewed_cards: new URLSearchParams(location.search).has("look") ? {subject:0,zone:"library",cards:[{id:7001,name:"Island",zone:"library",position:0},{id:7002,name:"Forest",zone:"library",position:1}]} : undefined,players,perspective,priority_player:new URLSearchParams(location.search).has("otherPriority")?1:0,active_player:0,decision:targeting?{kind:"targets",player:0,requirements:[{description:"Target card in a graveyard",min_targets:1,max_targets:1,legal_targets:[{kind:"object",object:1000},{kind:"object",object:1001}]}]}:{kind:"priority",player:0,actions:[{kind:"pass_priority",label:"Pass priority",index:0}]},stack:[9000],stack_objects:[{id:9000,name:"Lightning Bolt",controller:0,owner:0,type_line:"Instant",mana_cost:"{R}",targets:[]}],snapshot_id:1,phase:"Main",step:"Main1"};
+ const state={viewed_cards: new URLSearchParams(location.search).has("look") ? {subject:0,zone:"library",cards:[{id:7001,name:"Island",zone:"library",position:0},{id:7002,name:"Forest",zone:"library",position:1}]} : undefined,players,perspective,priority_player:new URLSearchParams(location.search).has("otherPriority")?1:0,active_player:Number(new URLSearchParams(location.search).get("activePlayer") || 0),decision:targeting?{kind:"targets",player:0,requirements:[{description:"Target card in a graveyard",min_targets:1,max_targets:1,legal_targets:[{kind:"object",object:1000},{kind:"object",object:1001}]}]}:{kind:"priority",player:0,actions:[{kind:"pass_priority",label:"Pass priority",index:0}]},stack:[9000],stack_objects:[{id:9000,name:"Lightning Bolt",controller:0,owner:0,type_line:"Instant",mana_cost:"{R}",targets:[]}],snapshot_id:1,phase:"Main",step:"Main1"};
  const libraryVisible = Number(new URLSearchParams(location.search).get("libraryVisible") || 0);
  if (libraryVisible) state.players = players.map((player) => player.id !== 0 ? player : {
    ...player, can_view_library_top: true, library_top: "Island",
@@ -143,10 +144,19 @@ function Fixture(){
      ...(index===3 ? {name:"Cavern of Souls"} : {}),
      chosen_values:index===2?["Type: Phyrexian Dreadnought"]:index===3?["Type: Human"]:index===4?["Choice: odd"]:index===5?["Color: blue","Number: 3"]:index===6?["Exiled: Orim's Chant"]:index===7?["Exiled: Consult the Star Charts"]:[]}))}));
  }
+ if (new URLSearchParams(location.search).has("threePlayers")) state.players = players.slice(0,3);
+ const presentation = new URLSearchParams(location.search).has("presentation");
+ if (presentation) {
+   state.players = state.players.map(player => player.id !== 0 ? player : {...player,
+     battlefield:player.battlefield.map(card => card.id !== 1 ? card : {...card,
+       oracle_text:"Flying\nSacrifice a creature: Shuffle your library. It gains haste.",
+       abilities:["Flying","Vigilance","Sacrifice a creature: Shuffle your library. It gains haste."],summoning_sick:true,tapped:true})});
+ }
  return <I18nProvider><GameContext.Provider value={{state,priorityPolicy,startPriorityYield:mode=>priorityPolicy.start(mode,state),loopShortcut:new URLSearchParams(location.search).has("loopControls") ? {startRecording:()=>{}} : null,matchClockStore:{subscribe:()=>()=>{},getSnapshot:()=>null},multiplayer,playerAccentOverrides:{},game:null,holdRule,setHoldRule,priorityStops:prioritySnapshot.stops,cyclePriorityStop:(key,player)=>priorityController.cycleStop(key,state,player),effectOrderingState:{order:[1,0]},dispatch:async(command)=>setResult(JSON.stringify(command)),dispatchInBackground:async()=>{}}}><ObjectSelectionProvider><HoverProvider><DragProvider><CombatArrowProvider><TooltipProvider>
  <main style={{height:"96vh"}}><ShortcutHints /><KeyboardShortcutsOverlay />{(new URLSearchParams(location.search).has("choiceSteps") || new URLSearchParams(location.search).has("motion") || new URLSearchParams(location.search).has("stableDecisions") || new URLSearchParams(location.search).has("combatCycle")) && <button onClick={()=>setMotionStep(s=>(s+1)%4)}>Next decision</button>}<button onClick={()=>setAppearance("compactCards",!appearance.compactCards)}>Toggle battlefield style</button><button onClick={()=>setTargeting(true)}>Target graveyard cards</button><TableCore middleUtilityControls={new URLSearchParams(location.search).has("utilities") ? <TopbarUtilityControls playerNames={["Alice", "Bob"]} startingLife={20} /> : null} onChangePerspective={setPerspective} legalTargetObjectIds={targetLook ? new Set([7001,7002]) : targeting?new Set([1000,1001]):new Set()} onInspect={(id)=>setResult(String(id))} zoneViews={["battlefield"]} middleTopbar={<Topbar middleDocked />} zoneActionControls={<div className="table-zone-action-controls">{["Verify Match","Add Card","Compile Card","Load Decks","Puzzle Setup","Share Table","Create Lobby"].map(label=><button key={label} className="table-zone-action-button">{label}</button>)}</div>} /><output>{result}</output></main>
  {new URLSearchParams(location.search).has("decisionDock") && <div data-bottom-dock style={{position:'fixed',left:0,right:0,bottom:8,height:96,pointerEvents:'none'}}><div className="hand-reveal-shell" data-open="false" style={{position:'absolute',left:'50%',bottom:0,height:96}}><div className="hand-reveal-body" style={{height:'100%'}}><HandZone player={players[0]} isExpanded={false} layout="mobile-fan" /></div></div></div>}
  <DragOverlay />
+ {presentation && <GameEffectAnimations />}
  <FloatingCardPreview />
  <FixtureStack onInspectObject={(id)=>setResult(String(id))} />
  </TooltipProvider></CombatArrowProvider></DragProvider></HoverProvider></ObjectSelectionProvider></GameContext.Provider></I18nProvider>;

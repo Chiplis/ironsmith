@@ -6,11 +6,10 @@ import { claimBuildSession, releaseBuildSession, saveBuildSession } from '@/lib/
 import CardLayoutIcon from './CardLayoutIcon';
 import CommunityFormatEditor from './CommunityFormatEditor';
 import { emptyCommunityFormat, normalizeCommunityFormat } from '@/lib/community-format';
-import { normalizeDraftForApi } from "@/lib/custom-card-draft";
+import { fullCoverageEnabled, normalizeDraftForApi } from "@/lib/custom-card-draft";
 import SandboxPanel from "./SandboxPanel";
 import BuildLibrary from "./BuildLibrary";
 import { CUSTOM_SUBTYPES_CHANGED } from "@/lib/custom-subtypes";
-import CardFaceEditor from "./CardFaceEditor";
 import { DropdownMenu } from "radix-ui";
 import BuildCardSearch from "./BuildCardSearch";
 import CardPrintingStage from "./CardPrintingStage";
@@ -242,8 +241,6 @@ function counterShowcaseDraft(preset) {
 function cloneDraft(draft) {
   return {
     ...structuredClone(draft || {}),
-    enforceFilterClaims: draft?.enforceFilterClaims !== false,
-    enforceLineClaims: draft?.enforceLineClaims !== false,
     customMechanics: structuredClone(draft?.customMechanics || []),
     customSubtypes: structuredClone(draft?.customSubtypes || []),
     ...(draft?.customTokens?.length ? { customTokens: structuredClone(draft.customTokens) } : {}),
@@ -1009,12 +1006,6 @@ export default function CreateCardForgeSheet({
     setSaveMessage("");
   };
 
-  const editFace = (face, index) => (
-    <CardFaceEditor face={face} layoutControls={layoutControls} token={isToken}
-      updateFace={patch => updateFace(index, patch)}
-      toggleFaceArrayValue={(key, value) => toggleFaceArrayValue(index, key, value)} />
-  );
-
   return (
     <>
       {triggerNode ?? (
@@ -1034,6 +1025,10 @@ export default function CreateCardForgeSheet({
             if (expandedPreview) {
               event.preventDefault();
               setExpandedPreview(false);
+            } else if (event.target.closest?.(".card-edit") && event.target.matches("input, textarea")) {
+              // Escape leaves the field being edited, not the whole workspace.
+              event.preventDefault();
+              event.target.blur();
             } else if (event.target.closest?.(".build-card-search")?.querySelector(".build-card-search-results")) {
               event.preventDefault();
             }
@@ -1115,15 +1110,17 @@ export default function CreateCardForgeSheet({
                   expanded={expandedPreview}
                   onExpand={() => setExpandedPreview(current => !current)}
                   onPresentationChange={presentation => setDraft(current => ({ ...current, presentation }))}
-                />
-                <div className="card-forge-details">
-                  <div className="build-heading">
-                    <h2>{ui("Card details")}</h2>
-                    <button type="button" className="build-quiet" disabled={!seedDraft} onClick={resetToSeed} title={ui("Reset changes")}>
-                      <Undo2 size={16} />{ui("Reset")}
-                    </button>
-                  </div>
-                  {draft.faces.length === 1 ? editFace(draft.faces[0], 0) : (
+                  editing={{
+                    updateFace,
+                    toggleFaceArrayValue,
+                    faceLabel: index => ui(faceTabLabel(draft.layout, index)),
+                    onFaceFocus: index => setActiveFace(`face-${index}`),
+                  }}
+                  actions={<button type="button" className="build-quiet" disabled={!seedDraft} onClick={resetToSeed} title={ui("Reset changes")}>
+                    <Undo2 size={16} />{ui("Reset")}
+                  </button>}
+                >
+                  {draft.faces.length > 1 && (
                     <Tabs value={activeFace} onValueChange={setActiveFace} className="card-forge-face-tabs">
                       <TabsList variant="line">
                         {faceTabs.map(tab => (
@@ -1133,20 +1130,11 @@ export default function CreateCardForgeSheet({
                           </TabsTrigger>
                         ))}
                       </TabsList>
-                      {draft.faces.map((face, index) => (
-                        <TabsContent key={index} value={`face-${index}`}>{editFace(face, index)}</TabsContent>
-                      ))}
                     </Tabs>
                   )}
-                </div>
+                </CardPrintingStage>
                 <div className="card-forge-side">
-                  <label className="card-forge-oracle-panel">
-                    <span className="build-heading">{ui("Oracle text")}</span>
-                    <textarea className="card-forge-inline-rules" aria-label={ui("Rules text")}
-                      placeholder={ui("Write oracle-style rules text here...")}
-                      value={draft.faces[activeFaceIndex]?.oracleText ?? ""}
-                      onChange={event => updateFace(activeFaceIndex, { oracleText: event.target.value })} />
-                  </label>
+                  {layoutControls}
                   <section className="card-forge-compilation build-rule" aria-label={ui("Compilation")}>
                     <div className="build-heading">
                       <h2>{ui("Compilation")}</h2>
@@ -1167,16 +1155,17 @@ export default function CreateCardForgeSheet({
                     </Tabs>
                     <details className="build-disclosure">
                       <summary><SlidersHorizontal size={16} />{ui("Compilation settings")}</summary>
-                      {[
-                        ["enforceFilterClaims", "Enforce filter coverage"],
-                        ["enforceLineClaims", "Enforce whole-line coverage"],
-                      ].map(([key, label]) => (
-                        <label key={key} className="build-check">
-                          <Checkbox checked={draft[key] !== false}
-                            onCheckedChange={checked => setDraft(current => ({ ...current, [key]: checked === true }))} />
-                          {ui(label)}
-                        </label>
-                      ))}
+                      <label className="build-check">
+                        <Checkbox
+                          checked={fullCoverageEnabled(draft)}
+                          onCheckedChange={checked => setDraft(current => ({
+                            ...current,
+                            enforceFilterClaims: checked === true,
+                            enforceLineClaims: checked === true,
+                          }))}
+                        />
+                        {ui("Enforce full parser coverage")}
+                      </label>
                     </details>
                   </section>
                 </div>

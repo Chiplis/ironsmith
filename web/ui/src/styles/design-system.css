@@ -7,7 +7,7 @@
  */
 
 :root {
-  --game-arena-image: url("/theme/gothic-floating-arena-v2.png");
+  --game-arena-image: url("/theme/garden-terrace.webp");
   --ui-surface-canvas: #0d0e0f;
   --ui-surface-table: #171614;
   --ui-surface-raised: #211f1c;
@@ -1199,7 +1199,6 @@
   padding: 2px;
   background: rgba(8, 8, 9, 0.98);
   box-shadow:
-    0 8px 16px rgba(0, 0, 0, 0.42),
     0 0 0 1px rgba(228, 215, 188, 0.22);
 }
 

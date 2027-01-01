@@ -463,10 +463,10 @@ pub fn parse_optional_life_additional_cost_reduction_line(
     }
 
     // The shape reader located these words by search: claim exactly them —
-    // the paid amount and its "life", "those spells", and the rider's "to
+    // the "pay" verb, amount and "life", "those spells", and the rider's "to
     // cast" and "paid life this way".
     let those_spells_idx = optional_life_shape.those_spells.word;
-    crate::word_claims::claim_words(&additional_words[pay_word_idx + 1..pay_word_idx + 2]);
+    crate::word_claims::claim_words(&additional_words[pay_word_idx..pay_word_idx + 2]);
     if let Some(life) = payment_words.iter().position(|word| *word == "life") {
         let life = pay_word_idx + 1 + life;
         crate::word_claims::claim_words(&additional_words[life..life + 1]);

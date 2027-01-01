@@ -428,6 +428,9 @@
         // Each mode is its own sentence: a trigger's pronoun damage subject
         // ("it deals") reads as the source's noun there.
         let _modal_bullet = ironsmith_core::filter_model::SourceDamageSubjectScope::for_new_sentence();
+        if let Some(text) = describe_return_orientation(choose_mode) {
+            return text;
+        }
         if let Some(compact) = describe_ordered_type_sacrifices(choose_mode) {
             return compact;
         }
@@ -4795,9 +4798,13 @@
         } else {
             describe_choose_spec(&prevent_damage.target)
         };
-        if prevention_damage_any_target_follow_up(&prevent_damage.follow_up_effects).is_some() {
+        if let Some(damage) = prevention_damage_any_target_follow_up(&prevent_damage.follow_up_effects) {
+            let recipient = match damage.target {
+                ChooseSpec::PlayerOrPlaneswalker(_) => "target player or planeswalker",
+                _ => "any target",
+            };
             return format!(
-                "Prevent the next {} {} that would be dealt to {} {}{}{}. If damage is prevented this way, {} deals that much damage to any target",
+                "Prevent the next {} {} that would be dealt to {} {}{}{}. If damage is prevented this way, {} deals that much damage to {recipient}",
                 amount_text,
                 damage_text,
                 protected,

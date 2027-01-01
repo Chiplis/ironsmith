@@ -113,3 +113,101 @@ pub(super) fn infer(log: &mut super::Examples, row: &Value, count: usize) -> Opt
         _ => panic!("invalid transformer action"),
     }
 }
+
+pub(super) fn scratch(
+    g: &GameState,
+    p: PlayerId,
+    source: Option<ObjectId>,
+    items: &[Item],
+    seq: Option<crate::port::Sequence<'_>>,
+) -> Value {
+    use ironsmith_core::StaticAbilityId as K;
+    let mut state = vec![
+        u8::from(g.turn.active_player == p) as f32,
+        g.turn.turn_number as f32 / 40.,
+    ];
+    for i in [p.index(), p.index() ^ 1] {
+        let a = &g.players[i];
+        let m = &a.mana_pool;
+        state.extend([
+            a.life as f32 / 20.,
+            a.hand.len() as f32 / 7.,
+            a.library.len() as f32 / 60.,
+            a.lands_played_this_turn as f32,
+        ]);
+        state
+            .extend([m.white, m.blue, m.black, m.red, m.green, m.colorless].map(|v| v as f32 / 8.));
+    }
+    let mut row = position(g, p, source, items, &state, true).unwrap();
+    let mut ids = vec![];
+    for id in g.players[p.index()]
+        .hand
+        .iter()
+        .chain(g.battlefield.iter())
+        .copied()
+        .chain(g.stack.iter().map(|e| e.object_id))
+        .chain(g.exile.iter().copied())
+        .chain(
+            [p.index(), p.index() ^ 1]
+                .into_iter()
+                .flat_map(|i| g.players[i].graveyard.iter().copied()),
+        )
+    {
+        if !g.is_face_down(id) && g.object(id).is_some() && !ids.contains(&id) {
+            ids.push(id);
+        }
+    }
+    assert_eq!(ids.len(), row["cards"].as_array().unwrap().len());
+    for (i, &id) in ids.iter().enumerate() {
+        let mut flags = vec![];
+        for k in [
+            K::Flying,
+            K::Reach,
+            K::FirstStrike,
+            K::DoubleStrike,
+            K::Deathtouch,
+            K::Lifelink,
+            K::Trample,
+            K::Vigilance,
+            K::Haste,
+            K::Menace,
+            K::Shadow,
+        ] {
+            flags.push(u8::from(g.current_has_static_ability_id(id, k)));
+        }
+        let prior = seq.map_or(&[][..], |s| s.prior);
+        flags.push(u8::from(
+            prior
+                .iter()
+                .any(|&x| reader::touched(g, None, x).0 == Some(id)),
+        ));
+        flags.push(u8::from(
+            g.combat
+                .as_ref()
+                .is_some_and(|c| c.attackers.iter().any(|a| a.creature == id)),
+        ));
+        flags.push(u8::from(source == Some(id)));
+        let link = prior
+            .iter()
+            .find_map(|&x| match x {
+                Item::Block(b, a) if b == id => a,
+                _ => None,
+            })
+            .or_else(|| {
+                g.combat
+                    .as_ref()?
+                    .blockers
+                    .iter()
+                    .find_map(|(&a, bs)| bs.contains(&id).then_some(a))
+            });
+        row["cards"][i].as_array_mut().unwrap().extend([
+            json!(flags),
+            json!(
+                ids.iter()
+                    .position(|&x| Some(x) == link)
+                    .map_or(0, |j| j + 1)
+            ),
+        ]);
+    }
+    row
+}

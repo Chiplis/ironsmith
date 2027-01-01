@@ -12,11 +12,9 @@
 //! [`ClaimOrigin`] stamped on that filter, so the card check can tell the
 //! filter survived into the document even when lowering changed its text.
 //!
-//! The whole-line check (`IRONSMITH_LINE_CLAIM_AUDIT`,
-//! `IRONSMITH_LINE_CLAIM_ENFORCE`, [`with_line_enforcement`]) goes further:
+//! Whole-line enforcement is on by default and includes filter coverage:
 //! every authored word of the card's parse stream must be claimed by some
-//! reader of the committed parse, or consumed by preprocessing
-//! ([`claim_for_line`]).
+//! reader of the committed parse. Preprocessing cannot discharge a claim.
 
 use std::cell::{Cell, RefCell};
 use std::io::Write as _;
@@ -41,9 +39,6 @@ thread_local! {
     static CALLER_OWNED: RefCell<Vec<ClaimSet>> = const { RefCell::new(Vec::new()) };
     // The parse-stream lines of the card being parsed (whole-line check).
     static CARD_LINES: RefCell<Option<Vec<CardLine>>> = const { RefCell::new(None) };
-    // Words preprocessing consumed for the card being parsed; read for the
-    // whole-line check only.
-    static LINE_CONSUMED: RefCell<ClaimSet> = RefCell::new(ClaimSet::default());
 }
 
 /// One rules line of the card being parsed: its authored text and the
@@ -54,6 +49,8 @@ struct CardLine {
     /// Each piece's span in the authored line, when normalization rewrote the
     /// line text: a reader of the authored tokens claims those positions.
     authored_spans: Vec<Option<crate::TextSpan>>,
+    // Words with no corresponding parse-stream piece need a direct source read.
+    omitted: Vec<(crate::TextSpan, String)>,
 }
 
 /// A fresh [`ClaimOrigin`] id, unique in the process (a memoized result can
@@ -88,6 +85,7 @@ pub fn note_card_lines<'a>(lines: impl IntoIterator<Item = (&'a str, &'a [OwnedL
                     text: text.to_string(),
                     pieces: authored_word_pieces(tokens),
                     authored_spans: Vec::new(),
+                    omitted: Vec::new(),
                 })
                 .collect(),
         );
@@ -100,7 +98,7 @@ pub fn note_card_lines<'a>(lines: impl IntoIterator<Item = (&'a str, &'a [OwnedL
 /// authored positions, which the whole-line check then maps back. Whole-line
 /// audit only; ignored once set for the card.
 pub fn note_card_line_normalizations<'a>(
-    lines: impl IntoIterator<Item = &'a crate::cards::builders::NormalizedLine>,
+    lines: impl IntoIterator<Item = (&'a crate::cards::builders::NormalizedLine, &'a [crate::TextSpan])>,
 ) {
     if !line_audit_enabled() || CARD_DEPTH.with(Cell::get) == 0 {
         return;
@@ -110,7 +108,7 @@ pub fn note_card_line_normalizations<'a>(
         let Some(card_lines) = card_lines.as_mut() else {
             return;
         };
-        for (card_line, normalized) in card_lines.iter_mut().zip(lines) {
+        for (card_line, (normalized, origins)) in card_lines.iter_mut().zip(lines) {
             let authored = card_line.text.trim();
             if !card_line.authored_spans.is_empty()
                 || (normalized.normalized == normalized.original && normalized.original == authored)
@@ -123,6 +121,7 @@ pub fn note_card_line_normalizations<'a>(
             // authored tokens lex. Without one, the stripped offsets stand.
             let strip_map =
                 crate::preprocess::stripped_line_authored_char_map(&card_line.text, &normalized.original);
+            let mut projected = origins.to_vec();
             card_line.authored_spans = card_line
                 .pieces
                 .iter()
@@ -133,6 +132,7 @@ pub fn note_card_line_normalizations<'a>(
                         &normalized.original,
                         &normalized.char_map,
                     );
+                    projected.push(stripped);
                     match &strip_map {
                         Some(strip_map) => {
                             stripped_span_to_authored(stripped, &normalized.original, authored, strip_map)
@@ -141,6 +141,31 @@ pub fn note_card_line_normalizations<'a>(
                     }
                 })
                 .collect();
+
+            // Check in the reverse direction too. Checking only the output
+            // words would let a rewrite silently delete an input modifier.
+            // The original here already excludes reminder text and headers.
+            if normalized.original.eq_ignore_ascii_case(&normalized.normalized) {
+                continue;
+            }
+            let line = card_line.pieces.first().map_or(0, |(span, _)| span.line);
+            let Ok(source) = crate::lexer::lex_line(&normalized.original, line) else {
+                continue;
+            };
+            let start = probe_only(|| {
+                crate::grammar::preprocess::parse_labeled_ability_prefix_tokens(&source)
+            }).map_or(0, |label| label.remainder_start);
+            for (span, word) in authored_word_pieces(&source) {
+                if span.start < start || projected.iter().any(|p| {
+                    p.start < span.end && span.start < p.end
+                }) {
+                    continue;
+                }
+                let original = strip_map.as_ref().and_then(|map| {
+                    stripped_span_to_authored(span, &normalized.original, authored, map)
+                }).unwrap_or(span);
+                card_line.omitted.push((original, word));
+            }
         }
     });
 }
@@ -173,16 +198,16 @@ fn stripped_span_to_authored(
     })
 }
 
-/// Words preprocessing read in place of a reader (a card name normalized to
-/// a source reference). They count as read for the whole-line check only,
-/// never for an object filter's unread words: preprocessing did not read
-/// them as part of any filter.
-pub fn claim_for_line<'a>(tokens: impl IntoIterator<Item = &'a OwnedLexToken>) {
-    if !line_audit_enabled() || !is_recording() || CARD_DEPTH.with(Cell::get) == 0 {
-        return;
+/// Rewriting can call grammar helpers. Their reads cannot prove that a
+/// reader of the resulting document understood the rewritten words.
+pub(crate) fn preprocessing<T>(f: impl FnOnce() -> T) -> T {
+    if !line_audit_enabled() || !is_recording() {
+        return f();
     }
-    let consumed = ClaimSet::of_tokens(tokens);
-    LINE_CONSUMED.with(|set| set.borrow_mut().extend(&consumed));
+    let (result, mut claims) = scoped(f);
+    claims.discard_reads();
+    adopt(&claims);
+    result
 }
 
 /// Claim the registered `original` words a reader read through owned copies
@@ -283,9 +308,8 @@ fn audit_path() -> Option<&'static std::path::Path> {
         .as_deref()
 }
 
-/// Whether a card whose filters leave authored words that nothing reads
-/// fails: for the process (`IRONSMITH_FILTER_CLAIM_ENFORCE`) or inside
-/// [`with_enforcement`] (the card builder). Off by default otherwise.
+/// Independent filter enforcement, used even if a caller disables the
+/// default whole-line check.
 fn enforce_enabled() -> bool {
     static ENABLED: OnceLock<bool> = OnceLock::new();
     *ENABLED.get_or_init(|| std::env::var_os("IRONSMITH_FILTER_CLAIM_ENFORCE").is_some())
@@ -299,9 +323,8 @@ fn line_audit_path() -> Option<&'static std::path::Path> {
         .as_deref()
 }
 
-/// Whether a card with an authored word no reader reads fails: for the
-/// process (`IRONSMITH_LINE_CLAIM_ENFORCE`) or inside
-/// [`with_line_enforcement`].
+/// Whole-line enforcement defaults on. The legacy process flag can also
+/// force it on inside an explicit opt-out.
 fn line_enforce_enabled() -> bool {
     static ENABLED: OnceLock<bool> = OnceLock::new();
     *ENABLED.get_or_init(|| std::env::var_os("IRONSMITH_LINE_CLAIM_ENFORCE").is_some())
@@ -334,18 +357,16 @@ pub fn audit_card<T: std::fmt::Debug>(
     CARD.with(|card| card.replace(name.to_string()));
     REPORTED.with(|reported| reported.borrow_mut().clear());
     CARD_LINES.with(|lines| lines.borrow_mut().take());
-    LINE_CONSUMED.with(|set| set.take());
     reset_registry();
     let guard = depth_guard(&CARD_DEPTH);
     let (result, claims) = scoped(f);
     drop(guard);
     reset_registry();
     let lines = CARD_LINES.with(|lines| lines.borrow_mut().take());
-    let consumed = LINE_CONSUMED.with(|set| set.take());
     result.and_then(|value| {
         check_filter_obligations(name, &claims, &value)?;
         if let Some(lines) = lines {
-            check_line_coverage(name, &claims, &consumed, &lines)?;
+            check_line_coverage(name, &claims, &lines)?;
         }
         Ok(value)
     })
@@ -425,7 +446,7 @@ fn check_filter_obligations<T: std::fmt::Debug>(
     for (input, caller, words) in &rows {
         write_report(name, &words.join(" "), input, caller);
     }
-    if enforce_enabled() {
+    if enforce_enabled() || line_enforce_enabled() {
         let (input, _, words) = &rows[0];
         return Err(crate::CardTextError::ParseError(format!(
             "object filter does not read '{}' (full input: '{}')",
@@ -437,11 +458,10 @@ fn check_filter_obligations<T: std::fmt::Debug>(
 }
 
 /// The whole-line check: every authored word of the card's lines must be
-/// claimed by the committed parse or consumed by preprocessing.
+/// claimed by the committed parse, directly or via its source span.
 fn check_line_coverage(
     name: &str,
     claims: &ClaimSet,
-    consumed: &ClaimSet,
     lines: &[CardLine],
 ) -> Result<(), crate::CardTextError> {
     let rows: Vec<(&str, Vec<&str>)> = lines
@@ -452,7 +472,7 @@ fn check_line_coverage(
                 .iter()
                 .enumerate()
                 .filter(|(index, (span, word))| {
-                    let read = |span: crate::TextSpan| claims.contains(span) || consumed.contains(span);
+                    let read = |span: crate::TextSpan| claims.contains(span);
                     // A possessive read through its normalized word
                     // ("player's" read as "players"): the claim starts at the
                     // piece and spans the normalized word's length.
@@ -483,6 +503,13 @@ fn check_line_coverage(
                             })
                 })
                 .map(|(_, (_, word))| word.as_str())
+                .chain(line.omitted.iter().filter_map(|(span, word)| {
+                    // Source and rewritten offsets share a coordinate space.
+                    // A different word shifted onto the same bytes cannot
+                    // prove the omitted word was read.
+                    let ambiguous = line.pieces.iter().any(|(parsed, _)| parsed == span);
+                    (ambiguous || !claims.contains(*span)).then_some(word.as_str())
+                }))
                 .collect();
             (!unread.is_empty()).then_some((line.text.as_str(), unread))
         })
@@ -750,45 +777,102 @@ mod tests {
         assert!(format!("{:?}", result.unwrap_err()).contains("blorp"));
     }
 
-    fn line_card(tokens: &[OwnedLexToken], consumed: bool) -> Result<(), crate::CardTextError> {
-        audit_card("Probe", || {
-            note_card_lines([("Blorp creatures", tokens)]);
-            if consumed {
-                claim_for_line(&tokens[..1]);
+    #[test]
+    fn discarded_name_substitutions_cannot_claim_the_source() {
+        let name = tokens("Silver Bear");
+        let parse = |keep| audit_card("Probe", || {
+            note_card_lines([("Silver Bear", name.as_slice())]);
+            let reference = OwnedLexToken::reference_word("this", name[0].span, &name);
+            let ((), claims) = speculative(|| claim_tokens(&[reference]));
+            if keep {
+                claims.keep();
             }
-            claim_tokens(&tokens[1..]);
             Ok(())
-        })
-    }
-
-    #[test]
-    fn an_unread_line_word_fails_the_card_under_line_enforcement() {
-        let tokens = tokens("blorp creatures");
-        let error = with_line_enforcement(|| line_card(&tokens, false)).unwrap_err();
-        assert!(format!("{error:?}").contains("'blorp'"));
-        // Words preprocessing consumed count as read.
-        assert!(with_line_enforcement(|| line_card(&tokens, true)).is_ok());
-    }
-
-    #[test]
-    fn line_words_consumed_by_preprocessing_never_excuse_a_filter_word() {
-        let tokens = tokens("blorp creatures");
-        let result = with_enforcement(|| {
-            with_line_enforcement(|| {
-                audit_card("Probe", || {
-                    note_card_lines([("Blorp creatures", tokens.as_slice())]);
-                    claim_for_line(&tokens[..1]);
-                    claim_tokens(&tokens[1..]);
-                    let origin = next_origin();
-                    let mut claims = ClaimSet::default();
-                    claims.oblige_unclaimed(&tokens, || "x".into(), Some(origin), Location::caller());
-                    adopt(&claims);
-                    let mut filter = ObjectFilter::default();
-                    filter.claim_origin = ClaimOrigin::new(origin);
-                    Ok(filter)
-                })
-            })
         });
-        assert!(format!("{:?}", result.unwrap_err()).contains("object filter does not read 'blorp'"));
+        assert!(with_line_enforcement(|| parse(false)).is_err());
+        assert!(with_line_enforcement(|| parse(true)).is_ok());
+    }
+
+    #[test]
+    fn expansion_requires_a_committed_read_of_every_generated_operand() {
+        use crate::preprocess::{preprocess_document, PreprocessedItem};
+        use ironsmith_core::card::CardBuilder;
+        let text = "This creature has flying as long as a card exiled with it has flying. The same is true for haste and vigilance.";
+        let parse = |skip: &str| audit_card("Probe", || {
+            let doc = preprocessing(|| {
+                preprocess_document(CardBuilder::new(crate::ids::CardId::new(), "Probe"), text)
+            })?;
+            let PreprocessedItem::Line(line) = &doc.items[0] else { panic!("rules line") };
+            assert!(!line.expansion_origins.is_empty());
+            note_card_lines([(text, line.tokens.as_slice())]);
+            note_card_line_normalizations([(&line.info.normalized, line.expansion_origins.as_slice())]);
+            for token in &line.tokens {
+                if !token.matches_word(skip) {
+                    claim_tokens(std::slice::from_ref(token));
+                }
+            }
+            Ok(())
+        });
+        let failure = with_line_enforcement(|| parse("vigilance")).unwrap_err();
+        assert!(format!("{failure:?}").contains("vigilance"));
+        assert!(with_line_enforcement(|| parse("")).is_ok());
+    }
+
+    #[test]
+    fn normalization_cannot_drop_an_authored_modifier() {
+        let line = crate::cards::builders::NormalizedLine::from_char_map(
+            "target blorp black creature", "target black creature", (0..7).chain(13..27).collect(),
+        );
+        let parsed = tokens(&line.normalized);
+        let error = with_line_enforcement(|| audit_card("Probe", || {
+            note_card_lines([(line.original.as_str(), parsed.as_slice())]);
+            note_card_line_normalizations([(&line, &[][..])]);
+            claim_tokens(&parsed);
+            Ok(())
+        })).unwrap_err();
+        assert!(format!("{error:?}").contains("'blorp'"));
+    }
+
+    #[test]
+    fn a_claimed_replacement_covers_the_full_source_name() {
+        let line = crate::cards::builders::NormalizedLine::from_char_map(
+            "Grizzly Bears", "this", vec![0, 4, 8, 12],
+        );
+        let parsed = tokens(&line.normalized);
+        let parse = |read| audit_card("Probe", || {
+            note_card_lines([(line.original.as_str(), parsed.as_slice())]);
+            note_card_line_normalizations([(&line, &[][..])]);
+            if read {
+                claim_tokens(&parsed);
+            }
+            Ok(())
+        });
+        assert!(with_line_enforcement(|| parse(false)).is_err());
+        assert!(with_line_enforcement(|| parse(true)).is_ok());
+    }
+
+    #[test]
+    fn preprocessing_reads_do_not_cover_a_word() {
+        let tokens = tokens("blorp creatures");
+        let parse = |read: bool| audit_card("Probe", || {
+            preprocessing(|| claim_tokens(&tokens));
+            note_card_lines([("Blorp creatures", tokens.as_slice())]);
+            claim_tokens(&tokens[1..]);
+            if read {
+                claim_tokens(&tokens[..1]);
+            }
+            Ok(())
+        });
+        assert!(with_enforcement_options(false, false, || parse(false)).is_ok());
+        let error = parse(false).unwrap_err();
+        assert!(format!("{error:?}").contains("'blorp'"));
+        assert!(parse(true).is_ok());
+    }
+
+    #[test]
+    fn line_enforcement_includes_retained_filter_obligations() {
+        let tokens = tokens("blorp creatures");
+        let error = changed_filter_card(&tokens, true).unwrap_err();
+        assert!(format!("{error:?}").contains("object filter does not read"));
     }
 }

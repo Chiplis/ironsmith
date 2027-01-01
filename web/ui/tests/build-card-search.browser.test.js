@@ -45,7 +45,7 @@ test('Build searches supported and custom cards and retains the card editor', { 
 
     await button('Build').click();
     await button('Expand preview').click();
-    assert.equal(await name.isVisible(), false);
+    assert.equal(await page.getByRole('combobox', { name: 'Layout' }).count(), 0, 'the expanded card hides the other column');
     await page.keyboard.press('Escape');
     assert.equal(await name.inputValue(), 'Cleveland');
     await page.setViewportSize({ width: 390, height: 844 });

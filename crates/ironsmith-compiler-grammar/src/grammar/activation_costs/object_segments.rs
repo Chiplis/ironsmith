@@ -89,6 +89,7 @@ pub fn parse_sacrifice_segment_tokens(
     if words.len() > 1
         && words.word_refs()[1..] == *crate::preprocess::GRANTING_SOURCE_SURFACE_WORDS
     {
+        crate::word_claims::claim_tokens(tokens);
         let mut filter =
             ObjectFilter::tagged(crate::tag::CompilerReferenceTag::GrantingSource.key());
         filter.zone = Some(Zone::Battlefield);
@@ -349,6 +350,7 @@ pub fn parse_unattach_segment_tokens(
             // this marker. The creature owns the ability, but its granting
             // Equipment is the object paid by the unattach cost.
             if source_words == crate::preprocess::GRANTING_SOURCE_SURFACE_WORDS {
+                crate::word_claims::claim_tokens(reference_tokens);
                 return Ok(ActivationCostSegmentCst::UnattachChosen {
                     count: 1,
                     filter: ObjectFilter::tagged(
@@ -495,6 +497,7 @@ fn tap_state_cost_filter(
 
     let words = primitives::TokenWordView::new(tokens);
     if words.word_refs() == crate::preprocess::GRANTING_SOURCE_SURFACE_WORDS {
+        crate::word_claims::claim_tokens(tokens);
         let mut filter =
             ObjectFilter::tagged(crate::tag::CompilerReferenceTag::GrantingSource.key());
         filter.zone = Some(Zone::Battlefield);

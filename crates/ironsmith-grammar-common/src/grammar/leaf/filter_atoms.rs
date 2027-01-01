@@ -357,6 +357,7 @@ fn subtype_surface_map() -> &'static HashMap<String, Subtype> {
             }
         }
         for (surface, subtype) in [
+            ("dimension", Subtype::Dimension),
             ("fungi", Subtype::Fungus),
             ("mice", Subtype::Mouse),
             ("ouphe", Subtype::Ouphe),

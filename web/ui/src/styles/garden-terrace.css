@@ -1,0 +1,25 @@
+:is(.forge-board, .table-shell)[data-table-players] {
+  --shade: .16;
+  --garden-size: 100% 100%;
+  --garden-shading:
+    linear-gradient(to bottom, #091e23a6, transparent 13%, transparent 83%, #081d24bb),
+    linear-gradient(rgb(4 28 26 / var(--shade)), rgb(4 28 26 / var(--shade)));
+}
+.table-shell[data-table-players] {
+  background: var(--garden-shading), #456958 url("/theme/garden-terrace.webp") center / var(--garden-size) no-repeat !important;
+}
+.forge-board::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--garden-shading);
+}
+:is(.forge-board, .table-shell)[data-table-players="3"] {
+  --shade: .21;
+}
+:is(.forge-board, .table-shell)[data-table-players="4"] {
+  --shade: .25;
+}
+@media (max-aspect-ratio: 6/5), (min-aspect-ratio: 21/9) {
+  :is(.forge-board, .table-shell)[data-table-players] { --garden-size: cover; }
+}

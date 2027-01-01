@@ -2,7 +2,7 @@ import { isPermanentAction } from "@/lib/battlefield-actions";
 import { observeLayout } from "@/lib/observe-layout";
 import { zonePreviewLayout as placeZonePreview } from "@/lib/zone-preview-layout";
 import { classifyViewport } from "@/lib/viewport-layout";
-import { CARD_ASPECT, placeCardPreview } from "@/lib/card-preview-placement";
+import { CARD_ASPECT, placeCardPreview, placeHoverNotes } from "@/lib/card-preview-placement";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useFieldHoverDwell } from "@/lib/field-hover-dwell";
@@ -214,6 +214,14 @@ function handLiftShowsObject(objectId) {
   if (!shownInHand) return false;
   return ![...document.querySelectorAll("[data-zone-card][data-object-id]:hover")]
     .some(element => element.dataset.objectId === id);
+}
+
+function hoverNotePosition(objectId, frame) {
+  if (!frame || frame.visibility === "hidden") return null;
+  const obstacles = previewObstacleBounds();
+  const source = document.querySelector(`.game-card[data-object-id="${CSS.escape(String(objectId))}"], [data-zone-card][data-object-id="${CSS.escape(String(objectId))}"]`);
+  if (source) obstacles.push(restingRect(source));
+  return placeHoverNotes(frame, window.innerWidth, obstacles);
 }
 
 function previewPosition(objectId, size, frames = 1) {
@@ -888,6 +896,7 @@ function CardPreviewSurface({
           transientPreview={isStackSource(renderedObjectId) && lockedStackEntry === automaticPreview?.entry
             ? { card: automaticPreview.card } : null}
           displayMode="card-frame"
+          notePosition={!automaticOnly && !decisionPlacement ? hoverNotePosition(renderedObjectId, positionStyle) : null}
           showAbilityPreferences={showAbilityPreferences}
           sourceImageUrl={renderedImageUrl}
           availableInspectorWidth={size.width}

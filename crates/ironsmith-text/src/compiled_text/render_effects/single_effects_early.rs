@@ -1538,6 +1538,15 @@ pub(crate) fn if_you_do_branch_text(then: &[Effect], then_text: String) -> Strin
     }
 }
 
+/// Several participants may accept independently. A single gate over the
+/// result asks whether anyone accepted, distinct from a per-player gate.
+pub(super) fn collective_offer(players: &crate::effects::ForPlayersEffect, gate: &crate::effects::IfEffect) -> bool {
+    !gate.per_player_result && matches!(gate.predicate, EffectPredicate::Happened | EffectPredicate::DidNotHappen)
+        && matches!(players.filter, PlayerFilter::Any | PlayerFilter::Opponent)
+        && matches!(players.effects.as_slice(), [offer] if offer.downcast_ref::<crate::effects::MayEffect>()
+            .is_some_and(|may| may.decider == Some(PlayerFilter::IteratedPlayer)))
+}
+
 pub(crate) fn describe_with_id_if_clause(
     with_id: &crate::effects::WithIdEffect,
     if_effect: &crate::effects::IfEffect,
@@ -1747,7 +1756,9 @@ pub(crate) fn describe_with_id_if_clause(
         .effect
         .downcast_ref::<crate::effects::ForPlayersEffect>()
     {
-        if for_players.starting_with_controller && for_players.stop_after_first_happened {
+        if (for_players.starting_with_controller && for_players.stop_after_first_happened)
+            || collective_offer(for_players, if_effect)
+        {
             // "If a player does either" (Worms of the Earth): each player's
             // optional action is a pick between two alternatives.
             let either = matches!(for_players.effects.as_slice(), [only]
@@ -3358,7 +3369,7 @@ pub(super) fn describe_timed_keyword_choice(
     // "This creature gains your choice of flying, vigilance, or lifelink until
     // end of turn": the controller is the stated chooser of the inline
     // alternative, rather than an imperative "choose" sentence.
-    if choose.chooser == Some(PlayerFilter::You) {
+    if choose.chooser == Some(PlayerFilter::You) && !plural {
         return Some(format!(
             "{} {} your choice of {} {}",
             capitalize_first(&subject),
@@ -3725,6 +3736,7 @@ pub(super) fn describe_compact_choose_mode_branch(effects: &[Effect]) -> Option<
     };
     let choose = effect.downcast_ref::<crate::effects::ChooseModeEffect>()?;
     describe_ordered_type_sacrifices(choose)
+        .or_else(|| describe_return_orientation(choose))
         .or_else(|| describe_endure_mode(choose))
         .or_else(|| describe_tap_or_untap_mode(choose))
         .or_else(|| describe_add_mana_choice_mode(choose))
@@ -7249,6 +7261,39 @@ pub(super) fn describe_unless_target_pays_lose_and_gain_prefix(
     ))
 }
 
+/// Both modes must return the same object. Derive their shared instruction
+/// from the actual movements, since their decision labels only name a face.
+pub(super) fn describe_return_orientation(choice: &crate::effects::ChooseModeEffect) -> Option<String> {
+    let [up, down] = choice.modes.as_slice() else { return None };
+    if choice.choose_count != Value::Fixed(1) || choice.min_choose_count != Value::Fixed(1)
+        || choice.random || !choice.common_prefix_effects.is_empty()
+    {
+        return None;
+    }
+    let [select, first] = up.effects.as_slice() else { return None };
+    let [second] = down.effects.as_slice() else { return None };
+    let choose = select.downcast_ref::<crate::effects::ChooseObjectsEffect>()?;
+    let face_up = first.downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+    let face_down = second.downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+    if !choose.count.is_single() || !choose.filter.source || choose.filter.zone != Some(Zone::Graveyard)
+        || !matches!(face_up.target.base(), ChooseSpec::Tagged(tag) if tag == &choose.tag)
+        || !matches!(face_down.target.base(), ChooseSpec::Object(filter) if filter.source && filter.zone == choose.filter.zone && filter.owner == choose.filter.owner)
+        || face_up.zone != Zone::Battlefield || face_up.enters_face_down || !face_down.enters_face_down
+    {
+        return None;
+    }
+    let mut normalized = face_up.clone();
+    normalized.target = face_down.target.clone();
+    normalized.enters_face_down = true;
+    if normalized.required_from_zones.as_slice() == [Zone::Graveyard] {
+        normalized.required_from_zones.clear();
+    }
+    if &normalized != face_down || choose.filter.owner != Some(PlayerFilter::You) { return None; }
+    let down = describe_effect(second);
+    let body = down.trim_end_matches('.').strip_suffix(" face down")?;
+    Some(format!("{body} face up or face down"))
+}
+
 pub(super) fn describe_endure_mode(
     choose_mode: &crate::effects::ChooseModeEffect,
 ) -> Option<String> {
@@ -7276,7 +7321,9 @@ pub(super) fn describe_endure_amount(
         };
         if let Some(put) = effect.downcast_ref::<crate::effects::PutCountersEffect>() {
             if put.counter_type != CounterType::PlusOnePlusOne
-                || !matches!(put.target.base(), ChooseSpec::Source)
+                || !(matches!(put.target.base(), ChooseSpec::Source)
+                    || (choose_mode.endure && matches!(put.target.base(),
+                        ChooseSpec::Tagged(tag) if tag.as_str() == "triggering")))
                 || put.target_count.is_some()
                 || put.distributed
             {

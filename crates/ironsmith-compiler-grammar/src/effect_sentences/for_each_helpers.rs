@@ -255,6 +255,8 @@ pub(crate) fn parse_for_each_graveyard_effect(
         let end = positions[positions.len() - 2];
         let mut objects = parse_object_filter(&filter_tokens[start..end], false)?;
         objects.zone = Some(crate::zone::Zone::Graveyard);
+        crate::word_claims::claim_words(&words[..2]);
+        crate::word_claims::claim_words(&words[words.len() - 2..]);
         PlayerFilter::OwnsMatchingObject { filter: Box::new(objects) }
     } else {
         return Err(CardTextError::ParseError(

@@ -512,6 +512,7 @@ export default function TableCore({
       data-decision-strip-removed={sharedMiddleElement ? "true" : "false"}
       data-battlefield-style={battlefieldAppearance.compactCards ? "compact" : "full"}
       data-focused-hud={focusedHudDesktop ? "true" : "false"}
+      data-table-players={opponents.length + 1}
       data-multiplayer-board={opponents.length > 1 ? "true" : undefined}
       style={{
         "--opponent-board-share": opponents.length > 1 ? "1fr" : "0.86fr",

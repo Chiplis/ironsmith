@@ -197,9 +197,9 @@ export function CustomMechanicsProvider({definitions = [], children}) {
   return <CustomMechanicsContext.Provider value={definitions}>{children}</CustomMechanicsContext.Provider>;
 }
 
-export function KeywordHelpersProvider({ enabled = true, children }) {
+export function KeywordHelpersProvider({ enabled = true, shownKeywords, children }) {
   return (
-    <KeywordHelpersEnabledContext.Provider value={enabled}>
+    <KeywordHelpersEnabledContext.Provider value={enabled && (shownKeywords ?? true)}>
       {children}
     </KeywordHelpersEnabledContext.Provider>
   );
@@ -216,6 +216,10 @@ export function KeywordHelperText({ text, rule, className='', style, children,re
   const enabled=useContext(KeywordHelpersEnabledContext);
   if(respectContext&&!enabled)return null;
   if (!rule) return text;
+  // Keep inline explanations for mentions and actions absent from the side panel.
+  if (Array.isArray(enabled) && enabled.some(part => part.rule.id === rule.id)) {
+    return respectContext ? null : children ?? text;
+  }
   const help = getMtgKeywordHelp(text, rule, locale, context);
   const title = rule.custom ? help.title : `${help.title} (${rule.rule})`;
 

@@ -1713,6 +1713,7 @@ export default function GameCard({
       {variant !== "stack" && <span className="card-inspector-source-glow" aria-hidden="true" />}
       {pseudoHandRingRgb && <span className="card-pseudo-hand-owner-glow" aria-hidden="true" />}
       <div className="game-card-surface">
+        {variant === "battlefield" && <span className="battlefield-cast-shadow" aria-hidden="true" />}
         {faceDownPermanent && (
           <span className="face-down-permanent-back" data-known-face={knownFaceDownName ? "true" : undefined} aria-hidden="true">
             <img src={FACE_DOWN_BACK_URL} alt="" draggable={false} />

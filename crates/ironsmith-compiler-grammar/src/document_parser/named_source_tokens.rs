@@ -93,20 +93,13 @@ pub(super) fn alias_word_lists(aliases: &[Alias]) -> Vec<Vec<String>> {
     aliases.iter().map(|alias| alias.words.clone()).collect()
 }
 
-/// Tokens for the typed subject ("this creature"), each carrying `span`.
-fn subject_tokens(subject: &str, span: TextSpan) -> Vec<OwnedLexToken> {
+/// Tokens for a typed subject with the provenance of its source name.
+fn subject_tokens(subject: &str, name: &[OwnedLexToken]) -> Vec<OwnedLexToken> {
+    let span = span_over(name);
     generic_subject_words(subject)
         .iter()
-        .map(|word| OwnedLexToken::word(*word, span))
+        .map(|word| OwnedLexToken::reference_word(*word, span, name))
         .collect()
-}
-
-/// [`span_over`] for the card's own name normalized to the source subject:
-/// the name reads as the source reference, as a name line preprocessing
-/// replaced, so it is credited to the whole-line check.
-fn name_span(name_tokens: &[OwnedLexToken]) -> TextSpan {
-    crate::word_claims::claim_for_line(name_tokens);
-    span_over(name_tokens)
 }
 
 fn span_over(tokens: &[OwnedLexToken]) -> TextSpan {
@@ -274,8 +267,7 @@ fn normalize_named_source_sentence_tokens_cased(
         if matches!(first_word(remainder), Some("power" | "toughness")) {
             return None;
         }
-        let span = name_span(&tokens[..tokens.len() - remainder.len()]);
-        let mut rewritten = subject_tokens(subject, span);
+        let mut rewritten = subject_tokens(subject, &tokens[..tokens.len() - remainder.len()]);
         rewritten.extend_from_slice(remainder);
         return Some(rewritten);
     }
@@ -322,8 +314,8 @@ fn normalize_named_source_sentence_tokens_cased(
         let Some(rest) = enters_tail(tail) else {
             continue;
         };
-        let span = name_span(&tokens[..tokens.len() - tail.len()]);
-        let mut rewritten = subject_tokens(subject, span);
+        let span = span_over(&tokens[..tokens.len() - tail.len()]);
+        let mut rewritten = subject_tokens(subject, &tokens[..tokens.len() - tail.len()]);
         let enters_span = grammar::find_prefix(tail, || grammar::kw("enters"))
             .map_or(span, |(_, token, _)| token.span);
         rewritten.push(OwnedLexToken::word("enters", enters_span));
@@ -394,7 +386,7 @@ fn normalize_comma_bearing_leading_trigger(
     let mut rewritten = vec![intro.clone()];
     rewritten.extend(subject_tokens(
         named_source_subject_for_builder(card),
-        name_span(name_tokens),
+        name_tokens,
     ));
     rewritten.extend_from_slice(&after_intro[last_token + 1..]);
     Some(rewritten)
@@ -442,7 +434,7 @@ fn normalize_comma_bearing_trigger_head_name(
         let mut rewritten = tokens[..start].to_vec();
         rewritten.extend(subject_tokens(
             named_source_subject_for_builder(card),
-            name_span(name_tokens),
+            name_tokens,
         ));
         rewritten.extend_from_slice(&candidate[last_token + 1..]);
         return Some(rewritten);
@@ -461,8 +453,7 @@ fn normalize_trigger_head(
     if let Some(full) = full_name_alias(card, aliases)
         && let Some(remainder) = strip_alias_prefix(tokens, full)
     {
-        let span = name_span(&tokens[..tokens.len() - remainder.len()]);
-        let mut rewritten = subject_tokens(subject, span);
+        let mut rewritten = subject_tokens(subject, &tokens[..tokens.len() - remainder.len()]);
         rewritten.extend_from_slice(remainder);
         return Some(rewritten);
     }
@@ -571,7 +562,7 @@ pub(super) fn this_permanent_candidates(tokens: Vec<OwnedLexToken>) -> Vec<Vec<O
                     .get(index + 1)
                     .is_some_and(|next| next.is_word("permanent"))
             {
-                candidate.extend(subject_tokens(subject, span_over(&base[index..=index + 1])));
+                candidate.extend(subject_tokens(subject, &base[index..=index + 1]));
                 index += 2;
                 replaced = true;
             } else {

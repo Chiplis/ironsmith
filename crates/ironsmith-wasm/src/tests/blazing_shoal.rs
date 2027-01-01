@@ -26,6 +26,12 @@ fn blazing_shoal_casts_with_red_card_mana_value_or_normal_mana() {
         let bolt = wasm
             .game
             .create_object_from_definition(&lightning_bolt(), alice, Zone::Hand);
+        let second_red = compile_to_runtime_definition(
+            "Lava Axe",
+            "Mana cost: {4}{R}\nType: Sorcery\nLava Axe deals 5 damage to target player or planeswalker.",
+            false,
+        ).unwrap();
+        wasm.game.create_object_from_definition(&second_red, alice, Zone::Hand);
         let creature =
             wasm.game
                 .create_object_from_definition(&ornithopter(), alice, Zone::Battlefield);
@@ -67,14 +73,22 @@ fn blazing_shoal_casts_with_red_card_mana_value_or_normal_mana() {
                         ReplayDecisionAnswer::Options(vec![index]),
                     )
                 }
+                DecisionContext::SelectOptions(ctx) if ctx.description == "Choose X" => {
+                    assert!(alternative);
+                    assert_eq!(
+                        ctx.options.iter().map(|option| option.index).collect::<Vec<_>>(),
+                        vec![1, 5],
+                    );
+                    announced_x = true;
+                    let response = wasm.command_to_response(
+                        &DecisionContext::SelectOptions(ctx),
+                        UiCommand::SelectOptions { option_indices: vec![1] },
+                    ).unwrap();
+                    (response, ReplayDecisionAnswer::Options(vec![1]))
+                }
                 DecisionContext::Number(ctx) => {
-                    if alternative {
-                        assert_eq!(ctx.max, 1, "X must reflect the exiled red card's mana value");
-                    } else {
-                        // A mana-cost X is not capped by the currently
-                        // available mana: future production is unknown.
-                        assert_eq!(ctx.max, u32::MAX, "a normal-cost X stays uncapped");
-                    }
+                    assert!(!alternative, "the exile cost must offer only matching mana values");
+                    assert_eq!(ctx.max, u32::MAX, "a normal-cost X stays uncapped");
                     announced_x = true;
                     (PriorityResponse::XValue(1), ReplayDecisionAnswer::Number(1))
                 }

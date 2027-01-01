@@ -2,8 +2,7 @@ import { getPlayerAccent, playerAccentVars } from "./player-colors.js";
 
 export function decisionButtonPlayerId(state, decision = state?.decision) {
   return (
-    state?.active_player
-    ?? decision?.player
+    decision?.player
     ?? state?.priority_player
     ?? state?.perspective
     ?? null

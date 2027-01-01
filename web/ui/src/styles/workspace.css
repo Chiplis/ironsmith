@@ -4,7 +4,7 @@
     .mobile-mtga-hand-fullscreen, .mobile-battle-inspect-overlay-shell, .mobile-decision-overlay, .mobile-decision-sheet,
     .lobby-chat, .stack-panel, [data-decision-menu], .surrender-confirmation,
     .tutorial-card, .workspace-notice,
-    [data-slot="popover-content"], [data-slot="select-content"], [data-ui-layer="tooltip"],
+    [data-slot="popover-content"], [data-slot="select-content"], [data-ui-layer="tooltip"], .comic-tooltip-panel,
     [data-action-popover], .player-header-perspective-menu, .add-card-autocomplete,
     .build-menu, .build-layout-menu, .workspace-help) {
   --flat-inset: #181a1e;
@@ -318,7 +318,7 @@
 .random-game-sheet-body label { min-width: 0; }
 
 /* Portals don't inherit styles from the triggering panel. */
-:is([data-slot="popover-content"], [data-slot="select-content"], [data-ui-layer="tooltip"],
+:is([data-slot="popover-content"], [data-slot="select-content"], [data-ui-layer="tooltip"], .comic-tooltip-panel,
     .player-header-perspective-menu:popover-open, .add-card-autocomplete[role="listbox"]) {
   background: #1b1d21 !important;
   border: 1px solid var(--workspace-border) !important;

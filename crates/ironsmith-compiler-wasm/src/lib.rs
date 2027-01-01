@@ -230,7 +230,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn coverage_defaults_on_and_filter_can_be_disabled() {
+    fn coverage_defaults_on_and_line_enforcement_includes_filters() {
         let input = |filter: Option<bool>, line: Option<bool>| {
             let mut value = serde_json::json!({
                 "name": "Gilded Banner",
@@ -254,7 +254,7 @@ mod tests {
         assert!(
             compile_artifact(input(Some(false), Some(true)))
                 .unwrap_err()
-                .contains("no reader reads")
+                .contains("does not read 'blorp'")
         );
         let artifact = compile_artifact(input(Some(false), Some(false))).unwrap();
         assert_eq!(artifact.compiler_facts["enforceFilterClaims"], "false");

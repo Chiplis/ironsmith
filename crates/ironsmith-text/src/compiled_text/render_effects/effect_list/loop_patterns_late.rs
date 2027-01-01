@@ -1374,8 +1374,15 @@
                 continue;
             }
             if !branch_parts.is_empty() {
-                let setup = describe_optional_setup_effect_for_if_happened(with_id)
+                let mut setup = describe_optional_setup_effect_for_if_happened(with_id)
                     .unwrap_or_else(|| describe_effect(&with_id.effect));
+                if let Some(players) = with_id.effect.downcast_ref::<crate::effects::ForPlayersEffect>()
+                    && let Some(gate) = filtered[idx + 1].downcast_ref::<crate::effects::IfEffect>()
+                    && collective_offer(players, gate)
+                    && let Some(action) = setup.strip_prefix("Each ").or_else(|| setup.strip_prefix("each "))
+                {
+                    setup = format!("Any {action}");
+                }
                 parts.push(format!("{setup}. {}", branch_parts.join(". ")));
                 idx = lookahead;
                 continue;

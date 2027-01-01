@@ -5,6 +5,7 @@ use crate::lexer::lex_line;
 fn line(text: &str) -> PreprocessedLine {
     let tokens = lex_line(text, 0).expect("keyword test line should lex");
     PreprocessedLine {
+        expansion_origins: Vec::new(),
         keyword_reminder: None,
         info: LineInfo {
             line_index: 0,

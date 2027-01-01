@@ -3319,6 +3319,9 @@ export default function BattlefieldRow({
               minWidth: "var(--bf-card-width, 124px)",
               height: "var(--bf-card-height, 96px)",
               minHeight: "var(--bf-card-height, 96px)",
+              "--field-bank": paperGridPosition
+                ? (paperGridPosition.column - (paperLayout.maxCols + 1) / 2) * 0.36 / paperLayout.maxCols
+                : 0,
               visibility: isLayoutHold || shouldFreezePaperLayout ? "hidden" : undefined,
               pointerEvents: isLayoutHold || shouldFreezePaperLayout ? "none" : undefined,
               cursor: isBattlefieldMoveSource

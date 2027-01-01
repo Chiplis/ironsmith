@@ -119,8 +119,9 @@ test('the selected interface font reaches other menus and their fields', async t
     await page.locator(opener).first().click();
     const root = page.locator(selector);
     await root.waitFor();
+    // Text edited on the card itself keeps the card's own typefaces.
     const fonts = await root.locator('h1, h2, h3, button, label, input, select, kbd, textarea')
-      .evaluateAll(nodes => [...new Set(nodes.filter(node => node.getClientRects().length)
+      .evaluateAll(nodes => [...new Set(nodes.filter(node => node.getClientRects().length && !node.closest('.card-edit'))
         .map(node => getComputedStyle(node).fontFamily.split(',')[0]))]);
     assert.deepEqual(fonts, ['"Alegreya Sans SC"'], name);
     await page.keyboard.press('Escape');
@@ -139,7 +140,7 @@ test('the game menu fits small screens and shares typography and fidelity with B
   const menu = page.locator('.settings-sheet');
   const tab = name => menu.getByRole('tab', { name, exact: true });
   const fonts = root => root.locator('[data-slot="sheet-title"], [role="tab"], h2, input, select')
-    .evaluateAll(nodes => [...new Set(nodes.map(node => getComputedStyle(node).fontFamily.split(',')[0]))]);
+    .evaluateAll(nodes => [...new Set(nodes.filter(node => !node.closest('.card-edit')).map(node => getComputedStyle(node).fontFamily.split(',')[0]))]);
   await menu.getByRole('button', { name: 'Add player' }).click();
   assert.equal(await menu.getByRole('textbox').count(), 3);
   await menu.locator('.settings-seat-remove').last().click();
@@ -173,8 +174,8 @@ test('the game menu fits small screens and shares typography and fidelity with B
   await build.waitFor();
   assert.deepEqual(await fonts(build), expected);
   assert.equal(await build.getByRole('slider', { name: 'Card fidelity threshold' }).getAttribute('aria-valuenow'), '1');
-  await build.getByRole('button', { name: 'Card types' }).click();
-  assert.equal(await page.getByRole('menuitemcheckbox').first().evaluate(el => getComputedStyle(el).fontFamily.split(',')[0]), expected[0]);
+  await build.getByRole('button', { name: 'Type line' }).click();
+  assert.equal(await page.getByRole('checkbox', { name: 'Creature', exact: true }).evaluate(el => getComputedStyle(el).fontFamily.split(',')[0]), expected[0]);
 });
 
 test('shortcut reference opens on demand and shows one group at a time', async () => {

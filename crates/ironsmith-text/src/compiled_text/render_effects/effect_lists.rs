@@ -2595,10 +2595,10 @@ fn describe_graveyard_and_hand_choice_free_cast_join(
     };
     let cast = structural_unwrap_render_wrappers(cast_effect)
         .downcast_ref::<crate::effects::CastTaggedEffect>()?;
-    if cast
-        != &crate::effects::CastTaggedEffect::new("__it__", PlayerFilter::You)
-            .without_paying_mana_cost()
-    {
+    let mut expected = crate::effects::CastTaggedEffect::new("__it__", PlayerFilter::You)
+            .without_paying_mana_cost();
+    expected.required_spell = cast.required_spell.clone();
+    if cast != &expected {
         return None;
     }
     let [graveyard, hand] = choose.filter.any_of.as_slice() else {
@@ -2619,6 +2619,12 @@ fn describe_graveyard_and_hand_choice_free_cast_join(
         core
     };
     let spell_filter = strip(graveyard);
+    if let Some(required) = &cast.required_spell {
+        let mut core = strip(required);
+        if core.target_set_aggregate_constraint.as_deref() != choose.aggregate_constraint.as_ref() { return None; }
+        core.target_set_aggregate_constraint = None;
+        if core != spell_filter { return None; }
+    }
     if spell_filter != strip(hand) || spell_filter.card_types.is_empty() {
         return None;
     }
@@ -20033,6 +20039,7 @@ pub(crate) fn describe_you_and_assisting_player_each_draw(effects: &[Effect]) ->
 }
 
 pub(crate) fn describe_effect_list(effects: &[Effect]) -> String {
+    if let Some(text) = linked_instruction(effects) { return text; }
     let view = presentation_view(effects);
     let effects = view.as_deref().unwrap_or(effects);
     // An ability body opens the controller's instructions: its first
@@ -30307,6 +30314,29 @@ pub(in crate::compiled_text) fn describe_each_player_draw_shortfall_program(
 pub(in crate::compiled_text) fn describe_linked_resolution_program(
     effects: &[Effect],
 ) -> Option<String> {
+    if let Some(text) = linked_instruction(effects) { return Some(text); }
+    if let [outer] = effects
+        && let Some(may) = outer.downcast_ref::<crate::effects::MayEffect>()
+        && matches!(may.decider, None | Some(PlayerFilter::You))
+        && let [inner] = may.effects.as_slice()
+        && let Some(choice) = inner.downcast_ref::<crate::effects::ChooseModeEffect>()
+        && let Some(text) = describe_return_orientation(choice)
+    {
+        return Some(format!("You may {}", lowercase_first(&text)));
+    }
+    if let [discard, draw, rest @ ..] = effects
+        && rest.len() == 4
+        && let Some(id) = discard.downcast_ref::<crate::effects::WithIdEffect>()
+        && let Some(hand) = id.effect.downcast_ref::<crate::effects::DiscardEffect>()
+        && hand.player == PlayerFilter::You && hand.count.has_surface_hint(ValueSurfaceHint::AllCardsInHand)
+        && let Some(draw) = draw.downcast_ref::<crate::effects::DrawCardsEffect>()
+        && draw.player == PlayerFilter::You && value_is_discarded_count_for_effect(&draw.count, id.id)
+        && rest[..3].iter().all(|e| e.downcast_ref::<crate::effects::ChooseObjectsEffect>().is_some_and(|c|
+            hand.tag.as_ref().is_some_and(|t| object_filter_has_tag(&c.filter,t)) && c.count.min == 0))
+        && let Some(text) = describe_graveyard_mana_ladder_return_bundle(&rest.iter().collect::<Vec<_>>())
+    {
+        return Some(format!("Discard all the cards in your hand, then draw that many cards. {text}"));
+    }
     if let Some(text) = describe_restricted_player_target_life_loss(effects) {
         return Some(text);
     }

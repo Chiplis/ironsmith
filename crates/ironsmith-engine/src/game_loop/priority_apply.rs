@@ -2298,13 +2298,11 @@ pub(super) fn apply_x_value_response(
         )
     })?;
 
-    if let Some(spell) = game.object(pending.spell_id)
-        && let Some(values) = crate::decision::spell_defined_x_values(game, pending.caster, spell)
-            .map_err(GameLoopError::ExecutionFailed)?
+    if let Some(values) = cast_x_choices(game, &pending)?
         && !values.contains(&x_value)
     {
         state.pending_cast = Some(pending);
-        return Err(ResponseError::IllegalChoice("X must satisfy this spell's definition".into()).into());
+        return Err(ResponseError::IllegalChoice("X must match an available value for this spell".into()).into());
     }
     if let Some((requirement, context)) = &pending.effect_spell_requirement
         && let Some(spell) = game.object(pending.spell_id)

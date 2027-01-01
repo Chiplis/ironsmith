@@ -38,6 +38,8 @@ pub type GuideHook<'a> = std::rc::Rc<
 
 #[derive(Clone)]
 pub struct Agent<'a> {
+    pub scratch_port: Option<Box<crate::port::Port>>,
+    pub scratch: [bool; 2],
     pub port: Option<Box<crate::port::Port>>,
     pub guide: Option<GuideHook<'a>>,
     pub guide_runner: Option<ironsmith::TurnRunner>,
@@ -208,6 +210,8 @@ impl<'a> Agent<'a> {
     }
     pub fn new(seats: [Seat<'a>; 2], seed: u64, record: bool) -> Self {
         Self {
+            scratch: [false; 2],
+            scratch_port: None,
             port: None,
             guide: None,
             guide_runner: None,
@@ -655,6 +659,11 @@ impl<'a> DecisionMaker for Agent<'a> {
         g: &GameState,
         c: &ironsmith::decisions::context::BooleanContext,
     ) -> bool {
+        if self.scratch[c.player.index()] {
+            *self.events[c.player.index()]
+                .entry("prompt_boolean")
+                .or_default() += 1;
+        }
         if self.forge_for(c.player, DELEGATE_CHOICES) {
             use crate::forge::Origin;
             if self.priority_count > 128 && self.payments.decline_loop(g,c.player) {
@@ -664,9 +673,12 @@ impl<'a> DecisionMaker for Agent<'a> {
             self.forge_tag(g, c.player, "boolean", Origin::Forge, "choices");
             return crate::forge::boolean(g, c, self.forge_state(c.player));
         }
-        let old = self.incumbent_boolean(g, c);
-        if let Some(port) = &self.port
-            && c.can_accept
+        let old = !self.scratch[c.player.index()] && self.incumbent_boolean(g, c);
+        if let Some(port) = (if self.scratch[c.player.index()] {
+            &self.scratch_port
+        } else {
+            &self.port
+        }) && c.can_accept
             && !c.private_acceptance
         {
             use crate::port::Item;
@@ -686,13 +698,25 @@ impl<'a> DecisionMaker for Agent<'a> {
         g: &GameState,
         c: &ironsmith::decisions::context::NumberContext,
     ) -> u32 {
+        if self.scratch[c.player.index()] {
+            *self.events[c.player.index()]
+                .entry("prompt_number")
+                .or_default() += 1;
+        }
         if self.forge_for(c.player, DELEGATE_CHOICES) {
             self.forge_tag(g, c.player, "number", crate::forge::Origin::Forge, "choices");
             return crate::forge::number(g, c, self.forge_state(c.player));
         }
-        let old = self.incumbent_number(g, c);
-        if let Some(port) = &self.port
-            && c.min <= old
+        let old = if self.scratch[c.player.index()] {
+            c.min
+        } else {
+            self.incumbent_number(g, c)
+        };
+        if let Some(port) = (if self.scratch[c.player.index()] {
+            &self.scratch_port
+        } else {
+            &self.port
+        }) && c.min <= old
             && old <= c.max
             && c.max - c.min <= 31
         {
@@ -716,6 +740,27 @@ impl<'a> DecisionMaker for Agent<'a> {
         g: &GameState,
         c: &ironsmith::decisions::context::OrderContext,
     ) -> Vec<ObjectId> {
+        if self.scratch[c.player.index()] {
+            *self.events[c.player.index()]
+                .entry("prompt_order")
+                .or_default() += 1;
+        }
+        if self.scratch[c.player.index()] {
+            let mut ids: Vec<_> = c.items.iter().map(|x| x.0).collect();
+            let mut answer = vec![];
+            while !ids.is_empty() {
+                let items: Vec<_> = ids.iter().copied().map(crate::port::Item::Card).collect();
+                answer.push(ids.remove(self.scratch_port.as_ref().unwrap().pick(
+                    g,
+                    &self.lists,
+                    c.player,
+                    c.source,
+                    &items,
+                    0,
+                )));
+            }
+            return answer;
+        }
         if self.forge_for(c.player, DELEGATE_CHOICES) {
             self.forge_tag(g, c.player, "order", crate::forge::Origin::Forge, "library");
             return crate::forge::order(g, c, &self.forge[c.player.index()]);
@@ -746,6 +791,11 @@ impl<'a> DecisionMaker for Agent<'a> {
         g: &GameState,
         c: &ironsmith::decisions::context::PartitionContext,
     ) -> Vec<ObjectId> {
+        if self.scratch[c.player.index()] {
+            *self.events[c.player.index()]
+                .entry("prompt_partition")
+                .or_default() += 1;
+        }
         if self.forge_for(c.player, DELEGATE_CHOICES) {
             self.forge_tag(g, c.player, "partition", crate::forge::Origin::Forge, "library");
             return crate::forge::partition(g, c, self.forge_state(c.player));
@@ -776,6 +826,11 @@ impl<'a> DecisionMaker for Agent<'a> {
         g: &GameState,
         c: &ironsmith::decisions::context::ProliferateContext,
     ) -> ironsmith::decisions::specs::ProliferateResponse {
+        if self.scratch[c.player.index()] {
+            *self.events[c.player.index()]
+                .entry("prompt_proliferate")
+                .or_default() += 1;
+        }
         if self.forge_for(c.player, DELEGATE_CHOICES) {
             self.forge_tag(g, c.player, "proliferate", crate::forge::Origin::Forge, "proliferate");
             return crate::forge::proliferate(g, c, self.forge[c.player.index()].profile);
@@ -788,6 +843,11 @@ impl<'a> DecisionMaker for Agent<'a> {
         g: &GameState,
         c: &ironsmith::decisions::context::ManaPaymentContext,
     ) -> ironsmith::mana_payment::ManaPaymentResponse {
+        if self.scratch[c.player.index()] {
+            *self.events[c.player.index()]
+                .entry("prompt_mana_payment")
+                .or_default() += 1;
+        }
         use ironsmith::mana_payment::ManaPaymentResponse;
         self.prompts.count(c.player, "mana", false);
         if self.forge_for(c.player, DELEGATE_PRIORITY)
@@ -842,6 +902,11 @@ impl<'a> DecisionMaker for Agent<'a> {
         g: &GameState,
         c: &ironsmith::decisions::context::TextInputContext,
     ) -> String {
+        if self.scratch[c.player.index()] {
+            *self.events[c.player.index()]
+                .entry("prompt_text")
+                .or_default() += 1;
+        }
         if self.forge_for(c.player, DELEGATE_CHOICES)
             && c.require_known_value
             && let Some(name) = crate::forge::card_name(g, c, self.forge_state(c.player))
@@ -880,6 +945,11 @@ impl<'a> DecisionMaker for Agent<'a> {
         g: &GameState,
         c: &ironsmith::decisions::context::SelectOptionsContext,
     ) -> Vec<usize> {
+        if self.scratch[c.player.index()] {
+            *self.events[c.player.index()]
+                .entry("prompt_options")
+                .or_default() += 1;
+        }
         if self.forge_for(c.player, DELEGATE_CHOICES) {
             use crate::forge::Origin;
             if let Some(answer) = crate::forge::options(g, c, self.forge_state(c.player)) {
@@ -896,9 +966,17 @@ impl<'a> DecisionMaker for Agent<'a> {
             }
             self.forge_tag(g, c.player, "options", Origin::Fallback, "default");
         }
-        let old = self.incumbent_options(g, c);
+        let old = if self.scratch[c.player.index()] {
+            fallback::options(c).unwrap_or_default()
+        } else {
+            self.incumbent_options(g, c)
+        };
         let mut old = old;
-        if let Some(port) = &self.port {
+        if let Some(port) = (if self.scratch[c.player.index()] {
+            &self.scratch_port
+        } else {
+            &self.port
+        }) {
             port.modes(g, &self.lists, c, &mut old)
         }
         old
@@ -908,6 +986,11 @@ impl<'a> DecisionMaker for Agent<'a> {
         g: &GameState,
         c: &ironsmith::decisions::context::ColorsContext,
     ) -> Vec<ironsmith::color::Color> {
+        if self.scratch[c.player.index()] {
+            *self.events[c.player.index()]
+                .entry("prompt_colors")
+                .or_default() += 1;
+        }
         if self.forge_for(c.player, DELEGATE_CHOICES) {
             let answer = crate::forge::colors(g, c, self.forge_state(c.player));
             return self.forge_checked(g, c.player, "colors", answer, "forge colors");
@@ -929,6 +1012,11 @@ impl<'a> DecisionMaker for Agent<'a> {
         g: &GameState,
         c: &ironsmith::decisions::context::CountersContext,
     ) -> Vec<(ironsmith::object::CounterType, u32)> {
+        if self.scratch[c.player.index()] {
+            *self.events[c.player.index()]
+                .entry("prompt_counters")
+                .or_default() += 1;
+        }
         if self.forge_for(c.player, DELEGATE_CHOICES) {
             let answer = crate::forge::counters(g, c);
             return self.forge_checked(g, c.player, "counters", answer, "forge counters");
@@ -938,7 +1026,35 @@ impl<'a> DecisionMaker for Agent<'a> {
     }
 
     fn decide_priority(&mut self, game: &GameState, ctx: &PriorityContext) -> LegalAction {
+        if self.scratch[ctx.player.index()] {
+            *self.events[ctx.player.index()]
+                .entry("prompt_priority")
+                .or_default() += 1;
+        }
         self.payments.check_rollback(game);
+        if self.scratch[ctx.player.index()] {
+            use LegalAction::*;
+            let port = self.scratch_port.as_mut().expect("scratch priority");
+            port.safe = ctx
+                .actions
+                .iter()
+                .filter(|a| {
+                    !matches!(a, ActivateManaAbility { .. })
+                        && (matches!(a, PassPriority)
+                            || ctx
+                                .payment_proven_actions
+                                .as_ref()
+                                .is_none_or(|v| v.contains(a)))
+                })
+                .cloned()
+                .collect();
+            let base = port.safe.first().expect("empty priority");
+            let action = port
+                .priority(game, &self.lists, ctx, base)
+                .unwrap_or_else(|| base.clone());
+            self.payments.begin(ctx.player, &action);
+            return action;
+        }
         let cancelled = self.cancelled;
         let mut action = if let Some((seat, action)) = self.planner.forced.take() {
             if ctx.player.index() != seat || !ctx.actions.contains(&action) {
@@ -1028,8 +1144,21 @@ impl<'a> DecisionMaker for Agent<'a> {
         g: &GameState,
         c: &ironsmith::decisions::context::SelectObjectsContext,
     ) -> Vec<ObjectId> {
+        if self.scratch[c.player.index()] {
+            *self.events[c.player.index()]
+                .entry("prompt_objects")
+                .or_default() += 1;
+        }
         if self.forge_for(c.player, DELEGATE_CHOICES) {
             return self.choose_objects(g, c);
+        }
+        if self.scratch[c.player.index()] {
+            let mut ids = fallback::objects(g, c).expect("object shape");
+            self.scratch_port
+                .as_ref()
+                .unwrap()
+                .cards(g, &self.lists, c, &mut ids);
+            return ids;
         }
         let wildfire = crate::wildfire::plan(self, c.player);
         let ids = if crate::combo::active(self, c.player)
@@ -1088,6 +1217,11 @@ impl<'a> DecisionMaker for Agent<'a> {
         g: &GameState,
         c: &ironsmith::decisions::context::DistributeContext,
     ) -> Vec<(Target, u32)> {
+        if self.scratch[c.player.index()] {
+            *self.events[c.player.index()]
+                .entry("prompt_distribute")
+                .or_default() += 1;
+        }
         if self.forge_for(c.player, DELEGATE_CHOICES) {
             let answer = crate::forge::distribute(g, c, &self.forge[c.player.index()]);
             return self.forge_checked(g, c.player, "distribute", answer, "forge distribute");
@@ -1097,8 +1231,21 @@ impl<'a> DecisionMaker for Agent<'a> {
     }
 
     fn decide_targets(&mut self, game: &GameState, ctx: &TargetsContext) -> Vec<Target> {
+        if self.scratch[ctx.player.index()] {
+            *self.events[ctx.player.index()]
+                .entry("prompt_targets")
+                .or_default() += 1;
+        }
         if self.forge_for(ctx.player, DELEGATE_TARGETS) {
             return self.choose_targets(game, ctx);
+        }
+        if self.scratch[ctx.player.index()] {
+            let mut ts = fallback::targets(ctx).expect("target shape");
+            self.scratch_port
+                .as_ref()
+                .unwrap()
+                .targets(game, &self.lists, ctx, &mut ts);
+            return ts;
         }
         let wildfire = crate::wildfire::plan(self, ctx.player);
         let mut ts = if crate::faeries::plan(self, ctx.player) >= crate::faeries::Plan::Tempo

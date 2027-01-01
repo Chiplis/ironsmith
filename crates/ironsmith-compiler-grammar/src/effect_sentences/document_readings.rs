@@ -1081,7 +1081,7 @@ fn read_repeat_following_process(
     }
     // Only the independently validated repeat header belongs to this reader.
     // The expression and body retain their own readers and token ownership.
-    crate::word_claims::claim_for_line(header);
+    crate::word_claims::claim_tokens(header);
     Ok(Some(vec![EffectAst::ForEach(
         ForEachEffectAst::RepeatEffects { count, effects },
     )]))

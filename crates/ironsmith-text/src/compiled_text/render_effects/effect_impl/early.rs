@@ -12460,9 +12460,11 @@ if filter.zone == Some(Zone::Hand)
         if let [choose_effect, for_each_effect] = may.effects.as_slice()
             && let Some(choose) =
                 choose_effect.downcast_ref::<crate::effects::ChooseObjectsEffect>()
-            && let Some(for_each) =
-                for_each_effect.downcast_ref::<crate::effects::ForEachTaggedEffect>()
-            && for_each.tag == choose.tag
+            && let Some((cast_effect, binding)) = (match for_each_effect.downcast_ref::<crate::effects::ForEachTaggedEffect>() {
+                Some(loop_) if loop_.tag == choose.tag && loop_.effects.len() == 1 => Some((&loop_.effects[0], "__it__")),
+                None => Some((for_each_effect, choose.tag.as_str())),
+                _ => None,
+            })
             && choose.count.is_single()
             && !choose.is_search
             && choose.filter.zone == Some(Zone::Exile)
@@ -12472,9 +12474,8 @@ if filter.zone == Some(Zone::Hand)
             && source_pool.tag.as_str() == crate::tag::SOURCE_EXILED_TAG
             && source_pool.relation == crate::filter::TaggedOpbjectRelation::IsTaggedObject
             && excluded.relation == crate::filter::TaggedOpbjectRelation::IsNotTaggedObject
-            && let [cast_effect] = for_each.effects.as_slice()
             && let Some(cast) = cast_effect.downcast_ref::<crate::effects::CastTaggedEffect>()
-            && cast.tag.as_str() == "__it__"
+            && cast.tag.as_str() == binding
             && cast.player == choose.chooser
             && cast.without_paying_mana_cost
             && !cast.as_copy

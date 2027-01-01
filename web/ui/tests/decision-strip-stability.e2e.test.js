@@ -86,8 +86,8 @@ test(
           }
         }
 
-        const activeLife = document.querySelector(".battlefield-life.turn-lit");
-        const turnRgb = getComputedStyle(activeLife).getPropertyValue("--player-accent-rgb").trim();
+        const localLife = document.querySelector("[data-my-zone-header-content] .battlefield-life");
+        const localRgb = getComputedStyle(localLife).getPropertyValue("--player-accent-rgb").trim();
         const accent = getComputedStyle(btn).getPropertyValue("--decision-main-accent").trim();
 
         // High graphics animates the light on the local button independently of its label.
@@ -115,7 +115,7 @@ test(
           accentRegistered,
           rgbRegistered,
           accent,
-          turnRgb,
+          localRgb,
           animation,
           firstFrame,
           nextFrame,
@@ -128,7 +128,7 @@ test(
       assert.equal(checks.error, undefined, checks.error || "");
       assert.equal(checks.accentRegistered, true, "--decision-main-accent should be registered via @property");
       assert.equal(checks.rgbRegistered, true, "--decision-main-rgb should be registered via @property");
-      assert.equal(checks.accent, `rgb(${checks.turnRgb})`, "button should match the turn owner’s life total");
+      assert.equal(checks.accent, `rgb(${checks.localRgb})`, "button should match the local life total");
       assert.equal(checks.animation, "action-light-cycle");
       assert.notEqual(checks.firstFrame, checks.nextFrame, "the accent highlight should move");
       assert.equal(checks.passes, 4, "should have clicked pass four times");

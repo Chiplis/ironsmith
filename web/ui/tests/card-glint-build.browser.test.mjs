@@ -30,13 +30,13 @@ test('Build previews finish, print effects and printing styles with card-glint',
     const url=`http://127.0.0.1:${vite.httpServer.address().port}/tests/card-glint-build.html`;
     await page.goto(url,{waitUntil:'domcontentloaded',timeout:200000});
     await settled(page);
+    await page.getByRole('button',{name:'Printing & credits',exact:true}).click();
     await page.getByRole('checkbox',{name:'Preview finish effects',exact:true}).click();
     await settled(page);
     const stage=page.locator('[data-card-glint-live]');
     assert.equal(await stage.getAttribute('data-card-glint-live'),'live','WebGL renderer paints the preview');
     const pressed=async(group,name)=>String(await page.getByRole('combobox',{name:group,exact:true}).locator('option:checked').textContent() === name);
     assert.equal(await pressed('Finish','Shiny'),'true','Shiny is the default finish');
-    await page.getByText('Printing & credits', {exact:true}).click();
     assert.equal(await pressed('Printing style','Current printing'),'true','the current printing is the default style');
     assert.equal(await page.getByRole('combobox',{name:'Print effects',exact:true}).inputValue(),'on','print effects default on');
 
@@ -78,9 +78,15 @@ test('Build previews finish, print effects and printing styles with card-glint',
     assert.notDeepEqual(await shot(),fourth,'a style frame repaints the card');
     await page.screenshot({path:'test-results/card-glint-build-futureshifted.png'});
 
-    await page.getByRole('button',{name:'Change border color'}).first().click();
+    // The card's own controls sit under the open popover.
+    const cardControl=async name=>{
+      await page.keyboard.press('Escape');
+      await page.getByRole('button',{name}).first().click();
+      await page.getByRole('button',{name:'Printing & credits',exact:true}).click();
+    };
+    await cardControl('Change border color');
     assert.equal(await pressed('Border','Black'),'true');
-    await page.getByRole('button',{name:'Change rarity'}).click();
+    await cardControl('Change rarity');
     assert.equal(await pressed('Rarity','Common'),'true');
 
     // Text edits keep the last card on screen until the next revision is ready.
@@ -106,6 +112,7 @@ test('Build previews finish, print effects and printing styles with card-glint',
     await page.route('**/card-glint/**/browser.js',route=>route.abort());
     await page.goto(url,{waitUntil:'domcontentloaded',timeout:200000});
     await settled(page);
+    await page.getByRole('button',{name:'Printing & credits',exact:true}).click();
     await page.getByRole('checkbox',{name:'Preview finish effects',exact:true}).click();
     await settled(page);
     assert.equal(await stage.getAttribute('data-card-glint-live'),'static');

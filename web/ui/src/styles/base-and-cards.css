@@ -488,12 +488,8 @@
     inset 0 0 14px rgba(0, 0, 0, 0.26);
 }
 
-/* Pointer hover on a battlefield object matches Manabrew's board: the object
-   grows to 1.08x about its centre with no lift, closing 20% of the remaining
-   distance per 60 fps frame (the sampled curve below), and holds for 60 ms
-   after the pointer leaves before shrinking back the same way. The growth is
-   on the `scale` property so tap rotation and layout settling keep their own
-   `transform` timing. */
+/* Animate scale independently of tap rotation and layout settling.
+   Scene cards also straighten and rise using the same easing. */
 .game-card.field-card {
   --field-hover-scale: 1.08;
   --field-hover-ease: linear(

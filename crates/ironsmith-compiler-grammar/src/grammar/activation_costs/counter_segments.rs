@@ -146,7 +146,11 @@ pub fn parse_remove_counter_segment_tokens_with_source(
     );
     let granting_target = crate::lexer::parser_token_word_refs(filter_tokens).as_slice() == crate::preprocess::GRANTING_SOURCE_SURFACE_WORDS;
     let filter = if source_target { crate::target::ObjectFilter::source() }
-        else if granting_target { crate::target::ObjectFilter::tagged(crate::tag::CompilerReferenceTag::GrantingSource.key()).in_zone(crate::zone::Zone::Battlefield) }
+        else if granting_target {
+            crate::word_claims::claim_tokens(filter_tokens);
+            crate::target::ObjectFilter::tagged(crate::tag::CompilerReferenceTag::GrantingSource.key())
+                .in_zone(crate::zone::Zone::Battlefield)
+        }
         else { filters::parse_object_filter_with_grammar_entrypoint_lexed(filter_tokens, false)? };
     let (count, display_x, dynamic, remove_all) = match parsed.quantity {
         RemovalQuantity::Fixed(count) => (count, false, false, false),

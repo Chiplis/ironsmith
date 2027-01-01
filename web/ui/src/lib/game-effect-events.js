@@ -224,6 +224,16 @@ export function collectGameEffectEvents({
       // almost certainly shuffled (wheel, Brainstorm put-backs come one at a
       // time as tuck flights, searches shuffle on completion).
       const animatedReturns = flightEvents.filter(event => event.playerKey === playerKey && event.toZone === "library" && event.fromZone !== "library").length;
+      // Hidden hands have no individual transitions. Only infer a put-back
+      // when both zones agree and no visible flight accounts for that card.
+      if (libraryDelta > 0 && libraryDelta === -handDelta && libraryDelta > animatedReturns) {
+        events.push({
+          type: "return-burst",
+          id: `return:${frameToken}:${playerKey}`,
+          playerKey,
+          count: Math.min(libraryDelta - animatedReturns, 8),
+        });
+      }
       if (libraryDelta - animatedReturns >= 2) {
         events.push({
           type: "shuffle",

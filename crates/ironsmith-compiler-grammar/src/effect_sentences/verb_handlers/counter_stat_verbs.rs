@@ -823,9 +823,10 @@ pub fn parse_reveal(
                         count_value.unhinted(),
                         Value::EventValue(EventValueSpec::Amount)
                     )
-                    && counter_grammar::find_word(&words, REVEAL_CARDS_WORDS).is_some()
+                    && let Some(noun) = counter_grammar::find_word(&words, REVEAL_CARDS_WORDS)
                     && counter_grammar::find_reveal_hand_source(tokens).is_some()
                 {
+                    crate::word_claims::claim_words(&words[noun..=noun]);
                     return Ok(EffectAst::subject_verb_reveal_cards_from_hand(
                         player,
                         ChoiceCount::dynamic_x(),

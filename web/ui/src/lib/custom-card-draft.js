@@ -1,9 +1,16 @@
+// Legacy drafts could enable the checks independently. Preserve an explicit
+// opt-out of both, and upgrade partially protected drafts to full coverage.
+export function fullCoverageEnabled(draft) {
+  return draft?.enforceLineClaims !== false || draft?.enforceFilterClaims !== false;
+}
+
 export function normalizeDraftForApi(draft) {
+  const coverage = fullCoverageEnabled(draft);
   return {
     ...(draft.customMechanicsScope === "card" ? {customMechanicsScope:"card"} : {}),
     ...(draft.attribution ? { attribution: structuredClone(draft.attribution) } : {}),
-    enforceFilterClaims: draft.enforceFilterClaims !== false,
-    enforceLineClaims: draft.enforceLineClaims !== false,
+    enforceFilterClaims: coverage,
+    enforceLineClaims: coverage,
     customSubtypes: structuredClone(draft.customSubtypes || []),
     customMechanics: structuredClone(draft.customMechanics || []),
     ...(draft.suppliedCardDefinitions?.length?{suppliedCardDefinitions:structuredClone(draft.suppliedCardDefinitions)}:{}),

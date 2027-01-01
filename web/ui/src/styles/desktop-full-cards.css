@@ -238,11 +238,9 @@
   }
 
   /* ---------------------------------------------------------------------
-     Phase track: the hands sit directly on the table, with no surface of
-     any kind behind them or behind any single step. That includes the
-     shell around the track, which the theme frosts with a backdrop blur.
+     Keep the shell transparent around the floating phase controls.
      --------------------------------------------------------------------- */
-  .table-shell[data-focused-hud="true"][data-battlefield-style="full"] :is(.topbar-phase-shell, .phase-track-group, .phase-track, .phase-track-steps, .phase-track-cell, .phase-track-stop-button),
+  .table-shell[data-focused-hud="true"][data-battlefield-style="full"] :is(.topbar-phase-shell, .phase-track-group, .phase-track, .phase-track-cell, .phase-track-stop-button),
   .table-shell[data-focused-hud="true"][data-battlefield-style="full"] :is(.topbar-phase-shell, .phase-track-group, .phase-track)::before,
   .table-shell[data-focused-hud="true"][data-battlefield-style="full"] :is(.topbar-phase-shell, .phase-track-group, .phase-track)::after,
   .table-shell[data-focused-hud="true"][data-battlefield-style="full"] :is(.phase-track-cell, .phase-track-stop-button):is(:hover, :focus-visible, [data-phase-active="true"]) {

@@ -42,6 +42,7 @@ pub struct PreprocessedMetadataLine {
 
 #[derive(Debug, Clone)]
 pub struct PreprocessedLine {
+    pub(crate) expansion_origins: Vec<crate::TextSpan>,
     /// Only a bare keyword with one trailing parenthetical can use it as a definition.
     pub(crate) keyword_reminder: Option<std::sync::Arc<[OwnedLexToken]>>,
     pub info: LineInfo,
@@ -444,63 +445,6 @@ struct SelfReferenceName {
     tokens: Option<Vec<OwnedLexToken>>,
 }
 
-/// Parse-stream tokens normalization put in place of the card's name ("this"
-/// for "Grizzly Bears", or a typed "this creature"): preprocessing read the
-/// name, so the whole-line claim check counts these words as read. A token
-/// whose authored text is unchanged (a name kept as a literal surface) is
-/// not one.
-fn self_reference_replacement_tokens<'a>(
-    tokens: &'a [OwnedLexToken],
-    normalized: &NormalizedLine,
-    names: [&SelfReferenceName; 2],
-) -> Vec<&'a OwnedLexToken> {
-    // Names are ASCII-lowercased, which keeps byte offsets.
-    let original = normalized.original.to_ascii_lowercase();
-    let occurrences: Vec<(usize, usize)> = names
-        .iter()
-        .filter(|name| !name.text.is_empty())
-        .flat_map(|name| {
-            original
-                .match_indices(name.text.as_str())
-                .map(|(at, text)| (at, at + text.len()))
-        })
-        .collect();
-    if occurrences.is_empty() {
-        return Vec::new();
-    }
-    tokens
-        .iter()
-        .filter(|token| {
-            if token.kind != TokenKind::Word {
-                return false;
-            }
-            let source = crate::util::map_span_to_original(
-                token.span,
-                &normalized.normalized,
-                &normalized.original,
-                &normalized.char_map,
-            );
-            if normalized
-                .original
-                .get(source.start..source.end)
-                .is_some_and(|authored| authored.eq_ignore_ascii_case(&token.slice))
-            {
-                return false;
-            }
-            // A possessive of the name ("Hold for Ransom's controller") lexes
-            // as one word running past the name by its "'s".
-            let possessive_end = |end: usize| {
-                matches!(normalized.original.get(end..source.end), Some("'s" | "’s" | "'S" | "’S"))
-            };
-            occurrences.iter().any(|&(start, end)| {
-                start <= source.start
-                    && source.start < end
-                    && (source.end <= end || possessive_end(end))
-            })
-        })
-        .collect()
-}
-
 /// Record the authored card name on each "this" token that stands for one
 /// whole occurrence of it, so presentation text kept from the parse stream
 /// (an emblem's rules text) can name the card as printed.
@@ -551,58 +495,6 @@ fn mark_self_reference_surfaces(
             token.set_self_reference_surface(authored);
         }
     }
-}
-
-/// Parse-stream tokens that are this card's name kept as its authored
-/// surface where name normalization recognized a self reference (see
-/// `preserve_self_reference_surface`): preprocessing read the name as the
-/// source, exactly as for a replaced name, so the whole-line claim check
-/// counts these words as read. `ranges` are char offsets in the original line.
-fn preserved_self_reference_tokens<'a>(
-    tokens: &'a [OwnedLexToken],
-    normalized: &NormalizedLine,
-    ranges: &[(usize, usize)],
-) -> Vec<&'a OwnedLexToken> {
-    if ranges.is_empty() {
-        return Vec::new();
-    }
-    let original = normalized.original.as_str();
-    tokens
-        .iter()
-        .filter(|token| {
-            if token.kind != TokenKind::Word {
-                return false;
-            }
-            let source = crate::util::map_span_to_original(
-                token.span,
-                &normalized.normalized,
-                &normalized.original,
-                &normalized.char_map,
-            );
-            // Only a token that still carries the authored name text.
-            if !original
-                .get(source.start..source.end)
-                .is_some_and(|authored| authored.eq_ignore_ascii_case(&token.slice))
-            {
-                return false;
-            }
-            // A possessive of the name ("Hold for Ransom's controller") lexes
-            // as one word running past the name by its "'s".
-            let source_end = ["'s", "’s", "'S", "’S"]
-                .iter()
-                .find_map(|suffix| original.get(..source.end)?.strip_suffix(suffix))
-                .map_or(source.end, str::len);
-            let (Some(before_start), Some(before_end)) =
-                (original.get(..source.start), original.get(..source_end))
-            else {
-                return false;
-            };
-            let (start, end) = (before_start.chars().count(), before_end.chars().count());
-            ranges
-                .iter()
-                .any(|&(range_start, range_end)| range_start <= start && end <= range_end)
-        })
-        .collect()
 }
 
 impl SelfReferenceName {
@@ -982,30 +874,6 @@ fn materialize_structural_metadata(value: &crate::front_end::MetadataLine) -> Me
         crate::front_end::MetadataLine::Loyalty(value) => MetadataLine::Loyalty(value.clone()),
         crate::front_end::MetadataLine::Defense(value) => MetadataLine::Defense(value.clone()),
     }
-}
-
-thread_local! {
-    /// Char ranges (in the line being normalized) of this card's name or
-    /// alias occurrences that `replace_names_with_map` identified as a self
-    /// reference but kept as their authored surface, so the token-level
-    /// readers attach the proper-name surface to the source reference.
-    static PRESERVED_SELF_REFERENCES: std::cell::RefCell<Vec<(usize, usize)>> =
-        const { std::cell::RefCell::new(Vec::new()) };
-}
-
-/// The last argument of a self-reference match: whether this occurrence keeps
-/// its authored surface. A kept occurrence is still a self reference to the
-/// source, so its range is recorded for the whole-line claim check.
-fn preserve_self_reference_surface(preserve: bool, source_char: usize, name_chars: usize) -> bool {
-    if preserve {
-        PRESERVED_SELF_REFERENCES
-            .with(|ranges| ranges.borrow_mut().push((source_char, source_char + name_chars)));
-    }
-    preserve
-}
-
-fn take_preserved_self_references() -> Vec<(usize, usize)> {
-    PRESERVED_SELF_REFERENCES.with(|ranges| std::mem::take(&mut *ranges.borrow_mut()))
 }
 
 fn replace_names_with_map(
@@ -1879,18 +1747,9 @@ fn replace_names_with_map(
                 full_bytes.len(),
                 full_name,
             )
-            && !preserve_self_reference_surface(
-                preserve_source_surfaces
-                    && should_preserve_source_surface_context(
-                        bytes,
-                        line_tokens,
-                        idx,
-                        full_bytes.len(),
-                    )
-                    && !full_typed_override,
-                source_char,
-                lower[idx..idx + full_bytes.len()].chars().count(),
-            )
+            && !(preserve_source_surfaces
+                && should_preserve_source_surface_context(bytes, line_tokens, idx, full_bytes.len())
+                && !full_typed_override)
         {
             let name_chars = lower[idx..idx + full_bytes.len()].chars().count();
             let replacement = if full_typed_override
@@ -1946,18 +1805,9 @@ fn replace_names_with_map(
                 short_bytes.len(),
                 short_name,
             )
-            && !preserve_self_reference_surface(
-                preserve_source_surfaces
-                    && should_preserve_source_surface_context(
-                        bytes,
-                        line_tokens,
-                        idx,
-                        short_bytes.len(),
-                    )
-                    && !short_typed_override,
-                source_char,
-                lower[idx..idx + short_bytes.len()].chars().count(),
-            )
+            && !(preserve_source_surfaces
+                && should_preserve_source_surface_context(bytes, line_tokens, idx, short_bytes.len())
+                && !short_typed_override)
         {
             let name_chars = lower[idx..idx + short_bytes.len()].chars().count();
             let replacement = if short_typed_override {
@@ -2070,7 +1920,6 @@ fn normalize_line_for_parse(
     typed_subject: &str,
 ) -> Option<NormalizedLine> {
     let trimmed = line.trim();
-    take_preserved_self_references();
     if trimmed.is_empty() {
         return None;
     }
@@ -2093,8 +1942,6 @@ fn normalize_line_for_parse(
         let wrapped =
             preprocess_grammar::parse_wrapped_activation_surface_tokens(trimmed, &trimmed_tokens)?;
         let inner_tokens = stage_tokens(wrapped.inner.as_str()).unwrap_or_default();
-        // Only the inner reading is kept.
-        take_preserved_self_references();
         let (inner_replaced, inner_map) = replace_names_with_map(
             wrapped.inner.as_str(),
             &inner_tokens,
@@ -3065,6 +2912,120 @@ fn rewrite_vote_count_followups_line(text: &str) -> String {
     }
 }
 
+/// A character map cannot express a moved clause or a one-to-many operator.
+/// Recover the source spans for these productions only when replaying the
+/// production yields exactly the parser's input. This records dependencies,
+/// never claims. Every output word still needs its own committed reader.
+fn expansion_origins(before: &NormalizedLine, after: &str, line: usize) -> Vec<crate::TextSpan> {
+    use crate::word_claims::authored_word_pieces;
+    let input = before.normalized.as_str();
+    // Case, punctuation and pronoun edits retain the regular character map.
+    if !["would enter", "recruit", "mana of any type", "your commander costs",
+        "control all three", "control both", "enters attached", "triggers only if",
+        "vote", "the same is true for", "as long as"].iter().any(|marker| input.contains(marker))
+    {
+        return Vec::new();
+    }
+    let Ok(source) = lex_line(input, line) else { return Vec::new() };
+    let Ok(output) = lex_line(after, line) else { return Vec::new() };
+    let src = authored_word_pieces(&source);
+    let dst = authored_word_pieces(&output);
+    if dst.is_empty() { return Vec::new(); }
+    let words: Vec<_> = src.iter().map(|(_, w)| w.as_str()).collect();
+    let mut operator = vec![false; src.len()];
+    let mut mark = |phrase: &[&str]| {
+        if let Some(i) = words.windows(phrase.len()).position(|w| w == phrase) {
+            operator[i..i+phrase.len()].fill(true);
+        }
+    };
+    // Only structural words can change or disappear. Match all remaining
+    // operands one-to-one, including repeated occurrences, below.
+    let canonical = |s: &str| rewrite_vote_count_followups_line(s);
+    let rewritten = |s: String| s != input && canonical(&s) == after;
+    if input.contains("would enter") && rewritten(rewrite_entry_instead_then_put_line(input).0) {
+        mark(&["if"]);
+        mark(&["would", "enter"]);
+        mark(&["instead"]);
+        mark(&["then", "put", "this"]);
+        mark(&["onto", "the", "battlefield"]);
+        // The entry grammar checks that both references have the same subject.
+        if let Some(subject) = words.get(2) {
+            mark(&["this", subject]);
+        }
+    } else if input.contains("you recruit") && rewritten(expand_recruit_keyword_line(input)) {
+        mark(&["you", "recruit"]);
+    } else if input.contains("mana of any type") && rewritten(rewrite_any_type_cast_rider_line(input)) {
+        mark(&["if", "you", "cast", "a", "spell", "this", "way"]);
+        mark(&["to", "cast", "it"]);
+    } else if rewritten(rewrite_commander_cost_subject_line(input)) {
+        mark(&["your", "commander", "costs"]);
+    } else if rewritten(rewrite_control_all_listed_line(input)) {
+        mark(&["if", "you", "control", "all", "three"]);
+        mark(&["if", "you", "control", "both"]);
+    } else if rewritten(rewrite_enters_attached_trigger_line(input)) {
+        mark(&["attached", "to", "a"]);
+        mark(&["attached", "to", "an"]);
+        if let Some(host) = words.get(7) {
+            mark(&["that", host]);
+        }
+    } else if rewritten(rewrite_trailing_trigger_only_if_line(input).0) {
+        mark(&["this", "ability", "triggers", "only", "if"]);
+    } else if input.contains("vote") && canonical(input) == after {
+        for sentence in crate::lexer::split_lexed_sentences(&source) {
+            use preprocess_grammar::VoteCountRewriteSurface::*;
+            match preprocess_grammar::parse_vote_count_rewrite_surface_tokens(sentence) {
+                Some(DrawForEachVote { vote }) => {
+                    mark(&["you", "draw", "cards", "equal", "to", "the", "number", "of"]);
+                    mark(&[&vote, "votes"]);
+                }
+                Some(SharedSubjectPair { first_vote, .. }) => mark(&[&first_vote, "vote", "and"]),
+                _ => {}
+            }
+        }
+    } else if rewritten(expand_borrow_ability_line(input)) {
+        // "has <ability>" becomes "there is ... with <ability>".
+        // A list separator becomes a sentence boundary. Each list element
+        // must occur in the expanded instructions.
+        if words.starts_with(&["if"]) && after.to_ascii_lowercase().starts_with("as long as there is ") {
+            mark(&["if"]);
+            // This source-exile production specifically binds the cards
+            // exiled by delve. An unknown ability must stay an obligation.
+            mark(&["was", "exiled", "with", "this", "creatures", "delve", "ability"]);
+        }
+        for sentence in crate::lexer::split_lexed_sentences(&source) {
+            if let Some(list) = preprocess_grammar::parse_same_is_true_surface_tokens(sentence) {
+                mark(&["the", "same", "is", "true", "for"]);
+                if let Some(last) = list.targets.last() {
+                    let tail = crate::lexer::synthetic_phrase_tokens(last);
+                    let mut phrase = vec!["and"];
+                    phrase.extend(crate::lexer::parser_token_word_refs(&tail));
+                    if let Some(i) = words.windows(phrase.len()).rposition(|w| w == phrase) {
+                        operator[i] = true;
+                    }
+                }
+                break;
+            }
+        }
+    } else {
+        return Vec::new();
+    }
+
+    let mut remaining = std::collections::HashMap::new();
+    for (_, word) in &dst {
+        *remaining.entry(word.as_str()).or_insert(0usize) += 1;
+    }
+    let mut origins = Vec::new();
+    for ((span, word), structural) in src.iter().zip(operator) {
+        if !structural {
+            let count = remaining.entry(word.as_str()).or_default();
+            if *count == 0 { continue; }
+            *count -= 1;
+        }
+        origins.push(crate::util::map_span_to_original(*span, input, &before.original, &before.char_map));
+    }
+    origins
+}
+
 fn resized_char_map_for_rewrite(original_map: &[usize], previous: &str, normalized: &str) -> Vec<usize> {
     let before: Vec<_> = previous.chars().collect();
     let after: Vec<_> = normalized.chars().collect();
@@ -3706,7 +3667,6 @@ pub fn preprocess_document_with_provenance(
             preserve_source_surfaces,
             typed_subject,
         );
-        let preserved_self_references = take_preserved_self_references();
         let Some(normalized) = normalized else {
             if is_ignorable_unparsed_line(raw_line) {
                 return Ok(None);
@@ -3791,6 +3751,12 @@ pub fn preprocess_document_with_provenance(
         // Keep explicit exile/return sentences intact. The effect-sequence bundle
         // parser folds them into one source-leaves runtime effect while retaining
         // that the authored surface used two sentences.
+        let expansion_origins = if crate::word_claims::line_audit_enabled()
+            && rewritten_normalized != normalized.normalized {
+            expansion_origins(&normalized, &rewritten_normalized, line_index)
+        } else {
+            Vec::new()
+        };
         let normalized = if rewritten_normalized != normalized.normalized {
             let char_map =
                 resized_char_map_for_rewrite(&normalized.char_map, &normalized.normalized, &rewritten_normalized);
@@ -3839,18 +3805,6 @@ pub fn preprocess_document_with_provenance(
             }
         }
         mark_self_reference_surfaces(&mut tokens, &normalized, [full_name, short_name]);
-        if crate::word_claims::line_audit_enabled() {
-            crate::word_claims::claim_for_line(self_reference_replacement_tokens(
-                &tokens,
-                &normalized,
-                [full_name, short_name],
-            ));
-            crate::word_claims::claim_for_line(preserved_self_reference_tokens(
-                &tokens,
-                &normalized,
-                &preserved_self_references,
-            ));
-        }
         let mut semantic_facts = line_semantic_facts::parse_line_semantic_facts_tokens(&tokens);
         record_authored_reminder_facts(&mut semantic_facts, &authored);
         semantic_facts.named_token_definition_reminder =
@@ -3901,6 +3855,7 @@ pub fn preprocess_document_with_provenance(
             .triggered_ability
             .intervening_if_checked_only_on_trigger = trigger_only_intervening_if;
         Ok(Some(PreprocessedLine {
+            expansion_origins,
             keyword_reminder: keyword_definition_reminder(&authored, &source_tokens).map(Into::into),
             info: LineInfo {
                 line_index,
@@ -4114,7 +4069,7 @@ pub fn preprocess_document_with_provenance(
                 let combined_raw_line =
                     format!("{} {}", previous.info.raw_line.trim(), split_line.trim());
                 let Some(normalized) = normalize_line_for_parse(
-                    combined_raw_line.as_str(),
+                    &strip_parenthetical_segments(&combined_raw_line),
                     &full_name,
                     &short_name,
                     preserve_source_surfaces,
@@ -4141,6 +4096,7 @@ pub fn preprocess_document_with_provenance(
                 let authored = lex_line(combined_raw_line.trim(), previous.info.line_index)?;
                 previous.info.source_tokens = authored_rules_tokens(&authored);
                 previous.keyword_reminder = keyword_definition_reminder(&authored, &previous.info.source_tokens).map(Into::into);
+                previous.expansion_origins.clear();
                 previous.info.raw_line = combined_raw_line;
                 previous.info.normalized = normalized.clone();
                 continue;
@@ -4252,15 +4208,11 @@ mod tests {
         )
         .unwrap();
         let tokens = lex_line(normalized.normalized.as_str(), 0).unwrap();
-        let replaced: Vec<&str> = self_reference_replacement_tokens(&tokens, &normalized, [&name, &name])
-            .into_iter()
-            .map(|token| token.slice.as_str())
-            .collect();
-        assert_eq!(replaced, vec!["this"]);
-        // No name in the line: nothing was replaced.
-        let plain = normalize_line_for_parse("Draw a card.", &name, &name, false, "this").unwrap();
-        let tokens = lex_line(plain.normalized.as_str(), 0).unwrap();
-        assert!(self_reference_replacement_tokens(&tokens, &plain, [&name, &name]).is_empty());
+        let subject = tokens.iter().find(|token| token.is_word("this")).unwrap();
+        let source = crate::util::map_span_to_original(
+            subject.span, &normalized.normalized, &normalized.original, &normalized.char_map,
+        );
+        assert_eq!(&normalized.original[source.start..source.end], "Grizzly Bears");
     }
 
     #[test]

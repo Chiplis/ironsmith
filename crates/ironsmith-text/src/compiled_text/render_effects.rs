@@ -1,3 +1,5 @@
+pub(super) mod linked_instructions;
+use linked_instructions::linked_instruction;
 use super::*;
 use crate::ability::{PresentationKeyword, PresentationLabel};
 use crate::effect::SearchSelectionMode;

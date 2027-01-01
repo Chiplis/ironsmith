@@ -4957,7 +4957,10 @@ pub(super) fn prevention_put_counters_follow_up(
     if put.distributed || put.target_count.is_some() {
         return None;
     }
-    if !is_effect_count_reference(&put.amount, None) {
+    let prevented = matches!(put.amount.unhinted(), Value::Count(filter)
+        if filter.prior_effect_action_surface() == Some(ironsmith_core::PriorEffectAction::Prevented)
+            && filter == &ObjectFilter::default());
+    if !prevented && !is_effect_count_reference(&put.amount, None) {
         return None;
     }
     if !matches!(put.target, ChooseSpec::AnyTarget) {
@@ -5021,7 +5024,7 @@ pub(super) fn prevention_damage_any_target_follow_up(
     ) {
         return None;
     }
-    if !matches!(damage.target, ChooseSpec::AnyTarget) {
+    if !matches!(damage.target, ChooseSpec::AnyTarget | ChooseSpec::PlayerOrPlaneswalker(PlayerFilter::Any)) {
         return None;
     }
     Some(damage)

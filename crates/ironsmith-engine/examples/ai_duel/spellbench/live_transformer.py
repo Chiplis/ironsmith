@@ -75,6 +75,11 @@ class Server:
             hist[seat].append((tokens[slot][1], features[slot]))
             conn.sendall(bytes([slot - start]))
 
+    def prepare(self, obs, hist):
+        if self.meta.get("full"):
+            obs = fit_menu(obs)
+        return encode(obs, hist, self.meta["cards"], self.meta["phases"])
+
     def run(self, job):
         self.samples.clear()
         self.net.eval()
@@ -110,9 +115,7 @@ class Server:
                         seed, obs = json.loads(buf)
                         buf.clear()
                         seat = obs["seat"]
-                        if self.meta.get("full"):
-                            obs = fit_menu(obs)
-                        row = encode(obs, hist[seat], self.meta["cards"], self.meta["phases"])
+                        row = self.prepare(obs, hist[seat])
                         if row is None:
                             conn.sendall(b"\xff")
                         else:

@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { Maximize2, Minimize2 } from "lucide-react";
+import { Maximize2, Minimize2, Palette } from "lucide-react";
 import CardGlintLivePreview from "@/components/cards/CardGlintLivePreview";
+import BuildPopover from "./BuildPopover";
+import CardInlineEditor from "./CardInlineEditor";
 import { Checkbox } from "@/components/ui/checkbox";
 import useUiText from "@/i18n/useUiText";
 import { cardGlintDraftFace } from "@/lib/card-glint/draft.mjs";
@@ -87,11 +89,12 @@ function usePrintingStyles(face) {
   }, [api, faceKey]);
 }
 
-// The live preview and printing controls. Clicking the card's border or set
-// symbol cycles the border color or rarity.
-export default function CardPrintingStage({ draft, faceIndex, printing, onPresentationChange, expanded, onExpand }) {
+// The card being built. With `editing`, its text, art and stats are edited in
+// place; clicking its border or set symbol cycles the border color or rarity.
+export default function CardPrintingStage({ draft, faceIndex, printing, onPresentationChange, expanded, onExpand, editing, actions, children }) {
   const ui = useUiText();
   const [previewEffects, setPreviewEffects] = useState(false);
+  const [printingOpen, setPrintingOpen] = useState(false);
   const presentation = draft.presentation;
   const face = useMemo(() => cardGlintDraftFace(draft, faceIndex, printing), [draft, faceIndex, printing]);
   // Style support depends on the card, not on the chosen style.
@@ -100,29 +103,9 @@ export default function CardPrintingStage({ draft, faceIndex, printing, onPresen
   const styles = usePrintingStyles(sourceFace);
   const selected = styles.find((entry) => entry.style.id === presentation.style);
   const change = (patch) => onPresentationChange({ ...presentation, ...patch });
-  return (
-    <section className="card-forge-printing" aria-label={ui("Printing")}>
-      <div className="build-heading">
-        <h2>{ui("Preview")}</h2>
-        {onExpand && <button type="button" className="build-quiet" aria-label={ui(expanded ? "Shrink preview" : "Expand preview")} onClick={onExpand}>
-          {expanded ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
-        </button>}
-      </div>
-      <div className="card-forge-printing-card">
-        <CardGlintLivePreview
-          face={face}
-          liveEnabled={previewEffects}
-          presentation={presentation}
-          onBorderClick={() => change({ borderColor: cyclePresentation(CARD_BORDER_COLORS, presentation.borderColor) })}
-          onRarityClick={() => change({ rarity: cyclePresentation(CARD_RARITIES, presentation.rarity) })}
-          labels={{
-            border: ui("Change border color"),
-            rarity: ui("Change rarity"),
-            pending: ui("Preparing card preview..."),
-            error: ui("Card preview unavailable. You can still edit the details."),
-          }}
-        />
-      </div>
+  const printingControls = (
+    <BuildPopover label={ui("Printing & credits")} open={printingOpen} onOpenChange={setPrintingOpen} side="bottom" align="end"
+      trigger={<button type="button" className="build-quiet"><Palette size={16} />{ui("Printing & credits")}</button>}>
       <div className="build-print-settings">
         <label className="build-check build-finish"
           title={ui("Preview foil and print textures (uses more graphics resources)")}>
@@ -139,8 +122,6 @@ export default function CardPrintingStage({ draft, faceIndex, printing, onPresen
               onChange={(value) => change({ printEffects: value === "on" })} />
           </div>
         ) : null}
-        <details className="build-disclosure">
-          <summary>{ui("Printing & credits")}</summary>
           <div className="card-forge-printing-controls build-pair">
             <CreditFields presentation={presentation} printing={printing} onChange={change} />
             {styles.length ? (
@@ -168,8 +149,40 @@ export default function CardPrintingStage({ draft, faceIndex, printing, onPresen
           <p className="build-credit">{ui("Card frames rendered by")}{" "}
             <a href="https://github.com/vishvananda/card-glint" target="_blank" rel="noopener noreferrer">{ui("card-glint")}</a>
           </p>
-        </details>
       </div>
+    </BuildPopover>
+  );
+  return (
+    <section className="card-forge-printing" aria-label={ui("Printing")}>
+      <div className="build-heading">
+        <h2>{ui("Card details")}</h2>
+        <div className="build-heading-actions">
+        {printingControls}
+        {actions}
+        {onExpand && <button type="button" className="build-quiet" aria-label={ui(expanded ? "Shrink preview" : "Expand preview")} onClick={onExpand}>
+          {expanded ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+        </button>}
+        </div>
+      </div>
+      {children}
+      <div className="card-forge-printing-card">
+        <CardGlintLivePreview
+          face={face}
+          liveEnabled={previewEffects}
+          presentation={presentation}
+          overlay={editing && (paint => <CardInlineEditor {...paint} {...editing} draft={draft} faceIndex={faceIndex}
+            onFooterClick={() => setPrintingOpen(true)} />)}
+          onBorderClick={() => change({ borderColor: cyclePresentation(CARD_BORDER_COLORS, presentation.borderColor) })}
+          onRarityClick={() => change({ rarity: cyclePresentation(CARD_RARITIES, presentation.rarity) })}
+          labels={{
+            border: ui("Change border color"),
+            rarity: ui("Change rarity"),
+            pending: ui("Preparing card preview..."),
+            error: ui("Card preview unavailable. You can still edit the details."),
+          }}
+        />
+      </div>
+      {editing && <p className="build-hint">{ui("Click any part of the card to edit it.")}</p>}
     </section>
   );
 }

@@ -47,14 +47,16 @@ test('Build searches into the editor and adds catalog cards or edited drafts', {
   await page.waitForFunction(()=>document.querySelector('.card-forge-inline-name')?.value==='Yavimaya, Cradle of Growth');
   await page.waitForTimeout(300);
   assert.equal(await dialog.getByRole('textbox',{name:'Card name',exact:true}).inputValue(),'Yavimaya, Cradle of Growth');
-  assert.equal(await dialog.getByRole('button',{name:'Card types',exact:true}).innerText(),'Land');
-  const allStats = dialog.getByRole('checkbox',{name:'Show all stats'});
   assert.equal(await dialog.getByLabel('Power',{exact:true}).count(), 0);
+  await dialog.getByRole('button',{name:'Type line',exact:true}).click();
+  const allStats = page.getByRole('checkbox',{name:'Show all stats'});
+  assert.equal(await page.getByRole('checkbox',{name:'Land',exact:true}).getAttribute('aria-checked'),'true');
   await allStats.check();
   for (const stat of ['Power', 'Toughness', 'Loyalty', 'Defense']) {
-    assert.ok(await dialog.getByLabel(stat,{exact:true}).isVisible());
+    assert.ok(await page.getByRole(/Power|Tough/.test(stat) ? 'textbox' : 'spinbutton',{name:stat,exact:true}).isVisible());
   }
   await allStats.uncheck();
+  await page.keyboard.press('Escape');
   assert.equal(await dialog.getByLabel('Power',{exact:true}).count(), 0);
   assert.equal(await dialog.locator('.card-forge-status--error').count(),0);
   await dialog.getByRole('button',{name:'Add to game',exact:true}).click();

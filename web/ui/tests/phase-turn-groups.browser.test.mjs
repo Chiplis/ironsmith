@@ -15,9 +15,31 @@ test('one phase track with a stop dot per player, from either seat', { timeout: 
     page.on('pageerror', error => errors.push(error.message));
     const phases = ['Untap', 'Upkeep', 'Draw', 'Main', 'Combat', 'Main2', 'End', 'Cleanup'];
     const base = `http://127.0.0.1:${server.httpServer.address().port}/tests/zone-piles-table.html`;
+    const rim = el => {
+      const css = getComputedStyle(el);
+      return [css.border, css.borderRadius, css.opacity];
+    };
+    let endTurnRim;
     for (const seat of [0, 1]) {
       await page.goto(`${base}?singleOpponent&utilities&perspective=${seat}`);
       await page.locator('.phase-track-group--players').waitFor();
+      const pass = page.locator('.battlefield-human-action-dock .pass-priority-btn:visible').first();
+      if (seat === 0) {
+        endTurnRim = await page.locator('.battlefield-human-action-dock .decision-phase-pass:visible').first().evaluate(rim);
+      }
+      assert.deepEqual(await pass.evaluate(rim), endTurnRim);
+      if (seat === 1) {
+        assert.ok(await pass.isDisabled());
+        const tint = await pass.evaluate(el => {
+          const css = getComputedStyle(el);
+          return { color: css.backgroundColor, image: css.backgroundImage };
+        });
+        assert.equal(tint.image, 'none');
+        // Player 0 is red from the second seat. The muted fill should still be red.
+        const [red, green, blue, alpha] = tint.color.match(/[\d.]+/g).map(Number);
+        assert.ok(alpha > 0 && alpha < 1, tint.color);
+        assert.ok(red > green && red > blue, tint.color);
+      }
       const mainTrack = page.locator('.phase-track--sequence:not(.phase-track--combat)');
       assert.equal(await mainTrack.locator('.phase-track-stop-icon').count(), phases.length, 'one icon per phase');
       const order = await mainTrack.locator('[data-stop-player]').evaluateAll(nodes => nodes.map(node => [node.dataset.stopPlayer, node.dataset.stopPhase]));
@@ -62,15 +84,34 @@ test('one phase track with a stop dot per player, from either seat', { timeout: 
       assert.notEqual(await damage.getAttribute('data-stop'), before);
       await page.mouse.move(0, 0);
       await damage.waitFor({ state: 'hidden' });
-      assert.equal(await page.locator('.phase-track-legend-player').count(), 2);
-      assert.equal(await page.locator(`.phase-track-legend-player[data-phase-player="0"]`).getAttribute('data-active-turn'), 'true');
+      const key = page.locator('.phase-stop-key');
+      assert.deepEqual(await key.locator('span').allTextContents(), ['No stop', 'Stop if I can act']);
+      const keyBox = await key.boundingBox();
+      assert.equal(await key.locator('strong').count(), 0);
+      assert.equal(await page.locator('.phase-track-legend').count(), 0);
+      const cleanup = await mainTrack.locator('[data-phase-name="Cleanup"]').boundingBox();
+      assert.ok(keyBox.x - cleanup.x - cleanup.width >= 32, 'leave space after Cleanup');
       if (seat === 0) {
         await mkdir('test-results/phase-turn-groups', { recursive: true });
         await page.locator('.phase-track-group--players').screenshot({ path: 'test-results/phase-turn-groups/stops.png' });
       }
     }
+    for (const active of [0, 1]) {
+      await page.goto(`${base}?singleOpponent&utilities&activePlayer=${active}`);
+      const main = page.locator('.battlefield-human-action-dock .decision-main-button:visible').first();
+      const turnColor = await page.locator(`[data-stop-phase="Upkeep"][data-stop-player="${active}"]`)
+        .evaluate(node => getComputedStyle(node, '::before').borderTopColor);
+      const localColor = await page.locator('[data-stop-phase="Upkeep"][data-stop-player="0"]')
+        .evaluate(node => getComputedStyle(node, '::before').borderTopColor);
+      const marker = page.locator('.phase-track-cell[data-phase-active="true"] .phase-medallion').first();
+      assert.equal(await marker.evaluate(el => getComputedStyle(el).backgroundColor), turnColor);
+      assert.equal(await main.evaluate(el => getComputedStyle(el).backgroundColor), localColor);
+      assert.equal(await main.evaluate(el => getComputedStyle(el).backgroundImage), 'none');
+      assert.equal(await main.locator('.action-current').isVisible(), false);
+    }
     await page.goto(`${base}?singleOpponent&utilities&perspective=1&playableHand`);
     const next = page.getByRole('button', { name: 'Next Turn', exact: true });
+    assert.equal(await next.evaluate(el => getComputedStyle(el).backgroundImage), 'none');
     await next.click({ timeout: 8000 });
     await page.getByRole('button', { name: 'Hold Priority', exact: true }).click({ timeout: 8000 });
     assert.equal(await next.getAttribute('aria-pressed'), 'false');

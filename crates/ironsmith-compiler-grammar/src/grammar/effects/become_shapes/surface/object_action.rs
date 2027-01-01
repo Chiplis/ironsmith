@@ -37,6 +37,7 @@ pub(super) fn parse_structured_become_copy_exception_shape(
         }
         let name_words = parser_token_word_refs(name_tokens);
         parsed.name_override_surface = crate::util::source_reference_surface_for_words(&name_words);
+        crate::word_claims::claim_tokens(name_tokens);
         parsed.name_override = Some(render_token_slice(name_tokens).trim().to_string());
         match kind {
             CopyExceptionFollowupKind::Copula => (trim_lexed_commas(&name_tail[end..]), None),
@@ -338,6 +339,7 @@ pub fn parse_become_copy_exception_shape(
         parsed.name_override_surface = crate::util::source_reference_surface_for_words(
             &parser_token_word_refs(trim_lexed_commas(&name_tokens[..intro_index])),
         );
+        crate::word_claims::claim_tokens(trim_lexed_commas(&name_tokens[..intro_index]));
         parsed.name_override = Some(rendered_name);
         parsed.set_base_power_toughness = Some((power, toughness));
 
@@ -396,6 +398,7 @@ pub fn parse_become_copy_exception_shape(
         return None;
     }
     parsed.name_override_surface = crate::util::source_reference_surface_for_words(&name_words);
+    crate::word_claims::claim_tokens(name_tokens);
     parsed.name_override = Some(rendered_name);
     Some(parsed)
 }

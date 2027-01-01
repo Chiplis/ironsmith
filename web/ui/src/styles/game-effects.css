@@ -943,6 +943,8 @@
   border-radius: 8px;
   box-shadow: 0 0 16px var(--flight-color, #80aaff), inset 0 0 10px var(--flight-color, #80aaff);
 }
+.game-fx-flight[data-deck-flight] { filter: drop-shadow(0 13px 8px #091a2380); }
+.game-fx-flight[data-deck-flight]::after { display: none; }
 .library-zone-pile { border-color: #789cd2; box-shadow: 3px 3px 0 #283c5d, 6px 6px 0 #142238; }
 .library-zone-pile img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
 .game-fx-semantic { position: absolute; color: var(--semantic-color); }

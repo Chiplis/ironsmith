@@ -44,12 +44,12 @@
 .build-context strong { margin-right: auto; }
 .build-notice { font-size: 14px; }
 
-/* Card editor. Keep the preview, details and compiler independently scrollable. */
+/* Card editor: the card itself on the left, its layout and compilation on the right. */
 .card-forge-grid {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 30% 36% 34%;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
 }
 .card-forge-grid > * {
@@ -69,21 +69,27 @@
 .card-forge-printing { display: flex; flex-direction: column; min-height: 0; }
 .card-forge-printing-card {
   flex: 0 0 auto;
-  width: min(100%, 440px);
+  width: min(100%, 620px);
   aspect-ratio: 732/1020;
   align-self: center;
 }
-/* Leave space for the heading, finish toggle and collapsed credits row. */
+/* Fit the whole card under the heading, face tabs and hint. */
 @media (min-width: 921px) and (min-height: 521px) {
   .card-forge-grid .card-forge-printing { container-type: size; }
   .card-forge-grid .card-forge-printing-card {
-    width: min(100%, max(170px, (100cqh - 120px - 2 * var(--workspace-gap)) * 732 / 1020));
+    width: min(100%, 620px, max(170px, (100cqh - 62px - 2 * var(--workspace-gap)) * 732 / 1020));
+  }
+  .card-forge-grid .card-forge-printing:has(.card-forge-face-tabs) .card-forge-printing-card {
+    width: min(100%, 620px, max(170px, (100cqh - 112px - 3 * var(--workspace-gap)) * 732 / 1020));
   }
 }
 .card-forge-grid[data-expanded="true"] { grid-template-columns: 1fr; }
-.card-forge-grid[data-expanded="true"] :is(.card-forge-details, .card-forge-side, .build-print-settings) { display: none; }
+.card-forge-grid[data-expanded="true"] :is(.card-forge-side, .build-hint) { display: none; }
 .card-forge-grid[data-expanded="true"] .card-forge-printing-card { width: 100%; flex: 1; min-height: 200px; aspect-ratio: auto; }
-.build-print-settings { display: grid; gap: 12px; margin-top: var(--workspace-gap); }
+.build-heading-actions { display: flex; align-items: center; gap: 6px; }
+.build-heading-actions button { white-space: nowrap; }
+.card-forge-printing > .build-hint { margin-top: 10px; text-align: center; }
+.build-print-settings { display: grid; gap: 14px; }
 .card-forge-sheet .build-finish [role="checkbox"][data-slot] {
   position: relative;
   height: 20px;
@@ -104,7 +110,7 @@
 }
 .build-finish [role="checkbox"][data-state="checked"]::after { transform: translateX(16px); background: #151515; }
 .build-finish [data-slot="checkbox-indicator"] { display: none; }
-.build-credit { margin: 12px 0; }
+.build-credit { margin: 0; }
 .build-credit a { color: var(--flat-ink-bright); text-decoration: underline; }
 .build-rule { border-top: var(--workspace-line); padding-top: var(--workspace-gap); }
 .build-disclosure > .build-check { display: flex; margin-bottom: 8px; }
@@ -114,8 +120,7 @@
   grid-template-columns: minmax(0, 1fr);
 }
 .build-pair, .card-forge-credit-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.build-name-row { grid-template-columns: minmax(0, 2fr) minmax(100px, 1fr); }
-.build-name-row > :only-child, .card-forge-credit-fields, .card-forge-credit-field--wide { grid-column: 1 / -1; }
+.card-forge-credit-fields, .card-forge-credit-field--wide { grid-column: 1 / -1; }
 .card-forge-field, .card-forge-inline-art-field, .card-forge-inline-row, .card-forge-inline-subtypes {
   display: grid;
   gap: 6px;
@@ -126,7 +131,8 @@
 }
 .card-forge-layout-controls, .build-art, .build-colors { display: flex; gap: 12px; align-items: center; }
 .card-forge-layout-controls { flex-wrap: wrap; align-items: end; gap: 8px 20px; }
-.card-forge-layout-controls .card-forge-field { flex: 0 1 56%; }
+.card-forge-layout-controls { margin-bottom: var(--workspace-gap); }
+.card-forge-layout-controls .card-forge-field { flex: 0 1 320px; }
 .card-forge-layout-controls .build-check { min-height: var(--workspace-height); }
 .card-forge-layout-controls p { flex-basis: 100%; }
 .build-art { gap: 8px; }
@@ -134,15 +140,6 @@
 .card-forge-sheet .build-workspace input[type="file"].sr-only { width: 1px !important; height: 1px !important; clip-path: inset(50%) !important; }
 .build-art img { width: 60px; height: var(--workspace-height); object-fit: cover; border-radius: 4px; }
 .build-art .build-button { padding-inline: 10px; }
-.build-picker { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
-.build-picker > span { text-align: start; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.build-picker svg { flex: none; color: var(--flat-ink-mute); }
-.build-cost { position: relative; }
-.build-cost input { width: 100%; }
-.card-forge-sheet .build-workspace .build-form .build-cost:has(> span) input:not(:focus) { color: transparent !important; }
-.build-cost > span { display: flex; gap: 3px; position: absolute; inset: 0 10px; align-items: center; pointer-events: none; }
-.build-cost img { width: 20px; min-width: 0; }
-.build-cost:focus-within > span { display: none; }
 .build-colors button { width: 24px; height: 24px; border-radius: 50%; }
 .build-colors button:not([aria-pressed="true"]) { opacity: .78; }
 .build-colors button:hover, .build-colors [aria-pressed="true"] { outline: 2px solid var(--flat-ink-bright); outline-offset: 2px; }
@@ -158,10 +155,8 @@
 }
 .build-stepper:focus-within { border-color: var(--flat-ink-bright) !important; }
 .build-stepper input::-webkit-inner-spin-button { appearance: none; }
-.card-forge-face-tabs { gap: var(--workspace-gap); }
+.card-forge-face-tabs { margin-bottom: var(--workspace-gap); }
 .card-forge-tab-subtitle { color: var(--flat-ink-mute); font-size: 12px; }
-.card-forge-oracle-panel { display: block; margin-bottom: calc(var(--workspace-gap) * 1.5); }
-.card-forge-sheet .build-workspace .card-forge-side .card-forge-oracle-panel textarea.card-forge-inline-rules,
 .card-forge-codeblock {
   display: block;
   width: 100%;
@@ -174,7 +169,6 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.card-forge-inline-rules { height: clamp(130px, 28vh, 360px); resize: vertical; }
 .card-forge-compilation .build-heading { margin-bottom: 6px; }
 .build-status { color: #a1dea9; font-size: 14px; font-weight: 500; }
 .card-forge-compilation [data-slot="tabs"] { gap: var(--workspace-gap); margin-bottom: var(--workspace-gap); }
@@ -184,6 +178,151 @@ ol.card-forge-codeblock { list-style: decimal; padding-left: 3.5em; }
 ol.card-forge-codeblock li::marker { color: var(--flat-ink-mute); }
 ol.card-forge-codeblock li + li { margin-top: 7px; }
 .card-forge-status--error { padding: 12px; color: #ffb3ac; background: #321b1d; border-radius: 6px; white-space: pre-wrap; }
+
+/* On-card editing. The field ids below never exist: :not(#id) outranks the sheet's
+   shared !important control styles without restating their long selectors. */
+.card-edit {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  container-type: inline-size;
+  visibility: visible;
+  pointer-events: none;
+  --card-ink: #17140f;
+  --card-paper: #f3ecd9;
+  --card-title: "CardRenderer MTG Beleren", "Beleren", Georgia, serif;
+  --card-text: "CardRenderer MTG MPlantin", Georgia, serif;
+}
+.card-edit__face { display: contents; }
+.card-edit__field, .card-edit__area, .card-edit__stats {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: var(--w);
+  height: var(--h);
+  pointer-events: auto;
+  border-radius: .8cqw;
+}
+.card-edit__field:not(#card-edit) {
+  min-height: 0;
+  padding: 0 1cqw;
+  overflow: hidden;
+  resize: none;
+  font: 700 4.7cqw/1.15 var(--card-title) !important;
+  color: transparent !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: .8cqw !important;
+}
+.card-edit__cost:not(#card-edit) { text-align: right; }
+.card-edit__rules:not(#card-edit) { padding: 1.2cqw 1.6cqw; font: 400 max(12px, 4.2cqw)/1.2 var(--card-text) !important; }
+.card-edit__field:not(#card-edit)::placeholder { color: #17140f8c !important; opacity: 1; }
+.card-edit__cost:not(#card-edit)::placeholder { font: 500 max(11px, 3cqw)/1 var(--flat-font); }
+.card-edit__field[data-upright]:not(#card-edit, :focus) { writing-mode: vertical-rl; }
+.card-edit :is(.card-edit__field, .card-edit__area, .card-edit__stats) { cursor: pointer; }
+.card-edit :is(.card-edit__field, .card-edit__area, .card-edit__stats):hover { box-shadow: 0 0 0 2px var(--flat-ink-bright); }
+.card-edit__field:not(#card-edit):hover, .card-edit__area:hover { background: #f6d48a26 !important; }
+.card-edit__field:not(#card-edit):focus {
+  left: var(--edit-x);
+  top: var(--edit-y);
+  width: var(--edit-w);
+  height: var(--edit-h);
+  z-index: 3;
+  overflow: auto;
+  cursor: text;
+  color: var(--card-ink) !important;
+  caret-color: var(--card-ink);
+  background: var(--card-paper) !important;
+}
+.workspace-tabs .card-edit :is(.card-edit__field:focus, .card-edit__stats:focus-within) {
+  outline: none !important;
+  box-shadow: 0 0 0 2px var(--flat-ink-bright), 0 3px 14px #0009;
+}
+.card-edit__area { overflow: hidden; background: transparent; }
+.card-edit__art span {
+  position: absolute;
+  right: 2cqw;
+  bottom: 2cqw;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border-radius: 5px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #fff;
+  background: #101113c4;
+  opacity: 0;
+  transition: opacity .12s;
+}
+.card-edit__area:is(:hover, :focus-visible, [data-state="open"]) span, .card-edit:hover .card-edit__art span { opacity: 1; }
+.card-edit__art[data-empty] span { inset: 50% auto auto 50%; transform: translate(-50%, -50%); white-space: nowrap; opacity: 1; }
+@media (hover: none) { .card-edit__art span { opacity: 1; } }
+.card-edit__type { padding: 0 1cqw; text-align: left; color: transparent; font: 700 4cqw/1 var(--card-title); }
+.card-edit__type > span { display: block; overflow: hidden; white-space: nowrap; }
+.card-edit__type[data-empty] { color: #17140f8c; }
+.card-edit__type[data-upright] > span { writing-mode: vertical-rl; }
+.card-edit__area[data-state="open"] { box-shadow: 0 0 0 2px var(--flat-ink-bright); }
+.card-edit__credits { display: flex; align-items: center; }
+.card-edit__credits span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  /* Clear the rarity and language the painter prints first. */
+  margin-left: 9cqw;
+  padding: 1px 7px;
+  border: 1px dashed #8b8f98;
+  border-radius: 4px;
+  color: #d7d8dc;
+  background: #101113c4;
+  font: 500 max(10px, 2.3cqw)/1.35 var(--flat-font);
+  white-space: nowrap;
+}
+.card-edit__credits[data-partial] span { margin-left: auto; }
+.card-edit__credits[data-upright] { align-items: flex-end; justify-content: center; }
+.card-edit__credits[data-upright] span { margin: 0 0 9cqw; padding: 7px 1px; writing-mode: vertical-rl; }
+.card-edit__stats { display: flex; align-items: center; justify-content: center; font: 700 5cqw/1 var(--card-title); color: transparent; }
+.card-edit__stats > span { display: flex; flex: 1; min-width: 0; height: 100%; align-items: center; }
+.card-edit__stats input:not(#card-edit) {
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  text-align: center;
+  font: inherit !important;
+  color: inherit !important;
+  background: transparent !important;
+  border: 0 !important;
+  outline: none !important;
+}
+.card-edit__stats input:not(#card-edit)::placeholder { color: #17140f80 !important; }
+.card-edit__stats:is([data-painted="false"], :focus-within) { color: var(--card-ink); background: var(--card-paper); }
+.card-edit__stats:focus-within { left: var(--edit-x); top: var(--edit-y); width: var(--edit-w); height: var(--edit-h); z-index: 3; }
+/* Before the painter is ready, or without it, the fields are the card. */
+.card-edit[data-painted="false"] { border-radius: 4.15%/2.98%; background: #22242a; }
+.card-edit[data-painted="false"] :is(.card-edit__field:not(#card-edit), .card-edit__type) { color: var(--card-ink) !important; background: var(--card-paper) !important; }
+.card-edit[data-painted="false"] .card-edit__stats { color: var(--card-ink); background: var(--card-paper); }
+.card-edit[data-painted="false"] .card-edit__art { background: #33363d var(--art, none) center / cover; }
+.card-forge-printing .card-glint-live__message { inset: 12% 8% 50%; pointer-events: none; }
+
+/* Clipped, not hidden: an open popover must never scroll the workspace sideways. */
+.card-forge-sheet .build-workspace { overflow: clip; }
+.build-popover {
+  z-index: 17000;
+  width: min(400px, calc(100vw - 24px));
+  max-height: var(--radix-popover-content-available-height);
+  overflow-y: auto;
+  padding: 16px;
+  background: #1b1d21;
+  border: 1px solid var(--workspace-border);
+  border-radius: 8px;
+  box-shadow: 0 10px 36px #0008;
+  outline: none !important;
+}
+.build-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.build-chips .card-forge-chip { --workspace-height: 30px; display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; font-size: 14px !important; }
+.build-chips .card-forge-chip.is-active { color: var(--flat-ink-bright) !important; border-color: #c5a564 !important; }
 
 /* Footer actions stay in reach while long lists or the card details scroll. */
 .build-footer {
@@ -294,7 +433,6 @@ ol.card-forge-codeblock li + li { margin-top: 7px; }
 }
 @media (max-width: 1120px) {
   .card-forge-sheet[data-slot="sheet-content"] { --workspace-gap: 9px; }
-  .card-forge-inline-rules { height: clamp(140px, 24vh, 280px); }
   .build-header { flex-wrap: wrap; gap: 0 12px; }
   .card-forge-sheet .build-header [role="tablist"] { min-height: 54px; }
   .build-header-actions { flex-basis: 100%; padding-bottom: 10px; margin-right: -46px; }
@@ -309,9 +447,9 @@ ol.card-forge-codeblock li + li { margin-top: 7px; }
 }
 @media (max-width: 920px) {
   .build-editor[data-state="active"] { overflow-y: auto; }
-  .card-forge-grid { display: grid; grid-template-columns: 40% 60%; grid-template-rows: auto auto; flex: none; }
+  .card-forge-grid { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; flex: none; }
   .card-forge-grid > * { overflow: visible; }
-  .card-forge-grid .card-forge-side { grid-column: 1 / -1; border-left: 0; border-top: var(--workspace-line); }
+  .card-forge-grid .card-forge-side { border-left: 0; border-top: var(--workspace-line); }
   .card-forge-grid[data-expanded="true"] .card-forge-printing-card { height: 65dvh; flex: none; }
   .build-columns, .build-sandbox { grid-template-columns: minmax(0, 1fr); }
   .build-columns > * + * { padding: var(--workspace-gap) 0 0; margin-left: 0; border-left: 0; border-top: var(--workspace-line); }
@@ -324,9 +462,7 @@ ol.card-forge-codeblock li + li { margin-top: 7px; }
   .build-header-actions { margin-right: 0; gap: 7px; }
   .build-header-actions .build-button { padding-inline: 9px; }
   .build-split .build-button:first-child span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .card-forge-grid, .build-identity { grid-template-columns: minmax(0, 1fr); }
-  .card-forge-grid .card-forge-details { border: 0; border-top: var(--workspace-line); }
-  .card-forge-printing-card { width: min(100%, 240px, 42dvh); }
+  .build-identity { grid-template-columns: minmax(0, 1fr); }
   .build-filters, .build-card-toolbar-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .build-card-toolbar-actions label:not(.build-check) { display: grid; gap: 4px; }
   .build-card-toolbar-actions select { width: 100%; }

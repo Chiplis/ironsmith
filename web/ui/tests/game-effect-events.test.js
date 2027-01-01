@@ -77,7 +77,7 @@ test("mill and discard transitions become flights and are processed once", () =>
   assert.equal(second.events.length, 0);
 });
 
-test("library growth reads as a shuffle, single put-backs do not", () => {
+test("hidden put-backs fly to the deck and only bulk returns shuffle", () => {
   const previousVitals = buildPlayerVitals([player(0), player(1)]);
   const state = {
     players: [
@@ -86,7 +86,9 @@ test("library growth reads as a shuffle, single put-backs do not", () => {
     ],
   };
   const { events } = collect({ state, previousVitals });
-  assert.deepEqual(events.map((event) => `${event.type}:${event.playerKey}`), ["shuffle:0"]);
+  assert.deepEqual(events.map(({ type, playerKey, count }) => [type, playerKey, count]), [
+    ["return-burst", "0", 3], ["shuffle", "0", undefined], ["return-burst", "1", 1],
+  ]);
 });
 
 test("life deltas pulse, board resets stay silent", () => {

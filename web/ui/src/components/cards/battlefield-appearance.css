@@ -326,11 +326,34 @@
   }
 }
 
-/* Raised dark edges, a narrow light-catching bevel, and a contact shadow.
-   Keep all of it outside the existing art, name and mana hit regions. */
-.battlefield-artwork-card .arena-permanent {
-  box-shadow: 0 0 0 2px #131418, 0 3px 0 1px #07090d, 0 5px 7px #020509a8,
-    inset 0 1px 0 #fff6;
+/* The shadow follows the tapped surface, independent of selection glows.
+   Sunlight enters the garden from the top left. */
+.battlefield-cast-shadow {
+  position: absolute;
+  pointer-events: none;
+  inset: var(--arena-face-inset, 2px);
+  border-radius: var(--arena-face-radius, 4px);
+  margin-left: var(--pile-span, 0px);
+  --cast-size: clamp(3px, calc(var(--bf-card-height, 96px) * .056), 8px);
+  --cast-alpha: .48;
+  box-shadow: 0 0 0 2px #131418, 0 3px 0 1px #07090d,
+    calc(var(--cast-size) * .84) var(--cast-size) var(--cast-size) rgb(5 16 12 / var(--cast-alpha));
+}
+.battlefield-artwork-card:has(.arena-permanent[data-token]) .battlefield-cast-shadow {
+  border-radius: 48% 48% 4px 4px;
+}
+.battlefield-portrait-card .battlefield-cast-shadow {
+  inset: 0;
+  border-radius: inherit;
+}
+.game-card.field-card:is(.hovered:not([data-pointer-left]), :focus-visible, :hover) .battlefield-cast-shadow {
+  --cast-size: clamp(8px, calc(var(--bf-card-height, 96px) * .15), 24px);
+  --cast-alpha: .36;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .battlefield-cast-shadow {
+    transition: box-shadow 320ms ease-out, margin 230ms cubic-bezier(.22,.74,.28,1);
+  }
 }
 .battlefield-artwork-card .arena-permanent-art::after {
   content: "";

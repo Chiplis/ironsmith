@@ -1,6 +1,6 @@
+import LibraryStack from "./LibraryStack";
 import ZonePileLabel from "./ZonePileLabel";
 import useUiText from "@/i18n/useUiText";
-import { HIDDEN_CARD_BACK_IMAGE_URL } from "@/lib/scryfall";
 import { useGame } from "@/context/GameContext";
 import { useHoverActions } from "@/context/HoverContext";
 import { visibleLibraryCards } from "@/lib/library-pile";
@@ -32,7 +32,7 @@ export default function LibraryZonePile({ player, onCardClick, renderExpandedPil
         onCardClick?.(event, card);
         showAnchoredCardPreview(card.id, event.currentTarget, { placement: "zone" });
       }}>
-      {card ? <ZonePileArt card={card} /> : <img src={HIDDEN_CARD_BACK_IMAGE_URL} alt="" draggable="false" />}
+      <LibraryStack count={count}>{card && <ZonePileArt card={card} />}</LibraryStack>
     </button>
   </div>;
 }

@@ -860,6 +860,8 @@ pub enum Subtype {
     // Creature type (Rise from the Nether's Mindless-One tokens); appended
     // to preserve serialized variant ordinals.
     MindlessOne,
+    /// Referenced by permanent filters. No subtype family is implied.
+    Dimension,
 }
 
 impl Subtype {
@@ -1231,6 +1233,7 @@ impl Subtype {
             Subtype::Q,
             Subtype::Ferengi,
             Subtype::Romulan,
+            Subtype::MindlessOne,
             Subtype::listed("Aenar", SubtypeFamily::Creature),
             Subtype::listed("Andorian", SubtypeFamily::Creature),
             Subtype::listed("Android", SubtypeFamily::Creature),

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import useUiText from "@/i18n/useUiText";
 import { isHandOpen } from "@/lib/hand-open";
@@ -27,6 +27,39 @@ export default function ShortcutHints() {
   const ui = useUiText();
   const [enabled] = useShortcutHints();
   const [hint, setHint] = useState(null);
+  const tooltipRef = useRef(null);
+
+  useLayoutEffect(() => {
+    const card = hint?.handCard;
+    const tooltip = tooltipRef.current;
+    if (!card || !tooltip) return;
+    const hand = card.closest(".hand-zone-surface") || document;
+    let frame;
+    // Focus can arrive before the lift starts, and a neighbor may still be settling.
+    function position() {
+      if (!card.isConnected || !card.getClientRects().length) {
+        setHint(null);
+        return;
+      }
+      const rect = card.getBoundingClientRect();
+      let top = rect.top;
+      for (const sibling of hand.querySelectorAll(".hand-card")) {
+        const bounds = sibling.getBoundingClientRect();
+        if (bounds.width && bounds.right > 0 && bounds.left < window.innerWidth) {
+          top = Math.min(top, bounds.top);
+        }
+      }
+      const x = (rect.left + rect.right) / 2;
+      const bottom = top - 9;
+      tooltip.style.visibility = bottom >= tooltip.offsetHeight ? "visible" : "hidden";
+      tooltip.style.setProperty("--x", `${x}px`);
+      tooltip.style.top = `${bottom}px`;
+      frame = requestAnimationFrame(position);
+    }
+    position();
+    return () => cancelAnimationFrame(frame);
+  }, [hint, enabled]);
+
   useEffect(() => {
     if (!enabled) return;
     let timer;
@@ -49,9 +82,10 @@ export default function ShortcutHints() {
         const content = shortcutFor(control, ui);
         if (!content) return;
         const rect = control.getBoundingClientRect();
-        const above = rect.top > 60;
-        setHint({ content, style: {
-          left: (rect.left + rect.right) / 2,
+        const handCard = control.matches(".hand-card") ? control : null;
+        const above = handCard || rect.top > 60;
+        setHint({ content, handCard, style: {
+          left: "var(--x)",
           top: above ? rect.top - 9 : rect.bottom + 9,
           transform: `translate(clamp(calc(10px - var(--x)), -50%, calc(100vw - var(--x) - 100% - 10px)), ${above ? "-100%" : "0"})`,
           "--x": `${(rect.left + rect.right) / 2}px`,
@@ -77,7 +111,7 @@ export default function ShortcutHints() {
     };
   }, [enabled, ui]);
   if (!enabled || !hint) return null;
-  return createPortal(<div className="shortcut-hint" role="tooltip" style={hint.style}>
+  return createPortal(<div ref={tooltipRef} className="shortcut-hint" role="tooltip" style={hint.style}>
     <span>{hint.content[0]}</span><kbd>{hint.content[1]}</kbd>
   </div>, document.body);
 }

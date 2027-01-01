@@ -211,6 +211,8 @@ fn parse_leaf_source_reference_alias_words_with_mode(
         let mut input = normalized.as_str();
         let parsed = parse_dynamic_alias(&mut input, alias, allow_possessive);
         if let Ok(surface) = parsed {
+            // parse_dynamic_alias requires the complete reference, including EOF.
+            ironsmith_compiler_syntax::word_claims::claim_words(words);
             return Some(surface);
         }
     }
