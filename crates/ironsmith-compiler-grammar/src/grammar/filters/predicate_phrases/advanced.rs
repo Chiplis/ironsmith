@@ -7184,6 +7184,7 @@ pub fn parse_predicate(tokens: &[OwnedLexToken]) -> Result<PredicateAst, CardTex
         if let Some(source) = subject.strip_suffix(&["power", "or", "toughness"])
             && matches!(source, ["this", "creature's" | "creatures" | "permanent's" | "permanents"])
         {
+            crate::word_claims::claim_tokens(clean);
             return Ok(PredicateAst::Or(Box::new(comparison(Value::SourcePower)), Box::new(comparison(Value::SourceToughness))));
         }
     }
@@ -7192,6 +7193,7 @@ pub fn parse_predicate(tokens: &[OwnedLexToken]) -> Result<PredicateAst, CardTex
         && let [subject @ .., "came", "under", "your", "control", "since", "the", "beginning", "of", "your", "last", "upkeep"] = control_words.strip_prefix(&["if"]).unwrap_or(&control_words)
         && (subject == &["this"] || crate::util::is_source_reference_words(subject))
     {
+        crate::word_claims::claim_tokens(clean);
         return Ok(PredicateAst::Source(SourcePredicateAst::SourceCameUnderYourControlSinceYourLastUpkeep));
     }
     if let Some(predicate) = parse_counter_placement_result_count(tokens) {

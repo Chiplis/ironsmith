@@ -8100,6 +8100,11 @@ pub fn parse_effect_discard_to_library_replacement_line(
                     "may", "discard", "it", "to", "the", "top", "of", "your", "library", "instead",
                     "of", "into", "your", "graveyard",
                 ],
+                &[
+                    "if", "an", "effect", "causes", "you", "to", "discard", "a", "card", "you",
+                    "may", "put", "it", "on", "top", "of", "your", "library", "instead",
+                    "of", "into", "your", "graveyard",
+                ],
             ],
         ) {
             crate::word_claims::claim_tokens(tokens);

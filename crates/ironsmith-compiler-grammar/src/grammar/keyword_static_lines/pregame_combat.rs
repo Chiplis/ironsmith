@@ -194,13 +194,16 @@ pub fn parse_can_block_additional_creature_tokens(tokens: &[OwnedLexToken]) -> O
 
 fn parse_pregame_intro_lexed<'a>(input: &mut LexStream<'a>) -> WResult<()> {
     primitives::kw("if").parse_next(input)?;
-    repeat_till::<_, _, (), _, _, _, _>(
+    let subject = repeat_till::<_, _, (), _, _, _, _>(
         1..,
         any.void(),
         peek(primitives::phrase(&["is", "in", "your", "opening", "hand"])),
     )
-    .void()
+    .take()
     .parse_next(input)?;
+    if crate::util::is_source_reference_words(&crate::lexer::token_word_refs(subject)) {
+        crate::word_claims::claim_tokens(subject);
+    }
     primitives::phrase(&["is", "in", "your", "opening", "hand"]).parse_next(input)?;
     repeat_till::<_, _, (), _, _, _, _>(
         0..,

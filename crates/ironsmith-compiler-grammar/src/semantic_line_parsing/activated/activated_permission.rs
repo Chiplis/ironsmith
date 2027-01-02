@@ -238,6 +238,7 @@ fn parse_activated_line_impl(line: RewriteActivatedLine) -> Result<ParsedActivat
                 .trim()
                 == "if this permanent entered this turn, this ability's cost is reduced by this permanent's mana cost"
         {
+            crate::word_claims::claim_tokens(sentence);
             reduce_by_source_mana_cost_on_entry_turn = true;
         } else {
             body_without_cost_modifier.extend_from_slice(sentence);

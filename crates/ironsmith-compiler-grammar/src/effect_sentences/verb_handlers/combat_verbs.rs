@@ -161,13 +161,19 @@ pub fn parse_attach_object_phrase(tokens: &[OwnedLexToken]) -> Result<TargetAst,
         // Blight): the card's own name keeps its authored surface so lowering
         // can bind a quoted granted ability's reference to the granting Aura
         // (CR 113.3) instead of the creature that has the ability.
-        combat_grammar::CombatAttachObjectShape::NameLikeSource => Ok(TargetAst::Object(
-            ObjectFilter::source_with_surface(crate::target::SourceReferenceSurface::FullName(
-                crate::lexer::token_word_refs(tokens).join(" "),
-            )),
-            None,
-            object_span,
-        )),
+        combat_grammar::CombatAttachObjectShape::NameLikeSource => {
+            // A name-like shape alone is insufficient. Only the card's own
+            // verified alias accounts for this source operand.
+            let words = crate::lexer::token_word_refs(tokens);
+            crate::word_claims::read_card_alias(&words);
+            Ok(TargetAst::Object(
+                ObjectFilter::source_with_surface(crate::target::SourceReferenceSurface::FullName(
+                    words.join(" "),
+                )),
+                None,
+                object_span,
+            ))
+        }
         combat_grammar::CombatAttachObjectShape::Tagged(shape) => {
             if let Some(tagged_filter) = attach_tagged_filter(shape) {
                 Ok(TargetAst::Object(tagged_filter, None, None))

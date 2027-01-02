@@ -1017,10 +1017,20 @@ pub fn parse_inline_look_at_top_then_counted_partition(
     let shape = effect_grammar::parse_looked_card_partition_shape(
         crate::lexer::trim_lexed_commas(&partition_tokens),
     )?;
-    let looked_tag = helper_tag_for_tokens(&look_tokens, "looked_partition");
-    let selected_tag = helper_tag_for_tokens(&partition_tokens, "partition_selected");
-    let remainder_tag = helper_tag_for_tokens(&partition_tokens, "partition_remainder");
-    Some(vec![
+    Some(looked_card_partition_effects(&look_tokens, &partition_tokens, player, count, shape))
+}
+
+pub(crate) fn looked_card_partition_effects(
+    look_tokens: &[OwnedLexToken],
+    partition_tokens: &[OwnedLexToken],
+    player: PlayerAst,
+    count: Value,
+    shape: effect_grammar::LookedCardPartitionShape,
+) -> Vec<EffectAst> {
+    let looked_tag = helper_tag_for_tokens(look_tokens, "looked_partition");
+    let selected_tag = helper_tag_for_tokens(partition_tokens, "partition_selected");
+    let remainder_tag = helper_tag_for_tokens(partition_tokens, "partition_remainder");
+    vec![
         EffectAst::subject_verb_look_at_top_cards(
             player,
             count,
@@ -1042,7 +1052,7 @@ pub fn parse_inline_look_at_top_then_counted_partition(
         ),
         move_looked_partition_group(selected_tag.key.clone(), shape.selected_destination, player),
         move_looked_partition_group(remainder_tag.key.clone(), shape.remainder_destination, player),
-    ])
+    ]
 }
 
 pub fn parse_directional_adjacent_player_control(

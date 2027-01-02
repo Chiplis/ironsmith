@@ -20,6 +20,7 @@ pub(super) fn parse(tokens: &[OwnedLexToken]) -> Result<Option<TriggerSpec>, Car
     if let Some(prefix) = words.strip_suffix(&["attacks", "with", "another", "creature", "with", "greater", "power"])
         && is_source_reference_words(prefix)
     {
+        crate::word_claims::claim_tokens(tokens);
         let mut other = ObjectFilter::creature();
         other.power = Some(crate::filter::Comparison::GreaterThanExpr(Box::new(
             crate::effect::Value::PowerOf(Box::new(crate::target::ChooseSpec::Source)),

@@ -4,7 +4,9 @@ use crate::activation_and_restrictions::parse_payment_clause_as_total_cost;
 use crate::cards::builders::CardTextError;
 use crate::grammar::{leaf, permission_shapes};
 use crate::keyword_static::parse_this_spell_cost_condition;
-use crate::lexer::{OwnedLexToken, TokenWordView, lex_line, render_token_slice};
+use crate::lexer::{OwnedLexToken, TokenWordView, render_token_slice};
+#[cfg(test)]
+use crate::lexer::lex_line;
 use crate::mana::ManaCost;
 use crate::model::CompilerAlternativeCastingMethod as AlternativeCastingMethod;
 use crate::static_abilities::ThisSpellCostCondition;
@@ -38,6 +40,46 @@ fn validates_cost_explanation(
     contains_payment(cost, subtype)
 }
 
+/// Recover the original payment span of a fully matched prose template.
+/// Do not re-lex the captured price at offset zero: its cost and filter
+/// readers must account for their own words at the original positions.
+fn described_price_range(
+    tokens: &[OwnedLexToken],
+    after: &str,
+    price: &str,
+) -> Result<std::ops::Range<usize>, CardTextError> {
+    if let Some(marker) = tokens.iter().position(|token| token.matches_word(after)) {
+        let start = marker + 1;
+        let mut rest = price;
+        for (index, token) in tokens.iter().enumerate().skip(start) {
+            let Some(part) = rest.get(..token.slice.len()) else { break; };
+            if !part.eq_ignore_ascii_case(&token.slice) { break; }
+            rest = rest[part.len()..].trim_start();
+            if rest.is_empty() {
+                let range = start..index + 1;
+                if render_token_slice(&tokens[range.clone()]).eq_ignore_ascii_case(price) {
+                    return Ok(range);
+                }
+                break;
+            }
+        }
+    }
+    Err(CardTextError::ParseError(format!("expected a complete payment after '{after}'")))
+}
+
+/// The caller matched the entire frame, including any checked amounts,
+/// types or follow-up instructions. Leave only the price to the cost reader.
+fn described_price<'a>(
+    tokens: &'a [OwnedLexToken],
+    after: &str,
+    price: &str,
+) -> Result<&'a [OwnedLexToken], CardTextError> {
+    let range = described_price_range(tokens, after, price)?;
+    crate::word_claims::claim_tokens(&tokens[..range.start]);
+    crate::word_claims::claim_tokens(&tokens[range.end..]);
+    Ok(&tokens[range])
+}
+
 /// An intrinsic permission to cast this exact card from its owner's
 /// graveyard for a complete alternative price. It does not grant a price to
 /// other cards or make any other casting zone available.
@@ -56,7 +98,7 @@ pub fn parse_self_zone_alternative_cost(
         && let Some((price, rest)) = rest.split_once(" rather than pay its mana cost. if you do, put ")
         && let Some(amount) = rest.trim_end_matches('.').strip_suffix(" +1/+1 counters on target land you control. that land becomes a 0/0 elemental creature with haste. it's still a land")
         && let Ok(amount) = amount.parse::<u32>() {
-        let total = crate::activation_and_restrictions::parse_compiler_activation_cost(&lex_line(price, 0)?)?;
+        let total = crate::activation_and_restrictions::parse_compiler_activation_cost(described_price(&tokens, "for", price)?)?;
         if matches!(total.kind(), ironsmith_core::TotalCostKind::OneOf(_)) { return Ok(None); }
         return Ok(Some(AlternativeCastingMethod::Awaken {
             amount, cost: total.mana_cost().cloned().unwrap_or_default(), effects: Vec::new(), descriptive: true,
@@ -75,7 +117,7 @@ pub fn parse_self_zone_alternative_cost(
             ". if you cast a creature spell this way, it gains haste until you lose control of the spell or the permanent it becomes" => Some(true),
             _ => None,
         } {
-        let price = crate::grammar::values::parse_mana_cost_tokens(&lex_line(price, 0)?)?;
+        let price = crate::grammar::values::parse_mana_cost_tokens(described_price(&tokens, "pay", price)?)?;
         return Ok(Some(AlternativeCastingMethod::cast_from_zone_with_total_cost(
             ironsmith_core::definition_model::GENERIC_TIMED_EXILE_NAME, crate::zone::Zone::Exile, ironsmith_core::TotalCost::free(), None, false,
         ).with_zone_cast_instructions(ironsmith_core::ZoneCastInstructions {
@@ -89,7 +131,7 @@ pub fn parse_self_zone_alternative_cost(
         (" rather than pay its mana cost targeting a non-human creature with the same owner as this spell. as it resolves, if that target is legal, merge this spell above or below that creature without entering the battlefield. the resulting permanent has the top object's characteristics and all abilities of the merged objects. otherwise, this spell resolves normally as a creature", false),
     ] {
         if let Some(price) = prose.strip_prefix("you may cast this spell for ").and_then(|rest| rest.trim_end_matches('.').strip_suffix(tail)) {
-            let total = crate::activation_and_restrictions::parse_compiler_activation_cost(&lex_line(price, 0)?)?;
+            let total = crate::activation_and_restrictions::parse_compiler_activation_cost(described_price(&tokens, "for", price)?)?;
             return Ok(Some(AlternativeCastingMethod::cast_from_zone_with_total_cost(
                 if aura { "Parsed Aura casting choice" } else { "Parsed merging casting choice" }, crate::zone::Zone::Hand, total, None, false,
             ).with_zone_cast_instructions(ironsmith_core::ZoneCastInstructions {
@@ -99,8 +141,13 @@ pub fn parse_self_zone_alternative_cost(
     }
     if let Some(rest) = prose.strip_prefix("during your turn, you may pay ")
         && let Some((prepare, rest)) = rest.split_once(" and exile this card from your hand face down. cast it on a later turn for ") {
-        let price = crate::grammar::values::parse_mana_cost_tokens(&lex_line(prepare, 0)?)?;
-        let total = crate::activation_and_restrictions::parse_compiler_activation_cost(&lex_line(rest.trim_end_matches('.'), 0)?)?;
+        let [preparation, casting] = sentences.as_slice() else { return Ok(None); };
+        let price = crate::grammar::values::parse_mana_cost_tokens(
+            described_price(preparation, "pay", prepare)?,
+        )?;
+        let total = crate::activation_and_restrictions::parse_compiler_activation_cost(
+            described_price(casting, "for", rest.trim_end_matches('.'))?,
+        )?;
         return Ok(Some(AlternativeCastingMethod::cast_from_zone_with_total_cost(
             "Parsed face-down preparation", crate::zone::Zone::Exile, total, None, false,
         ).with_zone_cast_instructions(ironsmith_core::ZoneCastInstructions {
@@ -109,7 +156,7 @@ pub fn parse_self_zone_alternative_cost(
     }
     if let Some(prepare) = prose.strip_prefix("you may pay ")
         .and_then(|rest| rest.trim_end_matches('.').strip_suffix(" and exile this card from your hand. cast it as a sorcery on a later turn without paying its mana cost. activate only as a sorcery")) {
-        let price = crate::grammar::values::parse_mana_cost_tokens(&lex_line(prepare, 0)?)?;
+        let price = crate::grammar::values::parse_mana_cost_tokens(described_price(&tokens, "pay", prepare)?)?;
         return Ok(Some(AlternativeCastingMethod::cast_from_zone_with_total_cost(
             "Parsed face-up preparation", crate::zone::Zone::Exile, ironsmith_core::TotalCost::free(), None, false,
         ).with_zone_cast_instructions(ironsmith_core::ZoneCastInstructions {
@@ -121,7 +168,7 @@ pub fn parse_self_zone_alternative_cost(
         && let Some(pt) = rest.trim_end_matches('.').strip_suffix(". it keeps its abilities and types")
         && let Some((power, toughness)) = pt.split_once('/')
         && let (Ok(power), Ok(toughness)) = (power.trim().parse::<i32>(), toughness.trim().parse::<i32>()) {
-        let cost = crate::grammar::values::parse_mana_cost_tokens(&lex_line(price, 0)?)?;
+        let cost = crate::grammar::values::parse_mana_cost_tokens(described_price(&tokens, "cost", price)?)?;
         return Ok(Some(AlternativeCastingMethod::Composed {
             name: "Parsed casting characteristics".into(),
             total_cost: ironsmith_core::TotalCost::from_costs(vec![crate::model::CompilerCost::Mana(cost)]),
@@ -130,7 +177,7 @@ pub fn parse_self_zone_alternative_cost(
     }
     if let Some(price) = prose.strip_prefix("you may reveal this card from your hand as you draw it if it is the first card you drew this turn. when you reveal it this way, you may cast it for ")
         .and_then(|rest| rest.trim_end_matches('.').strip_suffix(" rather than pay its mana cost")) {
-        let total = crate::activation_and_restrictions::parse_compiler_activation_cost(&lex_line(price, 0)?)?;
+        let total = crate::activation_and_restrictions::parse_compiler_activation_cost(described_price(&tokens, "for", price)?)?;
         return Ok(Some(AlternativeCastingMethod::cast_from_zone_with_total_cost(
             "Parsed first-draw reveal price", crate::zone::Zone::Hand, total, None, false,
         ).with_zone_cast_instructions(ironsmith_core::ZoneCastInstructions {
@@ -140,7 +187,17 @@ pub fn parse_self_zone_alternative_cost(
     if let Some(rest) = prose.strip_prefix("you may cast this spell from your hand for ")
         && let Some((price, rest)) = rest.split_once(" and sacrifice ")
         && let Some(quality) = rest.trim_end_matches('.').strip_suffix(" rather than pay its mana cost. reduce that price by an amount of generic mana equal to the sacrificed permanent's mana value") {
-        let total = crate::activation_and_restrictions::parse_compiler_activation_cost(&lex_line(&format!("{price}, Sacrifice {quality}"), 0)?)?;
+        let base = described_price_range(&tokens, "for", price)?;
+        let tail = &tokens[base.end..];
+        let object = described_price_range(tail, "sacrifice", quality)?;
+        let parse = crate::activation_and_restrictions::parse_compiler_activation_cost;
+        let total = conjoin_total_costs(
+            &parse(&tokens[base.clone()])?,
+            &parse(&tail[object.start - 1..object.end])?,
+        );
+        crate::word_claims::claim_tokens(&tokens[..base.start]);
+        crate::word_claims::claim_tokens(&tail[..object.start]);
+        crate::word_claims::claim_tokens(&tail[object.end..]);
         if matches!(total.kind(), ironsmith_core::TotalCostKind::OneOf(_)) { return Ok(None); }
         return Ok(Some(AlternativeCastingMethod::cast_from_zone_with_total_cost(
             "Parsed sacrifice-reduced price", crate::zone::Zone::Hand, total, None, false,
@@ -151,7 +208,7 @@ pub fn parse_self_zone_alternative_cost(
 
     if let Some(rest) = prose.strip_prefix("during your declare blockers step, any time you could cast an instant, you may cast this spell from your hand for ")
         && let Some(price) = rest.trim_end_matches('.').strip_suffix(" and return an unblocked attacker you control to its owner's hand rather than pay this spell's mana cost. it enters tapped and attacking the same player, planeswalker, or battle as the returned creature") {
-        let total = crate::activation_and_restrictions::parse_compiler_activation_cost(&lex_line(price, 0)?)?;
+        let total = crate::activation_and_restrictions::parse_compiler_activation_cost(described_price(&tokens, "for", price)?)?;
         if matches!(total.kind(), ironsmith_core::TotalCostKind::OneOf(_)) { return Ok(None); }
         let mut costs = total.costs().to_vec();
         costs.push(crate::model::CompilerCost::Sneak);
@@ -165,7 +222,7 @@ pub fn parse_self_zone_alternative_cost(
 
     if let Some(rest) = prose.strip_prefix("you may cast this card from your hand for ")
         && let Some(price) = rest.trim_end_matches('.').strip_suffix(" rather than its mana cost. if you do, exile the permanent this spell becomes at the beginning of the next end step. its owner may cast that card after this turn ends for as long as it remains exiled") {
-        let total = crate::activation_and_restrictions::parse_compiler_activation_cost(&lex_line(price, 0)?)?;
+        let total = crate::activation_and_restrictions::parse_compiler_activation_cost(described_price(&tokens, "for", price)?)?;
         if matches!(total.kind(), ironsmith_core::TotalCostKind::OneOf(_)) { return Ok(None); }
         return Ok(Some(AlternativeCastingMethod::Warp {
             cost: total.mana_cost().cloned().unwrap_or_default(),
@@ -174,7 +231,9 @@ pub fn parse_self_zone_alternative_cost(
         }));
     }
     if let Some((cleave, price)) = described_spell_text_substitution(&tokens) {
-        let total = crate::activation_and_restrictions::parse_compiler_activation_cost(&price)?;
+        let total = crate::activation_and_restrictions::parse_compiler_activation_cost(&tokens[price.clone()])?;
+        crate::word_claims::claim_tokens(&tokens[..price.start]);
+        crate::word_claims::claim_tokens(&tokens[price.end..]);
         let cost = total.mana_cost().cloned().unwrap_or_default();
         let additional_cost = ironsmith_core::TotalCost::from_costs(total.non_mana_costs().cloned().collect());
         return Ok(Some(if cleave {
@@ -193,6 +252,9 @@ pub fn parse_self_zone_alternative_cost(
             let start = view.token_start_indices()[5] + 1;
             let end = view.token_start_indices()[words.len() - 6];
             let total_cost = crate::activation_and_restrictions::parse_compiler_activation_cost(&second[start..end])?;
+            crate::word_claims::claim_tokens(&first);
+            crate::word_claims::claim_tokens(&second[..start]);
+            crate::word_claims::claim_tokens(&second[end..]);
             return Ok(Some(AlternativeCastingMethod::cast_from_zone_with_total_cost(
                 GENERIC_ALTERNATIVE_COST_NAME, crate::zone::Zone::Exile, total_cost, None, false,
             ).with_zone_cast_instructions(ironsmith_core::ZoneCastInstructions {
@@ -206,6 +268,9 @@ pub fn parse_self_zone_alternative_cost(
         && matches!(TokenWordView::new(sentences[2]).word_refs().as_slice(), ["then", "exile", "this", "spell"] | ["then", "exile", "it"]) {
         let start = first_view.token_start_indices()[8] + 1;
         let total_cost = crate::activation_and_restrictions::parse_compiler_activation_cost(&first[start..])?;
+        crate::word_claims::claim_tokens(&first[..start]);
+        crate::word_claims::claim_tokens(sentences[1]);
+        crate::word_claims::claim_tokens(sentences[2]);
         return Ok(Some(AlternativeCastingMethod::cast_from_zone_with_total_cost(
             GENERIC_ALTERNATIVE_COST_NAME, crate::zone::Zone::Graveyard, total_cost, None, false,
         ).with_zone_cast_instructions(ironsmith_core::ZoneCastInstructions {
@@ -268,6 +333,11 @@ pub fn parse_self_zone_alternative_cost(
         let start = first_view.token_start_indices()[8] + 1;
         let end = first_view.token_start_indices()[first_words.len() - 6];
         let total_cost = crate::activation_and_restrictions::parse_compiler_activation_cost(&first[start..end])?;
+        crate::word_claims::claim_tokens(&first[..start]);
+        crate::word_claims::claim_tokens(&first[end..]);
+        if let Some(timing) = sentences.get(1) {
+            crate::word_claims::claim_tokens(timing);
+        }
         let condition = ThisSpellCostCondition::ConditionExpr {
             condition: crate::effect::Condition::SourceMatches(
                 crate::target::ObjectFilter::default()
@@ -288,6 +358,10 @@ pub fn parse_self_zone_alternative_cost(
         if sentences.len() <= 2 && matches!(first_words.get(..7), Some(["you", "may", "cast", "this", "card" | "spell", "converted" | "transformed", "for"])) {
             let start = first_view.token_start_indices()[6] + 1;
             let total_cost = crate::activation_and_restrictions::parse_compiler_activation_cost(&first[start..])?;
+            crate::word_claims::claim_tokens(&first[..start]);
+            if exile_on_exit {
+                crate::word_claims::claim_tokens(sentences[1]);
+            }
             return Ok(Some(AlternativeCastingMethod::cast_from_zone_with_total_cost(
                 GENERIC_ALTERNATIVE_COST_NAME, crate::zone::Zone::Hand, total_cost, None, false,
             ).with_zone_cast_instructions(ironsmith_core::ZoneCastInstructions {
@@ -316,6 +390,9 @@ pub fn parse_self_zone_alternative_cost(
             let Ok(Some(total_cost)) = parse_payment_clause_as_total_cost(&payment) else { return Ok(None); };
             crate::word_claims::claim_tokens(&first[..start]);
             crate::word_claims::claim_tokens(&first[end..]);
+            if exile_on_exit {
+                crate::word_claims::claim_tokens(sentences[1]);
+            }
             return Ok(Some(AlternativeCastingMethod::cast_from_zone_with_total_cost(
                 GENERIC_ALTERNATIVE_COST_NAME, crate::zone::Zone::Graveyard, total_cost, None, false,
             ).with_zone_cast_instructions(ironsmith_core::ZoneCastInstructions {
@@ -345,6 +422,14 @@ pub fn parse_self_zone_alternative_cost(
                 let total_cost = crate::activation_and_restrictions::parse_compiler_activation_cost(&first[start..end])?;
                 if sentences.len() == 3 && !validates_cost_explanation(sentences[2], &total_cost) {
                     return Err(CardTextError::ParseError("alternative-cost explanation does not describe the bound payment".into()));
+                }
+                crate::word_claims::claim_tokens(&first[..start]);
+                crate::word_claims::claim_tokens(&first[end..]);
+                if exile_on_exit {
+                    crate::word_claims::claim_tokens(sentences[1]);
+                    if let Some(explanation) = sentences.get(2) {
+                        crate::word_claims::claim_tokens(explanation);
+                    }
                 }
                 return Ok(Some(AlternativeCastingMethod::cast_from_zone_with_total_cost(
                     GENERIC_ALTERNATIVE_COST_NAME, crate::zone::Zone::Graveyard, total_cost, None, false,
@@ -520,6 +605,9 @@ pub fn parse_self_bound_alternative_price(tokens: &[OwnedLexToken]) -> Result<Op
     if let Some(additional) = additional_payment {
         total_cost = conjoin_total_costs(&total_cost, &additional);
     }
+    // The subject and optional "rather than its mana cost" frame.
+    crate::word_claims::claim_tokens(&tokens[..start]);
+    crate::word_claims::claim_tokens(&tokens[start + cost_tokens.len()..if_index.unwrap_or(tokens.len())]);
     // The "if" opening the condition or the additional payment.
     if let Some(index) = if_index {
         crate::word_claims::claim_tokens(&tokens[index..=index]);
@@ -1127,6 +1215,20 @@ mod intrinsic_zone_alternative_tests {
         parse_self_zone_alternative_cost(&tokens)
     }
     #[test]
+    fn described_price_preserves_payment_spans_and_leaves_its_words_to_the_cost_reader() {
+        let tokens = lex_line("you may cast this spell for {1}, sacrifice a blorp creature rather than its mana cost.", 3).unwrap();
+        let (price, claims) = crate::word_claims::scoped(|| {
+            described_price(&tokens, "for", "{1}, sacrifice a blorp creature").unwrap()
+        });
+        assert_eq!(price[0].span, tokens[6].span);
+        assert_eq!(
+            crate::word_claims::unclaimed_words(&tokens, &claims),
+            crate::word_claims::unclaimed_words(price, &claims),
+        );
+        assert!(crate::word_claims::unclaimed_words(price, &claims).contains(&"blorp"));
+    }
+
+    #[test]
     fn agonize_reminder_is_a_conditional_graveyard_permission_with_counter_payment_and_exile() {
         for end in ["", "."] {
             let text = format!("You may cast this card from your graveyard if the resulting spell is an instant or sorcery spell by putting a -1/-1 counter on a creature you control as an additional cost to cast it. If this spell was cast using its agonize ability, exile it instead of putting it anywhere else any time it would leave the stack{end}");
@@ -1200,6 +1302,9 @@ fn parse_price_with_battlefield_instructions(tokens: &[OwnedLexToken]) -> Result
     } else { return Ok(None); }
     let start = view.token_start_indices()[5] + 1;
     let total_cost = crate::activation_and_restrictions::parse_compiler_activation_cost(&first[start..cost_end])?;
+    crate::word_claims::claim_tokens(&first[..start]);
+    crate::word_claims::claim_tokens(&first[cost_end..]);
+    crate::word_claims::claim_tokens(second);
     Ok(Some(AlternativeCastingMethod::cast_from_zone_with_total_cost(
         GENERIC_ALTERNATIVE_COST_NAME, crate::zone::Zone::Hand, total_cost, None, false,
     ).with_zone_cast_instructions(instructions)))
@@ -1207,7 +1312,7 @@ fn parse_price_with_battlefield_instructions(tokens: &[OwnedLexToken]) -> Result
 
 /// Complete prose describing a casting-time text substitution, before targets
 /// or modes are chosen. A generic price uses the same document rewrite owner.
-pub(crate) fn described_spell_text_substitution(tokens: &[OwnedLexToken]) -> Option<(bool, Vec<OwnedLexToken>)> {
+pub(crate) fn described_spell_text_substitution(tokens: &[OwnedLexToken]) -> Option<(bool, std::ops::Range<usize>)> {
     let text = crate::lexer::render_token_slice(tokens).to_ascii_lowercase().replace(". \"", ".\"");
 
     let rest = text.trim_end_matches('.').strip_prefix("you may cast this spell for ")?;
@@ -1217,6 +1322,6 @@ pub(crate) fn described_spell_text_substitution(tokens: &[OwnedLexToken]) -> Opt
         "change its text by replacing all instances of \"target\" with \"each.\"" | "change \"target\" in its text to \"each.\"" => false,
         _ => return None,
     };
-    Some((cleave, crate::lexer::lex_line(price, 0).ok()?))
+    Some((cleave, described_price_range(tokens, "for", price).ok()?))
 }
 

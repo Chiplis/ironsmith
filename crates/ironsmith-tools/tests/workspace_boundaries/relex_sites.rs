@@ -39,19 +39,12 @@ const LEXING_FUNCTIONS: &[&str] = &[
     // and alternative-cost operands, template sentences, and re-lexed
     // rendered branches.
     "effect_sentences/creation_handlers.rs::parse_create",
-    "effect_sentences/dispatch_entry.rs::assign",
     "effect_sentences/dispatch_entry.rs::parse_described_effect_bundle",
-    "grammar/activation_costs/components.rs::parse_artifact_creature_tap_price",
-    "grammar/shared_util/alternative_cost_lines.rs::described_spell_text_substitution",
-    "grammar/shared_util/alternative_cost_lines.rs::parse_self_zone_alternative_cost",
-    "keyword_payloads.rs::parse_additional_cost",
-    "keyword_static/reminder_definitions.rs::zone",
     "preprocess/reminder_actions.rs::bind_last_counter_reference",
     "preprocess/reminder_actions.rs::expand_attachment_pair",
     "preprocess/reminder_actions.rs::expand_counter_threshold_activation",
     "preprocess/reminder_actions.rs::front_postposed_entry_trigger",
     "preprocess/reminder_actions.rs::strip_definition_header",
-    "semantic_line_parsing/lines/lines_ability.rs::parse_descriptive_static_program",
     // The tokenizer entry point the document phase calls.
     "util.rs::lex_fragment",
     // Lines and their normalization stages.

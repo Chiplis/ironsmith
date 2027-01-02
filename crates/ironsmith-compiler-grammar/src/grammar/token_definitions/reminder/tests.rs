@@ -25,6 +25,22 @@ fn creature_definition() -> TokenDefinitionSpec {
 }
 
 #[test]
+fn separately_quoted_stats_keep_their_own_counter_kind() {
+    let rules = |stat, counter| {
+        lex_line(
+            &format!("This token's {stat} is equal to the number of {counter} counters on Copper Well."),
+            0,
+        ).unwrap()
+    };
+    let first = rules("power", "slime");
+    let second = rules("toughness", "charge");
+    let (power, toughness) = parse_separate_counter_stat_rules(&first, &second).unwrap();
+    assert!(matches!(power, Value::CountersOn(_, Some(crate::CounterType::Slime))));
+    assert!(matches!(toughness, Value::CountersOn(_, Some(crate::CounterType::Charge))));
+    assert!(parse_separate_counter_stat_rules(&first, &first).is_none());
+}
+
+#[test]
 fn parses_dynamic_pt_and_lifecycle_reminders() {
     let dynamic = lex_line(
         "Its power is equal to that creature's power and its toughness is equal to that creature's toughness.",

@@ -91,8 +91,15 @@ fn options(p: PlayerId, source: ObjectId) -> SelectOptionsContext {
 
 #[test]
 fn java_mass_counters_charge_and_endure() {
-    let walkers = [GAVONY, ZENITH, GOLDMANE, STEADFAST, LEYLINE];
-    let cards = walkers.map(|text| compile("Probe Card", text));
+    // The printed rules refer to the source by name, including in the
+    // shuffle instruction and opening-hand replacement.
+    let cards = [
+        ("Gavony Township", GAVONY),
+        ("Black Sun's Zenith", ZENITH),
+        ("Ajani Goldmane", GOLDMANE),
+        ("Ajani Steadfast", STEADFAST),
+        ("Leyline of Abundance", LEYLINE),
+    ].map(|(name, text)| compile(name, text));
     let other = compile("ProbeW", "Mana cost: {3}\nType: Planeswalker\nLoyalty: 5");
     let trigger = compile("Probe Trigger", TRIGGER);
     let vial = compile("Aether Vial", VIAL);

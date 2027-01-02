@@ -477,10 +477,13 @@ pub fn parse_aura_enchantment_tokens(tokens: &[OwnedLexToken]) -> Option<AuraEnc
     .is_some();
     let loses_all_abilities = marker_anywhere(
         tail_tokens,
-        alt((
-            primitives::phrase(&["loses", "all", "other", "abilities"]),
-            primitives::phrase(&["loses", "all", "abilities"]),
-        )),
+        (
+            opt(primitives::kw("it")),
+            alt((
+                primitives::phrase(&["loses", "all", "other", "abilities"]),
+                primitives::phrase(&["loses", "all", "abilities"]),
+            )),
+        ),
     );
     Some(AuraEnchantmentShape {
         attachment_tokens,

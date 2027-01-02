@@ -296,6 +296,7 @@ fn read_aftermath(
     let native = words == ["aftermath"];
     let described = matches!(words.as_slice(), ["cast", "this", "spell" | "card", "only", "from", "your", "graveyard", "then", "exile", "it"]);
     if !native && !described { return Ok(None); }
+    crate::word_claims::claim_words(&words);
     let restriction = crate::model::CompilerStaticAbilityCore::this_spell_cast_restriction(
         crate::static_abilities::ThisSpellCastRestrictionKind::only_if(
             ironsmith_core::Condition::SourceIsInZone(crate::zone::Zone::Graveyard),
@@ -768,6 +769,12 @@ fn read_entry_counter_countdown(input: &AlternativeCastLine<'_>) -> Result<Optio
     let cost_start = view.token_start_indices()[5] + 1;
     let cost_end = view.token_start_indices()[enters];
     let total_cost = crate::activation_and_restrictions::parse_compiler_activation_cost(crate::util::trim_edge_punctuation_tokens(&first[cost_start..cost_end]))?;
+    // Each counter descriptor and the price have their own readers.
+    crate::word_claims::claim_words(&words[..6]);
+    crate::word_claims::claim_words(&words[enters..enters + 4]);
+    crate::word_claims::claim_words(&words[counters..]);
+    crate::word_claims::claim_words(&second_words[..9]);
+    crate::word_claims::claim_words(&second_words[second_words.len() - 3..]);
     let method = crate::model::CompilerAlternativeCastingMethod::Composed {
         name: "Parsed entry countdown price".into(), total_cost, condition: None, prototype_power_toughness: None, uses_land_play: false, instructions: Default::default(),
     };
@@ -796,15 +803,21 @@ fn read_optional_all_modes(input: &AlternativeCastLine<'_>) -> Result<Option<Key
         else if tokens.iter().take(4).map(|t| t.as_word().unwrap_or("")).eq(["choose", "both", "if", "you"]) { 4 }
         else { return Ok(None); };
     let cost = crate::activation_and_restrictions::parse_compiler_activation_cost(&tokens[prefix..])?;
+    crate::word_claims::claim_tokens(&tokens[..prefix]);
     Ok(ast(LineAst::OptionalCost(crate::model::CompilerOptionalCost::choose_all_modes(cost))))
 }
 
 fn read_payment_per_extra_mode(input: &AlternativeCastLine<'_>) -> Result<Option<KeywordLinePayload>, CardTextError> {
     let tokens = crate::util::trim_edge_punctuation_tokens(input.tokens);
-    if tokens.len() < 9 || !crate::lexer::parser_token_word_refs(tokens).ends_with(&["for", "each", "mode", "chosen", "beyond", "the", "first"]) { return Ok(None); }
-    let mut price = &tokens[..tokens.len() - 7];
+    const PER_MODE: [&str; 7] = ["for", "each", "mode", "chosen", "beyond", "the", "first"];
+    if tokens.len() < PER_MODE.len() + 2 { return Ok(None); }
+    let (mut price, suffix) = tokens.split_at(tokens.len() - PER_MODE.len());
+    if !suffix.iter().zip(PER_MODE).all(|(token, word)| token.matches_word(word)) {
+        return Ok(None);
+    }
     if price.first().is_some_and(|t| t.is_word("pay")) && price.get(1).is_some_and(|t| t.slice.starts_with('{')) { price = &price[1..]; }
     let cost = crate::activation_and_restrictions::parse_compiler_activation_cost(price)?;
+    crate::word_claims::claim_tokens(suffix);
     Ok(ast(LineAst::StaticAbility(crate::model::CompilerStaticAbilityCore::payment_per_extra_mode(
         cost, crate::lexer::render_token_slice(price),
     ).into())))

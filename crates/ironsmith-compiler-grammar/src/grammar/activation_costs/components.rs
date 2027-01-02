@@ -126,13 +126,21 @@ fn parse_loyalty_shorthand_activation_cost_tokens(
 }
 
 pub(crate) fn parse_artifact_creature_tap_price(tokens: &[OwnedLexToken]) -> Result<Option<crate::mana::ManaCost>, CardTextError> {
-    let rendered = render_token_slice(tokens).to_ascii_lowercase();
-    let Some(price) = rendered.strip_prefix("pay ").or_else(|| rendered.strip_prefix("pays ")).or_else(|| rendered.starts_with('{').then_some(rendered.as_str())).and_then(|rest| rest.trim_end_matches('.').strip_suffix(
-        " using any combination of mana and tapping untapped artifacts and creatures you control for {1} each")) else { return Ok(None); };
-    let mana = crate::grammar::values::parse_mana_cost_tokens(&crate::lexer::lex_line(price, 0)?)?;
+    let price = match tokens {
+        [verb, rest @ ..] if verb.matches_word("pay") || verb.matches_word("pays") => rest,
+        _ => tokens,
+    };
+    let end = price.iter().take_while(|token| token.kind == TokenKind::ManaGroup).count();
+    if end == 0 || !render_token_slice(&price[end..]).trim_end_matches('.').eq_ignore_ascii_case(
+        "using any combination of mana and tapping untapped artifacts and creatures you control for {1} each",
+    ) {
+        return Ok(None);
+    }
+    let mana = crate::grammar::values::parse_mana_cost_tokens(&price[..end])?;
     if mana.pips().iter().any(|pip| !matches!(pip.as_slice(), [ManaSymbol::Generic(_) | ManaSymbol::X])) {
         return Err(CardTextError::ParseError("tap-assisted payment defines only generic or X mana".into()));
     }
+    crate::word_claims::claim_tokens(tokens);
     Ok(Some(mana.with_artifact_creature_tap_payment()))
 }
 
@@ -144,8 +152,11 @@ fn parse_controlled_or_revealed_payment(tokens: &[OwnedLexToken]) -> Option<Acti
         _ => return None,
     };
     let subtype = crate::util::parse_subtype_word(controlled)?;
-    (crate::util::parse_subtype_word(revealed) == Some(subtype))
-        .then_some(ActivationCostSegmentCst::ChooseControlledOrReveal { subtype })
+    if crate::util::parse_subtype_word(revealed) != Some(subtype) {
+        return None;
+    }
+    crate::word_claims::claim_tokens(tokens);
+    Some(ActivationCostSegmentCst::ChooseControlledOrReveal { subtype })
 }
 
 fn parse_characteristic_conversion_cost(tokens: &[OwnedLexToken]) -> Option<Result<ActivationCostSegmentCst, CardTextError>> {
@@ -201,6 +212,7 @@ fn parse_activation_cost_segment_tokens(
         Ok(None) => {},
     }
     if render_token_slice(tokens).trim().eq_ignore_ascii_case("Choose to have this creature not untap during your next untap step") {
+        crate::word_claims::claim_tokens(tokens);
         return Some(Ok(ActivationCostSegmentCst::ExertSelf { display_text: render_token_slice(tokens).trim().to_owned(), descriptive: true }));
     }
     if let Some(payment) = parse_controlled_or_revealed_payment(tokens) { return Some(Ok(payment)); }

@@ -8797,8 +8797,11 @@ pub fn parse_enter_as_copy_as_enters_line(
             };
             let filter = parse_object_filter(filter_tokens, false)?;
             let named_copy_subject = named_subject_tokens.map(|subject_tokens| {
-                parser_token_word_refs(subject_tokens)
-                    .into_iter()
+                // The copy exception reader binds this identifier as the
+                // entering permanent, separately from the copied filter.
+                let words = parser_token_word_refs(subject_tokens);
+                crate::word_claims::read_card_alias(&words);
+                words.into_iter()
                     .map(|word| {
                         let mut chars = word.chars();
                         match chars.next() {

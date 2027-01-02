@@ -479,6 +479,7 @@ pub fn parse_copy_spell_clause(
     fn parse_copy_for_each_count(tokens: &[OwnedLexToken]) -> Result<Value, CardTextError> {
         if matches!(crate::lexer::parser_token_word_refs(tokens).as_slice(),
             ["time", "this", "spell's" | "spells", "additional", "cost", "was", "paid"]) {
+            crate::word_claims::claim_tokens(tokens);
             return Ok(Value::TimesPaidLabel(ironsmith_core::OptionalCostRef::from("Additional")));
         }
         let words = crate::lexer::token_word_refs(tokens);

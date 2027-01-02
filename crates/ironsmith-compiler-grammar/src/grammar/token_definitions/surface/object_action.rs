@@ -256,7 +256,13 @@ pub fn parse_token_definition_shape_tokens(
             if !ironsmith_core::SubtypeFamily::Planeswalker.all_subtypes().contains(&subtype) { return None; }
             subtypes.push(subtype);
         }
-        let loyalty = outer_words.windows(2).find_map(|pair| (pair[1] == "loyalty").then(|| pair[0].parse::<u32>().ok()).flatten()).unwrap_or(0);
+        reads("planeswalker");
+        let loyalty = outer_words.windows(2).find_map(|pair| {
+            if pair[1] != "loyalty" { return None; }
+            let amount = pair[0].parse::<u32>().ok()?;
+            crate::word_claims::claim_words(pair);
+            Some(amount)
+        }).unwrap_or(0);
         let name = named_card.clone().unwrap_or_else(|| {
             let name = subtypes.iter().map(ToString::to_string).collect::<Vec<_>>().join(" ");
             if name.is_empty() { "Planeswalker Token".into() } else { format!("{name} Token") }

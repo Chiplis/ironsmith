@@ -161,6 +161,11 @@ pub fn parse_modal_header(
     let choose_spec = if let Some(spec) = opponent_choose_spec {
         spec
     } else if spree || tiered {
+        if descriptive_mode_costs {
+            // Both prose forms match the complete header, including the
+            // number of mode payments the caster may choose.
+            crate::word_claims::claim_words(&words);
+        }
         ModalHeaderChooseSpec {
             choose_idx: 0,
             min: Value::Fixed(1),

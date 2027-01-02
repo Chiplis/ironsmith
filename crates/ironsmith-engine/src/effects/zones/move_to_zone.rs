@@ -31,6 +31,25 @@ pub type LibraryPlacementOrder = ironsmith_core::LibraryPlacementOrder;
 pub type MoveToZoneAttackTargetMode = ironsmith_core::MoveToZoneAttackTargetMode;
 pub type MoveToZoneEffect = ironsmith_core::MoveToZoneEffect<crate::continuous::Modification>;
 
+fn library_visibility(
+    game: &GameState,
+    ctx: &ExecutionContext,
+    target: &ChooseSpec,
+    snapshot: &ObjectSnapshot,
+) -> super::LibraryArrivalVisibility {
+    let mut visibility = super::LibraryArrivalVisibility::capture(game, snapshot);
+    // A searcher can identify the cards they picked without knowing their
+    // library positions. Carry that private look only for the tagged set,
+    // never for a blind move of cards from the top or bottom.
+    if snapshot.zone == Zone::Library
+        && matches!(target.base(), ChooseSpec::Tagged(_))
+        && let Some(viewers) = ctx.face_down_exile_viewers_for(snapshot.object_id)
+    {
+        visibility.viewers.extend(viewers.iter().copied());
+    }
+    visibility
+}
+
 fn order_library_move_objects(
     game: &GameState,
     ctx: &mut ExecutionContext,
@@ -1214,7 +1233,7 @@ impl SharedLookbackExecute for MoveToZoneEffect {
         {
             let before: std::collections::HashMap<_, _> = object_ids.iter().filter_map(|&id| {
                 let snapshot = ObjectSnapshot::from_object_id(game, id)?;
-                Some((id, super::LibraryArrivalVisibility::capture(game, &snapshot)))
+                Some((id, library_visibility(game, ctx, &self.target, &snapshot)))
             }).collect();
             let visibility = before.iter().map(|(&id, entry)| (id, entry)).collect();
             object_ids = order_library_move_objects(game, ctx, object_ids, order, self.to_top, false, &visibility)?;
@@ -1330,7 +1349,7 @@ impl SharedLookbackExecute for MoveToZoneEffect {
         };
         let original_visibility: std::collections::HashMap<_, _> = if orders_library {
             original_snapshots.iter().map(|(&id, snapshot)| {
-                (id, super::LibraryArrivalVisibility::capture(game, snapshot))
+                (id, library_visibility(game, ctx, &self.target, snapshot))
             }).collect()
         } else { Default::default() };
         let destinations = if let Some(prepared) = &prepared {

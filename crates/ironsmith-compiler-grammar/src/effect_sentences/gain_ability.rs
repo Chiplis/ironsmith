@@ -2989,8 +2989,15 @@ pub fn parse_simple_ability_modifier_clause(
 }
 
 fn subject_has_creature_type_choice(tokens: &[OwnedLexToken]) -> bool {
-    let words = crate::lexer::token_word_refs(tokens);
-    crate::word_primitives::sequence_occurs(&words, &["creature", "type", "of", "your", "choice"])
+    // The choice belongs to the compound modifier, including the "of"
+    // connecting the creature set to the chosen type.
+    let Some(range) =
+        crate::grammar::effects::combat_damage_family_shapes::inline_choice_range(tokens)
+    else {
+        return false;
+    };
+    crate::word_claims::claim_tokens(&tokens[range]);
+    true
 }
 
 fn patch_creature_type_choice_effect(effect: &mut EffectAst) -> bool {

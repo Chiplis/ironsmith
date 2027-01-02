@@ -447,13 +447,17 @@ const CHAIN_COMPOSITION: &[Reading] = &[
     Reading {
         id: RuleId::new("explicit-comma-then-boundary"),
         head: HeadDiscriminator::Any,
-        admits: |_| true,
+        // A complete ", then" chain owns its continuation. Only split a
+        // boundary here if the chain reader did not account for it.
+        admits: |input| !input.claimed_by("comma-then-chain"),
         read: |input| input.outcome(read_explicit_comma_then_boundary(input)),
     },
     Reading {
         id: RuleId::new("coordinated-and-segments"),
         head: HeadDiscriminator::Any,
-        admits: |_| true,
+        // In "<player> may A and B" the choice scopes both actions.
+        // Splitting at "and" here would make B mandatory.
+        admits: |input| !input.claimed_by("player-may"),
         read: |input| input.outcome(read_coordinated_and_segments(input)),
     },
 ];

@@ -2,13 +2,17 @@
 //! identity. Recognized official shorthand is expanded to its full rules;
 //! arbitrary custom prose retains its literal meaning.
 use super::*;
+use crate::word_claims::{claim_tokens, claim_words};
 
 fn source(words: &[&str]) -> bool {
-    crate::util::is_source_reference_words(words) || words == ["it"]
+    crate::util::is_source_reference_words(words)
+        || crate::word_primitives::parse_sequence_complete(words, &["it"])
 }
 
 /// A reminder definition reads its words only when it owns the line: the
 /// shape probes below run against every static candidate line.
+/// Only closed productions claim their whole spelling. Where the frame has
+/// a filter, cost, or granted ability, leave that operand to its own reader.
 pub(super) fn parse(tokens: &[OwnedLexToken]) -> Option<Vec<StaticAbilityAst>> {
     crate::word_claims::speculative_keep_if(|| parse_owned(tokens), Option::is_some)
 }
@@ -28,7 +32,7 @@ fn parse_owned(tokens: &[OwnedLexToken]) -> Option<Vec<StaticAbilityAst>> {
                 if let (Some(from),Some(as_though))=(zone(from),zone(to)) {
                     if as_though!=ironsmith_core::Zone::Hand {return None;}
                     if !designation.is_empty() && designation.split_whitespace().all(|word|word.chars().all(|ch|ch.is_ascii_alphabetic()||ch=='-'||ch=='\'')) {
-                        crate::word_claims::claim_tokens(tokens);
+                        claim_tokens(tokens);
                         let mut filter=crate::target::ObjectFilter::default();filter.owner=Some(crate::target::PlayerFilter::You);filter.zone=Some(from);
                         return Some(vec![StaticAbilityAst::Static(StaticAbility {
                             id:None,label:rendered.clone(),payload:ironsmith_core::StaticAbilityPayload::ActivateAbilitiesAsThoughZone {
@@ -55,13 +59,20 @@ fn parse_owned(tokens: &[OwnedLexToken]) -> Option<Vec<StaticAbilityAst>> {
         };
         let mut ability = StaticAbility::enlist_attack(trigger, rendered.clone());
         ability.id = None;
+        claim_tokens(tokens);
         return Some(vec![StaticAbilityAst::Static(ability)]);
     }
     let lower = rendered.to_ascii_lowercase();
     if let Some(rest) = lower.strip_prefix("before the game begins, you may reveal this card from outside the game as your chosen companion if ")
-        && let Some(condition) = rest.strip_suffix(". once during the game, during a main phase of your turn while you have priority and the stack is empty, you may pay {3} to put your chosen companion into your hand. this is a special action that doesn't use the stack") {
-        let condition_tokens = crate::lexer::lex_line(condition, 0).ok()?;
-        let condition = crate::grammar::keyword_static_lines::parse_companion_deck_condition_tokens(&condition_tokens)?;
+        && rest.ends_with(". once during the game, during a main phase of your turn while you have priority and the stack is empty, you may pay {3} to put your chosen companion into your hand. this is a special action that doesn't use the stack") {
+        let sentences = crate::lexer::split_lexed_sentences(tokens);
+        let [first, payment, action] = sentences.as_slice() else { return None };
+        let start = first.iter().position(|token| token.matches_word("if"))? + 1;
+        let condition_tokens = &first[start..];
+        let condition = crate::grammar::keyword_static_lines::parse_companion_deck_condition_tokens(condition_tokens)?;
+        claim_tokens(&first[..start]);
+        claim_tokens(payment);
+        claim_tokens(action);
         let mut ability = StaticAbility::companion(condition, rendered.clone());
         ability.id = Some(ironsmith_core::StaticAbilityId::KeywordMarker);
         return Some(vec![StaticAbilityAst::Static(ability)]);
@@ -71,6 +82,7 @@ fn parse_owned(tokens: &[OwnedLexToken]) -> Option<Vec<StaticAbilityAst>> {
     for color in ["w", "u", "b", "r", "g"] {
         let expected = format!("{{{color}/p}}canbepaidwith{{{color}}}or2life.foreach{{{color}/p}}paidwithlife,thisplaneswalkerenterswithtwofewerloyaltycounters");
         if compact_reminder.trim_end_matches('.') == expected {
+            claim_tokens(tokens);
             return Some(vec![StaticAbilityAst::Static(StaticAbility::keyword_marker("For each Phyrexian mana symbol paid with life, this planeswalker enters with two fewer loyalty counters."))]);
         }
     }
@@ -88,10 +100,19 @@ fn parse_owned(tokens: &[OwnedLexToken]) -> Option<Vec<StaticAbilityAst>> {
             if let Some(price) = second.trim_end_matches('.').strip_prefix("turn it face up any time for ") {
                 let counter_tail = " and put a +1/+1 counter on it";
                 let counter = price.ends_with(counter_tail);
-                let price = price.strip_suffix(counter_tail).unwrap_or(price);
+                let second = crate::util::trim_edge_punctuation_tokens(sentences[1]);
+                let price_start = second.iter().position(|token| token.matches_word("for"))? + 1;
+                let price_end = if counter {
+                    second.iter().rposition(|token| token.matches_word("and"))?
+                } else {
+                    second.len()
+                };
                 if !ward || !counter {
-                    let cost_tokens = crate::lexer::lex_line(price, 0).ok()?;
-                    let cost = crate::activation_and_restrictions::parse_compiler_activation_cost(&cost_tokens).ok()?;
+                    let cost_tokens = second.get(price_start..price_end)?;
+                    let cost = crate::activation_and_restrictions::parse_compiler_activation_cost(cost_tokens).ok()?;
+                    claim_tokens(sentences[0]);
+                    claim_tokens(&second[..price_start]);
+                    claim_tokens(&second[price_end..]);
                     let mut ability = if ward { StaticAbility::disguise(cost) } else if counter { StaticAbility::megamorph(cost) } else { StaticAbility::morph(cost) };
                     ability.id = None; ability.label = rendered.clone();
                     return Some(vec![StaticAbilityAst::Static(ability)]);
@@ -111,12 +132,15 @@ fn parse_owned(tokens: &[OwnedLexToken]) -> Option<Vec<StaticAbilityAst>> {
         let color_quality = quality.iter().filter(|word| **word != "or")
             .try_for_each(|word| { colors = colors.union(crate::util::parse_color(word)?); Some(()) });
         let protection = if color_quality.is_some() && !colors.is_empty() {
+            claim_words(quality);
             StaticAbility::protection(crate::ability::ProtectionFrom::Color(colors))
         } else {
-            let tokens = crate::lexer::lex_line(&format!("protection from {}", quality.join(" ")), 0).ok()?;
+            let mut tokens = crate::lexer::synthetic_word_tokens(["protection", "from"]);
+            tokens.extend(crate::lexer::synthetic_word_tokens(quality.iter().copied()));
             let [action] = <[_; 1]>::try_from(crate::clause_support::parse_protection_chain(&tokens)?).ok()?;
             crate::static_ability_helpers::static_ability_for_keyword_action(action)?
         };
+        claim_words(&words[..words.len() - quality.len()]);
         let mut ability = protection;
         ability.id = None;
         ability.label = format!("This creature can't be blocked, targeted, dealt damage, enchanted, equipped, or fortified by anything {}.", quality.join(" "));
@@ -125,6 +149,7 @@ fn parse_owned(tokens: &[OwnedLexToken]) -> Option<Vec<StaticAbilityAst>> {
 
 
     if ironsmith_core::keyword_marker_mechanic(&rendered) == Some(ironsmith_core::KeywordMarkerMechanic::EntryCountersFromSpentColors) {
+        claim_tokens(tokens);
         return Some(vec![
             StaticAbilityAst::Static(StaticAbility::keyword_marker(rendered)),
             StaticAbilityAst::Static(StaticAbility::enters_with_counters_value(
@@ -132,12 +157,12 @@ fn parse_owned(tokens: &[OwnedLexToken]) -> Option<Vec<StaticAbilityAst>> {
         ]);
     }
     if matches!(ironsmith_core::keyword_marker_mechanic(&rendered), Some(ironsmith_core::KeywordMarkerMechanic::PrecombatLoreProgression { .. } | ironsmith_core::KeywordMarkerMechanic::ClassTriggerChoiceAdjustment { .. } | ironsmith_core::KeywordMarkerMechanic::ClassTriggerMultiplication { .. } | ironsmith_core::KeywordMarkerMechanic::FinalChapterResolutionRemovesCounters { .. } | ironsmith_core::KeywordMarkerMechanic::RevealSharedTypesForEntryCounters { .. } | ironsmith_core::KeywordMarkerMechanic::CastBothSplitHalvesFromHand | ironsmith_core::KeywordMarkerMechanic::LinkOnGraveyardArrival | ironsmith_core::KeywordMarkerMechanic::RecurringCopyOnFirstNameResolution | ironsmith_core::KeywordMarkerMechanic::EntryCountersAndFollowingAbilities { .. } | ironsmith_core::KeywordMarkerMechanic::CombatBandsAndDamageChoice | ironsmith_core::KeywordMarkerMechanic::AssignCreatureSectors | ironsmith_core::KeywordMarkerMechanic::InitializeControllerSpeed | ironsmith_core::KeywordMarkerMechanic::ChooseSagaEntryChapter | ironsmith_core::KeywordMarkerMechanic::AnotherPlayerPaysGeneric | ironsmith_core::KeywordMarkerMechanic::DayNightTransformDefinition { .. } | ironsmith_core::KeywordMarkerMechanic::EntryLoyaltyReductionPerLifePip | ironsmith_core::KeywordMarkerMechanic::ExileOnStackExitIfCastFrom { .. } | ironsmith_core::KeywordMarkerMechanic::PermanentCountGrantsDesignation { .. } | ironsmith_core::KeywordMarkerMechanic::AttachWhileCreature | ironsmith_core::KeywordMarkerMechanic::DestroyAttachmentInstead)) {
-        crate::word_claims::claim_tokens(tokens);
-        crate::word_claims::claim_tokens(tokens);
+        claim_tokens(tokens);
         return Some(vec![StaticAbilityAst::Static(StaticAbility::keyword_marker(rendered))]);
     }
 
     if matches!(words.as_slice(), ["while", "attached", "this", "isn't" | "isnt", "a", "creature"]) {
+        claim_tokens(tokens);
         return Some(vec![StaticAbilityAst::Static(StaticAbility::remove_card_types(
             ObjectFilter::source(), vec![crate::types::CardType::Creature], Some(PredicateAst::AttachedToSourceMatches(ObjectFilter::default())),
         ))]);
@@ -148,6 +173,7 @@ fn parse_owned(tokens: &[OwnedLexToken]) -> Option<Vec<StaticAbilityAst>> {
         | ["this", "creature", "can", "deal", "excess", "combat", "damage", "to", "the", "player", "or", "planeswalker", "it's" | "its", "attacking"])
     {
         let through_planeswalkers = words.contains(&"controller");
+        claim_tokens(tokens);
         return Some(vec![StaticAbilityAst::Static(StaticAbility::keyword_marker(
             if through_planeswalkers {
                 "This creature can deal excess combat damage to the controller of the planeswalker it's attacking."
@@ -176,6 +202,7 @@ fn parse_owned(tokens: &[OwnedLexToken]) -> Option<Vec<StaticAbilityAst>> {
                 blockers: excluded, attacker: ObjectFilter::source(),
             },
         ];
+        claim_tokens(&tokens[..can + 7]);
         return Some(vec![StaticAbilityAst::Static(StaticAbility::restrictions(
             restrictions, crate::lexer::render_token_slice(tokens),
         ))]);
@@ -197,6 +224,7 @@ fn parse_owned(tokens: &[OwnedLexToken]) -> Option<Vec<StaticAbilityAst>> {
             if words[3..is] == ["this", "vehicle"] && descriptors == ["creature"] {
                 types.insert(0, crate::types::CardType::Artifact);
             }
+            claim_tokens(tokens);
             return Some(vec![StaticAbilityAst::ConditionalStaticAbility {
                 ability: Box::new(StaticAbilityAst::Static(StaticAbility::add_card_types(ObjectFilter::source(), types))),
                 condition: crate::cards::builders::PredicateAst::ActivationTiming(crate::ability::ActivationTiming::DuringYourTurn),
@@ -219,6 +247,7 @@ fn parse_owned(tokens: &[OwnedLexToken]) -> Option<Vec<StaticAbilityAst>> {
         if normalized(&rendered).trim_end_matches('.') == normalized(&expected).trim_end_matches('.')
             || normalized(&rendered).trim_end_matches('.') == normalized(body).trim_end_matches('.')
         {
+            claim_tokens(tokens);
             return Some(vec![StaticAbilityAst::Static(StaticAbility::keyword_marker(body))]);
         }
     }
@@ -235,6 +264,7 @@ fn parse_owned(tokens: &[OwnedLexToken]) -> Option<Vec<StaticAbilityAst>> {
             && (sentences.len() == 1 || (sentences.len() == 2
                 && crate::lexer::token_word_refs(sentences[1]) == ["a", "player", "with", "ten", "or", "more", "poison", "counters", "loses", "the", "game"]))
         {
+            claim_tokens(tokens);
             return Some(vec![StaticAbilityAst::Static(StaticAbility::keyword_marker(
                 format!("Players dealt combat damage by this creature also get {amount} poison counters."),
             ))]);
@@ -248,6 +278,7 @@ fn parse_owned(tokens: &[OwnedLexToken]) -> Option<Vec<StaticAbilityAst>> {
                 && matches!(crate::lexer::token_word_refs(sentences[1]).as_slice(),
                     ["while", "it's" | "its", "phased", "out", "it's" | "its", "treated", "as", "though", "it", "doesn't" | "doesnt", "exist"])))
         {
+            claim_tokens(tokens);
             return Some(vec![StaticAbilityAst::Static(StaticAbility::keyword_marker(
                 "This phases in or out before you untap during each of your untap steps.",
             ))]);
@@ -273,6 +304,9 @@ fn parse_owned(tokens: &[OwnedLexToken]) -> Option<Vec<StaticAbilityAst>> {
             let filter = parse_object_filter_lexed(&first[1..end], false).ok()?;
             // CR 702.5's casting/entry shorthand also defines the ongoing
             // attachment restriction. Preserve the entire authored filter.
+            claim_tokens(&first[..1]);
+            claim_tokens(&first[end..]);
+            claim_tokens(sentences[1]);
             return Some(vec![StaticAbilityAst::AttachmentRestriction {
                 filter: filter.into(), display: crate::lexer::render_token_slice(tokens),
             }]);
@@ -293,6 +327,7 @@ fn parse_owned(tokens: &[OwnedLexToken]) -> Option<Vec<StaticAbilityAst>> {
             rendered == "if its toughness is 0 or less, it's still put into its owner's graveyard"
         };
         if immunity && (sentences.len() == 1 || ordinary_zero_toughness) {
+            claim_tokens(tokens);
             return Some(vec![StaticAbilityAst::Static(StaticAbility::keyword_marker("This permanent cannot be destroyed."))]);
         }
     }
@@ -300,6 +335,7 @@ fn parse_owned(tokens: &[OwnedLexToken]) -> Option<Vec<StaticAbilityAst>> {
         && source(subject)
         && words.len() == tokens.len()
     {
+        claim_tokens(tokens);
         return Some(vec![StaticAbilityAst::Static(StaticAbility::new(
             crate::static_abilities::StaticAbilityId::CanBlockFlying,
         ))]);
@@ -313,6 +349,7 @@ fn parse_owned(tokens: &[OwnedLexToken]) -> Option<Vec<StaticAbilityAst>> {
         let normalized = tail.to_ascii_lowercase();
         let base = "deals damage to creatures in the form of -1/-1 counters";
         if normalized == base || normalized == format!("{base} and to players in the form of poison counters") {
+            claim_tokens(tokens);
             return Some(vec![StaticAbilityAst::Static(StaticAbility::keyword_marker(&format!("This {normalized}.")))]);
         }
     }
@@ -335,6 +372,7 @@ fn parse_owned(tokens: &[OwnedLexToken]) -> Option<Vec<StaticAbilityAst>> {
         ] = words.as_slice()
             && (source(subject) || subject == &["this"])
         {
+            claim_tokens(tokens);
             return Some(vec![StaticAbilityAst::Static(
                 StaticAbility::keyword_marker(
                     "Any amount of damage this deals to a creature is enough to destroy it.",
@@ -357,6 +395,7 @@ fn parse_owned(tokens: &[OwnedLexToken]) -> Option<Vec<StaticAbilityAst>> {
         ] = words.as_slice()
             && source(subject)
         {
+            claim_tokens(tokens);
             return Some(vec![StaticAbilityAst::Static(
                 StaticAbility::keyword_marker(
                     "Damage dealt by this creature also causes you to gain that much life.",
@@ -376,6 +415,7 @@ fn parse_owned(tokens: &[OwnedLexToken]) -> Option<Vec<StaticAbilityAst>> {
         ] = words.as_slice()
             && source(subject)
         {
+            claim_tokens(tokens);
             return Some(vec![StaticAbilityAst::Static(
                 StaticAbility::keyword_marker(
                     "This creature deals combat damage before creatures without first strike.",
@@ -394,6 +434,7 @@ fn parse_owned(tokens: &[OwnedLexToken]) -> Option<Vec<StaticAbilityAst>> {
         ] = words.as_slice()
             && source(subject)
         {
+            claim_tokens(tokens);
             return Some(vec![StaticAbilityAst::Static(
                 StaticAbility::keyword_marker(
                     "This creature deals both first-strike and regular combat damage.",
@@ -419,6 +460,7 @@ fn parse_owned(tokens: &[OwnedLexToken]) -> Option<Vec<StaticAbilityAst>> {
                 "instant"
             ]
         ) {
+            claim_tokens(tokens);
             return Some(vec![StaticAbilityAst::Static(
                 StaticAbility::keyword_marker(
                     "You may cast this spell any time you could cast an instant.",
@@ -437,6 +479,7 @@ fn parse_owned(tokens: &[OwnedLexToken]) -> Option<Vec<StaticAbilityAst>> {
         && source(subject)
         && words.len() == tokens.len()
     {
+        claim_tokens(tokens);
         return Some(vec![StaticAbilityAst::Static(
             StaticAbility::keyword_marker("Attacking doesn't cause this creature to tap."),
         )]);
@@ -494,6 +537,7 @@ fn parse_owned(tokens: &[OwnedLexToken]) -> Option<Vec<StaticAbilityAst>> {
             ),
         ));
     }
+    claim_tokens(tokens);
     Some(abilities)
 }
 
@@ -517,6 +561,8 @@ fn parse_entry_counter_or_ability(tokens: &[OwnedLexToken]) -> Option<Vec<Static
         super::parse_static_ability_ast_line_lexed(ability_tokens).ok().flatten()
             .map(|abilities| abilities.into_iter().map(|ability| GrantedAbilityAst::StaticAbility(Box::new(ability))).collect())
     })?;
+    claim_words(&words[..start]);
+    claim_words(&words[counter..counter + 2]);
     let modes = vec![
         ChooseOneModeAst { description: format!("Put a {} counter on this permanent", counter_type.description()), effects: vec![EffectAst::subject_verb_put_counters(counter_type, crate::effect::Value::Fixed(1), TargetAst::Source(None), None, false)] },
         ChooseOneModeAst { description: format!("Gain {}", crate::lexer::render_token_slice(ability_tokens)), effects: vec![EffectAst::subject_verb_grant_abilities_to_target(TargetAst::Source(None), granted, crate::effect::Until::Forever)] },
@@ -525,4 +571,34 @@ fn parse_entry_counter_or_ability(tokens: &[OwnedLexToken]) -> Option<Vec<Static
         vec![EffectAst::ObjectChoices(ObjectChoiceEffectAst::ChooseOneOf { chooser: PlayerFilter::You, modes })].into(),
         crate::lexer::render_token_slice(&tokens[..view.token_start_indices()[enters]]), false, false, None,
     ))])
+}
+
+#[cfg(test)]
+mod coverage_tests {
+    use super::parse;
+    use crate::word_claims::{scoped, unclaimed_words};
+
+    #[test]
+    fn reminder_readers_claim_only_the_complete_definition() {
+        let valid = "This creature can attack and {T} as soon as it comes under your control.";
+        let tokens = crate::lexer::lex_line(valid, 7).unwrap();
+        let (reading, claims) = scoped(|| parse(&tokens));
+        assert!(reading.is_some());
+        assert!(unclaimed_words(&tokens, &claims).is_empty());
+
+        for line in [
+            "This creature can attack and {T} as soon as it comes under your control secretly.",
+            "This creature can secretly block creatures with flying.",
+            "Target a blorp creature as you cast this. This card enters attached to that creature.",
+            "This creature can block or be blocked by only blorp creatures with vigilance.",
+        ] {
+            let tokens = crate::lexer::lex_line(line, 7).unwrap();
+            let (_, claims) = scoped(|| parse(&tokens));
+            let unread = unclaimed_words(&tokens, &claims);
+            assert!(
+                unread.contains(&"secretly") || unread.contains(&"blorp"),
+                "the reminder must leave the unknown modifier unread in {line}"
+            );
+        }
+    }
 }

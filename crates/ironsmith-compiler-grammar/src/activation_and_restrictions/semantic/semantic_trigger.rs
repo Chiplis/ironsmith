@@ -855,15 +855,18 @@ pub(super) fn parse_trigger_clause_lexed_unstacked(
                 let filter_tokens = &filter_tokens[..envelope.end];
                 // "a spell using teamwork" (Virtual Assistant): the spell was
                 // cast with its Teamwork optional cost paid.
-                let using_teamwork = crate::lexer::parser_token_word_refs(filter_tokens)
-                    .ends_with(&["using", "teamwork"]);
+                let payment = match crate::lexer::parser_token_word_refs(filter_tokens).as_slice() {
+                    [.., "using", "teamwork"] => Some("teamwork"),
+                    [.., "using", "convoke"] => Some(ironsmith_core::keyword_forms::CONVOKE_PAYMENT),
+                    _ => None,
+                };
                 // Read the receipt first, so words in its name cannot add a
                 // modal or kicked condition to the cast event.
                 let using_custom = filter_tokens.iter().rposition(|t| t.matches_word("using")).and_then(|start| {
                     crate::custom_identity_filters::bare_payment_name(&filter_tokens[start + 1..])
                         .map(|name| (start, name))
                 });
-                let filter_tokens = if using_teamwork {
+                let filter_tokens = if payment.is_some() {
                     let split = filter_tokens.len().saturating_sub(2);
                     crate::word_claims::claim_tokens(&filter_tokens[split..]);
                     &filter_tokens[..split]
@@ -932,7 +935,7 @@ pub(super) fn parse_trigger_clause_lexed_unstacked(
                 // "a spell" once the marker words are stripped; the marker
                 // still needs a filter to live on (an unqualified spell
                 // trigger has none).
-                if filter_tokens.is_empty() || (is_unqualified_spell && !modal && !using_teamwork && using_custom.is_none()) {
+                if filter_tokens.is_empty() || (is_unqualified_spell && !modal && payment.is_none() && using_custom.is_none()) {
                     return Ok(None);
                 }
                 // "a kicked spell" (Vine Gecko): the kicked marker is added
@@ -958,8 +961,8 @@ pub(super) fn parse_trigger_clause_lexed_unstacked(
                         {
                             filter.ability_markers.push(crate::keyword_forms::KICKED.to_string());
                         }
-                        if using_teamwork {
-                            filter.ability_markers.push("teamwork".to_string());
+                        if let Some(marker) = payment {
+                            filter.ability_markers.push(marker.to_string());
                         }
                         if let Some((_, keyword)) = using_custom {
                             filter.ability_markers.push(format!("using {keyword}"));
@@ -2417,6 +2420,7 @@ pub(super) fn parse_trigger_clause_lexed_unstacked(
         && let Some(boast_token) = trigger_word_token_start(tokens, words.len() - 1)
         && let Ok(filter) = parse_object_filter_lexed(&tokens[..boast_token], false)
     {
+        crate::word_claims::claim_words(&words[words.len() - 1..]);
         return Ok(TriggerSpec::AbilityActivated {
             activator: PlayerFilter::Any,
             filter: filter.with_ability_marker("boast"),

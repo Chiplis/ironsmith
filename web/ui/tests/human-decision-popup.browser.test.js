@@ -65,6 +65,23 @@ test(
         "when the legend disappears the whole strip is available and the last card scrolls into view");
       await page.setViewportSize({ width: 1365, height: 594 });
 
+      await page.setViewportSize({ width: 1706, height: 800 });
+      await page.goto(base + "/tests/diagnostics-layout.html?kind=select_options&scenario=library-order");
+      await cards.last().waitFor();
+      const positions = () => cards.evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().toJSON()));
+      const wide = await positions();
+      assert.equal(wide.length, 5);
+      assert.ok(wide.every(rect => rect.top === wide[0].top), "five cards fit across the wide strip");
+      await page.setViewportSize({ width: 1365, height: 594 });
+      const narrow = await positions();
+      assert.ok(narrow.every(rect => Math.abs(rect.width - narrow[0].width) < 1),
+        "the last position keeps its column width");
+      await cards.last().locator(".decision-order-arrow").first().click();
+      await page.locator("[data-human-action-dock] .decision-main-button").click();
+      assert.deepEqual(await page.evaluate(() => window.__dispatched), {
+        type: "select_options", option_indices: [0, 1, 2, 4, 3],
+      });
+
       // Long lists use the entire strip before scrolling inside the same band.
       const checkStripWindow = async (kind) => {
         await page.goto(base + `/tests/diagnostics-layout.html?kind=${kind}`);

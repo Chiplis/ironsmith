@@ -389,45 +389,33 @@ pub fn parse_top_library_source(tokens: &[OwnedLexToken]) -> Option<CounterWordS
 
 pub fn parse_top_library_owner(tokens: &[OwnedLexToken]) -> Option<PlayerAst> {
     let words = TokenWordView::new(tokens).word_refs();
-    if find_phrase(
-        &words,
-        &[
+    let owners: &[(&[&[&str]], PlayerAst)] = &[
+        (&[
             &["of", "target", "opponent's", "library"],
             &["of", "target", "opponents'", "library"],
             &["of", "target", "opponent", "library"],
             &["of", "target", "opponents", "library"],
-        ],
-    )
-    .is_some()
-    {
-        return Some(PlayerAst::TargetOpponent);
-    }
-    if find_phrase(
-        &words,
-        &[
+        ], PlayerAst::TargetOpponent),
+        (&[
             &["of", "target", "player's", "library"],
             &["of", "target", "players'", "library"],
             &["of", "target", "player", "library"],
             &["of", "target", "players", "library"],
-        ],
-    )
-    .is_some()
-    {
-        return Some(PlayerAst::Target);
-    }
-    if find_phrase(
-        &words,
-        &[
+        ], PlayerAst::Target),
+        (&[
             &["of", "that", "player's", "library"],
             &["of", "that", "players", "library"],
             &["of", "their", "library"],
-        ],
-    )
-    .is_some()
-    {
-        return Some(PlayerAst::That);
-    }
-    find_phrase(&words, &[&["of", "your", "library"]]).map(|_| PlayerAst::You)
+        ], PlayerAst::That),
+        (&[&["of", "your", "library"]], PlayerAst::You),
+    ];
+    owners.iter().find_map(|&(alternatives, player)| {
+        // find_phrase probes with lookahead. Commit the matched possessive
+        // phrase when binding the owner of the revealed library.
+        let span = find_phrase(&words, alternatives)?;
+        crate::word_claims::claim_words(&words[span.start..span.end]);
+        Some(player)
+    })
 }
 
 pub fn parse_library_tail(tokens: &[OwnedLexToken]) -> Option<CounterWordSpan> {

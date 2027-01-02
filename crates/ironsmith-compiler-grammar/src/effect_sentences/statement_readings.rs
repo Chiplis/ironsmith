@@ -68,6 +68,9 @@ const STATEMENT_READINGS: &[Reading] = &[
             let words = crate::lexer::token_word_refs(input.sentence);
             let words = words.strip_prefix(&["you", "may"]).unwrap_or(&words);
             let matches = matches!(words, ["exchange", "this", "aura" | "permanent", "with", "an", "aura", "card", "in", "your", "hand"]);
+            if matches {
+                crate::word_claims::claim_tokens(input.sentence);
+            }
             input.outcome(Ok(matches.then(|| vec![EffectAst::subject_verb(crate::cards::builders::SubjectVerbRoleAst::Actor, crate::cards::builders::PlayerAst::You,
                 crate::cards::builders::SubjectVerbActionAst::ZoneMoves(crate::cards::builders::ZoneMoveActionAst::ExchangeSourceWithHandAura))])))
         },
@@ -118,6 +121,9 @@ const STATEMENT_READINGS: &[Reading] = &[
         read: |input| {
             let words = crate::lexer::token_word_refs(input.sentence);
             let matches = words == ["choose", "any", "number", "of", "permanents", "and/or", "players", "then", "give", "each", "another", "counter", "of", "each", "kind", "already", "there"];
+            if matches {
+                crate::word_claims::claim_words(&words);
+            }
             input.outcome(Ok(matches.then(|| vec![EffectAst::subject_verb(
                 crate::cards::builders::SubjectVerbRoleAst::Actor,
                 crate::cards::builders::PlayerAst::You,
@@ -2031,6 +2037,8 @@ fn read_optional_untap_and_block_source(tokens: &[OwnedLexToken]) -> Result<Opti
     let target = crate::util::parse_target_phrase(
         &tokens[view.token_start_indices()[3]..view.token_start_indices()[untap]],
     )?;
+    crate::word_claims::claim_tokens(&tokens[..view.token_start_indices()[3]]);
+    crate::word_claims::claim_tokens(&tokens[view.token_start_indices()[untap]..]);
     let tag = crate::tag::declared_key("reminder_required_blocker");
     // CR 702.39's printed shorthand describes one optional instruction. Its
     // full operation imposes the blocking requirement before untapping, and
@@ -2076,6 +2084,7 @@ fn read_counter_designation(tokens: &[OwnedLexToken]) -> Result<Option<Vec<Effec
             let crate::effect::Value::Fixed(amount) = amount else { continue; };
             CounterActionAst::PutCountersThenBecomeRenowned { amount: amount as u32 }
         };
+        crate::word_claims::claim_tokens(tokens);
         return Ok(Some(vec![EffectAst::subject_verb(SubjectVerbRoleAst::Actor, PlayerAst::You, SubjectVerbActionAst::Counters(action))]));
     }
     Ok(None)
@@ -2092,6 +2101,9 @@ fn read_retrieve_outside_or_rummage(tokens: &[OwnedLexToken]) -> Result<Option<V
     let filter = crate::grammar::filters::parse_object_filter_with_grammar_entrypoint_lexed(
         &tokens[view.token_start_indices()[3]..view.token_start_indices()[end]], false,
     )?;
+    // Only the envelope belongs here. The filter parser owns the card description.
+    crate::word_claims::claim_words(&words[..3]);
+    crate::word_claims::claim_words(&words[end..]);
     Ok(Some(vec![EffectAst::subject_verb(
         crate::cards::builders::SubjectVerbRoleAst::Actor, crate::cards::builders::PlayerAst::You,
         crate::cards::builders::SubjectVerbActionAst::Library(crate::cards::builders::LibraryActionAst::RetrieveOutsideOrRummage { filter }),
@@ -2106,6 +2118,7 @@ fn read_exile_graveyard_total_value(tokens: &[OwnedLexToken]) -> Result<Option<V
         if amount < 0 { return Ok(None); }
         crate::effect::Value::Fixed(amount)
     };
+    crate::word_claims::claim_tokens(tokens);
     Ok(Some(vec![EffectAst::subject_verb(
         crate::cards::builders::SubjectVerbRoleAst::Actor, crate::cards::builders::PlayerAst::You,
         crate::cards::builders::SubjectVerbActionAst::Library(crate::cards::builders::LibraryActionAst::ExileGraveyardForTotalManaValue { amount }),

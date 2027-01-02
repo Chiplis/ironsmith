@@ -110,10 +110,20 @@ mod tests {
                 false,
             )
         };
-        assert!(compile().is_ok(), "the default compile drops the unknown word");
-        let error = with_word_claim_enforcement(compile).expect_err("strict compile fails");
-        assert!(error.to_string().contains("does not read 'blorp'"), "{error}");
-        assert!(compile().is_ok(), "enforcement ends with the call");
+        // Default whole-line coverage includes filters. An explicit filter
+        // scope must still restore the caller's setting when it exits.
+        let check_rejection = || {
+            let error = compile().expect_err("unread filter word must fail compilation");
+            assert!(error.to_string().contains("does not read 'blorp'"), "{error}");
+        };
+        assert!(!ironsmith_compiler::word_claims::enforcement_requested());
+        check_rejection();
+        with_word_claim_enforcement(|| {
+            assert!(ironsmith_compiler::word_claims::enforcement_requested());
+            check_rejection();
+        });
+        assert!(!ironsmith_compiler::word_claims::enforcement_requested());
+        check_rejection();
     }
 }
 

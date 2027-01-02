@@ -1,6 +1,5 @@
 // Run with node scripts/bake-action-lights.mjs after changing the shaders.
-// Bake one cycle per sheet so overlapping, transformed cards share a texture
-// and the browser can draw the lights even without a live WebGL context.
+// Bake one cycle per sheet so the browser can draw the lights even without a live WebGL context.
 import { writeFile } from "node:fs/promises";
 import { chromium } from "playwright";
 
@@ -26,45 +25,6 @@ float bell(float x) { return exp(-x*x); }
 `;
 
 const lights = [
-  ["rim", 192, 252, `
-    // 150 x 210 card with 21 pixels of overscan on each side.
-    vec2 point = (uv - .5) * vec2(1.28, 1.68);
-    vec2 halfCard = vec2(.5, .7);
-    vec2 q = abs(point) - halfCard + .015;
-    float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - .015;
-    if (d < -.033 || d > .125) {
-      color = vec4(0.);
-      return;
-    }
-
-    // Measure clockwise from the top midpoint. Using perimeter distance
-    // keeps the crest moving at the same speed on long and short edges.
-    vec2 c = clamp(point, -halfCard, halfCard);
-    float along = q.x > q.y
-      ? (c.x > 0. ? 1.2 - c.y : 3.6 + c.y)
-      : (c.y > 0. ? c.x : 2.4 - c.x);
-    float angle = TAU * along / 4.8;
-    float phase = angle - t;
-    float crest = exp(18. * (cos(phase) - 1.));
-    float wake = exp(4. * (cos(phase + .55) - 1.));
-    float echo = exp(8. * (-cos(phase) - 1.));
-
-    // Wrap the noise around a circle so the flow joins across the start
-    // of the path. The outer filaments trail the faster inner current.
-    float h = max(d, 0.);
-    float swirl = angle * 5. - t * 2. + h * 8.;
-    vec2 p = (1.65 + h * 14.) * vec2(cos(swirl), sin(swirl));
-    p += .65 * noise(p * 1.8 + vec2(cos(t), sin(t)));
-    float n = .62 * noise(p) + .26 * noise(p * 2.4) + .12 * noise(p * 4.8);
-    float wisp = smoothstep(.28, .78, n - h * 2.2);
-    float energy = .14 + .72 * crest + .54 * wake + .37 * echo;
-    float halo = (.52 + 1.35 * wisp) * bell(h * 16.);
-    float core = bell(d * 75.);
-    float fade = smoothstep(-.033, 0., d) * (1. - smoothstep(.08, .125, d));
-    float light = min(1., energy * (halo + core * .6)) * fade;
-    vec3 flame = mix(vec3(.04,.39,1.), vec3(.15,.96,1.), wisp);
-    color = vec4(mix(flame, vec3(.94,1.,1.), min(1., core + crest * wisp)), light);
-  `, 8, 12],
   ["turn", 96, 60, `
     // Radial shafts above a horizontal glint. Leave the digits in shadow.
     vec2 p = (uv - vec2(.5,.27)) * vec2(1.6,1.);

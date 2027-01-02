@@ -298,9 +298,16 @@ pub fn parse_subtype_grant_verbs(tokens: &[OwnedLexToken]) -> Option<SubtypeGran
 pub fn parse_pay_life_etb_shape(tokens: &[OwnedLexToken]) -> Option<PayLifeEtbShape> {
     let pay = first_token_word(tokens, &["pay"])?;
     let prefix = &tokens[..pay.token];
+    // CR 700.15 permits the long form of the entry verb.
+    let entry = primitives::find_prefix(prefix, || {
+        (
+            alt((primitives::kw("enter"), primitives::kw("enters"))),
+            winnow::combinator::opt(primitives::phrase(&["the", "battlefield"])),
+        )
+    });
     Some(PayLifeEtbShape {
         pay,
-        saw_enter: first_token_word(prefix, &["enter", "enters"]).is_some(),
+        saw_enter: entry.is_some(),
         saw_may: first_token_word(prefix, &["may"]).is_some(),
     })
 }

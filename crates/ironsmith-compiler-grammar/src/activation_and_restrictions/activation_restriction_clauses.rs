@@ -1586,9 +1586,17 @@ pub fn parse_negated_object_restriction_clause(
     let (mut filter, mut target, ability_scope) =
         if let Some(parsed) = parse_activated_ability_subject(&subject_tokens)? {
             (parsed.filter, parsed.target, Some(parsed.scope))
-        } else if starts_with_target_indicator(&subject_tokens) {
+        } else if starts_with_target_indicator(&subject_tokens)
+            || crate::grammar::targets::parse_dynamic_target_count_prefix(&subject_tokens).is_some()
+        {
             let target = parse_target_phrase(&subject_tokens)?;
-            let mut filter = target_ast_to_object_filter(target.clone()).ok_or_else(|| {
+            // A count such as "up to that many" belongs to target selection.
+            // Keep it on the target, but derive the restriction from the object.
+            let subject = match &target {
+                TargetAst::WithCountValue(inner, ..) => inner.as_ref(),
+                _ => &target,
+            };
+            let mut filter = target_ast_to_object_filter(subject.clone()).ok_or_else(|| {
                 CardTextError::ParseError(format!(
                     "unsupported target restriction subject (clause: '{}')",
                     crate::lexer::token_word_refs(tokens).join(" ")

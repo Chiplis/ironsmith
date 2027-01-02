@@ -46,6 +46,9 @@ const PUT_ONTO_BATTLEFIELD_WITH_SOURCE_PHRASES: &[&[&str]] = &[
     // "if it wasn't put onto the battlefield with this ability" (Kodama of
     // the East Tree): the source's put-onto-battlefield provenance.
     &["put", "onto", "battlefield", "with", "this", "ability"],
+    // A normalized name reference can be bare "this". Prefer the
+    // longer printed type phrases above whenever present.
+    &["put", "onto", "battlefield", "with", "this"],
 ];
 // "the Borg assimilated with this Saga" (The Best of Both Worlds).
 const ASSIMILATED_WITH_SOURCE_PHRASES: &[&[&str]] = &[
@@ -1481,9 +1484,10 @@ pub(super) fn try_apply_put_onto_battlefield_with_source_clause(
     };
 
     filter.put_onto_battlefield_with_source = true;
-    filter.put_onto_battlefield_with_source_surface =
-        Some(crate::target::SourceReferenceSurface::ThisPermanentType(
-            this_source_noun_surface(phrase.last().copied().unwrap_or("permanent")),
+    filter.put_onto_battlefield_with_source_surface = phrase.last()
+        .filter(|noun| **noun != "this")
+        .map(|noun| crate::target::SourceReferenceSurface::ThisPermanentType(
+            this_source_noun_surface(noun),
         ));
     filter.zone = Some(Zone::Battlefield);
     crate::word_claims::claim_drained(all_words.drain(word_start..word_start + phrase.len()));

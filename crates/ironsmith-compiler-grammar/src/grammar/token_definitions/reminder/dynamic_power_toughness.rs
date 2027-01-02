@@ -235,6 +235,32 @@ fn parse_named_source_counter_dynamic_power_toughness(
             "to",
         ],
     )?;
+    let value = parse_named_source_counter_value(tokens, rhs)?;
+    claim_normalized_stat_sentence(tokens, words);
+    Some((value.clone(), value))
+}
+
+pub(crate) fn parse_separate_counter_stat_rules(
+    first: &[OwnedLexToken],
+    second: &[OwnedLexToken],
+) -> Option<(Value, Value)> {
+    fn stat(tokens: &[OwnedLexToken], stat: &str) -> Option<Value> {
+        let words = parser_token_word_refs(tokens);
+        let rhs = common::strip_phrase_prefix(&words, &["this", "tokens", stat, "is", "equal", "to"])?;
+        let value = parse_named_source_counter_value(tokens, rhs)?;
+        // The count reader owns the counter type. Read only the stat head
+        // and the count construction, leaving any extra modifiers visible.
+        crate::word_claims::claim_words(&words[..6]);
+        Some(value)
+    }
+
+    crate::word_claims::speculative_keep_if(
+        || Some((stat(first, "power")?, stat(second, "toughness")?)),
+        Option::is_some,
+    )
+}
+
+fn parse_named_source_counter_value(tokens: &[OwnedLexToken], rhs: &[&str]) -> Option<Value> {
     let descriptor = common::strip_phrase_prefix(rhs, &["the", "number", "of"])?;
     let counter_idx = crate::word_primitives::select_word_position(descriptor, |word| {
         matches!(word, "counter" | "counters")
@@ -263,6 +289,8 @@ fn parse_named_source_counter_dynamic_power_toughness(
     if !crate::lexer::is_bare_card_name_phrase(reference_tokens) {
         return None;
     }
+    crate::word_claims::claim_words(&rhs[..3]); // "the number of"
+    crate::word_claims::claim_words(&descriptor[counter_idx..]); // "counters on <name>"
     let surface = SourceReferenceSurface::FullName(crate::lexer::render_bare_card_name_surface(
         reference_tokens,
     ));
@@ -270,8 +298,7 @@ fn parse_named_source_counter_dynamic_power_toughness(
         Box::new(crate::util::source_choose_spec_for_surface(surface)),
         Some(counter_type),
     );
-    claim_normalized_stat_sentence(tokens, words);
-    Some((value.clone(), value))
+    Some(value)
 }
 
 /// Claim the authored words behind `words`, a [`normalized_reminder_words`]

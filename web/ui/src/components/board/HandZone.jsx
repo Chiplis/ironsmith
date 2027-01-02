@@ -9,6 +9,7 @@ import { useHover } from "@/context/HoverContext";
 import { useDragActions, useDragSession } from "@/context/DragContext";
 import useNewCards from "@/hooks/useNewCards";
 import useManabrewHandScale, {
+  isPortraitDesktop,
   MANABREW_HAND_CARD_BASE,
   MANABREW_HAND_FAN_PARAMS,
   useViewportHeight,
@@ -343,11 +344,16 @@ function buildHandRowStyles(layout, dims, activeIndex, isRoulette) {
     });
   }
 
+  // Stagger overlapping portrait cards so both rows expose their printed
+  // title bars. Keep the order and horizontal slots stable for navigation.
+  const stagger = dims.portrait && layout.length > 1 && spread < dims.cardW * 0.9;
   const flex = `0 0 ${dims.cardW}px`;
   const width = `${dims.cardW}px`;
   const height = `${dims.cardH}px`;
   return layout.map((card, index) => {
     const isActive = index === activeIndex;
+    const backRow = stagger && index % 2 === 0;
+    const drop = card.drop - (backRow ? dims.cardH * 0.44 : 0);
     const push = compressed ? compressed[index].x - card.x
       : !active || isActive ? 0 : index < activeIndex ? -leftPush : rightPush;
     const scale = compressed ? compressed[index].scale
@@ -357,7 +363,7 @@ function buildHandRowStyles(layout, dims, activeIndex, isRoulette) {
         flex, width, minWidth: width, maxWidth: width,
         height, minHeight: height, maxHeight: height,
         marginLeft: index === 0 ? "0px" : `${(spread - dims.cardW).toFixed(1)}px`,
-        zIndex: isActive ? HAND_SELECTED_LAYOUT_Z_INDEX : index + 2,
+        zIndex: isActive ? HAND_SELECTED_LAYOUT_Z_INDEX : index + 2 + (stagger && !backRow ? layout.length : 0),
         scrollSnapAlign: isRoulette ? "start" : undefined,
       },
       cardStyle: {
@@ -366,7 +372,7 @@ function buildHandRowStyles(layout, dims, activeIndex, isRoulette) {
         height: "100%", minHeight: "100%", maxHeight: "100%",
         "--card-rotate": `${card.rot.toFixed(2)}deg`,
         "--card-translate-x": `${push.toFixed(1)}px`,
-        "--card-translate-y": `${(isActive ? -dims.hoverLift : card.drop).toFixed(1)}px`,
+        "--card-translate-y": `${(isActive ? -dims.hoverLift : drop).toFixed(1)}px`,
         "--card-scale": String(scale),
       },
     };
@@ -878,7 +884,12 @@ export default function HandZone({
         localPreviewHeight / dimensions.cardH,
         (localPreviewHeight * 63 / 88) / dimensions.cardW
       );
-      return { ...dimensions, packWidth, hoverScale, centerShift };
+      const portrait = isPortraitDesktop(viewportWidth, viewportHeight);
+      return {
+        ...dimensions, packWidth, hoverScale, centerShift, portrait,
+        // Small portrait hands can fit side by side in a single row.
+        maxSpread: portrait ? dimensions.cardW : dimensions.maxSpread,
+      };
     }
     return dimensions;
   }, [handScale, viewportHeight, viewportWidth, layout, availableWidth, localPreviewHeight, playerRight, hasZoneGap]);

@@ -26,12 +26,26 @@ const REF_WIDTH = 1440;
 const MIN_SCALE = 0.65;
 const MAX_SCALE = 1.3;
 
+export function isPortraitDesktop(width, height) {
+  return width > 720 && height > width;
+}
+
+export function usePortraitDesktopHand() {
+  return useSyncExternalStore(subscribe,
+    () => isPortraitDesktop(window.innerWidth, window.innerHeight),
+    () => false);
+}
+
 function currentScale(fullscreen = false) {
   if (typeof window === "undefined") return 1;
   if (fullscreen) {
     return Math.max(MIN_SCALE, Math.min(1.5, (window.innerHeight - 80) / MANABREW_HAND_CARD_BASE.containerH, window.innerWidth / 700));
   }
-  const scale = window.innerWidth / REF_WIDTH;
+  // Tall desktop tables have room for larger cards. The fan still packs
+  // horizontally inside its lane, independently of card size.
+  const scale = isPortraitDesktop(window.innerWidth, window.innerHeight)
+    ? Math.min(window.innerHeight / REF_WIDTH, window.innerWidth / 900)
+    : window.innerWidth / REF_WIDTH;
   return Math.min(MAX_SCALE, Math.max(MIN_SCALE, scale));
 }
 
@@ -45,9 +59,7 @@ export default function useManabrewHandScale(fullscreen = false) {
   return useSyncExternalStore(subscribe, () => currentScale(fullscreen), () => 1);
 }
 
-// The resting fan is sized off the window's width alone, but the hover zoom is
-// also capped by its height, so that cap needs its own subscription to survive
-// a window that only got shorter.
+// The hover zoom needs the viewport height even when the resting scale is capped.
 export function useViewportHeight() {
   return useSyncExternalStore(
     subscribe,

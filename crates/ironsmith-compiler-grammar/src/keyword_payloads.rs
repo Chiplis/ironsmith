@@ -195,8 +195,32 @@ pub(super) fn parse_additional_cost(
         && let Some((entry, spell)) = rest.split_once(". if this is an instant or sorcery spell, if you paid that cost, ")
         && let Some(spell) = spell.trim_end_matches('.').strip_suffix(" before its other effects")
         && entry == spell {
-        let effect_tokens = crate::lexer::lex_line(entry, 0)?;
-        let effects = parse_effect_sentences_lexed(&effect_tokens)?;
+        // The two timing branches must specify the same benefit. Read
+        // each occurrence at its authored span, even though the program
+        // only needs one copy. The fixed frame was matched above.
+        let gate = ["if", "you", "paid", "that", "cost"];
+        let spell_branch = ["if", "this", "is", "an", "instant", "or", "sorcery", "spell"];
+        let Some(branch) = crate::lexer::find_token_word_sequence(full_tokens, &spell_branch) else {
+            return Ok(None);
+        };
+        let (permanent, nonpermanent) = full_tokens.split_at(branch);
+        let nonpermanent = crate::util::trim_edge_punctuation_tokens(nonpermanent);
+        let Some((_, entry_start)) = crate::lexer::find_token_word_sequence_span(permanent, &gate) else {
+            return Ok(None);
+        };
+        let Some((_, spell_start)) = crate::lexer::find_token_word_sequence_span(nonpermanent, &gate) else {
+            return Ok(None);
+        };
+        let Some(spell_end) = nonpermanent.len().checked_sub(4).filter(|end| *end > spell_start) else {
+            return Ok(None);
+        };
+        let entry_body = crate::util::trim_edge_punctuation_tokens(&permanent[entry_start..]);
+        let spell_body = crate::util::trim_edge_punctuation_tokens(&nonpermanent[spell_start..spell_end]);
+        let effects = parse_effect_sentences_lexed(entry_body)?;
+        parse_effect_sentences_lexed(spell_body)?;
+        crate::word_claims::claim_tokens(&permanent[..entry_start]);
+        crate::word_claims::claim_tokens(&nonpermanent[..spell_start]);
+        crate::word_claims::claim_tokens(&nonpermanent[spell_end..]);
         let cost = crate::model::CompilerOptionalCost::custom(
             format!("Chosen opponent benefit: {entry}"),
             ironsmith_core::TotalCost::from_cost(crate::model::CompilerCost::Effect(Box::new(
@@ -225,6 +249,7 @@ pub(super) fn parse_additional_cost(
                 if let LineAst::Triggered { effects, .. } = &mut trigger {
                     bind_optional_payment_copy_count(effects, &cost.reference);
                     if gated {
+                        crate::word_claims::claim_tokens(&tail[..tail.len() - trigger_tokens.len()]);
                         *effects = vec![EffectAst::Conditionals(crate::cards::builders::ConditionalEffectAst::Conditional {
                             predicate: crate::cards::builders::PredicateAst::ThisSpellPaidLabel(cost.reference.clone()),
                             if_true: std::mem::take(effects), if_false: Vec::new(),

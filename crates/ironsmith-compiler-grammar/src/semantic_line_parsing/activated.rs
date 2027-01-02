@@ -418,7 +418,15 @@ fn split_rewrite_activated_effect_text(
         }
     });
     if let Some(kind) = attached_kind {
-        sentence_tokens.retain(|tokens| crate::lexer::parser_token_word_refs(tokens) != ["this", "card", "enters", "unattached", "and", "stays", "on", "the", "battlefield", "if", "the", kind.as_str(), "leaves"]);
+        sentence_tokens.retain(|tokens| {
+            let explanation = crate::lexer::parser_token_word_refs(tokens)
+                == ["this", "card", "enters", "unattached", "and", "stays", "on", "the",
+                    "battlefield", "if", "the", kind.as_str(), "leaves"];
+            if explanation {
+                crate::word_claims::claim_tokens(tokens);
+            }
+            !explanation
+        });
     }
     finalize_rewrite_activated_effect_sentences(restrictions, sentence_tokens)
 }

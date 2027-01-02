@@ -1232,7 +1232,8 @@ pub fn parse_enters_tapped_line(
             // and the tapped status. Only an exact source subject is read;
             // other words between "this" and "enters" stay unread.
             let words = crate::lexer::token_word_refs(tokens);
-            if let [subject @ .., "enters", "tapped"] = words.as_slice()
+            if let [subject @ .., "enters", "tapped"]
+                | [subject @ .., "enters", "the", "battlefield", "tapped"] = words.as_slice()
                 && (subject == ["this"]
                     || crate::util::this_source_surface_for_words(subject).is_some())
             {

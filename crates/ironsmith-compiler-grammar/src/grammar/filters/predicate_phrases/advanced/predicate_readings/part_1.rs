@@ -478,7 +478,7 @@ fn stack_object_would_act_objects(
     if action != PriorEffectAction::Returned {
         return Some(tokens);
     }
-    let to = tokens.iter().rposition(|token| token.matches_word("to"))?;
+    let to = tokens.iter().rposition(|token| token.is_word("to"))?;
     let [owner @ .., hand] = &tokens[to + 1..] else {
         return None;
     };
@@ -503,7 +503,7 @@ fn stack_object_would_cause_actor(
     if !cause.is_word("cause") {
         return None;
     }
-    let to = rest.iter().position(|token| token.matches_word("to"))?;
+    let to = rest.iter().position(|token| token.is_word("to"))?;
     let player = match crate::util::parse_subject(&rest[..to]) {
         SubjectAst::Player(player) => player,
         _ => return None,

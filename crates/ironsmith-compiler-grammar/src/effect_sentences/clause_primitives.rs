@@ -1016,6 +1016,7 @@ pub fn parse_dont_lose_this_mana_as_steps_and_phases_end_clause(
 ) -> Result<Option<EffectAst>, CardTextError> {
     let words = crate::lexer::token_word_refs(tokens);
     if matches!(words.as_slice(), ["this", "mana", "lasts", "until", "end", "of", "combat" | "turn"]) {
+        crate::word_claims::claim_tokens(tokens);
         return Ok(Some(EffectAst::subject_verb(
             SubjectVerbRoleAst::Actor, PlayerAst::Implicit,
             SubjectVerbActionAst::Mana(crate::cards::builders::ManaActionAst::DontLoseThisManaAsStepsAndPhasesEndThisTurn {

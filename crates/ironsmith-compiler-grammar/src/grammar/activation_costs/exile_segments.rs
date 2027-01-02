@@ -89,6 +89,7 @@ pub fn parse_exile_segment_tokens(
                 material.clone().in_zone(Zone::Battlefield).controlled_by(PlayerFilter::You).other(),
                 material.in_zone(Zone::Graveyard).owned_by(PlayerFilter::You).other(),
             ];
+            crate::word_claims::claim_tokens(&tokens[from..]);
             return Ok(ActivationCostSegmentCst::ExileChosen {
                 count_value: None, choice_count: choice.count, filter, top_only: false, turn_face_up: false,
             });

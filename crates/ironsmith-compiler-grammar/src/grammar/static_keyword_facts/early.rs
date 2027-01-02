@@ -268,23 +268,25 @@ pub fn parse_damage_doubling_mana_value_marker_tokens(
 pub fn parse_pregame_mulligan_redraw_tokens(
     tokens: &[OwnedLexToken],
 ) -> Option<PregameMulliganRedraw> {
-    let words = TokenWordView::new(tokens).word_refs();
-    let hand = if words.starts_with(&["any", "time", "you", "could", "mulligan", "and", "this", "card"]) {
-        &["and", "this", "card", "is", "in", "your", "hand"][..]
-    } else {
-        &["is", "in", "your", "hand"][..]
-    };
-    [
-        &["any", "time", "you", "could", "mulligan"][..],
-        hand,
-        &[
-            "you", "may", "exile", "all", "the", "cards", "from", "your", "hand",
-        ][..],
-        &["then", "draw", "that", "many", "cards"][..],
-    ]
-    .iter()
-    .all(|phrase| contains(&words, phrase))
-    .then_some(PregameMulliganRedraw)
+    use winnow::combinator::{alt, opt};
+
+    // The hand condition, payment, and redraw are one ordered instruction.
+    // The normalized self-reference may include its type noun.
+    primitives::probe_all(
+        tokens,
+        (
+            primitives::phrase(&["any", "time", "you", "could", "mulligan", "and", "this"]),
+            opt(alt((primitives::kw("card"), primitives::kw("artifact")))),
+            primitives::phrase(&["is", "in", "your", "hand"]),
+            opt(primitives::comma()),
+            primitives::phrase(&["you", "may", "exile", "all", "the", "cards", "from", "your", "hand"]),
+            opt(primitives::comma()),
+            primitives::phrase(&["then", "draw", "that", "many", "cards"]),
+            primitives::sentence_end(),
+        ),
+        "mulligan hand redraw",
+    )?;
+    Some(PregameMulliganRedraw)
 }
 
 pub fn parse_ward_discard_hand_tail_tokens(

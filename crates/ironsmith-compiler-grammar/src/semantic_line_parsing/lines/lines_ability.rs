@@ -94,6 +94,7 @@ pub(crate) fn parse_descriptive_static_program(parse_tokens: &[OwnedLexToken]) -
     if let Some(parsed) = parse_optional_payment_modifier_program(parse_tokens)? { return Ok(Some(parsed)); }
     let prose = render_token_slice(parse_tokens).to_ascii_lowercase();
     if matches!(prose.trim_end_matches('.').trim(), "you may pair this creature with another unpaired creature when either enters. they remain paired for as long as you control both of them" | "you may pair creatures using this ability. whenever this creature or another creature enters under your control, if this creature and an eligible other creature are both unpaired creatures you control, you may pair them. if this creature entered, choose another unpaired creature you control; otherwise pair it only with the creature that entered. they remain paired until either leaves the battlefield, stops being a creature, or stops being under your control. pairing doesn't target") {
+        crate::word_claims::claim_tokens(parse_tokens);
         let trigger = TriggerSpec::EntersBattlefield { filter: ObjectFilter::creature().you_control(), cause_filter: None, origin_condition: None, during_turn: None };
         return Ok(Some(LineAst::Ability(ParsedAbility {
             ability: Box::new(ironsmith_core::Ability {
@@ -113,7 +114,18 @@ pub(crate) fn parse_descriptive_static_program(parse_tokens: &[OwnedLexToken]) -
         && let Some((quality, rest)) = rest.split_once(" and paying the difference in mana costs between this and the sacrificed ")
         && let Some(repeated) = rest.strip_suffix(". mana cost includes color.").or_else(|| rest.strip_suffix(". mana cost includes color"))
         && quality.strip_prefix("a ").or_else(|| quality.strip_prefix("an ")) == Some(repeated) {
-        let cost = crate::activation_and_restrictions::parse_compiler_activation_cost(&crate::lexer::lex_line(&format!("Sacrifice {quality}"), 0)?)?;
+        // Read the sacrificed object from its original tokens, leaving
+        // the repeated quality (checked above) in the timing/price frame.
+        let Some(start) = parse_tokens.iter().position(|token| token.matches_word("sacrificing")) else { return Ok(None); };
+        let Some(end) = (start + 1..parse_tokens.len()).find(|&index| {
+            parse_tokens[index].matches_word("and")
+                && render_token_slice(&parse_tokens[start + 1..index]).eq_ignore_ascii_case(quality)
+        }) else { return Ok(None); };
+        let mut payment = parse_tokens[start..end].to_vec();
+        payment[0].replace_word("sacrifice");
+        let cost = crate::activation_and_restrictions::parse_compiler_activation_cost(&payment)?;
+        crate::word_claims::claim_tokens(&parse_tokens[..=start]);
+        crate::word_claims::claim_tokens(&parse_tokens[end..]);
         let kind = crate::cost::OptionalCostKind::SacrificeManaCostReduction;
         return Ok(Some(LineAst::OptionalCost(crate::model::CompilerOptionalCost {
             reference: crate::cost::OptionalCostRef::new(kind.clone()),

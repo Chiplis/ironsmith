@@ -581,11 +581,13 @@ fn parse_heal_damage_clause(tokens: &[OwnedLexToken]) -> Result<Option<EffectAst
     let target = parse_target_phrase(&tokens[target_tokens])?;
     // These literal grammar slots are owned by the complete heal reader;
     // amount/target readers already retain their independent word claims.
-    if matches!(words[0], "heal" | "heals") {
-        crate::word_claims::claim_words(&words[..1]);
+    if amount_start == 1 && let Some(verb) = view.token_span_for_words(0, 1) {
+        crate::word_claims::claim_tokens(&tokens[verb]);
     }
-    if damage_word > 0 && matches!(words[damage_word-1], "to" | "from" | "on") {
-        crate::word_claims::claim_words(&words[damage_word-1..damage_word]);
+    if matches!(words[damage_word - 1], "to" | "from" | "on")
+        && let Some(preposition) = view.token_span_for_words(damage_word - 1, damage_word)
+    {
+        crate::word_claims::claim_tokens(&tokens[preposition]);
     }
     Ok(Some(EffectAst::subject_verb_heal_damage(target, amount)))
 }

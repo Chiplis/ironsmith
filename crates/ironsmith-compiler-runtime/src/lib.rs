@@ -1406,16 +1406,21 @@ mod tests {
             let annotated_error =
                 parse_annotated(snapshot(2), unsupported, allow_unsupported).unwrap_err();
             assert_eq!(error, annotated_error);
-            assert!(matches!(
-                (allow_unsupported, error),
-                (
-                    false,
-                    CompilerIntegrationError::Parse(compiler::CardTextError::ParseError(_))
-                ) | (
-                    true,
-                    CompilerIntegrationError::Parse(compiler::CardTextError::UnsupportedLine(_))
-                )
-            ));
+            // Even when placeholders are allowed, the committed parse must
+            // account for every word before a fallback can reach the facade.
+            let CompilerIntegrationError::Parse(compiler::CardTextError::ParseError(message)) = error
+            else {
+                panic!("expected parser diagnostic, got {error:?}");
+            };
+            if allow_unsupported {
+                assert_eq!(
+                    message,
+                    format!("no reader reads 'line should not parse must stay unsupported' (line: '{unsupported}')")
+                );
+            } else {
+                assert!(message.contains("unsupported-line-family"), "{message}");
+                assert!(message.contains(unsupported), "{message}");
+            }
         }
 
         let again = parse(snapshot(2), text, true).unwrap();

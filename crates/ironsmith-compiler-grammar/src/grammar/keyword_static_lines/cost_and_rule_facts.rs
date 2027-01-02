@@ -92,30 +92,33 @@ pub fn parse_cost_prefix_condition_tokens(
     let head_tokens = tokens.get(..spells_token_idx.min(tokens.len()))?;
     let comma = static_keyword_cost_shapes::parse_cost_prefix_subject_comma(head_tokens)
         .map(|boundary| boundary.token + 1);
-    if primitives::parse_prefix(
+    #[derive(Clone, Copy)]
+    enum Intro { OtherTurns, YourTurn, AsLongAs }
+    let (intro, rest) = primitives::parse_prefix(
         tokens,
-        primitives::phrase(&["during", "turns", "other", "than", "yours"]),
-    )
-    .is_some()
-    {
-        return Some(CostPrefixCondition::DuringTurnsOtherThanYours {
-            subject_start: comma.unwrap_or(5),
-        });
-    }
-    if primitives::parse_prefix(tokens, primitives::phrase(&["during", "your", "turn"])).is_some() {
-        return Some(CostPrefixCondition::DuringYourTurn {
-            subject_start: comma.unwrap_or(3),
-        });
-    }
-    if primitives::parse_prefix(tokens, primitives::phrase(&["as", "long", "as"])).is_some() {
-        let subject_start = comma?;
-        let condition_tokens = trim_lexed_commas(tokens.get(3..subject_start)?);
-        return Some(CostPrefixCondition::AsLongAs {
-            condition_tokens,
-            subject_start,
-        });
-    }
-    None
+        alt((
+            primitives::phrase(&["during", "turns", "other", "than", "yours"])
+                .value(Intro::OtherTurns),
+            primitives::phrase(&["during", "your", "turn"]).value(Intro::YourTurn),
+            primitives::phrase(&["as", "long", "as"]).value(Intro::AsLongAs),
+        )),
+    )?;
+    let prefix_len = tokens.len() - rest.len();
+    Some(match intro {
+        Intro::OtherTurns => CostPrefixCondition::DuringTurnsOtherThanYours {
+            subject_start: comma.unwrap_or(prefix_len),
+        },
+        Intro::YourTurn => CostPrefixCondition::DuringYourTurn {
+            subject_start: comma.unwrap_or(prefix_len),
+        },
+        Intro::AsLongAs => {
+            let subject_start = comma?;
+            CostPrefixCondition::AsLongAs {
+                condition_tokens: trim_lexed_commas(tokens.get(prefix_len..subject_start)?),
+                subject_start,
+            }
+        }
+    })
 }
 
 pub fn parse_equip_cost_modifier_head_tokens(

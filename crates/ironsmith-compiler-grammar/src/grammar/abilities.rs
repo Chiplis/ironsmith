@@ -1110,6 +1110,7 @@ fn parse_permanents_enter_tapped_line<'a>(
     (
         primitives::kw("permanents"),
         winnow::combinator::alt((primitives::kw("enter"), primitives::kw("enters"))),
+        opt(primitives::phrase(&["the", "battlefield"])),
         primitives::kw("tapped"),
         primitives::sentence_end(),
     )

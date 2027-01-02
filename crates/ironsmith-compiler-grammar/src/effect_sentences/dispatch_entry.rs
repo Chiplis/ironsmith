@@ -4592,9 +4592,15 @@ fn parse_outside_game_art_rating_sentence(
 
     match kind {
         OutsideGameArtRatingSentenceKind::Request => {
-            Ok(Some(vec![EffectAst::subject_verb_choose_named_option(
+            Ok(Some(vec![EffectAst::subject_verb(
+                SubjectVerbRoleAst::Chooser,
                 PlayerAst::You,
-                (1..=5).map(|rating| rating.to_string()).collect(),
+                SubjectVerbActionAst::Choices(ChoiceActionAst::ChooseNumber {
+                    min: 1,
+                    max: Some(5),
+                    source_owned: false,
+                    draw_count_choice: false,
+                }),
             )]))
         }
         OutsideGameArtRatingSentenceKind::ResultTrigger => {
@@ -8322,6 +8328,26 @@ fn parse_put_or_remove_then_when_removed_this_way(
     Ok(Some(effects))
 }
 
+// Both described counter actions have a "put <amount> +1/+1 counters" clause.
+// Read the value on its authored spans and require it to fill the entire operand.
+fn described_counter_amount(tokens: &[OwnedLexToken], amount: &str) -> Option<Value> {
+    use crate::grammar::primitives;
+    use winnow::Parser;
+
+    let (_, _, rest) = crate::word_claims::probe_only(|| {
+        primitives::find_prefix(tokens, || primitives::kw("put"))
+    })?;
+    let (end, _, _) = primitives::find_prefix(rest, || {
+        winnow::token::any.verify(|token: &&OwnedLexToken| token.parser_text() == "+1/+1")
+    })?;
+    let operand = &rest[..end];
+    if operand.is_empty() || !crate::lexer::render_token_slice(operand).eq_ignore_ascii_case(amount) {
+        return None;
+    }
+    let (value, used) = crate::util::parse_value(operand)?;
+    (used == operand.len()).then_some(value)
+}
+
 pub(crate) fn parse_described_effect_bundle(tokens: &[OwnedLexToken]) -> Result<Option<Vec<EffectAst>>, CardTextError> {
     // Keep a movement and the description of its entrant in one program,
     // including across the document reader's ordinary sentence boundaries.
@@ -8338,9 +8364,29 @@ pub(crate) fn parse_described_effect_bundle(tokens: &[OwnedLexToken]) -> Result<
     // result. No keyword name is introduced by this reading.
     let body = crate::lexer::render_token_slice(tokens).to_ascii_lowercase();
 
-    if let Some(tail) = body.strip_prefix("look at the top card of your library. you may put that card on the bottom.") {
-        let expanded = format!("Look at the top one cards of your library, then put any number of them on the bottom of your library and the rest on top in any order.{tail}");
-        return parse_effect_sentences_lexed(&crate::lexer::lex_line(&expanded, 0)?).map(Some);
+    if body.starts_with("look at the top card of your library. you may put that card on the bottom.")
+        && let Some(look) = tokens.iter().position(|t| t.kind == TokenKind::Period)
+        && let Some(next) = tokens[look + 1..].iter().position(|t| t.kind == TokenKind::Period)
+    {
+        let bottom = look + 1 + next;
+        // Use the ordinary partition program, keeping the next instruction's
+        // original spans and independent coverage obligations.
+        use crate::grammar::effects::{LookedCardPartitionShape, LookedPartitionDestination};
+        let order = LibraryBottomOrderAst::ChooserChooses;
+        let partition = super::sequence_rules::generic_subject_verb_sequences::reference_linked_programs::looked_card_partition_effects(
+            &tokens[..look], &tokens[look + 1..bottom], PlayerAst::You, Value::Fixed(1),
+            LookedCardPartitionShape {
+                selected_count: ChoiceCount::up_to(1),
+                selected_destination: LookedPartitionDestination::LibraryBottom(order),
+                remainder_destination: LookedPartitionDestination::LibraryTop(order),
+            },
+        );
+        let mut effects = vec![EffectAst::CommaThen { effects: partition }];
+        if bottom + 1 < tokens.len() {
+            effects.extend(parse_effect_sentences_lexed(&tokens[bottom + 1..])?);
+        }
+        crate::word_claims::claim_tokens(&tokens[..=bottom]);
+        return Ok(Some(effects));
     }
     if body.trim_end_matches('.') == "reveal the top card of your library. put that card into your hand if it's a land. otherwise, put a +1/+1 counter on the exploring creature, then put the card back or put it into your graveyard"
         || body.trim_end_matches('.') == "reveal the top card of your library. put that card into your hand if it's a land. otherwise, put a +1/+1 counter on this creature, then put the card back or put it into your graveyard" {
@@ -8348,6 +8394,7 @@ pub(crate) fn parse_described_effect_bundle(tokens: &[OwnedLexToken]) -> Result<
         if let EffectAst::SubjectVerb(subject) = &mut effect {
             if let SubjectVerbActionAst::KeywordActions(KeywordActionAst::Explore { descriptive, .. }) = &mut subject.action { *descriptive = true; }
         }
+        crate::word_claims::claim_tokens(tokens);
         return Ok(Some(vec![effect]));
     }
     if matches!(body.trim_end_matches('.'),
@@ -8357,6 +8404,7 @@ pub(crate) fn parse_described_effect_bundle(tokens: &[OwnedLexToken]) -> Result<
         if let EffectAst::SubjectVerb(subject) = &mut effect {
             if let SubjectVerbActionAst::KeywordActions(KeywordActionAst::Connive { descriptive, .. }) = &mut subject.action { *descriptive = true; }
         }
+        crate::word_claims::claim_tokens(tokens);
         return Ok(Some(vec![effect]));
     }
     if let Some(opponent) = body.strip_prefix("you and ").and_then(|s| s.strip_suffix(" each reveal the top card of your library, then each puts that card on their choice of the top or bottom. a player wins if their card had a greater mana value.")) {
@@ -8371,18 +8419,18 @@ pub(crate) fn parse_described_effect_bundle(tokens: &[OwnedLexToken]) -> Result<
             if let EffectAst::SubjectVerb(subject) = &mut effect {
                 if let SubjectVerbActionAst::KeywordActions(KeywordActionAst::Clash { descriptive, .. }) = &mut subject.action { *descriptive = true; }
             }
+            crate::word_claims::claim_tokens(tokens);
             return Ok(Some(vec![effect]));
         }
     }
     if let Some(amount) = body.strip_prefix("target land you control becomes a 0/0 creature with haste that's still a land. put ")
         .and_then(|s| s.strip_suffix(" +1/+1 counters on it. when it dies or is exiled, return it to the battlefield tapped under your control.")) {
-        let amount_tokens = crate::lexer::lex_line(amount, 0)?;
-        if let Some((amount, used)) = crate::util::parse_value(&amount_tokens)
-            && used == amount_tokens.len() {
+        if let Some(amount) = described_counter_amount(tokens, amount) {
             let mut effect = EffectAst::subject_verb_earthbend(amount);
             if let EffectAst::SubjectVerb(subject) = &mut effect {
                 if let SubjectVerbActionAst::KeywordActions(KeywordActionAst::Earthbend { descriptive, .. }) = &mut subject.action { *descriptive = true; }
             }
+            crate::word_claims::claim_tokens(tokens);
             return Ok(Some(vec![effect]));
         }
     }
@@ -8391,9 +8439,8 @@ pub(crate) fn parse_described_effect_bundle(tokens: &[OwnedLexToken]) -> Result<
         && let Some((subtype, rest)) = rest.split_once(". if you don't control an army creature, create a 0/0 black ")
         && rest.trim_end_matches('.') == format!("{subtype} army creature token first")
         && let Some(subtype) = crate::util::parse_subtype_word(subtype) {
-        let amount_tokens = crate::lexer::lex_line(amount, 0)?;
-        if let Some((amount, used)) = crate::util::parse_value(&amount_tokens)
-            && used == amount_tokens.len() {
+        if let Some(amount) = described_counter_amount(tokens, amount) {
+            crate::word_claims::claim_tokens(tokens);
             return Ok(Some(vec![EffectAst::subject_verb(SubjectVerbRoleAst::Actor, PlayerAst::You,
                 SubjectVerbActionAst::KeywordActions(KeywordActionAst::Amass { subtype: Some(subtype), amount, descriptive: true }))]));
         }
@@ -8402,14 +8449,17 @@ pub(crate) fn parse_described_effect_bundle(tokens: &[OwnedLexToken]) -> Result<
         "you may copy it and you may choose new targets for the copy. if you copy the spell, choose an opponent. that player copies the spell and may choose new targets for that copy" |
         "you may copy it. if you do, choose an opponent to also copy it. players may choose new targets for their copies" |
         "you may copy this spell. if you do, choose an opponent to also copy it. players may choose new targets for their copies") {
+        crate::word_claims::claim_tokens(tokens);
         return Ok(Some(vec![EffectAst::subject_verb(SubjectVerbRoleAst::Actor, PlayerAst::You,
             SubjectVerbActionAst::KeywordActions(KeywordActionAst::OptionalSourceCopiesForControllerAndOpponent))]));
     }
-    if body.trim_start_matches("then ").trim_end_matches('.') == "you may exile this spell card encoded on a creature you control. whenever that creature deals combat damage to a player, its controller may cast a copy of the encoded card without paying its mana cost" {
+    if body.strip_prefix("then ").unwrap_or(&body).trim_end_matches('.') == "you may exile this spell card encoded on a creature you control. whenever that creature deals combat damage to a player, its controller may cast a copy of the encoded card without paying its mana cost" {
+        crate::word_claims::claim_tokens(tokens);
         return Ok(Some(vec![EffectAst::subject_verb(SubjectVerbRoleAst::Actor, PlayerAst::You,
             SubjectVerbActionAst::KeywordActions(KeywordActionAst::ExileResolvedSpellForCombatCopies))]));
     }
     if body.trim_end_matches('.') == "for each opponent, create a token copy that attacks that opponent this turn if able. they gain haste. sacrifice them at the beginning of the next end step" {
+        crate::word_claims::claim_tokens(tokens);
         return Ok(Some(vec![EffectAst::subject_verb(SubjectVerbRoleAst::Actor, PlayerAst::You,
             SubjectVerbActionAst::KeywordActions(KeywordActionAst::CopiesAssignedToOpponents))]));
     }
@@ -8428,43 +8478,62 @@ pub(crate) fn parse_described_effect_bundle(tokens: &[OwnedLexToken]) -> Result<
         && let Some(revealed) = revealed.trim_end_matches('.').strip_suffix(" card from your hand")
         && let Some(subtype) = crate::util::parse_subtype_word(controlled)
         && crate::util::parse_subtype_word(revealed) == Some(subtype) {
+        crate::word_claims::claim_tokens(tokens);
         return Ok(Some(vec![EffectAst::subject_verb(SubjectVerbRoleAst::Actor, PlayerAst::You,
             SubjectVerbActionAst::KeywordActions(KeywordActionAst::Behold { subtype, count: 1, descriptive: true }))]));
     }
     if matches!(body.trim_end_matches('.'),
         "enter the first room or advance to the next room" |
         "if you don't own a dungeon in the command zone, choose a dungeon from outside the game, put it into the command zone, and put your marker on its first room. otherwise, move your marker to an adjacent room following an arrow. if your marker is in the final room, first remove that dungeon from the game and complete it, then start a new dungeon") {
+        crate::word_claims::claim_tokens(tokens);
         return Ok(Some(vec![EffectAst::subject_verb(SubjectVerbRoleAst::Actor, PlayerAst::You,
             SubjectVerbActionAst::KeywordActions(KeywordActionAst::VentureIntoDungeon { undercity_if_no_active: false, descriptive: true }))]));
     }
     if body.trim_end_matches('.') == "if this permanent isn't harnessed, it becomes harnessed" {
+        crate::word_claims::claim_tokens(tokens);
         return Ok(Some(vec![EffectAst::subject_verb(SubjectVerbRoleAst::Actor, PlayerAst::You,
             SubjectVerbActionAst::KeywordActions(KeywordActionAst::SetPermanentDesignation { target: TargetAst::Source(None), designation: ironsmith_core::PermanentDesignation::Harnessed }))]));
     }
     if body.trim_end_matches('.') == "return this card transformed under its owner's control" {
+        crate::word_claims::claim_tokens(tokens);
         return Ok(Some(vec![EffectAst::subject_verb(SubjectVerbRoleAst::Actor, PlayerAst::Implicit,
             SubjectVerbActionAst::ZoneMoves(ZoneMoveActionAst::ReturnSourceTransformedFromExile))]));
     }
-    if let Some(rest) = body.strip_prefix("exile ")
-        && let Some((target, price)) = rest.split_once(". while it's exiled, its owner may cast it for ")
-        && let Some((price, tail)) = price.split_once(" rather than its mana cost")
-        && (tail.is_empty() || tail.starts_with('.')) {
-        let cost_tokens = crate::lexer::lex_line(price, 0)?;
-        let cost = crate::activation_and_restrictions::parse_compiler_activation_cost(&cost_tokens)?;
-        let target_tokens = crate::lexer::lex_line(&format!("airbend {target}."), 0)?;
-        let mut effects = parse_effect_sentences_lexed(&target_tokens)?;
-        fn assign(effects: &mut [EffectAst], cost: &ironsmith_core::TotalCost<crate::model::CompilerCost>) {
-            for effect in effects {
-                if let EffectAst::SubjectVerb(subject) = effect {
-                    if let SubjectVerbActionAst::KeywordActions(KeywordActionAst::Airbend { descriptive_cost, .. }) = &mut subject.action { *descriptive_cost = Some(cost.clone()); }
-                }
-                crate::model::visit::for_each_nested_effects_mut(effect, true, |nested| assign(nested, cost));
+    // Parse the two operands on the original spans. The fixed owner permission
+    // owns only its frame, leaving target modifiers and costs to their readers.
+    if body.starts_with("exile ") && body.contains(". while it's exiled, its owner may cast it for ") {
+        let mut clauses = tokens.splitn(3, |token| token.kind == TokenKind::Period);
+        if let (Some(exile), Some(permission)) = (clauses.next(), clauses.next())
+            && exile.len() > 1
+            && let Some(for_idx) = permission.iter().position(|token| token.matches_word("for"))
+            && let Some(end) = permission.len().checked_sub(5)
+            && for_idx + 1 < end
+            && crate::lexer::render_token_slice(&permission[..=for_idx])
+                .eq_ignore_ascii_case("while it's exiled, its owner may cast it for")
+            && crate::lexer::render_token_slice(&permission[end..])
+                .eq_ignore_ascii_case("rather than its mana cost")
+        {
+            let target = parse_target_phrase(&exile[1..])?;
+            let cost = crate::activation_and_restrictions::parse_compiler_activation_cost(
+                &permission[for_idx + 1..end],
+            )?;
+            crate::word_claims::claim_tokens(&exile[..1]);
+            crate::word_claims::claim_tokens(&permission[..=for_idx]);
+            crate::word_claims::claim_tokens(&permission[end..]);
+            let mut effects = vec![EffectAst::subject_verb(
+                SubjectVerbRoleAst::Actor,
+                PlayerAst::Implicit,
+                SubjectVerbActionAst::KeywordActions(KeywordActionAst::Airbend {
+                    target,
+                    descriptive_cost: Some(cost),
+                }),
+            )];
+            if let Some(tail) = clauses.next().filter(|tail| !tail.is_empty()) {
+                let tail = if tail.len() > 1 && tail[0].is_word("then") { &tail[1..] } else { tail };
+                effects.extend(parse_effect_sentences_lexed(tail)?);
             }
+            return Ok(Some(effects));
         }
-        assign(&mut effects, &cost);
-        let tail = tail.trim_start_matches('.').trim().strip_prefix("then ").unwrap_or(tail.trim_start_matches('.').trim());
-        if !tail.is_empty() { effects.extend(parse_effect_sentences_lexed(&crate::lexer::lex_line(tail, 0)?)?); }
-        return Ok(Some(effects));
     }
     if let Some(expanded) = crate::preprocess::described_face_down_action(&body) {
         let expanded_tokens = crate::lexer::lex_line(&expanded, 0)?;
@@ -8483,6 +8552,30 @@ pub(crate) fn parse_described_effect_bundle(tokens: &[OwnedLexToken]) -> Result<
             }
         }
         describe(&mut effects);
+        // The canonicalizer matches the complete face-down instruction and
+        // turn-up permission. Do not claim unrelated prefix or suffix text
+        // that happens to surround that pair in a larger effect sequence.
+        if let Some(turn) = tokens.windows(4).position(|w| {
+            w[0].matches_word("turn") && w[1].matches_word("it")
+                && w[2].matches_word("face") && w[3].matches_word("up")
+        })
+            && let Some(put) = tokens[..turn].windows(2).rposition(|w| {
+                w[0].matches_word("put") && (w[1].matches_word("the") || w[1].matches_word("one"))
+            })
+            && let Some(end) = tokens[turn..].windows(2).position(|w| {
+                w[0].matches_word("creature") && w[1].matches_word("card")
+            })
+        {
+            crate::word_claims::claim_tokens(&tokens[put..turn + end + 2]);
+            let view = &tokens[..put];
+            if let ["look", "at", "the", "top", amount, "cards" | "card", "of", "your", "library", tail @ ..]
+                = crate::lexer::parser_token_word_refs(view).as_slice()
+                && crate::util::parse_number_word_i32(amount).is_some()
+                && matches!(tail, [] | ["then"])
+            {
+                crate::word_claims::claim_tokens(view);
+            }
+        }
         return Ok(Some(effects));
     }
 
@@ -8491,6 +8584,7 @@ pub(crate) fn parse_described_effect_bundle(tokens: &[OwnedLexToken]) -> Result<
         && let Some((number, "counter" | "counters")) = counters.split_once(" +1/+1 ")
         && let Some(amount) = crate::util::parse_number_word_i32(number).filter(|n| *n >= 0)
     {
+        crate::word_claims::claim_tokens(tokens);
         return Ok(Some(vec![EffectAst::subject_verb(
             SubjectVerbRoleAst::Actor, PlayerAst::You,
             SubjectVerbActionAst::KeywordActions(KeywordActionAst::Incubate {
@@ -8500,6 +8594,7 @@ pub(crate) fn parse_described_effect_bundle(tokens: &[OwnedLexToken]) -> Result<
     }
 
     if body.trim_end_matches('.') == "return this card from your graveyard to the battlefield. it gains haste. exile it at the beginning of the next end step or if it would leave the battlefield" {
+        crate::word_claims::claim_tokens(tokens);
         return Ok(Some(vec![EffectAst::subject_verb(SubjectVerbRoleAst::Actor, PlayerAst::You,
             SubjectVerbActionAst::ZoneMoves(ZoneMoveActionAst::ReturnSourceWithHasteAndExileDeadline))]));
     }
@@ -12378,6 +12473,24 @@ pub fn mark_last_destroy_creature_destroyed_this_way_surface(effects: &mut [Effe
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn described_actions_do_not_consume_unknown_modifiers() {
+        use super::*;
+        for text in [
+            "Enter the first room or advance to the next locked room.",
+            "If this permanent isn't harnessed, it becomes permanently harnessed.",
+            "Put two extra +1/+1 counters on an Army creature you control. It's also a Zombie. If you don't control an Army creature, create a 0/0 black Zombie Army creature token first.",
+        ] {
+            let tokens = crate::lexer::lex_line(text, 4).unwrap();
+            let (parsed, claims) = crate::word_claims::scoped(|| parse_described_effect_bundle(&tokens));
+            assert!(!matches!(parsed, Ok(Some(_))), "{text}");
+            let modifier = tokens.iter().find(|token| {
+                matches!(token.parser_text(), "locked" | "permanently" | "extra")
+            }).unwrap();
+            assert!(!claims.contains(modifier.span), "{text}");
+        }
+    }
+
     #[test]
     fn temporary_placement_requires_the_repeated_kind_and_complete_recipient() {
         use super::*;

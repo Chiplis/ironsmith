@@ -212,6 +212,21 @@ impl TriggerMatcher for SpellCastTrigger {
                     constraint.tag.as_str() != crate::tag::SOURCE_EXILED_TAG
                         || constraint.relation != crate::filter::TaggedOpbjectRelation::IsTaggedObject);
             }
+            // CR 702.51c: the completed cast records whether a creature
+            // actually convoked this spell, even if that creature has left.
+            if object_filter.ability_markers.iter().any(|m| m == ironsmith_core::keyword_forms::CONVOKE_PAYMENT) {
+                let cast = ctx.game.turn_store.cast_spell_lki.get(&e.spell)
+                    .map(|saved| &saved.1)
+                    .or_else(|| ctx.game.stack.iter().find(|entry| {
+                        entry.object_id == e.spell && !entry.is_ability
+                    }));
+                if !cast.is_some_and(|entry| entry.keyword_payment_contributions.iter().any(|payment| {
+                    payment.effect == crate::decision::AlternativePaymentEffect::Convoke
+                })) {
+                    return false;
+                }
+                object_filter.ability_markers.retain(|m| m != ironsmith_core::keyword_forms::CONVOKE_PAYMENT);
+            }
             let use_completed_characteristics = object_filter.has_only_completed_cast_characteristics();
             let completed_quantity = |quantity| match e.cast_quantity(quantity) {
                 Ok(value) => Some(value),
@@ -921,6 +936,11 @@ fn describe_single_creature_target_excluding_source(filter: &ObjectFilter) -> Op
 }
 
 fn describe_spell_filter(filter: &ObjectFilter) -> String {
+    if filter.ability_markers.iter().any(|m| m == ironsmith_core::keyword_forms::CONVOKE_PAYMENT) {
+        let mut base = filter.clone();
+        base.ability_markers.retain(|m| m != ironsmith_core::keyword_forms::CONVOKE_PAYMENT);
+        return format!("{} using convoke", describe_spell_filter(&base));
+    }
     // "Whenever a player casts a card" / "an instant or sorcery card": the
     // physical-card restriction (CR 707.12) is authored with the card noun.
     if filter.physical_card {
@@ -1745,6 +1765,34 @@ mod tests {
             trigger.display(),
             "Whenever an opponent casts their first spell of the game"
         );
+    }
+
+    #[test]
+    fn convoke_cast_trigger_requires_a_convoke_payment() {
+        use crate::decision::{AlternativePaymentEffect, KeywordPaymentContribution};
+
+        let mut game = GameState::new(vec!["Alice".into(), "Bob".into()], 20);
+        let alice = PlayerId::from_index(0);
+        let creature = CardBuilder::new(CardId::new(), "Contributor")
+            .card_types(vec![CardType::Creature]).build();
+        let source = game.create_object_from_card(&creature, alice, Zone::Battlefield);
+        let filter = ObjectFilter::spell().with_ability_marker(ironsmith_core::keyword_forms::CONVOKE_PAYMENT);
+        let trigger = SpellCastTrigger::new(Some(filter), PlayerFilter::You);
+        for effect in [None, Some(AlternativePaymentEffect::Improvise), Some(AlternativePaymentEffect::Convoke)] {
+            let spell = game.create_object_from_card(&creature, alice, Zone::Stack);
+            let payments = effect.into_iter().map(|effect| KeywordPaymentContribution {
+                permanent_id: source,
+                effect,
+            }).collect();
+            game.push_to_stack(crate::game_state::StackEntry::new(spell, alice)
+                .with_keyword_payment_contributions(payments));
+            let event = TriggerEvent::new_with_provenance(
+                SpellCastEvent::new(spell, alice, Zone::Hand),
+                crate::provenance::ProvNodeId::default(),
+            );
+            let ctx = TriggerContext::for_source(source, alice, &game);
+            assert_eq!(trigger.matches(&event, &ctx), effect == Some(AlternativePaymentEffect::Convoke));
+        }
     }
 
     #[test]

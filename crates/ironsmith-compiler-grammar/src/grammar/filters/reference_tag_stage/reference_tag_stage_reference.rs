@@ -83,11 +83,24 @@ fn parse_object_filter_inner_unchecked(
 ) -> Result<ObjectFilter, CardTextError> {
     let words = crate::lexer::parser_token_word_refs(tokens);
     let words = words.strip_prefix(&["the"]).unwrap_or(&words);
-    if matches!(words, ["card" | "cards", "you", "looked", "at"]
-        | ["card" | "cards", "you", "looked", "at", "this", "way"])
-    {
-        crate::word_claims::claim_tokens(tokens);
-        return Ok(ObjectFilter::tagged(crate::tag::CompilerReferenceTag::LookedAtCards.bind()));
+    match words {
+        ["card" | "cards", "you", "looked", "at"]
+        | ["card" | "cards", "you", "looked", "at", "this", "way"] => {
+            crate::word_claims::claim_tokens(tokens);
+            return Ok(ObjectFilter::tagged(crate::tag::CompilerReferenceTag::LookedAtCards.bind()));
+        }
+        // "Exiled with a <kind> counter" specifies a zone and a counter,
+        // not a link to the object that exiled the card.
+        ["card" | "cards", "exiled", "with", "a" | "an", kind, "counter"]
+        | ["a", "card", "exiled", "with", "a" | "an", kind, "counter"] => {
+            if let Some(counter) = parse_counter_type_word(kind) {
+                let mut filter = ObjectFilter::default().in_zone(Zone::Exile).with_counter_type(counter);
+                filter.other = other;
+                crate::word_claims::claim_tokens(tokens);
+                return Ok(filter);
+            }
+        }
+        _ => {}
     }
     // Own the complete union before any relation, attachment, source reference,
     // or qualifier is peeled off. Returning a freshly parsed union after those
@@ -3590,6 +3603,25 @@ mod equipped_plural_tests {
                 .subtypes,
             vec![Subtype::Equipment]
         );
+    }
+}
+
+#[cfg(test)]
+mod exiled_counter_tests {
+    use super::*;
+
+    #[test]
+    fn counter_marked_exiled_cards_are_not_source_linked() {
+        for (text, kind) in [
+            ("card exiled with a brain counter", crate::object::CounterType::Brain),
+            ("a card exiled with an oil counter", crate::object::CounterType::Oil),
+        ] {
+            let tokens = crate::lexer::lex_line(text, 0).unwrap();
+            let filter = parse_object_filter_inner(&tokens, false, true).unwrap();
+            assert_eq!(filter.zone, Some(Zone::Exile));
+            assert_eq!(filter.with_counter, Some(crate::filter::CounterConstraint::Typed(kind)));
+            assert!(filter.tagged_constraints.is_empty());
+        }
     }
 }
 

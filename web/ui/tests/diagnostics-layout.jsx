@@ -74,6 +74,12 @@ export function Fixture(){
    options:['Concealed Courtyard','Takenuma, Abandoned Mire','Parhelion II',"Raffine's Informant"]
      .map((description,index)=>({index,description,legal:true})),
  };
+ if (scenario === 'library-order') decisions.select_options = {
+   kind:'select_options', player:0, source_name:'Doomsday', choice_kind:'order', reason:'Ordering', min:5, max:5,
+   description:'Order the selected cards for the top of the library. The first option becomes the topmost card.',
+   options:['Brainstorm','Dark Ritual',"Thassa's Oracle",'Lotus Petal','Underground Sea']
+     .map((description,index)=>({index,description,legal:true})),
+ };
  if (scenario === 'type-search') decisions.select_options = {
    kind:'select_options', player:0, description:'Choose one', min:1, max:1,
    options:Array.from({length:250}, (_,index)=>({index,description:'Type '+index,legal:true})),

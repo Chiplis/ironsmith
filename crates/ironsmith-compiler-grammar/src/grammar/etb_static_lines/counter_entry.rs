@@ -417,6 +417,9 @@ fn parse_enters_with_counters_clause_lexed<'a>(
         .take()
         .parse_next(input)?;
     let (escaped, action_tokens) = parse_enters_or_escapes.with_taken().parse_next(input)?;
+    if !escaped {
+        opt(primitives::phrase(&["the", "battlefield"])).parse_next(input)?;
+    }
     repeat_till(0.., any.void(), peek(primitives::kw("with")))
         .map(|((), _)| ())
         .parse_next(input)?;

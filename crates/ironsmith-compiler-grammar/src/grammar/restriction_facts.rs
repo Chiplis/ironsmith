@@ -73,6 +73,7 @@ pub fn parse_activation_restriction_tokens(
         return Some(parse_activation_restriction_surface_tokens(&synthetic));
     }
     if matches!(words.as_slice(), ["activate", "only", "if", "this", "equipment" | "permanent", "is", "attached", "to", "a", "creature"]) {
+        crate::word_claims::claim_tokens(tokens);
         return Some(ParsedActivationRestriction {
             presentation_text: normalized_surface(tokens), timing: None,
             condition: Some(PredicateAst::AttachedToSourceMatches(crate::target::ObjectFilter::creature())),

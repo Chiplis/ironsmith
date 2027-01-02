@@ -157,6 +157,7 @@ fn parse_activated_sentence_modifier_lexed(
     }
     if matches!(words.as_slice(), ["activate", "only", "if", "this", "equipment" | "permanent", "is", "attached", "to", "a", "creature"]
         | ["activate", "only", "if", "this", "is", "attached", "to", "a", "creature"]) {
+            crate::word_claims::claim_tokens(tokens);
         return Some(ActivatedSentenceModifier::ActivateOnly(ActivateOnlySentenceDetails {
             timing: *current_timing,
             condition: Some(PredicateAst::AttachedToSourceMatches(crate::target::ObjectFilter::creature())),
@@ -257,6 +258,7 @@ pub(super) fn collect_activated_sentence_modifiers<'a>(
         if let Some(kind) = attachment_kind {
             let words = crate::lexer::parser_token_word_refs(sentence);
             if words == ["this", "card", "enters", "unattached", "and", "stays", "on", "the", "battlefield", "if", "the", kind, "leaves"] {
+                crate::word_claims::claim_tokens(sentence);
                 continue;
             }
         }

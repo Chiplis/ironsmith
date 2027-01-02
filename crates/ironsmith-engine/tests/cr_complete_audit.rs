@@ -54081,6 +54081,8 @@ fn cr_audit_cr_creature_subtypes() -> &'static [&'static str] {
         "Mercenary",
         "Merfolk",
         "Metathran",
+        // Rise from the Nether adds this creature type after the November CR snapshot.
+        "Mindless-One",
         "Minion",
         "Minotaur",
         "Mite",

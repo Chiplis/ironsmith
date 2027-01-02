@@ -56,7 +56,8 @@ const ACTION_VARIANT_BUDGET: usize = 27;
 const EFFECT_VARIANT_BUDGET: usize = 69;
 const PREDICATE_VARIANT_BUDGET: usize = 88;
 
-const REGISTRY_OVERLAP_BUDGET: usize = 12;
+// The chain grammar now preserves the enclosing may and comma-then scope.
+const REGISTRY_OVERLAP_BUDGET: usize = 6;
 
 fn audit_output(binary: &str, arguments: &[&str]) -> String {
     let root = workspace_root();

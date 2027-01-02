@@ -91,6 +91,9 @@ pub const BEHELD: &str = "beheld";
 pub const FORETOLD: &str = "foretold";
 pub const GOADED: &str = "goaded";
 pub const KICKED: &str = "kicked";
+/// A cast that tapped a creature to pay, distinct from a spell with the
+/// convoke keyword or a custom cost receipt.
+pub const CONVOKE_PAYMENT: &str = "paid with convoke";
 pub const PLOTTED: &str = "plotted";
 pub const SADDLED: &str = "saddled";
 pub const SUSPECTED: &str = "suspected";

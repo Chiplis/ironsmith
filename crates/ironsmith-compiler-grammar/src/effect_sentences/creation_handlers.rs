@@ -707,6 +707,38 @@ fn parse_inline_token_granted_abilities_owned(
     }
 
     let mut abilities = Vec::new();
+    // An Aura token's unquoted "with enchant ... and <keyword>" describes
+    // both its attachment restriction and its other intrinsic abilities.
+    if let token_definition_grammar::TokenDefinitionSpec::Enchantment(shape) = definition
+        && shape.subtypes.contains(&Subtype::Aura)
+        && let Some(start) = tokens.windows(2).position(|pair| {
+            pair[0].parser_text() == "with" && pair[1].parser_text() == "enchant"
+        })
+    {
+        let rules = crate::util::trim_edge_punctuation_tokens(&tokens[start + 1..]);
+        let (grants, claims) = crate::word_claims::speculative(|| {
+            super::parse_granted_abilities_for_gain_clause(rules, &token_word_refs(rules), false)
+        });
+        if let Ok((items, false)) = grants
+            && items.iter().any(|item| matches!(item, GrantedAbilityAst::StaticAbility(ability)
+                if matches!(ability.as_ref(), StaticAbilityAst::AttachmentRestriction { .. })))
+        {
+            claims.keep();
+            crate::word_claims::claim_tokens(&tokens[start..start + 1]);
+            return items;
+        }
+    }
+    // Two separate stat sentences on a creature token define a single
+    // continuously evaluated P/T pair. Keep their two count operands.
+    if matches!(definition, token_definition_grammar::TokenDefinitionSpec::Creature(_))
+        && let [first, second] = double_quoted_rule_bodies(tokens).as_slice()
+        && let Some((power, toughness)) =
+            token_definition_grammar::parse_separate_counter_stat_rules(first, second)
+    {
+        return vec![GrantedAbilityAst::StaticAbility(Box::new(StaticAbilityAst::Static(
+            StaticAbility::characteristic_defining_pt(power, toughness),
+        )))];
+    }
     if let Some(rule_tokens) = mixed_pronoun_token_rule_list(tokens).or_else(||inline_token_with_rule_list(tokens))
         && let Ok(parsed) =
             super::parse_granted_abilities_for_token_definition(definition, rule_tokens)
@@ -1922,10 +1954,12 @@ pub fn parse_create(
         && tokens.get(index + 1).is_some_and(|token| token.is_word("copy"))
         && tokens[index - 1].slice.split_once('/').is_some_and(|(p, t)| p.parse::<i32>().is_ok() && t.parse::<i32>().is_ok())
     {
-        let pt = tokens[index - 1].slice.clone();
         let mut rewritten = tokens[..index - 1].to_vec();
         rewritten.extend_from_slice(crate::util::trim_edge_punctuation_tokens(&tokens[index..]));
-        rewritten.extend(crate::lexer::lex_line(&format!(", except it's {pt}"), 0)?);
+        // Keep the authored P/T span so the actual copy exception reader
+        // has to consume it. The connecting words have no source positions.
+        rewritten.extend(crate::lexer::lex_synthetic(", except it's")?);
+        rewritten.push(tokens[index - 1].clone());
         return parse_create(&rewritten, subject);
     }
     if let Some((rest, cost)) = split_token_description_mana_cost(tokens) {
@@ -2742,11 +2776,17 @@ pub fn parse_create(
             )));
         };
         // "that is every basic land type": the relative clause read here.
-        const EVERY_BASIC: [&str; 6] = ["that", "is", "every", "basic", "land", "type"];
-        if let Some(at) = tail_tokens.windows(6).position(|window| {
-            window.iter().zip(EVERY_BASIC).all(|(token, word)| token.parser_text() == word)
-        }) {
-            crate::word_claims::claim_tokens(&tail_tokens[at..at + 6]);
+        for phrase in [
+            &["that", "is", "every", "basic", "land", "type"][..],
+            &["that's", "every", "basic", "land", "type"],
+            &["thats", "every", "basic", "land", "type"],
+        ] {
+            if let Some(clause) = tail_tokens.windows(phrase.len()).find(|window| {
+                window.iter().map(OwnedLexToken::parser_text).eq(phrase.iter().copied())
+            }) {
+                crate::word_claims::claim_tokens(clause);
+                break;
+            }
         }
         land.subtypes = vec![
             crate::types::Subtype::Plains,
@@ -2989,33 +3029,32 @@ pub fn parse_create(
     // CR 508.1d: "tokens ... that attack that opponent this turn if able"
     // (Furygale Flocking): a this-turn attack requirement on each token.
     let must_attack_player_this_turn = modifier_tail_words
-        .windows(7)
+        .iter()
         .enumerate()
-        .find_map(|(at, window)| match window {
-            ["that", "attack", "that", "opponent", "this", "turn", "if"] => {
-                Some((at, PlayerAst::Defending))
-            }
-            ["that", "attack", "that", "player", "this", "turn", "if"] => {
-                Some((at, PlayerAst::That))
-            }
-            ["that", "attack", "you", "this", "turn", "if", "able"] => Some((at, PlayerAst::You)),
-            _ => None,
-        })
-        .filter(|_| {
-            modifier_tail_words
-                .word_windows(2)
-                .any(|pair| pair == ["if", "able"])
-        })
-        .map(|(at, player)| {
-            // The requirement clause through its "if able".
-            let end = at + 7 + usize::from(modifier_tail_words[at + 6] == "if");
-            let end = end.min(modifier_tail_words.len());
-            crate::word_claims::claim_words(&modifier_tail_words[at..end]);
-            player
+        .find_map(|(at, _)| {
+            let (player, len) = match &modifier_tail_words[at..] {
+                ["that", "attack" | "attacks", "that", "opponent", "this", "turn", "if", "able", ..] =>
+                    (PlayerAst::Defending, 8),
+                ["that", "attack" | "attacks", "that", "player", "this", "turn", "if", "able", ..] =>
+                    (PlayerAst::That, 8),
+                ["that", "attack" | "attacks", "you", "this", "turn", "if", "able", ..] =>
+                    (PlayerAst::You, 7),
+                _ => return None,
+            };
+            crate::word_claims::claim_words(&modifier_tail_words[at..at + len]);
+            Some(player)
         });
     let (sacrifice_at_next_end_step, exile_at_next_end_step, next_end_step_player) =
         parse_next_end_step_token_delay_flags(&modifier_tail_words);
     let mut granted_abilities = inline_granted_abilities;
+    // A numbered trigger is a grant, separate from the token's static
+    // keyword flags. Use the outer modifier list so nested rules stay local.
+    if let ["with", "annihilator", amount] = modifier_tail_words.as_slice()
+        && let Some(amount) = crate::util::decimal_count(amount)
+    {
+        granted_abilities.push(KeywordAction::Annihilator(amount).into());
+        crate::word_claims::claim_words(&modifier_tail_words);
+    }
     if let Some(decayed) = modifier_surface.location(CreateWord::Decayed) {
         crate::word_claims::claim_words(&modifier_tail_words[decayed..=decayed]);
         granted_abilities.push(KeywordAction::Decayed.into());
@@ -3542,6 +3581,31 @@ mod tests {
             panic!("expected a token creation with modifiers");
         };
         count
+    }
+
+    #[test]
+    fn token_grants_and_attack_requirements_retain_their_operands() {
+        for (tail, requirement) in [
+            ("with annihilator 2", None),
+            ("with menace that attacks that opponent this turn if able", Some(PlayerAst::Defending)),
+        ] {
+            let text = format!("Create a 7/7 colorless Eldrazi creature token {tail}.");
+            let tokens = lex_line(&text, 0).unwrap();
+            let EffectAst::SubjectVerb(effect) = parse_create(&tokens, None).unwrap() else {
+                panic!("expected a creation effect");
+            };
+            let SubjectVerbActionAst::Tokens(TokenActionAst::CreateTokenWithMods {
+                combat_entry, granted_abilities, ..
+            }) = effect.action else {
+                panic!("expected a token with modifiers");
+            };
+            assert_eq!(combat_entry.must_attack_player_this_turn, requirement);
+            if requirement.is_none() {
+                assert!(matches!(granted_abilities.as_slice(),
+                    [GrantedAbilityAst::KeywordAction(action)]
+                    if matches!(action.as_ref(), KeywordAction::Annihilator(2))));
+            }
+        }
     }
 
     #[test]
@@ -4237,6 +4301,27 @@ mod tests {
             "{:#?}",
             create.token.abilities
         );
+    }
+
+    #[test]
+    fn named_aura_token_keeps_both_attachment_and_keyword() {
+        let tokens = lex_line(
+            "Create a white Aura enchantment token named Mask with enchant permanent and umbra armor.",
+            0,
+        ).unwrap();
+        let EffectAst::SubjectVerb(effect) = parse_create(&tokens, None).unwrap() else {
+            panic!("expected creation effect");
+        };
+        let SubjectVerbActionAst::Tokens(TokenActionAst::CreateTokenWithMods {
+            granted_abilities, ..
+        }) = effect.action else {
+            panic!("expected grants on the Aura");
+        };
+        assert!(matches!(granted_abilities.as_slice(),
+            [GrantedAbilityAst::StaticAbility(restriction), GrantedAbilityAst::KeywordAction(keyword)]
+            if matches!(restriction.as_ref(), StaticAbilityAst::AttachmentRestriction { .. })
+                && matches!(keyword.as_ref(), KeywordAction::UmbraArmor)
+        ), "{granted_abilities:?}");
     }
 
     #[test]

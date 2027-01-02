@@ -18,7 +18,12 @@ test('pregame actions stack with Keep hand, navigation is ordered, and compact d
     assert.equal(await page.locator('.battlefield-human-decision-panel').evaluate(n=>getComputedStyle(n).backgroundColor),'rgba(0, 0, 0, 0)');
     const tone=n=>getComputedStyle(n).backgroundImage;
     assert.notEqual(await pregame.evaluate(tone),await page.getByRole('button',{name:'Keep hand',exact:true}).evaluate(tone),'only the main action takes the main color');
-    assert.equal(await page.locator('.home-navigation, .topbar-discord-trigger, .topbar-github-trigger').count(), 0);
+    assert.equal(await page.locator('.home-navigation, .topbar-github-trigger').count(), 0);
+    const discord=page.getByRole('link',{name:'Ironsmith on Discord'});
+    assert.match(await discord.getAttribute('href'), /^https:\/\/discord\.gg\//);
+    const link=await discord.boundingBox();
+    const build=await page.locator('.topbar-build-trigger').boundingBox();
+    assert.ok(link.x>=build.x+build.width && link.x-build.x-build.width<=10 && link.y===build.y);
     const brand=await page.locator('.topbar-brand-menu-trigger').boundingBox();
     assert.ok(brand.x>keep.x-60 && brand.y<keep.y);
     assert.ok(await page.getByText('Controlling',{exact:true}).isVisible());

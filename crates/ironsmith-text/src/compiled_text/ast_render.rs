@@ -39974,6 +39974,16 @@ fn compiled_lines_inner_body(def: &CardDefinition) -> Vec<String> {
                     // Unsupported structural families retain the preexisting
                     // per-ability surfaces; only the inert marker is skipped.
                     ability_idx += 1;
+                    continue;
+                }
+                // The group is a complete printed line. A subtype assignment
+                // outside it must not become another predicate of its grant.
+                if let Some(text) = def.abilities.get(ability_idx)
+                    .and_then(attached_creature_subtype_sentence)
+                {
+                    output.push(PRINTED_LINE_BOUNDARY_SENTINEL.to_string());
+                    output.push(format!("Static ability {}: {text}", ability_idx + 1));
+                    ability_idx += 1;
                 }
                 continue;
             }
@@ -48368,6 +48378,28 @@ fn attached_match_filter(condition: &Condition) -> Option<&ObjectFilter> {
     }
 }
 
+/// Multiple replacement types describe a single attached creature, so
+/// they share one article and form a single subtype phrase.
+fn attached_creature_subtype_sentence(ability: &Ability) -> Option<String> {
+    if ability.functional_zones.as_slice() != [Zone::Battlefield] {
+        return None;
+    }
+    let AbilityKind::Static(native) = &ability.kind else {
+        return None;
+    };
+    let ironsmith_core::StaticAbilityPayload::SetCreatureSubtypes { filter, subtypes } =
+        &native.compiled_model()?.payload
+    else {
+        return None;
+    };
+    if subtypes.len() < 2 {
+        return None;
+    }
+    let subject = exact_attached_creature_subject(filter)?;
+    let types = subtypes.iter().map(|kind| kind.display_name()).collect::<Vec<_>>().join(" ");
+    Some(format!("{subject} is {}", with_indefinite_article(&types)))
+}
+
 fn exact_attached_creature_subject(filter: &ObjectFilter) -> Option<&'static str> {
     let mut normalized = filter.clone();
     if normalized.zone == Some(Zone::Battlefield) {
@@ -52102,6 +52134,21 @@ mod attached_anthem_bundle_tests {
         assert_eq!(
             describe_structural_anthem_set_colors_bundle(&abilities),
             Some(("Enchanted creature gets +3/+1 and is black".to_string(), 2,)),
+        );
+    }
+
+    #[test]
+    fn attached_subtype_replacement_stays_separate_from_grouped_grants() {
+        let card = crate::CardDefinitionBuilder::new(crate::ids::CardId::new(), "Aura Probe")
+            .parse_text("Type: Enchantment — Aura\nEnchant creature\nEnchanted creature gets +3/+3 and has trample.\nEnchanted creature is a Demon Spirit.")
+            .unwrap();
+        assert_eq!(
+            crate::compiled_text_lines(&card),
+            [
+                "Enchant creature",
+                "Enchanted creature gets +3/+3 and has trample.",
+                "Enchanted creature is a Demon Spirit.",
+            ]
         );
     }
 

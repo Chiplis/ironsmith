@@ -1486,6 +1486,13 @@ fn replace_named_source_alias_tokens(
         }
         let mut end=start+1;
         while end<tokens.len()&&tokens[end].kind==TokenKind::Word {
+            // "the" within the subject of "has the ... status" does
+            // not introduce the status designation.
+            if tokens[end].parser_text() == "has"
+                && tokens.get(end + 1).is_some_and(|t| t.parser_text() == "the")
+            {
+                break;
+            }
             if tokens[end].is_word("status") {
                 if end>start+1 {opaque_status_tokens[start+1..end].fill(true);}
                 break;
@@ -1547,27 +1554,11 @@ fn replace_named_source_alias_tokens(
             word_idx += 1;
             continue;
         }
-        // "until end of turn" on a card named Turn (Turn // Burn): the
-        // game's turn noun after a determiner or "of" is never the source.
         if alias_words.len() == 1
-            && alias_words[0] == "turn"
             && word_idx.checked_sub(1).is_some_and(|previous| {
-                matches!(
-                    pieces[previous].text,
-                    "of" | "this"
-                        | "that"
-                        | "each"
-                        | "next"
-                        | "your"
-                        | "their"
-                        | "extra"
-                        | "same"
-                        | "whose"
-                        | "a"
-                        | "an"
-                        | "its"
-                        | "his"
-                        | "her"
+                crate::preprocess::determined_rules_noun(
+                    alias_words[0].as_bytes(),
+                    pieces[previous].text.as_bytes(),
                 )
             })
         {
@@ -1993,7 +1984,7 @@ fn source_alias_occurrence_is_typed_subtype_noun_lexed(
 
     // "put a loyalty counter on each Garruk you control": a quantified
     // subtype noun names every permanent of that type, never this object.
-    if matches!(previous_word, Some("each" | "another")) {
+    if matches!(previous_word, Some("this" | "each" | "another")) {
         return true;
     }
     if subtype.is_planeswalker_subtype()
@@ -4499,7 +4490,11 @@ fn parse_card_text_to_semantic_document(
     crate::word_claims::note_card_line_normalizations(preprocessed.items.iter().filter_map(
         |item| match item {
             PreprocessedItem::Metadata(_) => None,
-            PreprocessedItem::Line(line) => Some((&line.info.normalized, line.expansion_origins.as_slice())),
+            PreprocessedItem::Line(line) => Some((
+                &line.info.normalized,
+                line.expansion_origins.as_slice(),
+                line.normalization_input.as_ref(),
+            )),
         },
     ));
     parse_trace::event(format!(
@@ -4653,6 +4648,14 @@ pub fn recognize_document_with_context(
                 // presentation labels and leave an unconditional row body.
                 let authored = &line.info.source_tokens;
                 crate::effect_sentences::local_self_replacement::validate(authored)?;
+                // Read only the complete explanatory suffix removed from the
+                // parse view. The preceding instruction has its own reader.
+                if line.info.raw_line.ends_with('.')
+                    && let Some(start) = crate::preprocess::global_payment_explanation_start(&line.info.raw_line)
+                {
+                    let split = authored.partition_point(|token| token.span.start < start);
+                    crate::word_claims::claim_tokens(&authored[split..]);
+                }
                 if authored.iter().any(|token| token.kind == TokenKind::Pipe)
                     && authored.first().is_some_and(|token|
                         token.parser_text().starts_with(|character: char| character.is_ascii_digit()))
@@ -5123,11 +5126,15 @@ fn try_push_saga_chapter(
         preprocessed.card.name_ref(),
     );
     let mut parse_tokens = parse_tokens;
-    if let Some(exile) = parse_tokens.iter().position(|t| t.matches_word("exile"))
-        && let Some(end) = parse_tokens[exile + 1..].iter().position(|t| t.is_comma())
-        && parse_tokens.get(exile + end + 2).is_some_and(|t| t.matches_word("then"))
+    // Probe the boundary without claiming the verb or the continuation.
+    // Both remain obligations of the chapter effect reader.
+    if let Some((exile, _, tail)) = crate::word_claims::probe_only(|| {
+        grammar::find_prefix(&parse_tokens, || grammar::kw("exile"))
+    })
+        && let Some((end, _, continuation)) = grammar::find_prefix(tail, grammar::comma)
+        && continuation.first().is_some_and(|t| t.matches_word("then"))
     {
-        let operand = &parse_tokens[exile + 1..exile + end + 1];
+        let operand = &tail[..end];
         let words = crate::lexer::parser_token_word_refs(operand);
         if crate::grammar::leaf::parse_leaf_source_reference_alias_words(&source_aliases, &words).is_some()
             && let Some(source) = normalize_named_source_tokens_for_builder(&preprocessed.card, operand)

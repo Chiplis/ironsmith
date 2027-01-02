@@ -432,6 +432,8 @@ pub fn parse_target_phrase_inner(tokens: &[OwnedLexToken]) -> Result<TargetAst, 
             .0
             .is_err()
     {
+        // The complete proper name is the retained source operand.
+        crate::word_claims::claim_tokens(tokens);
         return Ok(TargetAst::Object(
             ObjectFilter::source().with_source_surface(surface),
             None,

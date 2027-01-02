@@ -463,17 +463,27 @@ pub enum OutsideGameArtRatingSentenceKind {
 pub fn parse_outside_game_art_rating_tokens(
     tokens: &[OwnedLexToken],
 ) -> Option<OutsideGameArtRatingSentenceKind> {
-    if marker_present(
-        tokens,
-        primitives::phrase(&["ask", "a", "person", "outside", "the", "game", "to", "rate"]),
-    ) {
-        return Some(OutsideGameArtRatingSentenceKind::Request);
-    }
-    marker_present(
+    if primitives::parse_prefix(
         tokens,
         primitives::phrase(&["when", "they", "rate", "the", "art"]),
+    ).is_some() {
+        return Some(OutsideGameArtRatingSentenceKind::ResultTrigger);
+    }
+    // The request produces the numeric result used by "that many".
+    // Only recognize the scale implemented by the corresponding choice.
+    primitives::probe_all(
+        tokens,
+        (
+            opt(primitives::kw("then")),
+            primitives::phrase(&[
+                "ask", "a", "person", "outside", "the", "game", "to", "rate", "its", "new", "art",
+                "on", "a", "scale", "from", "1", "to", "5",
+            ]),
+            opt((opt(primitives::comma()), primitives::phrase(&["where", "5", "is", "the", "best"]))),
+            opt(primitives::period()),
+        ).value(OutsideGameArtRatingSentenceKind::Request),
+        "outside-the-game art rating",
     )
-    .then_some(OutsideGameArtRatingSentenceKind::ResultTrigger)
 }
 
 pub fn is_outside_game_art_rating_tokens(tokens: &[OwnedLexToken]) -> bool {

@@ -9,7 +9,7 @@ import { useCombatArrowControls } from "@/context/useCombatArrows";
 import { useDragActions, useDragSession, usePlacementActions } from "@/context/DragContext";
 import { useHoverActions, useHoveredObjectId } from "@/context/HoverContext";
 import useViewportLayout from "@/hooks/useViewportLayout";
-import useManabrewHandScale from "@/hooks/useManabrewHandScale";
+import useManabrewHandScale, { usePortraitDesktopHand } from "@/hooks/useManabrewHandScale";
 import useBattlefieldAppearance from "@/hooks/useBattlefieldAppearance";
 import useGraphicsQuality from "@/hooks/useGraphicsQuality";
 import ForgeBoard from "@/components/board/ForgeBoard";
@@ -787,7 +787,8 @@ export default function Workspace({
   useGameSounds(state, deckLoadingMode || puzzleSetupMode, dragState?.objectId, hoveredObjectId);
   const { nonDesktopViewport, tabletCompactViewport } = useViewportLayout();
   const handScale = useManabrewHandScale();
-  const HAND_PEEK_HEIGHT = Math.round(HAND_PEEK_HEIGHT_DEFAULT * handScale);
+  const peekHeight = usePortraitDesktopHand() ? 128 : HAND_PEEK_HEIGHT_DEFAULT;
+  const HAND_PEEK_HEIGHT = Math.round(peekHeight * handScale);
   const HAND_COLLAPSED_SHELL_HEIGHT = HAND_PEEK_HEIGHT;
   const showTopDock = !nonDesktopViewport && !tabletCompactViewport;
   const showRematchSideboarding = multiplayer?.rematch?.phase === "sideboarding";

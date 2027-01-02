@@ -113,9 +113,7 @@ async function benchmark() {
     // the main thread and hide compositor-only improvements.
     const pose = () => page.evaluate(() => {
       const shadows = [...document.querySelectorAll('.keyword-aura--shadow')];
-      const rims = [...document.querySelectorAll('.hand-rim-viewport')];
       return {
-        glow: rims.map(el => getComputedStyle(el, '::before').transform),
         flight: shadows.map(el => getComputedStyle(el.closest('.game-card')).translate),
         shadow: shadows.map(el => getComputedStyle(el).translate),
         opacity: shadows.map(el => getComputedStyle(el).opacity),
@@ -128,7 +126,6 @@ async function benchmark() {
     }
     let previous = await pose();
     assert.equal(previous.flight.length, crowded ? 20 : 1);
-    assert.equal(previous.glow.length, crowded ? 10 : 6);
     for (const name of ['table', 'warm']) {
       await measure(name, () => pause(10000));
       const current = await pose();
@@ -228,7 +225,7 @@ async function benchmark() {
   console.log('Deck detail requests', details);
   await page.keyboard.press('Escape');
   await page.locator('.play-workspace').waitFor({ state: 'hidden' });
-  await page.waitForFunction(() => document.getAnimations().some(a => a.animationName === 'hand-rim-lap' && a.playState === 'running'));
+  await page.locator('.hand-rim-light').first().waitFor();
 }
 
 try {

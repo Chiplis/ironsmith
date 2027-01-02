@@ -1392,12 +1392,11 @@ fn compile_oracle_text_strictly_compiles_xorn_from_workspace_cards() {
         String::from_utf8(output.stdout).expect("compile_oracle_text stdout should be utf8");
     assert!(stdout.contains("Name: Xorn"), "{stdout}");
     assert!(stdout.contains("Semantic mismatch: false"), "{stdout}");
-    assert!(
-        stdout.contains(
-            "If you would create one or more treasure tokens, instead create those tokens plus an additional treasure token."
-        ),
-        "expected Xorn replacement text in compiled comparison output, got {stdout}"
-    );
+    let expected = "If you would create one or more Treasure tokens, instead create those tokens plus an additional Treasure token.";
+    for heading in ["Compiled oracle text:", "Semantic audit text:"] {
+        let mut lines = stdout.lines().skip_while(|line| *line != heading);
+        assert_eq!(lines.nth(1), Some(expected), "{heading} in {stdout}");
+    }
 }
 
 #[test]

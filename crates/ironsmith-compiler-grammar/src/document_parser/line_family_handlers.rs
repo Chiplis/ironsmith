@@ -1744,6 +1744,19 @@ pub(super) fn run_activation_line_family(
                     ctx.idx,
                     activated,
                 );
+                // This activation uses the vehicle shorthand for a payment
+                // by *other untapped* creatures. Validate both the entire
+                // authored definition (including any global attachment rule)
+                // and its exact cost/effect expansion on the selected path.
+                if ctx.line.tokens.first().is_some_and(|token| token.matches_word("tap"))
+                    && crate::preprocess::described_vehicle_activation(
+                        &ctx.line.info.raw_line,
+                        &ctx.line.info.normalized.normalized,
+                    )
+                {
+                    crate::word_claims::claim_tokens(&ctx.line.info.source_tokens);
+                    crate::word_claims::claim_tokens(&ctx.line.tokens);
+                }
                 // "Stunning Strike — {1}{W}, {T}: ...": a leading
                 // presentation-only label is the ability's name.
                 claim_presentation_only_label(ctx.preprocessed, ctx.idx, ctx.line);
@@ -2642,9 +2655,12 @@ pub(super) fn run_static_line_family(
             // possessive naming the grantor must resolve against the outer
             // card instead. Read the complete alias in that scope only.
             if let Some(grant) = crate::grammar::attached_object_static_lines::parse_attached_combat_restriction_grant_tokens(&ctx.line.tokens)
-                && let Some(colon) = grant.ability_tokens.iter().position(|t| t.kind == crate::lexer::TokenKind::Colon)
-                && let body = &grant.ability_tokens[colon + 1..]
-                && let Some(role) = body.iter().position(|t| t.is_any_word(&["controller", "owner"]))
+                && let Some((_, _, body)) = grammar::find_prefix(&grant.ability_tokens, grammar::colon)
+                && let Some((role, _, _)) = crate::word_claims::probe_only(|| {
+                    grammar::find_prefix(body, || {
+                        winnow::combinator::alt((grammar::kw("controller"), grammar::kw("owner")))
+                    })
+                })
                 && role > 0
             {
                 let aliases = crate::grammar::leaf::parse_leaf_source_reference_aliases_for_name(

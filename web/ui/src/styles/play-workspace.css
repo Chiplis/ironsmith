@@ -409,7 +409,7 @@
   }
 }
 
-.navigation-utility-controls :is(.topbar-brand-menu-trigger, .topbar-build-trigger) {
+.navigation-utility-controls :is(.topbar-brand-menu-trigger, .topbar-build-trigger, .topbar-discord-trigger) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -421,7 +421,7 @@
   background: #11151ddd;
   border: 1px solid #ffffff30;
 }
-.navigation-utility-controls :is(.topbar-brand-menu-trigger, .topbar-build-trigger):is(:hover, :focus-visible) {
+.navigation-utility-controls :is(.topbar-brand-menu-trigger, .topbar-build-trigger, .topbar-discord-trigger):is(:hover, :focus-visible) {
   color: #ffe4a3;
   border-color: #f5d58699;
 }

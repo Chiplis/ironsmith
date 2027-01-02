@@ -176,6 +176,8 @@ fn parse_effect_sentence_lexed_uncached(
                 &tokens[1..to_idx], &tokens[to_idx + 1..],
             )
         {
+            // The assignment reader owns the link between subject and value.
+            crate::word_claims::claim_tokens(&tokens[to_idx..=to_idx]);
             return Ok(vec![effect]);
         }
         // "change Halfdane's base power and toughness to the power and
@@ -198,6 +200,8 @@ fn parse_effect_sentence_lexed_uncached(
                 &tokens[to_idx + 1..],
             )
         {
+            // The assignment reader owns the link between subject and value.
+            crate::word_claims::claim_tokens(&tokens[to_idx..=to_idx]);
             return Ok(vec![effect]);
         }
         if let Some(effect) = crate::effect_sentences::for_each_helpers::parse_has_base_power_toughness_clause(tokens)? {

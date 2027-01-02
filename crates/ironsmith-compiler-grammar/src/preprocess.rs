@@ -19,6 +19,11 @@ use crate::types::CardType;
 #[path = "preprocess/reminder_actions.rs"]
 mod reminder_actions;
 
+pub(crate) fn described_vehicle_activation(source: &str, parsed: &str) -> bool {
+    let expanded = reminder_actions::expand_vehicle_payment(source);
+    expanded != source && expanded.eq_ignore_ascii_case(parsed)
+}
+
 #[derive(Debug, Clone)]
 pub struct PreprocessedDocument {
     pub card: CardBuilder,
@@ -42,6 +47,10 @@ pub struct PreprocessedMetadataLine {
 
 #[derive(Debug, Clone)]
 pub struct PreprocessedLine {
+    /// Tokens of the stripped input before normalization. The reverse
+    /// coverage check uses them to detect words lost during rewrites.
+    /// Share this immutable stream across speculative document rewrites.
+    pub(crate) normalization_input: std::sync::Arc<[OwnedLexToken]>,
     pub(crate) expansion_origins: Vec<crate::TextSpan>,
     /// Only a bare keyword with one trailing parenthetical can use it as a definition.
     pub(crate) keyword_reminder: Option<std::sync::Arc<[OwnedLexToken]>>,
@@ -434,6 +443,22 @@ fn tokens_within(tokens: &[OwnedLexToken], range: std::ops::Range<usize>) -> &[O
     let start = tokens.partition_point(|token| token.span.start < range.start);
     let end = tokens.partition_point(|token| token.span.end <= range.end);
     tokens.get(start..end.max(start)).unwrap_or_default()
+}
+
+/// Rules nouns that can also be source names. Both alias passes see
+/// lowercase words and must preserve the same determiner contexts.
+pub(crate) fn determined_rules_noun(noun: &[u8], previous: &[u8]) -> bool {
+    match noun {
+        // "a permanent of their choice"
+        b"choice" => matches!(previous, b"their" | b"your" | b"its"),
+        // "until end of turn" or "this turn"
+        b"turn" => matches!(
+            previous,
+            b"of" | b"this" | b"that" | b"each" | b"next" | b"your" | b"their"
+                | b"extra" | b"same" | b"whose" | b"a" | b"an" | b"its" | b"his" | b"her"
+        ),
+        _ => false,
+    }
 }
 
 /// A name the document phase turns into a self reference wherever a line
@@ -1236,7 +1261,8 @@ fn replace_names_with_map(
                     // Captain): the controlled object is this permanent.
                     | b"control"
             )
-        }) || (at_sentence_start && next == Some(b"and".as_slice()))
+        }) || (prev == Some(b"attach".as_slice()) && next == Some(b"to".as_slice()))
+            || (at_sentence_start && next == Some(b"and".as_slice()))
             || next.is_some_and(|word| {
             matches!(
                 word,
@@ -1463,30 +1489,9 @@ fn replace_names_with_map(
                 .is_some_and(|tail| tail.starts_with(b" power") || tail.starts_with(b" toughness"))
     }
 
-    // "until end of turn" / "this turn" on a card named Turn (Turn // Burn):
-    // the game's turn noun after a determiner or "of" is never the source.
-    fn is_turn_noun_usage(bytes: &[u8], idx: usize, len: usize) -> bool {
-        bytes[idx..idx + len].eq_ignore_ascii_case(b"turn")
-            && previous_word(bytes, idx).is_some_and(|word| {
-                matches!(
-                    word.to_ascii_lowercase().as_slice(),
-                    b"of"
-                        | b"this"
-                        | b"that"
-                        | b"each"
-                        | b"next"
-                        | b"your"
-                        | b"their"
-                        | b"extra"
-                        | b"same"
-                        | b"whose"
-                        | b"a"
-                        | b"an"
-                        | b"its"
-                        | b"his"
-                        | b"her"
-                )
-            })
+    fn is_rules_noun_usage(bytes: &[u8], idx: usize, len: usize) -> bool {
+        previous_word(bytes, idx)
+            .is_some_and(|previous| determined_rules_noun(&bytes[idx..idx + len], previous))
     }
 
     // The planeswalker type in the named keyword action is not a self
@@ -1505,6 +1510,16 @@ fn replace_names_with_map(
     /// name spelled as a subtype between a selecting word and a type noun
     /// describes a class of objects, not this object.
     fn is_subtype_descriptor_usage(bytes: &[u8], idx: usize, len: usize) -> bool {
+        // "This Vehicle" still describes the source when the card itself
+        // is named Vehicle. Substitution would produce "this this".
+        if previous_word(bytes, idx) == Some(b"this")
+            && std::str::from_utf8(&bytes[idx..idx + len])
+                .ok()
+                .and_then(crate::util::parse_subtype_flexible)
+                .is_some()
+        {
+            return true;
+        }
         if next_word(bytes, idx + len)
             .is_some_and(|word| matches!(word, b"planeswalker" | b"planeswalkers"))
             && std::str::from_utf8(&bytes[idx..idx + len])
@@ -1634,6 +1649,12 @@ fn replace_names_with_map(
     // data. Protect its full span before any full/short source alias reader
     // runs; an alias collision must not change a permanent designation.
     let mut opaque_status_names = Vec::new();
+    // A grouped activation label is an identifier, even if its policy
+    // and "group" happen to spell the name of the card.
+    let group_label_end = lower.split_once('—').and_then(|(label, _)| {
+        ironsmith_core::ActivatedAbilityKeyword::from_group_label(label)
+            .map(|_| label.len())
+    }).unwrap_or(0);
     for (start, word) in bytes.windows(3).enumerate() {
         if word != b"the" || !has_word_boundaries_at(bytes,start,3) { continue; }
         let mut name_start = start + 3;
@@ -1655,6 +1676,11 @@ fn replace_names_with_map(
             continue;
         }
         for end in name_start..bytes.len() {
+            // In "While <name containing the> has the <label> status",
+            // the first "the" is part of the name, outside the label.
+            if bytes[end..].starts_with(b"has the ") && has_word_boundaries_at(bytes, end, 3) {
+                break;
+            }
             if matches!(bytes[end], b'.' | b',' | b';' | b':' | b'"' | b'\n') { break; }
             if bytes[end..].starts_with(b"status") && has_word_boundaries_at(bytes,end,6) {
                 let mut name_end=end;
@@ -1677,7 +1703,7 @@ fn replace_names_with_map(
     let mut source_char = base_char_offset;
 
     while idx < bytes.len() {
-        if opaque_status_names.iter().any(|range|range.contains(&idx)) {
+        if idx < group_label_end || opaque_status_names.iter().any(|range|range.contains(&idx)) {
             let character=lower[idx..].chars().next().expect("character boundary");
             out.push(character);map.push(source_char);idx+=character.len_utf8();source_char+=1;
             continue;
@@ -1738,7 +1764,7 @@ fn replace_names_with_map(
             && !is_excess_damage_descriptor(bytes, idx, full_bytes.len())
             && !is_starting_life_descriptor(bytes, idx, full_bytes.len())
             && !is_base_characteristic_descriptor(bytes, idx, full_bytes.len())
-            && !is_turn_noun_usage(bytes, idx, full_bytes.len())
+            && !is_rules_noun_usage(bytes, idx, full_bytes.len())
             && !is_keyword_component(bytes, idx, full_bytes.len())
             && !is_subtype_descriptor_usage(bytes, idx, full_bytes.len())
             && !should_preserve_single_word_keyword_verb_usage(
@@ -1764,6 +1790,27 @@ fn replace_names_with_map(
             source_char += name_chars;
             continue;
         }
+        // A printed self-reference can retain several words of a longer
+        // title. Match the longest authored proper-name prefix in a source
+        // slot before substituting the first word alone. A qualifier that
+        // isn't part of the card name must remain in the parse stream.
+        let short_bytes = if short_bytes.len() < full_bytes.len()
+            && !short_bytes.is_empty()
+            && bytes_start_with(&bytes[idx..], short_bytes)
+        {
+            full_name.text.rmatch_indices(' ').find_map(|(end, _)| {
+                (end > short_bytes.len()
+                    && bytes[idx..].starts_with(&full_bytes[..end])
+                    && has_word_boundaries_at(bytes, idx, end)
+                    && is_short_name_self_reference_context(bytes, idx, end)
+                    && crate::lexer::is_authored_proper_name_phrase(
+                        tokens_within(line_tokens, idx..idx + end),
+                    ))
+                    .then_some(&full_bytes[..end])
+            }).unwrap_or(short_bytes)
+        } else {
+            short_bytes
+        };
         if !short_bytes.is_empty()
             && bytes_start_with(&bytes[idx..], short_bytes)
             && has_word_boundaries_at(bytes, idx, short_bytes.len())
@@ -1790,7 +1837,7 @@ fn replace_names_with_map(
             && !is_excess_damage_descriptor(bytes, idx, short_bytes.len())
             && !is_starting_life_descriptor(bytes, idx, short_bytes.len())
             && !is_base_characteristic_descriptor(bytes, idx, short_bytes.len())
-            && !is_turn_noun_usage(bytes, idx, short_bytes.len())
+            && !is_rules_noun_usage(bytes, idx, short_bytes.len())
             && !is_keyword_component(bytes, idx, short_bytes.len())
             && (is_short_name_self_reference_context(bytes, idx, short_bytes.len())
                 || is_result_optional_companion_short_name_context(
@@ -1910,6 +1957,7 @@ fn normalize_line_for_parse_text(
         preserve_source_surfaces,
         "this",
     )
+    .map(|(line, _)| line)
 }
 
 fn normalize_line_for_parse(
@@ -1918,7 +1966,7 @@ fn normalize_line_for_parse(
     short_name: &SelfReferenceName,
     preserve_source_surfaces: bool,
     typed_subject: &str,
-) -> Option<NormalizedLine> {
+) -> Option<(NormalizedLine, Vec<OwnedLexToken>)> {
     let trimmed = line.trim();
     if trimmed.is_empty() {
         return None;
@@ -1951,17 +1999,15 @@ fn normalize_line_for_parse(
             typed_subject,
             trimmed[..wrapped.inner_start].chars().count(),
         );
-        return Some(NormalizedLine::from_char_map(
-            trimmed,
-            inner_replaced,
-            inner_map,
+        return Some((
+            NormalizedLine::from_char_map(trimmed, inner_replaced, inner_map),
+            trimmed_tokens,
         ));
     }
 
-    Some(NormalizedLine::from_char_map(
-        trimmed,
-        stripped,
-        stripped_map,
+    Some((
+        NormalizedLine::from_char_map(trimmed, stripped, stripped_map),
+        trimmed_tokens,
     ))
 }
 
@@ -2758,7 +2804,12 @@ fn expand_recruit_keyword_line(text: &str) -> String {
         // "Freedom Fighter Recruit's power ..." names a card, not the
         // keyword action.
         let possessive = tail.starts_with('\'') || tail.starts_with('\u{2019}');
-        if word_start && word_end && !possessive {
+        // A trigger's subject can itself end in "Recruit". The keyword
+        // action has no object and cannot introduce an "enters" predicate.
+        let subject = tail.split_whitespace().next().is_some_and(|word| {
+            matches!(word.trim_end_matches([',', '.']), "enter" | "enters")
+        });
+        if word_start && word_end && !possessive && !subject {
             let trimmed = before.trim_end();
             if let Some(without_you) = trimmed.strip_suffix("you")
                 && without_you
@@ -2912,24 +2963,41 @@ fn rewrite_vote_count_followups_line(text: &str) -> String {
     }
 }
 
+const COPY_THEN_CAST: &str = "you may copy the exiled card and cast the copy without paying its mana cost";
+const CAST_A_COPY: &str = "you may cast a copy of the exiled card without paying its mana cost";
+
 /// A character map cannot express a moved clause or a one-to-many operator.
 /// Recover the source spans for these productions only when replaying the
 /// production yields exactly the parser's input. This records dependencies,
 /// never claims. Every output word still needs its own committed reader.
-fn expansion_origins(before: &NormalizedLine, after: &str, line: usize) -> Vec<crate::TextSpan> {
+fn expansion_origins(
+    before: &NormalizedLine,
+    after: &str,
+    original_tokens: &[OwnedLexToken],
+    output: &[OwnedLexToken],
+    line: usize,
+) -> Vec<crate::TextSpan> {
     use crate::word_claims::authored_word_pieces;
     let input = before.normalized.as_str();
     // Case, punctuation and pronoun edits retain the regular character map.
-    if !["would enter", "recruit", "mana of any type", "your commander costs",
+    if !["would enter", "recruit", COPY_THEN_CAST, "mana of any type", "your commander costs",
         "control all three", "control both", "enters attached", "triggers only if",
+        "when it enters", "the last is removed", "tap any number of creatures",
         "vote", "the same is true for", "as long as"].iter().any(|marker| input.contains(marker))
     {
         return Vec::new();
     }
-    let Ok(source) = lex_line(input, line) else { return Vec::new() };
-    let Ok(output) = lex_line(after, line) else { return Vec::new() };
-    let src = authored_word_pieces(&source);
-    let dst = authored_word_pieces(&output);
+    // A name substitution or label removal creates a distinct intermediate
+    // stage. Otherwise the normalization input already has the right spans.
+    let intermediate;
+    let source = if input.eq_ignore_ascii_case(&before.original) {
+        original_tokens
+    } else {
+        intermediate = stage_tokens(input).unwrap_or_default();
+        &intermediate
+    };
+    let src = authored_word_pieces(source);
+    let dst = authored_word_pieces(output);
     if dst.is_empty() { return Vec::new(); }
     let words: Vec<_> = src.iter().map(|(_, w)| w.as_str()).collect();
     let mut operator = vec![false; src.len()];
@@ -2942,7 +3010,19 @@ fn expansion_origins(before: &NormalizedLine, after: &str, line: usize) -> Vec<c
     // operands one-to-one, including repeated occurrences, below.
     let canonical = |s: &str| rewrite_vote_count_followups_line(s);
     let rewritten = |s: String| s != input && canonical(&s) == after;
-    if input.contains("would enter") && rewritten(rewrite_entry_instead_then_put_line(input).0) {
+    if input.starts_with("tap any number of creatures")
+        && described_vehicle_activation(input, after)
+    {
+        // The expansion inserts "other untapped" and can remove a rules
+        // explanation. Retain one-to-one origins for the payment words.
+        mark(&["or", "greater"]);
+    } else if words.ends_with(&["when", "it", "enters"])
+        && rewritten(reminder_actions::front_postposed_entry_trigger(input))
+    {
+        // The reordered trigger replaces only "it" with "this permanent".
+        // Its condition and effect must survive word for word.
+        operator[words.len() - 2] = true;
+    } else if input.contains("would enter") && rewritten(rewrite_entry_instead_then_put_line(input).0) {
         mark(&["if"]);
         mark(&["would", "enter"]);
         mark(&["instead"]);
@@ -2952,6 +3032,12 @@ fn expansion_origins(before: &NormalizedLine, after: &str, line: usize) -> Vec<c
         if let Some(subject) = words.get(2) {
             mark(&["this", subject]);
         }
+    } else if input.contains(COPY_THEN_CAST)
+        && rewritten(input.replace(COPY_THEN_CAST, CAST_A_COPY))
+    {
+        // The copy operator moves ahead of its operand. Replay the
+        // entire production, including the permission and cost rider.
+        mark(&["and", "cast", "the", "copy"]);
     } else if input.contains("you recruit") && rewritten(expand_recruit_keyword_line(input)) {
         mark(&["you", "recruit"]);
     } else if input.contains("mana of any type") && rewritten(rewrite_any_type_cast_rider_line(input)) {
@@ -2971,7 +3057,7 @@ fn expansion_origins(before: &NormalizedLine, after: &str, line: usize) -> Vec<c
     } else if rewritten(rewrite_trailing_trigger_only_if_line(input).0) {
         mark(&["this", "ability", "triggers", "only", "if"]);
     } else if input.contains("vote") && canonical(input) == after {
-        for sentence in crate::lexer::split_lexed_sentences(&source) {
+        for sentence in crate::lexer::split_lexed_sentences(source) {
             use preprocess_grammar::VoteCountRewriteSurface::*;
             match preprocess_grammar::parse_vote_count_rewrite_surface_tokens(sentence) {
                 Some(DrawForEachVote { vote }) => {
@@ -2990,9 +3076,11 @@ fn expansion_origins(before: &NormalizedLine, after: &str, line: usize) -> Vec<c
             mark(&["if"]);
             // This source-exile production specifically binds the cards
             // exiled by delve. An unknown ability must stay an obligation.
-            mark(&["was", "exiled", "with", "this", "creatures", "delve", "ability"]);
+            for link in ["with", "by"] {
+                mark(&["was", "exiled", link, "this", "creatures", "delve", "ability"]);
+            }
         }
-        for sentence in crate::lexer::split_lexed_sentences(&source) {
+        for sentence in crate::lexer::split_lexed_sentences(source) {
             if let Some(list) = preprocess_grammar::parse_same_is_true_surface_tokens(sentence) {
                 mark(&["the", "same", "is", "true", "for"]);
                 if let Some(last) = list.targets.last() {
@@ -3006,7 +3094,11 @@ fn expansion_origins(before: &NormalizedLine, after: &str, line: usize) -> Vec<c
                 break;
             }
         }
-    } else {
+    } else if !input.contains("the last is removed")
+        || !rewritten(reminder_actions::bind_last_counter_reference(input))
+    {
+        // Resolving "the last" only inserts a gate and counter references.
+        // Even the shorthand words must match the output one to one.
         return Vec::new();
     }
 
@@ -3021,7 +3113,8 @@ fn expansion_origins(before: &NormalizedLine, after: &str, line: usize) -> Vec<c
             if *count == 0 { continue; }
             *count -= 1;
         }
-        origins.push(crate::util::map_span_to_original(*span, input, &before.original, &before.char_map));
+        let source_span = crate::TextSpan { line, ..*span };
+        origins.push(crate::util::map_span_to_original(source_span, input, &before.original, &before.char_map));
     }
     origins
 }
@@ -3682,7 +3775,7 @@ pub fn preprocess_document_with_provenance(
             preserve_source_surfaces,
             typed_subject,
         );
-        let Some(normalized) = normalized else {
+        let Some((normalized, normalization_input)) = normalized else {
             if is_ignorable_unparsed_line(raw_line) {
                 return Ok(None);
             }
@@ -3750,10 +3843,7 @@ pub fn preprocess_document_with_provenance(
         // mana cost" (custom Showcase's Bard): one optional instruction that
         // casts a copy of that card, the same as "you may cast a copy of the
         // exiled card without paying its mana cost".
-        let expanded_normalized = expanded_normalized.replace(
-            "you may copy the exiled card and cast the copy without paying its mana cost",
-            "you may cast a copy of the exiled card without paying its mana cost",
-        );
+        let expanded_normalized = expanded_normalized.replace(COPY_THEN_CAST, CAST_A_COPY);
         let expanded_normalized = rewrite_exiled_by_source_line(
             expanded_normalized.as_str(),
             &[full_name.text.as_str(), short_name.text.as_str()],
@@ -3766,9 +3856,12 @@ pub fn preprocess_document_with_provenance(
         // Keep explicit exile/return sentences intact. The effect-sequence bundle
         // parser folds them into one source-leaves runtime effect while retaining
         // that the authored surface used two sentences.
+        let mut tokens = lex_line(&rewritten_normalized, line_index)?;
         let expansion_origins = if crate::word_claims::line_audit_enabled()
             && rewritten_normalized != normalized.normalized {
-            expansion_origins(&normalized, &rewritten_normalized, line_index)
+            expansion_origins(
+                &normalized, &rewritten_normalized, &normalization_input, &tokens, line_index,
+            )
         } else {
             Vec::new()
         };
@@ -3790,7 +3883,6 @@ pub fn preprocess_document_with_provenance(
             &normalized.char_map,
         );
 
-        let mut tokens = lex_line(normalized.normalized.as_str(), line_index)?;
         // Normalization may rewrite rules, but casing of an unchanged token
         // remains useful lexical data (in particular for literal card names).
         // Restore only exact case-insensitive matches at the mapped source span.
@@ -3870,6 +3962,7 @@ pub fn preprocess_document_with_provenance(
             .triggered_ability
             .intervening_if_checked_only_on_trigger = trigger_only_intervening_if;
         Ok(Some(PreprocessedLine {
+            normalization_input: normalization_input.into(),
             expansion_origins,
             keyword_reminder: keyword_definition_reminder(&authored, &source_tokens).map(Into::into),
             info: LineInfo {
@@ -4083,7 +4176,7 @@ pub fn preprocess_document_with_provenance(
             {
                 let combined_raw_line =
                     format!("{} {}", previous.info.raw_line.trim(), split_line.trim());
-                let Some(normalized) = normalize_line_for_parse(
+                let Some((normalized, normalization_input)) = normalize_line_for_parse(
                     &strip_parenthetical_segments(&combined_raw_line),
                     &full_name,
                     &short_name,
@@ -4111,6 +4204,7 @@ pub fn preprocess_document_with_provenance(
                 let authored = lex_line(combined_raw_line.trim(), previous.info.line_index)?;
                 previous.info.source_tokens = authored_rules_tokens(&authored);
                 previous.keyword_reminder = keyword_definition_reminder(&authored, &previous.info.source_tokens).map(Into::into);
+                previous.normalization_input = normalization_input.into();
                 previous.expansion_origins.clear();
                 previous.info.raw_line = combined_raw_line;
                 previous.info.normalized = normalized.clone();
@@ -4214,7 +4308,7 @@ mod tests {
     #[test]
     fn normalized_card_name_is_a_self_reference_replacement() {
         let name = SelfReferenceName::new("grizzly bears".to_string());
-        let normalized = normalize_line_for_parse(
+        let (normalized, _) = normalize_line_for_parse(
             "When Grizzly Bears enters, draw a card.",
             &name,
             &name,
@@ -4228,6 +4322,19 @@ mod tests {
             subject.span, &normalized.normalized, &normalized.original, &normalized.char_map,
         );
         assert_eq!(&normalized.original[source.start..source.end], "Grizzly Bears");
+    }
+
+    #[test]
+    fn shortened_source_keeps_the_whole_name_but_no_extra_modifiers() {
+        let full = SelfReferenceName::new("burning dawn ascendant".into());
+        let short = SelfReferenceName::new("burning".into());
+        let normalize = |text: &str| {
+            normalize_line_for_parse(text, &full, &short, false, "this")
+                .unwrap().0.normalized
+        };
+        assert_eq!(normalize("Burning Dawn deals 2 damage to you."), "this deals 2 damage to you.");
+        assert_eq!(normalize("Attach Burning Dawn to target player."), "attach this to target player.");
+        assert!(normalize("Burning Dawn blorp deals 2 damage to you.").contains("blorp"));
     }
 
     #[test]
@@ -4735,4 +4842,9 @@ fn enters_attached_trigger_host_type(text: &str) -> Option<CardType> {
     let rest = rest.strip_prefix("a ").or_else(|| rest.strip_prefix("an "))?;
     let (noun, _) = rest.split_once(", ")?;
     crate::word_claims::probe_only(|| crate::util::parse_card_type(noun))
+}
+
+pub(crate) fn global_payment_explanation_start(text: &str) -> Option<usize> {
+    let prefix = reminder_actions::strip_global_payment_explanation(text);
+    (prefix.len() < text.len()).then_some(prefix.len())
 }

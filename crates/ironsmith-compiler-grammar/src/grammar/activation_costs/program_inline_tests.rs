@@ -34,6 +34,29 @@ fn program_owns_loyalty_shorthand_and_preserves_full_cost_alternatives() {
 }
 
 #[test]
+fn tap_payment_requires_the_complete_rate_and_resource_filter() {
+    let text = "Pay {4} using any combination of mana and tapping untapped artifacts and creatures you control for {1} each";
+    for payment in [text.to_owned(), text.replace("Pay ", ""), text.replace("Pay ", "pays ")] {
+        let tokens = lex_line(&payment, 1).unwrap();
+        let (result, claims) = crate::word_claims::scoped(|| parse_artifact_creature_tap_price(&tokens));
+        assert!(result.unwrap().is_some());
+        assert!(crate::word_claims::unclaimed_words(&tokens, &claims).is_empty());
+    }
+    for invalid in [
+        text.replace("artifacts", "blue artifacts"),
+        text.replace("you control", "an opponent controls"),
+        text.replace("{1} each", "{2} each"),
+    ] {
+        let tokens = lex_line(&invalid, 1).unwrap();
+        let (result, claims) = crate::word_claims::scoped(|| parse_artifact_creature_tap_price(&tokens));
+        assert!(result.unwrap().is_none());
+        assert!(claims.is_empty());
+    }
+    let colored = lex_line(&text.replace("{4}", "{U}"), 1).unwrap();
+    assert!(parse_artifact_creature_tap_price(&colored).is_err());
+}
+
+#[test]
 fn program_preserves_waterbend_generic_as_typed_cost_metadata() {
     let waterbend = parse("Waterbend {5}");
     assert_eq!(waterbend.waterbend_cost.as_ref().map(|cost| cost.waterbend_capacity(0)), Some(5));

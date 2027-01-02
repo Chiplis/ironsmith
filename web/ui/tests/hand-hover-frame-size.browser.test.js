@@ -32,6 +32,35 @@ test('arrow-key hand navigation keeps the selected card above the phase tracker'
   } finally { await browser.close(); await vite.close(); }
 });
 
+test('portrait hands expose printed titles and return to one fan in landscape', async () => {
+  const vite = await createServer({ server: { host: '127.0.0.1', port: 0 }, logLevel: 'silent' });
+  await vite.listen();
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1080, height: 1920 } });
+    await page.route('https://**/*', route => route.abort());
+    await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}/tests/hand-hover-frame-size.html`);
+    const cards = page.locator('.hand-card');
+    const card = cards.nth(3);
+    await card.waitFor();
+    assert.ok(await card.evaluate(el => el.offsetWidth >= 150));
+    await page.waitForFunction(() => {
+      const hand = [...document.querySelectorAll('.hand-card')];
+      return hand.length === 7 && hand.every(el => {
+        const rect = el.getBoundingClientRect();
+        return [0.25, 0.75].every(fraction =>
+          el.contains(document.elementFromPoint(rect.x + rect.width * fraction, rect.y + 28)));
+      });
+    });
+    await cards.nth(2).hover({ position: { x: 48, y: 32 } });
+    await page.locator('.hand-card.hovered').waitFor();
+    await page.mouse.move(0, 0);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.waitForFunction(() => document.querySelector('.hand-card').offsetWidth === 130);
+    assert.equal(await card.evaluate(el => el.offsetWidth), 130);
+  } finally { await browser.close(); await vite.close(); }
+});
+
 test('large desktop hands keep compressing without horizontal scrolling', async () => {
   const vite = await createServer({ server: { host: '127.0.0.1', port: 0 }, logLevel: 'silent' });
   await vite.listen();

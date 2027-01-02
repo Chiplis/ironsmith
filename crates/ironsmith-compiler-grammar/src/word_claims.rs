@@ -98,7 +98,11 @@ pub fn note_card_lines<'a>(lines: impl IntoIterator<Item = (&'a str, &'a [OwnedL
 /// authored positions, which the whole-line check then maps back. Whole-line
 /// audit only; ignored once set for the card.
 pub fn note_card_line_normalizations<'a>(
-    lines: impl IntoIterator<Item = (&'a crate::cards::builders::NormalizedLine, &'a [crate::TextSpan])>,
+    lines: impl IntoIterator<Item = (
+        &'a crate::cards::builders::NormalizedLine,
+        &'a [crate::TextSpan],
+        &'a [OwnedLexToken],
+    )>,
 ) {
     if !line_audit_enabled() || CARD_DEPTH.with(Cell::get) == 0 {
         return;
@@ -108,7 +112,7 @@ pub fn note_card_line_normalizations<'a>(
         let Some(card_lines) = card_lines.as_mut() else {
             return;
         };
-        for (card_line, (normalized, origins)) in card_lines.iter_mut().zip(lines) {
+        for (card_line, (normalized, origins, source)) in card_lines.iter_mut().zip(lines) {
             let authored = card_line.text.trim();
             if !card_line.authored_spans.is_empty()
                 || (normalized.normalized == normalized.original && normalized.original == authored)
@@ -149,13 +153,12 @@ pub fn note_card_line_normalizations<'a>(
                 continue;
             }
             let line = card_line.pieces.first().map_or(0, |(span, _)| span.line);
-            let Ok(source) = crate::lexer::lex_line(&normalized.original, line) else {
-                continue;
-            };
             let start = probe_only(|| {
-                crate::grammar::preprocess::parse_labeled_ability_prefix_tokens(&source)
+                crate::grammar::preprocess::parse_labeled_ability_prefix_tokens(source)
             }).map_or(0, |label| label.remainder_start);
-            for (span, word) in authored_word_pieces(&source) {
+            for (mut span, word) in authored_word_pieces(source) {
+                // Normalization stages use line-local coordinates.
+                span.line = line;
                 if span.start < start || projected.iter().any(|p| {
                     p.start < span.end && span.start < p.end
                 }) {
@@ -226,6 +229,19 @@ pub fn claim_copied_words<S: AsRef<str>>(original: &[&str], copy: &[S]) {
     }) {
         claim_words(&original[start..start + copy.len()]);
     }
+}
+
+/// A reader with a source-name slot may keep the authored spelling and
+/// still verify the full operand against the current card's aliases. An
+/// arbitrary name or an alias plus an extra word leaves an obligation.
+pub(crate) fn read_card_alias(words: &[&str]) {
+    if !is_recording() {
+        return;
+    }
+    CARD.with(|card| {
+        let aliases = crate::grammar::leaf::parse_leaf_source_reference_aliases_for_name(&card.borrow());
+        let _ = crate::grammar::leaf::parse_leaf_source_reference_alias_words(&aliases, words);
+    });
 }
 
 /// Whether `IRONSMITH_REGISTRY_TRACE` asks for per-registry resolution
@@ -756,6 +772,22 @@ mod tests {
     }
 
     #[test]
+    fn a_named_subject_must_match_the_complete_source_alias() {
+        let parse = |subject: &str| audit_card("Moritte of the Frost", || {
+            let subject_tokens = tokens(subject);
+            note_card_lines([(subject, subject_tokens.as_slice())]);
+            read_card_alias(&crate::lexer::parser_token_word_refs(&subject_tokens));
+            Ok(())
+        });
+        with_line_enforcement(|| {
+            parse("Moritte").unwrap();
+            parse("Moritte of the Frost").unwrap();
+            assert!(parse("Moritte extra").is_err());
+            assert!(parse("Someone Else").is_err());
+        });
+    }
+
+    #[test]
     fn a_discarded_probe_cannot_excuse_a_kept_filter_word() {
         let tokens = tokens("blorp creatures");
         let result = with_enforcement(|| {
@@ -805,7 +837,11 @@ mod tests {
             let PreprocessedItem::Line(line) = &doc.items[0] else { panic!("rules line") };
             assert!(!line.expansion_origins.is_empty());
             note_card_lines([(text, line.tokens.as_slice())]);
-            note_card_line_normalizations([(&line.info.normalized, line.expansion_origins.as_slice())]);
+            note_card_line_normalizations([(
+                &line.info.normalized,
+                line.expansion_origins.as_slice(),
+                line.normalization_input.as_ref(),
+            )]);
             for token in &line.tokens {
                 if !token.matches_word(skip) {
                     claim_tokens(std::slice::from_ref(token));
@@ -826,7 +862,7 @@ mod tests {
         let parsed = tokens(&line.normalized);
         let error = with_line_enforcement(|| audit_card("Probe", || {
             note_card_lines([(line.original.as_str(), parsed.as_slice())]);
-            note_card_line_normalizations([(&line, &[][..])]);
+            note_card_line_normalizations([(&line, &[][..], tokens(&line.original).as_slice())]);
             claim_tokens(&parsed);
             Ok(())
         })).unwrap_err();
@@ -841,7 +877,7 @@ mod tests {
         let parsed = tokens(&line.normalized);
         let parse = |read| audit_card("Probe", || {
             note_card_lines([(line.original.as_str(), parsed.as_slice())]);
-            note_card_line_normalizations([(&line, &[][..])]);
+            note_card_line_normalizations([(&line, &[][..], tokens(&line.original).as_slice())]);
             if read {
                 claim_tokens(&parsed);
             }

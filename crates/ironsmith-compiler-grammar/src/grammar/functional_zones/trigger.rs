@@ -59,5 +59,6 @@ pub fn split_ability_function_exclusion(
         _ => return None,
     };
     let start = tokens.iter().position(|token| std::ptr::eq(token, &sentence[0]))?;
+    crate::word_claims::claim_tokens(sentence);
     Some((&tokens[..start], zone))
 }

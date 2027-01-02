@@ -57,7 +57,7 @@ test('table opens directly and teaches the current shortcut on hover or focus', 
   for (const name of ['Lobby', 'Build', 'Tutorial']) {
     assert.ok(await page.getByRole('button', { name, exact: true }).isVisible(), name);
   }
-  assert.equal(await page.locator('.topbar-discord-trigger, .topbar-github-trigger').count(), 2);
+  assert.equal(await page.getByRole('dialog').locator('.topbar-discord-trigger, .topbar-github-trigger').count(), 2);
   await page.getByRole('tab', {name: 'Settings'}).click();
   await page.getByRole('checkbox', {name: 'Show shortcut hints'}).click();
   await page.keyboard.press('Escape');

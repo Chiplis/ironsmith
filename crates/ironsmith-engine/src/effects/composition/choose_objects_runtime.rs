@@ -4011,6 +4011,40 @@ mod tests {
     }
 
     #[test]
+    fn searched_cards_keep_names_in_private_library_order() {
+        struct Order(Vec<(ObjectId, String)>);
+        impl DecisionMaker for Order {
+            fn decide_objects(&mut self, _: &GameState, prompt: &crate::decisions::context::SelectObjectsContext) -> Vec<ObjectId> {
+                prompt.candidates.iter().filter(|c| c.legal).map(|c| c.id).collect()
+            }
+            fn decide_order(&mut self, _: &GameState, prompt: &crate::decisions::context::OrderContext) -> Vec<ObjectId> {
+                assert!(prompt.private);
+                self.0 = prompt.items.clone();
+                prompt.items.iter().rev().map(|item| item.0).collect()
+            }
+        }
+        let mut game = setup_game();
+        let alice = PlayerId::from_index(0);
+        let mut expected = Vec::new();
+        for name in ["First", "Second", "Third", "Fourth"] {
+            expected.push((create_library_card(&mut game, name, alice), name.to_owned()));
+        }
+        expected.push((create_graveyard_card(&mut game, "Fifth", alice), "Fifth".to_owned()));
+        let mut dm = Order(Vec::new());
+        let mut ctx = ExecutionContext::new(game.new_object_id(), alice, &mut dm);
+        let search = ChooseObjectsEffect::new(ObjectFilter::default(), 5, PlayerFilter::You, "chosen")
+            .in_zones(vec![Zone::Library, Zone::Graveyard]).as_search();
+        run_choose_objects(&search, &mut game, &mut ctx).unwrap();
+        let mut place = MoveToZoneEffect::new(ChooseSpec::Tagged("chosen".into()), Zone::Library, true);
+        place.library_order = Some(ironsmith_core::LibraryPlacementOrder::ChosenBy(PlayerFilter::You));
+        place.execute(&mut game, &mut ctx).unwrap();
+        assert_eq!(dm.0.len(), expected.len());
+        for item in expected {
+            assert!(dm.0.contains(&item), "missing {item:?} in {:?}", dm.0);
+        }
+    }
+
+    #[test]
     fn test_multi_zone_search_collects_hand_and_library_candidates() {
         let mut game = setup_game();
         let alice = PlayerId::from_index(0);

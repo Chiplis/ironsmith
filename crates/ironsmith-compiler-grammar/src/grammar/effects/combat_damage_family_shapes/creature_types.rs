@@ -51,7 +51,7 @@ fn find_phrase_range(
     Some(start..tokens.len().checked_sub(rest.len())?)
 }
 
-fn inline_choice_range(tokens: &[OwnedLexToken]) -> Option<Range<usize>> {
+pub(crate) fn inline_choice_range(tokens: &[OwnedLexToken]) -> Option<Range<usize>> {
     find_phrase_range(tokens, INLINE_CREATURE_TYPE_CHOICES)
 }
 

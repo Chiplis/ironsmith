@@ -234,7 +234,7 @@
     max-height:none !important;
     overflow:visible !important;
   }
-  .desktop-decision-window :is(.decision-strip-options-row, .decision-ordering-options-grid,
+  .desktop-decision-window :is(.decision-strip-options-row,
     .decision-allocation-rows, .decision-repeatable-rows) {
     display:flex !important;
     flex-flow:row wrap !important;
@@ -251,7 +251,7 @@
     display:contents !important;
   }
   .desktop-decision-window :is(.decision-strip-options-row > *, .decision-target-meta ~ button,
-    .decision-ordering-option, .decision-field-row) {
+    .decision-field-row) {
     width:var(--dw-column, 150px) !important;
     flex:1 0 auto !important;
     min-width:0 !important;
@@ -383,7 +383,12 @@
 
   /* The header already says "Choose Order". */
   .desktop-decision-window .decision-ordering-layout > .decision-section-header { display:none; }
-  .desktop-decision-window .decision-ordering-options-grid { --dw-column:240px; }
+  /* Keep a partial final row aligned with the positions above it. */
+  .desktop-decision-window .decision-ordering-options-grid {
+    grid-template-columns:repeat(auto-fit, minmax(min(100%, 196px), 1fr));
+    gap:4px;
+    padding:0;
+  }
 
   /* Allocations (divided damage, counters to remove): one cell per row of
      name and amount, in the same columns. */
