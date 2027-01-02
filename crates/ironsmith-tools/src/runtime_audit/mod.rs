@@ -5,3 +5,6 @@ pub mod contracts;
 pub mod execution;
 pub mod actions;
 pub mod capabilities;
+
+#[cfg(test)]
+mod card_regressions;

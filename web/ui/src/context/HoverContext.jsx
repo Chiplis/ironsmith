@@ -11,7 +11,7 @@ const CardPreviewSuppressionActionsContext = createContext(null);
 
 // Long enough for the pointer to cross from an anchor into the frame it opened,
 // short enough that a preview never lingers once the pointer has gone.
-const ANCHORED_PREVIEW_CLOSE_DELAY_MS = 220;
+const ANCHORED_PREVIEW_CLOSE_DELAY_MS = 140;
 
 // Target and priority controls both clear their highlights on unmount.
 // Keep the context stable when that cleanup leaves the same cards lit.

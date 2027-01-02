@@ -131,6 +131,9 @@ function warmFrames(printing, url) {
   }).catch(() => {});
 }
 
+// Keep a small working set of visible scans available for repeat inspection.
+// The browser can still discard decoded pixels under memory pressure.
+const recentScans = new Map();
 function warmImageUrls(normal, crop, visible) {
   if (visible && normal && normal !== crop) {
     download(normal, true, () => new Promise(resolve => {
@@ -139,7 +142,14 @@ function warmImageUrls(normal, crop, visible) {
       image.decoding = "async";
       image.referrerPolicy = "no-referrer";
       const timeout = setTimeout(() => { image.removeAttribute("src"); resolve(false); }, 15000);
-      image.onload = () => { clearTimeout(timeout); resolve(true); };
+      image.onload = () => {
+        clearTimeout(timeout);
+        resolve(true);
+        image.decode?.().then(() => {
+          recentScans.set(normal, image);
+          if (recentScans.size > 16) recentScans.delete(recentScans.keys().next().value);
+        }).catch(() => {});
+      };
       image.onerror = () => { clearTimeout(timeout); resolve(false); };
       image.src = normal;
     }));

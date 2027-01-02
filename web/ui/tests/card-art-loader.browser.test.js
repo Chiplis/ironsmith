@@ -31,21 +31,14 @@ test('hand, battlefield and token loaders follow image loads, source changes and
   assert.equal(contained,true);
 
   if (process.env.CARD_ART_LOADER_SCREENSHOT) await page.screenshot({path:process.env.CARD_ART_LOADER_SCREENSHOT});
-  assert.equal(await page.locator('[data-probe="battlefield"] .card-art-loader__ring').evaluate(e=>getComputedStyle(e).animationName),'card-art-heartbeat');
-  await page.emulateMedia({reducedMotion:'reduce'});
-  assert.equal(await page.locator('[data-probe="battlefield"] .card-art-loader__ring').evaluate(e=>getComputedStyle(e).animationName),'none');
-  await page.emulateMedia({reducedMotion:'no-preference'});
+  assert.equal(await page.locator('.card-art-loader').evaluateAll(nodes =>
+    nodes.every(node => node.getAnimations({subtree:true}).length === 0)), true);
   release();
   await page.waitForFunction(()=>document.querySelectorAll('[data-card-art-loader]').length===0);
-  await page.waitForFunction(()=>document.querySelectorAll('[data-card-art-state="revealing"]').length===2);
-  assert.equal(await page.locator('[data-probe="hand"] [data-card-art-state="loaded"]').count(),1);
-  assert.equal(await page.locator('[data-probe="hand"] .card-art-reveal-sheen').count(),0);
-  assert.equal(await page.locator('.card-art-reveal-sheen').count(),2);
   await page.waitForFunction(()=>document.querySelectorAll('[data-card-art-state="loaded"]').length===3);
   assert.equal(await page.locator('.card-art-reveal-sheen').count(),0);
   await page.evaluate(()=>window.changeArt('/tests/art/second.svg'));
   await page.waitForFunction(()=>document.querySelectorAll('[data-card-art-loader="unavailable"]').length===3);
-  assert.equal(await page.locator('[data-probe="battlefield"] .card-art-loader__ring').evaluate(e=>getComputedStyle(e).animationName),'none');
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.evaluate(()=>window.changeArt('/tests/art/first.svg'));
   await page.waitForFunction(()=>document.querySelectorAll('[data-card-art-loader]').length===0);

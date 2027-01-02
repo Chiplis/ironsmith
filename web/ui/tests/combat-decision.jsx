@@ -1,3 +1,4 @@
+import FloatingCardPreview from "../src/components/right-rail/FloatingCardPreview";
 import { ObjectSelectionProvider } from "../src/context/ObjectSelectionContext";
 import GameEffectAnimations from "../src/components/overlays/GameEffectAnimations";
 import React, { useEffect, useState } from "react";
@@ -94,6 +95,7 @@ export function CombatDecisionFixture() {
       <DefenderTarget /><button onClick={()=>setOpponent(value=>!value)}>Switch perspective</button>
       <output>{result}</output>
     </main>
+    {params.has("preview") && <FloatingCardPreview />}
   </TooltipProvider></CombatArrowProvider></DragProvider></HoverProvider></ObjectSelectionProvider></GameContext.Provider></I18nProvider>;
 }
 createRoot(document.getElementById("root")).render(<CombatDecisionFixture />);

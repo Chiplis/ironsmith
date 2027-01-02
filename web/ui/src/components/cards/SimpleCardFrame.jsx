@@ -52,7 +52,7 @@ export default function SimpleCardFrame({card,imageUrl,faceIndex=0,rulesContent,
       <ManaCostIcons cost={cost} size="1em" /></header>
     <div className="simple-card-frame__art">
       {sourceFrame&&<div className="rules-source-emblem" aria-hidden="true"><span>{sourceFrame.symbol}</span><strong>{sourceFrame.label}</strong></div>}
-      {(art||!sourceFrame)&&<LoadingCardArt src={art} pending={!imageUrl} colors={colors} variant="hand" reveal={!baked} alt="" decoding="async" referrerPolicy="no-referrer"/>}
+      {(art||!sourceFrame)&&<LoadingCardArt src={art} pending={!imageUrl} colors={colors} variant="hand" alt="" decoding="async" referrerPolicy="no-referrer"/>}
     </div>
     <div className="simple-card-frame__type"><span data-fit-label="">{type||ui('Card')}</span>
       {symbol && <span className="simple-card-frame__set" data-rarity={glintFace.rarity}

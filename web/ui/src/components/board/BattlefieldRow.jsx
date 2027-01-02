@@ -1,6 +1,6 @@
 import { isUnlockDoorAction } from "@/lib/battlefield-actions";
 import { allocateBattlefieldScene, arenaBattlefieldRegion, battlefieldObjectIds } from '@/lib/battlefield-scene-layout';
-import { setFieldHoverDwell } from "@/lib/field-hover-dwell";
+import { PREVIEW_CLOSE_DELAY_MS, PREVIEW_OPEN_DELAY_MS, PREVIEW_SWITCH_MS, setFieldHoverDwell } from "@/lib/field-hover-dwell";
 import useBattlefieldScene from '@/hooks/useBattlefieldScene';
 import BattlefieldSceneCard from './scene/BattlefieldSceneCard';
 import { splitPileLayout, combatLayout, combatStackByCardId, combatStacksFromLayout, fannedPilesFromLayout } from '@/lib/combat-stacks';
@@ -57,8 +57,8 @@ import { samePlayerId } from "@/lib/player-display";
 const BOTTOM_BATTLEFIELD_SAFE_INSET = 60;
 const LIVE_DAMAGE_ANIMATION_MS = 300;
 const BATTLEFIELD_LAYOUT_SETTLE_MIN_DELTA_PX = 1.25;
-// Four 60 fps frames: by then the hover grow has covered most of its distance.
-const BATTLEFIELD_POINTER_HOVER_REPORT_DELAY_MS = 64;
+// Give the CSS lift a frame before notifying hover consumers.
+const BATTLEFIELD_POINTER_HOVER_REPORT_DELAY_MS = 16;
 const BATTLEFIELD_POINTER_LEFT_MARK_MS = 600;
 const BATTLEFIELD_LAYOUT_SETTLE_MIN_MS = 180;
 const BATTLEFIELD_LAYOUT_SETTLE_MAX_MS = 380;
@@ -96,10 +96,6 @@ const MOBILE_LONG_PRESS_SUPPRESS_WINDOW_MS = 700;
 const COMBAT_INSPECT_HOLD_MS = 750;
 const COMBAT_INSPECT_RING_DELAY_MS = 120;
 const COMBAT_INSPECT_MOVE_CANCEL_DISTANCE_SQ = 8 * 8;
-// A hover preview opens once the pointer has stayed on a card this long; the
-// same ring counts it down and follows the pointer while it moves.
-const FIELD_HOVER_DWELL_MS = 750;
-const FIELD_HOVER_RING_DELAY_MS = 120;
 
 function isCombatDeclaration(combatMode) {
   return combatMode?.mode === "attackers" || combatMode?.mode === "blockers";
@@ -126,11 +122,6 @@ function showCombatHoldRing(x, y, holdMs = COMBAT_INSPECT_HOLD_MS, delayMs = COM
     if (!completed) { ring.remove(); return; }
     ring.dataset.complete = "true";
     window.setTimeout(() => ring.remove(), 220);
-  };
-  // The ring travels with the pointer without restarting its fill.
-  remove.moveTo = (nextX, nextY) => {
-    ring.style.left = `${nextX}px`;
-    ring.style.top = `${nextY}px`;
   };
   return remove;
 }
@@ -1060,17 +1051,17 @@ export default function BattlefieldRow({
   useEffect(() => cancelPointerHover, [cancelPointerHover]);
   // Pointer dwell: see lib/field-hover-dwell. `armFieldHoverDwell` runs on
   // entry and on every move inside the card until the pointer has rested.
-  const fieldHoverDwellRef = useRef({ cardId: null, timer: 0, removeRing: null, dwelled: false });
+  const lastPreviewExit = useRef(-Infinity);
+  const fieldHoverDwellRef = useRef({ cardId: null, timer: 0, dwelled: false });
   const stopFieldHoverDwellCountdown = useCallback(() => {
     const dwell = fieldHoverDwellRef.current;
     clearTimeout(dwell.timer);
     dwell.timer = 0;
-    dwell.removeRing?.();
-    dwell.removeRing = null;
   }, []);
   const endFieldHoverDwell = useCallback(() => {
+    if (fieldHoverDwellRef.current.dwelled) lastPreviewExit.current = performance.now();
     stopFieldHoverDwellCountdown();
-    fieldHoverDwellRef.current = { cardId: null, timer: 0, removeRing: null, dwelled: false };
+    fieldHoverDwellRef.current = { cardId: null, timer: 0, dwelled: false };
     setFieldHoverDwell(null);
   }, [stopFieldHoverDwellCountdown]);
   // The clicked card already owns the pinned frame: there is nothing left to
@@ -1086,39 +1077,31 @@ export default function BattlefieldRow({
     if (pinnedId != null && (String(pinnedId) === id
       || (pinnedDisplayCardsRef.current?.get(id)?.member_ids || []).some((memberId) => String(memberId) === String(pinnedId)))) {
       stopFieldHoverDwellCountdown();
-      fieldHoverDwellRef.current = { cardId: id, timer: 0, removeRing: null, dwelled: true };
+      fieldHoverDwellRef.current = { cardId: id, timer: 0, dwelled: true };
       setFieldHoverDwell({ dwelled: id });
       return;
     }
-    // Moving inside the card does not restart the countdown; the ring just
-    // follows the pointer.
-    if (dwell.cardId === id && dwell.timer && !event.buttons) {
-      dwell.removeRing?.moveTo(event.clientX, event.clientY);
-      return;
-    }
+    if (dwell.cardId === id && dwell.timer && !event.buttons) return;
     stopFieldHoverDwellCountdown();
-    // A held button is a click or a drag, not a rest. A card entered mid-drag
-    // (a combat arrow looking for its target) previews as it always has.
+    // A card entered mid-drag can highlight without completing a hover.
     if (event.buttons) {
       if (dwell.cardId !== id) {
-        fieldHoverDwellRef.current = { cardId: null, timer: 0, removeRing: null, dwelled: false };
+        fieldHoverDwellRef.current = { cardId: null, timer: 0, dwelled: false };
         setFieldHoverDwell(null);
       }
       return;
     }
     if (dwell.cardId !== id) {
-      dwell = fieldHoverDwellRef.current = { cardId: id, timer: 0, removeRing: null, dwelled: false };
+      dwell = fieldHoverDwellRef.current = { cardId: id, timer: 0, dwelled: false };
     }
     setFieldHoverDwell({ pending: id });
-    dwell.removeRing = showCombatHoldRing(event.clientX, event.clientY, FIELD_HOVER_DWELL_MS, FIELD_HOVER_RING_DELAY_MS);
+    const switching = performance.now() - lastPreviewExit.current < PREVIEW_CLOSE_DELAY_MS;
     dwell.timer = window.setTimeout(() => {
       if (fieldHoverDwellRef.current !== dwell) return;
       dwell.timer = 0;
-      dwell.removeRing?.(true);
-      dwell.removeRing = null;
       dwell.dwelled = true;
       setFieldHoverDwell({ dwelled: id });
-    }, FIELD_HOVER_DWELL_MS);
+    }, switching ? PREVIEW_SWITCH_MS : PREVIEW_OPEN_DELAY_MS);
   }, [stopFieldHoverDwellCountdown]);
   useEffect(() => endFieldHoverDwell, [endFieldHoverDwell]);
   // The card the pointer just left still carries its app-reported hover until
@@ -2483,7 +2466,7 @@ export default function BattlefieldRow({
       // so the frame is opened the way a rested pointer opens it: as a hover
       // that has already served its delay.
       stopFieldHoverDwellCountdown();
-      fieldHoverDwellRef.current = { cardId: String(card.id), timer: 0, removeRing: null, dwelled: true };
+      fieldHoverDwellRef.current = { cardId: String(card.id), timer: 0, dwelled: true };
       setFieldHoverDwell({ dwelled: card.id });
       hoverCard(card.id);
     }, COMBAT_INSPECT_HOLD_MS);
@@ -2735,7 +2718,10 @@ export default function BattlefieldRow({
     handInspectionLockedRef.current = false;
     // A direct field click is also a navigation starting point. Preserve the
     // focus so the next arrow key continues from this exact permanent.
-    keyboardNavigationRef.current = !mobileObjectGesturesEnabled;
+    const cm = combatModeRef.current;
+    const combatPointerClick = isCombatDeclaration(cm) && !mobileObjectGesturesEnabled
+      && event.type === "click" && event.detail > 0;
+    keyboardNavigationRef.current = !mobileObjectGesturesEnabled && !combatPointerClick;
     clearTimeout(keyboardExitTimerRef.current);
     event.currentTarget?.focus?.({ preventScroll: true });
     const manaActions = (paymentActionMap.get(Number(card?.id)) || []);
@@ -2771,13 +2757,10 @@ export default function BattlefieldRow({
       }
     }
 
-    const cm = combatModeRef.current;
     // Declaring attackers or blockers: a pointer click is only ever a combat
     // choice. The card frame opens from the hold (startCombatInspectHold),
     // whose own release lands here and is dropped. Keyboard activation
     // (detail 0) still inspects.
-    const combatPointerClick = isCombatDeclaration(cm) && !mobileObjectGesturesEnabled
-      && event.type === "click" && event.detail > 0;
     if (combatPointerClick) {
       const held = combatInspectSuppressRef.current;
       combatInspectSuppressRef.current = { cardId: null, suppressedAt: 0 };
@@ -2936,7 +2919,8 @@ export default function BattlefieldRow({
 
   const handleCardPointerPressStart = useCallback((event, card, isCombatCandidate = false) => {
     if ((paymentActionMap.get(Number(card?.id)) || []).length) return;
-    stopFieldHoverDwellCountdown();
+    if (isCombatDeclaration(combatModeRef.current)) endFieldHoverDwell();
+    else stopFieldHoverDwellCountdown();
     startCombatInspectHold(event, card);
     if (isCombatCandidate) {
       handleCombatPointerDown(event, card);
@@ -2981,6 +2965,8 @@ export default function BattlefieldRow({
     mobileObjectGesturesEnabled,
     onCardPointerDown,
     onMobileCardLongPress,
+    combatModeRef,
+    endFieldHoverDwell,
     startCombatInspectHold,
     stopFieldHoverDwellCountdown,
   ]);
@@ -3018,8 +3004,14 @@ export default function BattlefieldRow({
     clearHover();
     clearAnchoredCardPreview();
     const nextObjectId = nextCardElement?.dataset?.objectId;
-    if (nextObjectId != null) onInspect?.(nextObjectId);
-  }, [clearAnchoredCardPreview, clearHover, onInspect]);
+    if (nextObjectId != null) {
+      if (isCombatDeclaration(combatModeRef.current)) {
+        stopFieldHoverDwellCountdown();
+        setFieldHoverDwell({ dwelled: nextObjectId });
+      }
+      onInspect?.(nextObjectId);
+    }
+  }, [clearAnchoredCardPreview, clearHover, combatModeRef, onInspect, stopFieldHoverDwellCountdown]);
 
   const handleFieldPointerMove = useCallback((event, card) => {
     if (!keyboardNavigationRef.current || event.pointerType === "touch") return;

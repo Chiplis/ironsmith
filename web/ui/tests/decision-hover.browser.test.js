@@ -12,14 +12,14 @@ test('leaving the Main 2 button clears its glow before a busy snapshot finishes 
     await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}/tests/decision-hover.html?stress`);
     const button=page.locator('.action-strip-advance-button');
     await button.waitFor();
-    const title=page.locator('.action-strip-main-title-text');
+    const title=page.locator('.action-strip-phase-flow__to');
     const idleShadow=await title.evaluate(el=>getComputedStyle(el).textShadow);
     await button.hover();
     assert.notEqual(await title.evaluate(el=>getComputedStyle(el).textShadow),idleShadow);
     await button.evaluate(el=>el.addEventListener('pointerleave',()=>{
       window.__leftAt=performance.now();
       window.__committedAtLeave=Boolean(window.__phaseCommittedAt);
-      window.__shadowAtLeave=getComputedStyle(document.querySelector('.action-strip-main-title-text')).textShadow;
+      window.__shadowAtLeave=getComputedStyle(document.querySelector('.action-strip-phase-flow__to')).textShadow;
     }));
     await page.mouse.down();await page.mouse.up();
     await page.waitForFunction(()=>window.__snapshotQueuedAt);

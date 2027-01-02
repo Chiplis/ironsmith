@@ -41,9 +41,8 @@ test('real table sends gestures to the audio worker, previews and mutes', {timeo
     await card.waitFor({ timeout: 90000 });
     await page.keyboard.press('Shift');
     await page.locator('.battlefield-row-card').first().hover();
-    const ring = page.locator('.combat-hold-ring');
-    await ring.waitFor({ state: 'attached', timeout: 3000 });
-    await ring.waitFor({ state: 'detached', timeout: 3000 });
+    await page.locator('.floating-card-preview[data-visible="true"]').first().waitFor({ timeout: 5000 });
+    assert.equal(await page.locator('.combat-hold-ring').count(), 0);
     assert.ok(!await page.evaluate(() => window.cues.includes('ui_hovercard')));
     const sound = page.getByRole('button', { name: 'Mute sound effects' });
     await sound.click();

@@ -48,3 +48,35 @@ test('stack badges pair blockers, while a card face takes the entire selection',
     await vite.close();
   }
 });
+
+test('combat clicks and arrow drags leave the card preview closed', async () => {
+  const vite = await createCombatFixtureServer();
+  await vite.listen();
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await page.route('https://**/*', route => route.abort());
+    for (const mode of ['targets=siege', 'blocking']) {
+      await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}/tests/combat-decision.html?preview&${mode}`);
+      if (mode !== 'blocking') await page.getByText('Go to Attackers').click();
+      const card = id => page.locator(`.battlefield-row .game-card[data-object-id="${id}"]`).first();
+      const preview = page.locator('.floating-card-preview[data-visible="true"]');
+      await card(10).click();
+      await page.waitForTimeout(900);
+      assert.equal(await preview.count(), 0, mode + ' click');
+      await card(10).hover();
+      await page.mouse.down();
+      await card(20).hover();
+      await page.waitForTimeout(900);
+      assert.equal(await preview.count(), 0, mode + ' drag');
+      await page.mouse.up();
+      await page.mouse.move(1, 1);
+      await card(10).hover();
+      assert.equal(await page.locator('.combat-hold-ring').count(), 0);
+      await preview.waitFor({ timeout: 650 });
+    }
+  } finally {
+    await browser.close();
+    await vite.close();
+  }
+});

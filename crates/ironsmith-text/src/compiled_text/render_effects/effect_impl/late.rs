@@ -5176,6 +5176,10 @@
         {
             // Any source at all: the authored subject is the damage itself.
             format!("The next time {damage} would be dealt{recipient} this turn, that damage is dealt to {destination} instead")
+        } else if source_is_spell
+            && redirect_next_time.destination == crate::effects::RedirectNextTimeDamageDestination::SourceController
+        {
+            format!("The next time {source_text} would deal {damage}{recipient} this turn, that spell deals that damage to {destination} instead")
         } else if source_is_this_object {
             // The source names itself: "it deals that damage to target creature
             // instead" (Soltari Guerrillas).

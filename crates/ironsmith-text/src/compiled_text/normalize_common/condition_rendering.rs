@@ -2622,6 +2622,22 @@ fn describe_condition_body(condition: &Condition) -> String {
                 operator: crate::effect::ValueComparisonOperator::Equal,
                 right: Value::Fixed(0),
             } if matches!(query.sources, ironsmith_core::DamageHistorySources::SourceAttachedObject)));
+    if let Condition::CountComparison {
+        count: crate::static_abilities::AnthemCountExpression::MatchingFilter(filter),
+        comparison: crate::effect::Comparison::GreaterThanOrEqual(1),
+        ..
+    } = condition
+        && filter.zone == Some(Zone::Battlefield)
+        && matches!(&filter.in_combat_with, Some(crate::filter::ObjectRef::Tagged(tag)) if matches!(tag.as_str(), "equipped" | "enchanted"))
+        && !filter.blocking
+        && !filter.attacking
+    {
+        let mut partner = filter.clone();
+        partner.zone = None;
+        partner.in_combat_with = None;
+        let described = partner.description();
+        return format!("it's blocking or blocked by {}", ensure_indefinite_article(&described));
+    }
     if ironsmith_core::semantic_audit::semantic_audit_active()
         && !guarded_by_last_known_permanent
         && !attached_damage_history_anchor
@@ -3284,23 +3300,6 @@ fn describe_condition_body(condition: &Condition) -> String {
     }
     if let Some(text) = describe_each_quality_control_condition(condition) {
         return text;
-    }
-    if let Condition::CountComparison {
-        count: crate::static_abilities::AnthemCountExpression::MatchingFilter(filter),
-        comparison: crate::effect::Comparison::GreaterThanOrEqual(1),
-        ..
-    } = condition
-        && filter.zone == Some(Zone::Battlefield)
-        && matches!(&filter.in_combat_with, Some(crate::filter::ObjectRef::Tagged(tag)) if matches!(tag.as_str(), "equipped" | "enchanted"))
-        && !filter.blocking
-        && !filter.attacking
-    {
-        let mut partner = filter.clone();
-        partner.zone = None;
-        partner.in_combat_with = None;
-        let described = partner.description();
-        let article = "a ";
-        return format!("it's blocking or blocked by {article}{described}");
     }
     if let Some(attachment) = describe_attachment_state_disjunction(condition) {
         return attachment;
@@ -4834,6 +4833,16 @@ fn describe_condition_body(condition: &Condition) -> String {
         }
         Condition::AttachmentCount {
             attachment,
+            host: ironsmith_core::AttachmentConditionHost::Matching(host),
+            comparison: ironsmith_core::Comparison::GreaterThanOrEqual(1),
+            ..
+        } if attachment.name.is_some() => format!(
+            "{} is attached to {}",
+            ensure_indefinite_article(&attachment.description()),
+            ensure_indefinite_article(&host.description()),
+        ),
+        Condition::AttachmentCount {
+            attachment,
             host,
             comparison,
             display,
@@ -4850,7 +4859,7 @@ fn describe_condition_body(condition: &Condition) -> String {
                     }
                 };
                 format!(
-                    "the number of {} attached to {host} is {}",
+                    "the number of {} attached to {host} {}",
                     pluralize_noun_phrase(attachment.describe().without_article()),
                     describe_comparison(comparison)
                 )

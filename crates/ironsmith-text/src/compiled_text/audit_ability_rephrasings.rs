@@ -13,10 +13,6 @@ pub(super) fn audit_ability_line_rephrasings(line: String, def: &CardDefinition)
     line = line
         .to_string();
     line = display_oracle_line_rephrasings(line);
-    line = basic_land_or_type_card(&line);
-    line = each_of_several_targets_get(&line);
-    line = remove_those_counters(&line);
-    line = targets_only_a_single(&line);
     line = shared_trigger_subject(&line);
     for (from, to) in [
         ("if you haven't cast a spell this turn", "if you didn't cast a spell this turn"),
@@ -35,13 +31,6 @@ pub(super) fn audit_ability_line_rephrasings(line: String, def: &CardDefinition)
     ] {
         line = line.replace(from, to);
     }
-    for attached in ["equipped", "enchanted"] {
-        line = line.replace(
-            &format!("on {attached} creature if {attached} creature is "),
-            &format!("on {attached} creature if it's "),
-        );
-    }
-    line = you_may_have(&line);
     line = bare_self_reference(&line, def);
     line = reanimation_aura_surface(&line);
     line = trailing_where_x(&line);
@@ -107,6 +96,26 @@ pub(super) fn audit_ability_line_rephrasings(line: String, def: &CardDefinition)
 /// one rendered shape whose meaning it keeps.
 pub(super) fn display_oracle_line_rephrasings(line: String) -> String {
     let mut line = line;
+    line = shared_trigger_wording(line);
+    line = shared_object_references(line);
+    line = shared_ability_conditions(line);
+    line = shared_effect_wording(line);
+    line = shared_action_references(line);
+    line = also_gain_after_group_pump_r5t(&line).unwrap_or(line);
+    line = basic_land_or_type_card(&line);
+    line = each_of_several_targets_get(&line);
+    line = remove_those_counters(&line);
+    if line.contains(" counters on it, remove all of them and transform this creature") {
+        line = line.replace("remove all of them and transform this creature", "remove all of them and transform it");
+    }
+    line = you_may_have(&line);
+    // "Only a player" can be a type restriction. A lone object
+    // target gets the explicit cardinality, including a union of types.
+    if !line.contains("targets only a player") {
+        line = targets_only_a_single(&line);
+    } else {
+        line = line.replace("targets only a player or a permanent", "targets only a single permanent or player");
+    }
     line = mana_value_at_most_count(&line);
     line = chosen_name_r5t(&line);
     line = dangling_where_x(&line);
@@ -116,6 +125,362 @@ pub(super) fn display_oracle_line_rephrasings(line: String) -> String {
         line = revealed_hand_choice_from_it_r5f(&line);
     }
     line
+}
+
+fn shared_trigger_wording(mut line: String) -> String {
+    if let Some((subject, condition)) = line.split_once(" has hexproof ")
+        && (condition == format!("as long as {subject} hasn't dealt combat damage.")
+            || condition.eq_ignore_ascii_case(&format!("unless {subject} has dealt combat damage.")))
+    {
+        line = format!("{subject} has hexproof as long as they haven't dealt combat damage yet.");
+    }
+    if let Some((set, objects)) = line.split_once(" are on the battlefield, each player sacrifices all ")
+        && let Some(selected) = set.strip_prefix("Whenever one or more ")
+        && let Some((head, rest)) = objects.trim_end_matches('.').split_once(" they control ")
+        && selected.eq_ignore_ascii_case(&format!("{head} {rest}"))
+    {
+        line = format!("Whenever one or more {head} {rest} are on the battlefield, their controllers sacrifice them.");
+    }
+    // The actor is unrestricted. Keep the turn restriction and spell
+    // description when moving the spell into subject position.
+    if let Some(rest) = line.strip_prefix("Whenever a player casts ")
+        && let Some((spell, tail)) = rest.split_once(" during your turn, ")
+        && spell.ends_with(" spell")
+        && !spell.contains([',', '.'])
+    {
+        line = format!("Whenever {spell} is cast during your turn, {tail}");
+    }
+    // A mandatory block for the attacking creature, limited to this turn.
+    if line.contains(" attacks, all ") && line.contains(" counters on them able to block ") {
+        line = line.replace(
+            "able to block that creature do so this turn",
+            "block that creature this turn if able",
+        );
+    }
+    // After a death, the threshold and the removal count refer to the
+    // same last known mana value of the creature that died.
+    if let Some((trigger, rest)) = line.split_once(" dies, if that object's mana value is ")
+        && let Some((threshold, rest)) = rest.split_once(", you may remove a number of ")
+        && let Some((counters, tail)) =
+            rest.split_once(" equal to that creature's mana value from ")
+        && counters.ends_with(" counters")
+        && !threshold.contains(['.', ','])
+        && !counters.contains(['.', ','])
+    {
+        line = format!(
+            "{trigger} dies, if its mana value was {threshold}, you may remove that many {counters} from {tail}"
+        );
+    }
+    line
+}
+
+fn shared_object_references(mut line: String) -> String {
+    // An intervening consequence separates the owner's choice from
+    // the fallback. Restate the original action to make the link clear.
+    if line.contains("Its owner may put it on top of their library. If they do, ") {
+        line = line.replace(
+            "If they don't, they put it on the bottom of their library",
+            "If they didn't put the card on top of their library, they put it on the bottom",
+        );
+    }
+    for attached in ["equipped", "enchanted"] {
+        line = line.replace(
+            &format!("on {attached} creature if {attached} creature is "),
+            &format!("on {attached} creature if it's "),
+        );
+    }
+    // Quoted negative loyalty costs use a minus sign, like standalone costs.
+    if line.contains("Planeswalkers you control have ") {
+        line = line.replace("\"[-", "\"[−");
+    }
+    if line.contains("damage to that player")
+        && (line.contains("where X is ") || line.contains(" attacks you "))
+    {
+        line = line.replace(
+            "number of cards in that player's hand",
+            "number of cards in their hand",
+        );
+    }
+    if line.contains("target ") {
+        for zone in ["from your graveyard", "to its owner's hand"] {
+            line = line.replace(
+                &format!("with lesser mana value than it {zone}"),
+                &format!("with lesser mana value {zone}"),
+            );
+        }
+    }
+    line
+}
+
+fn shared_ability_conditions(mut line: String) -> String {
+    if line.starts_with("As long as there is this card in your graveyard") {
+        line = line.replacen("there is this card in", "this card is in", 1);
+    }
+    if let Some((grant, card)) = line.split_once(" as long as there is ")
+        && grant.starts_with("This creature has ")
+        && let Some(kind) = card.strip_suffix(" card in your graveyard.")
+        && let Some((article, noun)) = kind.split_once(' ')
+        && matches!(article, "a" | "an")
+        && noun.chars().all(char::is_alphabetic)
+    {
+        line = format!("{grant} as long as {kind} card is in your graveyard.");
+    }
+    if line.contains("each opponent loses life equal to ") {
+        line = line.replace(
+            "creatures that are attacking that player",
+            "creatures attacking them",
+        );
+    }
+    // The destroyed creatures are the antecedent of the total.
+    if line.contains("Destroy all creatures ") {
+        line = line.replace(
+            "the total power of the permanents destroyed this way",
+            "their total power",
+        );
+    }
+    if line.starts_with("At the beginning of each opponent's upkeep, ")
+        && (line.contains("that player loses X life, where X is ")
+            || line.contains("damage to that player equal to "))
+    {
+        line = line.replace(
+            "number of cards in their hand",
+            "number of cards in that player's hand",
+        );
+    }
+    if line.contains("Choose any number of target creatures. Each of them ") {
+        line = line.replace("Each of them ", "Each of those creatures ");
+    }
+    if let Some(cost) = line.strip_prefix("Creature cards in your graveyard have unearth ") {
+        line = format!("Each creature card in your graveyard has unearth {cost}");
+    }
+    line = shared_tapped_duration(&line).unwrap_or(line);
+    line = repeated_token_replacement(&line).unwrap_or(line);
+    line
+}
+
+fn shared_effect_wording(mut line: String) -> String {
+    if let Some(cost) = line.strip_prefix("Spells cost ").and_then(|s| {
+        s.strip_suffix(" more to cast for each other spell that player has cast this turn.")
+    }) && !cost.contains(' ')
+    {
+        line = format!(
+            "Each spell a player casts costs {cost} more to cast for each other spell that player has cast this turn."
+        );
+    }
+    if line.starts_with("Whenever spell deals damage ") {
+        line = line
+            .replacen("Whenever spell", "Whenever a spell", 1)
+            .replacen("that object's controller", "that spell's controller", 1);
+    } else if line.starts_with("Whenever creature deals damage ") {
+        line = line.replacen("Whenever creature", "Whenever a creature", 1);
+    }
+    // Keep a long, qualified collection after the destination of a mass return.
+    if let Some((objects, followup)) = line
+        .strip_prefix("Put all ")
+        .and_then(|rest| rest.split_once(" onto the battlefield under your control. They're "))
+        && objects.contains(" graveyards that were put there ")
+        && !objects.contains('.')
+    {
+        line = format!(
+            "Put onto the battlefield under your control all {objects}. They are {followup}"
+        );
+    }
+    if let Some((prefix, rolls)) = line.split_once("Roll the number of ")
+        && let Some((count, outcome)) = rolls.split_once(" six-sided dice. For each ")
+        && let Some((parity, action)) = outcome.split_once(" result, ")
+        && let Some((action, win)) = action.split_once(". You win the game if ")
+        && let Some(win) = win.strip_suffix('.')
+    {
+        line = format!(
+            "{prefix}Roll X six-sided dice, where X is the number of {count}. {} for each {parity} result. If {win}, you win the game.",
+            super::capitalize_first(action),
+        );
+    }
+    if line.contains("deals damage equal to its power to X target ") {
+        line = line.replace("its power to X target ", "its power to each of X target ");
+    }
+    if line.contains("Destroy target creature blocked by this creature") {
+        line = line.replace(
+            "target creature blocked by this creature",
+            "target creature this creature is blocking",
+        );
+    }
+    if line.to_ascii_lowercase().contains("target opponent mills ")
+        && line.contains("from target opponent's graveyard")
+    {
+        let graveyard = if line.contains(" cards. Put ") {
+            "from their graveyard"
+        } else {
+            "from that player's graveyard"
+        };
+        line = line.replace("from target opponent's graveyard", graveyard);
+        if line.contains(" cards. Exile ") {
+            line = line.replace("you may cast that card during your turn", "you may cast the exiled card during your turn");
+        }
+    }
+    // An artifact creature animation retains prior types (CR 205.1b).
+    if line.contains("That artifact becomes ") && line.contains(" artifact creature with ") {
+        line = line.replace(" in addition to its other types.", ".");
+    }
+    if line.contains("Nonland creature can't attack during that combat") {
+        line = line.replace(
+            "Nonland creature can't attack during that combat",
+            "Only land creatures can attack during that combat",
+        );
+    }
+    if line.starts_with("At the beginning of ") {
+        for stat in ["power", "toughness"] {
+            line = line.replace(
+                &format!(", this creature has base {stat} "),
+                &format!(", this creature's base {stat} becomes equal to "),
+            );
+        }
+    }
+    if let Some(grants) = shared_color_hexproof(&line) {
+        line = grants;
+    }
+    line
+}
+
+fn shared_action_references(mut line: String) -> String {
+    if line.contains("reveals their hand. You may copy ") {
+        line = line.replace(
+            " card revealed this way. If you do, you may cast the copy",
+            " card in it. If you do, you may cast the copy",
+        );
+    }
+    if line.contains("equal to the exiled card's mana value. If you don't, ") {
+        line = line.replace(
+            "you may play that card this turn",
+            "you may play that card until end of turn",
+        );
+    }
+    // A nested disjunction of three actions is still a single trigger.
+    if line.contains("scries or surveils") && line.contains("or searches their library") {
+        line = line
+            .replace(
+                "scries or surveils, or searches",
+                "scries, surveils, or searches",
+            )
+            .replace(
+                "deals damage equal to its power to that player",
+                "deals damage to that player equal to its power",
+            );
+    }
+    if let Some((lead, rest)) = line.split_once(", if the amount of damage dealt by ")
+        && let Some((source, rest)) =
+            rest.split_once(" to another creature this turn is greater than 0, ")
+        && !source.contains([',', '.'])
+    {
+        line = format!("{lead}, if {source} dealt damage to another creature this turn, {rest}");
+    }
+    if line
+        .starts_with("Whenever another creature you control enters, if its power is greater than ")
+    {
+        line = line.replace(
+            "if its power is greater than this creature's power,",
+            "if it has greater power than this creature,",
+        );
+    }
+    // Repeated counter additions to the same object, gated on the
+    // creature which triggered the first addition.
+    if let Some((lead, rest)) = line.split_once(", put a ")
+        && let Some((counter, rest)) = rest.split_once(" counter on this creature. Then if its power is greater than this creature's power, put a ")
+        && rest == format!("{counter} counter on this creature.")
+    {
+        line = format!("{lead}, put a {counter} counter on this creature. Then if that creature's power is greater than this creature's power, put another {counter} counter on this creature.");
+    }
+    if line.contains("exile up to one target creature. Its controller ") {
+        line = line.replace(
+            "exile up to one target creature. Its controller ",
+            "exile up to one target creature. That creature's controller ",
+        );
+    }
+    if line.starts_with("Whenever another creature is put into exile from the battlefield, ") {
+        line = line
+            .replace(
+                "another creature is put into exile",
+                "a creature other than this creature is exiled",
+            )
+            .replace(", gain life ", ", you gain life ");
+    }
+    if line.contains("Reveal the top card of your library. Then if there is a card with the same name as it in your graveyard, ") {
+        line = line.replace("Then if there is a card with the same name as it in your graveyard", "If it has the same name as a card in your graveyard")
+            .replace("Otherwise, you draw", "Otherwise, draw");
+    }
+    line
+}
+
+/// Two grants to a player and one to their permanents name a shared
+/// pair of colors only when the colors and durations match on both sides.
+fn shared_color_hexproof(line: &str) -> Option<String> {
+    let (lead, colors) = line.split_once("You have hexproof from ")?;
+    let (first, colors) = colors.split_once(" this turn, you have hexproof from ")?;
+    let (second, granted) = colors
+        .split_once(" this turn and permanents you control gain ")
+        .or_else(|| colors.split_once(" this turn, and permanents you control gain "))?;
+    if granted != format!("hexproof from {first} and hexproof from {second} until end of turn.") {
+        return None;
+    }
+    let lead = lead
+        .replace("if an opponent cast a ", "if an opponent has cast a ")
+        .replace(
+            "A spell you control can't be countered this turn.",
+            "Spells you control can't be countered this turn.",
+        );
+    Some(format!(
+        "{lead}You and permanents you control gain hexproof from {first} and from {second} until end of turn."
+    ))
+}
+
+/// A continuous restriction and a recurring trigger with the same
+/// duration can share a single introductory clause.
+fn shared_tapped_duration(line: &str) -> Option<String> {
+    let (prefix, choice) = line.split_once("Choose target ")?;
+    let (subject, restriction) = choice.split_once(", that creature ")?;
+    if !subject.ends_with("creature") || subject.contains(['.', ',']) {
+        return None;
+    }
+    let (restriction, recurring) = restriction.split_once(" for as long as ")?;
+    let (duration, recurring) = recurring.split_once(", and for as long as ")?;
+    let source = duration.strip_suffix(" remains tapped")?;
+    if source.contains([',', '.']) || !restriction.starts_with("doesn't untap ") {
+        return None;
+    }
+    let recurring = recurring
+        .strip_prefix(duration)?
+        .strip_prefix(", at the beginning of your ")?;
+    let (step, action) = recurring.split_once(" step, ")?;
+    if step.contains(' ') || !action.contains("on that creature") {
+        return None;
+    }
+    let action = action
+        .replace(
+            &format!("When {source} leaves the battlefield or {source} becomes untapped"),
+            &format!("When {source} leaves the battlefield or becomes untapped"),
+        )
+        .replace(" counters from it.", " counters from the creature.");
+    Some(format!(
+        "{prefix}For as long as {duration}, target {subject} {restriction}, and at the beginning of each of your {step} steps, {action}"
+    ))
+}
+
+/// A replacement that changes only the quantity can refer to the
+/// previously described tokens. Compare the entire token description.
+fn repeated_token_replacement(line: &str) -> Option<String> {
+    let (lead, rest) = line.split_once("Create a ")?;
+    let (token, rest) = rest.split_once(" token. If ")?;
+    if token.contains('.') || !token.contains(" creature") {
+        return None;
+    }
+    let (condition, replacement) = rest.split_once(", create ")?;
+    let (count, repeated) = replacement.split_once(' ')?;
+    if repeated.strip_suffix(" tokens instead.")? != token {
+        return None;
+    }
+    Some(format!(
+        "{lead}Create a {token} token. If {condition}, create {count} of those tokens instead."
+    ))
 }
 
 /// "spells with mana value the number of Officers you control or less from
@@ -464,7 +829,7 @@ fn each_of_several_targets_get(line: &str) -> String {
     while let Some(at) = out[from..].find("target ").map(|offset| from + offset) {
         from = at + "target ".len();
         let previous = out[..at].trim_end().rsplit(' ').next().unwrap_or("");
-        if !COUNTS.contains(&previous) {
+        if !COUNTS.iter().any(|count| count.eq_ignore_ascii_case(previous)) {
             continue;
         }
         let Some(get_at) = out[from..].find(" get ").map(|offset| from + offset) else {
@@ -474,7 +839,9 @@ fn each_of_several_targets_get(line: &str) -> String {
         if noun.contains(',') || noun.contains('.') || noun.split(' ').count() > 5 {
             continue;
         }
-        if !TAILS.iter().any(|tail| noun.ends_with(tail)) {
+        if (previous == "X" && noun.ends_with("you control"))
+            || !TAILS.iter().any(|tail| noun.ends_with(tail))
+        {
             continue;
         }
         out.insert_str(get_at, " each");
@@ -509,8 +876,16 @@ fn remove_those_counters(line: &str) -> String {
             continue;
         }
         let end = tail_at + TAIL.len();
-        out.replace_range(at..end, "remove those counters");
-        from = at + "remove those counters".len();
+        let replacement = if head.ends_with(&format!("{kind} counters on it, "))
+            && head.contains(" on this creature. Then if there are ")
+            && out[end..].starts_with(" and transform this creature")
+        {
+            "remove all of them"
+        } else {
+            "remove those counters"
+        };
+        out.replace_range(at..end, replacement);
+        from = at + replacement.len();
     }
     out
 }
@@ -649,7 +1024,6 @@ fn audit_ability_line_rephrasings_r5t(line: String) -> String {
     line = base_pt_becomes_equal_r5t(&line);
     line = each_of_up_to_one_targets_r5t(&line);
     line = graveyard_card_has_keyword_r5t(&line);
-    line = also_gain_after_group_pump_r5t(&line).unwrap_or(line);
     line = discarded_card_mana_value_r5t(&line);
     line = chosen_name_r5t(&line);
     line = revealed_this_way_present_r5t(&line);
@@ -873,7 +1247,11 @@ fn also_gain_after_group_pump_r5t(line: &str) -> Option<String> {
         return None;
     }
     let (kind, after) = tail.split_once(GAIN)?;
-    if kind.contains(' ') || !kind.chars().next().is_some_and(|ch| ch.is_ascii_uppercase()) {
+    if (!after.starts_with("first strike ")
+        && !matches!(kind, "White" | "Blue" | "Black" | "Red" | "Green" | "Colorless"))
+        || kind.contains(' ')
+        || !kind.chars().next().is_some_and(|ch| ch.is_ascii_uppercase())
+    {
         return None;
     }
     let split = line.len() - tail.len();

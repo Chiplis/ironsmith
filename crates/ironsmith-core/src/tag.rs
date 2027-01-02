@@ -62,9 +62,8 @@ pub const RING_BEARER_CHOSEN_TAG: &str = "__ring_bearer_chosen__";
 pub const COST_EXILED_TAG: &str = "__cost_exiled__";
 
 /// Runtime tag for cards in exile that "you" (the filter context's player)
-/// exiled: cards linked as exiled by a source that player controls, or that
-/// its owner controlled when it left the battlefield ("cards you exiled").
-/// Evaluated directly from the exile links rather than captured.
+/// exiled. Prefer the recorded exiler of this exact incarnation over the
+/// source's current controller, which can change after the exile.
 pub const EXILED_BY_YOU_TAG: &str = "__exiled_by_you__";
 
 /// Runtime tag for cards linked as exiled with the filter's source whose

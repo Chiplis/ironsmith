@@ -1454,7 +1454,12 @@ fn resolve_prior_effect_metric(
             &filter_ctx,
         );
     }
-    if query.filter.is_none() && query.player.is_none() && destination_memory.is_none() {
+    let count_hand_arrivals = query.action == Some(ironsmith_core::PriorEffectAction::PutIntoHand)
+        && query.source == EffectMetricSource::AffectedObjects
+        && query.metric == EffectMetric::Count;
+    if query.filter.is_none() && query.player.is_none() && destination_memory.is_none()
+        && !count_hand_arrivals
+    {
         return resolve_effect_metric(game, ctx, effect_id, query.source, query.metric);
     }
 
@@ -1576,6 +1581,10 @@ fn resolve_prior_effect_metric(
     } else {
         None
     };
+    // A partition that moves only its remainder has no hand receipt.
+    // Count actual hand arrivals, including zero, rather than falling
+    // back to all objects affected by the enclosing instruction.
+    let action_memory = action_memory.or_else(|| count_hand_arrivals.then(Vec::new));
     let has_action_memory = action_memory.is_some();
     let mut memory = if let Some(memory) = destination_memory {
         memory

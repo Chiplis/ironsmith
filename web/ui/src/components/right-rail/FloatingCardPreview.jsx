@@ -5,7 +5,7 @@ import { classifyViewport } from "@/lib/viewport-layout";
 import { CARD_ASPECT, placeCardPreview, placeHoverNotes } from "@/lib/card-preview-placement";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { useFieldHoverDwell } from "@/lib/field-hover-dwell";
+import { PREVIEW_CLOSE_DELAY_MS, PREVIEW_OPEN_DELAY_MS, PREVIEW_SWITCH_MS, useFieldHoverDwell } from "@/lib/field-hover-dwell";
 import { manaPaymentActionMap, manaPaymentFrameActions, manaActivationCommand } from "@/lib/mana-payment-actions";
 import { useManaPaymentEditor } from "@/context/ManaPaymentEditorContext.shared";
 import { useCastTargeting, useDragSession } from "@/context/DragContext";
@@ -31,9 +31,6 @@ import { stackFramePreview, visibleFrameCards } from "@/lib/stack-frame-preview"
 import useCardStackMode from "@/hooks/useCardStackMode";
 import { ComicTooltipHostVisible } from "@/components/ui/comic-tooltip";
 
-const PREVIEW_OPEN_DELAY_MS = 500;
-const PREVIEW_CLOSE_DELAY_MS = 240;
-const PREVIEW_FADE_MS = 220;
 
 // The preview of a battlefield card grows out of that card and shrinks back
 // into it (Manabrew's preview-in / preview-out). The numbers that shape it
@@ -471,6 +468,7 @@ function CardPreviewSurface({
     [excludedObjectIds]
   );
   const fieldHoverDwell = useFieldHoverDwell();
+  const declaringCombat = state?.decision?.kind === "attackers" || state?.decision?.kind === "blockers";
   const isFieldObject = useCallback(id => (state?.players || []).some(player =>
     (player.battlefield || []).some(card => String(card.id) === String(id))), [state?.players]);
   const stackFronts = useMemo(() => {
@@ -497,8 +495,12 @@ function CardPreviewSurface({
       && typeof document !== "undefined" && document.querySelector(".stack-card:hover"))
     && hoveredObjectId != null
     // The pointer is still moving over this battlefield card: its preview
-    // waits for the pointer to rest (the battlefield shows the countdown).
+    // waits for the pointer to rest.
     && fieldHoverDwell.pending !== String(hoveredObjectId)
+    // Combat arrows report hovered targets for highlighting. Only a completed
+    // hover or inspection hold should open a permanent's frame.
+    && (!declaringCombat || !isFieldObject(hoveredObjectId)
+      || fieldHoverDwell.dwelled === String(hoveredObjectId))
     && !manaPaymentActions.has(Number(hoveredObjectId))
     && (canHoverInspectorObject(state, hoveredObjectId)
       || (decisionPreviewSource(hoveredObjectId) && objectExistsInState(state, hoveredObjectId)))
@@ -658,15 +660,10 @@ function CardPreviewSurface({
       return undefined;
     }
 
-    // Keep the outgoing card mounted and positioned at its own source until
-    // its fade completes. Swapping object content while that transition is
-    // running creates a visible flash when moving quickly between cards.
-    // A card the pointer has rested on has already waited out its delay.
-    const openDelay = lockedObjectId != null || directHandHover || directZoneHover
-      || fieldHoverDwell.dwelled === String(requestedObjectId) ? 0 : PREVIEW_OPEN_DELAY_MS;
-    const delay = renderedObjectId == null
-      ? openDelay
-      : directHandHover || directZoneHover ? 0 : Math.max(openDelay, PREVIEW_FADE_MS);
+    // Battlefield dwell has already filtered pointer flyovers.
+    const immediate = lockedObjectId != null || directHandHover || directZoneHover
+      || fieldHoverDwell.dwelled === String(requestedObjectId);
+    const delay = immediate ? 0 : renderedObjectId == null ? PREVIEW_OPEN_DELAY_MS : PREVIEW_SWITCH_MS;
     closeTimerRef.current = window.setTimeout(() => {
       setRenderedObjectId(requestedObjectId);
       closeTimerRef.current = null;
@@ -815,6 +812,11 @@ function CardPreviewSurface({
 
   if (previewSuppressed) return null;
 
+  // A quick preview can overlap the next legal target. Let the pointer
+  // reach that card, including through the frame's canvas and rules text.
+  const passiveTargetPreview = targetingMode && lockedObjectId == null
+    && !anchoredObjectId && !interactiveActions.length && isFieldObject(renderedObjectId);
+
   return (
     <aside
       ref={shellRef}
@@ -835,7 +837,7 @@ function CardPreviewSurface({
       data-interactive={interactiveActions.length > 0 ? "true" : "false"}
       data-frames={previewFrames > 1 ? previewFrames : undefined}
       aria-hidden={!visible}
-      inert={!visible}
+      inert={!visible || passiveTargetPreview}
       data-landscape={landscape ? "true" : undefined}
       data-hero={heroPhase}
       onAnimationStart={(event) => {

@@ -2415,7 +2415,10 @@ pub(super) fn describe_temporary_tagged_permission_surface(
             | crate::effects::GrantPlayTaggedDuration::UntilYourNextTurnStart
             | crate::effects::GrantPlayTaggedDuration::UntilSourceExilesAnother
     ) && !(permission.duration == crate::effects::GrantPlayTaggedDuration::UntilYourNextTurnEnd
-        && surface.leading_duration
+        && (surface.leading_duration || matches!(
+            surface.object,
+            Some(ironsmith_core::GrantPlayTaggedObjectSurface::CardsExiledThisWay { .. })
+        ))
         && (permission.max_plays.is_none()
             || matches!(
                 surface.object,
@@ -2527,10 +2530,15 @@ pub(super) fn describe_temporary_tagged_permission_surface(
     } else {
         "cast"
     };
-    let mut clause = format!(
-        "{} may {verb} {object_text}",
+    let beneficiary = if permission.player == PlayerFilter::IteratedPlayer
+        && permission.tag.as_str() == crate::tag::SOURCE_EXILED_TAG
+        && object_text == "that card"
+    {
+        "the player".to_string()
+    } else {
         describe_player_filter(&permission.player)
-    );
+    };
+    let mut clause = format!("{beneficiary} may {verb} {object_text}");
     if permission.duration == crate::effects::GrantPlayTaggedDuration::UntilSourceExilesAnother {
         let source = surface.until_source_exiles_another.as_ref()?;
         clause.push_str(" until you exile another card with ");
@@ -2553,7 +2561,9 @@ pub(super) fn describe_temporary_tagged_permission_surface(
         };
         clause = format!("{duration}, {clause}");
     } else {
-        clause.push_str(if next_turn {
+        clause.push_str(if next_turn_end {
+            " until the end of your next turn"
+        } else if next_turn {
             " until your next turn"
         } else {
             " this turn"
@@ -14099,6 +14109,28 @@ pub(crate) fn describe_pre_clause_structural_effect_list(effects: &[Effect]) -> 
     if let Some(compact) = describe_reveal_top_choice_to_hand_rest_graveyard_structural(effects) {
         return Some(compact);
     }
+    if let Some(text) = describe_declared_recipient_counters(effects) {
+        return Some(text);
+    }
+    // The player target is declared separately. Only refer to the Army
+    // when the mill count reads this particular amass result.
+    if let [producer, declaration, consumer] = effects
+        && let Some(tag) = wrapped_effect_tag(producer)
+        && unwrap_tag_wrappers(producer).downcast_ref::<crate::effects::AmassEffect>().is_some()
+        && let Some(target) = declaration.downcast_ref::<crate::effects::TargetOnlyEffect>()
+        && !target.explicit_declaration
+        && target.chooser.is_none()
+        && let Some(mill) = unwrap_tag_wrappers(consumer).downcast_ref::<crate::effects::MillEffect>()
+        && let PlayerFilter::Target(player) = &mill.player
+        && matches!(&target.target, ChooseSpec::Target(inner) if matches!(inner.as_ref(), ChooseSpec::Player(p) if p == player.as_ref()))
+        && let Value::PowerOf(army) = mill.count.unhinted()
+        && choose_spec_is_tagged_object(army, tag)
+        && mill.count.has_surface_hint(ironsmith_core::ValueSurfaceHint::WhereXIs)
+    {
+        let amass = describe_effect(producer);
+        let mill = describe_effect(consumer).replace("that creature's power", "the amassed Army's power");
+        return Some(format!("{}, then {}", amass.trim_end_matches('.'), lowercase_first(&mill)));
+    }
     if let [producer, for_each] = effects
         && let Some(compact) = describe_amass_then_amassed_army_power_damage(producer, for_each)
     {
@@ -17519,6 +17551,46 @@ pub(crate) fn describe_owner_subject_shuffle_with_shared_target(
 /// otherwise invents a temporal `then` relationship between independent
 /// counter placements.
 /// Two counter kinds applied to the same recipient through a result tag.
+pub(crate) fn describe_declared_recipient_counters(effects: &[Effect]) -> Option<String> {
+    let [declaration, counters @ ..] = effects else {
+        return None;
+    };
+    if counters.len() < 2 {
+        return None;
+    }
+    let tag = wrapped_effect_tag(declaration)?;
+    let choice =
+        unwrap_tag_wrappers(declaration).downcast_ref::<crate::effects::TargetOnlyEffect>()?;
+    if !choice.explicit_declaration || choice.chooser.is_some() {
+        return None;
+    }
+    let mut phrases = Vec::new();
+    for effect in counters {
+        let put =
+            unwrap_tag_wrappers(effect).downcast_ref::<crate::effects::PutCountersEffect>()?;
+        if !matches!(put.target.base(), ChooseSpec::Tagged(id) if id == tag)
+            || !matches!(put.amount.unhinted(), Value::Fixed(n) if *n > 0)
+            || put.distributed
+            || put.target_count.is_some()
+            || put.keyword_grant.is_some()
+            || put.maximum_total.is_some()
+            || put.completion_action.is_some()
+            || put.required_recipient.is_some()
+            || put.counter_kind_from_trigger
+            || put.placer_from_trigger
+        {
+            return None;
+        }
+        phrases.push(describe_put_counter_phrase(&put.amount, put.counter_type));
+    }
+    let target = describe_choose_spec(&choice.target);
+    let noun = target.strip_prefix("target ")?;
+    Some(format!(
+        "Choose {target}. Put {} on that {noun}",
+        join_with_and(&phrases)
+    ))
+}
+
 pub(super) fn describe_shared_recipient_counter_pair(effects: &[Effect]) -> Option<String> {
     let (prefix, first, second) = match effects {
         [first, second] => (None, first, second),
@@ -23513,6 +23585,20 @@ pub(in crate::compiled_text) fn declared_any_target_reference(
     Some((ChooseSpec::AnyTarget, "that permanent or player".to_string()))
 }
 
+fn declared_redirect_destination(effects: &[Effect]) -> Option<(ChooseSpec, String)> {
+    let [declaration, redirect, ..] = effects else { return None };
+    let tagged = declaration.downcast_ref::<crate::effects::TaggedEffect>()?;
+    let declared = tagged.effect.downcast_ref::<crate::effects::TargetOnlyEffect>()?;
+    let redirect = redirect.downcast_ref::<crate::effects::RedirectAllDamageThisTurnToTargetEffect>()?;
+    if !declared.explicit_declaration || declared.chooser.is_some()
+        || !declared.target.count().is_single()
+        || !matches!(redirect.target.base(), ChooseSpec::Tagged(tag) if tag == &tagged.tag)
+    { return None; }
+    let ChooseSpec::Object(filter) = declared.target.base() else { return None };
+    let [kind] = filter.card_types.as_slice() else { return None };
+    Some((redirect.target.clone(), format!("the chosen {}", kind.to_string().to_lowercase())))
+}
+
 /// Run `render` with an opening target declaration's later uses read back
 /// as the declared choice (see [`declared_any_target_reference`] and
 /// [`declared_voted_target_spell_reference`]).
@@ -23523,7 +23609,7 @@ pub(in crate::compiled_text) fn with_declared_target_reference<R>(
     crate::compiled_text::with_named_reference(declared_any_target_reference(effects), || {
         crate::compiled_text::with_named_reference(
             declared_voted_target_spell_reference(effects),
-            render,
+            || crate::compiled_text::with_named_reference(declared_redirect_destination(effects), render),
         )
     })
 }

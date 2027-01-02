@@ -4472,6 +4472,16 @@ pub(super) fn compile_subject_verb_middle(
             for choice in source_choices {
                 push_choice(&mut choices, choice);
             }
+            // A repeated copy instruction reads this iteration's selection.
+            // The source's linked collection also includes earlier iterations.
+            if matches!(source_spec.base(), ChooseSpec::Tagged(tag)
+                if crate::tag::CompilerReferenceTag::SourceExiled.matches(tag))
+                && let Some(result) = current_reference_env(ctx).snapshot_bindings
+                    .lookup(crate::tag::CompilerReferenceTag::ExiledThisWay.as_str())
+                && result.as_str() == ironsmith_core::tag::LAST_EXILED_RESULT_TAG
+            {
+                source_spec = ChooseSpec::Tagged(result.clone());
+            }
             // "Create a token that's a copy of that creature" after an
             // unmodified copy names the copied creature, not the earlier token
             // (Tempt with Reflections).

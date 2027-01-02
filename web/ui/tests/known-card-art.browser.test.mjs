@@ -28,7 +28,9 @@ test("known decks compose the actual hand canvas while WASM is blocked", { timeo
       page.on("console", message => {
         if (message.type() === "error") trace.push(message.text().slice(0, 180));
       });
-      const isDeck = query.startsWith("?deck");
+      // The sample match also starts with an undealt deck. Only the puzzle
+      // specifies a visible hand before WASM finishes shuffling.
+      const isDeck = !query.startsWith("?puzzle");
       const cors = { "Access-Control-Allow-Origin": "*" };
       let onBlocked, releaseEngine;
       const release = new Promise(resolve => { releaseEngine = resolve; });

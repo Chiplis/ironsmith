@@ -3480,6 +3480,101 @@ CardDefinition {
     }
 
     #[test]
+    fn graveyard_conditions_preserve_single_and_conjunctive_requirements() {
+        for oracle in [
+            "This creature has first strike and trample as long as an instant card and a sorcery card are in your graveyard.",
+            "This creature has flying as long as an artifact card is in your graveyard.",
+        ] {
+            assert_exact_card_scores("Creature", oracle);
+        }
+    }
+
+    #[test]
+    fn linked_counts_and_restrictions_keep_their_references() {
+        for (kind, oracle) in [
+            ("Instant", "Choose any number of target creatures. Each of those creatures gains persist until end of turn."),
+            ("Artifact", "{2}: Choose target creature. Put three +1/+1 counters, a flying counter, a vigilance counter, and a lifelink counter on that creature."),
+            ("Sorcery", "Amass Orcs 2, then target player mills X cards, where X is the amassed Army's power."),
+            ("Instant", "All combat damage that would be dealt to you this turn is dealt to target attacking creature instead."),
+            ("Sorcery", "Creatures you control get +3/+0 until end of turn. Warrior creatures you control gain lifelink until end of turn."),
+        ] {
+            assert_exact_card_scores(kind, oracle);
+        }
+    }
+
+    #[test]
+    fn linked_actions_keep_their_subjects_and_durations() {
+        for (kind, oracle) in [
+            ("Sorcery", "Exile the top three cards of your library. You may play cards exiled this way until the end of your next turn."),
+            ("Enchantment", "Whenever you attack, each opponent loses life equal to the number of creatures attacking them."),
+            ("Artifact Creature", "Kicker {2}\nIf this creature was kicked, it enters with a +1/+1 counter on it for each nonbasic land your opponents control."),
+            ("Artifact", "{2}: The next time an instant or sorcery spell would deal damage to you this turn, that spell deals that damage to its controller instead."),
+            ("Creature", "{T}: Add two mana in any combination of colors. Spend this mana only to cast a Dinosaur spell or activate an ability of a Dinosaur source."),
+        ] {
+            assert_exact_card_scores(kind, oracle);
+        }
+    }
+
+    #[test]
+    fn static_and_triggered_readings_preserve_both_scores() {
+        for (kind, oracle) in [
+            ("Artifact", "If a creature with a charge counter on it attacks, all creatures with charge counters on them attack if able."),
+            ("Artifact", "Whenever an instant or sorcery spell is cast during your turn, this artifact deals damage to any target equal to 2 plus the number of instant and sorcery spells cast before that spell this turn."),
+            ("Instant", "Choose target nonland permanent. Its owner may put it on top of their library. If they do, Trial Witness deals 3 damage to them. If they didn't put the card on top of their library, they put it on the bottom."),
+            ("Creature", "Whenever another nontoken creature you control dies, if its mana value was 1 or greater, you may remove that many charge counters from this creature. If you do, return that card to the battlefield under its owner's control."),
+            ("Enchantment", "Spells and abilities can't be countered."),
+            ("Creature", "As long as this card is in your graveyard and you control a Forest, creatures you control have haste."),
+        ] {
+            assert_exact_card_scores(kind, oracle);
+        }
+    }
+
+    #[test]
+    fn linked_library_permissions_and_counted_sets_render_exactly() {
+        for (kind, oracle) in [
+            ("Instant", "Creatures you control get +3/+1 until end of turn. Blue creatures you control also gain flying until end of turn."),
+            ("Instant", "Change the target of target spell that targets only a player. The new target must be a player."),
+            ("Creature", "Whenever a source deals damage to this creature, that source's controller exiles a card from their hand at random. If it's a land card, you may put it onto the battlefield under your control. Otherwise, you may cast it without paying its mana cost."),
+            ("Sorcery", "Tap X target creatures. They don't untap during their controllers' next untap steps."),
+            ("Instant", "Trial Witness deals damage to target creature equal to the total number of instant and sorcery cards you own in exile and in your graveyard."),
+            ("Creature", "Ward—Waterbend {3}."),
+            ("Sorcery", "Exile an instant or sorcery card with mana value 3 or less from your graveyard at random. You may cast it without paying its mana cost. If that spell would be put into a graveyard, exile it instead."),
+            ("Creature", "When this creature enters, you may search your library for a basic land card or Cave card, reveal it, then shuffle and put that card on top."),
+            ("Creature", "When this creature enters, create a number of 1/1 black Rat creature tokens equal to the number of opponents you have."),
+            ("Creature", "{7}: Up to two target creatures each get +2/+2 and gain flying until end of turn."),
+            ("Land", "If you control two or more other lands, this land enters tapped.\n{T}: Add {W}."),
+            ("Sorcery", "Look at the top five cards of your library. You may put a land card from among them onto the battlefield tapped. Put the rest on the bottom of your library in a random order."),
+            ("Creature", "Whenever you cast an instant or sorcery spell, this creature gets +1/+1 until end of turn. If five or more mana was spent to cast that spell, create a token that's a copy of this creature."),
+            ("Creature", "Whenever this creature attacks, reveal the top card of your library. You may cast it without paying its mana cost if its mana value is odd. If you don't cast it, draw a card."),
+            ("Creature", "Whenever this creature deals combat damage to a player, exile the top card of each player's library. Until end of turn, you may play one of those cards. If you cast a spell this way, pay life equal to its mana value rather than paying its mana cost."),
+        ] {
+            assert_exact_card_scores(kind, oracle);
+        }
+    }
+
+    fn assert_exact_card_scores(kind: &str, oracle: &str) {
+        let payload = registry_payload(&serde_json::json!({
+            "name": "Trial Witness", "type_line": kind, "oracle_text": oracle
+        }))
+        .unwrap();
+        let snapshot = compile_strict_snapshot_from_payload(&payload);
+        assert_eq!(
+            snapshot.parse_status,
+            ParseStatus::StrictCompiled,
+            "{oracle} {:?}",
+            snapshot.parse_error
+        );
+        assert_eq!(snapshot.presentation_dependent_lines, 0, "{oracle}");
+        assert_eq!(
+            snapshot.display_similarity_score,
+            Some(1.0),
+            "{oracle} {:?}",
+            snapshot.compiled_text
+        );
+        assert_eq!(snapshot.semantic_similarity_score, Some(1.0), "{oracle}");
+    }
+
+    #[test]
     fn strict_coverage_preserves_named_grantor() {
         let oracle = r#"Enchant creature
 Enchanted creature can't attack or block and has "{5}: Trial Witness's controller sacrifices it and draws a card. Activate only as a sorcery.""#;

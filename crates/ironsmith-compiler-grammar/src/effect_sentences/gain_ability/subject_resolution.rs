@@ -687,7 +687,12 @@ pub(super) fn parse_gain_ability_sentence_with_subject(
                 .as_ref()
                 .map(|(_, _, has_idx, _)| *has_idx)))
         .unwrap_or(gain_idx);
-    let real_subject_start_word_idx = if leading_become_subject_end_word_idx.is_some()
+    // Preserve a complete counted target subject. The word-based fallback
+    // can read only the upper bound of a range such as "one or two".
+    let real_subject_start_word_idx = if crate::util::parse_choice_count_before_target_prefix(
+        &tokens[subject_start_token_idx..gain_token_idx],
+    ).is_some()
+        || leading_become_subject_end_word_idx.is_some()
         || target_word_only_qualifies_a_controller(before_gain)
     {
         subject_start_word_idx

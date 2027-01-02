@@ -13432,6 +13432,8 @@ fn describe_cross_segment_tagged_tap_untap_window(
     }
     let mut untagged_filter = restricted_filter.clone();
     untagged_filter.tagged_constraints.clear();
+    let pronoun = untagged_filter.has_plural_pronoun_reference_surface();
+    untagged_filter.set_plural_pronoun_reference_surface(false);
     // A bare plural back-reference ("those creatures") carries only its
     // plural-noun surface bit.
     if untagged_filter.has_plural_object_noun_surface() {
@@ -13469,6 +13471,11 @@ fn describe_cross_segment_tagged_tap_untap_window(
         ));
     }
     let restriction_text = match cant.duration {
+        Until::ControllersNextUntapStep if pronoun && tap.target.count().is_dynamic_x()
+            && cant.duration_surface.additional_untap_steps() == 0 =>
+        {
+            "They don't untap during their controllers' next untap steps".to_string()
+        }
         Until::ControllersNextUntapStep => {
             format!("Those {subject} don't untap during their controller's next untap step")
         }
@@ -23182,6 +23189,45 @@ fn program_body_scope(
 fn describe_resolution_program_unscoped(
     program: &crate::resolution::ResolutionProgram,
 ) -> String {
+    // An effect per controller of a destroyed set reads back the
+    // destroyed type, including when the selection is by land subtype.
+    if let [first, follow] = program.segments.as_slice()
+        && first.self_replacements.is_empty()
+        && follow.self_replacements.is_empty()
+        && !follow.starts_new_source_line
+        && let [producer] = first.default_effects.as_slice()
+        && let [consumer] = follow.default_effects.as_slice()
+        && let Some(id) = producer.downcast_ref::<crate::effects::WithIdEffect>()
+        && let Some(tagged) = id.effect.downcast_ref::<crate::effects::TaggedEffect>()
+        && let Some(destroy) = tagged.effect.downcast_ref::<crate::effects::DestroyEffect>()
+        && let ChooseSpec::All(filter) = &destroy.spec
+        && filter.any_of.is_empty()
+        && !filter.type_or_subtype_union
+        && (filter.card_types.as_slice() == [CardType::Land]
+            || (!filter.subtypes.is_empty() && filter.subtypes.iter().all(|s| s.is_land_subtype())))
+        && let Some(controllers) = consumer.downcast_ref::<crate::effects::ForEachControllerOfTaggedEffect>()
+        && controllers.tag == tagged.tag
+    {
+        let clause = describe_effect(consumer);
+        if let Some(action) = clause.strip_prefix("For each permanent destroyed this way, ") {
+            return format!(
+                "{}. For each land destroyed this way, {}",
+                describe_effect(producer).trim_end_matches('.'),
+                action.replace("that permanent's controller", "that land's controller"),
+            );
+        }
+    }
+    if let [choice, counters] = program.segments.as_slice()
+        && choice.default_effects.len() == 1
+        && choice.self_replacements.is_empty()
+        && counters.self_replacements.is_empty()
+        && !counters.starts_new_source_line
+        && let Some(text) = super::render_effects::describe_declared_recipient_counters(
+            program.flattened_default_effects(),
+        )
+    {
+        return text;
+    }
     if let [first, second] = program.segments.as_slice()
         && first.self_replacements.is_empty()
         && second.self_replacements.is_empty()
@@ -23788,9 +23834,146 @@ fn describe_manifest_then_draw_per_manifested_program(
     Some(format!("{lead}. For each card manifested this way, you draw a card"))
 }
 
+// The card pool, the permission, and any fallback must refer to the same result.
+fn describe_linked_library_permission(
+    program: &crate::resolution::ResolutionProgram,
+) -> Option<String> {
+    use crate::effects::*;
+    use ironsmith_core::filter_model::ParityRequirement;
+    if !matches!(program.segments.len(), 1 | 3)
+        || program.segments.iter().any(|s| {
+            !s.self_replacements.is_empty()
+                || s.starts_new_source_line
+                || !s.ability_designations.is_empty()
+        })
+    {
+        return None;
+    }
+    if let [segment] = program.segments.as_slice() {
+        let effects = segment.default_effects.as_slice();
+        let effects = match effects {
+            [tag, rest @ ..] if tag.downcast_ref::<TagTriggeringSourceEffect>().is_some() => rest,
+            _ => effects,
+        };
+        let [each, grant] = effects else { return None };
+        let each = each.downcast_ref::<ForPlayersEffect>()?;
+        let grant = grant.downcast_ref::<GrantPlayTaggedEffect>()?;
+        let [exile] = each.effects.as_slice() else {
+            return None;
+        };
+        let exile = exile.downcast_ref::<ExileTopOfLibraryEffect>()?;
+        let library = match each.filter {
+            PlayerFilter::Any => "each player's",
+            PlayerFilter::Opponent => "each opponent's",
+            _ => return None,
+        };
+        let mut expected =
+            ExileTopOfLibraryEffect::new(Value::Fixed(1), PlayerFilter::IteratedPlayer);
+        expected.accumulated_tags.push(grant.tag.clone());
+        if each.starting_with_controller
+            || each.sequential
+            || each.stop_after_first_happened
+            || each.announcement_condition.is_some()
+            || exile != &expected
+        {
+            return None;
+        }
+        let cost = grant.alternative_cost.as_ref()?;
+        let [price] = cost.as_all()? else { return None };
+        let life = price.effect_ref()?.downcast_ref::<PayLifeEffect>()?;
+        if life.player != ChooseSpec::Player(PlayerFilter::You)
+            || !matches!(&life.amount, Value::ManaValueOf(spec) if matches!(spec.base(), ChooseSpec::Source))
+        {
+            return None;
+        }
+        let permission = GrantPlayTaggedEffect::new(
+            grant.tag.clone(),
+            PlayerFilter::You,
+            GrantPlayTaggedDuration::UntilEndOfTurn,
+            true,
+            ironsmith_core::value_model::ManaSpendMode::Normal,
+        )
+        .with_max_plays(Some(1))
+        .with_alternative_cost(cost.clone())
+        .with_surface(ironsmith_core::GrantPlayTaggedSurface {
+            leading_duration: true,
+            ..Default::default()
+        });
+        if grant != &permission {
+            return None;
+        }
+        return Some(format!(
+            "Exile the top card of {library} library. Until end of turn, you may play one of those cards. If you cast a spell this way, pay life equal to its mana value rather than paying its mana cost"
+        ));
+    }
+    let [view, gate, fallback] = program.segments.as_slice() else {
+        return None;
+    };
+    let ([view], [gate], [fallback]) = (
+        view.default_effects.as_slice(),
+        gate.default_effects.as_slice(),
+        fallback.default_effects.as_slice(),
+    ) else {
+        return None;
+    };
+    let view = view.downcast_ref::<RevealTopEffect>()?;
+    let gate = gate.downcast_ref::<WithIdEffect>()?;
+    let check = gate.effect.downcast_ref::<ConditionalEffect>()?;
+    let Condition::TaggedObjectMatches(tag, filter) = &check.condition else {
+        return None;
+    };
+    let parity = match filter.mana_value_parity? {
+        ParityRequirement::Odd => "odd",
+        ParityRequirement::Even => "even",
+        _ => return None,
+    };
+    let mut rest = filter.clone();
+    rest.mana_value_parity = None;
+    if rest != ObjectFilter::default()
+        || view.tag.as_ref() != Some(tag)
+        || view.player != PlayerFilter::You
+        || check.capture_condition_result
+        || !check.if_false.is_empty()
+    {
+        return None;
+    }
+    let [offer] = check.if_true.as_slice() else {
+        return None;
+    };
+    let offer = offer.downcast_ref::<MayEffect>()?;
+    let [cast] = offer.effects.as_slice() else {
+        return None;
+    };
+    let cast = cast.downcast_ref::<CastTaggedEffect>()?;
+    let fallback = fallback.downcast_ref::<IfEffect>()?;
+    let [draw] = fallback.then.as_slice() else {
+        return None;
+    };
+    let draw = draw.downcast_ref::<DrawCardsEffect>()?;
+    if offer.pay_as_cost
+        || offer.payment_receipt.is_some()
+        || !matches!(offer.decider, None | Some(PlayerFilter::You))
+        || cast != &CastTaggedEffect::new(tag.clone(), PlayerFilter::You).without_paying_mana_cost()
+        || fallback.condition != gate.id
+        || fallback.predicate != EffectPredicate::DidNotHappen
+        || !fallback.else_.is_empty()
+        || fallback.per_player_result
+        || fallback.prior_result_replacement_surface
+        || draw.player != PlayerFilter::You
+        || draw.count != Value::Fixed(1)
+    {
+        return None;
+    }
+    Some(format!(
+        "Reveal the top card of your library. You may cast it without paying its mana cost if its mana value is {parity}. If you don't cast it, draw a card"
+    ))
+}
 fn describe_resolution_program_inner(
     program: &crate::resolution::ResolutionProgram,
 ) -> String {
+    if let Some(rendered) = describe_linked_library_permission(program) {
+        return rendered;
+    }
     if let Some(rendered) = describe_manifest_then_draw_per_manifested_program(program) {
         return rendered;
     }
@@ -23876,6 +24059,21 @@ fn describe_resolution_program_inner(
     }
     if let Some(rendered) = describe_may_look_then_may_put_battlefield_rest_bottom_program(program) {
         return rendered;
+    }
+    // A permission separates the look from its selected/remainder moves.
+    // Validate both together before rendering subsequent instructions.
+    if let [view, permission, tail @ ..] = program.segments.as_slice()
+        && program.segments.iter().all(|s| !s.starts_new_source_line && s.self_replacements.is_empty())
+        && let ([look], [may]) = (view.default_effects.as_slice(), permission.default_effects.as_slice())
+        && let Some((partition, 2)) =
+            super::render_effects::describe_looked_card_selected_partition(&[look, may])
+    {
+        if tail.is_empty() {
+            return partition;
+        }
+        let mut rest = program.clone();
+        rest.segments.drain(..2);
+        return format!("{partition}. {}", describe_resolution_program_inner(&rest));
     }
     if let Some(rendered) = describe_revealed_hand_partition(program) {
         return rendered;

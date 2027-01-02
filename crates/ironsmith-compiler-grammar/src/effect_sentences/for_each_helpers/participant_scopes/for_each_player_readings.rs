@@ -277,13 +277,14 @@ fn read_who_clause(input: &ParticipantClause<'_>) -> Result<Option<EffectAst>, C
         let mut filter = crate::object_filters::parse_object_filter(&controlled[..destroyed], false)?;
         filter.controller = Some(PlayerFilter::IteratedPlayer);
         filter.zone = Some(crate::zone::Zone::Battlefield);
-        let mut query = ironsmith_core::PriorEffectMetricQuery::new(
+        let query = ironsmith_core::PriorEffectMetricQuery::new(
             ironsmith_core::EffectMetricSource::AffectedObjects,
             ironsmith_core::EffectMetric::Count,
         )
         .with_filter(filter)
         .with_action(ironsmith_core::PriorEffectAction::Destroyed);
-        query.use_origin_memory = true;
+        // Destroy records the affected battlefield snapshots directly. A zone
+        // move receipt would also incorrectly exclude replacement destinations.
         let effects = parse_effect_chain_inner(crate::lexer::trim_lexed_commas(body))?;
         return Ok(Some(wrap_players(
             &iteration_filter,

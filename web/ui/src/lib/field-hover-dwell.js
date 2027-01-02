@@ -5,6 +5,10 @@
 // once for the second.
 import { useSyncExternalStore } from "react";
 
+export const PREVIEW_OPEN_DELAY_MS = 125;
+export const PREVIEW_SWITCH_MS = 35;
+export const PREVIEW_CLOSE_DELAY_MS = 140;
+
 let snapshot = { pending: null, dwelled: null };
 const listeners = new Set();
 

@@ -2976,7 +2976,59 @@ fn describe_leading_result_conjunction_then_followups(effects: &[Effect]) -> Opt
     Some(format!("{leading}. {}", capitalize_first(followups)))
 }
 
+// A counted target declaration and an iteration over those targets
+// describe one instruction, with one library per announced player.
+fn describe_counted_library_exile(effects: &[Effect]) -> Option<String> {
+    let [declaration, group, followups @ ..] = effects else {
+        return None;
+    };
+    let declaration = declaration.downcast_ref::<crate::effects::TargetOnlyEffect>()?;
+    let group = group.downcast_ref::<crate::effects::ForPlayersEffect>()?;
+    let [action] = group.effects.as_slice() else {
+        return None;
+    };
+    let exile = action.downcast_ref::<crate::effects::ExileTopOfLibraryEffect>()?;
+    let count = declaration.target.count();
+    if declaration.explicit_declaration
+        || declaration.chooser.is_some()
+        || !declaration.target.is_target()
+        || !matches!(
+            declaration.target.base(),
+            ChooseSpec::Player(PlayerFilter::Any)
+        )
+        || count.min < 2
+        || count.max != Some(count.min)
+        || count.random
+        || group.filter != PlayerFilter::target_player()
+        || group.sequential
+        || group.stop_after_first_happened
+        || group.starting_with_controller
+        || group.announcement_condition.is_some()
+        || exile.player != PlayerFilter::IteratedPlayer
+        || exile.face_down
+    {
+        return None;
+    }
+    let players = describe_choose_spec(&declaration.target);
+    let cards = match exile.count {
+        Value::Fixed(1) => "card".to_owned(),
+        Value::Fixed(n) if n > 1 => format!("{} cards", small_number_word(n as u32)?),
+        _ => return None,
+    };
+    let mut line = format!("Exile the top {cards} of {players}' libraries");
+    if !followups.is_empty() {
+        line.push_str(". ");
+        line.push_str(&capitalize_first(&describe_result_branch_effect_list(
+            followups,
+        )));
+    }
+    Some(line)
+}
+
 pub(super) fn describe_result_branch_effect_list(effects: &[Effect]) -> String {
+    if let Some(line) = describe_counted_library_exile(effects) {
+        return line;
+    }
     super::effect_lists::describe_source_and_declared_companion_cant_be_blocked(effects)
         .or_else(|| describe_coordinated_hand_reveal_choice_exile(effects))
         .or_else(|| effect_lists::describe_sequence_wrapped_hand_pipeline(effects))
@@ -11293,6 +11345,12 @@ pub(crate) fn describe_static_ability_with_subject(
             }
             ironsmith_core::StaticAbilityPayload::Conditional { ability, condition, .. } => {
                 let inner = crate::static_abilities::StaticAbility::from_model((**ability).clone());
+                // A conditional entry modification describes the entry event.
+                if inner.id() == crate::static_abilities::StaticAbilityId::EntersTapped
+                    && matches!(ability.payload, ironsmith_core::StaticAbilityPayload::None)
+                {
+                    return format!("If {}, {subject} enters tapped", describe_condition(condition));
+                }
                 // "During your main phase, each card in your graveyard has
                 // beam me up. ..." (Scotty, Miracle Worker): the main-phase
                 // gate leads the rule it scopes.
@@ -11842,35 +11900,7 @@ pub(crate) fn describe_static_ability_with_subject(
         required,
     }) = static_ability.compiled_model().map(|model| &model.payload)
     {
-        let trigger_text = if trigger.source {
-            "this creature".to_string()
-        } else {
-            with_indefinite_article(&trigger.description())
-        };
-        if required.source {
-            return format!("If {trigger_text} attacks, this creature also attacks if able");
-        }
-        // "If a creature an opponent controls attacks, all creatures that
-        // opponent controls attack if able" (War's Toll): the active player
-        // is the controller named by the trigger.
-        if required.controller == Some(PlayerFilter::Active) {
-            let mut bare = required.clone();
-            bare.controller = None;
-            bare.zone = None;
-            let owner = if trigger.controller == Some(PlayerFilter::Opponent) {
-                "that opponent"
-            } else {
-                "that player"
-            };
-            return format!(
-                "If {trigger_text} attacks, all {} {owner} controls attack if able",
-                pluralize_noun_phrase(strip_leading_article(&bare.description()))
-            );
-        }
-        return format!(
-            "If {trigger_text} attacks, all {} attack if able",
-            required.description()
-        );
+        return describe_conditional_attack_requirement(trigger, required);
     }
     if let Some(ironsmith_core::StaticAbilityPayload::GoadMatching { filter }) =
         static_ability.compiled_model().map(|model| &model.payload)
@@ -20808,4 +20838,40 @@ pub(crate) fn describe_discarded_keyword_entry_counters(
         pluralize_noun_phrase(strip_leading_article(&discarded.description())),
         with_indefinite_article(&format!("{first} counter")),
     ))
+}
+
+
+pub(crate) fn describe_conditional_attack_requirement(
+    trigger: &crate::target::ObjectFilter,
+    required: &crate::target::ObjectFilter,
+) -> String {
+    let trigger_text = if trigger.source {
+        "this creature".to_string()
+    } else {
+        with_indefinite_article(&trigger.description())
+    };
+    if required.source {
+        return format!("If {trigger_text} attacks, this creature also attacks if able");
+    }
+    // "If a creature an opponent controls attacks, all creatures that
+    // opponent controls attack if able" (War's Toll): the active player
+    // is the controller named by the trigger.
+    if required.controller == Some(PlayerFilter::Active) {
+        let mut bare = required.clone();
+        bare.controller = None;
+        bare.zone = None;
+        let owner = if trigger.controller == Some(PlayerFilter::Opponent) {
+            "that opponent"
+        } else {
+            "that player"
+        };
+        return format!(
+            "If {trigger_text} attacks, all {} {owner} controls attack if able",
+            pluralize_noun_phrase(strip_leading_article(&bare.description()))
+        );
+    }
+    return format!(
+        "If {trigger_text} attacks, all {} attack if able",
+        pluralize_relative_object_phrase(strip_leading_article(&required.description()))
+    );
 }

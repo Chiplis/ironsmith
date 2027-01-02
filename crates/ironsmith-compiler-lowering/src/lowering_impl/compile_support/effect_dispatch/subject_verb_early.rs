@@ -4166,7 +4166,16 @@ pub(super) fn compile_subject_verb_early(
                     };
                 let source_target = compile_optional(&scope.source_target)?;
                 let protected_target = compile_optional(&scope.protected_target)?;
-                let (destination, added) = resolve_target_spec_with_choices(target, &refs)?;
+                let (mut destination, added) = resolve_target_spec_with_choices(target, &refs)?;
+                // A single explicit "choose target" is stored under its own
+                // declaration tag, not the multi-object choice collector.
+                if matches!(&destination, ChooseSpec::Tagged(tag)
+                    if tag.as_str() == ironsmith_core::CHOSEN_OBJECTS_TAG)
+                    && let Some(tag) = refs.known_last_object_tag()
+                    && tag.kind().binds_target()
+                {
+                    destination = ChooseSpec::Tagged(tag.clone());
+                }
                 for choice in added {
                     push_choice(&mut choices, choice);
                 }

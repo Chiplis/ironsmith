@@ -3153,6 +3153,34 @@ if filter.zone == Some(Zone::Hand)
                 describe_effect_list(&for_players.effects)
             }))
         };
+        // A positive count of objects previously controlled by this
+        // participant is a qualification on the player being iterated.
+        if for_players.announcement_condition.is_none()
+            && let [only] = for_players.effects.as_slice()
+            && let Some(gate) = only.downcast_ref::<crate::effects::ConditionalEffect>()
+            && gate.if_false.is_empty()
+            && let Condition::ValueComparison {
+                left: Value::PriorEffectMetric { query, .. },
+                operator: crate::effect::ValueComparisonOperator::GreaterThan,
+                right: Value::Fixed(0),
+            } = &gate.condition
+            && query.action == Some(ironsmith_core::PriorEffectAction::Destroyed)
+            && query.source == crate::effect::EffectMetricSource::AffectedObjects
+            && query.metric == crate::effect::EffectMetric::Count
+            && query.player.is_none()
+            && let Some(filter) = &query.filter
+            && filter.controller == Some(PlayerFilter::IteratedPlayer)
+            && let [body] = gate.if_true.as_slice()
+            && let Some(search) = body.downcast_ref::<crate::effects::ChooseObjectsEffect>()
+            && search.is_search && search.chooser == PlayerFilter::You
+        {
+            let mut object = filter.clone();
+            object.controller = None;
+            let noun = with_indefinite_article(strip_indefinite_article(&object.description()));
+            let action = describe_effect(body);
+            let action = action.strip_prefix("You ").unwrap_or(&action);
+            return format!("For each {each_player} who controlled {noun} destroyed this way, {}", lowercase_first(action));
+        }
         // "For each opponent who has three or more poison counters as you
         // cast this spell, put ..." (Geth's Summons): the participant gate
         // fixed on casting reads as a relative clause on the quantified player.
@@ -5018,6 +5046,15 @@ if filter.zone == Some(Zone::Hand)
             } else {
                 "from"
             };
+            // With an unqualified permanent-card pool the random modifier
+            // can follow the origin without splitting the object phrase.
+            if exile.spec.count().random && history_clause.is_empty() && kicked_where.is_empty()
+                && let ChooseSpec::Object(filter) = exile.spec.base()
+                && filter.card_types == ObjectFilter::permanent_card().card_types
+                && let Some(card) = target.strip_suffix(" at random")
+            {
+                return format!("Exile {card} {preposition} {from} at random{face_down_suffix}");
+            }
             return format!(
                 "Exile {target} {preposition} {from}{history_clause}{kicked_where}{face_down_suffix}"
             );
@@ -10902,8 +10939,15 @@ if filter.zone == Some(Zone::Hand)
             } else {
                 format!("{} and repeat this process", branch.trim().trim_end_matches('.'))
             };
-            return format!("{}. If {}, {}", body.trim().trim_end_matches('.'),
-                describe_condition(&gate.condition), continuation);
+            let mut condition = describe_condition(&gate.condition);
+            if let Condition::TaggedObjectMatches(tag, filter) = &gate.condition
+                && tag.as_str() == ironsmith_core::tag::LAST_EXILED_RESULT_TAG
+                && filter.prior_effect_action_surface() == Some(ironsmith_core::PriorEffectAction::Exiled)
+                && let Some(predicate) = condition.strip_prefix("that card ")
+            {
+                condition = format!("the exiled card {predicate}");
+            }
+            return format!("{}. If {condition}, {continuation}", body.trim().trim_end_matches('.'));
         }
         if let Some(rendered) = describe_prior_result_action_and_repeat_process(repeat) {
             return rendered;
@@ -10962,6 +11006,25 @@ if filter.zone == Some(Zone::Hand)
             repeat.predicate,
             EffectPredicate::PriorEffectResult(_) | EffectPredicate::ResultObjectsMatch { .. } | EffectPredicate::AffectedObjectsShare { .. }
         ) {
+            // A targeted chooser also sacrifices the selected permanent.
+            if let [step] = repeat.effects.as_slice()
+                && let Some(step) = step.downcast_ref::<crate::effects::WithIdEffect>()
+                && let Some(sequence) = step.effect.downcast_ref::<crate::effects::SequenceEffect>()
+                && let [_, choose, sacrifice] = sequence.effects.as_slice()
+                && let Some(choose) = choose.downcast_ref::<crate::effects::ChooseObjectsEffect>()
+                && let Some(sacrifice) = sacrifice.downcast_ref::<crate::effects::SacrificeTargetEffect>()
+                && let PlayerFilter::Target(chooser) = &choose.chooser
+                && let Some(PlayerFilter::AliasedTarget(actor)) = &sacrifice.player
+                && chooser == actor
+                && let Some((lead, tail)) = body.split_once(" chooses ")
+                && let Some(object) = tail.strip_suffix(" that player controls at random, and sacrifice it")
+            {
+                let condition = describe_effect_predicate(&repeat.predicate)
+                    .replace(" was sacrificed this way", " is sacrificed this way");
+                return format!(
+                    "{lead} chooses {object} they control at random and sacrifices it. If {condition}, repeat this process"
+                );
+            }
             return format!(
                 "{body}. If {}, repeat this process",
                 describe_effect_predicate(&repeat.predicate)
@@ -11787,9 +11850,30 @@ if filter.zone == Some(Zone::Hand)
                 }
             }
         }
-        let false_branch = describe_same_token_fallback_branch(conditional)
+        let mut false_branch = describe_same_token_fallback_branch(conditional)
             .or_else(|| describe_effect_clause_list(&conditional.if_false))
             .unwrap_or_else(|| describe_effect_list(&conditional.if_false));
+        // Both alternatives act on the very card tested by "if it's ...".
+        if let crate::effect::Condition::TaggedObjectMatches(tag, _) = &conditional.condition
+            && tag.as_str() == crate::tag::SOURCE_EXILED_TAG
+            && let [put] = conditional.if_true.as_slice()
+            && let [cast] = conditional.if_false.as_slice()
+            && let Some(put) = put.downcast_ref::<crate::effects::MayEffect>()
+            && let Some(cast) = cast.downcast_ref::<crate::effects::MayEffect>()
+            && let [put] = put.effects.as_slice()
+            && let [cast] = cast.effects.as_slice()
+            && let Some(entry) = put.downcast_ref::<crate::effects::MoveToZoneEffect>()
+            && entry.target == ChooseSpec::Tagged(tag.clone())
+            && entry.zone == Zone::Battlefield
+            && let Some(spell) = cast.downcast_ref::<crate::effects::CastTaggedEffect>()
+            && spell.tag == *tag
+            && !spell.as_copy
+        {
+            true_branch = true_branch.replacen("put the exiled card", "put it", 1);
+            false_branch = false_branch
+                .replacen("cast the exiled card", "cast it", 1)
+                .replacen("cast that card", "cast it", 1);
+        }
         // "You may put the exiled card onto the battlefield if it's a
         // creature card. If you don't put it onto the battlefield, put it
         // into its owner's hand." (The Creation of Avacyn): the true branch

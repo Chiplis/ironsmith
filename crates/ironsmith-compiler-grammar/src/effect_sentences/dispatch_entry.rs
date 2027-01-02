@@ -1053,9 +1053,14 @@ fn preserve_leading_result_prefix_for_sequence(
                     predicate,
                     effects: nested,
                 }),
+                tail @ ..
             ],
         ) if predicate == &prefix.predicate => {
+            // A sequence reader may append consumers of the first action's
+            // result. Keep them in the same reflexive trigger.
+            nested.extend_from_slice(tail);
             super::preserve_result_conjunction_body_lexed(prefix.trailing_tokens, nested);
+            effects.truncate(1);
             return;
         }
         _ => {}

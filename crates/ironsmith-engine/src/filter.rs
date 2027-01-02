@@ -5077,8 +5077,9 @@ impl ObjectFilterExt for ObjectFilter {
                     }
                     continue;
                 }
-                // "cards you exiled" (Haldan): exiled cards linked to a source
-                // whose controller is the filter's "you".
+                // The player who exiled this incarnation does not change
+                // when the source changes control or leaves play. Only older
+                // links without a recorded actor need the source lookup.
                 if constraint.tag.as_str() == crate::tag::EXILED_BY_YOU_TAG
                     && matches!(
                         constraint.relation,
@@ -5088,6 +5089,9 @@ impl ObjectFilterExt for ObjectFilter {
                 {
                     let subject_id = subject.subject_object_id();
                     let exiled_by_you = ctx.you.is_some_and(|you| {
+                        if let Some(exiler) = game.source_exiler(subject_id) {
+                            return exiler == you;
+                        }
                         game.exiled_with_source_entries().any(|(source, exiled)| {
                             exiled.contains(&subject_id)
                                 && game

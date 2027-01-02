@@ -497,7 +497,7 @@
     0.8926, 0.9141, 0.9313, 0.945, 0.956, 0.9648, 0.9719, 0.9775, 0.982,
     0.9856, 1
   );
-  --field-hover-transition: scale 333ms var(--field-hover-ease) 60ms;
+  --field-hover-transition: scale 120ms var(--field-hover-ease);
 }
 
 /* A hover reported by the app (`.hovered`: the pointer's own card once the
@@ -512,7 +512,7 @@
 /* `data-pointer-left` marks the card the pointer just left, whose reported
    hover is still being cleared; it shrinks without waiting for that. */
 .game-card.field-card.hovered:not([data-pointer-left]) {
-  --field-hover-transition: scale 333ms var(--field-hover-ease);
+  --field-hover-transition: scale 100ms var(--field-hover-ease);
   scale: var(--field-hover-scale);
 }
 
@@ -520,7 +520,7 @@
   .game-card.field-card:hover {
     --card-scale: 1 !important;
     --card-translate-y: 0px !important;
-    --field-hover-transition: scale 333ms var(--field-hover-ease);
+    --field-hover-transition: scale 100ms var(--field-hover-ease);
     scale: var(--field-hover-scale);
   }
 }

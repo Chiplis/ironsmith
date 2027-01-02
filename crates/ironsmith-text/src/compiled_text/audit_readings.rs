@@ -494,9 +494,6 @@ fn enter_as_copy(spec: &ironsmith_core::EnterAsCopyAsEntersSpec<
     if let Some((power, toughness)) = spec.set_base_power_toughness {
         exceptions.push(format!("it's {power}/{toughness}"));
     }
-    if spec.set_base_power_toughness_from_self {
-        exceptions.push("it has this object's base power and toughness".to_string());
-    }
     if !spec.added_colors.is_empty() {
         let colors = crate::color::Color::ALL
             .into_iter()
@@ -702,10 +699,31 @@ fn enter_as_copy(spec: &ironsmith_core::EnterAsCopyAsEntersSpec<
     }
     if let Some((index, open, closed)) = granted_exception {
         let joined = if index + 1 == exceptions.len() { closed } else { open };
+        let joined = if let Some(name) = &spec.name_override {
+            joined.replace(
+                "At the beginning of the next end step, return the granting permanent to its owner's hand",
+                &format!("Return {name} to its owner's hand at the beginning of the next end step"),
+            )
+        } else {
+            joined
+        };
         exceptions[index] = format!("it has {joined}");
     }
+    if spec.set_base_power_toughness_from_self {
+        exceptions.push(format!(
+            "its power and toughness are equal to {}'s power and toughness",
+            this_src()
+        ));
+    }
     if !exceptions.is_empty() {
-        text.push_str(&format!(", except {}", exceptions.join(" and ")));
+        let list = if spec.set_base_power_toughness_from_self {
+            exceptions.join(", and ")
+        } else if spec.name_override.is_some() && exceptions.len() >= 3 {
+            join_with_and(&exceptions)
+        } else {
+            exceptions.join(" and ")
+        };
+        text.push_str(&format!(", except {list}"));
     }
     // Rarer fields keep a structural reading so none is silently dropped.
     let mut rest = Vec::new();
@@ -915,6 +933,54 @@ fn audit_limited_dynamic_mana_value_price_grant(grant: &crate::grant::GrantSpec)
     Some(format!(
         "{lead}you may pay {price} rather than pay the mana cost for a spell you cast with mana value X or less, where X is {}",
         describe_value(limit)
+    ))
+}
+
+/// The mana-value ceiling applies to every branch of the spell union.
+/// Building a plural type list alone loses the outer filter.
+fn limited_graveyard_spell_union(grant: &crate::grant::GrantSpec) -> Option<String> {
+    if !matches!(grant.grantable, ironsmith_core::Grantable::PlayFrom)
+        || grant.zone != Zone::Graveyard
+        || grant.beneficiary != PlayerFilter::You
+        || grant.usage_limit != Some(ironsmith_core::GrantUsageLimit::OnceDuringEachOfYourTurns)
+        || !grant.additional_zones.is_empty() || grant.max_plays.is_some()
+        || !grant.cast_this_way_grants.is_empty() || !grant.permanent_this_way_grants.is_empty()
+        || !grant.on_use_effects.is_empty() || grant.instant_timing || grant.land_play_companion
+        || grant.cast_mana_spend_mode != ironsmith_core::value_model::ManaSpendMode::Normal
+        || grant.filter.owner != Some(PlayerFilter::You)
+        || grant.filter.excluded_card_types.as_slice() != [CardType::Land]
+    {
+        return None;
+    }
+    let mut outer = grant.filter.clone();
+    let crate::filter::Comparison::LessThanOrEqualExpr(limit) = outer.mana_value.take()? else {
+        return None;
+    };
+    outer.owner = None;
+    outer.excluded_card_types.clear();
+    outer.union_surface = Default::default();
+    let choices = std::mem::take(&mut outer.any_of);
+    if outer != ObjectFilter::default() || choices.len() != 2 {
+        return None;
+    }
+    let mut kinds = Vec::new();
+    for mut branch in choices {
+        let types = std::mem::take(&mut branch.card_types);
+        let subtypes = std::mem::take(&mut branch.subtypes);
+        branch.union_surface = Default::default();
+        if branch != ObjectFilter::default() {
+            return None;
+        }
+        kinds.push(match (types.as_slice(), subtypes.as_slice()) {
+            ([kind], []) => kind.name().to_ascii_lowercase(),
+            ([], [kind]) => kind.to_string(),
+            _ => return None,
+        });
+    }
+    Some(format!(
+        "Once during each of your turns, you may cast {} from your graveyard with mana value less than or equal to {}",
+        with_indefinite_article(&format!("{} spell", kinds.join(" or "))),
+        describe_value(&limit),
     ))
 }
 
@@ -1201,7 +1267,7 @@ fn audit_play_from_grant(grant: &crate::grant::GrantSpec) -> Option<String> {
     let cards = land_play_and_cast.unwrap_or(cards);
     let whose = match own {
         Some(PlayerFilter::You) => "your ".to_string(),
-        Some(other) => format!("{} ", possessive(&other)),
+        Some(ref other) => format!("{} ", possessive(other)),
         None => String::new(),
     };
     let origin = match grant.zone {
@@ -1212,14 +1278,38 @@ fn audit_play_from_grant(grant: &crate::grant::GrantSpec) -> Option<String> {
         Zone::Hand => format!("{whose}hand"),
         other => sr(&other),
     };
-    let mut text = format!("{lead}{who} may play {cards} from {origin}");
+    // A single play from the exiler's marked pool. Removing the counter
+    // must leave exactly the exiler constraint, with no other qualifiers.
+    let marked = if grant.zone == Zone::Exile
+        && own.is_none()
+        && grant.beneficiary == PlayerFilter::You
+        && grant.usage_limit == Some(ironsmith_core::GrantUsageLimit::OnceEachTurn)
+        && let Some(crate::filter::CounterConstraint::Typed(counter)) = filter.with_counter.as_ref()
+        && {
+            let mut bare = filter.clone();
+            bare.with_counter = None;
+            bare == ObjectFilter::tagged(ironsmith_core::tag::EXILED_BY_YOU_TAG)
+        }
+    {
+        Some(describe_counter_type(*counter))
+    } else {
+        None
+    };
+    let (mut text, reference) = match marked {
+        Some(kind) => (
+            format!("{lead}{who} may play a card from {origin} with {} on it if it was exiled by an ability you controlled",
+                with_indefinite_article(&format!("{kind} counter"))),
+            "it",
+        ),
+        None => (format!("{lead}{who} may play {cards} from {origin}"), "those spells"),
+    };
     match grant.cast_mana_spend_mode {
         ironsmith_core::value_model::ManaSpendMode::Normal => {}
         ironsmith_core::value_model::ManaSpendMode::AnyColor => {
-            text.push_str(", and you may spend mana as though it were mana of any color to cast those spells")
+            text.push_str(&format!(", and you may spend mana as though it were mana of any color to cast {reference}"))
         }
         ironsmith_core::value_model::ManaSpendMode::AnyType => {
-            text.push_str(", and mana of any type can be spent to cast those spells")
+            text.push_str(&format!(", and mana of any type can be spent to cast {reference}"))
         }
         ref other => text.push_str(&format!(", spending mana as {}", sr(other))),
     }
@@ -2153,6 +2243,29 @@ fn audit_payload_reading_into(
         return Some(reading);
     }
     Some(match &model.payload {
+        P::AttachedAbilityGrant(grant)
+            if grant.additional_abilities.is_empty()
+                && !grant.permanent_subject_surface
+                && matches!(&grant.condition, Some(crate::ConditionExpr::CountComparison {
+                    count: crate::static_abilities::AnthemCountExpression::MatchingFilter(filter),
+                    comparison: crate::effect::Comparison::GreaterThanOrEqual(1), ..
+                }) if matches!(&filter.in_combat_with, Some(crate::filter::ObjectRef::Tagged(tag))
+                    if tag.as_str() == "equipped")) =>
+        {
+            let ability = crate::static_abilities::StaticAbilityModelInterpreter::ability_from_model(&grant.ability);
+            let AbilityKind::Static(keyword) = ability.kind else { return None };
+            if !keyword.is_keyword() {
+                return None;
+            }
+            format!(
+                "Equipped creature has {} as long as {}",
+                lowercase_first(keyword.display().trim_end_matches('.')),
+                describe_condition(grant.condition.as_ref()?),
+            )
+        }
+        P::ConditionalAttackRequirement { trigger, required } => {
+            render_effects::describe_conditional_attack_requirement(trigger, required)
+        }
         P::OptionalTextFragments(spec) => if spec.casting_payment.is_some() {
             "For each time you pay this spell's optional additional cost, remove one bracketed text fragment from it".to_string()
         } else { String::new() },
@@ -2215,6 +2328,22 @@ fn audit_payload_reading_into(
         P::Grants(_) => crate::static_abilities::StaticAbility::from_model(model.clone())
             .grant_spec()
             .map(|grant| {
+                if grant.zone == Zone::Graveyard
+                    && grant.filter.card_types.as_slice() == [CardType::Land]
+                    && let [kind] = grant.filter.subtypes.as_slice()
+                    && kind.is_land_subtype()
+                    && !kind.is_basic_land_type()
+                {
+                    let description = grant.display();
+                    let plural = pluralize_noun_phrase(&kind.to_string());
+                    return description.replace(
+                        &format!("play {plural} from"),
+                        &format!("play {kind} lands from"),
+                    );
+                }
+                if let Some(permission) = limited_graveyard_spell_union(&grant) {
+                    return permission;
+                }
                 if let Some(evoke) = audit_granted_hand_evoke(&grant) {
                     return evoke;
                 }
@@ -2614,6 +2743,18 @@ fn audit_payload_reading_into(
             text
         }
         P::EntersWithCountersIfCondition { counter, count, condition, added_abilities, .. } => {
+            if matches!(condition, crate::ConditionExpr::ThisSpellWasKicked)
+                && added_abilities.is_empty()
+                && count.has_surface_hint(ironsmith_core::ValueSurfaceHint::ForEach)
+                && let crate::effect::Value::Count(filter) = count.unhinted()
+            {
+                return Some(format!(
+                    "If {} was kicked, it enters with {} on it for each {}",
+                    this_src(),
+                    with_indefinite_article(&format!("{} counter", describe_counter_type(*counter))),
+                    render_effects::describe_for_each_filter(filter),
+                ));
+            }
             let plural = !matches!(count, crate::effect::Value::Fixed(1));
             // A described quantity ("the discarded card's mana value") is
             // printed as X with a closing where-clause (Dralnu's Pet).
@@ -4257,11 +4398,11 @@ fn audit_payload_reading_into(
                 if *or_no_mana_spent { " or no mana was spent to cast it" } else { "" },
             )
         }
-        // "If a land would produce two or more mana, it produces {C} instead
+        // "If a land is tapped for two or more mana, it produces {C} instead
         // of any other type and amount" (Damping Sphere): the replacement
         // mana is all that is produced.
         P::ManaProductionReplacement { source_filter, minimum_amount, replacement_mana, .. } => format!(
-            "If {} would produce {} or more mana, it produces {} instead of any other type and amount",
+            "If {} is tapped for {} or more mana, it produces {} instead of any other type and amount",
             with_indefinite_article(&objects(source_filter)),
             count_words(*minimum_amount),
             replacement_mana.iter().map(|symbol| describe_mana_symbol(*symbol)).collect::<Vec<_>>().join("")
@@ -4679,6 +4820,24 @@ fn audit_payload_reading_into(
                 || effects(&own),
             );
             format!("If {}, {}{draw} instead", replaced_event(event), may(*optional))
+        }
+        // A card about to enter its owner's graveyard is revealed and
+        // redirected to that same player's library.
+        P::EventReplacementWithEffects {
+            event: event @ ironsmith_core::ReplacedEventSpec::ZoneChange {
+                object, to: Some(Zone::Graveyard), ..
+            },
+            replacement_effects,
+            optional: false,
+            ..
+        } if object.physical_card
+            && matches!(&object.owner, Some(PlayerFilter::TaggedPlayer(tag)) if tag.as_str() == "enchanted")
+            && effects(replacement_effects) == "reveal it and put it on the bottom of its owner's library" =>
+        {
+            format!(
+                "If {}, instead that card is revealed and put on the bottom of that player's library",
+                replaced_event(event)
+            )
         }
         P::EventReplacementWithEffects { event, replacement_effects, optional, .. } => format!(
             "If {}, {}{} instead",
@@ -5352,7 +5511,7 @@ fn audit_payload_reading_into(
                 M::LinkOnGraveyardArrival => format!("On a permanent, this ability means \"When {this_perm} is put into a graveyard from the battlefield, exile it haunting target creature.\" On an instant or sorcery spell, this ability means \"When this spell is put into a graveyard during its resolution, exile it haunting target creature.\"", this_perm = this_perm()).into(),
                 M::Paradigm => "Paradigm".to_string(),
                 M::AssignsCombatDamageAsThoughPowerPositive => {
-                    "This creature assigns combat damage as though its power were positive".to_string()
+                    format!("If {}'s power is negative, it assigns combat damage as though its power were positive.", this_src())
                 }
                 M::StationsUsingToughness => {
                     "This creature stations permanents using its toughness rather than its power".to_string()

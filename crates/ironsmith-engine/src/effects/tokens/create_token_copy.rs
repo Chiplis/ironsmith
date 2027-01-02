@@ -383,6 +383,14 @@ fn prepare_token_copy_proposal(
     game: &GameState,
     ctx: &ExecutionContext,
 ) -> Result<TokenCopyProposal, ExecutionError> {
+    if matches!(effect.target.base(), ChooseSpec::Tagged(tag)
+        if tag.as_str() == ironsmith_core::tag::LAST_EXILED_RESULT_TAG
+            && ctx.get_tagged_all(tag.as_str()).is_some_and(Vec::is_empty))
+    {
+        return Ok(empty_token_copy_proposal(
+            effect, resolve_player_filter(game, &effect.controller, ctx)?,
+        ));
+    }
     if triggering_cast_copy_source(effect, ctx).is_some() {
         return prepare_single_token_copy_proposal(effect, game, ctx);
     }

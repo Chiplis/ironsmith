@@ -82,7 +82,15 @@ pub fn resolve_condition_from_predicate(
             if !is_same_name_comparison_set && resolved.zone == Some(Zone::Battlefield) {
                 resolved.zone = None;
             }
-            if let Some(tag) = saved_last_tag.clone() {
+            // "The exiled card" still names the exile result after creating
+            // a token copy. A cost can instead supply the ordinary antecedent.
+            let antecedent = match filter.prior_effect_action_surface() {
+                Some(ironsmith_core::PriorEffectAction::Exiled) => refs.snapshot_bindings
+                    .lookup(crate::tag::CompilerReferenceTag::ExiledThisWay.as_str())
+                    .or(saved_last_tag.as_ref()),
+                _ => saved_last_tag.as_ref(),
+            };
+            if let Some(tag) = antecedent.cloned() {
                 if tag_names_card_outside_stack(tag.as_str()) {
                     spell_characteristics_for_card(&mut resolved);
                 }

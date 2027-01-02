@@ -8458,10 +8458,7 @@ pub(crate) fn describe_value(value: &Value) -> String {
         Value::CountPlayers(filter) => match filter {
             PlayerFilter::Any => number_of_objects("players"),
             // Oracle names the controller's opponent count "opponents you have".
-            PlayerFilter::Opponent if ironsmith_core::semantic_audit::semantic_audit_active() => {
-                number_of_objects("opponents you have")
-            }
-            PlayerFilter::Opponent => number_of_objects("opponents"),
+            PlayerFilter::Opponent => number_of_objects("opponents you have"),
             PlayerFilter::NotYou => number_of_objects("players other than you"),
             PlayerFilter::You => number_of_objects("you"),
             // Per-vote player relations set when players finish voting.

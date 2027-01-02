@@ -23,6 +23,7 @@ pub enum ExileLibraryPlayerShape {
     /// "each of those opponents' libraries": every player a grouped damage
     /// trigger's batch damaged (Breeches, Brazen Plunderer).
     EachOfThosePlayers,
+    TargetPlayers(crate::effect::ChoiceCount),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -72,6 +73,14 @@ fn library_player(
     {
         crate::word_claims::claim_tokens(tokens);
         return Some(ExileLibraryPlayerShape::EachOfThosePlayers);
+    }
+    if allow_each_opponent
+        && let Some((count, used)) = crate::util::parse_choice_count_before_target_prefix(tokens)
+        && matches!(TokenWordView::new(&tokens[used..]).word_refs().as_slice(),
+            ["target", "players" | "players'" | "players’", "libraries"])
+    {
+        crate::word_claims::claim_tokens(tokens);
+        return Some(ExileLibraryPlayerShape::TargetPlayers(count));
     }
     let owner = parse_exile_library_owner_shape(tokens, default_player)?;
     (owner.consumed_words == TokenWordView::new(tokens).len())

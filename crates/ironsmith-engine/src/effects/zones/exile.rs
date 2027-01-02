@@ -391,6 +391,11 @@ impl ZoneMovementInstruction for ExileEffect {
         {
             return Ok(SelectedZoneMovement::Finished(EffectOutcome::count(0)));
         }
+        // An exhausted random pool produces no card on the next iteration.
+        // Clear the singular result even if selection exits before commit.
+        if self.spec.count().random {
+            ctx.set_tagged_objects(ironsmith_core::tag::LAST_EXILED_RESULT_TAG, Vec::new());
+        }
         let objects = match super::resolve_zone_move_objects(game, ctx, &self.spec) {
             Ok(objects) => objects,
             Err(ExecutionError::InvalidTarget) => {

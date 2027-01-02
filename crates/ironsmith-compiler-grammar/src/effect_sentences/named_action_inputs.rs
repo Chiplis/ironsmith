@@ -33,7 +33,7 @@ pub(super) fn capture(tokens:&[OwnedLexToken],tag:crate::tag::TagRef)->Result<Ve
             crate::grammar::effects::ExileLibraryPlayerShape::Player(player)=>{filter.owner=Some(PlayerFilter::IteratedPlayer);if matches!(player,PlayerAst::That){PlayerAst::Implicit}else{player}},
             crate::grammar::effects::ExileLibraryPlayerShape::EachPlayer=>{filter.owner=Some(PlayerFilter::Any);PlayerAst::Implicit},
             crate::grammar::effects::ExileLibraryPlayerShape::EachOpponent=>{filter.owner=Some(PlayerFilter::Opponent);PlayerAst::Implicit},
-            crate::grammar::effects::ExileLibraryPlayerShape::EachOfThosePlayers=>return Err(crate::CardTextError::UnsupportedLine("proposed library set needs its retained player collection".into())),
+            crate::grammar::effects::ExileLibraryPlayerShape::TargetPlayers(_) | crate::grammar::effects::ExileLibraryPlayerShape::EachOfThosePlayers=>return Err(crate::CardTextError::UnsupportedLine("proposed library set needs its retained player collection".into())),
         };
         crate::word_claims::claim_tokens(tokens);
         return Ok(vec![EffectAst::subject_verb(SubjectVerbRoleAst::Actor,player,SubjectVerbActionAst::TagMatchingObjects{

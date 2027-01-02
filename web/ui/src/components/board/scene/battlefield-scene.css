@@ -49,7 +49,7 @@
   .battlefield-scene .battlefield-scene-object > .game-card.field-card {
     /* Damped lift, settling after a small overshoot. */
     --lift-ease: linear(0, .16, .47, .76, .97, 1.08, 1.1, 1.085, 1.052, 1.023, 1, .99, .99, .993, .997, 1);
-    --field-hover-transition: scale 480ms var(--lift-ease), rotate 480ms var(--lift-ease), translate 480ms var(--lift-ease);
+    --field-hover-transition: scale 140ms var(--lift-ease), rotate 140ms var(--lift-ease), translate 140ms var(--lift-ease);
   }
   .battlefield-scene-object > .game-card.field-card:is(.hovered:not([data-pointer-left]), :focus-visible, :hover) {
     rotate: none;

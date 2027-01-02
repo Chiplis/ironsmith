@@ -1570,6 +1570,20 @@ pub fn parse_exile_top_library_clause(
                 )],
             }))
         }
+        effect_grammar::ExileLibraryPlayerShape::TargetPlayers(count) => {
+            Some(EffectAst::ForEach(ForEachEffectAst::ForEachTargetPlayers {
+                count,
+                filter: PlayerFilter::Any,
+                effects: vec![exile_top_library_effect(
+                    PlayerAst::That,
+                    shape.count,
+                    Vec::new(),
+                    vec![helper_tag_for_tokens(&tag_tokens, "exiled").into()],
+                    None,
+                    face_down,
+                )],
+            }))
+        }
         effect_grammar::ExileLibraryPlayerShape::EachOfThosePlayers => {
             Some(EffectAst::ForEach(ForEachEffectAst::ForEachTaggedPlayer {
                 tag: crate::tag::TagRef::of(TagKey::from(
@@ -1641,6 +1655,13 @@ fn parse_exile_bottom_library_clause(
         }
         effect_grammar::ExileLibraryPlayerShape::EachOpponent => {
             Some(EffectAst::ForEach(ForEachEffectAst::ForEachOpponent {
+                effects: choose_and_exile(PlayerAst::That, tag.key.clone()),
+            }))
+        }
+        effect_grammar::ExileLibraryPlayerShape::TargetPlayers(count) => {
+            Some(EffectAst::ForEach(ForEachEffectAst::ForEachTargetPlayers {
+                count,
+                filter: PlayerFilter::Any,
                 effects: choose_and_exile(PlayerAst::That, tag.key.clone()),
             }))
         }

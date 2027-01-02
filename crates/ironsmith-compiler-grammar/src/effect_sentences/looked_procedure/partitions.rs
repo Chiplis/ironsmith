@@ -475,11 +475,17 @@ pub(super) fn counted_hand_remainder_shape(
 pub(super) fn partition_shape(
     sentence: &SentenceInput,
     revealed: bool,
-) -> Option<LookedCardPartitionShape> {
+) -> Option<(bool, LookedCardPartitionShape)> {
     if revealed {
         return None;
     }
-    parse_looked_card_partition_shape(crate::lexer::trim_lexed_commas(sentence.lowered()))
+    let tokens = crate::lexer::trim_lexed_commas(sentence.lowered());
+    let permission = crate::grammar::primitives::parse_prefix(
+        tokens, crate::grammar::primitives::phrase(&["you", "may"]),
+    );
+    let body = permission.map_or(tokens, |(_, rest)| rest);
+    let shape = parse_looked_card_partition_shape(body)?;
+    Some((permission.is_some(), shape))
 }
 
 /// "Put one of them into your hand and the other on the bottom of your
@@ -540,8 +546,17 @@ pub(super) fn first_statement(group: &mut ViewedGroup, sentence: &SentenceInput)
         counted_into_hand_with_remainder(group, sentence, shape);
         return true;
     }
-    if let Some(shape) = partition_shape(sentence, group.revealed) {
+    if let Some((optional, shape)) = partition_shape(sentence, group.revealed) {
+        let start = group.effects.len();
         partition(group, sentence, shape);
+        // Declining leaves the viewed group intact. Accepting and selecting
+        // zero still moves the entire remainder.
+        if optional {
+            let effects = group.effects.split_off(start);
+            group.effects.push(EffectAst::Permissions(
+                crate::cards::builders::PermissionEffectAst::May { effects },
+            ));
+        }
         return true;
     }
     if let Some(disposition) = singleton_hand_disposition(sentence) {

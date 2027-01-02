@@ -3171,6 +3171,15 @@ pub(crate) fn describe_choose_then_exile(
             "{verb} {chosen} {origin_prefix} {origin_zones}{count_suffix}{face_state_suffix}"
         ));
     }
+    // Keep the controller's hand together as the origin of a random choice.
+    if matches!(choose.chooser, PlayerFilter::ControllerOf(_))
+        && primary_zone == Zone::Hand && choose.count.random
+        && let Some(noun) = chosen.strip_suffix(" at random")
+    {
+        return Some(format!(
+            "{lead} {noun} {origin_prefix} {origin_zones} at random{count_suffix}{face_state_suffix}"
+        ));
+    }
     Some(format!(
         "{lead} {chosen} {origin_prefix} {origin_zones}{count_suffix}{face_state_suffix}"
     ))

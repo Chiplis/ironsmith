@@ -7444,6 +7444,8 @@ pub fn parse_predicate(tokens: &[OwnedLexToken]) -> Result<PredicateAst, CardTex
         filter.set_demonstrative_antecedent_surface(Some(
             ironsmith_core::DemonstrativeAntecedentSurface::Card,
         ));
+        // Preserve the explicit antecedent across intervening instructions.
+        filter.set_prior_effect_action_surface(Some(ironsmith_core::PriorEffectAction::Exiled));
         // "the exiled card is": the subject and copula matched above.
         crate::word_claims::claim_tokens(&tokens[..=is_idx]);
         return Ok(PredicateAst::ItMatches(filter));

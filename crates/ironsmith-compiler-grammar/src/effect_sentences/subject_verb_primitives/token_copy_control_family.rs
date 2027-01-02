@@ -798,6 +798,13 @@ pub fn parse_exile_source_with_counters_sentence(
                     effects: vec![exile_for(PlayerAst::That)],
                 })
             }
+            effect_grammar::ExileLibraryPlayerShape::TargetPlayers(count) => {
+                EffectAst::ForEach(ForEachEffectAst::ForEachTargetPlayers {
+                    count,
+                    filter: crate::target::PlayerFilter::Any,
+                    effects: vec![exile_for(PlayerAst::That)],
+                })
+            }
             effect_grammar::ExileLibraryPlayerShape::EachOfThosePlayers => {
                 EffectAst::ForEach(ForEachEffectAst::ForEachTaggedPlayer {
                     tag: crate::tag::TagRef::of(crate::tag::TagKey::from(

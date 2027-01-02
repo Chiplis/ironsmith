@@ -3164,7 +3164,13 @@ pub(crate) fn describe_keyword_ability(ability: &Ability) -> Option<String> {
             return Some(blight);
         }
         let cost_text = describe_structured_ward_cost(cost);
-        return Some(if cost.has_non_mana_costs() {
+        let waterbend = cost.as_all().is_some_and(|parts| {
+            parts.iter().any(|part| part.mana_cost_ref()
+                .is_some_and(|mana| mana.waterbend_payment_scope().is_some()))
+        });
+        return Some(if waterbend {
+            format!("Ward—{}.", cost_text.trim_end_matches('.'))
+        } else if cost.has_non_mana_costs() {
             format!("Ward—{cost_text}")
         } else {
             format!("Ward {cost_text}")
@@ -7076,6 +7082,7 @@ pub(super) fn describe_timed_damage_redirection_scope(
     };
     let source = match &scope.source_target {
         Some(source) => format!(" by {}", describe_choose_spec(source)),
+        None if scope.source_filter == ObjectFilter::default() => String::new(),
         None => {
             let noun = scope.source_filter.description();
             if noun.is_empty() {
@@ -7095,6 +7102,11 @@ pub(super) fn describe_timed_damage_redirection_scope(
     let (lead, timing) = match scope.mode {
         crate::effects::ReplacementApplyMode::UntilYourNextTurn => ("Until your next turn, ", ""),
         crate::effects::ReplacementApplyMode::UntilEndOfTurn if scope.optional_by_controller => {
+            ("Until end of turn, ", "")
+        }
+        crate::effects::ReplacementApplyMode::UntilEndOfTurn
+            if source.is_empty() && scope.player_filter.is_some() && scope.object_filter.is_some() =>
+        {
             ("Until end of turn, ", "")
         }
         crate::effects::ReplacementApplyMode::UntilEndOfTurn => ("", " this turn"),

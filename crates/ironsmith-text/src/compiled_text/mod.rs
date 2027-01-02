@@ -424,6 +424,49 @@ pub fn debug_compiled_lines(def: &CardDefinition) -> Vec<String> {
         .collect()
 }
 
+/// Join adjacent lines gated by the same turn or the same escape payment.
+fn join_shared_conditions(mut lines: Vec<String>) -> Vec<String> {
+    for attachment in ["equipped", "enchanted"] {
+        let Some(index) = lines.windows(2).position(|pair| {
+            pair[0].starts_with(&format!("During your turn, {attachment} creature has "))
+                && pair[1]
+                    == format!(
+                        "{} creature can't be blocked during your turn.",
+                        capitalize_first(attachment)
+                    )
+        }) else {
+            continue;
+        };
+        lines[index] = format!(
+            "{} and can't be blocked.",
+            lines[index].trim_end_matches('.')
+        );
+        lines.remove(index + 1);
+    }
+    let Some(at) = lines
+        .iter()
+        .position(|s| s.starts_with("This creature escapes with "))
+    else {
+        return lines;
+    };
+    let Some(rider) = lines
+        .get(at + 1)
+        .and_then(|s| s.strip_prefix("When this creature enters, if this spell escaped, "))
+    else {
+        return lines;
+    };
+    let combined = format!("{} When it enters this way, {rider}", lines[at]);
+    lines[at] = combined;
+    lines.remove(at + 1);
+    if let Some(keyword) = lines.iter().position(|s| s.starts_with("Escape—"))
+        && keyword > at
+    {
+        let escape = lines.remove(keyword);
+        lines.insert(at, escape);
+    }
+    lines
+}
+
 /// Render the structured compiled-text surface used for DB scoring.
 /// Semantic-audit rendering: every retained authored predicate or sentence is
 /// either read structurally from its executable fields or reported with an
@@ -432,7 +475,7 @@ pub fn debug_compiled_lines(def: &CardDefinition) -> Vec<String> {
 pub fn semantic_audit_lines(def: &CardDefinition) -> Vec<String> {
     normalize_common::with_audit_card_name(&def.card.name, || {
         let lines = ast_render::with_card_reference_scopes(def, || semantic_audit_lines_inner(def));
-        subtype_case::lines(def, finish_compiled_sentences(def, lines))
+        subtype_case::lines(def, join_shared_conditions(finish_compiled_sentences(def, lines)))
     })
 }
 
@@ -658,7 +701,7 @@ fn semantic_audit_lines_inner(def: &CardDefinition) -> Vec<String> {
                         .or_else(|| audit_graveyard_cast_with_cost_increase_pair(def, members))
                         .or_else(|| audit_source_conditional_protection_pair(def, members))
                         .or_else(|| audit_conditional_self_subtype_base_pt_restriction_group(def, members))
-                        .or_else(|| audit_conditional_source_animation_with_grants(members, subject_for_card(&def.card)))
+                        .or_else(|| audit_conditional_source_animation_with_grants(members, subject_for_card(&def.card), marker.compiled_model()?.label.strip_prefix(ironsmith_core::static_ability_model::EXPLICIT_STATIC_PRESENTATION_LABEL_PREFIX)))
                         .or_else(|| audit_opponent_choice_x_definition_pair(members))
                         .or_else(|| audit_single_entry_counter_kinds_group(
                             members, subject_for_card(&def.card)))
@@ -1316,6 +1359,33 @@ fn audit_join_source_line_static_members(def: &CardDefinition, members: &[Abilit
     // the static rule rephrasings) reads it.
     if members.len() < 2 {
         return None;
+    }
+    if let [first, second] = members
+        && let (AbilityKind::Static(a), AbilityKind::Static(b)) = (&first.kind, &second.kind)
+        && let ironsmith_core::StaticAbilityPayload::CopyActivatedAbilities(active) =
+            &a.compiled_model()?.payload
+        && let ironsmith_core::StaticAbilityPayload::CopyTriggeredAbilities(triggered) =
+            &b.compiled_model()?.payload
+        && active.filter == triggered.filter
+        && active.filter == ObjectFilter::tagged("__chosen_objects__")
+        && active.excluded_ability_designations.is_empty()
+        && triggered.excluded_ability_designations.is_empty()
+        && active.counter.is_none()
+        && !active.only_loyalty && !active.force_once_each_turn
+        && !active.exclude_source_name && !triggered.exclude_source_name
+        && !active.exclude_mana_abilities && !active.exclude_loyalty_abilities
+        && def.abilities.iter().any(|ability| {
+            let AbilityKind::Activated(ability) = &ability.kind else { return false };
+            ability.effects.flattened_default_effects().iter().any(|effect| {
+                effect.downcast_ref::<crate::effects::ChooseObjectsEffect>()
+                    .is_some_and(|choice| choice.remember_as_chosen_object && choice.filter.zone == Some(Zone::Exile))
+            })
+        })
+    {
+        return Some(format!(
+            "{} has all activated and triggered abilities of the last chosen card.",
+            capitalize_first(subject_for_card(&def.card))
+        ));
     }
     if let Some(text) = audit_counter_entry_then_if_not_tapped_entry(def, members) {
         return Some(text);
@@ -2177,26 +2247,8 @@ fn audit_residual_e_line_surfaces(line: String, def: &CardDefinition) -> String 
         line = if head.ends_with(" on it") { format!("{head}.") } else { format!("{head} on the battlefield.") };
     }
 
-    // "the total number of instant and sorcery cards you own in exile and in
-    // your graveyard" (Crackling Drake, Beacon Bolt, Ral, Serpentine Curve)
-    if let Some((head, rest)) = line.split_once("the number of ")
-        && let Some((kind, rest)) = rest.split_once(" card in your exiles and ")
-        && let Some(tail) = rest.strip_prefix(&format!("{kind} cards in your graveyard"))
-        && !kind.contains([',', '.'])
-    {
-        line = format!("{head}the total number of {kind} cards you own in exile and in your graveyard{tail}");
-    }
-    // "You may put a creature card from among them onto the battlefield."
-    // (See the Unwritten, Earth's Mightiest Heroes)
-    if let Some((head, rest)) = line.split_once(". Put up to one ")
-        && let Some((noun, tail)) = rest.split_once(" from among them onto the battlefield")
-        && !noun.contains([',', '.'])
-    {
-        line = format!(
-            "{head}. You may put {} from among them onto the battlefield{tail}",
-            with_indefinite_article(noun)
-        );
-    }
+    line = describe_combined_exile_graveyard_count(line);
+    line = optional_subset_to_battlefield(line);
     // "During your turn, creatures you control that are equipped have first
     // strike and vigilance." (Long-Lost Lances)
     if let Some(body) = line.strip_suffix(" during your turn.")
@@ -3215,6 +3267,9 @@ pub(super) fn join_display_source_line_members(lines: &[String]) -> Option<Strin
     };
     let first = first.trim().trim_end_matches('.');
     let second = second.trim().trim_end_matches('.');
+    if first == "Spells can't be countered" && second == "Abilities can't be countered" {
+        return Some("Spells and abilities can't be countered".to_string());
+    }
     display_otherwise_pair(first, second)
         .or_else(|| display_shared_predicate_pair(first, second))
         .or_else(|| display_shared_lead_pair(first, second))
@@ -4561,15 +4616,6 @@ fn audit_ability_effect_rephrasings(line: &str) -> String {
             &format!("{verb} that many cards from the top of your library"),
         );
     }
-    // A targeted "lesser mana value" card compares with the triggering
-    // object implicitly: "return target Cleric card with lesser mana value
-    // from your graveyard" (Orah, Skyclave Hierophant).
-    const LESSER_THAN_IT: &str = " with lesser mana value than it from your graveyard";
-    if let Some(at) = line.find(LESSER_THAN_IT)
-        && line[..at].contains("target ")
-    {
-        line.replace_range(at..at + LESSER_THAN_IT.len(), " with lesser mana value from your graveyard");
-    }
     // "Then if there are three or more ribbon counters on this creature,
     // remove those counters and untap it" (Prize Pig).
     if line.contains("Then if ")
@@ -4687,35 +4733,6 @@ fn audit_activated_line_rephrasings(line: &str) -> String {
     // A quoted granted ability closes the sentence inside its quotes.
     if line.ends_with(".\".") {
         line.pop();
-    }
-    // A mana restriction's ability source is the object kind itself:
-    // "activate an ability of an Elemental", "activate abilities of
-    // artifacts".
-    for (marker, single) in [
-        ("activate an ability of ", true),
-        ("activate abilities of ", false),
-    ] {
-        if let Some(at) = line.find(marker) {
-            let start = at + marker.len();
-            let end = line[start..]
-                .find('.')
-                .map_or(line.len(), |offset| start + offset);
-            let object = &line[start..end];
-            let replacement = if single {
-                object
-                    .strip_suffix(" source")
-                    .filter(|kind| *kind != "a" && !kind.is_empty())
-                    .map(str::to_string)
-            } else {
-                object
-                    .strip_suffix(" sources")
-                    .filter(|kind| !kind.is_empty() && !kind.contains(' '))
-                    .map(|kind| format!("{kind}s"))
-            };
-            if let Some(replacement) = replacement {
-                line.replace_range(start..end, &replacement);
-            }
-        }
     }
     // "all" counts every matching object: "Return all cards with aegis
     // counters on them", never the singular noun "all card with".
@@ -5458,7 +5475,7 @@ pub fn compiled_text_lines(def: &CardDefinition) -> Vec<String> {
         .into_iter()
         .map(|line| display_audit_line_rephrasings(line, def))
         .collect();
-    let lines = prefix_attraction_visit_surface(def, append_typed_standard_reminder_lines(def, lines));
+    let lines = prefix_attraction_visit_surface(def, append_typed_standard_reminder_lines(def, join_shared_conditions(lines)));
     subtype_case::lines(def, lines)
         .into_iter()
         .map(|line| {
@@ -5504,9 +5521,42 @@ fn collapse_display_aftermath_expansion(lines: Vec<String>) -> Vec<String> {
     out
 }
 
+fn optional_subset_to_battlefield(mut line: String) -> String {
+    // "You may put a creature card from among them onto the battlefield."
+    // (See the Unwritten, Earth's Mightiest Heroes)
+    if let Some((head, rest)) = line.split_once(". Put up to one ")
+        && let Some((noun, tail)) = rest.split_once(" from among them onto the battlefield")
+        && !noun.contains([',', '.'])
+    {
+        line = format!(
+            "{head}. You may put {} from among them onto the battlefield{tail}",
+            with_indefinite_article(noun)
+        );
+    }
+    line
+}
+
+fn describe_combined_exile_graveyard_count(mut line: String) -> String {
+    // "the total number of instant and sorcery cards you own in exile and in
+    // your graveyard" (Crackling Drake, Beacon Bolt, Ral, Serpentine Curve)
+    if let Some((head, rest)) = line.split_once("the number of ")
+        && let Some((kind, rest)) = rest.split_once(" card in your exiles and ")
+        && let Some(tail) = rest.strip_prefix(&format!("{kind} cards in your graveyard"))
+        && !kind.contains([',', '.'])
+    {
+        line = format!(
+            "{head}the total number of {kind} cards you own in exile and in your graveyard{tail}"
+        );
+    }
+    line
+}
+
 /// Oracle-wording rewrites of display lines, each keyed on one rendered
 /// shape (shared with the audit where the audit reads the same line).
 fn display_audit_line_rephrasings(line: String, def: &CardDefinition) -> String {
+    let line = describe_combined_exile_graveyard_count(line);
+    let line = audit_follow_up_mana_spent(line);
+    let line = optional_subset_to_battlefield(line);
     let line = audit_ability_rephrasings::display_oracle_line_rephrasings(line);
     let line = token_count_for_each_surface(line);
     let line = display_self_type_exception_condition(line);
@@ -11036,7 +11086,11 @@ fn audit_conditional_self_subtype_base_pt_restriction_group(
 /// animation (creature type, set creature types, base P/T) and the self
 /// grants that share its gate. The gate leads, so the last quoted grant
 /// closes the sentence.
-fn audit_conditional_source_animation_with_grants(members: &[Ability], subject: &str) -> Option<String> {
+fn audit_conditional_source_animation_with_grants(
+    members: &[Ability],
+    subject: &str,
+    label: Option<&str>,
+) -> Option<String> {
     use ironsmith_core::StaticAbilityPayload as P;
     let mut shared_condition: Option<&crate::ConditionExpr> = None;
     let mut creature = false;
@@ -11127,6 +11181,20 @@ fn audit_conditional_source_animation_with_grants(members: &[Ability], subject: 
         .collect::<Option<Vec<_>>>()?;
     let condition_text = describe_condition(condition);
     let kinds = subtypes.iter().map(|subtype| subtype.to_string()).collect::<Vec<_>>().join(" ");
+    // A creature already has the type being added. With a printed
+    // ability word its subtype, base stats and grants form a single list.
+    if let Some(label) = label
+        && subject == "this creature"
+        && granted.len() >= 2
+    {
+        let mut attributes = vec![format!("base power and toughness {power}/{toughness}")];
+        attributes.extend(granted);
+        return Some(format!(
+            "{label} — As long as {condition_text}, {subject} is {} with {}",
+            with_indefinite_article(&kinds),
+            join_with_and(&attributes),
+        ));
+    }
     Some(format!(
         "As long as {condition_text}, {} is a creature in addition to its other types and is {} with base power and toughness {power}/{toughness} and has {}",
         lowercase_first(subject),

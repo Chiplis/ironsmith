@@ -510,7 +510,7 @@ pub(super) fn describe_self_look_reorder(effects: &[&Effect]) -> Option<(String,
 /// choose a subset, tag its exact complement, then move the two groups to
 /// independently ordered destinations. The exact tag relationships are the
 /// proof that "the rest" means all and only unselected looked-at cards.
-pub(super) fn describe_looked_card_selected_partition(
+pub(in crate::compiled_text) fn describe_looked_card_selected_partition(
     effects: &[&Effect],
 ) -> Option<(String, usize)> {
     if let Some(compact) = describe_opponent_revealed_card_partition(effects) {
@@ -524,13 +524,25 @@ pub(super) fn describe_looked_card_selected_partition(
     } else {
         (None, 0)
     };
+    let optional = effects.get(offset + 1)
+        .and_then(|effect| structural_unwrap_render_wrappers(effect).downcast_ref::<crate::effects::MayEffect>())
+        .filter(|may| !may.pay_as_cost && may.payment_receipt.is_none()
+            && matches!(may.decider, None | Some(PlayerFilter::You)));
+    let nested;
+    let partition = if let Some(may) = optional {
+        let [choose, rest, selected_move, rest_move] = may.effects.as_slice() else { return None };
+        nested = [effects[offset], choose, rest, selected_move, rest_move];
+        nested.as_slice()
+    } else {
+        effects.get(offset..offset + 5)?
+    };
     let [
         look_effect,
         choose_effect,
         tag_remainder_effect,
         move_selected_effect,
         move_remainder_effect,
-    ] = effects.get(offset..offset + 5)?
+    ] = partition
     else {
         return None;
     };
@@ -760,11 +772,12 @@ pub(super) fn describe_looked_card_selected_partition(
     } else {
         format!("the top {count} {noun} of {owner} library{where_clause}")
     };
-    let put = if crate::compiled_text::looked_partition_is_joined() { ", then put" } else { ". Put" };
+    let put = if optional.is_some() { ". You may put" }
+        else if crate::compiled_text::looked_partition_is_joined() { ", then put" } else { ". Put" };
     let mut rendered = format!(
         "Look at {looked_cards}{put} {selected_reference} {selected_destination_text} and {remainder_reference} {remainder_destination_text}"
     );
-    let mut consumed = offset + 5;
+    let mut consumed = offset + if optional.is_some() { 2 } else { 5 };
     if selected_hand_then_graveyard
         && look.player == PlayerFilter::You
         && let Some(remainder_id) = looked_partition_effect_outer_id(move_remainder_effect)

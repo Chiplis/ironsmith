@@ -2051,6 +2051,7 @@ fn advance_reference_frame_for_effect(
     id_gen: &mut IdGenContext,
     frame: &mut ReferenceFrame,
 ) -> Result<(), CardTextError> {
+    let mut singular_exile_result = None;
     match effect {
         EffectAst::DocumentProgram(program) => {
             for statement in &program.statements {
@@ -2602,11 +2603,15 @@ fn advance_reference_frame_for_effect(
                                     frame.last_object_tag = Some(tag);
                                 }
                             } else {
-                                // Runtime zone moves record the source/exiled
-                                // relationship, so a non-target exile keeps the
-                                // canonical source-exiled identity.
-                                let source_exiled: TagKey =
-                                    (crate::tag::CompilerReferenceTag::SourceExiled.bind()).into();
+                                // Keep the persistent linked collection for later play
+                                // permissions. "The exiled card" and a copy of that
+                                // card can read the singular instruction result.
+                                let source_exiled = crate::tag::CompilerReferenceTag::SourceExiled.key();
+                                let count = spec.count();
+                                if count.random && count.max == Some(1) {
+                                    singular_exile_result =
+                                        Some(TagKey::from(ironsmith_core::tag::LAST_EXILED_RESULT_TAG));
+                                }
                                 remember_off_battlefield_card_antecedent(
                                     frame,
                                     &spec,
@@ -4365,7 +4370,7 @@ fn advance_reference_frame_for_effect(
     }
 
     if is_object_memory_producer_for_action(effect, PriorEffectAction::Exiled)
-        && let Some(tag) = frame.last_object_tag.clone()
+        && let Some(tag) = singular_exile_result.or_else(|| frame.last_object_tag.clone())
     {
         let alias = crate::tag::CompilerReferenceTag::ExiledThisWay.key();
         frame.snapshot_bindings.replace_alias((alias, tag));
@@ -6362,7 +6367,7 @@ pub fn effect_references_outer_metric_through_iteration(effect: &EffectAst) -> b
     if effect_references_typed_removed_counter_metric(effect) {
         return true;
     }
-    let mut references_partitioned_exile = false;
+    let mut references_outer_metric = false;
     visit_effect_values(effect, &mut |value| {
         let query = match value.unhinted() {
             Value::PendingPriorEffectMetric(query) | Value::PriorEffectMetric { query, .. } => {
@@ -6370,12 +6375,17 @@ pub fn effect_references_outer_metric_through_iteration(effect: &EffectAst) -> b
             }
             _ => None,
         };
-        references_partitioned_exile |= query.is_some_and(|query| {
-            query.use_origin_memory || (query.action == Some(PriorEffectAction::Exiled)
-                && query.player == Some(PlayerFilter::IteratedPlayer))
+        references_outer_metric |= query.is_some_and(|query| {
+            query.use_origin_memory
+                || (query.action == Some(PriorEffectAction::Destroyed)
+                    && query.filter.as_ref().is_some_and(|filter| {
+                        filter.controller == Some(PlayerFilter::IteratedPlayer)
+                    }))
+                || (query.action == Some(PriorEffectAction::Exiled)
+                    && query.player == Some(PlayerFilter::IteratedPlayer))
         });
     });
-    references_partitioned_exile
+    references_outer_metric
 }
 
 fn effect_is_player_or_object_fanout(effect: &EffectAst) -> bool {
